@@ -33,8 +33,10 @@ test("a commit says deploying only once a deployment that carries it is claimed,
   // Birmel prod has the next release queued: that commit is on its way, but
   // no executor has claimed the deployment, as the Overview also says.
   const queued = await openCommit(page, QUEUED_POSITION);
-  await expect(queued.locator(".page-header")).toContainText("Queued");
-  await expect(queued.locator(".page-header")).not.toContainText("Deploying");
+  await expect(queued.locator("[data-page-header]")).toContainText("Queued");
+  await expect(queued.locator("[data-page-header]")).not.toContainText(
+    "Deploying",
+  );
   const service = page.getByRole("region", { name: /^By service/u });
   await expect(
     service.getByRole("link", { name: "queued prod" }),
@@ -44,7 +46,7 @@ test("a commit says deploying only once a deployment that carries it is claimed,
   // the pill and the page name that instead of saying "deploying" or "not
   // released", since a release of it exists.
   const unreleased = await openCommit(page, UNRELEASED_POSITION);
-  const header = unreleased.locator(".page-header");
+  const header = unreleased.locator("[data-page-header]");
   await expect(header.locator(".status").first()).toHaveText(
     /Needs manual release/u,
   );
@@ -74,7 +76,7 @@ test("a commit says deploying only once a deployment that carries it is claimed,
 
   // The accepted one is live.
   const accepted = await openCommit(page, ACCEPTED_POSITION);
-  await expect(accepted.locator(".page-header")).toContainText(
+  await expect(accepted.locator("[data-page-header]")).toContainText(
     "The changed service is live.",
   );
   await expectNoHorizontalOverflow(page);
@@ -103,7 +105,7 @@ test("a commit Delivery never captured a title for says so and offers Woodpecker
   page,
 }) => {
   const main = await openCommit(page, UNCAPTURED_POSITION);
-  const header = main.locator(".page-header");
+  const header = main.locator("[data-page-header]");
   await expect(header).toContainText(
     "Title and author were not captured for this commit.",
   );
@@ -112,10 +114,12 @@ test("a commit Delivery never captured a title for says so and offers Woodpecker
   );
   // A recorded commit shows its own title and author and no such note.
   const recorded = await openCommit(page, ACCEPTED_POSITION);
-  await expect(recorded.locator(".page-header")).not.toContainText(
+  await expect(recorded.locator("[data-page-header]")).not.toContainText(
     "not captured",
   );
-  await expect(recorded.locator(".page-header .commit-title")).toBeVisible();
+  await expect(
+    recorded.locator("[data-page-header] .commit-title"),
+  ).toBeVisible();
   await page.goto(`/commits/${historySha(UNCAPTURED_POSITION)}`);
   await expectNoHorizontalOverflow(page);
 });
@@ -140,7 +144,7 @@ test("a commit whose whole pipeline failed stands where the next passing commit'
 }) => {
   const carrier = historySha(PIPELINE_CARRIER_POSITION).slice(0, 7);
   const main = await openCommit(page, PIPELINE_FAILURE_POSITION);
-  const header = main.locator(".page-header");
+  const header = main.locator("[data-page-header]");
   // Its change ships in the carrier's Birmel release, which waits on a
   // manual release: never "not released" while that release carries it.
   await expect(header.locator(".status").first()).toHaveText(
@@ -213,7 +217,7 @@ test("a commit whose CI failed for one service says its other change is live thr
   page,
 }) => {
   const main = await openCommit(page, PARTIAL_FAILURE_POSITION);
-  const header = main.locator(".page-header");
+  const header = main.locator("[data-page-header]");
   await expect(header).toContainText("CI failed");
   await expect(header).toContainText(
     "CI failed for Arcade, so Delivery published nothing for it. The changed service is live because newer commits include it.",
@@ -269,7 +273,7 @@ test("a commit whose failed CI a newer passing commit includes says where its ch
   await expect(row).not.toContainText("CI failed");
 
   const main = await openCommit(page, FAILED_POSITION);
-  const header = main.locator(".page-header");
+  const header = main.locator("[data-page-header]");
   await expect(header).toContainText(
     `Not built on its own; included in ${carrier} (whose build of Birmel passed).`,
   );
@@ -300,7 +304,7 @@ test("a carried CI failure does not outrank what actually blocks the commit", as
 }) => {
   const carrier = historySha(CARRIER_POSITION).slice(0, 7);
   const main = await openCommit(page, CARRIED_FAILURE_POSITION);
-  const header = main.locator(".page-header");
+  const header = main.locator("[data-page-header]");
   await expect(header.locator(".status").first()).toHaveText(
     /Needs manual release/u,
   );

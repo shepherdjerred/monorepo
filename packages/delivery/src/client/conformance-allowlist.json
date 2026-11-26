@@ -1,14 +1,8 @@
 [
   {
-    "rule": "theme-store-key",
-    "file": "src/client/shell/theme.ts",
-    "count": 2,
-    "reason": "Baseline at CU1. Delivery moves onto the shared pieces in D1–D4."
-  },
-  {
     "rule": "bare-element-selector",
     "file": "src/client/styles/base.css",
-    "count": 42,
+    "count": 5,
     "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
   },
   {
@@ -68,14 +62,8 @@
   {
     "rule": "bare-element-selector",
     "file": "src/client/styles/layout.css",
-    "count": 35,
+    "count": 29,
     "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
-  },
-  {
-    "rule": "colour-literal",
-    "file": "src/client/styles/layout.css",
-    "count": 1,
-    "reason": "Baseline at CU1. Delivery moves onto the shared pieces in D1–D4."
   },
   {
     "rule": "font-family",
@@ -86,13 +74,13 @@
   {
     "rule": "local-copy",
     "file": "src/client/styles/layout.css",
-    "count": 28,
+    "count": 11,
     "reason": "Baseline at CU1. Delivery moves onto the shared pieces in D1–D4."
   },
   {
     "rule": "shared-class-patch",
     "file": "src/client/styles/layout.css",
-    "count": 4,
+    "count": 1,
     "reason": "Baseline at CU1. Delivery moves onto the shared pieces in D1–D4."
   },
   {

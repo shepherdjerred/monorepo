@@ -305,7 +305,7 @@ for (const path of [
     await expectNoHorizontalOverflow(page);
   });
 
-test("every list page shares the section eyebrow and a filter panel", async ({
+test("every list page has a plain header without an eyebrow and a filter panel", async ({
   page,
 }) => {
   for (const [path, title] of [
@@ -315,8 +315,8 @@ test("every list page shares the section eyebrow and a filter panel", async ({
     ["/activity", "Activity"],
   ] as const) {
     await page.goto(path);
-    const header = page.locator(".page-header");
-    await expect(header.locator(".eyebrow")).toHaveText("Homelab CI/CD");
+    const header = page.locator("[data-page-header]");
+    await expect(header).not.toContainText("Homelab CI/CD");
     await expect(header.getByRole("heading", { level: 1 })).toHaveText(title);
     if (path !== "/approvals")
       await expect(page.locator(".panel").getByRole("search")).toBeVisible();
@@ -418,7 +418,8 @@ test("activity counts the rows it renders, names its time zone and says why a de
     ),
   );
   const zone = /Times are (UTC(?:[+-]\d{1,2}(?::\d{2})?)?)\./u.exec(
-    (await page.locator(".page-header .subtitle").textContent()) ?? "",
+    (await page.locator("[data-page-header] [data-page-lede]").textContent()) ??
+      "",
   )?.[1];
   if (zone === undefined) throw new Error("the header names the time zone");
   await expect(entries.first().locator("time").first()).toHaveAttribute(

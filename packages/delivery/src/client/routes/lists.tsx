@@ -6,10 +6,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { queries } from "#client/queries.ts";
-import {
-  PageHeader,
-  SECTION_EYEBROW,
-} from "#client/components/page-header.tsx";
+import { PageHeader } from "#client/components/page-header.tsx";
 import { DeploymentTable } from "#client/components/deployment-table.tsx";
 import { catalogNames } from "#client/components/catalog-name.tsx";
 import { OlderLink } from "#client/components/pager.tsx";
@@ -99,7 +96,6 @@ function DeploymentsPage() {
   return (
     <>
       <PageHeader
-        eyebrow={SECTION_EYEBROW}
         title="Deployments"
         description="Every deployment request, newest first."
       />
@@ -203,7 +199,6 @@ function ApprovalsPage() {
   return (
     <>
       <PageHeader
-        eyebrow={SECTION_EYEBROW}
         title="Approvals"
         description="Review the exact selection before it reaches production."
       />
@@ -250,7 +245,6 @@ function ArtifactsPage() {
   return (
     <>
       <PageHeader
-        eyebrow={SECTION_EYEBROW}
         title="Artifacts"
         description="Builds, their qualification, and the immutable artifacts they published."
       />
@@ -353,7 +347,6 @@ function ActivityPage() {
   return (
     <>
       <PageHeader
-        eyebrow={SECTION_EYEBROW}
         title="Activity"
         description={`The audit trail of every Delivery decision and result. Times are ${zoneLabel(now)}.`}
       />

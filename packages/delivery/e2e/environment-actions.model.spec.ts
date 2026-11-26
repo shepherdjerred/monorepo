@@ -51,7 +51,7 @@ test("a locked environment says recovery is required and refuses every request",
     (item) => item.recoveryRequired,
   );
   const main = await open(page, BETA);
-  const header = main.locator(".page-header");
+  const header = main.locator("[data-page-header]");
   await expect(header).toContainText("Recovery required");
   await expect(header).not.toContainText("In flight");
   const notice = main.locator(".environment-notice");
@@ -170,7 +170,7 @@ test("a saved plan waiting for its decision reads as awaiting plan approval", as
   page,
 }) => {
   const main = await open(page, "tofu-cloudflare/prod");
-  const header = main.locator(".page-header");
+  const header = main.locator("[data-page-header]");
   await expect(header).toContainText(/In flight: \S.* awaiting plan approval/u);
   await expect(header).not.toContainText("running");
   await expect(main.locator(".environment-notice")).toContainText(

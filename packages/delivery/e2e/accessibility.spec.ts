@@ -93,6 +93,22 @@ test("console shell renders sidebar or mobile drawer, app switcher, and theme pe
     // Closed, the drawer is not mounted so there is no hidden Main nav landmark.
     await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
 
+    const themeBtn = topbar.getByRole("button", { name: /^Theme: /u });
+    await expect(themeBtn).toHaveAccessibleName(
+      "Theme: system. Switch to light.",
+    );
+    await themeBtn.click();
+    await expect(themeBtn).toHaveAccessibleName(
+      "Theme: light. Switch to dark.",
+    );
+    await themeBtn.click();
+    await expect(themeBtn).toHaveAccessibleName(
+      "Theme: dark. Switch to system.",
+    );
+    expect(
+      await page.evaluate(() => globalThis.localStorage.getItem("ops-theme")),
+    ).toBe("dark");
+
     const open = topbar.getByRole("button", { name: "Open navigation" });
     await open.click();
     const drawer = page.getByRole("dialog", { name: "Navigation" });
@@ -101,18 +117,6 @@ test("console shell renders sidebar or mobile drawer, app switcher, and theme pe
       .poll(() => drawer.evaluate((element) => element.getAnimations().length))
       .toBe(0);
     await expectNoViolations(page, "mobile navigation drawer");
-
-    const themeBtn = drawer.getByRole("button", { name: /^Theme: /u });
-    await expect(themeBtn).toHaveAccessibleName("Theme: system");
-    await themeBtn.click();
-    await expect(themeBtn).toHaveAccessibleName("Theme: light");
-    await themeBtn.click();
-    await expect(themeBtn).toHaveAccessibleName("Theme: dark");
-    expect(
-      await page.evaluate(() =>
-        globalThis.localStorage.getItem("delivery-theme"),
-      ),
-    ).toBe("dark");
 
     await drawer.getByRole("link", { name: "Pipelines" }).click();
     await expect(drawer).toBeHidden();

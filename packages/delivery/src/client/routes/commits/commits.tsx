@@ -184,7 +184,6 @@ function CommitsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Homelab CI/CD"
         title="Commits"
         description="Is it deployed? The newest commits, and where each one stands."
       />
@@ -317,7 +316,7 @@ function CommitPage() {
   return (
     <>
       <PageHeader
-        eyebrow={<Link to="/commits">Commits</Link>}
+        lead={<Link to="/commits">Commits</Link>}
         title={`Commit ${data.sha.slice(0, 7)}`}
         description={
           <>

@@ -190,9 +190,10 @@ export function usesNavDrawer(page: Page) {
  */
 export async function mainNav(page: Page) {
   if (usesNavDrawer(page)) {
-    await expect(page.locator(".topbar")).toBeVisible();
-    const openDrawer = page.locator(".nav-drawer[data-open]");
+    await expect(page.getByRole("banner")).toBeVisible();
     const drawer = page.getByRole("dialog", { name: "Navigation" });
+    // A drawer that is closing is still visible but no longer `data-open`.
+    const openDrawer = drawer.and(page.locator("[data-open]"));
     if (!(await openDrawer.isVisible())) {
       await expect(drawer).toBeHidden();
       const trigger = page.getByRole("button", { name: "Open navigation" });

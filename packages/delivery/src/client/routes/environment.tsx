@@ -106,7 +106,7 @@ function EnvironmentPage() {
   return (
     <>
       <PageHeader
-        eyebrow={
+        lead={
           // The overview's name for this environment; the heading keeps its id.
           <>
             <Link

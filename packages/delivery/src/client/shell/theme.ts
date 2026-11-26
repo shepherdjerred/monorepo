@@ -1,44 +1,35 @@
 import {
   createThemeStore,
-  type ThemeEnvironment,
+  THEME_STORAGE_KEY,
 } from "@shepherdjerred/console-ui";
 
-export const DELIVERY_THEME_KEY = "delivery-theme";
-
-function noop(): void {
-  // SSR / headless router test fallback.
-}
-
-function headlessThemeEnvironment(): ThemeEnvironment | undefined {
-  if (
-    typeof document !== "undefined" &&
-    typeof globalThis.matchMedia === "function"
-  ) {
-    return undefined;
-  }
-  const dataset: DOMStringMap = {};
-  return {
-    storage: () => ({
-      getItem: () => null,
-      setItem: noop,
-      removeItem: noop,
-    }),
-    darkQuery: {
-      matches: false,
-      addEventListener: noop,
-    },
-    root: { dataset },
-    onStorage: noop,
-  };
-}
-
-const headlessEnvironment = headlessThemeEnvironment();
+/** Where Delivery kept the preference before it joined the shared key. */
+export const LEGACY_THEME_KEY = "delivery-theme";
 
 /**
- * Delivery's theme preference (`system` | `light` | `dark`), persisted under
- * `delivery-theme` and reflected onto `html[data-theme]`.
+ * Moves a preference stored under the old key onto the shared one, once: the
+ * shared key wins when both exist, and the old key is always removed.
  */
-export const deliveryTheme =
-  headlessEnvironment === undefined
-    ? createThemeStore(DELIVERY_THEME_KEY)
-    : createThemeStore(DELIVERY_THEME_KEY, headlessEnvironment);
+export function migrateLegacyTheme(
+  storage: Pick<Storage, "getItem" | "setItem" | "removeItem">,
+): void {
+  const legacy = storage.getItem(LEGACY_THEME_KEY);
+  if (legacy === null) return;
+  if (storage.getItem(THEME_STORAGE_KEY) === null) {
+    storage.setItem(THEME_STORAGE_KEY, legacy);
+  }
+  storage.removeItem(LEGACY_THEME_KEY);
+}
+
+function migrateInBrowser(): void {
+  try {
+    migrateLegacyTheme(globalThis.localStorage);
+  } catch {
+    // No storage (headless, private mode): nothing to carry over.
+  }
+}
+
+migrateInBrowser();
+
+/** Delivery's theme preference on the shared `ops-theme` key. */
+export const deliveryTheme = createThemeStore();

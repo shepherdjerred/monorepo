@@ -1,4 +1,10 @@
-import { Link, Outlet, createRoute } from "@tanstack/react-router";
+import {
+  Link,
+  Outlet,
+  createRoute,
+  useMatchRoute,
+} from "@tanstack/react-router";
+import { NavTabs } from "@shepherdjerred/console-ui";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { queries } from "#client/queries.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
@@ -11,29 +17,73 @@ import { CursorSearchSchema } from "./search-schemas.ts";
 import { Route as rootRoute } from "./root.tsx";
 import { revisionLabel } from "#client/components/identifier.tsx";
 
+function ServiceTabs({ serviceId }: { readonly serviceId: string }) {
+  const matchRoute = useMatchRoute();
+  const params = { serviceId };
+  const promotionHref = `/pipelines/${encodeURIComponent(serviceId)}`;
+  const executionsHref = `${promotionHref}/executions`;
+  return (
+    <NavTabs
+      label="Service views"
+      items={[
+        {
+          href: promotionHref,
+          label: "Promotion",
+          current:
+            matchRoute({
+              to: "/pipelines/$serviceId",
+              params,
+              fuzzy: false,
+            }) !== false,
+        },
+        {
+          href: executionsHref,
+          label: "Executions",
+          current:
+            matchRoute({
+              to: "/pipelines/$serviceId/executions",
+              params,
+              fuzzy: true,
+            }) !== false,
+        },
+      ]}
+      renderLink={({ href, className, "aria-current": current, children }) =>
+        href === executionsHref ? (
+          <Link
+            to="/pipelines/$serviceId/executions"
+            params={params}
+            className={className}
+            aria-current={current}
+          >
+            {children}
+          </Link>
+        ) : (
+          <Link
+            to="/pipelines/$serviceId"
+            params={params}
+            className={className}
+            aria-current={current}
+          >
+            {children}
+          </Link>
+        )
+      }
+    />
+  );
+}
+
 function ServiceLayout() {
   const { serviceId } = serviceRoute.useParams();
   const { data } = useSuspenseQuery(queries.pipeline(serviceId));
   return (
     <>
       <PageHeader
-        eyebrow={<Link to="/pipelines">Pipelines</Link>}
+        lead={<Link to="/pipelines">Pipelines</Link>}
         title={data.service.title}
         description={`Promotion for ${data.service.id}: source to runtime.`}
+        tabs={<ServiceTabs serviceId={serviceId} />}
         actions={<ToolLinks links={data.service.links} />}
       />
-      <nav aria-label="Service views" className="tabs">
-        <Link
-          to="/pipelines/$serviceId"
-          params={{ serviceId }}
-          activeOptions={{ exact: true }}
-        >
-          Promotion
-        </Link>
-        <Link to="/pipelines/$serviceId/executions" params={{ serviceId }}>
-          Executions
-        </Link>
-      </nav>
       <Outlet />
     </>
   );

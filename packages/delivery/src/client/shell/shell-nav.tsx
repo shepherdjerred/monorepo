@@ -1,31 +1,26 @@
-import { Dialog } from "@base-ui/react/dialog";
 import {
-  AppSwitcher,
-  Sidebar,
+  ConsoleShell,
   SidebarGroup,
   SidebarItem,
-  ThemeRow,
   type AppSwitcherEntry,
 } from "@shepherdjerred/console-ui";
 import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import {
   GitCommitHorizontalIcon,
   HistoryIcon,
   LayoutGridIcon,
-  MenuIcon,
   PackageIcon,
   RocketIcon,
   ShieldCheckIcon,
   WorkflowIcon,
-  XIcon,
   type LucideIcon,
 } from "lucide-react";
 import { useFeedStatus, type ChangeFeed } from "#client/change-feed.ts";
 import { awaitsDecision } from "#client/model/view.ts";
 import { queries } from "#client/queries.ts";
-import { setNavDrawerOpen, useNavDrawerOpen } from "./nav-drawer.ts";
 import { deliveryTheme } from "./theme.ts";
 
 type NavDestination = {
@@ -90,10 +85,6 @@ const SWITCHER_APPS: readonly AppSwitcherEntry[] = CONSOLE_LINKS.map(
 );
 const CURRENT_APP = { label: "Delivery", mark: "D" } as const;
 
-function DeliverySwitcher() {
-  return <AppSwitcher current={CURRENT_APP} apps={SWITCHER_APPS} />;
-}
-
 function approvalsAriaLabel(waitingCount: number): string {
   return `Approvals, ${String(waitingCount)} awaiting approval`;
 }
@@ -144,7 +135,7 @@ function NavGroups({
   onNavigate,
 }: {
   readonly waitingCount: number;
-  readonly onNavigate?: () => void;
+  readonly onNavigate?: (() => void) | undefined;
 }) {
   return (
     <>
@@ -186,33 +177,6 @@ function NavGroups({
   );
 }
 
-/** Persistent console sidebar shown above 900px. */
-export function DeliverySidebar({ feed }: { readonly feed: ChangeFeed }) {
-  const waitingCount = useWaitingApprovalsCount();
-  return (
-    <Sidebar
-      label="Delivery"
-      navLabel="Main"
-      top={<DeliverySwitcher />}
-      footer={
-        <div className="side-footer">
-          <div className="side-meta">
-            <FeedIndicator feed={feed} />
-            <Identity />
-          </div>
-          <ThemeRow store={deliveryTheme} />
-        </div>
-      }
-    >
-      <NavGroups waitingCount={waitingCount} />
-    </Sidebar>
-  );
-}
-
-function closeDrawer(): void {
-  setNavDrawerOpen(false);
-}
-
 function TopbarApprovalsLink({ count }: { readonly count: number }) {
   if (count <= 0) return null;
   return (
@@ -227,43 +191,42 @@ function TopbarApprovalsLink({ count }: { readonly count: number }) {
 }
 
 /**
- * Sticky top bar and modal navigation drawer below 900px. The drawer mounts
- * only while open so the document never carries duplicate `Main` landmarks and
- * native `<dialog>` elements remain reserved for confirmation prompts.
+ * The console frame: sidebar above 900px, phone top bar and drawer below.
+ * The phone bar carries the waiting-approvals link and the live-feed
+ * indicator; the sidebar and the drawer's foot carry the indicator and the
+ * viewer's identity.
  */
-export function Topbar({ feed }: { readonly feed: ChangeFeed }) {
-  const isDrawerOpen = useNavDrawerOpen();
+export function DeliveryShell({
+  feed,
+  children,
+}: {
+  readonly feed: ChangeFeed;
+  readonly children: ReactNode;
+}) {
   const waitingCount = useWaitingApprovalsCount();
   return (
-    <Dialog.Root open={isDrawerOpen} onOpenChange={setNavDrawerOpen}>
-      <header className="topbar">
-        <Dialog.Trigger aria-label="Open navigation" className="icon-button">
-          <MenuIcon aria-hidden />
-        </Dialog.Trigger>
-        <DeliverySwitcher />
-        <TopbarApprovalsLink count={waitingCount} />
-        <FeedIndicator feed={feed} />
-      </header>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="nav-backdrop" />
-        <Dialog.Popup className="nav-drawer">
-          <div className="nav-drawer-head">
-            <Dialog.Title className="visually-hidden">Navigation</Dialog.Title>
-            <span className="brand">Delivery</span>
-            <Dialog.Close aria-label="Close navigation" className="icon-button">
-              <XIcon aria-hidden />
-            </Dialog.Close>
-          </div>
-          <nav className="ui-nav" aria-label="Main">
-            <NavGroups waitingCount={waitingCount} onNavigate={closeDrawer} />
-          </nav>
-          <div className="drawer-meta">
-            <FeedIndicator feed={feed} />
-            <Identity />
-            <ThemeRow store={deliveryTheme} />
-          </div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <ConsoleShell
+      app={CURRENT_APP}
+      apps={SWITCHER_APPS}
+      navLabel="Main"
+      theme={deliveryTheme}
+      nav={(close) => (
+        <NavGroups waitingCount={waitingCount} onNavigate={close} />
+      )}
+      topBarActions={
+        <>
+          <TopbarApprovalsLink count={waitingCount} />
+          <FeedIndicator feed={feed} />
+        </>
+      }
+      sidebarFooter={
+        <div className="side-meta">
+          <FeedIndicator feed={feed} />
+          <Identity />
+        </div>
+      }
+    >
+      {children}
+    </ConsoleShell>
   );
 }
