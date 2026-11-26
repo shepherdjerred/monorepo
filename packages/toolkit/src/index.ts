@@ -56,6 +56,7 @@ Monorepo workflows:
   forum <COMMAND>             Agent notices, discussions, and replies
   artifacts <COMMAND>         Publish for review, wait for comments, reply (publish, wait, reply)
   incident <COMMAND>          Shared-system incidents: check, wait, take, declare, resolve
+  agent reach|send <TARGET>   Message the agent owning an issue/thread via Herdr
   ci wait [PR]                Block until merge readiness or an actionable blocker
   ci wait --main              Block until main's own verifying run passes or fails
   ci explain|main|load        Failure evidence, main health, and CI capacity
@@ -152,6 +153,10 @@ const SUBCOMMAND_HANDLERS = new Map<string, () => Promise<SubcommandHandler>>([
       import("./handlers/experiments/index.ts").then(
         (m) => m.handleExperimentsCommand,
       ),
+  ],
+  [
+    "agent",
+    () => import("./commands/agent.ts").then((m) => m.handleAgentCommand),
   ],
   ["ci", () => import("./handlers/ci.ts").then((m) => m.handleCiCommand)],
   [
