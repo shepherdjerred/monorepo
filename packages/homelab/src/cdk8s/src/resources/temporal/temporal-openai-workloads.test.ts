@@ -57,7 +57,53 @@ test("Temporal workers receive only their staged workload credentials", () => {
         };
       }),
     );
+    const federation = container.env.filter(
+      (entry) =>
+        entry.name.startsWith("ANTHROPIC_") &&
+        entry.name !== "ANTHROPIC_ADMIN_API_KEY",
+    );
+    if (role === "scout") {
+      expect(spec).toMatchObject({
+        template: {
+          spec: {
+            serviceAccountName: "temporal-scout-worker",
+            automountServiceAccountToken: false,
+          },
+        },
+      });
+      expect(federation).toEqual([
+        ...[
+          "ANTHROPIC_ORGANIZATION_ID",
+          "ANTHROPIC_FEDERATION_RULE_ID",
+          "ANTHROPIC_SERVICE_ACCOUNT_ID",
+          "ANTHROPIC_WORKSPACE_ID",
+        ].map((name) => ({
+          name,
+          valueFrom: {
+            secretKeyRef: {
+              name: "llm-anthropic-federation-temporal-scout-worker",
+              key: name,
+            },
+          },
+        })),
+        {
+          name: "ANTHROPIC_IDENTITY_TOKEN_FILE",
+          value: "/var/run/secrets/anthropic.com/token",
+        },
+      ]);
+    } else {
+      expect(federation, role).toEqual([]);
+    }
   }
+  const identity = findTemporalResource(
+    resources,
+    "OnePasswordItem",
+    "llm-anthropic-federation-temporal-scout-worker",
+  );
+  expect(identity.spec).toMatchObject({
+    itemPath:
+      "vaults/v64ocnykdqju4ui6j6pua56xw4/items/llm-anthropic-federation-temporal-scout-worker",
+  });
 });
 
 test("cutting over Renovate enrichment and Reddit requires both dedicated fields", () => {
