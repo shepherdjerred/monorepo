@@ -24,8 +24,8 @@ register submitted stacks with GitHub's native stack feature itself).
    it on pull requests:
    `bun run verify:extended -- --filter='...[origin/main...HEAD]'` (or
    `bunx turbo run test:extended --filter='...[origin/main...HEAD]' --continue`).
-   Pull requests also skip the Playwright lane (unless they change
-   `ci/ci-playwright/**`): run `bun run e2e:affected` for the browser projects
+   PRs skip the Playwright lane (unless they change `ci/ci-playwright/**`): run
+   `bun run e2e:affected` for the browser projects and Vitest browser-mode suites
    the committed diff touches (commit first; `-- --base <ref>` or `-- --all`;
    needs `bunx playwright install`), adding `-- --linux` for visual-snapshot
    projects (sjer.red). The Paper smoke runs only nightly; for a The Storm diff
