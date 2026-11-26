@@ -19,7 +19,7 @@ import { GlobalActivity } from "#client/pages/activity-page.tsx";
 import { Projects } from "#client/pages/projects.tsx";
 import { Forum } from "#client/forum/forum.tsx";
 import { ForumThreadPage } from "#client/forum/forum-thread.tsx";
-import { Empty } from "#client/ui/ui.tsx";
+import { State } from "@shepherdjerred/console-ui";
 import { SettingsSkeleton } from "#client/ui/skeleton.tsx";
 import { useShell } from "#client/shell/shell-context.ts";
 import { viewHandle } from "#client/shell/route.ts";
@@ -58,9 +58,9 @@ function SettingsPage() {
 }
 function NotFound() {
   return (
-    <Empty title="Nothing lives at this address">
-      <Link to="/issues">Back to issues</Link>
-    </Empty>
+    <State kind="empty" action={<Link to="/issues">Back to issues</Link>}>
+      Nothing lives at this address.
+    </State>
   );
 }
 

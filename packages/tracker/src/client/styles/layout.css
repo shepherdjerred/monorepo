@@ -1,4 +1,4 @@
-/* The keyboard root; console-ui's ShellFrame draws the frame inside it. */
+/* The keyboard root; console-ui's ConsoleShell draws the frame inside it. */
 .app-shell {
   min-height: 100dvh;
 }
@@ -16,7 +16,6 @@
   background: var(--ui-panel);
   color: var(--ui-muted);
   font: 10.5px var(--ui-font-mono);
-  letter-spacing: 0;
 }
 .team-link[data-current-team] {
   color: var(--ui-ink);
@@ -38,70 +37,25 @@
 .view-nav .ui-nav-item[aria-current] svg {
   color: var(--ui-accent);
 }
-.sidebar-footer {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding-top: 8px;
-  border-top: 1px solid var(--ui-line);
-}
-.sidebar-footer kbd.ui-nav-count {
-  font-family: var(--ui-font-mono);
-}
 .identity-button .avatar {
   width: 18px;
   height: 18px;
   border-radius: 5px;
 }
 
-/* The panel's header bar: console-ui's .ui-header with Tracker's actions. */
-.page-header {
-  position: relative;
+/* The page under the header bar fills the panel, so a page can grow to its
+   foot (the issue page's properties rail does). */
+.tracker-main {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
 }
-.page-header .page-title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.tracker-main:focus {
+  outline: none;
 }
-.mobile-search,
-.bottom-nav {
-  display: none;
-}
-/* console-ui hides the sidebar at this width; the header and bottom bar take over. */
+/* At this width the top bar holds New issue. */
 @media (max-width: 900px) {
-  .ui-panel {
-    margin-bottom: calc(70px + env(safe-area-inset-bottom));
-  }
-  .mobile-search {
-    display: flex;
-  }
-  .bottom-nav {
-    position: fixed;
-    inset: auto 0 0;
-    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
-    background: var(--ui-bg);
-    border-top: 1px solid var(--ui-line);
-    display: flex;
-    justify-content: space-around;
-    z-index: 20;
-  }
-  .bottom-nav a,
-  .bottom-nav button {
-    display: flex;
-    gap: 3px;
-    align-items: center;
-    flex-direction: column;
-    color: var(--ui-muted);
-    font-size: 11px;
-    font-weight: 400;
-    padding: 3px 12px;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-  }
-  .bottom-nav a.active,
-  .bottom-nav button.active {
-    color: var(--ui-accent);
+  .header-new-issue {
+    display: none;
   }
 }

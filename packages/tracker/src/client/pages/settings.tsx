@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
+import { tokens, type ThemePreference } from "@shepherdjerred/console-ui";
 import { flushSync } from "react-dom";
 import { useMutation } from "@tanstack/react-query";
 import type { BootstrapData } from "#client/data/api.ts";
@@ -84,6 +85,28 @@ function IdentitySection({
   );
 }
 
+type PreviewStyle = CSSProperties & {
+  "--preview-bg": string;
+  "--preview-panel": string;
+  "--preview-line": string;
+  "--preview-dark-panel": string;
+};
+
+/**
+ * A theme preview draws its own theme whichever one is showing, so it takes
+ * console-ui's bg, panel and line for that theme (System splits the light
+ * and dark panels) rather than the live `--ui-*` values.
+ */
+function previewStyle(value: ThemePreference): PreviewStyle {
+  const shown = tokens[value === "dark" ? "dark" : "light"];
+  return {
+    "--preview-bg": shown.bg,
+    "--preview-panel": shown.panel,
+    "--preview-line": shown.line,
+    "--preview-dark-panel": tokens.dark.panel,
+  };
+}
+
 export function Settings({
   bootstrap,
   teamKey: currentTeamKey,
@@ -158,6 +181,7 @@ export function Settings({
             >
               <div
                 className={`theme-preview theme-${value}`}
+                style={previewStyle(value)}
                 aria-hidden="true"
               >
                 <span />

@@ -1,5 +1,6 @@
 import { Link } from "react-router";
-import { ActorChip, Empty } from "#client/ui/ui.tsx";
+import { State } from "@shepherdjerred/console-ui";
+import { ActorChip } from "#client/ui/ui.tsx";
 import type { EventData } from "#client/data/api.ts";
 import { RelativeTime } from "#client/ui/time.tsx";
 
@@ -12,9 +13,9 @@ export function ActivityList({
 }) {
   if (events.length === 0)
     return (
-      <Empty title="No activity yet">
-        <p>Changes will appear here as work moves forward.</p>
-      </Empty>
+      <State kind="empty">
+        No activity yet. Changes will appear here as work moves forward.
+      </State>
     );
   return (
     <ol className="activity-list">

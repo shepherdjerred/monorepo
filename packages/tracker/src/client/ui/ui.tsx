@@ -1,6 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
+import { Banner } from "@shepherdjerred/console-ui";
 import { priorities } from "#client/data/issue-changes.ts";
 import { PriorityGlyph } from "./icons.tsx";
 import { leavingPopup } from "./leaving.tsx";
@@ -106,28 +107,12 @@ export function Priority({ value }: { value: number }) {
     </span>
   );
 }
+/** A failed request, as console-ui's error banner, announced at once. */
 export function ErrorNotice({ error }: { error: unknown }) {
   return (
-    <div className="error" role="alert">
+    <Banner severity="error" role="alert">
       {error instanceof Error ? error.message : "Something went wrong"}
-    </div>
-  );
-}
-export function Empty({
-  title,
-  children,
-}: {
-  title: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="empty">
-      <span className="empty-icon" aria-hidden="true">
-        ◇
-      </span>
-      <h2>{title}</h2>
-      {children}
-    </div>
+    </Banner>
   );
 }
 
