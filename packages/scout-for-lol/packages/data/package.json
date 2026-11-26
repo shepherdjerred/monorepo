@@ -26,7 +26,8 @@
     "format:write": "bun x oxfmt --write src",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
     "update-data-dragon": "bun run scripts/update-data-dragon.ts",
-    "backfill-patch-notes": "bun run scripts/backfill-patch-notes.ts"
+    "backfill-patch-notes": "bun run scripts/backfill-patch-notes.ts",
+    "classify-splash-facing": "bun run scripts/classify-splash-facing.ts"
   },
   "dependencies": {
     "@scout-for-lol/domain": "workspace:*",
