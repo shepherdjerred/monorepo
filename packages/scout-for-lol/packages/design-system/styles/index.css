@@ -6,6 +6,7 @@
 @import "./friendly-rows.css";
 @import "./friendly-charts.css";
 @import "./friendly-recent-changes.css";
+@import "./tooltips.css";
 
 * {
   border-color: var(--scout-color-border);
