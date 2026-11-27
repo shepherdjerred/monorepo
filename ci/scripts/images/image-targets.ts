@@ -47,6 +47,7 @@ export const IMAGE_TARGET_REGISTRY: Readonly<
   charts: { owner: "@shepherdjerred/charts" },
   "ci-cache": { owner: "@shepherdjerred/ci-cache" },
   errors: { owner: "@shepherdjerred/errors" },
+  "brim-service": { owner: "@shepherdjerred/brim-service" },
   artifacts: { owner: "@shepherdjerred/artifacts" },
   experiments: { owner: "@shepherdjerred/experiments" },
 } as const satisfies Readonly<Record<string, ImageTargetRegistration>>;

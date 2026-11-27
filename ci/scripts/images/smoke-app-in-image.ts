@@ -519,6 +519,8 @@ const commands: Record<
       FEATURE_FLAGS_MODE: "disabled",
     },
   },
+  "brim-service": {
+    command: "cd /app/packages/brim-service && bun dist/smoke.js",
   artifacts: {
     command: healthProbeSmoke("artifacts", 17_440),
     // Both image smokes boot without backing services. The probe uses the

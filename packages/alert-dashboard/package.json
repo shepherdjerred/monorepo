@@ -28,6 +28,7 @@
     "#domain/*": "./src/domain/*.ts",
     "#generated/*": "./generated/*",
     "#infrastructure/*": "./src/infrastructure/*.ts",
+    "#modules/*": "./src/modules/*",
     "#server/*": "./src/server/*.ts",
     "#shared/*": "./src/shared/*.ts",
     "#styles/*": "./src/styles/*",
@@ -67,6 +68,7 @@
     "uplot": "catalog:",
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
+    "@shepherdjerred/flags": "workspace:*"
     "@shepherdjerred/incidents": "workspace:*"
   },
   "devDependencies": {

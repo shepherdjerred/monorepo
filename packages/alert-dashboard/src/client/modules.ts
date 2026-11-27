@@ -1,3 +1,4 @@
+import { brimClientModule } from "../modules/brim/client.tsx";
 import { experimentsClientModule } from "../modules/experiments/client.tsx";
 import { incidentsClientModule } from "../modules/incidents/client.tsx";
 import { tracesClientModule } from "../modules/traces/client.tsx";
@@ -9,6 +10,11 @@ import { resolveModules } from "./platform/module.ts";
  * order. Adding a module means adding it here and, for its server half, in
  * `src/server/modules.ts`.
  */
+export const registry = resolveModules([
+  coreModule,
+  tracesClientModule,
+  brimClientModule,
+]);
 export function createClientRegistry(experimentsEnabled: boolean) {
   return resolveModules(
     experimentsEnabled

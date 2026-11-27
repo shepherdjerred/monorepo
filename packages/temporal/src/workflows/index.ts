@@ -152,6 +152,7 @@ import {
 } from "./worker-deployment-canary.ts";
 import { runLlmBilledCostReconciliation as _runLlmBilledCostReconciliation } from "./llm-billed-cost.ts";
 import * as opsSnapshot from "./ops-snapshot.ts";
+import * as llmArchive from "./ops/llm-archive-index.ts";
 import * as opsCiDashboard from "./ops/ci-dashboard.ts";
 import {
   runLlmArchiveIndex as _runLlmArchiveIndex,
@@ -160,6 +161,7 @@ import {
 import type { SyncLlmArchiveIndexResult } from "#activities/ops/llm-archive/llm-archive-index.ts";
 import { runRenovateDeltaEnrichment as _runRenovateDeltaEnrichment } from "./ops/renovate-delta-enrichment.ts";
 import * as renovate from "./ops/renovate-automation.ts";
+import * as brim from "./ops/brim-archive.ts";
 import * as agentChat from "./agent-chat/entrypoints.ts";
 import type {
   BlueBubblesCursor,
@@ -397,6 +399,8 @@ export const runGlitterCorpusDaily = () =>
 
 export const runLlmBilledCostReconciliation = () =>
   _runLlmBilledCostReconciliation();
+export const runBrimArchiveRefresh = () => brim.runBrimArchiveRefresh();
+export const runOpsSnapshot = () => opsSnapshot.runOpsSnapshot();
 export const runOpsSnapshot = opsSnapshot.runOpsSnapshot;
 export const runOpsCiDashboard = opsCiDashboard.runOpsCiDashboard;
 export const runOpsCiDashboardTimings = opsCiDashboard.runOpsCiDashboardTimings;
@@ -404,9 +408,14 @@ export const runRenovateDeltaEnrichment = () => _runRenovateDeltaEnrichment();
 export const runDailyRenovateRanking = renovate.runDailyRenovateRanking;
 export const runRenovateBundleDispatch = renovate.runRenovateBundleDispatch;
 export async function runLlmArchiveIndex(
-  input: LlmArchiveIndexWorkflowInput = {},
+  input: llmArchive.LlmArchiveIndexWorkflowInput = {},
 ): Promise<SyncLlmArchiveIndexResult> {
-  return _runLlmArchiveIndex(input);
+  return llmArchive.runLlmArchiveIndex(input);
+}
+export async function runOpsDigest(
+  input: Parameters<typeof opsSnapshot.runOpsDigest>[0],
+): ReturnType<typeof opsSnapshot.runOpsDigest> {
+  return opsSnapshot.runOpsDigest(input);
 }
 export const runOpsDigest = opsSnapshot.runOpsDigest;
 export const agentChatWorkflow = agentChat.agentChatWorkflow;

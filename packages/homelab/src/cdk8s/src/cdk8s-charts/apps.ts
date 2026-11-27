@@ -83,6 +83,7 @@ import { createChartsApp } from "@shepherdjerred/homelab/cdk8s/src/resources/arg
 
 import { createCiCacheApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/ci-cache.ts";
 
+import { createBrimServiceApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/brim-service.ts";
 import { createArtifactsApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/artifacts.ts";
 import { createExperimentsApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/experiments/index.ts";
 
@@ -186,6 +187,7 @@ export async function createAppsChart(app: App) {
 
   createCiCacheApp(chart);
 
+  createBrimServiceApp(chart);
   createArtifactsApp(chart);
   createExperimentsApp(chart);
 

@@ -36,6 +36,7 @@ import {
 import { seedReportFixtures } from "#test-fixtures/reports-fixture";
 import { createFixtureIncidentsServerModule } from "../src/modules/incidents/server.ts";
 import { createFixtureTracesServerModule } from "../src/modules/traces/fixtures.ts";
+import { createBrimFixtureModule } from "./brim-fixture.ts";
 
 const alert = AlertDetailSchema.parse({
   id: `alert_${"a".repeat(32)}`,
@@ -415,6 +416,7 @@ const app = createApp({
   digests: opsFixture.digests,
   reports: opsFixture.reports,
   opsIngestToken: "fixture-ops-ingest-token-with-32-characters",
+  modules: [tracesFixture.module, await createBrimFixtureModule()],
   modules: [await createFixtureIncidentsServerModule(), tracesFixture.module],
 });
 const port = Number(

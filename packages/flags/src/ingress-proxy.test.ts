@@ -6,11 +6,13 @@ import {
   createTrustedTailscaleProxyAddresses,
   FLAGS_TAILSCALE_INGRESS,
   type FlagsKubernetesReader,
+  type TailscaleIngressTarget,
   type TailscaleIngressIdentity,
 } from "./ingress-proxy.ts";
 import { FlagStore } from "./store.ts";
 
 function clusterFixture(
+  target: TailscaleIngressTarget = FLAGS_TAILSCALE_INGRESS,
   identity: TailscaleIngressIdentity = FLAGS_TAILSCALE_INGRESS,
 ) {
   const ingressUid = "ing-uid-flags-1";
@@ -21,8 +23,16 @@ function clusterFixture(
   const annotations: Record<string, string> = {
     "tailscale.com/tags": "tag:flags",
   };
+  const parentLabels = {
+    "tailscale.com/managed": "true",
+    "tailscale.com/parent-resource-type": "ingress",
+    "tailscale.com/parent-resource-ns": target.namespace,
+    "tailscale.com/parent-resource": target.name,
+  };
   const ingress = {
     metadata: {
+      name: target.name,
+      namespace: target.namespace,
       name: identity.name,
       namespace: identity.namespace,
       uid: ingressUid,
@@ -33,19 +43,24 @@ function clusterFixture(
       ingressClassName: "tailscale",
       defaultBackend: {
         service: {
+          name: target.serviceName,
+          port: { number: target.port },
           name: identity.serviceName,
           port: { number: identity.port },
         },
       },
+      tls: [{ hosts: [target.host] }],
       tls: [{ hosts: [identity.host] }],
     },
   };
   const controllerLabels: Record<string, string> = {
+    ...parentLabels,
     ...identity.parentLabels,
   };
   const controller = {
     metadata: {
       name: controllerName,
+      namespace: target.proxyNamespace,
       namespace: identity.proxyNamespace,
       uid: controllerUid,
       resourceVersion: "20",
@@ -57,6 +72,7 @@ function clusterFixture(
         metadata: {
           labels: {
             app: ingressUid,
+            ...parentLabels,
             ...identity.parentLabels,
           },
         },
@@ -65,11 +81,13 @@ function clusterFixture(
   };
   const proxyPodLabels: Record<string, string> = {
     app: ingressUid,
+    ...parentLabels,
     ...identity.parentLabels,
   };
   const proxyPod = {
     metadata: {
       name: `${controllerName}-0`,
+      namespace: target.proxyNamespace,
       namespace: identity.proxyNamespace,
       uid: "pod-uid-flags-1",
       resourceVersion: "30",
@@ -97,6 +115,7 @@ function clusterFixture(
   const unrelatedProxyPod = {
     metadata: {
       name: "ts-other-ingress-0",
+      namespace: target.proxyNamespace,
       namespace: identity.proxyNamespace,
       uid: "pod-uid-other-1",
       resourceVersion: "31",
@@ -123,16 +142,19 @@ function clusterFixture(
   const read: FlagsKubernetesReader = (path) => {
     if (
       path ===
+      `/apis/networking.k8s.io/v1/namespaces/${target.namespace}/ingresses/${target.name}`
       `/apis/networking.k8s.io/v1/namespaces/${identity.namespace}/ingresses/${identity.name}`
     ) {
       return Promise.resolve(structuredClone(ingress));
     }
+    if (path.startsWith(`/api/v1/namespaces/${target.proxyNamespace}/pods?`)) {
     if (
       path.startsWith(`/api/v1/namespaces/${identity.proxyNamespace}/pods?`)
     ) {
       return Promise.resolve({ items: structuredClone(pods) });
     }
     return path ===
+      `/apis/apps/v1/namespaces/${target.proxyNamespace}/statefulsets/${controllerName}`
       `/apis/apps/v1/namespaces/${identity.proxyNamespace}/statefulsets/${controllerName}`
       ? Promise.resolve(structuredClone(controller))
       : Promise.reject(new Error(`Unexpected Kubernetes path: ${path}`));
@@ -149,6 +171,21 @@ function clusterFixture(
   };
 }
 
+test("binds a shared resolver to the selected ingress, host and backend", async () => {
+  const target = {
+    namespace: "alert-dashboard",
+    name: "alert-dashboard-alert-dashboard-hub-ingress-ingress",
+    proxyNamespace: "tailscale",
+    serviceName: "alert-dashboard-alert-dashboard-service",
+    port: 7341,
+    host: "hub",
+  };
+  const fixture = clusterFixture(target);
+  const resolve = createFlagsTrustedProxyAddresses(fixture.read, target);
+  await expect(resolve()).resolves.toEqual([fixture.proxyIp]);
+
+  fixture.ingress.spec.defaultBackend.service.name = "unrelated-service";
+  await expect(resolve()).rejects.toThrow("private ingress identity");
 test("fences a second service to its own ingress host and backend", async () => {
   const identity = {
     ...FLAGS_TAILSCALE_INGRESS,

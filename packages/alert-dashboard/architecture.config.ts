@@ -5,6 +5,7 @@ import { defineArchitecture } from "@shepherdjerred/architecture";
  * this list and the directories on disk disagree, so a module can never ship
  * without its boundary.
  */
+export const MODULE_IDS: readonly string[] = ["traces", "brim"];
 export const MODULE_IDS: readonly string[] = [
   "incidents",
   "traces",

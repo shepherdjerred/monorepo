@@ -31,6 +31,7 @@
         "charts",
         "ci-cache",
         "errors",
+        "brim-service",
         "artifacts",
         "experiments"
       ]
@@ -376,6 +377,19 @@
       ],
       "cache-from": [
         "type=registry,ref=docker.io/shepherdjerred/errors:buildcache"
+      ],
+      "cache-to": []
+    },
+    "brim-service": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/brim-service/Dockerfile",
+      "tags": [
+        "brim-service:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/brim-service:buildcache"
       ],
       "cache-to": []
     },

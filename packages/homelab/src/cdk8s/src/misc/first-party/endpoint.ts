@@ -94,6 +94,12 @@ export const TRACKER_ENDPOINT = defineEndpoint({
   portName: "http",
 });
 
+/** Shared Brim API (`resources/brim-service`). */
+export const BRIM_ENDPOINT = defineEndpoint({
+  namespace: "brim-service",
+  app: "brim-service",
+  port: 7458,
+  portName: "http",
 /** Experiments' cluster-only Hub and Ops Snapshot listener. */
 export const EXPERIMENTS_INTERNAL_ENDPOINT = defineEndpoint({
   namespace: "experiments",

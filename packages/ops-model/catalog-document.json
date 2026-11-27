@@ -231,6 +231,10 @@
       "package": "errors"
     },
     {
+      "id": "brim-service",
+      "title": "Brim",
+      "kind": "product",
+      "package": "brim-service"
       "id": "artifacts",
       "title": "Artifacts",
       "kind": "product",
@@ -2731,6 +2735,31 @@
       }
     },
     {
+      "id": "brim-service",
+      "title": "Brim",
+      "package": "brim-service",
+      "lifecycle": "active",
+      "selfHosted": false,
+      "group": "brim-service",
+      "components": [
+        {
+          "name": "image:brim-service",
+          "producer": "first-party"
+        },
+        {
+          "name": "chart:brim-service",
+          "producer": "first-party"
+        }
+      ],
+      "ops": {
+        "kind": "product",
+        "namespaces": ["brim-service"]
+      },
+      "legacy": {
+        "rootReleaseExclusions": {
+          "brim-service": "inactive"
+        },
+        "charts": ["brim-service"]
       "id": "artifacts",
       "title": "Artifacts",
       "package": "artifacts",

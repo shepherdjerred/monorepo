@@ -74,6 +74,12 @@ describe("the composed module registry", () => {
       "shell /incidents/:ref",
       "shell /traces",
       "shell /traces/:traceId",
+      "shell /brim",
+      "shell /brim/usage",
+      "shell /brim/sessions",
+      "shell /brim/sessions/:sessionId",
+      "shell /brim/sessions/:sessionId/requests/:captureId",
+      "shell /brim/priorities",
       "shell /experiments",
       "shell /experiments/new",
       "shell /experiments/:id",
@@ -102,6 +108,7 @@ describe("the composed module registry", () => {
           "Review /review",
           "Reports /reports",
           "Traces /traces",
+          "Brim /brim",
           "Experiments /experiments",
         ],
       },
@@ -143,6 +150,7 @@ describe("the composed module registry", () => {
       "Promotion",
       "Open incidents",
       "LLM traces",
+      "Brim",
       "Experiments",
     ]);
   });
