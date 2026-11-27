@@ -113,6 +113,21 @@ export function appRoutes(): AuditRoute[] {
       authenticated: true,
       golden: true,
     },
+    // The design-audit seed's Ahri games, friends and lane results (103).
+    {
+      name: "app-champions",
+      surface: "app",
+      path: "/app/champions",
+      authenticated: true,
+      golden: true,
+    },
+    {
+      name: "app-champion",
+      surface: "app",
+      path: "/app/champions/103",
+      authenticated: true,
+      golden: true,
+    },
     {
       name: "player-detail",
       surface: "app",
