@@ -8,6 +8,7 @@ import {
   DiscordChannelIdSchema,
   DiscordGuildIdSchema,
   LeaguePuuidSchema,
+  PlayerIdSchema,
   RegionSchema,
   ReportIdSchema,
 } from "@scout-for-lol/data";
@@ -20,6 +21,10 @@ import { seedDesignAuditClashHistory } from "#src/database/design-audit-clash-fi
 import { seedDesignAuditFriends } from "#src/database/design-audit-friends-fixture.ts";
 import { seedDesignAuditLiveGame } from "#src/testing/design-audit/live-roster.ts";
 import { seedDesignAuditPageWeeks } from "#src/database/design-audit-page-weeks.ts";
+import {
+  designAuditStoryGame,
+  seedDesignAuditStoryRank,
+} from "#src/database/design-audit-story-fixture.ts";
 import { seedDesignAuditPlayerProfile } from "#src/database/design-audit-player-fixture.ts";
 import { deriveTestLaneResults } from "#src/testing/report-lake/test-lane-results.ts";
 import {
@@ -35,6 +40,7 @@ const DEFAULT_GUILD_ID = "1337623164146155593";
 const DEFAULT_DISCORD_ID = "000000000000000001";
 const DEFAULT_PLAYER_ALIAS = "Scout Classic";
 const DEFAULT_COMPETITION_ID = 1;
+const DEFAULT_PLAYER_ID = 7001;
 const DEFAULT_REPORT_ID = 1;
 const DEFAULT_DESIGN_AUDIT_LAKE_DIR = "./.design-audit-report-lake";
 const DESIGN_AUDIT_EXPLORE_CONVERSATION_ID =
@@ -114,6 +120,13 @@ export async function seedDesignAuditDatabase(
   const region = RegionSchema.parse("AMERICA_NORTH");
   const playerAlias =
     Bun.env["SCOUT_DESIGN_AUDIT_PLAYER_ALIAS"] ?? DEFAULT_PLAYER_ALIAS;
+  const playerId = PlayerIdSchema.parse(
+    requiredPositiveInteger(
+      "SCOUT_DESIGN_AUDIT_PLAYER_ID",
+      Bun.env["SCOUT_DESIGN_AUDIT_PLAYER_ID"],
+      DEFAULT_PLAYER_ID,
+    ),
+  );
   const competitionId = CompetitionIdSchema.parse(
     requiredPositiveInteger(
       "SCOUT_DESIGN_AUDIT_COMPETITION_ID",
@@ -233,6 +246,7 @@ export async function seedDesignAuditDatabase(
 
     const player = await seedDesignAuditPlayerProfile({
       prisma,
+      playerId,
       guildId,
       discordId,
       playerAlias,
@@ -242,6 +256,7 @@ export async function seedDesignAuditDatabase(
       now,
     });
     await seedDesignAuditClashHistory({ prisma, puuid, region });
+    await seedDesignAuditStoryRank({ prisma, puuid, now });
     const friends = await seedDesignAuditChampionFriends({
       prisma,
       guildId,
@@ -336,17 +351,31 @@ export async function seedDesignAuditDatabase(
 
     await resetTestLake(lakeDir);
     const review = designAuditMatchFixtures(player.id);
+    const story = designAuditStoryGame({
+      playerId: player.id,
+      alias: playerAlias,
+      puuid,
+      discordId,
+    });
     await writeTestLake(lakeDir, {
       serverId: guildId,
-      timelineFrames: [...review.timelineFrames, ...champions.timelineFrames],
-      timelineEvents: review.timelineEvents,
-      timelineCoverage: review.timelineCoverage,
-      timelineEventParticipants: review.timelineEventParticipants,
+      timelineFrames: [
+        ...review.timelineFrames,
+        ...champions.timelineFrames,
+        ...story.timelineFrames,
+      ],
+      timelineEvents: [...review.timelineEvents, ...story.timelineEvents],
+      timelineCoverage: [...review.timelineCoverage, ...story.timelineCoverage],
+      timelineEventParticipants: [
+        ...review.timelineEventParticipants,
+        ...story.timelineEventParticipants,
+      ],
       matchFacts: [
         ...champions.tracked,
         ...playerFriends.matchFacts,
         ...serverWeek.matchFacts,
         ...playerCompare.matchFacts,
+        ...story.matchFacts,
         ...designAuditHistoryFixtures({
           playerId: player.id,
           playerAlias,
@@ -423,6 +452,7 @@ export async function seedDesignAuditDatabase(
         ...champions.untracked,
         ...playerFriends.untrackedMatchFacts,
         ...playerCompare.untrackedMatchFacts,
+        ...story.untrackedMatchFacts,
         ...review.extra,
         {
           playerId: 901,
