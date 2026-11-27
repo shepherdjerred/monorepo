@@ -54,6 +54,7 @@ describe("player loaders", () => {
     const query = vi.spyOn(queryClient, "query").mockResolvedValue(undefined);
     consumerPlayerLoader(
       loaderArgs(
+        "/players/:playerId",
         "http://localhost/app/players/42?queue=solo&queue=flex&queue=ranked+5s&queue=clash",
         { playerId: "42" },
       ),
