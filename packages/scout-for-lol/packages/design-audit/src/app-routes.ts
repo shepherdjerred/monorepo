@@ -128,6 +128,23 @@ export function appRoutes(): AuditRoute[] {
       authenticated: true,
       golden: true,
     },
+    // The viewer's own player in the design-audit seed: the first Player row of
+    // a freshly seeded database. A shared database that other boots have
+    // reseeded needs SCOUT_DESIGN_AUDIT_PLAYER_ID.
+    {
+      name: "consumer-players",
+      surface: "app",
+      path: "/app/players",
+      authenticated: true,
+      golden: true,
+    },
+    {
+      name: "consumer-player",
+      surface: "app",
+      path: `/app/players/${playerId}`,
+      authenticated: true,
+      golden: true,
+    },
     {
       name: "player-detail",
       surface: "app",
