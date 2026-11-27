@@ -141,7 +141,7 @@ function InvalidRows({
     <tbody role="rowgroup">
       {signals.map((signal) => (
         <tr key={signal.id} role="row" className="invalid-row">
-          <td colSpan={COLUMN_COUNT} role="cell">
+          <td colSpan={COLUMN_COUNT} role="cell" data-wrap>
             <p role="alert">
               <code>{signal.id}</code> ({signal.title}): the collector sent this
               quota window without its provider, window id, window kind, or
@@ -187,7 +187,7 @@ export function QuotaTable({
             <th scope="col" role="columnheader" className="quota-used-heading">
               Used
             </th>
-            <th scope="col" role="columnheader" className="num">
+            <th scope="col" role="columnheader" className="ui-num">
               Resets
             </th>
           </tr>
@@ -216,7 +216,7 @@ export function QuotaPanel({
     <section className="panel quota-panel" aria-labelledby="quota-heading">
       <header className="panel-heading">
         <h2 id="quota-heading">
-          Subscription quota <span className="count">{signals.length}</span>
+          Subscription quota <span className="ui-count">{signals.length}</span>
         </h2>
       </header>
       {signals.length === 0 ? (

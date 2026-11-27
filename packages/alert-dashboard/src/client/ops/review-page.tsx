@@ -1,4 +1,4 @@
-import { Tabs } from "@shepherdjerred/console-ui";
+import { State, Tabs } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
@@ -13,7 +13,7 @@ import {
   ChangeTimeline,
   IncidentPanel,
   PageHeading,
-  StatusBanner,
+  VerdictBanner,
   TrendPanel,
 } from "./ops-ui.tsx";
 import { SignalList } from "./signal-list.tsx";
@@ -35,13 +35,13 @@ function ReviewLead({
 }): React.JSX.Element {
   return (
     <>
-      <StatusBanner
+      <VerdictBanner
         severity={report.status.severity}
         summary={report.status.summary}
         label="Status"
       >
         {formatInstant(report.periodStart)} – {formatInstant(report.periodEnd)}
-      </StatusBanner>
+      </VerdictBanner>
       <div className="review-grid">
         {report.trends.length === 0 ? null : (
           <TrendPanel trends={report.trends} />
@@ -66,7 +66,7 @@ function ReviewLists({
             {report.kind === "daily"
               ? "New since the last digest"
               : "New this period"}{" "}
-            <span className="count">{report.newSinceLast.length}</span>
+            <span className="ui-count">{report.newSinceLast.length}</span>
           </h2>
         </header>
         <SignalList
@@ -119,9 +119,9 @@ export function ReviewPage(): React.JSX.Element {
       >
         <LoadingBlock
           values={{ report }}
-          fallback={<div className="loading-state">Loading review…</div>}
+          fallback={<State kind="loading">Loading review…</State>}
           renderError={() => (
-            <div className="error-state">The review is unavailable.</div>
+            <State kind="error">The review is unavailable.</State>
           )}
         >
           {({ report: value }, meta) => (

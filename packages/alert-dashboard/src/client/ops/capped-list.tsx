@@ -1,4 +1,4 @@
-import type { Capped } from "@shepherdjerred/console-ui";
+import { Button, type Capped } from "@shepherdjerred/console-ui";
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 
 /** The "Show N more" button under a capped list; nothing when it fits. */
@@ -13,7 +13,7 @@ export function ListToggle({
   if (!list.capped) return null;
   const Icon = list.expanded ? ChevronUpIcon : ChevronDownIcon;
   return (
-    <button
+    <Button
       type="button"
       className="list-toggle"
       aria-expanded={list.expanded}
@@ -22,6 +22,6 @@ export function ListToggle({
     >
       {list.expanded ? "Show fewer" : `Show ${String(list.hidden)} more`}
       <Icon aria-hidden="true" />
-    </button>
+    </Button>
   );
 }

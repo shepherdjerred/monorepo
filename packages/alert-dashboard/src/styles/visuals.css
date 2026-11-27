@@ -33,9 +33,11 @@
   padding: 16px;
 }
 
-.chart-panel .chart-error p {
-  margin: 0;
-  color: var(--ui-sev-error-text);
+@layer ui.app {
+  .chart-panel .chart-error p {
+    margin: 0;
+    color: var(--ui-sev-error-text);
+  }
 }
 
 .visual-chart-retry {
@@ -306,9 +308,11 @@
   color: var(--ui-ink);
 }
 
-.visual-expand-btn[aria-expanded="true"] svg {
-  transform: rotate(90deg);
-  color: var(--ui-accent);
+@layer ui.app {
+  .visual-expand-btn[aria-expanded="true"] svg {
+    transform: rotate(90deg);
+    color: var(--ui-accent);
+  }
 }
 
 .visual-empty-cell {
@@ -352,20 +356,22 @@
 
   /* In a block table the caption would shrink to its longest word; it stays
      the table's title bar, with the cards on the head surface below it. */
-  .visual-table caption {
-    display: block;
-  }
+  @layer ui.app {
+    .visual-table caption {
+      display: block;
+    }
 
-  .visual-table thead:where(:not(:focus-within)) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border: 0;
+    .visual-table thead:where(:not(:focus-within)) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
   }
 
   .visual-table tbody {
@@ -375,11 +381,13 @@
     background: var(--ui-head);
   }
 
-  .visual-table tbody tr {
-    padding: 8px 12px;
-    border: 1px solid var(--ui-line);
-    border-radius: 9px;
-    background: var(--ui-panel);
+  @layer ui.app {
+    .visual-table tbody tr {
+      padding: 8px 12px;
+      border: 1px solid var(--ui-line);
+      border-radius: 9px;
+      background: var(--ui-panel);
+    }
   }
 
   .visual-table tbody tr.visual-expanded-row {
@@ -406,12 +414,14 @@
     border-bottom: 0;
   }
 
-  .visual-table tbody th::before,
-  .visual-table tbody td::before {
-    content: attr(data-label);
-    color: var(--ui-muted);
-    font: 500 12px var(--ui-font-sans);
-    letter-spacing: normal;
+  @layer ui.app {
+    .visual-table tbody th::before,
+    .visual-table tbody td::before {
+      content: attr(data-label);
+      color: var(--ui-muted);
+      font: 500 12px var(--ui-font-sans);
+      letter-spacing: normal;
+    }
   }
 
   .visual-table tbody td.visual-expanded-cell,
@@ -439,9 +449,6 @@
   display: grid;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--ui-line);
-  border-radius: 10px;
-  background: var(--ui-panel);
 }
 .visual-data-table[data-layout="table"] {
   container-name: none;
@@ -462,44 +469,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--ui-line);
-  background: var(--ui-panel);
-}
-/* The search box takes console-ui's inline field look. */
-.visual-search {
-  display: flex;
-  flex: 1 1 220px;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  height: 28px;
-  padding: 0 0 0 9px;
-  border: 1px solid var(--ui-line);
-  border-radius: 6px;
-  background: var(--ui-panel);
-}
-.visual-search:focus-within {
-  border-color: var(--ui-accent);
-}
-.visual-search svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  color: var(--ui-muted);
-}
-.visual-search .input {
-  flex: 1;
-  width: 100%;
-  min-width: 0;
-  height: 26px;
-  padding: 0 9px 0 0;
-  border: 0;
-  background: none;
-  font-size: 12.5px;
-}
-.visual-search .input:focus-visible {
-  outline: 0;
+  padding: var(--ui-space-3) var(--ui-gutter);
 }
 .visual-filter-group {
   display: flex;
@@ -526,10 +496,12 @@
   text-align: left;
   caption-side: top;
 }
-.visual-table thead th {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 1;
+@layer ui.app {
+  .visual-table thead th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+  }
 }
 .visual-table thead th:has(> .visual-sort-btn) {
   padding: 0;
@@ -591,9 +563,13 @@
   cursor: pointer;
 }
 .visual-expanded-row,
-.visual-expanded-row:hover,
-.visual-expanded-row > td {
+.visual-expanded-row:hover {
   background: var(--ui-head);
+}
+@layer ui.app {
+  .visual-expanded-row > td {
+    background: var(--ui-head);
+  }
 }
 .visual-expanded-cell {
   padding: 12px 20px;
@@ -601,10 +577,6 @@
   box-shadow: inset 2px 0 0 var(--ui-accent);
   white-space: normal;
 }
-.visual-table-cap-toggle {
-  margin: 8px 16px 12px;
-}
-
 /* ---- Standalone meters (spend, BudgetMeter) ---- */
 /* Wider than console-ui's 64px inline meter, on a slim track. The severity
    colours the fill; the glyph and word beside the label carry the meaning. */
@@ -660,9 +632,6 @@
 .visual-matrix-region {
   overflow-x: auto;
   max-inline-size: 100%;
-  border: 1px solid var(--ui-line);
-  border-radius: 10px;
-  background: var(--ui-panel);
 }
 /* console-ui's `ui-table` draws the head row; the region's frame is its top
    edge, and the first column stays put while the matrix scrolls. */

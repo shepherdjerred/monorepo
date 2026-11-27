@@ -1,3 +1,4 @@
+import { State } from "@shepherdjerred/console-ui";
 import { Route, Routes } from "react-router";
 
 import { registry } from "./modules.ts";
@@ -33,7 +34,7 @@ export function App(): React.JSX.Element {
             path="*"
             element={
               <main>
-                <div className="empty-state">Page not found.</div>
+                <State kind="empty">Page not found.</State>
               </main>
             }
           />

@@ -19,11 +19,13 @@
   padding-top: var(--ui-space-1);
   list-style: none;
 }
-.kit-icons li {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-space-2);
-  color: var(--ui-ink-2);
+@layer ui.app {
+  .kit-icons li {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-2);
+    color: var(--ui-ink-2);
+  }
 }
 /* Overlays and inputs: a context-menu target and labelled picker rows. */
 .kit-target {
@@ -66,10 +68,12 @@
   margin: 0;
   color: var(--ui-muted);
 }
-.kit-icons svg {
-  width: 15px;
-  height: 15px;
-  color: var(--ui-muted);
+@layer ui.app {
+  .kit-icons svg {
+    width: 15px;
+    height: 15px;
+    color: var(--ui-muted);
+  }
 }
 .kit-form {
   padding-bottom: var(--ui-space-4);

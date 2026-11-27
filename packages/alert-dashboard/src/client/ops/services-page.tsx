@@ -1,4 +1,9 @@
-import { StatusGlyph } from "@shepherdjerred/console-ui";
+import {
+  SearchField,
+  State,
+  StatusGlyph,
+  Tabs,
+} from "@shepherdjerred/console-ui";
 import { allSignals } from "@shepherdjerred/ops-model/assemble.ts";
 import type { Service } from "@shepherdjerred/ops-model/catalog.ts";
 import type { OpsFacets } from "@shepherdjerred/ops-model/facets.ts";
@@ -11,7 +16,6 @@ import type {
   SnapshotResponse,
 } from "@shepherdjerred/ops-model/snapshot.ts";
 import { useQuery } from "@tanstack/react-query";
-import { SearchIcon } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { Link } from "react-router";
 
@@ -22,7 +26,6 @@ import {
   services as serviceCatalog,
 } from "./ops-ui.tsx";
 import { Sparkline } from "#client/visuals/index.ts";
-import { Input } from "#components/input";
 import { formatValue } from "#shared/ops-format";
 import "#styles/platform.css";
 
@@ -281,42 +284,24 @@ function ServiceGrid({
     <>
       <PageHeading title="Services" />
       <div className="services-toolbar">
-        <label htmlFor={searchId} className="visual-search">
-          <span className="sr-only">Search services</span>
-          <SearchIcon aria-hidden="true" />
-          <Input
-            id={searchId}
-            type="search"
-            value={query}
-            placeholder="Search services, namespaces, packages…"
-            onChange={(event) => {
-              setQuery(event.currentTarget.value);
-            }}
-          />
-        </label>
-        <div
-          className="segmented visual-filter-pills"
-          role="radiogroup"
-          aria-label="Filter services"
-        >
-          {filterOptions.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={filter === option.value}
-              onClick={() => {
-                setFilter(option.value);
-              }}
-            >
-              {option.label}
-              <span className="segmented-count">{option.count}</span>
-            </button>
-          ))}
-        </div>
+        <SearchField
+          id={searchId}
+          label="Search services"
+          value={query}
+          placeholder="Search services, namespaces, packages…"
+          onChange={(event) => {
+            setQuery(event.currentTarget.value);
+          }}
+        />
+        <Tabs
+          label="Filter services"
+          options={filterOptions}
+          value={filter}
+          onChange={setFilter}
+        />
       </div>
       {filtered.length === 0 ? (
-        <p className="empty-state">No services match the active filter.</p>
+        <State kind="empty">No services match the active filter.</State>
       ) : (
         KINDS.map((kind) => {
           const group = filtered.filter((row) => row.service.kind === kind);

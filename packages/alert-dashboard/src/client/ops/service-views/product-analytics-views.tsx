@@ -140,7 +140,7 @@ export function ScoutServiceView({
                         height={22}
                       />
                     </div>
-                    <p style={{ margin: 0, fontSize: "0.8rem" }}>
+                    <p className="product-note">
                       {`24h views ${formatValue(site.pageviews24h, "count")} · DAU ${formatValue(site.dau24h, "count")} · WAU ${formatValue(site.wau7d, "count")}`}
                     </p>
                   </article>

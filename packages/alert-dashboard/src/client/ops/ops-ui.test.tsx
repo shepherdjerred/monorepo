@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { ChangeTimeline, MetricTile, StatusBanner } from "./ops-ui.tsx";
+import { ChangeTimeline, MetricTile, VerdictBanner } from "./ops-ui.tsx";
 import { SEVERITY_LABEL } from "#shared/ops-format";
 import type { ChangeView } from "#shared/ops-schema";
 
@@ -23,7 +23,7 @@ function tile(severity: Severity): string {
 describe("MetricTile", () => {
   it.each(["ok", "info"] as const)("leaves an %s metric plain", (severity) => {
     expect(tile(severity)).toBe(
-      `<div class="metric" data-sev="${severity}"><dt class="ui-strip-label">Fullest disk</dt><dd class="ui-strip-value"><span class="ui-strip-figure">84%</span></dd></div>`,
+      `<div class="metric" data-sev="${severity}"><dt class="metric-label">Fullest disk</dt><dd class="metric-value"><span class="metric-figure">84%</span></dd></div>`,
     );
   });
 
@@ -32,7 +32,7 @@ describe("MetricTile", () => {
     (severity) => {
       const html = tile(severity);
       expect(html).toContain(`class="metric" data-sev="${severity}"`);
-      expect(html).toContain('<span class="ui-strip-figure">84%</span>');
+      expect(html).toContain('<span class="metric-figure">84%</span>');
       // The icon is decoration; the word is what everyone, including a
       // screen reader, gets.
       expect(html).toMatch(/<svg[^>]*class="[^"]*ui-glyph-icon"/u);
@@ -44,23 +44,23 @@ describe("MetricTile", () => {
   );
 });
 
-describe("StatusBanner", () => {
-  it("labels its region and puts the meta line under the summary", () => {
+describe("VerdictBanner", () => {
+  it("labels its region and puts the meta line after the summary in a shared banner", () => {
     const html = renderToStaticMarkup(
-      <StatusBanner
+      <VerdictBanner
         severity="warning"
         summary="2 areas need attention"
         label="Status"
       >
         Nov 13 – Nov 20
-      </StatusBanner>,
+      </VerdictBanner>,
     );
     expect(html).toContain(
-      '<section class="status-banner" data-sev="warning" aria-label="Status">',
+      '<section aria-label="Status"><div class="ui-banner" data-sev="warning">',
     );
     expect(html).toContain("Warning");
     expect(html).toContain(
-      '<p class="status-summary">2 areas need attention</p><p class="status-meta">Nov 13 – Nov 20</p>',
+      '<strong class="verdict-summary">2 areas need attention</strong><span class="verdict-meta">Nov 13 – Nov 20</span>',
     );
   });
 });
@@ -111,7 +111,7 @@ describe("ChangeTimeline", () => {
     )?.[1];
     expect(listId).toBeDefined();
     expect(html).toContain(
-      `<button type="button" class="list-toggle" aria-expanded="false" aria-controls="${listId ?? ""}">Show 35 more`,
+      `<button type="button" tabindex="0" aria-expanded="false" aria-controls="${listId ?? ""}" data-variant="default" data-size="compact" class="ui-btn list-toggle">Show 35 more`,
     );
   });
 

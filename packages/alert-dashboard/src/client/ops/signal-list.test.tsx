@@ -62,7 +62,7 @@ describe("SignalList", () => {
     )?.[1];
     expect(listId).toBeDefined();
     expect(html).toContain(
-      `<button type="button" class="list-toggle" aria-expanded="false" aria-controls="${listId ?? ""}">Show 3 more`,
+      `<button type="button" tabindex="0" aria-expanded="false" aria-controls="${listId ?? ""}" data-variant="default" data-size="compact" class="ui-btn list-toggle">Show 3 more`,
     );
   });
 

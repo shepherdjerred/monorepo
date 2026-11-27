@@ -1,31 +1,20 @@
 /*
- * Hub's incident pages. Colours are console-ui tokens (`--ui-*`); page frame
- * classes (`page-heading`, `eyebrow`, `back-link`, `block-heading`, the
- * loading/empty/error states) are Hub's own, so these pages read like the
- * rest of Hub. Layout adapts to Hub's `content` container, not the viewport.
+ * Hub's incident pages. Colours are console-ui tokens (`--ui-*`). A page is
+ * the shared header bar, edge to edge, then the body below it inset by the
+ * console gutter. Layout adapts to Hub's `content` container, not the
+ * viewport.
  */
 
 .inc-page {
   display: grid;
-  gap: 16px;
   min-width: 0;
 }
 
-.inc-page .page-heading {
-  align-items: flex-start;
-  margin-bottom: 0;
-}
-
-/* Incident titles are sentences, longer than a page name. */
-.inc-heading[data-compact] h1 {
-  font-size: clamp(1.4rem, 2.2vw, 1.9rem);
-  letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
-}
-
-.inc-page .back-link {
-  justify-self: start;
-  margin-bottom: 0;
+.inc-body {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: var(--ui-space-4) var(--ui-gutter) var(--ui-space-6);
 }
 
 .inc-acting {
@@ -714,14 +703,9 @@
   border-top: 1px solid var(--ui-line-soft);
 }
 
-/* Narrow layouts: stack the heading, and keep form text at 16px on touch
+/* Narrow layouts: a tighter declare form, and keep form text at 16px on touch
    screens so mobile browsers do not zoom into a focused field. */
 @container content (max-width: 720px) {
-  .inc-page .page-heading {
-    flex-direction: column;
-    gap: 10px;
-  }
-
   .inc-declare {
     padding: 16px;
   }

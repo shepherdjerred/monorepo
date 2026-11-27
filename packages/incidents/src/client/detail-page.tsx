@@ -1,9 +1,9 @@
+import { State } from "@shepherdjerred/console-ui";
 import { Loaded, type LoadedMeta } from "@shepherdjerred/loaded/index.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftIcon } from "lucide-react";
 import { useCallback, useState } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import type { ActorInput, IncidentDetail } from "#shared/contract.ts";
 import {
   actingActor,
@@ -38,8 +38,13 @@ import {
 } from "#client/detail-sections.tsx";
 import { KIND_LABEL } from "#client/format.ts";
 import { useIncidentStream, useNow } from "#client/live.ts";
-import { INCIDENTS_BASE_PATH } from "#client/paths.ts";
-import { ActingAs, IncidentsHeading, LiveStatus, Notice } from "#client/ui.tsx";
+import {
+  ActingAs,
+  IncidentsBackLink,
+  IncidentsHeading,
+  LiveStatus,
+  Notice,
+} from "#client/ui.tsx";
 import "./incidents.css";
 
 /** Every command refetches afterwards; a stale revision refetches before the error surfaces. */
@@ -126,7 +131,7 @@ function IncidentDetailContent({
       <IncidentsHeading
         eyebrow={`${KIND_LABEL[incident.kind]} · ${incident.identifier}`}
         title={incident.title}
-        compact
+        lead={<IncidentsBackLink />}
       >
         <LiveStatus snapshot={stream} />
         <ResolutionControls
@@ -137,13 +142,15 @@ function IncidentDetailContent({
           report={setNotice}
         />
       </IncidentsHeading>
-      <ActingAs viewer={viewer} actor={actor} />
-      <IncidentRefreshWarning errors={errors} />
-      <IncidentDetailView
-        incident={incident}
-        notice={notice}
-        props={{ incident, actor, nowMs, run, report: setNotice }}
-      />
+      <div className="inc-body">
+        <ActingAs viewer={viewer} actor={actor} />
+        <IncidentRefreshWarning errors={errors} />
+        <IncidentDetailView
+          incident={incident}
+          notice={notice}
+          props={{ incident, actor, nowMs, run, report: setNotice }}
+        />
+      </div>
     </>
   );
 }
@@ -164,30 +171,39 @@ export function IncidentDetailPage(): React.JSX.Element {
   return (
     <main className="inc-page">
       <title>{`${identifier} · Incidents · Hub`}</title>
-      <Link className="back-link" to={INCIDENTS_BASE_PATH}>
-        <ArrowLeftIcon aria-hidden="true" />
-        Incidents
-      </Link>
       <LoadingBlock
         values={{ detail, viewer }}
         fallback={
           <>
-            <IncidentsHeading eyebrow="Incident" title={ref} />
-            <p className="loading-state">Loading {ref}…</p>
+            <IncidentsHeading
+              eyebrow="Incident"
+              title={ref}
+              lead={<IncidentsBackLink />}
+            />
+            <div className="inc-body">
+              <State kind="loading">Loading {ref}…</State>
+            </div>
           </>
         }
         renderError={([{ error }]) => (
           <>
-            <IncidentsHeading eyebrow="Incident" title={ref} />
-            <IncidentLoadError
-              message={
-                error instanceof IncidentsApiError && error.code === "NOT_FOUND"
-                  ? `${ref} does not exist.`
-                  : `${ref} is unavailable: ${Loaded.messageOf(error)}`
-              }
-              fetching={detail.fetching || viewer.fetching}
-              retry={retry}
+            <IncidentsHeading
+              eyebrow="Incident"
+              title={ref}
+              lead={<IncidentsBackLink />}
             />
+            <div className="inc-body">
+              <IncidentLoadError
+                message={
+                  error instanceof IncidentsApiError &&
+                  error.code === "NOT_FOUND"
+                    ? `${ref} does not exist.`
+                    : `${ref} is unavailable: ${Loaded.messageOf(error)}`
+                }
+                fetching={detail.fetching || viewer.fetching}
+                retry={retry}
+              />
+            </div>
           </>
         )}
       >

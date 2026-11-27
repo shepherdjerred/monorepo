@@ -1,4 +1,4 @@
-import { StatusGlyph } from "@shepherdjerred/console-ui";
+import { ButtonLink, State, StatusGlyph } from "@shepherdjerred/console-ui";
 import { pillSeverity } from "#client/visuals/pill.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
@@ -10,11 +10,12 @@ import {
   TOOL_HOSTS,
 } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
+import { ExternalLinkIcon } from "lucide-react";
 import { useId } from "react";
-import { Link, useLocation, useParams, useSearchParams } from "react-router";
+import { useLocation, useParams, useSearchParams } from "react-router";
 import { z } from "zod";
 
+import { HubBackLink } from "#client/back-link.tsx";
 import { PageHeading } from "#client/ops/ops-ui.tsx";
 import { UrlTabBar } from "#client/ops/pages/cluster-page.tsx";
 import { isReportsNotFound } from "#client/reports/reports-api.ts";
@@ -141,9 +142,11 @@ function TraceDetailBody({
 
   return (
     <>
-      <Link className="back-link" to={backHref}>
-        <ArrowLeftIcon aria-hidden="true" /> Traces
-      </Link>
+      <PageHeading
+        lead={<HubBackLink to={backHref} label="Traces" />}
+        meta={`${detail.rootService}${detail.environment === null ? "" : ` · ${detail.environment}`}`}
+        title={detail.rootSpanName}
+      />
 
       <div className="rep-heading-badges">
         <StatusGlyph severity={detail.status === "error" ? "error" : "ok"} />
@@ -168,30 +171,23 @@ function TraceDetailBody({
           </span>
         ))}
         <code className="rep-mailbox-chip">{detail.traceId}</code>
-      </div>
-
-      <PageHeading
-        meta={`${detail.rootService}${detail.environment === null ? "" : ` · ${detail.environment}`}`}
-        title={detail.rootSpanName}
-      >
-        <>
-          <a className="ui-btn" href={lokiUrl} target="_blank" rel="noreferrer">
-            <span>Correlated Loki logs</span>
+        <span className="rep-heading-actions">
+          <ButtonLink href={lokiUrl} target="_blank" rel="noreferrer">
+            Correlated Loki logs
             <ExternalLinkIcon aria-hidden="true" />
-          </a>
+          </ButtonLink>
           {workflowLink === null ? null : (
-            <a
-              className="ui-btn"
+            <ButtonLink
               href={workflowLink.url}
               target="_blank"
               rel="noreferrer"
             >
-              <span>Temporal workflow</span>
+              Temporal workflow
               <ExternalLinkIcon aria-hidden="true" />
-            </a>
+            </ButtonLink>
           )}
-        </>
-      </PageHeading>
+        </span>
+      </div>
 
       {detail.source === "archive" ? (
         <section
@@ -234,9 +230,9 @@ function TraceDetailBody({
       >
         {activeTab === "trajectory" ? (
           detail.trajectory.length === 0 ? (
-            <div className="panel empty-state">
+            <State kind="empty">
               No normalized LLM trajectory items were found in this trace.
-            </div>
+            </State>
           ) : (
             detail.trajectory.map((item, idx) => (
               <TrajectoryCard key={item.spanId} item={item} index={idx} />
@@ -270,12 +266,12 @@ function TraceDetailLoader({
       <title>Trace · Hub</title>
       <LoadingBlock
         values={{ detail }}
-        fallback={<div className="loading-state">Loading trace…</div>}
+        fallback={<State kind="loading">Loading trace…</State>}
         renderError={(errors) =>
           isReportsNotFound(errors[0].error) ? (
-            <div className="empty-state">Trace not found.</div>
+            <State kind="empty">Trace not found.</State>
           ) : (
-            <div className="error-state">Trace detail is unavailable.</div>
+            <State kind="error">Trace detail is unavailable.</State>
           )
         }
       >
@@ -298,7 +294,7 @@ export function TraceDetailPage(): React.JSX.Element {
     return (
       <main className="eng-page traces-detail-page">
         <title>Trace not found · Hub</title>
-        <div className="empty-state">Trace not found.</div>
+        <State kind="empty">Trace not found.</State>
       </main>
     );
   }

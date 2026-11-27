@@ -238,7 +238,7 @@ function StackRow({
 
   return (
     <tr data-stack-depth={depth}>
-      <th scope="row">
+      <th scope="row" data-wrap>
         <span
           className="visual-stack-head"
           style={{ paddingInlineStart: `${String(Math.min(depth, 4) * 18)}px` }}
@@ -291,7 +291,7 @@ function StackRow({
           ? `@${pr.authorLogin}`
           : null}
       </td>
-      <td className="num">{formatAge(pr.ageHours)}</td>
+      <td className="ui-num">{formatAge(pr.ageHours)}</td>
     </tr>
   );
 }
@@ -318,7 +318,7 @@ export function StackTree({
             <th scope="col">Status</th>
             <th scope="col">Branch</th>
             <th scope="col">Author</th>
-            <th scope="col" className="num">
+            <th scope="col" className="ui-num">
               Age
             </th>
           </tr>

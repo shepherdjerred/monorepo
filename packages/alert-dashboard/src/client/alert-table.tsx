@@ -1,3 +1,4 @@
+import { State } from "@shepherdjerred/console-ui";
 import { Temporal } from "@js-temporal/polyfill";
 import { ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
@@ -118,7 +119,12 @@ function AlertRow({
       {...(memberOf === undefined ? {} : { "data-member-of": memberOf })}
       hidden={hidden}
     >
-      <th scope="row" className="ui-lead alert-cell" data-label="Alert">
+      <th
+        scope="row"
+        className="ui-lead alert-cell"
+        data-label="Alert"
+        data-wrap
+      >
         <span className="alert-line">
           <AlertSeverity severity={alert.severity} hideLabel />
           <Link className="alert-link" to={`/alerts/${alert.id}`}>
@@ -169,7 +175,12 @@ function AlertGroupRows({
         data-group={groupId}
         data-sev={LEDGER_TONE[group.severity]}
       >
-        <th scope="row" className="ui-lead alert-cell" data-label="Alert">
+        <th
+          scope="row"
+          className="ui-lead alert-cell"
+          data-label="Alert"
+          data-wrap
+        >
           <span className="alert-line">
             <AlertSeverity severity={group.severity} hideLabel />
             <button
@@ -259,7 +270,7 @@ export function AlertTable({
   readonly empty?: string | undefined;
   readonly label?: string;
 }): React.JSX.Element {
-  if (alerts.length === 0) return <div className="empty-state">{empty}</div>;
+  if (alerts.length === 0) return <State kind="empty">{empty}</State>;
   const { groups, singles } = partitionAlertsByGroup(alerts);
   return (
     <div className="ledger-table-wrap">

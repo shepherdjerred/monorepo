@@ -1,4 +1,4 @@
-import { StatusGlyph } from "@shepherdjerred/console-ui";
+import { Banner } from "@shepherdjerred/console-ui";
 import type { LoadedError } from "@shepherdjerred/loaded";
 
 /**
@@ -18,11 +18,10 @@ export function StaleNotice({
 }): React.JSX.Element | undefined {
   if (errors.length === 0) return undefined;
   return (
-    <div className="stale-state" role="status" data-sev="warning">
-      <StatusGlyph severity="warning" />{" "}
+    <Banner severity="warning" role="status">
       {label === undefined
         ? "Showing the last known data. The most recent refresh failed."
         : `${label} could not be refreshed. Showing the last known data.`}
-    </div>
+    </Banner>
   );
 }

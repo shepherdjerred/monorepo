@@ -1,4 +1,4 @@
-import { StatusGlyph } from "@shepherdjerred/console-ui";
+import { ButtonLink, StatusGlyph } from "@shepherdjerred/console-ui";
 import { findMetric, findSection } from "@shepherdjerred/ops-model/assemble.ts";
 import { METRIC_IDS } from "@shepherdjerred/ops-model/metric-ids.ts";
 import { OPS_POLICY } from "@shepherdjerred/ops-model/policy.ts";
@@ -114,12 +114,10 @@ function AiBody({
   return (
     <>
       <PageHeading title="AI usage & spend">
-        <Link className="ui-btn" to="/brim">
-          Open Brim
-        </Link>
-        <Link className="ui-btn" to="/traces">
+        <ButtonLink render={<Link to="/brim" />}>Open Brim</ButtonLink>
+        <ButtonLink render={<Link to="/traces" />}>
           Explore LLM traces
-        </Link>
+        </ButtonLink>
         <div className="page-status">
           <StatusGlyph severity={section.severity} />
           {section.severity === "ok" ? null : <p>{section.summary}</p>}
@@ -158,7 +156,7 @@ function AiBody({
         >
           <header className="panel-heading">
             <h2 id="ai-signals-heading">
-              Other signals <span className="count">{other.length}</span>
+              Other signals <span className="ui-count">{other.length}</span>
             </h2>
           </header>
           <SignalList

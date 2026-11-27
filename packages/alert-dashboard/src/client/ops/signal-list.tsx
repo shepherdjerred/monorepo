@@ -103,7 +103,7 @@ function SignalRow({
         ? { "data-entry": "" }
         : { "data-member-of": memberOf })}
     >
-      <th scope="row" className="ui-lead signal-cell">
+      <th scope="row" className="ui-lead signal-cell" data-wrap>
         {isNew ? (
           <span className="ui-unread">
             <span className="ui-sr-only">New: </span>
@@ -144,11 +144,11 @@ function SignalRow({
         <td className="signal-place">{columns.placement.render(signal)}</td>
       )}
       {columns.used ? (
-        <td className="num signal-used">
+        <td className="ui-num signal-used">
           <UsedMeter signal={signal} />
         </td>
       ) : null}
-      <td className="num signal-since">
+      <td className="ui-num signal-since">
         {signal.since === undefined ? null : (
           <time dateTime={signal.since}>{age(signal.since)}</time>
         )}
@@ -187,7 +187,7 @@ function GroupRows({
         data-group={group.id}
         data-entry=""
       >
-        <th scope="row" className="ui-lead signal-cell">
+        <th scope="row" className="ui-lead signal-cell" data-wrap>
           {newCount === 0 ? null : <span className="ui-unread" />}
           <span className="signal-line">
             <StatusGlyph severity={group.severity} hideLabel />
@@ -211,8 +211,8 @@ function GroupRows({
           </span>
         </th>
         {columns.placement === null ? null : <td className="signal-place" />}
-        {columns.used ? <td className="num signal-used" /> : null}
-        <td className="num signal-since">
+        {columns.used ? <td className="ui-num signal-used" /> : null}
+        <td className="ui-num signal-since">
           {group.since === undefined ? null : (
             <time dateTime={group.since}>oldest {age(group.since)}</time>
           )}
@@ -231,7 +231,7 @@ function GroupRows({
         : null}
       {open && members.capped ? (
         <tr className="ui-table-child" data-member-of={group.id}>
-          <td colSpan={columnCount(columns)}>
+          <td colSpan={columnCount(columns)} data-wrap>
             <ListToggle list={members} controls={tableId} />
           </td>
         </tr>
@@ -359,11 +359,11 @@ export function SignalList({
                 </th>
               )}
               {columns.used ? (
-                <th scope="col" className="num signal-used">
+                <th scope="col" className="ui-num signal-used">
                   Used
                 </th>
               ) : null}
-              <th scope="col" className="num">
+              <th scope="col" className="ui-num">
                 Since
               </th>
             </tr>

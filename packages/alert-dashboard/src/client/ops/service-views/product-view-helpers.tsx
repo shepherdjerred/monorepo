@@ -1,3 +1,4 @@
+import { State } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import type { FacetByKey, FacetKey } from "@shepherdjerred/ops-model/facets.ts";
 import type { Severity } from "@shepherdjerred/ops-model/severity.ts";
@@ -114,14 +115,11 @@ export function FacetSection<K extends FacetKey>(props: {
 }): React.JSX.Element {
   const state = Loaded.fromQuery(useQuery(facetQuery(props.facetKey)));
   if (state.status === "loading") {
-    return <div className="loading-state">{`Loading ${props.label}…`}</div>;
+    return <State kind="loading">{`Loading ${props.label}…`}</State>;
   }
   if (state.status === "error") {
     return (
-      <div
-        className="error-state"
-        role="alert"
-      >{`${props.label} telemetry is unavailable.`}</div>
+      <State kind="error">{`${props.label} telemetry is unavailable.`}</State>
     );
   }
   return (
@@ -130,7 +128,7 @@ export function FacetSection<K extends FacetKey>(props: {
         <StaleNotice errors={state.errors} />
       ) : null}
       {state.data.data === null ? (
-        <div className="empty-state">{`No ${props.label} facet data ingested yet.`}</div>
+        <State kind="empty">{`No ${props.label} facet data ingested yet.`}</State>
       ) : (
         props.children(state.data.data)
       )}

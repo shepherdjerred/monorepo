@@ -2,7 +2,7 @@
   {
     "rule": "bare-element-selector",
     "file": "src/client/incidents.css",
-    "count": 38,
+    "count": 37,
     "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
   }
 ]

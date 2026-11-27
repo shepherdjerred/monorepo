@@ -1,3 +1,4 @@
+import { Button, State } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type {
@@ -192,27 +193,24 @@ export function TracesListPage(): React.JSX.Element {
         meta="LLM trajectories · Tempo &amp; SeaweedFS"
         title="Traces"
       >
-        <>
-          <button
-            type="button"
-            className="ui-btn"
-            onClick={() => {
-              void queryClient.invalidateQueries({ queryKey: tracesKeys.all });
-            }}
-          >
-            <RefreshCwIcon aria-hidden="true" />
-            <span>Refresh</span>
-          </button>
-        </>
+        <Button
+          type="button"
+          onClick={() => {
+            void queryClient.invalidateQueries({ queryKey: tracesKeys.all });
+          }}
+        >
+          <RefreshCwIcon aria-hidden="true" />
+          Refresh
+        </Button>
       </PageHeading>
 
       <LoadingBlock
         values={{ facets: facetsLoaded, search: searchLoaded }}
-        fallback={<div className="loading-state">Loading LLM traces…</div>}
+        fallback={<State kind="loading">Loading LLM traces…</State>}
         renderError={() => (
-          <div className="error-state">
+          <State kind="error">
             LLM trace search and archive index are unavailable.
-          </div>
+          </State>
         )}
       >
         {({ facets, search }, meta) => {
@@ -261,14 +259,14 @@ export function TracesListPage(): React.JSX.Element {
                     </p>
                   </div>
                   {hasActiveFilters ? (
-                    <button
+                    <Button
                       type="button"
-                      className="button rep-reset-btn"
+                      className="rep-reset-btn"
                       onClick={resetFilters}
                     >
                       <XIcon aria-hidden="true" />
                       <span>Reset</span>
-                    </button>
+                    </Button>
                   ) : null}
                 </div>
 
@@ -288,9 +286,8 @@ export function TracesListPage(): React.JSX.Element {
 
                 {searchQuery.hasNextPage ? (
                   <div className="traces-load-more">
-                    <button
+                    <Button
                       type="button"
-                      className="ui-btn"
                       disabled={searchQuery.isFetchingNextPage}
                       onClick={() => {
                         void searchQuery.fetchNextPage();
@@ -299,7 +296,7 @@ export function TracesListPage(): React.JSX.Element {
                       {searchQuery.isFetchingNextPage
                         ? "Loading more…"
                         : "Load more traces"}
-                    </button>
+                    </Button>
                   </div>
                 ) : null}
               </section>

@@ -1,3 +1,4 @@
+import { ButtonLink, State } from "@shepherdjerred/console-ui";
 import { HistoryIcon } from "lucide-react";
 import { Link } from "react-router";
 
@@ -32,7 +33,7 @@ export function HouseTable({
   readonly alerts: readonly AlertView[];
   readonly empty?: string;
 }): React.JSX.Element {
-  if (alerts.length === 0) return <div className="empty-state">{empty}</div>;
+  if (alerts.length === 0) return <State kind="empty">{empty}</State>;
   return (
     <div className="ledger-table-wrap">
       <table className="ui-table ledger-table" aria-label="House chores">
@@ -51,13 +52,13 @@ export function HouseTable({
               <td data-label="Priority">
                 <ChorePriority severity={alert.severity} />
               </td>
-              <td data-label="Chore / item">
+              <td data-label="Chore / item" data-wrap>
                 <Link className="alert-link" to={`/alerts/${alert.id}`}>
                   <strong>{alert.summary}</strong>
                   <span className="mono">{alert.alertname}</span>
                 </Link>
               </td>
-              <td data-label="Device / area">
+              <td data-label="Device / area" data-wrap>
                 {houseDeviceArea(alert.labels)}
               </td>
               <AlertStateAndOpenedCells alert={alert} />
@@ -79,9 +80,9 @@ export function HousePage(): React.JSX.Element {
       errorText="Could not load house chores."
       refreshAriaLabel="Refresh chores"
       headerActionsPrefix={
-        <Link className="ui-btn" to="/history?scope=house">
+        <ButtonLink render={<Link to="/history?scope=house" />}>
           <HistoryIcon aria-hidden="true" /> Chore history
-        </Link>
+        </ButtonLink>
       }
       summaryAriaLabel="House summary"
       summaryCards={(summary) => [
@@ -101,19 +102,28 @@ export function HousePage(): React.JSX.Element {
             }}
           />
           <ToolbarSelect label="Priority">
-            <select
-              value={params.get("severity") ?? ""}
-              onChange={(event) => {
-                update("severity", event.currentTarget.value);
-              }}
-            >
-              <option value="">All</option>
-              <option value="critical">urgent</option>
-              <option value="warning">chore</option>
-            </select>
+            {(control) => (
+              <select
+                {...control}
+                value={params.get("severity") ?? ""}
+                onChange={(event) => {
+                  update("severity", event.currentTarget.value);
+                }}
+              >
+                <option value="">All</option>
+                <option value="critical">urgent</option>
+                <option value="warning">chore</option>
+              </select>
+            )}
           </ToolbarSelect>
           <ToolbarSelect label="Suppression">
-            <SuppressionSelect params={params} update={update} />
+            {(control) => (
+              <SuppressionSelect
+                control={control}
+                params={params}
+                update={update}
+              />
+            )}
           </ToolbarSelect>
         </>
       )}

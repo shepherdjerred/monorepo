@@ -234,14 +234,14 @@ test("deep /services/:id views render StatusMatrix, facet tables, and alias redi
   ).toContainText("scout-experimental-voice-recap");
   // A service that is its own console links to it from the header.
   await expect(
-    page.locator("main .page-head").getByRole("link", {
+    page.getByRole("main").locator(":scope > header").getByRole("link", {
       name: "Open in Flags",
     }),
   ).toHaveAttribute("href", "https://flags.tailnet-1a49.ts.net");
 
   await page.goto("/services/golink");
   await expect(
-    page.locator("main .page-head").getByRole("link", {
+    page.getByRole("main").locator(":scope > header").getByRole("link", {
       name: "Open in Go links",
     }),
   ).toHaveAttribute("href", "https://go.tailnet-1a49.ts.net");
@@ -254,7 +254,7 @@ test("deep /services/:id views render StatusMatrix, facet tables, and alias redi
     page.getByRole("table", { name: "Top unresolved Bugsink issues" }),
   ).toContainText("RiotUpstreamTimeoutError");
   await expect(
-    page.locator("main .page-head").getByRole("link", {
+    page.getByRole("main").locator(":scope > header").getByRole("link", {
       name: "Open in Errors",
     }),
   ).toHaveAttribute("href", "https://errors.tailnet-1a49.ts.net");

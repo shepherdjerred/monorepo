@@ -1,3 +1,4 @@
+import { State } from "@shepherdjerred/console-ui";
 import { pillSeverity } from "#client/visuals/pill.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
@@ -6,14 +7,14 @@ import {
   type DigestKind,
 } from "@shepherdjerred/ops-model/digest.ts";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftIcon } from "lucide-react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 
+import { HubBackLink } from "#client/back-link.tsx";
 import {
   ChangeTimeline,
   IncidentPanel,
   PageHeading,
-  StatusBanner,
+  VerdictBanner,
   TrendPanel,
 } from "#client/ops/ops-ui.tsx";
 import { SignalList } from "#client/ops/signal-list.tsx";
@@ -42,9 +43,17 @@ export function DigestRunBody({
 
   return (
     <>
-      <Link className="back-link" to="/reports?tab=digests">
-        <ArrowLeftIcon aria-hidden="true" /> Reports · Digests
-      </Link>
+      <PageHeading
+        lead={
+          <HubBackLink to="/reports?tab=digests" label="Reports · Digests" />
+        }
+        meta={
+          detail.kind === "weekly"
+            ? "Weekly operations review"
+            : "Daily operations digest"
+        }
+        title={detail.subject}
+      />
 
       <div className="rep-heading-badges">
         <span className="visual-pill" data-sev={pillSeverity(statusMeta.tone)}>
@@ -56,15 +65,6 @@ export function DigestRunBody({
         <code className="rep-mailbox-chip">{detail.periodKey}</code>
         <code className="rep-mailbox-chip">{detail.mailboxTo}</code>
       </div>
-
-      <PageHeading
-        meta={
-          detail.kind === "weekly"
-            ? "Weekly operations review"
-            : "Daily operations digest"
-        }
-        title={detail.subject}
-      />
 
       <DetailViewTabs
         ariaLabel="Digest detail view"
@@ -101,7 +101,7 @@ export function DigestRunBody({
           />
         ) : (
           <>
-            <StatusBanner
+            <VerdictBanner
               severity={report.status.severity}
               summary={report.status.summary}
               label="Digest period status"
@@ -109,7 +109,7 @@ export function DigestRunBody({
               {formatPacificFull(report.periodStart)} –{" "}
               {formatPacificFull(report.periodEnd)}
               {report.status.stale ? " · stale snapshot" : ""}
-            </StatusBanner>
+            </VerdictBanner>
 
             <div className="review-grid">
               {report.trends.length === 0 ? null : (
@@ -132,7 +132,7 @@ export function DigestRunBody({
                 <header className="panel-heading">
                   <h2 id="digest-needs-me">
                     Needs your review{" "}
-                    <span className="count">{report.needsMe.length}</span>
+                    <span className="ui-count">{report.needsMe.length}</span>
                   </h2>
                 </header>
                 <SignalList
@@ -148,7 +148,7 @@ export function DigestRunBody({
                 <header className="panel-heading">
                   <h2 id="digest-attention">
                     Attention{" "}
-                    <span className="count">{report.attention.length}</span>
+                    <span className="ui-count">{report.attention.length}</span>
                   </h2>
                 </header>
                 <SignalList
@@ -168,7 +168,9 @@ export function DigestRunBody({
                     {report.kind === "daily"
                       ? "New since the last digest"
                       : "New this period"}{" "}
-                    <span className="count">{report.newSinceLast.length}</span>
+                    <span className="ui-count">
+                      {report.newSinceLast.length}
+                    </span>
                   </h2>
                 </header>
                 <SignalList
@@ -206,12 +208,12 @@ function DigestRunLoader(p: {
       <title>Digest · Hub</title>
       <LoadingBlock
         values={{ detail }}
-        fallback={<div className="loading-state">Loading digest…</div>}
+        fallback={<State kind="loading">Loading digest…</State>}
         renderError={(errors) =>
           isReportsNotFound(errors[0].error) ? (
-            <div className="empty-state">Digest archive not found.</div>
+            <State kind="empty">Digest archive not found.</State>
           ) : (
-            <div className="error-state">Digest archive is unavailable.</div>
+            <State kind="error">Digest archive is unavailable.</State>
           )
         }
       >
@@ -239,7 +241,7 @@ export function DigestRunPage(): React.JSX.Element {
     return (
       <main>
         <title>Digest not found · Hub</title>
-        <div className="empty-state">Digest archive not found.</div>
+        <State kind="empty">Digest archive not found.</State>
       </main>
     );
   }

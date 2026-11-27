@@ -1,11 +1,15 @@
-import { StatusGlyph } from "@shepherdjerred/console-ui";
+import {
+  Field,
+  SearchField,
+  State,
+  StatusGlyph,
+} from "@shepherdjerred/console-ui";
 import type {
   TraceListItem,
   TraceRange,
   TracesFacetsResponse,
   TracesSearchQuery,
 } from "@shepherdjerred/ops-model/llm-traces.ts";
-import { SearchIcon } from "lucide-react";
 import { Link, useLocation } from "react-router";
 
 import { ServiceLink, services } from "#client/ops/ops-ui.tsx";
@@ -169,132 +173,133 @@ export function TracesFilterToolbar(props: {
 
   return (
     <div className="traces-filter-bar">
-      <div className="traces-filter-field traces-filter-search">
-        <label htmlFor={`${baseId}-q`}>Search</label>
-        <div className="search">
-          <SearchIcon aria-hidden="true" />
-          <input
-            id={`${baseId}-q`}
-            type="search"
-            className="input"
-            placeholder="Trace ID, workload, service, subject…"
-            value={searchText}
+      <div className="traces-filter-search">
+        <SearchField
+          id={`${baseId}-q`}
+          label="Search"
+          placeholder="Trace ID, workload, service, subject…"
+          value={searchText}
+          onChange={(event) => {
+            const val = event.currentTarget.value;
+            onPatch({ q: val === "" ? undefined : val });
+          }}
+        />
+      </div>
+
+      <Field label="Range" id={`${baseId}-range`}>
+        {(control) => (
+          <select
+            {...control}
+            value={query.range}
+            onChange={(event) => {
+              onPatch({ range: event.currentTarget.value });
+            }}
+          >
+            {rangeOptions.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+
+      <Field label="Service" id={`${baseId}-service`}>
+        {(control) => (
+          <select
+            {...control}
+            value={query.service ?? ""}
             onChange={(event) => {
               const val = event.currentTarget.value;
-              onPatch({ q: val === "" ? undefined : val });
+              onPatch({ service: val === "" ? undefined : val });
             }}
-          />
-        </div>
-      </div>
+          >
+            <option value="">All services</option>
+            {serviceOptions.map((svc) => (
+              <option key={svc} value={svc}>
+                {svc}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
 
-      <div className="traces-filter-field">
-        <label htmlFor={`${baseId}-range`}>Range</label>
-        <select
-          id={`${baseId}-range`}
-          value={query.range}
-          onChange={(event) => {
-            onPatch({ range: event.currentTarget.value });
-          }}
-        >
-          {rangeOptions.map((r) => (
-            <option key={r} value={r}>
-              {r}
-            </option>
-          ))}
-        </select>
-      </div>
+      <Field label="Workload" id={`${baseId}-workload`}>
+        {(control) => (
+          <select
+            {...control}
+            value={query.workload ?? ""}
+            onChange={(event) => {
+              const val = event.currentTarget.value;
+              onPatch({ workload: val === "" ? undefined : val });
+            }}
+          >
+            <option value="">All workloads</option>
+            {workloadOptions.map((wl) => (
+              <option key={wl} value={wl}>
+                {wl}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
 
-      <div className="traces-filter-field">
-        <label htmlFor={`${baseId}-service`}>Service</label>
-        <select
-          id={`${baseId}-service`}
-          value={query.service ?? ""}
-          onChange={(event) => {
-            const val = event.currentTarget.value;
-            onPatch({ service: val === "" ? undefined : val });
-          }}
-        >
-          <option value="">All services</option>
-          {serviceOptions.map((svc) => (
-            <option key={svc} value={svc}>
-              {svc}
-            </option>
-          ))}
-        </select>
-      </div>
+      <Field label="Provider" id={`${baseId}-provider`}>
+        {(control) => (
+          <select
+            {...control}
+            value={query.provider ?? ""}
+            onChange={(event) => {
+              const val = event.currentTarget.value;
+              onPatch({ provider: val === "" ? undefined : val });
+            }}
+          >
+            <option value="">All providers</option>
+            {providerOptions.map((prov) => (
+              <option key={prov} value={prov}>
+                {prov}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
 
-      <div className="traces-filter-field">
-        <label htmlFor={`${baseId}-workload`}>Workload</label>
-        <select
-          id={`${baseId}-workload`}
-          value={query.workload ?? ""}
-          onChange={(event) => {
-            const val = event.currentTarget.value;
-            onPatch({ workload: val === "" ? undefined : val });
-          }}
-        >
-          <option value="">All workloads</option>
-          {workloadOptions.map((wl) => (
-            <option key={wl} value={wl}>
-              {wl}
-            </option>
-          ))}
-        </select>
-      </div>
+      <Field label="Model" id={`${baseId}-model`}>
+        {(control) => (
+          <select
+            {...control}
+            value={query.model ?? ""}
+            onChange={(event) => {
+              const val = event.currentTarget.value;
+              onPatch({ model: val === "" ? undefined : val });
+            }}
+          >
+            <option value="">All models</option>
+            {modelOptions.map((mdl) => (
+              <option key={mdl} value={mdl}>
+                {mdl}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
 
-      <div className="traces-filter-field">
-        <label htmlFor={`${baseId}-provider`}>Provider</label>
-        <select
-          id={`${baseId}-provider`}
-          value={query.provider ?? ""}
-          onChange={(event) => {
-            const val = event.currentTarget.value;
-            onPatch({ provider: val === "" ? undefined : val });
-          }}
-        >
-          <option value="">All providers</option>
-          {providerOptions.map((prov) => (
-            <option key={prov} value={prov}>
-              {prov}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="traces-filter-field">
-        <label htmlFor={`${baseId}-model`}>Model</label>
-        <select
-          id={`${baseId}-model`}
-          value={query.model ?? ""}
-          onChange={(event) => {
-            const val = event.currentTarget.value;
-            onPatch({ model: val === "" ? undefined : val });
-          }}
-        >
-          <option value="">All models</option>
-          {modelOptions.map((mdl) => (
-            <option key={mdl} value={mdl}>
-              {mdl}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="traces-filter-field">
-        <label htmlFor={`${baseId}-status`}>Status</label>
-        <select
-          id={`${baseId}-status`}
-          value={query.status}
-          onChange={(event) => {
-            const val = event.currentTarget.value;
-            onPatch({ status: val === "all" ? undefined : val });
-          }}
-        >
-          <option value="all">All statuses</option>
-          <option value="ok">OK</option>
-          <option value="error">Error</option>
-        </select>
-      </div>
+      <Field label="Status" id={`${baseId}-status`}>
+        {(control) => (
+          <select
+            {...control}
+            value={query.status}
+            onChange={(event) => {
+              const val = event.currentTarget.value;
+              onPatch({ status: val === "all" ? undefined : val });
+            }}
+          >
+            <option value="all">All statuses</option>
+            <option value="ok">OK</option>
+            <option value="error">Error</option>
+          </select>
+        )}
+      </Field>
     </div>
   );
 }
@@ -309,9 +314,9 @@ export function TracesResultsTable({
   const location = useLocation();
   if (items.length === 0) {
     return (
-      <div className="empty-state">
+      <State kind="empty">
         No LLM traces match the current source and filter criteria.
-      </div>
+      </State>
     );
   }
 

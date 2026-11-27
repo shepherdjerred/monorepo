@@ -1,14 +1,21 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { Button, StatusGlyph, type Severity } from "@shepherdjerred/console-ui";
+import {
+  Button,
+  ButtonLink,
+  type Severity,
+  State,
+  StatusGlyph,
+} from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
+import { ExternalLinkIcon } from "lucide-react";
 import { useMemo } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import { z } from "zod";
 
 import { occurrencePreviewRange } from "./preview-range.ts";
+import { HubBackLink } from "./back-link.tsx";
 import { StaleNotice } from "./stale-notice.tsx";
 import { formatInstant } from "./time.ts";
 import { useTRPC } from "./trpc.ts";
@@ -113,7 +120,7 @@ export function Preview({
       ? parsePrometheusMatrixSeries(value.data)
       : null;
   return (
-    <section className="preview chart-panel">
+    <section className="preview">
       <div className="preview-heading">
         <h3>{title}</h3>
         <StatusGlyph
@@ -149,6 +156,21 @@ export function Preview({
         <p>{value.reason}</p>
       )}
     </section>
+  );
+}
+
+/** An external link drawn as console-ui's 28px button, opening a new tab. */
+function ExternalButton({
+  href,
+  children,
+}: {
+  readonly href: string;
+  readonly children: string;
+}): React.JSX.Element {
+  return (
+    <ButtonLink href={href} rel="noreferrer" target="_blank">
+      {children} <ExternalLinkIcon aria-hidden="true" />
+    </ButtonLink>
   );
 }
 
@@ -251,12 +273,12 @@ function AlertDetailContent({
       values={{ alert: alertValue }}
       fallback={
         <main>
-          <div className="loading-state">Loading alert…</div>
+          <State kind="loading">Loading alert…</State>
         </main>
       }
       renderError={() => (
         <main>
-          <div className="error-state">Alert not found.</div>
+          <State kind="error">Alert not found.</State>
         </main>
       )}
     >
@@ -270,199 +292,179 @@ function AlertDetailContent({
         return (
           <main className="ledger alert-detail">
             <title>{`${value.alertname} · Hub`}</title>
-            <StaleNotice errors={meta.errors} />
-            <PageHeading title={value.alertname} meta={value.summary}>
+            <PageHeading
+              lead={
+                <HubBackLink
+                  to={isHouse ? "/house" : "/alerts"}
+                  label={isHouse ? "House" : "Active alerts"}
+                />
+              }
+              title={value.alertname}
+              meta={value.summary}
+            >
               <AlertSeverity severity={value.severity} />
               <span className="state">{value.lifecycleState}</span>
               {value.suppressionState === "none" ? null : (
                 <span className="suppression">{value.suppressionState}</span>
               )}
               {runbookUrl === undefined ? null : (
-                <a
-                  className="ui-btn"
-                  href={runbookUrl}
-                  rel="noreferrer"
-                  target="_blank"
-                >
-                  Runbook <ExternalLinkIcon aria-hidden="true" />
-                </a>
+                <ExternalButton href={runbookUrl}>Runbook</ExternalButton>
               )}
               {dashboardUrl === undefined ? null : (
-                <a
-                  className="ui-btn"
-                  href={dashboardUrl}
-                  rel="noreferrer"
-                  target="_blank"
-                >
-                  Dashboard <ExternalLinkIcon aria-hidden="true" />
-                </a>
+                <ExternalButton href={dashboardUrl}>Dashboard</ExternalButton>
               )}
               {value.generatorUrl === null ? null : (
-                <a
-                  className="ui-btn"
-                  href={value.generatorUrl}
-                  rel="noreferrer"
-                  target="_blank"
-                >
-                  Source <ExternalLinkIcon aria-hidden="true" />
-                </a>
+                <ExternalButton href={value.generatorUrl}>
+                  Source
+                </ExternalButton>
               )}
             </PageHeading>
-            <div className="ledger-body">
-              <Link className="back-link" to={isHouse ? "/house" : "/alerts"}>
-                <ArrowLeftIcon aria-hidden="true" />{" "}
-                {isHouse ? "House" : "Active alerts"}
-              </Link>
-              <div className="detail-grid">
-                <AlertMetadataPanel value={value} />
-                <section
-                  className="ledger-section"
-                  aria-labelledby="lifecycle-heading"
-                >
-                  <header className="ui-section-head">
-                    <h2 className="ui-section-title" id="lifecycle-heading">
-                      Lifecycle
-                    </h2>
-                  </header>
-                  <div className="ui-table-scroll">
-                    <table
-                      className="ui-table"
-                      aria-labelledby="lifecycle-heading"
-                    >
-                      <thead>
-                        <tr>
-                          <th scope="col">When</th>
-                          <th scope="col">Event</th>
-                          <th scope="col">Source</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {value.events.map((event) => (
-                          <tr key={event.id}>
-                            <td className="mono">
-                              <time dateTime={event.occurredAt}>
-                                {formatInstant(event.occurredAt)}
-                              </time>
-                            </td>
-                            <th scope="row">
-                              {event.type.replaceAll("_", " ")}
-                            </th>
-                            <td>{event.source}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-              </div>
+            <StaleNotice errors={meta.errors} />
+            <div className="detail-columns">
+              <AlertMetadataPanel value={value} />
               <section
                 className="ledger-section"
-                aria-labelledby="evidence-heading"
+                aria-labelledby="lifecycle-heading"
               >
                 <header className="ui-section-head">
-                  <h2 className="ui-section-title" id="evidence-heading">
-                    Webhook evidence
+                  <h2 className="ui-section-title" id="lifecycle-heading">
+                    Lifecycle
                   </h2>
                 </header>
-                {deliveries.length === 0 ? (
-                  <p className="ledger-note">
-                    No webhook delivery observed for this occurrence. It may
-                    have been discovered by reconciliation.
-                  </p>
-                ) : (
-                  <div className="ui-table-scroll">
-                    <table
-                      className="ui-table"
-                      aria-labelledby="evidence-heading"
-                    >
-                      <thead>
-                        <tr>
-                          <th scope="col">Received</th>
-                          <th scope="col">Delivery</th>
-                          <th scope="col">Group key</th>
-                          <th scope="col">Payload</th>
+                <div className="ui-table-scroll">
+                  <table
+                    className="ui-table"
+                    aria-labelledby="lifecycle-heading"
+                  >
+                    <thead>
+                      <tr>
+                        <th scope="col">When</th>
+                        <th scope="col">Event</th>
+                        <th scope="col">Source</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {value.events.map((event) => (
+                        <tr key={event.id}>
+                          <td className="mono">
+                            <time dateTime={event.occurredAt}>
+                              {formatInstant(event.occurredAt)}
+                            </time>
+                          </td>
+                          <th scope="row">{event.type.replaceAll("_", " ")}</th>
+                          <td>{event.source}</td>
                         </tr>
-                      </thead>
-                      <tbody>
-                        {deliveries.map((delivery) => (
-                          <tr key={delivery.id}>
-                            <td className="mono">
-                              <time dateTime={delivery.receivedAt}>
-                                {formatInstant(delivery.receivedAt)}
-                              </time>
-                            </td>
-                            <th scope="row">
-                              {delivery.status} · {delivery.receiver}
-                            </th>
-                            <td className="mono evidence-key">
-                              {delivery.groupKey}
-                            </td>
-                            <td className="mono">
-                              sha256:{delivery.payloadHash.slice(0, 12)} · raw{" "}
-                              {delivery.rawPayloadRetained
-                                ? "retained"
-                                : "expired"}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-                {alert.hasNextPage ? (
-                  <div className="ui-section-foot">
-                    <Button
-                      disabled={alert.isFetchingNextPage}
-                      onClick={() => void alert.fetchNextPage()}
-                    >
-                      {alert.isFetchingNextPage
-                        ? "Loading evidence…"
-                        : "Load more evidence"}
-                    </Button>
-                  </div>
-                ) : null}
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </section>
-              <section className="previews" aria-labelledby="previews-heading">
-                <header className="ui-section-head">
-                  <h2 className="ui-section-title" id="previews-heading">
-                    Observability previews
-                  </h2>
-                </header>
-                {Loaded.match(previewsValue, {
-                  loading: () => (
-                    <div className="loading-state">
-                      Loading bounded previews…
-                    </div>
-                  ),
-                  error: () => (
-                    <div className="error-state">
-                      Previews are unavailable; alert details remain available.
-                    </div>
-                  ),
-                  available: (data, previewMeta) => (
-                    <>
-                      {/*
+            </div>
+            <section
+              className="ledger-section"
+              aria-labelledby="evidence-heading"
+            >
+              <header className="ui-section-head">
+                <h2 className="ui-section-title" id="evidence-heading">
+                  Webhook evidence
+                </h2>
+              </header>
+              {deliveries.length === 0 ? (
+                <p className="ledger-note">
+                  No webhook delivery observed for this occurrence. It may have
+                  been discovered by reconciliation.
+                </p>
+              ) : (
+                <div className="ui-table-scroll">
+                  <table
+                    className="ui-table"
+                    aria-labelledby="evidence-heading"
+                  >
+                    <thead>
+                      <tr>
+                        <th scope="col">Received</th>
+                        <th scope="col">Delivery</th>
+                        <th scope="col">Group key</th>
+                        <th scope="col">Payload</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {deliveries.map((delivery) => (
+                        <tr key={delivery.id}>
+                          <td className="mono">
+                            <time dateTime={delivery.receivedAt}>
+                              {formatInstant(delivery.receivedAt)}
+                            </time>
+                          </td>
+                          <th scope="row">
+                            {delivery.status} · {delivery.receiver}
+                          </th>
+                          <td className="mono evidence-key">
+                            {delivery.groupKey}
+                          </td>
+                          <td className="mono">
+                            sha256:{delivery.payloadHash.slice(0, 12)} · raw{" "}
+                            {delivery.rawPayloadRetained
+                              ? "retained"
+                              : "expired"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {alert.hasNextPage ? (
+                <div className="ui-section-foot">
+                  <Button
+                    disabled={alert.isFetchingNextPage}
+                    onClick={() => void alert.fetchNextPage()}
+                  >
+                    {alert.isFetchingNextPage
+                      ? "Loading evidence…"
+                      : "Load more evidence"}
+                  </Button>
+                </div>
+              ) : null}
+            </section>
+            <section className="previews" aria-labelledby="previews-heading">
+              <header className="ui-section-head">
+                <h2 className="ui-section-title" id="previews-heading">
+                  Observability previews
+                </h2>
+              </header>
+              {Loaded.match(previewsValue, {
+                loading: () => (
+                  <State kind="loading">Loading bounded previews…</State>
+                ),
+                error: () => (
+                  <State kind="error">
+                    Previews are unavailable; alert details remain available.
+                  </State>
+                ),
+                available: (data, previewMeta) => (
+                  <>
+                    {/*
                       The previews are their own dependency: the outer
                       LoadingBlock joins only `alertValue`, so a failed preview
                       refetch over cached previews is invisible to the page's
                       StaleNotice. Without this the old Prometheus/Loki/Tempo
                       values read as current.
                     */}
-                      <StaleNotice errors={previewMeta.errors} />
-                      <div className="preview-grid">
-                        <Preview
-                          enablePrometheusChart
-                          title="Prometheus"
-                          value={data.prometheus}
-                        />
-                        <Preview title="Loki" value={data.loki} />
-                        <Preview title="Tempo" value={data.tempo} />
-                      </div>
-                    </>
-                  ),
-                })}
-              </section>
-            </div>
+                    <StaleNotice errors={previewMeta.errors} />
+                    <div className="preview-grid">
+                      <Preview
+                        enablePrometheusChart
+                        title="Prometheus"
+                        value={data.prometheus}
+                      />
+                      <Preview title="Loki" value={data.loki} />
+                      <Preview title="Tempo" value={data.tempo} />
+                    </div>
+                  </>
+                ),
+              })}
+            </section>
           </main>
         );
       }}
@@ -477,7 +479,7 @@ export function AlertDetailPage(): React.JSX.Element {
   return (
     <main>
       <title>Alert not found · Hub</title>
-      <div className="error-state">Alert not found.</div>
+      <State kind="error">Alert not found.</State>
     </main>
   );
 }

@@ -1,3 +1,4 @@
+import { Button } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { useQuery } from "@tanstack/react-query";
 
@@ -66,10 +67,10 @@ function SeriesBody({
           <thead>
             <tr>
               <th scope="col">Series</th>
-              <th scope="col" className="num">
+              <th scope="col" className="ui-num">
                 Latest
               </th>
-              <th scope="col" className="num">
+              <th scope="col" className="ui-num">
                 Peak
               </th>
             </tr>
@@ -78,10 +79,10 @@ function SeriesBody({
             {response.series.map((entry) => (
               <tr key={entry.name}>
                 <th scope="row">{entry.name}</th>
-                <td className="num">
+                <td className="ui-num">
                   {formatValue(latest(entry.points), response.unit)}
                 </td>
-                <td className="num">
+                <td className="ui-num">
                   {formatValue(
                     entry.points.length === 0
                       ? null
@@ -153,13 +154,13 @@ export function SeriesChartPanel({
         ) : value.status === "error" ? (
           <div className="chart-error" role="alert">
             <p>Prometheus did not answer for this chart.</p>
-            <button
+            <Button
               type="button"
-              className="button visual-chart-retry"
+              className="visual-chart-retry"
               onClick={onRetry}
             >
               Retry
-            </button>
+            </Button>
           </div>
         ) : response === undefined ? null : (
           <SeriesBody

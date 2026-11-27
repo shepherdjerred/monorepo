@@ -1,12 +1,11 @@
 import type { CiDashboardResponse } from "@shepherdjerred/ops-model/ci-dashboard.ts";
+import { SearchField } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
-import { SearchIcon } from "lucide-react";
 import { useId, useState } from "react";
 
 import { CiJobsTables, queuedPipelineAge } from "./ci-jobs-tables.tsx";
 import { ciDashboardQuery } from "#client/ops/ops-api.ts";
 import { age, formatInstant } from "#client/time.ts";
-import { Input } from "#components/input";
 
 type CiSample = NonNullable<CiDashboardResponse["sample"]>;
 
@@ -179,20 +178,14 @@ export function CiJobs(): React.JSX.Element | null {
           {sample.jobs === null ? null : (
             <>
               <div className="ci-jobs-toolbar">
-                <label className="visual-search">
-                  <span className="sr-only">
-                    Filter monorepo runs by PR, branch, or status
-                  </span>
-                  <SearchIcon aria-hidden="true" />
-                  <Input
-                    type="search"
-                    value={filter}
-                    placeholder="Filter by PR, branch, or status"
-                    onChange={(event) => {
-                      setFilter(event.currentTarget.value);
-                    }}
-                  />
-                </label>
+                <SearchField
+                  label="Filter monorepo runs by PR, branch, or status"
+                  value={filter}
+                  placeholder="Filter by PR, branch, or status"
+                  onChange={(event) => {
+                    setFilter(event.currentTarget.value);
+                  }}
+                />
                 <SampleTime
                   value={sample.jobs.sampledAt}
                   unavailable={

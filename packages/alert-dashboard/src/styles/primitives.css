@@ -6,42 +6,6 @@
  * word beside every glyph carries the meaning.
  */
 
-/* ---- Page header: console-ui's HeaderBar across the top of the panel ---- */
-/* `main` pads its content; the bar reaches past that padding to the panel's
-   side edges, as the shared shell draws it. Only a bar that opens the page
-   also reaches up to the panel's top edge: after a stale notice or a back
-   link it stays below them instead of covering them. */
-.page-head {
-  margin: 0 -24px 24px;
-}
-.page-head:first-child {
-  margin-top: -36px;
-}
-.page-head .ui-header {
-  flex-wrap: wrap;
-  row-gap: 8px;
-  padding: 8px 24px;
-}
-/* Hub's element defaults size every `h1`; the bar's title keeps its own. */
-.page-head .ui-header-title {
-  margin: 0;
-  letter-spacing: inherit;
-}
-.page-head .ui-header-actions {
-  flex-wrap: wrap;
-}
-@media (max-width: 600px) {
-  .page-head {
-    margin: 0 -14px 18px;
-  }
-  .page-head:first-child {
-    margin-top: -24px;
-  }
-  .page-head .ui-header {
-    padding-inline: 14px;
-  }
-}
-
 /* ---- Severity ---- */
 /* A figure that needs attention takes its severity's text-safe colour; its
    glyph and word sit beside it. */
@@ -50,17 +14,8 @@
     [data-sev="error"],
     [data-sev="unknown"]
   )
-  .ui-strip-figure {
+  :is(.metric-figure, .glance-figure) {
   color: var(--ui-sev-ink);
-}
-.ui-glyph {
-  white-space: nowrap;
-}
-/* A section title can be any heading level; Hub's element defaults for
-   h2/h3 must not move or mute it. */
-.ui-section-title {
-  margin: 0;
-  color: var(--ui-ink);
 }
 
 /* ---- Figure strips: metrics as hairline-separated cells ---- */
@@ -71,27 +26,32 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
   margin: 0;
-  overflow: hidden;
-  border: 1px solid var(--ui-line);
-  border-radius: 8px;
-  background: var(--ui-panel);
+  overflow: clip;
+  border-block: 1px solid var(--ui-line);
 }
 .metric {
   min-width: 0;
-  padding: 9px 14px 11px;
+  padding: 9px var(--ui-gutter) 11px;
   box-shadow:
     -1px 0 0 var(--ui-line),
     0 -1px 0 var(--ui-line);
 }
-.metric .ui-strip-label {
+.metric-label {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-md);
   overflow-wrap: anywhere;
 }
-.metric .ui-strip-value {
+.metric-value {
+  display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: 2px 10px;
+  margin: 1px 0 0;
 }
-.metric .ui-strip-figure {
-  font-size: 17px;
+.metric-figure,
+.glance-figure {
+  font: var(--ui-weight-strong) var(--ui-text-figure) / 1.2 var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 
@@ -99,12 +59,10 @@
 .glance-strip {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  margin: 0 0 18px;
+  margin: 0;
   padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--ui-line);
-  border-radius: 10px;
-  background: var(--ui-panel);
+  overflow: clip;
+  border-bottom: 1px solid var(--ui-line);
   list-style: none;
 }
 .glance-cell {
@@ -113,56 +71,62 @@
     -1px 0 0 var(--ui-line),
     0 -1px 0 var(--ui-line);
 }
-.glance-cell a {
-  display: grid;
-  align-content: start;
-  gap: 1px;
-  height: 100%;
-  padding: 11px 18px 13px;
-  text-decoration: none;
+@layer ui.app {
+  .glance-cell a {
+    display: grid;
+    align-content: start;
+    gap: 1px;
+    height: 100%;
+    padding: 11px var(--ui-gutter) 13px;
+    text-decoration: none;
+  }
+  .glance-cell a:hover {
+    background: var(--ui-hover);
+  }
 }
-.glance-cell a:hover {
-  background: var(--ui-hover);
-}
-.glance-cell .ui-strip-label {
+.glance-label {
   display: flex;
   align-items: center;
   gap: 5px;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-md);
 }
 .glance-external {
   flex: none;
   width: 12px;
   height: 12px;
 }
-.glance-cell .ui-strip-value {
+.glance-value {
+  display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: 2px 10px;
 }
-.glance-cell .ui-strip-hint {
+.glance-hint {
   min-width: 0;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-md);
 }
 @container content (max-width: 720px) {
   .glance-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .glance-cell a {
-    padding: 9px 14px 10px;
+}
+
+@layer ui.app {
+  .section-summary h2 {
+    font-size: var(--ui-text-lg);
+    font-weight: var(--ui-weight-strong);
   }
-}
 
-.section-summary h2 {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.section-summary > p {
-  margin: 0;
-  font-size: 13px;
+  .section-summary > p {
+    margin: 0;
+  }
 }
 
 .summary-stack {
   display: grid;
-  gap: 10px;
+  border-bottom: 1px solid var(--ui-line);
 }
 /* One section at a glance, full width: the title, summary and verdict on
    one line and every metric on the next. */
@@ -175,24 +139,30 @@
   align-items: baseline;
   gap: 10px 14px;
   min-width: 0;
-  padding: 12px 16px 14px;
-  border: 1px solid var(--ui-line);
-  border-radius: 10px;
-  background: var(--ui-panel);
+  padding: var(--ui-space-3) var(--ui-gutter) var(--ui-space-4);
 }
-.section-summary h2 {
-  grid-area: title;
+.section-summary + .section-summary {
+  border-top: 1px solid var(--ui-line);
 }
-.section-summary > p {
-  grid-area: summary;
+@layer ui.app {
+  .section-summary h2 {
+    grid-area: title;
+  }
+  .section-summary > p {
+    grid-area: summary;
+  }
 }
-.section-summary > .ui-glyph {
+.section-summary > .summary-verdict {
   grid-area: sev;
   align-self: center;
 }
+/* The metrics run to the row's edges, under its title. */
 .section-summary .metric-row {
   grid-area: metrics;
   grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  margin-inline: calc(-1 * var(--ui-gutter));
+  margin-bottom: calc(-1 * var(--ui-space-4));
+  border-bottom: 0;
 }
 /* Three metrics no longer fit across a card: it keeps its title, verdict and
    summary. */
@@ -214,94 +184,29 @@
   }
 }
 
-/* ---- Verdict row ---- */
-/* The glyph and word, the one-line summary, then its context, muted. */
-.status-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  margin-bottom: 16px;
-  padding: 10px 16px;
-  border: 1px solid var(--ui-line);
-  border-radius: 10px;
-  background: var(--ui-head);
-}
-.status-banner > .ui-glyph {
-  align-self: center;
-  font-weight: 600;
-}
-.status-summary {
-  margin: 0;
-  color: var(--ui-ink);
-  font-size: 14px;
-  font-weight: 600;
-}
-.status-meta {
-  margin: 0;
-  color: var(--ui-muted);
-  font-size: 12.5px;
-}
-
 /* ---- Change timeline: the change kind takes its severity colour ---- */
 .change[data-sev="error"] .change-kind,
 .change[data-sev="warning"] .change-kind,
 .change[data-sev="ok"] .change-kind {
-  background: var(--ui-sev-soft, var(--ui-track));
+  background: var(--hub-sev-soft, var(--ui-track));
   color: var(--ui-sev-ink);
 }
 .change[data-sev="error"] {
-  --ui-sev-soft: var(--ui-sev-error-soft);
+  --hub-sev-soft: var(--ui-sev-error-soft);
 }
 .change[data-sev="warning"] {
-  --ui-sev-soft: var(--ui-sev-warning-soft);
+  --hub-sev-soft: var(--ui-sev-warning-soft);
 }
 .change[data-sev="ok"] {
-  --ui-sev-soft: var(--ui-sev-ok-soft);
+  --hub-sev-soft: var(--ui-sev-ok-soft);
 }
 
-/* ---- Stale data notice ---- */
-.stale-state {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 24px;
-  border-bottom: 1px solid var(--ui-line);
-  background: var(--ui-sev-warning-soft);
-  color: var(--ui-sev-warning-text);
-  font-size: 13px;
+/* ---- Verdict: the summary, then its context, in a shared banner ---- */
+.verdict-summary {
+  color: var(--ui-ink);
+  font-weight: var(--ui-weight-strong);
 }
-
-/* ---- Labelled search fields (Reports and Traces filter bars) ----
-   An icon and a borderless input inside one 36px field. */
-:is(.rep-filter-search, .traces-filter-search) .search {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 10px;
-  border: 1px solid var(--ui-line);
-  border-radius: 6px;
-  background: var(--ui-panel);
-}
-:is(.rep-filter-search, .traces-filter-search) .search:focus-within {
-  border-color: var(--ui-accent);
-}
-:is(.rep-filter-search, .traces-filter-search) .search svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
+.verdict-meta {
+  margin-left: var(--ui-space-3);
   color: var(--ui-muted);
-}
-:is(.rep-filter-search, .traces-filter-search) .search .input {
-  flex: 1;
-  min-width: 0;
-  height: 34px;
-  padding: 0;
-  border: 0;
-  background: none;
-}
-:is(.rep-filter-search, .traces-filter-search) .search .input:focus-visible {
-  outline: 0;
 }

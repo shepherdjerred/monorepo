@@ -74,12 +74,12 @@ describe("ToolSpendPanel", () => {
       '<table class="tool-table ui-table" aria-labelledby="tool-spend-heading" aria-describedby="tool-spend-note">',
     );
     expect(html).toContain(
-      '<th scope="col">Tool</th><th scope="col" class="num">API-equivalent this month</th>',
+      '<th scope="col">Tool</th><th scope="col" class="ui-num">API-equivalent this month</th>',
     );
     expect(
       [
         ...html.matchAll(
-          /<th scope="row"[^>]*>([^<]+)<\/th><td class="num">([^<]+)<\/td>/gu,
+          /<th scope="row"[^>]*>([^<]+)<\/th><td class="ui-num">([^<]+)<\/td>/gu,
         ),
       ].map((match) => [match[1], match[2]]),
     ).toEqual([
@@ -90,7 +90,7 @@ describe("ToolSpendPanel", () => {
       ["Total", "$625.51"],
     ]);
     expect(html).toContain(
-      '<tfoot><tr><th scope="row">Total</th><td class="num">$625.51</td></tr></tfoot>',
+      '<tfoot><tr><th scope="row">Total</th><td class="ui-num">$625.51</td></tr></tfoot>',
     );
     // The raw source stays available on the humanized name.
     expect(html).toContain(
@@ -114,9 +114,9 @@ describe("ToolSpendPanel", () => {
       />,
     );
     expect(html).toContain(
-      '<tr class="invalid-row"><td colSpan="2"><p role="alert"><code>ai:tool-cost:codex</code>',
+      '<tr class="invalid-row"><td colSpan="2" data-wrap="true"><p role="alert"><code>ai:tool-cost:codex</code>',
     );
-    expect(html).toContain('<td class="num">$4.00</td>');
+    expect(html).toContain('<td class="ui-num">$4.00</td>');
   });
 
   it("says so when no tool reported usage", () => {

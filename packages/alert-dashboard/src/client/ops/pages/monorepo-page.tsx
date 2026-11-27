@@ -1,4 +1,4 @@
-import { StatusGlyph } from "@shepherdjerred/console-ui";
+import { State, StatusGlyph } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type {
@@ -461,16 +461,12 @@ export function MonorepoPage(): React.JSX.Element {
       <PageHeading title="Monorepo" meta="Workspace & Turborepo" />
       <LoadingBlock
         values={{ facet }}
-        fallback={<div className="loading-state">Loading Monorepo…</div>}
+        fallback={<State kind="loading">Loading Monorepo…</State>}
         renderError={(errors) =>
           isSnapshotUnavailable(errors[0].error) ? (
-            <div className="empty-state">
-              No Monorepo facet has been ingested yet.
-            </div>
+            <State kind="empty">No Monorepo facet has been ingested yet.</State>
           ) : (
-            <div className="error-state">
-              Monorepo explorer data is unavailable.
-            </div>
+            <State kind="error">Monorepo explorer data is unavailable.</State>
           )
         }
       >
@@ -478,9 +474,9 @@ export function MonorepoPage(): React.JSX.Element {
           <>
             <StaleNotice errors={meta.errors} />
             {envelope.data === null ? (
-              <div className="empty-state">
+              <State kind="empty">
                 No Monorepo workspace telemetry snapshot is stored yet.
-              </div>
+              </State>
             ) : (
               <MonorepoBody
                 monorepo={envelope.data}

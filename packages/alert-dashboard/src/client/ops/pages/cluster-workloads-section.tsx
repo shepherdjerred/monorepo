@@ -1,3 +1,4 @@
+import { Button } from "@shepherdjerred/console-ui";
 import type {
   ClusterFacet,
   ClusterWorkload,
@@ -138,14 +139,14 @@ function ClusterWorkloadsSection(props: {
           Degraded workloads (replica deficit, OOM kills, or 24h restarts) sort
           first.
         </p>
-        <button
+        <Button
           type="button"
-          className="button platform-toggle"
+          className="platform-toggle"
           aria-pressed={includeRetained}
           onClick={onToggleRetained}
         >
           {`Include retained pools (${String(retainedCount)})`}
-        </button>
+        </Button>
       </div>
       <DataTable
         caption="Kubernetes workloads"

@@ -129,7 +129,9 @@ test("the sidebar sits beside an inset panel, and the document scrolls", async (
   await page.setViewportSize(DESKTOP);
   await page.goto("/");
   await expect(page.locator("main h1")).toHaveText("Home");
-  await expect(page.locator(".loading-state")).toHaveCount(0);
+  await expect(
+    page.locator(`main:not(.kit-page) [data-kind="loading"]`),
+  ).toHaveCount(0);
 
   const sidebar = page.getByRole("complementary", { name: "Hub" });
   const side = await sidebar.boundingBox();
@@ -364,7 +366,9 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.setViewportSize(DESKTOP);
     await page.goto("/");
     await expect(page.locator("main h1")).toHaveText("Home");
-    await expect(page.locator(".loading-state")).toHaveCount(0);
+    await expect(
+      page.locator(`main:not(.kit-page) [data-kind="loading"]`),
+    ).toHaveCount(0);
     expect(await violations(new AxeBuilder({ page }))).toEqual([]);
   });
 
@@ -375,7 +379,9 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.setViewportSize(PHONE);
     await page.goto("/");
     await expect(page.locator("main h1")).toHaveText("Home");
-    await expect(page.locator(".loading-state")).toHaveCount(0);
+    await expect(
+      page.locator(`main:not(.kit-page) [data-kind="loading"]`),
+    ).toHaveCount(0);
     // The closed state covers the top bar and the page beneath it.
     expect(await violations(new AxeBuilder({ page }))).toEqual([]);
     await page.getByRole("button", { name: "Open navigation" }).click();
@@ -394,7 +400,9 @@ for (const colorScheme of ["light", "dark"] as const) {
     for (const path of ["/house", "/history?scope=house"]) {
       await page.goto(path);
       await expect(page.locator("main h1")).toBeVisible();
-      await expect(page.locator(".loading-state")).toHaveCount(0);
+      await expect(
+        page.locator(`main:not(.kit-page) [data-kind="loading"]`),
+      ).toHaveCount(0);
       expect(await violations(new AxeBuilder({ page })), path).toEqual([]);
     }
   });

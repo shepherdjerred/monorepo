@@ -8,24 +8,16 @@
 
 .eng-callouts {
   display: grid;
-  gap: 10px;
-  margin-bottom: 16px;
 }
 
+/* A quiet full-bleed notice row, as console-ui's banner draws one. */
 .eng-callout {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 12px 16px;
-  border: 1px solid var(--ui-line);
-  border-inline-start: 4px solid var(--ui-sev-info);
-  border-radius: 8px;
-  background: var(--ui-panel);
+  padding: var(--ui-space-2) var(--ui-gutter);
+  border-bottom: 1px solid var(--ui-line);
   min-width: 0;
-}
-
-.eng-callout-warning {
-  border-inline-start-color: var(--ui-sev-warning);
 }
 
 .eng-callout-body {
@@ -50,15 +42,16 @@
   font-size: 0.8rem;
 }
 
-.eng-callout-list li {
-  overflow-wrap: anywhere;
+@layer ui.app {
+  .eng-callout-list li {
+    overflow-wrap: anywhere;
+  }
 }
 
 .eng-renovate-ranking {
   display: grid;
   gap: 10px;
   min-width: 0;
-  margin-block-end: 18px;
 }
 
 .eng-renovate-ranking .block-heading,
@@ -68,6 +61,7 @@
 
 .eng-renovate-meta,
 .eng-renovate-filters {
+  padding-inline: var(--ui-gutter);
   display: flex;
   flex-wrap: wrap;
   gap: 8px 16px;
@@ -75,26 +69,19 @@
   font-size: 0.78rem;
 }
 
-.eng-renovate-filters > div {
-  display: grid;
-  gap: 4px;
-}
-
 .eng-renovate-warnings {
-  margin-block: 8px 0;
+  margin: 8px var(--ui-gutter) 0;
   padding-inline-start: 1.25rem;
   color: var(--ui-muted);
   font-size: 0.8rem;
   overflow-wrap: anywhere;
 }
 
+/* A disclosure is a hairline-split row inset by the gutter, not a card. */
 .eng-renovate-disclosure {
-  padding: 10px 12px;
-  margin-block-end: 8px;
+  padding: 10px var(--ui-gutter);
   min-width: 0;
-  border: 1px solid var(--ui-line);
-  border-radius: 6px;
-  background: var(--ui-panel);
+  border-bottom: 1px solid var(--ui-line);
 }
 
 .eng-renovate-summary {
@@ -121,11 +108,13 @@
   font-size: 0.85rem;
 }
 
-.eng-renovate-assessment ul {
-  margin: 0;
-  padding-inline-start: 1.25rem;
-  font-size: 0.78rem;
-  overflow-wrap: anywhere;
+@layer ui.app {
+  .eng-renovate-assessment ul {
+    margin: 0;
+    padding-inline-start: 1.25rem;
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
+  }
 }
 
 .eng-renovate-evidence .eng-ext-link {
@@ -133,26 +122,25 @@
 }
 
 /* ---- Headline Meters & KPI Strip ---- */
-.eng-meters-grid {
+/* Headline meters and figures as cells split by hairlines, edge to edge. */
+.eng-meters-grid,
+.eng-kpi-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  margin-bottom: 14px;
-}
-
-.eng-meter-card {
-  padding: 14px 16px;
-  border: 1px solid var(--ui-line);
-  border-radius: 8px;
-  background: var(--ui-panel);
-  min-width: 0;
+  overflow: clip;
+  border-bottom: 1px solid var(--ui-line);
 }
 
 .eng-kpi-grid {
-  display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 8px;
+}
+
+.eng-meter-card {
+  padding: var(--ui-space-3) var(--ui-gutter) var(--ui-space-4);
+  min-width: 0;
+  box-shadow:
+    -1px 0 0 var(--ui-line),
+    0 -1px 0 var(--ui-line);
 }
 
 .eng-kpi-card {
@@ -161,11 +149,11 @@
   flex-direction: column;
   justify-content: space-between;
   gap: 4px;
-  padding: 12px 14px;
-  border: 1px solid var(--ui-line);
-  border-radius: 8px;
-  background: var(--ui-panel);
+  padding: 11px var(--ui-gutter) 13px;
   min-width: 0;
+  box-shadow:
+    -1px 0 0 var(--ui-line),
+    0 -1px 0 var(--ui-line);
 }
 
 .eng-kpi-top {
@@ -209,18 +197,17 @@
   flex-direction: column;
   justify-content: space-between;
   gap: 18px;
-  padding: 14px 16px;
-  border: 1px solid var(--ui-line);
-  border-radius: 8px;
-  background: var(--ui-panel);
+  padding: var(--ui-space-3) var(--ui-gutter) var(--ui-space-4);
   min-width: 0;
 }
 
-.eng-mix-panel h3 {
-  margin: 0;
-  color: var(--ui-ink);
-  font-size: 0.9rem;
-  letter-spacing: 0;
+@layer ui.app {
+  .eng-mix-panel h3 {
+    margin: 0;
+    color: var(--ui-ink);
+    font-size: 0.9rem;
+    letter-spacing: 0;
+  }
 }
 
 /* ---- Accessible Single-Row Tablist ---- */
@@ -229,8 +216,8 @@
   align-items: stretch;
   gap: 4px;
   overflow-x: auto;
+  padding-inline: var(--ui-gutter);
   border-block-end: 1px solid var(--ui-line);
-  margin-bottom: 14px;
   scrollbar-width: thin;
 }
 
@@ -273,22 +260,15 @@
   border-block-end: 3px solid var(--ui-accent);
 }
 
+/* A tab's or heading's count, muted beside its label. */
 .eng-tab-count {
-  display: inline-block;
-  min-width: 1.4rem;
-  padding: 0.05rem 0.38rem;
-  border-radius: 999px;
-  background: var(--ui-track);
-  color: var(--ui-ink);
-  font-family: var(--ui-font-mono);
-  font-size: 0.7rem;
+  color: var(--ui-faint);
+  font-weight: var(--ui-weight-regular);
   font-variant-numeric: tabular-nums;
-  text-align: center;
 }
 
 .eng-tabpanel {
   display: grid;
-  gap: 16px;
   min-width: 0;
 }
 
@@ -308,8 +288,10 @@
   font-weight: 650;
   overflow-wrap: break-word;
 }
-.eng-pkg-sub code {
-  overflow-wrap: break-word;
+@layer ui.app {
+  .eng-pkg-sub code {
+    overflow-wrap: break-word;
+  }
 }
 
 .eng-pkg-sub {
@@ -365,10 +347,12 @@
   text-decoration: underline;
 }
 
-.eng-ext-link svg {
-  width: 0.75rem;
-  height: 0.75rem;
-  flex: none;
+@layer ui.app {
+  .eng-ext-link svg {
+    width: 0.75rem;
+    height: 0.75rem;
+    flex: none;
+  }
 }
 
 .eng-delta-drawer {
@@ -389,23 +373,25 @@
   background: var(--ui-panel);
 }
 
-.eng-delta-meta div {
-  min-width: 0;
-}
+@layer ui.app {
+  .eng-delta-meta div {
+    min-width: 0;
+  }
 
-.eng-delta-meta dt {
-  color: var(--ui-muted);
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: normal;
-}
+  .eng-delta-meta dt {
+    color: var(--ui-muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: normal;
+  }
 
-.eng-delta-meta dd {
-  margin: 2px 0 0;
-  color: var(--ui-ink);
-  font-family: var(--ui-font-mono);
-  font-size: 0.78rem;
-  overflow-wrap: anywhere;
+  .eng-delta-meta dd {
+    margin: 2px 0 0;
+    color: var(--ui-ink);
+    font-family: var(--ui-font-mono);
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
+  }
 }
 
 .eng-delta-columns {
@@ -429,20 +415,22 @@
   border-inline-start: 3px solid var(--ui-sev-error);
 }
 
-.eng-delta-box h4 {
-  margin: 0;
-  color: var(--ui-ink);
-  font-size: 0.76rem;
-  font-weight: 700;
-  letter-spacing: normal;
-}
+@layer ui.app {
+  .eng-delta-box h4 {
+    margin: 0;
+    color: var(--ui-ink);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: normal;
+  }
 
-.eng-delta-box p {
-  margin: 0;
-  color: var(--ui-ink);
-  font-size: 0.8rem;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
+  .eng-delta-box p {
+    margin: 0;
+    color: var(--ui-ink);
+    font-size: 0.8rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
 }
 
 .eng-delta-list {
@@ -454,8 +442,10 @@
   line-height: 1.4;
 }
 
-.eng-delta-list li {
-  overflow-wrap: anywhere;
+@layer ui.app {
+  .eng-delta-list li {
+    overflow-wrap: anywhere;
+  }
 }
 
 .eng-cmd-row {
@@ -485,13 +475,6 @@
   flex: none;
 }
 
-.eng-copy-btn {
-  min-height: 30px;
-  min-width: 30px;
-  padding: 0.25rem 0.65rem;
-  font-size: 0.74rem;
-}
-
 .eng-copy-status {
   color: var(--ui-accent);
   font-size: 0.74rem;
@@ -508,18 +491,18 @@
 .eng-audits-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-  gap: 10px;
-  margin-bottom: 18px;
+  overflow: clip;
+  border-bottom: 1px solid var(--ui-line);
 }
 
 .eng-audit-card {
   display: grid;
   gap: 6px;
-  padding: 12px 14px;
-  border: 1px solid var(--ui-line);
-  border-radius: 8px;
-  background: var(--ui-panel);
+  padding: var(--ui-space-3) var(--ui-gutter);
   min-width: 0;
+  box-shadow:
+    -1px 0 0 var(--ui-line),
+    0 -1px 0 var(--ui-line);
 }
 
 .eng-audit-head {
@@ -573,8 +556,6 @@
 
 /* ---- Flow Enrichment & Service Views ---- */
 .eng-flow-section {
-  margin-top: 18px;
-  margin-bottom: 18px;
   min-width: 0;
 }
 
@@ -582,36 +563,16 @@
 .eng-flow-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
 }
 
-/* A boxed panel on the console look: a section head, then tables flush
-   with the box's edges, as the signal tables draw them. */
+/* A section head, then tables edge to edge; panels split by hairlines. */
 .eng-flow-panel {
   min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--ui-line);
-  border-radius: 10px;
-  background: var(--ui-panel);
-}
-.eng-flow-panel > .ui-section-head {
-  padding: 12px 16px 9px;
-}
-.eng-flow-panel .visual-stack-tree {
-  border-top: 1px solid var(--ui-line);
-}
-/* A DataTable inside the panel drops its own frame and runs edge to edge. */
-.eng-flow-panel .visual-data-table {
-  border-width: 1px 0 0;
-  border-radius: 0;
+  border-bottom: 1px solid var(--ui-line);
 }
 .eng-flow-panel .visual-empty {
   margin: 0;
-  padding: 0 16px 14px;
-}
-.eng-flow-panel .list-toggle {
-  margin: 8px 16px 0;
+  padding: 0 var(--ui-gutter) var(--ui-space-4);
 }
 
 .eng-rate-limits {
@@ -677,6 +638,12 @@
   min-width: 0;
 }
 
+/* A block inset by the gutter and closed by a hairline, like Hub's others. */
+.ci-jobs {
+  padding: var(--ui-space-4) var(--ui-gutter);
+  border-bottom: 1px solid var(--ui-line);
+}
+
 .ci-queue-grid {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
@@ -694,8 +661,10 @@
   margin: 0;
 }
 
-.ci-queue-metrics dd {
-  margin: 0;
+@layer ui.app {
+  .ci-queue-metrics dd {
+    margin: 0;
+  }
 }
 
 .ci-queue-source-heading,
@@ -709,26 +678,24 @@
   font-size: 0.8rem;
 }
 
-.ci-queue-source-heading h3 {
-  margin: 0;
-  color: var(--ui-ink);
-  font-size: 0.9rem;
-}
+@layer ui.app {
+  .ci-queue-source-heading h3 {
+    margin: 0;
+    color: var(--ui-ink);
+    font-size: 0.9rem;
+  }
 
-.ci-queue-source-heading h3 span {
-  margin-inline-start: 4px;
-  color: var(--ui-muted);
-  font-size: 0.75rem;
-  font-weight: 500;
+  .ci-queue-source-heading h3 span {
+    margin-inline-start: 4px;
+    color: var(--ui-muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
 }
 
 .ci-queue-unavailable {
   color: var(--ui-muted);
   font-size: 0.8rem;
-}
-
-.ci-jobs-toolbar .visual-search {
-  min-width: min(100%, 17rem);
 }
 
 .ci-job-cell {

@@ -68,7 +68,7 @@ describe("SeriesChartPanel", () => {
     expect(html).toContain('class="chart-error" role="alert"');
     expect(html).toContain("Prometheus did not answer for this chart.");
     expect(html).toContain(
-      '<button type="button" class="button visual-chart-retry">Retry</button>',
+      '<button type="button" tabindex="0" data-variant="default" data-size="compact" class="ui-btn visual-chart-retry">Retry</button>',
     );
   });
 
@@ -85,7 +85,9 @@ describe("SeriesChartPanel", () => {
         onRetry={vi.fn()}
       />,
     );
-    expect(html).toContain('class="stale-state" role="status"');
+    expect(html).toContain(
+      'class="ui-banner" data-sev="warning" role="status"',
+    );
     expect(html).toContain("Showing the last known data");
     expect(html).toContain('data-chart-mode="stacked-area"');
     expect(html).toContain("claude-code $18.25, codex $6.40");

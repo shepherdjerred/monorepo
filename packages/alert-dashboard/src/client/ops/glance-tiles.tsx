@@ -59,17 +59,17 @@ function Stat({
   const external = "href" in target;
   const content = (
     <>
-      <span className="ui-strip-label">
+      <span className="glance-label">
         {label}
         {external ? (
           <ExternalLinkIcon className="glance-external" aria-hidden="true" />
         ) : null}
       </span>
-      <span className="ui-strip-value">
-        <span className="ui-strip-figure">{value}</span>
+      <span className="glance-value">
+        <span className="glance-figure">{value}</span>
         <StatusGlyph severity={severity} />
       </span>
-      <span className="ui-strip-hint">{hint}</span>
+      <span className="glance-hint">{hint}</span>
     </>
   );
   return (

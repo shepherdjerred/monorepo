@@ -14,21 +14,16 @@
 
 .platform-section {
   display: grid;
-  gap: 14px;
   min-width: 0;
-  margin-bottom: 22px;
+  border-bottom: 1px solid var(--ui-line);
 }
 
-.platform-section > .block-heading {
-  margin: 6px 0 0;
-}
-
-/* KPI & Capacity Overview Strip */
+/* KPI & Capacity Overview Strip: cells split by hairlines, edge to edge. */
 .platform-kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: 12px;
-  margin-bottom: 18px;
+  overflow: clip;
+  border-bottom: 1px solid var(--ui-line);
 }
 
 .platform-kpi-card {
@@ -36,10 +31,10 @@
   align-content: space-between;
   gap: 6px;
   min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--ui-line);
-  border-radius: 8px;
-  background: var(--ui-panel);
+  padding: 11px var(--ui-gutter) 13px;
+  box-shadow:
+    -1px 0 0 var(--ui-line),
+    0 -1px 0 var(--ui-line);
 }
 /* The figure takes its severity's text-safe colour; the glyph and word in
    the head carry the meaning. */
@@ -85,7 +80,7 @@
   align-items: stretch;
   gap: 4px;
   overflow-x: auto;
-  margin-bottom: 18px;
+  padding-inline: var(--ui-gutter);
   border-bottom: 1px solid var(--ui-line);
   scrollbar-width: thin;
 }
@@ -131,7 +126,6 @@
 
 .platform-tabpanel {
   display: grid;
-  gap: 18px;
   min-width: 0;
 }
 
@@ -148,16 +142,25 @@
 }
 
 /* Node Hardware & NVMe Side-by-Side Grids */
-.platform-two-col {
+/* Node Hardware & NVMe cards as blocks split by hairlines. */
+.platform-two-col,
+.platform-three-col {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  overflow: clip;
+  border-bottom: 1px solid var(--ui-line);
 }
 
 .platform-three-col {
-  display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+}
+
+.platform-two-col > *,
+.platform-three-col > * {
+  border-bottom: 0;
+  box-shadow:
+    -1px 0 0 var(--ui-line),
+    0 -1px 0 var(--ui-line);
 }
 
 .platform-node-card,
@@ -166,7 +169,7 @@
   align-content: start;
   gap: 12px;
   min-width: 0;
-  padding: 16px;
+  padding: var(--ui-space-4) var(--ui-gutter);
 }
 
 .platform-card-head {
@@ -178,12 +181,14 @@
   min-width: 0;
 }
 
-.platform-card-head h3 {
-  margin: 0;
-  color: var(--ui-ink);
-  font-size: 1rem;
-  font-weight: 650;
-  letter-spacing: 0;
+@layer ui.app {
+  .platform-card-head h3 {
+    margin: 0;
+    color: var(--ui-ink);
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: 0;
+  }
 }
 
 .platform-card-subtitle {
@@ -201,24 +206,26 @@
   border-top: 1px solid var(--ui-line-soft);
 }
 
-.platform-kv-grid div {
-  min-width: 0;
-}
+@layer ui.app {
+  .platform-kv-grid div {
+    min-width: 0;
+  }
 
-.platform-kv-grid dt {
-  color: var(--ui-muted);
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: normal;
-}
+  .platform-kv-grid dt {
+    color: var(--ui-muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: normal;
+  }
 
-.platform-kv-grid dd {
-  margin: 2px 0 0;
-  color: var(--ui-ink);
-  font-family: var(--ui-font-mono);
-  font-size: 0.78rem;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  .platform-kv-grid dd {
+    margin: 2px 0 0;
+    color: var(--ui-ink);
+    font-family: var(--ui-font-mono);
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
 }
 
 /* Workloads & Explorer Filter Toolbar */
@@ -228,6 +235,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  padding: var(--ui-space-3) var(--ui-gutter);
 }
 
 .platform-toolbar-meta {
@@ -237,8 +245,7 @@
 }
 
 .platform-toggle[aria-pressed="true"] {
-  border-color: var(--ui-accent);
-  background: var(--ui-track);
+  background: var(--ui-active);
 }
 
 .platform-cell-stack {
@@ -278,13 +285,9 @@
 
 .platform-note {
   margin: 0;
-  padding: 14px 16px;
-  border: 1px solid var(--ui-line);
-  border-left: 3px solid var(--ui-sev-info);
-  border-radius: 8px;
-  background: var(--ui-panel);
+  padding: var(--ui-space-3) var(--ui-gutter);
+  border-bottom: 1px solid var(--ui-line);
   color: var(--ui-ink);
-  font-size: 0.85rem;
 }
 
 /* Upgraded Searchable Services Directory */
@@ -293,11 +296,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-bottom: 20px;
-}
-
-.services-toolbar .visual-search {
-  flex: 1 1 240px;
+  padding: var(--ui-space-3) var(--ui-gutter);
+  border-bottom: 1px solid var(--ui-line);
 }
 
 .services-toolbar .visual-filter-pills {

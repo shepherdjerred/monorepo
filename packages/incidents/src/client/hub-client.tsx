@@ -4,6 +4,7 @@
  * `satisfies`, so this package never imports alert-dashboard. Pages load
  * lazily, each in its own chunk.
  */
+import { State } from "@shepherdjerred/console-ui";
 import {
   CalendarClockIcon,
   HistoryIcon,
@@ -61,7 +62,7 @@ const IncidentsHomeCard = queryComponent(
     const module = await import("#client/home-card.tsx");
     return { default: module.IncidentsHomeCard };
   },
-  () => <div className="loading-state">Loading…</div>,
+  () => <State kind="loading">Loading…</State>,
 );
 
 const GROUP = "Incidents";

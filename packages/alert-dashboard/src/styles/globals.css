@@ -1,25 +1,19 @@
 /*
  * Hub's own styles. The shared console look
  * (`@shepherdjerred/console-ui/styles/index.css`) is imported first by each
- * entry point; its rules sit in `ui.*` cascade layers, so everything here,
- * unlayered, wins over them.
+ * entry point. Element defaults sit in console-ui's `ui.app` layer, below its
+ * components, so a bare `h2` or `svg` rule never beats a shared piece; Hub's
+ * own classes below stay unlayered.
  */
 @import "./primitives.css";
 @import "./tables.css";
 @import "./signals.css";
 @import "./ledger.css";
 
-:root {
-  font-synthesis: none;
-}
-
-/*
- * Element defaults for Hub's pages. They live in console-ui's reset layer so
- * the shared components (whose class rules sit in `ui.components`) keep their
- * own icon sizes, label margins and colours, while every unlayered Hub class
- * below still overrides them.
- */
-@layer ui.reset {
+@layer ui.app {
+  :root {
+    font-synthesis: none;
+  }
   body {
     min-height: 100vh;
   }
@@ -29,30 +23,28 @@
   }
   .mono,
   code,
-  pre,
-  time,
-  table {
+  pre {
     font-family: var(--ui-font-mono);
     font-variant-numeric: tabular-nums;
   }
-  h1 {
-    margin: 0.2rem 0 0.35rem;
-    font-size: clamp(1.8rem, 3vw, 2.6rem);
-    letter-spacing: -0.04em;
-  }
   h2 {
     margin: 0;
-    font-size: 1rem;
+    font-size: var(--ui-text-lg);
   }
   h3 {
     margin: 1.5rem 0 0.6rem;
     color: var(--ui-muted);
-    font-size: 13px;
-    font-weight: 600;
+    font-size: var(--ui-text-base);
+    font-weight: var(--ui-weight-strong);
   }
   p {
     margin: 0.25rem 0;
     color: var(--ui-muted);
+  }
+  a:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--ui-accent);
+    outline-offset: 2px;
   }
 }
 
@@ -79,55 +71,51 @@
 .app-content:focus-visible {
   outline: none;
 }
-main {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 36px 24px 72px;
-}
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  min-height: 36px;
-  padding: 0.45rem 0.8rem;
-  border: 1px solid var(--ui-line);
-  border-radius: 7px;
-  background: var(--ui-panel);
-  color: var(--ui-ink);
-  font-weight: 650;
-  text-decoration: none;
-  cursor: pointer;
-}
-.button:hover {
-  background: var(--ui-hover);
-}
-.button:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-.button:focus-visible,
-.input:focus-visible,
-select:focus-visible,
-a:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--ui-accent) 35%, transparent);
-  outline-offset: 2px;
-}
-.input,
-select {
-  height: 36px;
-  border: 1px solid var(--ui-line);
-  border-radius: 7px;
-  background: var(--ui-panel);
-  padding: 0 0.7rem;
-  color: var(--ui-ink);
-}
 
+/* ---- Page frame ----
+   A page is a full-width header bar, an optional figure strip, then blocks
+   divided by hairlines. The panel is the only card, so a page's `main` has
+   no padding and every block reaches the panel's edges; text inside a block
+   starts at the gutter. */
+@layer ui.app {
+  main {
+    padding: 0 0 var(--ui-space-8);
+  }
+}
 .panel {
-  border: 1px solid var(--ui-line);
-  background: var(--ui-panel);
-  border-radius: 12px;
-  overflow: hidden;
+  min-width: 0;
+  border-bottom: 1px solid var(--ui-line);
+}
+/* Blocks side by side, split by a hairline; they stack when narrow. */
+.signal-columns,
+.review-lists,
+.service-layout,
+.ai-row,
+.review-grid,
+.chart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-bottom: 1px solid var(--ui-line);
+  overflow: clip;
+}
+:is(
+    .signal-columns,
+    .review-lists,
+    .service-layout,
+    .ai-row,
+    .review-grid,
+    .chart-grid
+  )
+  > * {
+  min-width: 0;
+  border-bottom: 0;
+  box-shadow:
+    -1px 0 0 var(--ui-line),
+    0 -1px 0 var(--ui-line);
+}
+/* A block's own text and controls start at the gutter. */
+.frame-pad {
+  padding-inline: var(--ui-gutter);
 }
 
 .alert-link {
@@ -136,75 +124,61 @@ select {
   text-decoration: none;
   min-width: 220px;
 }
-.alert-link strong {
-  font-family: var(--ui-font-sans);
-  font-size: 0.85rem;
-}
-.alert-link span {
-  color: var(--ui-muted);
-}
-
-.loading-state,
-.empty-state,
-.error-state {
-  padding: 56px 24px;
-  text-align: center;
-  color: var(--ui-muted);
-}
-.error-state {
-  color: var(--ui-sev-error-text);
-}
-
-.back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  color: var(--ui-muted);
-  margin-bottom: 18px;
+@layer ui.app {
+  .alert-link strong {
+    font-family: var(--ui-font-sans);
+    font-size: 0.85rem;
+  }
+  .alert-link span {
+    color: var(--ui-muted);
+  }
 }
 
 .metadata {
-  padding: 20px;
+  padding: var(--ui-space-4) var(--ui-gutter);
 }
-.metadata dl {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-.metadata dl div {
-  min-width: 0;
-}
-.metadata dt {
-  color: var(--ui-muted);
-  font-size: 0.72rem;
-}
-.metadata dd {
-  margin: 4px 0 0;
-  overflow-wrap: anywhere;
+@layer ui.app {
+  .metadata dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .metadata dl div {
+    min-width: 0;
+  }
+  .metadata dt {
+    color: var(--ui-muted);
+    font-size: 0.72rem;
+  }
+  .metadata dd {
+    margin: 4px 0 0;
+    overflow-wrap: anywhere;
+  }
 }
 .label-list {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
+  padding: 0 var(--ui-gutter) var(--ui-space-4);
 }
-.label-list code {
-  background: var(--ui-track);
-  border-radius: 4px;
-  padding: 0.3rem 0.45rem;
-  font-size: 0.7rem;
-  overflow-wrap: anywhere;
+@layer ui.app {
+  .label-list code {
+    background: var(--ui-track);
+    border-radius: 4px;
+    padding: 0.3rem 0.45rem;
+    font-size: 0.7rem;
+    overflow-wrap: anywhere;
+  }
 }
 .compact {
-  padding: 20px;
+  padding: var(--ui-space-4) var(--ui-gutter);
 }
 
 @media (max-width: 600px) {
-  main {
-    padding: 24px 14px 56px;
-  }
-
-  .metadata dl {
-    grid-template-columns: 1fr;
+  @layer ui.app {
+    .metadata dl {
+      grid-template-columns: 1fr;
+    }
   }
 
   .alert-link {
@@ -213,75 +187,55 @@ select {
 }
 
 .lede {
-  margin: 0 0 18px;
+  margin: 0;
+  padding: var(--ui-space-3) var(--ui-gutter);
+  border-bottom: 1px solid var(--ui-line);
 }
 .stack {
   display: grid;
-  gap: 18px;
   min-width: 0;
 }
 .list-panel {
   padding-bottom: 6px;
 }
-.panel-heading h2,
-.panel-heading h3,
-.metadata h2 {
-  font-weight: 650;
+@layer ui.app {
+  .panel-heading h2,
+  .panel-heading h3,
+  .metadata h2 {
+    font-size: var(--ui-text-lg);
+    font-weight: var(--ui-weight-strong);
+  }
 }
 /* A panel under a block heading is one level down and looks the same. */
-.panel-heading h3 {
-  margin: 0;
-  color: var(--ui-ink);
-  font-size: 1rem;
-  letter-spacing: 0;
-}
-.metadata h2 {
-  margin-bottom: 14px;
-}
-.panel-heading h2,
-.panel-heading h3 {
-  min-width: 0;
-}
-.panel-heading .button {
-  flex: none;
-  white-space: nowrap;
-}
-.count {
-  white-space: nowrap;
-}
-.service-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 18px;
-  align-items: start;
+@layer ui.app {
+  .panel-heading h3 {
+    margin: 0;
+    color: var(--ui-ink);
+  }
+  .metadata h2 {
+    margin-bottom: 14px;
+  }
+  .panel-heading h2,
+  .panel-heading h3 {
+    min-width: 0;
+  }
 }
 .panel-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 16px 18px 10px;
+  gap: var(--ui-space-1) var(--ui-space-3);
+  padding: var(--ui-space-4) var(--ui-gutter) 9px;
 }
 .panel-summary {
-  padding: 0 18px 8px;
+  padding: 0 var(--ui-gutter) var(--ui-space-2);
   margin: 0;
-}
-.count {
-  display: inline-block;
-  min-width: 1.5rem;
-  margin-left: 0.35rem;
-  padding: 0.05rem 0.4rem;
-  border-radius: 999px;
-  background: var(--ui-track);
-  color: var(--ui-muted);
-  font-size: 0.75rem;
-  text-align: center;
 }
 .list-empty,
 .inline-error {
-  padding: 4px 18px 14px;
+  padding: var(--ui-space-1) var(--ui-gutter) var(--ui-space-4);
   margin: 0;
-  font-size: 0.9rem;
 }
 .inline-error {
   color: var(--ui-sev-error-text);
@@ -298,35 +252,31 @@ select {
   gap: 0.25rem;
   padding: 0.12rem 0.45rem;
   border: 1px solid var(--ui-line);
-  border-radius: 6px;
+  border-radius: var(--ui-radius-md);
   color: var(--ui-ink);
-  font-size: 0.72rem;
+  font-size: var(--ui-text-sm);
   text-decoration: none;
 }
 .chip:hover {
   background: var(--ui-hover);
 }
-.chip svg {
-  width: 0.7rem;
-  height: 0.7rem;
+@layer ui.app {
+  .chip svg {
+    width: 0.7rem;
+    height: 0.7rem;
+  }
 }
 .service-chip {
   color: var(--ui-accent);
   font-weight: 650;
 }
+/* A heading over the blocks that follow it, in the section-head look. */
 .block-heading {
-  margin: 30px 0 12px;
-  font-size: 1.05rem;
-  font-weight: 650;
-}
-
-/* Two columns of panels that each stack on their own. */
-.signal-columns,
-.review-lists {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-  align-items: start;
+  margin: 0;
+  padding: var(--ui-space-4) var(--ui-gutter) 9px;
+  color: var(--ui-ink);
+  font-size: var(--ui-text-lg);
+  font-weight: var(--ui-weight-strong);
 }
 .signal-columns > :only-child {
   grid-column: 1 / -1;
@@ -336,75 +286,32 @@ select {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--ui-space-3);
   flex-wrap: wrap;
-  margin: 30px 0 12px;
+  padding: var(--ui-space-4) var(--ui-gutter) 9px;
 }
 .charts-heading .block-heading {
-  margin: 0;
-}
-.segmented {
-  display: inline-flex;
-  padding: 3px;
-  border: 1px solid var(--ui-line);
-  border-radius: 9px;
-  background: var(--ui-panel);
-}
-.segmented button {
-  min-width: 3rem;
-  height: 30px;
-  padding: 0 0.7rem;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ui-muted);
-  font-weight: 650;
-  cursor: pointer;
-}
-.segmented button[aria-checked="true"] {
-  background: var(--ui-track);
-  color: var(--ui-ink);
-}
-.segmented button:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--ui-accent) 35%, transparent);
-}
-.segmented-count {
-  margin-left: 0.15rem;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.panel-heading .segmented {
-  flex: none;
-}
-.panel-heading .segmented button {
-  white-space: nowrap;
-}
-.chart-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  margin-bottom: 18px;
+  padding: 0;
 }
 .chart-panel {
   min-width: 0;
   margin: 0;
-  padding: 14px 16px 10px;
-  border: 1px solid var(--ui-line);
-  border-radius: 10px;
-  background: var(--ui-panel);
+  padding: var(--ui-space-3) var(--ui-gutter) 10px;
 }
-.chart-panel figcaption {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-.chart-panel h3 {
-  margin: 0;
-  color: var(--ui-ink);
-  font-size: 0.9rem;
-  letter-spacing: 0;
+@layer ui.app {
+  .chart-panel figcaption {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .chart-panel h3 {
+    margin: 0;
+    color: var(--ui-ink);
+    font-size: 0.9rem;
+    letter-spacing: 0;
+  }
 }
 .chart-range {
   color: var(--ui-muted);
@@ -455,14 +362,16 @@ select {
 .uplot-host .u-legend .u-marker {
   border-radius: 2px;
 }
-.chart-table summary {
-  cursor: pointer;
-  color: var(--ui-muted);
-  font-size: 0.75rem;
-  padding: 6px 0;
-}
-.chart-table table {
-  margin-bottom: 6px;
+@layer ui.app {
+  .chart-table summary {
+    cursor: pointer;
+    color: var(--ui-muted);
+    font-size: 0.75rem;
+    padding: 6px 0;
+  }
+  .chart-table table {
+    margin-bottom: 6px;
+  }
 }
 /* ---- AI ---- */
 /* The page's verdict and the summary that explains it, on one line in the
@@ -475,16 +384,15 @@ select {
   max-width: 34rem;
   white-space: nowrap;
 }
-.page-status p {
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  color: var(--ui-muted);
-  font-size: 12.5px;
-  text-overflow: ellipsis;
-}
-.page-head .ui-header-actions:has(> .page-status) {
-  min-width: 0;
+@layer ui.app {
+  .page-status p {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--ui-muted);
+    font-size: 12.5px;
+    text-overflow: ellipsis;
+  }
 }
 /* The figures beside the spend panel are as tall as their content. */
 .ai-row > .metric-row {
@@ -492,11 +400,9 @@ select {
 }
 /* Two panels on tracks every row of the page shares, stretched to one height
    so neither leaves a hole beside the other. */
-.ai-row {
-  display: grid;
+.ai-row,
+.review-grid {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 18px;
-  margin-bottom: 18px;
 }
 .ai-row > :only-child {
   grid-column: 1 / -1;
@@ -518,11 +424,13 @@ select {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.quota-window code {
-  display: block;
-  color: var(--ui-muted);
-  font-size: 0.7rem;
-  font-weight: 400;
+@layer ui.app {
+  .quota-window code {
+    display: block;
+    color: var(--ui-muted);
+    font-size: 0.7rem;
+    font-weight: 400;
+  }
 }
 /* A stronger line closes each provider's group; the last needs none. */
 .quota-table tbody > tr:last-child > *,
@@ -534,11 +442,13 @@ select {
   border-bottom: 0;
 }
 /* A provider's rows read as one block, so the group takes the hover. */
-.quota-table tbody tr:hover {
-  background: transparent;
-}
-.quota-table tbody:hover {
-  background: var(--ui-hover);
+@layer ui.app {
+  .quota-table tbody tr:hover {
+    background: transparent;
+  }
+  .quota-table tbody:hover {
+    background: var(--ui-hover);
+  }
 }
 
 .quota-flag {
@@ -550,13 +460,15 @@ select {
   text-align: right;
   white-space: nowrap;
 }
-.quota-resets time {
-  font-family: inherit;
-}
-.invalid-row p {
-  margin: 0;
-  color: var(--ui-sev-error-text);
-  overflow-wrap: anywhere;
+@layer ui.app {
+  .quota-resets time {
+    font-family: inherit;
+  }
+  .invalid-row p {
+    margin: 0;
+    color: var(--ui-sev-error-text);
+    overflow-wrap: anywhere;
+  }
 }
 .tool-note {
   font-size: 0.85rem;
@@ -571,33 +483,29 @@ select {
 }
 
 .spend-panel {
-  padding-bottom: 14px;
+  padding-bottom: var(--ui-space-3);
 }
 .hero-figure {
   margin: 0;
-  padding: 0 18px 12px;
+  padding: 0 var(--ui-gutter) var(--ui-space-3);
   color: var(--ui-ink);
   font-size: 2.6rem;
   font-weight: 650;
   letter-spacing: -0.02em;
 }
-.hero-figure span {
-  color: var(--ui-muted);
-  font-size: 0.95rem;
-  font-weight: 500;
-  letter-spacing: 0;
+@layer ui.app {
+  .hero-figure span {
+    color: var(--ui-muted);
+    font-size: 0.95rem;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
 }
 .spend-meter {
-  margin: 0 18px 12px;
+  margin: 0 var(--ui-gutter) var(--ui-space-3);
 }
 /* The trend table beside the incident tiles, which stack to its height. The
    daily review has no trends, and its incident panel takes the row. */
-.review-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 18px;
-  align-items: stretch;
-}
 .review-grid > :only-child {
   grid-column: 1 / -1;
 }
@@ -617,15 +525,9 @@ select {
 .drill-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 18px;
-}
-.drill-links .button {
-  text-decoration: none;
-}
-.drill-links .button svg {
-  width: 0.8rem;
-  height: 0.8rem;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-3) var(--ui-gutter);
+  border-bottom: 1px solid var(--ui-line);
 }
 
 .change-kind {
@@ -639,24 +541,32 @@ select {
   font-size: 0.68rem;
 }
 
+/* Services as cells split by hairlines, each a link. */
 .service-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: 10px;
+  overflow: clip;
+  border-bottom: 1px solid var(--ui-line);
+}
+@layer ui.app {
+  .service-grid > li {
+    min-width: 0;
+    box-shadow:
+      -1px 0 0 var(--ui-line),
+      0 -1px 0 var(--ui-line);
+  }
 }
 .service-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px 10px;
   align-items: center;
-  padding: 12px 14px;
-  border: 1px solid var(--ui-line);
-  border-radius: 10px;
-  background: var(--ui-panel);
+  height: 100%;
+  padding: var(--ui-space-3) var(--ui-gutter);
   text-decoration: none;
 }
 .service-card:hover {
-  border-color: var(--ui-accent);
+  background: var(--ui-hover);
 }
 .service-sub {
   grid-column: 1 / -1;
@@ -685,11 +595,13 @@ select {
 .delta {
   font-weight: 650;
 }
-.delta svg {
-  display: inline-block;
-  width: 0.8rem;
-  height: 0.8rem;
-  vertical-align: -1px;
+@layer ui.app {
+  .delta svg {
+    display: inline-block;
+    width: 0.8rem;
+    height: 0.8rem;
+    vertical-align: -1px;
+  }
 }
 .delta-good {
   color: var(--ui-sev-ok-text);
@@ -734,7 +646,7 @@ select {
       "window resets"
       "used used";
     column-gap: 12px;
-    padding: 7px 18px 8px;
+    padding: 7px var(--ui-gutter) 8px;
     border-top: 1px solid var(--ui-line-soft);
   }
   .quota-table tbody > tr:first-child {
@@ -805,38 +717,12 @@ select {
     min-height: 863px;
   }
 
-  .panel-heading {
-    padding: 14px 14px 8px;
-  }
   .page-status {
     justify-items: start;
     text-align: left;
   }
-  .quota-table tbody tr {
-    padding-inline: 14px;
-  }
-  /* Everything in a panel starts where its heading does. */
-  .panel-summary,
-  .hero-figure {
-    padding-inline: 14px;
-  }
-  .spend-meter {
-    margin-inline: 14px;
-  }
-  .tool-table th:first-child,
-  .tool-table td:first-child {
-    padding-left: 14px;
-  }
-  .tool-table th:last-child,
-  .tool-table td:last-child {
-    padding-right: 14px;
-  }
   .hero-figure {
     font-size: 2.1rem;
-  }
-
-  .chart-panel {
-    padding: 12px;
   }
 }
 
@@ -890,20 +776,16 @@ select {
 }
 
 /* ---- Chart panels ---- */
-.chart-panel {
-  padding: 12px 16px 10px;
-  border-color: var(--ui-line);
-  border-radius: 10px;
-  background: var(--ui-panel);
-}
-.chart-panel figcaption {
-  align-items: center;
-  min-height: 24px;
-  margin-bottom: 6px;
-}
-.chart-panel h3 {
-  font-size: 13px;
-  font-weight: 600;
+@layer ui.app {
+  .chart-panel figcaption {
+    align-items: center;
+    min-height: 24px;
+    margin-bottom: 6px;
+  }
+  .chart-panel h3 {
+    font-size: 13px;
+    font-weight: 600;
+  }
 }
 .chart-range {
   color: var(--ui-faint);
@@ -918,18 +800,24 @@ select {
   color: var(--ui-muted);
   font-size: 12.5px;
 }
-.chart-panel .chart-error p,
 .chart-error {
   color: var(--ui-sev-error-text);
+}
+@layer ui.app {
+  .chart-panel .chart-error p {
+    color: var(--ui-sev-error-text);
+  }
 }
 .uplot-host .u-legend,
 .uplot-host .u-legend :is(th, td) {
   font-size: 11.5px;
 }
-.chart-table summary {
-  color: var(--ui-muted);
-  font-size: 12px;
-}
-.chart-table summary:hover {
-  color: var(--ui-ink);
+@layer ui.app {
+  .chart-table summary {
+    color: var(--ui-muted);
+    font-size: 12px;
+  }
+  .chart-table summary:hover {
+    color: var(--ui-ink);
+  }
 }

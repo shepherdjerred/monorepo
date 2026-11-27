@@ -16,7 +16,9 @@ export const NAV_LINK_COUNT = createClientRegistry(false).nav.length;
 export async function gotoLoadedPage(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await expect(page.locator("main h1")).toBeVisible();
-  await expect(page.locator(".loading-state")).toHaveCount(0);
+  await expect(
+    page.locator(`main:not(.kit-page) [data-kind="loading"]`),
+  ).toHaveCount(0);
 }
 
 export async function expectPagesFitViewport(

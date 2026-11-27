@@ -1,4 +1,4 @@
-import { StatusGlyph } from "@shepherdjerred/console-ui";
+import { State, StatusGlyph } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { Severity } from "@shepherdjerred/ops-model/severity.ts";
@@ -174,11 +174,11 @@ export function ReportsPage(): React.JSX.Element {
       />
       <LoadingBlock
         values={{ overview }}
-        fallback={<div className="loading-state">Loading reports…</div>}
+        fallback={<State kind="loading">Loading reports…</State>}
         renderError={() => (
-          <div className="error-state">
+          <State kind="error">
             Reports and outbound mail history are unavailable.
-          </div>
+          </State>
         )}
       >
         {({ overview: overviewData }, meta) => {

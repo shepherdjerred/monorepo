@@ -1,9 +1,8 @@
-import { Button, Tabs } from "@shepherdjerred/console-ui";
-import { ChevronRightIcon, SearchIcon } from "lucide-react";
+import { Button, SearchField, Tabs } from "@shepherdjerred/console-ui";
+import { ChevronRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { DataTableColumn, SortDirection } from "./data-table-utils.ts";
-import { Input } from "#components/input";
 
 export type DataTableFilterOption = {
   readonly value: string;
@@ -68,19 +67,15 @@ export function TableToolbar(
   return (
     <div className="visual-table-toolbar">
       {searchEnabled ? (
-        <label htmlFor={searchInputId} className="visual-search">
-          <span className="sr-only">{`Search ${caption}`}</span>
-          <SearchIcon aria-hidden="true" />
-          <Input
-            id={searchInputId}
-            type="search"
-            value={query}
-            placeholder={searchPlaceholder}
-            onChange={(event) => {
-              onQueryChange(event.currentTarget.value);
-            }}
-          />
-        </label>
+        <SearchField
+          id={searchInputId}
+          label={`Search ${caption}`}
+          value={query}
+          placeholder={searchPlaceholder}
+          onChange={(event) => {
+            onQueryChange(event.currentTarget.value);
+          }}
+        />
       ) : null}
       {hasFilters ? (
         <div className="visual-filter-group">
@@ -166,7 +161,7 @@ export function DataTableRowPair<T>(props: {
           const isHeaderCell =
             column.isRowHeader === true ||
             (column.isRowHeader === undefined && colIdx === 0);
-          const alignClass = column.align === "right" ? "num" : undefined;
+          const alignClass = column.align === "right" ? "ui-num" : undefined;
           if (isHeaderCell) {
             return (
               <th
@@ -174,6 +169,7 @@ export function DataTableRowPair<T>(props: {
                 scope="row"
                 role="rowheader"
                 data-label={column.header}
+                data-wrap={alignClass === undefined ? "" : undefined}
                 className={alignClass}
               >
                 {column.render(row)}
@@ -185,6 +181,7 @@ export function DataTableRowPair<T>(props: {
               key={column.key}
               role="cell"
               data-label={column.header}
+              data-wrap={alignClass === undefined ? "" : undefined}
               className={alignClass}
             >
               {column.render(row)}

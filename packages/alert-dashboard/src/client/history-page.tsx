@@ -1,4 +1,4 @@
-import { Button } from "@shepherdjerred/console-ui";
+import { Button, State } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { skipToken, useInfiniteQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
@@ -6,7 +6,7 @@ import { Link, useSearchParams } from "react-router";
 import { StaleNotice } from "./stale-notice.tsx";
 import { formatInstant } from "./time.ts";
 import { useTRPC } from "./trpc.ts";
-import { Input } from "#components/input";
+import { ToolbarSelect } from "./dashboard-page.tsx";
 import {
   AlertEventTypeSchema,
   EventListInputSchema,
@@ -84,78 +84,94 @@ export function HistoryFilters({
   const filtered = hasActiveHistoryFilters(params);
   return (
     <div className="ui-toolbar ledger-toolbar history-filters">
-      <label className="toolbar-field">
-        <span className="toolbar-field-label">Event</span>
-        <select
-          value={params.get("type") ?? ""}
-          onChange={(event) => {
-            onUpdate("type", event.currentTarget.value);
-          }}
-        >
-          <option value="">All</option>
-          {AlertEventTypeSchema.options.map((value) => (
-            <option key={value} value={value}>
-              {value.replaceAll("_", " ")}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="toolbar-field">
-        <span className="toolbar-field-label">Severity</span>
-        <select
-          value={params.get("severity") ?? ""}
-          onChange={(event) => {
-            onUpdate("severity", event.currentTarget.value);
-          }}
-        >
-          <option value="">All</option>
-          {SeveritySchema.options.map((value) => (
-            <option key={value} value={value}>
-              {value}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="toolbar-field">
-        <span className="toolbar-field-label">From</span>
-        <Input
-          defaultValue={params.get("from") ?? ""}
-          key={`from-${params.get("from") ?? ""}`}
-          onBlur={(event) => {
-            onUpdate("from", event.currentTarget.value);
-          }}
-          placeholder="2026-08-03T00:00:00Z"
-        />
-      </label>
-      <label className="toolbar-field">
-        <span className="toolbar-field-label">To</span>
-        <Input
-          defaultValue={params.get("to") ?? ""}
-          key={`to-${params.get("to") ?? ""}`}
-          onBlur={(event) => {
-            onUpdate("to", event.currentTarget.value);
-          }}
-          placeholder="2026-08-10T00:00:00Z"
-        />
-      </label>
-      <label className="toolbar-field">
-        <span className="toolbar-field-label">Alert name</span>
-        <Input
-          value={params.get("alertname") ?? ""}
-          onChange={(event) => {
-            onUpdate("alertname", event.currentTarget.value);
-          }}
-        />
-      </label>
-      <label className="toolbar-field">
-        <span className="toolbar-field-label">Namespace</span>
-        <Input
-          value={params.get("namespace") ?? ""}
-          onChange={(event) => {
-            onUpdate("namespace", event.currentTarget.value);
-          }}
-        />
-      </label>
+      <ToolbarSelect label="Event">
+        {(control) => (
+          <select
+            {...control}
+            value={params.get("type") ?? ""}
+            onChange={(event) => {
+              onUpdate("type", event.currentTarget.value);
+            }}
+          >
+            <option value="">All</option>
+            {AlertEventTypeSchema.options.map((value) => (
+              <option key={value} value={value}>
+                {value.replaceAll("_", " ")}
+              </option>
+            ))}
+          </select>
+        )}
+      </ToolbarSelect>
+      <ToolbarSelect label="Severity">
+        {(control) => (
+          <select
+            {...control}
+            value={params.get("severity") ?? ""}
+            onChange={(event) => {
+              onUpdate("severity", event.currentTarget.value);
+            }}
+          >
+            <option value="">All</option>
+            {SeveritySchema.options.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+        )}
+      </ToolbarSelect>
+      <ToolbarSelect label="From">
+        {(control) => (
+          <input
+            {...control}
+            className={`${control.className} history-instant`}
+            defaultValue={params.get("from") ?? ""}
+            key={`from-${params.get("from") ?? ""}`}
+            onBlur={(event) => {
+              onUpdate("from", event.currentTarget.value);
+            }}
+            placeholder="2026-08-03T00:00:00Z"
+          />
+        )}
+      </ToolbarSelect>
+      <ToolbarSelect label="To">
+        {(control) => (
+          <input
+            {...control}
+            className={`${control.className} history-instant`}
+            defaultValue={params.get("to") ?? ""}
+            key={`to-${params.get("to") ?? ""}`}
+            onBlur={(event) => {
+              onUpdate("to", event.currentTarget.value);
+            }}
+            placeholder="2026-08-10T00:00:00Z"
+          />
+        )}
+      </ToolbarSelect>
+      <ToolbarSelect label="Alert name">
+        {(control) => (
+          <input
+            {...control}
+            className={`${control.className} history-text`}
+            value={params.get("alertname") ?? ""}
+            onChange={(event) => {
+              onUpdate("alertname", event.currentTarget.value);
+            }}
+          />
+        )}
+      </ToolbarSelect>
+      <ToolbarSelect label="Namespace">
+        {(control) => (
+          <input
+            {...control}
+            className={`${control.className} history-text`}
+            value={params.get("namespace") ?? ""}
+            onChange={(event) => {
+              onUpdate("namespace", event.currentTarget.value);
+            }}
+          />
+        )}
+      </ToolbarSelect>
       {filtered ? (
         <Button className="filter-action" onClick={onClear} type="button">
           Clear filters
@@ -219,13 +235,11 @@ export function HistoryPage(): React.JSX.Element {
         />
         {input.success ? (
           eventsValue.status === "error" ? (
-            <div className="error-state">History is unavailable.</div>
+            <State kind="error">History is unavailable.</State>
           ) : eventsValue.status === "loading" ? (
-            <div className="loading-state">Loading history…</div>
+            <State kind="loading">Loading history…</State>
           ) : eventItems.length === 0 ? (
-            <div className="empty-state">
-              No lifecycle events match this range.
-            </div>
+            <State kind="empty">No lifecycle events match this range.</State>
           ) : (
             <>
               <div className="ledger-table-wrap">
@@ -257,12 +271,16 @@ export function HistoryPage(): React.JSX.Element {
                         <td data-label="Event">
                           {event.type.replaceAll("_", " ")}
                         </td>
-                        <th scope="row" data-label="Alert">
+                        <th scope="row" data-label="Alert" data-wrap>
                           <Link to={`/alerts/${event.occurrenceId}`}>
                             {event.alert.alertname}
                           </Link>
                         </th>
-                        <td className="history-summary" data-label="Summary">
+                        <td
+                          className="history-summary"
+                          data-wrap
+                          data-label="Summary"
+                        >
                           {event.alert.summary}
                         </td>
                       </tr>
@@ -288,7 +306,7 @@ export function HistoryPage(): React.JSX.Element {
             </>
           )
         ) : (
-          <div className="error-state">Invalid history filters.</div>
+          <State kind="error">Invalid history filters.</State>
         )}
       </section>
     </main>

@@ -1,3 +1,4 @@
+import { State } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 import { Loaded } from "@shepherdjerred/loaded/index.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
@@ -121,7 +122,7 @@ export function IncidentsHomeCard(): React.JSX.Element {
       </h2>
       <LoadingBlock
         values={{ incidents }}
-        fallback={<p className="loading-state">Loading incidents…</p>}
+        fallback={<State kind="loading">Loading incidents…</State>}
         renderError={(errors) => (
           <IncidentLoadError
             message={`Incidents are unavailable: ${Loaded.messageOf(errors[0].error)}`}

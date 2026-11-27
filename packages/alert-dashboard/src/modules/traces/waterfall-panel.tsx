@@ -1,4 +1,4 @@
-import { StatusGlyph } from "@shepherdjerred/console-ui";
+import { State, StatusGlyph } from "@shepherdjerred/console-ui";
 import type {
   ArchiveEnvelopeRefView,
   WaterfallSpan,
@@ -57,9 +57,7 @@ export function WaterfallInspector({
 
   if (spans.length === 0) {
     return (
-      <div className="panel empty-state">
-        No waterfall spans available for this trace.
-      </div>
+      <State kind="empty">No waterfall spans available for this trace.</State>
     );
   }
 
@@ -222,10 +220,10 @@ export function ArchiveAttributesPanel({
         </div>
 
         {archiveRefs.length === 0 ? (
-          <div className="empty-state">
+          <State kind="empty">
             No SeaweedFS archive references were recorded on this trace&apos;s
             spans.
-          </div>
+          </State>
         ) : (
           <div
             tabIndex={0}
