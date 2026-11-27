@@ -5,6 +5,7 @@
     {
       "runner": "vitest",
       "args": [
+        "src/llm-traces/index.test.ts",
         "test/unit",
         "test/e2e/run.test.ts",
         "test/e2e/run-smoke.test.ts"
