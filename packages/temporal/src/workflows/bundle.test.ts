@@ -23,6 +23,7 @@ describe("workflow bundle", () => {
       "maintainStormForumWorkflow",
       "runTrackerAttachmentCleanup",
       "runSeaweedfsLifecycleEnforcer",
+      "runArtifactsCleanup",
       "agentChatWorkflow",
       "agentChatTurnReceiptWorkflow",
       "agentChatCatalogWorkflow",
