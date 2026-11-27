@@ -1,17 +1,20 @@
-import { useId, useRef, type MouseEvent } from "react";
-import { Button, Chip, StatusGlyph } from "@shepherdjerred/console-ui";
+import type { MouseEvent } from "react";
+import {
+  Button,
+  Chip,
+  Dialog,
+  DialogClose,
+  RelativeTime,
+  Section,
+  State,
+  StatusGlyph,
+} from "@shepherdjerred/console-ui";
 import type { FeedHealthItem } from "@shepherdjerred/feeds/shared/contract.ts";
 import {
   feedHealthStatus,
   formatAutoReadBadge,
-  formatIsoTimestamp,
-  formatRelativeTime,
   sortFeedsForHealth,
 } from "./model.ts";
-import {
-  DIALOG_LIGHT_DISMISS_PROPS,
-  useModalDialogRef,
-} from "./user-feed-dialog.tsx";
 
 function isPlainLeftClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   return (
@@ -46,13 +49,13 @@ export function FeedsTable({
       tabIndex={0}
       role="region"
       aria-label="Configured feeds"
-      className="ui-table-scroll fd-table-wrap"
+      className="ui-table-scroll"
     >
-      <table className="ui-table fd-feeds-table">
+      <table className="ui-table fd-feeds-table" data-stack>
         <thead>
           <tr>
-            <th scope="col">Status</th>
             <th scope="col">Feed</th>
+            <th scope="col">Status</th>
             <th scope="col">Category</th>
             <th scope="col">Source</th>
             <th scope="col">Endpoint &amp; Rules</th>
@@ -64,25 +67,11 @@ export function FeedsTable({
           {orderedFeeds.map((feed) => {
             const status = feedHealthStatus(feed);
             const feedHref = `/feed/${String(feed.id)}`;
-            const polledIso =
-              feed.lastPolledAt === null
-                ? undefined
-                : formatIsoTimestamp(feed.lastPolledAt);
-            const polledRelative = formatRelativeTime(
-              feed.lastPolledAt,
-              nowSeconds,
-            );
             const isDeleting = deletingId === feed.id;
 
             return (
               <tr key={feed.id}>
-                <td className="fd-feed-status">
-                  <StatusGlyph
-                    severity={status.severity}
-                    label={status.label}
-                  />
-                </td>
-                <th scope="row" className="fd-feed-name">
+                <th scope="row" className="fd-feed-name" data-wrap>
                   <div className="fd-entry-title-row">
                     <a
                       href={feedHref}
@@ -99,6 +88,8 @@ export function FeedsTable({
                     >
                       {feed.title}
                     </a>
+                  </div>
+                  <div className="fd-chip-line">
                     {feed.unreadCount > 0 ? (
                       <Chip label="Unread" value={feed.unreadCount} />
                     ) : null}
@@ -107,17 +98,28 @@ export function FeedsTable({
                     ) : null}
                   </div>
                 </th>
-                <td className="fd-feed-category">{feed.category}</td>
-                <td className="fd-feed-source">
-                  <Chip
-                    label="Source"
-                    value={feed.source === "code" ? "Code" : "User"}
-                    {...(feed.source === "user" ? { severity: "info" } : {})}
+                <td className="fd-feed-status" data-label="Status">
+                  <StatusGlyph
+                    severity={status.severity}
+                    label={status.label}
                   />
                 </td>
-                <td className="fd-feed-endpoint">
+                <td className="fd-feed-category" data-label="Category">
+                  {feed.category}
+                </td>
+                <td className="fd-feed-source" data-label="Source">
+                  <Chip
+                    {...(feed.source === "user" ? { severity: "info" } : {})}
+                  >
+                    {feed.source === "code" ? "Code" : "User"}
+                  </Chip>
+                </td>
+                <td className="fd-feed-endpoint" data-label="Endpoint">
                   <div className="fd-endpoint-stack">
-                    <span className="ui-mono fd-url" title={feed.displayUrl}>
+                    <span
+                      className="ui-mono ui-truncate fd-url"
+                      title={feed.displayUrl}
+                    >
                       {feed.displayUrl}
                     </span>
                     {feed.autoRead === null ? null : (
@@ -128,7 +130,7 @@ export function FeedsTable({
                     )}
                   </div>
                 </td>
-                <td className="fd-feed-poll">
+                <td className="fd-feed-poll" data-label="Last poll" data-wrap>
                   <div className="fd-poll-stack">
                     <div className="fd-poll-line">
                       {feed.lastStatus === null ? null : (
@@ -136,16 +138,15 @@ export function FeedsTable({
                           HTTP {String(feed.lastStatus)}
                         </span>
                       )}
-                      {polledIso === undefined ? (
+                      {feed.lastPolledAt === null ? (
                         <span className="ui-muted">Never</span>
                       ) : (
-                        <time
-                          className="ui-mono fd-time"
-                          dateTime={polledIso}
-                          title={polledIso}
-                        >
-                          {polledRelative}
-                        </time>
+                        <RelativeTime
+                          value={feed.lastPolledAt * 1000}
+                          {...(nowSeconds === undefined
+                            ? {}
+                            : { now: nowSeconds * 1000 })}
+                        />
                       )}
                       {feed.consecutiveFailures > 0 ? (
                         <span className="fd-failure-streak">
@@ -154,13 +155,11 @@ export function FeedsTable({
                       ) : null}
                     </div>
                     {feed.lastError === null ? null : (
-                      <p className="fd-feed-error" title={feed.lastError}>
-                        {feed.lastError}
-                      </p>
+                      <p className="fd-feed-error">{feed.lastError}</p>
                     )}
                   </div>
                 </td>
-                <td className="fd-feed-actions">
+                <td className="fd-feed-actions" data-label="Actions">
                   {feed.source === "user" ? (
                     <div className="fd-row-actions">
                       <Button
@@ -211,25 +210,26 @@ export function FeedsSection({
   readonly onDeleteFeed: (feed: FeedHealthItem) => void;
   readonly onNavigate: (href: string) => void;
 }): React.JSX.Element {
-  if (isPending) return <p className="fd-empty">Loading feeds…</p>;
-  if (errorMessage !== undefined) {
-    return (
-      <p className="fd-empty" role="alert">
-        {errorMessage}
-      </p>
-    );
-  }
-  if (feeds === undefined || feeds.length === 0) {
-    return <p className="fd-empty">No feeds configured.</p>;
-  }
   return (
-    <FeedsTable
-      feeds={feeds}
-      deletingId={deletingId}
-      onEdit={onEditFeed}
-      onDelete={onDeleteFeed}
-      onNavigate={onNavigate}
-    />
+    <Section title="Feeds" count={feeds?.length}>
+      {isPending ? (
+        <State kind="loading">Loading feeds…</State>
+      ) : errorMessage === undefined ? (
+        feeds === undefined || feeds.length === 0 ? (
+          <State kind="empty">No feeds configured.</State>
+        ) : (
+          <FeedsTable
+            feeds={feeds}
+            deletingId={deletingId}
+            onEdit={onEditFeed}
+            onDelete={onDeleteFeed}
+            onNavigate={onNavigate}
+          />
+        )
+      ) : (
+        <State kind="error">{errorMessage}</State>
+      )}
+    </Section>
   );
 }
 
@@ -244,47 +244,33 @@ export function DeleteFeedDialog({
   readonly onClose: () => void;
   readonly onConfirm: () => void;
 }): React.JSX.Element {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  const dialogRefCallback = useModalDialogRef(dialogRef, target !== undefined);
-
   return (
-    <dialog
-      {...DIALOG_LIGHT_DISMISS_PROPS}
-      ref={dialogRefCallback}
-      className="fd-dialog"
-      aria-labelledby={titleId}
-      onClose={() => {
-        if (dialogRef.current !== null) dialogRef.current.returnValue = "";
-        onClose();
+    <Dialog
+      open={target !== undefined}
+      onOpenChange={(open) => {
+        if (!open) onClose();
       }}
-    >
-      <h1 id={titleId} className="fd-dialog-title">
-        Delete user feed?
-      </h1>
-      <p className="ui-muted">
-        Remove <strong className="ui-strong">{target?.title ?? ""}</strong> and
-        all of its stored entries?
-      </p>
-      <div className="fd-dialog-actions">
-        <Button
-          type="button"
-          autoFocus
-          onClick={() => {
-            dialogRef.current?.close("cancel");
-          }}
-        >
-          Cancel
-        </Button>
-        <Button
-          type="button"
-          variant="primary"
-          disabled={isDeleting}
-          onClick={onConfirm}
-        >
-          {isDeleting ? "Deleting…" : "Delete feed"}
-        </Button>
-      </div>
-    </dialog>
+      size="sm"
+      title="Delete user feed?"
+      description={
+        <>
+          Remove <strong className="ui-strong">{target?.title ?? ""}</strong>{" "}
+          and all of its stored entries?
+        </>
+      }
+      actions={
+        <>
+          <DialogClose render={<Button type="button" />}>Cancel</DialogClose>
+          <Button
+            type="button"
+            variant="danger"
+            disabled={isDeleting}
+            onClick={onConfirm}
+          >
+            {isDeleting ? "Deleting…" : "Delete feed"}
+          </Button>
+        </>
+      }
+    />
   );
 }

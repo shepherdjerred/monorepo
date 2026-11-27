@@ -6,7 +6,6 @@ import {
   entryHostname,
   feedHealthStatus,
   formatAutoReadBadge,
-  formatRelativeTime,
   parseRoute,
   parseSearch,
   routeHref,
@@ -14,7 +13,7 @@ import {
   searchSuffix,
   toCreateUserFeedBody,
   toUpdateUserFeedBody,
-  validateUserFeedDraft,
+  userFeedSchema,
 } from "./model.ts";
 
 test("parses all console routes and query modifiers", () => {
@@ -77,7 +76,7 @@ test("builds route paths and preserves ?q= and ?view=all query parameters", () =
   ).toBe("/category/Repo%20Stack?view=all&q=release");
 });
 
-test("computes feed health status severity, hostnames, and relative timestamps", () => {
+test("computes feed health status severity and hostnames", () => {
   expect(
     feedHealthStatus({
       lastStatus: 200,
@@ -116,11 +115,6 @@ test("computes feed health status severity, hostnames, and relative timestamps",
 
   expect(entryHostname("https://www.lwn.net/Articles/999/")).toBe("lwn.net");
   expect(entryHostname("not a url")).toBe("");
-
-  expect(formatRelativeTime(null, 2000)).toBe("Never");
-  expect(formatRelativeTime(1980, 2000)).toBe("just now");
-  expect(formatRelativeTime(1700, 2000)).toBe("5m ago");
-  expect(formatRelativeTime(2000 - 7200, 2000)).toBe("2h ago");
 
   expect(
     formatAutoReadBadge({
@@ -170,7 +164,7 @@ test("validates user feed drafts and keeps stored private URLs out of edit draft
 
   const editDraft = draftFromFeed(privateFeed);
   expect(editDraft.url).toBe("");
-  expect(validateUserFeedDraft(editDraft, "edit")).toEqual({});
+  expect(userFeedSchema("edit").safeParse(editDraft).success).toBe(true);
 
   const updateWithoutUrl = toUpdateUserFeedBody(editDraft);
   expect(updateWithoutUrl).toEqual({
@@ -212,10 +206,23 @@ test("validates user feed drafts and keeps stored private URLs out of edit draft
     category: "   ",
     autoReadPattern: "[unclosed",
   };
-  const errors = validateUserFeedDraft(invalidCreate, "create");
-  expect(errors.url).toBeDefined();
-  expect(errors.category).toBeDefined();
-  expect(errors.autoReadPattern).toBeDefined();
+  const invalid = userFeedSchema("create").safeParse(invalidCreate);
+  expect(invalid.success).toBe(false);
+  expect(
+    invalid.error?.issues.map((issue) => [issue.path[0], issue.message]),
+  ).toEqual([
+    ["url", "Enter a valid http:// or https:// URL."],
+    ["category", "Enter a category name."],
+    ["autoReadPattern", "Enter a valid regular expression pattern."],
+  ]);
+  expect(
+    userFeedSchema("create").safeParse(emptyUserFeedDraft()).error?.issues[0]
+      ?.message,
+  ).toBe("Enter an http:// or https:// feed URL.");
+  expect(
+    userFeedSchema("edit").safeParse({ ...editDraft, title: " " }).error
+      ?.issues[0]?.message,
+  ).toBe("Enter a feed title.");
 
   const validCreate = {
     ...emptyUserFeedDraft(),
@@ -223,7 +230,7 @@ test("validates user feed drafts and keeps stored private URLs out of edit draft
     title: "Example Blog",
     category: "Subscribed",
   };
-  expect(validateUserFeedDraft(validCreate, "create")).toEqual({});
+  expect(userFeedSchema("create").safeParse(validCreate).success).toBe(true);
   expect(toCreateUserFeedBody(validCreate)).toEqual({
     url: "https://example.com/atom.xml",
     title: "Example Blog",
