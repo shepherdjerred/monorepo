@@ -379,7 +379,21 @@ components draw; the pairs are listed in the
    `.skip-link`, `*-dialog*`, `*-banner`, `*-state`, `*-mobile-bar`,
    `*-kpi-card`, `*-picker`, …); no inline typography in TSX; no deprecated
    imports, `size="page"` or page-kit classes; `createThemeStore()` on the
-   shared key; light and dark `theme-color` metas equal to `bg`.
+   shared key; light and dark `theme-color` metas equal to `bg`; and the
+   cascade layer rules below.
+
+   **Cascade layers.** Unlayered app CSS beats every layered rule whatever
+   its specificity, and a top-level app layer (`@layer tracker.elements`)
+   outranks every `ui.*` layer, so a bare `a`, `button`, `time`, `h1` or
+   `input` rule restyles the shared NavTabs and HeaderBar. Keep element
+   defaults in the reserved `ui.app` layer, which `index.css` orders before
+   the components (`@layer ui.reset, ui.tokens, ui.app, ui.components;`), so it
+   works in any stylesheet load order: `@layer ui.app { a { … } }`. The scan flags unlayered rules whose subject
+   is a bare element (`*`, `html`, `body` and a `:root` that sets more than
+   custom properties included) and any `@layer` name other than `ui.app`
+   (`ui.reset` and `ui.tokens` are also accepted). Allowed: anything inside a `ui.*` layer, class, id or
+   attribute subjects, rules nested under a selector, and unlayered `:root`
+   rules that only declare `--*` custom properties.
 
    `conformance-allowlist.json` beside the test lists today's violations as
    `{ rule, file, count, reason }` with **exact** counts. The test fails

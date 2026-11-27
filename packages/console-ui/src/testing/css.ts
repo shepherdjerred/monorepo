@@ -4,6 +4,8 @@ export type CssBlock = {
   readonly prelude: string;
   /** The at-rule chain around the block, outermost first (e.g. `@media …`). */
   readonly context: readonly string[];
+  /** Whether the block sits inside a style rule (native CSS nesting). */
+  readonly nested: boolean;
   /** `prop: value` pairs written directly in the block. */
   readonly declarations: readonly CssDeclaration[];
 };
@@ -31,7 +33,12 @@ function declarationsOf(text: string): CssDeclaration[] {
     });
 }
 
-type Frame = { prelude: string; context: string[]; text: string };
+type Frame = {
+  prelude: string;
+  context: string[];
+  nested: boolean;
+  text: string;
+};
 
 /** Opens a block: the text since the last `;` or `}` is its prelude. */
 function open(stack: Frame[], frame: Frame): void {
@@ -44,7 +51,9 @@ function open(stack: Frame[], frame: Frame): void {
   const context = frame.prelude.startsWith("@")
     ? [...frame.context, frame.prelude]
     : frame.context;
-  stack.push({ prelude, context, text: "" });
+  const nested =
+    frame.nested || (frame.prelude !== "" && !frame.prelude.startsWith("@"));
+  stack.push({ prelude, context, nested, text: "" });
 }
 
 /** Closes the innermost block and records it. */
@@ -55,6 +64,7 @@ function close(stack: Frame[], blocks: CssBlock[]): void {
   blocks.push({
     prelude: closed.prelude,
     context: closed.context,
+    nested: closed.nested,
     declarations: declarationsOf(closed.text),
   });
   parent.text += ";";
@@ -67,7 +77,9 @@ function close(stack: Frame[], blocks: CssBlock[]): void {
  */
 export function parseCss(source: string): CssBlock[] {
   const blocks: CssBlock[] = [];
-  const stack: Frame[] = [{ prelude: "", context: [], text: "" }];
+  const stack: Frame[] = [
+    { prelude: "", context: [], nested: false, text: "" },
+  ];
   let quote: string | undefined;
   for (const character of stripComments(source)) {
     const frame = stack.at(-1);
@@ -83,6 +95,45 @@ export function parseCss(source: string): CssBlock[] {
     }
   }
   return blocks;
+}
+
+/**
+ * The names an `@layer` at the top of the stylesheet declares, in source
+ * order, for both `@layer a, b;` and `@layer a { … }`; an anonymous
+ * `@layer { … }` yields an empty string. Layers nested in another block
+ * are sublayers of it and are not listed.
+ */
+export function topLevelLayerNames(source: string): string[] {
+  const names: string[] = [];
+  for (const match of outsideBlocks(source).matchAll(
+    /@layer(?=[\s{;])([^;{]*)/g,
+  )) {
+    const prelude = (match[1] ?? "").trim();
+    names.push(
+      ...(prelude === "" ? [""] : prelude.split(",").map((n) => n.trim())),
+    );
+  }
+  return names;
+}
+
+/** The stylesheet with everything inside `{ … }` and quotes removed. */
+function outsideBlocks(source: string): string {
+  let depth = 0;
+  let quote: string | undefined;
+  let kept = "";
+  for (const character of stripComments(source)) {
+    const closing = character === quote;
+    const opening = quote === undefined && /["']/.test(character);
+    const before = depth;
+    if (quote === undefined && character === "{") depth += 1;
+    else if (quote === undefined && character === "}") depth -= 1;
+    if (before === 0 && quote === undefined && !opening && character !== "}") {
+      kept += character;
+    }
+    if (closing) quote = undefined;
+    else if (opening) quote = character;
+  }
+  return kept;
 }
 
 /** Whether a block is a style rule (its prelude is a selector list). */
