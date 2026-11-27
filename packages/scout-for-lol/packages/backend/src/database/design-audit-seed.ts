@@ -285,11 +285,13 @@ export async function seedDesignAuditDatabase(
       main: { playerId: player.id, playerAlias, puuid },
       now: new Date(),
     });
-    const { serverWeek, playerCompare } = await seedDesignAuditPageWeeks({
-      prisma,
-      guildId,
-      main: { playerId: player.id, playerAlias, puuid },
-    });
+    const { serverWeek, playerCompare, homeFacts } =
+      await seedDesignAuditPageWeeks({
+        prisma,
+        guildId,
+        discordId,
+        main: { playerId: player.id, playerAlias, puuid },
+      });
 
     await seedDesignAuditCompetition({
       prisma,
@@ -335,6 +337,7 @@ export async function seedDesignAuditDatabase(
         ...serverWeek.matchFacts,
         ...playerCompare.matchFacts,
         ...story.matchFacts,
+        ...homeFacts,
         ...designAuditHistoryFixtures({
           playerId: player.id,
           playerAlias,
