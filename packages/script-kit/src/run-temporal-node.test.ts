@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
-import { spawnManagedProcessGroup } from "../run-temporal-node.ts";
+import { spawnManagedProcessGroup } from "./run-temporal-node.ts";
 
 function isPidAlive(pid: number): boolean {
   try {
