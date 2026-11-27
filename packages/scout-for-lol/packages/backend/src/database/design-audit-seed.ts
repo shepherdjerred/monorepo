@@ -29,6 +29,7 @@ import {
 import { seedDesignAuditPlayerProfile } from "#src/database/design-audit-player-fixture.ts";
 import { deriveTestLaneResults } from "#src/testing/report-lake/test-lane-results.ts";
 import { designAuditTooltipAhriGames } from "#src/database/design-audit-tooltip-fixture.ts";
+import { withPlayerPageFixture } from "#src/database/design-audit-player-page-fixture.ts";
 import {
   designAuditMatchFixtures,
   designAuditHistoryFixtures,
@@ -335,7 +336,7 @@ export async function seedDesignAuditDatabase(
         },
         story,
       ]),
-      matchFacts: [
+      matchFacts: await withPlayerPageFixture(prisma, puuid, new Date(), [
         ...champions.tracked,
         ...playerFriends.matchFacts,
         ...serverWeek.matchFacts,
@@ -414,7 +415,7 @@ export async function seedDesignAuditDatabase(
           championName: "Janna",
           gameCreationAt: new Date("2025-12-28T21:00:00.000Z"),
         },
-      ],
+      ]),
       untrackedMatchFacts: [
         ...champions.untracked,
         ...playerFriends.untrackedMatchFacts,
