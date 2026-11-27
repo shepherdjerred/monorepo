@@ -30,9 +30,9 @@ export const COMMUNITY_PLAYER_SELECT = {
   },
 } as const;
 
-type Match = { id: string; at: number; rows: GuildMatchRow[] };
+export type Match = { id: string; at: number; rows: GuildMatchRow[] };
 
-function groupMatches(rows: GuildMatchRow[]): Match[] {
+export function groupMatches(rows: GuildMatchRow[]): Match[] {
   const byId = new Map<string, GuildMatchRow[]>();
   for (const row of rows) {
     const match = byId.get(row.match_id) ?? [];
@@ -419,28 +419,39 @@ export function buildCommunityInsights(options: {
   };
 }
 
+/** The guild player owning each PUUID, and each selected player's row. */
+export function ownersByPuuid(players: CommunityPlayer[]): Map<string, number> {
+  return new Map<string, number>(
+    players.flatMap((player) =>
+      player.accounts.map((account) => [account.puuid, player.id] as const),
+    ),
+  );
+}
+
+export function selectedRows(
+  match: Match,
+  ownerByPuuid: Map<string, number>,
+  selected: Set<number>,
+): Map<number, GuildMatchRow> {
+  const rowByPlayer = new Map<number, GuildMatchRow>();
+  for (const row of match.rows) {
+    const owner = row.puuid === null ? undefined : ownerByPuuid.get(row.puuid);
+    if (owner !== undefined && selected.has(owner)) rowByPlayer.set(owner, row);
+  }
+  return rowByPlayer;
+}
+
 export function squadChemistry(options: {
   players: CommunityPlayer[];
   rows: GuildMatchRow[];
   playerIds: number[];
 }) {
   const selected = new Set(options.playerIds);
-  // Keyed by raw puuid: match rows carry every participant, tracked or not.
-  const ownerByPuuid = new Map<string, number>(
-    options.players.flatMap((player) =>
-      player.accounts.map((account) => [account.puuid, player.id] as const),
-    ),
-  );
+  const ownerByPuuid = ownersByPuuid(options.players);
   const shared = groupMatches(options.rows)
     .filter((match) => isStandardFiveVsFive(match))
     .flatMap((match) => {
-      const teamByPlayer = new Map<number, GuildMatchRow>();
-      for (const row of match.rows) {
-        const owner =
-          row.puuid === null ? undefined : ownerByPuuid.get(row.puuid);
-        if (owner !== undefined && selected.has(owner))
-          teamByPlayer.set(owner, row);
-      }
+      const teamByPlayer = selectedRows(match, ownerByPuuid, selected);
       if (teamByPlayer.size !== selected.size) return [];
       const participants = [...teamByPlayer.values()];
       const teamId = participants[0]?.team_id;
