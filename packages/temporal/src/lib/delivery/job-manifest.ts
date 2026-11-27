@@ -29,7 +29,6 @@ import {
 } from "homelab/src/delivery-stage-admission.ts";
 import {
   DELIVERY_JOB_BOOTSTRAP,
-  PREVIOUS_DELIVERY_JOB_BOOTSTRAPS,
   DeliveryJobRequestSchema,
   deliveryJobNamespace,
   deliveryStageWorkspaceClaim,
@@ -37,6 +36,7 @@ import {
 } from "#shared/delivery-job.ts";
 import { model } from "#lib/k8s-model.ts";
 import { jobGrants } from "./job-grants.ts";
+import { PREVIOUS_DELIVERY_JOB_BOOTSTRAPS } from "./previous-job-bootstraps.ts";
 import { deliveryJobNativeAddonEnv } from "./job-swc-env.ts";
 
 const PREFIX = "delivery.shepherdjerred.com/";
