@@ -7,6 +7,7 @@ import {
 } from "./bake-retry.ts";
 import { parseStringArray } from "../migration-core.ts";
 import { APPLICATION_IMAGE_TARGETS } from "./image-targets.ts";
+import type { PushOutcome } from "./bake-image-push-types.ts";
 
 export type ImageCommandExecutor = (
   command: readonly string[],
@@ -263,6 +264,55 @@ export async function classifyRuntimeChange(
   return oldFingerprint === candidateFingerprint
     ? "content-unchanged"
     : "bumped";
+}
+
+/** Classify a pushed candidate's runtime against the original it would replace. */
+export async function runtimeOutcome(
+  options: {
+    readonly image: string;
+    readonly candidate: string;
+    readonly original: { readonly digest: string } | undefined;
+  },
+  getRuntimeFingerprint: (image: string) => Promise<string | undefined>,
+): Promise<PushOutcome["outcome"]> {
+  const { image, candidate, original } = options;
+  const candidateFingerprint = await getRuntimeFingerprint(candidate);
+  if (candidateFingerprint === undefined)
+    throw new TransientError(`Candidate unavailable: ${candidate}`);
+  return original === undefined
+    ? "no-pin-bumped"
+    : classifyRuntimeChange(
+        { image, pinnedDigest: original.digest, candidateFingerprint },
+        getRuntimeFingerprint,
+      );
+}
+
+/**
+ * The exact-digest smoke harness. A retained original passed the harness that
+ * ran when it was registered; once these change, it has not met the new one.
+ */
+export const EXACT_SMOKE_HARNESS: readonly string[] = [
+  "ci/application-image-smoke.Dockerfile",
+  "ci/scripts/images/application-image-runtime.ts",
+];
+
+/**
+ * Whether this run must prove a changed exact-smoke harness. A fallback
+ * selection has no diff, so the change set is unknown and the answer is yes.
+ */
+export async function exactSmokeHarnessChanged(
+  fallbackReason: string,
+  report: string,
+): Promise<boolean> {
+  if (fallbackReason !== "") return true;
+  const changed = asRecord(await Bun.file(report).json())?.["changedPaths"];
+  if (
+    !Array.isArray(changed) ||
+    !changed.every((path) => typeof path === "string")
+  ) {
+    throw new TypeError(`${report} must list changedPaths`);
+  }
+  return changed.some((path) => EXACT_SMOKE_HARNESS.includes(path));
 }
 
 export async function runExactCandidateSmoke(
