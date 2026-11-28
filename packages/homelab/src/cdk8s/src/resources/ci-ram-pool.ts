@@ -3,6 +3,8 @@ import { ApiObject, Duration, JsonPatch, Size } from "cdk8s";
 import {
   Cpu,
   DaemonSet,
+  HostPathVolumeType,
+  MountPropagation,
   Node,
   NodeLabelQuery,
   Probe,
@@ -15,7 +17,7 @@ import {
   CI_NODE_HOSTNAME,
   ciNodeTaintedNode,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
-import { INFRASTRUCTURE_PRIORITY } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
+import { INFRASTRUCTURE_NONPREEMPTING_PRIORITY } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
 import { CI_ADMISSION_BUDGET } from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { dnsEgressRule } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
@@ -23,12 +25,35 @@ import { NODE_TUNING_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resourc
 
 const GIB = 1024 ** 3;
 
-/** The RAM-backed ZFS pool on liskov. The `zfspv-pool-` prefix puts it under the weekly ZFS maintenance schedule. */
+/**
+ * The RAM-backed ZFS pool on liskov. The `zfspv-pool-` prefix puts it under
+ * the weekly ZFS maintenance schedule, which keeps its autotrim on but does
+ * not scrub it, and the scrub and pool-capacity alerts skip it: its contents
+ * are disposable and gone at the next reboot, and its own alerts watch its
+ * space.
+ */
 export const CI_RAM_POOL = "zfspv-pool-ram";
 /**
  * Bytes ZFS may allocate: the size of the sparse file the pool lives on. The
  * file only takes memory for the blocks ZFS has written and not yet freed;
  * `autotrim` punches freed blocks back out of it.
+ *
+ * The file is deliberately larger than the pool's memory reservation
+ * (`ramPool`, 12Gi, in `ci-admission-budget.json`). Neither way of making the
+ * two agree works, by the spike's sizing model at zstd-1 and ashift 12:
+ *
+ * - A file of the reservation plus a margin. ZFS LocalPV's CSI capacity
+ *   tracking admits a 12Gi workspace claim only while the pool reports 12 GiB
+ *   free, and the golden workspace with its retained snapshot holds about
+ *   6.1 GiB. A 13 or 14 GiB file leaves 6.9 or 7.9 GiB free and admits no
+ *   workspace at all; a single one needs 18.1 GiB.
+ * - A reservation of the whole 24 GiB file. At the 64Gi compute memory liskov
+ *   is moving to (#5386) that leaves 40Gi of compute quota, below the 44Gi two
+ *   verify pods (2 x 20Gi) and a browser lane (4Gi) need at once.
+ *
+ * The reservation is sized to the measured p90 occupancy instead (12.3 GiB:
+ * the golden, two verifies and the smaller lanes), and
+ * `CIRamPoolOverReservation` reports a pool that holds more than it for long.
  */
 export const CI_RAM_POOL_VDEV_GIB = 24;
 /**
@@ -38,19 +63,27 @@ export const CI_RAM_POOL_VDEV_GIB = 24;
  */
 export const CI_RAM_POOL_TMPFS_GIB = CI_RAM_POOL_VDEV_GIB + 1;
 /**
+ * 4 KiB sectors, the tmpfs page size. Every ZFS block then owns whole pages,
+ * so a freed block's pages can be trimmed back out of the file; a freed
+ * 512-byte block at ashift 9 shares its page with live data and cannot give it
+ * back.
+ */
+export const CI_RAM_POOL_ASHIFT = 12;
+/**
  * Measured 2026-11-28 on a live verify workspace (2.36 GB of its new outputs
- * and a tenth of its node_modules): zstd-1 at ashift 9 allocates 0.553 of the
- * new outputs' bytes and 0.329 of node_modules, against 0.669 and 0.514 for
- * the NVMe pool's lz4 at ashift 12. zstd-3 saves under 3% more for twice the
- * CPU, which liskov runs short of first.
+ * and a tenth of its node_modules): zstd-1 at ashift 12 allocates 0.606 of the
+ * new outputs' bytes and 0.404 of node_modules, against 0.669 and 0.514 for
+ * the NVMe pool's lz4. zstd-3 allocates 2 to 4% less for twice the CPU,
+ * which liskov runs short of first.
  */
 export const CI_RAM_POOL_COMPRESSION = "zstd-1";
-/** Where the pool's tmpfs is mounted, as a path inside the host root. */
+/** Where the pool's tmpfs is mounted, as a path on the host. */
 export const CI_RAM_POOL_DIR = "/var/mnt/ci-ram-pool";
 
 const NAME = "ci-ram-pool";
 const HOST_ROOT = "/host";
-const ZPOOL = `chroot ${HOST_ROOT} /usr/local/sbin/zpool`;
+const zpool = (hostRoot: string) => `chroot ${hostRoot} /usr/local/sbin/zpool`;
+const ZPOOL = zpool(HOST_ROOT);
 
 /** The pool's reserved memory, from the CI admission budget it is carved from. */
 export function ciRamPoolMemoryGib(): number {
@@ -63,56 +96,119 @@ export function ciRamPoolMemoryGib(): number {
   return Number(match[1]);
 }
 
+/** Where the script finds the host's root and its own mount table; tests substitute both. */
+export type CiRamPoolScriptPaths = { hostRoot: string; mounts: string };
+const SCRIPT_PATHS: CiRamPoolScriptPaths = {
+  hostRoot: HOST_ROOT,
+  mounts: "/proc/mounts",
+};
+
 /**
- * Creates the pool when it is not imported, then exits non-zero the moment it
- * is anything but ONLINE. It never destroys or re-creates a pool that exists:
- * a pool in any other state is reported and left for an operator.
+ * Brings the pool to ONLINE from whatever a container restart, an export or a
+ * reboot left behind, and never destroys anything:
+ *
+ * - imported and ONLINE: left as it is;
+ * - imported in any other state: its status is logged and the script fails;
+ * - not imported, tmpfs mounted, vdev present: the pool is imported from it;
+ * - not imported, tmpfs mounted, no vdev: the vdev and pool are created;
+ * - no tmpfs: the directory must be empty, then the tmpfs, vdev and pool are
+ *   created.
  */
-export function ciRamPoolScript(): string {
-  const mount = `${HOST_ROOT}${CI_RAM_POOL_DIR}`;
+export function ciRamPoolReconcileScript(
+  paths: CiRamPoolScriptPaths = SCRIPT_PATHS,
+): string {
+  const zpoolCommand = zpool(paths.hostRoot);
   return `
 set -eu
 
 POOL="${CI_RAM_POOL}"
+# The pool's directory as the host, and ZFS's own kernel threads, see it.
+DIR="${CI_RAM_POOL_DIR}"
+# The same directory in this container: a Bidirectional hostPath mount, so a
+# tmpfs mounted here is mounted on the host too.
+MOUNT="${paths.hostRoot}${CI_RAM_POOL_DIR}"
 
 # Sets state to the pool's health, or to "" when it is not imported. zpool's
 # own message for a missing pool stays in /tmp for the logs that follow.
 read_state() {
-  if ${ZPOOL} list -H -o name "$POOL" >/tmp/zpool-list.out 2>&1; then
-    state="$(${ZPOOL} list -H -o health "$POOL")"
+  if ${zpoolCommand} list -H -o name "$POOL" >/tmp/zpool-list.out 2>&1; then
+    state="$(${zpoolCommand} list -H -o health "$POOL")"
   else
     state=""
   fi
 }
 
-create_pool() {
-  mkdir -p "${mount}"
-  if [ -n "$(ls -A "${mount}")" ]; then
-    echo "FATAL: ${CI_RAM_POOL_DIR} is not empty but $POOL is not imported; inspect it before removing anything (packages/homelab/src/talos/liskov/README.md, RAM workspace pool)." >&2
-    exit 1
+# The pool's status, for the logs, before the script fails on it.
+log_status() {
+  if ! ${zpoolCommand} status "$POOL" >&2; then
+    echo "zpool status $POOL failed as well" >&2
   fi
-  # The tmpfs lives in this container's mount namespace. ZFS holds the vdev
-  # file open, which keeps the tmpfs alive across container restarts; after a
-  # reboot nothing is imported (cachefile=none) and this creates a new pool.
-  mount -t tmpfs -o "size=${String(CI_RAM_POOL_TMPFS_GIB * GIB)},mode=0700,huge=never" ${NAME} "${mount}"
-  truncate -s ${String(CI_RAM_POOL_VDEV_GIB * GIB)} "${mount}/vdev"
-  ${ZPOOL} create \\
-    -o ashift=9 -o autotrim=on -o cachefile=none -o failmode=continue \\
+}
+
+tmpfs_mounted() {
+  awk -v m="$MOUNT" '$2 == m && $3 == "tmpfs" { found = 1 } END { exit !found }' "${paths.mounts}"
+}
+
+create_pool() {
+  truncate -s ${String(CI_RAM_POOL_VDEV_GIB * GIB)} "$MOUNT/vdev"
+  ${zpoolCommand} create \\
+    -o ashift=${String(CI_RAM_POOL_ASHIFT)} -o autotrim=on -o cachefile=none -o failmode=continue \\
     -O compression=${CI_RAM_POOL_COMPRESSION} -O primarycache=metadata \\
     -O sync=disabled -O atime=off -O canmount=off -O mountpoint=none \\
-    "$POOL" "${CI_RAM_POOL_DIR}/vdev"
+    "$POOL" "$DIR/vdev"
   echo "Created $POOL: ${String(CI_RAM_POOL_VDEV_GIB)} GiB sparse vdev on a ${String(CI_RAM_POOL_TMPFS_GIB)} GiB tmpfs"
 }
 
-read_state
-case "$state" in
-  "") create_pool ;;
-  ONLINE) echo "$POOL is already ONLINE; leaving it as it is" ;;
-  *)
-    echo "FATAL: $POOL is $state. It is never destroyed automatically; follow the RAM workspace pool runbook." >&2
+reconcile() {
+  read_state
+  case "$state" in
+    ONLINE)
+      echo "$POOL is already ONLINE; leaving it as it is"
+      return 0
+      ;;
+    "") ;;
+    *)
+      log_status
+      echo "FATAL: $POOL is $state. It is never destroyed automatically; follow the RAM workspace pool runbook." >&2
+      exit 1
+      ;;
+  esac
+
+  if tmpfs_mounted; then
+    if [ -e "$MOUNT/vdev" ]; then
+      # The tmpfs and its vdev outlived the pool's import (an export).
+      ${zpoolCommand} import -d "$DIR" -o cachefile=none "$POOL"
+      echo "Imported $POOL from the vdev already in $DIR"
+    else
+      create_pool
+    fi
+  else
+    if [ -n "$(ls -A "$MOUNT")" ]; then
+      echo "FATAL: $DIR is not empty but has no tmpfs and $POOL is not imported; inspect it before removing anything (packages/homelab/src/talos/liskov/README.md, RAM workspace pool)." >&2
+      exit 1
+    fi
+    mount -t tmpfs -o "size=${String(CI_RAM_POOL_TMPFS_GIB * GIB)},mode=0700,huge=never" ${NAME} "$MOUNT"
+    create_pool
+  fi
+
+  read_state
+  if [ "$state" != "ONLINE" ]; then
+    log_status
+    echo "FATAL: $POOL is \${state:-not imported} after reconciling: $(cat /tmp/zpool-list.out)" >&2
     exit 1
-    ;;
-esac
+  fi
+}
+
+reconcile
+`.trim();
+}
+
+/**
+ * Reconciles the pool, then exits non-zero the moment it is anything but
+ * ONLINE, so the restarted container reconciles again.
+ */
+export function ciRamPoolScript(): string {
+  return `${ciRamPoolReconcileScript()}
 
 while true; do
   read_state
@@ -121,8 +217,7 @@ while true; do
     exit 1
   fi
   sleep 30
-done
-`.trim();
+done`;
 }
 
 /**
@@ -137,12 +232,21 @@ done
  * a tmpfs, using the host's own `zpool` (the one matching the loaded ZFS
  * module) through `chroot`, as the OpenEBS node plugin does.
  *
+ * ZFS opens a file vdev from its own kernel threads, which resolve the path in
+ * the host's mount namespace, not this container's. The tmpfs is therefore
+ * mounted on a Bidirectional hostPath mount of `CI_RAM_POOL_DIR`, so it is
+ * the host's mount: ZFS can reopen the vdev at any time, and the tmpfs outlives
+ * the pod until liskov reboots. The pool's mount sits inside the `/host`
+ * mount at the same path, so `chroot /host` sees exactly what the kernel does.
+ *
  * The pool's pages belong to no container, so kubelet and Kueue cannot see
  * them. The pod requests the budget's `ramPool` memory instead, and
  * `ci-admission-budget.json` takes the same amount off the CI compute quota,
  * so the node's requests still fit its allocatable memory. The limit sits
  * above the tmpfs size: should the kernel charge the pages to this container
- * after all, it is never killed for holding them.
+ * after all, it is never killed for holding them. Its priority class never
+ * preempts: until liskov has that much memory unrequested the pod waits
+ * Pending while CI pods finish, and it never evicts one.
  */
 export function createCiRamPool(chart: Chart) {
   const serviceAccount = new ServiceAccount(chart, `${NAME}-service-account`, {
@@ -178,7 +282,7 @@ export function createCiRamPool(chart: Chart) {
   ApiObject.of(daemonSet).addJsonPatch(
     JsonPatch.add(
       "/spec/template/spec/priorityClassName",
-      INFRASTRUCTURE_PRIORITY,
+      INFRASTRUCTURE_NONPREEMPTING_PRIORITY,
     ),
   );
 
@@ -229,6 +333,18 @@ export function createCiRamPool(chart: Chart) {
   );
   daemonSet.addVolume(hostRoot);
   container.mount(HOST_ROOT, hostRoot, { readOnly: false });
+
+  // The tmpfs's mount point, shared with the host (see the doc comment).
+  // Kubernetes mounts it after `/host`, so it covers the same path there.
+  const poolDir = Volume.fromHostPath(chart, `${NAME}-dir`, `${NAME}-dir`, {
+    path: CI_RAM_POOL_DIR,
+    type: HostPathVolumeType.DIRECTORY_OR_CREATE,
+  });
+  daemonSet.addVolume(poolDir);
+  container.mount(`${HOST_ROOT}${CI_RAM_POOL_DIR}`, poolDir, {
+    readOnly: false,
+    propagation: MountPropagation.BIDIRECTIONAL,
+  });
 
   // It runs host commands and nothing else: no connection in either
   // direction. Egress keeps DNS only, which every policed pod is given.

@@ -303,25 +303,46 @@ own build. So a privileged DaemonSet, `ci-ram-pool` in `node-tuning`, creates
 the pool at boot on a sparse 24 GiB file inside a 25 GiB tmpfs, using the
 host's own `zpool` the way the OpenEBS node plugin does. The file takes memory
 only for blocks ZFS has written and not freed: `autotrim` punches freed blocks
-back out of it, and zstd-1 compression roughly halves what verify's outputs
-occupy. The tmpfs is a gibibyte larger than the file, so ZFS answers a full
-pool with ENOSPC to the writer instead of faulting on its own vdev, and
-`failmode=continue` returns errors rather than blocking.
+back out of it, and zstd-1 compression stores verify's new outputs in about
+60% of their size. The pool uses 4 KiB sectors, the size of a memory page, so
+every freed block releases whole pages; with 512-byte sectors a freed block
+could share its page with live data and keep it. The tmpfs is a gibibyte
+larger than the file, so ZFS answers a full pool with ENOSPC to the writer
+instead of faulting on its own vdev, and `failmode=continue` returns errors
+rather than blocking.
+
+ZFS opens a file vdev from its own kernel threads, which look the path up in
+the host's mount namespace rather than the pod's. The tmpfs is therefore
+mounted through a Bidirectional hostPath mount, which makes it the host's
+mount. ZFS can reopen the vdev whenever it needs to, and the tmpfs and the pool
+outlive the pod; only a reboot unmounts them.
 
 That memory belongs to no container, so neither kubelet nor Kueue can see it.
 The DaemonSet's pod therefore requests the budget's `ramPool` memory, 12Gi,
 and `computeQuota.memory` gives up exactly that much. Every queue, the
 requests resident outside Kueue (buildkitd, the agents, node daemons) and the
 pool together still fit liskov's allocatable memory, which the Kueue
-configuration test proves. The 12Gi covers the measured p90 occupancy (the
-pool's own golden workspace plus two verifies and the smaller lanes); CPU, not
-memory, already limits liskov to two verify pods at once, so the carve costs no
-verify concurrency.
+configuration test proves. CPU, not memory, already limits liskov to two
+verify pods at once, so the carve costs no verify concurrency. The pod's
+priority class never preempts: when it needs room it waits for CI pods to
+finish rather than evicting them.
+
+The 12Gi is the measured p90 occupancy (12.3 GiB: the pool's own golden
+workspace plus two verifies and the smaller lanes), not the 24 GiB the pool
+may fill. Neither way of making the two agree works. A file the size of the
+reservation leaves too little free space for any 12Gi workspace claim once
+the golden takes its share, because the storage driver admits a claim only
+when the pool reports its full size free. Reserving the whole 24 GiB would
+leave the compute quota too small for two verify pods and a browser lane.
+So the pool may briefly hold more than it reserves, and
+`CIRamPoolOverReservation` records it when that lasts 15 minutes.
 
 The pool does not survive a reboot. It is never imported at boot
 (`cachefile=none`), and the DaemonSet creates a new, empty one. It never
 destroys or recreates a pool that exists: any state but ONLINE fails the pod
 loudly and leaves the pool for an operator, and `CIRamPoolUnavailable` fires.
+The pool is exempt from the weekly scrub and the general pool-capacity alerts;
+its contents are disposable, and its own alerts watch its space.
 
 ## Workspaces do not accumulate
 

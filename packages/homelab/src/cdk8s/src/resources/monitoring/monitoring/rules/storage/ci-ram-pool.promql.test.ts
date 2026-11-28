@@ -14,6 +14,10 @@ const available = (value: string) => ({
   series: `zfs_dataset_available_bytes{node="liskov",dataset_name="zfspv-pool-ram",instance="liskov:9100"}`,
   values: value,
 });
+const used = (dataset: string, value: string) => ({
+  series: `zfs_dataset_used_bytes{node="liskov",dataset_name="${dataset}",instance="liskov:9100"}`,
+  values: value,
+});
 
 async function runPromtool(tests: Record<string, unknown>[]): Promise<void> {
   const directory = await mkdtemp(path.join(tmpdir(), "ci-ram-pool-rules-"));
@@ -122,6 +126,58 @@ test("CIRamPoolSpaceLow fires below 2 GiB free after five minutes", async () => 
               },
             },
           ],
+        },
+      ],
+    },
+  ]);
+});
+
+test("CIRamPoolOverReservation fires when the pool holds more than its 12 GiB reservation for 15 minutes", async () => {
+  await runPromtool([
+    {
+      input_series: [
+        // 13 GiB for 20 minutes, after 5 minutes under the reservation.
+        used("zfspv-pool-ram", `${String(10 * GIB)}x5 ${String(13 * GIB)}x20`),
+        // A child dataset's bytes are already in the pool's root dataset.
+        used("zfspv-pool-ram/pvc-a", `${String(13 * GIB)}x25`),
+      ],
+      alert_rule_test: [
+        {
+          eval_time: "15m",
+          alertname: "CIRamPoolOverReservation",
+          exp_alerts: [],
+        },
+        {
+          eval_time: "22m",
+          alertname: "CIRamPoolOverReservation",
+          exp_alerts: [
+            {
+              exp_labels: {
+                severity: "warning",
+                category: "ci",
+                node: "liskov",
+                dataset_name: "zfspv-pool-ram",
+              },
+            },
+          ],
+        },
+      ],
+    },
+    {
+      // A 10-minute excursion above it, then back under: quiet.
+      input_series: [
+        used("zfspv-pool-ram", `${String(13 * GIB)}x10 ${String(11 * GIB)}x15`),
+      ],
+      alert_rule_test: [
+        {
+          eval_time: "12m",
+          alertname: "CIRamPoolOverReservation",
+          exp_alerts: [],
+        },
+        {
+          eval_time: "24m",
+          alertname: "CIRamPoolOverReservation",
+          exp_alerts: [],
         },
       ],
     },

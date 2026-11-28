@@ -198,8 +198,10 @@ currently reports approximately 91.5Gi of allocatable memory on liskov. CI pods
 are admitted by Kueue against the budget in
 `src/cdk8s/src/misc/ci-admission-budget.json` (62Gi memory / 24 CPU), beside Delivery's separate 8Gi / 2 CPU Job reserve, and the
 Woodpecker agent's workflow cap is the count backstop. The RAM workspace pool
-(below) holds up to its `ramPool` memory (12Gi) outside every container; its
-pod requests that amount and the CI compute quota gives it up. Keep watching liskov's
+(below) holds its workspaces outside every container. Its pod reserves the
+`ramPool` memory (12Gi, the pool's measured p90 occupancy) and the CI compute
+quota gives that up; `CIRamPoolOverReservation` reports a pool that holds more
+for 15 minutes. Keep watching liskov's
 available-memory and eviction signals before raising either limit; see
 [Why CI jobs queue instead of failing](../../../../docs/wiki/src/content/docs/explanation/homelab/ci-admission.md).
 
@@ -265,17 +267,41 @@ under `/var/mnt`. If a service restarted, restart any pipeline that ended
 `zfspv-pool-ram` is a ZFS pool in memory for CI workspaces whose writes would
 otherwise wear the pool drive. The `ci-ram-pool` DaemonSet in `node-tuning`
 (`src/cdk8s/src/resources/ci-ram-pool.ts`) creates it when it is not imported:
-a 25 GiB tmpfs in the container's mount namespace, a sparse 24 GiB file in it,
-and `zpool create -o ashift=9 -o autotrim=on -o cachefile=none
+a 25 GiB tmpfs on `/var/mnt/ci-ram-pool`, a sparse 24 GiB file in it, and
+`zpool create -o ashift=12 -o autotrim=on -o cachefile=none
 -o failmode=continue -O compression=zstd-1 -O primarycache=metadata
 -O sync=disabled` on that file, run through `chroot /host` with the host's own
-`zpool`. ZFS holds the file open, which keeps the tmpfs alive when the
-container restarts or the DaemonSet rolls out. Nothing imports the pool at
-boot, so after a reboot the DaemonSet creates a new, empty one.
+`zpool`.
 
-The DaemonSet never destroys, exports or recreates a pool that exists. Any
-state but ONLINE fails the pod and fires `CIRamPoolUnavailable`; the pool is
-left for an operator. Its contents are disposable workspaces, so recovery is:
+The tmpfs belongs to the host's mount namespace. ZFS opens a file vdev from its
+own kernel threads, which resolve the path there, so the pod mounts
+`/var/mnt/ci-ram-pool` with Bidirectional propagation and mounts the tmpfs on
+it. Restarting or deleting the pod does not unmount it, the pool stays
+imported, and `zpool clear`, `zpool online` and `zpool reopen` find the vdev as
+on any other pool. Only a reboot unmounts the tmpfs and loses the pool; nothing
+imports it at boot (`cachefile=none`), so the DaemonSet then creates a new,
+empty one.
+
+Each time the container starts it reconciles from what it finds, and it never
+destroys, exports or unmounts anything:
+
+| Found                                   | Action                                                        |
+| --------------------------------------- | ------------------------------------------------------------- |
+| Pool imported and ONLINE                | Left as it is                                                 |
+| Pool imported in any other state        | `zpool status` logged; the pod fails                          |
+| No pool; tmpfs mounted with its `vdev`  | `zpool import -d /var/mnt/ci-ram-pool -o cachefile=none`      |
+| No pool; tmpfs mounted without a `vdev` | The vdev and pool are created                                 |
+| No tmpfs; directory empty               | The tmpfs, vdev and pool are created                          |
+| No tmpfs; directory not empty           | The pod fails; inspect the directory before removing anything |
+
+The pod runs at `infrastructure-nonpreempting`, which never preempts. When it
+first rolls out, or after a reboot, it waits Pending until liskov has 12Gi of
+unrequested memory, which CI pods free as they finish under the lower compute
+quota; it never evicts a CI pod.
+
+Any state but ONLINE fails the pod and fires `CIRamPoolUnavailable`; the pool is
+left for an operator. Its contents are disposable workspaces, so when
+`zpool clear` does not bring it back, recovery is:
 
 1. Confirm no CI workflow is running on it (`kubectl -n woodpecker-ci get pvc`
    for claims of its storage class, once one exists).
@@ -286,21 +312,20 @@ left for an operator. Its contents are disposable workspaces, so recovery is:
    kubectl -n node-tuning exec "$POD" -- chroot /host /usr/local/sbin/zpool status zfspv-pool-ram
    ```
 
-3. Only after reviewing that output, destroy it and restart the pod, which
-   creates a new one:
-   `kubectl -n node-tuning exec "$POD" -- chroot /host /usr/local/sbin/zpool destroy -f zfspv-pool-ram`,
-   then `kubectl -n node-tuning delete "$POD"`.
+3. Only after reviewing that output, destroy it, remove its vdev file (a
+   destroyed pool's vdev cannot be imported, so the pod would otherwise fail on
+   it) and restart the pod, which creates a new pool on the same tmpfs:
 
-The vdev path (`/var/mnt/ci-ram-pool/vdev`) resolves only in the mount
-namespace of the container that created the pool. While ZFS keeps the file
-open this does not matter, but anything that makes ZFS reopen its vdevs
-(`zpool reopen`, `zpool online`, `zpool clear` after an error) fails once that
-container is gone. Treat those as the destroy path above.
+   ```bash
+   kubectl -n node-tuning exec "$POD" -- chroot /host /usr/local/sbin/zpool destroy -f zfspv-pool-ram
+   kubectl -n node-tuning exec "$POD" -- rm /host/var/mnt/ci-ram-pool/vdev
+   kubectl -n node-tuning delete "$POD"
+   ```
 
 ### Verify after deploying
 
-With no workspaces on the pool, an operator checks that writes take memory and
-that freed blocks give it back:
+With no workspaces on the pool, an operator checks that the tmpfs is the
+host's, that writes take memory and that freed blocks give it back:
 
 ```bash
 POD=$(kubectl -n node-tuning get pods -l app=ci-ram-pool -o name)
@@ -308,7 +333,8 @@ ZPOOL="chroot /host /usr/local/sbin/zpool"
 ZFS="chroot /host /usr/local/sbin/zfs"
 shmem() { talosctl -n liskov read /proc/meminfo | grep -E '^(Shmem|MemAvailable):'; }
 
-# 1. The pool and its properties, and the baseline.
+# 1. The tmpfs in the host's mount table, the pool and its properties, and the baseline.
+talosctl -n liskov read /proc/mounts | grep ci-ram-pool   # ci-ram-pool /var/mnt/ci-ram-pool tmpfs rw,...,size=26214400k,mode=700,huge=never
 kubectl -n node-tuning exec "$POD" -- sh -c "$ZPOOL list -o name,size,alloc,free,health zfspv-pool-ram; $ZPOOL get -H ashift,autotrim,cachefile,failmode zfspv-pool-ram; $ZFS get -H compression,primarycache,sync zfspv-pool-ram"
 shmem
 

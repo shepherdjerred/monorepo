@@ -1,12 +1,17 @@
 import { App, Chart } from "cdk8s";
-import { describe, expect, it } from "vitest";
+import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { CI_ADMISSION_BUDGET } from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
 import {
   CI_RAM_POOL,
+  CI_RAM_POOL_DIR,
   CI_RAM_POOL_TMPFS_GIB,
   CI_RAM_POOL_VDEV_GIB,
   ciRamPoolMemoryGib,
+  ciRamPoolReconcileScript,
   ciRamPoolScript,
   createCiRamPool,
 } from "./ci-ram-pool.ts";
@@ -33,7 +38,13 @@ const DaemonSetSchema = z.object({
               }),
               securityContext: z.object({ privileged: z.boolean() }).loose(),
               volumeMounts: z.array(
-                z.object({ mountPath: z.string(), name: z.string() }).loose(),
+                z
+                  .object({
+                    mountPath: z.string(),
+                    name: z.string(),
+                    mountPropagation: z.string().optional(),
+                  })
+                  .loose(),
               ),
             })
             .loose(),
@@ -42,7 +53,9 @@ const DaemonSetSchema = z.object({
           z
             .object({
               name: z.string(),
-              hostPath: z.object({ path: z.string() }).optional(),
+              hostPath: z
+                .object({ path: z.string(), type: z.string().optional() })
+                .optional(),
             })
             .loose(),
         ),
@@ -60,7 +73,7 @@ function synth() {
 }
 
 describe("liskov RAM workspace pool", () => {
-  it("runs once on liskov at infrastructure priority and requests the budget's RAM pool memory", () => {
+  it("runs once on liskov without preempting and requests the budget's RAM pool memory", () => {
     const daemonSet = DaemonSetSchema.parse(
       synth().find((item) => item.kind === "DaemonSet"),
     );
@@ -69,7 +82,9 @@ describe("liskov RAM workspace pool", () => {
       namespace: "node-tuning",
     });
     const pod = daemonSet.spec.template.spec;
-    expect(pod.priorityClassName).toBe("infrastructure-critical");
+    // Same value as infrastructure-critical, but it waits for CI pods to
+    // finish instead of evicting them.
+    expect(pod.priorityClassName).toBe("infrastructure-nonpreempting");
     expect(pod.automountServiceAccountToken).toBe(false);
     expect(pod.tolerations.map(({ key }) => key)).toContain("ci");
     expect(JSON.stringify(pod.affinity)).toContain('"liskov"');
@@ -83,22 +98,39 @@ describe("liskov RAM workspace pool", () => {
     expect(container?.resources.limits.memory).toBe(
       `${String((CI_RAM_POOL_TMPFS_GIB + 1) * 1024)}Mi`,
     );
-    expect(container?.volumeMounts).toEqual([
-      expect.objectContaining({ mountPath: "/host" }),
-    ]);
-    expect(pod.volumes.map(({ hostPath }) => hostPath?.path)).toEqual(["/"]);
   });
 
-  it("creates a sparse 24 GiB zstd-1 pool on a 25 GiB tmpfs that is never imported at boot", () => {
+  it("mounts the pool's directory Bidirectionally at its own path under the host root", () => {
+    const daemonSet = DaemonSetSchema.parse(
+      synth().find((item) => item.kind === "DaemonSet"),
+    );
+    const pod = daemonSet.spec.template.spec;
+    const [container] = pod.containers;
+    // The tmpfs is mounted on the host, where ZFS's kernel threads open the
+    // vdev, and chroot /host sees the same mount at the same path.
+    expect(container?.volumeMounts).toEqual([
+      expect.objectContaining({ mountPath: "/host" }),
+      expect.objectContaining({
+        mountPath: `/host${CI_RAM_POOL_DIR}`,
+        mountPropagation: "Bidirectional",
+      }),
+    ]);
+    expect(container?.volumeMounts[0]?.mountPropagation).toBeUndefined();
+    expect(pod.volumes.map(({ hostPath }) => hostPath)).toEqual([
+      { path: "/", type: "" },
+      { path: CI_RAM_POOL_DIR, type: "DirectoryOrCreate" },
+    ]);
+  });
+
+  it("creates a sparse 24 GiB zstd-1 pool with 4 KiB sectors on a 25 GiB tmpfs that is never imported at boot", () => {
     const script = ciRamPoolScript();
     expect(CI_RAM_POOL).toBe("zfspv-pool-ram");
     expect(CI_RAM_POOL_VDEV_GIB).toBe(24);
     expect(script).toContain(
-      `mount -t tmpfs -o "size=${String(25 * GIB)},mode=0700,huge=never" ci-ram-pool "/host/var/mnt/ci-ram-pool"`,
+      `mount -t tmpfs -o "size=${String(25 * GIB)},mode=0700,huge=never" ci-ram-pool "$MOUNT"`,
     );
-    expect(script).toContain(
-      `truncate -s ${String(24 * GIB)} "/host/var/mnt/ci-ram-pool/vdev"`,
-    );
+    expect(script).toContain('MOUNT="/host/var/mnt/ci-ram-pool"');
+    expect(script).toContain(`truncate -s ${String(24 * GIB)} "$MOUNT/vdev"`);
     const create = script
       .slice(script.indexOf("zpool create"))
       .split('"$POOL"')[0]
@@ -106,7 +138,7 @@ describe("liskov RAM workspace pool", () => {
       .split(/\s+/u);
     expect(create).toEqual(
       expect.arrayContaining([
-        "ashift=9",
+        "ashift=12",
         "autotrim=on",
         "cachefile=none",
         "failmode=continue",
@@ -118,26 +150,25 @@ describe("liskov RAM workspace pool", () => {
         "mountpoint=none",
       ]),
     );
+    // The vdev path is the host's, which is where ZFS resolves it.
+    expect(script).toContain('"$POOL" "$DIR/vdev"');
+    expect(script).toContain('DIR="/var/mnt/ci-ram-pool"');
     expect(script).toContain(
-      "chroot /host /usr/local/sbin/zpool create \\\n    -o ashift=9",
+      "chroot /host /usr/local/sbin/zpool create \\\n    -o ashift=12",
     );
   });
 
-  it("never destroys, exports or re-creates a pool that exists", () => {
+  it("never destroys, exports or deletes anything", () => {
     const script = ciRamPoolScript();
     for (const forbidden of [
       "zpool destroy",
       "zpool export",
-      "zpool import",
       "zfs destroy",
+      "umount",
       "rm -",
     ]) {
       expect(script).not.toContain(forbidden);
     }
-    // Only an absent pool is created; ONLINE is left alone; anything else fails loudly.
-    expect(script).toMatch(/""\) create_pool ;;/u);
-    expect(script).toMatch(/ONLINE\) echo "\$POOL is already ONLINE/u);
-    expect(script).toContain("FATAL: $POOL is $state.");
   });
 
   it("is a valid POSIX shell script", async () => {
@@ -149,5 +180,203 @@ describe("liskov RAM workspace pool", () => {
       child.exited,
     ]);
     expect(exitCode, stderr).toBe(0);
+  });
+});
+
+// The reconcile state machine, run against fake zpool, mount and truncate
+// commands. `chroot ROOT /usr/local/sbin/zpool ARGS` reaches the fake zpool.
+const FAKE_CHROOT = `#!/bin/sh
+shift 2
+echo "zpool $*" >> "$FAKE/calls.log"
+case "$1" in
+  list)
+    if [ ! -f "$FAKE/pool-state" ]; then
+      echo "cannot open 'zfspv-pool-ram': no such pool" >&2
+      exit 1
+    fi
+    case "$*" in
+      *health*) cat "$FAKE/pool-state" ;;
+      *) echo zfspv-pool-ram ;;
+    esac
+    ;;
+  create|import) echo "\${FAKE_RESULT_STATE:-ONLINE}" > "$FAKE/pool-state" ;;
+  status) echo " state: $(cat "$FAKE/pool-state")" ;;
+esac
+`;
+const FAKE_MOUNT = `#!/bin/sh
+echo "mount $*" >> "$FAKE/calls.log"
+for target; do :; done
+echo "ci-ram-pool $target tmpfs rw 0 0" >> "$FAKE/mounts"
+`;
+const FAKE_TRUNCATE = `#!/bin/sh
+echo "truncate $*" >> "$FAKE/calls.log"
+for target; do :; done
+: > "$target"
+`;
+
+type Scenario = {
+  /** The pool's health when it is imported. */
+  imported?: string;
+  tmpfs?: boolean;
+  vdev?: boolean;
+  /** A stray file in the pool's directory. */
+  stray?: boolean;
+  /** The health a create or import leaves the pool in. */
+  resultState?: string;
+};
+
+const directories: string[] = [];
+afterEach(async () => {
+  await Promise.all(
+    directories
+      .splice(0)
+      .map((directory) => rm(directory, { recursive: true, force: true })),
+  );
+});
+
+async function reconcile(scenario: Scenario) {
+  const fake = await mkdtemp(path.join(tmpdir(), "ci-ram-pool-"));
+  directories.push(fake);
+  const hostRoot = path.join(fake, "host");
+  const mount = `${hostRoot}${CI_RAM_POOL_DIR}`;
+  const bin = path.join(fake, "bin");
+  await mkdir(mount, { recursive: true });
+  await mkdir(bin);
+  for (const [name, body] of [
+    ["chroot", FAKE_CHROOT],
+    ["mount", FAKE_MOUNT],
+    ["truncate", FAKE_TRUNCATE],
+  ] as const) {
+    await Bun.write(path.join(bin, name), body);
+    await chmod(path.join(bin, name), 0o755);
+  }
+  // The hostPath bind itself is in the mount table; only a tmpfs on it counts.
+  const mounts = [`/dev/nvme0n1p6 ${mount} xfs rw 0 0`];
+  if (scenario.tmpfs === true) mounts.push(`ci-ram-pool ${mount} tmpfs rw 0 0`);
+  await Bun.write(path.join(fake, "mounts"), `${mounts.join("\n")}\n`);
+  await Bun.write(path.join(fake, "calls.log"), "");
+  if (scenario.imported !== undefined) {
+    await Bun.write(path.join(fake, "pool-state"), `${scenario.imported}\n`);
+  }
+  if (scenario.vdev === true) await Bun.write(path.join(mount, "vdev"), "");
+  if (scenario.stray === true) await Bun.write(path.join(mount, "stray"), "");
+
+  const child = Bun.spawn(
+    [
+      "sh",
+      "-c",
+      ciRamPoolReconcileScript({
+        hostRoot,
+        mounts: path.join(fake, "mounts"),
+      }),
+    ],
+    {
+      env: {
+        ...Bun.env,
+        FAKE: fake,
+        FAKE_RESULT_STATE: scenario.resultState ?? "ONLINE",
+        PATH: `${bin}:${Bun.env["PATH"] ?? ""}`,
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+  );
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  const log = await Bun.file(path.join(fake, "calls.log")).text();
+  const calls = log.split("\n").filter((line) => line.length > 0);
+  return {
+    exitCode,
+    stdout,
+    stderr,
+    calls,
+    mutations: calls.filter(
+      (call) =>
+        !call.startsWith("zpool list") && !call.startsWith("zpool status"),
+    ),
+    mount,
+  };
+}
+
+const IMPORT = `zpool import -d ${CI_RAM_POOL_DIR} -o cachefile=none zfspv-pool-ram`;
+
+describe("RAM pool reconcile", () => {
+  it("leaves an ONLINE pool alone", async () => {
+    const result = await reconcile({
+      imported: "ONLINE",
+      tmpfs: true,
+      vdev: true,
+    });
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.stdout).toContain("already ONLINE");
+    expect(result.mutations).toEqual([]);
+  });
+
+  it("logs the status of an imported pool in any other state and fails without touching it", async () => {
+    const result = await reconcile({
+      imported: "DEGRADED",
+      tmpfs: true,
+      vdev: true,
+    });
+    expect(result.exitCode).toBe(1);
+    expect(result.calls).toContain("zpool status zfspv-pool-ram");
+    expect(result.stderr).toContain(" state: DEGRADED");
+    expect(result.stderr).toContain("FATAL: zfspv-pool-ram is DEGRADED.");
+    expect(result.mutations).toEqual([]);
+  });
+
+  it("imports the pool from a tmpfs and vdev that outlived it", async () => {
+    const result = await reconcile({ tmpfs: true, vdev: true });
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.mutations).toEqual([IMPORT]);
+  });
+
+  it("creates the vdev and pool on a mounted tmpfs that has no vdev", async () => {
+    const result = await reconcile({ tmpfs: true });
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.mutations).toEqual([
+      `truncate -s ${String(24 * GIB)} ${result.mount}/vdev`,
+      expect.stringMatching(
+        new RegExp(
+          `^zpool create .*-o ashift=12 .* zfspv-pool-ram ${CI_RAM_POOL_DIR}/vdev$`,
+          "u",
+        ),
+      ),
+    ]);
+  });
+
+  it("mounts the tmpfs, then creates the vdev and pool, in an empty directory", async () => {
+    const result = await reconcile({});
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.mutations).toEqual([
+      `mount -t tmpfs -o size=${String(25 * GIB)},mode=0700,huge=never ci-ram-pool ${result.mount}`,
+      `truncate -s ${String(24 * GIB)} ${result.mount}/vdev`,
+      expect.stringMatching(/^zpool create /u),
+    ]);
+  });
+
+  it("refuses a directory with no tmpfs that is not empty", async () => {
+    const result = await reconcile({ stray: true });
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain(
+      "FATAL: /var/mnt/ci-ram-pool is not empty but has no tmpfs",
+    );
+    expect(result.mutations).toEqual([]);
+  });
+
+  it("fails when the pool it created or imported is not ONLINE", async () => {
+    const result = await reconcile({
+      tmpfs: true,
+      vdev: true,
+      resultState: "FAULTED",
+    });
+    expect(result.exitCode).toBe(1);
+    expect(result.mutations).toEqual([IMPORT]);
+    expect(result.stderr).toContain(
+      "FATAL: zfspv-pool-ram is FAULTED after reconciling",
+    );
   });
 });

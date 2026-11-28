@@ -99,6 +99,7 @@ const CLUSTER_PLATFORM_INVENTORY = [
   "snapshot.storage.k8s.io/v1/VolumeSnapshotClass/argocd/host-zfs-snapshot",
   "scheduling.k8s.io/v1/PriorityClass/argocd/service-burst",
   "scheduling.k8s.io/v1/PriorityClass/argocd/infrastructure-critical",
+  "scheduling.k8s.io/v1/PriorityClass/argocd/infrastructure-nonpreempting",
   "scheduling.k8s.io/v1/PriorityClass/argocd/service-standard",
   "scheduling.k8s.io/v1/PriorityClass/argocd/batch-low",
   ...psaNamespaces.map((namespace) => `v1/Namespace/argocd/${namespace}`),
