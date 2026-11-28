@@ -164,7 +164,7 @@ test.each([0, 99])(
       await expect(staged).rejects.toThrow("100 total queried records");
       return;
     }
-    await expect(staged).resolves.toBeUndefined();
+    await expect(staged).resolves.toEqual({ status: "staged" });
     expect(
       trace.some(
         (entry) =>
