@@ -7,7 +7,7 @@ import {
 import { SCOUT_GUILD_PAGES } from "@scout-for-lol/data";
 import { Login } from "#src/routes/login.tsx";
 import { AccountSettings } from "#src/routes/settings.tsx";
-import { GuildPicker } from "#src/routes/guild/guild-picker.tsx";
+import { HomeLanding } from "#src/routes/home-landing.tsx";
 import { ManageServers } from "#src/routes/manage-servers.tsx";
 import { GuildSubscriptions } from "#src/routes/guild/guild-subscriptions.tsx";
 import { GuildAudit } from "#src/routes/guild/guild-audit.tsx";
@@ -84,6 +84,7 @@ import {
   consumerChampionLoader,
   consumerChampionsLoader,
   consumerMatchupLoader,
+  homeLoader,
   consumerPlayerLoader,
   consumerServerLoader,
   consumerPlayersLoader,
@@ -249,7 +250,12 @@ export const routes: RouteObject[] = [
             element: <Feedback />,
             errorElement: <RouteErrorPanel />,
           },
-          { index: true, element: <GuildPicker /> },
+          {
+            index: true,
+            element: <HomeLanding />,
+            loader: homeLoader,
+            errorElement: <RouteErrorPanel />,
+          },
           {
             element: <ConsumerWorkspace />,
             children: [

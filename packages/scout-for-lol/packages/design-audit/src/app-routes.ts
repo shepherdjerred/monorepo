@@ -50,8 +50,10 @@ export function appRoutes(): AuditRoute[] {
       authenticated: false,
       golden: true,
     },
+    // The landing page: Home for the fixture viewer, who has consumer access.
+    // The marketing site's route is already called "home".
     {
-      name: "guild-picker",
+      name: "app-home",
       surface: "app",
       path: "/app/",
       authenticated: true,

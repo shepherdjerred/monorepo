@@ -255,6 +255,23 @@ export function consumerChampionLoader({
   return null;
 }
 
+async function warmHome(): Promise<void> {
+  const status = await queryClient.query(
+    trpcOptions.consumerPlayer.status.queryOptions(),
+  );
+  if (status.state !== "available") return;
+  await queryClient.query(trpcOptions.consumerHome.overview.queryOptions());
+}
+
+/**
+ * Home is for someone with consumer access: warm the access check, and the page
+ * with it once the check says yes. Everyone else only pays for the check.
+ */
+export function homeLoader(): null {
+  void preloadQuery(warmHome());
+  return null;
+}
+
 export function guildLoader({ params }: LoaderFunctionArgs): null {
   const { guildId } = params;
   if (guildId === undefined) return null;

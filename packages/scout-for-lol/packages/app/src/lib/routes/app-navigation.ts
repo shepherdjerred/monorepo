@@ -30,6 +30,8 @@ export function consumerNavigationItems(
   input: ConsumerNavigationAvailability,
 ): { label: string; to: string }[] {
   return [
+    // Home is the consumer landing page, so it comes with the same access.
+    ...(input.profilesAvailable ? [{ label: "Home", to: "/" }] : []),
     ...(input.exploreAvailable ? [{ label: "Explore", to: "/explore" }] : []),
     ...(input.profilesAvailable ? [{ label: "Players", to: "/players" }] : []),
     ...(input.profilesAvailable
