@@ -35,6 +35,11 @@ export const PooledAdmissionBudgetSchema = AdmissionBudgetSchema.extend({
   computeQuota: Quota,
   lightQuota: Quota,
   gateQuota: Quota,
+  /**
+   * Memory liskov's RAM workspace pool holds outside every container. Its pod
+   * requests this, and the compute quota gives it up.
+   */
+  ramPool: z.object({ memory: z.string().min(1) }).strict(),
   pools: z
     .object({
       pr: pool("default"),

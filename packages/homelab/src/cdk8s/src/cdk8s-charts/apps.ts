@@ -50,6 +50,7 @@ import { transitionRendering } from "@shepherdjerred/homelab/cdk8s/src/release-c
 import { createS3StaticSitesApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/s3-static-sites.ts";
 import { createKueueApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/kueue.ts";
 import { createKueueConfig } from "@shepherdjerred/homelab/cdk8s/src/resources/kueue-config.ts";
+import { createCiRamPool } from "@shepherdjerred/homelab/cdk8s/src/resources/ci-ram-pool.ts";
 import { createTasknotesApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/tasknotes.ts";
 import { createTemporalApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/temporal.ts";
 import { createServiceProbesApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/service-probes.ts";
@@ -127,6 +128,7 @@ export async function createAppsChart(app: App) {
   createKueueConfig(chart);
   createCpuPowerCapGuard(chart);
   createCoreDnsCorefile(chart);
+  createCiRamPool(chart);
   createVeleroApp(chart);
   createPostgresOperatorApp(chart);
   createSeaweedfsApp(chart);

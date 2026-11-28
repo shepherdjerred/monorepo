@@ -123,6 +123,9 @@ export const CONTAINERS_ALLOWING_PRIVILEGE_ESCALATION: ReadonlySet<string> =
     "buildkitd/buildkitd/buildkitd",
     "home/home-zwave-js-ui/main",
     "media/media-qbittorrent/gluetun",
+    // Mounts tmpfs and creates a ZFS pool: privileged, which Kubernetes only
+    // accepts with privilege escalation allowed.
+    "node-tuning/ci-ram-pool/ci-ram-pool",
     "node-tuning/cpu-power-cap/cpu-power-cap",
     "prometheus/nvme-metrics-collector/nvme-metrics-collector",
     "prometheus/smartctl-collector/smartctl-collector",

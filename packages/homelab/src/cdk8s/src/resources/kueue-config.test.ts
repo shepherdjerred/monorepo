@@ -22,6 +22,7 @@ import {
   CI_LIGHT_WORKFLOWS,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
 import { transitionRendering } from "@shepherdjerred/homelab/cdk8s/src/release-configuration.ts";
+import { ciRamPoolMemoryGib } from "@shepherdjerred/homelab/cdk8s/src/resources/ci-ram-pool.ts";
 
 const ClusterQueueSchema = z.object({
   apiVersion: z.literal("kueue.x-k8s.io/v1beta2"),
@@ -183,7 +184,7 @@ describe("kueue-config", () => {
 
   it("takes the CI budget from its language-neutral source", () => {
     expect(quota(CI_CLUSTER_QUEUE, "cpu")).toBe("21");
-    expect(quota(CI_CLUSTER_QUEUE, "memory")).toBe("64Gi");
+    expect(quota(CI_CLUSTER_QUEUE, "memory")).toBe("52Gi");
     expect(quota(CI_CLUSTER_QUEUE, "ephemeral-storage")).toBe("56Gi");
     // The light reserve's CPU and 6Gi of its memory came out of compute; the
     // rest of its memory and its ephemeral storage came from node slack.
@@ -195,21 +196,25 @@ describe("kueue-config", () => {
     expect(quota(CI_GATE_CLUSTER_QUEUE, "ephemeral-storage")).toBe("4Gi");
     expect(CI_ADMISSION_BUDGET.quota).toEqual({
       cpu: "24",
-      memory: "74Gi",
+      memory: "62Gi",
       "ephemeral-storage": "68Gi",
     });
+    expect(CI_ADMISSION_BUDGET.ramPool).toEqual({ memory: "12Gi" });
   });
 
-  it("keeps every queue's memory plus resident requests within liskov's allocatable memory", () => {
+  it("keeps every queue's memory plus resident requests and the RAM pool within liskov's allocatable memory", () => {
     // Kueue admits against each queue alone, so an admitted pod can still sit
     // unschedulable when the queues together exceed the node. liskov reports
     // 95,939,924Ki (about 91.5Gi) allocatable. Measured 2026-11-27, the
     // requests resident outside Kueue were 6.7Gi with four agents: buildkitd
     // 5Gi (`resources/buildkitd.ts`), the agents 128Mi each, prometheus 320Mi,
     // openebs 256Mi, promtail 256Mi, kube-system 150Mi, ci-cache 128Mi and
-    // small daemons. Six agents make it 6.96Gi.
+    // small daemons. Six agents make it 6.96Gi. The RAM workspace pool's pod
+    // requests the memory its pool holds outside every container
+    // (`resources/ci-ram-pool.ts`) on top of that.
     const LISKOV_ALLOCATABLE_GIB = 91.5;
     const RESIDENT_MEMORY_ALLOWANCE_GIB = 7;
+    const RAM_POOL_GIB = ciRamPoolMemoryGib();
     const queuedGib = CLUSTER_QUEUES.map((name) => {
       const memory = quota(name, "memory") ?? "";
       if (!/^\d+Gi$/u.test(memory)) {
@@ -217,9 +222,9 @@ describe("kueue-config", () => {
       }
       return Number.parseInt(memory, 10);
     }).reduce((total, gib) => total + gib, 0);
-    expect(queuedGib + RESIDENT_MEMORY_ALLOWANCE_GIB).toBeLessThanOrEqual(
-      LISKOV_ALLOCATABLE_GIB,
-    );
+    expect(
+      queuedGib + RESIDENT_MEMORY_ALLOWANCE_GIB + RAM_POOL_GIB,
+    ).toBeLessThanOrEqual(LISKOV_ALLOCATABLE_GIB);
   });
 
   it("keeps every queue's ephemeral storage within liskov's allocatable ephemeral storage", () => {

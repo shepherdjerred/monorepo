@@ -103,8 +103,7 @@ Four is the smallest slot count that meets a one-minute start. Replaying the
 same 72 hours of light-check arrivals, three slots left the 90th percentile
 waiting 77 seconds, and four cut it to 19. The reserve's CPU came out of the
 compute queue. Its ephemeral storage and 2Gi of its memory came from node
-slack instead. That keeps room in the compute queue for a browser pod beside
-three verify pods.
+slack instead, so the compute queue gave up only 6Gi of memory for it.
 
 ### Why the light queue lends nothing
 
@@ -291,6 +290,39 @@ It does not establish an SSD endurance improvement by itself.
 That requires successful builds, measured physical writes, and representative
 production workload observations.
 
+## Why the RAM workspace pool takes compute memory
+
+liskov also carries a second ZFS pool, `zfspv-pool-ram`, that lives entirely in
+memory. It exists to hold the workspaces whose writes wear the CI pool drive
+most: verify's build outputs alone are hundreds of gigabytes a day, rebuilt by
+every run and thrown away with the workspace.
+
+Talos offers no way to put a block device in RAM. liskov's kernel is built
+without zram or the RAM disk driver, and Talos loads only modules signed at its
+own build. So a privileged DaemonSet, `ci-ram-pool` in `node-tuning`, creates
+the pool at boot on a sparse 24 GiB file inside a 25 GiB tmpfs, using the
+host's own `zpool` the way the OpenEBS node plugin does. The file takes memory
+only for blocks ZFS has written and not freed: `autotrim` punches freed blocks
+back out of it, and zstd-1 compression roughly halves what verify's outputs
+occupy. The tmpfs is a gibibyte larger than the file, so ZFS answers a full
+pool with ENOSPC to the writer instead of faulting on its own vdev, and
+`failmode=continue` returns errors rather than blocking.
+
+That memory belongs to no container, so neither kubelet nor Kueue can see it.
+The DaemonSet's pod therefore requests the budget's `ramPool` memory, 12Gi,
+and `computeQuota.memory` gives up exactly that much. Every queue, the
+requests resident outside Kueue (buildkitd, the agents, node daemons) and the
+pool together still fit liskov's allocatable memory, which the Kueue
+configuration test proves. The 12Gi covers the measured p90 occupancy (the
+pool's own golden workspace plus two verifies and the smaller lanes); CPU, not
+memory, already limits liskov to two verify pods at once, so the carve costs no
+verify concurrency.
+
+The pool does not survive a reboot. It is never imported at boot
+(`cachefile=none`), and the DaemonSet creates a new, empty one. It never
+destroys or recreates a pool that exists: any state but ONLINE fails the pod
+loudly and leaves the pool for an operator, and `CIRamPoolUnavailable` fires.
+
 ## Workspaces do not accumulate
 
 Each workflow gets a workspace claim on the `ci-workspace` storage class. The
@@ -359,6 +391,9 @@ kubelet eviction, whatever the queue says.
 - Agent pool routing:
   `packages/woodpecker-config-extension/src/pipeline/routing.ts`
 - Workspace class: `misc/storage/storage-classes.ts`
+- RAM workspace pool: `resources/ci-ram-pool.ts`, its alerts in
+  `resources/monitoring/monitoring/rules/storage/ci-ram-pool.ts`, and the
+  runbook in `packages/homelab/src/talos/liskov/README.md`
 - Golden workspace clone policy:
   `resources/woodpecker/workspace-clone-policy.ts`
 - Golden refresh and snapshot:

@@ -166,7 +166,7 @@ under the 16 GiB `zfs_arc_max` and adds nothing to the kubelet's 24Gi
 `systemReserved`. Raising the dirty budget further means raising `zfs_arc_max`
 and `systemReserved` in lockstep, and lowering `computeQuota.memory` in
 `src/cdk8s/src/misc/ci-admission-budget.json` by the same amount: the Kueue
-quotas (84Gi, including Delivery's 8Gi reserve) plus about 7Gi of requests resident outside Kueue (buildkitd's 5Gi, the agents, node daemons) already sit within ~0.5Gi of the ~91.5Gi
+quotas (72Gi, including Delivery's 8Gi reserve) plus about 7Gi of requests resident outside Kueue (buildkitd's 5Gi, the agents, node daemons) and the RAM workspace pool's 12Gi already sit within ~0.5Gi of the ~91.5Gi
 allocatable. Canaries: `ZfsArcHitRateLow` (cache squeezed), `ZfsAnonDataHigh`
 (now 12 GiB), `LiskovMemoryAvailableLow`.
 
@@ -196,8 +196,10 @@ under normal CI load; the targets are under 0.3 TB/day on `nvme0n1` and under
 Prometheus slab/ARC data supports the 24Gi `systemReserved` value. Kubernetes
 currently reports approximately 91.5Gi of allocatable memory on liskov. CI pods
 are admitted by Kueue against the budget in
-`src/cdk8s/src/misc/ci-admission-budget.json` (74Gi memory / 24 CPU), beside Delivery's separate 8Gi / 2 CPU Job reserve, and the
-Woodpecker agent's workflow cap is the count backstop. Keep watching liskov's
+`src/cdk8s/src/misc/ci-admission-budget.json` (62Gi memory / 24 CPU), beside Delivery's separate 8Gi / 2 CPU Job reserve, and the
+Woodpecker agent's workflow cap is the count backstop. The RAM workspace pool
+(below) holds up to its `ramPool` memory (12Gi) outside every container; its
+pod requests that amount and the CI compute quota gives it up. Keep watching liskov's
 available-memory and eviction signals before raising either limit; see
 [Why CI jobs queue instead of failing](../../../../docs/wiki/src/content/docs/explanation/homelab/ci-admission.md).
 
@@ -257,3 +259,68 @@ talosctl -n liskov -e <control-plane-endpoint> get services   # containerd, cri 
 Expected: the `ci-ram-pool` volume `ready`, and the `ci-ram-pool` directory
 under `/var/mnt`. If a service restarted, restart any pipeline that ended
 `killed` with `toolkit woodpecker pipeline start <repo> <number>`.
+
+## RAM workspace pool
+
+`zfspv-pool-ram` is a ZFS pool in memory for CI workspaces whose writes would
+otherwise wear the pool drive. The `ci-ram-pool` DaemonSet in `node-tuning`
+(`src/cdk8s/src/resources/ci-ram-pool.ts`) creates it when it is not imported:
+a 25 GiB tmpfs in the container's mount namespace, a sparse 24 GiB file in it,
+and `zpool create -o ashift=9 -o autotrim=on -o cachefile=none
+-o failmode=continue -O compression=zstd-1 -O primarycache=metadata
+-O sync=disabled` on that file, run through `chroot /host` with the host's own
+`zpool`. ZFS holds the file open, which keeps the tmpfs alive when the
+container restarts or the DaemonSet rolls out. Nothing imports the pool at
+boot, so after a reboot the DaemonSet creates a new, empty one.
+
+The DaemonSet never destroys, exports or recreates a pool that exists. Any
+state but ONLINE fails the pod and fires `CIRamPoolUnavailable`; the pool is
+left for an operator. Its contents are disposable workspaces, so recovery is:
+
+1. Confirm no CI workflow is running on it (`kubectl -n woodpecker-ci get pvc`
+   for claims of its storage class, once one exists).
+2. Read the state through the DaemonSet pod (it has the host's `zpool`):
+
+   ```bash
+   POD=$(kubectl -n node-tuning get pods -l app=ci-ram-pool -o name)
+   kubectl -n node-tuning exec "$POD" -- chroot /host /usr/local/sbin/zpool status zfspv-pool-ram
+   ```
+
+3. Only after reviewing that output, destroy it and restart the pod, which
+   creates a new one:
+   `kubectl -n node-tuning exec "$POD" -- chroot /host /usr/local/sbin/zpool destroy -f zfspv-pool-ram`,
+   then `kubectl -n node-tuning delete "$POD"`.
+
+The vdev path (`/var/mnt/ci-ram-pool/vdev`) resolves only in the mount
+namespace of the container that created the pool. While ZFS keeps the file
+open this does not matter, but anything that makes ZFS reopen its vdevs
+(`zpool reopen`, `zpool online`, `zpool clear` after an error) fails once that
+container is gone. Treat those as the destroy path above.
+
+### Verify after deploying
+
+With no workspaces on the pool, an operator checks that writes take memory and
+that freed blocks give it back:
+
+```bash
+POD=$(kubectl -n node-tuning get pods -l app=ci-ram-pool -o name)
+ZPOOL="chroot /host /usr/local/sbin/zpool"
+ZFS="chroot /host /usr/local/sbin/zfs"
+shmem() { talosctl -n liskov read /proc/meminfo | grep -E '^(Shmem|MemAvailable):'; }
+
+# 1. The pool and its properties, and the baseline.
+kubectl -n node-tuning exec "$POD" -- sh -c "$ZPOOL list -o name,size,alloc,free,health zfspv-pool-ram; $ZPOOL get -H ashift,autotrim,cachefile,failmode zfspv-pool-ram; $ZFS get -H compression,primarycache,sync zfspv-pool-ram"
+shmem
+
+# 2. Write 4 GiB that does not compress into a test dataset.
+kubectl -n node-tuning exec "$POD" -- sh -c "$ZFS create -o mountpoint=/var/mnt/ci-ram-trim-check zfspv-pool-ram/trim-check && dd if=/dev/urandom of=/host/var/mnt/ci-ram-trim-check/blob bs=1M count=4096 && $ZPOOL sync zfspv-pool-ram"
+shmem   # Shmem about 4 GiB above step 1
+kubectl -n node-tuning exec "$POD" -- cat /sys/fs/cgroup/memory.current   # whether the pages are charged to this pod
+
+# 3. Destroy it and let autotrim give the memory back.
+kubectl -n node-tuning exec "$POD" -- sh -c "$ZFS destroy zfspv-pool-ram/trim-check && rmdir /host/var/mnt/ci-ram-trim-check"
+kubectl -n node-tuning exec "$POD" -- sh -c "until [ \"\$($ZPOOL get -H -p -o value freeing zfspv-pool-ram)\" = 0 ]; do sleep 5; done; $ZPOOL sync zfspv-pool-ram"
+shmem   # autotrim alone: Shmem back near step 1; repeat once if trim is still batching
+kubectl -n node-tuning exec "$POD" -- sh -c "$ZPOOL trim -w zfspv-pool-ram"
+shmem   # after an explicit trim: within about 0.1 GiB of step 1
+```
