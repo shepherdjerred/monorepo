@@ -28,6 +28,7 @@ import {
 } from "#src/database/design-audit-story-fixture.ts";
 import { seedDesignAuditPlayerProfile } from "#src/database/design-audit-player-fixture.ts";
 import { deriveTestLaneResults } from "#src/testing/report-lake/test-lane-results.ts";
+import { designAuditTooltipAhriGames } from "#src/database/design-audit-tooltip-fixture.ts";
 import {
   designAuditMatchFixtures,
   designAuditHistoryFixtures,
@@ -341,6 +342,7 @@ export async function seedDesignAuditDatabase(
         ...playerCompare.matchFacts,
         ...story.matchFacts,
         ...homeFacts,
+        ...designAuditTooltipAhriGames({ friends, now: new Date() }),
         ...designAuditHistoryFixtures({
           playerId: player.id,
           playerAlias,

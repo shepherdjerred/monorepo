@@ -18,6 +18,7 @@ function person(
 ): ChampionPagePerson {
   return {
     playerId,
+    playerIds: [playerId],
     alias: `Player ${playerId.toString()}`,
     isViewer,
     guilds: [{ guildId: testGuildId("1"), name: "Server" }],
