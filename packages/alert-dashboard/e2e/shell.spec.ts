@@ -1,7 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-import { DESKTOP, horizontalOverflow, PHONE, violations } from "./helpers.ts";
+import {
+  DESKTOP,
+  horizontalOverflow,
+  NAV_LINK_COUNT,
+  PHONE,
+  violations,
+} from "./helpers.ts";
 
 const PRIMARY = { name: "Primary navigation" };
 
@@ -80,28 +86,41 @@ test("the sidebar lists every page under its group", async ({ page }) => {
   ).toHaveCount(0);
 });
 
-test("every sidebar link is on screen at 1280px without scrolling", async ({
+// At the shared 30px rows the sidebar's content is 790px tall (3 groups, the
+// module registry's pages, switcher, search and theme row), 70px more than a
+// 720px window. The sidebar scrolls inside itself; the page does not move.
+test("every sidebar link is reachable at 1280px by scrolling the sidebar alone", async ({
   page,
 }) => {
   await page.setViewportSize(DESKTOP);
   await page.goto("/");
+  await expect(page.locator("main h1")).toHaveText("Home");
   const nav = page.getByRole("navigation", PRIMARY);
   const links = nav.getByRole("link");
-  await expect(links).toHaveCount(20);
-  for (const link of await links.all())
-    await expect(link).toBeInViewport({ ratio: 1 });
-  expect(
-    await nav.evaluate(
-      (element) => element.scrollHeight - element.clientHeight,
-    ),
-  ).toBeLessThanOrEqual(0);
+  await expect(links).toHaveCount(NAV_LINK_COUNT);
   const sidebar = page.getByRole("complementary", { name: "Hub" });
+  const overflow = await sidebar.evaluate((element) => ({
+    scrolls: element.scrollHeight > element.clientHeight,
+    overflowY: globalThis.getComputedStyle(element).overflowY,
+  }));
+  expect(["auto", "scroll"]).toContain(overflow.overflowY);
+  // The top of the sidebar is on screen without scrolling.
   await expect(
     sidebar.getByRole("button", { name: "Search and commands" }),
   ).toBeInViewport({ ratio: 1 });
-  await expect(
-    sidebar.getByRole("button", { name: /^Theme: / }),
-  ).toBeInViewport({ ratio: 1 });
+  await expect(links.first()).toBeInViewport({ ratio: 1 });
+  // Every link and the theme row can be brought fully into view by scrolling
+  // the sidebar, and the document itself never scrolls to do it.
+  for (const link of await links.all()) {
+    await link.scrollIntoViewIfNeeded();
+    // Within a pixel of fully visible: the browser scrolls by whole pixels.
+    await expect(link).toBeInViewport({ ratio: 0.95 });
+  }
+  const theme = sidebar.getByRole("button", { name: /^Theme: / });
+  await theme.scrollIntoViewIfNeeded();
+  await expect(theme).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => globalThis.scrollY)).toBe(0);
+  expect(overflow.scrolls).toBe(true);
 });
 
 test("the sidebar sits beside an inset panel, and the document scrolls", async ({
@@ -154,8 +173,10 @@ test("the sidebar sits beside an inset panel, and the document scrolls", async (
     .toBeGreaterThan(0);
   // The sidebar stays put while the document scrolls.
   await expect(
-    sidebar.getByRole("button", { name: /^Theme: / }),
+    sidebar.getByRole("button", { name: "Search and commands" }),
   ).toBeInViewport({ ratio: 1 });
+  const stuck = await sidebar.boundingBox();
+  expect(stuck?.y).toBe(0);
 });
 
 test("the app switcher opens a menu of the other consoles", async ({
@@ -238,7 +259,7 @@ test("the phone drawer opens from the top bar, traps focus, and closes on Escape
   await expect(drawer).toBeVisible();
   await expect(drawer.getByRole("navigation", PRIMARY)).toBeVisible();
   await expect(page.getByRole("navigation", PRIMARY)).toHaveCount(1);
-  await expect(drawer.getByRole("link")).toHaveCount(20);
+  await expect(drawer.getByRole("link")).toHaveCount(NAV_LINK_COUNT);
   await expect(drawer.getByRole("link", { name: "Home" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -359,7 +380,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     expect(await violations(new AxeBuilder({ page }))).toEqual([]);
     await page.getByRole("button", { name: "Open navigation" }).click();
     const drawer = page.getByRole("dialog", { name: "Navigation" });
-    await expect(drawer.getByRole("link")).toHaveCount(20);
+    await expect(drawer.getByRole("link")).toHaveCount(NAV_LINK_COUNT);
     // Let the slide-in finish so contrast is measured on the settled drawer.
     await expect(drawer).not.toHaveAttribute("data-starting-style", "");
     expect(await violations(new AxeBuilder({ page }))).toEqual([]);

@@ -1,11 +1,5 @@
 [
   {
-    "rule": "theme-color",
-    "file": "index.html",
-    "count": 3,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
-  },
-  {
     "rule": "bare-element-selector",
     "file": "src/client/kit/kit.css",
     "count": 2,
@@ -66,21 +60,15 @@
     "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
   },
   {
-    "rule": "colour-literal",
-    "file": "src/styles/globals.css",
-    "count": 2,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
-  },
-  {
     "rule": "local-copy",
     "file": "src/styles/globals.css",
-    "count": 33,
+    "count": 18,
     "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
   },
   {
     "rule": "shared-class-patch",
     "file": "src/styles/globals.css",
-    "count": 8,
+    "count": 2,
     "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
   },
   {

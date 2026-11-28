@@ -1,11 +1,17 @@
-import { ShellFrame } from "@shepherdjerred/console-ui";
-import { useRef } from "react";
+import { ConsoleShell } from "@shepherdjerred/console-ui";
 import { Outlet } from "react-router";
 
 import { Changes } from "./changes.tsx";
 import type { ResolvedNavGroup } from "./platform/module.ts";
-import { CommandPalette } from "./platform/palette.tsx";
-import { HubSidebar, Topbar } from "./shell-nav.tsx";
+import { CommandPalette, paletteStore } from "./platform/palette.tsx";
+import {
+  CURRENT_APP,
+  NAV_LABEL,
+  NavGroups,
+  SEARCH_LABEL,
+  SWITCHER_APPS,
+} from "./shell-nav.tsx";
+import { themeStore } from "./theme.ts";
 
 /**
  * The app frame around every page: the shared console shell (a quiet
@@ -18,28 +24,23 @@ export function Shell({
 }: {
   readonly groups: readonly ResolvedNavGroup[];
 }): React.JSX.Element {
-  const content = useRef<HTMLDivElement>(null);
   return (
     <>
-      <a
-        className="skip-link"
-        href="#content"
-        onClick={(event) => {
-          // Move focus without adding `#content` to the URL and the history.
-          event.preventDefault();
-          content.current?.focus();
-        }}
-      >
-        Skip to content
-      </a>
       <Changes />
       <CommandPalette />
-      <Topbar groups={groups} />
-      <ShellFrame sidebar={<HubSidebar groups={groups} />}>
-        <div className="app-content" id="content" ref={content} tabIndex={-1}>
+      <ConsoleShell
+        app={CURRENT_APP}
+        apps={SWITCHER_APPS}
+        navLabel={NAV_LABEL}
+        theme={themeStore}
+        palette={{ store: paletteStore, label: SEARCH_LABEL }}
+        skipLinkTarget="#content"
+        nav={(close) => <NavGroups groups={groups} close={close} />}
+      >
+        <div className="app-content" id="content" tabIndex={-1}>
           <Outlet />
         </div>
-      </ShellFrame>
+      </ConsoleShell>
     </>
   );
 }

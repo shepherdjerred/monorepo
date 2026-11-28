@@ -36,7 +36,7 @@
 @media (max-width: 900px) {
   /* The top bar is sticky at this width and would cover the heading. */
   .attention-panel {
-    scroll-margin-top: calc(var(--hub-topbar-h) + 12px);
+    scroll-margin-top: calc(var(--ui-topbar) + 12px);
   }
 }
 @media (max-width: 600px) {

@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { NAV_LINK_COUNT } from "./helpers.ts";
+
 async function openPalette(page: Page) {
   await page.keyboard.press("ControlOrMeta+k");
   const palette = page.getByRole("dialog", { name: "Search and commands" });
@@ -17,7 +19,7 @@ test("the palette opens from the keyboard and the sidebar, and closes on Escape"
   await expect(input).toBeFocused();
   await expect(
     palette.getByRole("group", { name: "Pages" }).getByRole("option"),
-  ).toHaveCount(20);
+  ).toHaveCount(NAV_LINK_COUNT);
   await expect(
     palette.getByRole("option", { name: "Open Tracker" }),
   ).toBeVisible();

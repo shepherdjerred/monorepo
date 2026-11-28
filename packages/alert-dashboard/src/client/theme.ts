@@ -10,14 +10,10 @@ export type Theme = "light" | "dark";
  * key predates the shared package; a stored `"system"` (written by the old
  * store) still reads as system, and choosing system now removes the key.
  */
-export const themeStore = createThemeStore("ops-theme");
+export const themeStore = createThemeStore();
 
 export function setThemePreference(next: ThemePreference): void {
   themeStore.setThemePreference(next);
-}
-
-export function useThemePreference(): ThemePreference {
-  return themeStore.useThemePreference();
 }
 
 /** The theme actually on screen, following the OS when set to system. */
