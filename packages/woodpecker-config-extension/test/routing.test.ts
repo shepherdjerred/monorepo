@@ -203,9 +203,7 @@ describe("pr-light agent pool routing", () => {
       "resume-build": "pr",
       "trmnl-validate": "pr-light",
       "tofu-validate": "pr",
-      "playwright-e2e": "pr",
       "docker-e2e": "pr",
-      "paper-smoke-pr": "pr",
       "pr-dryrun": "pr",
       "draft-preflight": "pr-light",
     });

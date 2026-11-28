@@ -63,10 +63,10 @@ Every CI pod keeps the Kubernetes `batch-low` priority.
 
 ## Shared concurrency caps
 
-| Workflow         | Group            | Limit | Bounds                                        |
-| ---------------- | ---------------- | ----: | --------------------------------------------- |
-| `docker-e2e`     | `docker-e2e`     |     3 | Tempo and MinIO held while the step waits     |
-| `paper-smoke-pr` | `paper-smoke-pr` |     6 | Paper and the brain held while the step waits |
+| Workflow              | Group                 | Limit | Bounds                                        |
+| --------------------- | --------------------- | ----: | --------------------------------------------- |
+| `docker-e2e`          | `docker-e2e`          |     3 | Tempo and MinIO held while the step waits     |
+| `paper-smoke-nightly` | `paper-smoke-nightly` |     1 | Paper and the brain held while the step waits |
 
 A cap applies across every agent, PR and main push.
 [`check-ci-admission-budget.ts`](https://github.com/shepherdjerred/monorepo/blob/main/scripts/checks/ci/check-ci-admission-budget.ts)

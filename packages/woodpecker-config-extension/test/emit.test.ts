@@ -322,7 +322,7 @@ test("records the largest emitted clone pod as the workflow checkout tier", () =
   const cached = cacheSourceSteps(cloning, {
     enabled: true,
     credentialless: false,
-    main: false,
+    trustDomain: "pull-request",
     image,
   });
   expect(cached.some((step) => step.sourceCache !== undefined)).toBe(true);
