@@ -169,9 +169,10 @@ export function IssueRowItem({
           className="row-project"
           to={`/projects/${issue.project.slug}`}
           tabIndex={-1}
+          title={issue.project.name}
         >
           <Swatch color={issue.project.color} />
-          {issue.project.name}
+          <span className="row-project-name">{issue.project.name}</span>
         </Link>
       )}
       {issue.voteCount > 0 && (

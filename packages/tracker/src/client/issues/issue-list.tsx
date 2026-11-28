@@ -420,6 +420,7 @@ export function IssueList() {
       )}
       <ul
         className="issue-list"
+        data-hidden={[...display.hidden].join(" ")}
         aria-label="Issues"
         ref={attach}
         style={{ height }}

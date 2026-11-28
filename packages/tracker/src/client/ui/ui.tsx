@@ -2,7 +2,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Banner } from "@shepherdjerred/console-ui";
-import { priorities } from "#client/data/issue-changes.ts";
+import { priorities, priorityCode } from "#client/data/priority-display.ts";
 import { PriorityGlyph } from "./icons.tsx";
 import { leavingPopup } from "./leaving.tsx";
 
@@ -95,7 +95,13 @@ export function ActorChip({
     </span>
   );
 }
-export function Priority({ value }: { value: number }) {
+export function Priority({
+  value,
+  compact = false,
+}: {
+  value: number;
+  compact?: boolean;
+}) {
   return (
     <span
       className={`priority priority-${String(value)}`}
@@ -103,7 +109,7 @@ export function Priority({ value }: { value: number }) {
       title={priorities[value]}
       aria-label={priorities[value]}
     >
-      <PriorityGlyph value={value} />
+      {compact ? priorityCode(value) : <PriorityGlyph value={value} />}
     </span>
   );
 }

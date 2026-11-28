@@ -6,7 +6,7 @@ import { IssueSearchCombobox } from "#client/controls/issue-search.tsx";
 import { api, queryClient, type BootstrapData } from "#client/data/api.ts";
 import { eventsKey, issueKey, listsKey } from "#client/data/cache.ts";
 import { currentActor, useCurrentActor } from "#client/data/identity.ts";
-import { priorities } from "#client/data/issue-changes.ts";
+import { priorities } from "#client/data/priority-display.ts";
 import { notify } from "#client/ui/toast.tsx";
 import { ErrorNotice, Modal, TeamSelect } from "#client/ui/ui.tsx";
 import { useRefreshForum, type PostDetail } from "./data.ts";

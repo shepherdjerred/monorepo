@@ -16,9 +16,9 @@ test("Cmd/Ctrl+Z undoes the newest change, but not while typing", async ({
   });
   await page.goto(`/issues/${identifier}`);
   const priority = page.locator("#property-priority");
-  await priority.selectOption("High");
+  await priority.selectOption("P1 · High");
   await expect(
-    toastSaying(page, `${identifier} priority set to High`),
+    toastSaying(page, `${identifier} priority set to P1 · High`),
   ).toBeVisible();
   // In a text field the chord belongs to the field's own undo history.
   await page.getByPlaceholder("Leave a comment…").click();

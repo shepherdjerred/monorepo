@@ -11,9 +11,9 @@ import type { BootstrapData } from "#client/data/api.ts";
 import {
   effortLabels,
   impactLabels,
-  priorities,
   urgencyLabels,
 } from "#client/data/issue-changes.ts";
+import { priorities } from "#client/data/priority-display.ts";
 import type { IssuePrefill } from "#client/issues/issue-form.tsx";
 import { localToday } from "#client/due/dates.ts";
 import { dueFilterName, isDueFilter } from "#client/due/due-filter.ts";

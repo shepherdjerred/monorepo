@@ -204,7 +204,7 @@ test("the app pages its lists and an edit refetches only what it touched", async
 
   // The unclaimed session actor (`webdriver:<tab>`) is recorded on its first
   // mutation, which refetches `meta.bootstrap` once so it becomes assignable.
-  await peek.locator("#property-priority").selectOption("Urgent");
+  await peek.locator("#property-priority").selectOption("P0 · Urgent");
   await expect(toastSaying(page, `${identifier} priority set`)).toBeVisible();
   await expect
     .poll(() => calls.some((call) => call.includes("meta.bootstrap")))
@@ -221,10 +221,10 @@ test("the app pages its lists and an edit refetches only what it touched", async
       response.url().includes("issues.list") &&
       response.request().method() === "GET",
   );
-  await peek.locator("#property-priority").selectOption("High");
+  await peek.locator("#property-priority").selectOption("P1 · High");
   await refetched;
   await expect(
-    toastSaying(page, `${identifier} priority set to High`),
+    toastSaying(page, `${identifier} priority set to P1 · High`),
   ).toBeVisible();
   await expect
     .poll(() => calls.filter((call) => call.includes("issues.byIdentifier")))
