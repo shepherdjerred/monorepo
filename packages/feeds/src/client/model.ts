@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Figure, Severity } from "@shepherdjerred/console-ui";
 import {
   normalizeAutoReadRules,
@@ -164,24 +165,6 @@ export function routeTitle(
   }
 }
 
-export function formatIsoTimestamp(epochSeconds: number): string {
-  return new Date(epochSeconds * 1000).toISOString();
-}
-
-export function formatRelativeTime(
-  epochSeconds: number | null,
-  nowSeconds: number = Math.floor(Date.now() / 1000),
-): string {
-  if (epochSeconds === null) return "Never";
-  const elapsed = Math.max(0, nowSeconds - epochSeconds);
-  if (elapsed < 60) return "just now";
-  if (elapsed < 3600) return `${String(Math.floor(elapsed / 60))}m ago`;
-  if (elapsed < 86_400) return `${String(Math.floor(elapsed / 3600))}h ago`;
-  return elapsed < 86_400 * 30
-    ? `${String(Math.floor(elapsed / 86_400))}d ago`
-    : formatIsoTimestamp(epochSeconds).slice(0, 10);
-}
-
 export function entryHostname(rawUrl: string): string {
   try {
     return new URL(rawUrl).hostname.replace(/^www\./u, "");
@@ -268,7 +251,14 @@ export type UserFeedDraft = {
 export type UserFeedField =
   "url" | "title" | "category" | "htmlUrl" | "autoReadPattern";
 
-export type UserFeedErrors = Partial<Record<UserFeedField, string>>;
+/** The fields that carry a validation message, in form order. */
+export const USER_FEED_FIELDS: readonly UserFeedField[] = [
+  "url",
+  "title",
+  "category",
+  "htmlUrl",
+  "autoReadPattern",
+];
 
 const EMPTY_TITLE_RULE = {
   pattern: "",
@@ -331,93 +321,88 @@ function isValidHttpUrl(value: string): boolean {
   }
 }
 
-function validateUrlValue(
-  rawUrl: string,
-  required: boolean,
-  invalidMessage: string,
-): string | undefined {
-  const trimmed = rawUrl.trim();
-  if (trimmed.length === 0) {
-    return required ? "Enter an http:// or https:// feed URL." : undefined;
-  }
-  return isValidHttpUrl(trimmed) ? undefined : invalidMessage;
+function httpUrlField(options: {
+  readonly required: boolean;
+  readonly requiredMessage?: string;
+  readonly invalidMessage: string;
+}): z.ZodString {
+  return z.string().superRefine((raw, context) => {
+    const trimmed = raw.trim();
+    if (trimmed.length === 0) {
+      if (options.required) {
+        context.addIssue({
+          code: "custom",
+          message: options.requiredMessage ?? options.invalidMessage,
+        });
+      }
+      return;
+    }
+    if (!isValidHttpUrl(trimmed)) {
+      context.addIssue({ code: "custom", message: options.invalidMessage });
+    }
+  });
 }
 
-function validateTitleValue(
-  rawTitle: string,
-  required: boolean,
-): string | undefined {
-  const trimmed = rawTitle.trim();
-  if (required && trimmed.length === 0) return "Enter a feed title.";
-  return trimmed.length > 200
-    ? "Title must be 200 characters or fewer."
-    : undefined;
-}
-
-function validateCategoryValue(rawCategory: string): string | undefined {
-  const trimmed = rawCategory.trim();
-  if (trimmed.length === 0) return "Enter a category name.";
-  return trimmed.length > 100
-    ? "Category must be 100 characters or fewer."
-    : undefined;
-}
-
-function validatePatternValue(
-  pattern: string,
-  flags: "" | "i",
-): string | undefined {
-  if (pattern.length === 0) return undefined;
-  try {
-    new RegExp(pattern, flags);
-    return undefined;
-  } catch {
-    return "Enter a valid regular expression pattern.";
-  }
-}
-
-export function validateUserFeedField(
-  draft: UserFeedDraft,
-  field: UserFeedField,
-  mode: "create" | "edit",
-): string | undefined {
-  switch (field) {
-    case "url":
-      return validateUrlValue(
-        draft.url,
-        mode === "create",
-        "Enter a valid http:// or https:// URL.",
-      );
-    case "title":
-      return validateTitleValue(draft.title, mode === "edit");
-    case "category":
-      return validateCategoryValue(draft.category);
-    case "htmlUrl":
-      return validateUrlValue(
-        draft.htmlUrl,
-        false,
-        "Enter a valid http:// or https:// site URL.",
-      );
-    case "autoReadPattern":
-      return validatePatternValue(draft.autoReadPattern, draft.autoReadFlags);
-  }
-}
-
-export function validateUserFeedDraft(
-  draft: UserFeedDraft,
-  mode: "create" | "edit",
-): UserFeedErrors {
-  const errors: UserFeedErrors = {};
-  for (const field of [
-    "url",
-    "title",
-    "category",
-    "htmlUrl",
-    "autoReadPattern",
-  ] as const) {
-    const message = validateUserFeedField(draft, field, mode);
-    if (message !== undefined) errors[field] = message;
-  }
-  return errors;
+/**
+ * The Zod schema for a user feed form, one per mode: creating needs a URL,
+ * editing needs a title and may leave the URL blank to keep the stored one.
+ * Issues carry the field name as their path, so TanStack Form routes each
+ * message to its field.
+ */
+export function userFeedSchema(mode: "create" | "edit") {
+  return z
+    .object({
+      url: httpUrlField({
+        required: mode === "create",
+        requiredMessage: "Enter an http:// or https:// feed URL.",
+        invalidMessage: "Enter a valid http:// or https:// URL.",
+      }),
+      title: z.string().superRefine((raw, context) => {
+        const trimmed = raw.trim();
+        if (mode === "edit" && trimmed.length === 0) {
+          context.addIssue({ code: "custom", message: "Enter a feed title." });
+        } else if (trimmed.length > 200) {
+          context.addIssue({
+            code: "custom",
+            message: "Title must be 200 characters or fewer.",
+          });
+        }
+      }),
+      category: z.string().superRefine((raw, context) => {
+        const trimmed = raw.trim();
+        if (trimmed.length === 0) {
+          context.addIssue({
+            code: "custom",
+            message: "Enter a category name.",
+          });
+        } else if (trimmed.length > 100) {
+          context.addIssue({
+            code: "custom",
+            message: "Category must be 100 characters or fewer.",
+          });
+        }
+      }),
+      htmlUrl: httpUrlField({
+        required: false,
+        invalidMessage: "Enter a valid http:// or https:// site URL.",
+      }),
+      hidden: z.boolean(),
+      autoReadPattern: z.string(),
+      autoReadFlags: z.enum(["", "i"]),
+      autoReadNegate: z.boolean(),
+    })
+    .superRefine((draft, context) => {
+      if (draft.autoReadPattern.length === 0) return;
+      try {
+        new RegExp(draft.autoReadPattern, draft.autoReadFlags);
+      } catch {
+        context.addIssue({
+          code: "custom",
+          path: ["autoReadPattern"],
+          message: "Enter a valid regular expression pattern.",
+        });
+      }
+    });
 }
 
 function buildAutoReadRule(draft: UserFeedDraft): AutoReadRule | null {

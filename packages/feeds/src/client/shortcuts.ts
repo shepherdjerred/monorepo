@@ -5,7 +5,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
     target.closest(
-      "input, select, textarea, dialog, [contenteditable='true']",
+      "input, select, textarea, [role='dialog'], [contenteditable='true']",
     ) !== null
   );
 }
@@ -18,7 +18,7 @@ function shouldIgnoreGlobalKey(event: KeyboardEvent): boolean {
     event.ctrlKey ||
     event.altKey ||
     isEditableTarget(event.target) ||
-    document.querySelector("dialog[open]") !== null
+    document.querySelector("[role='dialog']") !== null
   );
 }
 

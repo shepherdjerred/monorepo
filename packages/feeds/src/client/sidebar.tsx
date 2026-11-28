@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import {
   ActivityIcon,
   CheckCheckIcon,
@@ -10,15 +10,13 @@ import {
   StarIcon,
 } from "lucide-react";
 import {
-  AppSwitcher,
   Button,
-  Field,
+  ConsoleShell,
   HeaderBar,
-  Sidebar,
+  RelativeTime,
   SidebarGroup,
   SidebarItem,
   Tabs,
-  ThemeRow,
   type SidebarLinkProps,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
@@ -27,13 +25,7 @@ import type {
   CategorySummary,
   SummaryResponse,
 } from "@shepherdjerred/feeds/shared/contract.ts";
-import {
-  formatRelativeTime,
-  isSameNavTarget,
-  routeHref,
-  routePath,
-  type Route,
-} from "./model.ts";
+import { isSameNavTarget, routeHref, type Route } from "./model.ts";
 
 const APPS = CONSOLE_LINKS.map(({ label, url, group }) => ({
   label,
@@ -55,6 +47,7 @@ function isPlainLeftClick(event: MouseEvent<HTMLAnchorElement>): boolean {
 
 function makeLinkRenderer(
   onNavigate: ((href: string) => void) | undefined,
+  close: (() => void) | undefined,
 ): ((props: SidebarLinkProps) => React.JSX.Element) | undefined {
   if (onNavigate === undefined) return undefined;
   return function renderNavLink({
@@ -72,6 +65,7 @@ function makeLinkRenderer(
           if (isPlainLeftClick(event)) {
             event.preventDefault();
             onNavigate(href);
+            close?.();
           }
         }}
       >
@@ -85,44 +79,63 @@ function countProp(value: number | undefined): { readonly count?: number } {
   return value === undefined ? {} : { count: value };
 }
 
-export type FeedsSidebarProps = {
+export type FeedsShellProps = {
   readonly summary: SummaryResponse | undefined;
   readonly route: Route | undefined;
   readonly theme: ThemeStore;
-  readonly status?: string | undefined;
-  readonly failure?: string | undefined;
   readonly onNavigate?: ((href: string) => void) | undefined;
+  readonly children: ReactNode;
 };
 
-export function FeedsSidebar({
+/** The app frame: sidebar and phone drawer share one declared navigation. */
+export function FeedsShell({
   summary,
   route,
   theme,
-  status,
-  failure,
   onNavigate,
-}: FeedsSidebarProps): React.JSX.Element {
+  children,
+}: FeedsShellProps): React.JSX.Element {
+  return (
+    <ConsoleShell
+      app={CURRENT_APP}
+      apps={APPS}
+      theme={theme}
+      navLabel="Feeds navigation"
+      nav={(close) => (
+        <FeedsNav
+          summary={summary}
+          route={route}
+          onNavigate={onNavigate}
+          close={close}
+        />
+      )}
+    >
+      {children}
+    </ConsoleShell>
+  );
+}
+
+function FeedsNav({
+  summary,
+  route,
+  onNavigate,
+  close,
+}: {
+  readonly summary: SummaryResponse | undefined;
+  readonly route: Route | undefined;
+  readonly onNavigate: ((href: string) => void) | undefined;
+  readonly close: (() => void) | undefined;
+}): React.JSX.Element {
   const categories: readonly CategorySummary[] = summary?.categories ?? [];
   const failingCount =
     summary !== undefined && summary.stats.failingFeeds > 0
       ? summary.stats.failingFeeds
       : undefined;
-  const renderLink = makeLinkRenderer(onNavigate);
+  const renderLink = makeLinkRenderer(onNavigate, close);
   const linkProp = renderLink === undefined ? {} : { renderLink };
 
   return (
-    <Sidebar
-      top={<AppSwitcher current={CURRENT_APP} apps={APPS} />}
-      navLabel="Feeds navigation"
-      label="Feeds"
-      footer={<ThemeRow store={theme} />}
-    >
-      {status === undefined ? null : <p className="fd-note">{status}</p>}
-      {failure === undefined ? null : (
-        <p className="fd-note" role="alert">
-          {failure}
-        </p>
-      )}
+    <>
       <SidebarGroup label="Views">
         <SidebarItem
           href="/"
@@ -186,100 +199,7 @@ export function FeedsSidebar({
           ))}
         </SidebarGroup>
       )}
-    </Sidebar>
-  );
-}
-
-export type FeedsPickerProps = {
-  readonly summary: SummaryResponse | undefined;
-  readonly route: Route | undefined;
-  readonly activeFeedTitle?: string | undefined;
-  readonly onNavigate?: ((href: string) => void) | undefined;
-};
-
-export function FeedsPicker({
-  summary,
-  route,
-  activeFeedTitle,
-  onNavigate,
-}: FeedsPickerProps): React.JSX.Element {
-  const categories = summary?.categories ?? [];
-  const selectedHref = route === undefined ? "" : routePath(route);
-  const feedRouteId =
-    route?.kind === "entries" && route.feedId !== undefined
-      ? route.feedId
-      : undefined;
-
-  return (
-    <div className="ui-toolbar fd-picker">
-      <AppSwitcher current={CURRENT_APP} apps={APPS} />
-      <Field label="View" layout="inline">
-        {(control) => (
-          <select
-            {...control}
-            name="route"
-            value={selectedHref}
-            onChange={(event) => {
-              const target = event.target.value;
-              if (target.length === 0) return;
-              if (onNavigate === undefined) {
-                globalThis.location.assign(target);
-              } else {
-                onNavigate(target);
-              }
-            }}
-          >
-            {route === undefined ? <option value="">Choose…</option> : null}
-            <optgroup label="Views">
-              <option value="/">
-                Unread
-                {summary === undefined
-                  ? ""
-                  : ` (${String(summary.views.unread)})`}
-              </option>
-              <option value="/all">All</option>
-              <option value="/starred">
-                Starred
-                {summary === undefined
-                  ? ""
-                  : ` (${String(summary.views.starred)})`}
-              </option>
-              <option value="/auto-read">
-                Auto-read
-                {summary === undefined
-                  ? ""
-                  : ` (${String(summary.views.autoRead)})`}
-              </option>
-              <option value="/feeds">
-                Feeds &amp; Health
-                {summary !== undefined && summary.stats.failingFeeds > 0
-                  ? ` (${String(summary.stats.failingFeeds)} failing)`
-                  : ""}
-              </option>
-            </optgroup>
-            {categories.length === 0 ? null : (
-              <optgroup label="Categories">
-                {categories.map((category) => (
-                  <option
-                    key={category.id}
-                    value={`/category/${encodeURIComponent(category.label)}`}
-                  >
-                    {category.label} ({String(category.unreadCount)})
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            {feedRouteId === undefined ? null : (
-              <optgroup label="Filtered Feed">
-                <option value={`/feed/${String(feedRouteId)}`}>
-                  {activeFeedTitle ?? `Feed #${String(feedRouteId)}`}
-                </option>
-              </optgroup>
-            )}
-          </select>
-        )}
-      </Field>
-    </div>
+    </>
   );
 }
 
@@ -386,10 +306,16 @@ export function FeedsHeader({
         }}
       />
     ) : undefined;
+  const lastPolledAt = summary?.stats.lastPolledAt;
   const meta =
-    summary === undefined
-      ? undefined
-      : `Last polled ${formatRelativeTime(summary.stats.lastPolledAt)}`;
+    summary === undefined ? undefined : lastPolledAt === null ||
+      lastPolledAt === undefined ? (
+      "Last polled never"
+    ) : (
+      <>
+        Last polled <RelativeTime value={lastPolledAt * 1000} />
+      </>
+    );
 
   return (
     <HeaderBar
