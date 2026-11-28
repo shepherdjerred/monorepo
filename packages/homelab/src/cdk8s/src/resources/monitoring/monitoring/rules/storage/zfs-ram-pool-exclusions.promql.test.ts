@@ -1,8 +1,5 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { test } from "vitest";
-import { expectPromtoolRulesPass } from "./promtool-test.ts";
+import { expectPromtoolRuleTestsPass } from "./promtool-test.ts";
 import { getZfsAdvancedRuleGroups } from "./zfs-advanced.ts";
 import { getZfsMaintenanceRuleGroups } from "./zfs-maintenance.ts";
 
@@ -18,40 +15,16 @@ const pool = (metric: string, zpool: string, values: string) => ({
 });
 
 async function runPromtool(tests: Record<string, unknown>[]): Promise<void> {
-  const directory = await mkdtemp(path.join(tmpdir(), "zfs-ram-pool-rules-"));
-  try {
-    const groups = [
-      ...getZfsMaintenanceRuleGroups(),
-      ...getZfsAdvancedRuleGroups(),
-    ].map((group) => ({
-      name: group.name,
-      // Labels and timing are under test; annotations are prose.
-      rules: (group.rules ?? [])
-        .filter((rule) => UNDER_TEST.has(rule.alert ?? ""))
-        .map(({ annotations: _prose, ...rule }) => ({
-          ...rule,
-          expr: rule.expr.value,
-        })),
-    }));
-    await Bun.write(
-      path.join(directory, "rules.json"),
-      JSON.stringify({
-        groups: groups.filter(({ rules }) => rules.length > 0),
-      }),
-    );
-    const testFile = path.join(directory, "tests.json");
-    await Bun.write(
-      testFile,
-      JSON.stringify({
-        rule_files: ["rules.json"],
-        evaluation_interval: "1m",
-        tests: tests.map((entry) => ({ interval: "1m", ...entry })),
-      }),
-    );
-    await expectPromtoolRulesPass(testFile);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
+  const groups = [
+    ...getZfsMaintenanceRuleGroups(),
+    ...getZfsAdvancedRuleGroups(),
+  ].map((group) => ({
+    name: group.name,
+    rules: (group.rules ?? []).filter((rule) =>
+      UNDER_TEST.has(rule.alert ?? ""),
+    ),
+  }));
+  await expectPromtoolRuleTestsPass(groups, tests);
 }
 
 test("the RAM workspace pool is exempt from the scrub-overdue alert that still covers durable pools", async () => {
