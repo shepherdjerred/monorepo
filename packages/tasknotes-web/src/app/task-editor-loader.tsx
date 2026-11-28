@@ -8,6 +8,8 @@ export function TaskEditorLoader(props: ComponentProps<typeof TaskEditor>) {
   const query = useQuery({
     queryKey: ["tasknotes", "task-editor-module"],
     queryFn: () => import("./task-editor.tsx"),
+    // The service worker can serve this chunk while the device is offline.
+    networkMode: "always",
     staleTime: Infinity,
     gcTime: Infinity,
     retry: false,

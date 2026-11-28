@@ -146,6 +146,8 @@ function MarkdownPreview({ description }: { description: string }) {
   const query = useQuery({
     queryKey: ["tasknotes", "markdown-preview-module"],
     queryFn: () => import("./markdown-preview.tsx"),
+    // The service worker can serve this chunk while the device is offline.
+    networkMode: "always",
     staleTime: Infinity,
     gcTime: Infinity,
     retry: false,

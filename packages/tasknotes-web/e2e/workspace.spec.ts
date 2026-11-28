@@ -237,6 +237,13 @@ test("a dirty inspector keeps its project, draft, and history across sync", asyn
   const taskName = editor.getByRole("textbox", { name: "Task name" });
   await expect(taskName).toHaveValue(original);
   await taskName.fill(draft);
+  await editor
+    .getByRole("textbox", { name: "Description" })
+    .fill("## Offline notes");
+  await editor.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(
+    editor.getByRole("heading", { name: "Offline notes" }),
+  ).toBeVisible();
   const temporaryLocation = page.url();
 
   await context.setOffline(false);
