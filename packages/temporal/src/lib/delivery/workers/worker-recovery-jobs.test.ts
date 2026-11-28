@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import * as k8s from "@kubernetes/client-node";
 import type { V1Job, V1Pod } from "@kubernetes/client-node";
+import { model } from "#lib/k8s-model.ts";
 import {
   DeploymentDetailSchema,
   WorkerRecoveryContextSchema,
@@ -114,7 +116,7 @@ function buildWorkerTestFixture(compound: boolean) {
     },
   });
   const job: V1Job = structuredClone(manifest);
-  job.metadata = structuredClone(job.metadata) ?? {};
+  job.metadata = model(k8s.V1ObjectMeta, structuredClone(job.metadata) ?? {});
   job.metadata.uid = uid;
   return { context, job, operationId, uid, fingerprint, stageKey };
 }
@@ -125,7 +127,7 @@ describe("proveTerminalWorkerJobs test-stage fencing (AI-353)", () => {
     async (compound) => {
       const { context, job, operationId, uid, fingerprint } =
         buildWorkerTestFixture(compound);
-      job.status = { active: 1, conditions: [] };
+      job.status = model(k8s.V1JobStatus, { active: 1, conditions: [] });
       let pods: V1Pod[] = [];
       const reader = {
         job: async (name: string) => {
@@ -138,33 +140,45 @@ describe("proveTerminalWorkerJobs test-stage fencing (AI-353)", () => {
         "Recovery Job is not independently terminal",
       );
 
-      job.status = {
+      job.status = model(k8s.V1JobStatus, {
         active: 0,
-        conditions: [{ type: "Failed", status: "True" }],
-      };
+        conditions: [
+          model(k8s.V1JobCondition, { type: "Failed", status: "True" }),
+        ],
+      });
       pods = [
-        {
-          metadata: {
+        model(k8s.V1Pod, {
+          metadata: model(k8s.V1ObjectMeta, {
             ownerReferences: [
-              { kind: "Job", uid, apiVersion: "batch/v1", name: operationId },
+              model(k8s.V1OwnerReference, {
+                kind: "Job",
+                uid,
+                apiVersion: "batch/v1",
+                name: operationId,
+              }),
             ],
-          },
-          status: { phase: "Running" },
-        },
+          }),
+          status: model(k8s.V1PodStatus, { phase: "Running" }),
+        }),
       ];
       await expect(proveTerminalWorkerJobs(context, reader)).rejects.toThrow(
         "Recovery Job still has a live or terminating executor Pod",
       );
 
       pods = [
-        {
-          metadata: {
+        model(k8s.V1Pod, {
+          metadata: model(k8s.V1ObjectMeta, {
             ownerReferences: [
-              { kind: "Job", uid, apiVersion: "batch/v1", name: operationId },
+              model(k8s.V1OwnerReference, {
+                kind: "Job",
+                uid,
+                apiVersion: "batch/v1",
+                name: operationId,
+              }),
             ],
-          },
-          status: { phase: "Failed" },
-        },
+          }),
+          status: model(k8s.V1PodStatus, { phase: "Failed" }),
+        }),
       ];
       const evidence = await proveTerminalWorkerJobs(context, reader);
       expect(evidence).toEqual([

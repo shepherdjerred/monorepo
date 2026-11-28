@@ -49,7 +49,7 @@ export const HallBreakPayloadSchema = LegacyHallBreakPayloadSchema.extend({
     );
   },
   {
-    message:
+    error:
       "Hall standings must descend from the new record above the previous record",
   },
 );
