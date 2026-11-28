@@ -475,6 +475,30 @@ in the same change that routes work to them, so no slot sits idle on an agent
 nothing routes to. Like every pool, each requires its own `ci-pool` label, so
 it takes only the workflows the generator routes to it.
 
+While `woodpecker-ram-workspace-enabled` is on, the generator routes four
+workflows there: `verify`, `sites`, `scout-site-archives` and `tofu-validate`.
+Those are the workflows whose workspace writes (build outputs, static-site
+builds and regenerated provider bindings) would otherwise land on the CI pool
+drive. A pull request's go to `pr-ram` and a main run's to `main-ram`, at their
+usual admission priority. Maintenance, benchmark and extended-tier runs, the
+gates, and every other workflow keep their NVMe workspaces and their pools.
+Turning the flag off sends the four back to `pr` and `main`.
+
+A RAM workspace is bounded by its 12Gi quota and by the pool's free space, so a
+workflow can fail with ENOSPC where an NVMe workspace would have had room.
+Such a failure must not read as a broken test. Each container of a RAM-routed
+workflow therefore starts with an EXIT trap. When the container fails and its
+workspace is a `zfspv-pool-ram` dataset with under 1 GiB available, the log
+ends with one line such as:
+
+```text
+RAM workspace out of space: 512 MiB left on zfspv-pool-ram (workspace quota 12Gi). The step most likely failed with ENOSPC, not a test failure; CIRamPoolSpaceLow tracks the pool.
+```
+
+The trap never changes the container's exit status and cannot hold it open. A
+claim the routing policy moved to NVMe is not on the RAM pool, so it prints
+nothing there.
+
 A RAM agent also checks, at every start, that the route it will run under
 belongs to the node's current boot. The route ConfigMap survives a reboot, but
 the pool, its golden snapshot and every claim on it do not. Until the publisher
@@ -609,6 +633,9 @@ kubelet eviction, whatever the queue says.
 - RAM workspace route publisher, routing policy and agent boot gate:
   `resources/woodpecker/workspace-route.ts`
 - RAM workspace agent pools: `resources/woodpecker/agent.ts`
+- Which workflows take a RAM workspace, and the ENOSPC trap:
+  `packages/woodpecker-config-extension/src/pipeline/routing.ts` and
+  `emit.ts`, with the explanation in `ci/scripts/ram-workspace-enospc.sh`
 - Golden refresh and snapshot:
   `packages/temporal/src/activities/maintenance/ci-workspace-golden.ts`
 - RAM golden claim, seed candidate, and snapshot:

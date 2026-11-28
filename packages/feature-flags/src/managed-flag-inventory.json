@@ -1618,6 +1618,42 @@
       ]
     },
     {
+      "key": "woodpecker-ram-workspace-enabled",
+      "owner": "platform",
+      "namespace": "woodpecker",
+      "source": "woodpecker-performance",
+      "purpose": "Route the verify, sites, scout-site-archives and tofu-validate workspaces to liskov's RAM workspace pool through the pr-ram and main-ram agents.",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [
+        {
+          "segmentKey": "woodpecker-performance-beta",
+          "segmentOperator": "OR_SEGMENT_OPERATOR",
+          "matchType": "ALL_SEGMENT_MATCH_TYPE",
+          "constraints": [
+            {
+              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
+              "property": "stage",
+              "operator": "eq",
+              "value": "beta"
+            }
+          ],
+          "result": true
+        }
+      ],
+      "rules": [],
+      "thresholdRollouts": [],
+      "defaultOffExceptions": [
+        {
+          "environment": "beta",
+          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
+          "issue": "AI-442",
+          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
+          "reviewBy": "2026-12-07"
+        }
+      ]
+    },
+    {
       "key": "woodpecker-small-check-grouping-enabled",
       "owner": "platform",
       "namespace": "woodpecker",
@@ -5849,6 +5885,14 @@
         },
         {
           "key": "woodpecker-ram-scratch-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "woodpecker-ram-workspace-enabled",
           "type": "boolean",
           "default": true,
           "rollouts": [],

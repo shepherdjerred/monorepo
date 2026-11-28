@@ -191,7 +191,7 @@ async function pipelineEmitter(
           formatCacheScope({ main, trustDomain }),
           credentialless,
         ),
-        context,
+        { ...context, ramWorkspace: performance.ramWorkspace },
         options.trustedGateImage,
       ),
       identity,

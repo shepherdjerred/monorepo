@@ -542,6 +542,27 @@ The step dump (`dump-steps.ts`) records a `checkout` tier on every workflow
 that clones, so the admission check can size a reserve that holds a whole
 workflow, not only its step.
 
+When the typed `woodpecker-ram-workspace-enabled` flag is on, the workflows in
+`RAM_WORKSPACE_STEP_KEYS` (`verify`, `sites`, `scout-site-archives` and
+`tofu-validate`) use the `pr-ram` pool instead of `pr`, or `main-ram` instead
+of `main`, at the same admission priority. Those agents create RAM workspace
+claims, which the homelab routing policy keeps on liskov's RAM pool or,
+labelled `nvme-degraded`, moves to NVMe. Background work, gates and every other
+workflow keep their pools. Only the agent label changes: resources, services
+and commands are the same either way. The production inventory enables the
+flag; `ci-canary/` branches have beta targeting, and an unavailable flag keeps
+the declared production default.
+
+Every container of a RAM-routed workflow starts with an EXIT trap. When the
+container fails and its `/woodpecker` workspace is a `zfspv-pool-ram` dataset
+with under 1 GiB available (at its 12Gi quota or on a full pool),
+`ci/scripts/ram-workspace-enospc.sh` prints one line naming the pool, the space
+left and the `CIRamPoolSpaceLow` alert, so an ENOSPC failure does not read as a
+test failure. The trap always exits with the container's own status, `df` is
+bounded by a 5-second timeout, and a checkout older than the script fails
+exactly as before. `bun src/dump-steps.ts --ram-workspace` dumps the
+pull-request graph routed as the flag routes it.
+
 The checkout-free `ci-complete` workflow uses its reserved `completion` pool
 with the trusted `CI_GATE_IMAGE` policy image and no checkout or services. It
 requests 250m CPU, 512 MiB memory, and 1 GiB ephemeral storage within the gate

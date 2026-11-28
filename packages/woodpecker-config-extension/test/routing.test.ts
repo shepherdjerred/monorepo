@@ -1,7 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { parse } from "yaml";
+import { z } from "zod";
 import {
   isPrLightWorkflow,
+  onRamWorkspace,
+  RAM_WORKSPACE_STEP_KEYS,
   routeSteps,
   type RoutingContext,
 } from "#src/pipeline/routing.ts";
@@ -10,7 +13,7 @@ import { draftPreflightStep } from "#src/pipeline/draft.ts";
 import { prGateSteps } from "#src/pipeline/lanes/pr-gates.ts";
 import type { CiStep } from "#src/pipeline/model.ts";
 import { buildPipelineSteps } from "#src/pipeline/steps.ts";
-import { emitWorkflow } from "#src/pipeline/emit.ts";
+import { emitWorkflow, RAM_WORKSPACE_ENOSPC_TRAP } from "#src/pipeline/emit.ts";
 import {
   GATE_TIER,
   LIGHT_TIER,
@@ -18,7 +21,12 @@ import {
   SCANNER_TIER,
   SERVICE_TIER,
 } from "#src/pipeline/tiers.ts";
+import { substitute } from "./envsubst.ts";
 import { TEST_IDENTITY, TEST_IMAGES } from "./identity.ts";
+
+const EmittedSteps = z.object({
+  steps: z.array(z.object({ commands: z.array(z.string()) })),
+});
 
 const image = `docker.io/shepherdjerred/woodpecker-config-extension@sha256:${"c".repeat(64)}`;
 const context: RoutingContext = {
@@ -275,5 +283,142 @@ describe("pr-light agent pool routing", () => {
     );
     expect(route({ event: "manual", canary: true })).toEqual(new Set(["pr"]));
     expect(route({ event: "manual", extended: true })).toEqual(new Set(["pr"]));
+  });
+});
+
+/** What Woodpecker hands each container after its substitution. */
+function containers(step: CiStep) {
+  return EmittedSteps.parse(
+    parse(substitute(emitWorkflow(step, TEST_IDENTITY))),
+  ).steps;
+}
+
+describe("RAM workspace routing", () => {
+  const graph = [...steps, complete];
+
+  test("names exactly the four workspace-heavy steps, all in the generated graph", () => {
+    expect([...RAM_WORKSPACE_STEP_KEYS].toSorted()).toEqual([
+      "scout-site-archives",
+      "sites",
+      "tofu-validate",
+      "verify",
+    ]);
+    const keys = new Set(steps.map((step) => step.key));
+    for (const key of RAM_WORKSPACE_STEP_KEYS) expect(keys.has(key)).toBe(true);
+  });
+
+  test.each([undefined, false])(
+    "leaves every pool as it was when the flag is %s",
+    (ramWorkspace) => {
+      const flag = ramWorkspace === undefined ? {} : { ramWorkspace };
+      for (const event of ["pull_request", "push"]) {
+        const base = { ...context, event };
+        const routed = routeSteps(graph, { ...base, ...flag }, image);
+        expect(pools(routed)).toEqual(pools(routeSteps(graph, base, image)));
+        expect(routed.some((step) => onRamWorkspace(step))).toBe(false);
+      }
+    },
+  );
+
+  test.each([
+    ["pull_request", "pr", "ci-ready"],
+    ["push", "main", "ci-main"],
+    ["manual", "main", "ci-main"],
+  ])(
+    "moves only the four steps of a %s to the %s pool's RAM agents",
+    (event, lane, priority) => {
+      const before = routeSteps(graph, { ...context, event }, image);
+      const after = routeSteps(
+        graph,
+        { ...context, event, ramWorkspace: true },
+        image,
+      );
+      expect(after.map((step) => step.key)).toEqual(
+        before.map((step) => step.key),
+      );
+      for (const [index, step] of after.entries()) {
+        const original = before[index];
+        if (RAM_WORKSPACE_STEP_KEYS.has(step.key)) {
+          expect(step.agentLabels, step.key).toEqual({
+            "ci-pool": `${lane}-ram`,
+            "kueue.x-k8s.io/priority-class": priority,
+          });
+          expect(onRamWorkspace(step), step.key).toBe(true);
+          // Only the agent changes: resources, services and commands stay.
+          expect({ ...step, agentLabels: undefined }).toEqual({
+            ...original,
+            agentLabels: undefined,
+          });
+        } else {
+          expect(step, step.key).toEqual(original);
+        }
+      }
+      expect(pools(after)["ci-complete"]).toBe("completion");
+    },
+  );
+
+  test("keeps a feature-branch push in the PR pool's RAM agent, not main's", () => {
+    const [routed] = routeSteps(
+      [verify],
+      { ...context, event: "push", branch: "feature", ramWorkspace: true },
+      image,
+    );
+    expect(routed?.agentLabels?.["ci-pool"]).toBe("pr-ram");
+  });
+
+  test.each([{ maintenance: true }, { extended: true }])(
+    "keeps background work %j on NVMe in its own pool",
+    (background) => {
+      for (const event of ["manual", "push"]) {
+        expect(
+          pools(
+            routeSteps(
+              graph,
+              { ...context, event, ...background, ramWorkspace: true },
+              image,
+            ),
+          ),
+        ).toEqual(
+          pools(routeSteps(graph, { ...context, event, ...background }, image)),
+        );
+      }
+    },
+  );
+
+  test("puts the ENOSPC explanation first in every container of a RAM workflow, and nowhere else", () => {
+    const routed = routeSteps(
+      [
+        verify,
+        {
+          ...verify,
+          key: "sites",
+          orderedSteps: [
+            {
+              key: "publish",
+              image: verify.image,
+              commands: ["true"],
+              timeoutMinutes: 5,
+              resources: verify.resources,
+            },
+          ],
+        },
+        ...steps.filter((step) => step.key === "pr-dryrun"),
+      ],
+      { ...context, ramWorkspace: true },
+      image,
+    );
+    for (const step of routed) {
+      for (const container of containers(step)) {
+        expect(container.commands[0] === RAM_WORKSPACE_ENOSPC_TRAP).toBe(
+          RAM_WORKSPACE_STEP_KEYS.has(step.key),
+        );
+        expect(
+          container.commands.filter(
+            (command) => command === RAM_WORKSPACE_ENOSPC_TRAP,
+          ),
+        ).toHaveLength(RAM_WORKSPACE_STEP_KEYS.has(step.key) ? 1 : 0);
+      }
+    }
+    expect(routed.map((step) => containers(step).length)).toEqual([1, 2, 1]);
   });
 });
