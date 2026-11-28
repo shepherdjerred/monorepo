@@ -4,10 +4,11 @@ import { createGoogleReaderRoutes } from "./greader.ts";
 import {
   asyncFeedsRepository,
   type SyncFeedsRepository,
-} from "./sqlite-repository.ts";
+} from "./test-async-repository.ts";
 import {
   buildStubUserFeedRecord,
   createNoopConsoleQueries,
+  createStubReaderSessions,
 } from "./test-repo-stub.ts";
 import type {
   FeedsPoller,
@@ -292,9 +293,7 @@ function createInMemoryReaderWorld(initialNow: number) {
   let etagCounter = 1;
   let nextFeedId = 4;
   let nextCategoryId = 4;
-  let credentialFingerprint: string | undefined;
 
-  const sessions = new Map<string, { username: string; expiresAt: number }>();
   const categories = new Map<string, StoredCategory>([
     ["Repo Stack", { id: 1, label: "Repo Stack", managed: true, sortOrder: 1 }],
     ["Blogs", { id: 2, label: "Blogs", managed: true, sortOrder: 2 }],
@@ -386,24 +385,7 @@ function createInMemoryReaderWorld(initialNow: number) {
       etagCounter += 1;
       return { ok: true };
     },
-    syncReaderCredentialFingerprint: (fingerprint) => {
-      if (credentialFingerprint !== fingerprint) {
-        sessions.clear();
-        credentialFingerprint = fingerprint;
-      }
-    },
-    createReaderSession: (input) => {
-      sessions.set(input.tokenSha256, {
-        username: input.username,
-        expiresAt: input.nowSeconds + input.ttlSeconds,
-      });
-    },
-    validateReaderSession: (tokenSha256, nowSec) => {
-      const s = sessions.get(tokenSha256);
-      return s !== undefined && s.expiresAt > nowSec
-        ? { username: s.username }
-        : undefined;
-    },
+    ...createStubReaderSessions(),
     subscriptionsEtag: () => `rev${String(etagCounter)}`,
     listAllFeeds: () => [...feeds.values()],
     listAllCategories: () => [...categories.values()],

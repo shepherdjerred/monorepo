@@ -1,6 +1,37 @@
 import type { CreateUserFeedBody } from "@shepherdjerred/feeds/shared/contract.ts";
-import type { SyncFeedsRepository } from "./sqlite-repository.ts";
+import type { SyncFeedsRepository } from "./test-async-repository.ts";
 import type { StoredFeed } from "./types.ts";
+
+export function createStubReaderSessions(): Pick<
+  SyncFeedsRepository,
+  | "syncReaderCredentialFingerprint"
+  | "createReaderSession"
+  | "validateReaderSession"
+> {
+  const sessions = new Map<string, { username: string; expiresAt: number }>();
+  let credentialFingerprint: string | undefined;
+
+  return {
+    syncReaderCredentialFingerprint: (fingerprint) => {
+      if (credentialFingerprint !== fingerprint) {
+        sessions.clear();
+        credentialFingerprint = fingerprint;
+      }
+    },
+    createReaderSession: (input) => {
+      sessions.set(input.tokenSha256, {
+        username: input.username,
+        expiresAt: input.nowSeconds + input.ttlSeconds,
+      });
+    },
+    validateReaderSession: (tokenSha256, nowSeconds) => {
+      const session = sessions.get(tokenSha256);
+      return session !== undefined && session.expiresAt > nowSeconds
+        ? { username: session.username }
+        : undefined;
+    },
+  };
+}
 
 export function buildStubUserFeedRecord(
   id: number,
