@@ -1,4 +1,11 @@
-import { BatchV1Api, CoreV1Api, KubeConfig } from "@kubernetes/client-node";
+import {
+  BatchV1Api,
+  CoreV1Api,
+  KubeConfig,
+  V1JobCondition,
+  V1JobStatus,
+} from "@kubernetes/client-node";
+import { model } from "#lib/k8s-model.ts";
 import { describe, expect, it, vi } from "vitest";
 import { runDeliveryJobCommand } from "#scripts/jobs/run-delivery-job.ts";
 import { DeliveryJobFailedError, runDeliveryJob } from "#lib/delivery/job.ts";
@@ -70,10 +77,10 @@ describe("worker-verify failure diagnostics (AI-642)", () => {
       const jobUid = "99999999-9999-4999-8999-999999999999";
       const failedJob = structuredClone(manifest);
       failedJob.metadata!.uid = jobUid;
-      failedJob.status = {
+      failedJob.status = model(V1JobStatus, {
         active: 0,
-        conditions: [{ type: "Failed", status: "True" }],
-      };
+        conditions: [model(V1JobCondition, { type: "Failed", status: "True" })],
+      });
       const kubernetes = new KubeConfig();
       const fakeMakeApiClient: any = (apiType: unknown) => {
         if (apiType === BatchV1Api) {

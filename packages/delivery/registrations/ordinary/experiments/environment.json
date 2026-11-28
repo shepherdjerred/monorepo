@@ -1,0 +1,10 @@
+{
+  "id": "experiments/prod",
+  "serviceId": "experiments",
+  "name": "prod",
+  "application": "experiments",
+  "pipelineRevisionId": "experiments/prod/1",
+  "configurationRevision": "experiments/prod/1",
+  "configuration": {},
+  "automatic": true
+}

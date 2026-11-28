@@ -15,7 +15,7 @@ import { SCOUT_SCHEDULES } from "./scout-schedule-definitions.ts";
 import { MINECRAFT_SCHEDULES } from "./minecraft-schedule-definitions.ts";
 import { STORM_FORUM_SCHEDULES } from "./storm-forum-schedule-definitions.ts";
 import { AGENT_CHAT_SCHEDULES } from "./agent-chat-schedule-definitions.ts";
-import { CI_SCHEDULES } from "./ci-schedule-definitions.ts";
+import { CI_SCHEDULES } from "./ci/definition.ts";
 import { OPS_CI_DASHBOARD_SCHEDULES } from "./ops-ci-dashboard.ts";
 import { TRACKER_ATTACHMENT_SCHEDULE } from "./tracker-attachments.ts";
 import { SEAWEEDFS_LIFECYCLE_SCHEDULE } from "./seaweedfs-lifecycle-schedule.ts";

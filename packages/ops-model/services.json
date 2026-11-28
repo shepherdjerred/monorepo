@@ -5,6 +5,7 @@
     "birmel": "birmel/prod",
     "tasknotes": "tasknotes-server/prod",
     "tracker": "tracker/prod",
+    "experiments": "experiments/prod",
     "feeds": "feeds/prod",
     "errors": "errors/prod",
     "delivery": "delivery/prod",
@@ -930,14 +931,19 @@
     },
     {
       "id": "experiments",
-      "rootReleaseExclusions": { "experiments": "inactive" },
       "images": ["experiments"],
-      "charts": ["experiments"],
       "title": "Experiments",
       "kind": "product",
       "package": "experiments",
       "namespaces": ["experiments"],
-      "argoApps": []
+      "argoApps": ["experiments"],
+      "deploy": [
+        {
+          "name": "default",
+          "versionKey": "shepherdjerred/experiments",
+          "argoApp": "experiments"
+        }
+      ]
     }
   ]
 }

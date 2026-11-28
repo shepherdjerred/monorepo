@@ -16,6 +16,7 @@ import {
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { createTailscaleIngressObserver } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale-ingress-observer.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import { tailnetService } from "homelab/src/platform-model.ts";
 
 /**
  * Activation gate. While it is false the chart publishes an inactive marker
@@ -23,7 +24,7 @@ import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/version
  * service is a reviewed change of its own: see the wiki how-to "Add a hosted
  * service".
  */
-export const EXPERIMENTS_ACTIVE = false;
+export const EXPERIMENTS_ACTIVE = true;
 // Connect Hub and Ops Snapshot in the release after the service answers ready.
 export const experimentsHubConfig: Readonly<{
   active: boolean;
@@ -140,14 +141,7 @@ export function createExperimentsDeployment(
       hosts: [
         {
           id: "experiments-ingress",
-          // A prepared service renders nothing, so the platform model cannot
-          // declare its tailnet name yet. Activation declares "experiments" in
-          // platform-model.json and replaces this with tailnetService("experiments").
-          host: {
-            host: "experiments",
-            namespace: "experiments",
-            exposure: "ingress",
-          },
+          host: tailnetService("experiments"),
         },
       ],
     },
@@ -173,19 +167,25 @@ export function createExperimentsDeployment(
             ports: [tcp(PORT)],
           },
           prometheusIngressRule([PORT]),
-          {
-            from: [
-              {
-                ...nsPeer("alert-dashboard"),
-                podSelector: { matchLabels: { app: "alert-dashboard" } },
-              },
-              {
-                ...nsPeer("temporal"),
-                podSelector: { matchLabels: { component: "infra-worker" } },
-              },
-            ],
-            ports: [EXPERIMENTS_INTERNAL_ENDPOINT.tcp()],
-          },
+          ...(experimentsHubConfig.active
+            ? [
+                {
+                  from: [
+                    {
+                      ...nsPeer("alert-dashboard"),
+                      podSelector: { matchLabels: { app: "alert-dashboard" } },
+                    },
+                    {
+                      ...nsPeer("temporal"),
+                      podSelector: {
+                        matchLabels: { component: "infra-worker" },
+                      },
+                    },
+                  ],
+                  ports: [EXPERIMENTS_INTERNAL_ENDPOINT.tcp()],
+                },
+              ]
+            : []),
         ],
         egress: [dnsEgressRule(), database.egress, kubernetesApiEgressRule()],
       },
