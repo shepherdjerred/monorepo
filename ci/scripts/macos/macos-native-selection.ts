@@ -13,6 +13,7 @@ const nativeInfrastructurePaths = [
 
 export const nativeLanePaths: Readonly<Record<string, readonly string[]>> = {
   "hkctl-native": [...nativeInfrastructurePaths, "packages/hkctl"],
+  "machine-vitals-native": [...nativeInfrastructurePaths, "packages/macos-machine-vitals"],
   "quotabar-macos": [
     ...nativeInfrastructurePaths,
     "packages/macos-ai-subscription-tracker",

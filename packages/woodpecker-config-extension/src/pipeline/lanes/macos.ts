@@ -102,6 +102,15 @@ const LANES: readonly MacosLane[] = [
     changed: ["packages/hkctl/**"],
   },
   {
+    key: "machine-vitals-native",
+    label: "Machine Vitals macOS",
+    timeoutMinutes: 20,
+    commands: [
+      "bun --no-install run --cwd packages/macos-machine-vitals verify:macos",
+    ],
+    changed: ["packages/macos-machine-vitals/**"],
+  },
+  {
     key: "tasknotes-native",
     label: "TaskNotes macOS",
     timeoutMinutes: 90,

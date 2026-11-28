@@ -1,0 +1,12 @@
+{
+  "indentation": { "spaces": 2 },
+  "lineLength": 100,
+  "multiElementCollectionTrailingCommas": true,
+  "rules": {
+    "NeverForceUnwrap": true,
+    "NeverUseForceTry": true,
+    "OrderedImports": true,
+    "UseEarlyExits": true
+  },
+  "version": 1
+}
