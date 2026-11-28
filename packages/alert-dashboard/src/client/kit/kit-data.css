@@ -4,8 +4,10 @@
   gap: var(--ui-space-2);
   max-width: 720px;
 }
-.kit-data-detail p {
-  margin: 0;
+@layer ui.app {
+  .kit-data-detail p {
+    margin: 0;
+  }
 }
 .kit-data-meters {
   display: grid;

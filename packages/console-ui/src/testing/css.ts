@@ -4,6 +4,8 @@ export type CssBlock = {
   readonly prelude: string;
   /** The at-rule chain around the block, outermost first (e.g. `@media …`). */
   readonly context: readonly string[];
+  /** Whether the block sits inside a style rule (native CSS nesting). */
+  readonly nested: boolean;
   /** `prop: value` pairs written directly in the block. */
   readonly declarations: readonly CssDeclaration[];
 };
@@ -31,7 +33,12 @@ function declarationsOf(text: string): CssDeclaration[] {
     });
 }
 
-type Frame = { prelude: string; context: string[]; text: string };
+type Frame = {
+  prelude: string;
+  context: string[];
+  nested: boolean;
+  text: string;
+};
 
 /** Opens a block: the text since the last `;` or `}` is its prelude. */
 function open(stack: Frame[], frame: Frame): void {
@@ -44,7 +51,9 @@ function open(stack: Frame[], frame: Frame): void {
   const context = frame.prelude.startsWith("@")
     ? [...frame.context, frame.prelude]
     : frame.context;
-  stack.push({ prelude, context, text: "" });
+  const nested =
+    frame.nested || (frame.prelude !== "" && !frame.prelude.startsWith("@"));
+  stack.push({ prelude, context, nested, text: "" });
 }
 
 /** Closes the innermost block and records it. */
@@ -55,6 +64,7 @@ function close(stack: Frame[], blocks: CssBlock[]): void {
   blocks.push({
     prelude: closed.prelude,
     context: closed.context,
+    nested: closed.nested,
     declarations: declarationsOf(closed.text),
   });
   parent.text += ";";
@@ -67,7 +77,9 @@ function close(stack: Frame[], blocks: CssBlock[]): void {
  */
 export function parseCss(source: string): CssBlock[] {
   const blocks: CssBlock[] = [];
-  const stack: Frame[] = [{ prelude: "", context: [], text: "" }];
+  const stack: Frame[] = [
+    { prelude: "", context: [], nested: false, text: "" },
+  ];
   let quote: string | undefined;
   for (const character of stripComments(source)) {
     const frame = stack.at(-1);
@@ -83,6 +95,95 @@ export function parseCss(source: string): CssBlock[] {
     }
   }
   return blocks;
+}
+
+/**
+ * The names an `@layer` at the top of the stylesheet declares, in source
+ * order, for both `@layer a, b;` and `@layer a { … }`; an anonymous
+ * `@layer { … }` yields an empty string. `@media`, `@supports` and
+ * `@container` do not create a layer namespace, so layers inside them are
+ * top-level too; layers nested in another layer or rule are sublayers of it
+ * and are not listed.
+ */
+export function topLevelLayerNames(source: string): string[] {
+  const names: string[] = [];
+  for (const match of layerScope(source).matchAll(
+    /@layer(?=[\s{;])([^;{]*)/g,
+  )) {
+    const prelude = (match[1] ?? "").trim();
+    names.push(
+      ...(prelude === "" ? [""] : prelude.split(",").map((n) => n.trim())),
+    );
+  }
+  return names;
+}
+
+/** At-rules whose blocks do not start a new layer namespace. */
+const CONDITIONAL_GROUP = /^@(?:media|supports|container)\b/;
+
+type ScopeState = {
+  /** Per open brace: whether it keeps the top-level layer namespace. */
+  readonly frames: boolean[];
+  quote: string | undefined;
+  /** The at-rule or selector text read since the last `;`, `{` or `}`. */
+  segment: string;
+  kept: string;
+};
+
+function inScope(state: ScopeState): boolean {
+  return state.frames.every(Boolean);
+}
+
+/** Skips quoted strings; true when `character` belonged to one. */
+function stepQuote(state: ScopeState, character: string): boolean {
+  if (state.quote !== undefined) {
+    if (character === state.quote) state.quote = undefined;
+    return true;
+  }
+  if (character === '"' || character === "'") {
+    state.quote = character;
+    return true;
+  }
+  return false;
+}
+
+/** Tracks braces; true when `character` opened or closed a block. */
+function stepBrace(state: ScopeState, character: string): boolean {
+  if (character === "{") {
+    const scoped = inScope(state);
+    state.frames.push(scoped && CONDITIONAL_GROUP.test(state.segment.trim()));
+    if (scoped) state.kept += character;
+    state.segment = "";
+    return true;
+  }
+  if (character === "}") {
+    state.frames.pop();
+    if (inScope(state)) state.kept += ";";
+    state.segment = "";
+    return true;
+  }
+  return false;
+}
+
+/**
+ * The stylesheet's text in the top-level layer namespace: everything outside
+ * braces, plus the insides of conditional group rules, with quoted strings
+ * and the bodies of every other block (layers, style rules) removed.
+ */
+function layerScope(source: string): string {
+  const state: ScopeState = {
+    frames: [],
+    quote: undefined,
+    segment: "",
+    kept: "",
+  };
+  for (const character of stripComments(source)) {
+    if (stepQuote(state, character) || stepBrace(state, character)) continue;
+    if (!inScope(state)) continue;
+    state.kept += character;
+    state.segment = character === ";" ? "" : state.segment + character;
+  }
+  return state.kept;
 }
 
 /** Whether a block is a style rule (its prelude is a selector list). */
