@@ -261,7 +261,9 @@ function KitPickers(): React.JSX.Element {
             value={labels}
             onValueChange={setLabels}
             options={labelOptions}
-            onCreate={(query) => {
+            onCreate={async (query) => {
+              // Like a server round trip: the picker stays usable meanwhile.
+              await new Promise((resolve) => setTimeout(resolve, 400));
               const created = { value: query, label: query };
               setLabelOptions((known) => [...known, created]);
               return created;

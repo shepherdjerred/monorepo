@@ -1,4 +1,5 @@
 import { useCallback, useRef, type RefCallback } from "react";
+import { isEditableTarget } from "@shepherdjerred/console-ui/components/feedback/use-search-shortcut.ts";
 
 /**
  * The key `delta` rows away from `current`, clamped to the list. With no
@@ -47,11 +48,24 @@ function isControl(target: EventTarget | null): boolean {
 
 type Latest = Omit<RowNavigationOptions, "enabled">;
 
+/** An open, interactive dialog or sheet owns the keyboard; one fading out is inert. */
+function overlayOpen(): boolean {
+  return (
+    document.querySelector(
+      '[role="dialog"]:not([inert]), [role="alertdialog"]:not([inert]), dialog:modal',
+    ) !== null
+  );
+}
+
 function handleKey(event: KeyboardEvent, state: Latest): void {
   if (event.defaultPrevented || event.altKey || event.ctrlKey) {
     return;
   }
   if (event.metaKey || isTypingTarget(event.target)) {
+    return;
+  }
+  // Keys inside a dialog, sheet, menu or listbox belong to it, not the table.
+  if (isEditableTarget(event.target) || overlayOpen()) {
     return;
   }
   const step = STEP[event.key];

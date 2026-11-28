@@ -1,6 +1,6 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { leavingPopup } from "@shepherdjerred/console-ui/components/overlays/leaving-popup.tsx";
 import {
   flattenOptions,
@@ -329,12 +329,19 @@ function SingleCombobox(props: ComboboxSingleProps): React.JSX.Element {
 function MultipleCombobox(props: ComboboxMultipleProps): React.JSX.Element {
   const state = useComboboxState(props);
   const selected = props.value.map((value) => state.find(value));
+  // Creation is async and the picker stays usable meanwhile: add the new
+  // value to the selection as it is when creation finishes, not as it was.
+  const latest = useRef(props);
+  latest.current = props;
   async function choose(rows: readonly Row[]): Promise<void> {
     const create = rows.find((row) => row.kind === "create");
     if (create !== undefined) {
       const created = await state.create(create);
       if (created !== undefined) {
-        props.onValueChange([...props.value, created.value]);
+        const now = latest.current;
+        if (!now.value.includes(created.value)) {
+          now.onValueChange([...now.value, created.value]);
+        }
       }
       return;
     }

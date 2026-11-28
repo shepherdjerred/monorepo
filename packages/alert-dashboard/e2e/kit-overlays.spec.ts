@@ -213,16 +213,19 @@ test.describe("select and combobox", () => {
       page.getByRole("option", { name: "Create “disk-io”" }),
     ).toBeVisible();
     await page.keyboard.press("Enter");
-    await expect(
-      page.getByRole("button", { name: "Remove disk-io" }),
-    ).toBeAttached();
-    // The list stays open for more picks; Escape closes it.
+    // Creation takes a round trip; removing a chip meanwhile must stick.
     await page.keyboard.press("Escape");
     await expect(page.getByRole("listbox")).toHaveCount(0);
     await page.getByRole("button", { name: "Remove prod" }).click();
+    await expect(
+      page.getByRole("button", { name: "Remove disk-io" }),
+    ).toBeAttached();
     await expect(page.getByRole("button", { name: "Remove prod" })).toHaveCount(
       0,
     );
+    await expect(
+      page.getByRole("button", { name: "Remove storage" }),
+    ).toBeAttached();
   });
 
   test("the async combobox says Searching… then lists results", async ({

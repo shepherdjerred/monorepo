@@ -345,6 +345,25 @@ describe("DataTable groups, copy, keys and windowing", () => {
       );
     });
     expect(currentName()).toBe("item-2");
+    // A dialog owns the keyboard: j and o on its button leave the table alone.
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    const dialogButton = document.createElement("button");
+    dialog.append(dialogButton);
+    document.body.append(dialog);
+    act(() => {
+      for (const key of ["j", "o"]) {
+        dialogButton.dispatchEvent(
+          new KeyboardEvent("keydown", { key, bubbles: true }),
+        );
+      }
+    });
+    press("j");
+    expect(currentName()).toBe("item-2");
+    expect(opened).toEqual(["i2"]);
+    dialog.remove();
+    press("j");
+    expect(currentName()).toBe("item-3");
   });
 
   test("past 200 rows a virtualized table renders only a window and no cap", () => {
