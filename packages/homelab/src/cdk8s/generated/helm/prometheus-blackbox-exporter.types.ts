@@ -94,7 +94,7 @@ export type PrometheusblackboxexporterHelmValuesConfigReloader = {
     limits?: Record<string, string | number>;
   };
   /**
-   * @default {...} (6 keys)
+   * @default {...} (7 keys)
    */
   securityContext?: PrometheusblackboxexporterHelmValuesConfigReloaderSecurityContext;
   /**
@@ -222,11 +222,23 @@ export type PrometheusblackboxexporterHelmValuesConfigReloaderSecurityContext =
      * @default 1000
      */
     runAsUser?: number;
+    /**
+     * @default {"type":"RuntimeDefault"}
+     */
+    seccompProfile?: PrometheusblackboxexporterHelmValuesConfigReloaderSecurityContextSeccompProfile;
   };
 
 export type PrometheusblackboxexporterHelmValuesConfigReloaderSecurityContextCapabilities =
   {
     drop?: string[];
+  };
+
+export type PrometheusblackboxexporterHelmValuesConfigReloaderSecurityContextSeccompProfile =
+  {
+    /**
+     * @default "RuntimeDefault"
+     */
+    type?: string;
   };
 
 export type PrometheusblackboxexporterHelmValuesConfigReloaderService = {
@@ -554,7 +566,24 @@ export type PrometheusblackboxexporterHelmValuesPodMonitoringSelfMonitorLabels =
 
 export type PrometheusblackboxexporterHelmValuesPodMonitoringTlsConfig = object;
 
-export type PrometheusblackboxexporterHelmValuesPodSecurityContext = object;
+export type PrometheusblackboxexporterHelmValuesPodSecurityContext = {
+  /**
+   * @default true
+   */
+  runAsNonRoot?: boolean;
+  /**
+   * @default {"type":"RuntimeDefault"}
+   */
+  seccompProfile?: PrometheusblackboxexporterHelmValuesPodSecurityContextSeccompProfile;
+};
+
+export type PrometheusblackboxexporterHelmValuesPodSecurityContextSeccompProfile =
+  {
+    /**
+     * @default "RuntimeDefault"
+     */
+    type?: string;
+  };
 
 export type PrometheusblackboxexporterHelmValuesProbe = {
   /**
@@ -787,11 +816,23 @@ export type PrometheusblackboxexporterHelmValuesSecurityContext = {
    * @default 1000
    */
   runAsUser?: number;
+  /**
+   * @default {"type":"RuntimeDefault"}
+   */
+  seccompProfile?: PrometheusblackboxexporterHelmValuesSecurityContextSeccompProfile;
 };
 
 export type PrometheusblackboxexporterHelmValuesSecurityContextCapabilities = {
   drop?: string[];
 };
+
+export type PrometheusblackboxexporterHelmValuesSecurityContextSeccompProfile =
+  {
+    /**
+     * @default "RuntimeDefault"
+     */
+    type?: string;
+  };
 
 export type PrometheusblackboxexporterHelmValuesService = {
   /**
@@ -1123,7 +1164,8 @@ export type PrometheusblackboxexporterHelmValues = {
    */
   affinity?: Record<string, unknown>;
   /**
-   * Allow automount the serviceaccount token for sidecar container (eg: oauthproxy)
+   * Allow automount the serviceaccount token for sidecar container (eg: oauthproxy).
+   * Also rendered on the ServiceAccount created by the chart.
    *
    * @default false
    */
@@ -1279,7 +1321,11 @@ export type PrometheusblackboxexporterHelmValues = {
    */
   podMonitoring?: PrometheusblackboxexporterHelmValuesPodMonitoring;
   /**
-   * @default {}
+   * Pod-level security context. The defaults meet the "restricted" Pod Security Standard.
+   * No UID is set at pod level, so platforms that assign one (e.g. OpenShift) keep working.
+   * Set to null to render no pod securityContext: an empty map {} is merged with these defaults.
+   *
+   * @default {"runAsNonRoot":true,"seccompProfile":{"type":"RuntimeDefault"}}
    */
   podSecurityContext?: PrometheusblackboxexporterHelmValuesPodSecurityContext;
   /**
@@ -1356,7 +1402,7 @@ export type PrometheusblackboxexporterHelmValues = {
   /**
    * User and Group to run blackbox-exporter container as
    *
-   * @default {...} (6 keys)
+   * @default {...} (7 keys)
    */
   securityContext?: PrometheusblackboxexporterHelmValuesSecurityContext;
   /**
@@ -1443,6 +1489,7 @@ export type PrometheusblackboxexporterHelmParameters = {
   "configReloader.securityContext.runAsGroup"?: string;
   "configReloader.securityContext.runAsNonRoot"?: string;
   "configReloader.securityContext.runAsUser"?: string;
+  "configReloader.securityContext.seccompProfile.type"?: string;
   "configReloader.service.port"?: string;
   "configReloader.serviceMonitor.selfMonitor.additionalRelabeling"?: string;
   "configReloader.serviceMonitor.selfMonitor.interval"?: string;
@@ -1498,6 +1545,8 @@ export type PrometheusblackboxexporterHelmParameters = {
   "podMonitoring.selfMonitor.path"?: string;
   "podMonitoring.selfMonitor.scrapeTimeout"?: string;
   "podMonitoring.targets"?: string;
+  "podSecurityContext.runAsNonRoot"?: string;
+  "podSecurityContext.seccompProfile.type"?: string;
   priorityClassName?: string;
   "probe.apiVersion"?: string;
   "probe.defaults.additionalRelabeling"?: string;
@@ -1536,6 +1585,7 @@ export type PrometheusblackboxexporterHelmParameters = {
   "securityContext.runAsGroup"?: string;
   "securityContext.runAsNonRoot"?: string;
   "securityContext.runAsUser"?: string;
+  "securityContext.seccompProfile.type"?: string;
   "service.ipDualStack.enabled"?: string;
   "service.ipDualStack.ipFamilies"?: string;
   "service.ipDualStack.ipFamilyPolicy"?: string;
