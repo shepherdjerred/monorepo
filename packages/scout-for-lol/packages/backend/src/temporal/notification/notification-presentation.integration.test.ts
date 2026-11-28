@@ -317,6 +317,19 @@ test("a channel Discord will not show still gets its subscribed guild's prematch
   expect(saved?.guildPrematchArtifact).toBe(true);
 });
 
+test.each([
+  { code: 10_004, message: "Unknown Guild" },
+  { code: 0, message: "Discord unavailable" },
+])("prematch presentation propagates $message", async (error) => {
+  channelFetch.fetchChannelForDelivery.mockRejectedValue(error);
+  await expect(
+    prepareNotificationPresentation(
+      record("prematch", "96", false, absentChannel),
+      prisma,
+    ),
+  ).rejects.toBe(error);
+});
+
 test("Missing Access with no subscription leaves the prematch presentation unset", async () => {
   await resetBlockedChannels();
   channelFetch.fetchChannelForDelivery.mockRejectedValue({
