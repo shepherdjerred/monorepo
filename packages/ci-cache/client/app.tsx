@@ -1,11 +1,11 @@
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from "react";
-import { ShellFrame, type ThemeStore } from "@shepherdjerred/console-ui";
+  Banner,
+  Button,
+  State,
+  useSearchShortcut,
+  type ThemeStore,
+} from "@shepherdjerred/console-ui";
 import {
   DEMO_SUMMARY,
   computeNamespaceGroupCounts,
@@ -13,9 +13,9 @@ import {
   filterNamespaces,
 } from "./fixture.ts";
 import {
+  CacheFilterBar,
   CacheHeader,
-  MobileBar,
-  NamespacesSidebar,
+  CacheShell,
   parseNamespaceFilter,
 } from "./shell.tsx";
 import { CacheHeadline, EntriesSection, NamespacesTable } from "./tables.tsx";
@@ -25,19 +25,6 @@ import {
   type NamespaceFilter,
   type SummaryResponse,
 } from "./types.ts";
-
-function isEditableElement(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
-    return false;
-  }
-  const tag = target.tagName;
-  return (
-    target.isContentEditable ||
-    tag === "INPUT" ||
-    tag === "TEXTAREA" ||
-    tag === "SELECT"
-  );
-}
 
 function readInitialSearchState(): {
   isDemo: boolean;
@@ -105,6 +92,7 @@ export function App({
   const [entryTab, setEntryTab] = useState<EntryViewTab>("largest");
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  useSearchShortcut(searchInputRef);
 
   const reload = useCallback(
     async (signal?: AbortSignal) => {
@@ -159,24 +147,6 @@ export function App({
     syncUrlState(selected, next);
   };
 
-  const handleKeyDownCapture = (
-    event: ReactKeyboardEvent<HTMLDivElement>,
-  ): void => {
-    if (
-      event.key !== "/" ||
-      event.nativeEvent.isComposing ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.altKey ||
-      isEditableElement(event.target)
-    ) {
-      return;
-    }
-    event.preventDefault();
-    searchInputRef.current?.focus();
-    searchInputRef.current?.select();
-  };
-
   const counts = useMemo(
     () => computeNamespaceGroupCounts(summary?.namespaces ?? []),
     [summary],
@@ -196,58 +166,46 @@ export function App({
   }, [entryTab, query, selected, summary]);
 
   return (
-    <div ref={shellRef} onKeyDownCapture={handleKeyDownCapture}>
-      <ShellFrame
-        sidebar={
-          <NamespacesSidebar
-            counts={counts}
-            selected={selected}
-            theme={theme}
-            onSelect={handleSelectNamespace}
-          />
-        }
+    <div ref={shellRef}>
+      <CacheShell
+        counts={counts}
+        selected={selected}
+        theme={theme}
+        onSelect={handleSelectNamespace}
       >
-        <MobileBar
-          counts={counts}
-          selected={selected}
-          theme={theme}
-          onSelect={handleSelectNamespace}
-        />
-        <CacheHeader
-          selected={selected}
-          query={query}
-          searchInputRef={searchInputRef}
-          onQueryChange={handleQueryChange}
-        />
-        <main>
+        <main id="main">
+          <CacheHeader selected={selected} />
           {loadError !== null && (
-            <div className="ci-cache-banner" data-sev="error" role="alert">
-              <span>{loadError}</span>
-              <button
-                type="button"
-                className="ui-btn"
-                onClick={() => {
-                  setIsLoading(true);
-                  void reload();
-                }}
-              >
-                Retry
-              </button>
-            </div>
+            <Banner
+              severity="error"
+              role="alert"
+              actions={
+                <Button
+                  onClick={() => {
+                    setIsLoading(true);
+                    void reload();
+                  }}
+                >
+                  Retry
+                </Button>
+              }
+            >
+              {loadError}
+            </Banner>
           )}
 
+          {summary === null ? null : <CacheHeadline summary={summary} />}
+          <CacheFilterBar
+            query={query}
+            searchInputRef={searchInputRef}
+            onQueryChange={handleQueryChange}
+          />
+
           {isLoading && summary === null ? (
-            <p
-              className="ci-cache-loading ui-muted"
-              role="status"
-              aria-live="polite"
-            >
-              Loading cache telemetry…
-            </p>
+            <State kind="loading">Loading cache telemetry…</State>
           ) : (
             summary !== null && (
               <>
-                <CacheHeadline summary={summary} />
                 <NamespacesTable
                   namespaces={visibleNamespaces}
                   highWatermarkBytes={summary.highWatermarkBytes}
@@ -263,7 +221,7 @@ export function App({
             )
           )}
         </main>
-      </ShellFrame>
+      </CacheShell>
     </div>
   );
 }
