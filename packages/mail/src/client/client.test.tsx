@@ -31,11 +31,7 @@ import {
   buildOutboxFigures,
   defaultDetailTab,
   detailDocumentTitle,
-  formatBytes,
   formatDiagnosticSummary,
-  formatDurationMs,
-  formatPacificFull,
-  formatPacificTimestamp,
   formatRecipientsCompact,
   formatRelayMeta,
   formatSenderCount,
@@ -51,7 +47,6 @@ import {
   focusSearchOrQueue,
   hasPendingSearchFocus,
   isSlashSearchShortcut,
-  setNavDrawerOpen,
 } from "./nav-state.ts";
 import {
   isOutboxItemCurrent,
@@ -247,7 +242,6 @@ function renderApp(
 }
 
 afterEach(() => {
-  setNavDrawerOpen(false);
   clearPendingSearchFocus();
 });
 
@@ -272,7 +266,7 @@ describe("StatusGlyph severity mapping and formatting helpers", () => {
     expect(attemptOutcomeLabel("permanent_error")).toBe("Permanent error");
   });
 
-  test("parses URL filters, builds document titles, and formats Pacific timestamps", () => {
+  test("parses URL filters and builds document titles", () => {
     const empty = parseOutboxFilter(new URLSearchParams());
     expect(empty).toEqual({});
     expect(outboxDocumentTitle(empty)).toBe("Outbox | Mail");
@@ -290,19 +284,6 @@ describe("StatusGlyph severity mapping and formatting helpers", () => {
     );
     expect(detailDocumentTitle("")).toBe("Message | Mail");
 
-    expect(formatPacificTimestamp("2026-11-24T16:00:00.000Z")).toBe(
-      "Nov 24, 08:00 PT",
-    );
-    expect(formatPacificFull("2026-11-24T16:00:02.000Z")).toBe(
-      "Nov 24, 2026, 08:00:02 PT",
-    );
-    expect(formatPacificFull(null)).toBe("—");
-
-    expect(formatBytes(512)).toBe("512 B");
-    expect(formatBytes(4096)).toBe("4.0 KB");
-    expect(formatBytes(2 * 1024 * 1024)).toBe("2.0 MB");
-    expect(formatDurationMs(420)).toBe("420ms");
-    expect(formatDurationMs(1250)).toBe("1.25s");
     expect(
       formatRecipientsCompact(["a@sjer.red", "b@sjer.red", "c@sjer.red"]),
     ).toBe("a@sjer.red +2");
@@ -356,12 +337,12 @@ describe("StatusGlyph severity mapping and formatting helpers", () => {
     );
 
     expect(formatDiagnosticSummary(DETAIL_FIXTURE)).toEqual({
-      label: "Last Error",
+      label: "Last error",
       value: "550 — Permanent rejection from Fastmail relay",
       isError: true,
     });
     expect(formatDiagnosticSummary(MESSAGES_FIXTURE.items[0]!)).toEqual({
-      label: "Fastmail SMTP Response",
+      label: "Fastmail SMTP response",
       value: "250 2.0.0 Ok: queued as 9F2A1",
       isError: false,
     });
@@ -377,14 +358,15 @@ describe("Shell, routing, and Outbox view", () => {
     });
 
     expect(html).toContain("<title>Outbox | Mail</title>");
-    expect(html).toContain('class="skip-link" href="#content"');
-    expect(html).toContain('id="content" tabindex="-1"');
+    expect(html).toContain('class="ui-skip-link" href="#main"');
+    expect(html).toContain('<main id="main">');
     expect(html.match(/<main\b/gu)).toHaveLength(1);
     expect(html.match(/<nav\b/gu)).toHaveLength(1);
     expect(html).toContain('<nav class="ui-nav" aria-label="Primary">');
     expect(html).not.toContain('aria-label="Primary navigation"');
-    expect(html).toContain('aria-label="Open menu"');
+    expect(html).toContain('aria-label="Open navigation"');
     expect(html).toContain('aria-label="Search outbox"');
+    expect(html).toContain('class="ui-search-input"');
     expect(html).toContain(
       "Relay active · smtp.fastmail.com:587 · TLS cert expires Dec 15, 2026",
     );
@@ -415,7 +397,7 @@ describe("Shell, routing, and Outbox view", () => {
     expect(html.match(/aria-current="page"/gu)).toHaveLength(1);
 
     expect(html).toContain(
-      'class="ui-table-scroll mail-table-wrap" role="region" aria-label="Outbound messages" tabindex="0"',
+      'class="ui-table-scroll" role="region" aria-label="Outbound messages" tabindex="0"',
     );
     expect(html).toContain(
       '<caption class="ui-sr-only">Outbound mail messages</caption>',
@@ -510,19 +492,22 @@ describe("Message Detail view, sandboxed HTML preview, and retry mutation", () =
     expect(html).toContain(
       "<title>Verify your Storm Forum account | Mail</title>",
     );
-    expect(html).toContain("← Outbox");
-    expect(html).toContain("Storm Forum · SMTP · 1.5 KB");
+    expect(html).toContain('class="ui-back-link"');
+    expect(html).toContain("Outbox</a>");
+    expect(html).toContain("Storm Forum · SMTP · 1.5 KiB");
     expect(html).toContain(">Retry delivery<");
     expect(html).toContain('aria-live="polite"');
-    expect(html).toContain('class="mail-meta-grid"');
+    expect(html).toContain('class="ui-dl"');
+    expect(html).toContain("Nov 24, 2026, 09:30:00 PT");
     expect(html).toContain("storm-signup-9812");
     expect(html).toContain("550 — Permanent rejection from Fastmail relay");
 
     expect(html).toContain(
-      '<div role="tabpanel" aria-label="Plain text"><div class="mail-tabpanel-body"><pre class="mail-plain-body">Welcome to The Storm Forum. Confirm your account.</pre>',
+      '<div role="tabpanel" aria-label="Plain text"><div class="ui-code"',
     );
+    expect(html).toContain("Welcome to The Storm Forum. Confirm your account.");
 
-    expect(html).toContain('class="mail-html-preview"');
+    expect(html).toContain('class="ui-email-frame"');
     expect(html).toContain(
       'title="HTML email preview: Verify your Storm Forum account"',
     );
@@ -531,10 +516,10 @@ describe("Message Detail view, sandboxed HTML preview, and retry mutation", () =
     expect(html).not.toContain('scrolling="no"');
 
     expect(html).toContain(
-      '<caption class="mail-table-caption">Delivery attempts</caption>',
+      '<caption class="ui-sr-only">Delivery attempts</caption>',
     );
     expect(html).toContain(
-      '<caption class="mail-table-caption">Message headers</caption>',
+      '<caption class="ui-sr-only">Message headers</caption>',
     );
     expect(html).toContain(">Transient error<");
     expect(html).toContain(">Permanent error<");
@@ -565,7 +550,7 @@ describe("Message Detail view, sandboxed HTML preview, and retry mutation", () =
 
     expect(html).not.toContain(">Retry delivery<");
     expect(html).toContain(
-      '<div role="tabpanel" aria-label="HTML preview"><div class="mail-tabpanel-body"><iframe',
+      '<div role="tabpanel" aria-label="HTML preview"><div class="ui-email-preview">',
     );
     expect(html).toContain(
       '<div role="tabpanel" aria-label="Plain text" hidden="">',
@@ -673,7 +658,7 @@ describe("Stylesheet and entrypoint compliance", () => {
     expect(localStylesIndex).toBeGreaterThan(consoleUiIndex);
   });
 
-  test("styles.css uses only --ui-* tokens with zero hex/rgb/hsl color literals and keeps tabpanels and iframes accessible", async () => {
+  test("styles.css uses only --ui-* tokens with zero hex/rgb/hsl color literals and keeps tabpanels unstyled", async () => {
     const rawCss = await Bun.file(
       path.join(import.meta.dirname, "styles.css"),
     ).text();
@@ -682,9 +667,5 @@ describe("Stylesheet and entrypoint compliance", () => {
     expect(css.match(/#[0-9a-f]{3,8}\b/giu)).toBeNull();
     expect(css.match(/\b(?:rgb|rgba|hsl|hsla|oklch|oklab)\s*\(/giu)).toBeNull();
     expect(css).not.toMatch(/\[role=["']?tabpanel["']?\]\s*\{/iu);
-
-    const iframeBlock =
-      /\.mail-html-preview\s*\{([^}]*)\}/u.exec(css)?.[1] ?? "";
-    expect(iframeBlock).not.toMatch(/overflow\s*:\s*hidden/iu);
   });
 });
