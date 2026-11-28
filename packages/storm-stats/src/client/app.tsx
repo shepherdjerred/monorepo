@@ -18,6 +18,7 @@ import {
   type ViewerRole,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import { useApiQuery } from "./api.ts";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { formatInt } from "./format.ts";
 import { LiveAnnouncerProvider } from "./live-announcer.tsx";
 import {
@@ -43,11 +44,15 @@ import { StaffBouncesView } from "./views/staff-bounces-view.tsx";
 import { StaffNetworkView } from "./views/staff-network-view.tsx";
 import { StaffQueryView } from "./views/staff-query-view.tsx";
 
+const queryClient = new QueryClient();
+
 export function App() {
   return (
-    <LiveAnnouncerProvider>
-      <StormShell />
-    </LiveAnnouncerProvider>
+    <QueryClientProvider client={queryClient}>
+      <LiveAnnouncerProvider>
+        <StormShell />
+      </LiveAnnouncerProvider>
+    </QueryClientProvider>
   );
 }
 
@@ -57,7 +62,7 @@ function StormShell() {
   const viewerQuery = useApiQuery("/api/v1/viewer", ViewerInfoSchema);
 
   const viewer =
-    viewerQuery.state.status === "success" ? viewerQuery.state.data : undefined;
+    viewerQuery.state.status === "done" ? viewerQuery.state.data : undefined;
   const viewerRole: ViewerRole = viewer?.role ?? "public";
   const isStaff = viewerRole === "staff";
   const publicBlocked = viewer?.role === "public" && !viewer.publicEnabled;
@@ -67,7 +72,7 @@ function StormShell() {
     ServerOverviewResponseSchema,
   );
   const liveOverview =
-    overviewQuick.state.status === "success"
+    overviewQuick.state.status === "done"
       ? overviewQuick.state.data
       : undefined;
 

@@ -81,7 +81,7 @@ export function PlayersView({
     const spokenDirection: SortDirection =
       nextDir === "asc" ? "ascending" : "descending";
     const rowCount =
-      query.state.status === "success" ? query.state.data.items.length : 0;
+      query.state.status === "done" ? query.state.data.items.length : 0;
     announce(formatSortAnnouncement(label, spokenDirection, rowCount));
   }
 
@@ -106,7 +106,7 @@ export function PlayersView({
             Storm.
           </p>
         </div>
-        {query.state.status === "success" ? (
+        {query.state.status === "done" ? (
           <div className="page-meta">
             {formatInt(query.state.data.total)} matched players
           </div>

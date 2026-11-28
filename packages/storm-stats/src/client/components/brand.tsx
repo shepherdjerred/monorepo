@@ -11,7 +11,8 @@ import {
   formatPlatform,
 } from "@shepherdjerred/storm-stats/client/format.ts";
 import { playerProfilePath } from "@shepherdjerred/storm-stats/client/router.ts";
-import type { ApiQueryState } from "@shepherdjerred/storm-stats/client/api.ts";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { SpaLink } from "./spa-link.tsx";
 
 export function StormLogoMark({ size = 34 }: { readonly size?: number }) {
@@ -191,24 +192,26 @@ export function QueryPendingPanel({ label }: { readonly label: string }) {
 
 export function renderQueryGate<T>(
   query: {
-    readonly state: ApiQueryState<T>;
+    readonly state: Loaded<T>;
     readonly refetch: () => void;
   },
   loadingLabel: string,
   renderSuccess: (data: T) => React.ReactNode,
 ): React.ReactNode {
-  switch (query.state.status) {
-    case "idle":
-    case "pending":
-      return <QueryPendingPanel label={loadingLabel} />;
-    case "error":
-      return (
+  return (
+    <LoadingBlock
+      values={{ data: query.state }}
+      fallback={<QueryPendingPanel label={loadingLabel} />}
+      delayMs={0}
+      minDurationMs={0}
+      renderError={(errors) => (
         <QueryFailurePanel
-          message={query.state.error}
+          message={Loaded.messageOf(errors[0].error)}
           onRetry={query.refetch}
         />
-      );
-    case "success":
-      return renderSuccess(query.state.data);
-  }
+      )}
+    >
+      {({ data }) => renderSuccess(data)}
+    </LoadingBlock>
+  );
 }

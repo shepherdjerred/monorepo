@@ -2532,6 +2532,8 @@
       "dependencies": {
         "@shepherdjerred/config": "workspace:*",
         "@shepherdjerred/feature-flags": "workspace:*",
+        "@shepherdjerred/loaded": "workspace:*",
+        "@tanstack/react-query": "catalog:",
         "hono": "^4.12.18",
         "lucide-react": "^1.14.0",
         "prom-client": "^15.1.3",

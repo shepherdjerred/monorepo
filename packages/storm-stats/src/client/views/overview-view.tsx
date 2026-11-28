@@ -49,7 +49,7 @@ export function OverviewView() {
             recent sessions on The Storm.
           </p>
         </div>
-        {query.state.status === "success" ? (
+        {query.state.status === "done" ? (
           <div className="page-meta">
             Last ingest:{" "}
             {query.state.data.lastIngestAt === null
