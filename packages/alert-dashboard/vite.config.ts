@@ -11,6 +11,8 @@ const apiTarget = `http://127.0.0.1:${String(apiPort)}`;
 
 export default defineConfig({
   plugins: [react()],
+  // Embedded pages share Hub's BrowserRouter and must use the same context.
+  resolve: { dedupe: ["react-router"] },
   build: { outDir: "dist/client", emptyOutDir: true, sourcemap: true },
   server: {
     host: "127.0.0.1",
