@@ -43,7 +43,7 @@ Disabled, uninitialized, and static providers cannot authorize deletion.
 Malformed successful snapshots or invalid typed policy values stop the Activity as contract failures.
 Both existing policy guards fetch afresh; keep the Flags service reachable while applying a manifest.
 
-The source contracts are `packages/temporal/src/schedules/woodpecker-retention-schedule.ts`
+The source contracts are `packages/temporal/src/schedules/ci/woodpecker-retention-schedule.ts`
 and `packages/temporal/src/config/woodpecker-retention.ts`.
 
 ## 2. Run and capture an exact dry run

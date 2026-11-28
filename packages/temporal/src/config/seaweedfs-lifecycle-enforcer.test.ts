@@ -1,26 +1,15 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
-import type {
-  FlagConfigSource,
-  FlagSourceOptions,
-} from "@shepherdjerred/feature-flags/config-source.ts";
+import { describe, expect, test, vi } from "vitest";
+import { useMockedFlagSource } from "./flag-source.test-support.ts";
 
-const flag = vi.hoisted(() => vi.fn<FlagConfigSource["get"]>());
-const createSource = vi.hoisted(() =>
-  vi.fn<(options: FlagSourceOptions) => FlagConfigSource>(),
-);
 vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
-  createFlagConfigSource: createSource,
+  createFlagConfigSource: vi.fn(),
 }));
 import {
   parseBucketAllowlist,
   seaweedfsLifecycleEnforcerConfig,
 } from "./seaweedfs-lifecycle-enforcer.ts";
 
-beforeEach(() => {
-  vi.resetAllMocks();
-  flag.mockResolvedValue(undefined);
-  createSource.mockImplementation(() => ({ name: "flag", get: flag }));
-});
+const source = useMockedFlagSource();
 
 async function modeOf() {
   const policy = await seaweedfsLifecycleEnforcerConfig();
@@ -28,7 +17,7 @@ async function modeOf() {
 }
 
 function flags(values: Record<string, unknown>) {
-  flag.mockImplementation((names) =>
+  source.get.mockImplementation((names) =>
     Promise.resolve(
       names.key in values ? { value: values[names.key] } : undefined,
     ),
@@ -47,14 +36,16 @@ describe("SeaweedFS lifecycle enforcer configuration", () => {
         buckets: "default",
       },
     });
-    expect(createSource).toHaveBeenCalledExactlyOnceWith({
+    expect(source.create).toHaveBeenCalledExactlyOnceWith({
       targetingKey: "seaweedfs-lifecycle-enforcer-prod",
       attributes: { environment: "prod" },
       kinds: { mode: "string", maxDeletes: "number", buckets: "string" },
       requireFreshSnapshot: true,
       onUnavailable: expect.any(Function),
     });
-    expect(flag.mock.calls.map(([names]) => names.flag).toSorted()).toEqual([
+    expect(
+      source.get.mock.calls.map(([names]) => names.flag).toSorted(),
+    ).toEqual([
       "seaweedfs-lifecycle-enforcer-buckets",
       "seaweedfs-lifecycle-enforcer-max-deletes",
       "seaweedfs-lifecycle-enforcer-mode",
@@ -106,7 +97,7 @@ describe("SeaweedFS lifecycle enforcer configuration", () => {
   );
 
   test("a source exception downgrades delete to report", async () => {
-    flag.mockImplementation((names) =>
+    source.get.mockImplementation((names) =>
       names.key === "mode"
         ? Promise.resolve({ value: "delete" })
         : Promise.reject(new Error("source unavailable")),
@@ -118,9 +109,9 @@ describe("SeaweedFS lifecycle enforcer configuration", () => {
   });
 
   test("provider unavailability downgrades delete to report", async () => {
-    flag.mockImplementation((names) => {
+    source.get.mockImplementation((names) => {
       if (names.key === "mode") return Promise.resolve({ value: "delete" });
-      const options = createSource.mock.calls[0]?.[0];
+      const options = source.create.mock.calls[0]?.[0];
       if (options?.onUnavailable === undefined)
         throw new Error("The sweep must observe unavailable flag evaluations");
       options.onUnavailable(names.flag);
@@ -130,7 +121,7 @@ describe("SeaweedFS lifecycle enforcer configuration", () => {
   });
 
   test("a recovered source can enable a later call without carrying outage state", async () => {
-    flag.mockRejectedValue(new Error("source unavailable"));
+    source.get.mockRejectedValue(new Error("source unavailable"));
     expect(await modeOf()).toBe("report");
     flags({ mode: "delete" });
     expect(await modeOf()).toBe("delete");
@@ -139,7 +130,7 @@ describe("SeaweedFS lifecycle enforcer configuration", () => {
   test("fatal provider-contract failures remain errors", async () => {
     const error = new Error("managed flag contract invalid");
     error.name = "ConfigSourceFatalError";
-    flag.mockRejectedValue(error);
+    source.get.mockRejectedValue(error);
     await expect(seaweedfsLifecycleEnforcerConfig()).rejects.toThrow(error);
   });
 });

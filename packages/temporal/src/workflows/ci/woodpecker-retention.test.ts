@@ -9,7 +9,7 @@ import type {
   RetentionRunInput,
   RetentionRunResult,
 } from "#shared/woodpecker-retention.ts";
-import { WOODPECKER_RETENTION_SCHEDULE } from "#schedules/woodpecker-retention-schedule.ts";
+import { WOODPECKER_RETENTION_SCHEDULE } from "#schedules/ci/woodpecker-retention-schedule.ts";
 
 import { retentionTestCandidate as candidate } from "#activities/maintenance/woodpecker-retention-test-fixtures.ts";
 const workflowPath = new URL("../index.ts", import.meta.url).pathname;

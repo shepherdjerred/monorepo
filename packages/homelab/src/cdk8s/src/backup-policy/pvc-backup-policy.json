@@ -564,6 +564,12 @@
     "reason": "Tracker PostgreSQL database"
   },
   {
+    "namespace": "experiments",
+    "name": "pgdata-experiments-postgresql-0",
+    "backup": "enabled",
+    "reason": "Experiments PostgreSQL plans, evidence, and decisions"
+  },
+  {
     "namespace": "flags",
     "name": "flags-data",
     "backup": "enabled",

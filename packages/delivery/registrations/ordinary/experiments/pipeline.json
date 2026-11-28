@@ -1,0 +1,16 @@
+{
+  "kind": "argocd",
+  "application": "experiments",
+  "chartRepository": "https://charts.tailnet-1a49.ts.net",
+  "chartName": "experiments",
+  "chartComponent": "chart:experiments",
+  "namespace": "experiments",
+  "parameters": {},
+  "artifactParameters": {
+    "delivery.images.experiments": "image:experiments"
+  },
+  "verification": {
+    "url": "https://experiments.tailnet-1a49.ts.net/readyz",
+    "expectedStatus": 200
+  }
+}
