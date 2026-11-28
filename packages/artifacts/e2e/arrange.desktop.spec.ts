@@ -346,6 +346,7 @@ test.describe("arranging", () => {
 
     await page.keyboard.press("Delete");
     await page.getByTestId("confirm-remove").click();
+    await expect(dialog).toBeHidden();
     await expect(page.getByTestId("canvas-frame")).toHaveCount(2);
     await expect
       .poll(() => serverFrame(baseURL, "remove", b), {
