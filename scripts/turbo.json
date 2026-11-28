@@ -63,7 +63,7 @@
         // checks/service-registration.test.ts reads every place a hosted
         // service is registered.
         "$TURBO_ROOT$/package.json",
-        "$TURBO_ROOT$/docker-bake.hcl",
+        "$TURBO_ROOT$/docker-bake.json",
         "$TURBO_ROOT$/packages/**/Dockerfile",
         "$TURBO_ROOT$/packages/ops-model/catalog-document.json",
         "$TURBO_ROOT$/packages/version-catalog/src/image-registry.json",
@@ -107,7 +107,7 @@
         "$TURBO_ROOT$/packages/discord-plays-mario-kart/Dockerfile",
         "$TURBO_ROOT$/packages/homelab/images/redlib/Dockerfile",
         "$TURBO_ROOT$/ci/ci-playwright/Dockerfile",
-        "$TURBO_ROOT$/docker-bake.hcl",
+        "$TURBO_ROOT$/docker-bake.json",
         "$TURBO_ROOT$/ci/application-image-smoke.Dockerfile",
         "$TURBO_ROOT$/packages/scout-for-lol/packages/backend/Dockerfile",
         "$TURBO_ROOT$/packages/homelab/src/cdk8s/src/resources/woodpecker/bun-cache-gc.sh",

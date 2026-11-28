@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { BootstrapSchema as ArtifactsBootstrapSchema } from "../../../packages/artifacts/src/infrastructure/config.ts";
 import { imageSmokeCommand } from "./smoke-app-in-image.ts";
+import { renderBakeConfig } from "./bake/config.ts";
 
 const repoRoot = new URL("../../..", import.meta.url).pathname;
 
@@ -9,20 +10,24 @@ async function read(path: string): Promise<string> {
 }
 
 describe("application image inputs", () => {
-  test("exports final-image registry cache while keeping cache imports", async () => {
-    const bake = await read("docker-bake.hcl");
-    expect(bake).toContain(
-      'equal(PUSH_CACHE, "true") ? ["type=registry,ref=${REGISTRY}/${name}:buildcache,mode=min,image-manifest=true"] : []',
-    );
-    expect(bake).toContain(
-      'result = ["type=registry,ref=${REGISTRY}/${name}:buildcache"]',
-    );
-    expect(bake).not.toContain("mode=max");
+  test("exports final-image registry cache while keeping cache imports", () => {
+    const cache =
+      "type=registry,ref=docker.io/shepherdjerred/birmel:buildcache";
+    const local = renderBakeConfig().target["birmel"];
+    const exporting = renderBakeConfig({ PUSH_CACHE: "true" }).target["birmel"];
+    expect(local?.["cache-from"]).toEqual([cache]);
+    expect(exporting?.["cache-from"]).toEqual([cache]);
+    expect(local?.["cache-to"]).toEqual([]);
+    expect(exporting?.["cache-to"]).toEqual([
+      `${cache},mode=min,image-manifest=true`,
+    ]);
   });
-  test("publishes immutable candidate tags without mutable latest aliases", async () => {
-    const bake = await read("docker-bake.hcl");
-    expect(bake).toContain('"${REGISTRY}/${name}:candidate-${GIT_SHA}"');
-    expect(bake).not.toContain('"${REGISTRY}/${name}:latest"');
+  test("publishes immutable candidate tags without mutable latest aliases", () => {
+    expect(renderBakeConfig().target["birmel"]?.tags).toEqual(["birmel:dev"]);
+    const bake = renderBakeConfig({ PUSH_IMAGES: "true", GIT_SHA: "commit" });
+    expect(bake.target["birmel"]?.tags).toEqual([
+      "docker.io/shepherdjerred/birmel:candidate-commit",
+    ]);
   });
 
   test("pins and verifies yt-dlp release assets for both architectures", async () => {

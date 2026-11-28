@@ -774,9 +774,11 @@ test("creates the remote BuildKit builder only when missing", async () => {
 test("runs smoke targets with contract and Caddyfile inputs", async () => {
   const commands: string[][] = [];
   const environments: Readonly<Record<string, string | undefined>>[] = [];
-  const executor: CommandExecutor = async (command, environment) => {
+  const inputs: (string | undefined)[] = [];
+  const executor: CommandExecutor = async (command, environment, stdin) => {
     commands.push([...command]);
     environments.push(environment ?? {});
+    inputs.push(stdin);
     return commandResult();
   };
 
@@ -784,6 +786,15 @@ test("runs smoke targets with contract and Caddyfile inputs", async () => {
     CADDYFILE_SMOKE_PATH: "/tmp/Caddyfile",
   });
 
+  expect(commands[0]?.slice(0, 5)).toEqual([
+    "docker",
+    "buildx",
+    "bake",
+    "-f",
+    "-",
+  ]);
+  expect(inputs[0]).toContain('"id=caddyfile,src=/tmp/Caddyfile"');
+  expect(inputs[0]).toContain('"CONTRACT_HASH": "contract"');
   expect(commands[0]).toContain("caddy-s3proxy");
   expect(commands[0]).toContain("fs.read=/tmp/Caddyfile");
   expect(environments[0]).toMatchObject({
@@ -862,8 +873,10 @@ test("smokes exact candidates, reuses identical runtime fingerprints, and tags S
     },
   ]);
   const writes: { path: string; contents: string }[] = [];
-  const executor: CommandExecutor = async (command) => {
+  const inputs: (string | undefined)[] = [];
+  const executor: CommandExecutor = async (command, _environment, stdin) => {
     commands.push([...command]);
+    inputs.push(stdin);
     return commandResult();
   };
 
@@ -913,6 +926,17 @@ test("smokes exact candidates, reuses identical runtime fingerprints, and tags S
   );
 
   expect(commands[0]).toContain("--push");
+  expect(commands[0]?.slice(0, 5)).toEqual([
+    "docker",
+    "buildx",
+    "bake",
+    "-f",
+    "-",
+  ]);
+  expect(inputs[0]).toContain(
+    '"docker.io/shepherdjerred/birmel:candidate-commit"',
+  );
+  expect(inputs[0]).toContain('"type=image,rewrite-timestamp=true"');
   expect(commands.some((command) => command.includes("imagetools"))).toBe(true);
   expect(manifestReferences).toEqual([
     "docker.io/shepherdjerred/birmel:candidate-commit",

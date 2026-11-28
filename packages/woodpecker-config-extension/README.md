@@ -597,7 +597,7 @@ The runner reads databases and recordings from the same `TheStorm` folder named
 by `STORM_E2E_STORM_DATA_DIR`. These paths are part of the service contract; an
 empty plugin directory or unreadable shared file is a fixture failure.
 
-The config extension is an application image in `docker-bake.hcl` and
+The config extension is an application image in `docker-bake.json` and
 `ci/scripts/images/image-targets.ts`. A main image release builds and smokes its
 candidate and registers its immutable artifact. Delivery independently qualifies
 the producing pipeline and selects the version in PostgreSQL. Changed extension

@@ -37,6 +37,7 @@ pnpm-lock.yaml
 packages/scout-for-lol/packages/frontend/public/emulatorjs/
 
 # Generated
+docker-bake.json
 packages/scout-for-lol/packages/backend/generated/
 
 # trmnlp rewrites these on every `trmnlp push`, and the trmnl-publish step

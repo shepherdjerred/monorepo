@@ -5,7 +5,8 @@
 export const GLOBAL_IMAGE_INPUTS = [
   // Bake defines the Dockerfile, context, arguments, cache, and output tags
   // for every application and infrastructure image.
-  "docker-bake.hcl",
+  "docker-bake.json",
+  "ci/scripts/images/bake/config.ts",
   // Selector and orchestration corrections must reconcile every target once:
   // a previously omitted content change can already be inside the last-green
   // base, so testing the new selector alone cannot repair that latent drift.

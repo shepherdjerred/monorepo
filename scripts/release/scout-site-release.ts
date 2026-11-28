@@ -44,7 +44,9 @@ const RELEASE_INPUT_PATHS = [
   "scripts/release/scout-site-release.ts",
   "scripts/lib",
   ANALYTICS_REGISTRY_PATH,
-  "docker-bake.hcl",
+  "docker-bake.json",
+  "ci/scripts/images/bake/config.ts",
+  "ci/scripts/images/image-targets.ts",
   ".dockerignore",
 ] as const;
 

@@ -15,6 +15,7 @@ import {
   retryTransientBuildx,
   type BuildxCommandResult,
 } from "./bake-retry.ts";
+import { renderBakeConfig, serializeBakeConfig } from "./bake/config.ts";
 import {
   caddyfileEntitlementArguments,
   expandTargets,
@@ -62,14 +63,17 @@ const applicationImageTargets = new Set(APPLICATION_IMAGE_TARGETS);
 export type CommandExecutor = (
   command: readonly string[],
   environment?: Readonly<Record<string, string | undefined>>,
+  stdin?: string,
 ) => Promise<BuildxCommandResult>;
 
 export async function execute(
   command: readonly string[],
   environment: Readonly<Record<string, string | undefined>> = Bun.env,
+  stdin?: string,
 ): Promise<BuildxCommandResult> {
   const child = Bun.spawn([...command], {
     env: environment,
+    ...(stdin === undefined ? {} : { stdin: new Blob([stdin]) }),
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -226,6 +230,14 @@ export async function runSmoke(
       environment["CADDYFILE_SMOKE_PATH"],
     ),
   );
+  const smokeEnvironment = {
+    ...environment,
+    VERSION: "dev",
+    GIT_SHA: "unknown",
+    CONTRACT_HASH: contractHash,
+    PUSH_CACHE: "false",
+  };
+  const bakeInput = serializeBakeConfig(renderBakeConfig(smokeEnvironment));
 
   const exitCode = await retryTransientBuildx(() =>
     executor(
@@ -233,19 +245,16 @@ export async function runSmoke(
         "docker",
         "buildx",
         "bake",
+        "-f",
+        "-",
         "--progress=plain",
         "--builder",
         "ci",
         ...smokeArguments,
         ...bakeTargets,
       ],
-      {
-        ...environment,
-        VERSION: "dev",
-        GIT_SHA: "unknown",
-        CONTRACT_HASH: contractHash,
-        PUSH_CACHE: "false",
-      },
+      smokeEnvironment,
+      bakeInput,
     ),
   );
   if (exitCode !== 0) process.exit(exitCode);
@@ -343,12 +352,20 @@ export async function pushImages(
     targets,
     environment["CADDYFILE_SMOKE_PATH"],
   );
+  const bakeEnvironment = productionBakeEnvironment(environment, {
+    version: buildNumber,
+    gitSha: commit,
+    contractHash,
+  });
+  const bakeInput = serializeBakeConfig(renderBakeConfig(bakeEnvironment));
   const pushExitCode = await retryTransientBuildx(() =>
     executor(
       [
         "docker",
         "buildx",
         "bake",
+        "-f",
+        "-",
         "--progress=plain",
         "--builder",
         "ci",
@@ -356,11 +373,8 @@ export async function pushImages(
         ...caddyfileArguments,
         ...targets,
       ],
-      productionBakeEnvironment(environment, {
-        version: buildNumber,
-        gitSha: commit,
-        contractHash,
-      }),
+      bakeEnvironment,
+      bakeInput,
     ),
   );
   if (pushExitCode === 34) process.exit(pushExitCode);

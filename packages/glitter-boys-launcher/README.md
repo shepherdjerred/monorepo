@@ -249,7 +249,7 @@ symbolicated stacks are not implemented.
 Edge/proxy access logs have their own retention outside this event contract.
 
 Its Dockerfile belongs to this package. Main-branch CI builds it in the `infra`
-image group (`docker-bake.hcl`, with this package as the build context) whenever
+image group (`docker-bake.json`, with this package as the build context) whenever
 the Cargo workspace or Dockerfile changes, runs its `smoke` target
 (`glitter-boys-service --smoke`), pushes it to the private Docker Hub
 repository, and registers the build with Delivery. To reproduce the build

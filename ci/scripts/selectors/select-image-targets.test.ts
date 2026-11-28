@@ -280,7 +280,7 @@ describe("selectImageTargets", () => {
 
   test("selects every image when build or selector machinery changes", async () => {
     for (const path of [
-      "docker-bake.hcl",
+      "docker-bake.json",
       "packages/woodpecker-config-extension/src/pipeline/lanes/ci-images.ts",
       "ci/scripts/images/bake-images.ts",
       "ci/scripts/images/bake-retry.ts",
@@ -760,16 +760,19 @@ describe("selection reasons", () => {
     expect(reasons.join("\n")).toContain("configured extra input");
   });
 
-  test("a global image input flips to ALL with the trigger named", async () => {
-    const { targets, report } = await selectWithReasons(["docker-bake.hcl"]);
-    expect(targets).toEqual(ALL_IMAGE_TARGETS);
-    expect(report.mode).toBe("all");
-    expect(report.globalReason).toContain("docker-bake.hcl");
-    expect(Object.keys(report.targets).sort()).toEqual(ALL_IMAGE_TARGETS);
-    for (const reasons of Object.values(report.targets)) {
-      expect(reasons).toEqual([report.globalReason ?? ""]);
-    }
-  });
+  test.each(["docker-bake.json", "ci/scripts/images/bake/config.ts"])(
+    "a change to %s flips to ALL with the trigger named",
+    async (input) => {
+      const { targets, report } = await selectWithReasons([input]);
+      expect(targets).toEqual(ALL_IMAGE_TARGETS);
+      expect(report.mode).toBe("all");
+      expect(report.globalReason).toContain(input);
+      expect(Object.keys(report.targets).sort()).toEqual(ALL_IMAGE_TARGETS);
+      for (const reasons of Object.values(report.targets)) {
+        expect(reasons).toEqual([report.globalReason ?? ""]);
+      }
+    },
+  );
 
   test("a lockfile fail-open reports the failure as the global reason", async () => {
     const { targets, report } = await selectWithReasons(["bun.lock"]);

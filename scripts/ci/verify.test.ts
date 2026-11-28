@@ -130,7 +130,7 @@ describe("affected verification filters", () => {
     "packages/discord-plays-pokemon/Dockerfile",
     "packages/streambot/Dockerfile",
     "packages/homelab/images/redlib/Dockerfile",
-    "docker-bake.hcl",
+    "docker-bake.json",
     "ci/application-image-smoke.Dockerfile",
     "packages/scout-for-lol/packages/backend/Dockerfile",
     "packages/homelab/src/cdk8s/src/resources/woodpecker/bun-cache-gc.sh",

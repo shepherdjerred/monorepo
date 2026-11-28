@@ -29,7 +29,7 @@ ENV RUSTC_WRAPPER=/usr/local/bin/sccache \
 
 FROM rust-toolchain AS builder
 WORKDIR /src
-# The build context is this package (docker-bake.hcl target glitter-boys-launcher).
+# The build context is this package (Bake target glitter-boys-launcher).
 COPY . ./
 RUN --mount=type=cache,id=cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,id=cargo-git,target=/usr/local/cargo/git,sharing=locked \
