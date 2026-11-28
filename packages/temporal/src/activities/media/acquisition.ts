@@ -18,14 +18,44 @@ function retryPublicationExpiry<T extends { status: string; reason?: string }>(
   result: T,
 ): T {
   if (
-    result.status === "blocked" &&
-    result.reason === "publication_authority_expired"
+    result.reason === "publication_authority_expired" &&
+    ["blocked", "protected"].includes(result.status)
   )
     throw ApplicationFailure.create({
       message: "Media publication invocation expired",
       type: "MediaPublicationInvocationExpired",
     });
   return result;
+}
+
+type AcquisitionFileRuntime = Pick<
+  Awaited<ReturnType<typeof createMediaFileRuntime>>,
+  "acquisition"
+>;
+type FilePublicationExecution = Parameters<
+  AcquisitionFileRuntime["acquisition"]["promoteMediaFiles"]
+>[1];
+
+function callUpgradeFiles<T extends { status: string; reason?: string }>(
+  load: () => Promise<AcquisitionFileRuntime>,
+  phase: string,
+  work: (
+    acquisition: AcquisitionFileRuntime["acquisition"],
+    execution: FilePublicationExecution,
+  ) => Promise<T>,
+) {
+  const observed = { wall: Date.now(), monotonic: performance.now() };
+  return compensationCall(async (sdk) => {
+    const { acquisition } = await load();
+    sdk.assertActive();
+    return retryPublicationExpiry(
+      await work(acquisition, {
+        ...sdk,
+        observed,
+        checkpoint: () => sdk.checkpoint(phase),
+      }),
+    );
+  });
 }
 
 /** Preserve Activity names and arguments; the SDK capability is never serialized into history. */
@@ -60,11 +90,12 @@ export function createAcquisitionNetworkWorkerActivities(
 }
 
 export function createAcquisitionFileWorkerActivities(
-  load: () => Promise<
-    Pick<Awaited<ReturnType<typeof createMediaFileRuntime>>, "acquisition">
-  >,
+  load: () => Promise<AcquisitionFileRuntime>,
 ): Pick<
   MediaFileActivities,
+  | "exposeMediaUpgradeV1"
+  | "abortMediaUpgradeV1"
+  | "retireMediaUpgradeAliasV1"
   | "inspectAndStageMedia"
   | "promoteMediaFiles"
   | "cleanupSupersededMediaFile"
@@ -80,6 +111,18 @@ export function createAcquisitionFileWorkerActivities(
   | "rollbackPublishedSeriesPackV1"
 > {
   return {
+    exposeMediaUpgradeV1: (input) =>
+      callUpgradeFiles(load, "media-upgrade-expose", (acquisition, execution) =>
+        acquisition.exposeMediaUpgradeV1(input, execution),
+      ),
+    abortMediaUpgradeV1: (input) =>
+      callUpgradeFiles(load, "media-upgrade-abort", (acquisition, execution) =>
+        acquisition.abortMediaUpgradeV1(input, execution),
+      ),
+    retireMediaUpgradeAliasV1: (input) =>
+      callUpgradeFiles(load, "media-upgrade-retire", (acquisition, execution) =>
+        acquisition.retireMediaUpgradeAliasV1(input, execution),
+      ),
     ...createSeriesPackStagingWorkerActivitiesV1(load),
     ...createSeriesPackPublicationWorkerActivitiesV1(load),
     prepareSeriesPackPublication: (input) => {

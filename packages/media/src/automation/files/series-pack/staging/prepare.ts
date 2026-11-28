@@ -54,6 +54,9 @@ export async function prepareSeriesPackStagingBatchV1(
           savePath: observed.torrent.save_path,
           movieAccess: undefined,
           seriesPackStagingV1: true,
+          ...(scope.verifyUpgradeBeforeReplaceV1 === true
+            ? { verifyUpgradeBeforeReplaceV1: true }
+            : {}),
         }),
       );
     }

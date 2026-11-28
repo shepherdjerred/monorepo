@@ -37,7 +37,12 @@ export async function retainedSeriesPackStagingScopeV1(
     throw new FileGuardError("series_pack_staging_first_batch_required");
   const scope =
     first?.prepared.scope ??
-    seriesPackStagingScopeV1(attempt, observation, input.operationId);
+    seriesPackStagingScopeV1(
+      attempt,
+      observation,
+      input.operationId,
+      input.verifyUpgradeBeforeReplaceV1,
+    );
   if (scope.operationId !== input.operationId)
     throw new FileGuardError("acquisition_obsolete");
   if (own !== null && own.prepared.scopeHash !== identityHash(scope))

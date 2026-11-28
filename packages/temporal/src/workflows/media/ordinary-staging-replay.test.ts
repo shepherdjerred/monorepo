@@ -143,6 +143,7 @@ test.each([
             operationId: input.operationId,
             attemptId: input.attemptId,
             batchIndex: 0,
+            verifyUpgradeBeforeReplaceV1: true,
           },
         ]);
       } else if (mode === "retained") expect(stages).toEqual([input]);
@@ -151,6 +152,7 @@ test.each([
           (mode === "batched" ? [null, 0, 1, 2] : [null]).map((batchIndex) => ({
             operationId: input.operationId,
             attemptId: input.attemptId,
+            verifyUpgradeBeforeReplaceV1: true,
             stagingBatch:
               batchIndex === null
                 ? { schemaVersion: 1, batchIndex }

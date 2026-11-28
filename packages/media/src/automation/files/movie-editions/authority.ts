@@ -19,6 +19,7 @@ import {
   type MovieEditionScope,
 } from "#shared/movie-editions/registry.ts";
 import { movieEditionLibraryPath } from "#automation/files/editions/movie-path.ts";
+import { upgradeAliasLibraryPath } from "#automation/files/paths/upgrade-overlap.ts";
 import { PublicReleaseAttributesSchema } from "#shared/api.ts";
 import { chooseUpgrade, evaluateRelease } from "#domain/quality.ts";
 import { acceptedFallbackReasons } from "#domain/release-evaluation.ts";
@@ -379,6 +380,14 @@ async function assertMovieLibraryPathV4(
           context.roots.movies.library,
           workerFilePath(context, previous.path),
         );
+  const overlap = entry.upgradeOverlap;
+  if (
+    overlap !== undefined &&
+    (previous === null ||
+      overlap.aliasLibraryPath !==
+        upgradeAliasLibraryPath(expected, entry.assetId, entry.downloadPath))
+  )
+    throw new FileGuardError("movie_library_path_changed");
   if (expected !== entry.libraryPath)
     throw new FileGuardError("movie_library_path_changed");
 }

@@ -9,6 +9,7 @@ import type {
   MovieAttemptOperationV4,
   MovieDecisionOperationV4,
   MovieOperationV4,
+  MovieStagingInputV4,
 } from "#shared/movie-editions/lifecycle/automation-v4.ts";
 import { inspectAndStageMovieV4 } from "./inspection.ts";
 import { prepareMoviePublicationV4, promoteMovieV4 } from "./publication.ts";
@@ -131,15 +132,14 @@ export function createMovieFileFacetV4(context: FileContext) {
       }
     },
     async inspectAndStageMovieV4(
-      input: MovieAttemptOperationV4,
+      input: MovieStagingInputV4,
       execution: PublicationExecution,
     ) {
       try {
-        await inspectAndStageMovieV4(
+        return await inspectAndStageMovieV4(
           { ...context, publicationExecution: () => execution },
           input,
         );
-        return { status: "staged" as const };
       } catch (error) {
         return blockedMovieFile(error);
       }

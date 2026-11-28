@@ -51,7 +51,7 @@ export async function compensateSeriesPackMembersV1(
   );
   if (parent === null)
     throw new FileGuardError("publication_preparation_required");
-  if (parent.outcome !== null)
+  if (parent.outcome?.kind === "published")
     throw new FileGuardError("series_pack_publication_settled");
   const selected = seriesPackPublicationEntriesV1(
     invocation.plan,
@@ -87,6 +87,8 @@ export async function compensateSeriesPackMembersV1(
       throw new FileGuardError("series_pack_publication_command_changed");
     return result(receipt.operationId);
   }
+  if (parent.outcome !== null)
+    throw new FileGuardError("series_pack_publication_settled");
   const context = await prepareSeriesPackPublicationProofV1(
     invocation.context,
     invocation.plan,

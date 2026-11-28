@@ -35,6 +35,9 @@ import {
 import { seriesPackIdentityV1 } from "#shared/acquisition/library-management.ts";
 import { assertNoExternalLibrary } from "#infrastructure/external-library/protection.ts";
 import { EpisodeSearchDeferred } from "./provider-search/episode-search.ts";
+import { FilePlanSchema } from "./files/types.ts";
+import { hasUpgradeOverlap } from "./files/paths/upgrade-overlap.ts";
+import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
 import {
   PLEX_EXCLUSION_PROOF_REQUIRED,
   hasLibraryPlexExclusionDatabaseProof,
@@ -326,11 +329,10 @@ export function createAcquisitionActivities(
           include: { torrent: true },
         });
         if (await acknowledgeManagedAcquisition(context, input, attempt))
-          return { status: "ready", reason: "resume_committed_publication" };
+          return committedAcquisition(attempt);
         if (!(await validAttempt(context, attempt.id)))
           return { status: "obsolete", reason: "intent_changed" };
-        if (attempt.state === "imported")
-          return { status: "ready", reason: "resume_committed_publication" };
+        if (attempt.state === "imported") return committedAcquisition(attempt);
         if (attempt.torrent === null)
           return { status: "blocked", reason: "torrent_missing" };
         await context.qbittorrent.login();
@@ -365,6 +367,25 @@ export function createAcquisitionActivities(
         throw error;
       }
     },
+  };
+}
+
+function committedAcquisition(attempt: AcquisitionAttempt) {
+  const upgradeOverlap =
+    attempt.state === "imported" &&
+    attempt.filePlan !== null &&
+    hasUpgradeOverlap(FilePlanSchema.parse(attempt.filePlan));
+  return {
+    status: "ready" as const,
+    reason: "resume_committed_publication",
+    ...(upgradeOverlap
+      ? {
+          upgradeOverlap: true as const,
+          ...(seriesPackIdentityV1(attempt.identityEvidence) === null
+            ? {}
+            : { boundedSeriesPack: true as const }),
+        }
+      : {}),
   };
 }
 

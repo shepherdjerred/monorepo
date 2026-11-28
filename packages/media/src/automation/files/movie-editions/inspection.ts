@@ -7,8 +7,8 @@ import {
 import { fileMovieAccess } from "#automation/editions/access.ts";
 import { requireMovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
 import {
-  MovieAttemptOperationV4Schema,
-  type MovieAttemptOperationV4,
+  MovieStagingInputV4Schema,
+  type MovieStagingInputV4,
 } from "#shared/movie-editions/lifecycle/automation-v4.ts";
 import { MovieFilePlanSchema } from "#shared/movie-editions/management/contracts.ts";
 import { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
@@ -18,6 +18,7 @@ import { FileGuardError } from "#automation/files/types.ts";
 import { authorizeMovieFilesV4, assertMovieFilePlanV4 } from "./authority.ts";
 import { prepareMovieFilePlanV4 } from "./inspection-plan.ts";
 import { stageMoviePlanV4 } from "./staging.ts";
+import { stagedFilePlanResult } from "#automation/files/paths/upgrade-overlap.ts";
 import {
   rejectUnstagedContentV1,
   type MeasuredContentRejection,
@@ -25,7 +26,7 @@ import {
 
 export async function inspectAndStageMovieV4(
   initial: FileContext,
-  raw: MovieAttemptOperationV4,
+  raw: MovieStagingInputV4,
 ) {
   const execution = requirePublicationExecution(
     initial.publicationExecution?.(),
@@ -38,7 +39,8 @@ export async function inspectAndStageMovieV4(
         initial.movieManagement?.budget ?? new PublicationAuthorityReadBudget(),
     },
   };
-  const input = MovieAttemptOperationV4Schema.parse(raw);
+  const { verifyUpgradeBeforeReplaceV1, ...input } =
+    MovieStagingInputV4Schema.parse(raw);
   const access = requireMovieChoiceAccess(
     (await fileMovieAccess(context, [input.scope.mediaId])) ?? {},
   );
@@ -55,6 +57,7 @@ export async function inspectAndStageMovieV4(
   const prepared =
     authority.attempt.filePlan === null
       ? await prepareMovieFilePlanV4(context, input, authority, {
+          verifyUpgradeBeforeReplaceV1: verifyUpgradeBeforeReplaceV1 === true,
           beforeEmbedded: reauthorize,
           rejectContent: async (error: MeasuredContentRejection) => {
             await context.db.$transaction(async (tx) => {
@@ -95,4 +98,5 @@ export async function inspectAndStageMovieV4(
     return prepared;
   });
   await stageMoviePlanV4(context, input, plan, access);
+  return stagedFilePlanResult(plan.entries);
 }

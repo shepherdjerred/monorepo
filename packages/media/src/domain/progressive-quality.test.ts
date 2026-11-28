@@ -137,6 +137,7 @@ const tvRemux = {
   resolution: 1080,
 };
 const tvWeb = { id: 3, name: "WEBDL-1080p", source: "web", resolution: 1080 };
+const tvWeb720 = { id: 5, name: "WEBDL-720p", source: "web", resolution: 720 };
 const tvProfile: QualityProfile = {
   ...profile,
   managedGuide: { ...profile.managedGuide, kind: "series" },
@@ -150,7 +151,7 @@ const tvProfile: QualityProfile = {
       cutoff: tvWeb.id,
       items: [{ quality: tvWeb, allowed: true, items: [] }],
     },
-    qualityDefinitions: [tvRemux, tvWeb].map((quality) => ({
+    qualityDefinitions: [tvRemux, tvWeb, tvWeb720].map((quality) => ({
       quality,
       title: quality.name,
       weight: 10,
@@ -314,6 +315,49 @@ describe("progressive quality", () => {
     ).toMatchObject({
       accepted: false,
       reasons: expect.arrayContaining(["resolved_size_hard_ceiling_exceeded"]),
+    });
+  });
+
+  test("a historical handoff's measured picture floor allows a strictly sharper fit", () => {
+    const mediaIds = ["e1"];
+    const prior = tvRelease("handoff:e1", tvWeb720.id, 4814, mediaIds);
+    const current: ReleaseAttributes = {
+      ...prior,
+      providerId: "migration",
+      quality: tvWeb720.name,
+      videoCompatibility: undefined,
+      resolvedEvidence: {
+        ...prior.resolvedEvidence,
+        parserVersion: "handoff-v1",
+      },
+    };
+    const candidate = tvRelease("fit", tvWeb.id, 4_000_000_000, mediaIds);
+    const input = { candidate, current, profile: tvProfile, mediaIds };
+    expect(chooseUpgrade(input)).toMatchObject({
+      upgrade: true,
+      reason: "quality_upgrade",
+    });
+    expect(
+      chooseUpgrade({
+        ...input,
+        current: {
+          ...current,
+          resolvedEvidence: {
+            ...prior.resolvedEvidence,
+            parserVersion: "handoff-v1",
+            release: { ...prior.resolvedEvidence.release, qualityId: tvWeb.id },
+          },
+        },
+      }),
+    ).toMatchObject({ upgrade: false, reason: "current_evidence_unknown" });
+    expect(
+      chooseUpgrade({
+        ...input,
+        candidate: { ...candidate, videoCompatibility: "unknown" },
+      }),
+    ).toMatchObject({
+      upgrade: false,
+      reason: "candidate_protected_or_rejected",
     });
   });
 

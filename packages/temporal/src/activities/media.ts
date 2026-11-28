@@ -9,7 +9,10 @@ import {
 } from "./media/plex-binding.ts";
 import { plexBindingExecution } from "./media/plex-binding-execution.ts";
 import { createCatalogCoverageWorkerActivities } from "./media/catalog-coverage.ts";
-import { createPlexPublicationActivities } from "./media/plex-publication.ts";
+import {
+  createPlexPublicationActivities,
+  createPlexUpgradeVerificationActivity,
+} from "./media/plex-publication.ts";
 import { createPlexWatchActivities } from "./media/plex-watch.ts";
 import { createMovieWatchWorkerActivitiesV4 } from "./media/movie-watch.ts";
 import { createSeriesPackFeedWorkerActivities } from "./media/series-pack-feed.ts";
@@ -115,6 +118,7 @@ type CoreNetworkActivities = Omit<
   | "publishMediaToPlex"
   | "publishRolledBackMedia"
   | "publishRestoredMedia"
+  | "verifyMediaUpgradeInPlexV1"
   | "evaluateMediaRetention"
   | "sweepMediaWork"
   | "finalizeMediaAcquisition"
@@ -145,6 +149,9 @@ type CoreFileActivities = Omit<
   | keyof RequestedMovieRollbackFileActivitiesV1
   | "inspectAndStageMedia"
   | "promoteMediaFiles"
+  | "exposeMediaUpgradeV1"
+  | "abortMediaUpgradeV1"
+  | "retireMediaUpgradeAliasV1"
   | "prepareSeriesPackPublication"
   | "stageSeriesPackMembersV1"
   | "sealSeriesPackStagingV1"
@@ -285,6 +292,9 @@ export const mediaNetworkWorkerActivities: NetworkActivities = {
     createPlexPublicationActivities(
       getMediaNetworkRuntime,
     ).publishRestoredMedia(input),
+  verifyMediaUpgradeInPlexV1: createPlexUpgradeVerificationActivity(
+    getMediaNetworkRuntime,
+  ),
   finalizeMediaAcquisition: (input) =>
     createPlexBoundConsumerActivities(
       getMediaNetworkRuntime,

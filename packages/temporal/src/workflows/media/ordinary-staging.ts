@@ -1,13 +1,12 @@
 import { ApplicationFailure } from "@temporalio/workflow";
 import type {
-  MediaAttemptOperation,
   MediaFileActivities,
   MediaStagingInput,
 } from "@shepherdjerred/media/automation";
 
 /** The hint partitions work; each real Activity reacquires its own original authority. */
 export async function stageOrdinaryMedia(
-  input: MediaAttemptOperation,
+  input: MediaStagingInput,
   inspect: MediaFileActivities["inspectAndStageMedia"],
 ) {
   let stagingBatch: NonNullable<MediaStagingInput["stagingBatch"]> = {
@@ -20,6 +19,9 @@ export async function stageOrdinaryMedia(
       operationId: input.operationId,
       attemptId: input.attemptId,
       stagingBatch,
+      ...(input.verifyUpgradeBeforeReplaceV1 === true
+        ? { verifyUpgradeBeforeReplaceV1: true }
+        : {}),
     });
     // Older Files workers ignore the hint and return their actual whole-plan result.
     switch (result.status) {

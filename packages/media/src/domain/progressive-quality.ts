@@ -1,6 +1,7 @@
 import type { QualityProfile, ReleaseAttributes } from "#shared/contract.ts";
 import { QUALITY_GUIDE_VARIANTS } from "#shared/quality-guide/contract.ts";
 import type { ResolvedRelease, SourceQuality } from "./resolved-contract.ts";
+import type { ResolvedEvidence } from "./resolved-evidence.ts";
 import type { ReleaseEvaluation } from "./release-evaluation.ts";
 import { bytesPerMinute } from "./resolved-quality.ts";
 
@@ -104,6 +105,37 @@ export function compareLegacyMeasuredPredecessor(input: {
   return current.sizeBytes > 0 && current.sizeBytes < sizeFloor
     ? "fallback_upgrade"
     : "no_fallback_improvement";
+}
+
+/** A historical handoff attested the physical resolution against its exact source quality.
+ * Its missing playback field gives no basis for an equal-quality replacement. */
+export function compareHistoricalHandoffPredecessor(input: {
+  profile: QualityProfile;
+  current: ReleaseAttributes;
+  evidence: ResolvedEvidence | null;
+  next: ResolvedRelease;
+  evaluation: ReleaseEvaluation;
+  mediaIds: readonly string[];
+}) {
+  const { profile, current, evidence, next, evaluation, mediaIds } = input;
+  if (
+    !isProgressiveQualityProfile(profile) ||
+    current.providerId !== "migration" ||
+    current.videoCompatibility !== undefined ||
+    evidence?.parserVersion !== "handoff-v1" ||
+    !evidence.release.identityConfirmed ||
+    evidence.protectedReasons.length > 0 ||
+    mediaIds.some((id) => !current.mediaIds.includes(id))
+  )
+    return null;
+  if (current.id === next.id) return "same_release";
+  const prior = progressivePictureRank(profile, evidence.release.qualityId);
+  const successor = progressivePictureRank(profile, next.qualityId);
+  if (prior === null || successor === null) return "current_evidence_unknown";
+  if (successor < prior) return "quality_downgrade";
+  return successor > prior && evaluation.fallbackDistanceBytes === undefined
+    ? "quality_upgrade"
+    : "current_evidence_unknown";
 }
 
 export function progressiveUpgrade(

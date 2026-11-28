@@ -6,12 +6,17 @@ import { PublicationEffectState } from "./effect-state.ts";
 import { publicationForwardSteps } from "./steps.ts";
 import { publicationInverse, type InverseAction } from "./inverse.ts";
 
+export type PublicationInverseReplay = {
+  continuationId: string | null;
+  prepareBaseline?: (state: PublicationEffectState) => void;
+};
+
 /** Replays only actual durable events. It never upgrades these JSON values into a ContentProof. */
 export function replayPublication(
   context: FileContext,
   intent: PublicationIOIntentRef,
   records: readonly PublicationEffect[],
-  inverse?: { continuationId: string | null },
+  inverse?: PublicationInverseReplay,
 ) {
   const state = new PublicationEffectState(
     intent,
@@ -31,6 +36,7 @@ export function replayPublication(
         throw new FileOperationConflict(
           "Compensated publication cannot resume forward effects",
         );
+      if (inverseNamespace === undefined) inverse.prepareBaseline?.(state);
       actions = publicationInverse(context, state, record.continuationId);
       state.replaceRemaining(actions.flatMap((action) => action.events));
       inverseNamespace = record.continuationId;
@@ -47,6 +53,7 @@ export function replayPublication(
   // Re-derive only work remaining after the complete durable prefix. In
   // particular a complete inverse journal awaiting its PG commit is no new IO.
   if (inverse !== undefined) {
+    if (inverseNamespace === undefined) inverse.prepareBaseline?.(state);
     actions = publicationInverse(context, state, inverse.continuationId);
     state.replaceRemaining(actions.flatMap((action) => action.events));
   }

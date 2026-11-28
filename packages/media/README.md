@@ -1773,6 +1773,14 @@ when its installed file is a fallback. Later checks can improve it while keeping
 a sharper playable copy available. Older Media files with measured picture
 quality can use those measurements when a new profile first checks for upgrades.
 
+For a managed-profile upgrade, Files exposes the verified staged bytes through
+a temporary hard link in the same Plex library. Plex must identify both the
+current copy and the replacement before Media promotes the replacement.
+For packs, the proof covers every file before any current copy moves. Media
+keeps the temporary link until Plex verifies the replacement at its permanent
+path. A failed preverification leaves the current copy in place. The original
+publication journal and rollback rules govern a promotion after verification.
+
 The `media-quality-guide` Temporal schedule runs daily. Its Network activity
 fetches only the selected fixed source paths at one immutable TRaSH Git revision,
 validates every definition, and appends a new `QualityProfileVersion` only when

@@ -3,7 +3,12 @@ import {
   prepareContentProof,
   type ContentReference,
 } from "#automation/files/content-proof.ts";
-import { FileGuardError, type FileContext } from "#automation/files/types.ts";
+import {
+  FileGuardError,
+  FilePlanSchema,
+  type FileContext,
+} from "#automation/files/types.ts";
+import { stagedFilePlanResult } from "#automation/files/paths/upgrade-overlap.ts";
 import { assertPlanEdition } from "#automation/files/editions/acquisition.ts";
 import { libraryFileInvocation } from "#automation/acquisition-management/files.ts";
 import {
@@ -64,7 +69,7 @@ export async function sealSeriesPackStagingV1(
     if (existing.seal.filePlanHash !== identityHash(attempt.filePlan))
       throw new Error("Sealed original staging FilePlan changed");
     execution.assertActive();
-    return { status: "staged" };
+    return stagedFilePlanResult(FilePlanSchema.parse(attempt.filePlan));
   }
   if (attempt.filePlan !== null || attempt.torrent?.owned !== true)
     throw new FileGuardError("series_pack_staging_seal_required");
@@ -181,5 +186,5 @@ export async function sealSeriesPackStagingV1(
     },
     { timeout: 30_000, maxWait: 30_000 },
   );
-  return { status: "staged" };
+  return stagedFilePlanResult(captured.plan);
 }

@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "vitest";
 import {
+  link,
   mkdtemp,
   mkdir,
   realpath,
@@ -42,6 +43,16 @@ test("known hardlink and unlink transitions preserve exact content proofs for su
   await proof.unlink(source);
   expect(await proof.digest(source)).toBeNull();
   expect(await proof.digest(target)).toBe(digest);
+});
+
+test("one invocation hashes a staged file and its same-inode alias once", async () => {
+  const { source, target } = await fixture();
+  await link(source, target);
+  const proof = new ContentProof();
+  await proof.capture(source, () => Promise.resolve());
+  await proof.capture(target, () => Promise.reject(new Error("Alias reread")));
+  proof.seal();
+  expect(await proof.digest(target)).toBe(await sha256File(source));
 });
 
 test("same-size writes after verification are never blessed by a later hardlink", async () => {

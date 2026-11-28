@@ -15,6 +15,9 @@ const previousPath = new URL(
 ).pathname;
 type Mode =
   | "prepared"
+  | "overlap"
+  | "overlap-uncertain"
+  | "overlap-inverse"
   | "blocked"
   | "obsolete"
   | "legacy"
@@ -84,6 +87,57 @@ function assertFileBudgets(
   }
 }
 
+function stagingAndAliasActivities(
+  input: { operationId: string; attemptId: string },
+  calls: string[],
+  mode: Mode,
+) {
+  const batch = {
+    operationId: input.operationId,
+    attemptId: input.attemptId,
+    kind: "series-pack",
+    batchIndex: 0,
+  };
+  return {
+    stageSeriesPackMembersV1: (raw: unknown) => {
+      expect(raw).toEqual({
+        operationId: input.operationId,
+        attemptId: input.attemptId,
+        batchIndex: 0,
+        verifyUpgradeBeforeReplaceV1: true,
+      });
+      calls.push("stage-batch:0");
+      return Promise.resolve({
+        status: "staged",
+        receiptId: input.operationId,
+        nextBatchIndex: null,
+      });
+    },
+    sealSeriesPackStagingV1: () => {
+      calls.push("seal-staging");
+      return Promise.resolve({
+        status: "staged",
+        ...(mode.startsWith("overlap") ? { upgradeOverlap: true } : {}),
+      });
+    },
+    exposeMediaUpgradeV1: (raw: unknown) => {
+      expect(raw).toEqual(batch);
+      calls.push("expose");
+      return Promise.resolve({ status: "exposed", nextBatchIndex: null });
+    },
+    retireMediaUpgradeAliasV1: (raw: unknown) => {
+      expect(raw).toEqual(batch);
+      calls.push("retire");
+      return Promise.resolve({ status: "retired", nextBatchIndex: null });
+    },
+    abortMediaUpgradeV1: (raw: unknown) => {
+      expect(raw).toEqual(batch);
+      calls.push("retire-compensated-alias");
+      return Promise.resolve({ status: "aborted", nextBatchIndex: null });
+    },
+  };
+}
+
 function networkWorker(
   environment: TestWorkflowEnvironment,
   mode: Mode,
@@ -106,6 +160,16 @@ function networkWorker(
           status: "ready",
           reason: mode === "legacy" ? null : "series_pack_publication_v1",
         }),
+      verifyMediaUpgradeInPlexV1: (raw: {
+        kind: string;
+        phase?: "canonical";
+      }) => {
+        expect(raw.kind).toBe("series-pack");
+        calls.push(
+          raw.phase === "canonical" ? "verify-canonical" : "verify-overlap",
+        );
+        return Promise.resolve({ status: "verified" });
+      },
       publishMediaToPlex: () => {
         calls.push("plex");
         if (mode === "plex-timeout")
@@ -148,6 +212,8 @@ async function scenario(mode: Mode, workflowsPath = currentPath) {
   };
   const calls: string[] = [];
   const rollback = { completed: false };
+  let overlapPreparationExpired = false;
+  let lostPublicationReplies = 0;
   let signalPhysicalStarted: (() => void) | undefined;
   const physicalStarted = new Promise<void>((resolve) => {
     signalPhysicalStarted = resolve;
@@ -158,23 +224,7 @@ async function scenario(mode: Mode, workflowsPath = currentPath) {
     taskQueue: TASK_QUEUES.MEDIA_FILES,
     maxHeartbeatThrottleInterval: "10 milliseconds",
     activities: {
-      stageSeriesPackMembersV1: (raw: unknown) => {
-        expect(raw).toEqual({
-          operationId: input.operationId,
-          attemptId: input.attemptId,
-          batchIndex: 0,
-        });
-        calls.push("stage-batch:0");
-        return Promise.resolve({
-          status: "staged",
-          receiptId: input.operationId,
-          nextBatchIndex: null,
-        });
-      },
-      sealSeriesPackStagingV1: () => {
-        calls.push("seal-staging");
-        return Promise.resolve({ status: "staged" });
-      },
+      ...stagingAndAliasActivities(input, calls, mode),
       inspectAndStageMedia: () => {
         calls.push("inspect");
         return Promise.resolve({ status: "staged" });
@@ -198,6 +248,13 @@ async function scenario(mode: Mode, workflowsPath = currentPath) {
           batchIndex: raw.batchIndex,
         });
         calls.push(`prepare-batch:${String(raw.batchIndex)}`);
+        if (mode === "overlap" && !overlapPreparationExpired) {
+          overlapPreparationExpired = true;
+          return Promise.resolve({
+            status: "blocked",
+            reason: "upgrade_overlap_verification_expired",
+          });
+        }
         if (mode === "blocked" || mode === "obsolete")
           return Promise.resolve({
             status: mode,
@@ -231,7 +288,16 @@ async function scenario(mode: Mode, workflowsPath = currentPath) {
             calls.push("physical-settled");
           }
         }
-        if (mode === "physical-blocked" && raw.batchIndex === 1)
+        if (
+          mode === "overlap-uncertain" &&
+          raw.batchIndex === 1 &&
+          ++lostPublicationReplies <= 3
+        )
+          throw new Error("Fixture lost the native publication batch response");
+        if (
+          (mode === "physical-blocked" || mode === "overlap-inverse") &&
+          raw.batchIndex === 1
+        )
           return {
             status: "blocked",
             reason: "physical_protected",
@@ -336,25 +402,67 @@ async function scenario(mode: Mode, workflowsPath = currentPath) {
   }
 }
 
-test("the actual new ready protocol prepares before publishing and replays with original Files budgets", async () => {
-  const result = await scenario("prepared");
+test.each(["prepared", "overlap"] as const)(
+  "the %s pack protocol seals the complete Files outcome before Plex binding and replays",
+  async (mode) => {
+    const result = await scenario(mode);
+    expect(result.result).toEqual({ status: "completed" });
+    expect(result.calls).toEqual([
+      "stage-batch:0",
+      "seal-staging",
+      ...(mode === "overlap"
+        ? ["expose", "verify-overlap", "prepare-batch:0", "verify-overlap"]
+        : []),
+      ...Array.from(
+        { length: 6 },
+        (_, index) => `prepare-batch:${String(index)}`,
+      ),
+      "seal-intent",
+      ...Array.from(
+        { length: 6 },
+        (_, index) => `publish-batch:${String(index)}`,
+      ),
+      "seal-outcome",
+      ...(mode === "overlap" ? ["verify-canonical", "retire"] : []),
+      "plex",
+      "finalize",
+      "finish:completed:null",
+    ]);
+  },
+  60_000,
+);
+
+test("lost publication responses resume the same pack without starting an inverse", async () => {
+  const result = await scenario("overlap-uncertain");
   expect(result.result).toEqual({ status: "completed" });
-  expect(result.calls).toEqual([
-    "stage-batch:0",
-    "seal-staging",
-    ...Array.from(
-      { length: 6 },
-      (_, index) => `prepare-batch:${String(index)}`,
-    ),
-    "seal-intent",
-    ...Array.from(
-      { length: 6 },
-      (_, index) => `publish-batch:${String(index)}`,
-    ),
-    "seal-outcome",
+  expect(
+    result.calls.filter((call) => call === "publish-batch:1"),
+  ).toHaveLength(4);
+  expect(result.calls.filter((call) => call === "seal-staging")).toHaveLength(
+    2,
+  );
+  expect(result.calls.some((call) => call.startsWith("inverse-batch:"))).toBe(
+    false,
+  );
+  expect(result.calls.slice(-5)).toEqual([
+    "verify-canonical",
+    "retire",
     "plex",
     "finalize",
     "finish:completed:null",
+  ]);
+}, 60_000);
+
+test("a protected pack removes its temporary aliases after the complete inverse", async () => {
+  const result = await scenario("overlap-inverse");
+  expect(result.result).toEqual({
+    status: "blocked",
+    reason: "physical_protected",
+  });
+  expect(result.calls.slice(-3)).toEqual([
+    "seal-compensation",
+    "retire-compensated-alias",
+    "finish:reconciling:physical_protected",
   ]);
 }, 60_000);
 

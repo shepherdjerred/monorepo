@@ -13,6 +13,7 @@ import {
   progressiveSizeCeiling,
   progressivePictureRank,
   progressiveUpgrade,
+  compareHistoricalHandoffPredecessor,
   compareLegacyMeasuredPredecessor,
 } from "./progressive-quality.ts";
 
@@ -150,13 +151,18 @@ export function chooseResolvedPolicy(input: {
       ? null
       : verifiedCurrent(input.current, input.profile);
   if (current === null && input.current !== null) {
-    const reason = compareLegacyMeasuredPredecessor({
+    const predecessor = {
       profile: input.profile,
       current: input.current,
       next: candidate.release,
       evaluation,
       mediaIds: input.mediaIds,
-    });
+    };
+    const reason =
+      compareHistoricalHandoffPredecessor({
+        ...predecessor,
+        evidence: evidenceFor(input.current, input.profile),
+      }) ?? compareLegacyMeasuredPredecessor(predecessor);
     return {
       upgrade: reason === "quality_upgrade" || reason === "fallback_upgrade",
       reason,

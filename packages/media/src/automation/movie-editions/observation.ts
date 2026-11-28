@@ -21,6 +21,8 @@ import { reserveMovieTransferObservationWriteV1 } from "#infrastructure/movie-ed
 import { movieRollbackObservationV1 } from "#infrastructure/movie-editions/rollback/dispatch.ts";
 import type { PlexBindingExecution } from "#shared/plex-binding/activities.ts";
 import { refreshMovieAttemptRequesterAccessV4 } from "./requester-access.ts";
+import { MovieFilePlanSchema } from "#shared/movie-editions/management/contracts.ts";
+import { hasUpgradeOverlap } from "#automation/files/paths/upgrade-overlap.ts";
 
 export async function observeMovieAcquisitionV4(
   initial: MediaAutomationContext,
@@ -51,7 +53,11 @@ async function observeForwardMovieAcquisitionV4(
   });
   await readMovieAttemptIdentityV4(context.db, attempt, input.scope);
   if (attempt.state === "imported" || attempt.state === "completed")
-    return { status: "ready", reason: "resume_committed_publication" };
+    return {
+      status: "ready",
+      reason: "resume_committed_publication",
+      ...movieUpgradeInPublication(attempt),
+    };
   await refreshMovieAttemptRequesterAccessV4(context, input.scope, attempt);
   if (!(await validMovieAttemptV4(context, input)))
     return {
@@ -157,4 +163,15 @@ async function observeForwardMovieAcquisitionV4(
     status: torrent.progress === 1 ? "ready" : "downloading",
     reason: null,
   };
+}
+
+function movieUpgradeInPublication(attempt: {
+  state: string;
+  filePlan: unknown;
+}) {
+  return attempt.state === "imported" &&
+    attempt.filePlan !== null &&
+    hasUpgradeOverlap(MovieFilePlanSchema.parse(attempt.filePlan).entries)
+    ? { upgradeOverlap: true as const }
+    : {};
 }

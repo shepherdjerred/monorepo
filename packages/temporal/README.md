@@ -1021,6 +1021,15 @@ original Activity inputs. Protected Files exceptions retain their existing
 failure type and retry semantics while exposing only finite diagnostic codes,
 allowlisted reasons or filesystem errno names, never private error text.
 
+The `media-verify-upgrade-before-replace-v1` patch enables progressive
+upgrade verification for a new immutable FilePlan. Files can expose up to four
+temporary Plex aliases per Activity. Network verifies the replacement and its
+current predecessor for every file before Files promotes the replacement. After
+promotion and any pack outcome seal, Network verifies the permanent paths
+before Files retires the aliases and the ordinary Plex binding completes.
+Committed retries resume at permanent-path verification. Existing FilePlans
+and histories without the patch retain their original publication commands.
+
 `reverifyPlexBindingWorkflow` runs cold verification on `media-network` through
 the existing inventory outbox. Its arguments contain operation/epoch/asset IDs;
 complete expected coverage and immutable evidence remain in Media PostgreSQL.

@@ -35,6 +35,9 @@ export const MovieAttemptOperationV4Schema = z.strictObject({
   attemptId: z.uuid(),
   scope: MovieEditionScopeSchema,
 });
+export const MovieStagingInputV4Schema = MovieAttemptOperationV4Schema.extend({
+  verifyUpgradeBeforeReplaceV1: z.literal(true).optional(),
+});
 export const MovieDecisionOperationV4Schema = z.strictObject({
   schemaVersion: z.literal(4),
   operationId: z.uuid(),
@@ -51,6 +54,7 @@ export type MovieReconcileOperationV4 = z.infer<
 export type MovieAttemptOperationV4 = z.infer<
   typeof MovieAttemptOperationV4Schema
 >;
+export type MovieStagingInputV4 = z.infer<typeof MovieStagingInputV4Schema>;
 export type MovieDecisionOperationV4 = z.infer<
   typeof MovieDecisionOperationV4Schema
 >;

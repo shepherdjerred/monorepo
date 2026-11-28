@@ -1,6 +1,6 @@
 import { ApplicationFailure, proxyActivities } from "@temporalio/workflow";
 import type {
-  MediaAttemptOperation,
+  MediaStagingInput,
   MediaFileActivities,
 } from "@shepherdjerred/media/automation";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
@@ -24,13 +24,16 @@ const files = proxyActivities<
 });
 
 /** History carries IDs and the bounded batch ordinal; native member metadata stays in PostgreSQL. */
-export async function stageSeriesPackMembers(raw: MediaAttemptOperation) {
+export async function stageSeriesPackMembers(raw: MediaStagingInput) {
   const input = { operationId: raw.operationId, attemptId: raw.attemptId };
   let batchIndex = 0;
   for (let count = 0; count < 25; count++) {
     const batch = await files.stageSeriesPackMembersV1({
       ...input,
       batchIndex,
+      ...(raw.verifyUpgradeBeforeReplaceV1 === true
+        ? { verifyUpgradeBeforeReplaceV1: true }
+        : {}),
     });
     if (batch.status !== "staged") return batch;
     if (batch.nextBatchIndex === null)

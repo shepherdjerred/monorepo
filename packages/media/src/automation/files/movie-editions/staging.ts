@@ -1,4 +1,5 @@
 import { FileOperations } from "#filesystem/operations.ts";
+import { importDescriptor } from "#automation/files/paths/import-descriptor.ts";
 import { FileGuardError } from "#automation/files/types.ts";
 import {
   assertPublicationActive,
@@ -53,15 +54,7 @@ export async function stageMoviePlanV4(
       ? {}
       : { verifyPlexExclusion: context.verifyPlexExclusion }),
   });
-  const prepared = await operations.prepareImport({
-    operationId: entry.operationId,
-    downloadPath: entry.downloadPath,
-    libraryPath: entry.libraryPath,
-    sha256: entry.checksum,
-    ...(entry.previousChecksum === null
-      ? {}
-      : { previousSha256: entry.previousChecksum }),
-  });
+  const prepared = await operations.prepareImport(importDescriptor(entry));
   await context.checkpoint("staging-prepared");
   await context.db.$transaction(
     async (tx) => {

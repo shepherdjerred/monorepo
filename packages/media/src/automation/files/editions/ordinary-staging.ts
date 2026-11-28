@@ -22,6 +22,8 @@ import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { durablePublicationJournal } from "#filesystem/publication-proof/journal.ts";
 import { safePath, verifyControlExclusion } from "#filesystem/operations-io.ts";
 import { seriesPackIdentityV1 } from "#shared/acquisition/library-management.ts";
+import { importDescriptor } from "#automation/files/paths/import-descriptor.ts";
+import { stagedFilePlanResult } from "#automation/files/paths/upgrade-overlap.ts";
 
 /** Journal phases schedule private work; only unchanged promotion proves whole-plan bytes. */
 async function stagedPrefix(
@@ -39,7 +41,7 @@ async function stagedPrefix(
       source: await safePath(roots.downloads, entry.downloadPath, false),
       target: await safePath(roots.library, entry.libraryPath, false),
       sha256: entry.checksum,
-      previousSha256: entry.previousChecksum,
+      previousSha256: importDescriptor(entry).previousSha256 ?? null,
       phase: "staged",
     });
   }
@@ -67,9 +69,9 @@ export async function inspectAndStageBatch(
     },
     input.attemptId,
     {
+      ...input,
       requireExisting: batch.batchIndex !== null,
       budget,
-      operationId: input.operationId,
     },
   );
   if (prepared === null) return { status: "staged" };
@@ -115,5 +117,5 @@ export async function inspectAndStageBatch(
     };
   await stagedPrefix(context, plan, plan.length);
   deadline.assertActive();
-  return { status: "staged" };
+  return stagedFilePlanResult(plan);
 }

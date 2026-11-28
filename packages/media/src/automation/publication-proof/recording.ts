@@ -21,7 +21,7 @@ import {
   observePublicationParticipants,
 } from "./participants.ts";
 import { physicalKey, effectHash } from "./effect-state.ts";
-import { replayPublication } from "./replay.ts";
+import { replayPublication, type PublicationInverseReplay } from "./replay.ts";
 import {
   assertPublicationActive,
   type PublicationContext,
@@ -222,7 +222,7 @@ export function publicationRecording(
   intent: PublicationIOIntentRef,
   stores: PublicationStores,
   options: {
-    inverse?: { continuationId: string | null };
+    inverse?: PublicationInverseReplay;
     acknowledged?: readonly PublicationEffect[];
     movieRollbackCaptions?: MovieRollbackCaptionRecording;
   } = {},

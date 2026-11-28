@@ -1,7 +1,7 @@
 import nodePath from "node:path";
 import { workerFilePath } from "./paths/locations.ts";
 import { inspectPreviousSidecars } from "./subtitle-lifecycle/inspection-sidecars.ts";
-import { lstat, realpath } from "node:fs/promises";
+import { safeDownloadPath } from "./paths/download.ts";
 import { z } from "zod";
 import { inspectMedia, type MediaProbe } from "#filesystem/media-tools.ts";
 import { sha256File } from "#filesystem/operations-io.ts";
@@ -34,6 +34,10 @@ import type { Prisma } from "#generated/prisma/client.ts";
 import { stageEmbedded } from "./embedded.ts";
 import { captureEmbeddedStreamFacts } from "./subtitle-lifecycle/embedded-facts.ts";
 import { assertInspectedQualityV1 } from "./quality-guide/inspection.ts";
+import {
+  upgradeOverlapForStaging,
+  stagedFilePlanResult,
+} from "./paths/upgrade-overlap.ts";
 import { newLibraryPath, type NamingItem } from "./library-path.ts";
 import { resumeCommittedPublication } from "./committed-publication.ts";
 import { measureResolvedEvidence } from "./resolved-measurement.ts";
@@ -128,45 +132,24 @@ export function probeAttributes(
   };
 }
 
-export async function safeDownloadPath(
-  root: string,
-  savePath: string,
-  name: string,
-): Promise<{ relative: string; absolute: string }> {
-  if (
-    nodePath.isAbsolute(name) ||
-    name
-      .split(/[\\/]/u)
-      .some((part) => part === ".." || part === "" || part === ".")
-  )
-    throw new FileGuardError("download_path_unsafe");
-  const absolute = nodePath.resolve(savePath, name);
-  const relative = nodePath.relative(root, absolute);
-  if (
-    relative === ".." ||
-    relative.startsWith(`..${nodePath.sep}`) ||
-    nodePath.isAbsolute(relative) ||
-    (await realpath(absolute)) !== absolute ||
-    (await realpath(root)) !== nodePath.resolve(root)
-  )
-    throw new FileGuardError("download_path_unsafe");
-  const file = await lstat(absolute);
-  if (!file.isFile()) throw new FileGuardError("download_not_regular");
-  return { relative, absolute };
-}
-
 export async function inspectAndStage(
   initialContext: FileContext,
   attemptId: string,
-): Promise<void> {
-  const prepared = await prepareInspectionPlan(initialContext, attemptId);
-  if (prepared === null) return;
+  options: { verifyUpgradeBeforeReplaceV1?: true } = {},
+) {
+  const prepared = await prepareInspectionPlan(
+    initialContext,
+    attemptId,
+    options,
+  );
+  if (prepared === null) return stagedFilePlanResult([]);
   await stageAuthorizedPlan(prepared.context, {
     attemptId,
     mediaIds: prepared.attempt.mediaIds,
     plan: prepared.plan,
     movieAccess: prepared.movieAccess,
   });
+  return stagedFilePlanResult(prepared.plan);
 }
 
 /** Preparing a literal plan does not require spending the remaining invocation copying it. */
@@ -177,6 +160,7 @@ export async function prepareInspectionPlan(
     requireExisting?: boolean;
     budget?: PublicationAuthorityReadBudget;
     operationId?: string;
+    verifyUpgradeBeforeReplaceV1?: true;
   } = {},
 ) {
   const execution = initialContext.publicationExecution?.();
@@ -255,6 +239,7 @@ export async function prepareInspectionPlan(
           media,
           savePath: observation.torrent.save_path,
           movieAccess,
+          verifyUpgradeBeforeReplaceV1: options.verifyUpgradeBeforeReplaceV1,
         }),
       );
     const coverage = plan.flatMap((entry) => entry.mediaIds);
@@ -338,6 +323,7 @@ export async function inspectEntry(input: {
   movieAccess: MovieChoiceAccess | undefined;
   /** New pack batching may only acknowledge a concurrently committed original receipt. */
   seriesPackStagingV1?: true;
+  verifyUpgradeBeforeReplaceV1?: true | undefined;
 }): Promise<FilePlanEntry> {
   const { context, attempt, file, media, savePath } = input;
   const { identity, evidence } = inspectionIdentity(
@@ -379,7 +365,7 @@ export async function inspectEntry(input: {
     filename: nodePath.basename(file.name),
     ...seriesPackMeasurementV1(identity, evidence),
   });
-  const { profileVersions, qualityFallbackReasons } =
+  const { profileVersions, qualityFallbackReasons, progressive } =
     await assertInspectedQualityV1(context, {
       attemptId: attempt.id,
       measured,
@@ -427,6 +413,14 @@ export async function inspectEntry(input: {
     libraryKind: kind,
     downloadPath: source.relative,
     libraryPath,
+    ...upgradeOverlapForStaging({
+      libraryPath,
+      assetId,
+      sourceName: file.name,
+      hasPredecessor: previous !== null,
+      progressive,
+      requested: input.verifyUpgradeBeforeReplaceV1,
+    }),
     checksum,
     sizeBytes: String(file.size),
     operationId: crypto.randomUUID(),
@@ -481,19 +475,4 @@ async function previousAsset(context: FileContext, mediaIds: string[]) {
   return asset;
 }
 
-export function importDescriptor(
-  entry: FilePlanEntry,
-  stopAfterStaging = false,
-) {
-  return {
-    operationId: entry.operationId,
-    downloadPath: entry.downloadPath,
-    libraryPath: entry.libraryPath,
-    sha256: entry.checksum,
-    stopAfterStaging,
-    ...(entry.previousChecksum === null
-      ? {}
-      : { previousSha256: entry.previousChecksum }),
-  };
-}
 import { assertDefaultPhysicalAsset } from "#infrastructure/handoff/default-edition.ts";

@@ -14,6 +14,8 @@ import { createMovieWatchFacetV4 } from "#automation/plex-events/movie-activitie
 import type { NativePlexContext } from "#migration/native-plex/producer.ts";
 import { observePairedCompensationExecution } from "#migration/native-plex/compensation.ts";
 import { observePairedArchiveCleanup } from "#migration/native-plex/archive.ts";
+import { verifyMediaUpgradeInPlexV1 } from "#automation/publication/upgrade-overlap/network.ts";
+import type { MediaUpgradeVerificationInputV1 } from "#shared/acquisition/upgrade-overlap.ts";
 
 export function createPlexRuntimeFacets(
   context: MediaAutomationContext,
@@ -58,6 +60,10 @@ export function createPlexRuntimeFacets(
     },
     plexBinding: {
       ...createPlexBindingActivities(context),
+      verifyMediaUpgradeInPlexV1: (
+        input: MediaUpgradeVerificationInputV1,
+        execution: PlexBindingExecution,
+      ) => verifyMediaUpgradeInPlexV1(context, input, execution),
       observeMediaUpgradeCleanup: (
         input: Parameters<
           MediaNetworkActivities["observeMediaUpgradeCleanup"]
