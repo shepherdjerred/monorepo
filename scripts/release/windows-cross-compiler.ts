@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { ciImageDefinition } from "../../ci/scripts/images/build-ci-image-core.ts";
+import { linkCallerCliPlugins } from "./docker-cli-plugins.ts";
 import {
   parseCiImageCandidate,
   parseCiImagePinState,
@@ -380,6 +381,7 @@ export async function releaseWindowsCrossCompiler(
     mkdir(candidatesDir, { recursive: true, mode: 0o700 }),
   ]);
 
+  await linkCallerCliPlugins(baseEnv, dockerConfigDir);
   const configPath = path.join(dockerConfigDir, "config.json");
   await Bun.write(configPath, dockerCredentialConfigJson());
   await chmod(configPath, 0o600);
