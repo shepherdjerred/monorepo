@@ -89,13 +89,12 @@ those libraries as `"catalog:"`. Change a version in the catalog and run
 `bun install`, which rewrites `bun.lock`. A catalogued library declared with its
 own version fails the stack check.
 
-Three kinds of library are outside the catalog:
+Two kinds of library are outside the catalog:
 
-| Library                                         | Why                                                                                                                                                              |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@playwright/test`                              | The `ci-playwright` image promotion rewrites each exact pin together with the image digest                                                                       |
-| `@types/bun`                                    | Pinned with the Bun toolchain, which moves in one change                                                                                                         |
-| `@tanstack/react-table`, `@tanstack/react-form` | Knip rejects a catalog entry no package uses. The change that first declares one adds it to the catalog and removes it from `CATALOG_PENDING` in the stack rules |
+| Library            | Why                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------ |
+| `@playwright/test` | The `ci-playwright` image promotion rewrites each exact pin together with the image digest |
+| `@types/bun`       | Pinned with the Bun toolchain, which moves in one change                                   |
 
 Renovate does not read `catalog` in a root `package.json` natively, so a
 JSONata custom manager in `renovate.json` extracts every entry. Mend-hosted

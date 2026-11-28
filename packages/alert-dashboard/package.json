@@ -49,7 +49,7 @@
     "@prisma/client-runtime-utils": "7.10.1",
     "@shepherdjerred/loaded": "workspace:*",
     "@shepherdjerred/experiments": "workspace:*",
-    "@tanstack/react-form": "^1.33.6",
+    "@tanstack/react-form": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@trpc/client": "catalog:",
     "@trpc/server": "catalog:",

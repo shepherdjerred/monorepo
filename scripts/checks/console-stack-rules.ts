@@ -157,10 +157,7 @@ export const KIT_PROVIDES: Readonly<Record<string, readonly string[]>> = {
  * that no package uses, so the change that first declares one adds it to the
  * catalog and deletes it here.
  */
-export const CATALOG_PENDING: readonly string[] = [
-  "@tanstack/react-form",
-  "@tanstack/react-table",
-];
+export const CATALOG_PENDING: readonly string[] = [];
 
 /**
  * Libraries a Rust console's client must not carry: the server stack cannot
@@ -296,8 +293,6 @@ const PRISMA = ["prisma", "@prisma/client", "@prisma/adapter-pg"];
 const ROUTER = "TanStack Router lands with the app's router PR";
 const API = "browser and callers use REST until the app's tRPC API PR";
 const DATABASE = "raw SQLite until the app's PostgreSQL and Prisma PR";
-const SHARED_UI_PIECES =
-  "console-ui gains it with the shared DataTable and form pieces";
 
 function entries(
   app: string,
@@ -396,12 +391,5 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
     "missing",
     ["@tanstack/react-router", "@tanstack/react-query"],
     "single page reading the URL by hand until CI cache's client PR",
-  ),
-  // console-ui: the shared DataTable and form pieces are not written yet.
-  ...entries(
-    "console-ui",
-    "missing",
-    ["@tanstack/react-table", "@tanstack/react-form"],
-    SHARED_UI_PIECES,
   ),
 ];
