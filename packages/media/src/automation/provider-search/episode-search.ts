@@ -1,6 +1,8 @@
 import type { MediaAutomationContext } from "#automation/context.ts";
 import { ProviderIdSchema } from "#automation/providers.ts";
+import { queueOperation, serializable } from "#automation/store.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
+import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import type {
   ProviderCandidate,
   ProviderSearch,
@@ -10,6 +12,7 @@ import {
   type EpisodeProviderSearchProgress,
 } from "#shared/acquisition/provider-search.ts";
 import type { MediaReconcileOperation } from "#shared/automation.ts";
+import { defaultScope } from "#shared/editions/scope.ts";
 import {
   CandidateSearchProgress,
   collectProviderSearchRound,
@@ -126,5 +129,38 @@ export async function searchEpisodeProviders(input: {
   });
   if (transition.state === "waiting-for-provider")
     throw new EpisodeSearchDeferred(transition.retryAt, progress.checkpoint());
-  return transition.candidates.map(({ releaseId }) => releaseId);
+  const { candidates, earliest } = transition;
+  if (Number.isFinite(earliest))
+    await queueEpisodeSearchDelay(context, operation, earliest);
+  return candidates.map(({ releaseId }) => releaseId);
+}
+
+/** A fresh search at the first delayed listing's deadline can reconsider the whole episode. */
+async function queueEpisodeSearchDelay(
+  context: MediaAutomationContext,
+  { mediaId, generation }: MediaReconcileOperation,
+  eligibleAt: number,
+) {
+  context.libraryManagement?.budget.consume(2);
+  await serializable(context.db, async (tx) => {
+    const [locked] = await lockDefaultScopes(tx, [defaultScope(mediaId)], {
+      createMissing: false,
+    });
+    const target = locked?.target;
+    if (
+      target?.generation !== generation ||
+      !target.desiredPresence ||
+      !target.monitoring ||
+      target.intentionallyRemovedAt !== null
+    )
+      return;
+    context.libraryManagement?.freshness.assertActive();
+    await queueOperation(tx, {
+      key: `provider-delay:episode-search:${mediaId}:${String(generation)}:${String(eligibleAt)}`,
+      kind: "reconcile_media",
+      targetId: mediaId,
+      payload: { mediaId, generation },
+      availableAt: new Date(eligibleAt),
+    });
+  });
 }
