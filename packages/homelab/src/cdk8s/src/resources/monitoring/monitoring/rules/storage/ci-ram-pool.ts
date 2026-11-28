@@ -6,6 +6,8 @@ import {
   CI_RAM_POOL_DIR,
   ciRamPoolMemoryGib,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/ci-ram-pool.ts";
+import { WOODPECKER_CI_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
+import { CI_WORKSPACE_ROUTE_CONFIG_MAP } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/workspace-route.ts";
 
 /**
  * Below this much free space a workspace on the RAM pool can no longer count
@@ -48,13 +50,14 @@ export const CI_RAM_ROUTE_CLAIMS_6H = "ci_workspace:ram_route_claims:count6h";
 export const CI_RAM_ROUTE_SHARE_6H = "ci_workspace:ram_route_share:ratio6h";
 /**
  * Routing to NVMe because the pool is `full` is routine. Modelled on the
- * spike's measured mix (two verify slots busy, golden 5.8 GB, zstd-1 unique
- * data per verify 1.0 / 2.2 / 7.6 GB for base / Rust / full-graph runs), about
- * 12% of claims find the pool full; 9% to 30% across its sensitivity range,
- * the top with twice today's full-graph share and 25-minute full-graph runs. A
- * sustained share above 30% means the pool is undersized for the real mix.
+ * spike's measured mix (two verify slots busy, golden 6.06 GiB, zstd-1 at
+ * ashift 12 unique data per verify 1.1 / 2.3 / 8.0 GB for base / Rust /
+ * full-graph runs), about 15% of claims find the pool full; 12% to 36% across
+ * its sensitivity range, the top with twice today's full-graph share and
+ * 25-minute full-graph runs. A sustained share above 36% means the pool is
+ * undersized for the real mix.
  */
-export const CI_RAM_POOL_UNDERSIZED_FULL_SHARE = 0.3;
+export const CI_RAM_POOL_UNDERSIZED_FULL_SHARE = 0.36;
 /** Below this many routed claims in 6h, a share is too noisy to act on. */
 export const CI_RAM_ROUTE_MIN_CLAIMS_6H = 20;
 /**
@@ -68,6 +71,13 @@ const routedClaims = `kube_persistentvolumeclaim_labels{namespace="woodpecker-ci
 export const CI_RAM_ROUTE_CLAIMS_6H_EXPR = `count by (state) (label_replace(max by (persistentvolumeclaim, label_ci_sjer_red_workspace_route_state) (max_over_time(${routedClaims}[6h])), "state", "$1", "label_ci_sjer_red_workspace_route_state", "(.+)"))`;
 export const CI_RAM_ROUTE_SHARE_6H_EXPR = `${CI_RAM_ROUTE_CLAIMS_6H} / ignoring(state) group_left() sum(${CI_RAM_ROUTE_CLAIMS_6H})`;
 export const CI_RAM_WORKSPACE_UNAVAILABLE_EXPR = `count(kube_persistentvolumeclaim_labels{namespace="woodpecker-ci",label_ci_sjer_red_workspace_route="nvme-degraded",label_ci_sjer_red_workspace_route_state=~"${UNAVAILABLE_STATES}"}) > 0`;
+/**
+ * The route publisher stamps `publishedAt` on every publish, every 15
+ * seconds, so the route ConfigMap's resourceVersion changes even on an idle
+ * pool. Five minutes without a change means nothing is publishing, and the
+ * routing policy keeps applying the last route it saw, however stale.
+ */
+export const CI_RAM_ROUTE_STALE_EXPR = `changes(kube_configmap_metadata_resource_version{namespace="${WOODPECKER_CI_NAMESPACE}",configmap="${CI_WORKSPACE_ROUTE_CONFIG_MAP}"}[5m]) == 0`;
 export const CI_RAM_POOL_UNDERSIZED_EXPR = `${CI_RAM_ROUTE_SHARE_6H}{state="full"} > ${String(CI_RAM_POOL_UNDERSIZED_FULL_SHARE)} and on() sum(${CI_RAM_ROUTE_CLAIMS_6H}) >= ${String(CI_RAM_ROUTE_MIN_CLAIMS_6H)}`;
 
 export function getCiRamPoolRuleGroups(): PrometheusRuleSpecGroups[] {
@@ -107,6 +117,19 @@ export function getCiRamPoolRuleGroups(): PrometheusRuleSpecGroups[] {
           },
         },
         {
+          alert: "CIRamRouteStale",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            CI_RAM_ROUTE_STALE_EXPR,
+          ),
+          for: "10m",
+          labels: { severity: "warning", category: "ci" },
+          annotations: {
+            summary: "Nothing is publishing the RAM workspace route",
+            description:
+              "The woodpecker-ci ConfigMap ci-workspace-route has not changed for 15 minutes, though the ci-ram-pool-route container rewrites it every 15 seconds. New RAM workspace claims are still routed by the last route it published, which may say the pool is ready when it is not. Check the ci-ram-pool DaemonSet in node-tuning (the ci-ram-pool-route container's logs and restarts) and its access to the API; turning woodpecker-ram-workspace-enabled off routes this work back to the ordinary pools.",
+          },
+        },
+        {
           alert: "CIRamPoolUndersized",
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
             CI_RAM_POOL_UNDERSIZED_EXPR,
@@ -116,7 +139,7 @@ export function getCiRamPoolRuleGroups(): PrometheusRuleSpecGroups[] {
           labels: { severity: "warning", category: "ci-capacity" },
           annotations: {
             summary: "The RAM workspace pool is too small for the CI mix",
-            description: `Over the last 6h, more than ${String(CI_RAM_POOL_UNDERSIZED_FULL_SHARE * 100)}% of RAM workspace claims went to NVMe because the pool was full; about 12% is expected at the measured mix. Either large runs have become more common or more lanes share the pool. Review ci_workspace:ram_route_share:ratio6h beside the CI pool writer budgets, then the pool's size (resources/ci-ram-pool.ts) against its compute-quota carve (ci-admission-budget.json ramPool).`,
+            description: `Over the last 6h, more than ${String(CI_RAM_POOL_UNDERSIZED_FULL_SHARE * 100)}% of RAM workspace claims went to NVMe because the pool was full; about 15% is expected at the measured mix. Either large runs have become more common or more lanes share the pool. Review ci_workspace:ram_route_share:ratio6h beside the CI pool writer budgets, then the pool's size (resources/ci-ram-pool.ts) against its compute-quota carve (ci-admission-budget.json ramPool).`,
           },
         },
         {

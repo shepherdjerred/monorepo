@@ -366,7 +366,7 @@ function addWriteBudgetPanels(builder: dashboard.DashboardBuilder): void {
   builder.withPanel(
     createTimeseriesPanel({
       title: "RAM Workspace Route Share (6h)",
-      description: `Share of the last 6h's RAM workspace claims by the route state they were decided in. ready claims ran on liskov's RAM pool; every other state ran on NVMe and wrote to this drive. full is routine, about 12% at the measured mix; above ${undersizedPercent}% for 30 minutes (with at least 20 claims) CIRamPoolUndersized records the pool as too small. absent, seeding and unpublished mean the pool is not taking work and fire CIRamWorkspaceUnavailable.`,
+      description: `Share of the last 6h's RAM workspace claims by the route state they were decided in. ready claims ran on liskov's RAM pool; every other state ran on NVMe and wrote to this drive. full is routine, about 15% at the measured mix; above ${undersizedPercent}% for 30 minutes (with at least 20 claims) CIRamPoolUndersized records the pool as too small. absent, seeding and unpublished mean the pool is not taking work and fire CIRamWorkspaceUnavailable.`,
       targets: [
         { query: CI_RAM_ROUTE_SHARE_6H, legend: "{{state}}" },
         {

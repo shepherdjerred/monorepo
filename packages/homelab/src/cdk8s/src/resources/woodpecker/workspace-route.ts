@@ -59,6 +59,14 @@ export const CI_RAM_POOL_STATUS_PATH = `${CI_RAM_POOL_STATUS_DIR}/status`;
 /** A status older than this means the pool container is not watching the pool. */
 export const CI_RAM_POOL_STATUS_MAX_AGE_SECONDS = 60;
 const PUBLISH_INTERVAL_SECONDS = 15;
+/**
+ * The publisher writes the epoch second of its last successful publish here;
+ * its liveness probe restarts it once that is this old.
+ */
+export const CI_RAM_ROUTE_HEARTBEAT_PATH = "/tmp/heartbeat";
+export const CI_RAM_ROUTE_HEARTBEAT_MAX_AGE_SECONDS = 60;
+/** Bounds every API call, so a hung connection cannot stall the publisher. */
+const KUBECTL_REQUEST_TIMEOUT = "10s";
 
 export type WorkspaceRouteState = "ready" | "full" | "seeding" | "absent";
 
@@ -66,6 +74,7 @@ type PublisherPaths = {
   readonly statusPath: string;
   readonly bootIdPath: string;
   readonly cacheDir: string;
+  readonly heartbeatPath: string;
   /** Publish once and exit, for tests. */
   readonly once: boolean;
 };
@@ -74,6 +83,7 @@ const PRODUCTION_PATHS: PublisherPaths = {
   statusPath: CI_RAM_POOL_STATUS_PATH,
   bootIdPath: "/proc/sys/kernel/random/boot_id",
   cacheDir: "/tmp/kube-cache",
+  heartbeatPath: CI_RAM_ROUTE_HEARTBEAT_PATH,
   once: false,
 };
 
@@ -89,6 +99,11 @@ const PRODUCTION_PATHS: PublisherPaths = {
  *
  * Anything but `ready` routes new claims to the NVMe workspace class with the
  * NVMe golden snapshot: an explicit, labelled degraded mode, never a silent one.
+ *
+ * Every publish also writes `publishedAt`, so the ConfigMap's resourceVersion
+ * changes every 15 seconds even on an idle pool and `CIRamRouteStale` can tell
+ * a stopped publisher from a quiet one, and records a heartbeat for the
+ * container's liveness probe.
  */
 export function workspaceRoutePublisherScript(
   paths: PublisherPaths = PRODUCTION_PATHS,
@@ -101,7 +116,7 @@ NEED=${String(CI_RAM_ADMISSION_FREE_BYTES)}
 MAX_AGE=${String(CI_RAM_POOL_STATUS_MAX_AGE_SECONDS)}
 
 configmap() {
-  kubectl --cache-dir="${paths.cacheDir}" -n "$NS" get configmap "$1" --ignore-not-found -o "jsonpath=$2"
+  kubectl --cache-dir="${paths.cacheDir}" --request-timeout=${KUBECTL_REQUEST_TIMEOUT} -n "$NS" get configmap "$1" --ignore-not-found -o "jsonpath=$2"
 }
 
 publish() {
@@ -151,7 +166,7 @@ publish() {
     route="${DEGRADED_ROUTE}"
   fi
 
-  kubectl --cache-dir="${paths.cacheDir}" apply --server-side --field-manager=ci-ram-pool --force-conflicts -f - <<EOF
+  kubectl --cache-dir="${paths.cacheDir}" --request-timeout=${KUBECTL_REQUEST_TIMEOUT} apply --server-side --field-manager=ci-ram-pool --force-conflicts -f - <<EOF
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -169,7 +184,9 @@ data:
   poolGuid: "$guid"
   freeBytes: "$free"
   bootId: "$boot"
+  publishedAt: "$now"
 EOF
+  printf '%s\n' "$now" > "${paths.heartbeatPath}"
   echo "route $route: $reason"
 }
 

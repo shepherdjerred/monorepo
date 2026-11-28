@@ -425,16 +425,28 @@ is silent. Every routed claim carries its route and the state it was decided
 in (`ci.sjer.red/workspace-route-state`), and kube-state-metrics exports both.
 The flag `woodpecker-ram-workspace-enabled` is the off switch.
 
+There is no separate switch-on step. The flag's production override is on, so
+the change that adds the flag and routes the lanes is itself the rollout: the
+moment it merges and syncs, verify, sites, scout-site-archives and
+tofu-validate claims reach the routing policy. The checks that guard the
+rollout therefore come before merges, not after them. The routing CEL is
+compiled against the live API server with a server-side dry run before the
+routing policy merges, and the canary in the liskov README reads back what the
+policy does to ready and absent routes before the flag's change merges.
+
 Routing to NVMe because the pool is `full` is expected, not an incident: at
-the measured mix about 12% of claims find the pool full (9% to 30% across the
+the measured mix about 15% of claims find the pool full (12% to 36% across the
 sizing model's range). So the two kinds of degradation are watched
 differently. `CIRamWorkspaceUnavailable` fires when claims go to NVMe for 15
 minutes because the pool is `absent`, still `seeding`, or no route was
 published: an outage or a reseed that is not finishing. The `full` share is
 recorded as `ci_workspace:ram_route_share:ratio6h` and drawn beside the CI pool
 writer budgets; `CIRamPoolUndersized` records a capacity finding in the Alerts
-ledger, without email, only when more than 30% of at least 20 claims in 6
-hours found the pool full.
+ledger, without email, only when more than 36% of at least 20 claims in 6
+hours found the pool full. The publisher rewrites the route every 15 seconds,
+stamping `publishedAt`, so `CIRamRouteStale` fires when the ConfigMap has not
+changed for 15 minutes: the routing policy would otherwise keep applying the
+last route it saw.
 
 ## Workspaces do not accumulate
 

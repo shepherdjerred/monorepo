@@ -338,7 +338,11 @@ The pool container writes the pool's health, GUID and free space to
 `ci-workspace-route` ConfigMap in `woodpecker-ci`, which decides whether new
 RAM workspace claims use the pool or degrade to NVMe (see the wiki's CI
 admission explanation). `kubectl -n woodpecker-ci get configmap
-ci-workspace-route -o yaml` shows the current state and reason.
+ci-workspace-route -o yaml` shows the current state, reason and
+`publishedAt`. The publisher is the only container with a service-account
+token, bounds each API call at 10 seconds, and is restarted when its last
+successful publish is a minute old; `CIRamRouteStale` fires when the ConfigMap
+has not changed for 15 minutes.
 
 Any state but ONLINE fails the pod and fires `CIRamPoolUnavailable`; the pool is
 left for an operator. Its contents are disposable workspaces, so when
@@ -425,7 +429,9 @@ and the same for the `validatingadmissionpolicy`
 
 #### Canary the RAM workspace routing before routing work to it
 
-Before the `woodpecker-ram-workspace-enabled` flag routes any lane, an operator
+Merging the change that adds the `woodpecker-ram-workspace-enabled` flag is the
+rollout: its production override is on, so lanes route as soon as it syncs.
+Run this canary before that change merges, never after. An operator
 creates canary claims and reads back what the routing policy made of them. The
 policy matches only `woodpecker-ci`, so the canary lives there under the
 `ci.sjer.red/workspace-route-canary` label. The production binding skips that

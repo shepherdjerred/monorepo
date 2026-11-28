@@ -87,8 +87,8 @@ describe("liskov RAM workspace pool", () => {
     // It gets its memory after a reboot even when CI pods filled liskov
     // first, by preempting `ci-step` pods only (priority-classes.test.ts).
     expect(pod.priorityClassName).toBe("ci-ram-pool-reclaim");
-    // The route publisher talks to the API.
-    expect(pod.automountServiceAccountToken).toBe(true);
+    // Only the route publisher mounts a token (see below).
+    expect(pod.automountServiceAccountToken).toBe(false);
     expect(pod.tolerations.map(({ key }) => key)).toContain("ci");
     expect(JSON.stringify(pod.affinity)).toContain('"liskov"');
 
@@ -110,6 +110,58 @@ describe("liskov RAM workspace pool", () => {
         readOnly: true,
       }),
       expect.objectContaining({ mountPath: "/tmp" }),
+      expect.objectContaining({
+        name: "ci-ram-pool-route-token",
+        mountPath: "/var/run/secrets/kubernetes.io/serviceaccount",
+        readOnly: true,
+      }),
+    ]);
+  });
+
+  it("gives only the route publisher a service-account token, and restarts it when it stops publishing", () => {
+    const daemonSet = DaemonSetSchema.parse(
+      synth().find((item) => item.kind === "DaemonSet"),
+    );
+    const pod = daemonSet.spec.template.spec;
+    const [container, publisher] = pod.containers;
+    const tokenVolume = pod.volumes.find(
+      ({ name }) => name === "ci-ram-pool-route-token",
+    );
+    expect(tokenVolume).toEqual({
+      name: "ci-ram-pool-route-token",
+      projected: {
+        defaultMode: 0o444,
+        sources: [
+          { serviceAccountToken: { path: "token", expirationSeconds: 3607 } },
+          {
+            configMap: {
+              name: "kube-root-ca.crt",
+              items: [{ key: "ca.crt", path: "ca.crt" }],
+            },
+          },
+        ],
+      },
+    });
+    // The privileged pool container never sees it.
+    expect(container?.volumeMounts.map(({ name }) => name)).not.toContain(
+      "ci-ram-pool-route-token",
+    );
+    expect(JSON.stringify(container)).not.toContain("serviceaccount");
+
+    const liveness = z
+      .object({
+        livenessProbe: z.object({
+          exec: z.object({ command: z.array(z.string()) }),
+          periodSeconds: z.number(),
+          failureThreshold: z.number(),
+        }),
+      })
+      .loose()
+      .parse(publisher);
+    expect(liveness.livenessProbe.exec.command).toEqual([
+      "bash",
+      "-c",
+      'beat="$(cat /tmp/heartbeat)" && (( $(date +%s) - beat < 60 ))',
     ]);
   });
 

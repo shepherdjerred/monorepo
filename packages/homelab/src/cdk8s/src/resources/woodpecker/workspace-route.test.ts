@@ -9,6 +9,7 @@ import {
   CI_RAM_ADMISSION_FREE_BYTES,
   CI_RAM_GOLDEN_CONFIG_MAP,
   CI_WORKSPACE_ROUTE_CONFIG_MAP,
+  WORKSPACE_ROUTE_VARIABLES,
   createWorkspaceRoutePolicy,
   workspaceRoutePublisherScript,
 } from "./workspace-route.ts";
@@ -23,6 +24,7 @@ const RAM_GOLDEN = "ci-workspace-golden-ram-5950762fef12-bbbbbbbb";
 const FAKE_KUBECTL = `#!/usr/bin/env bash
 set -euo pipefail
 dir="$(cd "$(dirname "$0")" && pwd)"
+echo "$*" >> "$dir/kubectl.log"
 if [[ " $* " == *" apply "* ]]; then cat > "$dir/applied.yaml"; exit 0; fi
 name=""; prev=""
 for arg in "$@"; do
@@ -54,6 +56,7 @@ const RouteSchema = z.object({
     poolGuid: z.string(),
     freeBytes: z.string(),
     bootId: z.string(),
+    publishedAt: z.string(),
   }),
 });
 
@@ -100,6 +103,7 @@ async function publish(fixture: Fixture) {
     statusPath: path.join(dir, "status"),
     bootIdPath: path.join(dir, "boot_id"),
     cacheDir: path.join(dir, "cache"),
+    heartbeatPath: path.join(dir, "heartbeat"),
     once: true,
   });
   const child = Bun.spawn(["bash", "-c", script], {
@@ -113,14 +117,24 @@ async function publish(fixture: Fixture) {
     child.exited,
   ]);
   const applied = Bun.file(path.join(dir, "applied.yaml"));
+  const heartbeat = Bun.file(path.join(dir, "heartbeat"));
+  const kubectlLog = Bun.file(path.join(dir, "kubectl.log"));
   return {
     exitCode,
     stdout,
     stderr,
+    heartbeat: (await heartbeat.exists()) ? await heartbeat.text() : undefined,
+    kubectlCalls: (await kubectlLog.exists())
+      ? kubectlLines(await kubectlLog.text())
+      : [],
     route: (await applied.exists())
       ? RouteSchema.parse(parseYaml(await applied.text()))
       : undefined,
   };
+}
+
+function kubectlLines(log: string): string[] {
+  return log.split("\n").filter(Boolean);
 }
 
 const NVME = `${NVME_GOLDEN} 32Gi`;
@@ -232,7 +246,7 @@ describe("workspace route publisher", () => {
   });
 
   test("an API error stops the publisher instead of publishing a guess", async () => {
-    const { exitCode, route, stderr } = await publish({
+    const { exitCode, route, stderr, heartbeat } = await publish({
       status: ONLINE_ROOMY,
       nvme: NVME,
       ram: RAM,
@@ -241,6 +255,31 @@ describe("workspace route publisher", () => {
     expect(exitCode).not.toBe(0);
     expect(stderr).toContain("forbidden");
     expect(route).toBeUndefined();
+    // No heartbeat either, so the liveness probe restarts a publisher that
+    // keeps failing.
+    expect(heartbeat).toBeUndefined();
+  });
+
+  test("every publish stamps publishedAt and the heartbeat, with each API call bounded at 10 seconds", async () => {
+    const before = Math.floor(Date.now() / 1000);
+    const { exitCode, stderr, route, heartbeat, kubectlCalls } = await publish({
+      status: ONLINE_ROOMY,
+      nvme: NVME,
+      ram: RAM,
+    });
+    const after = Math.floor(Date.now() / 1000);
+    expect(exitCode, stderr).toBe(0);
+    // A new value every publish, so the ConfigMap's resourceVersion moves
+    // even on an idle pool and CIRamRouteStale can see a stopped publisher.
+    const publishedAt = Number(route?.data.publishedAt);
+    expect(publishedAt).toBeGreaterThanOrEqual(before);
+    expect(publishedAt).toBeLessThanOrEqual(after);
+    expect(heartbeat).toBe(`${String(publishedAt)}\n`);
+    // Two golden reads and the apply.
+    expect(kubectlCalls).toHaveLength(3);
+    for (const call of kubectlCalls) {
+      expect(call).toContain("--request-timeout=10s");
+    }
   });
 });
 
@@ -337,6 +376,24 @@ describe("workspace route policy", () => {
     expect(cel).toContain(
       "the workspace route ConfigMap is missing or incomplete",
     );
+  });
+
+  test("a route is complete with its six routing keys; publishedAt, bootId and the rest are tolerated, not required", () => {
+    const valid = WORKSPACE_ROUTE_VARIABLES.find(
+      (variable) => variable.name === "valid",
+    );
+    expect(valid?.expression).toBe(
+      "params != null && has(params.data) && ['state', 'reason', 'route', 'storageClassName', 'storage', 'snapshot'].all(k, k in params.data)",
+    );
+    const cel = JSON.stringify(kind("MutatingAdmissionPolicy").spec);
+    for (const informational of [
+      "publishedAt",
+      "bootId",
+      "poolGuid",
+      "freeBytes",
+    ]) {
+      expect(cel).not.toContain(informational);
+    }
   });
 
   test("the guard admits a RAM claim only as a labelled 12Gi clone of a RAM golden", () => {

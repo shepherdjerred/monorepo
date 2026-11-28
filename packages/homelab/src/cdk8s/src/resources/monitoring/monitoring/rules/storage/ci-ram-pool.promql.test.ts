@@ -239,7 +239,7 @@ test("CIRamWorkspaceUnavailable fires on unseeded or absent routing, never on a 
   ]);
 });
 
-test("CIRamPoolUndersized fires only for a sustained full share above 30% of enough claims", async () => {
+test("CIRamPoolUndersized fires only for a sustained full share above 36% of enough claims", async () => {
   await runPromtool([
     {
       // 14 of 20 claims found the pool full: 70%.
@@ -344,6 +344,47 @@ test("CIRamPoolOverReservation fires when the pool's tmpfs holds more than its r
           alertname: "CIRamPoolOverReservation",
           exp_alerts: [],
         },
+      ],
+    },
+  ]);
+});
+
+const routeVersion = (values: string) => ({
+  series: `kube_configmap_metadata_resource_version{namespace="woodpecker-ci",configmap="ci-workspace-route",instance="kube-state-metrics:8080"}`,
+  values,
+});
+
+test("CIRamRouteStale fires once the route ConfigMap has not changed for 15 minutes", async () => {
+  await runPromtool([
+    {
+      // Published every minute for 10 minutes, then nothing.
+      input_series: [routeVersion("1000+15x10 1150x30")],
+      alert_rule_test: [
+        { eval_time: "10m", alertname: "CIRamRouteStale", exp_alerts: [] },
+        // Unchanged for 5 minutes from 15m: pending, not yet firing.
+        { eval_time: "20m", alertname: "CIRamRouteStale", exp_alerts: [] },
+        {
+          eval_time: "27m",
+          alertname: "CIRamRouteStale",
+          exp_alerts: [
+            {
+              exp_labels: {
+                severity: "warning",
+                category: "ci",
+                namespace: "woodpecker-ci",
+                configmap: "ci-workspace-route",
+                instance: "kube-state-metrics:8080",
+              },
+            },
+          ],
+        },
+      ],
+    },
+    {
+      // A publisher that keeps publishing on an idle pool stays quiet.
+      input_series: [routeVersion("1000+15x40")],
+      alert_rule_test: [
+        { eval_time: "30m", alertname: "CIRamRouteStale", exp_alerts: [] },
       ],
     },
   ]);

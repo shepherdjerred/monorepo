@@ -33,6 +33,8 @@ import {
   CI_RAM_GOLDEN_CONFIG_MAP,
   CI_RAM_POOL_STATUS_DIR,
   CI_RAM_POOL_STATUS_PATH,
+  CI_RAM_ROUTE_HEARTBEAT_MAX_AGE_SECONDS,
+  CI_RAM_ROUTE_HEARTBEAT_PATH,
   CI_WORKSPACE_ROUTE_CONFIG_MAP,
   workspaceRoutePublisherScript,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/workspace-route.ts";
@@ -98,6 +100,9 @@ export const CI_RAM_POOL_MOUNT = "/ci-ram-pool";
 
 const NAME = "ci-ram-pool";
 const HOST_ROOT = "/host";
+/** Where kubectl's in-cluster configuration looks for the token and CA. */
+const SERVICE_ACCOUNT_DIR = "/var/run/secrets/kubernetes.io/serviceaccount";
+const ROUTE_TOKEN_VOLUME = `${NAME}-route-token`;
 const zpool = (hostRoot: string) => `chroot ${hostRoot} /usr/local/sbin/zpool`;
 const zfs = (hostRoot: string) => `chroot ${hostRoot} /usr/local/sbin/zfs`;
 const ZPOOL = zpool(HOST_ROOT);
@@ -364,8 +369,9 @@ export function createCiRamPool(chart: Chart) {
       },
     },
     serviceAccount,
-    // The route publisher talks to the API with this token.
-    automountServiceAccountToken: true,
+    // Only the route publisher talks to the API; it alone mounts a token
+    // (below), so the privileged pool container has none.
+    automountServiceAccountToken: false,
     securityContext: { ensureNonRoot: false, fsGroup: 0 },
   });
   daemonSet.scheduling.attract(
@@ -469,12 +475,51 @@ export function createCiRamPool(chart: Chart) {
       allowPrivilegeEscalation: false,
       seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
     },
+    // Restarted when it stops publishing: a hung API call, or a loop that died
+    // without exiting. Every kubectl call is bounded at 10 seconds.
+    liveness: Probe.fromCommand(
+      [
+        "bash",
+        "-c",
+        `beat="$(cat ${CI_RAM_ROUTE_HEARTBEAT_PATH})" && (( $(date +%s) - beat < ${String(CI_RAM_ROUTE_HEARTBEAT_MAX_AGE_SECONDS)} ))`,
+      ],
+      {
+        initialDelaySeconds: Duration.seconds(60),
+        periodSeconds: Duration.seconds(20),
+        timeoutSeconds: Duration.seconds(5),
+        failureThreshold: 2,
+      },
+    ),
   });
   publisher.mount(CI_RAM_POOL_STATUS_DIR, status, { readOnly: true });
   publisher.mount(
     "/tmp",
     Volume.fromEmptyDir(chart, `${NAME}-route-tmp`, `${NAME}-route-tmp`, {
       sizeLimit: Size.mebibytes(64),
+    }),
+  );
+  // The publisher's own token, the CA it verifies the API with, at the path
+  // kubectl's in-cluster configuration reads.
+  ApiObject.of(daemonSet).addJsonPatch(
+    JsonPatch.add("/spec/template/spec/volumes/-", {
+      name: ROUTE_TOKEN_VOLUME,
+      projected: {
+        defaultMode: 0o444,
+        sources: [
+          { serviceAccountToken: { path: "token", expirationSeconds: 3607 } },
+          {
+            configMap: {
+              name: "kube-root-ca.crt",
+              items: [{ key: "ca.crt", path: "ca.crt" }],
+            },
+          },
+        ],
+      },
+    }),
+    JsonPatch.add("/spec/template/spec/containers/1/volumeMounts/-", {
+      name: ROUTE_TOKEN_VOLUME,
+      mountPath: SERVICE_ACCOUNT_DIR,
+      readOnly: true,
     }),
   );
 
