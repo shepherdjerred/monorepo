@@ -6,6 +6,7 @@ import { ciSourceProofCommand } from "#commands/ci-source-proof.ts";
 import { ciAnalyzeCommand } from "#commands/ci-analyze.ts";
 import { ciMaintenanceRetryCommand } from "#commands/ci-maintenance-retry.ts";
 import { ciScorecardCommand } from "#commands/ci-scorecard.ts";
+import { ciFreezeCommand } from "#commands/ci-freeze.ts";
 import { requiredCredentialsFor } from "#lib/credential-commands.ts";
 import { resolveCredentials } from "#lib/credentials.ts";
 
@@ -25,7 +26,7 @@ function parseCiAction(value: string): CiAction {
     if (value === candidate) return candidate;
   }
   throw new Error(
-    `Unknown ci subcommand '${value}' (expected: ${CI_ACTIONS.join(", ")}, analyze, benchmark, source-proof)`,
+    `Unknown ci subcommand '${value}' (expected: ${CI_ACTIONS.join(", ")}, analyze, benchmark, freeze, source-proof)`,
   );
 }
 
@@ -143,6 +144,8 @@ function standaloneCommand(
       return () => ciBenchmarkCommand(args);
     case "source-proof":
       return () => ciSourceProofCommand(args);
+    case "freeze":
+      return () => ciFreezeCommand(args);
     case "analyze":
       return () =>
         reportingFailures(() =>
@@ -188,6 +191,7 @@ export async function handleCiCommand(
   explain [PR]    Print failures, bounded logs, review feedback, and deeper commands
   main            Show main's current verification and latest completed verdict
   load            Show Woodpecker/Kueue queues and CPU, memory, disk, I/O pressure
+  freeze plan     Read exact main CI evidence and print an operator freeze checklist
   timings         Report recent latency by actual workflow class and attempt
   scorecard       Ready-PR and main latency, failure share, queue, and CI pool writes by writer
   analyze         Rank uncached tasks, critical paths, miss causes, repeated misses and hot files
