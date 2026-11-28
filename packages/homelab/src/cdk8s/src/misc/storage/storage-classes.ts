@@ -47,6 +47,40 @@ export const CI_WORKSPACE_STORAGE_CLASS = "ci-workspace";
  * 32G rounds up to 30Gi and no clone could be made from it.
  */
 export const CI_WORKSPACE_VOLUME_SIZE = "32Gi";
+/**
+ * Workspaces on liskov's RAM workspace pool (`resources/ci-ram-pool.ts`).
+ * Like `ci-workspace`, the class deletes each volume with its claim and
+ * provisions only on liskov. Volumes are thin: each clone's ZFS quota, the
+ * claim size, bounds the data unique to it, and nothing is reserved.
+ */
+export const CI_RAM_WORKSPACE_STORAGE_CLASS = "ci-workspace-ram";
+/**
+ * The RAM pool's golden workspace claim. Its own class keeps it out of the
+ * workspace routing policy, which handles every `ci-workspace-ram` claim.
+ */
+export const CI_RAM_GOLDEN_STORAGE_CLASS = "ci-golden-ram";
+/**
+ * Size of every RAM workspace claim and of the RAM golden claim they clone.
+ * It is the per-clone quota: the measured worst full-graph verify leaves about
+ * 11.2 GB of unique data on the pool (zstd-1 at ashift 12), so 12Gi holds it.
+ */
+export const CI_RAM_WORKSPACE_VOLUME_SIZE = "12Gi";
+/**
+ * liskov's RAM workspace pool, created by `resources/ci-ram-pool.ts`. The
+ * `zfspv-pool-` prefix puts it under the weekly ZFS maintenance schedule,
+ * which keeps its autotrim on but does not scrub it, and the scrub and
+ * pool-capacity alerts skip it: its contents are disposable and gone at the
+ * next reboot, and its own alerts watch its space.
+ */
+export const CI_RAM_POOL = "zfspv-pool-ram";
+/**
+ * Measured 2026-11-28 on a live verify workspace (2.36 GB of its new outputs
+ * and a tenth of its node_modules): zstd-1 at ashift 12 allocates 0.606 of the
+ * new outputs' bytes and 0.404 of node_modules, against 0.669 and 0.514 for
+ * the NVMe pool's lz4. zstd-3 allocates 2 to 4% less for twice the CPU,
+ * which liskov runs short of first.
+ */
+export const CI_RAM_POOL_COMPRESSION = "zstd-1";
 export const MC_CAPTURE_STORAGE_CLASS = "mc-capture-fixture";
 
 export function createStorageClasses(chart: Chart) {
@@ -123,6 +157,35 @@ export function createStorageClasses(chart: Chart) {
       },
     ],
   });
+
+  for (const [id, name] of [
+    ["ci-workspace-ram", CI_RAM_WORKSPACE_STORAGE_CLASS],
+    ["ci-golden-ram", CI_RAM_GOLDEN_STORAGE_CLASS],
+  ] as const) {
+    new KubeStorageClass(chart, id, {
+      metadata: { name },
+      provisioner: "zfs.csi.openebs.io",
+      allowVolumeExpansion: false,
+      reclaimPolicy: "Delete",
+      parameters: {
+        fstype: "zfs",
+        poolname: CI_RAM_POOL,
+        compression: CI_RAM_POOL_COMPRESSION,
+        dedup: "off",
+        recordsize: "128k",
+        thinprovision: "yes",
+        shared: "yes",
+      },
+      volumeBindingMode: "WaitForFirstConsumer",
+      allowedTopologies: [
+        {
+          matchLabelExpressions: [
+            { key: "kubernetes.io/hostname", values: [CI_NODE_HOSTNAME] },
+          ],
+        },
+      ],
+    });
+  }
 
   new KubeStorageClass(chart, "host-zfs-hdd", {
     metadata: { name: SATA_STORAGE_CLASS },

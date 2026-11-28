@@ -73,7 +73,7 @@ describe("Velero dashboard", () => {
   // configured to export; a dropped allowlist entry silently empties the panels.
   test("joins on a PVC label kube-state-metrics actually exports", () => {
     expect(CI_KUBE_STATE_METRICS_VALUES.metricLabelsAllowlist).toContain(
-      "persistentvolumeclaims=[velero.io/backup]",
+      "persistentvolumeclaims=[velero.io/backup,ci.sjer.red/workspace-route]",
     );
   });
 });

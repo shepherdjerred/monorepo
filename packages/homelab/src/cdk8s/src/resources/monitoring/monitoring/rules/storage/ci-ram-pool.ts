@@ -1,8 +1,8 @@
 import type { PrometheusRuleSpecGroups } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import { PrometheusRuleSpecGroupsRulesExpr } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import { CI_NODE_HOSTNAME } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
+import { CI_RAM_POOL } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
 import {
-  CI_RAM_POOL,
   CI_RAM_POOL_DIR,
   ciRamPoolMemoryGib,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/ci-ram-pool.ts";
@@ -36,11 +36,32 @@ export const CI_RAM_POOL_RESIDENT_BYTES_EXPR = `max by (node, mountpoint) (${tmp
  */
 export const CI_RAM_POOL_OVER_RESERVATION_EXPR = `${CI_RAM_POOL_RESIDENT_BYTES_EXPR} > ${String(ciRamPoolMemoryGib() * 1024 ** 3)}`;
 
+/**
+ * Workspace claims the routing policy sent to NVMe instead of the RAM pool
+ * (`resources/woodpecker/workspace-route.ts`), by reason state. The label
+ * reaches Prometheus through kube-state-metrics' claim label allowlist
+ * (`argo-applications/observability/grafana-values.ts`).
+ */
+export const CI_RAM_WORKSPACE_DEGRADED_CLAIMS = `count(kube_persistentvolumeclaim_labels{namespace="woodpecker-ci",label_ci_sjer_red_workspace_route="nvme-degraded"})`;
+
 export function getCiRamPoolRuleGroups(): PrometheusRuleSpecGroups[] {
   return [
     {
       name: "ci-ram-pool",
       rules: [
+        {
+          alert: "CIRamWorkspaceDegraded",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            `${CI_RAM_WORKSPACE_DEGRADED_CLAIMS} > 0`,
+          ),
+          for: "15m",
+          labels: { severity: "warning", category: "ci" },
+          annotations: {
+            summary: "CI workspaces meant for the RAM pool are running on NVMe",
+            description:
+              "For 15 minutes, workspace claims routed to liskov's RAM pool have been created on the NVMe workspace class instead (label ci.sjer.red/workspace-route=nvme-degraded), so their writes wear the pool drive. Each claim's ci.sjer.red/workspace-route-reason annotation, and the woodpecker-ci ConfigMap ci-workspace-route, say why: the pool is absent, has no golden workspace yet, or is full. Turning woodpecker-ram-workspace-enabled off routes this work back to the ordinary pools.",
+          },
+        },
         {
           alert: "CIRamPoolUnavailable",
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(

@@ -389,6 +389,43 @@ loudly and leaves the pool for an operator, and `CIRamPoolUnavailable` fires.
 The pool is exempt from the weekly scrub and the general pool-capacity alerts;
 its contents are disposable, and its own alerts watch its space.
 
+## RAM workspaces degrade to NVMe, explicitly
+
+A RAM workspace claim uses the `ci-workspace-ram` class and clones the RAM
+pool's own golden workspace: ZFS clones only within a pool, so the NVMe golden
+cannot serve it. Whether a new claim can go to the pool is decided once, by a
+publisher beside the pool. Every 15 seconds it combines the pool's health and
+free space with the golden workspaces and writes one of four states to the
+`ci-workspace-route` ConfigMap:
+
+- `ready`: the pool is ONLINE, has a golden workspace taken on this pool
+  generation, and has at least 14 GiB free (a workspace's 12Gi quota plus a
+  margin).
+- `full`: less free space than that. A first large verify that has grown
+  sends the next claim to NVMe instead of letting two of them run the pool
+  out of space.
+- `seeding`: the pool has no golden workspace yet, as after every reboot.
+- `absent`: the pool is missing, not ONLINE, or its status is stale.
+
+A single admission policy routes each claim from that ConfigMap, so no ordering
+with the NVMe clone policy matters. In `ready`, the claim clones the RAM golden
+and is labelled `ci.sjer.red/workspace-route=ram`. In any other state, or when
+the ConfigMap is missing, the claim becomes an ordinary 32Gi `ci-workspace`
+claim cloned from the NVMe golden, labelled `nvme-degraded`, with the state and
+reason in its `ci.sjer.red/workspace-route-reason` annotation. Guards reject a
+RAM claim that is not a 12Gi clone of a RAM golden, and an NVMe claim cloned
+from one.
+
+The repository's rule is that missing required infrastructure fails loudly
+instead of being papered over by a fallback. This degraded mode is not such a
+fallback. The RAM pool is not required for any workflow to be correct: it is a
+wear optimization, and the NVMe workspace path it degrades to is the same
+fully supported path every other workflow uses. Nothing about the degradation
+is silent. Every degraded claim carries its label and reason,
+kube-state-metrics exports the label, `CIRamWorkspaceDegraded` fires when
+degraded claims persist for 15 minutes, and the route's state is exported from
+its ConfigMap. The `woodpecker-ram-workspace-enabled` flag is the off switch.
+
 ## Workspaces do not accumulate
 
 Each workflow gets a workspace claim on the `ci-workspace` storage class. The
@@ -462,6 +499,8 @@ kubelet eviction, whatever the queue says.
   runbook in `packages/homelab/src/talos/liskov/README.md`
 - Golden workspace clone policy:
   `resources/woodpecker/workspace-clone-policy.ts`
+- RAM workspace route publisher and routing policy:
+  `resources/woodpecker/workspace-route.ts`
 - Golden refresh and snapshot:
   `packages/temporal/src/activities/maintenance/ci-workspace-golden.ts`
 - Per-step resource tiers:

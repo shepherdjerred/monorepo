@@ -19,20 +19,33 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
 import { CI_RAM_POOL_PRIORITY } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
 import { CI_ADMISSION_BUDGET } from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
-import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
-import { dnsEgressRule } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+import {
+  KubeNetworkPolicy,
+  KubeRole,
+  KubeRoleBinding,
+} from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
+import {
+  dnsEgressRule,
+  kubernetesApiEgressRule,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { NODE_TUNING_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resources/cpu-power-cap.ts";
+import {
+  CI_RAM_GOLDEN_CONFIG_MAP,
+  CI_RAM_POOL_STATUS_DIR,
+  CI_RAM_POOL_STATUS_PATH,
+  CI_WORKSPACE_ROUTE_CONFIG_MAP,
+  workspaceRoutePublisherScript,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/workspace-route.ts";
+import { CI_WORKSPACE_GOLDEN_CONFIG_MAP } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/workspace-clone-policy.ts";
+import { WOODPECKER_CI_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
+import { kubectlScriptContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/kubectl-script-container.ts";
+import {
+  CI_RAM_POOL,
+  CI_RAM_POOL_COMPRESSION,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
 
 const GIB = 1024 ** 3;
 
-/**
- * The RAM-backed ZFS pool on liskov. The `zfspv-pool-` prefix puts it under
- * the weekly ZFS maintenance schedule, which keeps its autotrim on but does
- * not scrub it, and the scrub and pool-capacity alerts skip it: its contents
- * are disposable and gone at the next reboot, and its own alerts watch its
- * space.
- */
-export const CI_RAM_POOL = "zfspv-pool-ram";
 /**
  * Bytes ZFS may allocate: the size of the sparse file the pool lives on. The
  * file only takes memory for the blocks ZFS has written and not yet freed;
@@ -71,14 +84,6 @@ export const CI_RAM_POOL_TMPFS_GIB = CI_RAM_POOL_VDEV_GIB + 1;
  */
 export const CI_RAM_POOL_ASHIFT = 12;
 /**
- * Measured 2026-11-28 on a live verify workspace (2.36 GB of its new outputs
- * and a tenth of its node_modules): zstd-1 at ashift 12 allocates 0.606 of the
- * new outputs' bytes and 0.404 of node_modules, against 0.669 and 0.514 for
- * the NVMe pool's lz4. zstd-3 allocates 2 to 4% less for twice the CPU,
- * which liskov runs short of first.
- */
-export const CI_RAM_POOL_COMPRESSION = "zstd-1";
-/**
  * Where the pool's tmpfs is mounted, as a path on the host. Talos creates the
  * directory at boot from the `ci-ram-pool` user volume
  * (`src/talos/liskov/patches/ci-ram-pool-volume.yaml`); nothing in the pod can,
@@ -94,6 +99,7 @@ export const CI_RAM_POOL_MOUNT = "/ci-ram-pool";
 const NAME = "ci-ram-pool";
 const HOST_ROOT = "/host";
 const zpool = (hostRoot: string) => `chroot ${hostRoot} /usr/local/sbin/zpool`;
+const zfs = (hostRoot: string) => `chroot ${hostRoot} /usr/local/sbin/zfs`;
 const ZPOOL = zpool(HOST_ROOT);
 
 /** The pool's reserved memory, from the CI admission budget it is carved from. */
@@ -109,18 +115,20 @@ export function ciRamPoolMemoryGib(): number {
 
 /**
  * Where the script finds the host's root (and, under it, PID 1's mount table),
- * its own mount table and the pool directory's mount in the pod; tests
- * substitute all three.
+ * its own mount table, the pool directory's mount in the pod, and where it
+ * publishes the pool's status; tests substitute all four.
  */
 export type CiRamPoolScriptPaths = {
   hostRoot: string;
   mounts: string;
   mount: string;
+  statusDir: string;
 };
 const SCRIPT_PATHS: CiRamPoolScriptPaths = {
   hostRoot: HOST_ROOT,
   mounts: "/proc/mounts",
   mount: CI_RAM_POOL_MOUNT,
+  statusDir: CI_RAM_POOL_STATUS_DIR,
 };
 
 /**
@@ -143,6 +151,11 @@ export function ciRamPoolReconcileScript(
   paths: CiRamPoolScriptPaths = SCRIPT_PATHS,
 ): string {
   const zpoolCommand = zpool(paths.hostRoot);
+  const zfsCommand = zfs(paths.hostRoot);
+  const statusPath = CI_RAM_POOL_STATUS_PATH.replace(
+    CI_RAM_POOL_STATUS_DIR,
+    paths.statusDir,
+  );
   return `
 set -eu
 
@@ -163,6 +176,19 @@ read_state() {
   else
     state=""
   fi
+}
+
+# Publishes "<health> <guid> <available bytes> <epoch seconds>" for the route
+# publisher beside this container; a missing pool reads as MISSING.
+write_status() {
+  guid="-"
+  free="0"
+  if [ "$state" = "ONLINE" ]; then
+    guid="$(${zpoolCommand} get -Hp -o value guid "$POOL")"
+    free="$(${zfsCommand} get -Hp -o value available "$POOL")"
+  fi
+  printf '%s %s %s %s\\n' "\${state:-MISSING}" "$guid" "$free" "$(date +%s)" > "${statusPath}.tmp"
+  mv "${statusPath}.tmp" "${statusPath}"
 }
 
 # The pool's status, for the logs, before the script fails on it.
@@ -206,6 +232,7 @@ reconcile() {
     "") ;;
     *)
       log_status
+      write_status
       echo "FATAL: $POOL is $state. It is never destroyed automatically; follow the RAM workspace pool runbook." >&2
       exit 1
       ;;
@@ -232,11 +259,13 @@ reconcile() {
   read_state
   if [ "$state" != "ONLINE" ]; then
     log_status
+    write_status
     echo "FATAL: $POOL is \${state:-not imported} after reconciling: $(cat /tmp/zpool-list.out)" >&2
     exit 1
   fi
 }
 
+mkdir -p "${paths.statusDir}"
 reconcile
 `.trim();
 }
@@ -250,11 +279,12 @@ export function ciRamPoolScript(): string {
 
 while true; do
   read_state
+  write_status
   if [ "$state" != "ONLINE" ]; then
     echo "FATAL: $POOL is \${state:-not imported}: $(cat /tmp/zpool-list.out)" >&2
     exit 1
   fi
-  sleep 30
+  sleep 15
 done`;
 }
 
@@ -334,7 +364,8 @@ export function createCiRamPool(chart: Chart) {
       },
     },
     serviceAccount,
-    automountServiceAccountToken: false,
+    // The route publisher talks to the API with this token.
+    automountServiceAccountToken: true,
     securityContext: { ensureNonRoot: false, fsGroup: 0 },
   });
   daemonSet.scheduling.attract(
@@ -413,15 +444,88 @@ export function createCiRamPool(chart: Chart) {
     propagation: MountPropagation.BIDIRECTIONAL,
   });
 
-  // It runs host commands and nothing else: no connection in either
-  // direction. Egress keeps DNS only, which every policed pod is given.
+  // The pool container writes the pool's status here; the publisher reads it.
+  const status = Volume.fromEmptyDir(
+    chart,
+    `${NAME}-status`,
+    `${NAME}-status`,
+    {
+      sizeLimit: Size.mebibytes(1),
+    },
+  );
+  container.mount(CI_RAM_POOL_STATUS_DIR, status);
+
+  // Publishes the workspace route (workspace-route.ts) from the pool's status
+  // and the golden ConfigMaps. Unprivileged: it only reads a file and talks to
+  // the API.
+  const publisherProps = kubectlScriptContainer(
+    `${NAME}-route`,
+    workspaceRoutePublisherScript(),
+  );
+  const publisher = daemonSet.addContainer({
+    ...publisherProps,
+    securityContext: {
+      ...publisherProps.securityContext,
+      allowPrivilegeEscalation: false,
+      seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
+    },
+  });
+  publisher.mount(CI_RAM_POOL_STATUS_DIR, status, { readOnly: true });
+  publisher.mount(
+    "/tmp",
+    Volume.fromEmptyDir(chart, `${NAME}-route-tmp`, `${NAME}-route-tmp`, {
+      sizeLimit: Size.mebibytes(64),
+    }),
+  );
+
+  // Reads both golden ConfigMaps and server-side applies the route. Creating
+  // a ConfigMap cannot be limited by name; reading and patching can.
+  new KubeRole(chart, `${NAME}-route-role`, {
+    metadata: { name: `${NAME}-route`, namespace: WOODPECKER_CI_NAMESPACE },
+    rules: [
+      { apiGroups: [""], resources: ["configmaps"], verbs: ["create"] },
+      {
+        apiGroups: [""],
+        resources: ["configmaps"],
+        resourceNames: [CI_WORKSPACE_ROUTE_CONFIG_MAP],
+        verbs: ["get", "patch"],
+      },
+      {
+        apiGroups: [""],
+        resources: ["configmaps"],
+        resourceNames: [
+          CI_WORKSPACE_GOLDEN_CONFIG_MAP,
+          CI_RAM_GOLDEN_CONFIG_MAP,
+        ],
+        verbs: ["get"],
+      },
+    ],
+  });
+  new KubeRoleBinding(chart, `${NAME}-route-role-binding`, {
+    metadata: { name: `${NAME}-route`, namespace: WOODPECKER_CI_NAMESPACE },
+    roleRef: {
+      apiGroup: "rbac.authorization.k8s.io",
+      kind: "Role",
+      name: `${NAME}-route`,
+    },
+    subjects: [
+      {
+        kind: "ServiceAccount",
+        name: serviceAccount.name,
+        namespace: NODE_TUNING_NAMESPACE,
+      },
+    ],
+  });
+
+  // No inbound connections. Egress: DNS, which every policed pod is given,
+  // and the Kubernetes API for the route publisher.
   new KubeNetworkPolicy(chart, `${NAME}-netpol`, {
     metadata: { name: `${NAME}-netpol`, namespace: NODE_TUNING_NAMESPACE },
     spec: {
       podSelector: { matchLabels: daemonSet.matchLabels },
       policyTypes: ["Ingress", "Egress"],
       ingress: [],
-      egress: [dnsEgressRule()],
+      egress: [dnsEgressRule(), kubernetesApiEgressRule()],
     },
   });
 

@@ -36,6 +36,11 @@ const zfsUsed = (value: string) => ({
   values: value,
 });
 
+const claim = (name: string, route: string, values: string) => ({
+  series: `kube_persistentvolumeclaim_labels{namespace="woodpecker-ci",persistentvolumeclaim="${name}",label_ci_sjer_red_workspace_route="${route}"}`,
+  values,
+});
+
 async function runPromtool(tests: Record<string, unknown>[]): Promise<void> {
   await expectPromtoolRuleTestsPass(getCiRamPoolRuleGroups(), tests);
 }
@@ -117,6 +122,41 @@ test("CIRamPoolSpaceLow fires below 2 GiB free after five minutes", async () => 
               },
             },
           ],
+        },
+      ],
+    },
+  ]);
+});
+
+test("CIRamWorkspaceDegraded fires after 15 minutes of claims routed to NVMe, not for RAM claims", async () => {
+  await runPromtool([
+    {
+      // Back-to-back degraded workflows keep a degraded claim present.
+      input_series: [
+        claim("wp-a-0-default", "nvme-degraded", "1x9 _x11"),
+        claim("wp-b-0-default", "nvme-degraded", "_x8 1x12"),
+        claim("wp-c-0-default", "ram", "1x20"),
+      ],
+      alert_rule_test: [
+        {
+          eval_time: "10m",
+          alertname: "CIRamWorkspaceDegraded",
+          exp_alerts: [],
+        },
+        {
+          eval_time: "17m",
+          alertname: "CIRamWorkspaceDegraded",
+          exp_alerts: [{ exp_labels: { severity: "warning", category: "ci" } }],
+        },
+      ],
+    },
+    {
+      input_series: [claim("wp-c-0-default", "ram", "1x20")],
+      alert_rule_test: [
+        {
+          eval_time: "17m",
+          alertname: "CIRamWorkspaceDegraded",
+          exp_alerts: [],
         },
       ],
     },

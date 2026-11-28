@@ -81,7 +81,11 @@ export type PrometheusValuesWithBlackbox = Omit<
 export const CI_KUBE_STATE_METRICS_VALUES = {
   metricLabelsAllowlist: [
     "pods=[ci.sjer.red/step-key,ci.sjer.red/commit]",
-    "persistentvolumeclaims=[velero.io/backup]",
+    // ci.sjer.red/workspace-route: CIRamWorkspaceDegraded counts claims the
+    // RAM workspace routing policy sent to NVMe.
+    "persistentvolumeclaims=[velero.io/backup,ci.sjer.red/workspace-route]",
+    // The RAM workspace route's state (resources/woodpecker/workspace-route.ts).
+    "configmaps=[ci.sjer.red/ram-workspace-state]",
     // Each agent's slot count, read by WoodpeckerAgentDisconnected.
     `deployments=[${CI_AGENT_MAX_WORKFLOWS_LABEL}]`,
   ],

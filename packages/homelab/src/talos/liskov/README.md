@@ -332,6 +332,14 @@ preempt nothing else: Delivery's stage Jobs and mc-sandbox pods run at
 schedule, it stays Pending, `CIRamPoolUnavailable` fires after 10 minutes, and
 the RAM agents' boot gate keeps CI on NVMe.
 
+The pool container writes the pool's health, GUID and free space to
+`/run/ci-ram-pool/status` every 15 seconds. The DaemonSet's second container,
+`ci-ram-pool-route`, turns that status and the golden workspaces into the
+`ci-workspace-route` ConfigMap in `woodpecker-ci`, which decides whether new
+RAM workspace claims use the pool or degrade to NVMe (see the wiki's CI
+admission explanation). `kubectl -n woodpecker-ci get configmap
+ci-workspace-route -o yaml` shows the current state and reason.
+
 Any state but ONLINE fails the pod and fires `CIRamPoolUnavailable`; the pool is
 left for an operator. Its contents are disposable workspaces, so when
 `zpool clear` does not bring it back, recovery is:

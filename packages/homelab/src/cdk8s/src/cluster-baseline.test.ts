@@ -60,6 +60,8 @@ const admissionPolicies: readonly [
   ["woodpecker-ram-scratch-guard.sjer.red", "Validating"],
   ["woodpecker-workspace-clone.sjer.red", "Mutating"],
   ["woodpecker-workspace-clone-guard.sjer.red", "Validating"],
+  ["woodpecker-workspace-route.sjer.red", "Mutating"],
+  ["woodpecker-workspace-route-guard.sjer.red", "Validating"],
   ["torvalds-request-overcommit.sjer.red", "Mutating"],
   ...sourceWriterPolicy,
 ];
@@ -94,6 +96,8 @@ const CLUSTER_PLATFORM_INVENTORY = [
   "storage.k8s.io/v1/StorageClass/argocd/zfs-ssd",
   "storage.k8s.io/v1/StorageClass/argocd/zfs-ssd-lz4",
   "storage.k8s.io/v1/StorageClass/argocd/ci-workspace",
+  "storage.k8s.io/v1/StorageClass/argocd/ci-workspace-ram",
+  "storage.k8s.io/v1/StorageClass/argocd/ci-golden-ram",
   "storage.k8s.io/v1/StorageClass/argocd/mc-capture-fixture",
   "storage.k8s.io/v1/StorageClass/argocd/zfs-hdd",
   "snapshot.storage.k8s.io/v1/VolumeSnapshotClass/argocd/host-zfs-snapshot",
@@ -116,6 +120,8 @@ const CLUSTER_PLATFORM_INVENTORY = [
   "v1/ConfigMap/kube-system/coredns",
   "v1/ServiceAccount/node-tuning/ci-ram-pool",
   "apps/v1/DaemonSet/node-tuning/ci-ram-pool",
+  "rbac.authorization.k8s.io/v1/Role/woodpecker-ci/ci-ram-pool-route",
+  "rbac.authorization.k8s.io/v1/RoleBinding/woodpecker-ci/ci-ram-pool-route",
   "networking.k8s.io/v1/NetworkPolicy/node-tuning/ci-ram-pool-netpol",
   ...["openebs", "prometheus", "minecraft-tsmc", "velero", "seaweedfs"].map(
     (namespace) =>

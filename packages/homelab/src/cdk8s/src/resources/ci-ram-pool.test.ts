@@ -5,8 +5,8 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { CI_ADMISSION_BUDGET } from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
+import { CI_RAM_POOL } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
 import {
-  CI_RAM_POOL,
   CI_RAM_POOL_DIR,
   CI_RAM_POOL_MOUNT,
   CI_RAM_POOL_TMPFS_GIB,
@@ -87,11 +87,13 @@ describe("liskov RAM workspace pool", () => {
     // It gets its memory after a reboot even when CI pods filled liskov
     // first, by preempting `ci-step` pods only (priority-classes.test.ts).
     expect(pod.priorityClassName).toBe("ci-ram-pool-reclaim");
-    expect(pod.automountServiceAccountToken).toBe(false);
+    // The route publisher talks to the API.
+    expect(pod.automountServiceAccountToken).toBe(true);
     expect(pod.tolerations.map(({ key }) => key)).toContain("ci");
     expect(JSON.stringify(pod.affinity)).toContain('"liskov"');
 
-    const [container] = pod.containers;
+    const [container, publisher] = pod.containers;
+    expect(pod.containers).toHaveLength(2);
     expect(container?.securityContext.privileged).toBe(true);
     expect(CI_ADMISSION_BUDGET.ramPool.memory).toBe("13Gi");
     expect(ciRamPoolMemoryGib()).toBe(13);
@@ -100,6 +102,15 @@ describe("liskov RAM workspace pool", () => {
     expect(container?.resources.limits.memory).toBe(
       `${String((CI_RAM_POOL_TMPFS_GIB + 1) * 1024)}Mi`,
     );
+    // The publisher is unprivileged and only reads the status the pool writes.
+    expect(publisher?.securityContext.privileged).not.toBe(true);
+    expect(publisher?.volumeMounts).toEqual([
+      expect.objectContaining({
+        mountPath: "/run/ci-ram-pool",
+        readOnly: true,
+      }),
+      expect.objectContaining({ mountPath: "/tmp" }),
+    ]);
   });
 
   it("mounts the host root read-only and HostToContainer, and the Talos-made pool directory Bidirectionally outside it", () => {
@@ -124,13 +135,18 @@ describe("liskov RAM workspace pool", () => {
         mountPropagation: "Bidirectional",
         readOnly: false,
       },
+      expect.objectContaining({ mountPath: "/run/ci-ram-pool" }),
     ]);
     expect(CI_RAM_POOL_MOUNT).toBe("/ci-ram-pool");
     // Never nested under /host, where the propagated copy would be shadowed.
     expect(CI_RAM_POOL_MOUNT.startsWith("/host/")).toBe(false);
     // Talos creates the directory (the ci-ram-pool user volume); kubelet's
     // /var/mnt is read-only, so a missing one must fail, not be created.
-    expect(pod.volumes.map(({ hostPath }) => hostPath)).toEqual([
+    expect(
+      pod.volumes.flatMap(({ hostPath }) =>
+        hostPath === undefined ? [] : [hostPath],
+      ),
+    ).toEqual([
       { path: "/", type: "" },
       { path: CI_RAM_POOL_DIR, type: "Directory" },
     ]);
@@ -173,7 +189,27 @@ describe("liskov RAM workspace pool", () => {
     );
   });
 
-  it("never destroys, exports, deletes, makes directories or forces anything", () => {
+  it("publishes its status atomically every 15 seconds, including on the way to a failure", () => {
+    const script = ciRamPoolScript();
+    expect(script).toContain(
+      `printf '%s %s %s %s\\n' "\${state:-MISSING}" "$guid" "$free" "$(date +%s)" > "/run/ci-ram-pool/status.tmp"`,
+    );
+    expect(script).toContain(
+      'mv "/run/ci-ram-pool/status.tmp" "/run/ci-ram-pool/status"',
+    );
+    expect(script).toContain(
+      'free="$(chroot /host /usr/local/sbin/zfs get -Hp -o value available "$POOL")"',
+    );
+    expect(script).toMatch(
+      /\*\)\n\s+log_status\n\s+write_status\n\s+echo "FATAL/u,
+    );
+    expect(script).toMatch(
+      /read_state\n\s+write_status\n\s+if \[ "\$state" != "ONLINE" \]/u,
+    );
+    expect(script).toContain("sleep 15");
+  });
+
+  it("never destroys, exports, deletes, makes the pool directory or forces anything", () => {
     const script = ciRamPoolScript();
     for (const forbidden of [
       "zpool destroy",
@@ -181,10 +217,13 @@ describe("liskov RAM workspace pool", () => {
       "zfs destroy",
       "umount",
       "rm -",
-      "mkdir",
     ]) {
       expect(script).not.toContain(forbidden);
     }
+    // Talos owns the pool directory; only the status emptyDir is ever made.
+    expect(script).not.toMatch(
+      /mkdir[^\n]*(\$MOUNT|\$DIR|\/var\/mnt|"\/ci-ram-pool")/u,
+    );
     const words = script.split(/\s+/u);
     expect(words).not.toContain("-f");
     expect(words).not.toContain("--force");
@@ -313,6 +352,7 @@ async function reconcile(scenario: Scenario) {
         hostRoot,
         mounts: path.join(fake, "mounts"),
         mount,
+        statusDir: path.join(fake, "status"),
       }),
     ],
     {
@@ -335,11 +375,13 @@ async function reconcile(scenario: Scenario) {
   ]);
   const log = await Bun.file(path.join(fake, "calls.log")).text();
   const calls = log.split("\n").filter((line) => line.length > 0);
+  const status = Bun.file(path.join(fake, "status", "status"));
   return {
     exitCode,
     stdout,
     stderr,
     calls,
+    status: (await status.exists()) ? await status.text() : undefined,
     mutations: calls.filter(
       (call) =>
         !call.startsWith("zpool list") && !call.startsWith("zpool status"),
@@ -373,6 +415,8 @@ describe("RAM pool reconcile", () => {
     expect(result.calls).toContain("zpool status zfspv-pool-ram");
     expect(result.stderr).toContain(" state: DEGRADED");
     expect(result.stderr).toContain("FATAL: zfspv-pool-ram is DEGRADED.");
+    // The route publisher learns why before the pod restarts.
+    expect(result.status).toMatch(/^DEGRADED - 0 \d+\n$/u);
     expect(result.mutations).toEqual([]);
   });
 
