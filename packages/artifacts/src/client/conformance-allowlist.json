@@ -40,5 +40,47 @@
     "file": "src/client/viewers/file-viewer.tsx",
     "count": 1,
     "reason": "Baseline when artifacts (#5331) joined the conformance scan."
+  },
+  {
+    "rule": "bare-element-selector",
+    "file": "src/client/styles/base.css",
+    "count": 14,
+    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
+  },
+  {
+    "rule": "bare-element-selector",
+    "file": "src/client/styles/canvas.css",
+    "count": 2,
+    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
+  },
+  {
+    "rule": "bare-element-selector",
+    "file": "src/client/styles/pages.css",
+    "count": 6,
+    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
+  },
+  {
+    "rule": "bare-element-selector",
+    "file": "src/client/styles/review.css",
+    "count": 3,
+    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
+  },
+  {
+    "rule": "bare-element-selector",
+    "file": "src/client/styles/shell.css",
+    "count": 4,
+    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
+  },
+  {
+    "rule": "bare-element-selector",
+    "file": "src/client/styles/text-layer.css",
+    "count": 1,
+    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
+  },
+  {
+    "rule": "bare-element-selector",
+    "file": "src/client/styles/viewers.css",
+    "count": 41,
+    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
   }
 ]

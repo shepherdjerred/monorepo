@@ -1,21 +1,41 @@
-import { createThemeStore, tokens } from "@shepherdjerred/console-ui";
+import {
+  createThemeStore,
+  THEME_STORAGE_KEY,
+} from "@shepherdjerred/console-ui";
+
+/** Where Tracker kept the preference before it joined the shared key. */
+export const LEGACY_THEME_KEY = "tracker.theme";
 
 /**
- * Tracker's theme preference, persisted under `tracker.theme` beside its
- * other `tracker.*` keys and reflected as `html[data-theme]`. `index.html`
- * reads the same key before first paint so an explicit choice never flashes
- * the other scheme.
+ * Moves a preference stored under the old key onto the shared one, once: the
+ * shared key wins when both exist, and the old key is always removed.
  */
-export const trackerTheme = createThemeStore("tracker.theme");
+export function migrateLegacyTheme(
+  storage: Pick<Storage, "getItem" | "setItem" | "removeItem">,
+): void {
+  const legacy = storage.getItem(LEGACY_THEME_KEY);
+  if (legacy === null) return;
+  if (storage.getItem(THEME_STORAGE_KEY) === null) {
+    storage.setItem(THEME_STORAGE_KEY, legacy);
+  }
+  storage.removeItem(LEGACY_THEME_KEY);
+}
 
-/** The browser tints its chrome with the sidebar surface of the shown theme. */
-function tintBrowserChrome() {
-  const preference = trackerTheme.getPreference();
-  for (const meta of document.querySelectorAll<HTMLMetaElement>(
-    'meta[name="theme-color"]',
-  )) {
-    const scheme = meta.media.includes("dark") ? "dark" : "light";
-    meta.content = tokens[preference === "system" ? scheme : preference].bg;
+function migrateInBrowser(): void {
+  try {
+    migrateLegacyTheme(globalThis.localStorage);
+  } catch {
+    // No storage (headless, private mode): nothing to carry over.
   }
 }
-trackerTheme.subscribe(tintBrowserChrome);
+
+migrateInBrowser();
+
+/**
+ * Tracker's theme preference, on the key every console shares
+ * (`ops-theme`) and reflected as `html[data-theme]`; the store also keeps
+ * the `theme-color` metas equal to the shown theme's background. `index.html`
+ * reads the same key (and the old one, during the move) before first paint
+ * so an explicit choice never flashes the other scheme.
+ */
+export const trackerTheme = createThemeStore();

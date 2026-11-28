@@ -11,14 +11,14 @@ import {
 
 test.afterEach(({ request }) => removeScratchIssues(request));
 
-/** Where the saved views are listed: the sidebar, or the phone's More sheet. */
+/** Where the saved views are listed: the sidebar, or the phone's drawer. */
 async function viewsList(page: Page, mobile: boolean) {
   if (mobile) {
     await page
-      .getByRole("navigation", { name: "Mobile navigation" })
-      .getByRole("button", { name: "More" })
+      .getByRole("banner")
+      .getByRole("button", { name: "Open navigation" })
       .click();
-    return page.getByRole("dialog", { name: "More" });
+    return page.getByRole("dialog", { name: "Navigation" });
   }
   return page.getByRole("complementary", { name: "Tracker" });
 }

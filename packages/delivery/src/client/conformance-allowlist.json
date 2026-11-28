@@ -6,6 +6,12 @@
     "reason": "Baseline at CU1. Delivery moves onto the shared pieces in D1–D4."
   },
   {
+    "rule": "bare-element-selector",
+    "file": "src/client/styles/base.css",
+    "count": 42,
+    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
+  },
+  {
     "rule": "font-family",
     "file": "src/client/styles/base.css",
     "count": 3,
@@ -16,6 +22,12 @@
     "file": "src/client/styles/base.css",
     "count": 1,
     "reason": "Baseline at CU1. Delivery moves onto the shared pieces in D1–D4."
+  },
+  {
+    "rule": "bare-element-selector",
+    "file": "src/client/styles/components.css",
+    "count": 50,
+    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
   },
   {
     "rule": "colour-literal",
@@ -36,10 +48,28 @@
     "reason": "Baseline at CU1. Delivery moves onto the shared pieces in D1–D4."
   },
   {
+    "rule": "bare-element-selector",
+    "file": "src/client/styles/deployment.css",
+    "count": 6,
+    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
+  },
+  {
     "rule": "font-family",
     "file": "src/client/styles/deployment.css",
     "count": 2,
     "reason": "Baseline at CU1. Delivery moves onto the shared pieces in D1–D4."
+  },
+  {
+    "rule": "bare-element-selector",
+    "file": "src/client/styles/environment.css",
+    "count": 17,
+    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
+  },
+  {
+    "rule": "bare-element-selector",
+    "file": "src/client/styles/layout.css",
+    "count": 35,
+    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
   },
   {
     "rule": "colour-literal",
@@ -64,6 +94,18 @@
     "file": "src/client/styles/layout.css",
     "count": 4,
     "reason": "Baseline at CU1. Delivery moves onto the shared pieces in D1–D4."
+  },
+  {
+    "rule": "bare-element-selector",
+    "file": "src/client/styles/overview.css",
+    "count": 3,
+    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
+  },
+  {
+    "rule": "bare-element-selector",
+    "file": "src/client/styles/pipeline.css",
+    "count": 11,
+    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
   },
   {
     "rule": "font-family",

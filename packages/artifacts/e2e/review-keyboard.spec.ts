@@ -14,6 +14,10 @@ test.describe("keyboard", () => {
     page,
   }) => {
     await page.goto("/");
+    // Let the inbox load before the first key reaches the global shortcut handler.
+    await expect(
+      page.getByRole("link", { name: /^Demo board/u }),
+    ).toBeVisible();
     await page.keyboard.press("?");
     const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" });
     await expect(sheet).toContainText("Comment mode");

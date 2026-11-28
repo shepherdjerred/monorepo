@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { agentApi, resetAndSeed, sharedFixtures } from "./review-setup.ts";
 import {
+  cameraOf,
   FIXED_CAMERA,
   expectNoAxeViolations,
   openBoardAtFixedCamera,
@@ -345,6 +346,7 @@ test.describe("arranging", () => {
 
     await page.keyboard.press("Delete");
     await page.getByTestId("confirm-remove").click();
+    await expect(dialog).toBeHidden();
     await expect(page.getByTestId("canvas-frame")).toHaveCount(2);
     await expect
       .poll(() => serverFrame(baseURL, "remove", b), {
@@ -402,13 +404,19 @@ test.describe("arranging", () => {
     const view = await page.getByTestId("canvas-viewport").boundingBox();
     if (view === null) throw new Error("no viewport");
     const start = await centre(page, a);
+    const { x: before } = await cameraOf(page);
     await page.mouse.move(start.x, start.y);
     await page.mouse.down();
     await page.mouse.move(start.x + 20, start.y, { steps: 2 });
     await page.mouse.move(view.x + view.width - 6, start.y, { steps: 6 });
-    const before = await cameraTransform(page);
-    await page.waitForTimeout(600);
-    expect(await cameraTransform(page)).not.toBe(before);
+    // Wait for enough rendered panning to clear the saved-position threshold
+    // even after the frame snaps to the 8 px grid.
+    await expect
+      .poll(async () => {
+        const { x } = await cameraOf(page);
+        return before - x;
+      })
+      .toBeGreaterThan(48);
     await page.mouse.up();
     const pointerTravel = view.width - 6 - (start.x - view.x);
     await expect

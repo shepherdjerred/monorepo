@@ -2777,13 +2777,17 @@
       ],
       "ops": {
         "kind": "product",
-        "namespaces": ["experiments"]
+        "namespaces": ["experiments"],
+        "argoApps": ["experiments"]
       },
       "legacy": {
-        "rootReleaseExclusions": {
-          "experiments": "inactive"
-        },
-        "charts": ["experiments"]
+        "deploy": [
+          {
+            "name": "default",
+            "versionKey": "shepherdjerred/experiments",
+            "argoApp": "experiments"
+          }
+        ]
       }
     }
   ],
@@ -3032,6 +3036,14 @@
       "configurationRevisionId": "tracker/prod/1"
     },
     {
+      "id": "experiments/prod",
+      "role": "durable",
+      "approvalPolicy": "none",
+      "automatic": true,
+      "recipeRevisionId": "experiments/prod/2",
+      "configurationRevisionId": "experiments/prod/1"
+    },
+    {
       "id": "storm-stats/prod",
       "role": "durable",
       "approvalPolicy": "none",
@@ -3229,7 +3241,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "argocd/prod/2",
-      "configurationRevisionId": "argocd/prod/23"
+      "configurationRevisionId": "argocd/prod/24"
     },
     {
       "id": "tofu-anthropic/prod",
@@ -4025,6 +4037,41 @@
     },
     {
       "dependent": "errors/prod",
+      "prerequisite": "prometheus/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "experiments/prod",
+      "prerequisite": "1password/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "experiments/prod",
+      "prerequisite": "argocd/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "experiments/prod",
+      "prerequisite": "cluster-admission/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "experiments/prod",
+      "prerequisite": "cluster-platform/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "experiments/prod",
+      "prerequisite": "openebs/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "experiments/prod",
+      "prerequisite": "postgres-operator/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "experiments/prod",
       "prerequisite": "prometheus/prod",
       "rule": "any-accepted"
     },
@@ -5415,6 +5462,7 @@
       "birmel": "birmel/prod",
       "tasknotes": "tasknotes-server/prod",
       "tracker": "tracker/prod",
+      "experiments": "experiments/prod",
       "delivery": "delivery/prod",
       "trmnl-dashboard": "trmnl-dashboard/prod",
       "alert-dashboard": "ops-dashboard/prod",

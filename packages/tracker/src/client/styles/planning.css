@@ -412,11 +412,11 @@ progress.progress-ring::-moz-progress-bar {
 .view-actions[data-popup-open] {
   opacity: 1;
 }
-.sheet-views {
-  margin-bottom: 8px;
-}
-.sheet-views .view-actions {
-  opacity: 1;
+/* Without hover (touch), a view's actions always show. */
+@media (hover: none) {
+  .view-actions {
+    opacity: 1;
+  }
 }
 .heading-icon {
   display: inline-flex;

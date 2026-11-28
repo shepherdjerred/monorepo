@@ -48,6 +48,12 @@
     "reason": "Baseline at CU1. Flags moves onto the shared pieces in FL1."
   },
   {
+    "rule": "bare-element-selector",
+    "file": "src/client/styles.css",
+    "count": 23,
+    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
+  },
+  {
     "rule": "local-copy",
     "file": "src/client/styles.css",
     "count": 7,

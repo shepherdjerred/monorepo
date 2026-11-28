@@ -140,7 +140,9 @@ test("settings is reachable through the navigation on every layout", async ({
 }, info) => {
   await page.goto("/issues");
   if (info.project.name === "mobile") {
-    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Open navigation", exact: true })
+      .click();
     await expect(
       page.getByRole("dialog").getByRole("link", { name: "Actors" }),
     ).toBeVisible();
@@ -163,7 +165,7 @@ test("an explicit theme is applied before the app loads and tints the browser ch
 }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.addInitScript(() => {
-    globalThis.localStorage.setItem("tracker.theme", "dark");
+    globalThis.localStorage.setItem("ops-theme", "dark");
   });
   await page.route("**/assets/*.js", (route) => route.abort());
   await page.goto("/issues");

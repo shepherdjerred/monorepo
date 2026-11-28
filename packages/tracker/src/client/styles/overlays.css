@@ -73,7 +73,6 @@
   width: 100%;
   font-size: 20px;
   font-weight: 600;
-  letter-spacing: -0.2px;
   background: transparent;
 }
 .modal-footer {
@@ -330,57 +329,6 @@
   }
   .shortcut-list {
     font-size: 12px;
-  }
-}
-.sheet-links {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-/* Navigation rows, as console-ui's sidebar items: flat, never buttons. */
-.sheet-links a,
-.sheet-links button {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 12px;
-  min-height: 44px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  box-shadow: none;
-  transform: none;
-  color: var(--ui-ink-2);
-  font-size: 14px;
-  font-weight: 500;
-  text-align: left;
-}
-.sheet-links :is(a, button) > svg {
-  flex: none;
-  color: var(--ui-muted);
-}
-.sheet-links a:hover,
-.sheet-links button:hover {
-  background: var(--ui-hover);
-}
-.sheet-links a.active {
-  background: var(--ui-active);
-  color: var(--ui-ink);
-}
-.sheet-links a.active > svg {
-  color: var(--ui-accent);
-}
-@media (max-width: 767px) {
-  .sheet {
-    top: auto;
-    bottom: 0;
-    left: 0;
-    transform: none;
-    width: 100%;
-    border-radius: 12px 12px 0 0;
-    border-width: 1px 0 0;
-    padding-bottom: calc(14px + env(safe-area-inset-bottom));
   }
 }
 /* Toasts stack above everything, newest nearest the edge of the screen. */
