@@ -129,11 +129,11 @@ completion slot.
 
 Mandatory agent labels keep a pool from taking unrelated workflows.
 All generated workflows use their assigned pool. The admission proof covers
-every compute and gate slot in the budget, the RAM workspace pools' included.
-It also rejects a workflow routed to a pool with no agent, which Woodpecker
-would hold forever. Its pod backstop also includes compute services, so
-partially started workflows cannot fill every slot before a step can run. The
-legacy pool has zero slots and no agent Deployment.
+every compute and gate slot in the budget, the RAM workspace pools' included
+whenever they have any. It also rejects a workflow routed to a pool with no
+agent, which Woodpecker would hold forever. Its pod backstop also includes
+compute services, so partially started workflows cannot fill every slot before
+a step can run. The legacy pool has zero slots and no agent Deployment.
 
 The reserve slightly reduces compute capacity. It buys predictable access for
 short verdict checks without increasing the total CPU, memory, or ephemeral
@@ -468,11 +468,12 @@ workspace is therefore to run it on an agent whose claims ask for
 that, with the 12Gi RAM workspace size; the routing policy above then keeps
 each claim on the pool or moves it to NVMe.
 
-Their slots come out of the pools beside them: pull requests keep 12 slots as
-9 ordinary plus 3 RAM, and main keeps 10 as 8 plus 2. The compute total, the
-pods backstop and the admission proof are unchanged. Like every pool, each
-requires its own `ci-pool` label, so it takes only the workflows the generator
-routes to it.
+A RAM agent runs only for a pool the admission budget gives slots, and those
+slots come out of the ordinary pool beside it, so the compute total, the pods
+backstop and the admission proof are unchanged. The budget gains the two pools
+in the same change that routes work to them, so no slot sits idle on an agent
+nothing routes to. Like every pool, each requires its own `ci-pool` label, so
+it takes only the workflows the generator routes to it.
 
 A RAM agent also waits, at every start, for the route published on the node's
 current boot. The route ConfigMap survives a reboot, but the pool, its golden

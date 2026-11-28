@@ -20,7 +20,10 @@ export const WOODPECKER_MAX_WORKFLOWS = CI_ADMISSION_BUDGET.legacyMaxWorkflows;
 
 export type CiAgentPool = keyof typeof CI_ADMISSION_BUDGET.pools;
 
-/** Pools whose agent creates RAM workspace claims instead of NVMe ones. */
+/**
+ * Pools whose agent creates RAM workspace claims instead of NVMe ones. An
+ * agent runs for each only while the budget gives it slots.
+ */
 export const CI_RAM_WORKSPACE_POOLS = [
   "pr-ram",
   "main-ram",

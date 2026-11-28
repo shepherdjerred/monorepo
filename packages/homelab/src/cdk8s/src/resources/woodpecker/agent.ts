@@ -115,7 +115,17 @@ function createAgentRbac(chart: Chart): KubeServiceAccount {
   return serviceAccount;
 }
 
-export function createWoodpeckerAgent(chart: Chart) {
+type CiAdmissionBudget = typeof CI_ADMISSION_BUDGET;
+
+/**
+ * Agents for every pool the budget gives slots. A RAM workspace pool runs an
+ * agent only once the budget lists it, so its slots are never carved out of
+ * the ordinary pools before the generator routes work to it.
+ */
+export function createWoodpeckerAgent(
+  chart: Chart,
+  budget: CiAdmissionBudget = CI_ADMISSION_BUDGET,
+) {
   const serviceAccount = createAgentRbac(chart);
 
   const serverSecretRef = Secret.fromSecretName(
@@ -124,9 +134,10 @@ export function createWoodpeckerAgent(chart: Chart) {
     "woodpecker-server-credentials",
   );
 
+  const context: AgentContext = { budget, serviceAccount, serverSecretRef };
   const deployment =
-    CI_ADMISSION_BUDGET.legacyMaxWorkflows > 0
-      ? createAgentDeployment(chart, serviceAccount, serverSecretRef)
+    budget.legacyMaxWorkflows > 0
+      ? createAgentDeployment(chart, context)
       : undefined;
   // `maintenance` takes only the Temporal-dispatched maintenance workflows.
   // One slot of its own keeps the golden workspace refresh from waiting
@@ -138,12 +149,14 @@ export function createWoodpeckerAgent(chart: Chart) {
     "pr-light",
     "main",
     "maintenance",
-    ...CI_RAM_WORKSPACE_POOLS,
+    ...CI_RAM_WORKSPACE_POOLS.filter(
+      (pool) => budget.pools[pool] !== undefined,
+    ),
     "review",
     "completion",
   ];
   const poolDeployments = pools.map((pool) =>
-    createAgentDeployment(chart, serviceAccount, serverSecretRef, pool),
+    createAgentDeployment(chart, context, pool),
   );
 
   // Agents serve nothing. Each holds a gRPC stream to the server and drives
@@ -172,16 +185,22 @@ const RAM_WORKSPACE_POOLS: ReadonlySet<CiAgentPool> = new Set(
   CI_RAM_WORKSPACE_POOLS,
 );
 
+type AgentContext = {
+  readonly budget: CiAdmissionBudget;
+  readonly serviceAccount: KubeServiceAccount;
+  readonly serverSecretRef: ReturnType<typeof Secret.fromSecretName>;
+};
+
 function createAgentDeployment(
   chart: Chart,
-  serviceAccount: KubeServiceAccount,
-  serverSecretRef: ReturnType<typeof Secret.fromSecretName>,
+  { budget, serviceAccount, serverSecretRef }: AgentContext,
   pool?: CiAgentPool,
 ) {
   const id =
     pool === undefined ? "woodpecker-agent" : `woodpecker-agent-${pool}`;
-  const config =
-    pool === undefined ? undefined : CI_ADMISSION_BUDGET.pools[pool];
+  const config = pool === undefined ? undefined : budget.pools[pool];
+  if (pool !== undefined && config === undefined)
+    throw new Error(`The CI admission budget has no ${pool} pool`);
   const ramWorkspace = pool !== undefined && RAM_WORKSPACE_POOLS.has(pool);
   const deployment = new Deployment(chart, id, {
     replicas: 1,

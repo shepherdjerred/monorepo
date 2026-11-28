@@ -42,14 +42,15 @@ export const PooledAdmissionBudgetSchema = AdmissionBudgetSchema.extend({
   ramPool: z.object({ memory: z.string().min(1) }).strict(),
   /**
    * A `-ram` pool's agent creates RAM workspace claims; it shares the compute
-   * queue and takes only the workflows the generator routes to it.
+   * queue and takes only the workflows the generator routes to it. Each is
+   * optional: a budget without one runs no RAM agent for it.
    */
   pools: z
     .object({
       pr: pool("default"),
-      "pr-ram": pool("default"),
+      "pr-ram": pool("default").optional(),
       main: pool("default"),
-      "main-ram": pool("default"),
+      "main-ram": pool("default").optional(),
       // Temporal-dispatched maintenance (golden workspace, CI images, seeds,
       // release notes) has its own agent so it never waits behind the PR
       // backlog, but its pods still queue for compute quota.
@@ -75,13 +76,17 @@ export const PooledAdmissionBudgetSchema = AdmissionBudgetSchema.extend({
 /**
  * Workflow slots whose pods join `queue`. Pods quotas and the admission proof
  * size each queue from this, so a pool added to the budget is counted in the
- * queue it names rather than in a hard-coded list.
+ * queue it names rather than in a hard-coded list. An optional pool the budget
+ * leaves out counts nothing.
  */
 export function queueWorkflows(
-  pools: Readonly<Record<string, { maxWorkflows: number; queue: PoolQueue }>>,
+  pools: Readonly<
+    Record<string, { maxWorkflows: number; queue: PoolQueue } | undefined>
+  >,
   queue: PoolQueue,
 ): number {
-  return Object.values(pools)
-    .filter((entry) => entry.queue === queue)
-    .reduce((sum, entry) => sum + entry.maxWorkflows, 0);
+  return Object.values(pools).reduce(
+    (sum, entry) => (entry?.queue === queue ? sum + entry.maxWorkflows : sum),
+    0,
+  );
 }

@@ -295,9 +295,10 @@ function computeSlots(
   pools: PooledAdmissionBudget["pools"],
 ): { shared: DedicatedSlots; dedicated: DedicatedSlots[] } {
   const pool = (step: AdmissionStep) => step.agentLabels?.["ci-pool"] ?? "";
-  const dedicated = Object.entries(pools).filter(
-    ([name, entry]) =>
-      entry.queue === "default" && !SHARED_COMPUTE_POOLS.has(name),
+  const dedicated = Object.entries(pools).flatMap(([name, entry]) =>
+    entry?.queue === "default" && !SHARED_COMPUTE_POOLS.has(name)
+      ? [[name, entry] as const]
+      : [],
   );
   const dedicatedNames = new Set(dedicated.map(([name]) => name));
   return {
@@ -322,7 +323,7 @@ export function pooledAdmissionBudgetViolations(
   const { pools } = budget;
   const violations: string[] = [];
   const steadyWorkflows = Object.values(pools).reduce(
-    (sum, pool) => sum + pool.maxWorkflows,
+    (sum, pool) => sum + (pool?.maxWorkflows ?? 0),
     0,
   );
   if (steadyWorkflows !== budget.maxWorkflows) {
@@ -350,7 +351,9 @@ export function pooledAdmissionBudgetViolations(
   }
 
   const poolQueue = new Map(
-    Object.entries(pools).map(([name, pool]) => [name, pool.queue]),
+    Object.entries(pools).flatMap(([name, pool]) =>
+      pool === undefined ? [] : [[name, pool.queue] as const],
+    ),
   );
   violations.push(...unroutableViolations(steps, poolQueue));
   const queueOf = (step: AdmissionStep) =>

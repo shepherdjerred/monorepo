@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { App, Chart } from "cdk8s";
 import { parse } from "yaml";
 import { z } from "zod";
-import { CI_AGENT_MAX_WORKFLOWS_LABEL } from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
+import {
+  CI_ADMISSION_BUDGET,
+  CI_AGENT_MAX_WORKFLOWS_LABEL,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
 import { createWoodpeckerAgent } from "./agent.ts";
-import { CI_ADMISSION_BUDGET } from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
 import { workspaceRouteBootGateScript } from "./workspace-route.ts";
 
 const ContainerSchema = z.object({
@@ -64,10 +66,27 @@ const RoleSchema = z.object({
   rules: z.array(z.object({ resources: z.array(z.string()) }).loose()),
 });
 
-function manifests(): unknown[] {
+/**
+ * A budget that gives the RAM workspace pools slots, carved out of the
+ * ordinary pools beside them, to exercise their agents. The routing change
+ * that sends work to them adds the same pools to the real budget.
+ */
+const RAM_POOLS_BUDGET: typeof CI_ADMISSION_BUDGET = {
+  ...CI_ADMISSION_BUDGET,
+  pools: {
+    ...CI_ADMISSION_BUDGET.pools,
+    pr: { maxWorkflows: 8, queue: "default" },
+    "pr-ram": { maxWorkflows: 4, queue: "default" },
+    main: { maxWorkflows: 8, queue: "default" },
+    "main-ram": { maxWorkflows: 2, queue: "default" },
+  },
+};
+
+function manifests(budget = RAM_POOLS_BUDGET): unknown[] {
   const app = new App();
   createWoodpeckerAgent(
     new Chart(app, "woodpecker", { disableResourceNameHashes: true }),
+    budget,
   );
   return app
     .synthYaml()
@@ -75,8 +94,8 @@ function manifests(): unknown[] {
     .map((document): unknown => parse(document));
 }
 
-function agents() {
-  return manifests()
+function agents(budget = RAM_POOLS_BUDGET) {
+  return manifests(budget)
     .filter(
       (document) =>
         z.object({ kind: z.literal("Deployment") }).safeParse(document).success,
@@ -103,16 +122,50 @@ function environment(
 }
 
 describe("dedicated CI agent pools", () => {
+  it("runs a RAM workspace agent only for a pool the budget gives slots", () => {
+    const names = (budget: typeof CI_ADMISSION_BUDGET) =>
+      agents(budget)
+        .map((deployment) => deployment.metadata.name)
+        .toSorted();
+    const ordinary = [
+      "completion",
+      "main",
+      "maintenance",
+      "pr",
+      "pr-light",
+      "review",
+    ].map((pool) => `woodpecker-woodpecker-agent-${pool}`);
+    const withoutRam = {
+      ...CI_ADMISSION_BUDGET,
+      pools: {
+        pr: CI_ADMISSION_BUDGET.pools.pr,
+        "pr-light": CI_ADMISSION_BUDGET.pools["pr-light"],
+        main: CI_ADMISSION_BUDGET.pools.main,
+        maintenance: CI_ADMISSION_BUDGET.pools.maintenance,
+        review: CI_ADMISSION_BUDGET.pools.review,
+        completion: CI_ADMISSION_BUDGET.pools.completion,
+      },
+    };
+    expect(names(withoutRam)).toEqual(ordinary);
+    expect(names(RAM_POOLS_BUDGET)).toEqual(
+      [
+        ...ordinary,
+        "woodpecker-woodpecker-agent-main-ram",
+        "woodpecker-woodpecker-agent-pr-ram",
+      ].toSorted(),
+    );
+  });
+
   it("uses only the mandatory-label pools after the legacy drain", () => {
     const deployments = agents();
     expect(deployments.map((entry) => entry.metadata.name).toSorted()).toEqual(
-      Object.keys(CI_ADMISSION_BUDGET.pools)
+      Object.keys(RAM_POOLS_BUDGET.pools)
         .map((pool) => `woodpecker-woodpecker-agent-${pool}`)
         .toSorted(),
     );
     for (const [pool, cap, queue, storageClass, volume] of [
-      ["pr", "9", "default", "ci-workspace", "32Gi"],
-      ["pr-ram", "3", "default", "ci-workspace-ram", "12Gi"],
+      ["pr", "8", "default", "ci-workspace", "32Gi"],
+      ["pr-ram", "4", "default", "ci-workspace-ram", "12Gi"],
       // Light checks clone the golden snapshot too, but queue in their own
       // reserved ClusterQueue.
       ["pr-light", "4", "ci-light", "ci-workspace", "32Gi"],
