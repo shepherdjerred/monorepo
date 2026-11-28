@@ -36,6 +36,13 @@ export const CI_WORKSPACE_ROUTE_STATE_LABEL =
 export const UNPUBLISHED_ROUTE_STATE = "unpublished";
 export const CI_WORKSPACE_ROUTE_REASON_ANNOTATION =
   "ci.sjer.red/workspace-route-reason";
+/**
+ * Marks an operator's canary claim. The production binding skips it, so the
+ * canary is routed only by a binding and route ConfigMap the operator controls
+ * (liskov README, "Verify after deploying").
+ */
+export const CI_WORKSPACE_ROUTE_CANARY_LABEL =
+  "ci.sjer.red/workspace-route-canary";
 /** The route ConfigMap's state, as a label kube-state-metrics can export. */
 export const CI_RAM_WORKSPACE_STATE_LABEL = "ci.sjer.red/ram-workspace-state";
 export const RAM_ROUTE = "ram";
@@ -303,6 +310,15 @@ export function createWorkspaceRoutePolicy(chart: Chart): void {
         name: CI_WORKSPACE_ROUTE_CONFIG_MAP,
         namespace: WOODPECKER_CI_NAMESPACE,
         parameterNotFoundAction: "Allow",
+      },
+      // A canary claim is routed by the operator's own binding and route
+      // ConfigMap instead (liskov README, "Verify after deploying").
+      matchResources: {
+        objectSelector: {
+          matchExpressions: [
+            { key: CI_WORKSPACE_ROUTE_CANARY_LABEL, operator: "DoesNotExist" },
+          ],
+        },
       },
     },
   });

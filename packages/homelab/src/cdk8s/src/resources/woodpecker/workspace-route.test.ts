@@ -265,14 +265,43 @@ describe("workspace route policy", () => {
       reinvocationPolicy: "Never",
       paramKind: { apiVersion: "v1", kind: "ConfigMap" },
     });
-    expect(JSON.stringify(mutation.spec["matchConditions"])).toContain(
-      "object.spec.storageClassName == 'ci-workspace-ram'",
-    );
+    // Only unsourced RAM-class claims reach the new CEL: no claim any agent
+    // creates today (all `ci-workspace` or gate claims) is evaluated by it.
+    expect(mutation.spec["matchConditions"]).toEqual([
+      {
+        name: "ram-workspace-claim",
+        expression:
+          "has(object.spec.storageClassName) && object.spec.storageClassName == 'ci-workspace-ram'",
+      },
+      {
+        name: "no-source",
+        expression:
+          "!(has(object.spec.dataSource) || has(object.spec.dataSourceRef))",
+      },
+    ]);
+    expect(kind("ValidatingAdmissionPolicy").spec["matchConditions"]).toEqual([
+      {
+        name: "ram-workspace-claim",
+        expression:
+          "has(object.spec.storageClassName) && object.spec.storageClassName == 'ci-workspace-ram'",
+      },
+    ]);
     expect(kind("MutatingAdmissionPolicyBinding").spec).toMatchObject({
       paramRef: {
         name: CI_WORKSPACE_ROUTE_CONFIG_MAP,
         namespace: "woodpecker-ci",
         parameterNotFoundAction: "Allow",
+      },
+      // The operator's canary claim is routed by its own binding instead.
+      matchResources: {
+        objectSelector: {
+          matchExpressions: [
+            {
+              key: "ci.sjer.red/workspace-route-canary",
+              operator: "DoesNotExist",
+            },
+          ],
+        },
       },
     });
     const cel = JSON.stringify(mutation.spec);

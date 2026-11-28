@@ -401,6 +401,97 @@ extents under `zfs_trim_extent_bytes_min` (32 KiB), which interleaved small
 files leave behind, are never trimmed automatically, and only `zpool trim`
 reclaims them.
 
+#### Compile the admission policies before merging a change to them
+
+The routing policy and guards are CEL that every RAM workspace claim passes
+through, and repository tests check it only as rendered text. Before merging a
+change to them, an operator compiles the rendered policies against the live API
+server. A server-side dry run persists nothing:
+
+```bash
+cd packages/homelab/src/cdk8s && bun run build
+OUT=$(mktemp)
+yq 'select(.kind | test("AdmissionPolicy"))' dist/cluster-admission.k8s.yaml > "$OUT"
+kubectl apply --server-side --dry-run=server --force-conflicts \
+  --field-manager=admission-preflight -f "$OUT"
+```
+
+Every object must report `serverside-applied (server dry run)`. Any `Invalid
+value` or compilation error blocks the merge. After the real sync, also check
+that the API server's type checking found nothing:
+`kubectl get mutatingadmissionpolicy woodpecker-workspace-route.sjer.red -o jsonpath='{.status.typeChecking}'`,
+and the same for the `validatingadmissionpolicy`
+`woodpecker-workspace-route-guard.sjer.red`.
+
+#### Canary the RAM workspace routing before routing work to it
+
+Before the `woodpecker-ram-workspace-enabled` flag routes any lane, an operator
+creates canary claims and reads back what the routing policy made of them. The
+policy matches only `woodpecker-ci`, so the canary lives there under the
+`ci.sjer.red/workspace-route-canary` label. The production binding skips that
+label, and a canary binding routes it from a ConfigMap the operator controls.
+Do not edit the live `ci-workspace-route`: its publisher rewrites it every 15
+seconds. No pod mounts a canary claim, so nothing is provisioned.
+
+```bash
+NS=woodpecker-ci
+# The NVMe golden the degraded case should clone (empty is fine).
+NVME=$(kubectl -n "$NS" get configmap ci-workspace-golden -o jsonpath='{.data.snapshot}')
+kubectl apply -f - <<YAML
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: woodpecker-workspace-route-canary.sjer.red
+spec:
+  policyName: woodpecker-workspace-route.sjer.red
+  paramRef:
+    name: ci-workspace-route-canary
+    namespace: $NS
+    parameterNotFoundAction: Deny
+  matchResources:
+    objectSelector:
+      matchLabels:
+        ci.sjer.red/workspace-route-canary: "true"
+YAML
+
+canary() {  # canary <state> <route> <class> <size> <snapshot> <claim>
+  kubectl -n "$NS" create configmap ci-workspace-route-canary --dry-run=client -o yaml \
+    --from-literal=state="$1" --from-literal=reason="operator canary" \
+    --from-literal=route="$2" --from-literal=storageClassName="$3" \
+    --from-literal=storage="$4" --from-literal=snapshot="$5" | kubectl apply -f -
+  kubectl apply -f - <<YAML
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: $6
+  namespace: $NS
+  labels:
+    ci.sjer.red/workspace-route-canary: "true"
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: ci-workspace-ram
+  resources:
+    requests:
+      storage: 12Gi
+YAML
+  kubectl -n "$NS" get pvc "$6" -o jsonpath='{.spec.storageClassName} {.spec.resources.requests.storage} {.spec.dataSource.name} {.metadata.labels.ci\.sjer\.red/workspace-route} {.metadata.labels.ci\.sjer\.red/workspace-route-state} {.metadata.annotations.ci\.sjer\.red/workspace-route-reason}{"\n"}'
+}
+
+# ready, expect: ci-workspace-ram 12Gi ci-workspace-golden-ram-canary ram ready
+canary ready ram ci-workspace-ram 12Gi ci-workspace-golden-ram-canary ram-route-canary-ready
+# absent, expect: ci-workspace 32Gi <NVME> nvme-degraded absent absent: operator canary
+canary absent nvme-degraded ci-workspace 32Gi "$NVME" ram-route-canary-absent
+# back to ready, expect the ready line again
+canary ready ram ci-workspace-ram 12Gi ci-workspace-golden-ram-canary ram-route-canary-ready-again
+
+kubectl -n "$NS" delete pvc ram-route-canary-ready ram-route-canary-absent ram-route-canary-ready-again
+kubectl -n "$NS" delete configmap ci-workspace-route-canary
+kubectl delete mutatingadmissionpolicybinding woodpecker-workspace-route-canary.sjer.red
+```
+
+Any other output, or a rejected claim, means the routing policy is wrong. Keep
+the flag off and fix the policy first.
+
 ### Roll back and tear down
 
 Turning `woodpecker-ram-workspace-enabled` off routes new workspaces back to
