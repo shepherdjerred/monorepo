@@ -79,6 +79,7 @@ describe("deployed registry derived from the service catalog", () => {
         "charts default shepherdjerred/charts charts",
         "ci-cache default shepherdjerred/ci-cache ci-cache",
         "errors default shepherdjerred/errors errors",
+        "experiments default shepherdjerred/experiments experiments",
         "feeds default shepherdjerred/feeds feeds",
         "flags default shepherdjerred/flags flags",
         "glitter-boys-launcher default shepherdjerred/glitter-boys-launcher glitter-boys-launcher",

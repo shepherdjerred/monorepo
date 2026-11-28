@@ -439,6 +439,11 @@
       "exposure": "ingress"
     },
     {
+      "host": "experiments",
+      "namespace": "experiments",
+      "exposure": "ingress"
+    },
+    {
       "host": "woodpecker",
       "namespace": "woodpecker",
       "exposure": "ingress"

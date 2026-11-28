@@ -18,18 +18,26 @@ test("the prepared Experiments chart publishes only its namespaced activation ma
   ]);
 });
 
-test("an activated service renders its workload", () => {
-  const kinds = z
+test("Experiments prod renders its database and private browser ingress", () => {
+  const manifests = z
     .array(Manifest)
-    .parse(createExperimentsChart(new App(), true).toJson())
-    .map((manifest) => manifest.kind);
-  expect(kinds).toEqual(
+    .parse(createExperimentsChart(new App()).toJson());
+  expect(manifests.map((manifest) => manifest.kind)).toEqual(
     expect.arrayContaining([
       "Namespace",
+      "postgresql",
+      "OnePasswordItem",
       "Deployment",
       "NetworkPolicy",
       "Service",
       "Ingress",
     ]),
   );
+  const ingress = manifests.find((manifest) => manifest.kind === "Ingress");
+  expect(ingress).toMatchObject({
+    spec: {
+      ingressClassName: "tailscale",
+      tls: [{ hosts: ["experiments"] }],
+    },
+  });
 });
