@@ -25,7 +25,8 @@ export const CI_WORKSPACE_GOLDEN_ROLE = "temporal-worker-ci-workspace-golden";
  *
  * The RAM golden activities do the same for the RAM pool's golden claim and
  * its parameter. They also read the route ConfigMap for the live pool GUID,
- * and create the RAM golden claim, deleting one left from an earlier pool.
+ * create the RAM golden claim, deleting one left from an earlier pool, and
+ * list claims so no RAM snapshot a claim still clones is pruned.
  *
  * Creating a ConfigMap or claim cannot be limited by name; reading, updating
  * and deleting them can.
@@ -71,9 +72,11 @@ export function createTemporalWorkerCiWorkspaceGoldenRbac(
         verbs: ["get"],
       },
       {
+        // Create the RAM golden claim; list claims so a RAM snapshot a
+        // Pending or Bound claim still clones is never pruned.
         apiGroups: [""],
         resources: ["persistentvolumeclaims"],
-        verbs: ["create"],
+        verbs: ["create", "list"],
       },
       {
         apiGroups: [""],

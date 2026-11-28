@@ -244,11 +244,15 @@ the golden sends the same bytes as before, never more.
 
 RAM workspace claims clone the RAM pool's own golden, since ZFS clones only
 within a pool. `maintenance-workspace-golden-ram` mounts the NVMe golden claim
-at `/woodpecker/golden` and the RAM golden claim at `/woodpecker/golden-ram`,
-and `ci/scripts/publish-workspace-golden-ram.ts` copies the published NVMe
-tree into the RAM claim with the same staging swap, ownership and marker. It
-installs nothing, and it fails when the NVMe golden has no marker. Only these
-two maintenance steps may mount the golden claims (homelab `ci-pod-guard.ts`).
+at `/woodpecker/golden`, read-only, and the RAM golden claim at
+`/woodpecker/golden-ram`. `ci/scripts/publish-workspace-golden-ram.ts` syncs
+the published NVMe tree into the live RAM tree in place (`syncTree`, `rsync
+-aH --delete`), so a reseed rewrites only files that changed and the retained
+RAM snapshot holds only those blocks. The tree is unmarked while it changes,
+keeps UID 1000's ownership, and gets the marker last. It installs nothing, and
+it fails when the NVMe golden has no marker. Only these two maintenance steps
+may mount the golden claims, and the RAM seed only with the NVMe golden
+read-only (homelab `ci-pod-guard.ts`).
 
 Incremental source misses copy and verify recent immutable objects before
 advertising a temporary negotiation ref. Fetch still requests the exact SHA;

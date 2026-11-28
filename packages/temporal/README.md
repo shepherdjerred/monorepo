@@ -767,8 +767,9 @@ the selected NVMe snapshot and the live RAM pool GUID as its fingerprint. It is
 seeded again after each NVMe refresh and each reboot. Before submitting it, the
 infra worker makes `woodpecker-workspace-golden-ram` belong to the live pool;
 afterwards it snapshots that claim and selects it in `ci-workspace-golden-ram`
-with the GUID. A RAM claim, read or snapshot failure affects only the RAM
-stream. Patch `ci-maintenance-golden-ram-v1` keeps earlier coordinator
+with the GUID, keeping the predecessor and never pruning a RAM snapshot that a
+Pending or Bound claim in `woodpecker-ci` still clones. A RAM claim, read or
+snapshot failure affects only the RAM stream. Patch `ci-maintenance-golden-ram-v1` keeps earlier coordinator
 histories replaying without these activities.
 
 Qualify seeds through an owner-triggered manual `workspace-seeds` pipeline

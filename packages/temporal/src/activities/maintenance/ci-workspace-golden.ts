@@ -58,6 +58,11 @@ export type GoldenTarget = {
   readonly volumeBytes: number;
   /** Snapshots kept, the selected one included. */
   readonly retainedSnapshots: number;
+  /**
+   * Whether pruning also spares every snapshot a Pending or Bound claim still
+   * names as its data source, however old.
+   */
+  readonly spareReferencedSnapshots: boolean;
 };
 
 /**
@@ -73,11 +78,15 @@ export const NVME_GOLDEN: GoldenTarget = {
   volumeSize: CI_WORKSPACE_VOLUME_SIZE,
   volumeBytes: CI_WORKSPACE_VOLUME_BYTES,
   retainedSnapshots: 2,
+  spareReferencedSnapshots: false,
 };
 /**
- * Only the selected RAM snapshot is kept, since the pool is memory. A
- * superseded one still lingers until its clones are gone: ZFS refuses to
- * destroy it before then.
+ * The selected RAM snapshot and its predecessor are kept, as on NVMe, and so
+ * is any older one a Pending or Bound RAM claim still names. A claim admitted
+ * just before a reseed's selection swap is provisioned from the snapshot it
+ * was given; deleting that snapshot first would leave the claim, and its
+ * workflow, hanging. Reseeding in place keeps the predecessor cheap: it holds
+ * only the blocks the reseed changed.
  */
 export const RAM_GOLDEN: GoldenTarget = {
   title: "RAM golden workspace",
@@ -87,7 +96,8 @@ export const RAM_GOLDEN: GoldenTarget = {
   snapshotLabel: "ci.sjer.red/workspace-golden-ram",
   volumeSize: CI_RAM_WORKSPACE_VOLUME_SIZE,
   volumeBytes: CI_RAM_WORKSPACE_VOLUME_BYTES,
-  retainedSnapshots: 1,
+  retainedSnapshots: 2,
+  spareReferencedSnapshots: true,
 };
 
 /** Whether a snapshot name is one of this target's; RAM names extend NVMe's. */
@@ -116,6 +126,11 @@ export type CiWorkspaceGoldenClient = {
   createSnapshot: (name: string, source: string) => Promise<void>;
   getSnapshot: (name: string) => Promise<GoldenSnapshot | null>;
   listSnapshots: () => Promise<GoldenSnapshot[]>;
+  /**
+   * Snapshots that a Pending or Bound claim in the CI namespace names as its
+   * `dataSource` or `dataSourceRef`.
+   */
+  referencedSnapshots: () => Promise<ReadonlySet<string>>;
   /** Deletes the snapshot; one already gone is not an error. */
   deleteSnapshot: (name: string) => Promise<void>;
   /** The snapshot the clone policy's parameter names, if any. */
@@ -140,11 +155,15 @@ export function goldenSnapshotName(
   return `${target.snapshotPrefix}${request.source.slice(0, 12)}-${request.requestId.slice(0, 8)}`;
 }
 
-/** Golden snapshots to delete: all but the selected and its newest predecessors. */
+/**
+ * Golden snapshots to delete: all but the selected, its newest predecessors,
+ * and any a claim still references.
+ */
 export function planGoldenPrune(
   snapshots: readonly GoldenSnapshot[],
   selected: string,
   target: GoldenTarget = NVME_GOLDEN,
+  referenced: ReadonlySet<string> = new Set(),
 ): string[] {
   const live = snapshots
     .filter(
@@ -164,7 +183,9 @@ export function planGoldenPrune(
       .map((snapshot) => snapshot.name),
   ]);
   return live
-    .filter((snapshot) => !kept.has(snapshot.name))
+    .filter(
+      (snapshot) => !kept.has(snapshot.name) && !referenced.has(snapshot.name),
+    )
     .map((snapshot) => snapshot.name);
 }
 
@@ -238,7 +259,15 @@ export async function publishTargetSnapshot(
     restoreSize: target.volumeSize,
     ...options.data,
   });
-  const deleted = planGoldenPrune(await client.listSnapshots(), name, target);
+  const referenced = target.spareReferencedSnapshots
+    ? await client.referencedSnapshots()
+    : new Set<string>();
+  const deleted = planGoldenPrune(
+    await client.listSnapshots(),
+    name,
+    target,
+    referenced,
+  );
   for (const stale of deleted) {
     await client.deleteSnapshot(stale);
     heartbeat({ deleted: stale });
@@ -314,6 +343,32 @@ export function quantityBytes(quantity: string): number {
   if (unit === undefined || match?.[1] === undefined)
     throw new Error(`Unsupported snapshot restore size ${quantity}`);
   return Number(match[1]) * unit;
+}
+
+const REFERENCING_CLAIM_PHASES: ReadonlySet<string> = new Set([
+  "Pending",
+  "Bound",
+]);
+
+/**
+ * Snapshot names Pending or Bound claims use as a data source. A claim not yet
+ * given a phase is new, so Pending.
+ */
+export function snapshotsReferencedBy(
+  claims: readonly k8s.V1PersistentVolumeClaim[],
+): Set<string> {
+  const names = new Set<string>();
+  for (const claim of claims) {
+    const phase = claim.status?.phase ?? "Pending";
+    if (!REFERENCING_CLAIM_PHASES.has(phase)) continue;
+    for (const source of [claim.spec?.dataSource, claim.spec?.dataSourceRef])
+      if (
+        source?.kind === "VolumeSnapshot" &&
+        source.apiGroup === SNAPSHOT_GROUP
+      )
+        names.add(source.name);
+  }
+  return names;
 }
 
 export function apiCode(error: unknown): number | undefined {
@@ -442,6 +497,12 @@ export function kubernetesCiWorkspaceGoldenClient(
         }),
       );
       return response.items.map((item) => toSnapshot(item));
+    },
+    async referencedSnapshots() {
+      const claims = await core.listNamespacedPersistentVolumeClaim({
+        namespace: CI_NAMESPACE,
+      });
+      return snapshotsReferencedBy(claims.items);
     },
     async deleteSnapshot(name) {
       try {

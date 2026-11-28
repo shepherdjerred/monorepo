@@ -51,10 +51,11 @@ describe("CI workspace golden RBAC", () => {
         verbs: ["get"],
       },
       // The RAM golden claim is Temporal's; creation cannot be name-limited.
+      // Listing finds the RAM snapshots claims still clone, which are kept.
       {
         apiGroups: [""],
         resources: ["persistentvolumeclaims"],
-        verbs: ["create"],
+        verbs: ["create", "list"],
       },
       {
         apiGroups: [""],

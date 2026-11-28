@@ -461,7 +461,8 @@ that retained volumes would grow the CI pool with every build. That is the
 disk-full failure the July freezes began with.
 
 A claim that outlives any possible workflow means Woodpecker failed to delete
-it. The `ci-workspace-reaper` Temporal Schedule deletes such claims, and the
+it. The `ci-workspace-reaper` Temporal Schedule deletes such claims, on the
+`ci-workspace` class and on the RAM pool's `ci-workspace-ram` alike, and the
 terminal step pods left with them, every 15 minutes. The
 `WoodpeckerWorkspaceClaimLeaked` alert fires only when a leak survives two
 hours past that age, which means the reaper is paused or failing.
@@ -503,9 +504,18 @@ linger until their workspaces are deleted.
 ZFS clones only within a pool, so RAM workspaces cannot clone the NVMe golden.
 The RAM pool gets its own golden claim, `woodpecker-workspace-golden-ram`, and
 its own Temporal maintenance kind, `workspace-golden-ram`. Its pipeline does not
-install anything: it copies the published NVMe golden checkout into the RAM
-claim, so a RAM workspace starts from exactly the tree an NVMe workspace does.
-A missing NVMe golden fails the seed instead of producing an empty one.
+install anything: it syncs the published NVMe golden checkout into the RAM
+claim in place, so a RAM workspace starts from exactly the tree an NVMe
+workspace does. A missing NVMe golden fails the seed instead of producing an
+empty one, and the seed mounts the NVMe golden read-only: an admission policy
+makes its mounts read-only and the CI pod guard refuses the step otherwise.
+
+Syncing in place, rather than building a copy beside the live tree and
+swapping it in, is what lets the 12Gi claim hold its history. The claim's
+quota counts its snapshots. A snapshot of a tree synced in place shares every
+unchanged block with the live tree and holds only what the next reseed
+rewrote. A swapped-in copy shares nothing with the snapshot of the tree it
+replaced, so each reseed briefly needed about twice the tree.
 
 The kind's fingerprint is the selected NVMe snapshot plus the RAM pool's GUID.
 The RAM golden is therefore seeded again exactly when it goes stale: after every
@@ -521,9 +531,13 @@ can tell the two apart. Temporal records the pool GUID on the claim when it
 creates it, and before each seed it deletes a claim from an earlier pool and
 creates a new one on the live pool. Its snapshot is selected in the
 `ci-workspace-golden-ram` ConfigMap together with that GUID, and the route
-publisher reports `ready` only while the GUID is the live pool's. The pool is
-memory, so only the selected RAM snapshot is kept; a superseded one still
-lingers until its clones are deleted.
+publisher reports `ready` only while the GUID is the live pool's. As on NVMe,
+the selected RAM snapshot and its predecessor are kept, and so is any older
+one that a Pending or Bound claim still names as its source. A claim admitted
+just before a reseed swaps the selection is provisioned from the snapshot it
+was given; deleting that snapshot first would leave the claim, and its
+workflow, hanging. A superseded snapshot still lingers until its clones are
+deleted.
 
 ## What is watched
 

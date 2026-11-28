@@ -5,6 +5,8 @@ import {
   planGoldenPrune,
   publishGoldenSnapshot,
   quantityBytes,
+  RAM_GOLDEN,
+  snapshotsReferencedBy,
   type CiWorkspaceGoldenClient,
   type GoldenSnapshot,
 } from "./ci-workspace-golden.ts";
@@ -52,6 +54,10 @@ function fakeClient(
     },
     getSnapshot: () => Promise.resolve(polls.shift() ?? null),
     listSnapshots: () => Promise.resolve(existing),
+    referencedSnapshots: () => {
+      calls.push("list claims");
+      return Promise.resolve(new Set<string>());
+    },
     deleteSnapshot: (name) => {
       calls.push(`delete ${name}`);
       return Promise.resolve();
@@ -63,6 +69,71 @@ function fakeClient(
   };
   return { client, calls };
 }
+
+const snapshotSource = (name: string) => ({
+  apiGroup: "snapshot.storage.k8s.io",
+  kind: "VolumeSnapshot",
+  name,
+});
+
+test("claims that are Pending, Bound or not yet given a phase reference the snapshots they clone", () => {
+  const claim = (
+    phase: string | undefined,
+    source: { kind: string; name: string; apiGroup?: string },
+    field: "dataSource" | "dataSourceRef" = "dataSource",
+  ) => ({
+    spec: { [field]: source },
+    ...(phase === undefined ? {} : { status: { phase } }),
+  });
+  expect(
+    [
+      ...snapshotsReferencedBy([
+        claim("Pending", snapshotSource("ci-workspace-golden-ram-a")),
+        claim(
+          "Bound",
+          snapshotSource("ci-workspace-golden-ram-b"),
+          "dataSourceRef",
+        ),
+        claim(undefined, snapshotSource("ci-workspace-golden-ram-c")),
+        // A claim that lost its volume is provisioned from nothing any more.
+        claim("Lost", snapshotSource("ci-workspace-golden-ram-d")),
+        // Not a snapshot source.
+        claim("Pending", { kind: "PersistentVolumeClaim", name: "other" }),
+        claim("Pending", {
+          apiGroup: "example.com",
+          kind: "VolumeSnapshot",
+          name: "foreign",
+        }),
+        { spec: {} },
+      ]),
+    ].toSorted(),
+  ).toEqual([
+    "ci-workspace-golden-ram-a",
+    "ci-workspace-golden-ram-b",
+    "ci-workspace-golden-ram-c",
+  ]);
+});
+
+test("pruning never deletes a snapshot a claim still references", () => {
+  const snapshots = [
+    snapshot("ci-workspace-golden-ram-a", 1),
+    snapshot("ci-workspace-golden-ram-b", 2),
+    snapshot("ci-workspace-golden-ram-c", 3),
+    snapshot("ci-workspace-golden-ram-d", 4),
+  ];
+  // The selected snapshot and its predecessor are kept either way.
+  expect(
+    planGoldenPrune(snapshots, "ci-workspace-golden-ram-d", RAM_GOLDEN),
+  ).toEqual(["ci-workspace-golden-ram-b", "ci-workspace-golden-ram-a"]);
+  expect(
+    planGoldenPrune(
+      snapshots,
+      "ci-workspace-golden-ram-d",
+      RAM_GOLDEN,
+      new Set(["ci-workspace-golden-ram-a"]),
+    ),
+  ).toEqual(["ci-workspace-golden-ram-b"]);
+});
 
 test("a retried request resumes the same snapshot name", () => {
   expect(goldenSnapshotName(request)).toBe(

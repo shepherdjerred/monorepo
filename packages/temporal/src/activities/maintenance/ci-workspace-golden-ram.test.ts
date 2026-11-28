@@ -55,6 +55,8 @@ function fakeCluster(options: {
   /** Reads of a deleted claim that still find it before it is gone. */
   lingering?: number;
   snapshots?: GoldenSnapshot[];
+  /** Snapshots Pending or Bound claims name as their source. */
+  referenced?: string[];
 }) {
   const calls: string[] = [];
   let claim = options.claim ?? null;
@@ -90,6 +92,7 @@ function fakeCluster(options: {
     },
     getSnapshot: (name) => Promise.resolve(snapshot(name, 20)),
     listSnapshots: () => Promise.resolve(options.snapshots ?? []),
+    referencedSnapshots: () => Promise.resolve(new Set(options.referenced)),
     deleteSnapshot: (name) => {
       calls.push(`delete ${name}`);
       return Promise.resolve();
@@ -226,7 +229,7 @@ test("no RAM claim is touched while the pool is not ONLINE", async () => {
   }
 });
 
-test("a seeded RAM claim is snapshotted and selected with its pool GUID, keeping only that snapshot", async () => {
+test("a seeded RAM claim is snapshotted and selected with its pool GUID, keeping its predecessor", async () => {
   const name = goldenSnapshotName(request, RAM_GOLDEN);
   expect(name).toBe("ci-workspace-golden-ram-abcdef012345-87654321");
   const { client, calls } = fakeCluster({
@@ -245,17 +248,35 @@ test("a seeded RAM claim is snapshotted and selected with its pool GUID, keeping
   ).resolves.toEqual({
     snapshot: name,
     poolGuid: POOL_A,
-    deleted: [
-      "ci-workspace-golden-ram-previous",
-      "ci-workspace-golden-ram-earlier-pool",
-    ],
+    // A claim admitted just before the swap may still be provisioning from
+    // the previous snapshot.
+    deleted: ["ci-workspace-golden-ram-earlier-pool"],
   });
   expect(calls).toEqual([
     `create ${name} ${SOURCE}`,
     `select ${name} ${JSON.stringify({ snapshot: name, restoreSize: "12Gi", poolGuid: POOL_A })}`,
-    "delete ci-workspace-golden-ram-previous",
     "delete ci-workspace-golden-ram-earlier-pool",
   ]);
+});
+
+test("a RAM snapshot a Pending or Bound claim still clones is never pruned, however old", async () => {
+  const name = goldenSnapshotName(request, RAM_GOLDEN);
+  const { client, calls } = fakeCluster({
+    route: { state: "ready", poolGuid: POOL_A },
+    claim: { poolGuid: POOL_A, deleting: false },
+    snapshots: [
+      snapshot("ci-workspace-golden-ram-oldest", 16),
+      snapshot("ci-workspace-golden-ram-older", 17),
+      snapshot("ci-workspace-golden-ram-previous", 19),
+      snapshot(name, 20),
+    ],
+    referenced: ["ci-workspace-golden-ram-oldest"],
+  });
+  await expect(
+    publishGoldenRamSnapshot(client, request, noWait, noHeartbeat),
+  ).resolves.toMatchObject({ deleted: ["ci-workspace-golden-ram-older"] });
+  expect(calls).not.toContain("delete ci-workspace-golden-ram-oldest");
+  expect(calls).not.toContain("delete ci-workspace-golden-ram-previous");
 });
 
 test("a seed whose claim belongs to an earlier pool is abandoned, not snapshotted", async () => {

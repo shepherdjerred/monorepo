@@ -15,6 +15,7 @@ import {
   CI_BOUNDED_RESOURCES,
   CI_POD_GUARD_POLICY,
   createWoodpeckerCiPodGuard,
+  GOLDEN_RAM_READER_POLICY,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/ci-pod-guard.ts";
 
 function documents(yamlContent: string): unknown[] {
@@ -598,7 +599,7 @@ describe("CI pod guard", () => {
   });
 
   it("requires the CI node, batch priority, and bounded containers", () => {
-    const [formatter, golden, goldenRam, ...expressions] =
+    const [formatter, golden, goldenRam, goldenRamReadOnly, ...expressions] =
       guard().policy.spec.validations.map(
         (validation) => validation.expression,
       );
@@ -633,6 +634,11 @@ describe("CI pod guard", () => {
     expect(goldenRam).toContain(
       "object.metadata.annotations['ci.sjer.red/event'] == 'manual'",
     );
+    // The RAM seed only reads the NVMe golden: every mount of it in that step,
+    // in containers and init containers, must be read-only.
+    expect(goldenRamReadOnly).toBe(
+      "!(has(object.metadata.labels) && 'ci.sjer.red/step-key' in object.metadata.labels && object.metadata.labels['ci.sjer.red/step-key'] == 'maintenance-workspace-golden-ram') || (object.spec.containers.all(c, !has(c.volumeMounts) || c.volumeMounts.all(m, !(m.name in variables.nvmeGoldenVolumes) || (has(m.readOnly) && m.readOnly))) && (!has(object.spec.initContainers) || object.spec.initContainers.all(c, !has(c.volumeMounts) || c.volumeMounts.all(m, !(m.name in variables.nvmeGoldenVolumes) || (has(m.readOnly) && m.readOnly)))))",
+    );
     expect(expressions).toHaveLength(4);
     expect(expressions[0]).toContain(
       "object.spec.nodeSelector['kubernetes.io/hostname'] == 'liskov'",
@@ -652,6 +658,72 @@ describe("CI pod guard", () => {
     }
     expect(expressions[3]).toMatch(
       /^!has\(object\.spec\.initContainers\) \|\| /u,
+    );
+  });
+
+  it("makes the RAM golden seed's mounts of the NVMe golden read-only, and only that step's", () => {
+    const app = new App();
+    createWoodpeckerCiPodGuard(new Chart(app, "guard"));
+    const reader = z
+      .object({
+        kind: z.literal("MutatingAdmissionPolicy"),
+        metadata: z.object({ name: z.string() }).loose(),
+        spec: z.object({
+          failurePolicy: z.literal("Fail"),
+          reinvocationPolicy: z.literal("IfNeeded"),
+          matchConditions: z.array(
+            z.object({ name: z.string(), expression: z.string() }),
+          ),
+          variables: z.array(
+            z.object({ name: z.string(), expression: z.string() }),
+          ),
+          mutations: z.array(
+            z.object({
+              patchType: z.literal("ApplyConfiguration"),
+              applyConfiguration: z.object({ expression: z.string() }),
+            }),
+          ),
+        }),
+      })
+      .parse(
+        documents(app.synthYaml()).find(
+          (document) =>
+            z
+              .object({
+                kind: z.literal("MutatingAdmissionPolicy"),
+                metadata: z.object({
+                  name: z.literal(GOLDEN_RAM_READER_POLICY),
+                }),
+              })
+              .safeParse(document).success,
+        ),
+      );
+    expect(reader.spec.matchConditions).toEqual([
+      {
+        name: "golden-ram-seed",
+        expression:
+          "has(object.metadata.labels) && 'ci.sjer.red/step-key' in object.metadata.labels && object.metadata.labels['ci.sjer.red/step-key'] == 'maintenance-workspace-golden-ram'",
+      },
+      {
+        name: "mounts-nvme-golden",
+        expression:
+          "has(object.spec.volumes) && object.spec.volumes.exists(v, has(v.persistentVolumeClaim) && v.persistentVolumeClaim.claimName == 'woodpecker-workspace-golden')",
+      },
+    ]);
+    // The RAM golden claim the seed writes is not touched.
+    expect(reader.spec.variables).toEqual([
+      {
+        name: "goldenVolumes",
+        expression:
+          "has(object.spec.volumes) ? object.spec.volumes.filter(v, has(v.persistentVolumeClaim) && v.persistentVolumeClaim.claimName == 'woodpecker-workspace-golden').map(v, v.name) : []",
+      },
+    ]);
+    const [mutation] = reader.spec.mutations;
+    expect(mutation?.applyConfiguration.expression).toContain(
+      "c.volumeMounts.filter(m, m.name in variables.goldenVolumes).map(m, Object.spec.containers.volumeMounts{name: m.name, mountPath: m.mountPath, readOnly: true})",
+    );
+    expect(mutation?.applyConfiguration.expression).toContain(
+      "initContainers: has(object.spec.initContainers) ?",
     );
   });
 
