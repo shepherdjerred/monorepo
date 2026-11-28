@@ -1,17 +1,5 @@
 [
   {
-    "rule": "app-layer",
-    "file": "src/client/styles.css",
-    "count": 2,
-    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
-  },
-  {
-    "rule": "app-layer",
-    "file": "src/client/styles/base.css",
-    "count": 1,
-    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
-  },
-  {
     "rule": "bare-element-selector",
     "file": "src/client/styles/base.css",
     "count": 27,

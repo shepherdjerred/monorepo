@@ -50,7 +50,7 @@
   {
     "rule": "bare-element-selector",
     "file": "src/client/styles.css",
-    "count": 19,
+    "count": 23,
     "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
   },
   {

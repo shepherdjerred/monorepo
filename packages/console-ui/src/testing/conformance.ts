@@ -165,7 +165,6 @@ function patchesSharedClass(selector: string): boolean {
   return sharedSubject || (anonymousSubject && /\.ui-[\w-]/.test(selector));
 }
 
-/** A top-level `@layer` name that is not a `ui.<name>` sublayer. */
 /** The only layers an app may name: its own `ui.app`, plus reset and tokens. */
 const APP_LAYERS = new Set(["ui.app", "ui.reset", "ui.tokens"]);
 
