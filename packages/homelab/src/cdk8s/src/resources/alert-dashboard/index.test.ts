@@ -3,6 +3,7 @@ import { App } from "cdk8s";
 import { z } from "zod";
 import { createAlertDashboardChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/alert-dashboard.ts";
 import { buildPostgresUrlExpr } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
+import { EXPERIMENTS_INTERNAL_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 
 const SecurityContextSchema = z
   .object({
@@ -331,4 +332,28 @@ describe("Alert Dashboard deployment", () => {
     });
     expect(secretRef?.optional).not.toBe(true);
   });
+});
+
+test("registers the private Experiments connection with a required broker credential", () => {
+  const server = synthesizeDeployment().spec.template.spec.containers.find(
+    (container) => container.name === "alert-dashboard",
+  );
+  const settings = new Map(server?.env?.map((entry) => [entry.name, entry]));
+  expect(settings.get("EXPERIMENTS_INTERNAL_URL")?.value).toBe(
+    EXPERIMENTS_INTERNAL_ENDPOINT.url,
+  );
+  const credential = settings.get("EXPERIMENTS_HUB_TOKEN")?.valueFrom
+    ?.secretKeyRef;
+  expect(credential).toMatchObject({
+    key: "EXPERIMENTS_HUB_TOKEN",
+    name: "alert-dashboard-hub-experiments-auth",
+  });
+  expect(credential?.optional).not.toBe(true);
+  const identityDir = settings.get(
+    "HUB_EXPERIMENTS_INGRESS_IDENTITY_DIR",
+  )?.value;
+  expect(identityDir).toBe("/var/run/hub-experiments-ingress");
+  expect(server?.volumeMounts).toContainEqual(
+    expect.objectContaining({ mountPath: identityDir }),
+  );
 });
