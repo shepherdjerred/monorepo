@@ -449,6 +449,7 @@ export function normalizePath(pathname: string): string {
       "/players/:playerId/matches/:matchId",
     )
     .replace(/^\/champions\/[^/]+/, "/champions/:championId")
+    .replace(/^\/compare\/[^/]+\/[^/]+/, "/compare/:left/:right")
     .replace(/^\/live\/[^/]+/, "/live/:riotMatchId")
     .replace(/^\/(halls|servers)\/[^/]+/, "/$1/:guildId")
     .replace(/^\/challenge-runs\/[^/]+/, "/challenge-runs/:runId")
@@ -487,7 +488,7 @@ export function normalizePath(pathname: string): string {
       "/explore/:conversationId",
     );
   const knownRoute =
-    /^(?:\/|\/(?:login|welcome|installed|manage)|\/explore(?:\/(?::conversationId|s\/:shareToken|matches\/:matchId))?|\/players(?:\/:playerId(?:\/matches\/:matchId)?)?|\/champions\/:championId|\/live(?:\/:riotMatchId)?|\/servers\/:guildId|\/halls\/:guildId|\/challenges(?:\/(?:drafts\/:draftId|:templateId))?|\/clash|\/challenge-runs\/:runId|\/duels\/:guildId(?:\/(?:events\/:eventId(?:\/standings)?|series\/:seriesId|head-to-head))?|\/dares(?:\/(?:settings|:dareId))?|\/g\/:guildId(?:\/(?:access|audit|subscriptions|players(?:\/:alias(?:\/manage)?)?|competitions(?:\/(?:new|:competitionId(?:\/edit)?))?|reports(?:\/(?:new|help|:reportId(?:\/edit)?))?|hall-of-fame)?)?)$/;
+    /^(?:\/|\/(?:login|welcome|installed|manage)|\/explore(?:\/(?::conversationId|s\/:shareToken|matches\/:matchId))?|\/players(?:\/:playerId(?:\/matches\/:matchId)?)?|\/champions\/:championId|\/compare\/:left\/:right|\/live(?:\/:riotMatchId)?|\/servers\/:guildId|\/halls\/:guildId|\/challenges(?:\/(?:drafts\/:draftId|:templateId))?|\/clash|\/challenge-runs\/:runId|\/duels\/:guildId(?:\/(?:events\/:eventId(?:\/standings)?|series\/:seriesId|head-to-head))?|\/dares(?:\/(?:settings|:dareId))?|\/g\/:guildId(?:\/(?:access|audit|subscriptions|players(?:\/:alias(?:\/manage)?)?|competitions(?:\/(?:new|:competitionId(?:\/edit)?))?|reports(?:\/(?:new|help|:reportId(?:\/edit)?))?|hall-of-fame)?)?)$/;
   return knownRoute.test(normalized) ? normalized : "/not-found";
 }
 
@@ -511,9 +512,7 @@ function normalizedEventLocation(
 }
 
 function currentEventUrl(): string | undefined {
-  if (config === undefined || typeof document === "undefined") {
-    return undefined;
-  }
+  if (config === undefined || typeof document === "undefined") return undefined;
   const raw = globalThis.location.pathname;
   const path = raw.startsWith(BASENAME)
     ? raw.slice(BASENAME.length) || "/"

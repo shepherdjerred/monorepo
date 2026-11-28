@@ -113,6 +113,21 @@ export function consumerPlayerLoader({ params }: LoaderFunctionArgs): null {
   return null;
 }
 
+export function consumerCompareLoader({ params }: LoaderFunctionArgs): null {
+  const left = PlayerIdSchema.safeParse(Number(params["leftPlayerId"]));
+  const right = PlayerIdSchema.safeParse(Number(params["rightPlayerId"]));
+  if (!left.success || !right.success) return null;
+  void preloadQuery(
+    queryClient.query(
+      trpcOptions.consumerPlayer.compare.queryOptions({
+        leftPlayerId: left.data,
+        rightPlayerId: right.data,
+      }),
+    ),
+  );
+  return null;
+}
+
 /**
  * The Live pages read every server the viewer shares, which is the input a
  * visit starts on; the routes use the same input so both share one cache entry.

@@ -32,6 +32,7 @@ import { ExploreShared } from "#src/routes/explore-shared.tsx";
 import { ConsumerPlayerSearch } from "#src/routes/consumer/consumer-player-search.tsx";
 import { ConsumerPlayerProfile } from "#src/routes/consumer/consumer-player-profile.tsx";
 import { ConsumerChampion } from "#src/routes/consumer/consumer-champion.tsx";
+import { ConsumerCompare } from "#src/routes/consumer/consumer-compare.tsx";
 import { ConsumerLive } from "#src/routes/consumer/consumer-live.tsx";
 import { ConsumerLiveGame } from "#src/routes/consumer/consumer-live-game.tsx";
 import { ConsumerServer } from "#src/routes/consumer/consumer-server.tsx";
@@ -74,6 +75,7 @@ import {
   competitionDetailLoader,
   daresLoader,
   competitionsLoader,
+  consumerCompareLoader,
   consumerLiveGameLoader,
   consumerLiveLoader,
   consumerPlayerLoader,
@@ -272,6 +274,12 @@ export const routes: RouteObject[] = [
               {
                 path: "players/:playerId/matches/:matchId",
                 element: <ConsumerMatch />,
+                errorElement: <RouteErrorPanel />,
+              },
+              {
+                path: "compare/:leftPlayerId/:rightPlayerId",
+                element: <ConsumerCompare />,
+                loader: consumerCompareLoader,
                 errorElement: <RouteErrorPanel />,
               },
               {

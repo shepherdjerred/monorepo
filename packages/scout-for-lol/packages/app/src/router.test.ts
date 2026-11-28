@@ -21,6 +21,7 @@ const KNOWN_URLS = [
   "/explore/s/some-share-token",
   "/players",
   "/players/42",
+  "/compare/3/7",
   "/live",
   "/live/NA1_5500000777",
   "/servers/1",

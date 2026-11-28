@@ -30,6 +30,11 @@ export const ConsumerPlayerParamsSchema = z.object({
   playerId: z.coerce.number().pipe(PlayerIdSchema),
 });
 
+export const ConsumerCompareParamsSchema = z.object({
+  leftPlayerId: z.coerce.number().pipe(PlayerIdSchema),
+  rightPlayerId: z.coerce.number().pipe(PlayerIdSchema),
+});
+
 export const ConsumerChampionParamsSchema = z.object({
   championId: z.coerce.number().pipe(ChampionIdSchema),
 });
@@ -115,6 +120,12 @@ export function useConsumerPlayerParams(): z.infer<
   typeof ConsumerPlayerParamsSchema
 > {
   return parseRouteParams(ConsumerPlayerParamsSchema, useParams());
+}
+
+export function useConsumerCompareParams(): z.infer<
+  typeof ConsumerCompareParamsSchema
+> {
+  return parseRouteParams(ConsumerCompareParamsSchema, useParams());
 }
 
 export function useConsumerChampionParams(): z.infer<

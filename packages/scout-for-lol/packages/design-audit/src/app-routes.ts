@@ -26,6 +26,10 @@ export function appRoutes(): AuditRoute[] {
     "SCOUT_DESIGN_AUDIT_LIVE_MATCH_ID",
     "NA1_5500000777",
   );
+  // The seed's viewer and Marrow, whose games the Compare page reads. A fresh
+  // seed numbers its players from 1 (backend design-audit-seed.ts).
+  const compareLeftId = envValue("SCOUT_DESIGN_AUDIT_COMPARE_LEFT_ID", "1");
+  const compareRightId = envValue("SCOUT_DESIGN_AUDIT_COMPARE_RIGHT_ID", "5");
   const exploreConversationId = envValue(
     "SCOUT_DESIGN_AUDIT_EXPLORE_CONVERSATION_ID",
     "1b4e28ba-2fa1-41d2-883f-0016d3cca427",
@@ -241,6 +245,15 @@ export function appRoutes(): AuditRoute[] {
       name: "server",
       surface: "app",
       path: `/app/servers/${guildId}`,
+      authenticated: true,
+      golden: true,
+    },
+    // The viewer beside Marrow: nine games together, three against each
+    // other (backend design-audit-compare-fixture.ts).
+    {
+      name: "compare",
+      surface: "app",
+      path: `/app/compare/${compareLeftId}/${compareRightId}`,
       authenticated: true,
       golden: true,
     },

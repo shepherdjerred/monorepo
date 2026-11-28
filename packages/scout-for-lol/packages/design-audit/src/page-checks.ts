@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { expectImagesLoaded } from "./image-checks.ts";
 
 export function evaluateBrowser<T>(page: Page, callback: () => T): Promise<T> {
   return page.evaluate(callback);
@@ -18,6 +19,12 @@ export async function waitForStablePage(page: Page): Promise<void> {
   // visible and the loading text is gone; wait for its requests to settle
   // before taking the image snapshot below.
   await page.waitForLoadState("networkidle");
+  // A page that loads behind a delayed spinner shows neither the spinner nor
+  // its content for a moment, so wait for the heading every page must have.
+  await expect(
+    page.getByRole("heading", { level: 1 }).first(),
+    "page must render its main heading",
+  ).toBeAttached();
   await page.evaluate(async () => {
     await document.fonts.ready;
     const settled = async (image: HTMLImageElement): Promise<void> => {
@@ -69,20 +76,7 @@ export async function waitForStablePage(page: Page): Promise<void> {
     // Let hydration and decoded-image layout commit without a fixed delay.
     await new Promise<number>(requestAnimationFrame);
   });
-  const brokenImages = await page
-    .locator("img")
-    .evaluateAll((images) =>
-      images
-        .filter(
-          (image) =>
-            image instanceof HTMLImageElement &&
-            image.getAttribute("src") !== null &&
-            image.getAttribute("src") !== "" &&
-            image.naturalWidth === 0,
-        )
-        .map((image) => image.getAttribute("src") ?? "<missing src>"),
-    );
-  expect(brokenImages, "images must load successfully").toEqual([]);
+  await expectImagesLoaded(page);
   const stuckLoading = await page
     .locator('[aria-busy="true"], [data-loading="true"]')
     .evaluateAll((elements) =>
