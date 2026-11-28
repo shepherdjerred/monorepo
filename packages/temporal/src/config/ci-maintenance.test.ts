@@ -14,20 +14,24 @@ import {
 
 const source = useMockedFlagSource();
 
-test.each([false, true])(
-  "the deployed production worker honors seed refresh %s",
-  async (enabled) => {
+test.each([
+  [false, "ci-workspace-seed-refresh-enabled", ciWorkspaceSeedRefreshEnabled],
+  [true, "ci-workspace-seed-refresh-enabled", ciWorkspaceSeedRefreshEnabled],
+  // The RAM golden seed: Temporal's side of woodpecker-ram-workspace-enabled.
+  [false, "ci-workspace-golden-ram-enabled", ciWorkspaceGoldenRamEnabled],
+  [true, "ci-workspace-golden-ram-enabled", ciWorkspaceGoldenRamEnabled],
+] as const)(
+  "the deployed production worker honors %s for %s",
+  async (enabled, flag, read) => {
     source.get.mockResolvedValue({ value: enabled });
-    expect(await ciWorkspaceSeedRefreshEnabled()).toBe(enabled);
+    expect(await read()).toBe(enabled);
     expect(source.create).toHaveBeenCalledExactlyOnceWith({
       targetingKey: "ci-maintenance-prod",
       attributes: { environment: "prod", stage: "prod" },
       kinds: { enabled: "boolean" },
       requireFreshSnapshot: true,
     });
-    expect(source.get.mock.calls[0]?.[0].flag).toBe(
-      "ci-workspace-seed-refresh-enabled",
-    );
+    expect(source.get.mock.calls[0]?.[0].flag).toBe(flag);
   },
 );
 
@@ -73,23 +77,6 @@ test("an absent flag is off, but an unavailable source is unknown, not off", asy
   // Dispatch itself still fails closed.
   expect(await ciMaintenanceEnabled()).toBe(false);
 });
-
-test.each([false, true])(
-  "the deployed production worker seeds the RAM golden only when its flag is %s",
-  async (enabled) => {
-    source.get.mockResolvedValue({ value: enabled });
-    expect(await ciWorkspaceGoldenRamEnabled()).toBe(enabled);
-    expect(source.create).toHaveBeenCalledExactlyOnceWith({
-      targetingKey: "ci-maintenance-prod",
-      attributes: { environment: "prod", stage: "prod" },
-      kinds: { enabled: "boolean" },
-      requireFreshSnapshot: true,
-    });
-    expect(source.get.mock.calls[0]?.[0].flag).toBe(
-      "ci-workspace-golden-ram-enabled",
-    );
-  },
-);
 
 test("an absent or unavailable RAM golden flag seeds nothing, and an invalid one fails", async () => {
   expect(await ciWorkspaceGoldenRamEnabled()).toBe(false);
