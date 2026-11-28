@@ -11,7 +11,7 @@ const macosImage = "docker.io/shepherdjerred/macos-cross-compiler:27";
 // Digest-pinned: the Windows images are published by digest only. Sync with
 // packages/windows-cross-compiler/images/<image>/DIGEST.
 const windowsImage =
-  "docker.io/shepherdjerred/windows-cross-compiler@sha256:dd2cfece09ecb2eafffbf7c4d0dde4839b6345f0058403165cbcb4d947d331bd";
+  "docker.io/shepherdjerred/windows-cross-compiler@sha256:896ec50cb2cb7dcd41fcb012b874c18133c6265dbe7acd5eb115c2befb8c9001";
 
 const heroCode = `docker run --rm -v "$PWD:/workspace" \\
   ${macosImage} \\
