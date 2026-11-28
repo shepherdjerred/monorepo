@@ -27,8 +27,7 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/errors'
 
 FROM deps AS build
-# console-ui and ops-model export TypeScript source the client build bundles;
-# they are devDependencies, so the runtime image never needs them.
+# The client build bundles console-ui. The server renders email with ops-model.
 COPY --parents tsconfig.base.json packages/errors packages/console-ui packages/ops-model packages/config packages/feature-flags packages/eslint-config ./
 RUN cd packages/errors && bun run generate && bun run build
 
@@ -44,7 +43,7 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 FROM base AS runtime
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/errors /app/packages/errors
-COPY --parents packages/config packages/feature-flags ./
+COPY --parents packages/config packages/feature-flags packages/ops-model ./
 # Prisma's CLI records per-run state under $HOME; keep it out of the layer.
 RUN cd packages/errors && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
  && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
