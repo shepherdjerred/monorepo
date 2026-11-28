@@ -1,8 +1,12 @@
 import {
+  Banner,
   Button,
-  Field,
+  Chip,
+  ExactTime,
   FigureStrip,
   HeaderBar,
+  SearchField,
+  State,
   StatusGlyph,
 } from "@shepherdjerred/console-ui";
 import {
@@ -16,7 +20,6 @@ import { useAdminMessages, useAdminOverview } from "./api.ts";
 import {
   buildOutboxFigures,
   buildOutboxSearchParams,
-  formatPacificTimestamp,
   formatRecipientsCompact,
   formatRelayMeta,
   hasActiveOutboxFilter,
@@ -31,19 +34,17 @@ import { registerSearchInput } from "./nav-state.ts";
 
 function OutboxTable({
   items,
-  filtered,
 }: {
   readonly items: readonly AdminMessageSummary[];
-  readonly filtered: boolean;
 }): React.JSX.Element {
   return (
     <div
-      className="ui-table-scroll mail-table-wrap"
+      className="ui-table-scroll"
       role="region"
       aria-label="Outbound messages"
       tabIndex={0}
     >
-      <table className="ui-table mail-table">
+      <table className="ui-table" data-stack="">
         <caption className="ui-sr-only">Outbound mail messages</caption>
         <thead>
           <tr>
@@ -58,61 +59,82 @@ function OutboxTable({
           </tr>
         </thead>
         <tbody>
-          {items.length === 0 ? (
-            <tr>
-              <td colSpan={6} className="mail-empty-cell ui-muted">
-                {filtered
-                  ? "No outbound messages match the current filter."
-                  : "No outbound messages stored yet."}
+          {items.map((item) => (
+            <tr key={item.id}>
+              <td data-label="Status">
+                <StatusGlyph
+                  severity={messageStatusSeverity(item.status)}
+                  label={messageStatusLabel(item.status)}
+                />
               </td>
-            </tr>
-          ) : (
-            items.map((item) => (
-              <tr key={item.id}>
-                <td data-label="Status">
-                  <StatusGlyph
-                    severity={messageStatusSeverity(item.status)}
-                    label={messageStatusLabel(item.status)}
-                  />
-                </td>
-                <th scope="row" className="ui-lead mail-subject-cell">
+              <th scope="row" className="ui-lead">
+                <span className="mail-subject">
                   <Link
-                    className="mail-subject-link"
+                    className="ui-truncate mail-subject-link"
                     to={`/messages/${encodeURIComponent(item.id)}`}
                   >
                     {item.subject.length > 0 ? item.subject : "(no subject)"}
                   </Link>
-                  {item.tag === null ? null : (
-                    <span className="mail-tag-inline ui-mono ui-muted">
-                      {item.tag}
-                    </span>
-                  )}
-                </th>
-                <td data-label="Sender">
-                  {formatMailClientLabel(item.clientId)}
-                </td>
-                <td
-                  data-label="Recipient"
-                  className="ui-mono mail-recipient-cell"
-                  title={item.recipients.join(", ")}
-                >
+                  {item.tag === null ? null : <Chip>{item.tag}</Chip>}
+                </span>
+              </th>
+              <td data-label="Sender">
+                {formatMailClientLabel(item.clientId)}
+              </td>
+              <td data-label="Recipient" title={item.recipients.join(", ")}>
+                <span className="ui-truncate ui-mono mail-recipient">
                   {formatRecipientsCompact(item.recipients)}
-                </td>
-                <td data-label="Attempts" className="ui-num ui-mono">
-                  {item.attemptCount}
-                </td>
-                <td data-label="Updated" className="ui-mono ui-muted">
-                  <time dateTime={item.updatedAt}>
-                    {formatPacificTimestamp(item.updatedAt)}
-                  </time>
-                </td>
-              </tr>
-            ))
-          )}
+                </span>
+              </td>
+              <td data-label="Attempts" className="ui-num">
+                {item.attemptCount}
+              </td>
+              <td data-label="Updated" className="ui-muted">
+                <ExactTime value={item.updatedAt} />
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>
   );
+}
+
+function OutboxResults({
+  query,
+  filtered,
+  onRetry,
+}: {
+  readonly query: ReturnType<typeof useAdminMessages>;
+  readonly filtered: boolean;
+  readonly onRetry: () => void;
+}): React.JSX.Element {
+  if (query.isError) {
+    return (
+      <Banner
+        severity="error"
+        role="alert"
+        actions={<Button onClick={onRetry}>Retry</Button>}
+      >
+        {query.error instanceof Error
+          ? query.error.message
+          : "Unable to load outbound messages."}
+      </Banner>
+    );
+  }
+  if (query.data === undefined) {
+    return <State kind="loading">Loading outbound messages…</State>;
+  }
+  if (query.data.items.length === 0) {
+    return (
+      <State kind="empty">
+        {filtered
+          ? "No outbound messages match the current filter."
+          : "No outbound messages stored yet."}
+      </State>
+    );
+  }
+  return <OutboxTable items={query.data.items} />;
 }
 
 export function OutboxPage(): React.JSX.Element {
@@ -158,7 +180,7 @@ export function OutboxPage(): React.JSX.Element {
       : `${String(totalCount)} message${totalCount === 1 ? "" : "s"}`;
 
   return (
-    <main className="mail-page">
+    <main id="main">
       <title>{pageTitle}</title>
       <HeaderBar title={heading} meta={relayMeta} />
 
@@ -166,68 +188,40 @@ export function OutboxPage(): React.JSX.Element {
         <FigureStrip figures={buildOutboxFigures(overviewQuery.data)} />
       )}
 
-      <div className="ui-toolbar mail-toolbar">
+      <div className="ui-toolbar">
         <search aria-label="Search outbound messages" className="mail-search">
-          <form
-            action="/"
-            method="get"
-            onSubmit={(event) => {
-              event.preventDefault();
+          <SearchField
+            label="Search"
+            ref={registerSearchInput}
+            name="q"
+            value={rawSearchValue}
+            placeholder="Recipient, subject, ID, or tag"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            enterKeyHint="search"
+            onChange={(event) => {
+              handleSearchChange(event.target.value);
             }}
-          >
-            <Field label="Search" layout="inline">
-              {(control) => (
-                <input
-                  {...control}
-                  ref={registerSearchInput}
-                  type="search"
-                  name="q"
-                  value={rawSearchValue}
-                  placeholder="Recipient, subject, Message-ID, or tag"
-                  autoComplete="off"
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  enterKeyHint="search"
-                  onChange={(event) => {
-                    handleSearchChange(event.target.value);
-                  }}
-                />
-              )}
-            </Field>
-          </form>
+          />
         </search>
 
         {isFiltered ? (
           <Button onClick={handleClearFilters}>Clear filters</Button>
         ) : null}
 
-        <span className="ui-count mail-toolbar-count">{countLabel}</span>
+        <span className="ui-count ui-toolbar-end">{countLabel}</span>
       </div>
 
-      {messagesQuery.isError ? (
-        <div className="mail-banner" data-sev="error" role="alert">
-          <span>
-            {messagesQuery.error instanceof Error
-              ? messagesQuery.error.message
-              : "Unable to load outbound messages."}
-          </span>
-          <Button
-            onClick={() => {
-              void messagesQuery.refetch();
-              void overviewQuery.refetch();
-            }}
-          >
-            Retry
-          </Button>
-        </div>
-      ) : messagesQuery.data === undefined ? (
-        <p className="mail-state ui-muted" role="status" aria-live="polite">
-          Loading outbound messages…
-        </p>
-      ) : (
-        <OutboxTable items={messagesQuery.data.items} filtered={isFiltered} />
-      )}
+      <OutboxResults
+        query={messagesQuery}
+        filtered={isFiltered}
+        onRetry={() => {
+          void messagesQuery.refetch();
+          void overviewQuery.refetch();
+        }}
+      />
     </main>
   );
 }
