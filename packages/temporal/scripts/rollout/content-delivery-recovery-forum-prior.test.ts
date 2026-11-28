@@ -1,3 +1,4 @@
+import * as k8s from "@kubernetes/client-node";
 import { KubeConfig, type V1Job, type V1Pod } from "@kubernetes/client-node";
 import {
   ContentRecoveryContextSchema,
@@ -24,6 +25,7 @@ import {
   forumRecipe,
 } from "#lib/delivery/model/forum-testing.ts";
 import { digest } from "#lib/delivery/model/testing.ts";
+import { model } from "#lib/k8s-model.ts";
 import { deliveryOperationId } from "#lib/delivery/selection.ts";
 import { inspectForumPrior } from "./content-delivery-recovery-forum-prior.ts";
 import {
@@ -76,51 +78,59 @@ const missingJournal =
   "error: Legacy Forum release has no native phase journal; inspect its retained original Job and use reviewed native repair, never remove markers or retry a migration blindly";
 
 function container(name: string) {
-  return {
+  return model(k8s.V1Container, {
     name,
     image: imageReference,
     command: ["bun", "/opt/storm-forum/src/cli.ts", name],
-  };
+  });
 }
 
 function failedRelease() {
-  return {
-    metadata: {
+  return model(k8s.V1Job, {
+    metadata: model(k8s.V1ObjectMeta, {
       namespace,
       name: "original-forum-release",
       uid: crypto.randomUUID(),
-    },
-    spec: {
-      template: {
-        spec: {
+    }),
+    spec: model(k8s.V1JobSpec, {
+      template: model(k8s.V1PodTemplateSpec, {
+        spec: model(k8s.V1PodSpec, {
           restartPolicy: "Never",
           volumes: [],
           initContainers: [container("assemble")],
           containers: [
-            {
-              ...container("release"),
+            model(k8s.V1Container, {
+              name: "release",
+              image: imageReference,
+              command: ["bun", "/opt/storm-forum/src/cli.ts", "release"],
               env: [
-                {
+                model(k8s.V1EnvVar, {
                   name: "FORUM_RECOVERY_INTENT_ID",
-                  valueFrom: {
-                    fieldRef: {
+                  valueFrom: model(k8s.V1EnvVarSource, {
+                    fieldRef: model(k8s.V1ObjectFieldSelector, {
                       fieldPath: `metadata.annotations['${FORUM_RECOVERY_ANNOTATIONS.intent}']`,
-                    },
-                  },
-                },
+                    }),
+                  }),
+                }),
               ],
-            },
+            }),
           ],
-        },
-      },
-    },
-    status: { conditions: [{ type: "Failed", status: "True" }] },
-  } satisfies V1Job;
+        }),
+      }),
+    }),
+    status: model(k8s.V1JobStatus, {
+      conditions: [
+        model(k8s.V1JobCondition, { type: "Failed", status: "True" }),
+      ],
+    }),
+  });
 }
 
 function jobReceipt(job: ReturnType<typeof failedRelease>) {
   return {
-    ...job.metadata,
+    namespace: job.metadata?.namespace,
+    name: job.metadata?.name,
+    uid: job.metadata?.uid,
     specFingerprint: forumJobs.forumJobFingerprint(job),
     requestId: "forum/fixture",
   };
@@ -206,10 +216,11 @@ function receiptsFixture(
     original,
     receipt: originalEntry.receipt,
   });
-  const jobs = new Map<string, V1Job>([[original.metadata.name, original]]);
+  const originalName = "original-forum-release";
+  const jobs = new Map<string, V1Job>([[originalName, original]]);
   const pods = new Map<string, ReturnType<typeof releasePod>>([
     [
-      original.metadata.name,
+      originalName,
       releasePod(original, scenario === "ran" ? "ran" : "never-started"),
     ],
   ]);
@@ -227,7 +238,7 @@ function receiptsFixture(
     const { name } = metadata;
     const uid = crypto.randomUUID();
     metadata.uid = uid;
-    repair.status = original.status;
+    if (original.status !== undefined) repair.status = original.status;
     context.intent.nativeReceipts.push({
       action: "repair",
       receipt: {
@@ -632,7 +643,9 @@ test.each([
         },
       }),
     );
-    const pod: V1Pod = { spec: { nodeName: "repair-node", containers: [] } };
+    const pod: V1Pod = model(k8s.V1Pod, {
+      spec: model(k8s.V1PodSpec, { nodeName: "repair-node", containers: [] }),
+    });
     try {
       const checked = requireSameForumAssemblyLayers(
         config,

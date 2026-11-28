@@ -528,7 +528,7 @@
         "package": "@shepherdjerred/temporal",
         "file": "packages/temporal/src/config/ci-maintenance.ts",
         "kind": "call-argument",
-        "count": 1
+        "count": 2
       }
     ],
     "ci-workspace-golden-refresh-enabled": [
@@ -536,7 +536,7 @@
         "package": "@shepherdjerred/temporal",
         "file": "packages/temporal/src/config/ci-maintenance.ts",
         "kind": "call-argument",
-        "count": 1
+        "count": 2
       }
     ],
     "ci-workspace-seed-refresh-enabled": [
@@ -1689,6 +1689,48 @@
         "file": "packages/scout-for-lol/packages/backend/src/trpc/router/feedback.router.ts",
         "kind": "call-argument",
         "count": 2
+      }
+    ],
+    "seaweedfs-lifecycle-enforcer-buckets": [
+      {
+        "package": "@shepherdjerred/temporal",
+        "file": "packages/temporal/src/config/seaweedfs-lifecycle-enforcer.ts",
+        "kind": "call-argument",
+        "count": 2
+      },
+      {
+        "package": "@shepherdjerred/temporal",
+        "file": "packages/temporal/src/config/seaweedfs-lifecycle-enforcer.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
+    "seaweedfs-lifecycle-enforcer-max-deletes": [
+      {
+        "package": "@shepherdjerred/temporal",
+        "file": "packages/temporal/src/config/seaweedfs-lifecycle-enforcer.ts",
+        "kind": "call-argument",
+        "count": 2
+      },
+      {
+        "package": "@shepherdjerred/temporal",
+        "file": "packages/temporal/src/config/seaweedfs-lifecycle-enforcer.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
+    "seaweedfs-lifecycle-enforcer-mode": [
+      {
+        "package": "@shepherdjerred/temporal",
+        "file": "packages/temporal/src/config/seaweedfs-lifecycle-enforcer.ts",
+        "kind": "call-argument",
+        "count": 2
+      },
+      {
+        "package": "@shepherdjerred/temporal",
+        "file": "packages/temporal/src/config/seaweedfs-lifecycle-enforcer.ts",
+        "kind": "config-flag-name",
+        "count": 1
       }
     ],
     "storm-brain-conversation-enabled": [

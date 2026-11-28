@@ -25,7 +25,7 @@ const HallRankSchema = z
   .refine(
     (rank) => rank.evidence.every((entry) => entry.value === rank.value),
     {
-      message: "Hall rank evidence must match its score",
+      error: "Hall rank evidence must match its score",
     },
   );
 
@@ -39,7 +39,7 @@ const HallRankingsSchema = z.strictObject({
           const next = ranks[index + 1];
           return next === undefined || rank.value > next.value;
         }),
-      { message: "Hall rank scores must be distinct and descending" },
+      { error: "Hall rank scores must be distinct and descending" },
     ),
 });
 
