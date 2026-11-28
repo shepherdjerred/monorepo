@@ -46,9 +46,14 @@ start `bun run dev`. Use the hosted-service release path for live changes.
 
 ## Activation
 
-Publish the prepared image and chart through Delivery. On activation, register
-the private tailnet host and `experiments/prod`, then open `EXPERIMENTS_ACTIVE`.
-Provision `experiments-auth` with `EXPERIMENTS_MACHINE_TOKEN` for direct Toolkit
-access and `experiments-hub-auth` with `EXPERIMENTS_HUB_TOKEN` for Hub's private
-connection. After the experiment service is ready, set
-`experimentsHubConfig.active` to connect the Hub module and Ops Snapshot collector.
+1. Publish the prepared private image and chart through Delivery. Provision
+   `experiments-auth` with `EXPERIMENTS_MACHINE_TOKEN` and `experiments-hub-auth`
+   with `EXPERIMENTS_HUB_TOKEN` in the Homelab vault, then refresh the structural
+   vault snapshot.
+2. Activate the private tailnet host and register `experiments/prod` through the
+   hosted-service release path. Confirm Argo CD health, the standalone
+   `/readyz` response, and an authenticated `toolkit experiments list`.
+3. Confirm that live Hub accepts the Experiments Ops Snapshot source, then
+   enable `experimentsHubConfig.active` in the next release. Check Hub module
+   readiness and sign in through Tailscale. Verify the due count and decision
+   flow with a disposable experiment.

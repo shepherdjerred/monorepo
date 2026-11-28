@@ -1,0 +1,59 @@
+{
+  "id": "experiments/prod/2",
+  "definition": {
+    "kind": "kubernetes-application",
+    "application": {
+      "name": "experiments",
+      "metadata": {
+        "labels": { "ci.sjer.red/managed-application": "true" },
+        "annotations": {
+          "argocd.argoproj.io/sync-options": "Prune=false",
+          "ci.sjer.red/application-lifecycle": "retain"
+        },
+        "finalizers": []
+      },
+      "project": "workloads",
+      "destination": {
+        "server": "https://kubernetes.default.svc",
+        "namespace": "experiments"
+      },
+      "source": {
+        "repoURL": "https://charts.tailnet-1a49.ts.net",
+        "chart": "experiments"
+      },
+      "syncOptions": ["CreateNamespace=true"],
+      "ignoreDifferences": [],
+      "revisionHistoryLimit": 5,
+      "lifecycle": "retain"
+    },
+    "chartComponent": "chart:experiments",
+    "artifactParameters": {
+      "delivery.images.experiments": {
+        "component": "image:experiments",
+        "format": "reference"
+      }
+    },
+    "runner": { "service": "ci", "component": "image:ci-base" },
+    "steps": [
+      {
+        "kind": "apply-safety",
+        "instance": "application:experiments",
+        "pointOfNoReturn": false
+      },
+      {
+        "kind": "sync",
+        "instance": "application:experiments",
+        "pointOfNoReturn": false
+      }
+    ],
+    "oracle": {
+      "probes": [
+        {
+          "url": "https://experiments.tailnet-1a49.ts.net/readyz",
+          "expectedStatus": 200
+        }
+      ],
+      "tests": []
+    }
+  }
+}
