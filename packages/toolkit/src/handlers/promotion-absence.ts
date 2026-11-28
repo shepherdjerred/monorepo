@@ -4,6 +4,7 @@ import {
   PromotionAbsenceEvidenceSchema,
   PromotionAbsenceResolutionSchema,
 } from "@shepherdjerred/ops-model/promotion/absence-resolution.ts";
+import { BuzzReceiptEvidenceSchema } from "@shepherdjerred/ops-model/promotion/buzz-receipt-evidence.ts";
 
 type Runtime = {
   read: (path: string) => Promise<string>;
@@ -29,6 +30,7 @@ const native: Runtime = {
 export async function handlePromotionAbsence(
   args: string[],
   runtime: Runtime = native,
+  operation: "resolve-absence" | "resolve-bump-receipt" = "resolve-absence",
 ) {
   const { values, positionals } = parseArgs({
     args,
@@ -45,7 +47,7 @@ export async function handlePromotionAbsence(
   });
   if (positionals.length !== 1 || values["evidence-file"] === undefined)
     throw new Error(
-      "resolve-absence requires one exact target and --evidence-file",
+      `${operation} requires one exact target and --evidence-file`,
     );
   const evidenceJson = await runtime.read(values["evidence-file"]);
   const digest = createHash("sha256").update(evidenceJson).digest("hex");
@@ -57,10 +59,14 @@ export async function handlePromotionAbsence(
   } catch {
     throw new Error("Invalid absence evidence JSON");
   }
-  const evidence = PromotionAbsenceEvidenceSchema.safeParse(raw);
+  const evidence = (
+    operation === "resolve-absence"
+      ? PromotionAbsenceEvidenceSchema
+      : BuzzReceiptEvidenceSchema
+  ).safeParse(raw);
   if (!evidence.success) throw new Error("Invalid absence evidence schema");
   const request = PromotionAbsenceResolutionSchema.safeParse({
-    operation: "resolve-absence",
+    operation,
     namespace: "prod",
     targetId: positionals[0],
     resolutionId: values["resolution-id"],

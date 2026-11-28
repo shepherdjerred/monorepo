@@ -1914,17 +1914,24 @@ and recovery codes remain in 1Password.
 | `toolkit promotion resume [target]`        | Resume inspection; uncertain effects still require reconciliation |
 | `toolkit promotion reconcile <target>`     | Inspect a prior uncertain effect without creating another         |
 
-An operator can independently review an authoritative last-bump watermark and
-record absence for one original uncertain occurrence through
-`toolkit promotion resolve-absence`. Use matching toolkit and Temporal control-worker
-releases implementing this command. Its strict public-fact evidence schema is
-`@shepherdjerred/ops-model/promotion/absence-resolution.ts`.
-This separate control Workflow never invokes
-a provider or browser. It checks closed owners and binds the exact evidence
-digest to one reviewed-state CAS. It records `no-action`, preserves cooldowns,
-and pauses the target. A prepared audit is not a committed resolution; existing
-model receipt validation remains unchanged. The human wiki's “How to resolve an
-uncertain promotion bump” page covers evidence preparation and conflict readback.
+`toolkit promotion resolve-absence` records `no-action` for one uncertain
+occurrence after independent review. It accepts an authoritative last-bump
+watermark or a retained Reddit composer snapshot and native browser audit that
+prove the flair control failed before dispatch and later writes were rejected.
+The evidence schema is `@shepherdjerred/ops-model/promotion/absence-resolution.ts`.
+
+`toolkit promotion resolve-bump-receipt` verifies one uncertain MinecraftServer.Buzz
+bump from an independently reviewed official listing watermark. The control
+worker checks the timestamp against the original Activity's start, effect
+checkpoint, and completion. The review must establish that only the original
+occurrence could have produced the bump. The evidence schema is
+`@shepherdjerred/ops-model/promotion/buzz-receipt-evidence.ts`.
+
+Both commands use matching toolkit and Temporal control-worker releases. They
+read closed owners, bind the exact evidence to the reviewed state ETag, write an
+immutable audit, and attempt one conditional state update. The resulting target
+is paused and its cooldowns are preserved. A repeat plan with the same resolution
+ID and evidence reports `already-applied` when the audit and state agree.
 
 `toolkit promotion allocate-ai --file FILE` performs a native read-only plan for
 one closed execution whose AI ledger entry has unknown exact usage. The strict

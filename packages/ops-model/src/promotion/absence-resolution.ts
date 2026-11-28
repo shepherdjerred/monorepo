@@ -27,15 +27,25 @@ const OfficialUrl = z
 export const PROMOTION_ABSENCE_ATTESTATION =
   "I independently reviewed this exact entity ID/name/slug and official update semantics: its monotonic last-bump watermark establishes no bump for this original occurrence.";
 
-/** Operator-reviewed public facts, never model prose, credentials or page bodies. */
-export const PromotionAbsenceEvidenceSchema = z.strictObject({
+export const PROMOTION_REDDIT_ABSENCE_ATTESTATION =
+  "I independently reviewed the archived Reddit browser audit and composer snapshot for this exact occurrence and verified that no post was submitted.";
+
+const evidenceIdentity = {
   version: z.literal(1),
   namespace: z.literal("prod"),
   targetId: TargetId,
-  action: z.literal("bump"),
+};
+
+const evidenceOccurrence = {
   originalOccurrenceId: z.string().max(250),
   attemptedAt: z.iso.datetime(),
   contentHash: Sha256,
+};
+
+export const PromotionBumpAbsenceEvidenceSchema = z.strictObject({
+  ...evidenceIdentity,
+  action: z.literal("bump"),
+  ...evidenceOccurrence,
   entity: z.strictObject({
     id: z
       .string()
@@ -85,13 +95,35 @@ export const PromotionAbsenceEvidenceSchema = z.strictObject({
     attestation: z.literal(PROMOTION_ABSENCE_ATTESTATION),
   }),
 });
+
+const PromotionRedditAbsenceEvidenceSchema = z.strictObject({
+  ...evidenceIdentity,
+  action: z.literal("repost"),
+  ...evidenceOccurrence,
+  observation: z.strictObject({
+    basis: z.literal("reddit-pre-submit-occlusion"),
+    observedAt: z.iso.datetime(),
+    runAuditSha256: Sha256,
+    composerSnapshotSha256: Sha256,
+  }),
+  review: z.strictObject({
+    reference: z.string().regex(/^AI-?\d+$/),
+    attestation: z.literal(PROMOTION_REDDIT_ABSENCE_ATTESTATION),
+  }),
+});
+
+/** Operator-reviewed evidence references, never model prose, credentials or page bodies. */
+export const PromotionAbsenceEvidenceSchema = z.discriminatedUnion("action", [
+  PromotionBumpAbsenceEvidenceSchema,
+  PromotionRedditAbsenceEvidenceSchema,
+]);
 export type PromotionAbsenceEvidence = z.infer<
   typeof PromotionAbsenceEvidenceSchema
 >;
 
 export const PromotionAbsenceResolutionSchema = z
   .strictObject({
-    operation: z.literal("resolve-absence"),
+    operation: z.enum(["resolve-absence", "resolve-bump-receipt"]),
     namespace: z.literal("prod"),
     targetId: TargetId,
     resolutionId: z.uuid(),

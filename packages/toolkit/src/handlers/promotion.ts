@@ -10,8 +10,12 @@ All commands address the production Temporal namespace. Manual runs retain
 the same posting limits and buffered cooldown as scheduled runs.
 reconcile inspects an uncertain prior attempt and never submits a new post.
 resolve-absence TARGET --evidence-file FILE --evidence-sha256 SHA --resolution-id UUID
-  plans an independently reviewed absence resolution; --apply also requires
+  plans a reviewed absence resolution from native bump or Reddit composer evidence;
+  --apply also requires
   --expected-state-etag ETAG. Resolution records no-action and pauses the target.
+resolve-bump-receipt TARGET --evidence-file FILE --evidence-sha256 SHA --resolution-id UUID
+  verifies a reviewed MinecraftServer.Buzz bump and pauses the target.
+  --apply also requires --expected-state-etag ETAG.
 allocate-ai --file FILE plans conservative budget allocation for one closed
   execution with unknown exact AI usage. --apply uses the native reviewed plan.
 --dry-run prints the non-secret native invocation without starting a Workflow.`;
@@ -86,8 +90,11 @@ export async function handlePromotionCommand(
   args: string[],
   runtime: PromotionCommandRuntime = commandRuntime,
 ): Promise<void> {
-  if (subcommand === "resolve-absence") {
-    await handlePromotionAbsence(args);
+  if (
+    subcommand === "resolve-absence" ||
+    subcommand === "resolve-bump-receipt"
+  ) {
+    await handlePromotionAbsence(args, undefined, subcommand);
     return;
   }
   if (subcommand === "allocate-ai") {

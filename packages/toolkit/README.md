@@ -1415,11 +1415,15 @@ PinchTab credentials or config.
   [promotion task reference](../temporal/README.md#the-storm-promotion-task) for
   target inventory, ownership, credentials and activation requirements.
 - `toolkit promotion resolve-absence TARGET --evidence-file FILE --evidence-sha256 SHA --resolution-id UUID [--expected-state-etag ETAG] [--apply] [--json] [--dry-run]`
-  plans an independently reviewed absence decision for one uncertain native bump.
+  plans a reviewed absence decision for one uncertain native bump or Reddit post.
   Apply requires the reviewed state ETag, records `no-action`, and leaves the target paused.
   Evidence uses stdin rather than process arguments. See the
   [promotion task reference](../temporal/README.md#the-storm-promotion-task)
   for its evidence contract and committed-resolution readback.
+- `toolkit promotion resolve-bump-receipt TARGET --evidence-file FILE --evidence-sha256 SHA --resolution-id UUID [--expected-state-etag ETAG] [--apply] [--json] [--dry-run]`
+  plans an independently reviewed MinecraftServer.Buzz receipt. Apply verifies
+  the original occurrence, records the site’s bump timestamp, and pauses the target.
+  Apply requires the reviewed state ETag.
 - `toolkit promotion allocate-ai --file FILE [--apply] [--json] [--dry-run]`
   plans a conservative budget allocation for one closed execution with unknown
   exact AI usage. The native plan checks the reviewed provider window and returns

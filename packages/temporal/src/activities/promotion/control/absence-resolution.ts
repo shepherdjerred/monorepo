@@ -7,6 +7,11 @@ import {
   type PromotionAbsenceEvidence,
 } from "@shepherdjerred/ops-model/promotion/absence-resolution.ts";
 import {
+  BUZZ_LISTING_URL,
+  BuzzReceiptEvidenceSchema,
+  type BuzzReceiptEvidence,
+} from "@shepherdjerred/ops-model/promotion/buzz-receipt-evidence.ts";
+import {
   assertPromotionUrl,
   PromotionStateSchema,
   type PromotionState,
@@ -14,6 +19,9 @@ import {
   type PromotionAttempt,
 } from "#shared/promotion/model.ts";
 import type { PromotionStore } from "#activities/promotion/store.ts";
+import type { BuzzActivityWindow } from "./buzz-activity-window.ts";
+import { validateBuzzReceiptEvidence } from "./buzz-receipt-evidence.ts";
+import { verifyRedditPreSubmitAbsence } from "./reddit-pre-submit-absence.ts";
 
 const sha256 = (text: string) =>
   createHash("sha256").update(text).digest("hex");
@@ -23,7 +31,7 @@ const ClosedOwner = z.strictObject({
 });
 const Audit = z.strictObject({
   version: z.literal(1),
-  decision: z.literal("operator-attested-no-action"),
+  decision: z.enum(["operator-attested-no-action", "operator-attested-bump"]),
   resolutionId: z.uuid(),
   targetId: z.string(),
   expectedStateEtag: z.string(),
@@ -42,6 +50,42 @@ type OwnerRead = (
   status: string;
   closedAt: string | null;
 }>;
+type ResolutionEvidence = PromotionAbsenceEvidence | BuzzReceiptEvidence;
+type ResolutionInput = {
+  request: unknown;
+  namespace: string;
+  target: PromotionTarget;
+  store: PromotionStore;
+  readOwner: OwnerRead;
+  readBuzzActivityWindow?: (
+    workflowId: string,
+    runId: string,
+  ) => Promise<BuzzActivityWindow>;
+  now: () => number;
+};
+
+function resolutionOutcome(facts: ResolutionEvidence) {
+  if ("decision" in facts) {
+    return {
+      decision: "verified",
+      auditDecision: "operator-attested-bump",
+      directory: "receipt-resolutions",
+      receiptUrl: facts.entity.url,
+      settledAt: facts.observation.lastActionAt,
+      blockedReason:
+        "Bump receipt verified by operator. Target paused pending explicit resume.",
+    } as const;
+  }
+  return {
+    decision: "no-action",
+    auditDecision: "operator-attested-no-action",
+    directory: "absence-resolutions",
+    receiptUrl: null,
+    settledAt: null,
+    blockedReason:
+      "Absence resolved by operator; paused pending explicit resume",
+  } as const;
+}
 
 function evidence(
   input: PromotionAbsenceResolution,
@@ -56,13 +100,33 @@ function evidence(
   } catch {
     throw new Error("Invalid absence evidence JSON");
   }
-  const parsed = PromotionAbsenceEvidenceSchema.safeParse(json);
-  if (!parsed.success) throw new Error("Invalid absence evidence schema");
+  const parsed = (
+    input.operation === "resolve-bump-receipt"
+      ? BuzzReceiptEvidenceSchema
+      : PromotionAbsenceEvidenceSchema
+  ).safeParse(json);
+  if (!parsed.success) throw new Error("Invalid promotion resolution evidence");
   const value = parsed.data;
   if (
     value.namespace !== expectedNamespace ||
     value.targetId !== input.targetId ||
-    target.id !== input.targetId ||
+    target.id !== input.targetId
+  )
+    throw new Error("Absence evidence target or namespace mismatch");
+  if ("decision" in value) {
+    if (target.action !== "bump" || target.url !== BUZZ_LISTING_URL)
+      throw new Error("Bump receipt target manifest mismatch");
+  } else if (value.action === "bump") {
+    validateBumpEvidence(value, target);
+  }
+  return value;
+}
+
+function validateBumpEvidence(
+  value: Extract<PromotionAbsenceEvidence, { action: "bump" }>,
+  target: PromotionTarget,
+) {
+  if (
     target.action !== "bump" ||
     target.discord !== undefined ||
     value.entity.url !== target.url ||
@@ -80,7 +144,6 @@ function evidence(
     Date.parse(value.observation.observedAt) <= Date.parse(value.attemptedAt)
   )
     throw new Error("Absence watermark does not predate the original attempt");
-  return value;
 }
 
 async function closedOwners(
@@ -129,10 +192,7 @@ async function closedOwners(
   return result;
 }
 
-function originalAttempt(
-  state: PromotionState,
-  facts: PromotionAbsenceEvidence,
-) {
+function originalAttempt(state: PromotionState, facts: ResolutionEvidence) {
   const matching = state.attempts.filter(
     (a) => a.occurrenceId === facts.originalOccurrenceId,
   );
@@ -150,17 +210,19 @@ function committedResolution(
   request: PromotionAbsenceResolution,
   attempt: PromotionAttempt,
   audit: z.infer<typeof Audit> | undefined,
-  auditKey: string,
+  expected: ReturnType<typeof resolutionOutcome> & { auditKey: string },
 ) {
   const marker = attempt.operatorResolution;
   if (marker === undefined) return false;
   if (
-    audit === undefined ||
-    attempt.status !== "no-action" ||
+    audit?.decision !== expected.auditDecision ||
+    attempt.status !== expected.decision ||
+    attempt.receiptUrl !== expected.receiptUrl ||
+    (expected.settledAt !== null && attempt.settledAt !== expected.settledAt) ||
     attempt.settledAt === null ||
     marker.resolutionId !== request.resolutionId ||
     marker.evidenceSha256 !== request.evidenceSha256 ||
-    marker.auditKey !== auditKey ||
+    marker.auditKey !== expected.auditKey ||
     marker.auditSha256 !== sha256(JSON.stringify(audit)) ||
     audit.evidenceJson !== request.evidenceJson ||
     (request.expectedStateEtag !== undefined &&
@@ -176,8 +238,10 @@ function assertPreparedAudit(
   audit: z.infer<typeof Audit>,
   request: PromotionAbsenceResolution,
   etag: string,
+  decision: z.infer<typeof Audit>["decision"],
 ) {
   if (
+    audit.decision !== decision ||
     audit.resolutionId !== request.resolutionId ||
     audit.targetId !== request.targetId ||
     audit.expectedStateEtag !== etag ||
@@ -189,21 +253,58 @@ function assertPreparedAudit(
     );
 }
 
+async function validateResolutionEvidence(
+  input: ResolutionInput,
+  facts: ResolutionEvidence,
+  attempt: PromotionAttempt,
+  owners: z.infer<typeof ClosedOwner>[],
+) {
+  if (
+    owners.some(
+      (owner) =>
+        Date.parse(owner.closedAt) > Date.parse(facts.observation.observedAt),
+    )
+  )
+    throw new Error(
+      "Absence observation predates an owning execution's closure",
+    );
+  const originalOwner = owners.find(
+    (owner) => owner.occurrenceId === facts.originalOccurrenceId,
+  );
+  if (originalOwner === undefined)
+    throw new Error("Absence resolution original owner is missing");
+  if ("decision" in facts) {
+    if (input.readBuzzActivityWindow === undefined)
+      throw new Error("Bump receipt requires native Temporal Activity history");
+    const workflowId = `storm-promotion/${facts.targetId}`;
+    const runId = originalOwner.occurrenceId.slice(workflowId.length + 1);
+    validateBuzzReceiptEvidence({
+      evidence: facts,
+      attempt,
+      activityWindow: await input.readBuzzActivityWindow(workflowId, runId),
+      now: input.now(),
+    });
+  }
+  return facts.action === "repost"
+    ? await verifyRedditPreSubmitAbsence({
+        facts,
+        target: input.target,
+        attempt,
+        store: input.store,
+        originalClosedAt: originalOwner.closedAt,
+      })
+    : { entity: facts.entity, watermark: facts.observation.lastActionAt };
+}
+
 /** No browser, model, external publication, state initialization, or CAS retries. */
-export async function resolvePromotionAbsence(input: {
-  request: unknown;
-  namespace: string;
-  target: PromotionTarget;
-  store: PromotionStore;
-  readOwner: OwnerRead;
-  now: () => number;
-}) {
+export async function resolvePromotionAbsence(input: ResolutionInput) {
   const parsed = PromotionAbsenceResolutionSchema.safeParse(input.request);
   if (!parsed.success) throw new Error("Invalid absence resolution request");
   const request = parsed.data;
   if (input.namespace !== request.namespace)
     throw new Error("Absence resolution namespace mismatch");
   const facts = evidence(request, input.target, request.namespace);
+  const outcome = resolutionOutcome(facts);
   if (Date.parse(facts.observation.observedAt) > input.now())
     throw new Error("Absence observation is in the future");
   const key = `targets/${request.targetId}.json`;
@@ -212,9 +313,14 @@ export async function resolvePromotionAbsence(input: {
     throw new Error("Absence resolution target state is missing or mismatched");
   const state = current.value;
   const attempt = originalAttempt(state, facts);
-  const auditKey = `absence-resolutions/${request.targetId}/${encodeURIComponent(facts.originalOccurrenceId)}/${request.resolutionId}.json`;
+  const auditKey = `${outcome.directory}/${request.targetId}/${encodeURIComponent(facts.originalOccurrenceId)}/${request.resolutionId}.json`;
   const oldAudit = await input.store.read(auditKey, Audit);
-  if (committedResolution(request, attempt, oldAudit?.value, auditKey)) {
+  if (
+    committedResolution(request, attempt, oldAudit?.value, {
+      ...outcome,
+      auditKey,
+    })
+  ) {
     return {
       status: "already-applied",
       resolutionId: request.resolutionId,
@@ -240,14 +346,12 @@ export async function resolvePromotionAbsence(input: {
     facts.originalOccurrenceId,
     input.readOwner,
   );
-  if (
-    owners.some(
-      (o) => Date.parse(o.closedAt) > Date.parse(facts.observation.observedAt),
-    )
-  )
-    throw new Error(
-      "Absence observation predates an owning execution's closure",
-    );
+  const decisionEvidence = await validateResolutionEvidence(
+    input,
+    facts,
+    attempt,
+    owners,
+  );
   const plan = {
     namespace: request.namespace,
     targetId: request.targetId,
@@ -255,22 +359,26 @@ export async function resolvePromotionAbsence(input: {
     resolutionId: request.resolutionId,
     expectedStateEtag: current.etag,
     evidenceSha256: request.evidenceSha256,
-    decision: "no-action",
+    decision: outcome.decision,
     paused: true,
-    entity: facts.entity,
-    watermark: facts.observation.lastActionAt,
+    ...decisionEvidence,
     observedAt: facts.observation.observedAt,
     closedOwners: owners,
   };
   if (oldAudit !== undefined)
-    assertPreparedAudit(oldAudit.value, request, current.etag);
+    assertPreparedAudit(
+      oldAudit.value,
+      request,
+      current.etag,
+      outcome.auditDecision,
+    );
   if (!request.apply)
     return { status: "plan", ...plan, prepared: oldAudit !== undefined };
   const audit =
     oldAudit?.value ??
     Audit.parse({
       version: 1,
-      decision: "operator-attested-no-action",
+      decision: outcome.auditDecision,
       resolutionId: request.resolutionId,
       targetId: request.targetId,
       expectedStateEtag: current.etag,
@@ -279,7 +387,7 @@ export async function resolvePromotionAbsence(input: {
       preparedAt: new Date(input.now()).toISOString(),
       closedOwners: owners,
     });
-  assertPreparedAudit(audit, request, current.etag);
+  assertPreparedAudit(audit, request, current.etag, outcome.auditDecision);
   if (
     oldAudit === undefined &&
     !(await input.store.put(auditKey, audit, undefined))
@@ -292,15 +400,14 @@ export async function resolvePromotionAbsence(input: {
     ...state,
     paused: true,
     lock: null,
-    blockedReason:
-      "Absence resolved by operator; paused pending explicit resume",
+    blockedReason: outcome.blockedReason,
     attempts: state.attempts.map((a) =>
       a.occurrenceId === facts.originalOccurrenceId
         ? {
             ...a,
-            status: "no-action",
-            settledAt: new Date(input.now()).toISOString(),
-            receiptUrl: null,
+            status: outcome.decision,
+            settledAt: outcome.settledAt ?? new Date(input.now()).toISOString(),
+            receiptUrl: outcome.receiptUrl,
             operatorResolution: {
               resolutionId: request.resolutionId,
               evidenceSha256: request.evidenceSha256,

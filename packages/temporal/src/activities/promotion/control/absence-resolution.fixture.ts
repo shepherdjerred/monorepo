@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { z } from "zod/v4";
 import {
-  PromotionAbsenceEvidenceSchema,
+  PromotionBumpAbsenceEvidenceSchema,
   PROMOTION_ABSENCE_ATTESTATION,
 } from "@shepherdjerred/ops-model/promotion/absence-resolution.ts";
 import {
@@ -29,7 +29,7 @@ export const target: PromotionTarget = {
 export const hash = (text: string) =>
   createHash("sha256").update(text).digest("hex");
 export function fixture() {
-  const facts = PromotionAbsenceEvidenceSchema.parse({
+  const facts = PromotionBumpAbsenceEvidenceSchema.parse({
     version: 1,
     namespace: "prod",
     targetId: target.id,
@@ -130,11 +130,14 @@ export function fixture() {
   };
   const ownerOverrides = new Map<string, Partial<typeof owner>>();
   const reads: string[] = [];
-  const execute = (overrides: Partial<typeof request> = {}) =>
+  const execute = (
+    overrides: Partial<typeof request> = {},
+    manifestTarget = target,
+  ) =>
     resolvePromotionAbsence({
       request: { ...request, ...overrides },
       namespace: "prod",
-      target,
+      target: manifestTarget,
       store,
       now: () => Date.parse("2026-01-01T12:04:00.000Z"),
       readOwner: (workflowId, runId) => {

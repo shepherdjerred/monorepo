@@ -325,21 +325,10 @@ These procedures document how to execute automated or semi-automated outreach sa
    - Use the authenticated PinchTab browser profile `storm-promotion-reddit` (`u/the_storm_mc`).
    - Target old Reddit directly for form submissions: `https://old.reddit.com/r/{subreddit}/submit?selftext=true`. Old Reddit provides deterministic form inputs, avoids client-side React hydration delays, and surfaces server-rendered error banners immediately.
 
-2. **Automated Platform Spam Filter Dynamics & Investigation**:
-   - Reddit's automated platform filter (`"Sorry, this post was removed by Reddit’s filters"`) operates independently of subreddit AutoModerator and manual mod removals.
-   - Comprehensive audit of `u/the_storm_mc` submission history (November 2026 pass) revealed:
-     - **Healthy / Unfiltered subreddits**: `r/MinecraftServer` and `r/mcservers` are completely healthy; submissions consistently remain public, receive organic views, and are never caught by automated spam filters.
-     - **Filtered subreddits**: `r/MinecraftServers` and `r/MinecraftServerFinder` (and `r/MinecraftSMPs` on Oct 30) have strict spam filters that automatically intercept posts upon submission.
-   - **Root causes of filter removals**:
-     - _Account karma & link density_: `u/the_storm_mc` has modest karma while posting submissions containing multiple outbound external links or shortened invite domains.
-     - _`discord.gg` link triggers_: Shortened Discord invite links are heavily penalized by Reddit's sitewide spam classifier in subreddits with filter strength set to "High".
-     - _Prior filter penalties_: In subreddits where an earlier rapid cross-posting pass was caught (e.g. October 30), Reddit's sub-level classifier automatically flags subsequent submissions from the same account.
-   - **Operational safeguards & mitigation**:
-     - **Enforce at least 90 seconds spacing** between successive subreddit submissions.
-     - **Vary copy per post**: Rotate titles (town claims, rebuilding, crystals, crossplay), alter markdown section headings, and vary bullet phrasing across subreddits.
-     - **Single landing page link (`https://join.ts-mc.net/`)**: Standardize Reddit submissions on a single link pointing to `https://join.ts-mc.net/`, which serves the about page directly with HTTP 200 and is not a redirect. Omit raw `discord.gg` invite links, other subdomains, and multi-link footers entirely. The about page consolidates server connection info, rules, player guides, and Discord access in one place while preventing Reddit's automated spam classifier from penalizing high link density and shortened domains.
-     - **Subreddit Modmail Approval**: When caught by Reddit's automated filter, the post sits in the subreddit's moderation queue. Reaching out via modmail for approval retrains Reddit's machine-learning filter that the domain and account are legitimate.
-   - **Flairs**: Subreddits like `r/MinecraftServer` and `r/MinecraftServerFinder` require an `Advertising` flair; `r/MinecraftServers` requires a platform flair (`Bedrock` or `Java`). Ensure the flair radio is selected prior to form submission.
+2. **Eligibility and moderation**
+   - Verify the community’s current posting interval, title rules, account requirements, links, and available flair for this submission.
+   - Record Reddit’s exact removal message and count the original submission toward the posting interval. Keep the target paused until the removal has been reviewed and the basis for another eligible post is established.
+   - Check the production promotion dashboard for current holds and receipts. The inventory above records observations at the time of each original check.
 
 3. **Independent Logged-out Verification**:
    - A successful submission response (`HTTP 200` or redirect) does NOT prove public visibility. Reddit displays removed posts to their author while hiding them from logged-out visitors.
