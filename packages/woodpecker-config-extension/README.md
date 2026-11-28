@@ -242,6 +242,14 @@ pipelines, non-work events and prepared-seed steps (performance pipelines) clear
 or never clone the golden and fetch as before. A main more than 100 commits past
 the golden sends the same bytes as before, never more.
 
+RAM workspace claims clone the RAM pool's own golden, since ZFS clones only
+within a pool. `maintenance-workspace-golden-ram` mounts the NVMe golden claim
+at `/woodpecker/golden` and the RAM golden claim at `/woodpecker/golden-ram`,
+and `ci/scripts/publish-workspace-golden-ram.ts` copies the published NVMe
+tree into the RAM claim with the same staging swap, ownership and marker. It
+installs nothing, and it fails when the NVMe golden has no marker. Only these
+two maintenance steps may mount the golden claims (homelab `ci-pod-guard.ts`).
+
 Incremental source misses copy and verify recent immutable objects before
 advertising a temporary negotiation ref. Fetch still requests the exact SHA;
 the helper validates its commit and tree and removes the temporary ref.

@@ -408,6 +408,8 @@ four states to the `ci-workspace-route` ConfigMap:
   blocks autotrim has not returned, which still hold memory, so a pool can
   look roomy while liskov carries more than the pool reserved.
 - `seeding`: the pool has no golden workspace yet, as after every reboot.
+  It lasts until the pool's golden is seeded (see
+  [the RAM pool seeds its own golden workspace](#the-ram-pool-seeds-its-own-golden-workspace)).
 - `absent`: the pool is missing, not ONLINE, or its status is stale.
 
 A single admission policy routes each claim from that ConfigMap, so no ordering
@@ -496,6 +498,33 @@ clones only when the recorded size matches.
 A snapshot that still has clones cannot be destroyed, so superseded snapshots
 linger until their workspaces are deleted.
 
+## The RAM pool seeds its own golden workspace
+
+ZFS clones only within a pool, so RAM workspaces cannot clone the NVMe golden.
+The RAM pool gets its own golden claim, `woodpecker-workspace-golden-ram`, and
+its own Temporal maintenance kind, `workspace-golden-ram`. Its pipeline does not
+install anything: it copies the published NVMe golden checkout into the RAM
+claim, so a RAM workspace starts from exactly the tree an NVMe workspace does.
+A missing NVMe golden fails the seed instead of producing an empty one.
+
+The kind's fingerprint is the selected NVMe snapshot plus the RAM pool's GUID.
+The RAM golden is therefore seeded again exactly when it goes stale: after every
+NVMe golden refresh, and after every reboot, which recreates the pool with a
+new GUID and an empty dataset. It is a separate kind, not a step of the NVMe
+refresh, so a RAM failure blocks only itself. A failed seed leaves RAM
+workspaces on the previous RAM golden, or degraded to NVMe after a reboot, and
+the NVMe golden refreshing as before.
+
+Temporal, not ArgoCD, owns the RAM golden claim. After a reboot the old claim
+still exists but its dataset is gone with the old pool, and nothing declarative
+can tell the two apart. Temporal records the pool GUID on the claim when it
+creates it, and before each seed it deletes a claim from an earlier pool and
+creates a new one on the live pool. Its snapshot is selected in the
+`ci-workspace-golden-ram` ConfigMap together with that GUID, and the route
+publisher reports `ready` only while the GUID is the live pool's. The pool is
+memory, so only the selected RAM snapshot is kept; a superseded one still
+lingers until its clones are deleted.
+
 ## What is watched
 
 Prometheus scrapes Kueue's controller through a ServiceMonitor in
@@ -528,6 +557,9 @@ kubelet eviction, whatever the queue says.
   `resources/woodpecker/workspace-route.ts`
 - Golden refresh and snapshot:
   `packages/temporal/src/activities/maintenance/ci-workspace-golden.ts`
+- RAM golden claim, seed candidate, and snapshot:
+  `packages/temporal/src/activities/maintenance/ci-workspace-golden-ram.ts`,
+  copied by `ci/scripts/publish-workspace-golden-ram.ts`
 - Per-step resource tiers:
   `packages/woodpecker-config-extension/src/pipeline/tiers.ts`
 - Main burst coalescing:

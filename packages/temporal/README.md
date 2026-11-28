@@ -757,6 +757,20 @@ after both profiles finish. Capacity deferral leaves the fingerprint pending
 for a later tick. The extension's workspace-cache reference documents the
 immutable generation and reader-lock contract.
 
+The `workspace-golden` stream, gated by `ci-workspace-golden-refresh-enabled`,
+refreshes the NVMe golden workspace when its dependency inputs change and at
+least daily. After its pipeline succeeds, the infra worker snapshots the claim
+and selects the snapshot in `ci-workspace-golden`; only then is the fingerprint
+completed. The `workspace-golden-ram` stream rides on it: whenever the NVMe
+candidate exists, an infra read proposes a RAM seed at the same source, with
+the selected NVMe snapshot and the live RAM pool GUID as its fingerprint. It is
+seeded again after each NVMe refresh and each reboot. Before submitting it, the
+infra worker makes `woodpecker-workspace-golden-ram` belong to the live pool;
+afterwards it snapshots that claim and selects it in `ci-workspace-golden-ram`
+with the GUID. A RAM claim, read or snapshot failure affects only the RAM
+stream. Patch `ci-maintenance-golden-ram-v1` keeps earlier coordinator
+histories replaying without these activities.
+
 Qualify seeds through an owner-triggered manual `workspace-seeds` pipeline
 before enabling automatic refresh. The dispatcher and its repo-automation
 worker run in `prod`; the producer flag is an explicit production control.

@@ -128,20 +128,25 @@ it("excludes Media's artwork cache from Velero; the API refetches it from TMDB",
   });
 });
 
-it("classifies 58 included and 51 excluded PVCs, including the separate BlueMap and Git mirror caches", () => {
+it("classifies 58 included and 52 excluded PVCs, including the separate BlueMap and Git mirror caches and the RAM golden workspace", () => {
   const keys = PVC_BACKUP_POLICY.map((entry) =>
     pvcBackupPolicyKey(entry.namespace, entry.name),
   );
-  expect(keys).toHaveLength(109);
-  expect(new Set(keys).size).toBe(109);
+  expect(keys).toHaveLength(110);
+  expect(new Set(keys).size).toBe(110);
   expect(
     PVC_BACKUP_POLICY.filter((entry) => entry.backup === "enabled"),
   ).toHaveLength(58);
   expect(
     PVC_BACKUP_POLICY.filter((entry) => entry.backup === "disabled"),
-  ).toHaveLength(51);
+  ).toHaveLength(52);
   expect(
     getPvcBackupPolicy("temporal", "temporal-git-mirror-cache").backup,
+  ).toBe("disabled");
+  // Temporal creates it, so no rendered claim carries its labels.
+  expect(
+    getPvcBackupPolicy("woodpecker-ci", "woodpecker-workspace-golden-ram")
+      .backup,
   ).toBe("disabled");
   expect(
     getPvcBackupPolicy("minecraft-tsmc", "minecraft-tsmc-bluemap").backup,

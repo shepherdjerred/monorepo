@@ -174,3 +174,39 @@ test("restore sizes parse binary and decimal quantities and reject others", () =
   expect(quantityBytes("1024")).toBe(1024);
   expect(() => quantityBytes("1.5Gi")).toThrow("Unsupported");
 });
+
+test("the NVMe golden parameter and pruning are unchanged by the RAM golden", async () => {
+  const name = goldenSnapshotName(request);
+  const selected: unknown[] = [];
+  const { client, calls } = fakeClient(
+    [snapshot(name, 5)],
+    [
+      snapshot("ci-workspace-golden-previous", 4),
+      snapshot("ci-workspace-golden-older", 3),
+      // RAM snapshots extend the NVMe prefix; NVMe pruning never sees them.
+      snapshot("ci-workspace-golden-ram-0123456789ab-cccccccc", 2),
+      snapshot(name, 5),
+    ],
+  );
+  client.selectSnapshot = (snapshotName, _source, data) => {
+    calls.push(`select ${snapshotName}`);
+    selected.push(data);
+    return Promise.resolve();
+  };
+  await expect(
+    publishGoldenSnapshot(client, request, () => Promise.resolve()),
+  ).resolves.toEqual({
+    snapshot: name,
+    deleted: ["ci-workspace-golden-older"],
+  });
+  expect(selected).toEqual([{ snapshot: name, restoreSize: "32Gi" }]);
+  expect(
+    planGoldenPrune(
+      [
+        snapshot("ci-workspace-golden-ram-a", 1),
+        snapshot("ci-workspace-golden-ram-b", 2),
+      ],
+      "ci-workspace-golden-d",
+    ),
+  ).toEqual([]);
+});

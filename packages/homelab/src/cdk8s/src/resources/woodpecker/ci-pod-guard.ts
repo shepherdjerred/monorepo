@@ -9,6 +9,10 @@ import {
   CI_STEP_PRIORITY,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
 import { WOODPECKER_CI_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
+import {
+  WOODPECKER_WORKSPACE_GOLDEN_CLAIM,
+  WOODPECKER_WORKSPACE_GOLDEN_RAM_CLAIM,
+} from "./caches.ts";
 import { WOODPECKER_TASK_LABEL } from "./pod-labels.ts";
 import { createRamScratchPolicy } from "./ram-scratch-policy.ts";
 import { createWorkspaceClonePolicy } from "./workspace-clone-policy.ts";
@@ -22,6 +26,17 @@ export const CI_BOUNDED_RESOURCES = [
 ] as const;
 
 export const CI_POD_GUARD_POLICY = "woodpecker-ci-pod-guard.sjer.red";
+const GOLDEN_STEP = "maintenance-workspace-golden";
+const GOLDEN_RAM_STEP = "maintenance-workspace-golden-ram";
+
+/** Only a main manual maintenance step in `stepKeys` may mount `claim`. */
+function mainMaintenanceOnly(
+  claim: string,
+  stepKeys: readonly string[],
+): string {
+  const keys = stepKeys.map((key) => `'${key}'`).join(", ");
+  return `!has(object.spec.volumes) || !object.spec.volumes.exists(v, has(v.persistentVolumeClaim) && v.persistentVolumeClaim.claimName == '${claim}') || (has(object.metadata.labels) && 'ci.sjer.red/step-key' in object.metadata.labels && object.metadata.labels['ci.sjer.red/step-key'] in [${keys}] && has(object.metadata.annotations) && 'ci.sjer.red/branch' in object.metadata.annotations && object.metadata.annotations['ci.sjer.red/branch'] == 'main' && 'ci.sjer.red/event' in object.metadata.annotations && object.metadata.annotations['ci.sjer.red/event'] == 'manual')`;
+}
 
 function allContainersBounded(field: "containers" | "initContainers"): string {
   const resources = `[${CI_BOUNDED_RESOURCES.map((name) => `'${name}'`).join(", ")}]`;
@@ -83,11 +98,24 @@ export function createWoodpeckerCiPodGuard(chart: Chart): void {
         },
         {
           // Every new workspace clones the golden checkout, so only the
-          // verified-main maintenance publisher may write it.
-          expression:
-            "!has(object.spec.volumes) || !object.spec.volumes.exists(v, has(v.persistentVolumeClaim) && v.persistentVolumeClaim.claimName == 'woodpecker-workspace-golden') || (has(object.metadata.labels) && 'ci.sjer.red/step-key' in object.metadata.labels && object.metadata.labels['ci.sjer.red/step-key'] == 'maintenance-workspace-golden' && has(object.metadata.annotations) && 'ci.sjer.red/branch' in object.metadata.annotations && object.metadata.annotations['ci.sjer.red/branch'] == 'main' && 'ci.sjer.red/event' in object.metadata.annotations && object.metadata.annotations['ci.sjer.red/event'] == 'manual')",
+          // verified-main maintenance publisher may write it, and the RAM
+          // golden seed, which copies it into the RAM pool.
+          expression: mainMaintenanceOnly(WOODPECKER_WORKSPACE_GOLDEN_CLAIM, [
+            GOLDEN_STEP,
+            GOLDEN_RAM_STEP,
+          ]),
           message:
             "The golden workspace may only be mounted by its main maintenance publisher",
+          reason: "Forbidden",
+        },
+        {
+          // Every RAM workspace clones the RAM golden; only its seed writes it.
+          expression: mainMaintenanceOnly(
+            WOODPECKER_WORKSPACE_GOLDEN_RAM_CLAIM,
+            [GOLDEN_RAM_STEP],
+          ),
+          message:
+            "The RAM golden workspace may only be mounted by its main maintenance seed",
           reason: "Forbidden",
         },
         {

@@ -1,7 +1,9 @@
 import { expect, test } from "vitest";
 import {
+  abandonGoldenRamSnapshot,
   initialMaintenanceState,
   nextMaintenanceCandidate,
+  recordGoldenRamSnapshot,
   recordGoldenSnapshot,
   recordMaintenanceObservation,
   type MaintenanceCandidate,
@@ -360,6 +362,77 @@ test("a coordinator state from before golden refreshes selects golden work", () 
   expect(nextMaintenanceCandidate(legacy, [golden])).toEqual(golden);
   recordGoldenSnapshot(legacy, "unused");
   expect(legacy.completed["workspace-golden"]).toBeUndefined();
+});
+
+test("a RAM golden seed completes only once its own snapshot is selected, never blocking NVMe", () => {
+  const state = initialMaintenanceState();
+  const golden = { ...candidate, kind: "workspace-golden" as const };
+  const ram = {
+    ...candidate,
+    kind: "workspace-golden-ram" as const,
+    fingerprint: "ci-workspace-golden-aaaaaaaaaaaa-11111111@pool-a",
+  };
+  state.pending = { ...ram, requestId: "request-ram", pipeline: 21 };
+  recordMaintenanceObservation(state, {
+    enabled: true,
+    candidates: [],
+    busy: false,
+    pending: { number: 21, status: "success", source: candidate.source },
+  });
+  expect(state.pending).toBeNull();
+  expect(state.completed["workspace-golden-ram"]).toBeUndefined();
+  expect(state.goldenRamSnapshot?.requestId).toBe("request-ram");
+  expect(state.goldenSnapshot).toBeUndefined();
+  // No second seed may rewrite the RAM claim before it is snapshotted, but
+  // the NVMe golden refresh is not held back.
+  expect(
+    nextMaintenanceCandidate(state, [{ ...ram, fingerprint: "next@pool-b" }]),
+  ).toBeUndefined();
+  expect(nextMaintenanceCandidate(state, [ram, golden])?.kind).toBe(
+    "workspace-golden",
+  );
+  recordGoldenRamSnapshot(
+    state,
+    "ci-workspace-golden-ram-aaaaaaaaaaaa-request-",
+  );
+  expect(state.goldenRamSnapshot).toBeNull();
+  expect(state.completed["workspace-golden-ram"]).toBe(ram.fingerprint);
+  expect(state.completed["workspace-golden"]).toBeUndefined();
+  expect(state.observation).toContain("ci-workspace-golden-ram-");
+  expect(nextMaintenanceCandidate(state, [ram])).toBeUndefined();
+  // A reboot's new pool GUID changes the fingerprint: seed again.
+  expect(
+    nextMaintenanceCandidate(state, [
+      {
+        ...ram,
+        fingerprint: "ci-workspace-golden-aaaaaaaaaaaa-11111111@pool-b",
+      },
+    ])?.kind,
+  ).toBe("workspace-golden-ram");
+});
+
+test("a RAM seed waits for a pending NVMe snapshot, and an abandoned one seeds again", () => {
+  const state = initialMaintenanceState();
+  const ram = { ...candidate, kind: "workspace-golden-ram" as const };
+  state.goldenSnapshot = {
+    ...candidate,
+    kind: "workspace-golden",
+    requestId: "request-nvme",
+    pipeline: 30,
+  };
+  // The NVMe claim holds a tree newer than its selected snapshot.
+  expect(nextMaintenanceCandidate(state, [ram])).toBeUndefined();
+  recordGoldenSnapshot(state, "ci-workspace-golden-bbbbbbbbbbbb-request-");
+  expect(nextMaintenanceCandidate(state, [ram])).toEqual(ram);
+  state.goldenRamSnapshot = { ...ram, requestId: "request-ram", pipeline: 31 };
+  abandonGoldenRamSnapshot(state, "the pool was recreated");
+  expect(state.goldenRamSnapshot).toBeNull();
+  expect(state.completed["workspace-golden-ram"]).toBeUndefined();
+  expect(state.observation).toContain("the pool was recreated");
+  expect(nextMaintenanceCandidate(state, [ram])).toEqual(ram);
+  // Abandoning nothing changes nothing.
+  abandonGoldenRamSnapshot(state, "unused");
+  expect(state.observation).toContain("the pool was recreated");
 });
 
 test("the golden fingerprint follows dependency inputs and the UTC day", () => {

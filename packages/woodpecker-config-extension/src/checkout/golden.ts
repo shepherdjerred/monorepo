@@ -12,6 +12,8 @@ import { CommitSchema } from "./git.ts";
 export const GOLDEN_MARKER = ".ci-golden";
 /** Where the maintenance publisher mounts the golden claim. */
 export const GOLDEN_ROOT = "/woodpecker/golden";
+/** Where the RAM golden seed mounts the RAM pool's golden claim. */
+export const GOLDEN_RAM_ROOT = "/woodpecker/golden-ram";
 /** Where Woodpecker mounts each workflow's workspace claim. */
 export const WORKSPACE_ROOT = "/woodpecker";
 

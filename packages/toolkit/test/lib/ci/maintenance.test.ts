@@ -8,6 +8,7 @@ test.each([
   "superseded",
   "workspace-seeds",
   "workspace-golden",
+  "workspace-golden-ram",
 ])("classifies only explicit main manual maintenance (%s)", (kind) => {
   const pipeline = ciFixture().pipeline;
   if (pipeline === null) throw new Error("Missing fixture");

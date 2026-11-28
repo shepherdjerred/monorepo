@@ -9,7 +9,7 @@ import {
 } from "./worker-rbac-test-support.ts";
 
 describe("CI workspace golden RBAC", () => {
-  it("lets the infra worker manage golden snapshots and only its clone parameter", () => {
+  it("lets the infra worker manage golden snapshots, its clone parameters, and the RAM golden claim", () => {
     const { role, rules, binding } = renderInfraWorkerRole(
       (chart, accounts) => {
         createTemporalWorkerCiWorkspaceGoldenRbac(chart, accounts);
@@ -34,9 +34,33 @@ describe("CI workspace golden RBAC", () => {
       },
       {
         apiGroups: [""],
+        resources: ["configmaps"],
+        resourceNames: ["ci-workspace-golden-ram"],
+        verbs: ["get", "update"],
+      },
+      {
+        apiGroups: [""],
+        resources: ["configmaps"],
+        resourceNames: ["ci-workspace-route"],
+        verbs: ["get"],
+      },
+      {
+        apiGroups: [""],
         resources: ["persistentvolumeclaims"],
         resourceNames: ["woodpecker-workspace-golden"],
         verbs: ["get"],
+      },
+      // The RAM golden claim is Temporal's; creation cannot be name-limited.
+      {
+        apiGroups: [""],
+        resources: ["persistentvolumeclaims"],
+        verbs: ["create"],
+      },
+      {
+        apiGroups: [""],
+        resources: ["persistentvolumeclaims"],
+        resourceNames: ["woodpecker-workspace-golden-ram"],
+        verbs: ["get", "delete"],
       },
     ]);
     expect(binding.metadata.namespace).toBe("woodpecker-ci");

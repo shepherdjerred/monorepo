@@ -6,6 +6,7 @@ export const CI_MAINTENANCE_KINDS = [
   "ci-images",
   "workspace-seeds",
   "workspace-golden",
+  "workspace-golden-ram",
 ] as const;
 export const CiMaintenanceKindSchema = z.enum(CI_MAINTENANCE_KINDS);
 export type CiMaintenanceKind = z.infer<typeof CiMaintenanceKindSchema>;
@@ -76,6 +77,11 @@ export type MaintenanceState = {
    * selected. Optional because earlier coordinator states predate it.
    */
   goldenSnapshot?: MaintenanceRequest | null;
+  /**
+   * The same for the RAM pool's golden claim, which its own kind seeds from
+   * the NVMe golden. Optional because earlier coordinator states predate it.
+   */
+  goldenRamSnapshot?: MaintenanceRequest | null;
   /**
    * Consecutive pre-work endings per stream since its last success or block.
    * Optional because earlier coordinator states predate it.
@@ -148,6 +154,9 @@ function isQueuedMaintenanceReceipt(receipt: MaintenanceReceipt) {
   );
 }
 
+const pendingPublish = (request: MaintenanceRequest | null | undefined) =>
+  request !== undefined && request !== null;
+
 /** Records the selected golden snapshot; the refresh is then complete. */
 export function recordGoldenSnapshot(
   state: MaintenanceState,
@@ -158,6 +167,32 @@ export function recordGoldenSnapshot(
   state.completed[request.kind] = request.fingerprint;
   state.goldenSnapshot = null;
   state.observation = `Selected golden workspace snapshot ${snapshot}`;
+}
+
+/** Records the selected RAM golden snapshot; the seed is then complete. */
+export function recordGoldenRamSnapshot(
+  state: MaintenanceState,
+  snapshot: string,
+): void {
+  const request = state.goldenRamSnapshot;
+  if (request === undefined || request === null) return;
+  state.completed[request.kind] = request.fingerprint;
+  state.goldenRamSnapshot = null;
+  state.observation = `Selected RAM golden workspace snapshot ${snapshot}`;
+}
+
+/**
+ * Drops a RAM golden publish whose claim no longer belongs to the live pool
+ * (it was recreated, so the seeded dataset is gone). The kind is not
+ * completed, so the next tick seeds the new pool.
+ */
+export function abandonGoldenRamSnapshot(
+  state: MaintenanceState,
+  reason: string,
+): void {
+  if (!pendingPublish(state.goldenRamSnapshot)) return;
+  state.goldenRamSnapshot = null;
+  state.observation = `RAM golden workspace snapshot abandoned: ${reason}`;
 }
 
 /** Round-robin position after the last settled stream, which goes last. */
@@ -191,8 +226,14 @@ export function nextMaintenanceCandidate(
       // snapshot a claim being rewritten.
       !(
         candidate.kind === "workspace-golden" &&
-        state.goldenSnapshot !== undefined &&
-        state.goldenSnapshot !== null
+        pendingPublish(state.goldenSnapshot)
+      ) &&
+      // The RAM seed copies the NVMe golden claim, which holds a tree newer
+      // than its selected snapshot until that publish completes.
+      !(
+        candidate.kind === "workspace-golden-ram" &&
+        (pendingPublish(state.goldenRamSnapshot) ||
+          pendingPublish(state.goldenSnapshot))
       ) &&
       state.blocked[candidate.kind] === undefined &&
       state.completed[candidate.kind] !== candidate.fingerprint,
@@ -309,6 +350,9 @@ function recordSettledReceipt(
       // Completed only once the refreshed claim is snapshotted and selected.
       state.goldenSnapshot = request;
       state.observation = `Snapshotting the golden workspace at ${request.source}`;
+    } else if (request.kind === "workspace-golden-ram") {
+      state.goldenRamSnapshot = request;
+      state.observation = `Snapshotting the RAM golden workspace seeded from ${request.fingerprint}`;
     } else {
       state.completed[request.kind] = request.fingerprint;
       state.observation = `Completed ${request.kind} at ${request.source}`;

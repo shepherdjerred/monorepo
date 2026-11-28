@@ -598,7 +598,7 @@ describe("CI pod guard", () => {
   });
 
   it("requires the CI node, batch priority, and bounded containers", () => {
-    const [formatter, golden, ...expressions] =
+    const [formatter, golden, goldenRam, ...expressions] =
       guard().policy.spec.validations.map(
         (validation) => validation.expression,
       );
@@ -609,12 +609,28 @@ describe("CI pod guard", () => {
     expect(formatter).toContain(
       "object.metadata.annotations['ci.sjer.red/branch'] == 'main'",
     );
-    // Every workspace clones the golden checkout; only its publisher writes it.
-    expect(golden).toContain("woodpecker-workspace-golden");
+    // Every workspace clones the golden checkout; only its publisher writes
+    // it, and the RAM golden seed reads it.
     expect(golden).toContain(
-      "object.metadata.labels['ci.sjer.red/step-key'] == 'maintenance-workspace-golden'",
+      "v.persistentVolumeClaim.claimName == 'woodpecker-workspace-golden')",
     );
     expect(golden).toContain(
+      "object.metadata.labels['ci.sjer.red/step-key'] in ['maintenance-workspace-golden', 'maintenance-workspace-golden-ram']",
+    );
+    expect(golden).toContain(
+      "object.metadata.annotations['ci.sjer.red/event'] == 'manual'",
+    );
+    // Every RAM workspace clones the RAM golden; only its seed mounts it.
+    expect(goldenRam).toContain(
+      "v.persistentVolumeClaim.claimName == 'woodpecker-workspace-golden-ram')",
+    );
+    expect(goldenRam).toContain(
+      "object.metadata.labels['ci.sjer.red/step-key'] in ['maintenance-workspace-golden-ram']",
+    );
+    expect(goldenRam).toContain(
+      "object.metadata.annotations['ci.sjer.red/branch'] == 'main'",
+    );
+    expect(goldenRam).toContain(
       "object.metadata.annotations['ci.sjer.red/event'] == 'manual'",
     );
     expect(expressions).toHaveLength(4);
