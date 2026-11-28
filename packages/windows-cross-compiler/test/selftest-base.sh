@@ -10,8 +10,8 @@ expect_pe() {
   local file=$1 machine=$2 description
   description=$(file -b "$file")
   # For example "PE32+ executable for MS Windows 6.00 (console), x86-64, 7 sections".
-  if [[ $description != "PE32+ executable for MS Windows"*", $machine,"* ]]; then
-    echo "selftest: $file is '$description', expected a PE32+ $machine Windows executable" >&2
+  if [[ $description != "PE32+ executable for MS Windows "*" (console), $machine, "* ]]; then
+    echo "selftest: $file is '$description', expected a PE32+ $machine Windows console executable" >&2
     exit 1
   fi
   echo "ok: $file ($description)"

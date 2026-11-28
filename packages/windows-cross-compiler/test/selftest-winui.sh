@@ -33,8 +33,9 @@ for platform in x64 ARM64; do
   done
 
   description=$(file -b "$contents/HelloWinUI.exe")
-  if [[ $description != "PE32+ executable"*"$machine"* ]]; then
-    echo "selftest: HelloWinUI.exe is '$description', expected $machine" >&2
+  # For example "PE32+ executable for MS Windows 6.00 (GUI), x86-64, 6 sections".
+  if [[ $description != "PE32+ executable for MS Windows "*" (GUI), $machine, "* ]]; then
+    echo "selftest: HelloWinUI.exe is '$description', expected a PE32+ $machine Windows GUI executable" >&2
     exit 1
   fi
 
@@ -62,8 +63,8 @@ dotnet publish "$samples/winui/HelloWinUI.csproj" --nologo --configuration Relea
   -o "$standalone"
 
 description=$(file -b "$standalone/HelloWinUI.exe")
-if [[ $description != "PE32+ executable"*"x86-64"* ]]; then
-  echo "selftest: standalone HelloWinUI.exe is '$description', expected x86-64" >&2
+if [[ $description != "PE32+ executable for MS Windows "*" (GUI), x86-64, "* ]]; then
+  echo "selftest: standalone HelloWinUI.exe is '$description', expected a PE32+ x86-64 Windows GUI executable" >&2
   exit 1
 fi
 manifest=$(find "$samples/winui/obj" -path '*/win-x64/Manifests/app.manifest' | head -n 1)
