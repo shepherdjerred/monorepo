@@ -21,6 +21,7 @@ import { seedDesignAuditFriends } from "#src/database/design-audit-friends-fixtu
 import { seedDesignAuditLiveGame } from "#src/testing/design-audit/live-roster.ts";
 import { seedDesignAuditPageWeeks } from "#src/database/design-audit-page-weeks.ts";
 import { seedDesignAuditPlayerProfile } from "#src/database/design-audit-player-fixture.ts";
+import { deriveTestLaneResults } from "#src/testing/report-lake/test-lane-results.ts";
 import {
   designAuditMatchFixtures,
   designAuditHistoryFixtures,
@@ -490,6 +491,10 @@ export async function seedDesignAuditDatabase(
       friendPuuid: liveFriend.puuid,
       now: new Date(),
     });
+
+    // Lane results block: derive `lane_results` as a rebuild at the current
+    // schema would, so the matchup page and Player "Lately" line have data.
+    await deriveTestLaneResults(lakeDir);
   } finally {
     await prisma.$disconnect();
   }
