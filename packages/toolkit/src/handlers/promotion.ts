@@ -1,6 +1,11 @@
 import { parseArgs } from "node:util";
 import { handlePromotionAbsence } from "./promotion-absence.ts";
 import { handlePromotionAiAllocationCommand } from "./promotion-ai-allocation.ts";
+import {
+  PROMOTION_NEWS_USAGE,
+  promotionNewsRequest,
+  requestPromotionNews,
+} from "./promotion-news.ts";
 
 const USAGE = `toolkit promotion <status|preview|run|pause|resume|reconcile> [target] [--json] [--dry-run]
 
@@ -18,6 +23,7 @@ resolve-bump-receipt TARGET --evidence-file FILE --evidence-sha256 SHA --resolut
   --apply also requires --expected-state-etag ETAG.
 allocate-ai --file FILE plans conservative budget allocation for one closed
   execution with unknown exact AI usage. --apply uses the native reviewed plan.
+news list|show|revise|approve|reject|resume-scan reviews exact weekly news drafts.
 --dry-run prints the non-secret native invocation without starting a Workflow.`;
 
 export function promotionInvocation(
@@ -90,6 +96,21 @@ export async function handlePromotionCommand(
   args: string[],
   runtime: PromotionCommandRuntime = commandRuntime,
 ): Promise<void> {
+  if (subcommand === "news") {
+    if (args.length === 0 || args[0] === "--help" || args[0] === "-h") {
+      runtime.write(PROMOTION_NEWS_USAGE);
+      return;
+    }
+    const request = await promotionNewsRequest(args);
+    if (request.dryRun) {
+      runtime.write(
+        JSON.stringify({ url: request.url, input: request.input }, null, 2),
+      );
+      return;
+    }
+    runtime.write(await requestPromotionNews(request));
+    return;
+  }
   if (
     subcommand === "resolve-absence" ||
     subcommand === "resolve-bump-receipt"

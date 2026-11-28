@@ -188,6 +188,8 @@ const WORKFLOW_TYPE_DOMAINS: Readonly<Record<string, ExecutionDomain>> = {
   dispatchStormPromotion: "agent",
   reportStormPromotion: "agent",
   reportStormPromotionAcceptance: "agent",
+  scanStormWeeklyNews: "agent",
+  publishStormWeeklyNews: "agent",
   agentChatWorkflow: "agent",
   blueBubblesIngressWorkflow: "agent",
   imessageAgentChatWorkflow: "agent",

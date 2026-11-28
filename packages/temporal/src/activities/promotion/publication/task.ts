@@ -32,6 +32,7 @@ export class PromotionTaskJournal {
   private started = false;
   private uncertainTransport = false;
   private nativeCooldown = false;
+  private newsBaseline: PromotionObservation[] | undefined;
 
   observeNativeCooldown(): void {
     this.nativeCooldown = true;
@@ -53,6 +54,7 @@ export class PromotionTaskJournal {
     private readonly input: {
       target: PromotionTarget;
       occurrenceId: string;
+      newsAssignmentId?: string;
       mode: PromotionRunInput["mode"];
       store: PromotionStore;
       enabled: () => Promise<boolean>;
@@ -119,7 +121,15 @@ export class PromotionTaskJournal {
   }
 
   async beforeMutation(field?: { key: string; text: string }): Promise<void> {
-    const { mode, enabled, store, target, occurrenceId, now } = this.input;
+    const {
+      mode,
+      enabled,
+      store,
+      target,
+      occurrenceId,
+      now,
+      newsAssignmentId,
+    } = this.input;
     if (mode !== "run")
       throw new Error("Read-only mode cannot change a promotion");
     if (this.uncertainTransport)
@@ -128,12 +138,29 @@ export class PromotionTaskJournal {
       );
     if (!(await enabled())) throw new Error("Promotion publishing is disabled");
     await this.input.beforeMutation?.();
-    if (field !== undefined) this.fields.set(field.key, field.text);
+    if (field !== undefined) {
+      if (newsAssignmentId !== undefined)
+        this.newsBaseline ??= structuredClone(this.observations);
+      this.fields.set(field.key, field.text);
+    }
     const content = [...this.fields.values()].join("\n");
     const contentHash = createHash("sha256").update(content).digest("hex");
-    const contentExcerpt = content === "" ? null : content.slice(0, 1000);
+    const contentExcerpt =
+      content === ""
+        ? null
+        : content.slice(0, newsAssignmentId === undefined ? 1000 : 6000);
     await updatePromotionState(store, target.id, (state) => {
       assertPromotionOwnership(state, occurrenceId);
+      if (
+        newsAssignmentId !== undefined &&
+        state.attempts.some(
+          (item) =>
+            item.newsAssignmentId === newsAssignmentId &&
+            item.occurrenceId !== occurrenceId &&
+            item.status !== "no-action",
+        )
+      )
+        throw new Error("Approved news already has a submission checkpoint");
       if (
         !this.started &&
         state.attempts.some((item) => item.occurrenceId === occurrenceId)
@@ -187,6 +214,7 @@ export class PromotionTaskJournal {
           ...state.attempts,
           {
             occurrenceId,
+            ...(newsAssignmentId === undefined ? {} : { newsAssignmentId }),
             attemptedAt: new Date(now()).toISOString(),
             settledAt: null,
             status: "uncertain",
@@ -194,7 +222,9 @@ export class PromotionTaskJournal {
             evidenceKey: null,
             contentHash,
             contentExcerpt,
-            beforeSubmission: structuredClone(this.observations),
+            beforeSubmission: structuredClone(
+              this.newsBaseline ?? this.observations,
+            ),
           },
         ],
       };

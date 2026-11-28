@@ -2,6 +2,7 @@ import type {
   PromotionAttempt,
   PromotionTarget,
 } from "#shared/promotion/model.ts";
+import { promotionNeedsNews } from "#shared/promotion/model.ts";
 import type { PromotionTaskResult } from "./task-contract.ts";
 import { promotionObservationText } from "./observation.ts";
 
@@ -50,7 +51,8 @@ export function assertPromotionTaskReceipt(input: {
     assertFreshDiscordReceipt(page.publishedAt, pending.attemptedAt);
   const { contentExcerpt } = pending;
   const quoteMatches =
-    typeof contentExcerpt === "string" && target.action === "reply"
+    typeof contentExcerpt === "string" &&
+    (target.action === "reply" || promotionNeedsNews(target))
       ? normalized(contentExcerpt).includes(normalized(receipt.quote))
       : contentExcerpt?.includes(receipt.quote) === true;
   if (!quoteMatches && target.action !== "bump")

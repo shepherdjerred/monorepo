@@ -4,11 +4,15 @@ export const redditBrowserAccessScript = String.raw`(() => {
   const hasContent = document.querySelector('#siteTable, .subreddit-rules-page, .rules-page') !== null;
   const status = performance.getEntriesByType('navigation')[0]?.responseStatus;
   const error = [document.title, ...Array.from(document.querySelectorAll('h1, .interstitial, .error, .error-page')).filter(node => node.getClientRects().length > 0).map(node => node.textContent || ''), ...(hasContent ? [] : [document.body?.innerText || ''])].join(' ').slice(0, 12000);
+  const siteChallenge = document.querySelector('#challenge-running, #cf-challenge-running') !== null || /verify (?:that )?you are human|checking your browser|just a moment|security check|blocked by network security|whoa there,? pardner/i.test(error);
+  const widget = document.querySelector('.g-recaptcha, iframe[src*="captcha"], [data-hcaptcha-sitekey]');
+  const composerChallenge = !siteChallenge && /^\/r\/\w+\/submit\/?$/i.test(location.pathname) && widget?.closest('form#newlink') != null;
   const wait = /try again in\s+(\d+)\s+(second|minute|hour)s?/i.exec(error);
   const seconds = wait ? Number(wait[1]) * (wait[2].toLowerCase() === 'hour' ? 3600 : wait[2].toLowerCase() === 'minute' ? 60 : 1) : null;
   return {
     loggedInUsername: header?.textContent?.trim() || null,
-    challenge: document.querySelector('#challenge-running, #cf-challenge-running, .g-recaptcha, iframe[src*="captcha"], [data-hcaptcha-sitekey]') !== null || /verify (?:that )?you are human|checking your browser|just a moment|security check|blocked by network security|whoa there,? pardner/i.test(error),
+    challenge: siteChallenge || widget !== null,
+    composerChallenge,
     rateLimited: status === 429 || /too many requests|rate limit exceeded|you've been doing that a lot|you are doing that too much/i.test(error),
     retryAfterSeconds: seconds,
     cursorExpired: /invalid (?:after|cursor)|expired (?:after|cursor)|cursor (?:is )?(?:invalid|expired)/i.test(error),

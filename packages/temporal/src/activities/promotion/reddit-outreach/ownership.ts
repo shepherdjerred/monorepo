@@ -122,7 +122,12 @@ export async function recordRedditAccountError(
 ) {
   if (!(error instanceof RedditBrowserReadError) || recordedErrors.has(error))
     return;
-  if (error.kind === "page" || error.kind === "cursor") return;
+  if (
+    error.kind === "page" ||
+    error.kind === "cursor" ||
+    error.kind === "composer-challenge"
+  )
+    return;
   await recordRedditAccountFailure(
     store,
     {

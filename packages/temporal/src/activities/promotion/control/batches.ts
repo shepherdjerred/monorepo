@@ -10,6 +10,8 @@ import type {
 } from "#shared/promotion/model.ts";
 import {
   promotionFailurePause,
+  promotionModerationHold,
+  promotionNeedsNews,
   promotionDispatchAt,
 } from "#shared/promotion/model.ts";
 
@@ -92,6 +94,8 @@ function skipReason(target: PromotionTarget, state: PromotionState) {
   if (["pending", "inspect"].includes(target.action))
     return { phase: "setup", summary: target.notes };
   if (state.paused) return { phase: "paused", summary: "Source is paused" };
+  const moderation = promotionModerationHold(state);
+  if (moderation !== null) return { phase: "paused", summary: moderation };
   const paused = promotionFailurePause(state);
   if (paused !== null) return { phase: "paused", summary: paused };
   if (state.attempts.some((a) => a.status === "uncertain"))
@@ -104,6 +108,11 @@ function skipReason(target: PromotionTarget, state: PromotionState) {
     return {
       phase: "cooldown",
       summary: `Cooldown until ${new Date(promotionDispatchAt(target, state)).toISOString()}`,
+    };
+  if (promotionNeedsNews(target))
+    return {
+      phase: "not-selected",
+      summary: "Awaiting an approved weekly update",
     };
   return {
     phase: "not-selected",

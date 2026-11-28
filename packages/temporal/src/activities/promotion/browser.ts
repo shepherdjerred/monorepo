@@ -1,4 +1,10 @@
 import { z } from "zod/v4";
+import {
+  assertRedditReplyPlacement,
+  assertPromotionScreenshot,
+  isRedditFlairDisclosure,
+  listingDescriptionScript,
+} from "./access/browser-controls.ts";
 import { promotionPublicUrl } from "./redaction.ts";
 import { PromotionBrowserHttpError } from "./access/browser-http-error.ts";
 import {
@@ -21,6 +27,7 @@ import {
   applyCloudflareChallenge,
   cloudflareInterstitial,
   cloudflareChallengeActive,
+  CloudflareResultSchema,
 } from "./access/challenge-scripts.ts";
 import type { PromotionChallenge } from "./solver.ts";
 import {
@@ -45,12 +52,6 @@ import {
 } from "./access/browser-profile.ts";
 
 const EvaluationSchema = z.object({ result: z.unknown() });
-const CloudflareResultSchema = z.object({
-  solver: z.literal("cloudflare"),
-  solved: z.boolean(),
-  attempts: z.number().int().nonnegative(),
-  handoff: z.literal("paused_handoff").optional(),
-});
 
 /** Authenticated transport for native PinchTab operations on one owned tab. */
 export class PromotionBrowser {
@@ -273,18 +274,7 @@ export class PromotionBrowser {
     return await readRedditCommentReceipt(this.redditReader());
   }
   async assertRedditReplyThread() {
-    const current = new URL(await this.currentUrl());
-    const assigned = new URL(this.target.url);
-    if (
-      this.target.action !== "reply" ||
-      current.hostname !== "old.reddit.com" ||
-      !current.pathname.startsWith(assigned.pathname) ||
-      current.pathname
-        .slice(assigned.pathname.length)
-        .split("/")
-        .filter(Boolean).length > 1
-    )
-      throw new Error("Reddit reply requires the assigned top-level thread");
+    assertRedditReplyPlacement(this.target, new URL(await this.currentUrl()));
   }
   async controlState(ref: string) {
     await this.accessibleControl(ref);
@@ -300,6 +290,14 @@ export class PromotionBrowser {
       onScreen: visible.onScreen ?? null,
       enabled: enabled.enabled,
     };
+  }
+  async isRedditFlairDisclosure(ref: string) {
+    return isRedditFlairDisclosure(
+      this.target,
+      new URL(await this.currentUrl()),
+      [...this.controls.values()],
+      ref,
+    );
   }
   /** Native hover may scroll/expose menus; it validates pointer access without forcing a click. */
   async preparePointer(ref: string): Promise<void> {
@@ -325,6 +323,12 @@ export class PromotionBrowser {
           `${this.tab()}/attr?${new URLSearchParams({ selector, name }).toString()}`,
         ),
       ).value;
+  }
+  async listingDescription(field: { name: string | null; id: string | null }) {
+    await this.currentUrl();
+    return z
+      .string()
+      .parse(await this.evaluate(listingDescriptionScript(field)));
   }
   async accessibleControl(ref: string) {
     await this.currentUrl();
@@ -431,23 +435,18 @@ export class PromotionBrowser {
       `${this.tab()}/screenshot?format=png&raw=true`,
     );
     const bytes = new Uint8Array(await response.arrayBuffer());
-    if (
-      ![137, 80, 78, 71, 13, 10, 26, 10].every(
-        (byte, index) => bytes[index] === byte,
-      )
-    )
-      throw new Error("Promotion screenshot response is not a PNG image");
-    if (bytes.length > 10 * 1024 * 1024)
-      throw new Error("Promotion screenshot exceeds size limit");
+    assertPromotionScreenshot(bytes);
     return bytes;
   }
 
   /** Independently reread the last successful region on this same receipt page. */
   async receiptSnapshot() {
+    return await this.snapshot(await this.receiptScope());
+  }
+
+  async receiptScope() {
     const url = await this.currentUrl();
-    const scope =
-      this.lastSnapshot?.url === url ? this.lastSnapshot.scope : undefined;
-    return await this.snapshot(scope);
+    return this.lastSnapshot?.url === url ? this.lastSnapshot.scope : undefined;
   }
 
   private async instanceTabs(signal: AbortSignal) {

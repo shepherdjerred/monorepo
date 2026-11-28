@@ -48,6 +48,10 @@ import {
   promotionAgentActivities,
   promotionControlActivities,
 } from "./activities/promotion/index.ts";
+import {
+  stormNewsAgentActivities,
+  stormNewsControlActivities,
+} from "./activities/promotion/news/index.ts";
 
 export type QueueWorkerRole =
   | "streambot"
@@ -100,14 +104,17 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
     kind: "activity",
     role: "promotion",
     taskQueue: TASK_QUEUES.PROMOTION,
-    activities: promotionAgentActivities,
+    activities: { ...promotionAgentActivities, ...stormNewsAgentActivities },
     maxConcurrentActivityTaskExecutions: 1,
   },
   {
     kind: "activity",
     role: "promotion",
     taskQueue: TASK_QUEUES.PROMOTION_CONTROL,
-    activities: promotionControlActivities,
+    activities: {
+      ...promotionControlActivities,
+      ...stormNewsControlActivities,
+    },
     maxConcurrentActivityTaskExecutions: 1,
   },
   {

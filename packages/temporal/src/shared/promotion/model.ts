@@ -1,5 +1,12 @@
 import { z } from "zod/v4";
+import { StormNewsAssignmentSchema } from "./news.ts";
 import { PromotionOperatorResolutionSchema } from "@shepherdjerred/ops-model/promotion/absence-resolution.ts";
+import {
+  initialPromotionExecutionHealth,
+  PromotionExecutionHealthSchema,
+  promotionExecutionStopped,
+  promotionRetryAt,
+} from "./execution-health.ts";
 
 export const PromotionPolicySchema = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -29,7 +36,15 @@ export const PromotionTargetSchema = z.strictObject({
   rulesUrl: z.url().startsWith("https://"),
   account: z.string().min(1),
   hosts: z.array(z.string().min(1)).min(1),
-  action: z.enum(["bump", "repost", "reply", "news", "inspect", "pending"]),
+  action: z.enum([
+    "bump",
+    "repost",
+    "reply",
+    "news",
+    "edit",
+    "inspect",
+    "pending",
+  ]),
   content: z.enum(["directory", "reddit-mcservers", "reddit-minecraftserver"]),
   title: z.string().min(1).optional(),
   minimumIntervalSeconds: z.number().int().nonnegative(),
@@ -50,6 +65,10 @@ export const PromotionTargetSchema = z.strictObject({
     .optional(),
 });
 export type PromotionTarget = z.infer<typeof PromotionTargetSchema>;
+
+export function promotionNeedsNews(target: PromotionTarget): boolean {
+  return target.action === "news" || target.action === "edit";
+}
 
 function assertDiscordAssignment(
   target: PromotionTarget,
@@ -134,6 +153,13 @@ export const PromotionPreflightSchema = z.strictObject({
 
 export const PromotionAttemptSchema = z.strictObject({
   occurrenceId: z.string().min(1),
+  newsAssignmentId: z.string().min(1).optional(),
+  moderation: z
+    .strictObject({
+      observedAt: z.iso.datetime(),
+      evidenceKey: z.string().min(1),
+    })
+    .optional(),
   attemptedAt: z.iso.datetime(),
   settledAt: z.iso.datetime().nullable(),
   status: z.enum([
@@ -147,7 +173,7 @@ export const PromotionAttemptSchema = z.strictObject({
   evidenceKey: z.string().nullable(),
   operatorResolution: PromotionOperatorResolutionSchema.optional(),
   contentHash: z.string().min(1),
-  contentExcerpt: z.string().max(1000).nullable().optional(),
+  contentExcerpt: z.string().max(6000).nullable().optional(),
   beforeSubmission: z.array(PromotionObservationSchema),
 });
 export type PromotionAttempt = z.infer<typeof PromotionAttemptSchema>;
@@ -156,12 +182,10 @@ export const PromotionStateSchema = z.strictObject({
   version: z.literal(1),
   targetId: z.string().min(1),
   paused: z.boolean(),
-  executionHealth: z
-    .object({
-      consecutiveFailures: z.number().int().nonnegative(),
-      lastOccurrenceId: z.string().nullable(),
-    })
-    .default({ consecutiveFailures: 0, lastOccurrenceId: null }),
+  executionHealth: PromotionExecutionHealthSchema.default(
+    initialPromotionExecutionHealth,
+  ),
+  reviewedFilterOccurrenceId: z.string().optional(),
   blockedReason: z.string().nullable(),
   nextEligibleAt: z.iso.datetime().nullable(),
   // Chosen once per occurrence, including the first occurrence. Rechecks do
@@ -179,9 +203,51 @@ export const PromotionStateSchema = z.strictObject({
 export type PromotionState = z.infer<typeof PromotionStateSchema>;
 
 export function promotionFailurePause(state: PromotionState): string | null {
-  return state.executionHealth.consecutiveFailures >= 2
-    ? `Automatically paused after ${String(state.executionHealth.consecutiveFailures)} consecutive failures`
+  return promotionExecutionStopped(state.executionHealth)
+    ? `Automatically paused after ${String(state.executionHealth.consecutiveFailures)} consecutive failures across 3 consecutive Pacific days`
     : null;
+}
+
+function promotionFilteredAttempt(state: PromotionState) {
+  const latest = state.attempts.findLast(
+    (attempt) =>
+      attempt.status !== "no-action" && attempt.status !== "uncertain",
+  );
+  return latest?.status === "filtered" ? latest : undefined;
+}
+
+export function promotionModerationHold(state: PromotionState): string | null {
+  const filtered = promotionFilteredAttempt(state);
+  return filtered === undefined ||
+    filtered.occurrenceId === state.reviewedFilterOccurrenceId
+    ? null
+    : "Publication was filtered; review the removal before resuming";
+}
+
+export function resumePromotionState(
+  state: PromotionState,
+  reviewedRemoval: boolean,
+): PromotionState {
+  const reviewedFilter = reviewedRemoval
+    ? promotionFilteredAttempt(state)
+    : undefined;
+  return {
+    ...state,
+    paused: false,
+    ...(reviewedFilter === undefined
+      ? {}
+      : { reviewedFilterOccurrenceId: reviewedFilter.occurrenceId }),
+    executionHealth: {
+      ...initialPromotionExecutionHealth,
+      lastOccurrenceId: state.executionHealth.lastOccurrenceId,
+    },
+    blockedReason: state.attempts.some(
+      (attempt) => attempt.status === "uncertain",
+    )
+      ? state.blockedReason
+      : null,
+    lastAlertFingerprint: null,
+  };
 }
 
 /** Diagnostics alone do not prevent a second, caller-selected attempt. */
@@ -190,6 +256,7 @@ export function promotionRunBlocked(state: PromotionState): boolean {
     state.paused ||
     state.blockedReason ===
       "Site cooldown was reported without a future deadline" ||
+    promotionModerationHold(state) !== null ||
     promotionFailurePause(state) !== null ||
     state.attempts.some((attempt) => attempt.status === "uncertain")
   );
@@ -212,6 +279,7 @@ export function promotionDispatchAt(
       .map((attempt) => Date.parse(attempt.settledAt ?? attempt.attemptedAt)),
   );
   return Math.max(
+    promotionRetryAt(state.executionHealth),
     state.nextEligibleAt === null ? 0 : Date.parse(state.nextEligibleAt),
     latest === 0
       ? 0
@@ -269,6 +337,7 @@ export const PromotionRunInputSchema = z.strictObject({
   batchId: z.string().optional(),
   notBefore: z.iso.datetime().optional(),
   targetId: z.string().min(1),
+  news: StormNewsAssignmentSchema.optional(),
   mode: z.enum(["run", "preview", "reconcile"]).default("run"),
 });
 export type PromotionRunInput = z.infer<typeof PromotionRunInputSchema>;

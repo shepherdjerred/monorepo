@@ -12,6 +12,7 @@ export type PromotionBrowserOptions = {
       retryAt: string | null;
     }) => Promise<void>;
     success: () => Promise<void>;
+    stopComposer?: (error: Error) => void;
   };
 };
 

@@ -4,6 +4,7 @@ import type {
   PromotionState,
   PromotionTarget,
 } from "#shared/promotion/model.ts";
+import { promotionNeedsNews } from "#shared/promotion/model.ts";
 import type { PromotionStore } from "./store.ts";
 import {
   assertRedditPromotionAccountAvailable,
@@ -16,6 +17,7 @@ import { approvedDiscordCopy } from "./publication/approved-copy.ts";
 import { ensurePromotionDiscord } from "./discord-session.ts";
 import { savePromotionEvidence } from "./publication/evidence.ts";
 import { PromotionTaskJournal } from "./publication/task.ts";
+import { isPublicNewsPlacement } from "./publication/news-controls.ts";
 import { PromotionDiscordPreview } from "./discord-preview.ts";
 import {
   createPromotionToolHandler,
@@ -50,6 +52,8 @@ export function promotionTransport(input: {
   beforeMutation?: () => Promise<void>;
   beforeRedditNavigation?: (() => Promise<void>) | undefined;
   replyText?: string;
+  newsAssignmentId?: string;
+  approvedNews?: { body: string; title?: string };
   heartbeat: () => void;
   registerSecret?: (value: string) => void;
   readEmailCode?: PromotionEmailCodeReader;
@@ -134,6 +138,33 @@ export function promotionTransport(input: {
           beforeRedditNavigation: input.beforeRedditNavigation,
         });
       }
+      if (promotionNeedsNews(input.target)) {
+        if (
+          expectedReceipt === null ||
+          !isPublicNewsPlacement(input.target, expectedReceipt.url)
+        )
+          throw new Error(
+            "News requires readback on the assigned public placement",
+          );
+        const publicBrowser = new PromotionBrowser(
+          input.target,
+          promotionRequiredEnv("PINCHTAB_BASE_URL"),
+          promotionRequiredEnv("PINCHTAB_TOKEN"),
+          { signal: input.signal, temporaryProfile: true },
+        );
+        try {
+          await publicBrowser.open(expectedReceipt.url);
+          const page = await publicBrowser.snapshot(
+            await browser.receiptScope(),
+          );
+          return {
+            ...page,
+            screenshotKey: await save(await publicBrowser.screenshot()),
+          };
+        } finally {
+          await publicBrowser.close();
+        }
+      }
       const page = await browser.receiptSnapshot();
       const screenshotKey = await save(await browser.screenshot());
       return { ...page, screenshotKey };
@@ -197,11 +228,17 @@ export function promotionTransport(input: {
       reconciliation: input.mode === "reconcile",
       preview: input.mode === "preview",
       maxToolCalls: input.maxSteps,
+      ...(input.approvedNews === undefined
+        ? {}
+        : {
+            news: { ...input.approvedNews, target: input.target },
+          }),
       solverKey: promotionRequiredEnv("ANTI_CAPTCHA_API_KEY"),
       solverAllowanceMicrousd: Math.floor(input.monthlySolverUsd * 1_000_000),
     }),
     contextFiles: (): Promise<Record<string, string>> => Promise.resolve({}),
     validateResult: (result: PromotionTaskResult): Promise<void> => {
+      if (promotionNeedsNews(input.target)) expectedReceipt = result.receipt;
       if (input.target.id.startsWith("reddit-") && result.receipt !== null) {
         result.receipt.url = publicRedditReceiptUrl(result.receipt.url);
         expectedReceipt = result.receipt;

@@ -1,4 +1,5 @@
 import type { PromotionRunInput } from "#shared/promotion/model.ts";
+import { recordPromotionExecutionOutcome } from "#shared/promotion/execution-health.ts";
 import {
   updatePromotionState,
   type PromotionStore,
@@ -11,25 +12,27 @@ export async function recordPromotionExecutionHealth(input: {
   occurrenceId: string;
   mode: PromotionRunInput["mode"];
   outcome: "success" | "failure" | "skip";
+  at?: string;
 }) {
   if (input.outcome === "skip" || input.mode === "preview") return;
   if (input.mode === "reconcile" && input.outcome !== "success") return;
+  const at = input.at ?? new Date().toISOString();
   await updatePromotionState(input.store, input.targetId, (state) => {
+    // Ignore terminal delivery from an old owner once another occurrence took over.
     if (
-      state.executionHealth.lastOccurrenceId === input.occurrenceId &&
-      (input.outcome === "failure" ||
-        state.executionHealth.consecutiveFailures === 0)
+      state.lastOccurrenceId !== null &&
+      state.lastOccurrenceId !== input.occurrenceId
     )
       return state;
     return {
       ...state,
-      executionHealth: {
-        consecutiveFailures:
-          input.outcome === "success"
-            ? 0
-            : state.executionHealth.consecutiveFailures + 1,
-        lastOccurrenceId: input.occurrenceId,
-      },
+      lastAlertFingerprint:
+        input.outcome === "success" ? null : state.lastAlertFingerprint,
+      executionHealth: recordPromotionExecutionOutcome(state.executionHealth, {
+        occurrenceId: input.occurrenceId,
+        outcome: input.outcome,
+        at,
+      }),
     };
   });
 }

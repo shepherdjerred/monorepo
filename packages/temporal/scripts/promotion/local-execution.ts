@@ -4,6 +4,7 @@ import { localOwnerAlive } from "./process-owner.ts";
 import {
   promotionDispatchAt,
   promotionFailurePause,
+  promotionModerationHold,
   promotionRunBlocked,
   type PromotionRunInput,
   type PromotionTarget,
@@ -69,6 +70,7 @@ export async function executeLocalPromotion<T>(input: {
             ? "paused"
             : "uncertain",
           promotionFailurePause(current) ??
+            promotionModerationHold(current) ??
             current.blockedReason ??
             "Target is paused",
         );

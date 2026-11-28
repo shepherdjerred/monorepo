@@ -175,6 +175,12 @@ function terminalState({
 }
 
 export function classifyRunSource(context: Context): RunState {
+  if (context.source.constraint.startsWith("Publication was filtered"))
+    return {
+      health: "error",
+      outcome: "error",
+      reason: context.source.constraint,
+    };
   if (context.source.constraint === "Needs reconciliation")
     return {
       health: "error",

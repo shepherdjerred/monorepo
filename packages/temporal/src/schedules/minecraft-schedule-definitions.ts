@@ -2,12 +2,46 @@ import { ScheduleOverlapPolicy } from "@temporalio/client";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {
   PROMOTION_SWEEP_HOURS,
-  PROMOTION_TIMEZONE,
   REDDIT_OUTREACH_INTERVAL_MS,
 } from "#shared/promotion/cadence.ts";
+import { PROMOTION_TIMEZONE } from "#shared/promotion/execution-health.ts";
 import { schedulesInNamespace } from "./schedule-types.ts";
 
 export const MINECRAFT_SCHEDULES = schedulesInNamespace("prod", [
+  {
+    id: "the-storm-weekly-news",
+    workflowType: "scanStormWeeklyNews",
+    args: [],
+    timing: {
+      kind: "cron",
+      expression: "0 9 * * TUE",
+      timezone: PROMOTION_TIMEZONE,
+    },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    catchupWindow: "1 hour",
+    workflowExecutionTimeout: "3 days",
+    memo: "Review eight days of monorepo commits for private Storm player news drafts",
+    initialPauseNote:
+      "Awaiting production Storm news scan and approval acceptance",
+  },
+  {
+    id: "the-storm-news-publication",
+    workflowType: "publishStormWeeklyNews",
+    args: [],
+    timing: {
+      kind: "cron",
+      expression: `5 ${PROMOTION_SWEEP_HOURS.join(",")} * * *`,
+      timezone: PROMOTION_TIMEZONE,
+    },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    catchupWindow: "5 minutes",
+    workflowExecutionTimeout: "4 hours",
+    memo: "Publish only the exact reviewed Storm news and settle per-destination receipts",
+    initialPauseNote:
+      "Awaiting production approved-draft publication acceptance",
+  },
   {
     id: "the-storm-reddit-outreach",
     workflowType: "runStormRedditOutreach",

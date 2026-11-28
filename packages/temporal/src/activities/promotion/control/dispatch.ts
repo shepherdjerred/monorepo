@@ -3,6 +3,7 @@ import { createTemporalReadClient } from "#client";
 import { parseTemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 import { promotionConfig } from "#config/promotion.ts";
 import {
+  promotionNeedsNews,
   promotionDispatchAt,
   promotionRunBlocked,
 } from "#shared/promotion/model.ts";
@@ -53,13 +54,14 @@ export async function inspectPromotionTick(scheduled = false) {
   for (const id of config.enabledTargets) promotionTarget(id);
   const store = promotionStore();
   const currentStates = await states();
-  const liveOwners = new Set<string>();
+  const unsettledOwners = new Set<string>();
   const snapshots = await Promise.all(
     currentStates.map((state) =>
       reconcileClosedPromotionOwner({
         store,
         state,
         ownerRunning: async (workflowId, runId) => {
+          unsettledOwners.add(state.targetId);
           const client = await createTemporalReadClient(
             parseTemporalNamespace(Bun.env["TEMPORAL_NAMESPACE"]),
           );
@@ -67,7 +69,7 @@ export async function inspectPromotionTick(scheduled = false) {
             .getHandle(workflowId, runId)
             .describe();
           const running = description.status.name === "RUNNING";
-          if (running) liveOwners.add(state.targetId);
+          if (!running) unsettledOwners.delete(state.targetId);
           return running;
         },
       }),
@@ -80,6 +82,7 @@ export async function inspectPromotionTick(scheduled = false) {
             config.enabledTargets.includes(state.targetId) &&
             !promotionRunBlocked(state) &&
             state.lock === null &&
+            !promotionNeedsNews(promotionTarget(state.targetId)) &&
             !["pending", "inspect"].includes(
               promotionTarget(state.targetId).action,
             ) &&
@@ -116,7 +119,7 @@ export async function inspectPromotionTick(scheduled = false) {
     for (const state of snapshots) {
       if (
         config.enabledTargets.includes(state.targetId) &&
-        !liveOwners.has(state.targetId) &&
+        !unsettledOwners.has(state.targetId) &&
         (await reserveReconciliation(store, state, batchId))
       )
         reconcileTargetIds.push(state.targetId);

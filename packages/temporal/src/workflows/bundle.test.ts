@@ -34,6 +34,8 @@ describe("workflow bundle", () => {
       "deliveryDispatchWorkflow",
       "reportStormPromotion",
       "reportStormPromotionAcceptance",
+      "scanStormWeeklyNews",
+      "publishStormWeeklyNews",
     ]) {
       expect(typeof workflows[name]).toBe("function");
     }

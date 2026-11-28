@@ -1430,6 +1430,10 @@ PinchTab credentials or config.
   the ledger version, row digest and computed audit identity required for apply. Allocation preserves
   unknown exact usage; it is separate from recorded charges. Input travels through
   stdin. `--dry-run` prints the invocation without starting the control Workflow.
+- `toolkit promotion news <list|show|revise|approve|reject|resume-scan>` reviews
+  private weekly news as a trusted Hub operator. Approval requires the exact
+  draft revision and explicit destinations. See the
+  [weekly news reference](../temporal/README.md#weekly-player-news).
 - `toolkit history ...` searches the private, rebuildable local agent-history
   index. It never treats prior conversation as current deployment truth.
 

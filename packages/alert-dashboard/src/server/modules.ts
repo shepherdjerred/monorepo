@@ -22,21 +22,27 @@ import { createTracesServerModule } from "../modules/traces/server.ts";
 
 function configuredExperiments(
   config: AlertDashboardConfig,
-  peerAddress: (request: Request) => string | null,
+  verifyOperator: ExperimentsUpstream["verifyOperator"] | undefined,
 ): ExperimentsUpstream | undefined {
+  const { EXPERIMENTS_INTERNAL_URL: origin, EXPERIMENTS_HUB_TOKEN: token } =
+    config;
+  return origin === undefined ||
+    token === undefined ||
+    verifyOperator === undefined
+    ? undefined
+    : { origin, token, verifyOperator };
+}
+
+export function configuredHubOperator(
+  config: AlertDashboardConfig,
+  peerAddress: (request: Request) => string | null,
+): ExperimentsUpstream["verifyOperator"] | undefined {
   const {
-    EXPERIMENTS_INTERNAL_URL: origin,
-    EXPERIMENTS_HUB_TOKEN: token,
     HUB_EXPERIMENTS_INGRESS_IDENTITY_DIR: identityDirectory,
     HUB_EXPERIMENTS_OPERATOR_LOGINS: logins,
     HUB_EXPERIMENTS_PUBLIC_ORIGIN: publicOrigin = APP_HOSTS.hub,
   } = config;
-  if (
-    origin === undefined ||
-    token === undefined ||
-    identityDirectory === undefined ||
-    logins === undefined
-  ) {
+  if (identityDirectory === undefined || logins === undefined) {
     return undefined;
   }
   const verifyOperator = createOperatorVerifier({
@@ -52,11 +58,7 @@ function configuredExperiments(
       .filter(Boolean),
     publicOrigin,
   });
-  return {
-    origin,
-    token,
-    verifyOperator: (request) => verifyOperator(request, peerAddress(request)),
-  };
+  return (request) => verifyOperator(request, peerAddress(request));
 }
 
 function configuredArchive(config: AlertDashboardConfig): ArchiveConfig | null {
@@ -86,6 +88,7 @@ function configuredArchive(config: AlertDashboardConfig): ArchiveConfig | null {
 export function createServerModules(
   config: AlertDashboardConfig,
   peerAddress: (request: Request) => string | null,
+  verifyOperator: ExperimentsUpstream["verifyOperator"] | undefined,
 ): readonly ServerModule[] {
   const store = LlmTraceArchiveStore.open(config.TRACES_INDEX_DB_PATH);
   const tempo =
@@ -93,7 +96,7 @@ export function createServerModules(
       ? null
       : new TempoClient({ baseUrl: config.TEMPO_URL });
   const archive = configuredArchive(config);
-  const experiments = configuredExperiments(config, peerAddress);
+  const experiments = configuredExperiments(config, verifyOperator);
   const {
     BRIM_API_URL,
     BRIM_HUB_TOKEN,

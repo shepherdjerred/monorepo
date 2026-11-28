@@ -17,15 +17,19 @@ export async function harness(
     readEmailCode?: PromotionEmailCodeReader;
     account?: string;
     replyText?: string;
+    targetId?: string;
+    news?: { body: string; title?: string };
   },
 ) {
   const {
     readEmailCode,
     account: accountOverride,
     replyText,
+    targetId = "pmc",
+    news,
     ...storedLogin
   } = login ?? {};
-  const target = promotionTarget("pmc"),
+  const target = promotionTarget(targetId),
     store = memoryPromotionStore();
   const account = accountOverride ?? target.account;
   await updatePromotionState(store, target.id, (state) => ({
@@ -54,6 +58,12 @@ export async function harness(
     .spyOn(browser, "action")
     .mockResolvedValue({ success: true });
   vi.spyOn(browser, "assertRedditReplyThread").mockResolvedValue(undefined);
+  const flair = vi
+    .spyOn(browser, "isRedditFlairDisclosure")
+    .mockResolvedValue(false);
+  const listingDescription = vi
+    .spyOn(browser, "listingDescription")
+    .mockResolvedValue("Existing listing");
   vi.spyOn(browser, "snapshot").mockResolvedValue({
     url: target.url,
     text: "fixture",
@@ -87,6 +97,9 @@ export async function harness(
     target,
     store,
     occurrenceId: "fixture",
+    ...(news === undefined
+      ? {}
+      : { newsAssignmentId: "approved-news-fixture" }),
     mode: reconciliation ? "reconcile" : preview ? "preview" : "run",
     enabled: () => Promise.resolve(true),
     now: Date.now,
@@ -116,8 +129,10 @@ export async function harness(
     heartbeat: vi.fn(),
     ...(readEmailCode === undefined ? {} : { readEmailCode }),
     ...(replyText === undefined ? {} : { replyText }),
+    ...(news === undefined ? {} : { news: { ...news, target } }),
   });
   return {
+    store,
     journal,
     handle,
     action,
@@ -128,6 +143,8 @@ export async function harness(
     currentUrl,
     controlState,
     preparePointer,
+    flair,
+    listingDescription,
     requiresCaptchaResponse,
     browser,
   };

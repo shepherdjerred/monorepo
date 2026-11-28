@@ -21,7 +21,10 @@ export async function reconcileClosedPromotionOwner(input: {
   try {
     if (await input.ownerRunning(workflowId, runId)) return input.state;
   } catch (error: unknown) {
-    if (!(error instanceof WorkflowNotFoundError)) throw error;
+    const blockedReason =
+      error instanceof WorkflowNotFoundError
+        ? "Owning Workflow history is unavailable; retain the claim and reconcile remote history"
+        : "Could not verify the owning Workflow status; retain the claim and recheck ownership";
     return await updatePromotionState(
       input.store,
       input.state.targetId,
@@ -29,8 +32,7 @@ export async function reconcileClosedPromotionOwner(input: {
         state.lock?.occurrenceId === owner.occurrenceId
           ? {
               ...state,
-              blockedReason:
-                "Owning Workflow history is unavailable; retain the claim and reconcile remote history",
+              blockedReason,
             }
           : state,
     );

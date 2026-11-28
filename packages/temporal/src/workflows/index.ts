@@ -1,6 +1,7 @@
 // Declare explicit workflow wrappers, deriving their contracts from delegates.
 import * as redditOutreach from "./promotion/reddit-outreach.ts";
 import * as promotion from "./promotion/index.ts";
+import * as stormNews from "./promotion/news.ts";
 export const runStormRedditOutreach = redditOutreach.runStormRedditOutreach;
 export const reconcileStormRedditReply =
   redditOutreach.reconcileStormRedditReply;
@@ -14,6 +15,8 @@ export const allocateStormPromotionAi = promotion.allocateStormPromotionAi;
 export const reportStormPromotion = promotion.reportStormPromotion;
 export const reportStormPromotionAcceptance =
   promotion.reportStormPromotionAcceptance;
+export const scanStormWeeklyNews = stormNews.scanStormWeeklyNews;
+export const publishStormWeeklyNews = stormNews.publishStormWeeklyNews;
 import * as canary from "./notification-canary.ts";
 export const runDailyNotificationCanary = canary.runDailyNotificationCanary;
 import * as stormForum from "./homelab/storm-forum.ts";

@@ -20,7 +20,10 @@ import { opsErrorResponse, registerOpsRoutes } from "#server/ops-routes";
 import { mountModules, type ServerModule } from "#server/platform/module";
 import { registerReportRoutes } from "#server/report-routes";
 import { appRouter } from "#server/trpc";
-import { registerPromotionRoutes } from "#server/promotion-routes";
+import {
+  registerPromotionRoutes,
+  type VerifyPromotionOperator,
+} from "#server/promotion-routes";
 import {
   AlertDetailInputSchema,
   AlertListInputSchema,
@@ -41,6 +44,7 @@ type AppOptions = {
   opsIngestToken: string;
   ciDashboard?: CiDashboardOptions;
   promotionStatusUrl?: string;
+  verifyHubOperator?: VerifyPromotionOperator;
   onWebhookIngested?: () => void;
   /** Modules mounted under `/api/<id>` beside the built-in core routes. */
   modules?: readonly ServerModule[];
@@ -259,6 +263,7 @@ export function createApp(options: AppOptions): Hono {
     app,
     options.promotionStatusUrl,
     options.opsIngestToken,
+    options.verifyHubOperator,
   );
 
   // `/readyz` above stays core-only; each module reports at `/readyz/<id>`.

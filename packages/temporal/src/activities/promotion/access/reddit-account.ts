@@ -9,7 +9,7 @@ import { markRedditAccountFailureRecorded } from "#activities/promotion/reddit-o
 /** Once access fails this browser can only dispose its owned tab. */
 export class RedditBrowserAccount {
   readonly options: PromotionBrowserOptions;
-  private stopped: RedditBrowserReadError | undefined;
+  private stopped: Error | undefined;
   constructor(options: PromotionBrowserOptions) {
     const account = options.redditAccount;
     this.options =
@@ -19,6 +19,9 @@ export class RedditBrowserAccount {
             ...options,
             redditAccount: {
               success: account.success,
+              stopComposer: (error) => {
+                this.stopped = error;
+              },
               failure: async (failure) => {
                 await account.failure(failure);
                 this.stopped = new RedditBrowserReadError(
@@ -47,6 +50,10 @@ export async function reportRedditBrowserFailure(
   const account = options.redditAccount;
   if (account === undefined || error.kind === "page" || error.kind === "cursor")
     return;
+  if (error.kind === "composer-challenge") {
+    account.stopComposer?.(error);
+    return;
+  }
   await account.failure({
     kind: error.kind === "identity" ? "logged-out" : error.kind,
     retryAt: error.retryAt,

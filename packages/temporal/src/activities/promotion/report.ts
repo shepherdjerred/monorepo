@@ -1,20 +1,55 @@
 import { createHash } from "node:crypto";
 import { Context } from "@temporalio/activity";
 import { ReportEnvelopeV1Schema } from "#shared/reports/report.ts";
-import type { PromotionState } from "#shared/promotion/model.ts";
+import {
+  promotionFailurePause,
+  promotionModerationHold,
+  promotionRunBlocked,
+  type PromotionState,
+} from "#shared/promotion/model.ts";
+import {
+  promotionFailureHistory,
+  promotionRetryAt,
+} from "#shared/promotion/execution-health.ts";
 import type { promotionAiAccounting } from "@shepherdjerred/ops-model/promotion/ai-allocation.ts";
 import type { SweepSummary } from "./reddit-outreach/sweep-audit.ts";
 
 export function promotionAlertFingerprint(
   state: PromotionState,
 ): string | null {
-  return state.blockedReason === null
+  const reason = promotionAttentionReason(state);
+  return reason === null
     ? null
     : createHash("sha256")
         .update(
-          `${state.targetId}:${state.lastOccurrenceId ?? "unowned"}:${state.blockedReason}`,
+          `${state.targetId}:${lastVerifiedAttempt(state)?.occurrenceId ?? "unverified"}:${reason}`,
         )
         .digest("hex");
+}
+
+function lastVerifiedAttempt(state: PromotionState) {
+  return state.attempts.findLast((attempt) => attempt.status === "verified");
+}
+
+function promotionAttentionReason(state: PromotionState) {
+  return (
+    promotionModerationHold(state) ??
+    promotionFailurePause(state) ??
+    state.blockedReason
+  );
+}
+
+function promotionReportState(state: PromotionState) {
+  const retryAt = promotionRetryAt(state.executionHealth);
+  return {
+    state,
+    reason: promotionAttentionReason(state),
+    retryAt:
+      retryAt === 0 || promotionRunBlocked(state)
+        ? null
+        : new Date(retryAt).toISOString(),
+    receipt: lastVerifiedAttempt(state)?.receiptUrl ?? null,
+  };
 }
 
 export function promotionReport(
@@ -27,7 +62,8 @@ export function promotionReport(
   const info = Context.current().info;
   if (info.workflowExecution === undefined)
     throw new Error("Promotion reports require a Workflow-owned Activity");
-  const blocked = states.filter((state) => state.blockedReason !== null);
+  const stateDetails = states.map((state) => promotionReportState(state));
+  const blocked = stateDetails.filter(({ reason }) => reason !== null);
   const uninspected = states.filter((state) => state.checkedAt === null);
   return ReportEnvelopeV1Schema.parse({
     schemaVersion: 1,
@@ -51,45 +87,54 @@ export function promotionReport(
           ? "inconclusive"
           : "clear",
     headline: `${String(states.length)} destinations tracked; ${String(blocked.length)} blocked. Solver spending or reservations this month: $${(solverMicrousd / 1_000_000).toFixed(2)}.${ai === undefined ? "" : ` AI today: $${ai.aiUsd.toFixed(5)} recorded + $${ai.allocatedAiUsd.toFixed(5)} reviewed budget allocation; ${String(ai.unknownAi)} exact costs unknown (${String(ai.unallocatedUnknownAi)} unallocated).`}`,
-    checks: states.map((state) => ({
+    checks: stateDetails.map(({ state, reason, retryAt }) => ({
       id: state.targetId,
       label: state.targetId,
       required: true,
       status:
-        state.blockedReason === null
+        reason === null
           ? state.checkedAt === null
             ? "skipped"
             : "passed"
           : "failed",
-      summary:
-        state.blockedReason ??
-        `${state.paused ? "Paused" : "Ready"}; saved schedule deadline: ${state.nextEligibleAt ?? "not set"}.`,
+      summary: [
+        reason ??
+          `${state.paused ? "Paused" : "Ready"}. Saved schedule deadline ${state.nextEligibleAt ?? "not set"}.`,
+        promotionFailureHistory(state.executionHealth),
+        retryAt === null ? null : `Backoff deadline ${retryAt}.`,
+      ]
+        .filter((part) => part !== null)
+        .join(" "),
       evidenceReceiptIds: [state.targetId],
     })),
-    evidence: states.map((state) => ({
+    evidence: stateDetails.map(({ state, reason, retryAt, receipt }) => ({
       id: state.targetId,
       source: "Durable promotion ledger",
       observedAt: now,
       status: "success",
       excerpt: JSON.stringify({
-        lastAttempt: state.attempts.at(-1),
+        lastVerifiedReceipt: receipt,
+        reason,
+        consecutiveFailures: state.executionHealth.consecutiveFailures,
+        failedDays: state.executionHealth.failedDays,
+        retryAt,
         nextEligibleAt: state.nextEligibleAt,
         lock: state.lock,
         paused: state.paused,
         checkedAt: state.checkedAt,
       }).slice(0, 2000),
     })),
-    findings: blocked.map((state) => ({
+    findings: blocked.map(({ state, reason }) => ({
       id: state.targetId,
       severity: "warning",
-      summary: state.blockedReason,
+      summary: reason,
       evidenceReceiptIds: [state.targetId],
     })),
     limitations: [
       "A stored receipt proves only the recorded action. The caller selects actions and timing; a dry run does not prove publication.",
     ],
     actions: blocked.map(
-      (state) =>
+      ({ state }) =>
         `Inspect ${state.targetId}: toolkit promotion status ${state.targetId}; reconcile uncertain submissions before resuming.`,
     ),
     provenance: {

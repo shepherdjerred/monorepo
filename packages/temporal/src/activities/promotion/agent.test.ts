@@ -7,22 +7,30 @@ import { memoryPromotionStore } from "./test-support.ts";
 describe("promotion cleanup", () => {
   it.each([
     {
+      targetId: "minecraft-menu",
+      action: "pending" as const,
+      mode: "run" as const,
+      error: "no assigned action",
+    },
+    {
+      targetId: "discord-level-ads",
       action: "pending" as const,
       mode: "preview" as const,
       error: "no assigned action",
     },
     {
+      targetId: "pmc",
       action: "inspect" as const,
       mode: "run" as const,
       error: "Inspection assignments",
     },
   ])(
     "rejects an unassigned execution before opening a transport: %j",
-    async ({ action, mode, error }) => {
+    async ({ targetId, action, mode, error }) => {
       await expect(
         runPromotionAgent({
-          target: { ...promotionTarget("pmc"), action },
-          state: initialPromotionState("pmc", 900),
+          target: { ...promotionTarget(targetId), action },
+          state: initialPromotionState(targetId, 900),
           occurrenceId: "fixture",
           mode,
           store: memoryPromotionStore(),

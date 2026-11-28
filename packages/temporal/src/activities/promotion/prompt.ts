@@ -3,6 +3,7 @@ import type {
   PromotionState,
   PromotionTarget,
 } from "#shared/promotion/model.ts";
+import { promotionNeedsNews } from "#shared/promotion/model.ts";
 
 export function promotionPrompt(input: {
   target: PromotionTarget;
@@ -31,6 +32,17 @@ export function promotionPrompt(input: {
     "Preserve the selected approved copy's characters, including apostrophes, spaces and newlines. Write request JSON files with JSON.stringify from the source text; do not hand-quote message JSON inside shell strings.",
     `Mode: ${input.mode}. In run mode, perform the assigned action once and verify the outcome. In preview, inspect the execution path and prepare the assigned action/copy without posting or bumping. Login and budgeted CAPTCHA solving are available in preview. A preview reports what can be prepared and concrete execution obstacles. In reconcile, inspect the previous uncertain effect without creating another.`,
     "Posting-policy decisions, cross-target cadence and approval belong to the caller before invocation. Do not conduct an independent eligibility review, reinterpret community policy, require a fresh history audit, or substitute a different action or destination. Execute the supplied assignment; report concrete obstacles shown by the interface or returned by the site.",
+    ...(input.target.action === "pending"
+      ? [
+          "Qualification only. Look for the original placement and check the signed-in owner dashboard, restoration status, or onboarding form relevant to the blocker in task.json and maintenance.md. Report the exact visible eligibility requirements, available server versions, or owner/consent step. Do not create an account, claim, submit, edit, restore a listing, or grant OAuth consent.",
+        ]
+      : []),
+    ...(promotionNeedsNews(input.target)
+      ? [
+          "For this news assignment, read the current posting rules and the public placement before opening the editor. Stop if this update is already visible, stale, disallowed, or the editor belongs to a different placement. In preview, qualify the editor and its submit control without filling or submitting. A preview can qualify access before there is an approved draft. For TopG, qualify its changelog editor with title and body rather than the listing description editor.",
+          "In run mode fill the observed body control once with the complete approved body from content.md. For a listing description the parent appends that body to the existing description; pass only the approved body. Fill an observed title field only if an exact title was assigned. Use the approved content without transformations. Click its observed submit button once with submit:true. Finally open the original public placement and select a visible quote from the new content for independent signed-out verification.",
+        ]
+      : []),
     "For a native owner bump, use the existing listing's native bump control. In run mode, attempt it once when the site permits the interaction; record acceptance, rejection or an explicit cooldown from the actual response. Do not demand an authoritative prior-bump timestamp as a prerequisite. If a disabled control or site response explicitly requires waiting, report that response and its deadline when supplied. An enabled control is an available execution path, not proof the action has already succeeded. Never repeat an ambiguous submission.",
     "For a bump preview, prepare the native bump control itself. An Edit control alone does not establish a bump path. If the assigned action's control is unavailable after inspecting the existing owner interface, report blocked with that concrete obstacle; do not substitute an edit or call the assignment prepared.",
     "When captcha.ts reports responseStaged:true, the provider solution is ready in the response field. A checkbox that still looks unchecked does not prove rejection. Do not buy another solve for that visual state. In preview, report the staged response and prepared path without submitting; in run mode, the actual authorized submission response determines acceptance.",
