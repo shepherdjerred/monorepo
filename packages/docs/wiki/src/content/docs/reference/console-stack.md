@@ -83,7 +83,7 @@ The toolchain is `react`, `react-dom`, `@types/react`, `@types/react-dom`,
 
 ## The Bun catalog
 
-The root `package.json` declares a default `catalog` that holds one version of
+The root [`package.json`](https://github.com/shepherdjerred/monorepo/blob/main/package.json) declares a default `catalog` that holds one version of
 every library in the standard. A console, `console-ui` and `ops-model` declare
 those libraries as `"catalog:"`. Change a version in the catalog and run
 `bun install`, which rewrites `bun.lock`. A catalogued library declared with its
@@ -97,17 +97,17 @@ Two kinds of library are outside the catalog:
 | `@types/bun`       | Pinned with the Bun toolchain, which moves in one change                                   |
 
 Renovate does not read `catalog` in a root `package.json` natively, so a
-JSONata custom manager in `renovate.json` extracts every entry. Mend-hosted
+JSONata custom manager in [`renovate.json`](https://github.com/shepherdjerred/monorepo/blob/main/renovate.json) extracts every entry. Mend-hosted
 Renovate cannot run `bun install`, so a catalog bump leaves `bun.lock` stale
 until someone refreshes it on the branch.
 
 ## The stack check
 
 `bun run check-console-stack` runs
-`scripts/checks/check-console-stack.ts`
+[`scripts/checks/check-console-stack.ts`](https://github.com/shepherdjerred/monorepo/blob/main/scripts/checks/check-console-stack.ts)
 against each console's `package.json` and the root catalog, and prints one row
 per deviation. The rules and the allowlist live in
-`scripts/checks/console-stack-rules.ts`.
+[`scripts/checks/console-stack-rules.ts`](https://github.com/shepherdjerred/monorepo/blob/main/scripts/checks/console-stack-rules.ts).
 
 | Deviation      | Meaning                                                        |
 | -------------- | -------------------------------------------------------------- |
@@ -124,7 +124,9 @@ allowlist only shrinks:
 - An entry names a package in the console list and carries a non-empty reason.
 
 The service scaffolder writes the standard stack for a new console:
-`bun scripts/misc/new-service.ts --kind web --console`. See
+`bun scripts/misc/new-service.ts --kind web --console`, which
+[`scripts/misc/new-service-console.ts`](https://github.com/shepherdjerred/monorepo/blob/main/scripts/misc/new-service-console.ts)
+implements. See
 [Add a hosted service](/how-to/add-a-hosted-service/).
 
 ## Related
