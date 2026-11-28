@@ -384,14 +384,14 @@ export const workflowOutcomeLastTimestampSeconds = new Gauge({
 });
 
 // ---------------------------------------------------------------------------
-// PR merge-conflict check (`ci/merge-conflict` status on every open PR).
+// PR merge-conflict check (`ci/merge-conflict` status for open PRs).
 // Triggered by push-to-main (kind=all-prs) and PR events (kind=single-pr).
-// One observation per posted commit-status (the unit the PR UI shows).
+// One observation per evaluated PR, even when its status is already current.
 // ---------------------------------------------------------------------------
 
 export const prMergeConflictCheckTotal = new Counter({
   name: "pr_merge_conflict_check_total",
-  help: "Commit statuses posted by the merge-conflict checker, by trigger (main push / per-PR event) and result (success=clean | failure=conflict | errored=per-PR exception)",
+  help: "Pull requests evaluated by the merge-conflict checker, by trigger (main push / per-PR event) and result (success=clean | failure=conflict | errored=per-PR exception)",
   labelNames: ["trigger", "result"] as const,
   registers: [register],
 });

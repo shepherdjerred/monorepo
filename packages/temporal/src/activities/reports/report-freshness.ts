@@ -11,7 +11,7 @@ import {
   REPORT_SCHEDULE_REGISTRY,
   type ReportScheduleRegistration,
 } from "#shared/reports/report-registry.ts";
-import { isDynamicAgentTaskSchedule } from "#schedules/orphan-detection.ts";
+import { isDynamicAgentTaskSchedule } from "#schedules/reconciliation/orphan-detection.ts";
 import {
   SkippedNotificationSchema,
   skippedNotificationPrefix,
