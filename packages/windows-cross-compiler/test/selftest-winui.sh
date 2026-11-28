@@ -10,7 +10,7 @@ out=$(mktemp -d)
 for platform in x64 ARM64; do
   case $platform in
     x64) rid=win-x64 machine=x86-64 ;;
-    ARM64) rid=win-arm64 machine=Aarch64 ;;
+    ARM64) rid=win-arm64 machine=ARM64 ;;
   esac
 
   dotnet build "$samples/winui/HelloWinUI.csproj" --nologo --configuration Release \

@@ -9,7 +9,8 @@ out=$(mktemp -d)
 expect_pe() {
   local file=$1 machine=$2 description
   description=$(file -b "$file")
-  if [[ $description != "PE32+ executable"*"$machine"*"for MS Windows"* ]]; then
+  # For example "PE32+ executable for MS Windows 6.00 (console), x86-64, 7 sections".
+  if [[ $description != "PE32+ executable for MS Windows"*", $machine,"* ]]; then
     echo "selftest: $file is '$description', expected a PE32+ $machine Windows executable" >&2
     exit 1
   fi
@@ -19,7 +20,7 @@ expect_pe() {
 for target in x86_64-pc-windows-msvc aarch64-pc-windows-msvc; do
   case $target in
     x86_64-*) machine=x86-64 rid=win-x64 ;;
-    aarch64-*) machine=Aarch64 rid=win-arm64 ;;
+    aarch64-*) machine=ARM64 rid=win-arm64 ;;
   esac
 
   "$target-cl" /nologo "$samples/c/hello.c" "/Fe$out/hello-c-$target.exe" "/Fo$out/"

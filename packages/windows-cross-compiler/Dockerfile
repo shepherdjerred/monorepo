@@ -12,7 +12,7 @@
 # Wine 11.0 is patched where those tools reach unimplemented APIs; see
 # wine-patches/. Nothing here signs binaries or packages.
 
-FROM ubuntu:24.04@sha256:9c7f200c07e3d4a03e7249d2c16bf66a51120fb876aa2242cf31451412543289 AS ubuntu
+FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db AS ubuntu
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -48,13 +48,13 @@ RUN for p in /wine-patches/*.patch; do patch -p1 --fuzz=0 < "$p"; done \
 FROM ubuntu AS base
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ARG TARGETARCH
-# Microsoft's current STL needs Clang 19 or newer; noble ships LLVM 20 with
+# Microsoft's current STL needs Clang 19 or newer; resolute ships LLVM 21 with
 # unversioned lld-link and llvm-lib under /usr/lib/llvm-*/bin. gcc links Rust
 # build scripts and proc macros for the Linux host.
-ARG LLVM_MAJOR=20
+ARG LLVM_MAJOR=21
 # hadolint ignore=DL3008
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
-    ca-certificates "clang-${LLVM_MAJOR}" curl file gcc libc6-dev libicu74 "lld-${LLVM_MAJOR}" \
+    ca-certificates "clang-${LLVM_MAJOR}" curl file gcc libc6-dev libicu78 "lld-${LLVM_MAJOR}" \
     "llvm-${LLVM_MAJOR}" nsis unzip xz-utils \
     && rm -rf /var/lib/apt/lists/*
 
@@ -128,29 +128,32 @@ FROM base AS winui
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # hadolint ignore=DL3008
 RUN test "$(dpkg --print-architecture)" = amd64 \
-    && dpkg --add-architecture i386 && apt-get update -qq && apt-get install -y -qq --no-install-recommends \
+    && apt-get update -qq && apt-get install -y -qq --no-install-recommends \
        cabextract gnupg winbind \
     && rm -rf /var/lib/apt/lists/*
 
 # WineHQ's archive keeps every build, so the exact version the patched DLLs
-# come from is pinned.
+# come from is pinned. Its resolute build is a single amd64 package using
+# Wine's WoW64 mode, which runs 32-bit Windows code without i386 libraries.
 ARG WINEHQ_ARCHIVE_SIGNER_SHA256=d965d646defe94b3dfba6d5b4406900ac6c81065428bf9d9303ad7a72ee8d1b8
-# renovate: datasource=deb depName=winehq-stable registryUrl=https://dl.winehq.org/wine-builds/ubuntu/?suite=noble&components=main&binaryArch=amd64
-ARG WINEHQ_PACKAGE_VERSION=11.0.0.0~noble-1
+# renovate: datasource=deb depName=winehq-stable registryUrl=https://dl.winehq.org/wine-builds/ubuntu/?suite=resolute&components=main&binaryArch=amd64
+ARG WINEHQ_PACKAGE_VERSION=11.0.0.0~resolute-1
 # WineHQ installs its packages with their recommendations.
 # hadolint ignore=DL3015
 RUN install -d -m 755 /etc/apt/keyrings \
     && curl -fsSL https://dl.winehq.org/wine-builds/winehq.key -o /tmp/winehq.key \
     && echo "${WINEHQ_ARCHIVE_SIGNER_SHA256}  /tmp/winehq.key" | sha256sum -c - \
     && gpg --dearmor -o /etc/apt/keyrings/winehq-archive.key /tmp/winehq.key && rm /tmp/winehq.key \
-    && printf '%s\n' 'Types: deb' 'URIs: https://dl.winehq.org/wine-builds/ubuntu' 'Suites: noble' \
-       'Components: main' 'Architectures: amd64 i386' 'Signed-By: /etc/apt/keyrings/winehq-archive.key' \
-       > /etc/apt/sources.list.d/winehq-noble.sources \
+    && printf '%s\n' 'Types: deb' 'URIs: https://dl.winehq.org/wine-builds/ubuntu' 'Suites: resolute' \
+       'Components: main' 'Architectures: amd64' 'Signed-By: /etc/apt/keyrings/winehq-archive.key' \
+       > /etc/apt/sources.list.d/winehq-resolute.sources \
     && apt-get update -qq && apt-get install -y -qq --install-recommends \
        "winehq-stable=${WINEHQ_PACKAGE_VERSION}" "wine-stable=${WINEHQ_PACKAGE_VERSION}" \
-       "wine-stable-amd64=${WINEHQ_PACKAGE_VERSION}" "wine-stable-i386=${WINEHQ_PACKAGE_VERSION}" \
     && rm -rf /var/lib/apt/lists/* \
-    && wine --version | grep -Fx "wine-11.0"
+    && wine --version | grep -Fx "wine-11.0" \
+    && test -f /opt/wine-stable/lib/wine/x86_64-windows/msxml3.dll \
+    && test -f /opt/wine-stable/lib/wine/x86_64-windows/ntdll.dll \
+    && test -f /opt/wine-stable/lib/wine/x86_64-windows/shcore.dll
 
 ENV WINEPREFIX=/opt/wineprefix \
     WINEARCH=win64 \
