@@ -172,10 +172,6 @@ export function evidenceLine(games: number, context: ChampionSlice["context"]) {
   return `from ${games.toLocaleString("en-US")} games · patch ${context.patch} · ${queueLabel(context.queue)} · ${bracketLabel(context.bracket)}`;
 }
 
-export function percent(rate: number): string {
-  return `${(rate * 100).toFixed(1)}%`;
-}
-
 /** The up-to-three builds the page shows side by side. */
 export function topBuilds(slice: ChampionSlice): ChampionSlice["buildPaths"] {
   return slice.buildPaths.toSorted((a, b) => b.games - a.games).slice(0, 3);
