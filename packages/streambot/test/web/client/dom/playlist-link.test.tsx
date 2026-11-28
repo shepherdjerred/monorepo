@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { WebRoom } from "@shepherdjerred/streambot/web/shared/contracts.ts";
 import {
   RemoteProvider,
@@ -27,22 +28,24 @@ async function openLink(room: WebRoom, guild: string) {
   const calls = stubFetch();
   const chosen: string[] = [];
   const view = await mount(
-    <MemoryRouter initialEntries={["/playlists/p1?guild=" + guild]}>
-      <RemoteProvider
-        me={TWO_SERVERS}
-        view={{
-          room,
-          clock: { serverTime: room.serverTime, receivedAt: Date.now() },
-        }}
-        connection={INITIAL_CONNECTION}
-        chooseGuild={(id) => chosen.push(id)}
-        reconnect={ignore}
-      >
-        <Routes>
-          <Route path="/playlists/:id" element={<PlaylistPage />} />
-        </Routes>
-      </RemoteProvider>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={["/playlists/p1?guild=" + guild]}>
+        <RemoteProvider
+          me={TWO_SERVERS}
+          view={{
+            room,
+            clock: { serverTime: room.serverTime, receivedAt: Date.now() },
+          }}
+          connection={INITIAL_CONNECTION}
+          chooseGuild={(id) => chosen.push(id)}
+          reconnect={ignore}
+        >
+          <Routes>
+            <Route path="/playlists/:id" element={<PlaylistPage />} />
+          </Routes>
+        </RemoteProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
   await settle();
   const fetched = calls.some((call) => call.url.includes("/api/playlists"));

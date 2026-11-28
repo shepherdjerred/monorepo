@@ -3,7 +3,10 @@ import {
   type Project,
   type Task,
 } from "@shepherdjerred/facet-protocol";
-import { lazy, Suspense, useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import { useQuery } from "@tanstack/react-query";
 import type { CivilDay } from "./civil-day.ts";
 import { OrganizationFields, ScheduleFields } from "./inspector-fields.tsx";
 import { TaskDiscussion } from "./task-discussion.tsx";
@@ -11,11 +14,6 @@ import { taskDraft, type TaskDraft } from "./task-draft.ts";
 import type { WorkspaceData } from "#sync/sync.ts";
 import { moveTaskTrees, type CommandHandler } from "./workspace-commands.ts";
 import "./workspace-features.css";
-
-const MarkdownPreview = lazy(async () => {
-  const { TaskMarkdownPreview } = await import("./markdown-preview.tsx");
-  return { default: TaskMarkdownPreview };
-});
 
 type InspectorProps = {
   task: Task;
@@ -136,19 +134,41 @@ function TaskDescription({
           {description.trim() === "" ? (
             <p className="feature-note">No description yet.</p>
           ) : (
-            <Suspense
-              fallback={
-                <p className="feature-note" role="status">
-                  Loading preview…
-                </p>
-              }
-            >
-              <MarkdownPreview description={description} />
-            </Suspense>
+            <MarkdownPreview description={description} />
           )}
         </div>
       )}
     </section>
+  );
+}
+
+function MarkdownPreview({ description }: { description: string }) {
+  const query = useQuery({
+    queryKey: ["tasknotes", "markdown-preview-module"],
+    queryFn: () => import("./markdown-preview.tsx"),
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: false,
+  });
+  return (
+    <LoadingBlock
+      values={{ module: Loaded.fromQuery(query) }}
+      delayMs={0}
+      minDurationMs={0}
+      fallback={
+        <p className="feature-note" role="status">
+          Loading preview…
+        </p>
+      }
+      renderError={() => (
+        <p role="alert">
+          Could not load the preview. Save your changes and reload the page to
+          try again.
+        </p>
+      )}
+    >
+      {({ module }) => <module.TaskMarkdownPreview description={description} />}
+    </LoadingBlock>
   );
 }
 

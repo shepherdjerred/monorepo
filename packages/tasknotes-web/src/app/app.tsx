@@ -1,11 +1,6 @@
 import type { Task } from "@shepherdjerred/facet-protocol";
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { TaskEditorLoader } from "./task-editor-loader.tsx";
 import { Link } from "react-router";
 import { today } from "#workspace/civil-day.ts";
 import { ConnectScreen } from "#ui/connect-screen.tsx";
@@ -42,11 +37,6 @@ const headings = {
   settings: "Settings",
   missing: "Page unavailable",
 };
-
-const TaskEditor = lazy(async () => {
-  const { TaskEditor: Editor } = await import("./task-editor.tsx");
-  return { default: Editor };
-});
 
 function statusText(
   status: ReturnType<typeof workspaceEngine.getSnapshot>,
@@ -212,29 +202,21 @@ function Workspace(props: WorkspaceProps) {
   });
   const inspector =
     selected === null ? null : (
-      <Suspense
-        fallback={
-          <p role="status" className="empty">
-            Opening task…
-          </p>
-        }
-      >
-        <TaskEditor
-          key={selected.id}
-          task={selected}
-          data={data}
-          today={currentDay}
-          timeZone={timeZone}
-          onCommand={onCommand}
-          canWrite={canWrite}
-          onDirtyChange={setDirty}
-          onClose={closeTask}
-          onToggle={() => {
-            toggle(selected);
-          }}
-          onOpenTask={openTask}
-        />
-      </Suspense>
+      <TaskEditorLoader
+        key={selected.id}
+        task={selected}
+        data={data}
+        today={currentDay}
+        timeZone={timeZone}
+        onCommand={onCommand}
+        canWrite={canWrite}
+        onDirtyChange={setDirty}
+        onClose={closeTask}
+        onToggle={() => {
+          toggle(selected);
+        }}
+        onOpenTask={openTask}
+      />
     );
   return (
     <>

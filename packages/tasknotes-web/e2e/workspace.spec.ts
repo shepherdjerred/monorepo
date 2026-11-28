@@ -91,6 +91,29 @@ test("deep links survive sign-in, refresh, and history", async ({
   );
 });
 
+test("opens the task editor and renders its Markdown preview", async ({
+  page,
+  request,
+}) => {
+  const id = await submit(request, {
+    type: "TaskAdd",
+    args: { title: `Notes ${crypto.randomUUID().slice(0, 6)}`, project_id: "" },
+  });
+  await signIn(page, `/inbox?task=${id}`);
+  const editor = page.getByRole("region", { name: "Task details" });
+  await expect(
+    editor.getByRole("textbox", { name: "Task name" }),
+  ).toBeVisible();
+  await editor
+    .getByRole("textbox", { name: "Description" })
+    .fill("## Project notes\n\nReady to review.");
+  await editor.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(
+    editor.getByRole("heading", { name: "Project notes" }),
+  ).toBeVisible();
+  await expect(editor.getByText("Ready to review.")).toBeVisible();
+});
+
 test("Back protects a dirty task and Save reaches the sync server", async ({
   page,
   request,

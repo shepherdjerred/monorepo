@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { useSearch } from "@shepherdjerred/streambot/web/client/search/use-search.ts";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RoomCapabilitiesSchema } from "@shepherdjerred/streambot/web/shared/contracts.ts";
 import {
   advance,
@@ -20,8 +21,8 @@ const BASIC = RoomCapabilitiesSchema.parse(
 
 let latest: ReturnType<typeof useSearch> | null = null;
 
-function Probe(props: { query: string }) {
-  latest = useSearch(props.query, "10", BASIC);
+function Probe(props: { query: string; guildId: string }) {
+  latest = useSearch(props.query, props.guildId, BASIC);
   return null;
 }
 
@@ -64,32 +65,54 @@ async function answer(calls: readonly Call[], query: string) {
 }
 
 let view: Mounted;
+let client: QueryClient;
+
+function probe(query: string, guildId = "10") {
+  return (
+    <QueryClientProvider client={client}>
+      <Probe query={query} guildId={guildId} />
+    </QueryClientProvider>
+  );
+}
 
 beforeEach(() => {
   vi.useFakeTimers();
+  client = new QueryClient();
 });
 
 afterEach(async () => {
   await view.unmount();
+  client.clear();
   latest = null;
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
 async function searchTwice() {
-  view = await mount(<Probe query="alpha" />);
+  view = await mount(probe("alpha"));
   await advance(250);
-  await view.rerender(<Probe query="beta" />);
+  await view.rerender(probe("beta"));
   await advance(250);
 }
 
 describe("useSearch", () => {
+  test("does not show previous results after changing guilds", async () => {
+    const calls = stubFetch();
+    view = await mount(probe("alpha"));
+    await advance(250);
+    await answer(calls, "alpha");
+    await advance(0);
+    expect(shownTitles()["library"]).toEqual(["alpha library"]);
+    await view.rerender(probe("alpha", "11"));
+    expect(shownTitles()["library"]).toEqual([]);
+  });
   test("an older query that answers last never replaces the newer rows", async () => {
     const calls = stubFetch({ ignoreAbort: true });
     await searchTwice();
     expect(calls).toHaveLength(4);
 
     await answer(calls, "beta");
+    await advance(0);
     await answer(calls, "alpha");
 
     expect(latest?.settled).toBe("beta");
@@ -109,6 +132,7 @@ describe("useSearch", () => {
     );
 
     await answer(calls, "beta");
+    await advance(0);
     expect(shownTitles()).toEqual({
       library: ["beta library"],
       videos: ["beta videos"],
@@ -117,9 +141,9 @@ describe("useSearch", () => {
 
   test("an older answer that lands while the newer query is still waiting is dropped", async () => {
     const calls = stubFetch({ ignoreAbort: true });
-    view = await mount(<Probe query="alpha" />);
+    view = await mount(probe("alpha"));
     await advance(250);
-    await view.rerender(<Probe query="beta" />);
+    await view.rerender(probe("beta"));
     await answer(calls, "alpha");
 
     expect(shownTitles()).toEqual({

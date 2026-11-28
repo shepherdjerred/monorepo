@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Loaded } from "@shepherdjerred/loaded";
+import { useQueries } from "@tanstack/react-query";
 import {
   SearchResponseSchema,
   type SearchKind,
@@ -15,6 +17,7 @@ import {
   rowItem,
   type MediaItem,
 } from "@shepherdjerred/streambot/web/client/media/row-model.ts";
+import { RequestFailure } from "@shepherdjerred/streambot/web/client/use-load.ts";
 
 type Capabilities = WebRoom["capabilities"];
 
@@ -102,13 +105,7 @@ export function useSearch(
   guildId: string,
   capabilities: Capabilities | null,
 ) {
-  const [groups, setGroups] = useState<Partial<Record<GroupKey, GroupState>>>(
-    {},
-  );
   const [settled, setSettled] = useState("");
-  const load = useRef<((group: GroupSpec) => void) | null>(null);
-  const latestCapabilities = useRef(capabilities);
-  latestCapabilities.current = capabilities;
   const trimmed = query.trim();
   const flags =
     capabilities === null
@@ -118,59 +115,96 @@ export function useSearch(
           capabilities.sports,
           capabilities.history,
         ].join(",");
+  const previous = useMemo(
+    () => new Map<GroupKey, readonly MediaItem[]>(),
+    [guildId, flags],
+  );
 
   useEffect(() => {
-    const allowed = latestCapabilities.current;
-    if (trimmed === "" || guildId === "" || flags === "" || allowed === null)
-      return;
-    const controller = new AbortController();
-    const fetchGroup = (group: GroupSpec) => {
-      setGroups((previous) => {
-        const before = previous[group.key];
-        return {
-          ...previous,
-          [group.key]: {
-            status: "loading",
-            items: before?.status === "failed" ? [] : (before?.items ?? []),
-          },
-        };
-      });
-      const search = async () => {
-        const results = await Promise.all(
-          group.kinds.map((kind) =>
-            apiRequest(
-              apiUrl("/api/search/v2", { guildId, kind, q: trimmed }),
-              SearchResponseSchema,
-              { signal: controller.signal },
-            ),
-          ),
-        );
-        if (controller.signal.aborted) return;
-        const next = groupState(results);
-        setGroups((previous) => ({ ...previous, [group.key]: next }));
-      };
-      void search();
-    };
-    load.current = fetchGroup;
+    if (trimmed === "" || guildId === "" || flags === "") return;
     const timer = setTimeout(() => {
       setSettled(trimmed);
-      for (const group of searchedGroups(trimmed, allowed)) fetchGroup(group);
     }, DEBOUNCE_MS);
     return () => {
       clearTimeout(timer);
-      controller.abort();
     };
-    // `flags` changes only when a capability this effect reads changes.
   }, [trimmed, guildId, flags]);
+
+  const specs =
+    capabilities === null || settled === ""
+      ? []
+      : searchedGroups(settled, capabilities);
+  const queries = useQueries({
+    queries: specs.map((group) => ({
+      queryKey: [
+        "streambot-search",
+        guildId,
+        flags,
+        settled,
+        trimmed,
+        group.key,
+      ],
+      enabled: guildId !== "" && trimmed === settled,
+      gcTime: 0,
+      retry: false,
+      refetchOnWindowFocus: false,
+      queryFn: async ({ signal }: { signal: AbortSignal }) => {
+        const results = await Promise.all(
+          group.kinds.map((kind) =>
+            apiRequest(
+              apiUrl("/api/search/v2", { guildId, kind, q: settled }),
+              SearchResponseSchema,
+              { signal },
+            ),
+          ),
+        );
+        const state = groupState(results);
+        if (state.status === "failed") throw new RequestFailure(state.failure);
+        if (state.status !== "done")
+          throw new Error("Search returned an incomplete group");
+        return state;
+      },
+    })),
+  });
+  useEffect(() => {
+    for (const [index, spec] of specs.entries()) {
+      const data = queries[index]?.data;
+      if (data !== undefined) previous.set(spec.key, data.items);
+      if (queries[index]?.isError === true) previous.delete(spec.key);
+    }
+  });
+  const groups: Partial<Record<GroupKey, GroupState>> = {};
+  for (const [index, spec] of specs.entries()) {
+    const queryResult = queries[index];
+    if (queryResult === undefined) continue;
+    const loaded = Loaded.strict(Loaded.fromQuery(queryResult));
+    groups[spec.key] = queryResult.isFetching
+      ? { status: "loading", items: previous.get(spec.key) ?? [] }
+      : Loaded.match<Extract<GroupState, { status: "done" }>, GroupState>(
+          loaded,
+          {
+            loading: () => ({
+              status: "loading",
+              items: previous.get(spec.key) ?? [],
+            }),
+            error: (errors) => {
+              const error = errors[0].error;
+              if (!(error instanceof RequestFailure)) throw error;
+              return { status: "failed", failure: error.failure };
+            },
+            available: (data) => data,
+          },
+        );
+  }
 
   return {
     /** The query the shown groups belong to. */
     settled,
     groups,
-    specs: capabilities === null ? [] : searchedGroups(settled, capabilities),
+    specs,
     retry: (key: GroupKey) => {
-      const group = GROUPS.find((candidate) => candidate.key === key);
-      if (group !== undefined) load.current?.(group);
+      const index = specs.findIndex((group) => group.key === key);
+      if (index !== -1) void queries[index]?.refetch();
     },
   };
 }
