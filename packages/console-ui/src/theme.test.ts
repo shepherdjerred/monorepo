@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   createThemeStore,
+  migrateLegacyTheme,
   nextThemePreference,
   parseThemePreference,
   THEME_STORAGE_KEY,
@@ -167,5 +168,43 @@ describe("createThemeStore", () => {
       tokens.light.bg,
       tokens.light.bg,
     ]);
+  });
+});
+
+function memoryStorage(initial: Record<string, string>) {
+  const data = new Map(Object.entries(initial));
+  return {
+    data,
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+    removeItem: (key: string) => void data.delete(key),
+  };
+}
+
+describe("migrateLegacyTheme", () => {
+  const LEGACY = "app.theme";
+  test("carries the old preference to the shared key and removes the old one", () => {
+    const storage = memoryStorage({ [LEGACY]: "dark" });
+    migrateLegacyTheme(LEGACY, storage);
+    expect(Object.fromEntries(storage.data)).toEqual({
+      [THEME_STORAGE_KEY]: "dark",
+    });
+  });
+
+  test("keeps the shared preference when both exist", () => {
+    const storage = memoryStorage({
+      [LEGACY]: "dark",
+      [THEME_STORAGE_KEY]: "light",
+    });
+    migrateLegacyTheme(LEGACY, storage);
+    expect(Object.fromEntries(storage.data)).toEqual({
+      [THEME_STORAGE_KEY]: "light",
+    });
+  });
+
+  test("leaves storage alone when there is no old preference", () => {
+    const storage = memoryStorage({});
+    migrateLegacyTheme(LEGACY, storage);
+    expect(storage.data.size).toBe(0);
   });
 });
