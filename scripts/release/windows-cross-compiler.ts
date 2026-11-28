@@ -81,6 +81,7 @@ export function dockerCredentialConfigJson(): string {
   return `${JSON.stringify(
     {
       credHelpers: {
+        "https://index.docker.io/v1/": CREDENTIAL_HELPER_SUFFIX,
         "docker.io": CREDENTIAL_HELPER_SUFFIX,
         "index.docker.io": CREDENTIAL_HELPER_SUFFIX,
         "registry-1.docker.io": CREDENTIAL_HELPER_SUFFIX,

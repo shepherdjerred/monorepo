@@ -101,6 +101,7 @@ describe("credential helper & port-forward helpers", () => {
     const config = ConfigSchema.parse(JSON.parse(dockerCredentialConfigJson()));
     expect(config.auths).toBeUndefined();
     expect(config.credHelpers).toEqual({
+      "https://index.docker.io/v1/": "windows-cross-publisher",
       "docker.io": "windows-cross-publisher",
       "index.docker.io": "windows-cross-publisher",
       "registry-1.docker.io": "windows-cross-publisher",
