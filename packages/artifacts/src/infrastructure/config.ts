@@ -12,7 +12,7 @@ function emptyToUndefined(value: unknown): unknown {
 const OriginSchema = z
   .url()
   .refine((value) => new URL(value).origin === value, {
-    message: "must be an origin: scheme, host and optional port, no path",
+    error: "must be an origin: scheme, host and optional port, no path",
   });
 
 /**

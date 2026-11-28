@@ -399,16 +399,24 @@ describe("in-cluster Job fencing before recovery execution (AI-353)", () => {
       api.responses.set("platform/plans/deployment%2F1", saved);
 
       const planJob = deliveryJobManifest(planRequest);
-      planJob.metadata = structuredClone(planJob.metadata) ?? {};
+      planJob.metadata = model(
+        V1ObjectMeta,
+        structuredClone(planJob.metadata) ?? {},
+      );
       planJob.metadata.uid = `uid-${planRequest.stageKey}`;
-      planJob.status = {
+      planJob.status = model(V1JobStatus, {
         active: 0,
-        conditions: [{ type: "Complete", status: "True" }],
-      };
+        conditions: [
+          model(V1JobCondition, { type: "Complete", status: "True" }),
+        ],
+      });
       const applyJob = deliveryJobManifest(applyRequest);
-      applyJob.metadata = structuredClone(applyJob.metadata) ?? {};
+      applyJob.metadata = model(
+        V1ObjectMeta,
+        structuredClone(applyJob.metadata) ?? {},
+      );
       applyJob.metadata.uid = `uid-${applyRequest.stageKey}`;
-      applyJob.status = { active: 1, conditions: [] };
+      applyJob.status = model(V1JobStatus, { active: 1, conditions: [] });
 
       const runJob = vi.fn(() => {
         throw new Error("Recovery Job must not start while apply Job runs");
@@ -447,10 +455,10 @@ describe("in-cluster Job fencing before recovery execution (AI-353)", () => {
       );
       expect(runJob).not.toHaveBeenCalled();
 
-      applyJob.status = {
+      applyJob.status = model(V1JobStatus, {
         active: 0,
-        conditions: [{ type: "Failed", status: "True" }],
-      };
+        conditions: [model(V1JobCondition, { type: "Failed", status: "True" })],
+      });
       await expect(
         executeWithPods(async (name) =>
           name === applyJob.metadata?.name
