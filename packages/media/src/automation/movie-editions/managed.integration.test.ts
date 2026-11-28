@@ -7,6 +7,10 @@ import { testPlexBindingExecution } from "#testing/plex-binding-execution.ts";
 import { testPublicationExecution } from "#testing/publication-execution.ts";
 import { MovieEditionKeySchema } from "#shared/movie-editions/registry.ts";
 import { createHash } from "node:crypto";
+import { z } from "zod";
+import { authenticateMovieFixtureOwner } from "#testing/movie-workflow/owner-pin.ts";
+import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
+import { moviePublicTargetAssetV4 } from "#infrastructure/movie-editions/lifecycle/public/public-asset.ts";
 import {
   transferMovieFixture,
   finishMovieFixturePublication,
@@ -72,6 +76,48 @@ test.each(MovieEditionKeySchema.options)(
       },
       identityEvidence: { schemaVersion: 3 },
     });
+    if (edition === "extended_cut") {
+      const owner = await authenticateMovieFixtureOwner(
+        f.context,
+        f.network.actor,
+      );
+      const service = new PrismaMediaApplication(db, {
+        keepDays: 7,
+        serverMachineId: "fixture-server",
+        movieSectionId: "1",
+      });
+      const current = await db.libraryAsset.findUniqueOrThrow({
+        where: { id: f.asset.id },
+        include: { subtitles: true },
+      });
+      const fallback = {
+        ...current,
+        properties: {
+          ...z.record(z.string(), z.json()).parse(current.properties),
+          qualityFallback: true,
+        },
+      };
+      expect(moviePublicTargetAssetV4(fallback, 0, null, true)).toMatchObject({
+        properties: { qualityFallback: true },
+      });
+      expect(moviePublicTargetAssetV4(fallback, 0)).not.toHaveProperty(
+        "properties.qualityFallback",
+      );
+      const legacy = await service.getMovieTargetContextV4(owner, f.scope);
+      expect(legacy).not.toHaveProperty("playback");
+      expect(legacy).not.toHaveProperty(
+        "currentAsset.properties.qualityFallback",
+      );
+      expect(
+        await service.getMovieTargetContextV4(owner, f.scope, false, true),
+      ).toMatchObject({
+        access: "detail",
+        target: { availability: "searching" },
+        currentAsset: { id: f.asset.id },
+        playback: { playable: true, upgradeInProgress: true },
+        progress: { attempts: [{ id: attempt.id, state: "reserved" }] },
+      });
+    }
     await transferMovieFixture(f, input);
     expect(
       await f.fileMovie.inspectAndStageMovieV4(

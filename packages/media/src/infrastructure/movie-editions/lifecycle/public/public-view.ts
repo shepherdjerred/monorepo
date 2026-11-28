@@ -33,6 +33,9 @@ export async function readMovieEditionContextV4(
   const targets = await tx.mediaIntent.findMany({
     where: { mediaId: input.mediaId },
   });
+  const filmProfileId =
+    targets.find((target) => target.edition === "default")?.profileId ??
+    defaults?.profileId;
   const options = [];
   for (const option of context.options) {
     const reasons: string[] = option.reasons.filter(
@@ -55,7 +58,7 @@ export async function readMovieEditionContextV4(
     if (inventory.recoveryHeld) reasons.push("recovery_hold");
     if (inventory.reserved) reasons.push("acquisition_active");
     if (!runtime.active) reasons.push("runtime_protected");
-    if (defaults === null && target?.profileId == null)
+    if (filmProfileId === undefined && target?.profileId == null)
       reasons.push("quality_profile_required");
     const activationRequired =
       option.request === null

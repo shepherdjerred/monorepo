@@ -2,7 +2,10 @@ import { expect, test, vi } from "vitest";
 import { CredentialCipher } from "#application/security.ts";
 import type { ProviderCandidate } from "#integrations/providers.ts";
 import { IntegrationError } from "#integrations/http.ts";
-import { collectProviderSearchRound } from "#automation/provider-search/progress.ts";
+import {
+  collectProviderSearchRound,
+  providerSearchTransition,
+} from "#automation/provider-search/progress.ts";
 import { ProviderAdmissionDeferred } from "#automation/providers.ts";
 import {
   PROVIDER_SEARCH_MAX_LISTINGS,
@@ -297,4 +300,84 @@ test("a cooldown past the search deadline does not hold healthy provider paging"
     ["thepiratebay", 1],
     ["thepiratebay", 2],
   ]);
+});
+
+test("a provider cooling down inside the search window does not strand a healthy second page", async () => {
+  const start = 1000;
+  const cooldown = start + PROVIDER_SEARCH_WINDOW_MS - 1000;
+  const healthyNext = start + 60_000;
+  const providers = ["knaben", "thepiratebay"] as const;
+  let now = start;
+  let progress = new MovieCandidateSearchProgress(criterion, undefined, now);
+  const preferred = {
+    ...first,
+    providerId: "thepiratebay" as const,
+    providerReleaseId: "preferred",
+  };
+  const preferredRank = {
+    releaseId: crypto.randomUUID(),
+    assessment: { id: crypto.randomUUID(), hash: criterion },
+    rank: 2,
+    score: 0,
+    priority: 10,
+  };
+  const readPage = vi.fn((providerId: string, page: number) => {
+    if (providerId === "knaben" && now < cooldown)
+      return Promise.reject(
+        new ProviderAdmissionDeferred(
+          providerId,
+          new Date(cooldown),
+          "cooldown",
+        ),
+      );
+    return Promise.resolve({
+      candidates: page === 2 ? [preferred] : [],
+      listingIds: [page === 2 ? preferred.providerReleaseId : "first"],
+      nextPage: providerId === "thepiratebay" && page === 1 ? 2 : null,
+    });
+  });
+  const db = {
+    providerLease: {
+      findMany: vi.fn(async () => [
+        { providerId: "knaben", nextAllowedAt: new Date(cooldown) },
+        { providerId: "thepiratebay", nextAllowedAt: new Date(healthyNext) },
+      ]),
+    },
+  };
+  const advance = async () => {
+    const deferred = await collectProviderSearchRound({
+      progress,
+      providers,
+      cipher,
+      now: () => now,
+      readPage,
+      assess: () => Promise.resolve({ candidate: preferredRank }),
+    });
+    return providerSearchTransition(progress, { db, providers, deferred, now });
+  };
+  expect(await advance()).toEqual({
+    state: "waiting-for-provider",
+    retryAt: healthyNext,
+  });
+  expect(readPage.mock.calls).toEqual([
+    ["knaben", 1],
+    ["thepiratebay", 1],
+  ]);
+  progress = new MovieCandidateSearchProgress(
+    criterion,
+    MovieProviderSearchProgressV4Schema.parse(progress.checkpoint()),
+    healthyNext,
+  );
+  now = healthyNext;
+  expect(await advance()).toEqual({
+    state: "waiting-for-provider",
+    retryAt: cooldown,
+  });
+  expect(readPage.mock.calls).toContainEqual(["thepiratebay", 2]);
+  now = cooldown;
+  expect(await advance()).toMatchObject({
+    state: "selecting",
+    candidates: [preferredRank],
+  });
+  expect(readPage.mock.lastCall).toEqual(["knaben", 1]);
 });

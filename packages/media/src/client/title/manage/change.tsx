@@ -175,7 +175,7 @@ export function ChangePanel({
       id={id}
       description={
         movie
-          ? "The quality profile applies to the whole film. Retry, keep and remove are per edition, below."
+          ? "This profile applies to the unmarked edition and is the default for new named editions."
           : undefined
       }
     >

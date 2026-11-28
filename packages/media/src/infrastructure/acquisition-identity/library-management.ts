@@ -22,6 +22,7 @@ import {
 import { librarySourceAssociation } from "./library-association.ts";
 import { readLibrarySeriesPolicy } from "./series-policy.ts";
 import { readLibraryBatchPolicy } from "./library-batches.ts";
+import { readLibraryAuthorityProfile } from "#infrastructure/quality-profiles/library-authority.ts";
 import { libraryEpisodeMonitored } from "#shared/handoff/monitoring-mask.ts";
 type Input = {
   mediaIds: readonly string[];
@@ -112,9 +113,16 @@ export async function readLibrarySeriesManagement(
   });
   invocation.budget.consume(1);
   if (actor.role !== "owner" || actor.restricted) protectLibraryManagement();
-  const profile = await tx.qualityProfile.findUniqueOrThrow({
-    where: { id: policy.profileId },
-  });
+  const profile = await readLibraryAuthorityProfile(
+    tx,
+    {
+      approvedProfileId: policy.approvedProfileId,
+      targets: policy.leaves,
+      kind: "series",
+    },
+    invocation.budget,
+    protectLibraryManagement,
+  );
   const association = await librarySourceAssociation(
     tx,
     {
@@ -141,12 +149,10 @@ export async function readLibrarySeriesManagement(
     rootGenerationAtCapture:
       policy.root === undefined ? null : policy.root.generation,
     birthEpoch: input.epoch,
-    targets: targets
-      .filter((target) => target.mediaId !== seriesId)
-      .map((target) => ({
-        mediaId: target.mediaId,
-        generation: target.generation,
-      })),
+    targets: policy.leaves.map((target) => ({
+      mediaId: target.mediaId,
+      generation: target.generation,
+    })),
   });
   if (input.expected !== undefined && hash(proof) !== hash(input.expected))
     protectLibraryManagement();
@@ -198,7 +204,7 @@ async function readSeriesManagedCoverage(
   const { input, seriesId, leaves } = state;
   if (input.expected !== undefined && input.expected.schemaVersion !== 2)
     throw new Error("Episode approval cannot change its policy family");
-  const policy = await readLibrarySeriesPolicy(
+  const managed = await readLibrarySeriesPolicy(
     tx,
     {
       seriesId,
@@ -207,10 +213,11 @@ async function readSeriesManagedCoverage(
     },
     invocation,
   );
-  if (policy === null) {
+  if (managed === null) {
     if (input.expected !== undefined) protectLibraryManagement();
     return null;
   }
+  const { approvedProfileId, proof: policy } = managed;
   if (
     leaves.some(
       (leaf) =>
@@ -233,13 +240,29 @@ async function readSeriesManagedCoverage(
         !target.desiredPresence ||
         !target.monitoring ||
         !target.libraryMonitoring ||
-        target.intentionallyRemovedAt !== null ||
-        target.profileId !== policy.profileId,
+        target.intentionallyRemovedAt !== null,
     )
   )
     protectLibraryManagement();
+  const profile = targets.every(
+    (target) => target.profileId === policy.profileId,
+  )
+    ? { id: policy.profileId, version: policy.profileVersionAtCapture }
+    : await readLibraryAuthorityProfile(
+        tx,
+        {
+          approvedProfileId,
+          targets,
+          kind: "series",
+          projection: { seriesId, receiptId: policy.receiptId },
+        },
+        invocation.budget,
+        protectLibraryManagement,
+      );
   const proof = LibrarySeriesManagementSchema.parse({
     ...policy,
+    profileId: profile.id,
+    profileVersionAtCapture: profile.version,
     targets: targets.map((target) => ({
       mediaId: target.mediaId,
       generation: target.generation,
@@ -300,6 +323,7 @@ function managementPolicy(
   );
   const policy = selected[0];
   const root = targets.find((target) => target.mediaId === series.id);
+  const leaves = targets.filter((target) => target.mediaId !== series.id);
   if (
     policy?.profileId == null ||
     selected.length !== input.mediaIds.length ||
@@ -308,7 +332,7 @@ function managementPolicy(
     ) ||
     series.kind !== "series" ||
     series.catalogState !== "ready" ||
-    targets.length !== input.mediaIds.length + (root === undefined ? 0 : 1) ||
+    leaves.length !== input.mediaIds.length ||
     approval.receipt.recoveryEpoch !== input.epoch ||
     input.access.sectionType !== "show" ||
     (root !== undefined &&
@@ -317,18 +341,20 @@ function managementPolicy(
         !root.monitoring ||
         root.intentionallyRemovedAt !== null ||
         root.automationEpoch !== input.epoch)) ||
-    targets
-      .filter((target) => target.mediaId !== series.id)
-      .some(
-        (target) =>
-          target.editionRootId !== series.id ||
-          !target.desiredPresence ||
-          !target.monitoring ||
-          target.intentionallyRemovedAt !== null ||
-          target.automationEpoch !== input.epoch ||
-          target.profileId !== policy.profileId,
-      )
+    leaves.some(
+      (target) =>
+        target.editionRootId !== series.id ||
+        !target.desiredPresence ||
+        !target.monitoring ||
+        target.intentionallyRemovedAt !== null ||
+        target.automationEpoch !== input.epoch,
+    )
   )
     protectLibraryManagement();
-  return { root, selected, profileId: policy.profileId };
+  return {
+    root,
+    leaves,
+    selected,
+    approvedProfileId: policy.profileId,
+  };
 }

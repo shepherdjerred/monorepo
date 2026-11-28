@@ -21,7 +21,10 @@ import {
   MovieProviderSearchDeferredV4,
 } from "./candidate-search.ts";
 import { assessRetainedMovieRelease } from "./release-assessment.ts";
-import { reserveMovieCandidateV4 } from "./reservation.ts";
+import {
+  movieCandidateIneligible,
+  tryReserveMovieCandidateV4,
+} from "./reservation.ts";
 import { resumeMovieAttempt } from "./retry/resume.ts";
 import {
   readMovieRetryDispatchV4,
@@ -172,9 +175,9 @@ async function reserveSelectedMovie(
   },
 ): ReturnType<MovieNetworkActivitiesV4["reconcileMovieIntentV4"]> {
   const { releaseId, epoch, execution } = options;
-  let selected: Awaited<ReturnType<typeof selectMovieCandidate>>;
+  let candidates: Awaited<ReturnType<typeof selectMovieCandidates>>;
   try {
-    selected = await selectMovieCandidate(context, input, {
+    candidates = await selectMovieCandidates(context, input, {
       releaseId,
       providerSearchProgress: options.providerSearchProgress,
       feedSourceId: options.feedSourceId,
@@ -196,27 +199,35 @@ async function reserveSelectedMovie(
     };
   }
   execution.assertActive();
-  if (selected === undefined)
+  if (candidates.length === 0)
     return {
       status: "waiting",
       attemptId: null,
       reason: "no_acceptable_release",
     };
-  const attemptId = await reserveMovieCandidateV4(
-    context,
-    input,
-    selected,
-    epoch,
-  );
-  execution.assertActive();
+  for (const candidate of candidates) {
+    const attemptId = await tryReserveMovieCandidateV4(
+      context,
+      input,
+      candidate,
+      epoch,
+    );
+    execution.assertActive();
+    if (attemptId === movieCandidateIneligible) continue;
+    return reservationResult(attemptId);
+  }
+  return reservationResult(null);
+}
+
+function reservationResult(attemptId: string | null) {
   return {
-    status: attemptId === null ? "waiting" : "acquire",
+    status: attemptId === null ? ("waiting" as const) : ("acquire" as const),
     attemptId,
     reason: attemptId === null ? "reservation_unavailable" : null,
   };
 }
 
-async function selectMovieCandidate(
+async function selectMovieCandidates(
   context: MediaAutomationContext,
   input: MovieOperationV4,
   options: {
@@ -227,7 +238,7 @@ async function selectMovieCandidate(
 ) {
   const { releaseId, providerSearchProgress, feedSourceId } = options;
   if (releaseId === undefined) {
-    const candidates = await searchMovieCandidatesV4(
+    return searchMovieCandidatesV4(
       context,
       input.scope,
       {
@@ -238,11 +249,10 @@ async function selectMovieCandidate(
       },
       feedSourceId,
     );
-    return candidates[0];
   }
   const assessed = await assessRetainedMovieRelease(context, {
     scope: input.scope,
     releaseId,
   });
-  return { releaseId, assessment: assessed.ref };
+  return [{ releaseId, assessment: assessed.ref }];
 }

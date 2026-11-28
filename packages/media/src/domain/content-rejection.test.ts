@@ -26,3 +26,13 @@ it("classifies actual measured content mismatches but keeps missing evidence and
     ),
   ).toBe(false);
 });
+
+it("treats a measured hard-ceiling breach as definitive with unresolved preferences", () => {
+  expect(
+    definitiveMeasuredRejection(
+      ["resolved_size_hard_ceiling_exceeded", "resolved_custom_format_unknown"],
+      [],
+      "unknown",
+    ),
+  ).toBe(true);
+});

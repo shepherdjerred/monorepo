@@ -18,6 +18,7 @@ import { movieAcquisitionIdentityV4 } from "./identity.ts";
 import { MovieAcquisitionIdentityV2Schema } from "#shared/movie-editions/acquisition-v2.ts";
 import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
 import type { Database } from "#infrastructure/database.ts";
+import { readMovieEditionContextV4 } from "./public/public-view.ts";
 
 const h = automationTestHarness();
 const settings = {
@@ -143,6 +144,62 @@ test("v4 explicit choice atomically records named target, configured profile and
       where: { mediaId_edition: { mediaId: f.media.id, edition: "default" } },
     }),
   ).toEqual(original);
+});
+
+test("a retired film assignment makes new cuts requestable through its replacement without a household default", async () => {
+  const f = await fixture();
+  const movieDefault = await f.db.qualityProfileDefault.delete({
+    where: { kind: "movie" },
+  });
+  try {
+    const replacement = await f.db.qualityProfile.create({
+      data: {
+        name: "Film replacement profile",
+        rules: f.profile.rules ?? {},
+        versions: { create: { version: 0, rules: f.profile.rules ?? {} } },
+      },
+    });
+    await f.db.qualityProfile.update({
+      where: { id: f.profile.id },
+      data: { replacedByProfileId: replacement.id },
+    });
+    const context = await f.db.$transaction((tx) =>
+      readMovieEditionContextV4(tx, f.user, {
+        mediaId: f.media.id,
+        subjectUserId: f.user.id,
+        access: settings,
+      }),
+    );
+    expect(
+      context.options.find((item) => item.edition === "extended_cut"),
+    ).toMatchObject({
+      acquisition: "eligible",
+      reasons: [],
+    });
+    await f.commands.requestMovieEditionV4(
+      f.user,
+      crypto.randomUUID(),
+      f.input,
+    );
+    expect(
+      await f.db.mediaIntent.findUniqueOrThrow({
+        where: {
+          mediaId_edition: { mediaId: f.media.id, edition: "extended_cut" },
+        },
+      }),
+    ).toMatchObject({ profileId: replacement.id, monitoring: true });
+    expect(
+      await f.db.mediaIntent.findUniqueOrThrow({
+        where: { mediaId_edition: { mediaId: f.media.id, edition: "default" } },
+      }),
+    ).toMatchObject({ profileId: f.profile.id });
+  } finally {
+    await f.db.qualityProfile.update({
+      where: { id: f.profile.id },
+      data: { replacedByProfileId: null },
+    });
+    await f.db.qualityProfileDefault.create({ data: movieDefault });
+  }
 });
 
 test("v4 committed request replay precedes access refresh and preserves the original scoped command after cancellation", async () => {

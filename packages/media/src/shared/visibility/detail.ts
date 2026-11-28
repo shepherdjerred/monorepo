@@ -3,6 +3,16 @@ import { MovieEditionKeySchema } from "#shared/movie-editions/registry.ts";
 import { MovieEditionFulfillmentSchema } from "#shared/movie-editions/fulfillment.ts";
 import { CleanupReasonSchema, RecordedSeedingPolicySchema } from "./seeding.ts";
 
+/** Only public measured quality facts. */
+export const PublicAssetPropertiesSchema = z.object({
+  quality: z.string().optional(),
+  codec: z.string().optional(),
+  sizeBytes: z.number().nonnegative().optional(),
+  audioLanguages: z.array(z.string()).optional(),
+  hdr: z.boolean().optional(),
+  qualityFallback: z.boolean().optional(),
+});
+
 export const ObservationFreshnessSchema = z.enum([
   "fresh",
   "stale",

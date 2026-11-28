@@ -1783,6 +1783,9 @@ their captured profile drains; updates do not rewrite files or increment target
 generations. Existing playable files with unproven measured evidence remain
 protected from automatic replacement. Applying a new default changes future
 requests; assigning an existing title still uses its explicit profile control.
+An unassigned episode inherits the nearest season or series profile before the
+TV default. A new named movie edition inherits the film profile. Existing
+episode and edition assignments stay in effect.
 
 The owner API is `GET /api/v1/admin/quality-guide`, `POST
 /api/v1/admin/quality-guide/preview`, and `POST
@@ -1796,7 +1799,10 @@ After changing the defaults, retire an old profile through
 `POST /api/v1/admin/profiles/:id/retire` with its expected version, replacement
 ID, media kind, and idempotency key. Retired profiles disappear from selection.
 The guide schedule reassigns eligible titles after their reservations settle.
-The original rules and historical assessments remain readable.
+The original rules and historical assessments remain readable. A library
+approval retains its original receipt when the assigned profile follows its
+designated replacement or the owner chooses a different managed profile for
+the title. New acquisitions capture the current profile and version.
 
 ## Recurring personal subtitle maintenance
 

@@ -62,6 +62,7 @@ export function registerMovieLifecycleRoutesV4(
           edition: parseInput(MovieEditionKeySchema, c.req.param("edition")),
         },
         c.req.query("discovery") === "1",
+        c.req.query("presentation") === "1",
       ),
     );
   });

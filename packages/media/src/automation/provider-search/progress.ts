@@ -87,6 +87,12 @@ export class CandidateSearchProgress<Candidate extends RankedCandidate> {
       : this.startedAt + PROVIDER_SEARCH_WINDOW_MS;
   }
 
+  pageFor(providerId: ProviderId) {
+    return this.startedAt === undefined
+      ? this.round
+      : 1 + this.pages.filter((page) => page.providerId === providerId).length;
+  }
+
   retryAt(providerId: ProviderId) {
     return this.retries.get(providerId);
   }
@@ -125,7 +131,10 @@ export class CandidateSearchProgress<Candidate extends RankedCandidate> {
         422,
       );
     const rawIds = new Set(page.listingIds);
-    if (page.nextPage !== null && page.nextPage !== this.round + 1)
+    if (
+      page.nextPage !== null &&
+      page.nextPage !== this.pageFor(providerId) + 1
+    )
       throw new Error("Movie provider returned a nonconsecutive search page");
     const digest = cipher.fingerprint(
       JSON.stringify([...rawIds].sort()),
@@ -337,7 +346,7 @@ async function readRoundProvider<Candidate extends RankedCandidate>(
       "cooldown",
     );
   try {
-    const page = await readPage(providerId, progress.round);
+    const page = await readPage(providerId, progress.pageFor(providerId));
     await progress.recordPage(
       providerId,
       {
@@ -372,7 +381,14 @@ export async function providerSearchTransition<
 >(
   progress: CandidateSearchProgress<Candidate>,
   input: {
-    db: MediaAutomationContext["db"];
+    db: {
+      providerLease: {
+        findMany: (input: {
+          where: { providerId: { in: ProviderId[] } };
+          select: { providerId: true; nextAllowedAt: true };
+        }) => Promise<{ providerId: string; nextAllowedAt: Date }[]>;
+      };
+    };
     providers: readonly ProviderId[];
     deferred: ProviderAdmissionDeferred | undefined;
     now: number;
@@ -380,12 +396,15 @@ export async function providerSearchTransition<
 ) {
   const { db, providers, deferred, now } = input;
   if (!progress.atLimit && now < progress.deadline) {
-    if (deferred !== undefined)
+    const next = providers.filter((id) => !progress.exhausted.has(id));
+    const healthyCanAdvance =
+      Number.isFinite(progress.deadline) &&
+      next.some((id) => progress.completed.has(id));
+    if (deferred !== undefined && !healthyCanAdvance)
       return {
         state: "waiting-for-provider" as const,
         retryAt: Math.min(deferred.retryAt.getTime(), progress.deadline),
       };
-    const next = providers.filter((id) => !progress.exhausted.has(id));
     if (next.length > 0) {
       progress.nextRound();
       const leases = await db.providerLease.findMany({
@@ -402,7 +421,10 @@ export async function providerSearchTransition<
         state: "waiting-for-provider" as const,
         retryAt: Math.min(
           progress.deadline,
-          ...next.map((id) => deadlines.get(id) ?? now),
+          deferred?.retryAt.getTime() ?? Infinity,
+          ...next.map((id) =>
+            Math.max(deadlines.get(id) ?? now, progress.retryAt(id) ?? now),
+          ),
         ),
       };
     }

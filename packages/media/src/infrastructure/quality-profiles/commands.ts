@@ -4,10 +4,12 @@ import { MediaError, requireOwner } from "#application/errors.ts";
 import { MovieLifecycleCommands } from "#infrastructure/movie-editions/lifecycle/commands.ts";
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import { targetWhere } from "#infrastructure/editions/targets.ts";
+import { lockCommandActor } from "#infrastructure/editions/command-actor.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
 import type { SaveQualityProfile } from "#shared/api.ts";
 import { ManagedGuideSchema } from "#shared/quality-guide/contract.ts";
 import { retireQualityProfile, type RetireProfile } from "./retire.ts";
+import { QUALITY_PROFILE_ASSIGNED } from "./library-authority.ts";
 
 const ProfileGuide = z.object({ managedGuide: ManagedGuideSchema.optional() });
 
@@ -164,6 +166,8 @@ export class QualityProfileCommands extends MovieLifecycleCommands {
         });
         const target = targets[0];
         if (target === undefined) throw new Error("Profile target missing");
+        const currentActor = await lockCommandActor(db, actor);
+        requireOwner(currentActor);
         const profile = await db.qualityProfile.findUnique({
           where: { id: input.profileId },
         });
@@ -206,6 +210,18 @@ export class QualityProfileCommands extends MovieLifecycleCommands {
             ...(target.existed
               ? {}
               : { desiredPresence: true, monitoring: true }),
+          },
+        });
+        await db.applicationEvent.create({
+          data: {
+            mediaId,
+            actorId: currentActor.id,
+            kind: QUALITY_PROFILE_ASSIGNED,
+            payload: {
+              profileId: profile.id,
+              automationEpoch: intent.automationEpoch,
+              generation: intent.generation,
+            },
           },
         });
         const operationId = await this.enqueue(db, actor, {

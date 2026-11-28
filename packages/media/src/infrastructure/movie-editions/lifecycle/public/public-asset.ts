@@ -10,13 +10,22 @@ export function moviePublicTargetAssetV4(
     Prisma.LibraryAssetGetPayload<{ include: { subtitles: true } }> | undefined,
   epoch: number,
   subtitleStatus: ReturnType<typeof policyStatus> = null,
+  includePresentation = false,
 ) {
   if (asset === undefined) return null;
+  const { qualityFallback, ...properties } = publicAssetProperties(
+    asset.properties,
+  );
   return MovieTargetAssetV4Schema.parse({
     id: asset.id,
     version: asset.version,
     state: asset.state,
-    properties: publicAssetProperties(asset.properties),
+    properties: {
+      ...properties,
+      ...(includePresentation && qualityFallback !== undefined
+        ? { qualityFallback }
+        : {}),
+    },
     captions: asset.subtitles.slice(0, 100).map((subtitle) => ({
       id: subtitle.id,
       language: subtitle.language,

@@ -23,6 +23,7 @@ import { targetWhere } from "#infrastructure/editions/targets.ts";
 import { defaultScope, assertDefaultEdition } from "#shared/editions/scope.ts";
 import type { MediaNetworkActivities } from "#shared/automation.ts";
 import { commandAutomationEpoch } from "#infrastructure/handoff/authority.ts";
+import { readTvQualityProfileFallbacks } from "#infrastructure/quality-profiles/inheritance.ts";
 import {
   personalRequestGenerationChange,
   requestMonitoring,
@@ -154,13 +155,30 @@ export function createCoverageActivities(
             .filter((entry) => entry.existed)
             .map((entry) => entry.target.mediaId),
         );
-        for (const episode of episodes) {
-          const allowed = episodeIncluded(current, episode);
+        const unassignedTargets = new Set(
+          targets
+            .filter(({ target }) => target.profileId === null)
+            .map(({ target }) => target.mediaId),
+        );
+        const leaves = episodes.map((episode) => ({
+          episode,
+          active: episodeIncluded(current, episode),
+        }));
+        const fallbackProfiles = await readTvQualityProfileFallbacks(
+          tx,
+          leaves
+            .filter(
+              ({ episode, active }) =>
+                active && unassignedTargets.has(episode.id),
+            )
+            .map(({ episode }) => episode.id),
+        );
+        for (const { episode, active } of leaves) {
           await projectEpisode(tx, {
             root: current,
             mediaId: episode.id,
-            active: allowed,
-            profileId: rootIntent.profileId,
+            active,
+            fallbackProfileId: fallbackProfiles.get(episode.id) ?? null,
             automationEpoch: projectionEpoch(rootIntent.automationEpoch, epoch),
             targetExisted: existingTargets.has(episode.id),
           });
@@ -245,7 +263,7 @@ async function projectEpisode(
     };
     mediaId: string;
     active: boolean;
-    profileId: string | null;
+    fallbackProfileId: string | null;
     automationEpoch: number;
     targetExisted: boolean;
   },
@@ -316,11 +334,13 @@ async function projectEpisode(
   // A cancelled container never resurrects intentionally removed episodes.
   const wants = active && claimActive;
   const monitoring = requestMonitoring(prior, count);
+  const profileId =
+    prior?.profileId ?? (wants ? input.fallbackProfileId : null);
   const intent = await tx.mediaIntent.upsert({
     where: targetWhere(defaultScope(mediaId)),
     create: {
       mediaId,
-      profileId: input.profileId,
+      profileId,
       generation: 1,
       automationEpoch: wants ? input.automationEpoch : -1,
       desiredPresence: wants,
@@ -330,7 +350,7 @@ async function projectEpisode(
       ...(wants && input.automationEpoch >= 0
         ? { automationEpoch: input.automationEpoch }
         : {}),
-      profileId: prior?.profileId ?? input.profileId,
+      profileId,
       ...personalRequestGenerationChange(prior, input.automationEpoch),
       version: input.targetExisted ? { increment: 1 } : 0,
       monitoring,

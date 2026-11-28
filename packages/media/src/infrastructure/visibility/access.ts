@@ -3,6 +3,7 @@ import type { Prisma, MediaItem } from "#generated/prisma/client.ts";
 import type { MediaActor } from "#application/auth.ts";
 import { MediaError } from "#application/errors.ts";
 import { removalConfirmation } from "#infrastructure/removal-confirmation.ts";
+import { PublicAssetPropertiesSchema } from "#shared/visibility/detail.ts";
 import {
   PlexAccessSchema,
   type PlexAccess,
@@ -141,16 +142,7 @@ export async function assessVisibilityAccess(
 
 /** Only measured, public quality facts; never scene names, file paths or raw evidence. */
 export function publicAssetProperties(raw: Prisma.JsonValue) {
-  return z
-    .object({
-      quality: z.string().optional(),
-      codec: z.string().optional(),
-      sizeBytes: z.number().nonnegative().optional(),
-      audioLanguages: z.array(z.string()).optional(),
-      hdr: z.boolean().optional(),
-      qualityFallback: z.boolean().optional(),
-    })
-    .parse(raw);
+  return PublicAssetPropertiesSchema.parse(raw);
 }
 
 export async function scopedRemovalConfirmation(

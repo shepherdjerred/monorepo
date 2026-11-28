@@ -120,6 +120,7 @@ export class PrismaMediaApplication
     actor: MediaActor,
     scope: MovieEditionScope,
     includeDiscovery = false,
+    includePresentation = false,
   ) {
     const budget = new PublicationAuthorityReadBudget();
     const access = await captureMovieActionAccessV4(
@@ -136,6 +137,7 @@ export class PrismaMediaApplication
           access: access.choice,
           protection: access.protection,
           includeDiscovery,
+          includePresentation,
         },
         budget,
       ),

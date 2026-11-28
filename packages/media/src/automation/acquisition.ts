@@ -10,8 +10,10 @@ import type {
   MediaReconcileOperation,
 } from "#shared/automation.ts";
 import { chooseUpgrade } from "#domain/quality.ts";
+import { isProgressiveQualityProfile } from "#domain/progressive-quality.ts";
 import { previewDefaultEdition } from "#infrastructure/editions/acquisition.ts";
 import { operationCoverage } from "#infrastructure/acquisition-identity/acquisition.ts";
+import { readSeriesPackSelectionV1 } from "#infrastructure/acquisition-identity/series-pack/selection.ts";
 import { requireActiveRuntime } from "./runtime.ts";
 import {
   loadProfile,
@@ -26,6 +28,10 @@ import { validAttempt, submit } from "./acquisition-submission.ts";
 import { acquisitionInvocation } from "./acquisition-management/invocation.ts";
 import { acknowledgeManagedAcquisition } from "./acquisition-management/acknowledgement.ts";
 import { selectSeriesPackV1 } from "./acquisition-management/series-pack/select.ts";
+import {
+  previewRankedPack,
+  RankedCandidateUnavailable,
+} from "./acquisition-management/series-pack/ranked-selection.ts";
 import { seriesPackIdentityV1 } from "#shared/acquisition/library-management.ts";
 import { assertNoExternalLibrary } from "#infrastructure/external-library/protection.ts";
 import { EpisodeSearchDeferred } from "./provider-search/episode-search.ts";
@@ -152,6 +158,26 @@ async function reconcile(
     };
   const adopted = await adoptReservation(context, input, profile);
   if (adopted !== null) return adopted;
+  return reconcileSelection(context, input, {
+    profile,
+    epoch: runtime.epoch,
+    media: intent.media,
+  });
+}
+
+async function reconcileSelection(
+  context: MediaAutomationContext,
+  input: MediaReconcileOperation,
+  {
+    profile,
+    epoch,
+    media,
+  }: {
+    profile: QualityProfile;
+    epoch: number;
+    media: { kind: string; availability: string };
+  },
+): ReturnType<AcquisitionActivities["reconcileMediaIntent"]> {
   const operation = await context.db.operation.findUniqueOrThrow({
     where: { id: input.operationId },
   });
@@ -162,7 +188,17 @@ async function reconcile(
       identityDecision: z.unknown().optional(),
     })
     .parse(operation.payload);
-  const selected = selection.releaseId;
+  const rankedEpisode =
+    selection.releaseId === undefined &&
+    selection.identityDecision === undefined &&
+    media.kind === "episode" &&
+    isProgressiveQualityProfile(profile);
+  // Older coordinators may already have durably selected a pack. Its
+  // interpretation cannot be replaced after the fact.
+  const pinnedPack = rankedEpisode
+    ? readSeriesPackSelectionV1(operation)
+    : null;
+  const selected = selection.releaseId ?? pinnedPack?.releaseId;
   const candidates =
     selected === undefined
       ? await searchCandidates(context, input.mediaId, profile, {
@@ -171,13 +207,14 @@ async function reconcile(
         })
       : [selected];
   const releaseId = candidates[0];
-  if (releaseId === undefined)
-    return {
-      status:
-        intent.media.availability === "available" ? "available" : "waiting",
-      attemptId: null,
-      reason: "no_acceptable_release",
-    };
+  if (releaseId === undefined) return noReleaseResult(media.availability);
+  if (rankedEpisode && pinnedPack === null)
+    return reserveRankedEpisode(context, input, {
+      candidates,
+      profile,
+      epoch,
+      availability: media.availability,
+    });
   const blocker = await selectionBlocker(context, {
     releaseId,
     profile,
@@ -185,20 +222,65 @@ async function reconcile(
     reviewed: selection.identityDecision !== undefined,
     operationId: input.operationId,
     generation: input.generation,
-    mediaKind: intent.media.kind,
+    mediaKind: media.kind,
   });
   if (blocker !== null)
     return { status: "blocked", attemptId: null, reason: blocker };
-  const attemptId = await reserveCandidate(context, input, {
-    releaseId,
-    profile,
-    epoch: runtime.epoch,
-  });
+  return reservationResult(
+    await reserveCandidate(context, input, {
+      releaseId,
+      profile,
+      epoch,
+    }),
+  );
+}
+
+function noReleaseResult(availability: string) {
   return {
-    status: attemptId === null ? "waiting" : "acquire",
+    status:
+      availability === "available"
+        ? ("available" as const)
+        : ("waiting" as const),
+    attemptId: null,
+    reason: "no_acceptable_release",
+  };
+}
+
+function reservationResult(attemptId: string | null) {
+  return {
+    status: attemptId === null ? ("waiting" as const) : ("acquire" as const),
     attemptId,
     reason: null,
   };
+}
+
+async function reserveRankedEpisode(
+  context: MediaAutomationContext,
+  input: MediaReconcileOperation,
+  options: {
+    candidates: string[];
+    profile: QualityProfile;
+    epoch: number;
+    availability: string;
+  },
+) {
+  const { candidates, profile, epoch } = options;
+  for (const releaseId of candidates) {
+    try {
+      const rankedPack = await previewRankedPack(context, input, releaseId);
+      return reservationResult(
+        await reserveCandidate(context, input, {
+          releaseId,
+          profile,
+          epoch,
+          rankedPack,
+        }),
+      );
+    } catch (error) {
+      if (!(error instanceof RankedCandidateUnavailable)) throw error;
+    }
+  }
+  return noReleaseResult(options.availability);
 }
 
 export function createAcquisitionActivities(

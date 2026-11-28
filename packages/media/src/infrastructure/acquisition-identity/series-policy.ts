@@ -12,6 +12,7 @@ import {
 } from "./library-policy.ts";
 import type { LibrarySeriesManagementV2Schema } from "#shared/acquisition/library-management.ts";
 import type { z } from "zod";
+import { readLibraryAuthorityProfile } from "#infrastructure/quality-profiles/library-authority.ts";
 
 type SeriesManagement = z.infer<typeof LibrarySeriesManagementV2Schema>;
 
@@ -71,8 +72,7 @@ export async function readLibrarySeriesPolicy(
     !target.libraryMonitoring ||
     target.generation < 1 ||
     target.intentionallyRemovedAt !== null ||
-    target.automationEpoch !== input.epoch ||
-    target.profileId !== profileId
+    target.automationEpoch !== input.epoch
   )
     protectLibraryManagement();
   await tx.$queryRaw`SELECT id FROM "MediaUser" WHERE id=${approval.receipt.actorId} FOR SHARE`;
@@ -81,9 +81,16 @@ export async function readLibrarySeriesPolicy(
   });
   invocation.budget.consume(1);
   if (actor.role !== "owner" || actor.restricted) protectLibraryManagement();
-  const profile = await tx.qualityProfile.findUniqueOrThrow({
-    where: { id: profileId },
-  });
+  const profile = await readLibraryAuthorityProfile(
+    tx,
+    {
+      approvedProfileId: profileId,
+      targets: [target],
+      kind: "series",
+    },
+    invocation.budget,
+    protectLibraryManagement,
+  );
   const association = await librarySourceAssociation(
     tx,
     {
@@ -95,24 +102,27 @@ export async function readLibrarySeriesPolicy(
   );
   invocation.freshness.assertActive();
   return {
-    schemaVersion: 2 as const,
-    kind: "library_series_management" as const,
-    policyScope: "series" as const,
-    includeSpecials,
-    ...optionalMonitoringMask(monitoringMask),
-    seriesId: series.id,
-    receiptId: approval.receipt.id,
-    planId: approval.receipt.planId,
-    planHash: approval.receipt.planHash,
-    selectionHash: identityHash(nativeJson(selected)),
-    actorId: actor.id,
-    serverMachineId: invocation.access.serverMachineId,
-    sectionId: invocation.access.sectionId,
-    association,
-    profileId: profile.id,
-    profileVersionAtCapture: profile.version,
-    rootGenerationAtCapture: target.generation,
-    birthEpoch: input.epoch,
+    approvedProfileId: profileId,
+    proof: {
+      schemaVersion: 2 as const,
+      kind: "library_series_management" as const,
+      policyScope: "series" as const,
+      includeSpecials,
+      ...optionalMonitoringMask(monitoringMask),
+      seriesId: series.id,
+      receiptId: approval.receipt.id,
+      planId: approval.receipt.planId,
+      planHash: approval.receipt.planHash,
+      selectionHash: identityHash(nativeJson(selected)),
+      actorId: actor.id,
+      serverMachineId: invocation.access.serverMachineId,
+      sectionId: invocation.access.sectionId,
+      association,
+      profileId: profile.id,
+      profileVersionAtCapture: profile.version,
+      rootGenerationAtCapture: target.generation,
+      birthEpoch: input.epoch,
+    },
   };
 }
 
