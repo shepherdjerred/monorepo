@@ -191,7 +191,6 @@ function PipelinesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Homelab CI/CD"
         title="Pipelines"
         description="Every pipeline from commit to runtime: its newest CI run, and where each environment stands."
         actions={<ToolLinks links={data.tools} />}

@@ -53,14 +53,6 @@
   --panel-pad-x: 16px;
   --page-pad-x: 20px;
   --page-gap: 16px;
-  --topbar-height: 52px;
-  --masthead-clearance: 16px;
-}
-
-@media (max-width: 900px) {
-  :root {
-    --masthead-clearance: 64px;
-  }
 }
 
 @media (width <= 720px) {

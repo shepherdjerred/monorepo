@@ -28,7 +28,7 @@ test("a failed deployment says why at the top and what the operator can do", asy
   await page.goto(`/deployments/${await quarantined(page)}`);
   const main = page.getByRole("main");
   // Only the status is live; the relative time beside it is not.
-  const headerStatus = main.locator(".page-header").getByRole("status");
+  const headerStatus = main.locator("[data-page-header]").getByRole("status");
   await expect(headerStatus).toHaveText("failed");
   await expect(headerStatus.locator("svg.status-glyph")).toBeVisible();
   const why = main.getByRole("region", { name: "Why it failed" });

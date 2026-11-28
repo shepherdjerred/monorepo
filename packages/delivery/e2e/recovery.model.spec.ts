@@ -85,9 +85,9 @@ test("a release recovery read back as applied says so, and that Delivery never a
 }) => {
   await page.goto(`/deployments/${await deploymentId(page, APPLIED_REQUEST)}`);
   const main = page.getByRole("main");
-  await expect(main.locator(".page-header").getByRole("status")).toHaveText(
-    /failed · applied, not accepted$/u,
-  );
+  await expect(
+    main.locator("[data-page-header]").getByRole("status"),
+  ).toHaveText(/failed · applied, not accepted$/u);
   const why = main.getByRole("region", { name: "Why it failed" });
   // The step it ended on leads; what recovery found is folded into its sentence.
   await expect(why.locator("p").first()).toContainText(
@@ -109,7 +109,7 @@ test("the environment names the desired image recovery applied, and its newest f
 }) => {
   await page.goto(`/environments/${RECOVERY_PROD}`);
   const main = page.getByRole("main");
-  const header = main.locator(".page-header");
+  const header = main.locator("[data-page-header]");
   await expect(header).toContainText("Nothing in flight · ");
   await expect(
     header.getByRole("link", { name: "newest release r4 failed" }),
@@ -130,9 +130,9 @@ test("a failure a newer acceptance superseded offers no retry, and says why", as
     `/deployments/${await deploymentId(page, SUPERSEDED_REQUEST)}`,
   );
   const main = page.getByRole("main");
-  await expect(main.locator(".page-header").getByRole("status")).toHaveText(
-    /failed · superseded by r3$/u,
-  );
+  await expect(
+    main.locator("[data-page-header]").getByRole("status"),
+  ).toHaveText(/failed · superseded by r3$/u);
   const why = main.getByRole("region", { name: "Why it failed" });
   await expect(why).toContainText("Superseded by r3");
   await expect(why).toContainText("Retry is off");

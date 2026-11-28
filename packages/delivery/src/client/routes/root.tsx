@@ -6,11 +6,10 @@ import {
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import { ShellFrame } from "@shepherdjerred/console-ui";
 import type { ChangeFeed } from "#client/change-feed.ts";
 import { ConfirmDialogProvider } from "#client/components/confirm-dialog.tsx";
 import { PageHeader } from "#client/components/page-header.tsx";
-import { DeliverySidebar, Topbar } from "#client/shell/shell-nav.tsx";
+import { DeliveryShell } from "#client/shell/shell-nav.tsx";
 import { DeliveryClientError } from "#shared/client.ts";
 
 export type RouterContext = { queryClient: QueryClient; feed: ChangeFeed };
@@ -18,19 +17,13 @@ export type RouterContext = { queryClient: QueryClient; feed: ChangeFeed };
 function RootLayout() {
   const { feed } = Route.useRouteContext();
   return (
-    <>
-      <a className="skip-link" href="#main">
-        Skip to content
-      </a>
-      <Topbar feed={feed} />
-      <ShellFrame sidebar={<DeliverySidebar feed={feed} />}>
-        <main id="main" tabIndex={-1}>
-          <ConfirmDialogProvider>
-            <Outlet />
-          </ConfirmDialogProvider>
-        </main>
-      </ShellFrame>
-    </>
+    <DeliveryShell feed={feed}>
+      <main id="main" tabIndex={-1}>
+        <ConfirmDialogProvider>
+          <Outlet />
+        </ConfirmDialogProvider>
+      </main>
+    </DeliveryShell>
   );
 }
 
