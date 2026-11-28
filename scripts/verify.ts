@@ -16,6 +16,7 @@ const turboTasks = [
   "check-flag-usage",
   "check-ai-architecture",
   "check-console-stack",
+  "check-react-suspense",
   "check-floating-deps",
   "check-patched-deps",
   "check-ci-env",

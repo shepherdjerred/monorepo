@@ -74,6 +74,7 @@
     "check-flag-usage": "bun scripts/checks/check-flag-usage.ts",
     "check-ai-architecture": "bun scripts/checks/check-ai-architecture.ts",
     "check-console-stack": "bun scripts/checks/check-console-stack.ts",
+    "check-react-suspense": "bun scripts/checks/web/check-react-suspense.ts",
     "check-floating-deps": "bun scripts/checks/deps/check-floating-deps.ts",
     "check-patched-deps": "bun scripts/checks/deps/check-patched-deps.ts",
     "check-ci-env": "bun scripts/checks/ci/check-ci-env.ts",
