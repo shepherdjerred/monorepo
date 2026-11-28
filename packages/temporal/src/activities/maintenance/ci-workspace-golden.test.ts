@@ -1,4 +1,6 @@
+import * as k8s from "@kubernetes/client-node";
 import { expect, test } from "vitest";
+import { model } from "#lib/k8s-model.ts";
 import {
   CI_WORKSPACE_VOLUME_BYTES,
   goldenSnapshotName,
@@ -81,10 +83,18 @@ test("claims that are Pending, Bound or not yet given a phase reference the snap
     phase: string | undefined,
     source: { kind: string; name: string; apiGroup?: string },
     field: "dataSource" | "dataSourceRef" = "dataSource",
-  ) => ({
-    spec: { [field]: source },
-    ...(phase === undefined ? {} : { status: { phase } }),
-  });
+  ) =>
+    model(k8s.V1PersistentVolumeClaim, {
+      spec: model(
+        k8s.V1PersistentVolumeClaimSpec,
+        field === "dataSource"
+          ? { dataSource: model(k8s.V1TypedLocalObjectReference, source) }
+          : { dataSourceRef: model(k8s.V1TypedObjectReference, source) },
+      ),
+      ...(phase === undefined
+        ? {}
+        : { status: model(k8s.V1PersistentVolumeClaimStatus, { phase }) }),
+    });
   expect(
     [
       ...snapshotsReferencedBy([
@@ -104,7 +114,9 @@ test("claims that are Pending, Bound or not yet given a phase reference the snap
           kind: "VolumeSnapshot",
           name: "foreign",
         }),
-        { spec: {} },
+        model(k8s.V1PersistentVolumeClaim, {
+          spec: model(k8s.V1PersistentVolumeClaimSpec, {}),
+        }),
       ]),
     ].toSorted(),
   ).toEqual([
