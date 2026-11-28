@@ -1,0 +1,14 @@
+---
+name: web-development
+description: Develop or change first-party web frontends in this monorepo, including React applications, Astro sites, and interactive islands. Use before frontend implementation or migration.
+---
+
+# Web development
+
+Read the [web stack reference](../../../packages/docs/wiki/src/content/docs/reference/web-stack.md) before choosing frontend libraries or changing async data flows. The reference defines required, preferred, and conditional choices; the [console stack](../../../packages/docs/wiki/src/content/docs/reference/console-stack.md) adds the rules specific to ops consoles.
+
+Use `modern-web-guidance` for applicable HTML, CSS, accessibility, and client-side platform work. Load the relevant product skill as well. Preserve the project's design language and verify browser-visible changes in a rendered browser at appropriate viewport sizes.
+
+Use TanStack Query and `@shepherdjerred/loaded` for async data consumption. Render loading and error states through `LoadingBlock` when a rendering boundary is needed. Do not introduce React Suspense, `React.lazy`, or suspense query hooks. For protocols and operations that cannot use the standard, establish the actual constraint and document the narrow exception.
+
+Prefer Vitest browser mode for browser component and integration tests, including accessibility checks. Retain Playwright for full-application flows and follow the repository's affected E2E requirements. Run the focused checks required by repository and package guidance.

@@ -184,9 +184,9 @@ review gate observes both the code and thread state.
 
 Use the matching repository skill in `.agents/skills/` for delivery, homelab,
 Delivery recovery, Scout, Temporal, TaskNotes, Minecraft, docs, Tracker,
-Experiments, PostHog, Discord, or report rendering work. Package-local runtime
-skills remain application assets, not repository workflow guidance. First-party
-web consoles follow `packages/docs/wiki/src/content/docs/reference/console-stack.md`.
+Experiments, PostHog, Discord, or report rendering work. Load `web-development`
+before first-party frontend work. Package-local runtime skills are application
+assets. Web consoles follow `packages/docs/wiki/src/content/docs/reference/console-stack.md`.
 
 <!-- BEGIN:turborepo-agent-rules -->
 
