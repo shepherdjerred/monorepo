@@ -209,6 +209,94 @@
         "count": 1
       }
     ],
+    "artifacts-archive-grace-days": [
+      {
+        "package": "@shepherdjerred/artifacts",
+        "file": "packages/artifacts/src/infrastructure/config.ts",
+        "kind": "constant",
+        "count": 1
+      }
+    ],
+    "artifacts-blob-grace-hours": [
+      {
+        "package": "@shepherdjerred/artifacts",
+        "file": "packages/artifacts/src/infrastructure/config.ts",
+        "kind": "constant",
+        "count": 1
+      }
+    ],
+    "artifacts-board-idle-days": [
+      {
+        "package": "@shepherdjerred/artifacts",
+        "file": "packages/artifacts/src/infrastructure/config.ts",
+        "kind": "constant",
+        "count": 1
+      }
+    ],
+    "artifacts-delivery-orphan-minutes": [
+      {
+        "package": "@shepherdjerred/artifacts",
+        "file": "packages/artifacts/src/infrastructure/config.ts",
+        "kind": "constant",
+        "count": 1
+      }
+    ],
+    "artifacts-enabled": [
+      {
+        "package": "@shepherdjerred/artifacts",
+        "file": "packages/artifacts/src/infrastructure/config.ts",
+        "kind": "call-argument",
+        "count": 1
+      }
+    ],
+    "artifacts-event-retention-days": [
+      {
+        "package": "@shepherdjerred/artifacts",
+        "file": "packages/artifacts/src/infrastructure/config.ts",
+        "kind": "constant",
+        "count": 1
+      }
+    ],
+    "artifacts-feedback-settle-seconds": [
+      {
+        "package": "@shepherdjerred/artifacts",
+        "file": "packages/artifacts/src/infrastructure/config.ts",
+        "kind": "constant",
+        "count": 1
+      }
+    ],
+    "artifacts-max-file-bytes": [
+      {
+        "package": "@shepherdjerred/artifacts",
+        "file": "packages/artifacts/src/infrastructure/config.ts",
+        "kind": "constant",
+        "count": 1
+      }
+    ],
+    "artifacts-max-files": [
+      {
+        "package": "@shepherdjerred/artifacts",
+        "file": "packages/artifacts/src/infrastructure/config.ts",
+        "kind": "constant",
+        "count": 1
+      }
+    ],
+    "artifacts-max-version-bytes": [
+      {
+        "package": "@shepherdjerred/artifacts",
+        "file": "packages/artifacts/src/infrastructure/config.ts",
+        "kind": "constant",
+        "count": 1
+      }
+    ],
+    "artifacts-upload-ttl-hours": [
+      {
+        "package": "@shepherdjerred/artifacts",
+        "file": "packages/artifacts/src/infrastructure/config.ts",
+        "kind": "constant",
+        "count": 1
+      }
+    ],
     "birmel-activity-tracking-enabled": [
       {
         "package": "@shepherdjerred/birmel",

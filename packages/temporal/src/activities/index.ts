@@ -63,6 +63,7 @@ import { woodpeckerRetentionActivities } from "./maintenance/woodpecker-retentio
 import { seaweedfsLifecycleActivities } from "./maintenance/seaweedfs-lifecycle/activities.ts";
 import { ciMaintenanceActivities } from "./maintenance/ci-maintenance.ts";
 import { ciExtendedVerifyActivities } from "./maintenance/ci-extended-verify.ts";
+import { artifactsCleanupActivities } from "./maintenance/artifacts/artifacts-cleanup.ts";
 import { trackerAttachmentActivities } from "./maintenance/tracker-attachments.ts";
 import { codeReviewActivities } from "./ci/code-review.ts";
 import { bugsinkHousekeepingActivities } from "./bugsink.ts";
@@ -90,6 +91,7 @@ export const infraActivities = {
   ...bugsinkHousekeepingActivities,
   ...ddnsActivities,
   ...trackerAttachmentActivities,
+  ...artifactsCleanupActivities,
   ...stormCompanionActivities,
   ...woodpeckerRetentionActivities,
   ...seaweedfsLifecycleActivities,
