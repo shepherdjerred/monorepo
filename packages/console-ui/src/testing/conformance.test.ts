@@ -98,6 +98,18 @@ describe("scanStylesheet", () => {
     // tracker.elements, ui.components, ui.tracker, tracker.base, anonymous, bare "ui"
     expect(found.get("app-layer")).toBe(6);
   });
+
+  test("finds layers declared inside @media, @supports and @container", () => {
+    const found = scanStylesheet(`
+      @media (min-width: 1px) { @layer rogue { a { margin: 0; } } }
+      @supports (display: grid) { @layer other, ui.app; }
+      @container (width > 1px) { @media print { @layer deep { .x { color: var(--ui-ink); } } } }
+      @media (min-width: 1px) { @layer ui.app { a { margin: 0; } } }
+      .wrap { @layer nested-in-rule { .y { color: var(--ui-ink); } } }
+    `);
+    // rogue, other, deep: conditional rules do not start a layer namespace.
+    expect(found.get("app-layer")).toBe(3);
+  });
 });
 
 describe("scanModule", () => {
