@@ -14,6 +14,10 @@ export async function waitForStablePage(page: Page): Promise<void> {
     page.getByText("Loading…", { exact: true }),
     "page must finish its initial loading state",
   ).toHaveCount(0);
+  // A page that reads the report lake mounts its content after the chrome is
+  // visible and the loading text is gone; wait for its requests to settle
+  // before taking the image snapshot below.
+  await page.waitForLoadState("networkidle");
   await page.evaluate(async () => {
     await document.fonts.ready;
     const settled = async (image: HTMLImageElement): Promise<void> => {

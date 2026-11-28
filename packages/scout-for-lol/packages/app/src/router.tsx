@@ -34,6 +34,7 @@ import { ConsumerPlayerProfile } from "#src/routes/consumer/consumer-player-prof
 import { ConsumerChampion } from "#src/routes/consumer/consumer-champion.tsx";
 import { ConsumerLive } from "#src/routes/consumer/consumer-live.tsx";
 import { ConsumerLiveGame } from "#src/routes/consumer/consumer-live-game.tsx";
+import { ConsumerServer } from "#src/routes/consumer/consumer-server.tsx";
 import { ConsumerMatch } from "#src/routes/consumer/consumer-match.tsx";
 import { ExploreMatch } from "#src/routes/explore-match.tsx";
 import {
@@ -76,6 +77,7 @@ import {
   consumerLiveGameLoader,
   consumerLiveLoader,
   consumerPlayerLoader,
+  consumerServerLoader,
   consumerPlayersLoader,
   exploreLoader,
   guildLoader,
@@ -282,6 +284,12 @@ export const routes: RouteObject[] = [
                 path: "live/:riotMatchId",
                 element: <ConsumerLiveGame />,
                 loader: consumerLiveGameLoader,
+                errorElement: <RouteErrorPanel />,
+              },
+              {
+                path: "servers/:guildId",
+                element: <ConsumerServer />,
+                loader: consumerServerLoader,
                 errorElement: <RouteErrorPanel />,
               },
               {

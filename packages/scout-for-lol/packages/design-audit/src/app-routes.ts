@@ -236,5 +236,13 @@ export function appRoutes(): AuditRoute[] {
       authenticated: true,
       golden: true,
     },
+    // The seeded server: its ladder, the week's awards, duos and plays.
+    {
+      name: "server",
+      surface: "app",
+      path: `/app/servers/${guildId}`,
+      authenticated: true,
+      golden: true,
+    },
   ];
 }
