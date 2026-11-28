@@ -40,10 +40,16 @@ export const PooledAdmissionBudgetSchema = AdmissionBudgetSchema.extend({
    * requests this, and the compute quota gives it up.
    */
   ramPool: z.object({ memory: z.string().min(1) }).strict(),
+  /**
+   * A `-ram` pool's agent creates RAM workspace claims; it shares the compute
+   * queue and takes only the workflows the generator routes to it.
+   */
   pools: z
     .object({
       pr: pool("default"),
+      "pr-ram": pool("default"),
       main: pool("default"),
+      "main-ram": pool("default"),
       // Temporal-dispatched maintenance (golden workspace, CI images, seeds,
       // release notes) has its own agent so it never waits behind the PR
       // backlog, but its pods still queue for compute quota.

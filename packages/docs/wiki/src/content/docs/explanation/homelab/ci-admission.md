@@ -129,11 +129,11 @@ completion slot.
 
 Mandatory agent labels keep a pool from taking unrelated workflows.
 All generated workflows use their assigned pool. The admission proof covers
-every compute and gate slot in the budget. It also rejects a workflow routed
-to a pool with no agent, which Woodpecker would hold forever. Its pod backstop
-also includes compute services, so partially started workflows cannot fill
-every slot before a step can run. The legacy pool has zero slots and no agent
-Deployment.
+every compute and gate slot in the budget, the RAM workspace pools' included.
+It also rejects a workflow routed to a pool with no agent, which Woodpecker
+would hold forever. Its pod backstop also includes compute services, so
+partially started workflows cannot fill every slot before a step can run. The
+legacy pool has zero slots and no agent Deployment.
 
 The reserve slightly reduces compute capacity. It buys predictable access for
 short verdict checks without increasing the total CPU, memory, or ephemeral
@@ -459,6 +459,32 @@ stamping `publishedAt`, so `CIRamRouteStale` fires when the ConfigMap has not
 changed for 15 minutes: the routing policy would otherwise keep applying the
 last route it saw.
 
+## RAM workspaces come from their own agents
+
+Woodpecker creates each workflow's workspace claim from its agent's settings,
+and the claim carries no workflow labels. The only way to give a workflow a RAM
+workspace is therefore to run it on an agent whose claims ask for
+`ci-workspace-ram`. Two more agent pools, `pr-ram` and `main-ram`, do exactly
+that, with the 12Gi RAM workspace size; the routing policy above then keeps
+each claim on the pool or moves it to NVMe.
+
+Their slots come out of the pools beside them: pull requests keep 12 slots as
+9 ordinary plus 3 RAM, and main keeps 10 as 8 plus 2. The compute total, the
+pods backstop and the admission proof are unchanged. Like every pool, each
+requires its own `ci-pool` label, so it takes only the workflows the generator
+routes to it.
+
+A RAM agent also waits, at every start, for the route published on the node's
+current boot. The route ConfigMap survives a reboot, but the pool, its golden
+snapshot and every claim on it do not. Until the publisher runs again, a
+`ready` route from the previous boot would send new claims to a snapshot that
+no longer exists, and they would sit Pending. The publisher records the node's
+boot ID with every decision, and each RAM agent's init container,
+`workspace-route-boot-gate`, holds the agent until the published boot ID is the
+node's own, logging which boot the route it read belongs to. The gate checks
+only that the route is current; its state still decides between RAM and NVMe.
+A failing API read fails the init container instead of waiting silently.
+
 ## Workspaces do not accumulate
 
 Each workflow gets a workspace claim on the `ci-workspace` storage class. The
@@ -573,8 +599,9 @@ kubelet eviction, whatever the queue says.
   runbook in `packages/homelab/src/talos/liskov/README.md`
 - Golden workspace clone policy:
   `resources/woodpecker/workspace-clone-policy.ts`
-- RAM workspace route publisher and routing policy:
+- RAM workspace route publisher, routing policy and agent boot gate:
   `resources/woodpecker/workspace-route.ts`
+- RAM workspace agent pools: `resources/woodpecker/agent.ts`
 - Golden refresh and snapshot:
   `packages/temporal/src/activities/maintenance/ci-workspace-golden.ts`
 - RAM golden claim, seed candidate, and snapshot:

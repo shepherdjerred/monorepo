@@ -222,6 +222,53 @@ done`
 `.trim();
 }
 
+type BootGatePaths = {
+  readonly bootIdPath: string;
+  readonly cacheDir: string;
+  readonly intervalSeconds: number;
+};
+
+const PRODUCTION_BOOT_GATE: BootGatePaths = {
+  bootIdPath: PRODUCTION_PATHS.bootIdPath,
+  cacheDir: PRODUCTION_PATHS.cacheDir,
+  intervalSeconds: 5,
+};
+
+/**
+ * Holds a RAM workspace agent until the route publisher has published for the
+ * node's current boot.
+ *
+ * The route ConfigMap outlives a reboot, but the RAM pool, its golden snapshot
+ * and every claim on it do not. Until the publisher runs again, a `ready`
+ * route from the previous boot would send new claims to a snapshot that no
+ * longer exists, and they would sit Pending. The publisher records the node's
+ * boot ID with every decision, so an agent that starts only once the IDs match
+ * never acts on a stale route. A failing API call exits non-zero, so a broken
+ * grant shows as a failing init container rather than a silent wait.
+ */
+export function workspaceRouteBootGateScript(
+  paths: BootGatePaths = PRODUCTION_BOOT_GATE,
+): string {
+  return `
+set -euo pipefail
+
+boot="$(cat "${paths.bootIdPath}")"
+while true; do
+  published="$(kubectl --cache-dir="${paths.cacheDir}" -n "${WOODPECKER_CI_NAMESPACE}" get configmap ${CI_WORKSPACE_ROUTE_CONFIG_MAP} --ignore-not-found -o 'jsonpath={.data.bootId}')"
+  if [[ "$published" == "$boot" ]]; then
+    echo "the workspace route is published for this boot ($boot); starting the agent"
+    exit 0
+  fi
+  if [[ -z "$published" ]]; then
+    echo "waiting: ${CI_WORKSPACE_ROUTE_CONFIG_MAP} has no route for any boot yet, and this node booted as $boot"
+  else
+    echo "waiting: ${CI_WORKSPACE_ROUTE_CONFIG_MAP} was published for boot $published, but this node booted as $boot; the RAM pool's route publisher has not run since the reboot"
+  fi
+  sleep ${String(paths.intervalSeconds)}
+done
+`.trim();
+}
+
 const SNAPSHOT_GROUP = "snapshot.storage.k8s.io";
 const MUTATION = "woodpecker-workspace-route.sjer.red";
 const GUARD = "woodpecker-workspace-route-guard.sjer.red";

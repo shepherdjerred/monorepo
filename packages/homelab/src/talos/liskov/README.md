@@ -344,6 +344,13 @@ token, bounds each API call at 10 seconds, and is restarted when its last
 successful publish is a minute old; `CIRamRouteStale` fires when the ConfigMap
 has not changed for 15 minutes.
 
+The RAM workspace agents (`woodpecker-woodpecker-agent-pr-ram` and `-main-ram`
+in `woodpecker`) start only once that ConfigMap's `bootId` is liskov's current
+boot ID, so after a reboot they sit in `Init` until the route container has
+published once. Their `workspace-route-boot-gate` init container logs which
+boot the route it read belongs to:
+`kubectl -n woodpecker logs deploy/woodpecker-woodpecker-agent-pr-ram -c workspace-route-boot-gate`.
+
 Any state but ONLINE fails the pod and fires `CIRamPoolUnavailable`; the pool is
 left for an operator. Its contents are disposable workspaces, so when
 `zpool clear` does not bring it back, recovery is:

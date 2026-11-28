@@ -238,9 +238,16 @@ function unroutableViolations(
  * PR and main run the ordinary graph, which the step model routes once as a
  * pull request, so any of their slots may hold any of its workflows. That
  * includes the workflows a pull request routes to `pr-light`: a main push
- * runs them in the main pool, against compute quota.
+ * runs them in the main pool, against compute quota. Their RAM workspace
+ * pools take the RAM-routed workflows of either event, which the step model
+ * routes only while the flag is on, so their slots are charged the same.
  */
-const SHARED_COMPUTE_POOLS: ReadonlySet<string> = new Set(["pr", "main"]);
+const SHARED_COMPUTE_POOLS: ReadonlySet<string> = new Set([
+  "pr",
+  "pr-ram",
+  "main",
+  "main-ram",
+]);
 
 /**
  * The light reserve holds every `pr-light` slot at once, so Kueue never gates
@@ -376,7 +383,8 @@ export function pooledAdmissionBudgetViolations(
   }
   // Old configurations still select the legacy agent. They retain their
   // services while the newly routed compute workflows start, so include both
-  // caps until that agent is drained and removed from the source.
+  // caps until that agent is drained and removed from the source. The RAM
+  // workspace pools share the compute queue, so their slots count too.
   const { shared, dedicated } = computeSlots(computeSteps, pools);
   violations.push(
     ...admissionBudgetViolations(

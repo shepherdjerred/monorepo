@@ -262,6 +262,39 @@ describe("pooled CI admission budget", () => {
     ).toEqual([expect.stringContaining("memory:")]);
   });
 
+  test("counts the RAM workspace pools' slots in the compute proof", () => {
+    // 22 PR and main slots, the RAM workspace pools' included, of 2Gi
+    // services plus a 4Gi step fit the 51Gi compute quota; 12 more RAM
+    // workspace slots do not. Maintenance holds only its own workflows.
+    const largeServices = step({
+      services: [{ name: "db", resources: { ...SMALL, memoryRequest: "2Gi" } }],
+    });
+    expect(
+      Object.entries(budget.pools)
+        .filter(([, pool]) => pool.queue === "default")
+        .map(([name, pool]) => [name, pool.maxWorkflows]),
+    ).toEqual([
+      ["pr", 9],
+      ["pr-ram", 3],
+      ["main", 8],
+      ["main-ram", 2],
+      ["maintenance", 1],
+    ]);
+    expect(pooledAdmissionBudgetViolations([largeServices], budget)).toEqual(
+      [],
+    );
+    expect(
+      pooledAdmissionBudgetViolations([largeServices], {
+        ...budget,
+        maxWorkflows: budget.maxWorkflows + 12,
+        pools: {
+          ...budget.pools,
+          "pr-ram": { maxWorkflows: 15, queue: "default" },
+        },
+      }),
+    ).toEqual([expect.stringContaining("memory:")]);
+  });
+
   test("rejects budget growth and a mismatched workflow total", () => {
     expect(
       pooledAdmissionBudgetViolations([compute], {

@@ -7,8 +7,10 @@ import {
   EnvValue,
   Node,
   NodeLabelQuery,
+  SeccompProfileType,
   Secret,
   ServiceAccount,
+  Volume,
 } from "cdk8s-plus-31";
 import {
   KubeNetworkPolicy,
@@ -32,21 +34,29 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
 import { BATCH_PRIORITY } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
 import {
+  CI_RAM_WORKSPACE_STORAGE_CLASS,
+  CI_RAM_WORKSPACE_VOLUME_SIZE,
   CI_WORKSPACE_STORAGE_CLASS,
   CI_WORKSPACE_VOLUME_SIZE,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
+import { kubectlScriptContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/kubectl-script-container.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import {
   WOODPECKER_GRPC_PORT,
   WOODPECKER_MAX_WORKFLOWS,
   CI_AGENT_MAX_WORKFLOWS_LABEL,
   CI_ADMISSION_BUDGET,
+  CI_RAM_WORKSPACE_POOLS,
   type CiAgentPool,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
 import {
   WOODPECKER_CI_NAMESPACE,
   WOODPECKER_NAMESPACE,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
+import {
+  CI_WORKSPACE_ROUTE_CONFIG_MAP,
+  workspaceRouteBootGateScript,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/workspace-route.ts";
 
 /**
  * RBAC for the agent's Kubernetes backend.
@@ -56,7 +66,8 @@ import {
  * service, and step, and streams their logs back. The agent itself runs in the
  * control-plane namespace but is granted nothing there: its Role exists only
  * in the CI namespace, and step pods run under the tokenless `woodpecker-job`
- * account with no API access at all.
+ * account with no API access at all. A RAM workspace agent's boot gate also
+ * reads the workspace route ConfigMap, by name.
  */
 function createAgentRbac(chart: Chart): KubeServiceAccount {
   const serviceAccount = new KubeServiceAccount(chart, "woodpecker-agent-sa", {
@@ -75,6 +86,12 @@ function createAgentRbac(chart: Chart): KubeServiceAccount {
         apiGroups: [""],
         resources: ["persistentvolumeclaims", "services"],
         verbs: ["get", "list", "watch", "create", "delete"],
+      },
+      {
+        apiGroups: [""],
+        resources: ["configmaps"],
+        resourceNames: [CI_WORKSPACE_ROUTE_CONFIG_MAP],
+        verbs: ["get"],
       },
     ],
   });
@@ -121,6 +138,7 @@ export function createWoodpeckerAgent(chart: Chart) {
     "pr-light",
     "main",
     "maintenance",
+    ...CI_RAM_WORKSPACE_POOLS,
     "review",
     "completion",
   ];
@@ -129,7 +147,8 @@ export function createWoodpeckerAgent(chart: Chart) {
   );
 
   // Agents serve nothing. Each holds a gRPC stream to the server and drives
-  // its step pods through the Kubernetes API, never the pod network.
+  // its step pods through the Kubernetes API, never the pod network. A RAM
+  // workspace agent's boot gate reads the route ConfigMap over the same API.
   new KubeNetworkPolicy(chart, "woodpecker-agent-netpol", {
     metadata: { name: "woodpecker-agent-netpol" },
     spec: {
@@ -149,6 +168,10 @@ export function createWoodpeckerAgent(chart: Chart) {
   return { deployment, serviceAccount, poolDeployments };
 }
 
+const RAM_WORKSPACE_POOLS: ReadonlySet<CiAgentPool> = new Set(
+  CI_RAM_WORKSPACE_POOLS,
+);
+
 function createAgentDeployment(
   chart: Chart,
   serviceAccount: KubeServiceAccount,
@@ -159,6 +182,7 @@ function createAgentDeployment(
     pool === undefined ? "woodpecker-agent" : `woodpecker-agent-${pool}`;
   const config =
     pool === undefined ? undefined : CI_ADMISSION_BUDGET.pools[pool];
+  const ramWorkspace = pool !== undefined && RAM_WORKSPACE_POOLS.has(pool);
   const deployment = new Deployment(chart, id, {
     replicas: 1,
     strategy: DeploymentStrategy.recreate(),
@@ -190,6 +214,8 @@ function createAgentDeployment(
     Node.labeled(NodeLabelQuery.is("kubernetes.io/hostname", CI_NODE_HOSTNAME)),
   );
   deployment.scheduling.tolerate(ciNodeTaintedNode());
+
+  if (ramWorkspace) addRouteBootGate(chart, deployment, id);
 
   deployment.addContainer(
     withCommonProps({
@@ -267,22 +293,36 @@ function createAgentDeployment(
           EnvValue.fromValue(BATCH_PRIORITY),
 
         // Per-workflow workspace claims land on the CI node's NVMe and are
-        // destroyed with the workflow.
+        // destroyed with the workflow. A RAM workspace pool's claims ask for
+        // the RAM pool instead; the workspace route policy
+        // (workspace-route.ts) keeps each there or, explicitly, moves it to
+        // NVMe.
         WOODPECKER_BACKEND_K8S_STORAGE_CLASS: EnvValue.fromValue(
-          CI_WORKSPACE_STORAGE_CLASS,
+          ramWorkspace
+            ? CI_RAM_WORKSPACE_STORAGE_CLASS
+            : CI_WORKSPACE_STORAGE_CLASS,
         ),
         WOODPECKER_BACKEND_K8S_STORAGE_RWX: EnvValue.fromValue("true"),
         // A ZFS quota, not a reservation, so the size costs nothing until a
         // workflow writes. Verify peaks above 13 GB before step scratch
         // (TMPDIR, tool homes) moves here off the node's OS disk.
         WOODPECKER_BACKEND_K8S_VOLUME_SIZE: EnvValue.fromValue(
-          config?.queue === "ci-gates" ? "1G" : CI_WORKSPACE_VOLUME_SIZE,
+          ramWorkspace
+            ? CI_RAM_WORKSPACE_VOLUME_SIZE
+            : config?.queue === "ci-gates"
+              ? "1G"
+              : CI_WORKSPACE_VOLUME_SIZE,
         ),
       },
       securityContext: {
         ensureNonRoot: false,
         allowPrivilegeEscalation: false,
         readOnlyRootFilesystem: false,
+        // New agents meet the RuntimeDefault baseline; the older pools are
+        // still on the fleet policy's seccomp debt list.
+        ...(ramWorkspace
+          ? { seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT } }
+          : {}),
       },
       resources: {
         cpu: { request: Cpu.millis(100), limit: Cpu.millis(1000) },
@@ -294,4 +334,32 @@ function createAgentDeployment(
   setRevisionHistoryLimit(deployment);
 
   return deployment;
+}
+
+/**
+ * Keeps a RAM workspace agent from taking work until the route publisher has
+ * published for this boot (`workspaceRouteBootGateScript`). The gate runs
+ * whenever the pod starts, so an agent that restarts after a reboot waits
+ * again; that is intended.
+ */
+function addRouteBootGate(chart: Chart, deployment: Deployment, id: string) {
+  const gateProps = kubectlScriptContainer(
+    "workspace-route-boot-gate",
+    workspaceRouteBootGateScript(),
+  );
+  const gate = deployment.addInitContainer({
+    ...gateProps,
+    securityContext: {
+      ...gateProps.securityContext,
+      allowPrivilegeEscalation: false,
+      seccompProfile: { type: SeccompProfileType.RUNTIME_DEFAULT },
+    },
+  });
+  // kubectl's discovery cache; the root filesystem is read-only.
+  gate.mount(
+    "/tmp",
+    Volume.fromEmptyDir(chart, `${id}-route-gate-tmp`, "route-gate-tmp", {
+      sizeLimit: Size.mebibytes(64),
+    }),
+  );
 }

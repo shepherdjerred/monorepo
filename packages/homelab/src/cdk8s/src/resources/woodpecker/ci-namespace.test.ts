@@ -73,9 +73,11 @@ const EnvSchema = z.array(
 const AGENT_DEPLOYMENTS = [
   "completion",
   "main",
+  "main-ram",
   "maintenance",
   "pr",
   "pr-light",
+  "pr-ram",
   "review",
 ].map((pool) => `woodpecker-woodpecker-agent-${pool}`);
 
@@ -359,8 +361,10 @@ describe("Woodpecker CI namespace", () => {
       expect(env.get("WOODPECKER_BACKEND_K8S_PRIORITY_CLASS")).toBe(
         "batch-low",
       );
+      // A RAM workspace pool's claims ask for the RAM pool; the workspace
+      // route policy keeps each there or moves it to NVMe.
       expect(env.get("WOODPECKER_BACKEND_K8S_STORAGE_CLASS")).toBe(
-        "ci-workspace",
+        name.endsWith("-ram") ? "ci-workspace-ram" : "ci-workspace",
       );
     },
   );

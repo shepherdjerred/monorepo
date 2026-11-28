@@ -11,6 +11,7 @@ import {
   CI_WORKSPACE_ROUTE_CONFIG_MAP,
   WORKSPACE_ROUTE_VARIABLES,
   createWorkspaceRoutePolicy,
+  workspaceRouteBootGateScript,
   workspaceRoutePublisherScript,
 } from "./workspace-route.ts";
 import { CI_WORKSPACE_GOLDEN_CONFIG_MAP } from "./workspace-clone-policy.ts";
@@ -85,12 +86,33 @@ afterEach(async () => {
     await rm(directory, { recursive: true, force: true });
 });
 
-async function publish(fixture: Fixture) {
+/** A scratch directory holding the fake kubectl and a `boot-1` boot ID. */
+async function fakeNode(kubectl: string) {
   const dir = await mkdtemp(path.join(tmpdir(), "workspace-route-"));
   directories.push(dir);
-  await Bun.write(path.join(dir, "kubectl"), FAKE_KUBECTL);
+  await Bun.write(path.join(dir, "kubectl"), kubectl);
   await Bun.spawn(["chmod", "+x", path.join(dir, "kubectl")]).exited;
   await Bun.write(path.join(dir, "boot_id"), "boot-1\n");
+  return dir;
+}
+
+/** Runs a script with the node's fake kubectl first on PATH. */
+async function runOn(dir: string, script: string) {
+  const child = Bun.spawn(["bash", "-c", script], {
+    env: { ...Bun.env, PATH: `${dir}:${Bun.env["PATH"] ?? ""}` },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  return { exitCode, stdout, stderr };
+}
+
+async function publish(fixture: Fixture) {
+  const dir = await fakeNode(FAKE_KUBECTL);
   if (fixture.status !== undefined) {
     const stamp = Math.floor(Date.now() / 1000) - fixture.status.ageSeconds;
     const resident =
@@ -121,23 +143,12 @@ async function publish(fixture: Fixture) {
     heartbeatPath: path.join(dir, "heartbeat"),
     once: true,
   });
-  const child = Bun.spawn(["bash", "-c", script], {
-    env: { ...Bun.env, PATH: `${dir}:${Bun.env["PATH"] ?? ""}` },
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
+  const result = await runOn(dir, script);
   const applied = Bun.file(path.join(dir, "applied.yaml"));
   const heartbeat = Bun.file(path.join(dir, "heartbeat"));
   const kubectlLog = Bun.file(path.join(dir, "kubectl.log"));
   return {
-    exitCode,
-    stdout,
-    stderr,
+    ...result,
     heartbeat: (await heartbeat.exists()) ? await heartbeat.text() : undefined,
     kubectlCalls: (await kubectlLog.exists())
       ? kubectlLines(await kubectlLog.text())
@@ -343,6 +354,71 @@ describe("workspace route publisher", () => {
     for (const call of kubectlCalls) {
       expect(call).toContain("--request-timeout=10s");
     }
+  });
+});
+
+/**
+ * A kubectl that answers successive reads of the route's boot ID from
+ * `published`, one line per read (`-` for no ConfigMap), holding the last.
+ */
+const FAKE_GATE_KUBECTL = `#!/usr/bin/env bash
+set -euo pipefail
+dir="$(cd "$(dirname "$0")" && pwd)"
+if [[ " $* " != *" get configmap ${CI_WORKSPACE_ROUTE_CONFIG_MAP} "* ]]; then echo "unexpected kubectl $*" >&2; exit 2; fi
+if [[ -f "$dir/fail" ]]; then echo "error: configmaps \\"${CI_WORKSPACE_ROUTE_CONFIG_MAP}\\" is forbidden" >&2; exit 1; fi
+calls=$(( $(cat "$dir/calls") + 1 ))
+echo "$calls" > "$dir/calls"
+if (( calls > 20 )); then echo "the gate never stopped asking" >&2; exit 3; fi
+line="$(sed -n "\${calls}p" "$dir/published")"
+if [[ -z "$line" ]]; then line="$(tail -n 1 "$dir/published")"; fi
+if [[ "$line" != "-" ]]; then printf '%s' "$line"; fi
+`;
+
+async function gate(published: readonly string[], failing = false) {
+  const dir = await fakeNode(FAKE_GATE_KUBECTL);
+  await Bun.write(path.join(dir, "published"), `${published.join("\n")}\n`);
+  await Bun.write(path.join(dir, "calls"), "0\n");
+  if (failing) await Bun.write(path.join(dir, "fail"), "");
+  const script = workspaceRouteBootGateScript({
+    bootIdPath: path.join(dir, "boot_id"),
+    cacheDir: path.join(dir, "cache"),
+    intervalSeconds: 0,
+  });
+  const result = await runOn(dir, script);
+  const calls = await Bun.file(path.join(dir, "calls")).text();
+  return { ...result, calls: Number(calls.trim()) };
+}
+
+describe("workspace route boot gate", () => {
+  test("starts the agent at once when the route was published for this boot", async () => {
+    const { exitCode, stdout, stderr, calls } = await gate(["boot-1"]);
+    expect(exitCode, stderr).toBe(0);
+    expect(calls).toBe(1);
+    expect(stdout).toContain(
+      "the workspace route is published for this boot (boot-1)",
+    );
+  });
+
+  test("waits, saying why, through a missing route and one from the previous boot", async () => {
+    const { exitCode, stdout, stderr, calls } = await gate([
+      "-",
+      "boot-0",
+      "boot-1",
+    ]);
+    expect(exitCode, stderr).toBe(0);
+    expect(calls).toBe(3);
+    expect(stdout.trim().split("\n")).toEqual([
+      `waiting: ${CI_WORKSPACE_ROUTE_CONFIG_MAP} has no route for any boot yet, and this node booted as boot-1`,
+      `waiting: ${CI_WORKSPACE_ROUTE_CONFIG_MAP} was published for boot boot-0, but this node booted as boot-1; the RAM pool's route publisher has not run since the reboot`,
+      "the workspace route is published for this boot (boot-1); starting the agent",
+    ]);
+  });
+
+  test("fails loudly on an API error instead of waiting silently", async () => {
+    const { exitCode, stderr, calls } = await gate(["boot-1"], true);
+    expect(exitCode).not.toBe(0);
+    expect(calls).toBe(0);
+    expect(stderr).toContain("forbidden");
   });
 });
 

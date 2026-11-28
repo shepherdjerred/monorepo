@@ -20,7 +20,16 @@ export const WOODPECKER_MAX_WORKFLOWS = CI_ADMISSION_BUDGET.legacyMaxWorkflows;
 
 export type CiAgentPool = keyof typeof CI_ADMISSION_BUDGET.pools;
 
-/** Every pool whose pods queue for compute quota: PR, main and maintenance. */
+/** Pools whose agent creates RAM workspace claims instead of NVMe ones. */
+export const CI_RAM_WORKSPACE_POOLS = [
+  "pr-ram",
+  "main-ram",
+] as const satisfies readonly CiAgentPool[];
+
+/**
+ * Every pool whose pods queue for compute quota: PR, main, their RAM
+ * workspace pools and maintenance.
+ */
 export const CI_COMPUTE_WORKFLOWS =
   CI_ADMISSION_BUDGET.legacyMaxWorkflows +
   queueWorkflows(CI_ADMISSION_BUDGET.pools, "default");
