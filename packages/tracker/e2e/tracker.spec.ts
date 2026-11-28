@@ -25,10 +25,10 @@ async function prepareBoard(page: Page, title: string) {
     name: `Move ${identifier ?? ""}`,
     exact: true,
   });
-  // The mobile bottom nav is fixed over the viewport's lower edge. The
-  // minimum scroll that marks the handle "in view" leaves that handle
-  // underneath the nav, so a touch there hits the nav and the card never
-  // starts dragging. Center it in the scrollport, above the nav.
+  // The phone top bar sticks over the viewport's upper edge. The minimum
+  // scroll that marks the handle "in view" can leave that handle underneath
+  // the bar, so a touch there hits the bar and the card never starts
+  // dragging. Center it in the scrollport, clear of the bar.
   await handle.evaluate((element) => {
     element.scrollIntoView({ block: "center", inline: "center" });
   });

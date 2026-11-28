@@ -84,6 +84,12 @@
     "reason": "Baseline at CU1. Go link moves off the page kit in G1."
   },
   {
+    "rule": "bare-element-selector",
+    "file": "src/client/styles.css",
+    "count": 8,
+    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
+  },
+  {
     "rule": "colour-literal",
     "file": "src/client/styles.css",
     "count": 2,

@@ -10,7 +10,10 @@ import {
 } from "./notifications/message.ts";
 import { lockDelivery } from "./notifications/locks.ts";
 import { deliveryAuthority } from "./notifications/authority.ts";
-import { reconcileDelivery } from "./notifications/reconcile.ts";
+import {
+  receiptAlreadyProven,
+  reconcileDelivery,
+} from "./notifications/reconcile.ts";
 import { networkMovieAccess } from "./editions/access.ts";
 import type { MovieChoiceFreshness } from "#infrastructure/movie-editions/freshness.ts";
 import { MovieChoiceProtection } from "#infrastructure/movie-editions/errors.ts";
@@ -50,6 +53,41 @@ const fingerprint = (context: NotificationContext, message: Message) =>
     "notification-recipient",
   );
 
+/** Acknowledgement rejected a source that changed after the provider accepted the send. */
+function staleDeliveryAcknowledgement(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.message.startsWith("Movie intervention") ||
+      error.message.startsWith("Owner intervention"))
+  );
+}
+
+export async function observeAcceptedDelivery(input: {
+  snapshot: {
+    state: string;
+    providerStatus: string | null;
+    event: { kind: string };
+  };
+  acknowledge: () => Promise<void>;
+  reconcile: () => Promise<ReturnType<typeof result>>;
+  assertActive: () => void;
+}) {
+  // Provider proof is written only after acknowledgement. Re-running it
+  // after the provider accepted the send can throw and skip finish.
+  if (receiptAlreadyProven(input.snapshot)) return result("accepted");
+  try {
+    await input.acknowledge();
+  } catch (error) {
+    if (
+      input.snapshot.state !== "accepted" ||
+      !staleDeliveryAcknowledgement(error)
+    )
+      throw error;
+  }
+  input.assertActive();
+  return input.reconcile();
+}
+
 export function createNotificationActivities(
   context: NotificationContext,
 ): Pick<MediaNetworkActivities, "deliverMediaNotification"> {
@@ -63,17 +101,27 @@ export function createNotificationActivities(
         where: { id: input.notificationId },
         include: deliveryInclude,
       });
-      if (["sending", "unknown", "accepted"].includes(snapshot.state)) {
-        await assertMovieInterventionAcknowledgement(
-          context.db,
+      if (["sending", "unknown", "accepted"].includes(snapshot.state))
+        return observeAcceptedDelivery({
           snapshot,
-          budget,
-        );
-        await assertMovieRemovalAcknowledgement(context.db, snapshot, budget);
-        await assertMovieNoticeAcknowledgement(context.db, snapshot);
-        execution.assertActive();
-        return reconcileDelivery(context, snapshot);
-      }
+          assertActive: () => {
+            execution.assertActive();
+          },
+          acknowledge: async () => {
+            await assertMovieInterventionAcknowledgement(
+              context.db,
+              snapshot,
+              budget,
+            );
+            await assertMovieRemovalAcknowledgement(
+              context.db,
+              snapshot,
+              budget,
+            );
+            await assertMovieNoticeAcknowledgement(context.db, snapshot);
+          },
+          reconcile: () => reconcileDelivery(context, snapshot),
+        });
       if (snapshot.state === "failed")
         return result("failed", "delivery_requires_explicit_retry");
       if (snapshot.state !== "pending")

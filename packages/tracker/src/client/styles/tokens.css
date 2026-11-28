@@ -4,8 +4,8 @@
  * the light and dark themes; no hex colour lives in Tracker's stylesheets.
  *
  * Viewport breakpoints:
- * - `(max-width: 900px)`: console-ui hides `.ui-side`; the page header and
- *   the bottom navigation take over.
+ * - `(max-width: 900px)`: console-ui's ConsoleShell swaps `.ui-side` for its
+ *   phone top bar and drawer; New issue moves into the top bar.
  * - `(max-width: 767px)`: phone layouts and 44px touch targets.
  */
 :root {

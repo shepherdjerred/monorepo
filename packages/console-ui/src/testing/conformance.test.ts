@@ -45,9 +45,70 @@ describe("scanStylesheet", () => {
   test("ignores keyframe steps and at-rule preludes", () => {
     const found = scanStylesheet(`
       @keyframes pulse { from { opacity: 0; } to { opacity: 1; } }
-      @layer app { .app-x { color: var(--ui-ink); } }
+      @layer ui.app { .app-x { color: var(--ui-ink); } }
     `);
     expect(found.size).toBe(0);
+  });
+
+  test("flags bare element selectors in unlayered CSS", () => {
+    const found = scanStylesheet(`
+      a { color: var(--ui-ink); }
+      a:hover, button, h1 + p, .app-list li { margin: 0; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; }
+      :root { font-size: 14px; }
+      @media (width <= 600px) { input { padding: 0; } }
+    `);
+    // a, a:hover, button, p, li, *, html, body, :root with a real property, input
+    expect(found.get("bare-element-selector")).toBe(10);
+  });
+
+  test("allows qualified selectors, tokens, layered and nested elements", () => {
+    const found = scanStylesheet(`
+      :root { --app-gap: 4px; --app-tint: var(--ui-ink); }
+      .app-link, a.app-link, a[href], #app a#x, .app-x::before, :where(.app-y) { margin: 0; }
+      .app-card { a { color: var(--ui-ink); } & button { margin: 0; } }
+      @layer ui.app {
+        :root { font-size: 14px; }
+        a, button, h1, input, * , html, body { margin: 0; }
+        @media (width <= 600px) { time { margin: 0; } }
+      }
+    `);
+    expect(found.size).toBe(0);
+  });
+
+  test("accepts ui.app, ui.reset and ui.tokens", () => {
+    const found = scanStylesheet(`
+      @layer ui.reset, ui.tokens, ui.app;
+      @layer ui.reset { .app-a { color: var(--ui-ink); } }
+      @layer ui.app { .app-b { color: var(--ui-ink); } }
+    `);
+    expect(found.get("app-layer")).toBeUndefined();
+  });
+
+  test("allows only ui.app, ui.reset and ui.tokens as layer names", () => {
+    const found = scanStylesheet(`
+      @layer ui.reset, tracker.elements, ui.app, ui.components;
+      @layer ui.tracker { .app-v { color: var(--ui-ink); } }
+      @layer tracker.base { .app-x { color: var(--ui-ink); } }
+      @layer { .app-y { color: var(--ui-ink); } }
+      @layer ui { .app-z { color: var(--ui-ink); } }
+      @layer ui.app { @layer inner { .app-w { color: var(--ui-ink); } } }
+    `);
+    // tracker.elements, ui.components, ui.tracker, tracker.base, anonymous, bare "ui"
+    expect(found.get("app-layer")).toBe(6);
+  });
+
+  test("finds layers declared inside @media, @supports and @container", () => {
+    const found = scanStylesheet(`
+      @media (min-width: 1px) { @layer rogue { a { margin: 0; } } }
+      @supports (display: grid) { @layer other, ui.app; }
+      @container (width > 1px) { @media print { @layer deep { .x { color: var(--ui-ink); } } } }
+      @media (min-width: 1px) { @layer ui.app { a { margin: 0; } } }
+      .wrap { @layer nested-in-rule { .y { color: var(--ui-ink); } } }
+    `);
+    // rogue, other, deep: conditional rules do not start a layer namespace.
+    expect(found.get("app-layer")).toBe(3);
   });
 });
 

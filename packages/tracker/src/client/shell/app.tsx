@@ -7,8 +7,13 @@ import {
   useNavigate,
   useSearchParams,
 } from "react-router";
-import { Plus, Search } from "lucide-react";
-import { ShellFrame } from "@shepherdjerred/console-ui";
+import { Plus } from "lucide-react";
+import {
+  Banner,
+  Button,
+  ConsoleShell,
+  HeaderBar,
+} from "@shepherdjerred/console-ui";
 import { api, queryClient, type BootstrapData } from "#client/data/api.ts";
 import { bootstrapKey, listsKey } from "#client/data/cache.ts";
 import { ErrorNotice, Modal } from "#client/ui/ui.tsx";
@@ -21,11 +26,14 @@ import { viewPrefill } from "#client/views/filters.ts";
 import { IssueDetail } from "#client/issues/issue-detail.tsx";
 import { Palette } from "./palette.tsx";
 import {
-  Sidebar,
-  BottomNavigation,
-  MoreSheet,
+  TrackerFooter,
+  TrackerNav,
   IdentityModal,
+  currentApp,
+  switcherApps,
 } from "./navigation.tsx";
+import { paletteStore } from "./palette-store.ts";
+import { trackerTheme } from "#client/ui/theme.ts";
 import { useIssueList, usePeek } from "#client/issues/issue-list-query.ts";
 import { useIssue } from "#client/issues/issue-query.ts";
 import { useShortcuts } from "./shortcuts.ts";
@@ -94,6 +102,48 @@ function pageHeading(route: RouteInfo, data: BootstrapData | undefined) {
   return route.view === "actor"
     ? (route.actorKey ?? headings.actors)
     : headings[route.view];
+}
+
+/**
+ * The header bar above every page: its title, the live indicator and New
+ * issue. The issue and forum thread pages draw their own `<h1>` (the
+ * title), so there the bar's title is plain text and the page keeps one.
+ */
+function PageHeader({
+  heading,
+  route,
+  writesEnabled,
+  newIssue,
+}: {
+  heading: string;
+  route: RouteInfo;
+  writesEnabled: boolean;
+  newIssue: () => void;
+}) {
+  return (
+    <HeaderBar
+      title={heading}
+      titleAs={
+        route.view === "issue" || route.view === "forum-thread" ? "p" : "h1"
+      }
+      // Live sits with the actions, so on a phone it shares the title's row.
+      actions={
+        <>
+          <LiveIndicator className="header-live" />
+          <Button
+            className="header-new-issue"
+            variant="primary"
+            aria-keyshortcuts="C"
+            disabled={!writesEnabled}
+            onClick={newIssue}
+          >
+            <Plus aria-hidden="true" />
+            New issue
+          </Button>
+        </>
+      }
+    />
+  );
 }
 
 /** The routed page's shape while the workspace it needs is loading. */
@@ -176,8 +226,14 @@ export function Shell() {
       setPaletteSession((session) => session + 1);
       feedback("palette");
     }
+    paletteStore.setOpen(next === "palette");
     setOverlayState(next);
   };
+  // The shell's search buttons open the palette through its store.
+  const paletteRequested = paletteStore.useOpen();
+  if (paletteRequested && overlay !== "palette") {
+    setOverlay("palette");
+  }
   const shownPeek = useShownPeek(peek.identifier);
   const viewTransitions = useViewTransitions();
   const [current, setCurrent] = useState<string>();
@@ -250,24 +306,18 @@ export function Shell() {
       <title>
         {`${pageIssue.data === undefined ? heading : `${heading} · ${pageIssue.data.title}`} — Tracker`}
       </title>
-      <a
-        className="skip-link"
-        href="#main"
-        onClick={(event) => {
-          event.preventDefault();
-          document.querySelector<HTMLElement>("#main")?.focus();
-        }}
-      >
-        Skip to content
-      </a>
-      <ShellFrame
-        sidebar={
-          <Sidebar
-            bootstrap={data}
-            teamKey={teamKey}
-            search={() => {
-              setOverlay("palette");
-            }}
+      <ConsoleShell
+        app={currentApp}
+        apps={switcherApps}
+        navLabel="Main navigation"
+        theme={trackerTheme}
+        palette={{ store: paletteStore, label: "Search and commands" }}
+        nav={(close) => (
+          <TrackerNav bootstrap={data} teamKey={teamKey} close={close} />
+        )}
+        sidebarFooter={(close) => (
+          <TrackerFooter
+            close={close}
             help={() => {
               setOverlay("help");
             }}
@@ -275,54 +325,42 @@ export function Shell() {
               setOverlay("identity");
             }}
           />
+        )}
+        topBarActions={
+          <button
+            type="button"
+            className="ui-topbar-btn"
+            aria-label="New issue"
+            aria-keyshortcuts="C"
+            disabled={data?.writesEnabled !== true}
+            onClick={newIssue}
+          >
+            <Plus aria-hidden="true" />
+          </button>
         }
       >
-        <header className="ui-header page-header">
-          {route.view === "issue" ||
-          route.view === "forum" ||
-          route.view === "forum-thread" ? (
-            <p className="ui-header-title page-title">{heading}</p>
-          ) : (
-            <h1 className="ui-header-title page-title">{heading}</h1>
-          )}
-          <div className="ui-header-actions">
-            <LiveIndicator className="header-live" />
-            <button
-              className="mobile-search icon-button"
-              aria-label="Search"
-              onClick={() => {
-                setOverlay("palette");
-              }}
-            >
-              <Search size={18} />
-            </button>
-            <button
-              className="primary"
-              aria-keyshortcuts="C"
-              disabled={data?.writesEnabled !== true}
-              onClick={newIssue}
-            >
-              <Plus size={14} />
-              <span>New issue</span>
-            </button>
-          </div>
-        </header>
-        <main id="main" tabIndex={-1}>
+        <PageHeader
+          heading={heading}
+          route={route}
+          writesEnabled={data?.writesEnabled === true}
+          newIssue={newIssue}
+        />
+        <main id="main" className="tracker-main" tabIndex={-1}>
           {bootstrap.error !== null && <ErrorNotice error={bootstrap.error} />}
           {context === undefined ? (
             <WorkspaceSkeleton route={route} />
           ) : (
             <>
               {!context.bootstrap.writesEnabled && (
-                <div className="banner">
+                <Banner severity="info">
                   Tracker is read-only while migration is in progress.
-                </div>
+                </Banner>
               )}
               <Outlet context={context} />
             </>
           )}
         </main>
-      </ShellFrame>
+      </ConsoleShell>
       {context !== undefined && (
         <>
           <NewIssue
@@ -392,24 +430,6 @@ export function Shell() {
         <ShortcutSheet />
       </Modal>
       <IdentityModal open={overlay === "identity"} onClose={closeOverlay} />
-      <MoreSheet
-        bootstrap={data}
-        teamKey={teamKey}
-        open={overlay === "more"}
-        close={closeOverlay}
-        help={() => {
-          setOverlay("help");
-        }}
-        identity={() => {
-          setOverlay("identity");
-        }}
-      />
-      <BottomNavigation
-        more={() => {
-          setOverlay("more");
-        }}
-        moreOpen={overlay === "more"}
-      />
       {context !== undefined && (
         <ControlsLayer
           bootstrap={context.bootstrap}

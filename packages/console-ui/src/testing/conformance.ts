@@ -1,11 +1,13 @@
 import path from "node:path";
 import { z } from "zod";
 import {
+  type CssBlock,
   classesOf,
   isStyleRule,
   parseCss,
   selectorsOf,
   subjectOf,
+  topLevelLayerNames,
 } from "@shepherdjerred/console-ui/testing/css.ts";
 import { tokens } from "@shepherdjerred/console-ui/tokens.ts";
 
@@ -32,6 +34,10 @@ export const CONFORMANCE_RULES = {
   "deprecated-prop": 'No `size="page"` buttons.',
   "deprecated-class":
     "No deprecated page-kit classes (`ui-data`, `ui-summary*`, `ui-eyebrow`, `ui-card`, …).",
+  "bare-element-selector":
+    "Unlayered app CSS never styles a bare element (`a`, `button`, `time`, `h1`, `input`, `*`, `html`, `body`): it outranks every `ui.*` layer. Put element defaults in `@layer ui.app`.",
+  "app-layer":
+    "The only `@layer` names an app may use are `ui.app` (plus `ui.reset` and `ui.tokens` where it needs them); any other layer name outranks or reorders the shared components.",
   "theme-store-key":
     "`createThemeStore()` takes the shared default key (`ops-theme`).",
   "theme-color":
@@ -159,6 +165,45 @@ function patchesSharedClass(selector: string): boolean {
   return sharedSubject || (anonymousSubject && /\.ui-[\w-]/.test(selector));
 }
 
+/** The only layers an app may name: its own `ui.app`, plus reset and tokens. */
+const APP_LAYERS = new Set(["ui.app", "ui.reset", "ui.tokens"]);
+
+/**
+ * Whether a selector's subject is a bare element type: it starts with a
+ * type name (or `*`) and carries no class, id or attribute, so it restyles
+ * every such element, shared components included. `:root`, `&`, pseudo-only
+ * subjects and `::pseudo-elements` are not element types.
+ */
+function bareElementSubject(selector: string): boolean {
+  const subject = subjectOf(selector);
+  return /^(?:\*|[a-z][\w-]*)/i.test(subject) && !/[.#[]/.test(subject);
+}
+
+/**
+ * Bare element selectors in unlayered, un-nested rules. Allowed: anything in
+ * a `@layer`, rules nested under another selector (scoped by their parent),
+ * and `:root` rules that only declare custom properties (tokens).
+ */
+function scanBareElements(block: CssBlock, add: Counter): void {
+  if (block.nested || block.context.some((at) => at.startsWith("@layer"))) {
+    return;
+  }
+  const selectors = selectorsOf(block);
+  add(
+    "bare-element-selector",
+    selectors.filter((selector) => bareElementSubject(selector)).length,
+  );
+  const restylesRoot = block.declarations.some(
+    ({ property }) => !property.startsWith("--"),
+  );
+  if (restylesRoot) {
+    add(
+      "bare-element-selector",
+      selectors.filter((selector) => selector === ":root").length,
+    );
+  }
+}
+
 function scanSelectors(selectors: readonly string[], add: Counter): void {
   for (const selector of selectors) {
     if (patchesSharedClass(selector)) add("shared-class-patch");
@@ -177,8 +222,15 @@ export function scanStylesheet(css: string): Map<ConformanceRule, number> {
       if (property.startsWith("--ui-")) add("token-redefinition");
       if (fontViolation(property, value)) add("font-family");
     }
-    if (isStyleRule(block)) scanSelectors(selectorsOf(block), add);
+    if (isStyleRule(block)) {
+      scanSelectors(selectorsOf(block), add);
+      scanBareElements(block, add);
+    }
   }
+  add(
+    "app-layer",
+    topLevelLayerNames(css).filter((name) => !APP_LAYERS.has(name)).length,
+  );
   return found;
 }
 

@@ -91,7 +91,6 @@
 .markdown h2,
 .markdown h3 {
   font-weight: 600;
-  letter-spacing: -0.01em;
   margin: 18px 0 8px;
 }
 .markdown h1 {
@@ -106,7 +105,6 @@
 .markdown code {
   font-family: var(--ui-font-mono);
   font-size: 12px;
-  letter-spacing: 0;
   background: var(--ui-head);
   border: 1px solid var(--ui-line-soft);
   padding: 1px 4px;
@@ -181,7 +179,6 @@
   background: transparent;
   font-size: 22px;
   line-height: 1.3;
-  letter-spacing: -0.02em;
   font-weight: 600;
   width: 100%;
   display: block;
@@ -434,17 +431,15 @@
 .peek .detail-toolbar {
   padding: 6px 14px 6px 20px;
 }
-/* With the sidebar showing, the page fills the panel below its 48px header
-   so the properties rail and its rule reach the panel's foot. */
-@media (min-width: 901px) {
-  .issue-detail:not(.is-peek) {
-    display: flex;
-    flex-direction: column;
-    min-height: calc(100dvh - 67px);
-  }
-  .issue-detail:not(.is-peek) > .detail-grid {
-    flex: 1;
-  }
+/* The page fills the panel below its header bar (.tracker-main is a flex
+   column), so the properties rail and its rule reach the panel's foot. */
+.issue-detail:not(.is-peek) {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+.issue-detail:not(.is-peek) > .detail-grid {
+  flex: 1;
 }
 @media (max-width: 1150px) {
   .detail-main {
