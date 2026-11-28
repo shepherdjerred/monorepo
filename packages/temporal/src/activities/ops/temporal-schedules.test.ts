@@ -95,6 +95,35 @@ describe("Temporal current schedule health", () => {
       ).unknown,
     ).toBe(false);
   });
+  test("paused schedule with expired history is paused and not health-unknown", async () => {
+    const paused = observation([action(2, "UNKNOWN"), action(1, "MISSING")], {
+      paused: true,
+      pauseNote: "PR #4089 / AI-371",
+      scheduleId: "scout-image-gc-daily",
+      running: false,
+    });
+    expect(scheduleOutcome(paused, now)).toMatchObject({
+      failed: false,
+      unknown: false,
+    });
+    expect(
+      mapTemporalSchedules([paused], context).signals.map(
+        (signal) => signal.kind,
+      ),
+    ).toEqual(["schedule-paused"]);
+    expect(
+      scheduleOutcome(
+        observation([action(1, "UNKNOWN")], { paused: true, running: null }),
+        now,
+      ).unknown,
+    ).toBe(true);
+    await collectTemporalSchedules("prod", context, () =>
+      Promise.resolve([paused]),
+    );
+    expect(await register.metrics()).toContain(
+      'temporal_schedule_health_unknown{temporal_namespace="prod",schedule_id="scout-image-gc-daily",workflow_type="runBackup",component="temporal-worker"} 0',
+    );
+  });
   test("paused inventory preserves note and failures without inventing a new action", () => {
     const mapped = mapTemporalSchedules(
       [

@@ -34,6 +34,20 @@ function noReceiptResult(state: string) {
     : { status: "unknown" as const, reason: "delivery_receipt_required" };
 }
 
+/** Accepted mail with provider proof. A later observation must not re-validate the notice. */
+export function receiptAlreadyProven(delivery: {
+  state: string;
+  providerStatus: string | null;
+  event: { kind: string };
+}): boolean {
+  return (
+    !["owner_health", "email_verification"].includes(delivery.event.kind) &&
+    delivery.state === "accepted" &&
+    (delivery.providerStatus === "delivered" ||
+      delivery.providerStatus === "bounced")
+  );
+}
+
 /** Receipt reads never authorize another send, including missing/deleted provider records. */
 export async function reconcileDelivery(
   context: NotificationContext,
@@ -43,12 +57,7 @@ export async function reconcileDelivery(
   const special = ["owner_health", "email_verification"].includes(
     delivery.event.kind,
   );
-  if (
-    !special &&
-    !force &&
-    delivery.state === "accepted" &&
-    ["delivered", "bounced"].includes(delivery.providerStatus ?? "")
-  )
+  if (!force && receiptAlreadyProven(delivery))
     return { status: "accepted" as const, reason: null };
   const attempt = await context.db.notificationDeliveryAttempt.findFirst({
     where: { deliveryId: delivery.id },
