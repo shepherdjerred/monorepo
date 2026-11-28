@@ -196,6 +196,10 @@ test("unsent text survives navigation and a reload, and is cleared once sent", a
   await page.goto(`/issues/${identifier}`);
   const box = page.getByPlaceholder("Leave a comment…");
   await box.fill(draft);
+  // A phone keeps the navigation in the top bar's drawer.
+  if (info.project.name === "mobile") {
+    await page.getByRole("button", { name: "Open navigation" }).click();
+  }
   await page
     .getByRole("navigation")
     .getByRole("link", { name: "Issues", exact: true })

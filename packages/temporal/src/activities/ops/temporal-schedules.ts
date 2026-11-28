@@ -43,9 +43,9 @@ export function scheduleOutcome(
     observation.running === false;
   const unknown =
     stale ||
-    newerUnknown ||
     observation.running === null ||
-    (!observation.paused && terminal === undefined && !hasNeverRun);
+    (!observation.paused &&
+      (newerUnknown || (terminal === undefined && !hasNeverRun)));
   return {
     terminal,
     success,

@@ -24,11 +24,15 @@
     />
     <script>
       // Apply the saved theme before first paint. The console-ui theme store
-      // in src/client/ui/theme.ts is its only writer; "system" leaves
-      // data-theme unset so prefers-color-scheme decides. The colours are
-      // console-ui's light and dark --ui-bg.
+      // in src/client/ui/theme.ts is its only writer, on the shared
+      // ops-theme key; "system" leaves data-theme unset so
+      // prefers-color-scheme decides. The old tracker.theme key is read until
+      // theme.ts has moved it. The colours are console-ui's light and dark
+      // --ui-bg.
       try {
-        const theme = localStorage.getItem("tracker.theme");
+        const theme =
+          localStorage.getItem("ops-theme") ??
+          localStorage.getItem("tracker.theme");
         if (theme === "light" || theme === "dark") {
           document.documentElement.dataset.theme = theme;
           const color = theme === "dark" ? "#111210" : "#ecede6";

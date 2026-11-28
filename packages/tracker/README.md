@@ -92,17 +92,29 @@ where its top edge sat in the viewport.
 ## Look and shell
 
 The browser client uses `@shepherdjerred/console-ui`, the shared look of Hub,
-Delivery, Go link and Flags: its `ShellFrame` and `Sidebar` (app switcher,
-search, Workspace, Views, Teams and Projects groups, identity, settings,
-shortcuts and the theme row), its `--ui-*` colour tokens, Inter and Berkeley
-Mono, and its 28px controls. `src/client/styles/tokens.css` adds only
-non-colour tokens (shadows, backdrop, the accent selection tint and motion).
-`src/client/styles/base.css` puts element defaults in a `tracker.elements`
-cascade layer between console-ui's reset and components; Tracker's own class
-rules are unlayered and win over both. The theme preference uses console-ui's
-theme store under `tracker.theme`, applied before first paint by
-`index.html`. At 900px and below console-ui hides the sidebar; Tracker's page
-header and phone bottom navigation take over.
+Delivery and the other consoles. Its `ConsoleShell` draws the frame: app
+switcher, the search button that opens Tracker's palette, the Workspace,
+Views, Teams and Projects groups, and a footer with identity, settings,
+shortcuts and the theme row. At 900px and below the same navigation moves
+into the shell's phone top bar and drawer, and New issue moves into the top
+bar. Every page starts with a `HeaderBar` (title, live indicator, New issue);
+the issue and forum thread pages draw their own `<h1>`, so their header
+title is plain text. Banners, empty and error states and the shell's
+buttons are console-ui's `Banner`, `State` and `Button`.
+
+`src/client/styles/base.css` puts Tracker's bare element defaults (`button`,
+fields, headings, `kbd`, `pre`) in console-ui's reserved `ui.app` cascade
+layer, which console-ui orders between its tokens and its components, so
+console-ui's pieces keep their look over them. Tracker declares no layer
+order and no layer names of its own: a top-level app layer would come after
+all of `ui` and outrank the components. Every Tracker class rule is
+unlayered and wins over both; it styles only Tracker's own classes, which
+the per-app conformance scan and its shrinking allowlist enforce.
+`src/client/styles/tokens.css` adds only non-colour tokens (shadows,
+backdrop, the accent selection tint and motion). The theme preference uses
+console-ui's theme store on the shared `ops-theme` key, applied before first
+paint by `index.html`. A preference saved under the old `tracker.theme` key is
+moved onto `ops-theme` once on load (`src/client/ui/theme.ts`).
 
 ## Browser controls
 

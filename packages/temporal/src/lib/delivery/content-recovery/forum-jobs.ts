@@ -284,6 +284,7 @@ export function forumRecoveryChild(input: {
       parallelism: 1,
       completions: 1,
       activeDeadlineSeconds: 3600,
+      ttlSecondsAfterFinished: 86_400,
       template: model(V1PodTemplateSpec, {
         metadata: model(V1ObjectMeta, {
           labels: { app: "storm-forum", component: "release" },

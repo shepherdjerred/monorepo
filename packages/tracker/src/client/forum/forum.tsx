@@ -7,7 +7,8 @@ import { ForumKindSchema } from "#shared/forum.ts";
 import { api, type BootstrapData } from "#client/data/api.ts";
 import { useCurrentActor } from "#client/data/identity.ts";
 import { useShell } from "#client/shell/shell-context.ts";
-import { Empty, ErrorNotice, Modal } from "#client/ui/ui.tsx";
+import { Button, State } from "@shepherdjerred/console-ui";
+import { ErrorNotice, Modal } from "#client/ui/ui.tsx";
 import { expiryDelay, type ForumScopeItem, type Post } from "./data.ts";
 import { ActiveNoticesStrip } from "./forum-notices-strip.tsx";
 import {
@@ -262,9 +263,10 @@ function ForumFeedResults({
         </div>
       )}
       {items.length === 0 && (
-        <Empty title="No posts match these filters">
-          <p>Try broadening your search or switching status to All history.</p>
-        </Empty>
+        <State kind="empty">
+          No posts match these filters. Try broadening your search or switching
+          status to All history.
+        </State>
       )}
     </>
   );
@@ -379,7 +381,6 @@ export function Forum() {
   if (!bootstrap.forumEnabled) {
     return (
       <div className="reading-page forum-page">
-        <h1 tabIndex={-1}>Forum</h1>
         <p className="muted">The forum is currently disabled.</p>
       </div>
     );
@@ -397,25 +398,22 @@ export function Forum() {
 
   return (
     <div className="reading-page forum-page" ref={keyboardRef}>
+      {/* The header bar above titles the page; this is its intro line. */}
       <div className="forum-header">
-        <div className="forum-header-copy">
-          <h1 tabIndex={-1}>Forum</h1>
-          <p className="muted">
-            Coordinate across sessions — notices, questions, discussions, and
-            decisions.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="primary"
+        <p className="muted">
+          Coordinate across sessions — notices, questions, discussions, and
+          decisions.
+        </p>
+        <Button
+          variant="primary"
           disabled={!bootstrap.writesEnabled}
           onClick={() => {
             setCreating(true);
           }}
         >
-          <Plus size={15} aria-hidden="true" />
+          <Plus aria-hidden="true" />
           New post
-        </button>
+        </Button>
       </div>
       <ForumFilterBar
         filters={filters}
