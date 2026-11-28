@@ -24,6 +24,7 @@ test("help is available without credentials and describes the wait contract", as
   expect(output).toContain("wait --main");
   expect(output).toContain("toolkit pr land");
   expect(output).toContain("--follow");
+  expect(output).toContain("freeze plan");
 });
 
 const BAD_FLAG_CASES = [
@@ -45,6 +46,9 @@ const BAD_FLAG_CASES = [
   ["wait", "--main", "--head", "abc12"],
   ["wait", "--main", "--head", "not-a-hex-sha"],
   ["wait", "not-a-pr"],
+  ["freeze", "apply"],
+  ["freeze", "plan", "--head", "abcdef"],
+  ["freeze", "plan", "--apply"],
   ["unknown-subcommand"],
 ].map((args) => ({ label: args.join(" "), args }));
 
@@ -76,6 +80,14 @@ test("short --head error in plain text is human-readable without Zod JSON", asyn
   expect(mainTooShort.error).toContain(
     "--head must be a 7 to 40-character hexadecimal commit SHA",
   );
+});
+
+test("freeze plan help is available without credentials", async () => {
+  const { output, error, code } = await runCi(["freeze", "plan", "--help"]);
+  expect(code, error).toBe(0);
+  expect(output).toContain("toolkit ci freeze plan");
+  expect(output).toContain("Read-only");
+  expect(error).toBe("");
 });
 
 const BENCHMARK_CASES = [
