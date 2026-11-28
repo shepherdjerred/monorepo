@@ -484,6 +484,20 @@ usual admission priority. Maintenance, benchmark and extended-tier runs, the
 gates, and every other workflow keep their NVMe workspaces and their pools.
 Turning the flag off sends the four back to `pr` and `main`.
 
+The split follows which of the four each event runs. A pull request runs at
+most two, `verify` and `tofu-validate`; `sites` and `scout-site-archives` run
+only on main. CPU admits two verify pods at once, so `pr-ram` has 4 of the
+pull requests' 12 slots: enough for two pull requests' RAM workflows together.
+A main push runs `verify`, `scout-site-archives` and `sites`, but `sites` waits
+for the other two, so no more than two run at once; `main-ram` has 2 of main's
+10, and `main` keeps 8 for the push's other fourteen workflows.
+
+The RAM golden workspace is seeded only while RAM workspaces are routed.
+Temporal reads its own Flags deployment, not Woodpecker's, so the seed has its
+own production switch, `ci-workspace-golden-ram-enabled`, and the flag
+inventory test keeps it on in production exactly when
+`woodpecker-ram-workspace-enabled` is.
+
 A RAM workspace is bounded by its 12Gi quota and by the pool's free space, so a
 workflow can fail with ENOSPC where an NVMe workspace would have had room.
 Such a failure must not read as a broken test. Each container of a RAM-routed

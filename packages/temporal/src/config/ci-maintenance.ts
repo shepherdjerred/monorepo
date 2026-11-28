@@ -29,6 +29,16 @@ export async function ciWorkspaceGoldenRefreshState() {
   return maintenanceFlagState("ci-workspace-golden-refresh-enabled");
 }
 
+/**
+ * Temporal's side of `woodpecker-ram-workspace-enabled`: the RAM golden seed
+ * runs only while RAM workspaces are routed. That flag lives in the woodpecker
+ * Flags deployment, which this worker does not read, so the inventory keeps
+ * the two on together in production.
+ */
+export async function ciWorkspaceGoldenRamEnabled() {
+  return maintenanceFlag("ci-workspace-golden-ram-enabled");
+}
+
 /** Dispatch fails closed: an unavailable Flags source disables maintenance. */
 async function maintenanceFlag(flag: string) {
   return (await maintenanceFlagState(flag)) === "on";

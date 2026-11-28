@@ -7,6 +7,7 @@ vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
 import {
   ciMaintenanceDispatchState,
   ciMaintenanceEnabled,
+  ciWorkspaceGoldenRamEnabled,
   ciWorkspaceGoldenRefreshState,
   ciWorkspaceSeedRefreshEnabled,
 } from "./ci-maintenance.ts";
@@ -71,4 +72,29 @@ test("an absent flag is off, but an unavailable source is unknown, not off", asy
   expect(await ciMaintenanceDispatchState()).toBe("unknown");
   // Dispatch itself still fails closed.
   expect(await ciMaintenanceEnabled()).toBe(false);
+});
+
+test.each([false, true])(
+  "the deployed production worker seeds the RAM golden only when its flag is %s",
+  async (enabled) => {
+    source.get.mockResolvedValue({ value: enabled });
+    expect(await ciWorkspaceGoldenRamEnabled()).toBe(enabled);
+    expect(source.create).toHaveBeenCalledExactlyOnceWith({
+      targetingKey: "ci-maintenance-prod",
+      attributes: { environment: "prod", stage: "prod" },
+      kinds: { enabled: "boolean" },
+      requireFreshSnapshot: true,
+    });
+    expect(source.get.mock.calls[0]?.[0].flag).toBe(
+      "ci-workspace-golden-ram-enabled",
+    );
+  },
+);
+
+test("an absent or unavailable RAM golden flag seeds nothing, and an invalid one fails", async () => {
+  expect(await ciWorkspaceGoldenRamEnabled()).toBe(false);
+  source.get.mockRejectedValue(new Error("source unavailable"));
+  expect(await ciWorkspaceGoldenRamEnabled()).toBe(false);
+  source.get.mockResolvedValue({ value: "true" });
+  await expect(ciWorkspaceGoldenRamEnabled()).rejects.toThrow();
 });

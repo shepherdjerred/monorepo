@@ -381,6 +381,7 @@ export const TEMPORAL_BOOLEAN_FLAG_KEYS = [
   "ci-extended-verify-dispatch-enabled",
   "ci-workspace-seed-refresh-enabled",
   "ci-workspace-golden-refresh-enabled",
+  "ci-workspace-golden-ram-enabled",
   "temporal-daily-report-notifications-enabled",
   "temporal-agent-chat-photon-enabled",
   "temporal-call-graph-tracing",

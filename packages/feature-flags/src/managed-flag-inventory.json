@@ -1424,6 +1424,27 @@
       ]
     },
     {
+      "key": "ci-workspace-golden-ram-enabled",
+      "owner": "platform",
+      "namespace": "temporal",
+      "source": "ci-maintenance",
+      "purpose": "Seed and snapshot the RAM pool's golden workspace that RAM workspace claims clone. Temporal's side of woodpecker-ram-workspace-enabled, which Temporal cannot read from its own Flags deployment; keep the two on together.",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": [],
+      "defaultOffExceptions": [
+        {
+          "environment": "beta",
+          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
+          "issue": "AI-442",
+          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
+          "reviewBy": "2026-12-07"
+        }
+      ]
+    },
+    {
       "key": "woodpecker-source-incremental-enabled",
       "owner": "platform",
       "namespace": "woodpecker",
@@ -5956,6 +5977,14 @@
         },
         {
           "key": "ci-workspace-golden-refresh-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "ci-workspace-golden-ram-enabled",
           "type": "boolean",
           "default": true,
           "rollouts": [],

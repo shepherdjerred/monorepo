@@ -545,8 +545,9 @@ workflow, not only its step.
 When the typed `woodpecker-ram-workspace-enabled` flag is on, the workflows in
 `RAM_WORKSPACE_STEP_KEYS` (`verify`, `sites`, `scout-site-archives` and
 `tofu-validate`) use the `pr-ram` pool instead of `pr`, or `main-ram` instead
-of `main`, at the same admission priority. Those agents create RAM workspace
-claims, which the homelab routing policy keeps on liskov's RAM pool or,
+of `main`, at the same admission priority (`pr-ram` has 4 of the 12 pull
+request slots and `main-ram` 2 of main's 10; the admission budget explains
+why). Those agents create RAM workspace claims, which the homelab routing policy keeps on liskov's RAM pool or,
 labelled `nvme-degraded`, moves to NVMe. Background work, gates and every other
 workflow keep their pools. Only the agent label changes: resources, services
 and commands are the same either way. The production inventory enables the
