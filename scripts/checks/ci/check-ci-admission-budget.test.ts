@@ -262,58 +262,6 @@ describe("pooled CI admission budget", () => {
     ).toEqual([expect.stringContaining("memory:")]);
   });
 
-  test("counts the RAM workspace pools' slots in the compute proof, and runs without them", () => {
-    // 22 PR and main slots, the RAM workspace pools' included, of 2Gi
-    // services plus a 4Gi step fit the 51Gi compute quota; 12 more RAM
-    // workspace slots do not. Maintenance holds only its own workflows.
-    const largeServices = step({
-      services: [{ name: "db", resources: { ...SMALL, memoryRequest: "2Gi" } }],
-    });
-    const {
-      "pr-ram": _prRam,
-      "main-ram": _mainRam,
-      ...ordinary
-    } = budget.pools;
-    const split = {
-      ...budget,
-      pools: {
-        ...ordinary,
-        pr: { maxWorkflows: 8, queue: "default" as const },
-        "pr-ram": { maxWorkflows: 4, queue: "default" as const },
-        main: { maxWorkflows: 8, queue: "default" as const },
-        "main-ram": { maxWorkflows: 2, queue: "default" as const },
-      },
-    };
-    // The split leaves the compute queue's slot total unchanged.
-    expect(queueWorkflows(split.pools, "default")).toBe(23);
-    expect(queueWorkflows(ordinary, "default")).toBe(
-      ordinary.pr.maxWorkflows +
-        ordinary.main.maxWorkflows +
-        ordinary.maintenance.maxWorkflows,
-    );
-    expect(
-      pooledAdmissionBudgetViolations([largeServices], {
-        ...split,
-        pools: {
-          ...ordinary,
-          pr: { maxWorkflows: 12, queue: "default" as const },
-          main: { maxWorkflows: 10, queue: "default" as const },
-        },
-      }),
-    ).toEqual([]);
-    expect(pooledAdmissionBudgetViolations([largeServices], split)).toEqual([]);
-    expect(
-      pooledAdmissionBudgetViolations([largeServices], {
-        ...split,
-        maxWorkflows: split.maxWorkflows + 12,
-        pools: {
-          ...split.pools,
-          "pr-ram": { maxWorkflows: 16, queue: "default" },
-        },
-      }),
-    ).toEqual([expect.stringContaining("memory:")]);
-  });
-
   test("rejects budget growth and a mismatched workflow total", () => {
     expect(
       pooledAdmissionBudgetViolations([compute], {
@@ -437,6 +385,65 @@ describe("pooled CI admission budget", () => {
         priorities: { main: 300, ready: 100, draft: 200 },
       }),
     ).toEqual([expect.stringContaining("priority")]);
+  });
+});
+
+/**
+ * The RAM workspace pools share the compute queue with pr and main, so the
+ * proof charges their slots like any of those.
+ */
+describe("RAM workspace pools", () => {
+  const budget = PooledBudgetSchema.parse(rawBudget);
+  test("counts the RAM workspace pools' slots in the compute proof, and runs without them", () => {
+    // 22 PR and main slots, the RAM workspace pools' included, of 2Gi
+    // services plus a 4Gi step fit the 51Gi compute quota; 12 more RAM
+    // workspace slots do not. Maintenance holds only its own workflows.
+    const largeServices = step({
+      services: [{ name: "db", resources: { ...SMALL, memoryRequest: "2Gi" } }],
+    });
+    const {
+      "pr-ram": _prRam,
+      "main-ram": _mainRam,
+      ...ordinary
+    } = budget.pools;
+    const split = {
+      ...budget,
+      pools: {
+        ...ordinary,
+        pr: { maxWorkflows: 8, queue: "default" as const },
+        "pr-ram": { maxWorkflows: 4, queue: "default" as const },
+        main: { maxWorkflows: 8, queue: "default" as const },
+        "main-ram": { maxWorkflows: 2, queue: "default" as const },
+      },
+    };
+    // The split leaves the compute queue's slot total unchanged.
+    expect(queueWorkflows(split.pools, "default")).toBe(23);
+    expect(queueWorkflows(ordinary, "default")).toBe(
+      ordinary.pr.maxWorkflows +
+        ordinary.main.maxWorkflows +
+        ordinary.maintenance.maxWorkflows,
+    );
+    expect(
+      pooledAdmissionBudgetViolations([largeServices], {
+        ...split,
+        pools: {
+          ...ordinary,
+          pr: { maxWorkflows: 12, queue: "default" as const },
+          main: { maxWorkflows: 10, queue: "default" as const },
+        },
+      }),
+    ).toEqual([]);
+    expect(pooledAdmissionBudgetViolations([largeServices], split)).toEqual([]);
+    expect(
+      pooledAdmissionBudgetViolations([largeServices], {
+        ...split,
+        maxWorkflows: split.maxWorkflows + 12,
+        pools: {
+          ...split.pools,
+          "pr-ram": { maxWorkflows: 16, queue: "default" },
+        },
+      }),
+    ).toEqual([expect.stringContaining("memory:")]);
   });
 });
 
