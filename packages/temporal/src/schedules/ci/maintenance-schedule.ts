@@ -1,6 +1,6 @@
 import { ScheduleOverlapPolicy } from "@temporalio/client";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-import type { ScheduleDefinition } from "./schedule-types.ts";
+import type { ScheduleDefinition } from "#schedules/schedule-types.ts";
 
 export const CI_MAINTENANCE_SCHEDULE: ScheduleDefinition = {
   namespace: "prod",

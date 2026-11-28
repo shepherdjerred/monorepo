@@ -1,6 +1,6 @@
 import { ScheduleOverlapPolicy } from "@temporalio/client";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-import type { ScheduleDefinition } from "./schedule-types.ts";
+import type { ScheduleDefinition } from "#schedules/schedule-types.ts";
 
 // 02:00 Pacific keeps the run clear of the working day and of the CI
 // maintenance canaries it defers to. One submission, up to an hour of

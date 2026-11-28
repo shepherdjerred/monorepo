@@ -10,7 +10,7 @@ import type {
   ExtendedVerifyRequest,
   ExtendedVerifySubmission,
 } from "#shared/ci-extended-verify.ts";
-import { CI_EXTENDED_VERIFY_SCHEDULE } from "#schedules/ci-extended-verify-schedule.ts";
+import { CI_EXTENDED_VERIFY_SCHEDULE } from "#schedules/ci/extended-verify-schedule.ts";
 
 const workflowPath = new URL("../index.ts", import.meta.url).pathname;
 const source = "a".repeat(40);
