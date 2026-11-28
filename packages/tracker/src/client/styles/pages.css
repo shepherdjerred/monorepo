@@ -84,7 +84,6 @@
 .project-card > span {
   font-family: var(--ui-font-mono);
   font-size: 12px;
-  letter-spacing: 0;
 }
 .actor-grid {
   padding: 0;
@@ -104,7 +103,6 @@
   overflow-wrap: anywhere;
   font-family: var(--ui-font-mono);
   font-size: 12px;
-  letter-spacing: 0;
   color: var(--ui-muted);
 }
 .actor-card code {
@@ -243,39 +241,34 @@
   box-shadow: inset 0 0 0 1px var(--ui-accent);
   color: var(--ui-accent);
 }
-/* Previews draw each theme whichever is showing, so they name console-ui's
-   light and dark bg, panel and line values (tokens.json) directly. */
+/* Previews draw each theme whichever is showing: settings.tsx sets
+   console-ui's bg, panel and line tokens for that theme on each one. */
 .theme-preview {
   width: 130px;
   height: 75px;
   padding: 12px 12px 12px 35px;
   border-radius: 6px;
-  background: #ecede6;
-  border: 1px solid #dfe0d7;
+  background: var(--preview-bg);
+  border: 1px solid var(--preview-line);
   box-shadow:
-    inset 30px 0 #ecede6,
-    inset 0 0 0 100px #ffffff;
+    inset 30px 0 var(--preview-bg),
+    inset 0 0 0 100px var(--preview-panel);
 }
 .theme-preview span {
   width: 100%;
   height: 5px;
   border-radius: 2px;
-  background: #dfe0d7;
+  background: var(--preview-line);
   display: block;
   margin-bottom: 8px;
 }
-.theme-dark {
-  border-color: #2a2c28;
-  box-shadow:
-    inset 30px 0 #111210,
-    inset 0 0 0 100px #191a18;
-}
-.theme-dark span {
-  background: #2a2c28;
-}
 .theme-system {
   box-shadow: none;
-  background: linear-gradient(90deg, #ffffff 50%, #191a18 50%);
+  background: linear-gradient(
+    90deg,
+    var(--preview-panel) 50%,
+    var(--preview-dark-panel) 50%
+  );
 }
 .inline-form {
   display: flex;

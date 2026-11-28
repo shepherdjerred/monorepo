@@ -1,37 +1,29 @@
 /*
  * Element defaults on top of console-ui's reset, which owns the body surface,
- * Inter, the 13px type scale and the focus ring. Buttons and fields take the
- * console's 28px controls: a bordered panel button with a pressable edge, and
- * the accent for the primary action.
+ * Inter, the 13px type scale, font inheritance and the focus ring. Buttons
+ * and fields take the console's 28px controls: a bordered panel button with
+ * a pressable edge, and the accent for the primary action.
  *
- * They sit in console-ui's `ui.app` layer, below ui.components, and skip `ui-*` controls, so console-ui's own buttons keep their
- * look; every unlayered Tracker class rule still wins over them.
+ * Only bare element selectors live in console-ui's reserved `ui.app` layer,
+ * which console-ui orders below ui.components, so console-ui's pieces keep
+ * their look over them; buttons also skip `ui-*` controls, which rely on the
+ * reset being bare. Every unlayered Tracker class rule still wins over this
+ * layer.
  */
 @layer ui.app {
-  button,
-  input,
-  select,
-  textarea {
-    font: inherit;
-    letter-spacing: inherit;
-  }
   button,
   select {
     cursor: pointer;
   }
-  a {
-    color: inherit;
-    text-decoration: none;
-  }
-  /* console-ui's own controls (`ui-*`) rely on its reset being bare. */
   button:not([class*="ui-"]) {
+    --_edge: var(--ui-btn-edge);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
     min-height: 28px;
     padding: 0 10px;
-    border: 1px solid var(--ui-btn-edge);
+    border: 1px solid var(--_edge);
     border-radius: 6px;
     background: var(--ui-panel);
     color: var(--ui-ink);
@@ -41,47 +33,25 @@
   button:not([class*="ui-"]):hover {
     background: var(--ui-hover);
   }
-  /* The console's tactile edge, on plain and action buttons only: classed
-     controls (icon buttons, rows, chips, menu items) stay flat. */
-  button:not([class]),
-  button.primary,
-  button.danger,
-  button.secondary {
-    box-shadow: 0 2px 0 var(--ui-btn-edge);
+  /* The console's tactile edge on plain buttons; the action classes take
+     it below. Classed controls (icon buttons, rows, chips) stay flat. */
+  button:not([class]) {
+    box-shadow: 0 2px 0 var(--_edge);
     transition:
       transform 0.08s,
       box-shadow 0.08s;
   }
-  :is(
-      button:not([class]),
-      button.primary,
-      button.danger,
-      button.secondary
-    ):hover:not(:disabled) {
+  button:not([class]):hover:not(:disabled) {
     transform: translateY(-1px);
-    box-shadow: 0 3px 0 var(--ui-btn-edge);
+    box-shadow: 0 3px 0 var(--_edge);
   }
-  :is(
-      button:not([class]),
-      button.primary,
-      button.danger,
-      button.secondary
-    ):active:not(:disabled) {
+  button:not([class]):active:not(:disabled) {
     transform: translateY(2px);
-    box-shadow: 0 0 0 var(--ui-btn-edge);
+    box-shadow: 0 0 0 var(--_edge);
   }
   button:disabled {
     opacity: 0.55;
     cursor: not-allowed;
-  }
-  button.primary {
-    --ui-btn-edge: color-mix(in srgb, var(--ui-accent) 65%, black);
-    border-color: var(--ui-btn-edge);
-    background: var(--ui-accent);
-    color: var(--ui-on-accent);
-  }
-  button.primary:hover {
-    background: var(--ui-accent);
   }
   input,
   select,
@@ -93,13 +63,6 @@
     background: var(--ui-panel);
     color: var(--ui-ink);
     font-size: 12.5px;
-  }
-  input:focus-visible,
-  select:focus-visible,
-  textarea:focus-visible {
-    border-color: var(--ui-accent);
-    outline: 0;
-    box-shadow: 0 0 0 1px var(--ui-accent);
   }
   input::placeholder,
   textarea::placeholder {
@@ -121,58 +84,86 @@
     width: 100%;
     padding: 6px 9px;
   }
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  fieldset {
+    border: 0;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+  }
+  legend {
+    font-size: 12px;
+    font-weight: 500;
+    margin-bottom: 8px;
+  }
+  h2 {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  h3 {
+    font-size: 12px;
+    font-weight: 600;
+  }
+  pre {
+    font: 12px/1.6 var(--ui-font-mono);
+    overflow: auto;
+    padding: 12px;
+    border-radius: 6px;
+    background: var(--ui-head);
+    max-height: 440px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  kbd {
+    font: 11px var(--ui-font-mono);
+    color: var(--ui-muted);
+  }
+  summary {
+    cursor: pointer;
+    color: var(--ui-muted);
+    font-size: 12px;
+    padding: 8px 0;
+  }
+  @media (max-width: 767px) {
+    button:not([class*="ui-"]),
+    select {
+      min-height: 44px;
+    }
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
 }
-label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 500;
+/* The action buttons' edge. `:where()` keeps an element's specificity, so
+   any other Tracker class rule still overrides them, as it did when they
+   sat in the layer. */
+button:where(.primary, .danger, .secondary) {
+  box-shadow: 0 2px 0 var(--_edge);
+  transition:
+    transform 0.08s,
+    box-shadow 0.08s;
 }
-fieldset {
-  border: 0;
-  min-width: 0;
-  padding: 0;
-  margin: 0;
+button:where(.primary, .danger, .secondary):where(:hover:not(:disabled)) {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 var(--_edge);
 }
-legend {
-  font-size: 12px;
-  font-weight: 500;
-  margin-bottom: 8px;
+button:where(.primary, .danger, .secondary):where(:active:not(:disabled)) {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 var(--_edge);
 }
-h1,
-h2,
-h3,
-p {
-  margin: 0;
-}
-h2 {
-  font-size: 14px;
-  font-weight: 600;
-}
-h3 {
-  font-size: 12px;
-  font-weight: 600;
-}
-pre {
-  font: 12px/1.6 var(--ui-font-mono);
-  overflow: auto;
-  padding: 12px;
-  border-radius: 6px;
-  background: var(--ui-head);
-  max-height: 440px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-kbd {
-  font: 11px var(--ui-font-mono);
-  color: var(--ui-muted);
-}
-summary {
-  cursor: pointer;
-  color: var(--ui-muted);
-  font-size: 12px;
-  padding: 8px 0;
+button:where(.primary) {
+  --_edge: var(--ui-accent-edge);
+  border-color: var(--_edge);
+  background: var(--ui-accent);
+  color: var(--ui-on-accent);
 }
 .spacer {
   flex: 1;
@@ -275,46 +266,6 @@ summary {
   color: var(--ui-muted);
   padding: 0 4px;
 }
-.empty {
-  min-height: 320px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  padding: 40px;
-  text-align: center;
-  gap: 12px;
-}
-.empty-icon {
-  font-size: 38px;
-  color: var(--ui-accent);
-  opacity: 0.45;
-}
-.empty h2 {
-  font-size: 15px;
-  font-weight: 600;
-}
-.empty p {
-  max-width: 330px;
-  color: var(--ui-muted);
-  font-size: 12px;
-}
-.error {
-  color: var(--ui-sev-error-text);
-  background: var(--ui-sev-error-soft);
-  padding: 12px 16px;
-  margin: 10px 0;
-  border-radius: 6px;
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-.banner {
-  background: var(--ui-sev-info-soft);
-  color: var(--ui-sev-info-text);
-  border-bottom: 1px solid var(--ui-line);
-  font-size: 12.5px;
-  padding: 9px 20px;
-}
 .actions {
   display: flex;
   justify-content: flex-end;
@@ -325,18 +276,9 @@ summary {
   :root {
     font-size: 14px;
   }
-  button,
-  select,
-  .icon-button {
-    min-height: 44px;
-  }
   .icon-button {
     min-width: 44px;
-  }
-  input,
-  select,
-  textarea {
-    font-size: 16px;
+    min-height: 44px;
   }
 }
 /* Reduced motion or the in-app Motion switch off: every surface appears and
@@ -388,25 +330,4 @@ summary {
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
-}
-.skip-link {
-  position: fixed;
-  top: 8px;
-  left: 8px;
-  z-index: 60;
-  padding: 8px 12px;
-  border-radius: 6px;
-  background: var(--ui-panel);
-  border: 1px solid var(--ui-line);
-  font-size: 12px;
-  font-weight: 500;
-  transform: translateY(-200%);
-}
-/* The shadow only while shown: parked above the viewport it bleeds into the header. */
-.skip-link:focus {
-  transform: none;
-  box-shadow: var(--shadow);
-}
-main:focus {
-  outline: none;
 }

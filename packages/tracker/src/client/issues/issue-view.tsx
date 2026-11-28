@@ -2,7 +2,8 @@ import { Suspense, lazy, useCallback, useRef, useState } from "react";
 import { NavLink, useParams, useSearchParams } from "react-router";
 import { LayoutGrid, List, Plus, Search } from "lucide-react";
 import type { BootstrapData } from "#client/data/api.ts";
-import { Empty, ErrorNotice } from "#client/ui/ui.tsx";
+import { Button, State } from "@shepherdjerred/console-ui";
+import { ErrorNotice } from "#client/ui/ui.tsx";
 import {
   BoardSkeleton,
   ListSkeleton,
@@ -162,21 +163,22 @@ export function IssueView() {
               />
             </Suspense>
           ) : list.items.length === 0 ? (
-            <Empty title="A little room to think">
-              <p>
-                No issues match this view. Create an issue or adjust your
-                filters.
-              </p>
-              <button
-                onClick={() => {
-                  create();
-                }}
-                disabled={!bootstrap.writesEnabled}
-              >
-                <Plus size={14} />
-                Create issue
-              </button>
-            </Empty>
+            <State
+              kind="empty"
+              action={
+                <Button
+                  onClick={() => {
+                    create();
+                  }}
+                  disabled={!bootstrap.writesEnabled}
+                >
+                  <Plus aria-hidden="true" />
+                  Create issue
+                </Button>
+              }
+            >
+              No issues match this view. Create an issue or adjust your filters.
+            </State>
           ) : (
             <IssueList />
           )}

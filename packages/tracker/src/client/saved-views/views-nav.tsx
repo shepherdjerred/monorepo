@@ -132,7 +132,7 @@ export function ViewsNav({
   bootstrap: BootstrapData;
   teamKey: string;
   /** The phone's sheet closes once a view is chosen. */
-  onNavigate?: () => void;
+  onNavigate?: (() => void) | undefined;
 }) {
   const shown = visibleViews(bootstrap.views, teamKey);
   const active = useActiveView(teamKey);

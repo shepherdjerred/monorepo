@@ -209,9 +209,12 @@ const surfaces: { name: string; open: (page: Page) => Promise<void> }[] = [
     name: "the browser identity dialog",
     open: async (page) => {
       await page.goto("/issues");
-      const more = page.getByRole("button", { name: "More", exact: true });
-      if (await more.isVisible()) {
-        await more.click();
+      const menu = page.getByRole("button", {
+        name: "Open navigation",
+        exact: true,
+      });
+      if (await menu.isVisible()) {
+        await menu.click();
       }
       await page.getByRole("button", { name: /^Acting as /u }).click();
       await expect(
