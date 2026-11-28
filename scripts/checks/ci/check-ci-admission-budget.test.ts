@@ -237,14 +237,14 @@ describe("pooled CI admission budget", () => {
     );
     expect(budget.quota).toEqual({
       cpu: "24",
-      memory: "62Gi",
+      memory: "61Gi",
       "ephemeral-storage": "68Gi",
     });
   });
 
   test("checks the overlap rather than only the new workflow cap", () => {
     // 22 PR and main slots hold 44Gi of services beside a 4Gi step, inside
-    // the 52Gi compute quota; 12 more legacy slots overflow it.
+    // the 51Gi compute quota; 12 more legacy slots overflow it.
     const largeServices = step({
       services: [{ name: "db", resources: { ...SMALL, memoryRequest: "2Gi" } }],
     });

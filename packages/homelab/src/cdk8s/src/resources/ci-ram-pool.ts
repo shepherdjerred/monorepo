@@ -39,20 +39,21 @@ export const CI_RAM_POOL = "zfspv-pool-ram";
  * `autotrim` punches freed blocks back out of it.
  *
  * The file is deliberately larger than the pool's memory reservation
- * (`ramPool`, 12Gi, in `ci-admission-budget.json`). Neither way of making the
+ * (`ramPool`, 13Gi, in `ci-admission-budget.json`). Neither way of making the
  * two agree works, by the spike's sizing model at zstd-1 and ashift 12:
  *
  * - A file of the reservation plus a margin. ZFS LocalPV's CSI capacity
  *   tracking admits a 12Gi workspace claim only while the pool reports 12 GiB
  *   free, and the golden workspace with its retained snapshot holds about
- *   6.1 GiB. A 13 or 14 GiB file leaves 6.9 or 7.9 GiB free and admits no
+ *   6.1 GiB. A 14 or 15 GiB file leaves 7.9 or 8.9 GiB free and admits no
  *   workspace at all; a single one needs 18.1 GiB.
- * - A reservation of the whole 24 GiB file. At the 64Gi compute memory liskov
- *   is moving to (#5386) that leaves 40Gi of compute quota, below the 44Gi two
- *   verify pods (2 x 20Gi) and a browser lane (4Gi) need at once.
+ * - A reservation of the whole 24 GiB file. Taken from the 64Gi compute
+ *   memory the pool carves from, it would leave 40Gi of compute quota, below
+ *   the 44Gi two verify pods (2 x 20Gi) and a browser lane (4Gi) need at once.
  *
- * The reservation is sized to the measured p90 occupancy instead (12.3 GiB:
- * the golden, two verifies and the smaller lanes), and
+ * The reservation is sized just above the measured p90 occupancy instead
+ * (12.3 GiB: the golden, two verifies and the smaller lanes), which leaves
+ * 51Gi of compute quota, 7Gi above those three pods, and
  * `CIRamPoolOverReservation` reports a pool that holds more than it for long.
  */
 export const CI_RAM_POOL_VDEV_GIB = 24;

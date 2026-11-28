@@ -184,7 +184,7 @@ describe("kueue-config", () => {
 
   it("takes the CI budget from its language-neutral source", () => {
     expect(quota(CI_CLUSTER_QUEUE, "cpu")).toBe("21");
-    expect(quota(CI_CLUSTER_QUEUE, "memory")).toBe("52Gi");
+    expect(quota(CI_CLUSTER_QUEUE, "memory")).toBe("51Gi");
     expect(quota(CI_CLUSTER_QUEUE, "ephemeral-storage")).toBe("56Gi");
     // The light reserve's CPU and 6Gi of its memory came out of compute; the
     // rest of its memory and its ephemeral storage came from node slack.
@@ -196,10 +196,10 @@ describe("kueue-config", () => {
     expect(quota(CI_GATE_CLUSTER_QUEUE, "ephemeral-storage")).toBe("4Gi");
     expect(CI_ADMISSION_BUDGET.quota).toEqual({
       cpu: "24",
-      memory: "62Gi",
+      memory: "61Gi",
       "ephemeral-storage": "68Gi",
     });
-    expect(CI_ADMISSION_BUDGET.ramPool).toEqual({ memory: "12Gi" });
+    expect(CI_ADMISSION_BUDGET.ramPool).toEqual({ memory: "13Gi" });
   });
 
   it("keeps every queue's memory plus resident requests and the RAM pool within liskov's allocatable memory", () => {

@@ -61,7 +61,7 @@ private Gradle home; the browser lane mounts a 4Gi TMPDIR. Each profile adds
 its whole tmpfs allowance to the lane's limit, while the request stays the
 lane's measured tier (tmpfs pages included): verify requests 20Gi with a 36Gi
 limit, and browser requests 4Gi with a 16Gi limit. Kueue admits on those
-requests, so the 52Gi compute quota (64Gi less the RAM workspace pool's 12Gi)
+requests, so the 51Gi compute quota (64Gi less the RAM workspace pool's 13Gi)
 runs at most two verify pods beside a browser pod at once, and every queue
 stays within the node's allocatable memory. Homelab admission adds memory-backed volumes only to
 a profiled lane's single execution container, preserving clone, service,

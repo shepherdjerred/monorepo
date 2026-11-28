@@ -91,9 +91,9 @@ describe("liskov RAM workspace pool", () => {
 
     const [container] = pod.containers;
     expect(container?.securityContext.privileged).toBe(true);
-    expect(CI_ADMISSION_BUDGET.ramPool.memory).toBe("12Gi");
-    expect(ciRamPoolMemoryGib()).toBe(12);
-    expect(container?.resources.requests.memory).toBe(`${String(12 * 1024)}Mi`);
+    expect(CI_ADMISSION_BUDGET.ramPool.memory).toBe("13Gi");
+    expect(ciRamPoolMemoryGib()).toBe(13);
+    expect(container?.resources.requests.memory).toBe(`${String(13 * 1024)}Mi`);
     // Above the tmpfs, so the pod is never killed for pages it may be charged for.
     expect(container?.resources.limits.memory).toBe(
       `${String((CI_RAM_POOL_TMPFS_GIB + 1) * 1024)}Mi`,

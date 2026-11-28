@@ -166,7 +166,7 @@ under the 16 GiB `zfs_arc_max` and adds nothing to the kubelet's 24Gi
 `systemReserved`. Raising the dirty budget further means raising `zfs_arc_max`
 and `systemReserved` in lockstep, and lowering `computeQuota.memory` in
 `src/cdk8s/src/misc/ci-admission-budget.json` by the same amount: the Kueue
-quotas (72Gi, including Delivery's 8Gi reserve) plus about 7Gi of requests resident outside Kueue (buildkitd's 5Gi, the agents, node daemons) and the RAM workspace pool's 12Gi already sit within ~0.5Gi of the ~91.5Gi
+quotas (71Gi, including Delivery's 8Gi reserve) plus about 7Gi of requests resident outside Kueue (buildkitd's 5Gi, the agents, node daemons) and the RAM workspace pool's 13Gi already sit within ~0.5Gi of the ~91.5Gi
 allocatable. Canaries: `ZfsArcHitRateLow` (cache squeezed), `ZfsAnonDataHigh`
 (now 12 GiB), `LiskovMemoryAvailableLow`.
 
@@ -196,10 +196,10 @@ under normal CI load; the targets are under 0.3 TB/day on `nvme0n1` and under
 Prometheus slab/ARC data supports the 24Gi `systemReserved` value. Kubernetes
 currently reports approximately 91.5Gi of allocatable memory on liskov. CI pods
 are admitted by Kueue against the budget in
-`src/cdk8s/src/misc/ci-admission-budget.json` (62Gi memory / 24 CPU), beside Delivery's separate 8Gi / 2 CPU Job reserve, and the
+`src/cdk8s/src/misc/ci-admission-budget.json` (61Gi memory / 24 CPU), beside Delivery's separate 8Gi / 2 CPU Job reserve, and the
 Woodpecker agent's workflow cap is the count backstop. The RAM workspace pool
 (below) holds its workspaces outside every container. Its pod reserves the
-`ramPool` memory (12Gi, the pool's measured p90 occupancy) and the CI compute
+`ramPool` memory (13Gi, just above the pool's measured p90 occupancy of 12.3 GiB) and the CI compute
 quota gives that up; `CIRamPoolOverReservation` reports a pool that holds more
 for 15 minutes. Keep watching liskov's
 available-memory and eviction signals before raising either limit; see
@@ -295,7 +295,7 @@ destroys, exports or unmounts anything:
 | No tmpfs; directory not empty           | The pod fails; inspect the directory before removing anything |
 
 The pod runs at `infrastructure-nonpreempting`, which never preempts. When it
-first rolls out, or after a reboot, it waits Pending until liskov has 12Gi of
+first rolls out, or after a reboot, it waits Pending until liskov has 13Gi of
 unrequested memory, which CI pods free as they finish under the lower compute
 quota; it never evicts a CI pod.
 

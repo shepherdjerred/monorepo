@@ -318,7 +318,7 @@ mount. ZFS can reopen the vdev whenever it needs to, and the tmpfs and the pool
 outlive the pod; only a reboot unmounts them.
 
 That memory belongs to no container, so neither kubelet nor Kueue can see it.
-The DaemonSet's pod therefore requests the budget's `ramPool` memory, 12Gi,
+The DaemonSet's pod therefore requests the budget's `ramPool` memory, 13Gi,
 and `computeQuota.memory` gives up exactly that much. Every queue, the
 requests resident outside Kueue (buildkitd, the agents, node daemons) and the
 pool together still fit liskov's allocatable memory, which the Kueue
@@ -327,7 +327,7 @@ verify pods at once, so the carve costs no verify concurrency. The pod's
 priority class never preempts: when it needs room it waits for CI pods to
 finish rather than evicting them.
 
-The 12Gi is the measured p90 occupancy (12.3 GiB: the pool's own golden
+The 13Gi covers the measured p90 occupancy (12.3 GiB: the pool's own golden
 workspace plus two verifies and the smaller lanes), not the 24 GiB the pool
 may fill. Neither way of making the two agree works. A file the size of the
 reservation leaves too little free space for any 12Gi workspace claim once

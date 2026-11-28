@@ -1,6 +1,7 @@
 import { test } from "vitest";
 import { expectPromtoolRuleTestsPass } from "./promtool-test.ts";
 import { getCiRamPoolRuleGroups } from "./ci-ram-pool.ts";
+import { ciRamPoolMemoryGib } from "@shepherdjerred/homelab/cdk8s/src/resources/ci-ram-pool.ts";
 
 const GIB = 1024 ** 3;
 const state = (zpool: string, value: string) => ({
@@ -103,14 +104,17 @@ test("CIRamPoolSpaceLow fires below 2 GiB free after five minutes", async () => 
   ]);
 });
 
-test("CIRamPoolOverReservation fires when the pool holds more than its 12 GiB reservation for 15 minutes", async () => {
+test("CIRamPoolOverReservation fires when the pool holds more than its reservation for 15 minutes", async () => {
+  const reserved = ciRamPoolMemoryGib();
+  const over = String((reserved + 1) * GIB);
+  const under = String((reserved - 2) * GIB);
   await runPromtool([
     {
       input_series: [
-        // 13 GiB for 20 minutes, after 5 minutes under the reservation.
-        used("zfspv-pool-ram", `${String(10 * GIB)}x5 ${String(13 * GIB)}x20`),
+        // Above the reservation for 20 minutes, after 5 minutes under it.
+        used("zfspv-pool-ram", `${under}x5 ${over}x20`),
         // A child dataset's bytes are already in the pool's root dataset.
-        used("zfspv-pool-ram/pvc-a", `${String(13 * GIB)}x25`),
+        used("zfspv-pool-ram/pvc-a", `${over}x25`),
       ],
       alert_rule_test: [
         {
@@ -136,9 +140,7 @@ test("CIRamPoolOverReservation fires when the pool holds more than its 12 GiB re
     },
     {
       // A 10-minute excursion above it, then back under: quiet.
-      input_series: [
-        used("zfspv-pool-ram", `${String(13 * GIB)}x10 ${String(11 * GIB)}x15`),
-      ],
+      input_series: [used("zfspv-pool-ram", `${over}x10 ${under}x15`)],
       alert_rule_test: [
         {
           eval_time: "12m",
