@@ -16,6 +16,34 @@ export const THEME_PREFERENCES: readonly ThemePreference[] = [
  */
 export const THEME_STORAGE_KEY = "ops-theme";
 
+type ThemeStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+/**
+ * Moves a preference an app stored under its own old key onto the shared
+ * key, once: the shared key wins when both exist, and the old key is always
+ * removed.
+ */
+export function migrateLegacyTheme(
+  legacyKey: string,
+  storage: ThemeStorage,
+): void {
+  const legacy = storage.getItem(legacyKey);
+  if (legacy === null) return;
+  if (storage.getItem(THEME_STORAGE_KEY) === null) {
+    storage.setItem(THEME_STORAGE_KEY, legacy);
+  }
+  storage.removeItem(legacyKey);
+}
+
+/** `migrateLegacyTheme` on the page's localStorage; a no-op without one. */
+export function migrateLegacyThemeInBrowser(legacyKey: string): void {
+  try {
+    migrateLegacyTheme(legacyKey, globalThis.localStorage);
+  } catch {
+    // No storage (headless, private mode): nothing to carry over.
+  }
+}
+
 /** Anything other than an explicit light or dark choice follows the OS. */
 export function parseThemePreference(value: string | null): ThemePreference {
   return value === "light" || value === "dark" ? value : "system";

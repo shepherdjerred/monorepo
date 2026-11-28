@@ -1,24 +1,28 @@
-import { HeaderBar, type ThemeStore } from "@shepherdjerred/console-ui";
-import { Link, Route, Routes } from "react-router";
+import {
+  BackLink,
+  HeaderBar,
+  State,
+  type ThemeStore,
+} from "@shepherdjerred/console-ui";
+import { Route, Routes } from "react-router";
 
 import { MessageDetailPage } from "./message-detail-page.tsx";
 import { OutboxPage } from "./outbox-page.tsx";
+import { routerLink } from "./router-link.tsx";
 import { MailShell } from "./shell.tsx";
 import { themeStore } from "./theme.ts";
 
 function NotFoundPage(): React.JSX.Element {
   return (
-    <main className="mail-page">
+    <main id="main">
       <title>Not Found | Mail</title>
-      <div className="mail-back-bar">
-        <Link className="mail-back-link" to="/">
-          ← Outbox
-        </Link>
-      </div>
-      <HeaderBar title="Page not found" />
-      <p className="mail-state ui-muted">
+      <HeaderBar
+        lead={<BackLink href="/" label="Outbox" renderLink={routerLink} />}
+        title="Page not found"
+      />
+      <State kind="empty">
         The requested Mail console route does not exist.
-      </p>
+      </State>
     </main>
   );
 }

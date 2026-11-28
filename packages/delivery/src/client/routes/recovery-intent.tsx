@@ -17,7 +17,7 @@ function RecoveryIntentPage() {
   return (
     <>
       <PageHeader
-        eyebrow={<DeploymentLink id={intent.deploymentId} />}
+        lead={<DeploymentLink id={intent.deploymentId} />}
         title={`Recovery intent ${String(intent.sequence)}`}
         description={
           <span role="status" className="detail-summary">

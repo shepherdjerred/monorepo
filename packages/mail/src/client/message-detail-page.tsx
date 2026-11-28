@@ -1,7 +1,13 @@
 import {
+  BackLink,
+  Banner,
   Button,
+  CodeBlock,
+  EmailPreview,
   HeaderBar,
+  State,
   Tabs,
+  formatBytes,
   type TabOption,
 } from "@shepherdjerred/console-ui";
 import {
@@ -9,7 +15,7 @@ import {
   type AdminMessageDetail,
 } from "@shepherdjerred/mail/shared/contract.ts";
 import { useMemo, useState } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 
 import {
   MailApiError,
@@ -19,7 +25,6 @@ import {
 import {
   defaultDetailTab,
   detailDocumentTitle,
-  formatBytes,
   syncDocumentTitle,
   type DetailTab,
 } from "./format.ts";
@@ -28,6 +33,7 @@ import {
   HeadersTable,
   MessageMetaGrid,
 } from "./message-detail-parts.tsx";
+import { routerLink } from "./router-link.tsx";
 
 function describeDetailError(error: unknown): {
   readonly isNotFound: boolean;
@@ -92,13 +98,8 @@ export function MessageDetailView({
 
   return (
     <>
-      <div className="mail-back-bar">
-        <Link className="mail-back-link" to="/">
-          ← Outbox
-        </Link>
-      </div>
-
       <HeaderBar
+        lead={<BackLink href="/" label="Outbox" renderLink={routerLink} />}
         title={subjectText}
         meta={headerMeta}
         actions={
@@ -110,28 +111,25 @@ export function MessageDetailView({
         }
       />
 
-      <p
-        role="status"
-        aria-live="polite"
-        className={retryNotice === null ? "ui-sr-only" : "mail-banner"}
-        data-sev={retryNotice === null ? undefined : "ok"}
-      >
+      <p role="status" aria-live="polite" className="ui-sr-only">
         {retryNotice ?? ""}
       </p>
+      {retryNotice === null ? null : (
+        <div aria-hidden="true">
+          <Banner severity="ok">{retryNotice}</Banner>
+        </div>
+      )}
 
       {retryError === null ? null : (
-        <div className="mail-banner" data-sev="error" role="alert">
-          <span>{retryError}</span>
-        </div>
+        <Banner severity="error" role="alert">
+          {retryError}
+        </Banner>
       )}
 
       <MessageMetaGrid detail={detail} />
 
-      <section
-        className="mail-inspector"
-        aria-label="Message payload and diagnostics"
-      >
-        <div className="mail-tabs-bar">
+      <section aria-label="Message payload and diagnostics">
+        <div className="ui-toolbar">
           <Tabs
             label="Message payload and diagnostics"
             options={tabOptions}
@@ -145,15 +143,13 @@ export function MessageDetailView({
           aria-label="Plain text"
           hidden={activeTab !== "plain"}
         >
-          <div className="mail-tabpanel-body">
-            {detail.plainBody !== null && detail.plainBody.length > 0 ? (
-              <pre className="mail-plain-body">{detail.plainBody}</pre>
-            ) : (
-              <p className="ui-muted">
-                No plain-text body was submitted for this message.
-              </p>
-            )}
-          </div>
+          {detail.plainBody !== null && detail.plainBody.length > 0 ? (
+            <CodeBlock code={detail.plainBody} label="Plain text body" wrap />
+          ) : (
+            <State kind="empty">
+              No plain-text body was submitted for this message.
+            </State>
+          )}
         </div>
 
         <div
@@ -161,21 +157,16 @@ export function MessageDetailView({
           aria-label="HTML preview"
           hidden={activeTab !== "html"}
         >
-          <div className="mail-tabpanel-body">
-            {detail.htmlBody !== null && detail.htmlBody.length > 0 ? (
-              <iframe
-                className="mail-html-preview"
-                title={`HTML email preview: ${subjectText}`}
-                sandbox=""
-                referrerPolicy="no-referrer"
-                srcDoc={detail.htmlBody}
-              />
-            ) : (
-              <p className="ui-muted">
-                No HTML body was submitted for this message.
-              </p>
-            )}
-          </div>
+          {detail.htmlBody !== null && detail.htmlBody.length > 0 ? (
+            <EmailPreview
+              html={detail.htmlBody}
+              title={`HTML email preview: ${subjectText}`}
+            />
+          ) : (
+            <State kind="empty">
+              No HTML body was submitted for this message.
+            </State>
+          )}
         </div>
 
         <div
@@ -183,10 +174,8 @@ export function MessageDetailView({
           aria-label="Headers & attempts"
           hidden={activeTab !== "diagnostics"}
         >
-          <div className="mail-tabpanel-body mail-diagnostics-stack">
-            <AttemptsTable attempts={detail.attempts} />
-            <HeadersTable headers={detail.headers} />
-          </div>
+          <AttemptsTable attempts={detail.attempts} />
+          <HeadersTable headers={detail.headers} />
         </div>
       </section>
     </>
@@ -220,56 +209,52 @@ export function MessageDetailPage(): React.JSX.Element {
         ? "Unable to retry message delivery."
         : null;
 
+  const backLead = <BackLink href="/" label="Outbox" renderLink={routerLink} />;
+
   if (detailQuery.isError) {
     const described = describeDetailError(detailQuery.error);
     return (
-      <main className="mail-page">
+      <main id="main">
         <title>{pageTitle}</title>
-        <div className="mail-back-bar">
-          <Link className="mail-back-link" to="/">
-            ← Outbox
-          </Link>
-        </div>
         <HeaderBar
+          lead={backLead}
           title={
             described.isNotFound ? "Message not found" : "Message unavailable"
           }
         />
-        <div className="mail-banner" data-sev="error" role="alert">
-          <span>{described.message}</span>
-          {described.isNotFound ? null : (
-            <Button
-              onClick={() => {
-                void detailQuery.refetch();
-              }}
-            >
-              Retry
-            </Button>
-          )}
-        </div>
+        <Banner
+          severity="error"
+          role="alert"
+          actions={
+            described.isNotFound ? undefined : (
+              <Button
+                onClick={() => {
+                  void detailQuery.refetch();
+                }}
+              >
+                Retry
+              </Button>
+            )
+          }
+        >
+          {described.message}
+        </Banner>
       </main>
     );
   }
 
   if (detailQuery.data === undefined) {
     return (
-      <main className="mail-page">
+      <main id="main">
         <title>{pageTitle}</title>
-        <div className="mail-back-bar">
-          <Link className="mail-back-link" to="/">
-            ← Outbox
-          </Link>
-        </div>
-        <HeaderBar title="Loading message…" />
-        <p className="mail-state ui-muted" role="status" aria-live="polite">
-          Loading message details…
-        </p>
+        <HeaderBar lead={backLead} title="Loading message…" />
+        <State kind="loading">Loading message details…</State>
       </main>
     );
   }
 
   return (
-    <main className="mail-page">
+    <main id="main">
       <title>{pageTitle}</title>
       <MessageDetailView
         key={detailQuery.data.id}

@@ -17,6 +17,8 @@ export {
   THEME_PREFERENCES,
   THEME_STORAGE_KEY,
   createThemeStore,
+  migrateLegacyTheme,
+  migrateLegacyThemeInBrowser,
   nextThemePreference,
   parseThemePreference,
   type ResolvedTheme,

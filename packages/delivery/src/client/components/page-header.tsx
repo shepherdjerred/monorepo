@@ -1,46 +1,44 @@
 import type { ReactNode } from "react";
-
-/** The eyebrow every top-level section of the app shares. */
-export const SECTION_EYEBROW = "Homelab CI/CD";
-
-/** A stable ref callback, so React focuses the heading once, when it mounts. */
-function focusHeading(node: HTMLHeadingElement | null) {
-  node?.focus();
-}
+import { HeaderBar } from "@shepherdjerred/console-ui";
 
 /**
- * The route's single h1. Client navigations move focus here so screen readers
- * announce the new page; the document title follows the heading. A page that
- * replaces what was asked for, such as an error, takes focus itself.
+ * The route's single h1 in console-ui's header bar. Client navigations move
+ * focus here so screen readers announce the new page; the document title
+ * follows the heading. A page that replaces what was asked for, such as an
+ * error, takes focus itself. `lead` is the parent page: a back link or
+ * breadcrumb. `description` is the muted line under the bar.
  */
 export function PageHeader({
-  eyebrow,
+  lead,
   title,
   description,
   actions,
+  tabs,
   takeFocus = false,
 }: {
-  eyebrow?: ReactNode;
+  lead?: ReactNode;
   title: string;
   description?: ReactNode;
   actions?: ReactNode;
+  tabs?: ReactNode;
   takeFocus?: boolean;
 }) {
   return (
-    <header className="page-header">
+    <div className="page-header" data-page-header>
       <title>{`${title} · Delivery`}</title>
-      <div>
-        {eyebrow !== undefined && <p className="eyebrow">{eyebrow}</p>}
-        <h1
-          id="main-heading"
-          tabIndex={-1}
-          ref={takeFocus ? focusHeading : undefined}
-        >
-          {title}
-        </h1>
-        {description !== undefined && <p className="subtitle">{description}</p>}
-      </div>
-      {actions !== undefined && <div className="header-actions">{actions}</div>}
-    </header>
+      <HeaderBar
+        lead={lead}
+        title={title}
+        titleId="main-heading"
+        focusOnMount={takeFocus}
+        tabs={tabs}
+        actions={actions}
+      />
+      {description !== undefined && (
+        <p className="page-lede" data-page-lede>
+          {description}
+        </p>
+      )}
+    </div>
   );
 }

@@ -75,7 +75,7 @@ test("select an immutable release, inspect queued execution, and cancel safely",
   await expect(main).toContainText("No runtime observation");
   await expect(main).toContainText("Unknown");
   // Nothing is released here yet: the state leads the page, then the release action.
-  await expect(main.locator(".page-header")).toContainText(
+  await expect(main.locator("[data-page-header]")).toContainText(
     "Nothing accepted yet · Deploys automatically · generation 0 · Nothing in flight",
   );
   await expect(main.locator(".environment-notice")).toHaveCount(0);

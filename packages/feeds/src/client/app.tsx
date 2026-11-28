@@ -1,8 +1,10 @@
 import { useCallback, useRef, useState, type RefObject } from "react";
 import { z } from "zod";
 import {
+  Banner,
+  Button,
   FigureStrip,
-  ShellFrame,
+  State,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
 import type {
@@ -32,20 +34,11 @@ import {
   type Route,
 } from "./model.ts";
 import { useWorkspaceShortcuts } from "./shortcuts.ts";
-import { FeedsHeader, FeedsPicker, FeedsSidebar } from "./sidebar.tsx";
+import { FeedsHeader, FeedsShell } from "./sidebar.tsx";
 import {
   UserFeedDialog,
   type UserFeedDialogState,
 } from "./user-feed-dialog.tsx";
-
-function activeFeedTitleFor(
-  route: Route | undefined,
-  feeds: readonly FeedHealthItem[] | undefined,
-): string | undefined {
-  return route?.kind === "entries" && route.feedId !== undefined
-    ? feeds?.find((feed) => feed.id === route.feedId)?.title
-    : undefined;
-}
 
 function shouldLoadFeeds(route: Route | undefined): boolean {
   return (
@@ -76,20 +69,23 @@ type WorkspaceBodyProps = {
 function WorkspaceBody(props: WorkspaceBodyProps): React.JSX.Element {
   if (props.route === undefined) {
     return (
-      <p className="fd-empty">
-        Page not found.{" "}
-        <a
-          href="/"
-          className="fd-inline-link"
-          onClick={(event) => {
-            event.preventDefault();
-            props.onNavigate("/");
-          }}
-        >
-          Return to Unread
-        </a>
-        .
-      </p>
+      <State
+        kind="empty"
+        action={
+          <Button
+            render={<a href="/" />}
+            nativeButton={false}
+            onClick={(event) => {
+              event.preventDefault();
+              props.onNavigate("/");
+            }}
+          >
+            Return to Unread
+          </Button>
+        }
+      >
+        Page not found.
+      </State>
     );
   }
   if (props.route.kind === "feeds") {
@@ -305,25 +301,13 @@ export function App({
   const figures = buildSummaryFigures(summary.data);
 
   return (
-    <ShellFrame
-      sidebar={
-        <FeedsSidebar
-          summary={summary.data}
-          route={route}
-          theme={theme}
-          status={summary.isPending ? "Loading summary…" : undefined}
-          failure={summary.isError ? summary.error.message : undefined}
-          onNavigate={navigate}
-        />
-      }
+    <FeedsShell
+      summary={summary.data}
+      route={route}
+      theme={theme}
+      onNavigate={navigate}
     >
-      <main className="fd-workspace" ref={bindWindowEvents}>
-        <FeedsPicker
-          summary={summary.data}
-          route={route}
-          activeFeedTitle={activeFeedTitleFor(route, feedsList)}
-          onNavigate={navigate}
-        />
+      <main id="main" className="fd-workspace" ref={bindWindowEvents}>
         <FeedsHeader
           title={title}
           route={route}
@@ -339,11 +323,16 @@ export function App({
             setDialogState({ kind: "create" });
           }}
         />
+        {summary.isError ? (
+          <Banner severity="error" role="alert">
+            {summary.error.message}
+          </Banner>
+        ) : null}
         {figures === undefined ? null : <FigureStrip figures={figures} />}
         {bannerError === undefined ? null : (
-          <p role="alert" className="fd-banner-error">
+          <Banner severity="error" role="alert">
             {bannerError}
-          </p>
+          </Banner>
         )}
         <WorkspaceBody
           route={route}
@@ -395,6 +384,6 @@ export function App({
           }}
         />
       </main>
-    </ShellFrame>
+    </FeedsShell>
   );
 }

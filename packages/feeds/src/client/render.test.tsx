@@ -11,8 +11,8 @@ import type {
 } from "@shepherdjerred/feeds/shared/contract.ts";
 import { EntriesSearchToolbar, EntryTable } from "./entry-table.tsx";
 import { FeedsTable } from "./feeds-table.tsx";
-import { FeedsPicker, FeedsSidebar } from "./sidebar.tsx";
-import { UserFeedDialog } from "./user-feed-dialog.tsx";
+import { FeedsShell } from "./sidebar.tsx";
+import { UserFeedForm } from "./user-feed-dialog.tsx";
 
 const noop = (): void => {
   // Static markup render does not fire DOM handlers.
@@ -161,7 +161,7 @@ const feeds: readonly FeedHealthItem[] = [
 
 test("the sidebar renders view counts, failing badge, categories, and theme switcher", () => {
   const html = renderToStaticMarkup(
-    <FeedsSidebar
+    <FeedsShell
       summary={summary}
       route={{
         kind: "entries",
@@ -169,7 +169,9 @@ test("the sidebar renders view counts, failing badge, categories, and theme swit
         category: "Engineering & Infra",
       }}
       theme={theme}
-    />,
+    >
+      <main id="main" />
+    </FeedsShell>,
   );
   expect(html).toContain("Feeds");
   expect(html).toContain(">R<");
@@ -195,31 +197,18 @@ test("the sidebar renders view counts, failing badge, categories, and theme swit
 
   // Failing badge disappears when failingFeeds === 0.
   const healthyHtml = renderToStaticMarkup(
-    <FeedsSidebar
+    <FeedsShell
       summary={{
         ...summary,
         stats: { ...summary.stats, failingFeeds: 0 },
       }}
       route={{ kind: "entries", view: "unread" }}
       theme={theme}
-    />,
+    >
+      <main id="main" />
+    </FeedsShell>,
   );
   expect(healthyHtml).toMatch(/>Feeds &amp; Health<\/span><\/a>/);
-});
-
-test("the narrow-width picker renders the app switcher and native select", () => {
-  const html = renderToStaticMarkup(
-    <FeedsPicker
-      summary={summary}
-      route={{ kind: "entries", view: "starred" }}
-    />,
-  );
-  expect(html).toContain("switch app");
-  expect(html).toContain("<select");
-  expect(html).toContain(
-    '<option value="/starred" selected="">Starred (6)</option>',
-  );
-  expect(html).toContain("Engineering &amp; Infra (11)");
 });
 
 test("the entry table renders external links, feed filter chips, star/read states, auto-read badge, and load more", () => {
@@ -278,33 +267,34 @@ test("the feeds & health table renders status glyphs, redacted URLs, auto-read b
   expect(html.match(/>Delete<\/button>/g)).toHaveLength(1);
 });
 
-test("the user feed dialog uses native modal semantics and never exposes stored secret URLs", () => {
+test("the user feed form never exposes stored secret URLs and hints identifier inputs", () => {
   const userFeed = feeds[1];
   if (userFeed === undefined) throw new Error("missing fixture");
 
   const html = renderToStaticMarkup(
-    <UserFeedDialog
-      state={{ kind: "edit", feed: userFeed }}
-      categories={summary.categories}
-      onClose={noop}
-      onCreate={asyncNoop}
-      onUpdate={asyncNoop}
+    <UserFeedForm
+      editingFeed={userFeed}
+      userCategories={summary.categories.filter(
+        (category) => !category.managed,
+      )}
+      submitError={undefined}
+      onChange={noop}
+      onSubmit={asyncNoop}
     />,
   );
-  const dialogTag = html.slice(0, html.indexOf(">") + 1);
-  expect(dialogTag).toContain("<dialog");
-  expect(dialogTag).toContain('closedby="any"');
-  expect(dialogTag).not.toContain(" open");
-  expect(html).not.toContain('role="dialog"');
-  expect(html).not.toContain("aria-modal");
-  expect(html).toMatch(
-    /<h1 id="[^"]+" class="fd-dialog-title">Edit user feed<\/h1>/,
-  );
+  expect(html).toContain("<form");
+  expect(html).toContain("noValidate");
   expect(html).toContain('placeholder="Leave blank to keep stored URL"');
   expect(html).toContain('name="url" value=""');
+  expect(html).toContain(
+    "Stored endpoint: https://lwn.net/headlines/newrss?[REDACTED]",
+  );
   expect(html).toContain('autoCorrect="off"');
   expect(html).toContain('autoCapitalize="none"');
   expect(html).toContain('spellCheck="false"');
+  expect(html).toContain('name="title" value="LWN Subscriber Feed"');
+  expect(html).toContain("Filtering &amp; auto-read");
+  expect(html).toContain('<option value="Uncategorized"></option>');
 });
 
 test("the search toolbar wraps a semantic <search> and GET form with identifier hints", () => {
@@ -313,8 +303,6 @@ test("the search toolbar wraps a semantic <search> and GET form with identifier 
       pathname="/category/Repo%20Stack"
       route={{ kind: "entries", view: "all", category: "Repo Stack" }}
       query="vitest"
-      shownCount={2}
-      totalMatching={8}
       onQueryChange={noop}
     />,
   );
@@ -326,5 +314,4 @@ test("the search toolbar wraps a semantic <search> and GET form with identifier 
   expect(html).toContain('value="vitest"');
   expect(html).toContain('autoComplete="off"');
   expect(html).toContain('autoCorrect="off"');
-  expect(html).toContain("2 of 8");
 });

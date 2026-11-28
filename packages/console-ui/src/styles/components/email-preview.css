@@ -6,7 +6,12 @@
     height: 360px;
     border: 0;
     border-block: 1px solid var(--ui-line);
-    background: var(--ui-panel);
+    /*
+     * The frame's own canvas, from its color-scheme below, not the page's
+     * panel: an email without styles of its own reads dark-on-light in the
+     * Light view even on a dark console.
+     */
+    background: Canvas;
   }
   .ui-email-frame[data-scheme="light"] {
     color-scheme: light;

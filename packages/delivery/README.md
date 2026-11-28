@@ -280,12 +280,16 @@ fresh or stale state. The runtime panel is the live read.
 A notice is amber when it asks for a decision or flags a risk, red for a
 failure, neutral for plain information and green for a positive outcome.
 
-The client shares the ops console look (`@shepherdjerred/console-ui`): a sticky
-sidebar (`DeliverySidebar` with `AppSwitcher` over `CONSOLE_LINKS`, grouped
-`Main` navigation, live feed status, viewer identity, and `ThemeRow` persisted
-under `delivery-theme`) beside an inset content panel whose document scrolls.
-Below `900px` the sidebar gives way to a sticky top bar and modal navigation
-drawer (`Topbar`). Page stylesheets under `src/client/styles/` build on
+The client shares the ops console look (`@shepherdjerred/console-ui`): a `ConsoleShell`
+(`DeliveryShell`): a sticky sidebar with `AppSwitcher` over `CONSOLE_LINKS`,
+grouped `Main` navigation, live feed status, viewer identity, and `ThemeRow`
+(preference under the shared `ops-theme` key; a choice stored under the old
+`delivery-theme` key moves over once) beside an inset content panel whose
+document scrolls. Below `900px` the sidebar gives way to a sticky top bar,
+with the waiting-approvals link, and a modal navigation drawer. Every page
+opens with `PageHeader`, a thin adapter over console-ui's `HeaderBar`: the
+`h1` (`#main-heading`, focused after navigation), a back link or breadcrumb as
+its lead, route tabs (`NavTabs`) and actions, then a muted line below. Page stylesheets under `src/client/styles/` build on
 `console-ui`'s `--ui-*` colour and font tokens; `tokens.css` holds only layout,
 type-scale and density variables (28px controls, raised to 44px under a coarse
 pointer). List tables stack below `720px`, and the overview tightens further at
@@ -366,7 +370,7 @@ ordered. A relative time keeps that exact moment in its title. Wherever a
 person reads a release, it is its set revision number (`r274`); a set revision
 the page has not loaded shows the short form of its id. A service or
 environment is named as the overview names it, with its id as the title; the
-environment page keeps the id as its heading and names it in the eyebrow.
+environment page keeps the id as its heading and names it in the header lead.
 
 ## Public contracts
 

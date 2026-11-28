@@ -1,6 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
-import { createThemeStore } from "@shepherdjerred/console-ui";
+import {
+  createThemeStore,
+  migrateLegacyThemeInBrowser,
+} from "@shepherdjerred/console-ui";
 import { createRoot } from "react-dom/client";
 import { App } from "./app.tsx";
 import "@shepherdjerred/console-ui/styles/index.css";
@@ -16,7 +19,9 @@ const queryClient = new QueryClient({
   },
 });
 
-const theme = createThemeStore("feeds-theme");
+// Feeds kept the preference under its own key before the shared one.
+migrateLegacyThemeInBrowser("feeds-theme");
+const theme = createThemeStore();
 
 const root = document.querySelector("#root");
 if (root === null) throw new Error("feeds page is missing #root");

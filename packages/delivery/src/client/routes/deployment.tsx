@@ -119,7 +119,7 @@ function DeploymentPage() {
   return (
     <>
       <PageHeader
-        eyebrow={
+        lead={
           <Link to="/environments/$" params={{ _splat: environment.id }}>
             {environment.id}
           </Link>

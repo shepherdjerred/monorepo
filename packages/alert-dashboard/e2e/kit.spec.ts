@@ -155,6 +155,19 @@ test("the email preview is sandboxed and toggles dark and plain text", async ({
   );
 });
 
+test("the Light email preview stays light on a dark console", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.setViewportSize(DESKTOP);
+  await gotoLoadedPage(page, "/kit");
+  const frame = page.locator("iframe.ui-email-frame");
+  await expect(frame).toHaveAttribute("data-scheme", "light");
+  await expect(frame).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await page.getByRole("radio", { name: "Dark" }).click();
+  await expect(frame).not.toHaveCSS("background-color", "rgb(255, 255, 255)");
+});
+
 test.describe("the data section", () => {
   test("a data table sorts from the keyboard and announces it", async ({
     page,

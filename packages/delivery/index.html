@@ -16,7 +16,9 @@
     />
     <script>
       try {
-        const t = localStorage.getItem("delivery-theme");
+        const t =
+          localStorage.getItem("ops-theme") ??
+          localStorage.getItem("delivery-theme");
         if (t === "light" || t === "dark")
           document.documentElement.dataset.theme = t;
       } catch {}

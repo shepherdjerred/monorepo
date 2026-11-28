@@ -51,7 +51,6 @@ function OverviewPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Homelab CI/CD"
         title="Overview"
         description="Every active service and where it runs, as Delivery last recorded it. This is the deployment record, not live runtime health."
       />

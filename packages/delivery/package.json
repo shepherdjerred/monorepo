@@ -54,7 +54,6 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "catalog:",
-    "@base-ui/react": "catalog:",
     "@playwright/test": "1.64.0",
     "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/eslint-config": "workspace:*",
