@@ -2580,9 +2580,17 @@
       "clones": 1,
       "tokens": 143
     },
-    "packages/temporal/src/workflows/ci/fixtures/ci-maintenance-before-bounded-stalls.ts|packages/temporal/src/workflows/ci/maintenance.ts": {
-      "clones": 2,
-      "tokens": 329
+    "packages/temporal/src/shared/ci-maintenance.ts|packages/temporal/src/workflows/ci/fixtures/ci-maintenance-before-inspection-tracking.ts": {
+      "clones": 4,
+      "tokens": 1321
+    },
+    "packages/temporal/src/workflows/ci/fixtures/ci-maintenance-before-bounded-stalls.ts|packages/temporal/src/workflows/ci/fixtures/ci-maintenance-before-inspection-tracking.ts": {
+      "clones": 3,
+      "tokens": 453
+    },
+    "packages/temporal/src/workflows/ci/fixtures/ci-maintenance-before-inspection-tracking.ts|packages/temporal/src/workflows/ci/maintenance.ts": {
+      "clones": 4,
+      "tokens": 708
     },
     "packages/temporal/src/workflows/delivery.ts|packages/temporal/src/workflows/replay-fixtures/delivery-dispatch-before-replication.ts": {
       "clones": 1,

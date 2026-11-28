@@ -91,6 +91,13 @@ export type MaintenanceState = {
    * failing, or whose workflow task is stuck, stops advancing it.
    */
   inspectedAt?: string;
+  /**
+   * When the coordinator first ran a tick with inspection tracking, set
+   * whether or not that inspection succeeded. Without `inspectedAt`, it dates
+   * a coordinator that has never completed an inspection. Optional because
+   * earlier coordinator states predate it.
+   */
+  inspectionTrackedSince?: string;
   lastKind: CiMaintenanceKind;
   observation: string;
 };

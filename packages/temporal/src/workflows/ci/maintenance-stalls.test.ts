@@ -1,5 +1,9 @@
 import { expect, test, vi } from "vitest";
-import { ApplicationFailure } from "@temporalio/common";
+import { Context } from "@temporalio/activity";
+import {
+  ApplicationFailure,
+  defaultPayloadConverter,
+} from "@temporalio/common";
 import type { WorkflowHandle } from "@temporalio/client";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
@@ -20,6 +24,12 @@ const beforePath = new URL(
   "fixtures/ci-maintenance-before-bounded-stalls.ts",
   import.meta.url,
 ).pathname;
+const beforeTrackingPath = new URL(
+  "fixtures/ci-maintenance-before-inspection-tracking.ts",
+  import.meta.url,
+).pathname;
+const BOUNDED_PATCH = "ci-maintenance-bounded-stalls-v1";
+const TRACKING_PATCH = "ci-maintenance-inspection-tracking-v1";
 const source = "c".repeat(40);
 const clockStart = Date.parse("2026-11-27T04:00:00.000Z");
 
@@ -31,10 +41,19 @@ type FakeWoodpecker = {
   queue: "backlog" | "bypassed" | "unconfirmed" | "unreadable";
   checks: MaintenanceRequest[];
   canceled: MaintenanceRequest[];
+  /**
+   * `truncated` fails every inspection, as a main tree too large for one
+   * GitHub listing does. `hung` never finishes one, as with no poller or a
+   * held slot; it ends only when the worker shuts down.
+   */
+  inspection: "ok" | "truncated" | "hung";
 };
 
 /** Fake Woodpecker with the real inspection's shape and a test-driven clock. */
-function fakeMaintenance(kinds: readonly CiMaintenanceKind[]) {
+function fakeMaintenance(
+  kinds: readonly CiMaintenanceKind[],
+  inspection: FakeWoodpecker["inspection"] = "ok",
+) {
   const world: FakeWoodpecker = {
     minutes: 0,
     receipt: null,
@@ -42,26 +61,35 @@ function fakeMaintenance(kinds: readonly CiMaintenanceKind[]) {
     queue: "backlog",
     checks: [],
     canceled: [],
+    inspection,
   };
   const activities = {
-    inspectCiMaintenance: (
+    inspectCiMaintenance: async (
       pending: MaintenanceRequest | null,
-    ): MaintenanceObservation => ({
-      enabled: true,
-      busy: false,
-      // The real activity lists candidates only when nothing is pending.
-      candidates:
-        pending === null
-          ? kinds.map((kind) => ({
-              kind,
-              source,
-              fingerprint: `${kind}-v1`,
-              frozen: false,
-            }))
-          : [],
-      pending: pending === null ? null : structuredClone(world.receipt),
-      observedAt: new Date(clockStart + world.minutes * 60_000).toISOString(),
-    }),
+    ): Promise<MaintenanceObservation> => {
+      if (world.inspection === "hung") return await Context.current().cancelled;
+      // Non-retryable, so the test clock does not wait out retry backoff.
+      if (world.inspection === "truncated")
+        throw ApplicationFailure.nonRetryable(
+          "GitHub source tree was truncated",
+        );
+      return {
+        enabled: true,
+        busy: false,
+        // The real activity lists candidates only when nothing is pending.
+        candidates:
+          pending === null
+            ? kinds.map((kind) => ({
+                kind,
+                source,
+                fingerprint: `${kind}-v1`,
+                frozen: false,
+              }))
+            : [],
+        pending: pending === null ? null : structuredClone(world.receipt),
+        observedAt: new Date(clockStart + world.minutes * 60_000).toISOString(),
+      };
+    },
     submitCiMaintenance: (request: MaintenanceRequest) => {
       world.submitted.push(request);
       const number = 100 + world.submitted.length;
@@ -117,31 +145,91 @@ async function startWorkflowWorker(
   };
 }
 
-/** Each tick ends with one memo upsert, so upserts count completed ticks. */
+type HistoryEvent = NonNullable<
+  Awaited<ReturnType<WorkflowHandle["fetchHistory"]>>["events"]
+>[number];
+
+/** The patch a marker event records, if it is a patch marker. */
+function patchId(event: HistoryEvent | undefined): string | undefined {
+  const payload =
+    event?.markerRecordedEventAttributes?.details?.["patch-data"]
+      ?.payloads?.[0];
+  return payload === undefined || payload === null
+    ? undefined
+    : defaultPayloadConverter.fromPayload<{ id: string }>(payload).id;
+}
+
+function isUpsert(event: HistoryEvent) {
+  return (
+    event.workflowPropertiesModifiedEventAttributes !== undefined &&
+    event.workflowPropertiesModifiedEventAttributes !== null
+  );
+}
+
+function isSearchAttributeUpsert(event: HistoryEvent | undefined) {
+  return (
+    event?.upsertWorkflowSearchAttributesEventAttributes !== undefined &&
+    event.upsertWorkflowSearchAttributesEventAttributes !== null
+  );
+}
+
+/**
+ * The upsert that records when tracking began follows its patch marker; the
+ * SDK records the patch's search attribute between them.
+ */
+function isTrackingUpsert(events: readonly HistoryEvent[], index: number) {
+  const event = events[index];
+  if (event === undefined || !isUpsert(event)) return false;
+  let previous = index - 1;
+  while (isSearchAttributeUpsert(events[previous])) previous--;
+  return patchId(events[previous]) === TRACKING_PATCH;
+}
+
+/** Each tick ends with one memo upsert; the tracking upsert is the only other. */
 function coordinatorDriver(handle: WorkflowHandle) {
   let ticks = 1;
-  const awaitTicks = async () => {
+  const memoOnce = async (check: (events: HistoryEvent[]) => void) => {
     await vi.waitFor(
       async () => {
         const history = await handle.fetchHistory();
-        const upserts = (history.events ?? []).filter(
-          (event) =>
-            event.workflowPropertiesModifiedEventAttributes !== undefined &&
-            event.workflowPropertiesModifiedEventAttributes !== null,
-        );
-        expect(upserts).toHaveLength(ticks);
+        check(history.events ?? []);
       },
       { timeout: 30_000, interval: 50 },
     );
     const description = await handle.describe();
     return description.memo?.["ciMaintenance"];
   };
+  const awaitTicks = async () =>
+    await memoOnce((events) => {
+      const tickEnds = events.filter(
+        (event, index) => isUpsert(event) && !isTrackingUpsert(events, index),
+      );
+      expect(tickEnds).toHaveLength(ticks);
+    });
   return {
     started: awaitTicks,
     async tick() {
       ticks++;
       await handle.signal("maintenanceTick");
       return await awaitTicks();
+    },
+    /** Signals a first tracked tick that will not finish; the memo once its inspection is scheduled. */
+    async trackedTickScheduled() {
+      await handle.signal("maintenanceTick");
+      return await memoOnce((events) => {
+        const tracked = events.findIndex((_, index) =>
+          isTrackingUpsert(events, index),
+        );
+        expect(tracked).toBeGreaterThan(0);
+        expect(
+          events
+            .slice(tracked)
+            .map(
+              (event) =>
+                event.activityTaskScheduledEventAttributes?.activityType?.name,
+            ),
+        ).toContain("inspectCiMaintenance");
+      });
     },
   };
 }
@@ -158,6 +246,15 @@ async function expectCleanReplay(handle: WorkflowHandle) {
   ).toBe(false);
   await Worker.runReplayHistory({ workflowsPath }, history);
   return events;
+}
+
+/** Patch IDs in the order the history recorded their markers. */
+async function patchMarkers(handle: WorkflowHandle) {
+  const history = await handle.fetchHistory();
+  return (history.events ?? []).flatMap((event) => {
+    const id = patchId(event);
+    return id === undefined ? [] : [id];
+  });
 }
 
 test("an upgraded coordinator replays its unbounded retries, then blocks after six more", async () => {
@@ -230,14 +327,8 @@ test("an upgraded coordinator replays its unbounded retries, then blocks after s
     await coordinator.tick();
     expect(world.submitted).toHaveLength(15);
 
-    const events = await expectCleanReplay(handle);
-    expect(
-      events.filter(
-        (event) =>
-          event.markerRecordedEventAttributes !== undefined &&
-          event.markerRecordedEventAttributes !== null,
-      ),
-    ).toHaveLength(1);
+    await expectCleanReplay(handle);
+    expect(await patchMarkers(handle)).toEqual([TRACKING_PATCH, BOUNDED_PATCH]);
   } finally {
     await handle.terminate("Test complete");
     await (stopAfter ?? stopBefore)();
@@ -247,7 +338,10 @@ test("an upgraded coordinator replays its unbounded retries, then blocks after s
   }
 }, 120_000);
 
-/** A new-code coordinator with the fake Woodpecker, replayed and torn down afterwards. */
+/**
+ * A coordinator with the fake Woodpecker, replayed by the new code and torn
+ * down afterwards. It starts on `recordedBy`; `upgrade` swaps in the new code.
+ */
 async function withCoordinator(
   kinds: readonly CiMaintenanceKind[],
   run: (input: {
@@ -255,10 +349,15 @@ async function withCoordinator(
     settle: (status: string) => void;
     coordinator: ReturnType<typeof coordinatorDriver>;
     handle: WorkflowHandle;
+    upgrade: () => Promise<void>;
   }) => Promise<void>,
+  {
+    recordedBy = workflowsPath,
+    inspection,
+  }: { recordedBy?: string; inspection?: FakeWoodpecker["inspection"] } = {},
 ) {
   const environment = await TestWorkflowEnvironment.createTimeSkipping();
-  const { world, activities, settle } = fakeMaintenance(kinds);
+  const { world, activities, settle } = fakeMaintenance(kinds, inspection);
   const activityWorker = await Worker.create({
     connection: environment.nativeConnection,
     namespace: "default",
@@ -266,7 +365,11 @@ async function withCoordinator(
     activities,
   });
   const activityRun = activityWorker.run();
-  const stop = await startWorkflowWorker(environment, workflowsPath);
+  let stop = await startWorkflowWorker(environment, recordedBy);
+  const upgrade = async () => {
+    await stop();
+    stop = await startWorkflowWorker(environment, workflowsPath);
+  };
   const handle = await environment.client.workflow.start(
     "runCiMaintenanceCoordinator",
     {
@@ -277,7 +380,7 @@ async function withCoordinator(
   try {
     const coordinator = coordinatorDriver(handle);
     await coordinator.started();
-    await run({ world, settle, coordinator, handle });
+    await run({ world, settle, coordinator, handle, upgrade });
     await expectCleanReplay(handle);
   } finally {
     await handle.terminate("Test complete");
@@ -474,6 +577,125 @@ test("an unconfirmed cancel is never sent again; a check that failed before any 
     expect(world.checks).toHaveLength(3);
     expect(world.canceled).toHaveLength(1);
   });
+}, 120_000);
+
+test("a coordinator that has never completed an inspection pages once it is tracked, and recovery clears it", async () => {
+  await withCoordinator(
+    [],
+    async ({ world, coordinator, handle, upgrade }) => {
+      // The deployed code dates only successful inspections.
+      const deployed = await coordinator.tick();
+      expect(deployed).toMatchObject({
+        observation: "Maintenance inspection failed; no new submission",
+      });
+      expect(deployed).not.toHaveProperty("inspectedAt");
+      expect(deployed).not.toHaveProperty("inspectionTrackedSince");
+      // A memo with neither field predates tracking and is never judged.
+      expect(
+        firingFor(deployed, new Date(clockStart + 24 * 60 * 60_000)),
+      ).toEqual([]);
+
+      await upgrade();
+      const tracked = await coordinator.tick();
+      const since =
+        parseCiMaintenanceHealthMemo(tracked)?.inspectionTrackedSince;
+      if (since === undefined)
+        throw new Error("The upgraded tick did not start tracking");
+      expect(tracked).not.toHaveProperty("inspectedAt");
+      const tracking = (minutes: number) =>
+        new Date(Date.parse(since) + minutes * 60_000);
+      expect(firingFor(tracked, tracking(29))).toEqual([]);
+      expect(firingFor(tracked, tracking(31))).toEqual([
+        "CiMaintenanceCoordinatorStalled",
+      ]);
+      // Later failures keep the first tracked time.
+      expect(await coordinator.tick()).toMatchObject({
+        inspectionTrackedSince: since,
+      });
+
+      // Inspections recover 35 minutes after tracking began.
+      world.inspection = "ok";
+      world.minutes = (tracking(35).getTime() - clockStart) / 60_000;
+      const recovered = await coordinator.tick();
+      expect(recovered).toMatchObject({
+        inspectedAt: clock(world).toISOString(),
+        inspectionTrackedSince: since,
+      });
+      expect(
+        firingFor(recovered, new Date(clock(world).getTime() + 60_000)),
+      ).toEqual([]);
+      expect(await patchMarkers(handle)).toEqual([
+        TRACKING_PATCH,
+        BOUNDED_PATCH,
+      ]);
+    },
+    { recordedBy: beforeTrackingPath, inspection: "truncated" },
+  );
+}, 120_000);
+
+test("a first tracked tick whose inspection never finishes still pages", async () => {
+  await withCoordinator(
+    [],
+    async ({ world, coordinator, handle, upgrade }) => {
+      await upgrade();
+      world.inspection = "hung";
+      // The tick holds on its inspection; the memo already dates tracking.
+      const memo = await coordinator.trackedTickScheduled();
+      const since = parseCiMaintenanceHealthMemo(memo)?.inspectionTrackedSince;
+      if (since === undefined)
+        throw new Error("Tracking was not durable before the inspection");
+      expect(memo).toMatchObject({
+        observation: "Maintenance inspection failed; no new submission",
+      });
+      expect(memo).not.toHaveProperty("inspectedAt");
+      expect(
+        firingFor(memo, new Date(Date.parse(since) + 31 * 60_000)),
+      ).toEqual(["CiMaintenanceCoordinatorStalled"]);
+      expect(await patchMarkers(handle)).toEqual([TRACKING_PATCH]);
+    },
+    { recordedBy: beforeTrackingPath, inspection: "truncated" },
+  );
+}, 120_000);
+
+test("an upgrade over a coordinator that has inspected replays, and its last inspection still governs", async () => {
+  await withCoordinator(
+    ["ci-images"],
+    async ({ world, coordinator, handle, upgrade }) => {
+      // The deployed code inspected and submitted at 04:00, then stopped inspecting.
+      world.inspection = "truncated";
+      world.minutes += 5;
+      expect(await coordinator.tick()).toMatchObject({
+        inspectedAt: "2026-11-27T04:00:00.000Z",
+        pending: { pipeline: 101 },
+      });
+      expect(await patchMarkers(handle)).toEqual([BOUNDED_PATCH]);
+
+      await upgrade();
+      world.minutes += 5;
+      const upgraded = await coordinator.tick();
+      expect(upgraded).toMatchObject({
+        inspectedAt: "2026-11-27T04:00:00.000Z",
+        inspectionTrackedSince: expect.any(String),
+        observation: "Maintenance inspection failed; no new submission",
+      });
+      // Judged from the last success, not from when tracking began.
+      expect(firingFor(upgraded, new Date(clockStart + 31 * 60_000))).toEqual([
+        "CiMaintenanceCoordinatorStalled",
+      ]);
+
+      world.inspection = "ok";
+      world.minutes += 5;
+      expect(await coordinator.tick()).toMatchObject({
+        inspectedAt: clock(world).toISOString(),
+        observation: "Pipeline 101 is pending",
+      });
+      expect(await patchMarkers(handle)).toEqual([
+        BOUNDED_PATCH,
+        TRACKING_PATCH,
+      ]);
+    },
+    { recordedBy: beforeTrackingPath },
+  );
 }, 120_000);
 
 test("a tick publishes health beside the wake, tolerates an unregistered health activity, and a pre-patch tick replays", async () => {
