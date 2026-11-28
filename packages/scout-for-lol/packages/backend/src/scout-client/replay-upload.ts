@@ -481,6 +481,12 @@ async function acceptReplay(
       bytes: received.bytes,
     };
   } catch (error) {
+    if (
+      error instanceof ReplayContainerError &&
+      error.participantDiagnostic !== undefined
+    ) {
+      logger.warn(error.message, error.participantDiagnostic);
+    }
     const uploadError =
       error instanceof ReplayContainerError
         ? new ReplayUploadError(error.message, error.status)

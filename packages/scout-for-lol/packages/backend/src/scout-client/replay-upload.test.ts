@@ -4,6 +4,7 @@ import {
 } from "@scout-for-lol/domain/identity/league-account.ts";
 import { beforeEach, expect, test, vi } from "vitest";
 import { DiscordAccountIdSchema } from "@scout-for-lol/data";
+import type * as LoggerModule from "#src/logger.ts";
 import type { AuthenticatedScoutClient } from "./access/authentication.ts";
 import { REPLAY_UPLOAD_LEASE_MS } from "./replay-lease.ts";
 
@@ -20,7 +21,22 @@ const mocks = vi.hoisted(() => ({
   selectedLocalMatch: vi.fn(),
   updateMany: vi.fn(),
   send: vi.fn(),
+  warn: vi.fn(),
 }));
+
+vi.mock("#src/logger.ts", async (importOriginal) => {
+  const original = await importOriginal<typeof LoggerModule>();
+  return {
+    ...original,
+    createLogger: (name: string) => {
+      const logger = original.createLogger(name);
+      if (name === "scout-client-replay-upload") {
+        vi.spyOn(logger, "warn").mockImplementation(mocks.warn);
+      }
+      return logger;
+    },
+  };
+});
 
 vi.mock("#src/configuration.ts", () => ({
   default: { s3BucketName: "replay-test" },
@@ -148,6 +164,7 @@ function replayFixture(
   puuid = LOCAL_PUUID,
   goldEarned = MATCH_STATS.goldEarned.toString(),
   headerVersion = LEAGUE_PATCH,
+  statsJson?: string,
 ): Uint8Array {
   const version = Buffer.from(headerVersion, "ascii");
   const header = Buffer.alloc(15);
@@ -190,6 +207,7 @@ function replayFixture(
           ITEM6: MATCH_STATS.item6.toString(),
         },
       ]),
+      ...(statsJson === undefined ? {} : { statsJson }),
     }),
   );
   const metadataLength = Buffer.alloc(4);
@@ -670,6 +688,63 @@ test("rejects a RIOT-prefixed body that is not a valid ROFL container", async ()
   });
   expect(mocks.send).not.toHaveBeenCalled();
 });
+
+test.each([
+  {
+    body: replayFixture(undefined, undefined, undefined, "[private-value"),
+    diagnostic: { stage: "stats-json" },
+  },
+  {
+    body: replayFixture(LOCAL_PUUID, "private-value"),
+    diagnostic: {
+      stage: "participant-schema",
+      issues: [{ field: "GOLD_EARNED", code: "invalid_format" }],
+    },
+  },
+  {
+    body: replayFixture(undefined, undefined, undefined, "[]"),
+    diagnostic: {
+      stage: "participant-schema",
+      issues: [{ field: "participants", code: "too_small" }],
+    },
+  },
+  {
+    body: replayFixture(undefined, undefined, undefined, "[{},{}]"),
+    diagnostic: {
+      stage: "participant-schema",
+      issues: [
+        { field: "PUUID", code: "invalid_union" },
+        ...[
+          "TEAM",
+          "CHAMPIONS_KILLED",
+          "NUM_DEATHS",
+          "ASSISTS",
+          "GOLD_EARNED",
+          "GOLD_SPENT",
+          "TOTAL_DAMAGE_DEALT_TO_CHAMPIONS",
+        ].map((field) => ({ field, code: "invalid_type" })),
+      ],
+    },
+  },
+])(
+  "logs a sanitized diagnostic for $diagnostic.stage",
+  async ({ body, diagnostic }) => {
+    const message = "Replay participant metadata is invalid";
+    await expect(
+      uploadReplay(replayRequest(body), "123", DEVICE),
+    ).rejects.toMatchObject({
+      status: 400,
+      message,
+    });
+    expect(mocks.warn.mock.calls).toEqual([[message, diagnostic]]);
+    expect(mocks.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { uploadState: "REJECTED", lastError: message },
+      }),
+    );
+    expect(mocks.send).not.toHaveBeenCalled();
+  },
+);
 
 test("reserves replay volume under a per-owner daily quota", async () => {
   mocks.findUnique.mockResolvedValue(null);
