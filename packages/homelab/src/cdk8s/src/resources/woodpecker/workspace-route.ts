@@ -27,6 +27,13 @@ export const CI_WORKSPACE_ROUTE_CONFIG_MAP = "ci-workspace-route";
 export const CI_RAM_GOLDEN_CONFIG_MAP = "ci-workspace-golden-ram";
 /** Every routed claim carries its route: `ram`, or `nvme-degraded` with a reason. */
 export const CI_WORKSPACE_ROUTE_LABEL = "ci.sjer.red/workspace-route";
+/**
+ * The route state each claim was decided in: ready, full, seeding, absent, or
+ * unpublished when the route ConfigMap was missing or incomplete.
+ */
+export const CI_WORKSPACE_ROUTE_STATE_LABEL =
+  "ci.sjer.red/workspace-route-state";
+export const UNPUBLISHED_ROUTE_STATE = "unpublished";
 export const CI_WORKSPACE_ROUTE_REASON_ANNOTATION =
   "ci.sjer.red/workspace-route-reason";
 /** The route ConfigMap's state, as a label kube-state-metrics can export. */
@@ -206,6 +213,10 @@ const metadataEntry = (
 ) =>
   `has(object.metadata.${map}) ? JSONPatch{op: 'add', path: '/metadata/${map}/${jsonPointer(key)}', value: ${value}} : JSONPatch{op: 'add', path: '/metadata/${map}', value: {'${key}': ${value}}}`;
 
+/** Adds every label at once, creating the map when the claim has none. */
+const labelEntries = (entries: readonly (readonly [string, string])[]) =>
+  `has(object.metadata.labels) ? [${entries.map(([key, value]) => `JSONPatch{op: 'add', path: '/metadata/labels/${jsonPointer(key)}', value: ${value}}`).join(", ")}] : [JSONPatch{op: 'add', path: '/metadata/labels', value: {${entries.map(([key, value]) => `'${key}': ${value}`).join(", ")}}}]`;
+
 /** The CEL that decides each claim's route from the published ConfigMap. */
 export const WORKSPACE_ROUTE_VARIABLES = [
   {
@@ -251,7 +262,16 @@ export function createWorkspaceRoutePolicy(chart: Chart): void {
   const mutations = [
     `(variables.ram ? [] : [JSONPatch{op: 'replace', path: '/spec/storageClassName', value: '${CI_WORKSPACE_STORAGE_CLASS}'}, JSONPatch{op: 'replace', path: '/spec/resources/requests/storage', value: '${CI_WORKSPACE_VOLUME_SIZE}'}])`,
     `(variables.snapshot == '' ? [] : [${source("dataSource")}, ${source("dataSourceRef")}])`,
-    `[${metadataEntry("labels", CI_WORKSPACE_ROUTE_LABEL, `variables.ram ? '${RAM_ROUTE}' : '${DEGRADED_ROUTE}'`)}]`,
+    `(${labelEntries([
+      [
+        CI_WORKSPACE_ROUTE_LABEL,
+        `variables.ram ? '${RAM_ROUTE}' : '${DEGRADED_ROUTE}'`,
+      ],
+      [
+        CI_WORKSPACE_ROUTE_STATE_LABEL,
+        `variables.valid ? params.data['state'] : '${UNPUBLISHED_ROUTE_STATE}'`,
+      ],
+    ])})`,
     `(variables.ram ? [] : [${metadataEntry("annotations", CI_WORKSPACE_ROUTE_REASON_ANNOTATION, "variables.reason")}])`,
   ].join(" + ");
   new ApiObject(chart, "workspace-route-mutation", {

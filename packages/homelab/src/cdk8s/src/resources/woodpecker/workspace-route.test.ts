@@ -289,6 +289,18 @@ describe("workspace route policy", () => {
       "JSONPatch{op: 'replace', path: '/spec/resources/requests/storage', value: '32Gi'}",
     );
     expect(cel).toContain("/metadata/labels/ci.sjer.red~1workspace-route");
+    // Every routed claim also carries the state it was decided in, which the
+    // route share and the unavailable alert count.
+    expect(cel).toContain(
+      "/metadata/labels/ci.sjer.red~1workspace-route-state",
+    );
+    expect(cel).toContain(
+      "variables.valid ? params.data['state'] : 'unpublished'",
+    );
+    // A claim without labels gets both in one map, not two competing adds.
+    expect(cel).toContain(
+      "value: {'ci.sjer.red/workspace-route': variables.ram ? 'ram' : 'nvme-degraded', 'ci.sjer.red/workspace-route-state': variables.valid ? params.data['state'] : 'unpublished'}",
+    );
     expect(cel).toContain("'nvme-degraded'");
     expect(cel).toContain(
       "/metadata/annotations/ci.sjer.red~1workspace-route-reason",

@@ -5,6 +5,10 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/grafana/shared/dashboard-panels.ts";
 import { CI_NODE_HOSTNAME } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
 import {
+  CI_RAM_POOL_UNDERSIZED_FULL_SHARE,
+  CI_RAM_ROUTE_SHARE_6H,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/storage/ci-ram-pool.ts";
+import {
   CI_POOL_DAILY_WRITE_TARGET_BYTES,
   CI_POOL_WRITER_ALERT_THRESHOLD_BYTES,
   CI_POOL_WRITER_TARGET_BYTES,
@@ -355,6 +359,23 @@ function addWriteBudgetPanels(builder: dashboard.DashboardBuilder): void {
       gridPos: { x: 0, y: 123, w: 24, h: 9 },
       unit: "decbytes",
       stacked: { referenceLegends: [targetLegend, physicalLegend] },
+    }),
+  );
+
+  const undersizedPercent = String(CI_RAM_POOL_UNDERSIZED_FULL_SHARE * 100);
+  builder.withPanel(
+    createTimeseriesPanel({
+      title: "RAM Workspace Route Share (6h)",
+      description: `Share of the last 6h's RAM workspace claims by the route state they were decided in. ready claims ran on liskov's RAM pool; every other state ran on NVMe and wrote to this drive. full is routine, about 12% at the measured mix; above ${undersizedPercent}% for 30 minutes (with at least 20 claims) CIRamPoolUndersized records the pool as too small. absent, seeding and unpublished mean the pool is not taking work and fire CIRamWorkspaceUnavailable.`,
+      targets: [
+        { query: CI_RAM_ROUTE_SHARE_6H, legend: "{{state}}" },
+        {
+          query: `vector(${String(CI_RAM_POOL_UNDERSIZED_FULL_SHARE)})`,
+          legend: `full share alert (${undersizedPercent}%)`,
+        },
+      ],
+      gridPos: { x: 0, y: 132, w: 24, h: 8 },
+      unit: "percentunit",
     }),
   );
 }

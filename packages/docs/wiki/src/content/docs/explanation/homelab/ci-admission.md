@@ -421,10 +421,20 @@ instead of being papered over by a fallback. This degraded mode is not such a
 fallback. The RAM pool is not required for any workflow to be correct: it is a
 wear optimization, and the NVMe workspace path it degrades to is the same
 fully supported path every other workflow uses. Nothing about the degradation
-is silent. Every degraded claim carries its label and reason,
-kube-state-metrics exports the label, `CIRamWorkspaceDegraded` fires when
-degraded claims persist for 15 minutes, and the route's state is exported from
-its ConfigMap. The `woodpecker-ram-workspace-enabled` flag is the off switch.
+is silent. Every routed claim carries its route and the state it was decided
+in (`ci.sjer.red/workspace-route-state`), and kube-state-metrics exports both.
+The flag `woodpecker-ram-workspace-enabled` is the off switch.
+
+Routing to NVMe because the pool is `full` is expected, not an incident: at
+the measured mix about 12% of claims find the pool full (9% to 30% across the
+sizing model's range). So the two kinds of degradation are watched
+differently. `CIRamWorkspaceUnavailable` fires when claims go to NVMe for 15
+minutes because the pool is `absent`, still `seeding`, or no route was
+published: an outage or a reseed that is not finishing. The `full` share is
+recorded as `ci_workspace:ram_route_share:ratio6h` and drawn beside the CI pool
+writer budgets; `CIRamPoolUndersized` records a capacity finding in the Alerts
+ledger, without email, only when more than 30% of at least 20 claims in 6
+hours found the pool full.
 
 ## Workspaces do not accumulate
 

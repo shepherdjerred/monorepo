@@ -37,29 +37,86 @@ export const CI_RAM_POOL_RESIDENT_BYTES_EXPR = `max by (node, mountpoint) (${tmp
 export const CI_RAM_POOL_OVER_RESERVATION_EXPR = `${CI_RAM_POOL_RESIDENT_BYTES_EXPR} > ${String(ciRamPoolMemoryGib() * 1024 ** 3)}`;
 
 /**
- * Workspace claims the routing policy sent to NVMe instead of the RAM pool
- * (`resources/woodpecker/workspace-route.ts`), by reason state. The label
- * reaches Prometheus through kube-state-metrics' claim label allowlist
+ * Claims the RAM workspace routing policy decided
+ * (`resources/woodpecker/workspace-route.ts`), counted once each over the last
+ * 6h by the route state they were decided in. The labels reach Prometheus
+ * through kube-state-metrics' claim label allowlist
  * (`argo-applications/observability/grafana-values.ts`).
  */
-export const CI_RAM_WORKSPACE_DEGRADED_CLAIMS = `count(kube_persistentvolumeclaim_labels{namespace="woodpecker-ci",label_ci_sjer_red_workspace_route="nvme-degraded"})`;
+export const CI_RAM_ROUTE_CLAIMS_6H = "ci_workspace:ram_route_claims:count6h";
+/** Each route state's share of the claims routed in the last 6h. */
+export const CI_RAM_ROUTE_SHARE_6H = "ci_workspace:ram_route_share:ratio6h";
+/**
+ * Routing to NVMe because the pool is `full` is routine. Modelled on the
+ * spike's measured mix (two verify slots busy, golden 5.8 GB, zstd-1 unique
+ * data per verify 1.0 / 2.2 / 7.6 GB for base / Rust / full-graph runs), about
+ * 12% of claims find the pool full; 9% to 30% across its sensitivity range,
+ * the top with twice today's full-graph share and 25-minute full-graph runs. A
+ * sustained share above 30% means the pool is undersized for the real mix.
+ */
+export const CI_RAM_POOL_UNDERSIZED_FULL_SHARE = 0.3;
+/** Below this many routed claims in 6h, a share is too noisy to act on. */
+export const CI_RAM_ROUTE_MIN_CLAIMS_6H = 20;
+/**
+ * States that mean the pool cannot take work at all, not merely that it is
+ * busy: the pool is missing or unhealthy, it has no golden workspace yet (a
+ * reseed that is not finishing), or nothing published a route.
+ */
+const UNAVAILABLE_STATES = "absent|seeding|unpublished";
+
+const routedClaims = `kube_persistentvolumeclaim_labels{namespace="woodpecker-ci",label_ci_sjer_red_workspace_route_state!=""}`;
+export const CI_RAM_ROUTE_CLAIMS_6H_EXPR = `count by (state) (label_replace(max by (persistentvolumeclaim, label_ci_sjer_red_workspace_route_state) (max_over_time(${routedClaims}[6h])), "state", "$1", "label_ci_sjer_red_workspace_route_state", "(.+)"))`;
+export const CI_RAM_ROUTE_SHARE_6H_EXPR = `${CI_RAM_ROUTE_CLAIMS_6H} / ignoring(state) group_left() sum(${CI_RAM_ROUTE_CLAIMS_6H})`;
+export const CI_RAM_WORKSPACE_UNAVAILABLE_EXPR = `count(kube_persistentvolumeclaim_labels{namespace="woodpecker-ci",label_ci_sjer_red_workspace_route="nvme-degraded",label_ci_sjer_red_workspace_route_state=~"${UNAVAILABLE_STATES}"}) > 0`;
+export const CI_RAM_POOL_UNDERSIZED_EXPR = `${CI_RAM_ROUTE_SHARE_6H}{state="full"} > ${String(CI_RAM_POOL_UNDERSIZED_FULL_SHARE)} and on() sum(${CI_RAM_ROUTE_CLAIMS_6H}) >= ${String(CI_RAM_ROUTE_MIN_CLAIMS_6H)}`;
 
 export function getCiRamPoolRuleGroups(): PrometheusRuleSpecGroups[] {
   return [
     {
+      name: "ci-ram-pool-routing",
+      interval: "1m",
+      rules: [
+        {
+          record: CI_RAM_ROUTE_CLAIMS_6H,
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            CI_RAM_ROUTE_CLAIMS_6H_EXPR,
+          ),
+        },
+        {
+          record: CI_RAM_ROUTE_SHARE_6H,
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            CI_RAM_ROUTE_SHARE_6H_EXPR,
+          ),
+        },
+      ],
+    },
+    {
       name: "ci-ram-pool",
       rules: [
         {
-          alert: "CIRamWorkspaceDegraded",
+          alert: "CIRamWorkspaceUnavailable",
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            `${CI_RAM_WORKSPACE_DEGRADED_CLAIMS} > 0`,
+            CI_RAM_WORKSPACE_UNAVAILABLE_EXPR,
           ),
           for: "15m",
           labels: { severity: "warning", category: "ci" },
           annotations: {
-            summary: "CI workspaces meant for the RAM pool are running on NVMe",
+            summary: "liskov's RAM workspace pool is not taking work",
             description:
-              "For 15 minutes, workspace claims routed to liskov's RAM pool have been created on the NVMe workspace class instead (label ci.sjer.red/workspace-route=nvme-degraded), so their writes wear the pool drive. Each claim's ci.sjer.red/workspace-route-reason annotation, and the woodpecker-ci ConfigMap ci-workspace-route, say why: the pool is absent, has no golden workspace yet, or is full. Turning woodpecker-ram-workspace-enabled off routes this work back to the ordinary pools.",
+              "For 15 minutes, workspace claims meant for the RAM pool have gone to NVMe because the pool is absent or unhealthy, has no golden workspace (a reseed that is not finishing), or no route was published (label ci.sjer.red/workspace-route-state). Their writes wear the pool drive until it recovers. The woodpecker-ci ConfigMap ci-workspace-route and each claim's ci.sjer.red/workspace-route-reason annotation say why; CIRamPoolUnavailable and the Temporal CI maintenance coordinator's RAM golden kind show the pool and the reseed. Turning woodpecker-ram-workspace-enabled off routes this work back to the ordinary pools.",
+          },
+        },
+        {
+          alert: "CIRamPoolUndersized",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            CI_RAM_POOL_UNDERSIZED_EXPR,
+          ),
+          for: "30m",
+          // Recorded in the Alerts ledger without email: a capacity trend.
+          labels: { severity: "warning", category: "ci-capacity" },
+          annotations: {
+            summary: "The RAM workspace pool is too small for the CI mix",
+            description: `Over the last 6h, more than ${String(CI_RAM_POOL_UNDERSIZED_FULL_SHARE * 100)}% of RAM workspace claims went to NVMe because the pool was full; about 12% is expected at the measured mix. Either large runs have become more common or more lanes share the pool. Review ci_workspace:ram_route_share:ratio6h beside the CI pool writer budgets, then the pool's size (resources/ci-ram-pool.ts) against its compute-quota carve (ci-admission-budget.json ramPool).`,
           },
         },
         {
@@ -94,7 +151,8 @@ export function getCiRamPoolRuleGroups(): PrometheusRuleSpecGroups[] {
             CI_RAM_POOL_OVER_RESERVATION_EXPR,
           ),
           for: "15m",
-          labels: { severity: "warning", category: "ci" },
+          // Recorded in the Alerts ledger without email: a capacity trend.
+          labels: { severity: "warning", category: "ci-capacity" },
           annotations: {
             summary:
               "liskov's RAM workspace pool holds more memory than it reserves",

@@ -36,8 +36,13 @@ const zfsUsed = (value: string) => ({
   values: value,
 });
 
-const claim = (name: string, route: string, values: string) => ({
-  series: `kube_persistentvolumeclaim_labels{namespace="woodpecker-ci",persistentvolumeclaim="${name}",label_ci_sjer_red_workspace_route="${route}"}`,
+const routedClaim = (
+  name: string,
+  route: string,
+  routeState: string,
+  values: string,
+) => ({
+  series: `kube_persistentvolumeclaim_labels{namespace="woodpecker-ci",persistentvolumeclaim="${name}",label_ci_sjer_red_workspace_route="${route}",label_ci_sjer_red_workspace_route_state="${routeState}"}`,
   values,
 });
 
@@ -128,36 +133,155 @@ test("CIRamPoolSpaceLow fires below 2 GiB free after five minutes", async () => 
   ]);
 });
 
-test("CIRamWorkspaceDegraded fires after 15 minutes of claims routed to NVMe, not for RAM claims", async () => {
+const ROUTED = {
+  ready: "ram",
+  full: "nvme-degraded",
+  seeding: "nvme-degraded",
+};
+/** `count` claims decided in `routeState`, each present for `values`. */
+const claims = (
+  routeState: keyof typeof ROUTED,
+  count: number,
+  values: string,
+) =>
+  Array.from({ length: count }, (_, index) =>
+    routedClaim(
+      `wp-${routeState}-${String(index)}`,
+      ROUTED[routeState],
+      routeState,
+      values,
+    ),
+  );
+
+test("the 6h route share counts each claim once by the state it was decided in", async () => {
   await runPromtool([
     {
-      // Back-to-back degraded workflows keep a degraded claim present.
+      // Short-lived claims come and go; each counts once within the window.
       input_series: [
-        claim("wp-a-0-default", "nvme-degraded", "1x9 _x11"),
-        claim("wp-b-0-default", "nvme-degraded", "_x8 1x12"),
-        claim("wp-c-0-default", "ram", "1x20"),
+        ...claims("ready", 6, "1x5 _x10"),
+        ...claims("full", 4, "_x5 1x5 _x5"),
+      ],
+      promql_expr_test: [
+        {
+          expr: "ci_workspace:ram_route_claims:count6h",
+          eval_time: "15m",
+          exp_samples: [
+            {
+              labels: 'ci_workspace:ram_route_claims:count6h{state="ready"}',
+              value: 6,
+            },
+            {
+              labels: 'ci_workspace:ram_route_claims:count6h{state="full"}',
+              value: 4,
+            },
+          ],
+        },
+        {
+          expr: "ci_workspace:ram_route_share:ratio6h",
+          eval_time: "15m",
+          exp_samples: [
+            {
+              labels: 'ci_workspace:ram_route_share:ratio6h{state="ready"}',
+              value: 0.6,
+            },
+            {
+              labels: 'ci_workspace:ram_route_share:ratio6h{state="full"}',
+              value: 0.4,
+            },
+          ],
+        },
+      ],
+    },
+  ]);
+});
+
+test("CIRamWorkspaceUnavailable fires on unseeded or absent routing, never on a full pool", async () => {
+  await runPromtool([
+    {
+      input_series: [
+        // Back-to-back seeding-routed workflows keep a degraded claim present.
+        routedClaim("wp-a-0-default", "nvme-degraded", "seeding", "1x9 _x11"),
+        routedClaim("wp-b-0-default", "nvme-degraded", "seeding", "_x8 1x12"),
+        routedClaim("wp-c-0-default", "ram", "ready", "1x20"),
       ],
       alert_rule_test: [
         {
           eval_time: "10m",
-          alertname: "CIRamWorkspaceDegraded",
+          alertname: "CIRamWorkspaceUnavailable",
           exp_alerts: [],
         },
         {
           eval_time: "17m",
-          alertname: "CIRamWorkspaceDegraded",
+          alertname: "CIRamWorkspaceUnavailable",
           exp_alerts: [{ exp_labels: { severity: "warning", category: "ci" } }],
         },
       ],
     },
     {
-      input_series: [claim("wp-c-0-default", "ram", "1x20")],
+      // A full pool routes to NVMe all day; that is capacity, not an outage.
+      input_series: [
+        routedClaim("wp-d-0-default", "nvme-degraded", "full", "1x30"),
+        routedClaim(
+          "wp-e-0-default",
+          "nvme-degraded",
+          "unpublished",
+          "_x20 1x10",
+        ),
+      ],
       alert_rule_test: [
         {
-          eval_time: "17m",
-          alertname: "CIRamWorkspaceDegraded",
+          eval_time: "20m",
+          alertname: "CIRamWorkspaceUnavailable",
           exp_alerts: [],
         },
+      ],
+    },
+  ]);
+});
+
+test("CIRamPoolUndersized fires only for a sustained full share above 30% of enough claims", async () => {
+  await runPromtool([
+    {
+      // 14 of 20 claims found the pool full: 70%.
+      input_series: [
+        ...claims("full", 14, "1x60"),
+        ...claims("ready", 6, "1x60"),
+      ],
+      alert_rule_test: [
+        { eval_time: "20m", alertname: "CIRamPoolUndersized", exp_alerts: [] },
+        {
+          eval_time: "40m",
+          alertname: "CIRamPoolUndersized",
+          exp_alerts: [
+            {
+              exp_labels: {
+                severity: "warning",
+                category: "ci-capacity",
+                state: "full",
+              },
+            },
+          ],
+        },
+      ],
+    },
+    {
+      // 4 of 20 (20%), about the expected share: quiet.
+      input_series: [
+        ...claims("full", 4, "1x60"),
+        ...claims("ready", 16, "1x60"),
+      ],
+      alert_rule_test: [
+        { eval_time: "40m", alertname: "CIRamPoolUndersized", exp_alerts: [] },
+      ],
+    },
+    {
+      // 10 of 15 is 67%, but too few claims to mean anything.
+      input_series: [
+        ...claims("full", 10, "1x60"),
+        ...claims("ready", 5, "1x60"),
+      ],
+      alert_rule_test: [
+        { eval_time: "40m", alertname: "CIRamPoolUndersized", exp_alerts: [] },
       ],
     },
   ]);
@@ -193,7 +317,7 @@ test("CIRamPoolOverReservation fires when the pool's tmpfs holds more than its r
             {
               exp_labels: {
                 severity: "warning",
-                category: "ci",
+                category: "ci-capacity",
                 node: "liskov",
                 mountpoint: "/var/mnt/ci-ram-pool",
               },
