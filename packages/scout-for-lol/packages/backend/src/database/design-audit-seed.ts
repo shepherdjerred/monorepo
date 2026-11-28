@@ -326,7 +326,10 @@ export async function seedDesignAuditDatabase(
       serverId: guildId,
       ...concatTimelines([
         review,
-        { timelineFrames: champions.timelineFrames },
+        {
+          timelineFrames: champions.timelineFrames,
+          timelineEvents: champions.timelineEvents,
+        },
         story,
       ]),
       matchFacts: [
