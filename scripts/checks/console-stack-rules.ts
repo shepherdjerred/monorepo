@@ -369,7 +369,7 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
   ...entries("flags", "missing", ["@tanstack/react-router"], ROUTER),
   ...entries("flags", "missing", TRPC, API),
   ...entries("flags", "missing", PRISMA, DATABASE),
-  // Feeds: a hand-rolled router, REST, raw SQLite.
+  // Feeds: a hand-rolled router and REST; it is on Prisma.
   ...entries(
     "feeds",
     "missing",
@@ -377,7 +377,6 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
     "hand-rolled router until Feeds' router PR",
   ),
   ...entries("feeds", "missing", TRPC, API),
-  ...entries("feeds", "missing", PRISMA, DATABASE),
   // Go link is on the shared server and client kits, and Charts and CI cache
   // route through TanStack Router: nothing left to allowlist for them.
 ];
