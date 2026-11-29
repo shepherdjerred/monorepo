@@ -448,6 +448,10 @@ describe("Playwright candidate promotion", () => {
       "ci/ci-image/DIGEST",
       "ci/ci-image/STATE.json",
     ]);
+    expect(ciImagePromotionFiles("ci-image-refresh-verifier")).toEqual([
+      "ci/ci-image/image-refresh-verifier/DIGEST",
+      "ci/ci-image/image-refresh-verifier/STATE.json",
+    ]);
     expect(ciImagePromotionFiles("windows-cross-compiler-winui")).toEqual([
       "packages/windows-cross-compiler/images/windows-cross-compiler-winui/DIGEST",
       "packages/windows-cross-compiler/images/windows-cross-compiler-winui/STATE.json",

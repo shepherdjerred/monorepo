@@ -11,6 +11,7 @@ import type { CiBuildContext } from "./ci-build-context.ts";
 import {
   createCiServiceDeliveryClient,
   pinnedCiImages,
+  pinnedVerifierImages,
   registerCiServiceBuild,
   type CiServiceClient,
   type PinnedCiImage,
@@ -82,6 +83,91 @@ const qualified = (
   createdAt: "2026-10-20T00:00:00.000Z",
 });
 
+test("verifier service bootstraps only when both genuine pins exist", async () => {
+  expect(
+    CATALOG_CORE.services.find(
+      (entry) => entry.id === "ci-image-refresh-verifier",
+    )?.components,
+  ).toEqual([
+    { name: "image:ci-image-refresh-verifier", producer: "first-party" },
+  ]);
+  expect(
+    await pinnedVerifierImages({ exists: () => Promise.resolve(false) }),
+  ).toEqual([]);
+  await expect(
+    pinnedVerifierImages({
+      exists: (path) => Promise.resolve(path.endsWith("STATE.json")),
+    }),
+  ).rejects.toThrow("must both exist");
+  await expect(
+    pinnedVerifierImages({
+      exists: () => Promise.reject(new Error("permission denied")),
+    }),
+  ).rejects.toThrow("permission denied");
+  const pin = pinned("ci-base").pin;
+  const images = await pinnedVerifierImages({
+    exists: () => Promise.resolve(true),
+    read: (path) =>
+      Promise.resolve(
+        path.endsWith("STATE.json") ? JSON.stringify(pin) : `${pin.digest}\n`,
+      ),
+  });
+  expect(images).toEqual([
+    {
+      component: "image:ci-image-refresh-verifier",
+      name: "ci-image-refresh-verifier",
+      uri: "docker.io/shepherdjerred/ci-base",
+      pin,
+    },
+  ]);
+  await expect(
+    pinnedVerifierImages({
+      exists: () => Promise.resolve(true),
+      read: () => Promise.resolve("invalid"),
+    }),
+  ).rejects.toThrow();
+});
+
+test("verifier registers under its distinct catalog service and repository", async () => {
+  const image = {
+    ...pinned("ci-base"),
+    component: "image:ci-image-refresh-verifier",
+    name: "ci-image-refresh-verifier",
+  };
+  const published: PublishBuild[] = [];
+  const client: CiServiceClient = {
+    latestQualifiedArtifact: (query) => {
+      expect(query.serviceId).toBe("ci-image-refresh-verifier");
+      return missing();
+    },
+    findQualifiedArtifact: (query) => {
+      expect(query.serviceId).toBe("ci-image-refresh-verifier");
+      return missing();
+    },
+    publish: (input) => {
+      published.push(input);
+      return Promise.resolve({ buildId: "verifier-build", artifacts: [] });
+    },
+  };
+  await registerCiServiceBuild({
+    context,
+    client,
+    pins: [image],
+    serviceId: "ci-image-refresh-verifier",
+    inspect: () => Promise.resolve(manifest("1")),
+  });
+  expect(published[0]).toMatchObject({
+    serviceId: "ci-image-refresh-verifier",
+    artifacts: [
+      {
+        component: "image:ci-image-refresh-verifier",
+        uri: "docker.io/shepherdjerred/ci-base",
+        digest: image.pin.digest,
+      },
+    ],
+  });
+});
+
 /** A Delivery that knows the given latest and previously qualified artifacts. */
 function delivery(
   latest: readonly ArtifactVersion[],
@@ -143,6 +229,60 @@ test("the catalog's ci components are exactly the committed CI image pins", asyn
     expect(image.pin.digest).toBe(committedDigest.trim());
     expect(image.uri).toBe(`docker.io/shepherdjerred/${image.name}`);
   }
+});
+
+test("a separately pinned verifier component resolves to its real ci-base repository", async () => {
+  const catalog = structuredClone(CATALOG_CORE);
+  const service = catalog.services.find((entry) => entry.id === "ci");
+  if (service === undefined) throw new Error("ci service missing");
+  service.components = [
+    { name: "image:ci-image-refresh-verifier", producer: "first-party" },
+  ];
+  const pin = pinned("ci-base").pin;
+  const reads: string[] = [];
+  const result = await pinnedCiImages(catalog, (path) => {
+    reads.push(path);
+    return Promise.resolve(
+      path.endsWith("STATE.json") ? JSON.stringify(pin) : `${pin.digest}\n`,
+    );
+  });
+  expect(reads.toSorted()).toEqual([
+    "ci/ci-image/image-refresh-verifier/DIGEST",
+    "ci/ci-image/image-refresh-verifier/STATE.json",
+  ]);
+  expect(result).toEqual([
+    {
+      component: "image:ci-image-refresh-verifier",
+      name: "ci-image-refresh-verifier",
+      uri: "docker.io/shepherdjerred/ci-base",
+      pin,
+    },
+  ]);
+});
+
+test("registers the verifier by its distinct component and actual repository", async () => {
+  const image: PinnedCiImage = {
+    ...pinned("ci-base"),
+    component: "image:ci-image-refresh-verifier",
+    name: "ci-image-refresh-verifier",
+  };
+  const { client, published } = delivery([]);
+  await registerCiServiceBuild({
+    context,
+    client,
+    pins: [image],
+    inspect: (reference) => {
+      expect(reference).toBe(`${image.uri}@${image.pin.digest}`);
+      return Promise.resolve(manifest("1"));
+    },
+  });
+  expect(published[0]?.artifacts).toEqual([
+    expect.objectContaining({
+      component: "image:ci-image-refresh-verifier",
+      uri: "docker.io/shepherdjerred/ci-base",
+      digest: image.pin.digest,
+    }),
+  ]);
 });
 
 test.each([

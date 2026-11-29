@@ -9,7 +9,7 @@
  * chart and asserts each of the other places agrees:
  *
  * - image: `image-registry.json`, a build target in
- *   `ci/scripts/images/image-targets.ts`, a generated Bake target, and a
+ *   `packages/ops-model/src/image-targets.json`, a generated Bake target, and a
  *   smoke stage (plus an in-image smoke command for application images);
  * - chart: `packages/homelab/src/cdk8s/helm/<chart>/Chart.yaml` and a Delivery
  *   recipe that deploys it;
@@ -37,8 +37,8 @@
  * environment renames, which are this checkout's modules.
  */
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { z } from "zod";
+import { ImageTargetsPolicySchema } from "../../packages/ops-model/src/images/image-targets.ts";
 import { imageRepository } from "../../packages/ops-model/src/delivery-catalog/ops-view.ts";
 import { catalogEnvironmentOf } from "@shepherdjerred/ops-model/delivery-catalog/migration.ts";
 import {
@@ -57,7 +57,7 @@ const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "..", "..");
 
 const CATALOG = "packages/ops-model/catalog-document.json";
 const IMAGE_REGISTRY = "packages/version-catalog/src/image-registry.json";
-const IMAGE_TARGETS = "ci/scripts/images/image-targets.ts";
+const IMAGE_TARGETS = "packages/ops-model/src/image-targets.json";
 const BAKE_FILE = DEFAULT_BAKE_PATH;
 const SMOKE_COMMANDS = "ci/scripts/images/smoke-app-in-image.ts";
 const HELM_ROOT = "packages/homelab/src/cdk8s/helm";
@@ -70,11 +70,6 @@ const ExemptionsSchema = z.strictObject({
   pendingPrivateImages: z.record(z.string(), z.string()),
   chartsWithoutRecipe: z.record(z.string(), z.string()),
   policyOnlyDelegations: z.record(z.string(), z.string()),
-});
-
-const ImageTargetsSchema = z.looseObject({
-  IMAGE_TARGET_REGISTRY: z.record(z.string(), z.object({ owner: z.string() })),
-  INFRASTRUCTURE_IMAGE_TARGETS: z.array(z.string()),
 });
 
 const BakeTargetsSchema = z.object({
@@ -186,7 +181,7 @@ function imageFindings(
     const app = inputs.applicationTargets.has(img);
     if (!app && !inputs.infrastructureTargets.has(img))
       missing(
-        `image:${img}: register it in ${IMAGE_TARGETS} (IMAGE_TARGET_REGISTRY or INFRASTRUCTURE_IMAGE_TARGETS)`,
+        `image:${img}: register it in ${IMAGE_TARGETS} (applications or infrastructure)`,
       );
     const target = inputs.bakeTargets.get(img);
     if (target === undefined) {
@@ -420,10 +415,18 @@ const readJson = async (root: string, file: string): Promise<unknown> =>
   JSON.parse(await readText(root, file));
 
 export async function loadImageTargets(root: string = REPOSITORY_ROOT) {
-  const module: unknown = await import(
-    `${pathToFileURL(path.join(root, IMAGE_TARGETS)).href}?t=${String(Bun.nanoseconds())}`
+  const policy = ImageTargetsPolicySchema.parse(
+    await readJson(root, IMAGE_TARGETS),
   );
-  return ImageTargetsSchema.parse(module);
+  return {
+    IMAGE_TARGET_REGISTRY: Object.fromEntries(
+      Object.entries(policy.applications).map(([name, owner]) => [
+        name,
+        { owner },
+      ]),
+    ),
+    INFRASTRUCTURE_IMAGE_TARGETS: policy.infrastructure,
+  };
 }
 
 export async function loadRegistrationInputs(

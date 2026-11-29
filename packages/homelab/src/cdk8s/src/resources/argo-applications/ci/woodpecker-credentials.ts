@@ -102,6 +102,11 @@ const CI_CREDENTIAL_ITEMS = [
  */
 export const CI_NPM_CREDENTIALS_ITEM = ciCredentialItem("ci-npm-credentials");
 
+/** The scoped Docker Hub publisher item used by CI and protected image refresh. */
+export const CI_DOCKERHUB_PUBLISHER_ITEM = ciCredentialItem(
+  "ci-dockerhub-publisher-credentials",
+);
+
 /**
  * First-party `ci-cache` reads its Gradle and sccache WebDAV Basic Auth
  * passwords from the same item CI's per-step grants read (fields

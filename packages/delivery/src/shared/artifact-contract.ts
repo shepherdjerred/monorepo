@@ -166,6 +166,7 @@ export const ArtifactVersionSchema = ArtifactInputSchema.safeExtend({
 });
 export const BuildSourceKindSchema = z.enum([
   "ci",
+  "image-refresh",
   "upstream",
   "licensed-bundle",
   "attested",
@@ -178,6 +179,9 @@ export function buildSourceLabel(sourceKind: string): string {
   switch (BuildSourceKindSchema.parse(sourceKind)) {
     case "ci": {
       return "main";
+    }
+    case "image-refresh": {
+      return "Automatic image refresh";
     }
     case "upstream": {
       return "Upstream acquisition";

@@ -11,12 +11,16 @@ import {
 } from "./build-ci-image-core.ts";
 import { parseCiImagePinState } from "./update-ci-image-pin-core.ts";
 import { deferReadyPromotion } from "./update-ci-image-pin-github.ts";
+import {
+  assertRefreshPinPresence,
+  REFRESH_CI_IMAGES,
+} from "./maintenance/refresh-ci-images-core.ts";
 
 const root = new URL("../../..", import.meta.url).pathname;
 const auth = await setupGitAuth(root);
 let deferred = false;
 try {
-  for (const name of ["ci-base", "ci-playwright"]) {
+  for (const name of REFRESH_CI_IMAGES) {
     const definition = ciImageDefinition(name);
     const pr = await readMaintenancePr(definition.branch, auth.env);
     if (await deferReadyPromotion(pr, auth.env)) {
@@ -25,10 +29,15 @@ try {
     }
     assertDraftUnchanged(pr);
     const fingerprint = await ciImageSourceFingerprint(definition);
-    const pin = parseCiImagePinState(
-      await Bun.file(`${root}/${definition.stateFile}`).json(),
-    );
-    if (pin.sourceFingerprint === fingerprint) {
+    const stateFile = Bun.file(`${root}/${definition.stateFile}`);
+    const digestFile = Bun.file(`${root}/${definition.digestFile}`);
+    const [hasState, hasDigest] = await Promise.all([
+      stateFile.exists(),
+      digestFile.exists(),
+    ]);
+    assertRefreshPinPresence(name, hasState, hasDigest);
+    const pin = hasState ? parseCiImagePinState(await stateFile.json()) : null;
+    if (pin?.sourceFingerprint === fingerprint) {
       console.log(`${name}: committed source fingerprint is unchanged`);
       continue;
     }

@@ -59,6 +59,7 @@ export function renderBakeConfig(
 ): BakeConfig {
   const registry = env["REGISTRY"] ?? "docker.io/shepherdjerred";
   const gitSha = env["GIT_SHA"] ?? "unknown";
+  const candidateId = env["CANDIDATE_ID"] ?? gitSha;
   const pushImages = env["PUSH_IMAGES"] === "true";
   const caddyfile = env["CADDYFILE_SMOKE_PATH"] ?? "";
   const app = [...applicationTargets];
@@ -68,7 +69,9 @@ export function renderBakeConfig(
     const cache = `type=registry,ref=${registry}/${name}:buildcache`;
     return {
       tags: [
-        pushImages ? `${registry}/${name}:candidate-${gitSha}` : `${name}:dev`,
+        pushImages
+          ? `${registry}/${name}:candidate-${candidateId}`
+          : `${name}:dev`,
       ],
       "cache-from": [cache],
       // The persistent builder retains intermediate stages. Export final layers.

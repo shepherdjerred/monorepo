@@ -8,7 +8,6 @@ import {
 import {
   exactSmokeHarnessChanged,
   imageRuntimeFingerprint,
-  runExactCandidateSmoke,
   runtimeOutcome,
   sourceLabelVerifier,
 } from "./application-image-runtime.ts";
@@ -47,6 +46,11 @@ import {
   productionBakeEnvironment,
   type ProductionBakeIdentity,
 } from "./production-bake-environment.ts";
+import {
+  candidateIdentity,
+  candidateSmoke,
+  publishStarlightTag,
+} from "./smoke/infrastructure-smoke.ts";
 import { runMain } from "../../../scripts/lib/transient.ts";
 import {
   lastSuccessfulImageReleaseCommit,
@@ -117,6 +121,7 @@ export async function selectedTargets(
   options: {
     readonly affected: boolean;
     readonly push: boolean;
+    readonly refresh?: boolean;
     readonly environment?: Readonly<Record<string, string | undefined>>;
   },
   commit: string,
@@ -125,6 +130,12 @@ export async function selectedTargets(
     current,
   ) => lastSuccessfulImageReleaseCommit(current, executor),
 ): Promise<{ readonly targets: string[]; readonly fallbackReason: string }> {
+  if (options.refresh === true) {
+    return {
+      targets: knownImageTargets,
+      fallbackReason: "OS package refresh requested",
+    };
+  }
   if (fixedCorpusMode(options.environment ?? Bun.env)) {
     return {
       targets: knownImageTargets,
@@ -263,25 +274,6 @@ export async function runSmoke(
   if (exitCode !== 0) process.exit(exitCode);
 }
 
-async function publishStarlightTag(
-  name: string,
-  candidate: string,
-  buildNumber: string,
-  executor: CommandExecutor,
-) {
-  if (name !== "starlight-karma-bot") return;
-  const tag = await executor([
-    "docker",
-    "buildx",
-    "imagetools",
-    "create",
-    "--tag",
-    `${registry}/${name}:2.0.0-${buildNumber}`,
-    candidate,
-  ]);
-  if (tag.exitCode !== 0) throw new Error(`Version tag failed for ${name}`);
-}
-
 /** Push every target's candidate tag in one production bake. */
 async function runProductionPush(
   targets: readonly string[],
@@ -289,9 +281,10 @@ async function runProductionPush(
   runtime: {
     readonly executor: CommandExecutor;
     readonly environment: Readonly<Record<string, string | undefined>>;
+    readonly refresh: boolean;
   },
 ): Promise<void> {
-  const { executor, environment } = runtime;
+  const { executor, environment, refresh } = runtime;
   const caddyfileArguments = caddyfileEntitlementArguments(
     targets,
     environment["CADDYFILE_SMOKE_PATH"],
@@ -310,6 +303,7 @@ async function runProductionPush(
         "--builder",
         "ci",
         "--push",
+        ...(refresh ? ["--no-cache"] : []),
         ...caddyfileArguments,
         ...targets,
       ],
@@ -352,6 +346,7 @@ export async function pushImages(
 ): Promise<void> {
   const { targets, commit, buildNumber, contractHash, exactHarnessChanged } =
     options;
+  const candidateId = candidateIdentity(options);
   const executor = dependencies.executor ?? execute;
   const environment = dependencies.environment ?? Bun.env;
   const readOriginals =
@@ -367,18 +362,11 @@ export async function pushImages(
   const getRuntimeFingerprint =
     dependencies.getRuntimeFingerprint ??
     (async (image) => imageRuntimeFingerprint(image, executor));
-  const smokeCandidate =
-    dependencies.smokeCandidate ??
-    (async (target, candidate, expectedContractHash) =>
-      runExactCandidateSmoke(
-        {
-          target,
-          candidate,
-          contractHash: expectedContractHash,
-        },
-        executor,
-        environment,
-      ));
+  const smokeCandidate = candidateSmoke(
+    dependencies.smokeCandidate,
+    executor,
+    environment,
+  );
   const writeDeliveryMetadata =
     dependencies.writeDeliveryMetadata ?? setDeliveryDigestMetadata;
   const writeText = dependencies.writeText ?? Bun.write;
@@ -393,8 +381,8 @@ export async function pushImages(
   await verifyPrivateRepositories(targets);
   await runProductionPush(
     targets,
-    { version: buildNumber, gitSha: commit, contractHash },
-    { executor, environment },
+    { version: buildNumber, gitSha: commit, contractHash, candidateId },
+    { executor, environment, refresh: options.refresh === true },
   );
 
   const deliveryDigests: Record<string, string> = {};
@@ -402,7 +390,7 @@ export async function pushImages(
   const outcomes: PushOutcome[] = [];
   for (const { name, original } of targetsWithPins) {
     const image = `${registry}/${name}`;
-    const candidateTag = `${image}:candidate-${commit}`;
+    const candidateTag = `${image}:candidate-${candidateId}`;
     const digest = await getManifestDigest(candidateTag);
     const candidate = `${image}@${digest}`;
     await verifyRegistryAccess(name, digest);
@@ -412,6 +400,8 @@ export async function pushImages(
       { image, candidate, original },
       getRuntimeFingerprint,
     );
+    if (options.refresh === true)
+      await smokeCandidate(name, candidate, contractHash);
     outcomes.push({ image: name, outcome });
     if (original !== undefined && outcome === "content-unchanged") {
       // Same runtime bytes (VERSION/GIT_SHA excluded): Delivery keeps the
@@ -426,8 +416,12 @@ export async function pushImages(
       continue;
     }
     // Only a candidate Delivery will register is smoked at its exact digest.
-    if (applicationImage) await smokeCandidate(name, candidate, contractHash);
-    await publishStarlightTag(name, candidate, buildNumber, executor);
+    if (applicationImage && options.refresh !== true)
+      await smokeCandidate(name, candidate, contractHash);
+    await publishStarlightTag(
+      { name, candidate, buildNumber, refresh: options.refresh === true },
+      executor,
+    );
     deliveryDigests[`shepherdjerred/${name}`] = digest;
   }
   await writeDeliveryMetadata(deliveryDigests, retained);
@@ -487,6 +481,7 @@ async function main(): Promise<void> {
           selection.fallbackReason,
           selectionReport,
         ),
+        refresh: options.refresh,
       },
       {
         owners,

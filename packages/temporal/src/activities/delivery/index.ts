@@ -58,9 +58,13 @@ import {
   handOffDelivery,
 } from "./model/handoff.ts";
 import { reapSettledDeliveryWorkerJobs } from "./job-reaper.ts";
+import { imageRefreshDeliveryActivities } from "./image-refresh/client.ts";
+import { imageRefreshJobActivities } from "./image-refresh/job.ts";
 
 export const deliveryActivities = {
   reconcileQualifiedReferences,
+  ...imageRefreshDeliveryActivities,
+  ...imageRefreshJobActivities,
   reapSettledDeliveryWorkerJobs,
   handOffDelivery,
   claimDeliveryHandoff,

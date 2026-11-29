@@ -207,7 +207,8 @@ export async function qualify(
       });
       if (status !== "verified") return { status };
       await requireQualifiedReferences(tx, build);
-      if (build.sourceKind === "ci") await composeVerifiedBuild(tx, build);
+      if (build.sourceKind === "ci" || build.sourceKind === "image-refresh")
+        await composeVerifiedBuild(tx, build);
       if (build.sourceKind === "ci")
         await enqueueQualifiedReferences(tx, build);
       return { status };

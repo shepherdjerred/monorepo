@@ -80,7 +80,10 @@ if (import.meta.main) {
     throw new Error(`CI image build failed for ${definition.repository}`);
   }
   const digest = builtImageDigest(await Bun.file(metadataFile).json());
-  await ensureDockerHubAccess(definition.name, digest);
+  const registryName = definition.repository.split("/").at(-1);
+  if (registryName === undefined || registryName === "")
+    throw new Error("CI image repository is missing its registry name");
+  await ensureDockerHubAccess(registryName, digest);
   const candidate: CiImageCandidate = {
     schema: "ci-image-candidate/v1",
     image: definition.name,

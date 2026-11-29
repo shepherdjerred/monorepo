@@ -8,6 +8,7 @@ import {
 import type { Database } from "#infrastructure/database.ts";
 import { fingerprint, required } from "#infrastructure/delivery-records.ts";
 import { deliveryOperationId } from "#shared/operation-id.ts";
+import { settledRefreshSource } from "#infrastructure/image-refresh/image-refresh-provenance.ts";
 
 /** An observation preserves original publication identity; it never qualifies it. */
 export async function workerObservationArtifact(
@@ -18,13 +19,14 @@ export async function workerObservationArtifact(
   const row = required(
     await database.artifact.findUnique({
       where: { id: artifactId },
-      include: { build: true },
+      include: { build: { include: { imageRefreshIntent: true } } },
     }),
     "Original observed worker artifact",
   );
   const selected = artifactView(row);
   if (
-    row.build.sourceKind !== "ci" ||
+    (row.build.sourceKind !== "ci" &&
+      settledRefreshSource(row.build) === undefined) ||
     row.build.repositoryId === null ||
     row.build.pipelineNumber === null ||
     (repositoryId !== undefined && row.build.repositoryId !== repositoryId) ||
@@ -34,7 +36,7 @@ export async function workerObservationArtifact(
   )
     throw new DeliveryError(
       "INVALID",
-      "Observed worker requires original CI image provenance and native runtime digests",
+      "Observed worker requires original qualified image provenance and native runtime digests",
     );
   return selected;
 }

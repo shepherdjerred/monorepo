@@ -43,6 +43,8 @@ model Build {
   platformChanges        Json?
   repositoryId           Int?
   pipelineNumber         Int?
+  imageRefreshIntentId   String?
+  imageRefreshIntent     ImageRefreshIntent?      @relation(fields: [imageRefreshIntentId], references: [id], onDelete: Restrict)
   /// Global registration order; the order key of an `attested` build (B4). Null only for rows older than the sequence.
   registrationSequence   Int?                     @default(dbgenerated("nextval('\"Build_registrationSequence_seq\"'::regclass)"))
   createdAt              DateTime                 @default(now())
@@ -57,6 +59,33 @@ model Build {
   @@index([sourceRevision])
   @@index([createdAt(sort: Desc), id(sort: Desc)])
   @@index([serviceId, registrationSequence])
+}
+
+/// Single-flight authorization for a scheduled, exact-source image refresh.
+model ImageRefreshIntent {
+  id             String   @id
+  serviceId      String
+  sourceRevision String
+  sourceCiUrl    String
+  sourcePipelineNumber Int
+  runnerImage    String
+  catalogV2      Boolean
+  originalArtifacts Json
+  targets        String[]
+  jobNamespace   String?
+  jobName        String?
+  jobUid         String?  @unique
+  attestedPodUid String?
+  attestedPodName String?
+  scanReport Json?
+  specFingerprint String?
+  state          String   @default("requested")
+  requestedBy    String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  builds         Build[]
+
+  @@index([state])
 }
 
 model Artifact {

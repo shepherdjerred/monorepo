@@ -15,10 +15,12 @@ import { DELIVERY_CI_API_STEPS } from "@shepherdjerred/homelab/cdk8s/src/resourc
 import { DELIVERY_TAILSCALE_INGRESS } from "@shepherdjerred/ops-model/delivery-ingress.ts";
 import { DELIVERY_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
+import { IMAGE_REFRESH_TLS_PORT } from "./image-refresh-tls.ts";
 
 export function createDeliveryNetworkPolicy(
   chart: Chart,
   database: SingleAppDatabase,
+  imageRefreshEnabled = false,
 ) {
   new KubeNetworkPolicy(chart, "application-network", {
     spec: {
@@ -26,6 +28,21 @@ export function createDeliveryNetworkPolicy(
       policyTypes: ["Ingress", "Egress"],
       ingress: [
         prometheusIngressRule([DELIVERY_ENDPOINT.port]),
+        ...(imageRefreshEnabled
+          ? [
+              {
+                from: [
+                  {
+                    ...nsPeer("delivery-image-refresh-jobs"),
+                    podSelector: {
+                      matchLabels: { app: "delivery-image-refresh" },
+                    },
+                  },
+                ],
+                ports: [tcp(IMAGE_REFRESH_TLS_PORT)],
+              },
+            ]
+          : []),
         {
           from: [
             {

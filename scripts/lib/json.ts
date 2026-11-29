@@ -42,3 +42,17 @@ export function toStringRecord(value: unknown): Record<string, string> {
   }
   return out;
 }
+export function parseStringArray(
+  value: unknown,
+  description: string,
+): string[] {
+  if (!Array.isArray(value))
+    throw new TypeError(`${description} must be an array`);
+  const strings: string[] = [];
+  for (const item of value) {
+    if (typeof item !== "string")
+      throw new TypeError(`${description} must only contain strings`);
+    strings.push(item);
+  }
+  return strings;
+}

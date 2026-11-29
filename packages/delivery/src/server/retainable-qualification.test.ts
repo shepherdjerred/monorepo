@@ -27,6 +27,7 @@ function makeBuild(id: string, pipelineNumber: number) {
     repositoryId: 1,
     pipelineNumber,
     registrationSequence: pipelineNumber,
+    imageRefreshIntentId: null,
     createdAt: new Date(),
   };
 }

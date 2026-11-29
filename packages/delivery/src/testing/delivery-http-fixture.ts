@@ -18,7 +18,7 @@ export async function resetDeliveryTables(
   catalog?: ServiceIndex,
 ) {
   await database.$executeRawUnsafe(
-    'TRUNCATE "Service", "Configuration", "TargetLock", "PlatformLock", "RecoveryIntent", "PrerequisiteEdge", "MonitorObservation", "ComponentReference", "Outbox", "Evidence", "Approval", "Stage", "Deployment", "Environment", "Pipeline", "VersionSetEntry", "VersionSet", "Artifact", "Build", "Request", "Audit" CASCADE',
+    'TRUNCATE "Service", "Configuration", "TargetLock", "PlatformLock", "RecoveryIntent", "PrerequisiteEdge", "MonitorObservation", "ComponentReference", "Outbox", "Evidence", "Approval", "Stage", "Deployment", "Environment", "Pipeline", "VersionSetEntry", "VersionSet", "Artifact", "Build", "ImageRefreshIntent", "Request", "Audit" CASCADE',
   );
   await registerTestServices(database, catalog);
 }
@@ -33,6 +33,8 @@ export function useDeliveryHttp(options: {
   writesEnabled: boolean;
   defaultToken: string;
   qualifyBuild?: Parameters<typeof createApp>[0]["qualifyBuild"];
+  imageRefresh?: Parameters<typeof createApp>[0]["imageRefresh"];
+  imageRefreshReady?: () => boolean | Promise<boolean>;
 }) {
   let cluster: TestCluster;
   let delivery: Delivery;
@@ -45,6 +47,12 @@ export function useDeliveryHttp(options: {
       ciOrigin: "https://woodpecker.sjer.red",
       ciRepositoryId: 1,
       qualifyBuild: options.qualifyBuild ?? (() => Promise.resolve("pending")),
+      ...(options.imageRefresh === undefined
+        ? {}
+        : { imageRefresh: options.imageRefresh }),
+      ...(options.imageRefreshReady === undefined
+        ? {}
+        : { imageRefreshReady: options.imageRefreshReady }),
       peerAddress: () => "127.0.0.1",
       config: {
         publicOrigin: "http://delivery.test",

@@ -61,7 +61,8 @@ export async function publicationSelections(
     const { original, build } = await retainedOriginal(tx, artifactId, ci);
     if (
       original.serviceId !== input.serviceId ||
-      (build.sourceKind === "ci" && build.repositoryId !== repositoryId)
+      (["ci", "image-refresh"].includes(build.sourceKind) &&
+        build.repositoryId !== repositoryId)
     )
       throw new DeliveryError(
         "INVALID",

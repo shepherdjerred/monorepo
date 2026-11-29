@@ -2,6 +2,7 @@ import type { CiImages } from "#src/images.ts";
 import {
   DOCKERHUB_PUBLISH,
   DOCKERHUB_PUBLISH_LOGIN,
+  DOCKERHUB_READ,
 } from "#src/pipeline/lanes/registry.ts";
 import type { CiStep } from "#src/pipeline/model.ts";
 import { IMAGE_ORCHESTRATION_TIER, MEDIUM_TIER } from "#src/pipeline/tiers.ts";
@@ -62,6 +63,45 @@ export function artifactPublicationSteps(
           "DELIVERY_PUBLISHER_TOKEN",
           "DELIVERY_API_TOKEN",
         ),
+      ],
+    },
+    {
+      key: "image-os-vulnerability-scan",
+      label: "scan newly published image OS packages",
+      image: images.base,
+      commands: [
+        "ci/scripts/bun-install.sh --frozen-lockfile --filter '@shepherdjerred/root-scripts' --production",
+        "bun --no-install scripts/ci/image-refresh/image-scan-inventory.ts",
+      ],
+      dependsOn: ["images"],
+      defaultBranchOnly: true,
+      timeoutMinutes: 15,
+      resources: MEDIUM_TIER,
+      secrets: [...HANDOFF_KEYS],
+      orderedSteps: [
+        {
+          key: "image-os-vulnerability-scan-trivy",
+          image: images.catalog["aquasec/trivy"],
+          shell: "sh",
+          timeoutMinutes: 60,
+          resources: MEDIUM_TIER,
+          secrets: [DOCKERHUB_READ],
+          volumes: [
+            { claim: "woodpecker-trivy-db", path: "/woodpecker/trivy-db" },
+          ],
+          commands: [
+            "set -eu",
+            'export DOCKER_CONFIG="/tmp/trivy-docker-config"',
+            'mkdir -p "$DOCKER_CONFIG"',
+            "umask 077",
+            'printf "%s" "$DOCKERHUB_READ_CONFIG_JSON" > "$DOCKER_CONFIG/config.json"',
+            'if [ ! -s .ci-image-scan-references ]; then echo "No newly published images to scan"; exit 0; fi',
+            "while IFS= read -r image; do",
+            '  echo "OS vulnerability scan: $image"',
+            '  trivy image --image-src remote --cache-backend memory --cache-dir /woodpecker/trivy-db --skip-db-update --scanners vuln --pkg-types os --severity HIGH,CRITICAL --no-progress "$image"',
+            "done < .ci-image-scan-references",
+          ],
+        },
       ],
     },
     {

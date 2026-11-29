@@ -17,4 +17,6 @@ export type PushOptions = {
    * is unknown), so retained originals have not met it yet.
    */
   readonly exactHarnessChanged?: boolean;
+  readonly refresh?: boolean;
+  readonly candidateId?: string;
 };

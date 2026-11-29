@@ -296,7 +296,7 @@ async function publishCandidate(
       },
       getManifestDigest: async (candidate) => {
         expect(candidate).toBe(
-          `docker.io/shepherdjerred/arcade:candidate-${sourceRevision}`,
+          `docker.io/shepherdjerred/arcade:candidate-${sourceRevision}-42`,
         );
         return candidateDigest;
       },

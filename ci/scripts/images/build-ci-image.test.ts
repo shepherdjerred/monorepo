@@ -54,13 +54,61 @@ test("defines CI images independently", () => {
   expect(() => ciImageDefinition("unknown")).toThrow("Unknown CI image");
 });
 
+test("verifier producer fingerprints its public key and rebuilds its secret layer", async () => {
+  const definition = ciImageDefinition("ci-image-refresh-verifier");
+  expect(definition.repository).toBe("docker.io/shepherdjerred/ci-base");
+  expect(definition.target).toBe("image-refresh-verifier");
+  expect(definition.digestFile).not.toBe(
+    ciImageDefinition("ci-base").digestFile,
+  );
+  const key = "ci/ci-image/IMAGE_REFRESH_PUBLIC_KEY.pem";
+  expect(definition.sourceFiles).toContain(key);
+  for (const file of [
+    "ci/ci-image/image-refresh-verifier.mjs",
+    "ci/ci-image/image-refresh-run.mjs",
+    "ci/ci-image/image-refresh-run.sh",
+  ])
+    expect(definition.sourceFiles).toContain(file);
+  const encoder = new TextEncoder();
+  const fingerprint = (value: string) =>
+    ciImageSourceFingerprint(definition, (file) =>
+      Promise.resolve(encoder.encode(file === key ? value : file)),
+    );
+  const first = await fingerprint("key-a");
+  expect(await fingerprint("key-b")).not.toBe(first);
+  await expect(
+    ciImageSourceFingerprint(definition, (file) =>
+      Promise.resolve(file === key ? undefined : encoder.encode(file)),
+    ),
+  ).rejects.toThrow(`CI image source file is missing: ${key}`);
+  const command = ciImageBuildCommand(definition, first, "/tmp/metadata.json");
+  expect(command).toContain(`id=image_refresh_public_key,src=${key}`);
+  expect(command).toContain(`IMAGE_REFRESH_INPUT_FINGERPRINT=${first}`);
+  expect(command).toContain("image-refresh-verifier");
+  expect(command).toContain(
+    "type=registry,ref=docker.io/shepherdjerred/ci-base:image-refresh-verifier-buildcache",
+  );
+  const dockerfile = await Bun.file(
+    new URL("../../ci-image/Dockerfile", import.meta.url),
+  ).text();
+  expect(dockerfile).toContain("ARG IMAGE_REFRESH_INPUT_FINGERPRINT");
+  expect(dockerfile).toContain('test -n "$IMAGE_REFRESH_INPUT_FINGERPRINT"');
+});
+
 test.each([
   ["ci-base", "../../ci-image/Dockerfile"],
   ["ci-playwright", "../../ci-playwright/Dockerfile"],
 ])(
   "fingerprints every explicit source copied or mounted into %s",
   async (name, dockerfile) => {
-    const source = await Bun.file(new URL(dockerfile, import.meta.url)).text();
+    const fullSource = await Bun.file(
+      new URL(dockerfile, import.meta.url),
+    ).text();
+    // The separately built verifier stages are not ancestors of the final base.
+    const source =
+      name === "ci-base"
+        ? (fullSource.split("# This target is built separately")[0] ?? "")
+        : fullSource;
     const sources = new Set(ciImageDefinition(name).sourceFiles);
     for (const copy of source.matchAll(/^COPY (?!\s*--from=)(.+)$/gmu)) {
       const arguments_ = copy[1]?.trim().split(/\s+/u);

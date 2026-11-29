@@ -38,6 +38,9 @@
     "./ci-dashboard.ts": "./src/ci-dashboard/index.ts",
     "./facets.ts": "./src/facets/index.ts",
     "./renovate-ranking.ts": "./src/renovate/ranking.ts",
+    "./image-refresh-job.ts": "./src/image-refresh/job.ts",
+    "./image-targets.ts": "./src/images/image-targets.ts",
+    "./kubernetes-volumes.ts": "./src/kubernetes/volumes.ts",
     "./*": "./src/*"
   }
 }

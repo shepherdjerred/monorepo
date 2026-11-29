@@ -16,7 +16,9 @@
         "package.json",
         "types/**",
         "lib/**",
-        "$TURBO_ROOT$/ci/scripts/images/image-targets.ts"
+        "$TURBO_ROOT$/ci/scripts/images/image-targets.ts",
+        "$TURBO_ROOT$/packages/ops-model/src/images/image-targets.ts",
+        "$TURBO_ROOT$/packages/ops-model/src/image-targets.json"
       ]
     },
     // No codegen command: scope ^generate transit hashing so CLI-only scripts
@@ -64,6 +66,7 @@
         "$TURBO_ROOT$/docker-bake.json",
         "$TURBO_ROOT$/packages/**/Dockerfile",
         "$TURBO_ROOT$/packages/ops-model/catalog-document.json",
+        "$TURBO_ROOT$/packages/ops-model/src/image-targets.json",
         "$TURBO_ROOT$/packages/version-catalog/src/image-registry.json",
         "$TURBO_ROOT$/packages/homelab/src/delivery-target-policy.ts",
         "$TURBO_ROOT$/packages/homelab/src/cdk8s/helm/*/Chart.yaml",

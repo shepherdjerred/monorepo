@@ -2,6 +2,7 @@ import {
   ALL_IMAGE_TARGETS,
   INFRASTRUCTURE_IMAGE_TARGETS,
 } from "./images/image-targets.ts";
+import { parseStringArray } from "../../scripts/lib/json.ts";
 import { nativeLanePaths } from "./macos/macos-native-selection.ts";
 import {
   deployScripts,
@@ -72,18 +73,30 @@ export function fixedCorpusLaneMetadata(
 export function parseBakeArguments(rawArguments: readonly string[]): {
   readonly affected: boolean;
   readonly push: boolean;
+  readonly refresh: boolean;
   /** Look up retained images under the Delivery v2 catalog's owners. */
   readonly catalogV2: boolean;
 } {
   const flags = new Set(rawArguments);
   for (const argument of flags) {
-    if (!["--affected", "--push", "--catalog-v2"].includes(argument)) {
+    if (
+      !["--affected", "--push", "--catalog-v2", "--refresh"].includes(argument)
+    ) {
       throw new Error(`Unknown argument: ${argument}`);
     }
+  }
+  if (
+    flags.has("--refresh") &&
+    (!flags.has("--push") || flags.has("--affected"))
+  ) {
+    throw new Error(
+      "--refresh requires --push and cannot be combined with --affected",
+    );
   }
   return {
     affected: flags.has("--affected"),
     push: flags.has("--push"),
+    refresh: flags.has("--refresh"),
     catalogV2: flags.has("--catalog-v2"),
   };
 }
@@ -91,21 +104,6 @@ export function expandTargets(selected: readonly string[]): string[] {
   const targets = [...selected].filter((target) => target !== "infra");
   if (selected.includes("infra")) targets.push(...INFRASTRUCTURE_IMAGE_TARGETS);
   return targets;
-}
-export function parseStringArray(
-  value: unknown,
-  description: string,
-): string[] {
-  if (!Array.isArray(value))
-    throw new TypeError(`${description} must be an array`);
-  const strings: string[] = [];
-  for (const item of value) {
-    if (typeof item !== "string") {
-      throw new TypeError(`${description} must only contain strings`);
-    }
-    strings.push(item);
-  }
-  return strings;
 }
 export function parseImageSelection(output: string): {
   readonly targets: string[];

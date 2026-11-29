@@ -585,12 +585,17 @@ const WORKFLOW_MAX_SLEEP_MS: Record<string, number> = {
   // 90m verify-extended lane plus its Kueue admission wait.
   runCiExtendedVerifyWorkflow: 3 * ONE_HOUR,
   scanStormWeeklyNews: 48 * ONE_HOUR,
+  // The readiness/source poll and a queued protected Job can wait without a
+  // finite upper bound; the Workflow must retain ownership until settlement.
+  runImageRefreshWorkflow: Number.POSITIVE_INFINITY,
 };
 
 // Escape hatch for a long-sleeping workflow that deliberately runs without a
-// chain-wide execution timeout. Every current workflow has a bounded chain;
-// adding an exception requires an explicit rationale.
-const WORKFLOWS_WITHOUT_EXECUTION_TIMEOUT = new Set<string>();
+// chain-wide execution timeout. Adding an exception requires an explicit rationale.
+const WORKFLOWS_WITHOUT_EXECUTION_TIMEOUT = new Set<string>([
+  // Kueue wait precedes the Job deadline; timing out would abandon ownership.
+  "runImageRefreshWorkflow",
+]);
 
 const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runStormRedditOutreach",

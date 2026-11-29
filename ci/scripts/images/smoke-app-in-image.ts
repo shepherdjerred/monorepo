@@ -556,12 +556,13 @@ if (import.meta.main) {
   }
   if (target === "scout-for-lol") {
     const expectedContractHash = Bun.env["EXPECTED_CONTRACT_HASH"];
+    const actualContractHash = Bun.env["CONTRACT_HASH"];
     if (
       expectedContractHash !== undefined &&
-      Bun.env["CONTRACT_HASH"] !== expectedContractHash
+      actualContractHash !== expectedContractHash
     ) {
       throw new Error(
-        `Scout contract hash mismatch: expected ${expectedContractHash}, found ${String(Bun.env["CONTRACT_HASH"])}`,
+        `Scout contract hash mismatch: expected ${expectedContractHash}, found ${String(actualContractHash)}`,
       );
     }
   }

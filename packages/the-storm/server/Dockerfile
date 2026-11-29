@@ -12,6 +12,7 @@
 # Gradle and Corretto majors match .mise.toml's gradle and java pins
 # (minecraft-tsmc.test.ts enforces the Gradle version). Renovate's Dockerfile
 # manager updates every FROM pin in this file.
+ARG SMOKE_SOURCE=release
 FROM gradle:9.9.3-jdk25-corretto@sha256:7d810e7b28be344f5a11d6b0f26731d038f9abefb55e2b91082b5872f673bde7 AS plugin
 WORKDIR /src
 COPY plugin/ plugin/
@@ -111,7 +112,7 @@ ENTRYPOINT ["/usr/local/bin/storm-entrypoint"]
 ########################
 ## smoke
 ########################
-FROM release AS smoke
+FROM ${SMOKE_SOURCE} AS smoke
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # Every third-party jar matches its pin, the jar set is exactly the manifest
 # plus TheStorm.jar and MCBridge.jar, both are Paper plugins, Paper is pre-patched at

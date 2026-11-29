@@ -69,7 +69,7 @@ describe("registrationFindings", () => {
     [
       "build target",
       { applicationTargets: new Set(), smokeCommands: new Set() },
-      /^notes: image:notes: register it in ci\/scripts\/images\/image-targets\.ts/u,
+      /^notes: image:notes: register it in packages\/ops-model\/src\/image-targets\.json/u,
     ],
     [
       "bake target",
@@ -173,7 +173,7 @@ describe("registrationFindings", () => {
       }),
     ).toEqual([
       "catalog: image stray is in packages/version-catalog/src/image-registry.json but no catalog service has a first-party image:stray component",
-      "catalog: image orphan is a build target in ci/scripts/images/image-targets.ts but no catalog service has a first-party image:orphan component",
+      "catalog: image orphan is a build target in packages/ops-model/src/image-targets.json but no catalog service has a first-party image:orphan component",
     ]);
   });
 
