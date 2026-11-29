@@ -1,15 +1,13 @@
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from "react";
-import {
-  Field,
+  Button,
   FigureStrip,
   Meter,
-  ShellFrame,
+  SearchField,
+  State,
+  describeCount,
+  formatBytes,
+  useSearchShortcut,
   type Figure,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
@@ -19,8 +17,6 @@ import {
   buildSearchSuffix,
   computeCatalogCounts,
   filterCharts,
-  formatBytes,
-  isEditableElement,
   latestBuildSummary,
   parseUrlState,
   quotaMeterState,
@@ -29,7 +25,7 @@ import {
   type CatalogSummary,
   type ChartSummaryItem,
 } from "./model.ts";
-import { ChartsHeader, ChartsSidebar, MobileBar } from "./shell.tsx";
+import { ChartsHeader, ChartsShell } from "./shell.tsx";
 
 function buildFigures(
   summary: CatalogSummary | null,
@@ -91,35 +87,28 @@ function CatalogBody({
 }): React.JSX.Element {
   if (loadError !== null) {
     return (
-      <div className="ch-banner" data-sev="error" role="alert">
-        <span>Unable to load chart catalog: {loadError}</span>
-        <button type="button" className="ui-btn" onClick={onRetry}>
-          Retry
-        </button>
-      </div>
+      <State kind="error" action={<Button onClick={onRetry}>Retry</Button>}>
+        Unable to load chart catalog: {loadError}
+      </State>
     );
   }
   if (isInitialLoading) {
-    return (
-      <p className="ch-empty ui-muted" role="status" aria-live="polite">
-        Loading Helm chart catalog…
-      </p>
-    );
+    return <State kind="loading">Loading Helm chart catalog…</State>;
   }
   if (totalCount === 0) {
     return (
-      <p className="ch-empty ui-muted">
+      <State kind="empty">
         No Helm charts have been published to this repository yet.
-      </p>
+      </State>
     );
   }
   if (shown.length === 0) {
     const trimmed = query.trim();
     return (
-      <p className="ch-empty ui-muted">
+      <State kind="empty">
         No charts match the active filter
         {trimmed === "" ? "." : ` “${trimmed}”.`}
-      </p>
+      </State>
     );
   }
   return (
@@ -174,68 +163,44 @@ export function CatalogWorkspace({
       : quotaMeterState(summary.totalBytes, summary.quotaBytes);
 
   return (
-    <ShellFrame
-      sidebar={
-        <ChartsSidebar
-          counts={counts}
-          filter={filter}
-          theme={theme}
-          onFilterChange={onFilterChange}
-        />
-      }
+    <ChartsShell
+      counts={counts}
+      filter={filter}
+      theme={theme}
+      onFilterChange={onFilterChange}
     >
-      <MobileBar
-        filter={filter}
-        counts={counts}
-        theme={theme}
-        onFilterChange={onFilterChange}
-      />
+      <main id="main">
+        <ChartsHeader catalogRevision={summary?.catalogRevision ?? null} />
+        <FigureStrip figures={figures} label="Catalog summary" />
 
-      <ChartsHeader catalogRevision={summary?.catalogRevision ?? null} />
-
-      <main className="ch-main">
-        <FigureStrip figures={figures} />
-
-        <div className="ui-toolbar ch-toolbar">
-          <search aria-label="Filter charts" className="ch-search">
-            <form
-              action="/"
-              method="get"
-              onSubmit={(event) => {
-                event.preventDefault();
-              }}
-            >
-              <Field label="Search" layout="inline">
-                {(control) => (
-                  <input
-                    {...control}
-                    ref={searchInputRef}
-                    name="q"
-                    type="search"
-                    value={query}
-                    placeholder="Chart, version or digest (/)"
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    enterKeyHint="search"
-                    onChange={(event) => {
-                      onQueryChange(event.target.value);
-                    }}
-                  />
-                )}
-              </Field>
-            </form>
-          </search>
+        <div className="ui-toolbar ui-filterbar">
+          <SearchField
+            ref={searchInputRef}
+            label="Filter charts"
+            name="q"
+            value={query}
+            placeholder="Chart, version or digest (/)"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            enterKeyHint="search"
+            onChange={(event) => {
+              onQueryChange(event.target.value);
+            }}
+          />
 
           {summary === null ? null : (
-            <span className="ui-count" aria-live="polite">
-              {String(shown.length)} of {String(charts.length)} charts
+            <span className="ui-filterbar-count" role="status">
+              {describeCount(shown.length, charts.length, {
+                one: "chart",
+                other: "charts",
+              })}
             </span>
           )}
 
           {summary === null || quota === null ? null : (
-            <div className="ch-quota-meter">
+            <div className="ui-toolbar-end ch-quota">
               <span className="ui-muted">Quota</span>
               <Meter
                 value={summary.totalBytes}
@@ -259,7 +224,7 @@ export function CatalogWorkspace({
           onRetry={onRetry}
         />
       </main>
-    </ShellFrame>
+    </ChartsShell>
   );
 }
 
@@ -284,6 +249,7 @@ export function App({
   );
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  useSearchShortcut(searchInputRef);
 
   const syncUrl = useCallback(
     (nextQuery: string, nextFilter: CatalogFilter) => {
@@ -333,22 +299,6 @@ export function App({
     [loadCatalog],
   );
 
-  const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
-    const ignore =
-      event.key !== "/" ||
-      event.nativeEvent.isComposing ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.altKey ||
-      isEditableElement(event.target);
-    if (ignore) {
-      return;
-    }
-    event.preventDefault();
-    searchInputRef.current?.focus();
-    searchInputRef.current?.select();
-  };
-
   const handleQueryChange = (next: string): void => {
     setQuery(next);
     syncUrl(next, filter);
@@ -372,7 +322,7 @@ export function App({
   };
 
   return (
-    <div ref={rootRef} onKeyDownCapture={handleKeyDown}>
+    <div ref={rootRef}>
       <CatalogWorkspace
         summary={summary}
         loadError={loadError}

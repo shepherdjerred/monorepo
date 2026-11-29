@@ -3,25 +3,20 @@ import {
   GlobeIcon,
   LayersIcon,
   PackageCheckIcon,
-  type LucideIcon,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import {
-  AppSwitcher,
-  Field,
+  Button,
+  Chip,
+  ConsoleShell,
   HeaderBar,
-  Sidebar,
   SidebarGroup,
   SidebarItem,
-  ThemeRow,
   type SidebarLinkProps,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
 import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
-import {
-  parseCatalogFilter,
-  type CatalogCounts,
-  type CatalogFilter,
-} from "./model.ts";
+import type { CatalogCounts, CatalogFilter } from "./model.ts";
 
 const SWITCHER_CURRENT = { label: "Charts", mark: "ch" } as const;
 export const SWITCHER_APPS = CONSOLE_LINKS.filter(
@@ -55,11 +50,11 @@ export function ChartsHeader({
         : { meta: `Revision ${String(catalogRevision)}` })}
       actions={
         <>
-          <span className="ui-chip">Read-only</span>
-          <a className="ui-btn" href="/index.yaml">
+          <Chip>Read-only</Chip>
+          <Button nativeButton={false} render={<a href="/index.yaml" />}>
             <FileCode2Icon aria-hidden="true" />
             index.yaml
-          </a>
+          </Button>
         </>
       }
     />
@@ -84,98 +79,60 @@ function FilterButton({
   );
 }
 
-export function ChartsSidebar({
+/** The app frame: sidebar on desktop, top bar and drawer on a phone. */
+export function ChartsShell({
   counts,
   filter,
   theme,
   onFilterChange,
+  children,
 }: {
   readonly counts: CatalogCounts;
   readonly filter: CatalogFilter;
   readonly theme: ThemeStore;
   readonly onFilterChange: (next: CatalogFilter) => void;
+  readonly children: React.ReactNode;
 }): React.JSX.Element {
   return (
-    <Sidebar
-      top={<AppSwitcher current={SWITCHER_CURRENT} apps={SWITCHER_APPS} />}
+    <ConsoleShell
+      app={SWITCHER_CURRENT}
+      apps={SWITCHER_APPS}
       navLabel="Charts catalog"
-      footer={<ThemeRow store={theme} />}
-    >
-      <SidebarGroup label="Catalog">
-        {CATALOG_FILTER_OPTIONS.map((option) => (
-          <SidebarItem
-            key={option.value}
-            href={option.value === "all" ? "/" : `/?kind=${option.value}`}
-            label={option.label}
-            icon={option.icon}
-            count={counts[option.value]}
-            current={filter === option.value}
-            renderLink={(props) => (
-              <FilterButton
-                {...props}
-                onSelect={() => {
-                  onFilterChange(option.value);
-                }}
+      theme={theme}
+      nav={(close) => (
+        <>
+          <SidebarGroup label="Catalog">
+            {CATALOG_FILTER_OPTIONS.map((option) => (
+              <SidebarItem
+                key={option.value}
+                href={option.value === "all" ? "/" : `/?kind=${option.value}`}
+                label={option.label}
+                icon={option.icon}
+                count={counts[option.value]}
+                current={filter === option.value}
+                renderLink={(props) => (
+                  <FilterButton
+                    {...props}
+                    onSelect={() => {
+                      onFilterChange(option.value);
+                      close?.();
+                    }}
+                  />
+                )}
               />
-            )}
-          />
-        ))}
-      </SidebarGroup>
-      <SidebarGroup label="Repository">
-        <SidebarItem
-          href="/index.yaml"
-          label="Helm index.yaml"
-          icon={FileCode2Icon}
-        />
-      </SidebarGroup>
-    </Sidebar>
-  );
-}
-
-function renderCatalogOption(
-  value: CatalogFilter,
-  label: string,
-  count: number,
-): React.JSX.Element {
-  return (
-    <option key={value} value={value}>
-      {`${label} (${String(count)})`}
-    </option>
-  );
-}
-
-/** Below 900px the sidebar hides; this bar preserves app switching, filter, and theme. */
-export function MobileBar({
-  filter,
-  counts,
-  theme,
-  onFilterChange,
-}: {
-  readonly filter: CatalogFilter;
-  readonly counts: CatalogCounts;
-  readonly theme: ThemeStore;
-  readonly onFilterChange: (next: CatalogFilter) => void;
-}): React.JSX.Element {
-  const options = CATALOG_FILTER_OPTIONS.map(({ value, label }) =>
-    renderCatalogOption(value, label, counts[value]),
-  );
-  return (
-    <div className="ch-mobile-bar">
-      <AppSwitcher current={SWITCHER_CURRENT} apps={SWITCHER_APPS} />
-      <Field label="Catalog" layout="inline">
-        {(control) => (
-          <select
-            {...control}
-            value={filter}
-            onChange={(event) => {
-              onFilterChange(parseCatalogFilter(event.target.value));
-            }}
-          >
-            {options}
-          </select>
-        )}
-      </Field>
-      <ThemeRow store={theme} />
-    </div>
+            ))}
+          </SidebarGroup>
+          <SidebarGroup label="Repository">
+            <SidebarItem
+              href="/index.yaml"
+              label="Helm index.yaml"
+              icon={FileCode2Icon}
+            />
+          </SidebarGroup>
+        </>
+      )}
+    >
+      {children}
+    </ConsoleShell>
   );
 }

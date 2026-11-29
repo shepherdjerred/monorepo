@@ -138,25 +138,6 @@ export function latestBuildSummary(charts: readonly ChartSummaryItem[]): {
     : { version: bestVersion, hint: bestChartName };
 }
 
-export function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) {
-    return "0 B";
-  }
-  const units = ["B", "KiB", "MiB", "GiB", "TiB"] as const;
-  let value = bytes;
-  let unitIndex = 0;
-  while (value >= 1024 && unitIndex < units.length - 1) {
-    value /= 1024;
-    unitIndex += 1;
-  }
-  const unit = units[unitIndex] ?? "B";
-  if (unitIndex === 0) {
-    return `${String(Math.round(value))} ${unit}`;
-  }
-  const decimals = value >= 100 ? 0 : value >= 10 ? 1 : 2;
-  return `${value.toFixed(decimals)} ${unit}`;
-}
-
 export function quotaMeterState(
   totalBytes: number,
   quotaBytes: number,
@@ -187,15 +168,6 @@ export function shortFingerprint(fingerprint: string | null): string | null {
     ? fingerprint.slice("sha256:".length)
     : fingerprint;
   return clean.slice(0, 12);
-}
-
-export function formatUtcTimestamp(iso: string): string {
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) {
-    return iso;
-  }
-  const pad = (n: number): string => String(n).padStart(2, "0");
-  return `${String(parsed.getUTCFullYear())}-${pad(parsed.getUTCMonth() + 1)}-${pad(parsed.getUTCDate())} ${pad(parsed.getUTCHours())}:${pad(parsed.getUTCMinutes())} UTC`;
 }
 
 export function parseCatalogFilter(raw: string | null): CatalogFilter {
@@ -237,19 +209,6 @@ export function buildSearchSuffix(input: {
   }
   const serialized = params.toString();
   return serialized === "" ? "" : `?${serialized}`;
-}
-
-export function isEditableElement(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) {
-    return false;
-  }
-  const tag = target.tagName;
-  return (
-    tag === "INPUT" ||
-    tag === "TEXTAREA" ||
-    tag === "SELECT" ||
-    (target instanceof HTMLElement && target.isContentEditable)
-  );
 }
 
 export function parseCatalogSummary(raw: unknown): CatalogSummary {

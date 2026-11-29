@@ -1676,7 +1676,6 @@
       "name": "@shepherdjerred/mail",
       "version": "0.1.0",
       "dependencies": {
-        "@base-ui/react": "catalog:",
         "@hono/bun": "catalog:",
         "@shepherdjerred/feature-flags": "workspace:*",
         "@shepherdjerred/ops-model": "workspace:*",
