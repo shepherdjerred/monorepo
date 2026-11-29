@@ -134,8 +134,11 @@ async function findOrdinaryTurn(tx: Transaction, concurrency: number) {
       startedAt: { not: null },
       finishedAt: { gt: cutoff },
       status: { in: ["succeeded", "failed", "canceled"] },
+      // Catalog reconciliation timestamps carried acceptances without
+      // claiming custody or opening an ordinary turn.
+      kind: { not: "carry" },
     },
-    orderBy: [{ startedAt: "desc" }, { id: "desc" }],
+    orderBy: [{ startedAt: "desc" }, { finishedAt: "desc" }, { id: "desc" }],
     select: { status: true, finishedAt: true, recoveryRequired: true },
   });
   if (

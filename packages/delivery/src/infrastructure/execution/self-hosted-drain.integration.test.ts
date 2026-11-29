@@ -473,7 +473,7 @@ test("the ordinary turn ignores unsubmitted and ineligible requests", async () =
   });
 });
 
-test("an unclaimed ordinary turn expires at the original self-hosted finish time", async () => {
+test("a catalog carry cannot renew an expired ordinary turn", async () => {
   await publishCiRunner(context.delivery);
   const previous = await queueNamedApp("temporal", 121);
   const next = await queueNamedApp("delivery", 122);
@@ -487,11 +487,36 @@ test("an unclaimed ordinary turn expires at the original self-hosted finish time
   const oldBoundary = new Date(Date.now() - 91_000);
   await database.deployment.update({
     where: { id: previous.id },
-    data: { finishedAt: oldBoundary },
+    data: {
+      createdAt: new Date(oldBoundary.getTime() - 2000),
+      startedAt: new Date(oldBoundary.getTime() - 1000),
+      finishedAt: oldBoundary,
+    },
   });
   await database.outbox.update({
     where: { deploymentId: ordinary.id },
     data: { createdAt: oldBoundary },
+  });
+  const carriedAt = new Date();
+  await database.deployment.create({
+    data: {
+      id: "carried-acceptance",
+      requestId: "catalog-carry/temporal",
+      environmentId: previous.environmentId,
+      serviceId: previous.serviceId,
+      versionSetRevisionId: previous.versionSetRevisionId,
+      pipelineRevisionId: previous.pipelineRevisionId,
+      configurationId: previous.configurationId,
+      catalogRevision: previous.catalogRevision,
+      expectedGeneration: previous.expectedGeneration,
+      previousAcceptedDeploymentId: previous.id,
+      previousAcceptedVersionSetRevisionId: previous.versionSetRevisionId,
+      kind: "carry",
+      status: "succeeded",
+      requestedBy: testOperator.id,
+      startedAt: carriedAt,
+      finishedAt: carriedAt,
+    },
   });
   await expect(claimNamed(next)).resolves.toMatchObject({
     deployment: { id: next.id, status: "running" },
