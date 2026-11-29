@@ -194,11 +194,7 @@ export const ArchiveStatusSchema = z.strictObject({
 });
 
 export type QuotaSnapshot = z.infer<typeof QuotaSnapshotSchema>;
-export type BillingReading = z.infer<typeof BillingReadingSchema>;
-export type QuotaReading = z.infer<typeof QuotaReadingSchema>;
-export type QuotaHistorySample = z.infer<typeof QuotaHistorySampleSchema>;
 export type MacBookPublication = z.infer<typeof MacBookPublicationSchema>;
-export type PriorityLevel = z.infer<typeof Priority>;
 export type PriorityState = z.infer<typeof PriorityStateSchema>;
 export type PriorityImport = z.infer<typeof PriorityImportSchema>;
 export type PriorityPut = z.infer<typeof PriorityPutSchema>;
