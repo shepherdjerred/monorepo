@@ -27,7 +27,7 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/experiments'
 
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/experiments packages/flags packages/feature-flags packages/eslint-config packages/console-ui packages/ops-model ./
+COPY --parents tsconfig.base.json packages/experiments packages/flags packages/feature-flags packages/eslint-config packages/console-ui packages/ops-model packages/loaded ./
 RUN cd packages/experiments && bun run generate && bun run build
 
 FROM base AS prod-deps

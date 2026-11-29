@@ -33,6 +33,7 @@ COPY --parents \
   packages/charts/index.html \
   packages/charts/client \
   packages/console-ui \
+  packages/loaded \
   packages/ops-model \
   ./
 RUN cd packages/charts && bun run build:client

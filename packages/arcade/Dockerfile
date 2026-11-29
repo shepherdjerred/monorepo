@@ -33,7 +33,7 @@ RUN bun install --frozen-lockfile --filter '@arcade/*'
 
 FROM deps AS build
 COPY --parents tsconfig.base.json \
-  packages/arcade/packages packages/config packages/feature-flags packages/eslint-config \
+  packages/arcade/packages packages/config packages/feature-flags packages/eslint-config packages/loaded \
   packages/discord-plays-core packages/discord-plays-web \
   packages/discord-plays-mario-kart/packages/backend \
   packages/discord-plays-mario-kart/packages/common \
