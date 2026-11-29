@@ -103,6 +103,13 @@ function arcadeContainer(
   if (!controllerActive) {
     // Bind storage before deployment startup or asset/save migration.
     // The Sync hook shares the claims' wave so WaitForFirstConsumer can schedule it.
+    const storageMounts = [
+      { path: "/storage/assets", claim: assets.claim },
+      { path: "/storage/saves", claim: saves.claim },
+      { path: "/storage/database", claim: database.claim },
+      { path: "/storage/goal-auth", claim: goalAuth.claim },
+      { path: "/storage/recordings", claim: recordings.claim },
+    ];
     const storagePreparation = new Job(chart, "arcade-storage-prepare", {
       metadata: {
         name: "arcade-storage-prepare",
@@ -120,9 +127,7 @@ function arcadeContainer(
       withCommonProps({
         image: `busybox:${versions["library/busybox"]}`,
         command: ["/bin/sh", "-ec"],
-        args: [
-          "test -d /storage/assets && test -d /storage/saves && test -d /storage/database && test -d /storage/goal-auth",
-        ],
+        args: [storageMounts.map(({ path }) => `test -d ${path}`).join(" && ")],
         securityContext: {
           user: 1000,
           group: 1000,
@@ -134,12 +139,7 @@ function arcadeContainer(
           cpu: { request: Cpu.millis(10), limit: Cpu.millis(100) },
           memory: { request: Size.mebibytes(16), limit: Size.mebibytes(64) },
         },
-        volumeMounts: [
-          { path: "/storage/assets", claim: assets.claim },
-          { path: "/storage/saves", claim: saves.claim },
-          { path: "/storage/database", claim: database.claim },
-          { path: "/storage/goal-auth", claim: goalAuth.claim },
-        ].map(({ path, claim }) => ({
+        volumeMounts: storageMounts.map(({ path, claim }) => ({
           path,
           volume: Volume.fromPersistentVolumeClaim(
             chart,
