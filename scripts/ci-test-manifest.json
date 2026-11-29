@@ -67,6 +67,11 @@
       "reason": "Compiler image smoke tests are paused in CI, so the sample builds and Mach-O checks are currently unverified by Woodpecker. The smoke stage remains available for explicit local image validation. The SwiftUI macro parity check against Xcode's own plugins (macros:check) needs macOS with each Xcode installed."
     },
     {
+      "package": "@shepherdjerred/macos-machine-vitals",
+      "directory": "packages/macos-machine-vitals",
+      "reason": "The machine-vitals-native lane runs verify:macos for Swift formatting, compilation with warnings as errors, tests, and signed AppKit bundling on the macOS agent."
+    },
+    {
       "package": "@shepherdjerred/hkctl",
       "directory": "packages/hkctl",
       "reason": "The Foundation-only Swift suite runs in the affected-only hkctl native macOS lane; signed Catalyst build and HomeKit launch smoke verification remain local because they require a development team and HomeKit entitlement."

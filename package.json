@@ -159,6 +159,7 @@
     "packages/loaded",
     "packages/macos-ai-subscription-tracker",
     "packages/macos-cross-compiler",
+    "packages/macos-machine-vitals",
     "packages/mail",
     "packages/mc-build",
     "packages/mc-harness",

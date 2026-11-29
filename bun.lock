@@ -1710,6 +1710,10 @@
       "name": "@shepherdjerred/macos-cross-compiler",
       "version": "0.1.0",
     },
+    "packages/macos-machine-vitals": {
+      "name": "@shepherdjerred/macos-machine-vitals",
+      "version": "0.2.0",
+    },
     "packages/mail": {
       "name": "@shepherdjerred/mail",
       "version": "0.1.0",
@@ -4919,6 +4923,8 @@
     "@shepherdjerred/loaded": ["@shepherdjerred/loaded@workspace:packages/loaded"],
 
     "@shepherdjerred/macos-cross-compiler": ["@shepherdjerred/macos-cross-compiler@workspace:packages/macos-cross-compiler"],
+
+    "@shepherdjerred/macos-machine-vitals": ["@shepherdjerred/macos-machine-vitals@workspace:packages/macos-machine-vitals"],
 
     "@shepherdjerred/mail": ["@shepherdjerred/mail@workspace:packages/mail"],
 
