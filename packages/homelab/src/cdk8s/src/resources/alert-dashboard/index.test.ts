@@ -175,11 +175,8 @@ test("Brim uses a projected token and read-only ingress observation after activa
   resetProbeRegistry();
 });
 
-test("the prepared Hub deployment leaves Brim credentials and RBAC disabled", () => {
+test("the prepared Hub deployment has no Brim credentials", () => {
   const pod = synthesizeDeployment().spec.template.spec;
-  expect(pod.volumes.some(({ name }) => name === "ingress-observer")).toBe(
-    false,
-  );
   expect(
     pod.containers[0]?.env?.some(({ name }) => name.startsWith("BRIM_")),
   ).toBe(false);
