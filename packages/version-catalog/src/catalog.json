@@ -51,7 +51,10 @@
       "category": "upstream",
       "artifactType": "package",
       "management": {
-        "managed": false
+        "managed": true,
+        "datasource": "github-releases",
+        "versioning": "semver-coerced",
+        "packageName": "BlueMap-Minecraft/BlueMap"
       },
       "value": "5.28",
       "notes": [
@@ -87,7 +90,9 @@
       "category": "upstream",
       "artifactType": "package",
       "management": {
-        "managed": false
+        "managed": true,
+        "datasource": "custom.unmined",
+        "versioning": "semver"
       },
       "value": "0.20.10",
       "notes": [

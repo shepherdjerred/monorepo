@@ -529,10 +529,8 @@ test("leaves only catalog entries without a usable datasource unmanaged", async 
   );
   // Each records why in its notes.
   expect(unmanaged.map((entry) => entry.name)).toEqual([
-    "bluemap/archive-cli",
     "minecraft/archive-upgrader",
     "itzg/minecraft-server-java17-archive",
-    "unmined/unmined-cli",
     "woodpecker-ci/plugin-git",
   ]);
   for (const entry of unmanaged) {
