@@ -24,6 +24,7 @@ import {
 } from "./select-image-targets-lockfile.ts";
 
 const REPO_ROOT = new URL("../../..", import.meta.url).pathname;
+const TOOLKIT_IMAGE_CONSUMERS = ["brim-service", "temporal-worker"];
 function selectorInputs(inputs?: SelectorInputs): SelectorInputs {
   return { ...inputs };
 }
@@ -247,9 +248,9 @@ describe("selectImageTargets", () => {
   });
 
   test("selects toolkit's transitive image consumer", async () => {
-    expect(await select(["packages/toolkit/src/commands/pr.ts"])).toEqual([
-      "temporal-worker",
-    ]);
+    expect(await select(["packages/toolkit/src/commands/pr.ts"])).toEqual(
+      TOOLKIT_IMAGE_CONSUMERS,
+    );
   });
 
   test("selects only Temporal when its Codex launcher permission producer changes", async () => {
