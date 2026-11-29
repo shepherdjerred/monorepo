@@ -1,5 +1,5 @@
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
-import { afterAll, beforeEach, describe, expect, test } from "vitest";
+import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -277,6 +277,76 @@ async function seedCurrentLake(
 }
 
 describe("current-schema rebuild", () => {
+  test.each(["deadline", "cancellation"] as const)(
+    "a rebuild interrupted by %s preserves the published lake and pending fold",
+    async (interruption) => {
+      const lakeDir = await makeLakeDir();
+      const controller = new AbortController();
+      const reason = new Error("Activity canceled");
+      try {
+        const published = await runReportLakeRebuild({ prisma, lakeDir });
+        const match = await loadMatchFixture();
+        const staged = await stageSingleMatch(lakeDir, match);
+        seedS3Matches([
+          {
+            key: matchObjectKey(
+              match.metadata.matchId,
+              new Date(match.info.gameCreation),
+            ),
+            body: JSON.stringify(match),
+          },
+        ]);
+        const budget = new AbortController();
+        const timeout = vi
+          .spyOn(AbortSignal, "timeout")
+          .mockReturnValueOnce(budget.signal);
+        try {
+          const rebuild = runReportLakeRebuild({
+            prisma,
+            lakeDir,
+            abortSignal: controller.signal,
+            onProgress: ({ phase, table }) => {
+              if (phase === "writing-parquet" && table === "raw_documents") {
+                if (interruption === "deadline")
+                  budget.abort(new DOMException("expired", "TimeoutError"));
+                else controller.abort(reason);
+              }
+            },
+          });
+          if (interruption === "deadline") {
+            await expect(rebuild).rejects.toMatchObject({
+              message: expect.stringMatching(
+                /45-minute deadline during writing-parquet\/raw_documents \(elapsed \d+ ms\)/u,
+              ),
+              cause: expect.objectContaining({
+                message: expect.stringContaining(
+                  "Parquet COPY failed for raw-documents.ndjson.tmp (batch 1,",
+                ),
+              }),
+            });
+          } else {
+            await expect(rebuild).rejects.toBe(reason);
+          }
+          expect(timeout).toHaveBeenNthCalledWith(1, 45 * 60 * 1000);
+        } finally {
+          timeout.mockRestore();
+        }
+        expect(await readdir(path.join(lakeDir, "builds"))).toEqual([
+          published.buildId,
+        ]);
+        expect(await readCurrentBuildDir(lakeDir)).toBe(
+          path.join(lakeDir, "builds", published.buildId),
+        );
+        expect(await listStagingFiles(lakeDir, "matches")).toEqual(staged);
+        const fold = await runReportLakeFold({ prisma, lakeDir });
+        expect(fold.matchRows).toBeGreaterThan(0);
+        expect(await listStagingFiles(lakeDir, "matches")).toEqual([]);
+      } finally {
+        await rm(lakeDir, { recursive: true, force: true });
+      }
+    },
+  );
+
   test("rebuild retains a concurrently committed tail and folds it exactly once", async () => {
     const lakeDir = await makeLakeDir();
     try {
