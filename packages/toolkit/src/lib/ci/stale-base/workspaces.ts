@@ -66,7 +66,7 @@ function pkgInput(workspaceRelPath: string): string {
 }
 
 const ROOT_SCRIPTS_CONTAINER_INPUTS = [
-  "docker-bake.hcl",
+  "docker-bake.json",
   "ci/ci-playwright/Dockerfile",
   "ci/application-image-smoke.Dockerfile",
   pkgInput("delivery/Dockerfile"),

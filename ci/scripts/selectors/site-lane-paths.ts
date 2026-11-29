@@ -153,7 +153,9 @@ export const sitePaths = {
     "scripts/lib/s3-static-site.ts",
     "scripts/lib/scout/scout-release-state.ts",
     "scripts/lib/scout/scout-archive.ts",
-    "docker-bake.hcl",
+    "docker-bake.json",
+    "ci/scripts/images/bake/config.ts",
+    "ci/scripts/images/image-targets.ts",
     ".dockerignore",
   ],
 } as const;

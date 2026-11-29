@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { fileURLToPath } from "node:url";
+import { DEFAULT_BAKE_PATH, renderBakeConfig } from "./bake/config.ts";
 
 // Rebuilding an application image from byte-identical inputs must reproduce
 // its layer diff_ids, so bake-images.ts classifies it content-unchanged and
@@ -51,14 +52,13 @@ async function read(path: string): Promise<string> {
   return Bun.file(`${repoRoot}/${path}`).text();
 }
 
-async function applicationDockerfiles(): Promise<string[]> {
-  const bake = await read("docker-bake.hcl");
+function applicationDockerfiles(): string[] {
+  const bake = renderBakeConfig();
+  const app = bake.group["app"];
+  if (app === undefined) throw new Error("missing Bake app group");
   const files = new Set<string>();
-  for (const [, body = ""] of bake.matchAll(
-    /^target "[^"]+" \{\n([\s\S]*?)^\}/gm,
-  )) {
-    if (!/inherits\s*=\s*\["_app"\]/.test(body)) continue;
-    const file = /dockerfile\s*=\s*"([^"]+)"/.exec(body)?.[1];
+  for (const name of app.targets) {
+    const file = bake.target[name]?.dockerfile;
     if (file === undefined) {
       throw new Error("application target lacks a Dockerfile");
     }
@@ -68,20 +68,21 @@ async function applicationDockerfiles(): Promise<string[]> {
 }
 
 describe("application image reproducibility", () => {
-  test("pushes clamp layer timestamps to a fixed epoch", async () => {
-    const bake = await read("docker-bake.hcl");
-    const app = /^target "_app" \{\n([\s\S]*?)^\}/m.exec(bake)?.[1] ?? "";
-    expect(app).toContain('SOURCE_DATE_EPOCH = "1767225600"');
-    expect(app).toContain("output = appoutput()");
-    expect(bake).toContain(
-      'result = equal(PUSH_IMAGES, "true") ? ["type=image,rewrite-timestamp=true"] : []',
+  test("the committed local config matches the TypeScript defaults", async () => {
+    expect(JSON.parse(await read(DEFAULT_BAKE_PATH))).toEqual(
+      renderBakeConfig(),
     );
-    // Only bake-images.ts's explicit `--push` may publish an image.
-    expect(bake).not.toContain("push=true");
+  });
+
+  test("pushes clamp layer timestamps to a fixed epoch", () => {
+    const app = renderBakeConfig({ PUSH_IMAGES: "true" }).target["_app"];
+    expect(app?.args?.["SOURCE_DATE_EPOCH"]).toBe("1767225600");
+    expect(app?.output).toEqual(["type=image,rewrite-timestamp=true"]);
+    expect(renderBakeConfig().target["_app"]?.output).toEqual([]);
   });
 
   test("every application install sees only its projected closure", async () => {
-    const dockerfiles = await applicationDockerfiles();
+    const dockerfiles = applicationDockerfiles();
     expect(dockerfiles).toHaveLength(25);
     expect(dockerfiles).toContain("packages/feeds/Dockerfile");
     expect(dockerfiles).toContain("packages/charts/Dockerfile");
@@ -128,7 +129,7 @@ describe("application image reproducibility", () => {
   });
 
   test("runtime images leave the root install inputs behind", async () => {
-    for (const file of await applicationDockerfiles()) {
+    for (const file of applicationDockerfiles()) {
       const dockerfile = await read(file);
       const copies = dockerfile.match(/^COPY --from=prod-deps .*$/gm);
       for (const copy of copies ?? []) {
@@ -145,7 +146,7 @@ describe("application image reproducibility", () => {
   });
 
   test("production trees complete Bun's cycle bin links", async () => {
-    for (const file of await applicationDockerfiles()) {
+    for (const file of applicationDockerfiles()) {
       for (const stage of dockerStages(await read(file))) {
         const { instructions } = stage;
         for (const [index, instruction] of instructions.entries()) {
@@ -166,7 +167,7 @@ describe("application image reproducibility", () => {
   });
 
   test("runtime Prisma generation leaves no per-run CLI state", async () => {
-    for (const file of await applicationDockerfiles()) {
+    for (const file of applicationDockerfiles()) {
       const runtime = dockerStages(await read(file)).filter(
         (stage) => stage.name === "runtime",
       );
@@ -182,7 +183,7 @@ describe("application image reproducibility", () => {
   });
 
   test("build identity stays in the fingerprint-excluded environment", async () => {
-    for (const file of await applicationDockerfiles()) {
+    for (const file of applicationDockerfiles()) {
       for (const stage of dockerStages(await read(file))) {
         for (const label of stage.instructions.filter((instruction) =>
           instruction.startsWith("LABEL "),

@@ -154,34 +154,6 @@ function smokeCommand({ name, port }: ServiceOptions): string {
 `;
 }
 
-function bakeTarget(name: string): string {
-  return `target "${name}" {
-  inherits   = ["_app"]
-  dockerfile = "packages/${name}/Dockerfile"
-  tags       = imagetags("${name}")
-  cache-from = cachefrom("${name}")
-  cache-to   = cacheto("${name}")
-}
-
-`;
-}
-
-function registerBakeTarget(text: string, name: string): string {
-  const file = "docker-bake.hcl";
-  const group = /^group "app" \{\n {2}targets = \[\n(?: {4}"[^"]+",\n)+/mu.exec(
-    text,
-  );
-  if (group === null)
-    throw new Error(`${file}: expected the group "app" target list`);
-  const end = group.index + group[0].length;
-  return insertBefore(
-    `${text.slice(0, end)}    "${name}",\n${text.slice(end)}`,
-    "# ── Homelab infra images",
-    bakeTarget(name),
-    file,
-  );
-}
-
 function exemptPreparedChart(text: string, name: string): string {
   const document = DocumentSchema.parse(JSON.parse(text));
   const charts = z
@@ -295,10 +267,6 @@ export function registrationEdits(
           `  ${JSON.stringify(name)}: { owner: "@shepherdjerred/${name}" },\n`,
           "image-targets.ts",
         ),
-    },
-    {
-      file: "docker-bake.hcl",
-      apply: (text) => registerBakeTarget(text, name),
     },
     {
       file: "ci/scripts/images/smoke-app-in-image.ts",

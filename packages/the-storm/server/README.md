@@ -2,7 +2,7 @@
 
 `minecraft-tsmc` runs `docker.io/shepherdjerred/the-storm-server`: pinned,
 pre-patched Paper, TheStorm, the MCBridge agent bridge, twelve supporting
-plugins, and repository-owned configuration. The image builds through `docker-bake.hcl`;
+plugins, and repository-owned configuration. The image builds through `docker-bake.json`;
 CI publishes immutable artifacts and Delivery records accepted selections in PostgreSQL.
 Publish and qualify the candidate, complete any required stopped-volume maintenance,
 then request its deployment through Delivery.

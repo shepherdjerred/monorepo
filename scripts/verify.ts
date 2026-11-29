@@ -92,7 +92,7 @@ export const ROOT_SCRIPTS_EXTERNAL_INPUTS = [
   "packages/macos-cross-compiler/",
   ".mise.toml",
   "global.json",
-  "docker-bake.hcl",
+  "docker-bake.json",
   "ci/application-image-smoke.Dockerfile",
   "packages/scout-for-lol/packages/backend/Dockerfile",
   "packages/homelab/src/cdk8s/src/resources/woodpecker/bun-cache-gc.sh",

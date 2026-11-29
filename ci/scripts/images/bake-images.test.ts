@@ -10,6 +10,11 @@ import {
   selectedTargets,
   type CommandExecutor,
 } from "./bake-images.ts";
+import {
+  renderBakeConfig,
+  runBakeConfigCli,
+  serializeBakeConfig,
+} from "./bake/config.ts";
 import { lastSuccessfulImageReleaseCommit } from "./live-version-catalog.ts";
 import { writeFallbackReport } from "./image-selection-report.ts";
 import {
@@ -59,6 +64,90 @@ test("v2 publication excludes retired recipes even when selected or missing", ()
   expect(targets).toContain("the-storm-server");
   expect(publicationTargets([], new Map(), publicationOwners("v1"))).toContain(
     "arcade",
+  );
+});
+
+test("Bake config CLI writes the canonical generated config", async () => {
+  const writes: string[] = [];
+  await runBakeConfigCli(
+    ["--write"],
+    {},
+    {
+      exists: async () => false,
+      read: async () => null,
+      write: async (contents) => writes.push(contents),
+      stdout: async () => null,
+    },
+  );
+  expect(writes).toEqual([serializeBakeConfig(renderBakeConfig())]);
+});
+
+test("Bake config CLI checks generated config and reports stale files", async () => {
+  const canonical = renderBakeConfig();
+  await runBakeConfigCli(
+    ["--check"],
+    {},
+    {
+      exists: async () => true,
+      read: async () => canonical,
+      write: async () => null,
+      stdout: async () => null,
+    },
+  );
+
+  await expect(
+    runBakeConfigCli(
+      ["--check"],
+      {},
+      {
+        exists: async () => false,
+        read: async () => canonical,
+        write: async () => null,
+        stdout: async () => null,
+      },
+    ),
+  ).rejects.toThrow("docker-bake.json is stale");
+  await expect(
+    runBakeConfigCli(
+      ["--check"],
+      {},
+      {
+        exists: async () => true,
+        read: async () => ({ stale: true }),
+        write: async () => null,
+        stdout: async () => null,
+      },
+    ),
+  ).rejects.toThrow("docker-bake.json is stale");
+});
+
+test("Bake config CLI writes environment-specific JSON to stdout", async () => {
+  const output: string[] = [];
+  const env = { PUSH_IMAGES: "true", GIT_SHA: "commit" };
+  await runBakeConfigCli(["--stdout"], env, {
+    exists: async () => false,
+    read: async () => null,
+    write: async () => null,
+    stdout: async (contents) => output.push(contents),
+  });
+  expect(output).toEqual([serializeBakeConfig(renderBakeConfig(env))]);
+});
+
+test("Bake config CLI rejects malformed arguments and unknown modes", async () => {
+  const io = {
+    exists: async () => false,
+    read: async () => null,
+    write: async () => null,
+    stdout: async () => null,
+  };
+  await expect(runBakeConfigCli(["--write", "extra"], {}, io)).rejects.toThrow(
+    "Expected exactly one Bake config mode",
+  );
+  await expect(runBakeConfigCli(["--unknown"], {}, io)).rejects.toThrow(
+    "Expected --write, --check, or --stdout",
+  );
+  await expect(runBakeConfigCli([], {}, io)).rejects.toThrow(
+    "Expected --write, --check, or --stdout",
   );
 });
 function commandResult(
@@ -774,9 +863,11 @@ test("creates the remote BuildKit builder only when missing", async () => {
 test("runs smoke targets with contract and Caddyfile inputs", async () => {
   const commands: string[][] = [];
   const environments: Readonly<Record<string, string | undefined>>[] = [];
-  const executor: CommandExecutor = async (command, environment) => {
+  const inputs: (string | undefined)[] = [];
+  const executor: CommandExecutor = async (command, environment, stdin) => {
     commands.push([...command]);
     environments.push(environment ?? {});
+    inputs.push(stdin);
     return commandResult();
   };
 
@@ -784,6 +875,15 @@ test("runs smoke targets with contract and Caddyfile inputs", async () => {
     CADDYFILE_SMOKE_PATH: "/tmp/Caddyfile",
   });
 
+  expect(commands[0]?.slice(0, 5)).toEqual([
+    "docker",
+    "buildx",
+    "bake",
+    "-f",
+    "-",
+  ]);
+  expect(inputs[0]).toContain('"id=caddyfile,src=/tmp/Caddyfile"');
+  expect(inputs[0]).toContain('"CONTRACT_HASH": "contract"');
   expect(commands[0]).toContain("caddy-s3proxy");
   expect(commands[0]).toContain("fs.read=/tmp/Caddyfile");
   expect(environments[0]).toMatchObject({
@@ -862,8 +962,10 @@ test("smokes exact candidates, reuses identical runtime fingerprints, and tags S
     },
   ]);
   const writes: { path: string; contents: string }[] = [];
-  const executor: CommandExecutor = async (command) => {
+  const inputs: (string | undefined)[] = [];
+  const executor: CommandExecutor = async (command, _environment, stdin) => {
     commands.push([...command]);
+    inputs.push(stdin);
     return commandResult();
   };
 
@@ -913,6 +1015,17 @@ test("smokes exact candidates, reuses identical runtime fingerprints, and tags S
   );
 
   expect(commands[0]).toContain("--push");
+  expect(commands[0]?.slice(0, 5)).toEqual([
+    "docker",
+    "buildx",
+    "bake",
+    "-f",
+    "-",
+  ]);
+  expect(inputs[0]).toContain(
+    '"docker.io/shepherdjerred/birmel:candidate-commit"',
+  );
+  expect(inputs[0]).toContain('"type=image,rewrite-timestamp=true"');
   expect(commands.some((command) => command.includes("imagetools"))).toBe(true);
   expect(manifestReferences).toEqual([
     "docker.io/shepherdjerred/birmel:candidate-commit",
