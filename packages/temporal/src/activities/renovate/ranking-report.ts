@@ -6,6 +6,7 @@ import type {
   RenovateTarget,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { z } from "zod";
+import { manualOnlyReason } from "./manual-only.ts";
 
 import {
   AgeConfigSchema,
@@ -274,7 +275,8 @@ function targetForLookup(
       update,
       now,
     }),
-    blocker: earlyBlocker(dependency, update, lookupName),
+    blocker:
+      manualOnlyReason(target) ?? earlyBlocker(dependency, update, lookupName),
   };
 }
 
@@ -476,12 +478,8 @@ export function candidateId(
   branch: string,
   targets: readonly RenovateTarget[],
 ): string {
+  const keys = targets.map((target) => targetKey(target)).sort();
   return createHash("sha256")
-    .update(
-      JSON.stringify([
-        branch,
-        targets.map((target) => targetKey(target)).sort(),
-      ]),
-    )
+    .update(JSON.stringify([branch, keys]))
     .digest("hex");
 }
