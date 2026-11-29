@@ -26,6 +26,7 @@ export function seriesPackStagingScopeV1(
   attempt: AcquisitionAttempt,
   observation: unknown,
   operationId: string,
+  verifyUpgradeBeforeReplaceV1?: true,
 ): SeriesPackStagingScopeV1 {
   if (attempt.coordinatorOperationId !== operationId)
     throw new FileGuardError("acquisition_obsolete");
@@ -75,6 +76,9 @@ export function seriesPackStagingScopeV1(
     schemaVersion: 1,
     attemptId: attempt.id,
     operationId,
+    ...(verifyUpgradeBeforeReplaceV1 === true
+      ? { verifyUpgradeBeforeReplaceV1 }
+      : {}),
     attemptOperationId: attempt.operationId,
     recoveryEpoch: attempt.recoveryEpoch,
     identityHash: identityHash(attempt.identityEvidence),

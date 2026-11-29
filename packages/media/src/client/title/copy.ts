@@ -168,7 +168,7 @@ export function titleState(
  * one is under way and its figure is current.
  */
 export function downloadProgress(
-  visibility: MediaDetail["visibility"],
+  visibility: Pick<MediaDetail["visibility"], "torrents">,
 ): number | null {
   const download = visibility.torrents.find(
     (torrent) =>

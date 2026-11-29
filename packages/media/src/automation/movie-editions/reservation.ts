@@ -26,6 +26,7 @@ import {
 } from "#shared/movie-editions/lifecycle/automation-v4.ts";
 import type { MovieReleaseAssessmentRef } from "#shared/movie-editions/release-assessment.ts";
 import { reserveMovieProviderUpgradeAllowed } from "#automation/acquisition-management/provider-admission.ts";
+import { isProgressiveQualityProfile } from "#domain/progressive-quality.ts";
 import { currentMovieReleaseV4 } from "./candidates.ts";
 import { requireMovieAcquisitionAuthorityV4 } from "./acquisition-authority.ts";
 import { movieManagementContext } from "./management-context.ts";
@@ -33,11 +34,32 @@ import { MovieAcquisitionIdentitySchema } from "#shared/movie-editions/managemen
 import type { MovieManagementInvocation } from "#infrastructure/movie-editions/management/invocation.ts";
 import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
 
-/** Reserve one edition under the same canonical/request/runtime locks used by its command. */
+type SelectedMovie = {
+  releaseId: string;
+  assessment: MovieReleaseAssessmentRef;
+};
+export const movieCandidateIneligible = Symbol("movie-candidate-ineligible");
+
 export async function reserveMovieCandidateV4(
   initial: MediaAutomationContext,
   raw: MovieOperationV4,
-  selected: { releaseId: string; assessment: MovieReleaseAssessmentRef },
+  selected: SelectedMovie,
+  epoch: number,
+) {
+  const attempt = await tryReserveMovieCandidateV4(
+    initial,
+    raw,
+    selected,
+    epoch,
+  );
+  return attempt === movieCandidateIneligible ? null : attempt;
+}
+
+/** Reserve one edition under the same canonical/request/runtime locks used by its command. */
+export async function tryReserveMovieCandidateV4(
+  initial: MediaAutomationContext,
+  raw: MovieOperationV4,
+  selected: SelectedMovie,
   epoch: number,
 ) {
   const context = movieManagementContext(initial);
@@ -59,10 +81,7 @@ export async function reserveMovieCandidateV4(
       input.scope,
       epoch,
     );
-    if (
-      operation.operation.status === "completed" ||
-      operation.operation.status === "failed"
-    )
+    if (["completed", "failed"].includes(operation.operation.status))
       return null;
     if (
       operation.input.generation !== input.generation ||
@@ -131,7 +150,9 @@ export async function reserveMovieCandidateV4(
         tx,
       ))
     )
-      return null;
+      return isProgressiveQualityProfile(profile)
+        ? movieCandidateIneligible
+        : null;
     const authority = await requireMovieAcquisitionAuthorityV4(
       tx,
       input.scope,
@@ -218,7 +239,7 @@ async function reuseMovieReservation(
   state: {
     existing: AcquisitionReservation & { attempt: AcquisitionAttempt };
     input: MovieOperationV4;
-    selected: { releaseId: string; assessment: MovieReleaseAssessmentRef };
+    selected: SelectedMovie;
     epoch: number;
     access: MovieChoiceAccess;
     invocation: MovieManagementInvocation;

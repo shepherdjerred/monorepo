@@ -154,6 +154,31 @@ it("rejects a valid response for another cut rather than displaying borrowed con
   ).rejects.toThrow("Movie controls belong to another edition");
 });
 
+it("negotiates movie edition playback and accepts the safe fallback-copy flag", async () => {
+  const context = {
+    ...movieV4Target(),
+    playback: { playable: true, upgradeInProgress: true },
+    currentAsset: {
+      id: movieV4Ids.asset,
+      version: 2,
+      state: "published",
+      properties: { qualityFallback: true },
+      captions: [],
+      captionsTruncated: false,
+      subtitleStatus: null,
+    },
+  };
+  vi.stubGlobal("fetch", (url: string) => {
+    const query = new URLSearchParams(url.split("?")[1]);
+    expect(query.get("discovery")).toBe("1");
+    expect(query.get("presentation")).toBe("1");
+    return Promise.resolve(Response.json(context));
+  });
+  await expect(
+    readMovieTargetV4(movieV4Ids.media, "directors_cut"),
+  ).resolves.toEqual(context);
+});
+
 it("binds a named edition without its own request to no request rather than borrowing another edition's CAS", () => {
   const input = movieRequestV4(movieV4ChoiceContext(), "theatrical_cut", [
     "en",

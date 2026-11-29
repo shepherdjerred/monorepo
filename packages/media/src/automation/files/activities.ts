@@ -9,6 +9,7 @@ import type { MediaFileActivities } from "#shared/automation.ts";
 import { FileGuardError, type FileContext } from "./types.ts";
 import { inspectAndStage } from "./inspection.ts";
 import { inspectAndStageBatch } from "./editions/ordinary-staging.ts";
+import { changeMediaUpgradeExposureV1 } from "./upgrade-overlap/exposure.ts";
 import { promote } from "./publication.ts";
 import { prepareSeriesPackPublicationV1 } from "./series-pack/publication.ts";
 import { createSeriesPackStagingFileFacetV1 } from "./series-pack/staging/facet.ts";
@@ -60,6 +61,12 @@ export function createMediaFileActivities(
 ): MediaFileActivities {
   const staging = createSeriesPackStagingFileFacetV1(context);
   return {
+    exposeMediaUpgradeV1: (input) =>
+      changeMediaUpgradeExposureV1(context, input, "exposed"),
+    abortMediaUpgradeV1: (input) =>
+      changeMediaUpgradeExposureV1(context, input, "aborted"),
+    retireMediaUpgradeAliasV1: (input) =>
+      changeMediaUpgradeExposureV1(context, input, "retired"),
     prepareSubtitleSpeechV1: async (input) => {
       try {
         await prepareSubtitleSpeechV1(context, input);
@@ -149,10 +156,9 @@ export function createMediaFileActivities(
     inspectAndStageMedia: async (input) => {
       const { attemptId } = input;
       try {
-        if (input.stagingBatch !== undefined)
-          return await inspectAndStageBatch(context, input);
-        await inspectAndStage(context, attemptId);
-        return { status: "staged" };
+        return input.stagingBatch === undefined
+          ? await inspectAndStage(context, attemptId, input)
+          : await inspectAndStageBatch(context, input);
       } catch (error_) {
         await compensateRejectedChoice(context, attemptId, error_);
         const error = physicalError(error_);

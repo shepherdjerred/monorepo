@@ -10,6 +10,7 @@ import {
 } from "#infrastructure/movie-editions/locks.ts";
 import { readMovieChoice } from "#infrastructure/movie-editions/authority.ts";
 import { commandAutomationEpoch } from "#infrastructure/handoff/authority.ts";
+import { resolveMovieQualityProfile } from "#infrastructure/quality-profiles/inheritance.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { personalRequestGenerationChange } from "#infrastructure/library-monitoring/intent.ts";
 import { invalidateMovieRetentionV4 } from "./invalidate.ts";
@@ -95,11 +96,12 @@ export async function activateMovieChoiceV4(
       "Media automation is paused",
       409,
     );
-  const defaults = await tx.qualityProfileDefault.findUnique({
-    where: { kind: "movie" },
-  });
-  const profileId = target.profileId ?? defaults?.profileId;
-  if (profileId === undefined)
+  const profileId = await resolveMovieQualityProfile(
+    tx,
+    input.scope,
+    target.profileId,
+  );
+  if (profileId === null)
     throw new MediaError(
       "quality_profile_required",
       "Select a movie quality profile before activation",

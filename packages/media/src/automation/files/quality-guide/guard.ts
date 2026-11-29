@@ -1,4 +1,5 @@
 import { chooseUpgrade, evaluateRelease } from "#domain/quality.ts";
+import { acceptedFallbackReasons } from "#domain/release-evaluation.ts";
 import {
   PublicReleaseAttributesSchema,
   QualityRulesSchema,
@@ -18,6 +19,7 @@ import {
   currentDefaultCoverageQuery,
 } from "#automation/acquisition-management/current-quality.ts";
 import { measuredQualityError } from "#automation/files/content-rejection.ts";
+import { isProgressiveQualityProfile } from "#domain/progressive-quality.ts";
 
 const StoredReleaseSchema = PublicReleaseAttributesSchema.extend({
   id: z.string(),
@@ -67,8 +69,10 @@ export async function assertMeasuredUpgrade(
   measured: ReleaseAttributes,
   mediaIds: readonly string[],
   publishedAssetId?: string,
-): Promise<Record<string, number>> {
+) {
   const profileVersions: Record<string, number> = {};
+  const qualityFallbackReasons: string[] = [];
+  let progressive = mediaIds.length > 0;
   for (const mediaId of mediaIds) {
     const intent = await db.mediaIntent.findUniqueOrThrow({
       where: targetWhere(defaultScope(mediaId)),
@@ -80,9 +84,11 @@ export async function assertMeasuredUpgrade(
       id: intent.profile.id,
       version: intent.profile.version,
     };
+    progressive &&= isProgressiveQualityProfile(profile);
     const evaluated = evaluateRelease(measured, profile, [mediaId]);
     if (!evaluated.accepted)
       throw measuredQualityError(measured, profile, mediaId, evaluated);
+    qualityFallbackReasons.push(...acceptedFallbackReasons(evaluated));
     const coverage = await db.assetCoverage.findMany(
       currentDefaultCoverageQuery(mediaId),
     );
@@ -105,7 +111,11 @@ export async function assertMeasuredUpgrade(
     }
     profileVersions[mediaId] = profile.version;
   }
-  return profileVersions;
+  return {
+    profileVersions,
+    qualityFallbackReasons: [...new Set(qualityFallbackReasons)].sort(),
+    ...(progressive ? { progressive: true as const } : {}),
+  };
 }
 
 export function storedMeasuredRelease(value: unknown): ReleaseAttributes {

@@ -4,6 +4,9 @@ export function definitiveMeasuredRejection(
   audioLanguages: readonly string[],
   codec = "H264",
 ): boolean {
+  // A verified physical size above the safety ceiling is decisive even if a
+  // separate preference cannot be evaluated.
+  if (reasons.includes("resolved_size_hard_ceiling_exceeded")) return true;
   const measured = new Set([
     "quality_rejected",
     "size_rejected",

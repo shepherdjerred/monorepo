@@ -21,7 +21,10 @@ import {
   MovieProviderSearchDeferredV4,
 } from "./candidate-search.ts";
 import { assessRetainedMovieRelease } from "./release-assessment.ts";
-import { reserveMovieCandidateV4 } from "./reservation.ts";
+import {
+  movieCandidateIneligible,
+  tryReserveMovieCandidateV4,
+} from "./reservation.ts";
 import { resumeMovieAttempt } from "./retry/resume.ts";
 import {
   readMovieRetryDispatchV4,
@@ -44,10 +47,11 @@ export async function reconcileMovieIntentV4(
   const record = await context.db.operation.findUniqueOrThrow({
     where: { id: input.operationId },
   });
-  const { recoveryEpoch, releaseId } = z
+  const { recoveryEpoch, releaseId, feedSourceId } = z
     .object({
       recoveryEpoch: z.int().nonnegative(),
       releaseId: z.uuid().optional(),
+      feedSourceId: z.uuid().optional(),
     })
     .parse(record.payload);
   const retry = readMovieRetryDispatchV4(record, input);
@@ -152,6 +156,7 @@ export async function reconcileMovieIntentV4(
   );
   return reserveSelectedMovie(context, input, {
     releaseId,
+    feedSourceId,
     epoch: runtime.epoch,
     execution,
     providerSearchProgress,
@@ -163,20 +168,20 @@ async function reserveSelectedMovie(
   input: MovieOperationV4,
   options: {
     releaseId: string | undefined;
+    feedSourceId: string | undefined;
     epoch: number;
     execution: PlexBindingExecution;
     providerSearchProgress: MovieProviderSearchProgressV4 | undefined;
   },
 ): ReturnType<MovieNetworkActivitiesV4["reconcileMovieIntentV4"]> {
   const { releaseId, epoch, execution } = options;
-  let selected: Awaited<ReturnType<typeof selectMovieCandidate>>;
+  let candidates: Awaited<ReturnType<typeof selectMovieCandidates>>;
   try {
-    selected = await selectMovieCandidate(
-      context,
-      input,
+    candidates = await selectMovieCandidates(context, input, {
       releaseId,
-      options.providerSearchProgress,
-    );
+      providerSearchProgress: options.providerSearchProgress,
+      feedSourceId: options.feedSourceId,
+    });
   } catch (error) {
     if (!(error instanceof ProviderAdmissionDeferred)) throw error;
     execution.assertActive();
@@ -194,44 +199,60 @@ async function reserveSelectedMovie(
     };
   }
   execution.assertActive();
-  if (selected === undefined)
+  if (candidates.length === 0)
     return {
       status: "waiting",
       attemptId: null,
       reason: "no_acceptable_release",
     };
-  const attemptId = await reserveMovieCandidateV4(
-    context,
-    input,
-    selected,
-    epoch,
-  );
-  execution.assertActive();
+  for (const candidate of candidates) {
+    const attemptId = await tryReserveMovieCandidateV4(
+      context,
+      input,
+      candidate,
+      epoch,
+    );
+    execution.assertActive();
+    if (attemptId === movieCandidateIneligible) continue;
+    return reservationResult(attemptId);
+  }
+  return reservationResult(null);
+}
+
+function reservationResult(attemptId: string | null) {
   return {
-    status: attemptId === null ? "waiting" : "acquire",
+    status: attemptId === null ? ("waiting" as const) : ("acquire" as const),
     attemptId,
     reason: attemptId === null ? "reservation_unavailable" : null,
   };
 }
 
-async function selectMovieCandidate(
+async function selectMovieCandidates(
   context: MediaAutomationContext,
   input: MovieOperationV4,
-  releaseId: string | undefined,
-  providerSearchProgress: MovieProviderSearchProgressV4 | undefined,
+  options: {
+    releaseId: string | undefined;
+    providerSearchProgress: MovieProviderSearchProgressV4 | undefined;
+    feedSourceId: string | undefined;
+  },
 ) {
+  const { releaseId, providerSearchProgress, feedSourceId } = options;
   if (releaseId === undefined) {
-    const candidates = await searchMovieCandidatesV4(context, input.scope, {
-      ...input,
-      ...(providerSearchProgress === undefined
-        ? {}
-        : { providerSearchProgress }),
-    });
-    return candidates[0];
+    return searchMovieCandidatesV4(
+      context,
+      input.scope,
+      {
+        ...input,
+        ...(providerSearchProgress === undefined
+          ? {}
+          : { providerSearchProgress }),
+      },
+      feedSourceId,
+    );
   }
   const assessed = await assessRetainedMovieRelease(context, {
     scope: input.scope,
     releaseId,
   });
-  return { releaseId, assessment: assessed.ref };
+  return [{ releaseId, assessment: assessed.ref }];
 }

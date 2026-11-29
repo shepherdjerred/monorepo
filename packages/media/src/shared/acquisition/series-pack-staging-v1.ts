@@ -11,12 +11,17 @@ export const SeriesPackStagingInputV1Schema = z.strictObject({
   operationId: z.uuid(),
   attemptId: z.uuid(),
   batchIndex: z.int().nonnegative().max(24),
+  verifyUpgradeBeforeReplaceV1: z.literal(true).optional(),
 });
 export const SeriesPackStagingSealInputV1Schema =
-  SeriesPackStagingInputV1Schema.omit({ batchIndex: true });
+  SeriesPackStagingInputV1Schema.omit({
+    batchIndex: true,
+    verifyUpgradeBeforeReplaceV1: true,
+  });
 
 export const SeriesPackStagingScopeV1Schema = z.strictObject({
   schemaVersion: z.literal(1),
+  verifyUpgradeBeforeReplaceV1: z.literal(true).optional(),
   attemptId: z.uuid(),
   operationId: z.uuid(),
   attemptOperationId: z.uuid(),
@@ -117,4 +122,5 @@ export type SeriesPackStagingBatchResultV1 =
   | { status: "staged"; receiptId: string; nextBatchIndex: number | null }
   | { status: "blocked" | "obsolete"; reason: string };
 export type SeriesPackStagingSealResultV1 =
-  { status: "staged" } | { status: "blocked" | "obsolete"; reason: string };
+  | { status: "staged"; upgradeOverlap?: true }
+  | { status: "blocked" | "obsolete"; reason: string };

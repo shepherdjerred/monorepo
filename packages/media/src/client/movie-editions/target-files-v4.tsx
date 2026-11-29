@@ -27,6 +27,7 @@ export function MovieEditionFilesV4({
     asset.properties.quality,
     asset.properties.codec,
     asset.properties.hdr === true ? "HDR" : undefined,
+    asset.properties.qualityFallback === true ? "Fallback copy" : undefined,
   ].filter((value) => value !== undefined);
   return (
     <div className={cx("file")}>

@@ -4,6 +4,7 @@ import type {
   MovieDecisionOperationV4,
   MovieReconcileOperationV4,
   MovieProviderSearchProgressV4,
+  MovieStagingInputV4,
 } from "./automation-v4.ts";
 import type {
   MovieSubtitleOperationV4,
@@ -63,6 +64,7 @@ export type MovieNetworkActivitiesV4 = {
   observeMovieAcquisitionV4: (input: MovieAttemptOperationV4) => Promise<{
     status: "ready" | "downloading" | "blocked" | "obsolete";
     reason: string | null;
+    upgradeOverlap?: true;
   }>;
   publishMovieToPlexV4: (input: MovieAttemptOperationV4) => Promise<{
     status: "available" | "waiting" | "blocked" | "obsolete";
@@ -99,10 +101,12 @@ export type MovieFileActivitiesV4 = {
     status: "installed" | "blocked";
     reason?: string;
   }>;
-  inspectAndStageMovieV4: (input: MovieAttemptOperationV4) => Promise<{
-    status: "staged" | "blocked";
-    reason?: string;
-  }>;
+  inspectAndStageMovieV4: (
+    input: MovieStagingInputV4,
+  ) => Promise<
+    | { status: "staged"; reason?: string; upgradeOverlap?: true }
+    | { status: "blocked"; reason?: string }
+  >;
   promoteMovieFilesV4: (input: MovieAttemptOperationV4) => Promise<{
     status: "published" | "blocked";
     reason?: string;

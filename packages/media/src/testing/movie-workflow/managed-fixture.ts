@@ -17,7 +17,13 @@ export async function createManagedMovieFixture(
   h: Pick<ReturnType<typeof automationTestHarness>, "database">,
   edition: MovieEditionKey,
   ownedDirectory: (directory: string) => void,
-  bytes: { original: Uint8Array; upgrade: Uint8Array },
+  bytes: {
+    original: Uint8Array;
+    upgrade: Uint8Array;
+    beforeQueue?: (
+      fixture: Awaited<ReturnType<typeof libraryBindingFixture>>,
+    ) => Promise<void>;
+  },
 ) {
   const db = h.database();
   const f = await libraryBindingFixture(db, edition, ownedDirectory, {
@@ -77,6 +83,7 @@ export async function createManagedMovieFixture(
     mediaId: f.network.media.id,
     edition,
   };
+  await bytes.beforeQueue?.(f);
   const operationId = await queueLibraryMovieDue(context, scope);
   if (operationId === null)
     throw new Error("Actual approved library policy did not queue monitoring");

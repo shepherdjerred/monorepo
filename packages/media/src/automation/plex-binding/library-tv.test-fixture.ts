@@ -8,6 +8,12 @@ import { createAutomationTestContext } from "#testing/automation.ts";
 import { adoptLibraryBindingSource } from "./library.test-fixture.ts";
 import { tvBindingContext } from "./tv.test-fixture.ts";
 import { inspectMedia } from "#filesystem/media-tools.ts";
+import { createMediaPathMapping } from "#filesystem/media-paths.ts";
+import { storedFilePath } from "#automation/files/paths/locations.ts";
+import path from "node:path";
+import { writeFile } from "node:fs/promises";
+import { grantTestExclusionProofs } from "#testing/exclusion.ts";
+import { requirePlexExclusionDatabaseProof } from "#automation/plex-exclusion/proof.ts";
 
 export async function libraryTvBindingFixture(
   db: Database,
@@ -19,6 +25,7 @@ export async function libraryTvBindingFixture(
     monitorSeries?: { includeSpecials: boolean };
     episodeCount?: number;
     householdCaptions?: boolean;
+    canonicalStorage?: true;
   } = {},
 ) {
   const series = await db.mediaItem.create({
@@ -51,6 +58,9 @@ export async function libraryTvBindingFixture(
   const f = await handoffFixture(db, {
     ...(options.bytes === undefined ? {} : { bytes: options.bytes }),
     sourceKind: "sonarr",
+    ...(options.canonicalStorage === undefined
+      ? {}
+      : { canonicalStorage: options.canonicalStorage }),
     fileName: `${series.title}.S01E01-E${String(count).padStart(2, "0")}.mkv`,
     prepareRequest({ request, report }) {
       return PrepareLibraryHandoffV2Schema.parse({
@@ -88,6 +98,51 @@ export async function libraryTvBindingFixture(
   });
   directoryCreated(f.directory);
   if (options.bytes !== undefined) f.context.files.inspect = inspectMedia;
+  if (options.canonicalStorage === true) {
+    f.context.files.pathMapping = createMediaPathMapping({
+      canonicalRoots: {
+        movies: {
+          library: "/data/movies",
+          control: "/data/movies/.media-control",
+          downloads: "/downloads",
+        },
+        tv: {
+          library: "/data/tv",
+          control: "/data/tv/.media-control",
+          downloads: "/downloads",
+        },
+      },
+      workerRoots: f.context.files.roots,
+    });
+    const proofs = await grantTestExclusionProofs(
+      db,
+      f.network.actor.id,
+      "fixture-server",
+    );
+    for (const proof of proofs) {
+      const kind = proof.libraryRoot === "/data/tv" ? "tv" : "movies";
+      const roots = f.context.files.roots[kind];
+      roots.controlPolicy = "plex-excluded";
+      await writeFile(
+        path.join(roots.library, ".plexignore"),
+        proof.rootMarkerAfter,
+      );
+      await writeFile(
+        path.join(roots.control, ".plexignore"),
+        proof.controlMarkerAfter,
+      );
+    }
+    f.context.files.verifyPlexExclusion = async (roots) => {
+      const kind =
+        roots.library === f.context.files.roots.movies.library
+          ? "movies"
+          : "tv";
+      await requirePlexExclusionDatabaseProof(db, {
+        library: `/data/${kind}`,
+        control: `/data/${kind}/.media-control`,
+      });
+    };
+  }
   const items = episodes.map((episode, index) => ({
     ratingKey: String(900_002 + index),
     type: "episode",
@@ -102,7 +157,12 @@ export async function libraryTvBindingFixture(
         Part: [
           {
             id: 900_002 + index,
-            file: f.target,
+            file: storedFilePath(
+              f.context.files,
+              "tv",
+              "library",
+              path.basename(f.target),
+            ),
             size: Buffer.byteLength(f.bytes),
           },
         ],

@@ -21,6 +21,12 @@ export const FilePlanEntrySchema = z.object({
   libraryKind: z.enum(["movies", "tv"]),
   downloadPath: z.string(),
   libraryPath: z.string(),
+  upgradeOverlap: z
+    .strictObject({
+      schemaVersion: z.literal(1),
+      aliasLibraryPath: z.string().min(1),
+    })
+    .optional(),
   checksum: z.string().regex(/^[a-f0-9]{64}$/u),
   sizeBytes: z.string().regex(/^\d+$/u),
   properties: z.json(),

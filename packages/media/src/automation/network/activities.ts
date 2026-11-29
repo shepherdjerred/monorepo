@@ -13,6 +13,7 @@ import { createCatalogActivities } from "#automation/reconciliation/catalog.ts";
 import { createOutboxActivities } from "#automation/store.ts";
 import { cleanupSubtitleBrowser } from "#automation/subtitle-browser-lifecycle.ts";
 import { IntegrationError } from "#integrations/http.ts";
+import { verifyMediaUpgradeInPlexV1 } from "#automation/publication/upgrade-overlap/network.ts";
 
 type LifecycleActivities = Pick<
   MediaNetworkActivities,
@@ -29,6 +30,13 @@ export function createMediaNetworkActivities(
 > {
   const outbox = createOutboxActivities(context.db, context.startWorkflow);
   return {
+    verifyMediaUpgradeInPlexV1(input) {
+      return verifyMediaUpgradeInPlexV1(
+        context,
+        input,
+        context.plexBindingExecution(),
+      );
+    },
     ...createAcquisitionActivities(context),
     ...createPublicationActivities(context),
     ...createSeedingActivities(context),

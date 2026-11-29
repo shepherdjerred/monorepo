@@ -10,6 +10,7 @@ import type { MovieFilePlan } from "#shared/movie-editions/management/contracts.
 import {
   MoviePublicationOutcomeV2Schema,
   type MoviePublicationIntentRefV2,
+  type MoviePublicationOutcomeV2,
 } from "#shared/movie-editions/publication-v2.ts";
 import { snapshotHash } from "#migration/profile-import.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
@@ -27,6 +28,7 @@ import { publicationAuthorityDeadline } from "#automation/publication-proof/auth
 import { bindPlexTransactionDeadline } from "#infrastructure/plex-binding/freshness.ts";
 import { executePublicationInverse } from "#automation/publication-proof/inverse.ts";
 import { observePublicationParticipants } from "#automation/publication-proof/participants.ts";
+import { retireCompensatedUpgradeAliases } from "#automation/publication-proof/compensated-alias.ts";
 
 const hash = (value: unknown) => snapshotHash(nativeJson(value));
 
@@ -42,12 +44,34 @@ export async function compensateMoviePublicationV2(
     budget,
   );
   if (existing === null) return false;
-  if (existing.outcome !== null) {
-    if (existing.outcome.kind !== "compensated")
-      throw new FileGuardError("publication_compensation_committed");
-    return true;
-  }
   const parent = existing.reference;
+  const retireAliases = async (outcome: MoviePublicationOutcomeV2) => {
+    if (outcome.kind !== "compensated")
+      throw new FileGuardError("publication_compensation_committed");
+    await retireCompensatedUpgradeAliases(context, parent, outcome.entries, {
+      authorize: async (tx, measured) => {
+        await lockMovieCommand(tx, plan.scope);
+        await assertRuntime(tx, parent.intent.birthEpoch);
+        await lockPublicationRows(tx, parent.intent);
+        const current = await loadMoviePublicationV2(
+          tx,
+          plan.attemptId,
+          budget,
+        );
+        if (hash(current?.outcome ?? null) !== hash(outcome))
+          throw new FileGuardError("publication_compensation_obsolete");
+        const authority = await publicationAuthorityDeadline(tx, measured, {
+          libraryKind: "movies",
+          recoveryEpoch: parent.intent.birthEpoch,
+        });
+        return authority.assertActive;
+      },
+    });
+    return true;
+  };
+  if (existing.outcome !== null) {
+    return retireAliases(existing.outcome);
+  }
   const stores = await preparePublicationStores(context, {
     transitionId: parent.transitionId,
     plan: plan.entries,
@@ -55,7 +79,7 @@ export async function compensateMoviePublicationV2(
   const recording = publicationRecording(context, parent, stores, {
     inverse: { continuationId: null },
   });
-  await context.db.$transaction(
+  const committedOutcome = await context.db.$transaction(
     async (tx) => {
       await lockMovieCommand(tx, plan.scope);
       await assertRuntime(tx, parent.intent.birthEpoch);
@@ -86,7 +110,7 @@ export async function compensateMoviePublicationV2(
       await bindPlexTransactionDeadline(tx, physical);
       for (const store of stores) store.bindAuthority(physical.assertActive);
       const operations = recording.operations(authorize);
-      await withPublicationPaths(
+      return withPublicationPaths(
         context,
         plan.entries,
         operations,
@@ -169,12 +193,13 @@ export async function compensateMoviePublicationV2(
           });
           await context.checkpoint("publication-compensation-before-commit");
           for (const store of stores) store.assertActive();
+          return outcome;
         },
       );
     },
     { timeout: 30_000, maxWait: 30_000 },
   );
-  return true;
+  return retireAliases(committedOutcome);
 }
 
 async function assertUncommittedMovie(

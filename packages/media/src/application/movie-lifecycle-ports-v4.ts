@@ -36,6 +36,7 @@ export type MovieLifecycleApplicationV4 = {
     actor: MediaActor,
     scope: MovieEditionScope,
     includeDiscovery?: boolean,
+    includePresentation?: boolean,
   ) => Promise<MovieTargetContextV4>;
   requestMovieEditionV4: (
     actor: MediaActor,

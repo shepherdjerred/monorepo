@@ -2,6 +2,7 @@ import type { MediaActor } from "#application/auth.ts";
 import { MoviePublicCommandsV4 } from "./public/public-commands.ts";
 import { chooseMovieEdition } from "#infrastructure/movie-editions/request.ts";
 import { commandAutomationEpoch } from "#infrastructure/handoff/authority.ts";
+import { resolveMovieQualityProfile } from "#infrastructure/quality-profiles/inheritance.ts";
 import {
   MovieRequestV4Schema,
   MovieRequestResultV4Schema,
@@ -178,9 +179,6 @@ export class MovieLifecycleCommands extends MoviePublicCommandsV4 {
           mediaId: input.mediaId,
           edition: input.selection.edition,
         };
-        const defaults = await tx.qualityProfileDefault.findUnique({
-          where: { kind: "movie" },
-        });
         const epoch = await commandAutomationEpoch(tx);
         if (epoch < 0)
           throw new MediaError(
@@ -188,8 +186,12 @@ export class MovieLifecycleCommands extends MoviePublicCommandsV4 {
             "Your movie request wasn’t saved because Media automation is paused.",
             409,
           );
-        const profileId = result.intent.profileId ?? defaults?.profileId;
-        if (profileId === undefined)
+        const profileId = await resolveMovieQualityProfile(
+          tx,
+          scope,
+          result.intent.profileId,
+        );
+        if (profileId === null)
           throw new MediaError(
             "quality_profile_required",
             "Select a movie quality profile before requesting",

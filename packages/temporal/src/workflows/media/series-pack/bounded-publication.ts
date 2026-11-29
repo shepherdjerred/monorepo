@@ -10,6 +10,13 @@ import type {
 } from "@shepherdjerred/media/automation";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { HISTORICAL_MEDIA_SCHEDULE_TO_CLOSE_MS } from "#shared/media-activity-budget.ts";
+import {
+  abortExposure,
+  isUncertainUpgradeActivity,
+  publishWithFreshUpgradeProof,
+  UPGRADE_PUBLICATION_PENDING,
+  type UpgradeIdentity,
+} from "#workflows/media/acquisition/overlap.ts";
 
 const files = proxyActivities<
   Pick<
@@ -87,26 +94,39 @@ async function publishAll(input: MediaAttemptOperation) {
   );
 }
 
-export async function publishSeriesPackMembers(raw: MediaAttemptOperation) {
+export async function publishSeriesPackMembers(
+  raw: MediaAttemptOperation,
+  upgrade: UpgradeIdentity | undefined,
+) {
   const input = { operationId: raw.operationId, attemptId: raw.attemptId };
-  const prepared = await prepareAll(input);
+  const prepared = await publishWithFreshUpgradeProof(upgrade, () =>
+    prepareAll(input),
+  );
   if (prepared.status !== "prepared") return prepared;
   try {
     const published = await publishAll(input);
     if (published.status === "published") return published;
     const compensation = await CancellationScope.nonCancellable(() =>
-      compensateSeriesPackPublication(input),
+      compensateSeriesPackPublication(input, upgrade),
     );
     return compensation.status === "compensated" ? published : compensation;
   } catch (error) {
+    if (upgrade !== undefined && isUncertainUpgradeActivity(error))
+      return {
+        status: "blocked" as const,
+        reason: UPGRADE_PUBLICATION_PENDING,
+      };
     await CancellationScope.nonCancellable(() =>
-      compensateSeriesPackPublication(input),
+      compensateSeriesPackPublication(input, upgrade),
     );
     throw error;
   }
 }
 
-async function compensateSeriesPackPublication(input: MediaAttemptOperation) {
+async function compensateSeriesPackPublication(
+  input: MediaAttemptOperation,
+  upgrade: UpgradeIdentity | undefined,
+) {
   for (let batchIndex = 0; batchIndex < 25; batchIndex++) {
     const inverse = await files.compensateSeriesPackMembersV1({
       ...input,
@@ -114,7 +134,7 @@ async function compensateSeriesPackPublication(input: MediaAttemptOperation) {
     });
     if (inverse.status !== "compensated") return inverse;
     if (inverse.nextBatchIndex === null)
-      return files.sealSeriesPackCompensationV1(input);
+      return sealSeriesPackCompensation(input, upgrade);
     if (inverse.nextBatchIndex !== batchIndex + 1)
       throw ApplicationFailure.nonRetryable(
         "Series pack inverse cursor is not contiguous",
@@ -125,4 +145,22 @@ async function compensateSeriesPackPublication(input: MediaAttemptOperation) {
     "Series pack compensation exceeds complete100-entry scope",
     "SeriesPackProtocolError",
   );
+}
+
+async function sealSeriesPackCompensation(
+  input: MediaAttemptOperation,
+  upgrade: UpgradeIdentity | undefined,
+) {
+  const seal = await files.sealSeriesPackCompensationV1(input);
+  if (upgrade === undefined || seal.status !== "compensated") return seal;
+  const aliases = await abortExposure(upgrade);
+  return aliases.status === "settled"
+    ? seal
+    : {
+        status:
+          aliases.status === "obsolete"
+            ? ("obsolete" as const)
+            : ("blocked" as const),
+        reason: aliases.reason,
+      };
 }

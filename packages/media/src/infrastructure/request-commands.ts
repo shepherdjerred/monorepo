@@ -23,6 +23,7 @@ import {
   lockDefaultScopes,
 } from "./editions/locks.ts";
 import { commandAutomationEpoch } from "./handoff/authority.ts";
+import { resolveDefaultRequestQualityProfile } from "./quality-profiles/inheritance.ts";
 import { queueMediaSubtitleTargets } from "#automation/subtitles/queue.ts";
 import {
   requestKeepingPolicy,
@@ -126,13 +127,12 @@ export class MediaRequestCommands extends MediaCommandBase {
         version: { increment: 1 },
       },
     });
-    const defaults = await db.qualityProfileDefault.findUnique({
-      where: { kind: media.kind === "movie" ? "movie" : "series" },
-    });
-    const prior = await db.mediaIntent.findUnique({
-      where: targetWhere(defaultScope(media.id)),
-    });
-    const profileId = prior?.profileId ?? defaults?.profileId ?? null;
+    const prior = target.target;
+    const profileId = await resolveDefaultRequestQualityProfile(
+      db,
+      media,
+      prior.profileId,
+    );
     const intent = await db.mediaIntent.upsert({
       where: targetWhere(defaultScope(media.id)),
       create: {

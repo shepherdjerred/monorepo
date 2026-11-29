@@ -5,6 +5,7 @@ import { NativeCompensationActivityInputSchema } from "@shepherdjerred/media/nat
 import {
   createPlexPublicationActivities,
   createPlexCompensatedPublication,
+  createPlexUpgradeVerificationActivity,
 } from "./plex-publication.ts";
 
 afterEach(() => vi.restoreAllMocks());
@@ -70,6 +71,47 @@ test.each([
     expect(dispatch).toHaveBeenCalledExactlyOnceWith(input, expect.any(Object));
   },
 );
+
+test("upgrade verification receives the original proof window and the tagged attempt", async () => {
+  const at = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(at);
+  const attempt = {
+    kind: "ordinary" as const,
+    operationId: input.operationId,
+    attemptId: input.attemptId,
+    phase: "canonical" as const,
+  };
+  const dispatch = vi.fn((_input: unknown, execution: PlexBindingExecution) => {
+    expect(execution.observed.wall).toBe(at);
+    expect(execution.expiresAtMs).toBe(at + 60_000);
+    execution.assertActive();
+    return Promise.resolve({
+      status: "waiting" as const,
+      reason: "plex_scan_pending",
+    });
+  });
+  const load = () =>
+    Promise.resolve({ plexBinding: { verifyMediaUpgradeInPlexV1: dispatch } });
+  const verify = createPlexUpgradeVerificationActivity(() => {
+    clock.mockReturnValue(at + 1);
+    return load();
+  });
+  await expect(environment(at).run(verify, attempt)).resolves.toEqual({
+    status: "waiting",
+    reason: "plex_scan_pending",
+  });
+  expect(dispatch).toHaveBeenCalledExactlyOnceWith(attempt, expect.any(Object));
+  clock.mockReturnValue(at);
+  dispatch.mockClear();
+  const expired = createPlexUpgradeVerificationActivity(() => {
+    clock.mockReturnValue(at + 120_001);
+    return load();
+  });
+  await expect(environment(at).run(expired, attempt)).rejects.toMatchObject({
+    type: "PlexBindingActivityFailure",
+  });
+  expect(dispatch).not.toHaveBeenCalled();
+});
 
 test("compensated publication can read its immutable ACK after proof expiry with both SDK guards retained", async () => {
   const at = Date.now();

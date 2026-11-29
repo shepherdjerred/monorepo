@@ -8,6 +8,7 @@ import {
   bindPlexTransactionDeadline,
 } from "#infrastructure/plex-binding/freshness.ts";
 import { readLibrarySeriesPolicy } from "#infrastructure/acquisition-identity/series-policy.ts";
+import { LIBRARY_SERIES_EPISODE_MONITORED } from "#infrastructure/quality-profiles/library-authority.ts";
 import { protectLibraryManagement } from "#infrastructure/acquisition-identity/library-policy.ts";
 import { lockDefaultScopes } from "#infrastructure/editions/locks.ts";
 import { defaultScope } from "#shared/editions/scope.ts";
@@ -98,12 +99,13 @@ async function expandLibrarySeries(
       await assertNoPublicationCompensationFence(tx, {
         mediaIds: [input.mediaId, ...episodes.map((episode) => episode.id)],
       });
-      const policy = await readLibrarySeriesPolicy(
+      const managed = await readLibrarySeriesPolicy(
         tx,
         { seriesId: input.mediaId, epoch: runtime.epoch },
         invocation,
       );
-      if (policy === null) protectLibraryManagement();
+      if (managed === null) protectLibraryManagement();
+      const { proof: policy } = managed;
       const currentEpisodes = await tx.mediaItem.findMany({
         where: { id: { in: episodes.map((episode) => episode.id) } },
         orderBy: { id: "asc" },
@@ -129,13 +131,15 @@ async function expandLibrarySeries(
         await tx.applicationEvent.create({
           data: {
             mediaId: episode.id,
-            kind: "library_series_episode_monitored_v1",
+            kind: LIBRARY_SERIES_EPISODE_MONITORED,
             payload: {
               schemaVersion: 1,
               receiptId: policy.receiptId,
               seriesId: policy.seriesId,
               rootGeneration: policy.rootGenerationAtCapture,
               recoveryEpoch: runtime.epoch,
+              profileId: policy.profileId,
+              generation: projection.generation,
             },
           },
         });

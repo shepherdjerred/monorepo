@@ -712,10 +712,6 @@
       "clones": 1,
       "tokens": 83
     },
-    "packages/media/src/automation/files/editions/staging.ts|packages/media/src/automation/files/movie-editions/staging.ts": {
-      "clones": 1,
-      "tokens": 103
-    },
     "packages/media/src/automation/files/lifecycle-recovery.integration.test.ts|packages/media/src/automation/files/plex-binding/upgrade-cleanup.test-support.ts": {
       "clones": 1,
       "tokens": 90
@@ -1606,7 +1602,7 @@
     },
     "packages/media/src/infrastructure/acquisition-identity/library-management.ts|packages/media/src/infrastructure/acquisition-identity/series-policy.ts": {
       "clones": 1,
-      "tokens": 81
+      "tokens": 76
     },
     "packages/media/src/infrastructure/acquisition-identity/locks.ts|packages/media/src/infrastructure/handoff/default-edition.ts": {
       "clones": 1,
@@ -1694,7 +1690,7 @@
     },
     "packages/media/src/infrastructure/movie-editions/lifecycle/public/public-demand.ts|packages/media/src/infrastructure/movie-editions/management/authority.ts": {
       "clones": 2,
-      "tokens": 151
+      "tokens": 149
     },
     "packages/media/src/infrastructure/movie-editions/lifecycle/retry/retry-continuation-source.ts|packages/media/src/infrastructure/movie-editions/lifecycle/retry/retry-source.ts": {
       "clones": 1,
@@ -1972,10 +1968,6 @@
       "clones": 2,
       "tokens": 196
     },
-    "packages/media/src/infrastructure/visibility/access.ts|packages/media/src/shared/movie-editions/lifecycle/public-v4.ts": {
-      "clones": 1,
-      "tokens": 73
-    },
     "packages/media/src/migration/handoff-network/torrent-evidence.integration.test.ts|packages/media/src/migration/handoff-network/torrents.test.ts": {
       "clones": 1,
       "tokens": 83
@@ -2082,7 +2074,7 @@
     },
     "packages/media/src/testing/series-workflow/fixture.ts|packages/media/src/testing/series-workflow/per-episode/fixture.ts": {
       "clones": 1,
-      "tokens": 126
+      "tokens": 80
     },
     "packages/media/src/testing/series-workflow/future-role-fixture.ts|packages/media/src/testing/series-workflow/role-fixture.ts": {
       "clones": 1,
@@ -2606,7 +2598,7 @@
     },
     "packages/temporal/src/workflows/media/core.ts|packages/temporal/src/workflows/media/series-pack/fixtures/acquisition-before-prepare.ts": {
       "clones": 5,
-      "tokens": 2320
+      "tokens": 1925
     },
     "packages/temporal/src/workflows/media/handoff.ts|packages/temporal/src/workflows/media/native-quarantine.ts": {
       "clones": 1,
@@ -2622,15 +2614,11 @@
     },
     "packages/temporal/src/workflows/media/movie-editions/acquisition-before-preparation.fixture.ts|packages/temporal/src/workflows/media/movie-editions/acquisition.ts": {
       "clones": 3,
-      "tokens": 658
+      "tokens": 597
     },
     "packages/temporal/src/workflows/media/movie-editions/acquisition-before-provider-progress.fixture.ts|packages/temporal/src/workflows/media/movie-editions/acquisition.ts": {
       "clones": 2,
       "tokens": 200
-    },
-    "packages/temporal/src/workflows/media/movie-editions/acquisition-before-rollback.fixture.ts|packages/temporal/src/workflows/media/movie-editions/acquisition.ts": {
-      "clones": 1,
-      "tokens": 183
     },
     "packages/temporal/src/workflows/media/movie-editions/manual-rollback.test.ts|packages/temporal/src/workflows/media/movie-editions/preparation.test.ts": {
       "clones": 1,

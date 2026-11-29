@@ -38,6 +38,9 @@ test.each([false, true])(
         Promise.resolve({
           acquisition: {
             cleanupSupersededMediaFile: unexpected,
+            exposeMediaUpgradeV1: unexpected,
+            abortMediaUpgradeV1: unexpected,
+            retireMediaUpgradeAliasV1: unexpected,
             prepareSeriesPackPublication: unexpected,
             stageSeriesPackMembersV1: unexpected,
             sealSeriesPackStagingV1: unexpected,

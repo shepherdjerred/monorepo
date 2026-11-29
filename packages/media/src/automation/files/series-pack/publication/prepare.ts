@@ -24,6 +24,10 @@ import {
 } from "./context.ts";
 import { authorizeSeriesPackPublicationV1 } from "./current.ts";
 import { reserveSeriesPackPublicationSqlV1 } from "./sql-budget.ts";
+import {
+  admitUpgradePublication,
+  requireUpgradeOverlapProof,
+} from "#automation/files/upgrade-overlap/promotion.ts";
 
 /** Four real snapshots per invocation; preparation is durable but grants no forward IO. */
 export async function prepareSeriesPackMembersPublicationV1(
@@ -64,6 +68,19 @@ export async function prepareSeriesPackMembersPublicationV1(
       throw new FileGuardError("series_pack_publication_scope_changed");
     return result(receipt.operationId);
   }
+  await admitUpgradePublication(
+    invocation.context,
+    invocation.plan,
+    invocation.attempt,
+    {
+      input: {
+        kind: "series-pack",
+        operationId: input.operationId,
+        attemptId: input.attemptId,
+      },
+      budget,
+    },
+  );
   const context = await prepareRecordedPublicationProof(
     invocation.context,
     selected,
@@ -103,6 +120,21 @@ export async function prepareSeriesPackMembersPublicationV1(
         selected,
         [{ kind: "tv", files }],
         async () => {
+          await requireUpgradeOverlapProof(
+            tx,
+            invocation.plan,
+            authority.attempt,
+            {
+              input: {
+                kind: "series-pack",
+                operationId: input.operationId,
+                attemptId: input.attemptId,
+              },
+              phase: "prepare",
+              context,
+              budget,
+            },
+          );
           const entries = [];
           for (const entry of selected)
             entries.push(await captureEntry(tx, context, entry, snapshots));

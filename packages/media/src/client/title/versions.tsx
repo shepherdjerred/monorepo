@@ -1,6 +1,6 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import type { MediaDetail } from "#shared/api.ts";
-import type { MediaUser } from "#shared/contract.ts";
+import type { Availability, MediaUser } from "#shared/contract.ts";
 import type { MovieTargetContextV4 } from "#shared/movie-editions/lifecycle/public-v4.ts";
 import { MovieEditionKeySchema } from "#shared/movie-editions/registry.ts";
 import { movieEditionReason } from "#client/movie-editions/presentation.ts";
@@ -16,7 +16,7 @@ import { classNames } from "#client/ui/class-names.ts";
 import { StatePill } from "#client/ui/poster-card.tsx";
 import { RowActions } from "./actions.tsx";
 import { CommandFeedback, useVersionRunner } from "./commands.tsx";
-import { fullDate } from "./copy.ts";
+import { downloadProgress, fullDate } from "./copy.ts";
 import { versionFacts } from "./facts.ts";
 import { fileSummary } from "./files.tsx";
 import styles from "./title.module.css";
@@ -100,6 +100,46 @@ function holdLine(version: MovieTargetContextV4): string | null {
     : `You keep it until ${fullDate(hold.until)}.`;
 }
 
+function versionStatus(
+  version: MovieTargetContextV4,
+  availability: Availability,
+  discovery: ReturnType<typeof movieDiscoveryCopy>,
+) {
+  if (version.access === "detail" && version.playback !== undefined) {
+    if (version.playback.playable) return AVAILABILITY_COPY.available;
+    if (availability === "available")
+      return { label: "Playback unverified", tone: "neutral" } as const;
+  }
+  return discovery ?? AVAILABILITY_COPY[availability];
+}
+
+function VersionUpgrade({ version }: { version: MovieTargetContextV4 }) {
+  if (
+    version.access !== "detail" ||
+    version.playback?.upgradeInProgress !== true
+  )
+    return null;
+  const progress =
+    version.progress === null ? null : downloadProgress(version.progress);
+  return (
+    <>
+      <p className={cx("versionLine")}>
+        Upgrade in progress. The current copy stays playable in Plex.
+      </p>
+      {progress !== null && (
+        <p className={cx("download")}>
+          <progress
+            max={1}
+            value={progress}
+            aria-label={`Upgrade download progress for ${VERSION_COPY[version.scope.edition]}`}
+          />
+          {Math.floor(progress * 100)}% downloaded
+        </p>
+      )}
+    </>
+  );
+}
+
 function Version({
   user,
   media,
@@ -132,7 +172,7 @@ function Version({
         <h3 className={cx("versionName")}>{name}</h3>
         {facts.availability !== null && (
           <StatePill
-            state={discovery ?? AVAILABILITY_COPY[facts.availability]}
+            state={versionStatus(version, facts.availability, discovery)}
           />
         )}
         {/* The head of the page already acts on the standard version. */}
@@ -147,6 +187,7 @@ function Version({
           {discovery.detail}
         </p>
       )}
+      <VersionUpgrade version={version} />
       {file.length > 0 && <p className={cx("quiet")}>{file.join(", ")}</p>}
       {lines.map((line) => (
         <p className={cx("versionLine")} key={line}>

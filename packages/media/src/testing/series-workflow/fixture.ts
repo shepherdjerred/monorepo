@@ -24,12 +24,19 @@ export async function createManagedSeriesFixture(
     episodeCount?: number;
     title?: string;
     householdCaptions?: boolean;
+    canonicalStorage?: true;
+    beforeSweep?: (
+      fixture: Awaited<ReturnType<typeof libraryTvBindingFixture>>,
+    ) => Promise<void>;
   },
 ) {
   const f = await libraryTvBindingFixture(db, directoryCreated, {
     bytes: bytes.original,
     qualitySourceId: "5",
     title: bytes.title ?? `Synthetic Anime ${crypto.randomUUID()}`,
+    ...(bytes.canonicalStorage === undefined
+      ? {}
+      : { canonicalStorage: bytes.canonicalStorage }),
     ...(bytes.householdCaptions === undefined
       ? {}
       : { householdCaptions: bytes.householdCaptions }),
@@ -110,6 +117,7 @@ export async function createManagedSeriesFixture(
     create: { id: "knaben", enabled: true, seedingPolicy: { kind: "public" } },
     update: { enabled: true },
   });
+  await bytes.beforeSweep?.(f);
   let cursor: string | null = null;
   do {
     const page = await createSweepActivities(context).sweepMediaWork({
