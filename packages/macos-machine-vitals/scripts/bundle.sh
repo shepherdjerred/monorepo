@@ -6,7 +6,20 @@ swift build -c release -Xswiftc -warnings-as-errors
 binary_directory=$(swift build -c release --show-bin-path)
 mkdir -p dist
 stage=$(mktemp -d "$PWD/dist/.machine-vitals.XXXXXX")
-trap 'rm -rf -- "$stage"' EXIT
+install_stage=
+
+cleanup() {
+  local directory
+  for directory in "$stage" "$install_stage"; do
+    if [[ -z "$directory" ]]; then continue; fi
+    if [[ -e "$directory/previous.app" ]]; then
+      echo "Previous app retained at $directory/previous.app" >&2
+    else
+      rm -rf -- "$directory"
+    fi
+  done
+}
+trap cleanup EXIT
 
 app="$stage/Machine Vitals.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
@@ -19,7 +32,8 @@ codesign --sign - --timestamp=none "$app"
 codesign --verify --deep --strict "$app"
 
 publish_bundle() {
-  local source=$1 destination=$2 previous="$stage/previous.app"
+  local source=$1 destination=$2
+  local previous="${source%/*}/previous.app"
   if [[ -e "$destination" ]]; then
     local identifier
     identifier=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$destination/Contents/Info.plist")
@@ -30,7 +44,7 @@ publish_bundle() {
     mv "$destination" "$previous"
   fi
   if ! mv "$source" "$destination"; then
-    if [[ -e "$previous" ]]; then mv "$previous" "$destination"; fi
+    if [[ -e "$previous" ]]; then mv "$previous" "$destination" || return 1; fi
     return 1
   fi
   if [[ -e "$previous" ]]; then rm -rf -- "$previous"; fi
@@ -42,7 +56,6 @@ if [[ "${1:-}" == --install ]]; then
   mkdir -p "$HOME/Applications"
   destination="$HOME/Applications/Machine Vitals.app"
   install_stage=$(mktemp -d "$HOME/Applications/.machine-vitals.XXXXXX")
-  trap 'rm -rf -- "$stage" "$install_stage"' EXIT
   ditto "$output" "$install_stage/Machine Vitals.app"
   codesign --verify --deep --strict "$install_stage/Machine Vitals.app"
   is_installed_process() {

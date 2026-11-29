@@ -66,6 +66,8 @@ enum DashboardResource: Hashable {
 }
 
 extension Host {
+  var historyMaxGap: TimeInterval { usesPrometheus ? 340 : 65 }
+
   var machineSymbol: String {
     switch self {
     case .macbook: "laptopcomputer"
@@ -185,7 +187,7 @@ struct FleetDashboard: View {
 
   private func card(_ host: Host) -> some View {
     let status = fleet.statuses[host]
-    let finding = fleet.findings(for: host, at: now).first
+    let finding = Finding.primary(in: fleet.findings(for: host, at: now))
     let history = fleet.recentHistory[host] ?? []
     let sample = status?.sample
     let point = sample?.historyPoint
@@ -210,10 +212,10 @@ struct FleetDashboard: View {
       Divider()
       fleetTrend(
         "CPU", value: status?.sample?.cpu, history: history, measurement: \.cpu,
-        tint: DashboardSection.cpu.tint)
+        maxGap: host.historyMaxGap, tint: DashboardSection.cpu.tint)
       fleetTrend(
         "Memory", value: status?.sample?.memory?.percent, history: history, measurement: \.memory,
-        tint: DashboardSection.memory.tint)
+        maxGap: host.historyMaxGap, tint: DashboardSection.memory.tint)
       HStack(spacing: 12) {
         Label("\(Display.compactBytes(free)) free", systemImage: "internaldrive")
         Spacer(minLength: 0)
@@ -235,7 +237,7 @@ struct FleetDashboard: View {
 
   private func fleetTrend(
     _ label: String, value: Double?, history: [HistoryPoint],
-    measurement: KeyPath<HistoryPoint, Double?>, tint: Color
+    measurement: KeyPath<HistoryPoint, Double?>, maxGap: TimeInterval, tint: Color
   ) -> some View {
     HStack {
       Text(label).foregroundStyle(.secondary)
@@ -244,7 +246,7 @@ struct FleetDashboard: View {
           TrendSeries(
             name: label, readings: history.map { ($0.sampledAt, $0[keyPath: measurement]) })
         ],
-        domain: HistorySpan.quarterHour.domain(ending: now), tint: tint
+        maxGap: maxGap, domain: HistorySpan.quarterHour.domain(ending: now), tint: tint
       )
       .frame(height: 25)
       .padding(.horizontal, 4)

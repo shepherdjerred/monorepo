@@ -174,18 +174,24 @@ package struct ProcessPoint: Codable, Sendable {
 }
 
 package struct HostStatus: Sendable {
+  struct FutureSample: LocalizedError {
+    var errorDescription: String? { "The machine reported a reading more than 30 seconds ahead." }
+  }
+
   package var sample: HostSample?
   package var error: String?
   package var consecutiveHighCPU = 0
 
   package init() {}
 
-  package mutating func accept(_ newSample: HostSample) {
+  @discardableResult
+  package mutating func accept(_ newSample: HostSample, receivedAt: Date) throws -> Bool {
+    guard newSample.sampledAt.timeIntervalSince(receivedAt) <= 30 else { throw FutureSample() }
     if let previous = sample {
-      guard newSample.sampledAt >= previous.sampledAt else { return }
+      guard newSample.sampledAt >= previous.sampledAt else { return false }
       if newSample.sampledAt == previous.sampledAt {
         error = nil
-        return
+        return false
       }
       if newSample.sampledAt.timeIntervalSince(previous.sampledAt) > 60
         || (previous.bootedAt != nil && newSample.bootedAt != previous.bootedAt)
@@ -196,6 +202,7 @@ package struct HostStatus: Sendable {
     consecutiveHighCPU = (newSample.cpu ?? 0) >= 90 ? min(consecutiveHighCPU + 1, 3) : 0
     sample = newSample
     error = nil
+    return true
   }
 
   package mutating func fail(_ description: String) {

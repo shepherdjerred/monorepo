@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 enum CommandRunner {
@@ -7,7 +8,7 @@ enum CommandRunner {
     "-o", "ConnectTimeout=5", "-o", "ConnectionAttempts=1",
   ]
 
-  enum Failure: LocalizedError {
+  enum Failure: LocalizedError, Equatable {
     case timeout
     case outputLimit
     case unsuccessful(Int32, String)
@@ -54,8 +55,7 @@ enum CommandRunner {
     _ timeout: Duration, _ cancellation: Cancellation
   ) throws -> Data {
     guard !cancellation.isCancelled else { throw CancellationError() }
-    // File-backed streams allow the child to write both streams while consuming
-    // stdin. In particular, Windows process snapshots can exceed pipe capacity.
+    // File-backed stdin lets the collector read its script while we drain both outputs.
     let files = FileManager.default
     let directory = files.temporaryDirectory.appending(path: "vitals-\(UUID().uuidString)")
     try files.createDirectory(
@@ -63,18 +63,15 @@ enum CommandRunner {
     )
     defer { try? files.removeItem(at: directory) }
     let inputURL = directory.appending(path: "stdin")
-    let outputURL = directory.appending(path: "stdout")
-    let errorURL = directory.appending(path: "stderr")
     try (input ?? Data()).write(to: inputURL)
-    try Data().write(to: outputURL)
-    try Data().write(to: errorURL)
     let stdin = try FileHandle(forReadingFrom: inputURL)
-    let stdout = try FileHandle(forWritingTo: outputURL)
-    let stderr = try FileHandle(forWritingTo: errorURL)
-    defer {
-      try? stdin.close()
-      try? stdout.close()
-      try? stderr.close()
+    defer { try? stdin.close() }
+    let stdout = Pipe()
+    let stderr = Pipe()
+    for pipe in [stdout, stderr] {
+      guard fcntl(pipe.fileHandleForReading.fileDescriptor, F_SETFL, O_NONBLOCK) != -1 else {
+        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+      }
     }
     let process = Process()
     process.executableURL = URL(filePath: executable)
@@ -84,28 +81,51 @@ enum CommandRunner {
     process.standardError = stderr
     let deadline = ContinuousClock.now.advanced(by: timeout)
     try process.run()
-    while process.isRunning {
-      if cancellation.isCancelled || ContinuousClock.now >= deadline {
+    defer {
+      if process.isRunning {
         process.terminate()
         Thread.sleep(forTimeInterval: 0.1)
         if process.isRunning { _ = kill(process.processIdentifier, SIGKILL) }
         process.waitUntilExit()
-        if cancellation.isCancelled { throw CancellationError() }
-        throw Failure.timeout
       }
-      Thread.sleep(forTimeInterval: 0.025)
     }
+    var output = Data()
+    var errors = Data()
+    var buffer = [UInt8](repeating: 0, count: 64 * 1024)
+    while true {
+      if cancellation.isCancelled { throw CancellationError() }
+      let running = process.isRunning
+      if running && ContinuousClock.now >= deadline { throw Failure.timeout }
+      let readOutput = try drain(stdout.fileHandleForReading, into: &output, using: &buffer)
+      let readErrors = try drain(stderr.fileHandleForReading, into: &errors, using: &buffer)
+      if readOutput || readErrors { continue }
+      if !running { break }
+      Thread.sleep(forTimeInterval: 0.01)
+    }
+
     process.waitUntilExit()
     if cancellation.isCancelled { throw CancellationError() }
     guard process.terminationStatus == 0 else {
-      let errorFile = try FileHandle(forReadingFrom: errorURL)
-      defer { try? errorFile.close() }
-      let stderr = String(decoding: try errorFile.read(upToCount: 8192) ?? Data(), as: UTF8.self)
-      throw Failure.unsuccessful(process.terminationStatus, classifiedError(stderr))
+      let message = String(decoding: errors.prefix(8192), as: UTF8.self)
+      throw Failure.unsuccessful(process.terminationStatus, classifiedError(message))
     }
-    let size = try outputURL.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-    guard size <= 4 * 1024 * 1024 else { throw Failure.outputLimit }
-    return try Data(contentsOf: outputURL)
+    return output
+  }
+
+  private static func drain(
+    _ source: FileHandle, into output: inout Data, using buffer: inout [UInt8]
+  ) throws -> Bool {
+    let count = buffer.withUnsafeMutableBytes {
+      read(source.fileDescriptor, $0.baseAddress, $0.count)
+    }
+    if count == -1 {
+      if errno == EINTR { return true }
+      if errno == EAGAIN { return false }
+      throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+    }
+    guard output.count + count <= 4 * 1024 * 1024 else { throw Failure.outputLimit }
+    output.append(contentsOf: buffer.prefix(count))
+    return count > 0
   }
 
   private static func classifiedError(_ stderr: String) -> String {

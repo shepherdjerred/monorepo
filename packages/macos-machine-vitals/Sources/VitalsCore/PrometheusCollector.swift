@@ -155,10 +155,14 @@ package struct PrometheusCollector: Sendable {
   }()
 
   private static func fetch(_ request: URLRequest) async throws -> Data {
-    let (bytes, response) = try await session.data(for: request)
-    guard let http = response as? HTTPURLResponse else { throw PrometheusError.invalidResponse }
-    guard http.statusCode == 200 else { throw PrometheusError.httpStatus(http.statusCode) }
-    return bytes
+    do {
+      let (bytes, response) = try await session.data(for: request)
+      guard let http = response as? HTTPURLResponse else { throw PrometheusError.invalidResponse }
+      guard http.statusCode == 200 else { throw PrometheusError.httpStatus(http.statusCode) }
+      return bytes
+    } catch let error as URLError where error.code == .cancelled {
+      throw CancellationError()
+    }
   }
 }
 
@@ -307,17 +311,30 @@ private struct HostQueries {
       (.volumeTotal, volumeTotal),
       (.volumeFree, volumeFree),
     ]
-    let devices: [(Signal, String)] = [
+    let disks: [(Signal, String)] = [
       (.diskRead, rate("node_disk_read_bytes_total", physicalDisks)),
       (.diskWrite, rate("node_disk_written_bytes_total", physicalDisks)),
       (.diskBusy, percent(rate("node_disk_io_time_seconds_total", physicalDisks))),
       (.diskQueue, rate("node_disk_io_time_weighted_seconds_total", physicalDisks)),
       (.diskLatency, diskLatency),
+    ]
+    let interfaces: [(Signal, String)] = [
       (.receive, rate("node_network_receive_bytes_total", network)),
       (.send, rate("node_network_transmit_bytes_total", network)),
       (.networkErrors, networkErrors(network)),
     ]
-    return batch(metadata + devices.map { ($0.0, resource($0.1, from: "device")) })
+    return batch(
+      metadata
+        + currentDevices(disks, present: series("node_disk_read_bytes_total", physicalDisks))
+        + currentDevices(interfaces, present: series("node_network_receive_bytes_total", network))
+    )
+  }
+
+  private func currentDevices(_ metrics: [(Signal, String)], present: String) -> [(Signal, String)]
+  {
+    metrics.map { signal, expression in
+      (signal, resource("(\(expression)) and on (\(target),device) (\(present))", from: "device"))
+    }
   }
 
   var history: String {

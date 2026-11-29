@@ -7,8 +7,13 @@ import Testing
   let collector = PrometheusCollector { request in
     #expect(request.url?.path == "/api/v1/query")
     #expect(request.httpMethod == "POST")
-    let form = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
-    #expect(form.removingPercentEncoding?.contains(#"job="node-exporter",node="torvalds""#) == true)
+    let form = String(decoding: request.httpBody ?? Data(), as: UTF8.self).removingPercentEncoding
+    #expect(form?.contains(#"job="node-exporter",node="torvalds""#) == true)
+    #expect(
+      form?.contains("and on (node,instance,pod,device) (node_disk_read_bytes_total{") == true)
+    #expect(
+      form?.contains("and on (node,instance,pod,device) (node_network_receive_bytes_total{") == true
+    )
     return Data(
       #"""
       {"status":"success","data":{"resultType":"vector","result":[

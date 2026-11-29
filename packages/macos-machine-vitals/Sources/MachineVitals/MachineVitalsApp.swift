@@ -151,7 +151,7 @@ struct Overview: View {
   var body: some View {
     TimelineView(.periodic(from: .now, by: 5)) { context in
       let rows = Host.allCases.map { host in
-        (host: host, finding: fleet.findings(for: host, at: context.date).first)
+        (host: host, finding: Finding.primary(in: fleet.findings(for: host, at: context.date)))
       }
       let ordered = rows.sorted {
         ($0.finding?.severity.rawValue ?? -1) > ($1.finding?.severity.rawValue ?? -1)

@@ -75,8 +75,10 @@ struct Inspector: View {
           HStack {
             Label(host.name, systemImage: host.machineSymbol)
             Spacer()
-            DashboardHealth(finding: fleet.findings(for: host, at: now).first, showsText: false)
-              .font(.caption)
+            DashboardHealth(
+              finding: Finding.primary(in: fleet.findings(for: host, at: now)), showsText: false
+            )
+            .font(.caption)
           }
           .tag(Destination.machine(host))
         }

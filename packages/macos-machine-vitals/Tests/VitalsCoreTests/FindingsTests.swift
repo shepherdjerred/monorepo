@@ -25,6 +25,7 @@ struct FindingsTests {
       ]
     )
     let findings = fixture.findings(at: 0)
+    #expect(Finding.primary(in: findings)?.kind == .capacity)
     #expect(
       findings.map(\.kind) == [
         .partial, .capacity, .capacity, .memory, .fileHandles, .stuckTasks, .network,
@@ -155,8 +156,9 @@ struct FindingsTests {
       interfaces: interfaces,
       facts: facts, elevatedMemoryPressure: elevatedMemoryPressure
     )
-    status.accept(sample)
-    tracker.accept(sample, now: start.addingTimeInterval(arrivedAt ?? offset))
+    let receivedAt = start.addingTimeInterval(arrivedAt ?? offset)
+    #expect(throws: Never.self) { try status.accept(sample, receivedAt: receivedAt) }
+    tracker.accept(sample, now: receivedAt)
   }
 
   private mutating func fail() {

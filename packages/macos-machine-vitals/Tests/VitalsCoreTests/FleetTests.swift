@@ -3,27 +3,41 @@ import Testing
 
 @testable import VitalsCore
 
-@Test func sustainedCPUAndSourceRecovery() {
+@Test func sustainedCPUAndSourceRecovery() throws {
   let now = Date()
   var status = HostStatus()
   let tracker = FindingTracker()
   for elapsed in [0.0, 30] {
     let time = now.addingTimeInterval(elapsed)
-    status.accept(healthySample(at: time))
+    try status.accept(healthySample(at: time), receivedAt: time)
     #expect(tracker.findings(for: status, now: time).isEmpty)
   }
   let third = healthySample(at: now.addingTimeInterval(60))
-  status.accept(third)
+  try status.accept(third, receivedAt: third.sampledAt)
   #expect(tracker.findings(for: status, now: third.sampledAt).map(\.kind) == [.cpu])
   status.fail("SSH connection refused")
   #expect(
     tracker.findings(for: status, now: third.sampledAt).first?.evidence == "SSH connection refused")
-  status.accept(third)
+  try status.accept(third, receivedAt: third.sampledAt)
   #expect(tracker.findings(for: status, now: third.sampledAt).isEmpty)
   #expect(
     tracker.findings(for: status, now: third.sampledAt.addingTimeInterval(91)).map(\.kind) == [
       .stale
     ])
+}
+
+@Test func futureSampleDoesNotAdvanceTheOrderingWatermark() throws {
+  let now = Date()
+  var status = HostStatus()
+  try status.accept(healthySample(at: now), receivedAt: now)
+  #expect(throws: HostStatus.FutureSample.self) {
+    try status.accept(healthySample(at: now.addingTimeInterval(600)), receivedAt: now)
+  }
+  #expect(status.sample?.sampledAt == now)
+  #expect(status.consecutiveHighCPU == 1)
+  let next = now.addingTimeInterval(30)
+  #expect(try status.accept(healthySample(at: next), receivedAt: next))
+  #expect(status.sample?.sampledAt == next)
 }
 
 @Test func dockAndTunnelCountersDoNotDoubleCountTraffic() {
@@ -97,6 +111,16 @@ import Testing
   try? await Task.sleep(for: .milliseconds(50))
   task.cancel()
   await #expect(throws: CancellationError.self) { try await task.value }
+}
+
+@Test(arguments: ["", " >&2"])
+func subprocessBoundsEachStreamWhileRunning(_ redirect: String) async {
+  await #expect(throws: CommandRunner.Failure.outputLimit) {
+    try await CommandRunner.run(
+      "/bin/sh", arguments: ["-c", "head -c 4194305 /dev/zero\(redirect); exec /bin/sleep 10"],
+      timeout: .seconds(3)
+    )
+  }
 }
 
 private func healthySample(at time: Date) -> HostSample {

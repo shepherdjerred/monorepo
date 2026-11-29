@@ -33,6 +33,10 @@ package struct Finding: Identifiable, Equatable, Sendable {
   package let destination: FindingDestination
   package let severity: FindingSeverity
 
+  package static func primary(in findings: [Self]) -> Self? {
+    findings.max { $0.severity < $1.severity }
+  }
+
   package init(
     kind: FindingKind, title: String, evidence: String, destination: FindingDestination = .overview,
     severity: FindingSeverity = .warning

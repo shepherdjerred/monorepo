@@ -61,7 +61,18 @@ package struct WindowsCollector: Sendable {
   }
 
   private static let compressedScript = Result<String, any Error> {
-    guard let url = Bundle.module.url(forResource: "windows-vitals", withExtension: "ps1") else {
+    let bundle: Bundle
+    if Bundle.main.bundleURL.pathExtension == "app" {
+      guard
+        let url = Bundle.main.url(
+          forResource: "MachineVitals_VitalsCore", withExtension: "bundle"),
+        let packaged = Bundle(url: url)
+      else { throw Failure.missingScript }
+      bundle = packaged
+    } else {
+      bundle = .module
+    }
+    guard let url = bundle.url(forResource: "windows-vitals", withExtension: "ps1") else {
       throw Failure.missingScript
     }
     let contents = try Data(contentsOf: url)

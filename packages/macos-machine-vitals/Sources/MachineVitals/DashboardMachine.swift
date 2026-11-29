@@ -74,7 +74,7 @@ struct MachineDashboard: View {
         .foregroundStyle(.secondary)
       }
       Spacer()
-      DashboardHealth(finding: findings.first)
+      DashboardHealth(finding: Finding.primary(in: findings))
         .font(.subheadline.weight(.semibold))
         .lineLimit(2)
     }
@@ -84,7 +84,7 @@ struct MachineDashboard: View {
     let plots = DashboardPlots(
       history: fleet.histories[host] ?? [],
       diagnostics: fleet.diagnosticHistories[host] ?? [],
-      domain: span.domain(ending: now), maxGap: host.usesPrometheus ? 340 : 65,
+      domain: span.domain(ending: now), maxGap: host.historyMaxGap,
       cursor: $cursor
     )
     return ScrollViewReader { scroll in
@@ -239,7 +239,8 @@ struct MachineDashboard: View {
               name: section.rawValue,
               readings: history.map { ($0.sampledAt, $0[keyPath: measurement]) })
           ],
-          domain: HistorySpan.quarterHour.domain(ending: now), tint: section.tint,
+          maxGap: host.historyMaxGap, domain: HistorySpan.quarterHour.domain(ending: now),
+          tint: section.tint,
           yMaximum: chartMaximum
         )
         .frame(height: 29)

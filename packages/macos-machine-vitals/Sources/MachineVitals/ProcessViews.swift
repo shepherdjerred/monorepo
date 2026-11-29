@@ -149,8 +149,10 @@ struct ProcessesView: View {
             entity: "processes", received: sampledAt != nil, hasError: error != nil, search: search)
         }
       }
-      if let selected, let process = rows.first(where: { $0.id == selected })?.sample {
-        SelectedProcess(host: host, process: process, fleet: fleet)
+      if let selected, let process = rows.first(where: { $0.id == selected })?.sample,
+        let sampledAt
+      {
+        SelectedProcess(host: host, process: process, sampledAt: sampledAt, fleet: fleet)
           .id(selected)
       }
       TrackedProcesses(host: host, fleet: fleet)
@@ -183,6 +185,7 @@ struct ProcessesView: View {
 private struct SelectedProcess: View {
   let host: Host
   let process: ProcessSample
+  let sampledAt: Date
   let fleet: Fleet
   @State private var lookup: Task<Void, Never>?
   @State private var descriptorText: String?
@@ -208,8 +211,10 @@ private struct SelectedProcess: View {
         }
         let identity = process.identity(on: host)
         let isTracked = identity.map(fleet.tracked.contains) ?? false
-        Button(isTracked ? "Tracking" : "Track Process") { fleet.track(process, on: host) }
-          .disabled(identity == nil || isTracked)
+        Button(isTracked ? "Tracking" : "Track Process") {
+          fleet.track(process, on: host, sampledAt: sampledAt)
+        }
+        .disabled(identity == nil || isTracked)
         if identity == nil { Text("Start time unavailable").foregroundStyle(.secondary) }
       }
       .padding(4)

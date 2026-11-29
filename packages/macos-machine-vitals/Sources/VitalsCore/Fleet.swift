@@ -143,13 +143,13 @@ package final class Fleet {
     if let store { withStorage { try store.prune(now: .now) } }
   }
 
-  package func track(_ sample: ProcessSample, on host: Host) {
+  package func track(_ sample: ProcessSample, on host: Host, sampledAt: Date) {
     guard let identity = sample.identity(on: host), !tracked.contains(identity) else { return }
     guard let store else { return }
     withStorage {
       try store.track(identity)
       tracked.append(identity)
-      try store.record(ProcessPoint(sampledAt: .now, process: sample), for: identity)
+      try store.record(ProcessPoint(sampledAt: sampledAt, process: sample), for: identity)
       processHistory[identity] = try store.history(identity, now: .now)
     }
   }
@@ -174,12 +174,12 @@ package final class Fleet {
     do {
       let sample = try await FleetSources.sample(host)
       var status = statuses[host, default: HostStatus()]
-      let prior = status.sample?.sampledAt ?? .distantPast
+      let receivedAt = Date.now
       let previous = status.error == nil ? status.sample : nil
-      status.accept(sample)
+      let accepted = try status.accept(sample, receivedAt: receivedAt)
       statuses[host] = status
-      guard sample.sampledAt > prior else { return }
-      findingTrackers[host, default: FindingTracker()].accept(sample)
+      guard accepted else { return }
+      findingTrackers[host, default: FindingTracker()].accept(sample, now: receivedAt)
       let point = sample.historyPoint
       let diagnostic = DiagnosticPoint(sample: sample, previous: previous)
       appendRecent(point, for: host)
