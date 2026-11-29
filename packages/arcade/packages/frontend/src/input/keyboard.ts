@@ -50,19 +50,30 @@ export const nintendo64: Readonly<Record<string, Binding | undefined>> = {
   KeyL: { button: "c-right" },
 };
 
+export function normalizeControlCode(event: {
+  code: string;
+  key: string;
+}): string | undefined {
+  if (event.code && event.code !== "Unidentified") return event.code;
+  const key = event.key;
+  if (
+    key === "" ||
+    key === "Unidentified" ||
+    key === "Dead" ||
+    key === "Process"
+  )
+    return;
+  if (/^[a-z]$/i.test(key)) return `Key${key.toUpperCase()}`;
+  if (/^\d$/.test(key)) return `Digit${key}`;
+  if (key === " ") return "Space";
+  if (key === "Shift") return "ShiftLeft";
+  return key;
+}
+
 export function resolveControlCode(
   event: { code: string; key: string },
   codes: ReadonlySet<string>,
 ): string | undefined {
-  if (event.code && event.code !== "Unidentified")
-    return codes.has(event.code) ? event.code : undefined;
-  const key = event.key;
-  const code = /^[a-z]$/i.test(key)
-    ? `Key${key.toUpperCase()}`
-    : key === " "
-      ? "Space"
-      : key === "Shift"
-        ? "ShiftLeft"
-        : key;
-  return codes.has(code) ? code : undefined;
+  const code = normalizeControlCode(event);
+  return code !== undefined && codes.has(code) ? code : undefined;
 }

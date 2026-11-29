@@ -239,6 +239,7 @@ function shutdown(): Promise<void> {
         return Promise.resolve();
       },
       () => application.manager.shutdown(),
+      () => recordings?.drain(),
       () => application.channel.io.close(),
       () => pool.destroy(),
       () => bot.destroy(),

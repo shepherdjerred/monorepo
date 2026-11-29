@@ -4,6 +4,7 @@ import type { GamepadSnapshot } from "#src/input/gamepad.ts";
 import {
   controllerState,
   defaultPad,
+  isNeutral,
   readActions,
 } from "#src/input/profiles.ts";
 
@@ -35,6 +36,17 @@ describe("Arcade controller profiles", () => {
     expect(state.buttons).toEqual(["b", "z"]);
     expect(state.stickX).toBe(1);
     expect(state.cStickX).toBe(-0.5);
+  });
+
+  it("admits a resting N64 gamepad inside the deadzone without rewriting raw input", () => {
+    const { deadzone } = defaultPad("mk64", true);
+    const state = mapGamepad("mk64", pad({}, [0, 0, 0.01, -0.02]));
+    expect(isNeutral(state, deadzone)).toBe(true);
+    expect(state.cStickX).toBe(0.01);
+    expect(isNeutral(mapGamepad("mk64", pad({ 0: 1 })), deadzone)).toBe(false);
+    expect(
+      isNeutral(mapGamepad("mk64", pad({}, [0, 0, 0.16, -0.16])), deadzone),
+    ).toBe(false);
   });
 
   it("keeps half-pulled GameCube triggers distinct from a full digital click", () => {

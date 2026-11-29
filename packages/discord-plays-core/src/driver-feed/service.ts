@@ -222,6 +222,9 @@ export class DriverFeedService {
     ws: WebSocket,
     request: IncomingMessage,
   ): Promise<void> {
+    ws.on("error", (error) => {
+      this.logger.warn("driver feed client socket error", error);
+    });
     this.removeInactiveClients();
     if (!requestHasSameOrigin(request)) {
       this.logger.warn("driver feed rejected a cross-origin client");
@@ -236,6 +239,7 @@ export class DriverFeedService {
       ws.close(1011, "admission check failed");
       return;
     }
+    if (ws.readyState !== WebSocket.OPEN) return;
     if (!admission.admitted) {
       this.logger.warn("driver feed rejected a client", {
         reason: admission.reason,
@@ -268,14 +272,11 @@ export class DriverFeedService {
         ws.close(1000, reason.slice(0, 123));
       },
     };
-
-    ws.on("close", () => {
+    const removeClient = () => {
       this.removeClient(client);
-    });
-    ws.on("error", (error) => {
-      this.logger.warn("driver feed client socket error", error);
-      this.removeClient(client);
-    });
+    };
+    ws.on("close", removeClient);
+    ws.on("error", removeClient);
     ws.once("message", (data, isBinary) => {
       if (isBinary) {
         ws.close(1008, "expected driver feed readiness acknowledgement");

@@ -22,9 +22,12 @@ the controller pod using existing cluster operator access.
    corrupted image with the incident on the viewer feed. The file contains game
    video and game audio captured before Discord transport.
 
-Retrieve evidence within 72 hours. Arcade prunes expired files at startup and
-session boundaries and evicts the oldest completed files when the 4 GiB limit
-requires room. The recording volume is excluded from backups.
+Retrieve evidence within 72 hours. Arcade deletes expired files even when no
+sessions are active. It evicts the oldest closed files when the 4 GiB limit
+requires room. The recording volume is excluded from backups. See the
+[recording limits](https://github.com/shepherdjerred/monorepo/blob/ab6305784db190e0dbc6631d5bf5a9d92185fa0b/packages/arcade/packages/backend/src/media/recordings.ts#L10-L14)
+and the
+[backup policy](https://github.com/shepherdjerred/monorepo/blob/ab6305784db190e0dbc6631d5bf5a9d92185fa0b/packages/homelab/src/cdk8s/src/backup-policy/pvc-backup-policy.json#L68-L73).
 
 ## Related
 

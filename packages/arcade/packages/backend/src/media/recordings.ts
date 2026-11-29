@@ -46,8 +46,11 @@ type RecordingRun = {
  */
 export class GameplayRecordings {
   private readonly saved: SavedRun[] = [];
+  private readonly active = new Set<() => void>();
   private usedBytes = 0;
   private loaded = false;
+  private draining = false;
+  private expiry: ReturnType<typeof setTimeout> | undefined;
   private operations = Promise.resolve();
 
   private constructor(
@@ -72,6 +75,13 @@ export class GameplayRecordings {
     return recorder;
   }
 
+  async drain(): Promise<void> {
+    this.draining = true;
+    clearTimeout(this.expiry);
+    for (const finish of this.active) finish();
+    await this.operations;
+  }
+
   forSession(
     sessionId: string,
     game: NativeGameId,
@@ -82,6 +92,7 @@ export class GameplayRecordings {
     let closeCurrent: (() => void) | undefined;
     return {
       open: (source: Readable): Readable => {
+        if (this.draining) return source;
         closeCurrent?.();
         const encoderRun = ++sequence;
         const run: RecordingRun = {
@@ -98,15 +109,18 @@ export class GameplayRecordings {
         const finish = (failure?: Exclude<Result, "complete">) => {
           if (run.finishing) return;
           run.finishing = true;
-          if (failure !== undefined) run.failure ??= failure;
+          this.active.delete(interrupt);
           status(false);
           this.schedule(async () => {
+            if (failure !== undefined) run.failure ??= failure;
             await this.finish(run, game, sessionId, encoderRun);
           });
         };
-        closeCurrent = () => {
+        const interrupt = () => {
           finish("interrupted");
         };
+        closeCurrent = interrupt;
+        this.active.add(interrupt);
         const tee = new Transform({
           transform: (chunk: Buffer, _encoding, next) => {
             if (!run.finishing && run.enabled !== false) {
@@ -212,6 +226,29 @@ export class GameplayRecordings {
     storageBytes.set(this.usedBytes);
     await this.prune(0);
     this.loaded = true;
+    this.armExpiry();
+  }
+
+  private armExpiry(retryDelayMs = 0): void {
+    clearTimeout(this.expiry);
+    const oldest = this.saved[0];
+    if (oldest === undefined || this.draining) return;
+    const remainingMs = oldest.endedAt + this.policy.ageMs - Date.now();
+    this.expiry = setTimeout(
+      () => {
+        this.schedule(async () => {
+          try {
+            await this.prune(0);
+          } catch (error) {
+            this.armExpiry(60_000);
+            throw error;
+          }
+          this.armExpiry();
+        });
+      },
+      Math.max(remainingMs, retryDelayMs),
+    );
+    this.expiry.unref();
   }
 
   private async prune(required: number): Promise<void> {
@@ -226,7 +263,16 @@ export class GameplayRecordings {
         this.usedBytes + required <= this.policy.bytes
       )
         break;
-      await unlink(path.join(this.root, oldest.name));
+      try {
+        await unlink(path.join(this.root, oldest.name));
+      } catch (error) {
+        if (!(
+          error instanceof Error &&
+          "code" in error &&
+          error.code === "ENOENT"
+        ))
+          throw error;
+      }
       this.saved.shift();
       this.usedBytes -= oldest.bytes;
       storageBytes.set(this.usedBytes);
@@ -275,24 +321,11 @@ export class GameplayRecordings {
     let file: string | undefined;
     try {
       if (run.handle !== undefined) {
-        let size: number;
-        try {
-          const fileStatus = await run.handle.stat();
-          size = fileStatus.size;
-        } finally {
-          await run.handle.close();
-        }
-        const active = path.join(this.root, `${run.name}.recording`);
-        if (size === 0) {
-          await unlink(active);
-        } else {
-          const completed = `${run.name}.${result === "complete" ? "" : "partial."}nut`;
-          await rename(active, path.join(this.root, completed));
-          file = completed;
-          this.saved.push({ name: file, bytes: size, endedAt: Date.now() });
-        }
-        this.usedBytes += size - run.reservedBytes;
-        storageBytes.set(this.usedBytes);
+        file = await this.closeFile(
+          run.handle,
+          run,
+          result === "complete" ? "nut" : "partial.nut",
+        );
       }
       if (this.loaded) await this.prune(0);
     } catch (error) {
@@ -301,6 +334,8 @@ export class GameplayRecordings {
         sessionId,
         error,
       });
+    } finally {
+      this.armExpiry();
     }
     runs.inc({ game, result });
     const fields = {
@@ -314,5 +349,37 @@ export class GameplayRecordings {
     if (result === "complete")
       this.logger.info("Arcade recording saved", fields);
     else this.logger.warn("Arcade recording incomplete", fields);
+  }
+
+  private async closeFile(
+    handle: FileHandle,
+    run: RecordingRun,
+    extension: string,
+  ): Promise<string | undefined> {
+    const active = `${run.name}.recording`;
+    const activePath = path.join(this.root, active);
+    let size = run.reservedBytes;
+    try {
+      try {
+        const status = await handle.stat();
+        size = status.size;
+      } finally {
+        await handle.close();
+      }
+      if (size === 0) {
+        await unlink(activePath);
+        return;
+      }
+      const completed = `${run.name}.${extension}`;
+      await rename(activePath, path.join(this.root, completed));
+      this.saved.push({ name: completed, bytes: size, endedAt: Date.now() });
+      return completed;
+    } catch (error) {
+      this.saved.push({ name: active, bytes: size, endedAt: Date.now() });
+      throw error;
+    } finally {
+      this.usedBytes += size - run.reservedBytes;
+      storageBytes.set(this.usedBytes);
+    }
   }
 }

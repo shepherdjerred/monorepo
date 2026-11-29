@@ -151,15 +151,6 @@ function add(bindings: Bindings, action: InputAction, binding: Binding) {
   (bindings[action] ??= []).push(binding);
 }
 
-function appendDesktop(bindings: Bindings, code: string, action: InputAction) {
-  add(bindings, action, { kind: "key", code });
-  if (action === "l" || action === "r")
-    add(bindings, action === "l" ? "trigger-l" : "trigger-r", {
-      kind: "key",
-      code,
-    });
-}
-
 function defaultDesktop(game: GameId): Bindings {
   const bindings: Bindings = {};
   if (game === "emerald") {
@@ -175,7 +166,11 @@ function defaultDesktop(game: GameId): Bindings {
       "button" in binding
         ? binding.button
         : axisActions[binding.axis][binding.value > 0 ? 1 : 0];
-    appendDesktop(bindings, code, action);
+    add(bindings, action, { kind: "key", code });
+  }
+  if (game !== "mk64") {
+    bindings["trigger-l"] = [...(bindings.l ?? [])];
+    bindings["trigger-r"] = [...(bindings.r ?? [])];
   }
   return bindings;
 }
@@ -225,14 +220,12 @@ function defaultPadBindings(game: GameId): Bindings {
     add(bindings, action, { kind: "button", index: Number(index) });
   for (const [action, index, end] of axes)
     add(bindings, action, { kind: "axis", index, rest: 0, end });
-  if (game === "emerald") return bindings;
+  if (game === "emerald" || game === "mk64") return bindings;
 
   add(bindings, "trigger-l", { kind: "button", index: 6 });
   add(bindings, "trigger-r", { kind: "button", index: 7 });
-  if (game !== "mk64") {
-    add(bindings, "l", { kind: "button", index: 6, threshold: 0.95 });
-    add(bindings, "r", { kind: "button", index: 7, threshold: 0.95 });
-  }
+  add(bindings, "l", { kind: "button", index: 6, threshold: 0.95 });
+  add(bindings, "r", { kind: "button", index: 7, threshold: 0.95 });
   return bindings;
 }
 
@@ -374,7 +367,7 @@ export function readActions(
 export function controllerState(
   read: (action: InputAction) => number,
   device?: DeviceProfile,
-  rawSecondary = false,
+  n64 = false,
 ): ControllerState {
   const [x, y] = [
     read("stick-right") - read("stick-left"),
@@ -389,7 +382,7 @@ export function controllerState(
     : { x, y };
   const secondaryY = device?.invertCY === true ? -cy : cy;
   const secondary =
-    device && !rawSecondary
+    device && !n64
       ? stick(cx, -secondaryY, device.deadzone)
       : { x: cx, y: secondaryY };
   return {
@@ -401,18 +394,21 @@ export function controllerState(
     stickY: main.y,
     cStickX: secondary.x,
     cStickY: secondary.y,
-    triggerL: read("trigger-l"),
-    triggerR: read("trigger-r"),
+    // Older N64 profiles can contain hidden analog aliases.
+    triggerL: n64 ? 0 : read("trigger-l"),
+    triggerR: n64 ? 0 : read("trigger-r"),
   };
 }
 
-export function isNeutral(state: ControllerState): boolean {
+export function isNeutral(
+  state: ControllerState,
+  secondaryDeadzone = 0,
+): boolean {
   return (
     state.buttons.length === 0 &&
     state.stickX === 0 &&
     state.stickY === 0 &&
-    state.cStickX === 0 &&
-    state.cStickY === 0 &&
+    Math.hypot(state.cStickX, state.cStickY) <= secondaryDeadzone &&
     state.triggerL < 0.05 &&
     state.triggerR < 0.05
   );

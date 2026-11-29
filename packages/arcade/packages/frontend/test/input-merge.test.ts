@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { neutralController } from "@arcade/common/protocol.ts";
 import { mergeControls } from "#src/input/merge.ts";
 import type { GameId } from "@arcade/common/catalog.ts";
-import { resolveControlCode } from "#src/input/keyboard.ts";
+import {
+  normalizeControlCode,
+  resolveControlCode,
+} from "#src/input/keyboard.ts";
 import {
   controllerState,
   defaultProfile,
@@ -10,7 +13,11 @@ import {
 } from "#src/input/profiles.ts";
 
 function readKeyboard(codes: ReadonlySet<string>, game: GameId) {
-  return controllerState(readActions(defaultProfile(game).desktop, codes));
+  return controllerState(
+    readActions(defaultProfile(game).desktop, codes),
+    undefined,
+    game === "mk64",
+  );
 }
 
 describe("independent input sources", () => {
@@ -21,6 +28,13 @@ describe("independent input sources", () => {
       "ArrowUp",
     );
     expect(resolveControlCode({ code: "", key: "F13" }, codes)).toBeUndefined();
+    const virtualEvent = { code: "Unidentified", key: "w" };
+    expect(normalizeControlCode(virtualEvent)).toBe("KeyW");
+    expect(resolveControlCode(virtualEvent, codes)).toBe("KeyW");
+    expect(normalizeControlCode({ code: "KeyW", key: "z" })).toBe("KeyW");
+    expect(
+      normalizeControlCode({ code: "Unidentified", key: "Unidentified" }),
+    ).toBeUndefined();
   });
   it("keeps touch D-pad presses separate from analog movement", () => {
     const state = mergeControls(
@@ -52,7 +66,27 @@ describe("independent input sources", () => {
     expect(state.buttons).toEqual(["a", "z", "r", "up"]);
     expect(state.stickX).toBe(1);
     expect(state.stickY).toBe(0);
-    expect(state.triggerR).toBe(1);
+    expect(state.triggerR).toBe(0);
+  });
+  it("does not activate removed MK64 shoulder bindings through analog aliases", () => {
+    const { desktop } = defaultProfile("mk64");
+    expect(desktop["trigger-l"]).toBeUndefined();
+    expect(desktop["trigger-r"]).toBeUndefined();
+    const state = controllerState(
+      readActions(
+        {
+          ...desktop,
+          l: [],
+          r: [],
+          "trigger-l": [{ kind: "key", code: "KeyQ" }],
+          "trigger-r": [{ kind: "key", code: "ShiftLeft" }],
+        },
+        new Set(["KeyQ", "ShiftLeft"]),
+      ),
+      undefined,
+      true,
+    );
+    expect(state).toEqual(neutralController);
   });
   it("keeps keyboard aliases held until both keys release and clamps combined axes", () => {
     const state = readKeyboard(

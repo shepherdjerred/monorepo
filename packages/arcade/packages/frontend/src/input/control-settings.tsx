@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { GameId } from "@arcade/common/catalog.ts";
+import { normalizeControlCode } from "./keyboard.ts";
 import {
   actionsForGame,
   bindingLabel,
@@ -142,14 +143,15 @@ export function ControlSettings({
     };
     const keydown = (event: KeyboardEvent) => {
       if (!capture || event.repeat) return;
-      if (event.code === "Escape") {
+      const code = normalizeControlCode(event);
+      if (code === "Escape") {
         setCapture(undefined);
         return;
       }
       if (
         source !== "desktop" ||
-        event.code === "Tab" ||
-        !event.code ||
+        code === "Tab" ||
+        code === undefined ||
         event.metaKey ||
         event.ctrlKey ||
         event.altKey
@@ -157,7 +159,7 @@ export function ControlSettings({
         return;
       event.preventDefault();
       event.stopPropagation();
-      bind(capture, { kind: "key", code: event.code });
+      bind(capture, { kind: "key", code });
     };
     frame = requestAnimationFrame(poll);
     globalThis.addEventListener("keydown", keydown, true);

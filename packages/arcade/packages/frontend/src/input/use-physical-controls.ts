@@ -156,12 +156,13 @@ export function usePhysicalControls(options: {
         );
         return;
       }
-      const nextPad = controllerState(physical, config, game === "mk64");
-      if (!padReady) padReady = isNeutral(nextPad);
+      const n64 = game === "mk64";
+      const nextPad = controllerState(physical, config, n64);
+      if (!padReady) padReady = isNeutral(nextPad, n64 ? config?.deadzone : 0);
       const state = mergeControls(
         padReady ? nextPad : neutralController,
         mouseSteering(profile.mouseSteering, pointer),
-        controllerState(desktop),
+        controllerState(desktop, undefined, n64),
       );
       const serialized = JSON.stringify(state);
       if (serialized === previous) return;

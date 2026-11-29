@@ -1,4 +1,5 @@
 import {
+  mkdir,
   mkdtemp,
   readFile,
   readdir,
@@ -30,6 +31,21 @@ async function withRecordings(run: (root: string) => Promise<void>) {
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+}
+
+async function startBrawlRecording(
+  recorder: GameplayRecordings,
+  firstChunk: string,
+) {
+  const started = Promise.withResolvers<undefined>();
+  const recording = recorder.forSession(sessionId, "brawl", (active) => {
+    if (active) started.resolve(undefined);
+  });
+  const source = new PassThrough();
+  const playing = buffer(recording.open(source));
+  source.write(firstChunk);
+  await started.promise;
+  return { recording, source, playing };
 }
 
 it("retains each encoder run, signals activity, and forwards the original mux bytes", async () => {
@@ -134,6 +150,82 @@ it("forwards the complete mux when the disk backlog or active recording exceeds 
     expect(logger.warn).toHaveBeenCalledWith(
       "Arcade recording incomplete",
       expect.objectContaining({ result: "storage_limit" }),
+    );
+  });
+});
+
+it("drains queued recording bytes before finalizing an open run on shutdown", async () => {
+  await withRecordings(async (root) => {
+    const recorder = await GameplayRecordings.create(
+      root,
+      logger,
+      () => Promise.resolve(true),
+      policy,
+    );
+    const { source, playing } = await startBrawlRecording(recorder, "head");
+    source.write("tail");
+    await recorder.drain();
+    source.end("after");
+    const played = await playing;
+    expect(played.toString()).toBe("headtailafter");
+    const [file] = await readdir(root);
+    expect(file).toMatch(/\.partial\.nut$/);
+    expect(await readFile(path.join(root, file ?? ""), "utf8")).toBe(
+      "headtail",
+    );
+  });
+});
+
+it("expires saved recordings while no sessions are active", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  try {
+    await withRecordings(async (root) => {
+      const file = path.join(root, `melee-${sessionId}-1000-1.nut`);
+      await writeFile(file, "saved");
+      const now = new Date();
+      await utimes(file, now, now);
+      const recorder = await GameplayRecordings.create(
+        root,
+        logger,
+        () => Promise.resolve(true),
+        { ...policy, ageMs: 1000 },
+      );
+      expect(await readdir(root)).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1001);
+      await recorder.drain();
+      expect(await readdir(root)).toEqual([]);
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("reclaims recording quota after a final rename fails", async () => {
+  await withRecordings(async (root) => {
+    const recorder = await GameplayRecordings.create(
+      root,
+      logger,
+      () => Promise.resolve(true),
+      { ...policy, bytes: 8 },
+    );
+    const { recording, source, playing } = await startBrawlRecording(
+      recorder,
+      "orphan",
+    );
+    const [active] = await readdir(root);
+    expect(active).toMatch(/\.recording$/);
+    await mkdir(
+      path.join(root, (active ?? "").replace(/\.recording$/, ".nut")),
+    );
+    source.end();
+    await playing;
+    await recording.close();
+    expect(await readdir(root)).toContain(active);
+    await buffer(recording.open(Readable.from([Buffer.from("next")])));
+    await recorder.drain();
+    expect(await readdir(root)).not.toContain(active);
+    expect(await readdir(root)).toContainEqual(
+      expect.stringMatching(/-2\.nut$/),
     );
   });
 });
