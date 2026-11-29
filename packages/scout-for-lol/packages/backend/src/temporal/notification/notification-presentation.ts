@@ -19,7 +19,10 @@ import {
 import type { NotificationIntent } from "@scout-for-lol/domain/notifications/intent.ts";
 import type { MatchNotificationIntentRecord } from "#src/database/durable/intent-row.ts";
 import { fetchChannelForDelivery } from "#src/discord/utils/channel.ts";
-import { isPermissionError } from "#src/discord/utils/permissions.ts";
+import {
+  isPermissionError,
+  isUnknownChannelError,
+} from "#src/discord/utils/permissions.ts";
 import { clashSurfaceEnabledForGuild } from "#src/league/clash/access.ts";
 import { subscribedGuildId } from "#src/temporal/notification/channel-guild.ts";
 import { selectTip } from "#src/tips/tip-selection.ts";
@@ -172,6 +175,9 @@ async function guildForPrematchPresentation(
       "guildId" in channel ? channel.guildId : undefined,
     );
   } catch (error) {
+    // Use the shared artifact. The send boundary verifies the audience and
+    // retires a deleted channel before minting a delivery attempt.
+    if (isUnknownChannelError(error)) return;
     if (!isPermissionError(error)) throw error;
     return await subscribedGuildId(channelId, database);
   }
