@@ -143,21 +143,29 @@ export function serializeBakeConfig(config: BakeConfig): string {
   return `${JSON.stringify(config, null, 2)}\n`;
 }
 
-if (import.meta.main) {
-  const [command = "", ...extra] = Bun.argv.slice(2);
-  const file = Bun.file(
-    new URL(`../../../../${DEFAULT_BAKE_PATH}`, import.meta.url),
-  );
+type BakeConfigCliIO = {
+  exists: () => Promise<boolean>;
+  read: () => Promise<unknown>;
+  write: (contents: string) => Promise<unknown>;
+  stdout: (contents: string) => Promise<unknown>;
+};
+
+export async function runBakeConfigCli(
+  args: readonly string[],
+  env: BakeEnvironment,
+  io: BakeConfigCliIO,
+): Promise<void> {
+  const [command = "", ...extra] = args;
   if (extra.length > 0)
     throw new Error("Expected exactly one Bake config mode");
   switch (command) {
     case "--write":
-      await Bun.write(file, serializeBakeConfig(renderBakeConfig()));
+      await io.write(serializeBakeConfig(renderBakeConfig()));
       break;
     case "--check":
       if (
-        !(await file.exists()) ||
-        !isDeepStrictEqual(await file.json(), renderBakeConfig())
+        !(await io.exists()) ||
+        !isDeepStrictEqual(await io.read(), renderBakeConfig())
       ) {
         throw new Error(
           `${DEFAULT_BAKE_PATH} is stale. Run bun ci/scripts/images/bake/config.ts --write`,
@@ -165,9 +173,21 @@ if (import.meta.main) {
       }
       break;
     case "--stdout":
-      await Bun.stdout.write(serializeBakeConfig(renderBakeConfig(Bun.env)));
+      await io.stdout(serializeBakeConfig(renderBakeConfig(env)));
       break;
     default:
       throw new Error("Expected --write, --check, or --stdout");
   }
+}
+
+if (import.meta.main) {
+  const file = Bun.file(
+    new URL(`../../../../${DEFAULT_BAKE_PATH}`, import.meta.url),
+  );
+  await runBakeConfigCli(Bun.argv.slice(2), Bun.env, {
+    exists: () => file.exists(),
+    read: () => file.json(),
+    write: (contents) => Bun.write(file, contents),
+    stdout: (contents) => Bun.stdout.write(contents),
+  });
 }
