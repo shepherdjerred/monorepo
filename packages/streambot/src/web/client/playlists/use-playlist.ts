@@ -2,13 +2,10 @@ import { useEffect, useRef } from "react";
 import { Loaded } from "@shepherdjerred/loaded";
 import { useQuery } from "@tanstack/react-query";
 import { PlaylistPageSchema } from "@shepherdjerred/streambot/music/playlist-contracts.ts";
+import { apiUrl } from "@shepherdjerred/streambot/web/client/api.ts";
 import {
-  apiRequest,
-  apiUrl,
-} from "@shepherdjerred/streambot/web/client/api.ts";
-import {
-  legacyLoad,
-  RequestFailure,
+  projectRequest,
+  requestQuery,
 } from "@shepherdjerred/streambot/web/client/use-load.ts";
 import { PLAYLISTS_URL } from "./playlist-api.ts";
 import type { PlaylistPage } from "./playlist-model.ts";
@@ -23,9 +20,12 @@ export function usePlaylist(
   guildId: string | null,
   id: string,
   offset: number,
-) {
-  const silent = useRef(false);
-  const revision = useRef<number | null>(null);
+): PlaylistHandle {
+  const revision = useRef<{
+    id: string;
+    guildId: string | null;
+    value: number;
+  } | null>(null);
   const query = useQuery({
     queryKey: ["streambot-playlist", guildId, id, offset],
     enabled: guildId !== null,
@@ -35,42 +35,45 @@ export function usePlaylist(
     queryFn: async ({ signal }) => {
       if (guildId === null)
         throw new Error("A disabled playlist request was executed");
-      const result = await apiRequest(
+      return requestQuery(
         apiUrl(PLAYLISTS_URL, { guildId, id, offset: String(offset) }),
         PlaylistPageSchema,
-        { signal },
+        signal,
       );
-      if (!result.ok) throw new RequestFailure(result.failure);
-      return result.data;
     },
   });
   useEffect(() => {
-    if (query.data !== undefined) revision.current = query.data.revision;
-    if (!query.isFetching) silent.current = false;
-  }, [query.data, query.isFetching]);
-  const loaded =
-    query.isFetching && !silent.current
-      ? Loaded.loading()
-      : Loaded.strict(Loaded.fromQuery(query));
-  const state = legacyLoad<PlaylistPage>(loaded);
+    if (query.data?.kind === "allowed")
+      revision.current = { id, guildId, value: query.data.data.revision };
+  }, [query.data, id, guildId]);
+  const state = projectRequest(Loaded.fromQuery(query));
 
   return {
     state,
     retry: () => {
-      silent.current = false;
       if (guildId !== null) void query.refetch();
     },
     refresh: () => {
-      silent.current = true;
       if (guildId !== null) void query.refetch();
     },
     /** Records the revision an edit produced. */
     adopt: (page: PlaylistPage) => {
-      revision.current = page.revision;
+      revision.current = { id, guildId, value: page.revision };
     },
     target: () =>
-      revision.current === null ? null : { id, revision: revision.current },
+      state.status === "error" ||
+      state.status === "loading" ||
+      revision.current?.id !== id ||
+      revision.current.guildId !== guildId
+        ? null
+        : { id, revision: revision.current.value },
   };
 }
 
-export type PlaylistHandle = ReturnType<typeof usePlaylist>;
+export type PlaylistHandle = {
+  state: Loaded<PlaylistPage>;
+  retry: () => void;
+  refresh: () => void;
+  adopt: (page: PlaylistPage) => void;
+  target: () => { id: string; revision: number } | null;
+};

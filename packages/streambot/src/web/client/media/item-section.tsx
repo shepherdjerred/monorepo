@@ -1,14 +1,11 @@
 import { useId, type ReactNode } from "react";
-import { Loaded } from "@shepherdjerred/loaded";
+import type { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { FailureNotice } from "@shepherdjerred/streambot/web/client/failure-notice.tsx";
 import { MediaCard } from "./media-card.tsx";
 import { MediaRow, SkeletonRows } from "./media-row.tsx";
 import type { MediaItem } from "./row-model.ts";
-import {
-  RequestFailure,
-  type Load,
-} from "@shepherdjerred/streambot/web/client/use-load.ts";
+import { requestFailure } from "@shepherdjerred/streambot/web/client/use-load.ts";
 import "@shepherdjerred/streambot/web/client/styles/home.css";
 
 /**
@@ -17,7 +14,7 @@ import "@shepherdjerred/streambot/web/client/styles/home.css";
  */
 export function ItemSection<T>(props: {
   title: string;
-  load: Load<T>;
+  load: Loaded<T>;
   items: (data: T) => readonly MediaItem[];
   onRetry: () => void;
   empty: string;
@@ -31,17 +28,11 @@ export function ItemSection<T>(props: {
   // A page heading takes the id route changes focus; a section heading gets its own.
   const headingId = Heading === "h1" ? "page-heading" : generatedId;
   const { load } = props;
-  const value =
-    load.status === "loading"
-      ? Loaded.loading()
-      : load.status === "failed"
-        ? Loaded.failed(new RequestFailure(load.failure))
-        : Loaded.done(load.data);
   return (
     <section
       className="section"
       aria-labelledby={headingId}
-      aria-busy={load.status === "loading"}
+      aria-busy={load.fetching}
       data-row-scope="section"
     >
       <div className="section-head">
@@ -55,7 +46,7 @@ export function ItemSection<T>(props: {
         {props.aside}
       </div>
       <LoadingBlock
-        values={{ value }}
+        values={{ value: load }}
         delayMs={0}
         minDurationMs={0}
         fallback={
@@ -64,31 +55,51 @@ export function ItemSection<T>(props: {
           </ul>
         }
         renderError={(errors) => {
-          const error = errors[0].error;
-          if (!(error instanceof RequestFailure)) throw error;
           return (
             <p className="status">
-              <FailureNotice failure={error.failure} onRetry={props.onRetry} />
+              <FailureNotice
+                failure={requestFailure(errors)}
+                onRetry={props.onRetry}
+              />
             </p>
           );
         }}
       >
-        {({ value: data }) => {
+        {({ value: data }, meta) => {
           const items = props.items(data);
+          const notice =
+            meta.errors.length > 0 ? (
+              <p className="status">
+                <FailureNotice
+                  failure={requestFailure(meta.errors)}
+                  onRetry={props.onRetry}
+                />
+              </p>
+            ) : null;
           if (items.length === 0)
-            return <p className="empty-note">{props.empty}</p>;
-          return props.layout === "cards" ? (
-            <ul className="cards">
-              {items.map((item) => (
-                <MediaCard key={item.key} item={item} />
-              ))}
-            </ul>
-          ) : (
-            <ul className="rows">
-              {items.map((item) => (
-                <MediaRow key={item.key} item={item} />
-              ))}
-            </ul>
+            return (
+              <>
+                {notice}
+                <p className="empty-note">{props.empty}</p>
+              </>
+            );
+          return (
+            <>
+              {notice}
+              {props.layout === "cards" ? (
+                <ul className="cards">
+                  {items.map((item) => (
+                    <MediaCard key={item.key} item={item} />
+                  ))}
+                </ul>
+              ) : (
+                <ul className="rows">
+                  {items.map((item) => (
+                    <MediaRow key={item.key} item={item} />
+                  ))}
+                </ul>
+              )}
+            </>
           );
         }}
       </LoadingBlock>

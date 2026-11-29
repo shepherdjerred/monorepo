@@ -21,8 +21,12 @@ const BASIC = RoomCapabilitiesSchema.parse(
 
 let latest: ReturnType<typeof useSearch> | null = null;
 
-function Probe(props: { query: string; guildId: string }) {
-  latest = useSearch(props.query, props.guildId, BASIC);
+function Probe(props: {
+  query: string;
+  guildId: string;
+  capabilities: typeof BASIC;
+}) {
+  latest = useSearch(props.query, props.guildId, props.capabilities);
   return null;
 }
 
@@ -32,7 +36,9 @@ function shownTitles() {
   return Object.fromEntries(
     Object.entries(latest.groups).map(([key, state]) => [
       key,
-      state.status === "failed" ? [] : state.items.map((item) => item.title),
+      state.status === "done" || state.status === "degraded"
+        ? state.data.items.map((item) => item.title)
+        : [],
     ]),
   );
 }
@@ -67,10 +73,10 @@ async function answer(calls: readonly Call[], query: string) {
 let view: Mounted;
 let client: QueryClient;
 
-function probe(query: string, guildId = "10") {
+function probe(query: string, guildId = "10", capabilities = BASIC) {
   return (
     <QueryClientProvider client={client}>
-      <Probe query={query} guildId={guildId} />
+      <Probe query={query} guildId={guildId} capabilities={capabilities} />
     </QueryClientProvider>
   );
 }
@@ -96,16 +102,93 @@ async function searchTwice() {
 }
 
 describe("useSearch", () => {
-  test("does not show previous results after changing guilds", async () => {
+  test.each([
+    [401, { code: "unauthorized", message: "" }],
+    [403, { code: "forbidden", message: "" }],
+    [404, { code: "playlist_missing", message: "" }],
+  ])(
+    "does not restore same-query data after denial %i and retry failure",
+    async (status, body) => {
+      const calls = stubFetch();
+      view = await mount(probe("alpha"));
+      await advance(250);
+      await answer(calls, "alpha");
+      await advance(0);
+      expect(shownTitles()["library"]).toEqual(["alpha library"]);
+      await perform(() => latest?.retry("library"));
+      const current = () =>
+        calls.findLast((call) => call.url.includes("kind=library"));
+      await perform(() => current()?.answer(status, body));
+      await advance(0);
+      expect(latest?.groups.library?.status).toBe("error");
+      expect(shownTitles()["library"]).toEqual([]);
+      await perform(() => latest?.retry("library"));
+      await perform(() => current()?.answer(503, {}));
+      await advance(0);
+      expect(latest?.groups.library?.status).toBe("error");
+      expect(shownTitles()["library"]).toEqual([]);
+      await perform(() => latest?.retry("library"));
+      await perform(() => current()?.answer(200, rowsFor("alpha", "library")));
+      await advance(0);
+      expect(shownTitles()["library"]).toEqual(["alpha library"]);
+    },
+  );
+  test("retains rows on transient failure and discards them after authorization denial", async () => {
     const calls = stubFetch();
     view = await mount(probe("alpha"));
     await advance(250);
     await answer(calls, "alpha");
     await advance(0);
+    await view.rerender(probe("beta"));
     expect(shownTitles()["library"]).toEqual(["alpha library"]);
-    await view.rerender(probe("alpha", "11"));
+    await advance(250);
+    await perform(() => {
+      for (const call of calls.filter((item) => item.url.includes("q=beta")))
+        call.answer(503, {});
+    });
+    await advance(0);
+    expect(latest?.groups.library?.status).toBe("degraded");
+    expect(shownTitles()["library"]).toEqual(["alpha library"]);
+    await perform(() => latest?.retry("library"));
+    const retry = calls.findLast(
+      (call) =>
+        call.url.includes("q=beta") && call.url.includes("kind=library"),
+    );
+    await perform(() => retry?.answer(403, {}));
+    await advance(0);
+    expect(latest?.groups.library?.status).toBe("error");
+    expect(shownTitles()["library"]).toEqual([]);
+    await perform(() => latest?.retry("library"));
+    expect(shownTitles()["library"]).toEqual([]);
+    const transientRetry = calls.findLast(
+      (call) =>
+        call.url.includes("q=beta") && call.url.includes("kind=library"),
+    );
+    await perform(() => transientRetry?.answer(503, {}));
+    await advance(0);
+    expect(latest?.groups.library?.status).toBe("error");
     expect(shownTitles()["library"]).toEqual([]);
   });
+  test.each([
+    {
+      scope: "capabilities",
+      guildId: "10",
+      capabilities: { ...BASIC, sports: true },
+    },
+    { scope: "guild", guildId: "11", capabilities: BASIC },
+  ])(
+    "discards retained rows after a $scope change",
+    async ({ guildId, capabilities }) => {
+      const calls = stubFetch();
+      view = await mount(probe("alpha"));
+      await advance(250);
+      await answer(calls, "alpha");
+      await advance(0);
+      expect(shownTitles()["library"]).toEqual(["alpha library"]);
+      await view.rerender(probe("alpha", guildId, capabilities));
+      expect(shownTitles()["library"]).toEqual([]);
+    },
+  );
   test("an older query that answers last never replaces the newer rows", async () => {
     const calls = stubFetch({ ignoreAbort: true });
     await searchTwice();

@@ -1,4 +1,5 @@
 import { useParams } from "react-router";
+import { Loaded } from "@shepherdjerred/loaded";
 import {
   BrowsePageSchema,
   type BrowsePage as BrowseData,
@@ -63,7 +64,7 @@ export function BrowsePage(props: { kind: "album" | "artist" }) {
         reason="Music browsing is not enabled in this server."
       />
     );
-  const page = load.state.status === "done" ? load.state.data : null;
+  const page = Loaded.getOrElse(load.state, null);
   return (
     <div className="page">
       {page === null ? (

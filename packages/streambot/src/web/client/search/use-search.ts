@@ -10,14 +10,19 @@ import type { WebRoom } from "@shepherdjerred/streambot/web/shared/contracts.ts"
 import {
   apiRequest,
   apiUrl,
-  type ApiFailure,
   type ApiResult,
 } from "@shepherdjerred/streambot/web/client/api.ts";
 import {
   rowItem,
   type MediaItem,
 } from "@shepherdjerred/streambot/web/client/media/row-model.ts";
-import { RequestFailure } from "@shepherdjerred/streambot/web/client/use-load.ts";
+import {
+  failClosedOnAuthorization,
+  isAuthorizationFailure,
+  projectRequest,
+  RequestFailure,
+  type RequestResult,
+} from "@shepherdjerred/streambot/web/client/use-load.ts";
 
 type Capabilities = WebRoom["capabilities"];
 
@@ -66,14 +71,10 @@ export const GROUPS: readonly GroupSpec[] = [
   },
 ];
 
-export type GroupState =
-  | { readonly status: "loading"; readonly items: readonly MediaItem[] }
-  | {
-      readonly status: "done";
-      readonly items: readonly MediaItem[];
-      readonly correctedQuery?: string;
-    }
-  | { readonly status: "failed"; readonly failure: ApiFailure };
+export type GroupData = {
+  readonly items: readonly MediaItem[];
+  readonly correctedQuery?: string;
+};
 
 /** A pasted http(s) link is one row in its own group; nothing else is searched for it. */
 export function isLinkQuery(query: string): boolean {
@@ -116,7 +117,7 @@ export function useSearch(
           capabilities.history,
         ].join(",");
   const previous = useMemo(
-    () => new Map<GroupKey, readonly MediaItem[]>(),
+    () => new Map<GroupKey, GroupData>(),
     [guildId, flags],
   );
 
@@ -148,7 +149,11 @@ export function useSearch(
       gcTime: 0,
       retry: false,
       refetchOnWindowFocus: false,
-      queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      queryFn: async ({
+        signal,
+      }: {
+        signal: AbortSignal;
+      }): Promise<RequestResult<GroupData>> => {
         const results = await Promise.all(
           group.kinds.map((kind) =>
             apiRequest(
@@ -158,43 +163,46 @@ export function useSearch(
             ),
           ),
         );
-        const state = groupState(results);
-        if (state.status === "failed") throw new RequestFailure(state.failure);
-        if (state.status !== "done")
-          throw new Error("Search returned an incomplete group");
-        return state;
+        try {
+          return { kind: "allowed", data: groupData(results) };
+        } catch (error) {
+          if (error instanceof RequestFailure && isAuthorizationFailure(error))
+            return { kind: "denied", failure: error.failure };
+          throw error;
+        }
       },
     })),
   });
   useEffect(() => {
     for (const [index, spec] of specs.entries()) {
       const data = queries[index]?.data;
-      if (data !== undefined) previous.set(spec.key, data.items);
-      if (queries[index]?.isError === true) previous.delete(spec.key);
+      if (data?.kind === "allowed") previous.set(spec.key, data.data);
+      if (data?.kind === "denied") previous.delete(spec.key);
+      const error = queries[index]?.error;
+      if (isAuthorizationFailure(error)) previous.delete(spec.key);
     }
   });
-  const groups: Partial<Record<GroupKey, GroupState>> = {};
+  const groups: Partial<Record<GroupKey, Loaded<GroupData>>> = {};
   for (const [index, spec] of specs.entries()) {
     const queryResult = queries[index];
     if (queryResult === undefined) continue;
-    const loaded = Loaded.strict(Loaded.fromQuery(queryResult));
-    groups[spec.key] = queryResult.isFetching
-      ? { status: "loading", items: previous.get(spec.key) ?? [] }
-      : Loaded.match<Extract<GroupState, { status: "done" }>, GroupState>(
-          loaded,
-          {
-            loading: () => ({
-              status: "loading",
-              items: previous.get(spec.key) ?? [],
-            }),
-            error: (errors) => {
-              const error = errors[0].error;
-              if (!(error instanceof RequestFailure)) throw error;
-              return { status: "failed", failure: error.failure };
-            },
-            available: (data) => data,
-          },
-        );
+    const loaded = projectRequest(Loaded.fromQuery(queryResult));
+    const retained = previous.get(spec.key);
+    const withPrevious =
+      retained === undefined
+        ? loaded
+        : loaded.status === "loading"
+          ? {
+              ...Loaded.refreshing(retained),
+              fetching: loaded.fetching || trimmed !== settled,
+            }
+          : loaded.status === "error"
+            ? {
+                ...Loaded.degraded(retained, loaded.errors),
+                fetching: loaded.fetching,
+              }
+            : loaded;
+    groups[spec.key] = failClosedOnAuthorization(withPrevious);
   }
 
   return {
@@ -213,17 +221,21 @@ export function useSearch(
  * One group's state from its requests (albums and artists are two): the first failure, or every
  * row in request order with the provider's typo correction when it made one.
  */
-export function groupState(
+export function groupData(
   results: readonly ApiResult<SearchResponse>[],
-): GroupState {
+): GroupData {
+  for (const result of results) {
+    if (!result.ok) {
+      const error = new RequestFailure(result.failure);
+      if (isAuthorizationFailure(error)) throw error;
+    }
+  }
   const items: MediaItem[] = [];
   let correctedQuery: string | undefined;
   for (const result of results) {
-    if (!result.ok) return { status: "failed", failure: result.failure };
+    if (!result.ok) throw new RequestFailure(result.failure);
     items.push(...result.data.items.map((row) => rowItem(row)));
     correctedQuery ??= result.data.correctedQuery;
   }
-  return correctedQuery === undefined
-    ? { status: "done", items }
-    : { status: "done", items, correctedQuery };
+  return correctedQuery === undefined ? { items } : { items, correctedQuery };
 }

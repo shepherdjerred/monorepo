@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import { requestFailure } from "@shepherdjerred/streambot/web/client/use-load.ts";
 import { FailureNotice } from "@shepherdjerred/streambot/web/client/failure-notice.tsx";
 import { SkeletonRows } from "@shepherdjerred/streambot/web/client/media/media-row.tsx";
 import { musicArtworkUrl } from "@shepherdjerred/streambot/music/artwork.ts";
@@ -219,33 +221,52 @@ export function PlaylistPage() {
       </div>
     );
   return (
-    <div className="page" aria-busy={state.status === "loading"}>
+    <div className="page" aria-busy={state.fetching}>
       <Link className="playlist-back" to="/playlists">
         ← Playlists
       </Link>
-      {state.status === "loading" && (
-        <ul className="rows">
-          <SkeletonRows count={4} />
-        </ul>
-      )}
-      {state.status === "failed" && (
-        <>
-          <h1 className="page-heading" id="page-heading" tabIndex={-1}>
-            Playlist
-          </h1>
-          <p className="status">
-            <FailureNotice failure={state.failure} onRetry={playlist.retry} />
-          </p>
-        </>
-      )}
-      {state.status === "done" && (
-        <Loaded
-          page={state.data}
-          playlist={playlist}
-          offset={Number.isNaN(offset) ? 0 : offset}
-          notice={navigationNotice(location.state)}
-        />
-      )}
+      <LoadingBlock
+        values={{ page: state }}
+        delayMs={0}
+        minDurationMs={0}
+        fallback={
+          <ul className="rows">
+            <SkeletonRows count={4} />
+          </ul>
+        }
+        renderError={(errors) => (
+          <>
+            <h1 className="page-heading" id="page-heading" tabIndex={-1}>
+              Playlist
+            </h1>
+            <p className="status">
+              <FailureNotice
+                failure={requestFailure(errors)}
+                onRetry={playlist.retry}
+              />
+            </p>
+          </>
+        )}
+      >
+        {({ page }, meta) => (
+          <>
+            {meta.errors.length > 0 && (
+              <p className="status">
+                <FailureNotice
+                  failure={requestFailure(meta.errors)}
+                  onRetry={playlist.retry}
+                />
+              </p>
+            )}
+            <Loaded
+              page={page}
+              playlist={playlist}
+              offset={Number.isNaN(offset) ? 0 : offset}
+              notice={navigationNotice(location.state)}
+            />
+          </>
+        )}
+      </LoadingBlock>
     </div>
   );
 }
