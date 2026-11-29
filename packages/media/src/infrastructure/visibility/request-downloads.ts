@@ -95,6 +95,7 @@ export async function readRequestDownloads(
     const { torrent } = reservation.attempt;
     if (
       !torrent?.observedAt ||
+      torrent.observation === null ||
       observationFreshness(
         torrent.observedAt,
         torrent.ownershipEpoch,
@@ -103,9 +104,10 @@ export async function readRequestDownloads(
       ) !== "fresh"
     )
       continue;
-    const snapshot = DownloadObservationSchema.safeParse(torrent.observation);
-    if (!snapshot.success || snapshot.data.torrent.progress === 1) continue;
-    const observation = snapshot.data.torrent;
+    const { torrent: observation } = DownloadObservationSchema.parse(
+      torrent.observation,
+    );
+    if (observation.progress === 1) continue;
     const transferGroup = transferGroups.get(torrent.id) ?? transferGroups.size;
     transferGroups.set(torrent.id, transferGroup);
     downloads.set(row.id, {

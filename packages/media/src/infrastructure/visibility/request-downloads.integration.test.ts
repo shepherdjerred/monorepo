@@ -156,3 +156,9 @@ test("a replaced attempt cannot lend a fresh observation to its successor", asyn
   });
   expect(await f.read()).toBeUndefined();
 });
+
+test("malformed stored observations fail the request read", async () => {
+  const f = await activeDownload();
+  await f.observe(f.torrent.id, { progress: 2 });
+  await expect(f.read()).rejects.toThrow(/progress/u);
+});
