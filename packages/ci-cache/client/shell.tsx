@@ -9,13 +9,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  AppSwitcher,
-  Field,
+  Chip,
+  ConsoleShell,
   HeaderBar,
-  Sidebar,
+  SearchField,
   SidebarGroup,
   SidebarItem,
-  ThemeRow,
   type SidebarLinkProps,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
@@ -57,59 +56,47 @@ export function namespaceFilterLabel(filter: NamespaceFilter): string {
 
 export function CacheHeader({
   selected,
-  query,
-  searchInputRef,
-  onQueryChange,
 }: {
   selected: NamespaceFilter;
-  query: string;
-  searchInputRef: RefObject<HTMLInputElement | null>;
-  onQueryChange: (next: string) => void;
 }): ReactNode {
   const scopeLabel = namespaceFilterLabel(selected);
   return (
     <HeaderBar
       title="CI cache"
       meta={selected === "overview" ? "Turbo · Gradle · sccache" : scopeLabel}
-      actions={
-        <>
-          <search
-            aria-label="Filter cache namespaces and keys"
-            className="ci-cache-search"
-          >
-            <form
-              action="/"
-              method="get"
-              onSubmit={(event) => {
-                event.preventDefault();
-              }}
-            >
-              <Field label="Filter" layout="inline">
-                {(control) => (
-                  <input
-                    {...control}
-                    ref={searchInputRef}
-                    name="q"
-                    type="search"
-                    value={query}
-                    placeholder="Key, hash or namespace (/)"
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    enterKeyHint="search"
-                    onChange={(event) => {
-                      onQueryChange(event.target.value);
-                    }}
-                  />
-                )}
-              </Field>
-            </form>
-          </search>
-          <span className="ui-chip">Read-only</span>
-        </>
-      }
+      actions={<Chip>Read-only</Chip>}
     />
+  );
+}
+
+/** Filters the namespace and blob tables; `/` focuses it. */
+export function CacheFilterBar({
+  query,
+  searchInputRef,
+  onQueryChange,
+}: {
+  query: string;
+  searchInputRef: RefObject<HTMLInputElement | null>;
+  onQueryChange: (next: string) => void;
+}): ReactNode {
+  return (
+    <div className="ui-toolbar">
+      <SearchField
+        ref={searchInputRef}
+        label="Filter cache namespaces and keys"
+        name="q"
+        value={query}
+        placeholder="Key, hash or namespace (/)"
+        autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        enterKeyHint="search"
+        onChange={(event) => {
+          onQueryChange(event.target.value);
+        }}
+      />
+    </div>
   );
 }
 
@@ -131,91 +118,51 @@ function NamespaceButton({
   );
 }
 
-export function NamespacesSidebar({
+/** The app frame: sidebar on desktop, top bar and drawer on a phone. */
+export function CacheShell({
   counts,
   selected,
   theme,
   onSelect,
+  children,
 }: {
   counts: NamespaceCounts;
   selected: NamespaceFilter;
   theme: ThemeStore;
   onSelect: (next: NamespaceFilter) => void;
+  children: ReactNode;
 }) {
   return (
-    <Sidebar
-      top={<AppSwitcher current={SWITCHER_CURRENT} apps={SWITCHER_APPS} />}
+    <ConsoleShell
+      app={SWITCHER_CURRENT}
+      apps={SWITCHER_APPS}
       navLabel="CI cache namespaces"
-      footer={<ThemeRow store={theme} />}
+      theme={theme}
+      nav={(close) => (
+        <SidebarGroup label="Namespaces">
+          {NAMESPACE_OPTIONS.map((option) => (
+            <SidebarItem
+              key={option.value}
+              href={option.value === "overview" ? "/" : `/?ns=${option.value}`}
+              label={option.label}
+              icon={option.icon}
+              count={counts[option.value]}
+              current={selected === option.value}
+              renderLink={(props) => (
+                <NamespaceButton
+                  {...props}
+                  onSelect={() => {
+                    onSelect(option.value);
+                    close?.();
+                  }}
+                />
+              )}
+            />
+          ))}
+        </SidebarGroup>
+      )}
     >
-      <SidebarGroup label="Namespaces">
-        {NAMESPACE_OPTIONS.map((option) => (
-          <SidebarItem
-            key={option.value}
-            href={option.value === "overview" ? "/" : `/?ns=${option.value}`}
-            label={option.label}
-            icon={option.icon}
-            count={counts[option.value]}
-            current={selected === option.value}
-            renderLink={(props) => (
-              <NamespaceButton
-                {...props}
-                onSelect={() => {
-                  onSelect(option.value);
-                }}
-              />
-            )}
-          />
-        ))}
-      </SidebarGroup>
-    </Sidebar>
-  );
-}
-
-function renderNamespaceOption(
-  value: NamespaceFilter,
-  label: string,
-  count: number,
-) {
-  return (
-    <option key={value} value={value}>
-      {`${label} (${String(count)})`}
-    </option>
-  );
-}
-
-/** Below 900px the sidebar hides; keep switcher, namespace filter, and theme row accessible. */
-export function MobileBar({
-  counts,
-  selected,
-  theme,
-  onSelect,
-}: {
-  counts: NamespaceCounts;
-  selected: NamespaceFilter;
-  theme: ThemeStore;
-  onSelect: (next: NamespaceFilter) => void;
-}) {
-  const options = NAMESPACE_OPTIONS.map(({ value, label }) =>
-    renderNamespaceOption(value, label, counts[value]),
-  );
-  return (
-    <div className="ci-cache-mobile-bar">
-      <AppSwitcher current={SWITCHER_CURRENT} apps={SWITCHER_APPS} />
-      <Field label="Namespace" layout="inline">
-        {(control) => (
-          <select
-            {...control}
-            value={selected}
-            onChange={(event) => {
-              onSelect(parseNamespaceFilter(event.target.value));
-            }}
-          >
-            {options}
-          </select>
-        )}
-      </Field>
-      <ThemeRow store={theme} />
-    </div>
+      {children}
+    </ConsoleShell>
   );
 }

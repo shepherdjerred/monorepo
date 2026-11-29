@@ -1,14 +1,16 @@
 import {
+  Chip,
   FigureStrip,
   Meter,
+  RelativeTime,
+  Section,
   StatusGlyph,
   Tabs,
-} from "@shepherdjerred/console-ui";
-import {
   formatBytes,
   formatCount,
   formatPercent,
-  formatRelativeAge,
+} from "@shepherdjerred/console-ui";
+import {
   formatTtlDays,
   hitRateSeverity,
   storageWatermarkSeverity,
@@ -24,6 +26,21 @@ const ENTRY_TABS = [
   { value: "largest", label: "Largest entries" },
   { value: "recent", label: "Recent entries" },
 ] as const;
+
+/** "never" before the first hit, otherwise the age as of the summary. */
+function LastSeen({
+  epochSecs,
+  generatedAt,
+}: {
+  epochSecs: number | null;
+  generatedAt: number;
+}) {
+  return epochSecs === null || epochSecs <= 0 ? (
+    "never"
+  ) : (
+    <RelativeTime value={epochSecs * 1000} now={generatedAt} />
+  );
+}
 
 export function CacheHeadline({ summary }: { summary: SummaryResponse }) {
   const { window24h } = summary;
@@ -52,7 +69,7 @@ export function CacheHeadline({ summary }: { summary: SummaryResponse }) {
             value:
               window24h.hits + window24h.misses === 0
                 ? "—"
-                : formatPercent(window24h.hitRate),
+                : formatPercent(window24h.hitRate, 1),
             hint: `${formatCount(window24h.hits)} hits · ${formatCount(window24h.misses)} misses`,
             severity: hitSeverity,
           },
@@ -74,7 +91,7 @@ export function CacheHeadline({ summary }: { summary: SummaryResponse }) {
           },
         ]}
       />
-      <div className="ui-toolbar ci-cache-capacity-bar">
+      <div className="ui-toolbar">
         <span className="ui-strong">PVC capacity</span>
         <Meter
           value={summary.totalStoredBytes}
@@ -103,15 +120,9 @@ export function NamespacesTable({
   generatedAt: number;
 }) {
   return (
-    <section aria-labelledby="namespaces-heading">
-      <div className="ui-section-head">
-        <h2 id="namespaces-heading" className="ui-section-title">
-          Namespaces
-        </h2>
-        <span className="ui-count">{String(namespaces.length)}</span>
-      </div>
+    <Section title="Namespaces" count={String(namespaces.length)}>
       <div className="ui-table-scroll">
-        <table className="ui-table ci-cache-table">
+        <table className="ui-table" data-stack>
           <thead>
             <tr>
               <th scope="col">Namespace</th>
@@ -137,10 +148,8 @@ export function NamespacesTable({
           </thead>
           <tbody>
             {namespaces.length === 0 ? (
-              <tr>
-                <td colSpan={9} className="ci-cache-empty ui-muted">
-                  No namespaces match the current filter.
-                </td>
+              <tr className="ui-table-empty">
+                <td colSpan={9}>No namespaces match the current filter.</td>
               </tr>
             ) : (
               namespaces.map((item) => {
@@ -155,10 +164,16 @@ export function NamespacesTable({
                     <th scope="row" className="ui-mono ui-lead">
                       {item.namespace}
                     </th>
-                    <td className="ui-muted">{item.protocol}</td>
-                    <td className="ui-num">{formatCount(item.entries)}</td>
-                    <td className="ui-num">{formatBytes(item.storedBytes)}</td>
-                    <td>
+                    <td data-label="Protocol" className="ui-muted">
+                      {item.protocol}
+                    </td>
+                    <td data-label="Entries" className="ui-num">
+                      {formatCount(item.entries)}
+                    </td>
+                    <td data-label="Stored" className="ui-num">
+                      {formatBytes(item.storedBytes)}
+                    </td>
+                    <td data-label="Share">
                       <Meter
                         value={item.storedBytes}
                         max={Math.max(highWatermarkBytes, 1)}
@@ -166,17 +181,17 @@ export function NamespacesTable({
                         label={`${item.namespace} share of watermark`}
                       />
                     </td>
-                    <td className="ui-num ui-muted">
+                    <td data-label="TTL" className="ui-num ui-muted">
                       {formatTtlDays(item.ttlSeconds)}
                     </td>
-                    <td>
+                    <td data-label="Hit rate (24h)">
                       {totalOps === 0 ? (
                         <span className="ui-zero">No requests</span>
                       ) : (
-                        <span className="ci-cache-rate">
+                        <span className="ci-cache-inline">
                           <StatusGlyph severity={sev} hideLabel />
                           <span className="ui-num">
-                            {formatPercent(item.hitRate24h)}
+                            {formatPercent(item.hitRate24h, 1)}
                           </span>
                           <span className="ui-muted">
                             ({formatCount(item.hits24h)}/{formatCount(totalOps)}
@@ -185,11 +200,14 @@ export function NamespacesTable({
                         </span>
                       )}
                     </td>
-                    <td className="ui-num">
+                    <td data-label="Served (24h)" className="ui-num">
                       {formatBytes(item.bytesServed24h)}
                     </td>
-                    <td className="ui-num ui-muted">
-                      {formatRelativeAge(item.lastAccessedAt, generatedAt)}
+                    <td data-label="Last hit" className="ui-num ui-muted">
+                      <LastSeen
+                        epochSecs={item.lastAccessedAt}
+                        generatedAt={generatedAt}
+                      />
                     </td>
                   </tr>
                 );
@@ -198,7 +216,7 @@ export function NamespacesTable({
           </tbody>
         </table>
       </div>
-    </section>
+    </Section>
   );
 }
 
@@ -214,23 +232,20 @@ export function EntriesSection({
   onTabChange: (next: EntryViewTab) => void;
 }) {
   return (
-    <section aria-labelledby="entries-heading">
-      <div className="ui-section-head ci-cache-entries-head">
-        <div className="ci-cache-entries-title">
-          <h2 id="entries-heading" className="ui-section-title">
-            Indexed blobs
-          </h2>
-          <span className="ui-count">{String(entries.length)}</span>
-        </div>
+    <Section
+      title="Indexed blobs"
+      count={String(entries.length)}
+      actions={
         <Tabs
           label="Entry sort order"
           options={ENTRY_TABS}
           value={tab}
           onChange={onTabChange}
         />
-      </div>
+      }
+    >
       <div className="ui-table-scroll">
-        <table className="ui-table ci-cache-table">
+        <table className="ui-table" data-stack>
           <thead>
             <tr>
               <th scope="col">Key</th>
@@ -249,34 +264,39 @@ export function EntriesSection({
           </thead>
           <tbody>
             {entries.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="ci-cache-empty ui-muted">
-                  No cached blobs match the current filter.
-                </td>
+              <tr className="ui-table-empty">
+                <td colSpan={6}>No cached blobs match the current filter.</td>
               </tr>
             ) : (
               entries.map((entry) => (
                 <tr key={`${entry.namespace}:${entry.key}`}>
-                  <th scope="row" className="ui-mono ci-cache-key">
+                  <th scope="row" className="ui-mono">
                     {entry.key}
                   </th>
-                  <td className="ui-mono ui-muted">{entry.namespace}</td>
-                  <td className="ui-num">{formatBytes(entry.sizeBytes)}</td>
-                  <td className="ui-num">{formatCount(entry.hitCount)}</td>
-                  <td>
-                    <span className="ci-cache-integrity">
+                  <td data-label="Namespace" className="ui-mono ui-muted">
+                    {entry.namespace}
+                  </td>
+                  <td data-label="Size" className="ui-num">
+                    {formatBytes(entry.sizeBytes)}
+                  </td>
+                  <td data-label="Hits" className="ui-num">
+                    {formatCount(entry.hitCount)}
+                  </td>
+                  <td data-label="Integrity">
+                    <span className="ci-cache-inline">
                       <span className="ui-mono ui-muted">
                         sha256:{entry.sha256Hex.slice(0, 12)}
                       </span>
                       {entry.hasSignatureTag && (
-                        <span className="ui-chip" data-sev="ok">
-                          Signed
-                        </span>
+                        <Chip severity="ok">Signed</Chip>
                       )}
                     </span>
                   </td>
-                  <td className="ui-num ui-muted">
-                    {formatRelativeAge(entry.lastAccessedAt, generatedAt)}
+                  <td data-label="Last accessed" className="ui-num ui-muted">
+                    <LastSeen
+                      epochSecs={entry.lastAccessedAt}
+                      generatedAt={generatedAt}
+                    />
                   </td>
                 </tr>
               ))
@@ -284,6 +304,6 @@ export function EntriesSection({
           </tbody>
         </table>
       </div>
-    </section>
+    </Section>
   );
 }

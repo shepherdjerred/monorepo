@@ -9,7 +9,6 @@ import type {
 
 const GIB = 1024 * 1024 * 1024;
 const MIB = 1024 * 1024;
-const KIB = 1024;
 
 export const DEMO_NOW_SECS = 1_795_564_800;
 
@@ -313,60 +312,9 @@ export function filterEntries(
   );
 }
 
-export function formatBytes(bytes: number): string {
-  if (bytes >= 1024 * GIB) {
-    const tib = bytes / (1024 * GIB);
-    return `${tib.toFixed(tib >= 10 ? 0 : 2)} TiB`;
-  }
-  if (bytes >= GIB) {
-    const gib = bytes / GIB;
-    const rounded = Math.round(gib * 10) / 10;
-    return Number.isInteger(rounded)
-      ? `${String(rounded)} GiB`
-      : `${rounded.toFixed(1)} GiB`;
-  }
-  if (bytes >= MIB) {
-    const mib = bytes / MIB;
-    const rounded = Math.round(mib * 10) / 10;
-    return Number.isInteger(rounded)
-      ? `${String(rounded)} MiB`
-      : `${rounded.toFixed(1)} MiB`;
-  }
-  return bytes >= KIB
-    ? `${(bytes / KIB).toFixed(1)} KiB`
-    : `${String(Math.round(bytes))} B`;
-}
-
-export function formatCount(value: number): string {
-  return new Intl.NumberFormat("en-US").format(Math.round(value));
-}
-
-export function formatPercent(ratio: number): string {
-  return `${(ratio * 100).toFixed(1)}%`;
-}
-
 export function formatTtlDays(seconds: number): string {
   const days = Math.round(seconds / 86_400);
   return `${String(days)}d`;
-}
-
-export function formatRelativeAge(
-  epochSecs: number | null,
-  nowMs: number,
-): string {
-  if (epochSecs === null || epochSecs <= 0) {
-    return "never";
-  }
-  const diffSecs = Math.max(0, Math.floor(nowMs / 1000) - epochSecs);
-  if (diffSecs < 60) {
-    return `${String(diffSecs)}s ago`;
-  }
-  if (diffSecs < 3600) {
-    return `${String(Math.floor(diffSecs / 60))}m ago`;
-  }
-  return diffSecs < 86_400
-    ? `${String(Math.floor(diffSecs / 3600))}h ago`
-    : `${String(Math.floor(diffSecs / 86_400))}d ago`;
 }
 
 export function hitRateSeverity(
