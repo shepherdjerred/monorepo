@@ -93,6 +93,7 @@ export async function runExactInfrastructureSmoke(
         "--progress=plain",
         "--builder",
         "ci",
+        ...(target === "caddy-s3proxy" ? ["--no-cache"] : []),
         "--set",
         `${target}.target=smoke`,
         "--set",

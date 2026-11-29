@@ -480,8 +480,11 @@ test("infrastructure smokes resolve each exact candidate digest", async () => {
       `${target}.args.SMOKE_SOURCE=${candidate}`,
     );
     if (target === "caddy-s3proxy") {
+      expect(commands.at(-1)).toContain("--no-cache");
       expect(commands.at(-1)).toContain("fs.read=/tmp/caddy");
       expect(inputs.at(-1)).toContain("id=caddyfile,src=/tmp/caddy");
+    } else {
+      expect(commands.at(-1)).not.toContain("--no-cache");
     }
   }
   await expect(
