@@ -1,5 +1,4 @@
 import {
-  RENOVATE_IMPACT_LEVELS,
   type RenovateDeprecation,
   type RenovateImpactLevel,
   type RenovateItem,
@@ -44,32 +43,14 @@ const IMPACT_META: Record<
   low: { g: "•", label: "Low", tone: "info", rank: 1 },
   none: { g: "✓", label: "None", tone: "ok", rank: 0 },
 };
-export const IMPACT_OPTIONS = [
-  { value: "all", label: "All impacts" },
-  ...[...RENOVATE_IMPACT_LEVELS]
-    .reverse()
-    .map((lvl) => ({ value: lvl, label: IMPACT_META[lvl].label })),
-];
-export const TYPE_OPTIONS = [
-  "all",
-  "major",
-  "minor",
-  "patch",
-  "digest",
-  "pin",
-].map((v) => ({
-  value: v,
-  label: v === "all" ? "All types" : v.charAt(0).toUpperCase() + v.slice(1),
-}));
-
-export function ver(raw: string | null | undefined): string {
+function ver(raw: string | null | undefined): string {
   if (raw === null || raw === undefined || raw.length === 0) {
     return "?";
   }
   return raw.startsWith("v") || raw.startsWith("sha256:") ? raw : `v${raw}`;
 }
 
-export function versions(i: RenovateItem): {
+function versions(i: RenovateItem): {
   readonly running: string | null;
   readonly pinned: string | null;
   readonly target: string | null;
@@ -120,134 +101,109 @@ export function ExtLink(p: {
   );
 }
 
-export function buildUpdateColumns(
-  issueNum: number | null,
-  issueUrl: string | undefined,
-): DataTableColumn<RenovateItem>[] {
-  const issueHref =
-    issueUrl ??
-    (issueNum === null
-      ? undefined
-      : `${TOOL_HOSTS.github}/issues/${String(issueNum)}`);
-  return [
-    col(
-      "package",
-      "Package & ecosystem",
-      (i) => (
-        <div className="eng-pkg-cell">
-          <span className="eng-pkg-name">
-            <Identifier value={i.packageName} />
-          </span>
-          <span className="eng-pkg-sub">
-            <Pill tone="neutral" text={i.ecosystem} />
-            <Pill tone="info" text={i.updateType} />
-          </span>
-        </div>
-      ),
-      (i) => i.packageName,
+export const LEGACY_UPDATE_COLUMNS: readonly DataTableColumn<RenovateItem>[] = [
+  col(
+    "package",
+    "Package & ecosystem",
+    (i) => (
+      <div className="eng-pkg-cell">
+        <span className="eng-pkg-name">
+          <Identifier value={i.packageName} />
+        </span>
+        <span className="eng-pkg-sub">
+          <Pill tone="neutral" text={i.ecosystem} />
+          <Pill tone="info" text={i.updateType} />
+        </span>
+      </div>
     ),
-    col(
-      "versionDelta",
-      "Version delta",
-      (i) => {
-        const { running, pinned, target, drifted } = versions(i);
-        return (
-          <div className="eng-version-cell">
-            <span className="eng-version-arrow">{`Running ${ver(running ?? pinned)} → ${ver(target)}`}</span>
-            {drifted ? (
-              <Pill
-                tone="warning"
-                g="!"
-                text={`Pinned ${ver(pinned)} ≠ Running ${ver(running)}`}
-              />
-            ) : null}
-          </div>
-        );
-      },
-      (i) => i.delta?.versionsBehindCount ?? null,
-    ),
-    col(
-      "impact",
-      "Impact",
-      (i) => {
-        const m = IMPACT_META[i.delta?.impactLevel ?? "none"];
-        return <Pill tone={m.tone} g={m.g} text={m.label} />;
-      },
-      (i) =>
-        i.delta === undefined ? -1 : IMPACT_META[i.delta.impactLevel].rank,
-    ),
-    col(
-      "summary",
-      "LLM summary",
-      (i) => (
-        <p className="eng-summary-clamp">
-          {i.delta?.summary ?? "Pending enrichment"}
-        </p>
-      ),
-      (i) => i.delta?.summary ?? null,
-    ),
-    col(
-      "state",
-      "State / CI",
-      (i) => (
-        <div className="eng-pill-row">
-          <Pill tone="neutral" text={i.state} />
-          {i.checks === undefined ? null : (
+    (i) => i.packageName,
+  ),
+  col(
+    "versionDelta",
+    "Version delta",
+    (i) => {
+      const { running, pinned, target, drifted } = versions(i);
+      return (
+        <div className="eng-version-cell">
+          <span className="eng-version-arrow">{`Running ${ver(running ?? pinned)} → ${ver(target)}`}</span>
+          {drifted ? (
             <Pill
-              tone={
-                i.checks === "SUCCESS"
-                  ? "ok"
-                  : i.checks === "FAILURE"
-                    ? "error"
-                    : "warning"
-              }
-              g={
-                i.checks === "SUCCESS"
-                  ? "✓"
-                  : i.checks === "FAILURE"
-                    ? "✕"
-                    : "•"
-              }
-              text={i.checks}
+              tone="warning"
+              g="!"
+              text={`Pinned ${ver(pinned)} ≠ Running ${ver(running)}`}
             />
-          )}
-          {i.exactHeadApproved === true ? (
-            <Pill tone="ok" g="✓" text="Approved" />
-          ) : null}
-          {i.halfUpgrade === true ? (
-            <Pill tone="warning" g="!" text="Half-upgrade" />
           ) : null}
         </div>
-      ),
-      (i) => i.state,
+      );
+    },
+    (i) => i.delta?.versionsBehindCount ?? null,
+  ),
+  col(
+    "impact",
+    "Impact",
+    (i) => {
+      if (i.delta === undefined) return "Pending";
+      const m = IMPACT_META[i.delta.impactLevel];
+      return <Pill tone={m.tone} g={m.g} text={m.label} />;
+    },
+    (i) => (i.delta === undefined ? -1 : IMPACT_META[i.delta.impactLevel].rank),
+  ),
+  col(
+    "summary",
+    "LLM summary",
+    (i) => (
+      <p className="eng-summary-clamp">
+        {i.delta?.summary ?? "Pending enrichment"}
+      </p>
     ),
-    col(
-      "links",
-      "Links",
-      (i) => (
-        <div className="eng-pill-row">
-          {i.prNumber === undefined ? null : (
-            <ExtLink
-              href={
-                i.prUrl ?? `${TOOL_HOSTS.github}/pull/${String(i.prNumber)}`
-              }
-            >
-              {`#${String(i.prNumber)}`}
-              <span className="sr-only">{` PR for ${i.packageName}`}</span>
-            </ExtLink>
-          )}
-          {issueHref === undefined || issueNum === null ? null : (
-            <ExtLink href={issueHref}>
-              {`#${String(issueNum)}`}
-              <span className="sr-only">{` dashboard issue for ${i.packageName}`}</span>
-            </ExtLink>
-          )}
-        </div>
-      ),
-      (i) => i.prNumber ?? null,
+    (i) => i.delta?.summary ?? null,
+  ),
+  col(
+    "state",
+    "State / CI",
+    (i) => (
+      <div className="eng-pill-row">
+        <Pill tone="neutral" text={i.state} />
+        {i.checks === undefined ? null : (
+          <Pill
+            tone={
+              i.checks === "SUCCESS"
+                ? "ok"
+                : i.checks === "FAILURE"
+                  ? "error"
+                  : "warning"
+            }
+            g={
+              i.checks === "SUCCESS" ? "✓" : i.checks === "FAILURE" ? "✕" : "•"
+            }
+            text={i.checks}
+          />
+        )}
+        {i.exactHeadApproved === true ? (
+          <Pill tone="ok" g="✓" text="Approved" />
+        ) : null}
+        {i.halfUpgrade === true ? (
+          <Pill tone="warning" g="!" text="Half-upgrade" />
+        ) : null}
+      </div>
     ),
-  ];
-}
+    (i) => i.state,
+  ),
+  col(
+    "links",
+    "Links",
+    (i) =>
+      i.prNumber === undefined ? null : (
+        <ExtLink
+          href={i.prUrl ?? `${TOOL_HOSTS.github}/pull/${String(i.prNumber)}`}
+        >
+          {`#${String(i.prNumber)}`}
+          <span className="sr-only">{` PR for ${i.packageName}`}</span>
+        </ExtLink>
+      ),
+    (i) => i.prNumber ?? null,
+  ),
+];
 
 export const DEPRECATION_COLUMNS: readonly DataTableColumn<RenovateDeprecation>[] =
   [

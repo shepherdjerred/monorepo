@@ -1,11 +1,16 @@
 import { createHash } from "node:crypto";
-import { isRenovateUpdateEligible } from "@shepherdjerred/ops-model/renovate-ranking.ts";
+import {
+  isRenovateUpdateEligible,
+  RENOVATE_MAX_SCAN_AGE_MS,
+} from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { z } from "zod/v4";
 import {
   openSeasonRefreshPr,
   runCommand,
 } from "#activities/scout/scout-season-refresh-git.ts";
 import { renovatePublishingEnabled } from "#config/renovate-publishing.ts";
+import { readLatestRenovateEnrichment } from "#activities/ops/renovate-delta/s3-cache.ts";
+import { createStructuredLogger } from "#observability/logging.ts";
 import {
   executeRenovateBundle,
   type RenovateBundlePublication,
@@ -30,12 +35,15 @@ import {
 } from "./publication.ts";
 import { createRenovateStore, type DispatchRecord } from "./store.ts";
 
-const MAX_SCAN_AGE_MS = 36 * 60 * 60 * 1000;
+const log = createStructuredLogger("renovate.dispatch");
 
 const DispatchInputSchema = z.strictObject({ preview: z.boolean().optional() });
 export type RenovateDispatchInput = z.infer<typeof DispatchInputSchema>;
 type DispatchDependencies = {
-  store?: ReturnType<typeof createRenovateStore>;
+  store?: Pick<
+    ReturnType<typeof createRenovateStore>,
+    "readRanking" | "readDispatch" | "writeDispatch"
+  >;
   github?: () => Promise<RenovateGitHub>;
   execute?: typeof executeRenovateBundle;
   openPr?: typeof openSeasonRefreshPr;
@@ -43,6 +51,7 @@ type DispatchDependencies = {
   hasRoom?: typeof woodpeckerAdmissionAvailable;
   hasReceipt?: typeof hasWoodpeckerReceipt;
   enabled?: typeof renovatePublishingEnabled;
+  readEnrichment?: typeof readLatestRenovateEnrichment;
   now?: () => number;
 };
 
@@ -278,7 +287,7 @@ export async function dispatchRenovateBundle(
   ]);
   const fresh =
     snapshot !== undefined &&
-    now - Date.parse(snapshot.scannedAt) <= MAX_SCAN_AGE_MS;
+    now - Date.parse(snapshot.scannedAt) <= RENOVATE_MAX_SCAN_AGE_MS;
   const enabled = !preview && (await isEnabled());
   const canPublish = async () => (await isEnabled()) && (await hasRoom());
   const hasPublicationsToReconcile = Object.values(
@@ -334,11 +343,18 @@ export async function dispatchRenovateBundle(
     return { outcome: "idle" as const };
   }
   const reservedPaths = (await github?.openWorkPaths()) ?? new Set<string>();
+  const enrichmentByCandidate = await (
+    deps.readEnrichment ?? readLatestRenovateEnrichment
+  )(snapshot).catch(() => {
+    log("warning", "Release-note summaries are unavailable for this bundle");
+    return {};
+  });
   const result = await execute(
     {
       candidates,
       reservedPaths: [...reservedPaths],
       rankedBaseSha: snapshot.baseSha,
+      enrichmentByCandidate,
     },
     (bundle) => {
       if (github === undefined)

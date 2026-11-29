@@ -5,8 +5,15 @@ import { createRenovateStore } from "./store.ts";
 
 export const renovateAutomationActivities = {
   async refreshRenovateRanking() {
-    const ranking = await rankRenovateUpdates();
-    await createRenovateStore().writeRanking(ranking);
+    const startedAt = new Date();
+    const store = createRenovateStore();
+    const ranking = await collectAndSaveRanking(store, startedAt);
+    await store.writeScanAttempt({
+      startedAt: startedAt.toISOString(),
+      finishedAt: new Date().toISOString(),
+      status: "succeeded",
+      baseSha: ranking.baseSha,
+    });
     return {
       scannedAt: ranking.scannedAt,
       baseSha: ranking.baseSha,
@@ -28,3 +35,24 @@ export const renovateAutomationActivities = {
     }
   },
 };
+
+async function collectAndSaveRanking(
+  store: ReturnType<typeof createRenovateStore>,
+  startedAt: Date,
+) {
+  try {
+    const ranking = await rankRenovateUpdates(startedAt);
+    await store.writeRanking(ranking);
+    return ranking;
+  } catch (error: unknown) {
+    // Runner diagnostics may contain registry authentication details. The
+    // persisted status is intentionally limited to this operational summary.
+    await store.writeScanAttempt({
+      startedAt: startedAt.toISOString(),
+      finishedAt: new Date().toISOString(),
+      status: "failed",
+      reason: "The Renovate scan or snapshot write failed. See Temporal.",
+    });
+    throw error;
+  }
+}

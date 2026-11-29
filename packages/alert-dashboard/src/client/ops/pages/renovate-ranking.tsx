@@ -1,14 +1,25 @@
+import { StatusGlyph } from "@shepherdjerred/console-ui";
+import type { RenovateFacet } from "@shepherdjerred/ops-model/facets.ts";
 import {
   compareRankedRenovateUpdates,
+  RENOVATE_MAX_SCAN_AGE_MS,
   type RankedRenovateUpdate,
   type RenovateDisposition,
   type RenovateRankedQueue,
+  type RenovateScanAttempt,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { useId, useState } from "react";
 
-import { formatInstant } from "#client/time.ts";
+import { age, formatInstant } from "#client/time.ts";
 import { DataTable, type DataTableColumn } from "#client/visuals/index.ts";
+import {
+  durationMilliseconds,
+  instantTextToEpochNanoseconds,
+  InstantTextSchema,
+  systemClock,
+} from "#shared/time";
 
+import { CandidateReleaseNotes } from "./renovate-drawer.tsx";
 import { ExtLink } from "./renovate-helpers.tsx";
 
 const URGENCY = { high: "High", medium: "Medium", low: "Low" };
@@ -27,6 +38,7 @@ const BAKE = {
 };
 const STATUS = {
   ready: "Ready",
+  stale: "Waiting for scan",
   baking: "Baking",
   unverified: "Age unverified",
   review: "Needs review",
@@ -48,17 +60,21 @@ type RankedRow = {
 function executionStatus(
   candidate: RankedRenovateUpdate,
   disposition: RenovateDisposition | undefined,
+  stale: boolean,
 ): RankedRow["status"] {
   if (disposition !== undefined) return disposition.status;
   if (candidate.blockers.length > 0) return "blocked";
   if (!candidate.needed) return "optional";
   if (candidate.bake.state === "waiting") return "baking";
   if (candidate.bake.state === "unknown") return "unverified";
-  return candidate.effort === "xs" ||
-    candidate.effort === "s" ||
-    candidate.effort === "m"
-    ? "ready"
-    : "review";
+  if (
+    candidate.effort !== "xs" &&
+    candidate.effort !== "s" &&
+    candidate.effort !== "m"
+  ) {
+    return "review";
+  }
+  return stale ? "stale" : "ready";
 }
 
 const COLUMNS: readonly DataTableColumn<RankedRow>[] = [
@@ -112,10 +128,13 @@ const COLUMNS: readonly DataTableColumn<RankedRow>[] = [
   },
 ];
 
+type Enrichment = RenovateFacet["enrichmentByCandidate"];
+
 function RankingDetails({
   candidate,
   disposition,
-}: RankedRow): React.JSX.Element {
+  enrichment,
+}: RankedRow & { readonly enrichment: Enrichment }): React.JSX.Element {
   return (
     <div className="eng-delta-drawer eng-renovate-assessment">
       <div className="eng-delta-box">
@@ -161,23 +180,49 @@ function RankingDetails({
             <li
               key={`${target.filePath}:${target.packageName}:${target.targetValue}:${target.digest ?? ""}`}
             >
-              <code>{target.filePath}</code>
+              <code className="eng-renovate-code">{target.filePath}</code>
               {" · "}
               {target.packageName}{" "}
-              <code>{target.currentValue ?? "Unpinned"}</code>
+              <code className="eng-renovate-code">
+                {target.currentValue ?? "Unpinned"}
+              </code>
               {" → "}
-              <code>{target.targetValue}</code>
+              <code className="eng-renovate-code">{target.targetValue}</code>
               {target.digest === null ? null : (
                 <>
                   {" "}
-                  <code>{target.digest}</code>
+                  <code className="eng-renovate-code">{target.digest}</code>
                 </>
               )}
             </li>
           ))}
         </ul>
       </div>
+      <CandidateReleaseNotes entries={enrichment?.[candidate.id]} />
     </div>
+  );
+}
+
+function ScanFailure({
+  attempt,
+}: {
+  readonly attempt: RenovateScanAttempt | undefined;
+}): React.JSX.Element | null {
+  if (attempt?.status !== "failed") return null;
+  return (
+    <section
+      className="eng-callout eng-callout-warning"
+      aria-label="Scan failure"
+    >
+      <StatusGlyph severity="warning" />
+      <div className="eng-callout-body">
+        <p className="eng-callout-title">
+          Latest scan failed{" "}
+          <time dateTime={attempt.finishedAt}>{age(attempt.finishedAt)}</time>
+        </p>
+        {attempt.reason === undefined ? null : <p>{attempt.reason}</p>}
+      </div>
+    </section>
   );
 }
 
@@ -212,8 +257,14 @@ function RankingFilter(props: {
 
 export function RenovateRanking({
   ranking,
+  latestAttempt,
+  enrichment,
+  expandedIds,
 }: {
   readonly ranking: RenovateRankedQueue | undefined;
+  readonly latestAttempt: RenovateScanAttempt | undefined;
+  readonly enrichment: Enrichment;
+  readonly expandedIds: readonly string[];
 }): React.JSX.Element {
   const [urgency, setUrgency] = useState("all");
   const [effort, setEffort] = useState("all");
@@ -223,14 +274,27 @@ export function RenovateRanking({
     return (
       <section className="eng-renovate-ranking">
         {heading}
+        <ScanFailure attempt={latestAttempt} />
         <p className="visual-empty">
-          No dependency assessment has been recorded yet.
+          No successful dependency scan has been recorded yet.
         </p>
       </section>
     );
   }
 
   const { snapshot, dispositions } = ranking;
+  const attempt = ranking.latestAttempt ?? latestAttempt;
+  const stale =
+    durationMilliseconds(
+      instantTextToEpochNanoseconds(
+        InstantTextSchema.parse(snapshot.scannedAt),
+      ),
+      systemClock.now().epochNanoseconds,
+    ) > RENOVATE_MAX_SCAN_AGE_MS;
+  const warnings = new Set([
+    ...snapshot.warnings,
+    ...(snapshot.lookupWarnings ?? []),
+  ]);
   const rows = snapshot.candidates
     .map((candidate): RankedRow => {
       const disposition = dispositions[candidate.id];
@@ -240,7 +304,7 @@ export function RenovateRanking({
           effort: disposition?.revisedEffort ?? candidate.effort,
         },
         disposition,
-        status: executionStatus(candidate, disposition),
+        status: executionStatus(candidate, disposition, stale),
       };
     })
     .sort((left, right) =>
@@ -255,11 +319,15 @@ export function RenovateRanking({
   return (
     <section className="eng-renovate-ranking">
       {heading}
+      <ScanFailure attempt={attempt} />
       <p className="eng-renovate-meta">
         <span>
-          Assessed{" "}
-          <time dateTime={snapshot.scannedAt}>
-            {formatInstant(snapshot.scannedAt)}
+          Last usable scan{" "}
+          <time
+            dateTime={snapshot.scannedAt}
+            title={formatInstant(snapshot.scannedAt)}
+          >
+            {age(snapshot.scannedAt)}
           </time>
         </span>
         <span>
@@ -270,13 +338,31 @@ export function RenovateRanking({
         <span>
           main <code>{snapshot.baseSha.slice(0, 12)}</code>
         </span>
+        {attempt?.status === "succeeded" ? (
+          <span>
+            Finished{" "}
+            <time dateTime={attempt.finishedAt}>{age(attempt.finishedAt)}</time>
+          </span>
+        ) : null}
+        {snapshot.renovateVersion === undefined ? null : (
+          <span>Renovate {snapshot.renovateVersion}</span>
+        )}
+        <span>{snapshot.candidates.length} tracked updates</span>
+        {stale ? (
+          <strong>Stale scan · new PRs require a fresh scan</strong>
+        ) : null}
       </p>
-      {snapshot.warnings.length === 0 ? null : (
-        <ul className="eng-renovate-warnings">
-          {[...new Set(snapshot.warnings)].map((warning) => (
-            <li key={warning}>{warning}</li>
-          ))}
-        </ul>
+      {warnings.size === 0 ? null : (
+        <details className="eng-renovate-disclosure">
+          <summary className="eng-renovate-summary">
+            Lookup warnings ({warnings.size})
+          </summary>
+          <ul className="eng-renovate-warnings">
+            {[...warnings].map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        </details>
       )}
       <div className="eng-renovate-filters">
         <RankingFilter
@@ -310,7 +396,10 @@ export function RenovateRanking({
           `${candidate.name} ${candidate.ecosystem} ${candidate.targets.map((target) => `${target.packageName} ${target.filePath}`).join(" ")}`
         }
         initialCap={20}
-        renderExpanded={(row) => <RankingDetails {...row} />}
+        renderExpanded={(row) => (
+          <RankingDetails {...row} enrichment={enrichment} />
+        )}
+        initialExpandedKeys={expandedIds}
         emptyMessage={
           snapshot.candidates.length === 0
             ? "No dependency updates in this assessment."

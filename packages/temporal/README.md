@@ -2052,10 +2052,17 @@ source capabilities do not establish production deployment or live acceptance.
 ### Daily dependency upgrades
 
 `renovate-ranking-daily` ranks the repository's dependency updates at 03:15
-Pacific. The repo worker runs a read-only Renovate lookup on a pinned `main`
-checkout, checks release age and advisories, and records the ranked snapshot in
-`renovate-ranking/v1/latest.json` in the report receipt bucket. Hub's Renovate
-page shows the ranking, lookup coverage, bake status, and linked bundle PRs.
+Pacific. The repo worker runs a read-only Renovate CLI lookup on an exact
+`main` revision using the package rules in `renovate.json`. It checks release age
+and advisories and records the ranked snapshot in `renovate-ranking/v1/latest.json`.
+Hub shows the scan revision, lookup coverage, the last attempt, and the last
+usable snapshot when a scan fails.
+
+`renovate-delta-enrichment` reads that queue every 30 minutes and fetches
+upstream evidence for exact version or digest ranges. Hub shows the resulting
+release-note summaries and marks partial or unavailable evidence. The
+Dependency Dashboard issue is no longer a tracking input. To exclude an
+update, add a scoped rule and a reason to `renovate.json`.
 
 `renovate-bundle-dispatch` drains the same backlog as Woodpecker has room.
 Needed, aged updates estimated at XS, S, or M qualify. An isolated Codex turn
@@ -2070,15 +2077,17 @@ offline. A dependency that requires an uncached source build stays blocked.
 .NET verification requires the SDK and a populated NuGet cache so MSBuild
 runs offline.
 
-Both schedules register paused for worker cutover. Once the new workflow and
-repo workers are active, trigger `renovate-ranking-daily` and read the resulting
-snapshot in Hub. Start `runRenovateBundleDispatch` on `monorepo-workflows` with
+For worker cutover, trigger `renovate-ranking-daily` on the active workers and
+verify the resulting snapshot in Hub. Trigger `renovate-delta-enrichment` and
+verify a release-note summary against its linked evidence. Start
+`runRenovateBundleDispatch` on `monorepo-workflows` with
 `{"preview":true}` to validate a bundle without publishing it. Check that
 `temporal-renovate-publishing-enabled` resolves to `true` in the production
 Flags deployment and the credentialless exact-head approval policy in the
 deployed Woodpecker config extension before triggering the first live dispatch.
 Verify the PR and exact Woodpecker head, then trigger again to confirm the first
-head is unchanged.
+head is unchanged. If publication needs to stop, pause `renovate-bundle-dispatch`
+and disable `temporal-renovate-publishing-enabled` in production.
 Unpause the schedules after those checks. Set the publishing flag to `false` to
 pause submissions while keeping ranking and PR status readback active.
 

@@ -1,0 +1,238 @@
+import {
+  GetObjectCommand,
+  NoSuchKey,
+  PutObjectCommand,
+} from "@aws-sdk/client-s3";
+import {
+  RenovateRankingSnapshotSchema,
+  type RankedRenovateUpdate,
+  type RenovateTarget,
+} from "@shepherdjerred/ops-model/renovate-ranking.ts";
+import { describe, expect, test } from "vitest";
+import { fetchCandidateChangelogEvidence } from "./changelog-fetcher.ts";
+import { EMPTY_CLUSTER_SNAPSHOT } from "./cluster-versions.ts";
+import { runRenovateDeltaEnrichmentPipeline } from "./renovate-delta.ts";
+import { EMPTY_REPO_MANIFESTS } from "./repo-pins.ts";
+import {
+  createS3RenovateDeltaStore,
+  readLatestRenovateEnrichment,
+  RENOVATE_DELTA_LATEST_INDEX_KEY,
+  renovateDeltaItemKey,
+  type S3ObjectSender,
+} from "./s3-cache.ts";
+
+const NOW = new Date("2026-11-21T22:30:00.000Z");
+
+function target(packageName: string, filePath: string): RenovateTarget {
+  return {
+    manager: "bun",
+    datasource: "npm",
+    packageName,
+    sourceUrl: "https://github.com/acme/" + packageName,
+    filePath,
+    currentValue: "^1.1.0",
+    currentVersion: "1.1.0",
+    installedVersion: "1.2.0",
+    targetValue: "^1.3.0",
+    targetVersion: "1.3.0",
+    currentDigest: null,
+    digest: null,
+  };
+}
+
+function candidate(
+  id: string,
+  targets: RenovateTarget[],
+  needed: boolean,
+): RankedRenovateUpdate {
+  return {
+    id,
+    name: id,
+    ecosystem: "npm",
+    targets,
+    urgency: "medium",
+    effort: "s",
+    needed,
+    rationale: "Updates a used dependency.",
+    evidenceUrls: [],
+    bake: { state: "ready", eligibleAt: null, reason: "Ready" },
+    blockers: [],
+  };
+}
+
+function inMemoryStore() {
+  const objects = new Map<string, string>();
+  const client: S3ObjectSender = {
+    send: async (command) => {
+      const key = command.input.Key ?? "";
+      const etag = objects.has(key) ? "object-etag" : undefined;
+      if (command instanceof GetObjectCommand) {
+        const body = objects.get(key);
+        if (body === undefined) {
+          throw new NoSuchKey({ $metadata: {}, message: "NoSuchKey" });
+        }
+        return { ETag: etag, Body: { transformToString: async () => body } };
+      }
+      if (command instanceof PutObjectCommand) {
+        expect(command.input.IfMatch ?? command.input.IfNoneMatch).toBe(
+          etag ?? "*",
+        );
+        const body = command.input.Body;
+        if (typeof body !== "string") throw new TypeError("Input must be JSON");
+        objects.set(key, body);
+        return {};
+      }
+      throw new Error("Unsupported command");
+    },
+  };
+  return { store: createS3RenovateDeltaStore({ client }), objects };
+}
+
+describe("Ranked Renovate summary enrichment", () => {
+  test("prioritizes dispatch-ready groups, deduplicates matching ranges, and attaches only to the scanned snapshot", async () => {
+    const { store, objects } = inMemoryStore();
+    const snapshot = RenovateRankingSnapshotSchema.parse({
+      baseSha: "a".repeat(40),
+      scannedAt: NOW.toISOString(),
+      coverage: "complete",
+      warnings: [],
+      candidates: [
+        candidate(
+          "held",
+          [target("pkg-held", "packages/held/package.json")],
+          false,
+        ),
+        candidate(
+          "ready",
+          [
+            target("pkg-a", "packages/a/package.json"),
+            target("pkg-a", "packages/common/package.json"),
+            target("pkg-b", "packages/b/package.json"),
+          ],
+          true,
+        ),
+      ],
+    });
+    const syntheses: string[] = [];
+    const inputs = {
+      store,
+      isFlagEnabled: async () => true,
+      readRanking: async () => snapshot,
+      loadManifests: async (ref: string) => {
+        expect(ref).toBe(snapshot.baseSha);
+        return EMPTY_REPO_MANIFESTS;
+      },
+      loadClusterSnapshot: async () => EMPTY_CLUSTER_SNAPSHOT,
+      now: () => NOW,
+      maxMissesPerRun: 2,
+      github: {
+        releasesBetweenWithCoverage: async ({ name }: { name: string }) => ({
+          complete: true,
+          releases: [
+            {
+              tagName: "v1.3.0",
+              name: "Release",
+              body: "Improves parser throughput.",
+              url: "https://github.com/acme/" + name + "/releases/tag/v1.3.0",
+              prerelease: false,
+              publishedAt: NOW.toISOString(),
+            },
+          ],
+        }),
+        compareCommits: async () => {
+          throw new Error("Complete release history should avoid comparisons");
+        },
+      },
+      generateLlmText: async (prompt: string) => {
+        syntheses.push(/"packageName":"([^"]+)"/u.exec(prompt)?.[1] ?? "");
+        return JSON.stringify({
+          summary: "Improves parser throughput.",
+          impactLevel: "low",
+          breakingChanges: [],
+          highlights: [],
+          repoRelevance: "Used by the parser.",
+        });
+      },
+    };
+
+    await expect(
+      runRenovateDeltaEnrichmentPipeline(inputs),
+    ).resolves.toMatchObject({
+      skipped: false,
+      synthesizedCount: 2,
+      deferredMisses: 1,
+      cacheHits: 0,
+    });
+    expect(syntheses.toSorted()).toEqual(["pkg-a", "pkg-b"]);
+    const first = await readLatestRenovateEnrichment(snapshot, store);
+    expect(first["held"]?.[0]?.state).toBe("pending");
+    expect(first["ready"]).toHaveLength(2);
+    expect(first["ready"]?.[0]).toMatchObject({
+      packageName: "pkg-a",
+      state: "complete",
+      currentVersion: "1.2.0",
+      delta: { pinnedVersion: "1.1.0", effectiveFromVersion: "1.2.0" },
+    });
+    expect(
+      objects.has(
+        renovateDeltaItemKey(first["ready"]?.[0]?.delta?.cacheKey ?? ""),
+      ),
+    ).toBe(true);
+
+    await expect(
+      runRenovateDeltaEnrichmentPipeline(inputs),
+    ).resolves.toMatchObject({
+      skipped: false,
+      synthesizedCount: 1,
+      deferredMisses: 0,
+      cacheHits: 2,
+    });
+    expect(syntheses).toContain("pkg-held");
+    await store.putLatestIndex({
+      baseSha: snapshot.baseSha,
+      scannedAt: "2026-11-20T22:30:00.000Z",
+      updatedAt: "2026-11-22T22:30:00.000Z",
+      byCandidate: {},
+    });
+    expect(objects.has(RENOVATE_DELTA_LATEST_INDEX_KEY)).toBe(true);
+    const afterStaleWrite = await readLatestRenovateEnrichment(snapshot, store);
+    expect(afterStaleWrite["held"]?.[0]?.state).toBe("complete");
+    await expect(
+      readLatestRenovateEnrichment(
+        {
+          ...snapshot,
+          scannedAt: "2026-11-22T22:30:00.000Z",
+        },
+        store,
+      ),
+    ).resolves.toEqual({});
+  });
+
+  test("an OCI digest-only change does not reuse the tag's release notes", async () => {
+    const evidence = await fetchCandidateChangelogEvidence({
+      candidate: {
+        packageName: "example",
+        sourceUrl: "https://github.com/acme/example",
+        ecosystem: "docker",
+        currentDigest: "sha256:old",
+        targetDigest: "sha256:new",
+        updateType: "digest",
+        cacheKey: "test",
+        targetVersion: "1.0.0",
+        runningVersion: null,
+        pinnedVersion: "1.0.0",
+        effectiveFromVersion: "1.0.0",
+        consumers: [],
+      },
+      github: {
+        releasesBetweenWithCoverage: async () => {
+          throw new Error("Digest-only changes have no tag release range");
+        },
+        compareCommits: async () => {
+          throw new Error("OCI digests are not Git refs");
+        },
+      },
+    });
+    expect(evidence).toMatchObject({ evidenceSource: "none", complete: false });
+  });
+});

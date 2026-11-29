@@ -81,11 +81,44 @@
 }
 
 .eng-renovate-warnings {
-  margin: 0;
+  margin-block: 8px 0;
   padding-inline-start: 1.25rem;
   color: var(--ui-muted);
   font-size: 0.8rem;
   overflow-wrap: anywhere;
+}
+
+.eng-renovate-disclosure {
+  padding: 10px 12px;
+  margin-block-end: 8px;
+  min-width: 0;
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  background: var(--ui-panel);
+}
+
+.eng-renovate-summary {
+  cursor: pointer;
+  font-size: 0.83rem;
+  font-weight: 600;
+}
+
+.eng-renovate-disclosure[open] > .eng-renovate-summary {
+  margin-block-end: 8px;
+}
+
+.eng-renovate-policy {
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+}
+
+.eng-renovate-code {
+  overflow-wrap: anywhere;
+}
+
+.eng-renovate-evidence-heading {
+  margin: 0;
+  font-size: 0.85rem;
 }
 
 .eng-renovate-assessment ul {

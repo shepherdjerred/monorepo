@@ -343,7 +343,7 @@ export function pruneDispatch(
 }
 
 export function createDispatchSave(
-  store: ReturnType<typeof createRenovateStore>,
+  store: Pick<ReturnType<typeof createRenovateStore>, "writeDispatch">,
   record: DispatchRecord,
   preview: boolean,
 ) {

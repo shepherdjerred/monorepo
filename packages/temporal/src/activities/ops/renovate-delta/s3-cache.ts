@@ -6,50 +6,45 @@ import {
   S3ServiceException,
 } from "@aws-sdk/client-s3";
 import {
-  RenovateVersionDeltaSchema,
-  type RenovateVersionDelta,
+  RenovateCandidateEnrichmentSchema,
+  type RenovateCandidateEnrichment,
 } from "@shepherdjerred/ops-model/facets.ts";
+import type { RenovateRankingSnapshot } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { z } from "zod";
 
-export const RENOVATE_DELTA_ITEMS_PREFIX = "renovate-deltas/v1/items";
-export const RENOVATE_DELTA_LATEST_INDEX_KEY =
-  "renovate-deltas/v1/latest-index.json";
-
+const ROOT = "renovate-deltas/v2";
+export const RENOVATE_DELTA_LATEST_INDEX_KEY = `${ROOT}/latest-index.json`;
+const CachedEnrichmentSchema = z.object({
+  key: z.string(),
+  checkedAt: z.iso.datetime(),
+  summary: RenovateCandidateEnrichmentSchema,
+});
+export type CachedEnrichment = z.infer<typeof CachedEnrichmentSchema>;
 export const RenovateDeltaIndexSchema = z.object({
+  baseSha: z.string().regex(/^[a-f0-9]{40}$/u),
+  scannedAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
-  deltasByBranch: z.record(z.string(), RenovateVersionDeltaSchema),
+  byCandidate: z.record(z.string(), z.array(CachedEnrichmentSchema)),
 });
 export type RenovateDeltaIndex = z.infer<typeof RenovateDeltaIndexSchema>;
 
 export type S3ObjectSender = {
   readonly send: (command: GetObjectCommand | PutObjectCommand) => Promise<{
+    readonly ETag?: string | undefined;
     readonly Body?:
       { readonly transformToString: () => Promise<string> } | undefined;
   }>;
 };
 
 export type RenovateDeltaStore = {
-  readonly getItem: (
-    cacheKey: string,
-  ) => Promise<RenovateVersionDelta | undefined>;
-  readonly putItem: (delta: RenovateVersionDelta) => Promise<void>;
+  readonly getItem: (cacheKey: string) => Promise<CachedEnrichment | undefined>;
+  readonly putItem: (item: CachedEnrichment) => Promise<CachedEnrichment>;
   readonly getLatestIndex: () => Promise<RenovateDeltaIndex | undefined>;
   readonly putLatestIndex: (index: RenovateDeltaIndex) => Promise<void>;
 };
 
-export function computeDeltaCacheKey(input: {
-  readonly packageName: string;
-  readonly effectiveFromVersion: string | null;
-  readonly targetVersion: string;
-  readonly consumers: readonly string[];
-}): string {
-  const consumersKey = [...new Set(input.consumers)].toSorted().join(",");
-  const raw = `${input.packageName}|${input.effectiveFromVersion ?? ""}|${input.targetVersion}|${consumersKey}`;
-  return new Bun.CryptoHasher("sha256").update(raw).digest("hex");
-}
-
 export function renovateDeltaItemKey(cacheKey: string): string {
-  return `${RENOVATE_DELTA_ITEMS_PREFIX}/${cacheKey}.json`;
+  return `${ROOT}/items/${cacheKey}.json`;
 }
 
 function requiredEnv(
@@ -97,7 +92,7 @@ async function readJsonFromS3<T extends z.ZodType>(
   bucket: string,
   key: string,
   schema: T,
-): Promise<z.infer<T> | undefined> {
+): Promise<{ value: z.infer<T>; etag?: string | undefined } | undefined> {
   try {
     const response = await client.send(
       new GetObjectCommand({ Bucket: bucket, Key: key }),
@@ -106,13 +101,41 @@ async function readJsonFromS3<T extends z.ZodType>(
       return undefined;
     }
     const raw = await response.Body.transformToString();
-    return schema.parse(JSON.parse(raw));
+    return { value: schema.parse(JSON.parse(raw)), etag: response.ETag };
   } catch (error: unknown) {
     if (isS3NotFound(error)) {
       return undefined;
     }
     throw error;
   }
+}
+
+function carryCompletedItems(
+  index: RenovateDeltaIndex,
+  current: RenovateDeltaIndex | undefined,
+): RenovateDeltaIndex {
+  if (
+    current?.scannedAt !== index.scannedAt ||
+    current.baseSha !== index.baseSha
+  ) {
+    return index;
+  }
+  const byCandidate: Record<string, CachedEnrichment[]> = {};
+  for (const [id, entries] of Object.entries(index.byCandidate)) {
+    const existing = new Map(
+      current.byCandidate[id]?.map((item) => [item.key, item]),
+    );
+    byCandidate[id] = entries.map((entry) => {
+      const previous = existing.get(entry.key);
+      return previous === undefined ||
+        previous.summary.state === "pending" ||
+        (entry.summary.state !== "pending" &&
+          previous.checkedAt <= entry.checkedAt)
+        ? entry
+        : previous;
+    });
+  }
+  return { ...index, byCandidate };
 }
 
 export function createS3RenovateDeltaStore(options?: {
@@ -134,42 +157,112 @@ export function createS3RenovateDeltaStore(options?: {
 
   return {
     async getItem(cacheKey: string) {
-      return await readJsonFromS3(
+      const result = await readJsonFromS3(
         configured.client,
         configured.bucket,
         renovateDeltaItemKey(cacheKey),
-        RenovateVersionDeltaSchema,
+        CachedEnrichmentSchema,
       );
+      if (result !== undefined && result.value.key !== cacheKey) {
+        throw new Error(
+          "Renovate enrichment cache value is stored under the wrong key",
+        );
+      }
+      return result?.value;
     },
-    async putItem(delta: RenovateVersionDelta) {
-      const validated = RenovateVersionDeltaSchema.parse(delta);
+    async putItem(item) {
+      const validated = CachedEnrichmentSchema.parse(item);
+      const key = renovateDeltaItemKey(validated.key);
+      const previous = await readJsonFromS3(
+        configured.client,
+        configured.bucket,
+        key,
+        CachedEnrichmentSchema,
+      );
+      if (
+        previous?.value.summary.state === "complete" ||
+        (previous !== undefined &&
+          previous.value.checkedAt >= validated.checkedAt)
+      ) {
+        return previous.value;
+      }
+      if (previous !== undefined && previous.etag === undefined) {
+        throw new Error("Renovate enrichment item is missing its ETag");
+      }
       await configured.client.send(
         new PutObjectCommand({
           Bucket: configured.bucket,
-          Key: renovateDeltaItemKey(validated.cacheKey),
+          Key: key,
           Body: JSON.stringify(validated),
           ContentType: "application/json",
+          ...(previous?.etag === undefined
+            ? { IfNoneMatch: "*" }
+            : { IfMatch: previous.etag }),
         }),
       );
+      return validated;
     },
     async getLatestIndex() {
-      return await readJsonFromS3(
+      const result = await readJsonFromS3(
         configured.client,
         configured.bucket,
         RENOVATE_DELTA_LATEST_INDEX_KEY,
         RenovateDeltaIndexSchema,
       );
+      return result?.value;
     },
     async putLatestIndex(index: RenovateDeltaIndex) {
       const validated = RenovateDeltaIndexSchema.parse(index);
+      const current = await readJsonFromS3(
+        configured.client,
+        configured.bucket,
+        RENOVATE_DELTA_LATEST_INDEX_KEY,
+        RenovateDeltaIndexSchema,
+      );
+      if (
+        current !== undefined &&
+        (current.value.scannedAt > index.scannedAt ||
+          (current.value.scannedAt === index.scannedAt &&
+            current.value.updatedAt > index.updatedAt))
+      ) {
+        return;
+      }
+      if (current !== undefined && current.etag === undefined) {
+        throw new Error("Renovate enrichment index is missing its ETag");
+      }
       await configured.client.send(
         new PutObjectCommand({
           Bucket: configured.bucket,
           Key: RENOVATE_DELTA_LATEST_INDEX_KEY,
-          Body: JSON.stringify(validated),
+          Body: JSON.stringify(carryCompletedItems(validated, current?.value)),
           ContentType: "application/json",
+          ...(current?.etag === undefined
+            ? { IfNoneMatch: "*" }
+            : { IfMatch: current.etag }),
         }),
       );
     },
   };
+}
+
+export async function readLatestRenovateEnrichment(
+  snapshot: RenovateRankingSnapshot,
+  store?: Pick<RenovateDeltaStore, "getLatestIndex">,
+): Promise<Record<string, RenovateCandidateEnrichment[]>> {
+  if (store === undefined && Bun.env["S3_ENDPOINT"] === undefined) return {};
+  const index = await (store ?? createS3RenovateDeltaStore()).getLatestIndex();
+  if (
+    index?.baseSha !== snapshot.baseSha ||
+    index.scannedAt !== snapshot.scannedAt
+  ) {
+    return {};
+  }
+  const summaries: Record<string, RenovateCandidateEnrichment[]> = {};
+  for (const { id } of snapshot.candidates) {
+    const entries = index.byCandidate[id];
+    if (entries !== undefined) {
+      summaries[id] = entries.map((entry) => entry.summary);
+    }
+  }
+  return summaries;
 }

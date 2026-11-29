@@ -1,20 +1,10 @@
 import {
-  GetObjectCommand,
-  NoSuchKey,
-  PutObjectCommand,
-} from "@aws-sdk/client-s3";
-import {
   initFeatureFlags,
   shutdownFeatureFlags,
 } from "@shepherdjerred/feature-flags";
 import { StaticProvider } from "@shepherdjerred/feature-flags/providers/static.ts";
-import type {
-  GitHubReleaseNote,
-  OpenPullRequest,
-  PullRequestBody,
-} from "@shepherdjerred/ops-clients/github.ts";
+import type { GitHubReleaseNote } from "@shepherdjerred/ops-clients/github.ts";
 import type { Fetch } from "@shepherdjerred/ops-clients/http.ts";
-import { RenovateVersionDeltaSchema } from "@shepherdjerred/ops-model/facets.ts";
 import { afterEach, describe, expect, test } from "vitest";
 import { fetchCandidateChangelogEvidence } from "./changelog-fetcher.ts";
 import {
@@ -27,26 +17,15 @@ import {
   RENOVATE_LLM_DELTA_FLAG_KEY,
   synthesizeRenovateVersionDelta,
 } from "./llm-synthesizer.ts";
-import { parseRenovatePrBody } from "./pr-body-parser.ts";
 import { resolveUpstreamRegistryInfo } from "./registry-resolver.ts";
 import {
   parseCatalogManifest,
   parseMiseTomlManifest,
   parseRootPackageJsonManifest,
   parseTofuProvidersManifest,
-  type RepoPinEntry,
 } from "./repo-pins.ts";
 import { runRenovateDeltaEnrichmentPipeline } from "./renovate-delta.ts";
-import {
-  computeDeltaCacheKey,
-  createS3RenovateDeltaStore,
-  RENOVATE_DELTA_LATEST_INDEX_KEY,
-  RenovateDeltaIndexSchema,
-  renovateDeltaItemKey,
-  type RenovateDeltaStore,
-  type S3ObjectSender,
-} from "./s3-cache.ts";
-import { resolveRenovateCandidates } from "./version-resolver.ts";
+import type { RepoPinEntry } from "./version-resolver.ts";
 
 function requestUrl(input: string | URL | Request): string {
   if (typeof input === "string") {
@@ -116,99 +95,6 @@ const registryFakeFetch: Fetch = async (input) => {
   }
   return new Response("not found", { status: 404 });
 };
-
-const notFoundFetch: Fetch = async () =>
-  new Response("not found", { status: 404 });
-
-function makeInMemoryStore(): {
-  store: RenovateDeltaStore;
-  objects: Map<string, string>;
-} {
-  const objects = new Map<string, string>();
-  const client: S3ObjectSender = {
-    send: async (command) => {
-      if (command instanceof GetObjectCommand) {
-        const key = command.input.Key ?? "";
-        const raw = objects.get(key);
-        if (raw === undefined) {
-          throw new NoSuchKey({ $metadata: {}, message: "NoSuchKey" });
-        }
-        return {
-          Body: {
-            transformToString: async () => raw,
-          },
-        };
-      }
-      if (command instanceof PutObjectCommand) {
-        const key = command.input.Key ?? "";
-        const body =
-          typeof command.input.Body === "string" ? command.input.Body : "";
-        objects.set(key, body);
-        return {};
-      }
-      throw new Error("Unsupported S3 command");
-    },
-  };
-  const store = createS3RenovateDeltaStore({
-    client,
-    bucket: "llm-archive",
-  });
-  return { store, objects };
-}
-
-function makeSimpleMemoryStore(): {
-  store: RenovateDeltaStore;
-  items: Map<string, ReturnType<typeof RenovateVersionDeltaSchema.parse>>;
-  latestIndex: ReturnType<typeof RenovateDeltaIndexSchema.parse> | undefined;
-} {
-  const state: {
-    items: Map<string, ReturnType<typeof RenovateVersionDeltaSchema.parse>>;
-    latestIndex: ReturnType<typeof RenovateDeltaIndexSchema.parse> | undefined;
-  } = {
-    items: new Map(),
-    latestIndex: undefined,
-  };
-  const store: RenovateDeltaStore = {
-    getItem: async (key) => state.items.get(key),
-    putItem: async (delta) => {
-      state.items.set(delta.cacheKey, RenovateVersionDeltaSchema.parse(delta));
-    },
-    getLatestIndex: async () => state.latestIndex,
-    putLatestIndex: async (index) => {
-      state.latestIndex = RenovateDeltaIndexSchema.parse(index);
-    },
-  };
-  return {
-    store,
-    items: state.items,
-    get latestIndex() {
-      return state.latestIndex;
-    },
-  };
-}
-
-function sampleOpenPr(
-  overrides: Partial<OpenPullRequest> = {},
-): OpenPullRequest {
-  return {
-    number: 512,
-    title: "chore(deps): update helm/chartmuseum docker tag to v0.16.0",
-    url: "https://github.com/shepherdjerred/monorepo/pull/512",
-    author: { login: "renovate", kind: "bot" },
-    draft: false,
-    createdAt: "2026-11-20T12:00:00Z",
-    updatedAt: "2026-11-21T12:00:00Z",
-    reviewDecision: null,
-    mergeable: "MERGEABLE",
-    branch: "renovate/chartmuseum-0.x",
-    baseRefName: "main",
-    headOid: "abc123",
-    exactHeadApproved: false,
-    labels: [],
-    checks: "SUCCESS",
-    ...overrides,
-  };
-}
 
 function buildSampleManifestMap(): Map<string, RepoPinEntry> {
   const byKey = new Map<string, RepoPinEntry>();
@@ -313,82 +199,6 @@ describe("Renovate version-delta dual resolver & manifests", () => {
     ).toBe("1.11.5");
   });
 
-  test("resolves candidates combining dashboard #481, open PRs, manifests, and cluster drift", () => {
-    const byKey = buildSampleManifestMap();
-    const cluster: LiveClusterSnapshot = {
-      podImages: [
-        "ghcr.io/helm/chartmuseum:v0.13.0@sha256:9999999999999999999999999999999999999999999999999999999999999999",
-      ],
-      argoImages: [],
-      argoChartVersions: new Map([["argo-cd", "10.17.0"]]),
-      kubeletVersion: "1.34.1",
-      talosVersion: "1.11.5",
-    };
-    const dashboardBody = [
-      "## Pending Approval",
-      "- [ ] <!-- approve-branch=renovate/argo-cd-10.x -->chore(deps): update helm release argo-cd to v10.19.0",
-      "- [ ] <!-- approve-branch=renovate/aws-6.x -->chore(deps): update terraform hashicorp/aws to v6.70.0",
-      "- [ ] <!-- approve-branch=renovate/temporal-cli -->chore(deps): update aqua:temporalio/cli to v1.12.0",
-    ].join("\n");
-
-    const prBodyMap = new Map<number, PullRequestBody>([
-      [
-        512,
-        {
-          number: 512,
-          title: "chore(deps): update helm/chartmuseum docker tag to v0.16.0",
-          headRefName: "renovate/chartmuseum-0.x",
-          url: "https://github.com/shepherdjerred/monorepo/pull/512",
-          body: [
-            "| Package | Change |",
-            "| --- | --- |",
-            "| [helm/chartmuseum](https://github.com/helm/chartmuseum) | [`v0.14.0` -> `v0.16.0`](https://github.com/helm/chartmuseum/compare/v0.14.0...v0.16.0) |",
-            "",
-            "Touched `packages/feature-flags/src/index.ts`.",
-          ].join("\n"),
-        },
-      ],
-    ]);
-
-    const candidates = resolveRenovateCandidates({
-      dashboardBody,
-      openPullRequests: [sampleOpenPr()],
-      pullRequestBodies: prBodyMap,
-      manifests: { byKey },
-      cluster,
-    });
-
-    expect(candidates).toHaveLength(4);
-    const chartmuseum = candidates.find(
-      (c) => c.branch === "renovate/chartmuseum-0.x",
-    );
-    expect(chartmuseum).toMatchObject({
-      packageName: "helm/chartmuseum",
-      runningVersion: "0.13.0",
-      pinnedVersion: "0.14.0",
-      effectiveFromVersion: "0.13.0",
-      targetVersion: "0.16.0",
-      versionsBehindCount: 3,
-      priorityRank: 0,
-      consumers: [
-        "packages/feature-flags",
-        "packages/homelab",
-        "version-catalog",
-      ],
-    });
-
-    const aws = candidates.find((c) => c.branch === "renovate/aws-6.x");
-    expect(aws).toMatchObject({
-      packageName: "hashicorp/aws",
-      runningVersion: null,
-      pinnedVersion: "6.68.0",
-      effectiveFromVersion: "6.68.0",
-      targetVersion: "6.70.0",
-      consumers: ["packages/homelab", "packages/homelab-cdktn"],
-      priorityRank: 1,
-    });
-  });
-
   test("collects live cluster pod images, Argo chart versions, kubelet, and Talos from Kubernetes APIs", async () => {
     const snapshot = await collectLiveClusterSnapshot({
       kubernetes: {
@@ -421,36 +231,6 @@ describe("Renovate version-delta dual resolver & manifests", () => {
         snapshot,
       }),
     ).toBe("1.32.2");
-  });
-
-  test("parses Renovate PR body markdown table and release notes block", () => {
-    const parsed = parseRenovatePrBody(
-      [
-        "This PR contains the following updates:",
-        "",
-        "| Package | Type | Update | Change |",
-        "|---|---|---|---|",
-        "| [@tanstack/query](https://github.com/TanStack/query) | dependencies | minor | [`5.60.0` -> `5.64.0`](https://github.com/TanStack/query/compare/v5.60.0...v5.64.0) |",
-        "",
-        "<details>",
-        "<summary>Release Notes</summary>",
-        "### v5.64.0",
-        "- Added query cancellation telemetry hook for SSR consumers.",
-        "</details>",
-      ].join("\n"),
-    );
-
-    expect(parsed.changes).toEqual([
-      {
-        packageName: "@tanstack/query",
-        fromVersion: "5.60.0",
-        toVersion: "5.64.0",
-        compareUrl:
-          "https://github.com/TanStack/query/compare/v5.60.0...v5.64.0",
-        upstreamGithubRepo: "TanStack/query",
-      },
-    ]);
-    expect(parsed.releaseNotesExcerpt).toContain("v5.64.0");
   });
 });
 
@@ -564,6 +344,7 @@ describe("Multi-registry cumulative changelog & compare diff fetcher", () => {
       branch: "renovate/chartmuseum-0.x",
       title: "update chartmuseum",
       packageName: "helm/chartmuseum",
+      sourceUrl: "https://github.com/helm/chartmuseum",
       targetVersion: "0.16.0",
       runningVersion: "0.13.0",
       pinnedVersion: "0.14.0",
@@ -575,18 +356,13 @@ describe("Multi-registry cumulative changelog & compare diff fetcher", () => {
       state: "pending-checks" as const,
       isOpenPr: true,
       priorityRank: 0,
-      cacheKey: computeDeltaCacheKey({
-        packageName: "helm/chartmuseum",
-        effectiveFromVersion: "0.13.0",
-        targetVersion: "0.16.0",
-        consumers: ["version-catalog", "packages/homelab"],
-      }),
+      cacheKey: "chartmuseum-0.13.0-0.16.0",
     };
 
     const cumulative = await fetchCandidateChangelogEvidence({
       candidate,
       github: {
-        releasesBetween: async () => releases,
+        releasesBetweenWithCoverage: async () => ({ releases, complete: true }),
         compareCommits: async () => {
           throw new Error("should not call compareCommits when releases exist");
         },
@@ -609,7 +385,10 @@ describe("Multi-registry cumulative changelog & compare diff fetcher", () => {
     const compareFallback = await fetchCandidateChangelogEvidence({
       candidate,
       github: {
-        releasesBetween: async () => [],
+        releasesBetweenWithCoverage: async () => ({
+          releases: [],
+          complete: true,
+        }),
         compareCommits: async ({ base, head }) => ({
           aheadBy: 2,
           htmlUrl: `https://github.com/helm/chartmuseum/compare/${base}...${head}`,
@@ -626,105 +405,11 @@ describe("Multi-registry cumulative changelog & compare diff fetcher", () => {
 
     expect(compareFallback.evidenceSource).toBe("github-compare");
     expect(compareFallback.compareUrl).toBe(
-      "https://github.com/helm/chartmuseum/compare/v0.13.0...v0.16.0",
+      "https://github.com/helm/chartmuseum/compare/0.13.0...0.16.0",
     );
     expect(compareFallback.text).toContain("support index compression");
   });
 });
-
-function makePriorityPipelineDependencies(options: {
-  readonly store: RenovateDeltaStore;
-  readonly fixedNow: Date;
-  readonly synthesizedOrder: string[];
-  readonly includeReleases: boolean;
-}) {
-  const dashboardBody = [
-    "## Rate-Limited",
-    "- [ ] <!-- unlimit-branch=renovate/rate-limited-pkg -->chore(deps): update dependency pkg-rate to v1.2.0",
-    "## Errored",
-    "- [ ] <!-- retry-branch=renovate/errored-pkg -->chore(deps): update dependency pkg-err to v2.0.0",
-    "## Pending Approval",
-    "- [ ] <!-- approve-branch=renovate/approval-pkg -->chore(deps): update dependency pkg-approve to v3.1.0",
-  ].join("\n");
-
-  const openPr = sampleOpenPr({
-    number: 600,
-    branch: "renovate/open-pr-pkg",
-    title: "chore(deps): update dependency pkg-open to v4.0.0",
-  });
-
-  return {
-    isFlagEnabled: async () => true,
-    store: options.store,
-    now: () => options.fixedNow,
-    maxMissesPerRun: 3,
-    loadManifests: async () => ({
-      byKey: new Map([
-        [
-          "pkg-open",
-          {
-            pinnedVersion: "3.0.0",
-            consumers: ["package.json"],
-            aliases: ["pkg-open"],
-          },
-        ],
-      ]),
-    }),
-    loadClusterSnapshot: async () => ({
-      podImages: [],
-      argoImages: [],
-      argoChartVersions: new Map(),
-      kubeletVersion: null,
-      talosVersion: null,
-    }),
-    github: {
-      openIssueByTitle: async () => ({
-        number: 481,
-        url: "https://github.com/shepherdjerred/monorepo/issues/481",
-        body: dashboardBody,
-      }),
-      openPullRequests: async () => [openPr],
-      pullRequestBody: async (num: number) => ({
-        number: num,
-        title: openPr.title,
-        headRefName: openPr.branch,
-        url: openPr.url,
-        body: "| Package | Change |\n|---|---|\n| [pkg-open](https://github.com/acme/pkg-open) | `3.0.0` -> `4.0.0` |",
-      }),
-      releasesBetween: async ({ name }: { name: string }) =>
-        options.includeReleases
-          ? [
-              {
-                tagName: "v4.0.0",
-                name: `${name} v4.0.0`,
-                body: "- Major V4 rewrite with faster parser",
-                url: `https://github.com/acme/${name}/releases/tag/v4.0.0`,
-                prerelease: false,
-                publishedAt: "2026-11-20T00:00:00Z",
-              },
-            ]
-          : [],
-      compareCommits: async () => ({
-        aheadBy: 0,
-        htmlUrl: "https://github.com/acme/pkg/compare/v1...v2",
-        commits: [],
-      }),
-    },
-    fetchImpl: notFoundFetch,
-    generateLlmText: async (prompt: string) => {
-      const match = /"packageName":"([^"]+)"/u.exec(prompt);
-      options.synthesizedOrder.push(match?.[1] ?? "unknown");
-      return JSON.stringify({
-        summary:
-          "Upgrades package to the latest stable version with parser improvements.",
-        impactLevel: "high",
-        breakingChanges: [],
-        highlights: ["Faster parser"],
-        repoRelevance: "Consumed by root package.json.",
-      });
-    },
-  };
-}
 
 describe("Feature flag gating, LLM synthesis fallback, and S3 pipeline", () => {
   afterEach(async () => {
@@ -742,9 +427,7 @@ describe("Feature flag gating, LLM synthesis fallback, and S3 pipeline", () => {
       await isRenovateLlmDeltaEnabled({ FEATURE_FLAGS_MODE: "static" }),
     ).toBe(false);
 
-    const memory = makeSimpleMemoryStore();
     const skippedRun = await runRenovateDeltaEnrichmentPipeline({
-      store: memory.store,
       isFlagEnabled: () =>
         isRenovateLlmDeltaEnabled({ FEATURE_FLAGS_MODE: "static" }),
     });
@@ -775,12 +458,7 @@ describe("Feature flag gating, LLM synthesis fallback, and S3 pipeline", () => {
       state: "pending-checks" as const,
       isOpenPr: true,
       priorityRank: 0,
-      cacheKey: computeDeltaCacheKey({
-        packageName: "helm/chartmuseum",
-        effectiveFromVersion: "0.13.0",
-        targetVersion: "0.16.0",
-        consumers: ["packages/homelab", "version-catalog"],
-      }),
+      cacheKey: "chartmuseum-0.13.0-0.16.0",
     };
 
     const delta = await synthesizeRenovateVersionDelta({
@@ -806,89 +484,5 @@ describe("Feature flag gating, LLM synthesis fallback, and S3 pipeline", () => {
     expect(delta.repoRelevance).toContain("packages/homelab");
     expect(delta.repoRelevance).toContain("version-catalog");
     expect(delta.versionsBehindCount).toBe(3);
-  });
-
-  test("persists items and latest-index.json to S3, reuses cache hits, and enforces priority + miss cap", async () => {
-    const { store, objects } = makeInMemoryStore();
-    const fixedNow = new Date("2026-11-21T22:30:00.000Z");
-    await store.putLatestIndex({
-      updatedAt: fixedNow.toISOString(),
-      deltasByBranch: {
-        "renovate/rate-limited-pkg": {
-          cacheKey: "previous-baseline",
-          generatedAt: fixedNow.toISOString(),
-          runningVersion: null,
-          pinnedVersion: "1.0.0",
-          targetVersion: "1.2.0",
-          effectiveFromVersion: "1.0.0",
-          versionsBehindCount: 2,
-          summary: "Stale cached baseline",
-          impactLevel: "low",
-          breakingChanges: [],
-          highlights: [],
-          repoRelevance: "Dependency Dashboard",
-          evidenceSource: "none",
-          releaseUrls: [],
-        },
-      },
-    });
-
-    const firstOrder: string[] = [];
-    const firstRun = await runRenovateDeltaEnrichmentPipeline(
-      makePriorityPipelineDependencies({
-        store,
-        fixedNow,
-        synthesizedOrder: firstOrder,
-        includeReleases: true,
-      }),
-    );
-
-    expect(firstRun).toEqual({
-      skipped: false,
-      updatedAt: "2026-11-21T22:30:00.000Z",
-      totalCandidates: 4,
-      cacheHits: 0,
-      synthesizedCount: 3,
-      deferredMisses: 1,
-      indexedBranches: 3,
-    });
-    expect(firstOrder).toEqual(["pkg-open", "pkg-approve", "pkg-err"]);
-
-    const rawIndex = objects.get(RENOVATE_DELTA_LATEST_INDEX_KEY);
-    expect(rawIndex).toBeDefined();
-    const parsedIndex = RenovateDeltaIndexSchema.parse(
-      JSON.parse(rawIndex ?? "{}"),
-    );
-    expect(Object.keys(parsedIndex.deltasByBranch).toSorted()).toEqual([
-      "renovate/approval-pkg",
-      "renovate/errored-pkg",
-      "renovate/open-pr-pkg",
-    ]);
-    const openDelta = parsedIndex.deltasByBranch["renovate/open-pr-pkg"];
-    expect(openDelta).toBeDefined();
-    expect(objects.has(renovateDeltaItemKey(openDelta?.cacheKey ?? ""))).toBe(
-      true,
-    );
-
-    const secondOrder: string[] = [];
-    const secondRun = await runRenovateDeltaEnrichmentPipeline(
-      makePriorityPipelineDependencies({
-        store,
-        fixedNow,
-        synthesizedOrder: secondOrder,
-        includeReleases: false,
-      }),
-    );
-
-    expect(secondRun).toEqual({
-      skipped: false,
-      updatedAt: "2026-11-21T22:30:00.000Z",
-      totalCandidates: 4,
-      cacheHits: 3,
-      synthesizedCount: 1,
-      deferredMisses: 0,
-      indexedBranches: 4,
-    });
-    expect(secondOrder).toEqual(["pkg-rate"]);
   });
 });
