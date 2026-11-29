@@ -257,6 +257,12 @@ const PROVISIONED = {
     ),
   },
   llm_archive_lifecycle: expiry("llm_archive", 365, "expire-llm-archives", ""),
+  brim_capture_lifecycle: expiry(
+    "brim_sessions",
+    30,
+    "expire-brim-captures",
+    "captures/v1/",
+  ),
   streambot_voice_captures_lifecycle: expiry(
     "streambot_voice_captures",
     90,

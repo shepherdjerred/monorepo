@@ -50,6 +50,7 @@ COPY --parents \
   packages/s3-signed-request \
   packages/config \
   packages/feature-flags \
+  packages/flags \
   ./
 RUN cd packages/incidents && bun run generate
 RUN cd packages/alert-dashboard && bun run generate && bun run build
@@ -88,6 +89,7 @@ COPY --parents \
   packages/s3-signed-request \
   packages/config \
   packages/feature-flags \
+  packages/flags \
   packages/incidents \
   ./
 # Bake Prisma's migration engines into the production dependency tree. Bun's

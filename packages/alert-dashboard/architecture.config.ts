@@ -6,6 +6,7 @@ import { defineArchitecture } from "@shepherdjerred/architecture";
  * without its boundary.
  */
 export const MODULE_IDS: readonly string[] = [
+  "brim",
   "incidents",
   "traces",
   "experiments",

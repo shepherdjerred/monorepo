@@ -60,6 +60,7 @@ import {
 
 import { createCiCacheChart } from "./cdk8s-charts/ci-cache.ts";
 
+import { createBrimServiceChart } from "./cdk8s-charts/brim-service.ts";
 import { createArtifactsChart } from "./cdk8s-charts/artifacts.ts";
 import { createExperimentsChart } from "./cdk8s-charts/experiments.ts";
 
@@ -134,6 +135,7 @@ export async function setupCharts(app: App): Promise<void> {
 
   createCiCacheChart(app);
 
+  createBrimServiceChart(app);
   createArtifactsChart(app);
   createExperimentsChart(app);
 

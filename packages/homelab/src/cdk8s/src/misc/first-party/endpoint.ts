@@ -114,6 +114,14 @@ export const ARTIFACTS_ENDPOINT = defineEndpoint({
   portName: "http",
 });
 
+/** Brim metadata API, consumed by Hub and workstation collectors. */
+export const BRIM_ENDPOINT = defineEndpoint({
+  namespace: "brim-service",
+  app: "brim-service",
+  port: 7458,
+  portName: "http",
+});
+
 /** Golink's HTTP server (`resources/golink`). */
 export const GOLINK_ENDPOINT = defineEndpoint({
   namespace: "golink",

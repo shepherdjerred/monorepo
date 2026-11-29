@@ -496,6 +496,11 @@
       "entry": ["src/**/*.ts", "src/**/*.tsx"],
       "project": ["src/**/*.ts", "src/**/*.tsx"]
     },
+    "packages/brim-service": {
+      // The container image runs this compiled smoke program by path.
+      "entry": ["src/index.ts", "src/smoke.ts", "src/**/*.test.ts"],
+      "project": ["src/**/*.ts"]
+    },
     "packages/tasknotes-macos": {
       "entry": ["scripts/*.ts"],
       "project": ["scripts/**/*.ts"]
