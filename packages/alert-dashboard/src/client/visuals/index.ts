@@ -8,7 +8,6 @@ import "#styles/visuals.css";
 export type SparklineProps = sparklineModule.SparklineProps;
 
 export type BudgetMeterProps = metersModule.BudgetMeterProps;
-export type StackedMeterSegment = metersModule.StackedMeterSegment;
 export type StackedMeterProps = metersModule.StackedMeterProps;
 
 export type MatrixCellStatus = statusMatrixModule.MatrixCellStatus;

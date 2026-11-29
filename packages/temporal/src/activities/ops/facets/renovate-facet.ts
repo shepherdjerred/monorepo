@@ -43,10 +43,6 @@ const RawDeltaIndexSchema = z.object({
   deltasByBranch: z.record(z.string(), RenovateVersionDeltaSchema),
 });
 
-export type RenovateDeltaReader = () => Promise<
-  Readonly<Record<string, RenovateVersionDelta>>
->;
-
 export type S3DeltaClient = {
   readonly send: (
     command: GetObjectCommand,
