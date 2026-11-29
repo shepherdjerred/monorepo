@@ -453,6 +453,11 @@
       "reason": "Public product tool for users without Bun; only copies from Xcode with tar and plutil"
     },
     {
+      "source": "packages/macos-machine-vitals/scripts/bundle.sh",
+      "disposition": "retain",
+      "reason": "Standalone macOS build and installer usable with the Swift toolchain and system signing and application utilities"
+    },
+    {
       "source": "packages/scout-for-lol/scripts/dev-web.sh",
       "disposition": "port",
       "reason": "Long-lived process supervision needs explicit typed signal handling",
