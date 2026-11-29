@@ -251,7 +251,7 @@ describe("ManagedFlagInventorySchema", () => {
       "beta",
       "arcade",
     );
-    expect(production).toHaveLength(4);
+    expect(production).toHaveLength(5);
     for (const flag of production) {
       expect(flag).toMatchObject({
         type: "boolean",
@@ -260,6 +260,14 @@ describe("ManagedFlagInventorySchema", () => {
         rules: [],
         thresholdRollouts: [],
       });
+      if (flag.key === "arcade_recordings_enabled") {
+        expect(
+          managedFlagInventory.flags.find(({ key }) => key === flag.key)
+            ?.default,
+        ).toBe(true);
+        expect(beta.find(({ key }) => key === flag.key)).toMatchObject(flag);
+        continue;
+      }
       expect(
         managedFlagInventory.flags.find(({ key }) => key === flag.key)?.default,
       ).toBe(false);

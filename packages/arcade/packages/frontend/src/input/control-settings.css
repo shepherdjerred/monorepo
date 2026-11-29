@@ -1,0 +1,55 @@
+.control-settings {
+  display: grid;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+}
+
+.control-settings summary {
+  cursor: pointer;
+}
+
+.control-settings label {
+  display: block;
+  margin-block: 0.5rem;
+}
+
+.control-settings select {
+  display: block;
+  max-width: 100%;
+}
+
+.control-settings .binding-list > div {
+  display: grid;
+  grid-template-columns: minmax(6rem, 1fr) minmax(0, 3fr);
+  gap: 0.5rem;
+  align-items: baseline;
+  border-block-start: 1px solid
+    color-mix(in srgb, currentColor 25%, transparent);
+  padding-block: 0.25rem;
+}
+
+.control-settings .binding-list dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0;
+}
+
+.control-settings .mouse-capture-target {
+  padding: 0.75rem;
+  border: 1px dashed currentColor;
+  cursor: crosshair;
+  margin-block-end: 0.5rem;
+}
+
+.control-settings .control-preview {
+  font-variant-numeric: tabular-nums;
+}
+
+.arcade-recording {
+  font-size: 0.875rem;
+  font-weight: 700;
+}

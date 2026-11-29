@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { mapGamepad, type GamepadSnapshot } from "#src/input/gamepad.ts";
+import type { GameId } from "@arcade/common/catalog.ts";
+import type { GamepadSnapshot } from "#src/input/gamepad.ts";
+import {
+  controllerState,
+  defaultPad,
+  readActions,
+} from "#src/input/profiles.ts";
+
+function mapGamepad(game: GameId, snapshot?: GamepadSnapshot) {
+  const profile = defaultPad(game, true);
+  return controllerState(
+    readActions(profile.bindings, undefined, undefined, snapshot),
+    profile,
+    game === "mk64",
+  );
+}
 
 function pad(
   values: Readonly<Record<number, number>>,
@@ -16,18 +31,18 @@ function pad(
 
 describe("Arcade controller profiles", () => {
   it("preserves N64 left-trigger Z and alternate B mappings", () => {
-    const state = mapGamepad(pad({ 2: 1, 6: 0.45 }, [1, 0, -0.5, 0]), true);
+    const state = mapGamepad("mk64", pad({ 2: 1, 6: 0.45 }, [1, 0, -0.5, 0]));
     expect(state.buttons).toEqual(["b", "z"]);
     expect(state.stickX).toBe(1);
     expect(state.cStickX).toBe(-0.5);
   });
 
   it("keeps half-pulled GameCube triggers distinct from a full digital click", () => {
-    const half = mapGamepad(pad({ 6: 0.5, 7: 0.25 }), false);
+    const half = mapGamepad("melee", pad({ 6: 0.5, 7: 0.25 }));
     expect(half.buttons).toEqual([]);
     expect(half.triggerL).toBe(0.5);
     expect(half.triggerR).toBe(0.25);
-    expect(mapGamepad(pad({ 6: 1, 7: 1, 8: 1 }), false).buttons).toEqual([
+    expect(mapGamepad("melee", pad({ 6: 1, 7: 1, 8: 1 })).buttons).toEqual([
       "z",
       "l",
       "r",
@@ -35,12 +50,12 @@ describe("Arcade controller profiles", () => {
   });
 
   it("centers resting sticks and keeps GameCube C-stick analog", () => {
-    const state = mapGamepad(pad({}, [0.1, -0.1, 1, 0]), false);
+    const state = mapGamepad("melee", pad({}, [0.1, -0.1, 1, 0]));
     expect(state.stickX).toBe(0);
     expect(state.stickY).toBe(0);
     expect(state.cStickX).toBe(1);
     expect(state.buttons).toEqual([]);
-    expect(mapGamepad(undefined, false)).toEqual({
+    expect(mapGamepad("melee")).toEqual({
       buttons: [],
       stickX: 0,
       stickY: 0,
@@ -49,5 +64,18 @@ describe("Arcade controller profiles", () => {
       triggerL: 0,
       triggerR: 0,
     });
+  });
+
+  it("calibrates a raw axis without generating a digital shoulder press", () => {
+    const profile = defaultPad("brawl", false);
+    const bindings = {
+      "trigger-l": [{ kind: "axis" as const, index: 0, rest: -1, end: 0.5 }],
+    };
+    const read = readActions(bindings, undefined, undefined, pad({}, [0.5]));
+    expect(controllerState(read, profile)).toMatchObject({
+      triggerL: 1,
+      buttons: [],
+    });
+    expect(mapGamepad("brawl", pad({}, [0, -1])).stickY).toBe(1);
   });
 });

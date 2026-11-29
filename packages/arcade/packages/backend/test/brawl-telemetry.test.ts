@@ -196,4 +196,41 @@ describe("Brawl guest telemetry", () => {
     const rematch = decoder.update(playing);
     expect(rematch.round).toBe(state.round + 1);
   });
+
+  it("uses the active form for guides while preserving selection IDs through the result", () => {
+    const decoder = new BrawlTelemetry();
+    const forms = BrawlMemorySchema.parse({
+      ...playing,
+      players: playing.players.map((player, index) => ({
+        ...player,
+        initial: ([72, 74, 73, 28][index] ?? 62) * 0x1_00_00_00 + index,
+      })),
+      owners: [
+        { playerNo: 0, stocks: 3, damage: 0, activeFighterKind: 0x1c },
+        { playerNo: 0, stocks: 3, damage: 0, activeFighterKind: 0x1e },
+        { playerNo: 1, stocks: 3, damage: 0, activeFighterKind: 0x0e },
+        { playerNo: 2, stocks: 3, damage: 0, activeFighterKind: 0x18 },
+      ],
+    });
+    const starting = decoder.update(forms);
+    expect(starting.fighters.map((fighter) => fighter.characterId)).toEqual([
+      72, 74, 73, 28,
+    ]);
+    expect(
+      starting.fighters.map((fighter) => fighter.activeCharacterId),
+    ).toEqual([31, 15, 4, null]);
+    const switched = decoder.update({
+      ...forms,
+      owners: [{ playerNo: 0, stocks: 3, damage: 0, activeFighterKind: 0x1f }],
+    });
+    expect(switched.fighters[0]).toMatchObject({
+      characterId: 72,
+      activeCharacterId: 33,
+    });
+    const final = decoder.update(results);
+    expect(final.fighters[0]).toMatchObject({
+      characterId: 72,
+      activeCharacterId: null,
+    });
+  });
 });

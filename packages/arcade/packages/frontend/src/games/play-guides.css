@@ -1,0 +1,79 @@
+.play-guide {
+  margin-block-start: 0.8rem;
+  padding: 1rem;
+}
+
+.play-guide > summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.play-guide h2 {
+  margin-block: 1rem 0.4rem;
+  font-size: 1rem;
+}
+
+.guide-picker {
+  display: grid;
+  gap: 0.35rem;
+  margin-block-start: 0.8rem;
+  max-inline-size: 24rem;
+}
+
+.guide-picker select {
+  color: FieldText;
+  background-color: Field;
+  padding: 0.4rem;
+}
+
+.guide-context {
+  margin-block: 0.8rem;
+  font-weight: 700;
+}
+
+.guide-moves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.7rem;
+  margin-block: 0.65rem;
+}
+
+.guide-moves > div,
+.guide-sequences > li {
+  border-block-start: 1px solid currentColor;
+  padding-block-start: 0.45rem;
+}
+
+.guide-moves dt {
+  font-weight: 700;
+}
+
+.guide-moves dd {
+  margin: 0.25rem 0 0;
+}
+
+.guide-binding {
+  display: grid;
+  gap: 0.2rem;
+  margin-block-start: 0.25rem;
+}
+
+.guide-binding kbd {
+  font: inherit;
+  font-weight: 600;
+}
+
+.guide-sequences {
+  display: grid;
+  gap: 0.7rem;
+  list-style: none;
+  padding-inline-start: 0;
+}
+
+.guide-sequences ol {
+  padding-inline-start: 1.3rem;
+}
+
+.guide-sequences li + li {
+  margin-block-start: 0.35rem;
+}

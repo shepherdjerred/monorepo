@@ -41,6 +41,17 @@ export const configDefinition = {
     targeted: true,
     default: false,
   },
+  recordingsEnabled: {
+    schema: z.boolean(),
+    sources: rollout,
+    names: { flag: "arcade_recordings_enabled" },
+    default: true,
+  },
+  recordingsRoot: {
+    schema: z.string().refine(path.isAbsolute).nullable(),
+    sources: behavior,
+    default: null,
+  },
   maxSessions: {
     schema: z.number().int().min(1).max(2),
     sources: behavior,
@@ -171,6 +182,7 @@ export async function loadConfig(
           mkwiiEnabled: "boolean",
           meleeEnabled: "boolean",
           brawlEnabled: "boolean",
+          recordingsEnabled: "boolean",
         },
       }),
     },

@@ -13,6 +13,7 @@ import {
   UpstreamMessageSchema,
 } from "./native-module.ts";
 import { gameModule, mkwConfiguration, readProbe } from "./probe.ts";
+import { CaptureSchedule } from "./capture-schedule.ts";
 
 class BrowserRuntime {
   private readonly pads = new BrowserPads();
@@ -23,7 +24,12 @@ class BrowserRuntime {
   private readonly video = new WebSocket(`ws://${location.host}/bridge/video`);
   private sequence = 0;
   private pending = false;
-  private lastVideoTime = -Infinity;
+  private readonly captureSchedule: CaptureSchedule;
+  private captureBusy = 0;
+  private captureBacklog = 0;
+  private readbackMs: number[] = [];
+  private peakBacklogBytes = 0;
+  private lastDiagnosticsMs = 0;
   private videoStarted = false;
   private failed = false;
   private readonly canvas: HTMLCanvasElement;
@@ -31,6 +37,7 @@ class BrowserRuntime {
   private readonly context: OffscreenCanvasRenderingContext2D;
 
   constructor(private readonly config: RuntimePageConfig) {
+    this.captureSchedule = new CaptureSchedule(config.format.fps);
     const canvas = document.querySelector("#canvas");
     if (!(canvas instanceof HTMLCanvasElement))
       throw new TypeError("Runtime canvas is missing");
@@ -136,20 +143,28 @@ class BrowserRuntime {
         ),
       );
       const now = performance.now();
-      if (
-        this.pending ||
-        now - this.lastVideoTime < 1000 / this.config.format.fps - 1
-      )
+      this.reportMediaDiagnostics(now);
+      if (!this.captureSchedule.take(now)) return;
+      if (this.pending) {
+        this.captureBusy++;
         return;
+      }
+      const bufferedBytes = this.video.bufferedAmount;
+      this.peakBacklogBytes = Math.max(this.peakBacklogBytes, bufferedBytes);
+      const frameBytes =
+        this.config.format.width * this.config.format.height * 4;
+      if (bufferedBytes > 2 * frameBytes) {
+        this.captureBacklog++;
+        return;
+      }
       this.pending = true;
-      this.lastVideoTime = now;
-      void this.capture();
+      void this.capture(now);
     } catch (error) {
       this.fail(error);
     }
   }
 
-  private async capture(): Promise<void> {
+  private async capture(capturedAtMs: number): Promise<void> {
     try {
       if (
         this.canvas.width !== this.config.format.width ||
@@ -168,10 +183,12 @@ class BrowserRuntime {
         this.config.format.width,
         this.config.format.height,
       ).data;
-      if (this.video.bufferedAmount > pixels.byteLength * 2) return;
+      this.readbackMs.push(performance.now() - capturedAtMs);
       this.send(
         "video",
         new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength),
+        ++this.sequence,
+        capturedAtMs,
       );
       this.videoStarted = true;
     } catch (error) {
@@ -179,6 +196,26 @@ class BrowserRuntime {
     } finally {
       this.pending = false;
     }
+  }
+
+  private reportMediaDiagnostics(now: number): void {
+    if (now - this.lastDiagnosticsMs < 1000) return;
+    this.lastDiagnosticsMs = now;
+    this.send(
+      "mediaDiagnostics",
+      new TextEncoder().encode(
+        JSON.stringify({
+          captureBusy: this.captureBusy,
+          captureBacklog: this.captureBacklog,
+          readbackMs: this.readbackMs,
+          peakBacklogBytes: this.peakBacklogBytes,
+        }),
+      ),
+    );
+    this.captureBusy = 0;
+    this.captureBacklog = 0;
+    this.readbackMs = [];
+    this.peakBacklogBytes = 0;
   }
 
   private pcm(samples: ArrayLike<number>, rate: number, scale = 1): void {
@@ -196,6 +233,7 @@ class BrowserRuntime {
     kind: PacketKind,
     payload: Uint8Array,
     sequence = ++this.sequence,
+    timeMs = performance.now(),
   ): void {
     const socket = kind === "video" ? this.video : this.control;
     if (socket.readyState !== WebSocket.OPEN)
@@ -206,9 +244,7 @@ class BrowserRuntime {
       socket.bufferedAmount > 64_000
     )
       throw new Error("Runtime audio or telemetry is backpressured");
-    socket.send(
-      encodePacket({ kind, sequence, timeMs: performance.now(), payload }),
-    );
+    socket.send(encodePacket({ kind, sequence, timeMs, payload }));
   }
 
   private async command(message: unknown): Promise<void> {
@@ -223,6 +259,7 @@ class BrowserRuntime {
         case "telemetry":
         case "error":
         case "saved":
+        case "mediaDiagnostics":
           throw new Error("Unsupported runtime command");
         case "input":
           this.pads.set(decodeInput(packet.payload));

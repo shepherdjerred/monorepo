@@ -41,6 +41,7 @@ export type StopResult =
 type Entry<T extends PooledUserbot> = {
   session: ArcadeSession<T>;
   phase: SessionView["phase"];
+  recording?: boolean;
   room: Room;
   controller: AbortController;
   ready: Promise<void>;
@@ -162,6 +163,15 @@ export class SessionManager<T extends PooledUserbot> {
         },
         publishEvent: (event) => {
           entry.room.publishEvent(entry.session.id, event);
+        },
+        setRecording: (recording) => {
+          if (
+            entry.recording === recording ||
+            !this.entries.has(entry.session.id)
+          )
+            return;
+          entry.recording = recording;
+          entry.room.setSession(this.view(entry));
         },
         reportError: (error) => {
           entry.room.reportError(entry.session.id, error);
@@ -328,6 +338,7 @@ export class SessionManager<T extends PooledUserbot> {
       startedByUserId: session.startedByUserId,
       startedAt: session.startedAt.toISOString(),
       phase: entry.phase,
+      ...(entry.recording === undefined ? {} : { recording: entry.recording }),
     };
   }
   private reservationConflict(

@@ -14,9 +14,11 @@ import {
   DRIVER_FEED_HEADER_BYTES,
   DRIVER_FEED_KEYFRAME_FLAG,
   DRIVER_FEED_PATH,
+  DRIVER_FEED_REPORT_INTERVAL_MS,
   DriverFeedInitSchema,
   type DriverFeedInit,
   type DriverFeedReady,
+  type DriverFeedReport,
 } from "@shepherdjerred/discord-plays-core/driver-feed/protocol.ts";
 import type { FeedAudioFormat } from "./feed-audio.ts";
 
@@ -32,9 +34,10 @@ export type DriverFeedCallbacks = {
   readonly onStatus: (status: DriverFeedStatus) => void;
   /**
    * Paint one decoded frame. The frame is closed as soon as this returns, so
-   * draw synchronously and do not retain it.
+   * draw synchronously and do not retain it. Return true once drawn.
    */
-  readonly paint: (frame: VideoFrame) => void;
+  readonly paint: (frame: VideoFrame) => boolean;
+  readonly reportPlayback?: boolean;
   /** The decoder was reset and the picture will blank until the next keyframe. */
   readonly onDecoderReset?: () => void;
   /**
@@ -178,6 +181,25 @@ export function connectDriverFeed(
   let started = false;
   let pendingEntryPoint: ArrayBuffer | undefined;
   let audioFormat: FeedAudioFormat | undefined;
+  const playback: DriverFeedReport | undefined =
+    callbacks.reportPlayback === true
+      ? { kind: "playback", painted: 0, skipped: 0, resets: 0 }
+      : undefined;
+  const reportTimer =
+    playback === undefined
+      ? undefined
+      : setInterval(() => {
+          if (
+            socket?.readyState !== WebSocket.OPEN ||
+            decoder?.state !== "configured" ||
+            playback.painted + playback.skipped + playback.resets === 0
+          )
+            return;
+          socket.send(JSON.stringify(playback));
+          playback.painted = 0;
+          playback.skipped = 0;
+          playback.resets = 0;
+        }, DRIVER_FEED_REPORT_INTERVAL_MS);
 
   const closeDecoder = () => {
     if (decoder === undefined) return;
@@ -212,7 +234,11 @@ export function connectDriverFeed(
         attempt = 0;
         try {
           if (shouldPaintDriverFeedOutput(created.decodeQueueSize)) {
-            callbacks.paint(frame);
+            const painted = callbacks.paint(frame);
+            if (playback && painted)
+              playback.painted = Math.min(600, playback.painted + 1);
+          } else if (playback) {
+            playback.skipped = Math.min(600, playback.skipped + 1);
           }
         } finally {
           frame.close();
@@ -280,6 +306,7 @@ export function connectDriverFeed(
       decodeQueueSize: active.decodeQueueSize,
     });
     if (decision.reset) {
+      if (playback) playback.resets = Math.min(600, playback.resets + 1);
       active.reset();
       active.configure(config);
       callbacks.onDecoderReset?.();
@@ -287,7 +314,10 @@ export function connectDriverFeed(
     }
     const wasStarted = started;
     started = decision.nextStarted;
-    if (!decision.decode) return;
+    if (!decision.decode) {
+      if (playback) playback.skipped = Math.min(600, playback.skipped + 1);
+      return;
+    }
     if (!wasStarted || decision.reset) {
       callbacks.onStatus({ kind: "playing" });
     }
@@ -366,6 +396,7 @@ export function connectDriverFeed(
 
   return () => {
     disposed = true;
+    if (reportTimer !== undefined) clearInterval(reportTimer);
     if (reconnectTimer !== undefined) clearTimeout(reconnectTimer);
     closeDecoder();
     socket?.close();

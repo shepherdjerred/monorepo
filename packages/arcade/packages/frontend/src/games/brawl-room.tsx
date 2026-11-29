@@ -8,6 +8,7 @@ import {
   RoomNotice,
 } from "#src/room.tsx";
 import { BrawlPage } from "./fighting.tsx";
+import { FighterGuidePanel } from "./play-guides.tsx";
 import "./brawl-room.css";
 
 export function BrawlRoom({ model }: { readonly model: GameRoomModel }) {
@@ -39,6 +40,7 @@ export function BrawlRoom({ model }: { readonly model: GameRoomModel }) {
               }
             />
             <GameControls model={model} />
+            <FighterGuidePanel model={model} gameId="brawl" />
           </section>
           <aside className="brawl-fighters" aria-label="Brawl fighters">
             {model.room && <BrawlPage room={model.room} stats={model.stats} />}

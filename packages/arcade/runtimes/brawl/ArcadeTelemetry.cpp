@@ -95,8 +95,16 @@ void Observe(const Core::CPUThreadGuard& guard) {
       const uint32_t data = owner ? Pointer(guard, owner) : 0;
       if (!data) continue;
       const float damage = Read<float>(guard, data + 0x24);
+      // ftEntry stores the active instance index and four {kind, Fighter*} pairs.
+      // A swap can briefly leave the entry without an active fighter.
+      const int instance = Read<int8_t>(guard, entry + 0x0a);
+      const uint32_t active = instance >= 0 && instance < 4 ? entry + 0x30 + instance * 8 : 0;
       json << (count++ ? "," : "") << "{\"playerNo\":" << player
-           << ",\"stocks\":" << Read<uint32_t>(guard, data + 0x34) << ",\"damage\":";
+           << ",\"stocks\":" << Read<uint32_t>(guard, data + 0x34)
+           << ",\"activeFighterKind\":";
+      if (active && Pointer(guard, active + 4)) json << Read<uint32_t>(guard, active);
+      else json << "null";
+      json << ",\"damage\":";
       if (std::isfinite(damage) && damage >= 0) json << damage; else json << "null";
       json << "}";
     }

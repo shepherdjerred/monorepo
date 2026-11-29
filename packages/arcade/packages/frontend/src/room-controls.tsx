@@ -76,6 +76,11 @@ export function PlayStage({
               : "One shared screen. Your own controls."
             : "Your server’s saves and records are waiting."}
         </span>
+        {session?.recording === true && (
+          <span className="arcade-recording" role="status">
+            Gameplay recording
+          </span>
+        )}
         {session && access?.canStop === true && (
           <button
             disabled={busy}
@@ -162,15 +167,17 @@ export function RoomController({ connection, room, access }: ControlsProps) {
       {session &&
         (room.gameId === "emerald" ? (
           <SharedController
-            enabled={access?.canPlay === true}
+            key={session.id}
+            enabled={access?.canPlay === true && connection.connected}
             send={sendCommand}
           />
         ) : (
           access?.seat !== null &&
           access?.seat !== undefined && (
             <Controller
+              key={`${session.id}:${String(access.seat)}`}
               enabled={access.canPlay && connection.connected}
-              n64={room.gameId === "mk64"}
+              game={room.gameId}
               send={(state) => {
                 connection.send({
                   kind: "input",
@@ -252,11 +259,17 @@ function LiveFeed({
   const feed = useDriverFeed({
     path: `${DRIVER_FEED_PATH}/${sessionId}`,
     query: { socketId },
+    desynchronized: false,
+    reportPlayback: true,
     onAudio: sound.play,
   });
   return (
     <div className="live-feed">
-      <canvas ref={feed.canvasRef} aria-label="Live game video" />
+      <canvas
+        ref={feed.canvasRef}
+        aria-label="Live game video"
+        data-arcade-play-surface
+      />
       <span className="feed-status">
         {feed.status.kind === "playing"
           ? "LIVE"

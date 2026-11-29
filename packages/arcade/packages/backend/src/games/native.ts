@@ -12,6 +12,7 @@ import type { RuntimeCallbacks } from "#src/runtime/media-peer.ts";
 import type { RuntimeHost } from "#src/runtime/host.ts";
 import { waitFor } from "#src/runtime/wait.ts";
 import { NativeMediaClock } from "#src/media/clock.ts";
+import type { GameplayRecordings } from "#src/media/recordings.ts";
 import { UserError } from "#src/errors.ts";
 import type { GameServerModule } from "./module.ts";
 import { nativeFormats, type NativeGameId } from "./formats.ts";
@@ -20,6 +21,7 @@ export function nativeModule(options: {
   gameId: NativeGameId;
   config: Config;
   feeds: MediaFeeds;
+  recordings?: GameplayRecordings;
   stats: StatsStore;
   startupTimeoutMs: number;
   decode: () => (data: unknown) => GameState;
@@ -31,10 +33,20 @@ export function nativeModule(options: {
     create(context) {
       const metricLabels = { runtime: options.gameId };
       const format = nativeFormats[options.gameId];
+      const diagnostics = options.feeds.diagnostics(
+        context.session.id,
+        options.gameId,
+      );
       const feed = options.feeds.create(
         context.session.id,
         format,
         options.config,
+        diagnostics,
+      );
+      const recording = options.recordings?.forSession(
+        context.session.id,
+        options.gameId,
+        context.setRecording,
       );
       const ready = Promise.withResolvers<undefined>();
       const decode = options.decode();
@@ -64,7 +76,7 @@ export function nativeModule(options: {
         pixelFormat: format.pixelFormat,
         displayAspect: format.displayAspect,
         canvasHeight: video.canvas_height,
-        frameRate: 30,
+        frameRate: format.fps,
         bitrateKbps: video.bitrate_kbps,
         bitrateMaxKbps: video.bitrate_max_kbps,
         hardwareAcceleration: video.hardware_acceleration,
@@ -73,7 +85,9 @@ export function nativeModule(options: {
         lowLatencyMux: video.low_latency_mux,
         lowDelayAudio: video.low_delay_audio,
         videoPlayoutDelayMaxMs: video.video_playout_delay_max_ms,
+        ...(recording === undefined ? {} : { recordMux: recording.open }),
         onEncoderStarted: () => {
+          diagnostics.encoderStarted();
           feed.service.startSession();
           ready.resolve(undefined);
         },
@@ -90,8 +104,9 @@ export function nativeModule(options: {
         },
       });
       const clock = new NativeMediaClock({
-        frame: (bytes, timeMs) => {
+        frame: (bytes, timeMs, repeated) => {
           if (closing) return;
+          diagnostics.output(repeated);
           frame = bytes;
           streamer.pushFrame(bytes, { contentTimeMs: timeMs });
           feed.service.pushFrame(bytes);
@@ -106,10 +121,13 @@ export function nativeModule(options: {
         frame: (bytes, timeMs) => {
           if (closing) return;
           ticksTotal.inc(metricLabels);
-          clock.video(bytes, timeMs);
+          diagnostics.capture(timeMs, clock.video(bytes, timeMs));
         },
         audio: (bytes, timeMs) => {
           clock.audio(bytes, timeMs);
+        },
+        mediaDiagnostics: (report) => {
+          if (!closing) diagnostics.runtime(report);
         },
         telemetry: (data) => {
           if (closing) return;
@@ -157,7 +175,10 @@ export function nativeModule(options: {
             } catch (error) {
               failures.push(error);
             }
+          // Recording finalizes independently of the streaming-account lease.
+          void recording?.close();
           feed.close();
+          diagnostics.close();
           frame = undefined;
           if (failures.length > 0)
             throw new AggregateError(

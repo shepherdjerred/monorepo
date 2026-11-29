@@ -95,6 +95,9 @@ function arcadeContainer(
   const goalAuth = new ZfsNvmeVolume(chart, "arcade-goal-auth", {
     storage: Size.gibibytes(1),
   });
+  const recordings = new ZfsNvmeVolume(chart, "arcade-recordings", {
+    storage: Size.gibibytes(5),
+  });
   // The running controller binds its own claims. A second read-only consumer
   // cannot mount these ZFS datasets alongside its writable save/database mounts.
   if (!controllerActive) {
@@ -164,6 +167,7 @@ maxHeavySessions = 1
 goalGuildIds = ["208425771172102144", "1337623164146155593"]
 stateRoot = "/data/saves"
 databasePath = "/data/db/arcade.db"
+recordingsRoot = "/data/recordings"
 webAssets = "${APP_ROOT}/packages/frontend/dist"
 
 [streamVideo]
@@ -273,6 +277,14 @@ model = "gpt-6.1-sol"
           chart,
           "arcade-goal-auth-mount",
           goalAuth.claim,
+        ),
+      },
+      {
+        path: "/data/recordings",
+        volume: Volume.fromPersistentVolumeClaim(
+          chart,
+          "arcade-recordings-mount",
+          recordings.claim,
         ),
       },
       {

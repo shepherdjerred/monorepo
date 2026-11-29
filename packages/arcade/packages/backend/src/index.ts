@@ -46,6 +46,7 @@ import { mk64Module } from "./games/legacy/mk64.ts";
 import { emeraldModule } from "./games/legacy/emerald.ts";
 import { newerModules } from "./games/registry.ts";
 import { initializeDatabase } from "./database.ts";
+import { GameplayRecordings } from "./media/recordings.ts";
 import { prepareGoalAuth } from "@discord-plays-pokemon/backend/goal/codex/codex-auth.ts";
 
 const logger = createGameLogger();
@@ -116,6 +117,13 @@ const { mk64: preparedMk64Config, emerald: preparedEmeraldConfig } =
     databasePath,
   });
 const controllerActive = await config.value("controllerActive");
+const recordingsRoot = await config.value("recordingsRoot");
+const recordings =
+  controllerActive && recordingsRoot !== null
+    ? await GameplayRecordings.create(recordingsRoot, logger, () =>
+        config.value("recordingsEnabled"),
+      )
+    : undefined;
 if (controllerActive && settings.emeraldGoal.enabled)
   Bun.env["CODEX_HOME"] = await prepareGoalAuth(Bun.env, Bun.env["CODEX_HOME"]);
 const build = controllerActive
@@ -199,6 +207,7 @@ const application = createApplication({
       port: runtimePort,
       startupTimeoutMs: runtimeStartupTimeoutMs,
       feeds,
+      ...(recordings === undefined ? {} : { recordings }),
       stats,
       statsChanged,
       logger,

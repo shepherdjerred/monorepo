@@ -31,6 +31,7 @@ export const wire = {
     input: 7,
     flush: 8,
     stop: 9,
+    mediaDiagnostics: 10,
   },
   limits: {
     hello: 65_536,
@@ -42,6 +43,7 @@ export const wire = {
     input: 4096,
     flush: 4096,
     stop: 4096,
+    mediaDiagnostics: 4096,
   },
   padButtons: {
     left: 1,

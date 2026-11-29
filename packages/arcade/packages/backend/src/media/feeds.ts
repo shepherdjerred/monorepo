@@ -6,6 +6,8 @@ import {
 import { DRIVER_FEED_PATH } from "@shepherdjerred/discord-plays-core/driver-feed/protocol.ts";
 import type { DriverFeedConfig } from "@shepherdjerred/discord-plays-core/driver-feed/config.ts";
 import type { Logger } from "@shepherdjerred/discord-plays-core/logger.ts";
+import type { NativeGameId } from "#src/games/formats.ts";
+import { NativeMediaDiagnostics } from "./diagnostics.ts";
 
 export type MediaFormat = {
   width: number;
@@ -31,6 +33,10 @@ export class MediaFeeds {
     },
   ) {}
 
+  diagnostics(sessionId: string, game: NativeGameId): NativeMediaDiagnostics {
+    return new NativeMediaDiagnostics(game, sessionId, this.options.logger);
+  }
+
   create(
     sessionId: string,
     format: MediaFormat,
@@ -44,6 +50,7 @@ export class MediaFeeds {
         };
       };
     },
+    diagnostics?: NativeMediaDiagnostics,
   ): { service: DriverFeedService; close: () => void } {
     const path = `${DRIVER_FEED_PATH}/${sessionId}`;
     if (this.upgradePaths.includes(path))
@@ -62,6 +69,16 @@ export class MediaFeeds {
       displayAspect: format.displayAspect,
       logger: this.options.logger,
       path,
+      ...(diagnostics === undefined
+        ? {}
+        : {
+            onEncodedFrame: () => {
+              diagnostics.driverEncoded();
+            },
+            onPlaybackReport: (report) => {
+              diagnostics.playback(report);
+            },
+          }),
     });
     service.setAdmission((request) => this.options.admit(sessionId, request));
     this.upgradePaths.push(path);

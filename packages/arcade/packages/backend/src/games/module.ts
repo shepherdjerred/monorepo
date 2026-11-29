@@ -30,6 +30,7 @@ export type GameServerModule<T extends PooledUserbot> = {
     players: () => readonly (Player | null)[];
     publishState: (state: GameState) => void;
     publishEvent: (event: GameEvent) => void;
+    setRecording: (recording: boolean) => void;
     reportError: (error: Error) => void;
     fatalError: (error: Error) => void;
   }) => GameSession;

@@ -11,6 +11,9 @@ export type UseDriverFeedOptions = {
   readonly path?: string;
   /** Query parameters the game's admission policy reads. */
   readonly query?: DriverFeedQuery;
+  /** Canvas latency hint. Choose the value before mounting the canvas. */
+  readonly desynchronized?: boolean;
+  readonly reportPlayback?: boolean;
   /**
    * Called after each frame is drawn, while its pixels are on the canvas.
    * Mario Kart samples its HUD clock here.
@@ -44,19 +47,24 @@ export function useDriverFeed(options: UseDriverFeedOptions = {}): DriverFeed {
   optionsRef.current = options;
   const queryKey = JSON.stringify(options.query ?? {});
   const path = options.path;
-
   useEffect(() => {
     // Resolve the 2D context once: getContext per frame is a measurable cost at
     // 30-60 fps and the canvas element is stable for the component's lifetime.
     let context: CanvasRenderingContext2D | null = null;
+    const { desynchronized = true, reportPlayback = false } =
+      optionsRef.current;
 
     return connectDriverFeed(
       {
         onStatus: setStatus,
+        reportPlayback,
         paint: (frame) => {
           const canvas = canvasRef.current;
-          if (canvas === null) return;
-          if (canvas.width !== frame.displayWidth) {
+          if (canvas === null) return false;
+          if (
+            canvas.width !== frame.displayWidth ||
+            canvas.height !== frame.displayHeight
+          ) {
             canvas.width = frame.displayWidth;
             canvas.height = frame.displayHeight;
             context = null;
@@ -66,11 +74,12 @@ export function useDriverFeed(options: UseDriverFeedOptions = {}): DriverFeed {
           // the GPU for the occasional `onPaint` sample.
           context ??= canvas.getContext("2d", {
             alpha: false,
-            desynchronized: true,
+            desynchronized,
           });
-          if (context === null) return;
+          if (context === null) return false;
           context.drawImage(frame, 0, 0);
           optionsRef.current.onPaint?.(context);
+          return true;
         },
         onDecoderReset: () => {
           optionsRef.current.onDecoderReset?.();

@@ -13,6 +13,7 @@ const kinds = z.strictObject({
   input: uint,
   flush: uint,
   stop: uint,
+  mediaDiagnostics: uint,
 });
 const schema = z.strictObject({
   version: z.literal(1),

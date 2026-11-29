@@ -8,6 +8,7 @@ import {
   RoomNotice,
 } from "#src/room.tsx";
 import { MeleePage } from "./fighting.tsx";
+import { FighterGuidePanel } from "./play-guides.tsx";
 import "./melee-room.css";
 
 export function MeleeRoom({ model }: { readonly model: GameRoomModel }) {
@@ -46,6 +47,7 @@ export function MeleeRoom({ model }: { readonly model: GameRoomModel }) {
               }
             />
             <GameControls model={model} />
+            <FighterGuidePanel model={model} gameId="melee" />
           </section>
           <aside className="melee-match-data" aria-label="Versus match status">
             <div className="melee-section-label">02 / CHALLENGERS</div>

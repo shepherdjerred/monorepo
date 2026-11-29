@@ -98,6 +98,7 @@ function gameState(gameId: GameId) {
       seat,
       human: true,
       characterId: characters[seat],
+      activeCharacterId: characters[seat],
       damage: [18, 76, 122, 44][seat],
       stocks: [3, 2, 1, 3][seat],
       score: null,

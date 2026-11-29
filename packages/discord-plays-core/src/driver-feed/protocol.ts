@@ -63,3 +63,12 @@ export type DriverFeedReady = z.infer<typeof DriverFeedReadySchema>;
 export const DriverFeedReadySchema = z.strictObject({
   kind: z.literal("ready"),
 });
+
+export const DRIVER_FEED_REPORT_INTERVAL_MS = 5000;
+export const DriverFeedReportSchema = z.strictObject({
+  kind: z.literal("playback"),
+  painted: z.number().int().min(0).max(600),
+  skipped: z.number().int().min(0).max(600),
+  resets: z.number().int().min(0).max(600),
+});
+export type DriverFeedReport = z.infer<typeof DriverFeedReportSchema>;

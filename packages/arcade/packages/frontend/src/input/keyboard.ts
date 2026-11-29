@@ -1,12 +1,9 @@
-import {
-  neutralController,
-  type ControllerState,
-} from "@arcade/common/protocol.ts";
+import type { ControllerState } from "@arcade/common/protocol.ts";
 
 type Button = ControllerState["buttons"][number];
 type Axis = "stickX" | "stickY" | "cStickX" | "cStickY";
 type Binding = { button: Button } | { axis: Axis; value: number };
-const cube: Readonly<Record<string, Binding | undefined>> = {
+export const cube: Readonly<Record<string, Binding | undefined>> = {
   KeyW: { axis: "stickY", value: 1 },
   ArrowUp: { axis: "stickY", value: 1 },
   KeyS: { axis: "stickY", value: -1 },
@@ -28,7 +25,7 @@ const cube: Readonly<Record<string, Binding | undefined>> = {
   KeyJ: { axis: "cStickX", value: -1 },
   KeyL: { axis: "cStickX", value: 1 },
 };
-const nintendo64: Readonly<Record<string, Binding | undefined>> = {
+export const nintendo64: Readonly<Record<string, Binding | undefined>> = {
   KeyW: { button: "a" },
   Space: { button: "a" },
   KeyS: { button: "b" },
@@ -53,15 +50,12 @@ const nintendo64: Readonly<Record<string, Binding | undefined>> = {
   KeyL: { button: "c-right" },
 };
 
-export function isControlKey(code: string, n64: boolean): boolean {
-  return (n64 ? nintendo64 : cube)[code] !== undefined;
-}
-
 export function resolveControlCode(
   event: { code: string; key: string },
-  n64: boolean,
+  codes: ReadonlySet<string>,
 ): string | undefined {
-  if (isControlKey(event.code, n64)) return event.code;
+  if (event.code && event.code !== "Unidentified")
+    return codes.has(event.code) ? event.code : undefined;
   const key = event.key;
   const code = /^[a-z]$/i.test(key)
     ? `Key${key.toUpperCase()}`
@@ -70,32 +64,5 @@ export function resolveControlCode(
       : key === "Shift"
         ? "ShiftLeft"
         : key;
-  return isControlKey(code, n64) ? code : undefined;
-}
-
-/** Preserve MK64's driving keys and digital menu pad independently of GameCube input. */
-export function readKeyboard(
-  codes: ReadonlySet<string>,
-  n64: boolean,
-): ControllerState {
-  const bindings = n64 ? nintendo64 : cube;
-  const state: ControllerState = { ...neutralController, buttons: [] };
-  for (const code of codes) {
-    const binding = bindings[code];
-    if (binding === undefined) continue;
-    if ("button" in binding) {
-      pressButton(state, binding.button);
-    } else {
-      state[binding.axis] += binding.value;
-    }
-  }
-  for (const axis of ["stickX", "stickY", "cStickX", "cStickY"] as const)
-    state[axis] = Math.max(-1, Math.min(1, state[axis]));
-  return state;
-}
-
-function pressButton(state: ControllerState, button: Button) {
-  if (!state.buttons.includes(button)) state.buttons.push(button);
-  if (button === "l") state.triggerL = 1;
-  if (button === "r") state.triggerR = 1;
+  return codes.has(code) ? code : undefined;
 }

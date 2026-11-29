@@ -886,6 +886,18 @@
       ]
     },
     {
+      "key": "arcade_recordings_enabled",
+      "owner": "arcade",
+      "namespace": "arcade",
+      "source": "code",
+      "purpose": "Record game output for Mario Kart Wii, Melee, and Brawl on Arcade's private recording volume.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "arcade_brawl_enabled",
       "owner": "arcade",
       "namespace": "arcade",

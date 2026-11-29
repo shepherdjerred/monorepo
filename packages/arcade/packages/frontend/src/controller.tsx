@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import type { GameId } from "@arcade/common/catalog.ts";
 import {
   neutralController,
   type ControllerState,
@@ -6,42 +7,53 @@ import {
 import { PressButton } from "@shepherdjerred/discord-plays-web/controller/press-button.tsx";
 import { mergeControls } from "./input/merge.ts";
 import { AnalogStick } from "./input/analog-stick.tsx";
-import { mapGamepad } from "./input/gamepad.ts";
-import { readKeyboard, resolveControlCode } from "./input/keyboard.ts";
+import { ControlSettings } from "./input/control-settings.tsx";
+import { useInputProfile } from "./input/profiles.ts";
+import { usePhysicalControls } from "./input/use-physical-controls.ts";
 
 type Button = ControllerState["buttons"][number];
 
 export function Controller({
   enabled,
   send,
-  n64,
+  game,
 }: {
   readonly enabled: boolean;
   readonly send: (state: ControllerState) => void;
-  readonly n64: boolean;
+  readonly game: Exclude<GameId, "emerald">;
 }) {
+  const n64 = game === "mk64";
+  const input = useInputSetup(game);
+  const active = enabled && !input.open;
   const held = useRef(new Set<Button>());
-  const keyboard = useRef(new Set<string>());
-  const latestSend = useRef(send);
-  latestSend.current = send;
   const touch = useRef<ControllerState>(neutralController);
-  const pad = useRef<ControllerState>(neutralController);
+  const physical = useRef<ControllerState>(neutralController);
   const [pressed, setPressed] = useState<ReadonlySet<Button>>(new Set());
   const publish = () => {
-    const keys = readKeyboard(keyboard.current, n64);
     const state = mergeControls(
-      pad.current,
+      physical.current,
       { ...touch.current, buttons: [...held.current] },
-      keys,
+      neutralController,
     );
-    latestSend.current(state);
+    send({ ...state, independentTriggers: !n64 });
     setPressed(new Set(state.buttons));
   };
-  const publishRef = useRef(publish);
-  publishRef.current = publish;
+  usePhysicalControls({
+    game,
+    ...input,
+    enabled: active,
+    reset: () => {
+      held.current.clear();
+      touch.current = neutralController;
+    },
+    state: (state) => {
+      physical.current = state;
+      publish();
+    },
+  });
   const press = (code: string) => {
     const button = buttonCode(code);
-    if (enabled && button !== undefined) {
+    if (active && button !== undefined) {
       held.current.add(button);
       if (button === "l" || button === "r")
         touch.current = {
@@ -70,67 +82,6 @@ export function Controller({
     };
     publish();
   };
-  useEffect(() => {
-    let previous = "";
-    const reset = () => {
-      held.current.clear();
-      keyboard.current.clear();
-      pad.current = neutralController;
-      touch.current = neutralController;
-      previous = "";
-      setPressed(new Set());
-      latestSend.current(neutralController);
-    };
-    if (!enabled) {
-      reset();
-      return;
-    }
-    const keydown = (event: KeyboardEvent) => {
-      if (isTypingTarget(event.target)) return;
-      const code = resolveControlCode(event, n64);
-      if (code === undefined) return;
-      event.preventDefault();
-      keyboard.current.add(code);
-      publishRef.current();
-    };
-    const keyup = (event: KeyboardEvent) => {
-      const code = resolveControlCode(event, n64);
-      if (code !== undefined) {
-        keyboard.current.delete(code);
-        publishRef.current();
-      }
-    };
-    const visibility = () => {
-      if (document.hidden) reset();
-    };
-    globalThis.addEventListener("keydown", keydown);
-    globalThis.addEventListener("keyup", keyup);
-    globalThis.addEventListener("blur", reset);
-    document.addEventListener("visibilitychange", visibility);
-    let frame = 0;
-    const poll = () => {
-      const device = [...navigator.getGamepads()].find(
-        (candidate) => candidate !== null,
-      );
-      const next = mapGamepad(device, n64);
-      const serialized = JSON.stringify(next);
-      if (serialized !== previous && !document.hidden && document.hasFocus()) {
-        previous = serialized;
-        pad.current = next;
-        publishRef.current();
-      }
-      frame = requestAnimationFrame(poll);
-    };
-    frame = requestAnimationFrame(poll);
-    return () => {
-      cancelAnimationFrame(frame);
-      globalThis.removeEventListener("keydown", keydown);
-      globalThis.removeEventListener("keyup", keyup);
-      globalThis.removeEventListener("blur", reset);
-      document.removeEventListener("visibilitychange", visibility);
-      reset();
-    };
-  }, [enabled, n64]);
   const button = (code: Button, label: string) => (
     <PressButton
       key={code}
@@ -140,7 +91,7 @@ export function Controller({
       onRelease={release}
       ariaLabel={label}
       className={`control-button control-${code}`}
-      disabled={!enabled}
+      disabled={!active}
     >
       {label}
     </PressButton>
@@ -157,7 +108,7 @@ export function Controller({
           label="Control stick"
           x={touch.current.stickX}
           y={touch.current.stickY}
-          disabled={!enabled}
+          disabled={!active}
           change={(x, y) => {
             touch.current = { ...touch.current, stickX: x, stickY: y };
             publish();
@@ -181,7 +132,7 @@ export function Controller({
             label="C-stick"
             x={touch.current.cStickX}
             y={touch.current.cStickY}
-            disabled={!enabled}
+            disabled={!active}
             change={(x, y) => {
               touch.current = { ...touch.current, cStickX: x, cStickY: y };
               publish();
@@ -208,7 +159,7 @@ export function Controller({
                 max={1}
                 step={0.01}
                 value={touch.current[side === "l" ? "triggerL" : "triggerR"]}
-                disabled={!enabled}
+                disabled={!active}
                 onPointerUp={() => {
                   releaseTrigger(side);
                 }}
@@ -232,12 +183,7 @@ export function Controller({
           ))}
         </div>
       )}
-      <p className="key-help">
-        {n64
-          ? "Accelerate: W / Space · Brake: S · Steer: A / D · Hop: Shift · Item: E / Z · D-pad: arrows"
-          : "WASD / arrows · A: Space · B: Shift · L / R: Q / E · C-stick: IJKL"}{" "}
-        · Gamepads supported
-      </p>
+      <ControlSettings game={game} {...input} />
     </div>
   );
 }
@@ -272,11 +218,19 @@ export function SharedController({
   readonly enabled: boolean;
   readonly send: (command: string) => void;
 }) {
+  const input = useInputSetup("emerald");
+  const active = enabled && !input.open;
+  usePhysicalControls({
+    game: "emerald",
+    ...input,
+    enabled: active,
+    tap: send,
+  });
   const [command, setCommand] = useState("");
   const tap = (code: string, label: string, className: string) => (
     <button
       className={className}
-      disabled={!enabled}
+      disabled={!active}
       onClick={() => {
         send(code);
       }}
@@ -284,38 +238,6 @@ export function SharedController({
       {label}
     </button>
   );
-  const callback = useRef(send);
-  callback.current = send;
-  useEffect(() => {
-    if (!enabled) return;
-    const keys: Readonly<Record<string, string>> = {
-      ArrowUp: "up",
-      KeyW: "up",
-      ArrowDown: "down",
-      KeyS: "down",
-      ArrowLeft: "left",
-      KeyA: "left",
-      ArrowRight: "right",
-      KeyD: "right",
-      KeyZ: "a",
-      KeyX: "b",
-      KeyQ: "lb",
-      KeyE: "rb",
-      Enter: "start",
-      ShiftLeft: "select",
-    };
-    const press = (event: KeyboardEvent) => {
-      if (isTypingTarget(event.target)) return;
-      const next = keys[event.code];
-      if (next === undefined || event.repeat) return;
-      event.preventDefault();
-      callback.current(next);
-    };
-    globalThis.addEventListener("keydown", press);
-    return () => {
-      globalThis.removeEventListener("keydown", press);
-    };
-  }, [enabled]);
   return (
     <div className="controller shared-controller">
       <p>Everyone in voice shares this adventure. Each press is a tap.</p>
@@ -341,10 +263,7 @@ export function SharedController({
           </div>
         </div>
       </div>
-      <p className="key-help">
-        Arrows / WASD · A: Z · B: X · L / R: Q / E · Start: Enter · Select:
-        Shift
-      </p>
+      <ControlSettings game="emerald" {...input} />
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -375,9 +294,9 @@ export function SharedController({
   );
 }
 
-function isTypingTarget(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    target.closest("input, textarea, select, [contenteditable=true]") !== null
-  );
+function useInputSetup(game: GameId) {
+  const profile = useInputProfile(game);
+  const [open, setOpen] = useState(false);
+  const [index, selectIndex] = useState<number>();
+  return { profile, open, setOpen, index, selectIndex };
 }

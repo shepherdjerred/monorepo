@@ -45,6 +45,7 @@ export const FightStateSchema = z.strictObject({
         seat: SeatSchema,
         human: z.boolean(),
         characterId: CountSchema,
+        activeCharacterId: CountSchema.nullable().optional(),
         damage: z.number().nonnegative().nullable(),
         stocks: CountSchema.nullable(),
         score: z.number().int().nullable(),
