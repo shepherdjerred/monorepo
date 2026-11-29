@@ -259,14 +259,23 @@ export function registrationEdits(
       apply: (text) => addOrReusePrivateImage(text, name),
     },
     {
-      file: "ci/scripts/images/image-targets.ts",
-      apply: (text) =>
-        insertBefore(
-          text,
-          "} as const satisfies Readonly<Record<string, ImageTargetRegistration>>;",
-          `  ${JSON.stringify(name)}: { owner: "@shepherdjerred/${name}" },\n`,
-          "image-targets.ts",
-        ),
+      file: "packages/ops-model/src/image-targets.json",
+      json: "compact",
+      apply: (text) => {
+        const document = DocumentSchema.parse(JSON.parse(text));
+        const applications = z
+          .record(z.string(), z.string())
+          .parse(document["applications"]);
+        const infrastructure = z
+          .array(z.string())
+          .parse(document["infrastructure"]);
+        if (name in applications || infrastructure.includes(name))
+          throw new Error(`image-targets.json already declares ${name}`);
+        return JSON.stringify({
+          ...document,
+          applications: { ...applications, [name]: `@shepherdjerred/${name}` },
+        });
+      },
     },
     {
       file: "ci/scripts/images/smoke-app-in-image.ts",

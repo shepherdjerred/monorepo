@@ -89,6 +89,7 @@ Native diagnostics remain available through `toolkit temporal` and Prometheus.
 | homelab-crd-imports | daily 05:30 | deterministic                    | PR                                                                          |
 | pokeemerald-data    | daily 04:30 | deterministic                    | PR                                                                          |
 | protobufjs v8 watch | Mon 09:00   | deterministic                    | heartbeat email                                                             |
+| image OS refresh    | Sun 03:00   | deterministic                    | verified image builds and OS scan evidence                                  |
 
 Ordinary LLM summaries use the shared direct-provider runtime. The
 deterministic `llm-catalog-refresh` sync compares the reviewable repository

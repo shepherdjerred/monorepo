@@ -239,9 +239,16 @@ describe("scaffoldService", () => {
     ],
     [
       "build target",
-      "ci/scripts/images/image-targets.ts",
-      withoutLines(/"fixture-notes"/u),
-      /\[ \] image:fixture-notes: register it in ci\/scripts\/images\/image-targets\.ts/u,
+      "packages/ops-model/src/image-targets.json",
+      (text) => {
+        const policy = z
+          .object({ applications: z.record(z.string(), z.string()) })
+          .loose()
+          .parse(JSON.parse(text));
+        delete policy.applications["fixture-notes"];
+        return JSON.stringify(policy);
+      },
+      /\[ \] image:fixture-notes: register it in packages\/ops-model\/src\/image-targets\.json/u,
     ],
     [
       "bake target",

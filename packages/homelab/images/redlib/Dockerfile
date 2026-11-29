@@ -22,6 +22,7 @@
 ########################
 # Matches upstream Dockerfile.ubuntu's RUST_BUILDER_VERSION=slim-bookworm.
 # renovate: datasource=docker depName=rust
+ARG SMOKE_SOURCE=release
 FROM rust:slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS builder
 
 # Unpinned on purpose: Debian/Ubuntu drop superseded point releases from the
@@ -97,7 +98,7 @@ LABEL org.opencontainers.image.revision.redlib="a4d36e954cf1bd64f209cd8868c5a29e
 
 CMD ["redlib"]
 
-FROM release AS smoke
+FROM ${SMOKE_SOURCE} AS smoke
 # DL3001 flags `kill` as a non-container command, but this smoke stage manages
 # its own backgrounded redlib process, which is exactly what kill is for here.
 # hadolint ignore=DL3001

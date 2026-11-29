@@ -114,6 +114,14 @@ export function prepareDockerHubPullSecrets(app: App): void {
   const namespaces = new Map<string, Chart>();
   for (const construct of app.node.findAll()) {
     if (!ApiObject.isApiObject(construct)) continue;
+    // Admission CEL contains the approved image as text; it does not pull it.
+    // The protected Job namespace declares its own registry reader explicitly.
+    if (
+      construct.kind === "ValidatingAdmissionPolicy" &&
+      construct.metadata.name?.startsWith("delivery-image-refresh.sjer.red") ===
+        true
+    )
+      continue;
     const manifest: unknown = construct.toJson();
     if (!containsPrivateImage(manifest) && !hasTemplatedPodImage(construct))
       continue;

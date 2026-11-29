@@ -221,6 +221,15 @@ const IMAGE_INPUTS = [
   "ci/ci-image/Dockerfile",
   "ci/ci-playwright/Dockerfile",
 ];
+// A verified main push can predate the verifier bootstrap. Hash absence so the
+// next verified source introduces a different fingerprint without blocking
+// ordinary maintenance during the transition.
+const IMAGE_VERIFIER_INPUTS = [
+  "ci/ci-image/image-refresh-verifier.mjs",
+  "ci/ci-image/image-refresh-run.mjs",
+  "ci/ci-image/image-refresh-run.sh",
+  "ci/ci-image/IMAGE_REFRESH_PUBLIC_KEY.pem",
+];
 function treeFingerprint(
   tree: readonly { path?: string; sha?: string }[],
   inputs: readonly string[],
@@ -237,7 +246,12 @@ function treeFingerprint(
 export function imageMaintenanceFingerprint(
   tree: readonly { path?: string; sha?: string }[],
 ) {
-  return treeFingerprint(tree, IMAGE_INPUTS, "CI image input");
+  const hash = createHash("sha256");
+  for (const path of IMAGE_VERIFIER_INPUTS) {
+    const sha = tree.find((entry) => entry.path === path)?.sha ?? "absent";
+    hash.update(`${path}\0${sha}\0`);
+  }
+  return treeFingerprint(tree, IMAGE_INPUTS, "CI image input", hash);
 }
 
 // What a golden workspace's install depends on. Main's source moves on every

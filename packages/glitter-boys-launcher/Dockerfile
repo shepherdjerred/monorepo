@@ -1,4 +1,5 @@
 # syntax=docker/dockerfile:1-labs@sha256:36366b12c1dffb228bb25e9feffb73707b93388f084f4927d2b7686dba29e76a
+ARG SMOKE_SOURCE=runtime
 FROM rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94 AS rust-toolchain
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ARG TARGETARCH
@@ -45,7 +46,7 @@ EXPOSE 8080 9091
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 CMD ["/usr/local/bin/glitter-boys-service"]
 
-FROM runtime AS smoke
+FROM ${SMOKE_SOURCE} AS smoke
 RUN /usr/local/bin/glitter-boys-service --smoke
 
 FROM runtime AS image

@@ -10,7 +10,7 @@ import {
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "..", "..");
 const IMAGE_REGISTRY = "packages/version-catalog/src/image-registry.json";
-const IMAGE_TARGETS = "ci/scripts/images/image-targets.ts";
+const IMAGE_TARGETS = "packages/ops-model/src/image-targets.json";
 const DOCKERHUB_TF = "packages/homelab/src/tofu/dockerhub/main.tf.json";
 
 const ImageRegistrySchema = z.looseObject({

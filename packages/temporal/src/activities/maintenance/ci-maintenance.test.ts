@@ -163,8 +163,13 @@ test("image fingerprint ignores application edits and changes with either Docker
     "mise.lock",
     "ci/ci-image/Dockerfile",
     "ci/ci-playwright/Dockerfile",
+    "ci/ci-image/image-refresh-verifier.mjs",
+    "ci/ci-image/image-refresh-run.mjs",
+    "ci/ci-image/image-refresh-run.sh",
+    "ci/ci-image/IMAGE_REFRESH_PUBLIC_KEY.pem",
   ].map((path) => ({ path, sha: "a" }));
   const hash = imageMaintenanceFingerprint(tree);
+  expect(imageMaintenanceFingerprint(tree.slice(0, 4))).not.toBe(hash);
   expect(
     imageMaintenanceFingerprint([
       ...tree,

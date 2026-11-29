@@ -1,0 +1,724 @@
+import { expect, test } from "vitest";
+import { TestWorkflowEnvironment } from "@temporalio/testing";
+import { Worker, type WorkerOptions } from "@temporalio/worker";
+import { ApplicationFailure, CancelledFailure } from "@temporalio/common";
+import { imageRefreshJobManifest } from "@shepherdjerred/ops-model/image-refresh-job.ts";
+import { TASK_QUEUES } from "#shared/task-queues.ts";
+import { IMAGE_REFRESH_SCHEDULE } from "#schedules/ci/image-refresh-schedule.ts";
+import { CI_SCHEDULES } from "#schedules/ci/definition.ts";
+
+function workflowWorkerFor(env: TestWorkflowEnvironment) {
+  return Worker.create({
+    connection: env.nativeConnection,
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    workflowsPath: new URL("image-refresh.ts", import.meta.url).pathname,
+  });
+}
+function activityWorkerFor(
+  env: TestWorkflowEnvironment,
+  taskQueue: string,
+  activities: NonNullable<WorkerOptions["activities"]>,
+) {
+  return Worker.create({
+    connection: env.nativeConnection,
+    taskQueue,
+    activities,
+  });
+}
+
+function sourceWorkerFor(
+  env: TestWorkflowEnvironment,
+  sourceRevision: string,
+  sourceCiUrl: string,
+) {
+  return activityWorkerFor(env, TASK_QUEUES.REPO_AUTOMATION, {
+    selectImageRefreshSource: () => ({ sourceRevision, sourceCiUrl }),
+  });
+}
+const fixtureSource = {
+  sourceRevision: "a".repeat(40),
+  sourceCiUrl: "https://ci.example/repos/1/pipeline/9",
+};
+const defaultDelivery = {
+  getActiveImageRefreshIntent: () => null,
+  imageRefreshReadiness: () => ({ ready: true, sourcePolicy: "head" }),
+  createImageRefreshIntent: (input: { requestId: string }) => ({
+    id: input.requestId,
+    state: "requested",
+    jobUid: null,
+  }),
+  createImageRefreshJob: (id: string) => ({
+    namespace: "delivery-image-refresh-jobs",
+    name: "job",
+    uid: id,
+    specFingerprint: "a".repeat(64),
+    requestId: id,
+  }),
+  bindImageRefreshIntent: () => ({}),
+  admitImageRefreshJob: () => ({}),
+  describeImageRefreshJob: () => "complete",
+};
+
+test("weekly schedule is serialized and starts on the central workflow queue", () => {
+  expect(IMAGE_REFRESH_SCHEDULE).toMatchObject({
+    id: "image-os-package-refresh-weekly",
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: "SKIP",
+  });
+  expect(CI_SCHEDULES).toContain(IMAGE_REFRESH_SCHEDULE);
+  expect(IMAGE_REFRESH_SCHEDULE.initialPauseNote).toBeUndefined();
+});
+
+test("fleet continues after a blocked service and reports the blocked outcome", async () => {
+  const env = await TestWorkflowEnvironment.createTimeSkipping();
+  const seen: string[] = [];
+  const serviceById = new Map<string, string>();
+  const workflowWorker = await workflowWorkerFor(env);
+  const repoWorker = await sourceWorkerFor(
+    env,
+    fixtureSource.sourceRevision,
+    fixtureSource.sourceCiUrl,
+  );
+  const deliveryWorker = await activityWorkerFor(env, TASK_QUEUES.DELIVERY, {
+    ...defaultDelivery,
+    listImageRefreshServices: () => ["svc-a", "svc-b"],
+    createImageRefreshIntent: (input: {
+      requestId: string;
+      serviceId: string;
+    }) => {
+      seen.push(input.serviceId);
+      serviceById.set(input.requestId, input.serviceId);
+      return { id: input.requestId, state: "requested", jobUid: null };
+    },
+    settleImageRefreshIntent: (id: string) => ({
+      state: serviceById.get(id) === "svc-a" ? "superseded" : "succeeded",
+    }),
+  });
+  const repoRun = repoWorker.run();
+  const deliveryRun = deliveryWorker.run();
+  try {
+    let failure: unknown;
+    try {
+      await workflowWorker.runUntil(
+        env.client.workflow.execute("runImageRefreshWorkflow", {
+          workflowId: `image-refresh-fleet-${crypto.randomUUID()}`,
+          taskQueue: TASK_QUEUES.WORKFLOWS,
+        }),
+      );
+    } catch (error) {
+      failure = error;
+    }
+    expect(failure).toMatchObject({
+      cause: { message: expect.stringContaining("svc-a") },
+    });
+    expect(seen).toEqual(["svc-a", "svc-b"]);
+  } finally {
+    repoWorker.shutdown();
+    deliveryWorker.shutdown();
+    await Promise.all([repoRun, deliveryRun]);
+    await env.teardown();
+  }
+}, 60_000);
+
+test("lost Job create response is read back, bound before admission, and replays", async () => {
+  const env = await TestWorkflowEnvironment.createTimeSkipping();
+  const sourceRevision = "a".repeat(40);
+  const sourceCiUrl = "https://ci.example/repos/1/pipeline/9";
+  const runnerImage = `docker.io/shepherdjerred/ci-base@sha256:${"b".repeat(64)}`;
+  const order: string[] = [];
+  let createdId = "";
+  let creates = 0;
+  const receipt = () => ({
+    namespace: "delivery-image-refresh-jobs",
+    name: "delivery-refresh-abc",
+    uid: "job-uid",
+    specFingerprint: "f".repeat(64),
+    requestId: createdId,
+  });
+  const workflowsPath = new URL("image-refresh.ts", import.meta.url).pathname;
+  const workflowWorker = await workflowWorkerFor(env);
+  const repoWorker = await sourceWorkerFor(env, sourceRevision, sourceCiUrl);
+  const deliveryWorker = await activityWorkerFor(env, TASK_QUEUES.DELIVERY, {
+    ...defaultDelivery,
+    createImageRefreshIntent: (input: { requestId: string }) => {
+      createdId = input.requestId;
+      return {
+        id: createdId,
+        sourceRevision,
+        sourceCiUrl,
+        runnerImage,
+        state: "requested",
+        jobNamespace: null,
+        jobName: null,
+        jobUid: null,
+        specFingerprint: null,
+      };
+    },
+    createImageRefreshJob: () => {
+      creates++;
+      throw new Error("response lost");
+    },
+    readImageRefreshJob: () => {
+      order.push("readback");
+      return receipt();
+    },
+    bindImageRefreshIntent: () => {
+      order.push("bind");
+      return {};
+    },
+    admitImageRefreshJob: () => {
+      order.push("admit");
+      return receipt();
+    },
+    settleImageRefreshIntent: () => ({ state: "succeeded" }),
+  });
+  const repoRun = repoWorker.run();
+  const deliveryRun = deliveryWorker.run();
+  const workflowId = `image-refresh-${crypto.randomUUID()}`;
+  try {
+    await workflowWorker.runUntil(
+      env.client.workflow.execute("runImageRefreshServiceWorkflow", {
+        args: ["svc"],
+        workflowId,
+        taskQueue: TASK_QUEUES.WORKFLOWS,
+      }),
+    );
+    expect(creates).toBe(1);
+    expect(order).toEqual(["readback", "bind", "admit"]);
+    await Worker.runReplayHistory(
+      { workflowsPath },
+      await env.client.workflow.getHandle(workflowId).fetchHistory(),
+    );
+  } finally {
+    repoWorker.shutdown();
+    deliveryWorker.shutdown();
+    await Promise.all([repoRun, deliveryRun]);
+    await env.teardown();
+  }
+}, 60_000);
+
+test("lost Job create with no receipt never creates or queues a second Job", async () => {
+  const env = await TestWorkflowEnvironment.createTimeSkipping();
+  const sourceRevision = "a".repeat(40);
+  const sourceCiUrl = "https://ci.example/repos/1/pipeline/9";
+  let creates = 0;
+  let binds = 0;
+  let admits = 0;
+  let fences = 0;
+  let lateJobStayedUnqueued = false;
+  const workflowWorker = await workflowWorkerFor(env);
+  const repoWorker = await sourceWorkerFor(env, sourceRevision, sourceCiUrl);
+  const deliveryWorker = await activityWorkerFor(env, TASK_QUEUES.DELIVERY, {
+    ...defaultDelivery,
+    createImageRefreshJob: () => {
+      creates++;
+      throw new Error("response lost");
+    },
+    readImageRefreshJob: () => null,
+    getImageRefreshIntent: () => ({ state: "requested", jobUid: null }),
+    cancelImageRefreshIntent: (id: string) => {
+      fences++;
+      // A response-lost create can land after the cancel transaction.
+      const lateJob = imageRefreshJobManifest({
+        intentId: id,
+        runnerImage: `docker.io/shepherdjerred/ci-base@sha256:${"b".repeat(64)}`,
+      });
+      lateJobStayedUnqueued =
+        lateJob.spec.suspend &&
+        !("kueue.x-k8s.io/queue-name" in lateJob.metadata.labels);
+      return { state: "canceled" };
+    },
+    bindImageRefreshIntent: () => {
+      binds++;
+    },
+    admitImageRefreshJob: () => {
+      admits++;
+    },
+  });
+  const repoRun = repoWorker.run();
+  const deliveryRun = deliveryWorker.run();
+  try {
+    let failure: unknown;
+    try {
+      await workflowWorker.runUntil(
+        env.client.workflow.execute("runImageRefreshServiceWorkflow", {
+          args: ["svc"],
+          workflowId: `image-refresh-missing-${crypto.randomUUID()}`,
+          taskQueue: TASK_QUEUES.WORKFLOWS,
+        }),
+      );
+    } catch (error) {
+      failure = error;
+    }
+    expect(failure).toBeDefined();
+    expect(lateJobStayedUnqueued).toBe(true);
+    expect({ creates, binds, admits, fences }).toEqual({
+      creates: 1,
+      binds: 0,
+      admits: 0,
+      fences: 1,
+    });
+  } finally {
+    repoWorker.shutdown();
+    deliveryWorker.shutdown();
+    await Promise.all([repoRun, deliveryRun]);
+    await env.teardown();
+  }
+}, 60_000);
+
+test("a refused stale-source bind fences the unqueued Job and never admits it", async () => {
+  const env = await TestWorkflowEnvironment.createTimeSkipping();
+  const sourceRevision = "a".repeat(40);
+  const sourceCiUrl = "https://ci.example/repos/1/pipeline/9";
+  let canceled = 0;
+  let admitted = 0;
+  const workflowWorker = await workflowWorkerFor(env);
+  const repoWorker = await sourceWorkerFor(env, sourceRevision, sourceCiUrl);
+  const deliveryWorker = await activityWorkerFor(env, TASK_QUEUES.DELIVERY, {
+    ...defaultDelivery,
+    createImageRefreshJob: (id: string) => ({
+      namespace: "delivery-image-refresh-jobs",
+      name: "job",
+      uid: "uid",
+      specFingerprint: "a".repeat(64),
+      requestId: id,
+    }),
+    bindImageRefreshIntent: () => {
+      throw new Error("source moved");
+    },
+    getImageRefreshIntent: () => ({ state: "requested", jobUid: null }),
+    assertUnqueuedImageRefreshJob: (input: { id: string; uid: string }) => {
+      expect(input.uid).toBe("uid");
+      return {};
+    },
+    cancelImageRefreshIntent: () => {
+      canceled++;
+      return {};
+    },
+    admitImageRefreshJob: () => {
+      admitted++;
+    },
+  });
+  const repoRun = repoWorker.run();
+  const deliveryRun = deliveryWorker.run();
+  try {
+    let failure: unknown;
+    try {
+      await workflowWorker.runUntil(
+        env.client.workflow.execute("runImageRefreshServiceWorkflow", {
+          args: ["svc"],
+          workflowId: `image-refresh-stale-${crypto.randomUUID()}`,
+          taskQueue: TASK_QUEUES.WORKFLOWS,
+        }),
+      );
+    } catch (error) {
+      failure = error;
+    }
+    expect(failure).toBeDefined();
+    expect({ canceled, admitted }).toEqual({ canceled: 1, admitted: 0 });
+  } finally {
+    repoWorker.shutdown();
+    deliveryWorker.shutdown();
+    await Promise.all([repoRun, deliveryRun]);
+    await env.teardown();
+  }
+}, 60_000);
+
+test("a conclusively superseded service is reported blocked without rebuilding", async () => {
+  const env = await TestWorkflowEnvironment.createTimeSkipping();
+  const sourceRevision = "a".repeat(40);
+  const sourceCiUrl = "https://ci.example/repos/1/pipeline/9";
+  const seen: string[] = [];
+  let settlements = 0;
+  let sourceReads = 0;
+  const workflowWorker = await workflowWorkerFor(env);
+  const repoWorker = await activityWorkerFor(env, TASK_QUEUES.REPO_AUTOMATION, {
+    selectImageRefreshSource: () => ({
+      sourceRevision: ++sourceReads < 3 ? sourceRevision : "b".repeat(40),
+      sourceCiUrl,
+    }),
+  });
+  const deliveryWorker = await activityWorkerFor(env, TASK_QUEUES.DELIVERY, {
+    ...defaultDelivery,
+    createImageRefreshIntent: (input: { requestId: string }) => {
+      seen.push(input.requestId);
+      return { id: input.requestId, state: "requested", jobUid: null };
+    },
+    settleImageRefreshIntent: () => ({
+      state: ++settlements === 1 ? "superseded" : "succeeded",
+    }),
+  });
+  const repoRun = repoWorker.run();
+  const deliveryRun = deliveryWorker.run();
+  try {
+    const result = await workflowWorker.runUntil(
+      env.client.workflow.execute("runImageRefreshServiceWorkflow", {
+        args: ["svc"],
+        workflowId: `image-refresh-restart-${crypto.randomUUID()}`,
+        taskQueue: TASK_QUEUES.WORKFLOWS,
+      }),
+    );
+    expect(result).toBe("blocked");
+    expect(settlements).toBe(1);
+    expect(new Set(seen).size).toBe(1);
+    expect(sourceReads).toBe(1);
+  } finally {
+    repoWorker.shutdown();
+    deliveryWorker.shutdown();
+    await Promise.all([repoRun, deliveryRun]);
+    await env.teardown();
+  }
+}, 60_000);
+
+test.each(["create", "bind"] as const)(
+  "typed source supersession at %s coalesces after safe fencing",
+  async (phase) => {
+    const env = await TestWorkflowEnvironment.createTimeSkipping();
+    const ids: string[] = [];
+    let canceled = 0;
+    let sourceReads = 0;
+    const policies: string[] = [];
+    let readinessChecks = 0;
+    const workflowWorker = await workflowWorkerFor(env);
+    const repoWorker = await activityWorkerFor(
+      env,
+      TASK_QUEUES.REPO_AUTOMATION,
+      {
+        selectImageRefreshSource: (policy: string) => {
+          sourceReads++;
+          policies.push(policy);
+          return {
+            sourceRevision: (sourceReads < 3 ? "a" : "b").repeat(40),
+            sourceCiUrl: "https://ci.example/repos/1/pipeline/9",
+          };
+        },
+      },
+    );
+    const deliveryWorker = await activityWorkerFor(env, TASK_QUEUES.DELIVERY, {
+      getActiveImageRefreshIntent: () => null,
+      imageRefreshReadiness: () => ({
+        ready: ++readinessChecks > 1,
+        sourcePolicy: "verified-ancestor",
+      }),
+      createImageRefreshIntent: (input: { requestId: string }) => {
+        ids.push(input.requestId);
+        if (phase === "create" && ids.length === 1)
+          throw ApplicationFailure.nonRetryable(
+            "source advanced",
+            "DeliveryApi:SOURCE_SUPERSEDED",
+          );
+        return { id: input.requestId, state: "requested", jobUid: null };
+      },
+      createImageRefreshJob: (id: string) => ({
+        namespace: "delivery-image-refresh-jobs",
+        name: "job",
+        uid: id,
+        specFingerprint: "a".repeat(64),
+        requestId: id,
+      }),
+      bindImageRefreshIntent: () => {
+        if (phase === "bind" && ids.length === 1)
+          throw ApplicationFailure.nonRetryable(
+            "source advanced",
+            "DeliveryApi:SOURCE_SUPERSEDED",
+          );
+        return {};
+      },
+      getImageRefreshIntent: () => ({ state: "requested", jobUid: null }),
+      assertUnqueuedImageRefreshJob: () => ({}),
+      cancelImageRefreshIntent: () => {
+        canceled++;
+        return {};
+      },
+      admitImageRefreshJob: () => ({}),
+      describeImageRefreshJob: () => "complete",
+      settleImageRefreshIntent: () => ({ state: "succeeded" }),
+    });
+    const repoRun = repoWorker.run();
+    const deliveryRun = deliveryWorker.run();
+    try {
+      await workflowWorker.runUntil(
+        env.client.workflow.execute("runImageRefreshServiceWorkflow", {
+          args: ["svc"],
+          workflowId: `image-refresh-superseded-${crypto.randomUUID()}`,
+          taskQueue: TASK_QUEUES.WORKFLOWS,
+        }),
+      );
+      expect(new Set(ids).size).toBe(2);
+      expect(sourceReads).toBe(3);
+      expect(policies).toEqual([
+        "verified-ancestor",
+        "verified-ancestor",
+        "verified-ancestor",
+      ]);
+      expect(readinessChecks).toBe(4);
+      expect(canceled).toBe(phase === "bind" ? 1 : 0);
+    } finally {
+      repoWorker.shutdown();
+      deliveryWorker.shutdown();
+      await Promise.all([repoRun, deliveryRun]);
+      await env.teardown();
+    }
+  },
+  60_000,
+);
+
+test("a failed Job is settled before the workflow reports failure", async () => {
+  const env = await TestWorkflowEnvironment.createTimeSkipping();
+  let settlements = 0;
+  const workflowWorker = await workflowWorkerFor(env);
+  const repoWorker = await sourceWorkerFor(
+    env,
+    fixtureSource.sourceRevision,
+    fixtureSource.sourceCiUrl,
+  );
+  const deliveryWorker = await activityWorkerFor(env, TASK_QUEUES.DELIVERY, {
+    ...defaultDelivery,
+    describeImageRefreshJob: () => "failed",
+    settleImageRefreshIntent: () => {
+      settlements++;
+      return { state: "failed" };
+    },
+  });
+  const repoRun = repoWorker.run();
+  const deliveryRun = deliveryWorker.run();
+  try {
+    const result = await workflowWorker.runUntil(
+      env.client.workflow.execute("runImageRefreshServiceWorkflow", {
+        args: ["svc"],
+        workflowId: `image-refresh-failed-${crypto.randomUUID()}`,
+        taskQueue: TASK_QUEUES.WORKFLOWS,
+      }),
+    );
+    expect(result).toBe("blocked");
+    expect(settlements).toBe(1);
+  } finally {
+    repoWorker.shutdown();
+    deliveryWorker.shutdown();
+    await Promise.all([repoRun, deliveryRun]);
+    await env.teardown();
+  }
+}, 60_000);
+
+test("a later occurrence adopts the bound Job without creating another", async () => {
+  const env = await TestWorkflowEnvironment.createTimeSkipping();
+  const id = crypto.randomUUID();
+  let creates = 0;
+  let admitted = 0;
+  let settled = 0;
+  const workflowWorker = await workflowWorkerFor(env);
+  const deliveryWorker = await activityWorkerFor(env, TASK_QUEUES.DELIVERY, {
+    getActiveImageRefreshIntent: () => ({
+      id,
+      serviceId: "svc",
+      state: "bound",
+      sourceRevision: "a".repeat(40),
+      jobNamespace: "delivery-image-refresh-jobs",
+      jobName: "existing-job",
+      jobUid: "existing-uid",
+      specFingerprint: "a".repeat(64),
+    }),
+    createImageRefreshIntent: () => {
+      creates++;
+    },
+    createImageRefreshJob: () => {
+      creates++;
+    },
+    admitImageRefreshJob: (actual: string) => {
+      expect(actual).toBe(id);
+      admitted++;
+    },
+    describeImageRefreshJob: () => "complete",
+    settleImageRefreshIntent: (actual: string) => {
+      expect(actual).toBe(id);
+      settled++;
+      return { state: "succeeded" };
+    },
+  });
+  const deliveryRun = deliveryWorker.run();
+  try {
+    await workflowWorker.runUntil(
+      env.client.workflow.execute("runImageRefreshServiceWorkflow", {
+        args: ["svc"],
+        workflowId: `image-refresh-adopt-${crypto.randomUUID()}`,
+        taskQueue: TASK_QUEUES.WORKFLOWS,
+      }),
+    );
+    expect({ creates, admitted, settled }).toEqual({
+      creates: 0,
+      admitted: 1,
+      settled: 1,
+    });
+  } finally {
+    deliveryWorker.shutdown();
+    await deliveryRun;
+    await env.teardown();
+  }
+}, 60_000);
+
+test.each(["absent", "suspended", "bound-race", "cancel-race"] as const)(
+  "recovery fences an unbound intent with %s Job evidence",
+  async (scenario) => {
+    const env = await TestWorkflowEnvironment.createTimeSkipping();
+    const oldId = crypto.randomUUID();
+    let lookups = 0;
+    let fences = 0;
+    let verifies = 0;
+    const creates: string[] = [];
+    const worker = await workflowWorkerFor(env);
+    const repoWorker = await activityWorkerFor(
+      env,
+      TASK_QUEUES.REPO_AUTOMATION,
+      {
+        selectImageRefreshSource: () => ({
+          sourceRevision: "a".repeat(40),
+          sourceCiUrl: "https://ci.example/repos/1/pipeline/9",
+        }),
+      },
+    );
+    const deliveryWorker = await activityWorkerFor(env, TASK_QUEUES.DELIVERY, {
+      getActiveImageRefreshIntent: () =>
+        ++lookups === 1
+          ? { id: oldId, serviceId: "svc", state: "requested", jobUid: null }
+          : null,
+      getImageRefreshIntent: () =>
+        scenario === "bound-race"
+          ? { state: "bound", jobUid: "uid" }
+          : { state: "requested", jobUid: null },
+      readImageRefreshJob: () =>
+        scenario === "absent" || scenario === "cancel-race"
+          ? null
+          : {
+              namespace: "delivery-image-refresh-jobs",
+              name: "job",
+              uid: "uid",
+              specFingerprint: "a".repeat(64),
+              requestId: oldId,
+            },
+      assertUnqueuedImageRefreshJob: () => {
+        verifies++;
+        return {};
+      },
+      cancelImageRefreshIntent: () => {
+        fences++;
+        if (scenario === "cancel-race")
+          throw ApplicationFailure.nonRetryable("already bound");
+        return { state: "canceled" };
+      },
+      imageRefreshReadiness: () => ({ ready: true, sourcePolicy: "head" }),
+      createImageRefreshIntent: (input: { requestId: string }) => ({
+        id: input.requestId,
+        state: "requested",
+        jobUid: null,
+      }),
+      createImageRefreshJob: (id: string) => {
+        creates.push(id);
+        return {
+          namespace: "delivery-image-refresh-jobs",
+          name: "job",
+          uid: id,
+          specFingerprint: "a".repeat(64),
+          requestId: id,
+        };
+      },
+      bindImageRefreshIntent: () => ({}),
+      admitImageRefreshJob: () => ({}),
+      describeImageRefreshJob: () => "complete",
+      settleImageRefreshIntent: () => ({ state: "succeeded" }),
+    });
+    const repoRun = repoWorker.run();
+    const deliveryRun = deliveryWorker.run();
+    try {
+      let failed = false;
+      try {
+        await worker.runUntil(
+          env.client.workflow.execute("runImageRefreshServiceWorkflow", {
+            args: ["svc"],
+            workflowId: `image-refresh-recover-${crypto.randomUUID()}`,
+            taskQueue: TASK_QUEUES.WORKFLOWS,
+          }),
+        );
+      } catch {
+        failed = true;
+      }
+      expect(failed).toBe(
+        scenario === "bound-race" || scenario === "cancel-race",
+      );
+      expect(fences).toBe(scenario === "bound-race" ? 0 : 1);
+      expect(verifies).toBe(scenario === "suspended" ? 1 : 0);
+      expect(creates).toHaveLength(
+        scenario === "bound-race" || scenario === "cancel-race" ? 0 : 1,
+      );
+      expect(creates).not.toContain(oldId);
+    } finally {
+      repoWorker.shutdown();
+      deliveryWorker.shutdown();
+      await Promise.all([repoRun, deliveryRun]);
+      await env.teardown();
+    }
+  },
+  60_000,
+);
+
+test("workflow cancellation waits for its bound Job to settle", async () => {
+  const env = await TestWorkflowEnvironment.createTimeSkipping();
+  let observed!: () => void;
+  const observing = new Promise<void>((resolve) => {
+    observed = resolve;
+  });
+  let finish!: () => void;
+  const finished = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  let settlements = 0;
+  const workflowWorker = await workflowWorkerFor(env);
+  const repoWorker = await sourceWorkerFor(
+    env,
+    fixtureSource.sourceRevision,
+    fixtureSource.sourceCiUrl,
+  );
+  const deliveryWorker = await activityWorkerFor(env, TASK_QUEUES.DELIVERY, {
+    ...defaultDelivery,
+    describeImageRefreshJob: async () => {
+      observed();
+      await finished;
+      return "failed";
+    },
+    settleImageRefreshIntent: () => {
+      settlements++;
+      return { state: "failed" };
+    },
+  });
+  const repoRun = repoWorker.run();
+  const deliveryRun = deliveryWorker.run();
+  try {
+    await workflowWorker.runUntil(async () => {
+      const handle = await env.client.workflow.start(
+        "runImageRefreshServiceWorkflow",
+        {
+          args: ["svc"],
+          workflowId: `image-refresh-cancel-${crypto.randomUUID()}`,
+          taskQueue: TASK_QUEUES.WORKFLOWS,
+        },
+      );
+      await observing;
+      await handle.cancel();
+      finish();
+      let failure: unknown;
+      try {
+        await handle.result();
+      } catch (error) {
+        failure = error;
+      }
+      expect(failure).toHaveProperty("cause");
+      expect(failure).toMatchObject({ cause: expect.any(CancelledFailure) });
+      expect(settlements).toBe(1);
+    });
+  } finally {
+    finish();
+    repoWorker.shutdown();
+    deliveryWorker.shutdown();
+    await Promise.all([repoRun, deliveryRun]);
+    await env.teardown();
+  }
+}, 60_000);

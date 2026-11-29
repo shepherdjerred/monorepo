@@ -544,13 +544,39 @@ coalesces only queued, unapproved automatic requests. Cancellation, rejection or
 a monitor alarm suppresses that revision until a new eligible revision or explicit
 operator request.
 
-Optional pinned references allow a service to deploy before a producer has a
-qualified artifact. Qualification records durable reference-recomposition
-work; a reconciliation sweep also discovers an already-qualified producer
-after a reference is declared. It waits while a target has pending CI, an
-active or recovery-required deployment, or a manual accepted selection. Once
-safe, the target's automatic selection freezes the qualified immutable
-reference.
+OS package refreshes process image-owning services sequentially, using a
+separate, single-active Delivery intent for each service. The source is an
+independently verified main push whose ancestry on current `main` is proved.
+A bound protected Job receives a
+signed, frozen inventory only after Delivery verifies its native Job and Pod
+identity. Delivery independently reads the Job result, checks registry digests
+and OS scan coverage, then settles the intent and composes verified builds
+atomically. Settlement compares the service's live, accepted, desired and
+observed images and checks pending CI and in-flight or manual selections.
+If those checks supersede a service, the Workflow reports it blocked and
+continues with the remaining services. A newer unrelated main commit need not
+invalidate the refresh; the per-service checks prevent an older result from
+overwriting a changed selection.
+Scans cover final new and retained first-party digests on `linux/amd64` and
+record high/critical counts and whether an OS package database was detected.
+The Job log contains the findings. An image without a detected OS database is
+not represented as a clean OS scan. Findings are advisory; scan or registry
+read failures prevent successful qualification. Scans do not cover other
+architectures or third-party images.
+The image refresh routes and their scopes are listed in the
+[Delivery model reference](../docs/wiki/src/content/docs/reference/delivery-model.md#routes).
+
+The refresh verifier is an optional, separately CI-qualified image component
+of Delivery, Delivery control plane and BuildKit. Qualification records durable
+reference-recomposition work; a reconciliation sweep also discovers an
+already-qualified producer after a reference is declared. It waits while a
+target has pending CI, an active or recovery-required deployment, or a manual
+accepted selection. Once safe, the target's automatic selection includes the
+qualified immutable reference. Its Helm render carries that reference as
+`delivery.imageRefreshRunner`, selecting the matching trusted runner and
+admission resources. Without the optional reference those resources remain
+inactive. Source configuration alone does not prove qualification, rollout or
+successful live refresh.
 
 Producers compare against the latest-retainable lookup instead, so a pipeline
 that starts before the previous one qualifies still retains that pipeline's

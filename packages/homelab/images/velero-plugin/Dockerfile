@@ -1,5 +1,6 @@
 # The upstream 3.6.0 plugin with GUID-based restore, rotation, expiry sweep
 # and age encryption of streams and backup metadata.
+ARG SMOKE_SOURCE=image
 FROM golang:1.27.4@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5 AS builder
 WORKDIR /src
 RUN git init . && git remote add origin https://github.com/openebs/velero-plugin.git \
@@ -40,11 +41,16 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
   && CGO_ENABLED=0 go build -o /out/velero-blockstore-openebs ./velero-blockstore-openebs
 COPY copy-plugin.go /tmp/copy-plugin.go
 RUN CGO_ENABLED=0 go build -o /out/copy-plugin /tmp/copy-plugin.go
-FROM builder AS smoke
-RUN test -x /out/velero-blockstore-openebs && test -x /out/copy-plugin
 FROM scratch AS image
 COPY --from=builder /out/ /
 # Velero's plugins EmptyDir uses fsGroup 65532 so this init can write as non-root.
 USER 65532:65532
 ENTRYPOINT ["/copy-plugin"]
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
+
+# Inspect the scratch image from a shell-capable harness.
+FROM ${SMOKE_SOURCE} AS smoke-source
+FROM builder AS smoke
+COPY --from=smoke-source /velero-blockstore-openebs /candidate/velero-blockstore-openebs
+COPY --from=smoke-source /copy-plugin /candidate/copy-plugin
+RUN test -x /candidate/velero-blockstore-openebs && test -x /candidate/copy-plugin

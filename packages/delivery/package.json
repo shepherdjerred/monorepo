@@ -9,6 +9,7 @@
     "./client": "./src/shared/client.ts",
     "./client-error": "./src/shared/client-error.ts",
     "./artifact-contract": "./src/shared/artifact-contract.ts",
+    "./image-refresh-attestation": "./src/shared/image-refresh/image-refresh-attestation.ts",
     "./operation-id": "./src/shared/operation-id.ts",
     "./oci-registry": "./src/infrastructure/artifact-stores/oci-registry.ts",
     "./testing": "./src/testing/index.ts",

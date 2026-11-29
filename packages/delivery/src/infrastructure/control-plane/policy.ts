@@ -10,6 +10,7 @@ import { PlatformSourceSchema } from "#shared/platform-contract.ts";
 import { artifact, type Transaction } from "#infrastructure/delivery-data.ts";
 import { required } from "#infrastructure/delivery-records.ts";
 import { recoveredControllerSelection } from "./recovered-selection.ts";
+import { settledRefreshSource } from "#infrastructure/image-refresh/image-refresh-provenance.ts";
 
 export const controlPlaneEnvironment = "delivery-control-plane/prod";
 export function requireControlPlaneOwner(catalog: ServiceIndex) {
@@ -52,12 +53,19 @@ export async function controlPlaneArtifact(
   const selected = await artifact(tx, artifactId);
   const build = await tx.build.findUniqueOrThrow({
     where: { id: selected.buildId },
+    include: { imageRefreshIntent: true },
   });
   const image = kind === "image";
   const validService = image
     ? selected.serviceId === "temporal" ||
       selected.serviceId === "temporal-workers"
     : selected.serviceId === "delivery-control-plane";
+  const ciUrl =
+    image && build.sourceKind === "image-refresh"
+      ? settledRefreshSource(build)
+      : build.sourceKind === "ci"
+        ? build.ciUrl
+        : undefined;
   const component = image
     ? "image:temporal-worker"
     : "chart:delivery-control-plane";
@@ -68,12 +76,12 @@ export async function controlPlaneArtifact(
       selected.uri ===
         `https://chartmuseum.tailnet-1a49.ts.net/charts/delivery-control-plane-${selected.version}.tgz`;
   if (
+    ciUrl == null ||
     !validUri ||
     selected.kind !== kind ||
     !validService ||
     selected.component !== component ||
     selected.origin.kind !== "first-party" ||
-    build.sourceKind !== "ci" ||
     build.repositoryId !== repositoryId
   )
     throw new DeliveryError(
@@ -87,7 +95,7 @@ export async function controlPlaneArtifact(
       sourceRevision: build.sourceRevision,
       repositoryId: build.repositoryId,
       pipelineNumber: build.pipelineNumber,
-      ciUrl: build.ciUrl,
+      ciUrl,
     }),
   };
 }
