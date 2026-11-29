@@ -1,4 +1,5 @@
 import AppKit
+import Observation
 import ServiceManagement
 import SwiftUI
 import VitalsCore
@@ -6,45 +7,147 @@ import VitalsCore
 typealias Host = VitalsCore.Host
 
 @main
-struct MachineVitalsApp: App {
-  @State private var fleet: Fleet
-  @State private var selected: Host?
+enum MachineVitalsApp {
+  @MainActor static func main() {
+    let app = NSApplication.shared
+    let controller = MachineVitalsController()
+    app.setActivationPolicy(.accessory)
+    app.delegate = controller
+    withExtendedLifetime(controller) { app.run() }
+  }
+}
 
-  init() {
-    let fleet = Fleet()
+@MainActor
+final class MachineVitalsController: NSObject, NSApplicationDelegate, NSWindowDelegate {
+  private let fleet = Fleet()
+  private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+  private let popover = NSPopover()
+  private let selection = DashboardSelection()
+  private var dashboard: NSWindow?
+
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    configureMenus()
+    statusItem.button?.target = self
+    statusItem.button?.action = #selector(togglePopover(_:))
+    statusItem.button?.toolTip = "Machine Vitals"
+
+    let controller = NSHostingController(
+      rootView: Overview(fleet: fleet) { [weak self] host in
+        self?.openDashboard(host)
+      }
+    )
+    controller.sizingOptions = .preferredContentSize
+    popover.contentViewController = controller
+    popover.behavior = .transient
+
+    updateStatusItem()
     fleet.start()
-    _fleet = State(initialValue: fleet)
   }
 
-  var body: some Scene {
-    MenuBarExtra {
-      Overview(fleet: fleet, selection: $selected)
-    } label: {
-      let warnings = Host.allCases.filter {
-        !fleet.findings(for: $0, at: .now).isEmpty
-      }
-      Image(systemName: warnings.isEmpty ? "waveform.path" : "exclamationmark.circle")
-        .accessibilityLabel(
-          warnings.isEmpty
-            ? "Machine Vitals, all machines healthy"
-            : "Machine Vitals, \(warnings.count) machines need attention"
-        )
+  private func configureMenus() {
+    let mainMenu = NSMenu()
+    let appMenu = NSMenu()
+    appMenu.addItem(
+      withTitle: "Quit Machine Vitals", action: #selector(NSApplication.terminate(_:)),
+      keyEquivalent: "q")
+    let editMenu = NSMenu(title: "Edit")
+    editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+    editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+    editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+    editMenu.addItem(
+      withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+    let windowMenu = NSMenu(title: "Window")
+    windowMenu.addItem(
+      withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+    for menu in [appMenu, editMenu, windowMenu] {
+      let item = NSMenuItem()
+      mainMenu.addItem(item)
+      mainMenu.setSubmenu(menu, for: item)
     }
-    .menuBarExtraStyle(.window)
+    NSApp.mainMenu = mainMenu
+    NSApp.windowsMenu = windowMenu
+  }
 
-    Window("Machine Vitals", id: "inspector") {
-      Inspector(fleet: fleet, selection: $selected)
+  private func updateStatusItem() {
+    let warnings = withObservationTracking {
+      Host.allCases.filter {
+        !fleet.findings(for: $0, at: .now).isEmpty
+      }.count
+    } onChange: { [weak self] in
+      Task { @MainActor in self?.updateStatusItem() }
     }
-    .defaultSize(width: 1_120, height: 800)
-    .defaultLaunchBehavior(.suppressed)
-    .restorationBehavior(.disabled)
+
+    let label =
+      warnings == 0
+      ? "Machine Vitals, all machines healthy"
+      : "Machine Vitals, \(warnings) machines need attention"
+    let icon = NSImage(
+      systemSymbolName: warnings == 0 ? "waveform.path" : "exclamationmark.circle",
+      accessibilityDescription: label
+    )
+    icon?.isTemplate = true
+    statusItem.button?.image = icon
+    statusItem.button?.setAccessibilityLabel(label)
+  }
+
+  @objc private func togglePopover(_ button: NSStatusBarButton) {
+    if popover.isShown {
+      popover.performClose(button)
+    } else {
+      popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    }
+  }
+
+  private func openDashboard(_ host: Host?) {
+    popover.performClose(nil)
+    selection.host = host
+    let window = dashboard ?? makeDashboard()
+    dashboard = window
+    NSApp.activate()
+    window.makeKeyAndOrderFront(nil)
+  }
+
+  private func makeDashboard() -> NSWindow {
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 1_120, height: 800),
+      styleMask: [.titled, .closable, .miniaturizable, .resizable],
+      backing: .buffered, defer: false
+    )
+    window.title = "Machine Vitals"
+    window.isReleasedWhenClosed = false
+    window.delegate = self
+    window.contentViewController = NSHostingController(
+      rootView: DashboardContent(fleet: fleet, selection: selection)
+    )
+    window.center()
+    window.setFrameAutosaveName("Machine Vitals Dashboard")
+    return window
+  }
+
+  func windowWillClose(_ notification: Notification) {
+    fleet.showActivity(nil)
+    fleet.inspect(nil)
+    dashboard = nil
+  }
+}
+
+@Observable
+private final class DashboardSelection {
+  var host: Host?
+}
+
+private struct DashboardContent: View {
+  let fleet: Fleet
+  @Bindable var selection: DashboardSelection
+
+  var body: some View {
+    Inspector(fleet: fleet, selection: $selection.host)
   }
 }
 
 struct Overview: View {
   let fleet: Fleet
-  @Binding var selection: Host?
-  @Environment(\.openWindow) private var openWindow
+  let openDashboard: (Host?) -> Void
   @State private var loginStatus = SMAppService.mainApp.status
   @State private var loginError: String?
 
@@ -60,7 +163,7 @@ struct Overview: View {
         HStack(alignment: .firstTextBaseline) {
           Text("Machine Vitals").font(.title3.weight(.semibold))
           Spacer()
-          Button("Open Dashboard") { open(nil) }
+          Button("Open Dashboard") { openDashboard(nil) }
             .buttonStyle(.bordered)
             .controlSize(.small)
         }
@@ -93,7 +196,6 @@ struct Overview: View {
     }
     .frame(width: 410)
     .fixedSize(horizontal: false, vertical: true)
-    .background(Color(nsColor: .windowBackgroundColor), ignoresSafeAreaEdges: .all)
   }
 
   private func row(_ host: Host, finding: Finding?, now: Date) -> some View {
@@ -102,7 +204,7 @@ struct Overview: View {
     let volume = sample?.fullestVolume
     let free = volume.map { $0.capacity.total - $0.capacity.used }
     return Button {
-      open(host)
+      openDashboard(host)
     } label: {
       VStack(alignment: .leading, spacing: 4) {
         HStack(spacing: 7) {
@@ -155,12 +257,6 @@ struct Overview: View {
     return Text("\(incoming ? "↓" : "↑") \(text)")
       .fixedSize(horizontal: true, vertical: false)
       .accessibilityLabel("\(incoming ? "Receive" : "Send") \(text)")
-  }
-
-  private func open(_ host: Host?) {
-    selection = host
-    openWindow(id: "inspector")
-    NSApp.activate()
   }
 
   private var loginToggle: Binding<Bool> {
