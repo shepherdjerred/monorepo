@@ -1,10 +1,12 @@
 import { Loaded } from "@shepherdjerred/loaded";
+import { createContext, useContext } from "react";
 import {
   useQuery,
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
 import { z } from "zod";
+import type { ViewerRole } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   buildPlayersSearchParams,
   buildStaffQuerySearch,
@@ -34,6 +36,40 @@ export const QUERY_POLL_INTERVAL_MS = 60_000;
 
 const ErrorEnvelopeSchema = z.object({ error: z.string() });
 
+export const ViewerRoleContext = createContext<ViewerRole | undefined>(
+  undefined,
+);
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly httpStatus: number,
+  ) {
+    super(message);
+  }
+}
+
+export type ApiAccess = "viewer" | "staff" | "public";
+export type ApiOutcome<T> =
+  | { readonly kind: "data"; readonly value: T }
+  | { readonly kind: "denied"; readonly error: ApiError };
+
+export function projectApiQuery<T>(
+  query: {
+    readonly data: ApiOutcome<T> | undefined;
+    readonly error: unknown;
+    readonly isFetching: boolean;
+  },
+  access: ApiAccess,
+) {
+  const state = Loaded.flatMap(Loaded.fromQuery(query), (outcome) =>
+    outcome.kind === "denied"
+      ? Loaded.failed(outcome.error)
+      : Loaded.done(outcome.value),
+  );
+  return access === "public" ? state : Loaded.strict(state);
+}
+
 export async function fetchApi<T>(
   url: string,
   schema: z.ZodType<T>,
@@ -60,7 +96,7 @@ export async function fetchApi<T>(
           : response.status === 401 || response.status === 403
             ? "Access denied for this analytics endpoint."
             : `Request failed (HTTP ${String(response.status)})`;
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
   const validated = schema.safeParse(body);
   if (!validated.success)
@@ -74,14 +110,33 @@ export function apiQueryOptions<T>(
   client: QueryClient,
   url: string | null,
   schema: z.ZodType<T>,
+  role?: ViewerRole,
 ) {
   const lastError =
-    client.getQueryState(["storm-stats", url])?.errorUpdatedAt ?? 0;
+    client.getQueryState(["storm-stats", role, url])?.errorUpdatedAt ?? 0;
   return {
-    queryKey: ["storm-stats", url],
-    queryFn: ({ signal }: { signal: AbortSignal }) => {
+    queryKey: ["storm-stats", role, url],
+    queryFn: async ({
+      signal,
+    }: {
+      signal: AbortSignal;
+    }): Promise<ApiOutcome<T>> => {
       if (url === null) throw new Error("Disabled query executed");
-      return fetchApi(url, schema, signal);
+      try {
+        return { kind: "data", value: await fetchApi(url, schema, signal) };
+      } catch (error) {
+        // A public pause responds with 503. Cache access failures as data so a
+        // later transient error cannot restore an earlier authorized response.
+        if (
+          error instanceof ApiError &&
+          (error.httpStatus === 401 ||
+            error.httpStatus === 403 ||
+            error.httpStatus === 503)
+        ) {
+          return { kind: "denied", error };
+        }
+        throw error;
+      }
     },
     enabled: url !== null,
     staleTime: QUERY_STALE_TIME_MS,
@@ -94,11 +149,21 @@ export function apiQueryOptions<T>(
   };
 }
 
-export function useApiQuery<T>(url: string | null, schema: z.ZodType<T>) {
+export function useApiQuery<T>(
+  url: string | null,
+  schema: z.ZodType<T>,
+  access: ApiAccess = "public",
+  viewerRole?: ViewerRole,
+) {
   const client = useQueryClient();
-  const query = useQuery(apiQueryOptions(client, url, schema));
+  const contextRole = useContext(ViewerRoleContext);
+  const role = viewerRole ?? contextRole;
+  const query = useQuery({
+    ...apiQueryOptions(client, url, schema, role),
+    ...(access === "staff" ? { gcTime: 0 } : {}),
+  });
   return {
-    state: Loaded.strict(Loaded.fromQuery(query)),
+    state: projectApiQuery(query, access),
     refetch: () => {
       void query.refetch();
     },

@@ -211,7 +211,20 @@ export function renderQueryGate<T>(
         />
       )}
     >
-      {({ data }) => renderSuccess(data)}
+      {({ data }, meta) => (
+        <>
+          {meta.errors.length > 0 ? (
+            <div role="status" className="status-box">
+              Showing the last available data. Refresh failed:{" "}
+              {Loaded.messageOf(meta.errors[0]?.error)}
+              <button type="button" className="btn" onClick={query.refetch}>
+                Retry request
+              </button>
+            </div>
+          ) : null}
+          {renderSuccess(data)}
+        </>
+      )}
     </LoadingBlock>
   );
 }

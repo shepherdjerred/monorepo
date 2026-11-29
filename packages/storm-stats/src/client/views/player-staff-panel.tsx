@@ -27,6 +27,7 @@ export function PlayerStaffInspectPanel({
   const query = useApiQuery(
     buildStaffPlayerApiUrl(playerId),
     StaffPlayerOverlayResponseSchema,
+    "staff",
   );
 
   return renderQueryGate(query, "Loading staff network overlay…", (overlay) => (

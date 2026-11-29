@@ -17,8 +17,10 @@ import {
   type ServerOverviewResponse,
   type ViewerRole,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import { useApiQuery } from "./api.ts";
+import { useApiQuery, ViewerRoleContext } from "./api.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Loaded } from "@shepherdjerred/loaded";
+import { useState } from "react";
 import { formatInt } from "./format.ts";
 import { LiveAnnouncerProvider } from "./live-announcer.tsx";
 import {
@@ -32,7 +34,7 @@ import {
   useColorScheme,
   type ColorScheme,
 } from "./theme.ts";
-import { StormLogoMark } from "./components/brand.tsx";
+import { StormLogoMark, renderQueryGate } from "./components/brand.tsx";
 import { SpaLink } from "./components/spa-link.tsx";
 import { ActivityView } from "./views/activity-view.tsx";
 import { GameplayView } from "./views/gameplay-view.tsx";
@@ -44,9 +46,8 @@ import { StaffBouncesView } from "./views/staff-bounces-view.tsx";
 import { StaffNetworkView } from "./views/staff-network-view.tsx";
 import { StaffQueryView } from "./views/staff-query-view.tsx";
 
-const queryClient = new QueryClient();
-
 export function App() {
+  const [queryClient] = useState(() => new QueryClient());
   return (
     <QueryClientProvider client={queryClient}>
       <LiveAnnouncerProvider>
@@ -59,22 +60,20 @@ export function App() {
 function StormShell() {
   const route = useRoute();
   const theme = useColorScheme();
-  const viewerQuery = useApiQuery("/api/v1/viewer", ViewerInfoSchema);
+  const viewerQuery = useApiQuery("/api/v1/viewer", ViewerInfoSchema, "viewer");
 
   const viewer =
     viewerQuery.state.status === "done" ? viewerQuery.state.data : undefined;
-  const viewerRole: ViewerRole = viewer?.role ?? "public";
-  const isStaff = viewerRole === "staff";
+  const isStaff = viewer?.role === "staff";
   const publicBlocked = viewer?.role === "public" && !viewer.publicEnabled;
 
   const overviewQuick = useApiQuery(
-    publicBlocked ? null : "/api/v1/overview",
+    viewer === undefined || publicBlocked ? null : "/api/v1/overview",
     ServerOverviewResponseSchema,
+    "public",
+    viewer?.role,
   );
-  const liveOverview =
-    overviewQuick.state.status === "done"
-      ? overviewQuick.state.data
-      : undefined;
+  const liveOverview = Loaded.getOrElse(overviewQuick.state, undefined);
 
   const pageTitle = formatDocumentTitle(getRoutePageTitle(route));
 
@@ -92,10 +91,26 @@ function StormShell() {
 
       <div className="storm-content-col">
         <main className="storm-main">
-          {publicBlocked ? (
-            <PublicPausedNotice />
-          ) : (
-            <ActiveRouteView route={route} viewerRole={viewerRole} />
+          {viewer === undefined ? (
+            <h1 id="page-heading" tabIndex={-1}>
+              Storm Analytics
+            </h1>
+          ) : null}
+          {renderQueryGate(
+            viewerQuery,
+            "Checking access…",
+            (authorizedViewer) =>
+              authorizedViewer.role === "public" &&
+              !authorizedViewer.publicEnabled ? (
+                <PublicPausedNotice />
+              ) : (
+                <ViewerRoleContext value={authorizedViewer.role}>
+                  <ActiveRouteView
+                    route={route}
+                    viewerRole={authorizedViewer.role}
+                  />
+                </ViewerRoleContext>
+              ),
           )}
         </main>
 
