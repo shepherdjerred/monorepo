@@ -264,6 +264,16 @@
         {
           "name": "chart:delivery",
           "producer": "first-party"
+        },
+        {
+          "name": "image:ci-image-refresh-verifier",
+          "producer": "reference",
+          "optional": true,
+          "source": {
+            "service": "ci-image-refresh-verifier",
+            "component": "image:ci-image-refresh-verifier",
+            "mode": "pinned"
+          }
         }
       ],
       "ops": {
@@ -1143,6 +1153,16 @@
           "producer": "first-party"
         },
         {
+          "name": "image:ci-image-refresh-verifier",
+          "producer": "reference",
+          "optional": true,
+          "source": {
+            "service": "ci-image-refresh-verifier",
+            "component": "image:ci-image-refresh-verifier",
+            "mode": "pinned"
+          }
+        },
+        {
           "name": "image:temporal-worker",
           "producer": "reference",
           "source": {
@@ -1968,6 +1988,19 @@
       ]
     },
     {
+      "id": "ci-image-refresh-verifier",
+      "title": "Image refresh verifier",
+      "lifecycle": "active",
+      "selfHosted": false,
+      "group": "ci",
+      "components": [
+        {
+          "name": "image:ci-image-refresh-verifier",
+          "producer": "first-party"
+        }
+      ]
+    },
+    {
       "id": "macos-cross-compiler",
       "title": "macOS cross-compiler images",
       "package": "macos-cross-compiler",
@@ -2043,6 +2076,16 @@
         {
           "name": "chart:buildkitd",
           "producer": "first-party"
+        },
+        {
+          "name": "image:ci-image-refresh-verifier",
+          "producer": "reference",
+          "optional": true,
+          "source": {
+            "service": "ci-image-refresh-verifier",
+            "component": "image:ci-image-refresh-verifier",
+            "mode": "pinned"
+          }
         }
       ],
       "ops": {
@@ -2845,7 +2888,7 @@
       "role": "durable",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "delivery/4",
+      "recipeRevisionId": "delivery/5",
       "configurationRevisionId": "delivery/1"
     },
     {
@@ -3200,7 +3243,7 @@
       "role": "durable",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "delivery-control-plane/3",
+      "recipeRevisionId": "delivery-control-plane/4",
       "configurationRevisionId": "delivery-control-plane/1"
     },
     {
@@ -3544,7 +3587,7 @@
       "role": "durable",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "buildkitd/prod/2",
+      "recipeRevisionId": "buildkitd/prod/3",
       "configurationRevisionId": "buildkitd/prod/1"
     },
     {

@@ -1,5 +1,5 @@
 {
-  "id": "delivery-control-plane/3",
+  "id": "delivery-control-plane/4",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -31,6 +31,11 @@
       "delivery.images.delivery-control-plane": {
         "component": "image:temporal-worker",
         "format": "reference"
+      },
+      "delivery.imageRefreshRunner": {
+        "component": "image:ci-image-refresh-verifier",
+        "format": "reference",
+        "optional": true
       }
     },
     "runner": { "service": "ci", "component": "image:ci-base" },
