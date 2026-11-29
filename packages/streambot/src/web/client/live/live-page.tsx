@@ -1,4 +1,6 @@
 import { useId, useState } from "react";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { SportsResultsSchema } from "@shepherdjerred/streambot/web/shared/contracts.ts";
 import { ItemSection } from "@shepherdjerred/streambot/web/client/media/item-section.tsx";
 import {
@@ -7,7 +9,10 @@ import {
 } from "@shepherdjerred/streambot/web/client/media/media-row.tsx";
 import { FailureNotice } from "@shepherdjerred/streambot/web/client/failure-notice.tsx";
 import { useRemote } from "@shepherdjerred/streambot/web/client/remote.tsx";
-import { useLoad } from "@shepherdjerred/streambot/web/client/use-load.ts";
+import {
+  requestFailure,
+  useLoad,
+} from "@shepherdjerred/streambot/web/client/use-load.ts";
 import {
   useBrowseGuild,
   useParamState,
@@ -103,8 +108,6 @@ export function LivePage() {
       />
     );
   const lol = filters.provider === "lolesports";
-  const groups =
-    load.state.status === "done" ? groupGames(load.state.data) : null;
   return (
     <div className="page">
       <PageHeading
@@ -163,43 +166,63 @@ export function LivePage() {
         Watch starts a live game as a stream in your voice channel. Upcoming
         games can be watched once they start.
       </p>
-      {load.state.status === "loading" && (
-        <ul className="rows" aria-busy="true">
-          <SkeletonRows count={3} />
-        </ul>
-      )}
-      {load.state.status === "failed" && (
-        <p className="status">
-          <FailureNotice failure={load.state.failure} onRetry={load.retry} />
-        </p>
-      )}
-      {groups !== null && (
-        <>
-          <ItemSection
-            title="Live now"
-            load={{ status: "done", data: groups.live }}
-            onRetry={load.retry}
-            items={(games) => games.map((game) => gameItem(game))}
-            empty="No games are live right now."
-          />
-          <UpcomingSection
-            games={groups.upcoming}
-            guildId={guildId}
-            onScheduled={() => {
-              setScheduleVersion((value) => value + 1);
-            }}
-          />
-          {groups.unconfirmed.length > 0 && (
-            <ItemSection
-              title="Start time unconfirmed"
-              load={{ status: "done", data: groups.unconfirmed }}
+      <LoadingBlock
+        values={{ games: load.state }}
+        delayMs={0}
+        minDurationMs={0}
+        fallback={
+          <ul className="rows" aria-busy="true">
+            <SkeletonRows count={3} />
+          </ul>
+        }
+        renderError={(errors) => (
+          <p className="status">
+            <FailureNotice
+              failure={requestFailure(errors)}
               onRetry={load.retry}
-              items={(games) => games.map((game) => gameItem(game))}
-              empty=""
             />
-          )}
-        </>
-      )}
+          </p>
+        )}
+      >
+        {({ games: result }, meta) => {
+          const groups = groupGames(result);
+          return (
+            <>
+              {meta.errors.length > 0 && (
+                <p className="status">
+                  <FailureNotice
+                    failure={requestFailure(meta.errors)}
+                    onRetry={load.retry}
+                  />
+                </p>
+              )}
+              <ItemSection
+                title="Live now"
+                load={Loaded.done(groups.live)}
+                onRetry={load.retry}
+                items={(games) => games.map((game) => gameItem(game))}
+                empty="No games are live right now."
+              />
+              <UpcomingSection
+                games={groups.upcoming}
+                guildId={guildId}
+                onScheduled={() => {
+                  setScheduleVersion((value) => value + 1);
+                }}
+              />
+              {groups.unconfirmed.length > 0 && (
+                <ItemSection
+                  title="Start time unconfirmed"
+                  load={Loaded.done(groups.unconfirmed)}
+                  onRetry={load.retry}
+                  items={(games) => games.map((game) => gameItem(game))}
+                  empty=""
+                />
+              )}
+            </>
+          );
+        }}
+      </LoadingBlock>
       {lol && guildId !== "" && (
         <ScheduleList key={scheduleVersion} guildId={guildId} />
       )}

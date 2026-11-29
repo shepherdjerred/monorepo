@@ -1,9 +1,11 @@
 import { useId, type ReactNode } from "react";
+import type { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { FailureNotice } from "@shepherdjerred/streambot/web/client/failure-notice.tsx";
 import { MediaCard } from "./media-card.tsx";
 import { MediaRow, SkeletonRows } from "./media-row.tsx";
 import type { MediaItem } from "./row-model.ts";
-import type { Load } from "@shepherdjerred/streambot/web/client/use-load.ts";
+import { requestFailure } from "@shepherdjerred/streambot/web/client/use-load.ts";
 import "@shepherdjerred/streambot/web/client/styles/home.css";
 
 /**
@@ -12,7 +14,7 @@ import "@shepherdjerred/streambot/web/client/styles/home.css";
  */
 export function ItemSection<T>(props: {
   title: string;
-  load: Load<T>;
+  load: Loaded<T>;
   items: (data: T) => readonly MediaItem[];
   onRetry: () => void;
   empty: string;
@@ -26,12 +28,11 @@ export function ItemSection<T>(props: {
   // A page heading takes the id route changes focus; a section heading gets its own.
   const headingId = Heading === "h1" ? "page-heading" : generatedId;
   const { load } = props;
-  const items = load.status === "done" ? props.items(load.data) : [];
   return (
     <section
       className="section"
       aria-labelledby={headingId}
-      aria-busy={load.status === "loading"}
+      aria-busy={load.fetching}
       data-row-scope="section"
     >
       <div className="section-head">
@@ -44,33 +45,64 @@ export function ItemSection<T>(props: {
         </Heading>
         {props.aside}
       </div>
-      {load.status === "loading" && (
-        <ul className="rows">
-          <SkeletonRows count={3} />
-        </ul>
-      )}
-      {load.status === "failed" && (
-        <p className="status">
-          <FailureNotice failure={load.failure} onRetry={props.onRetry} />
-        </p>
-      )}
-      {load.status === "done" && items.length === 0 && (
-        <p className="empty-note">{props.empty}</p>
-      )}
-      {items.length > 0 &&
-        (props.layout === "cards" ? (
-          <ul className="cards">
-            {items.map((item) => (
-              <MediaCard key={item.key} item={item} />
-            ))}
-          </ul>
-        ) : (
+      <LoadingBlock
+        values={{ value: load }}
+        delayMs={0}
+        minDurationMs={0}
+        fallback={
           <ul className="rows">
-            {items.map((item) => (
-              <MediaRow key={item.key} item={item} />
-            ))}
+            <SkeletonRows count={3} />
           </ul>
-        ))}
+        }
+        renderError={(errors) => {
+          return (
+            <p className="status">
+              <FailureNotice
+                failure={requestFailure(errors)}
+                onRetry={props.onRetry}
+              />
+            </p>
+          );
+        }}
+      >
+        {({ value: data }, meta) => {
+          const items = props.items(data);
+          const notice =
+            meta.errors.length > 0 ? (
+              <p className="status">
+                <FailureNotice
+                  failure={requestFailure(meta.errors)}
+                  onRetry={props.onRetry}
+                />
+              </p>
+            ) : null;
+          if (items.length === 0)
+            return (
+              <>
+                {notice}
+                <p className="empty-note">{props.empty}</p>
+              </>
+            );
+          return (
+            <>
+              {notice}
+              {props.layout === "cards" ? (
+                <ul className="cards">
+                  {items.map((item) => (
+                    <MediaCard key={item.key} item={item} />
+                  ))}
+                </ul>
+              ) : (
+                <ul className="rows">
+                  {items.map((item) => (
+                    <MediaRow key={item.key} item={item} />
+                  ))}
+                </ul>
+              )}
+            </>
+          );
+        }}
+      </LoadingBlock>
     </section>
   );
 }

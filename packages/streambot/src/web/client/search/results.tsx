@@ -1,72 +1,97 @@
 import { useId } from "react";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { FailureNotice } from "@shepherdjerred/streambot/web/client/failure-notice.tsx";
 import {
   MediaRow,
   SkeletonRows,
 } from "@shepherdjerred/streambot/web/client/media/media-row.tsx";
 import { useRemote } from "@shepherdjerred/streambot/web/client/remote.tsx";
-import { useSearch, type GroupKey, type GroupState } from "./use-search.ts";
+import { requestFailure } from "@shepherdjerred/streambot/web/client/use-load.ts";
+import { useSearch, type GroupKey, type GroupData } from "./use-search.ts";
 import "@shepherdjerred/streambot/web/client/styles/search.css";
 
 function Group(props: {
   title: string;
-  state: GroupState | undefined;
+  state: Loaded<GroupData> | undefined;
   onRetry: () => void;
 }) {
   const headingId = useId();
-  const { state } = props;
-  if (
-    state === undefined ||
-    (state.status === "loading" && state.items.length === 0)
-  )
-    return (
-      <section aria-labelledby={headingId} aria-busy="true">
-        <h2 id={headingId} className="group-heading">
-          {props.title}
-        </h2>
-        <ul className="rows">
-          <SkeletonRows count={2} />
-        </ul>
-      </section>
-    );
-  if (state.status === "failed")
-    return (
-      <section aria-labelledby={headingId}>
-        <h2 id={headingId} className="group-heading">
-          {props.title}
-        </h2>
-        <p className="status">
-          <FailureNotice
-            failure={state.failure}
-            onRetry={props.onRetry}
-            surface="search"
-          />
-        </p>
-      </section>
-    );
-  if (state.items.length === 0)
-    return (
-      <section className="group-empty" aria-labelledby={headingId}>
-        <h2 id={headingId} className="group-heading">
-          {props.title} <span className="group-note">· no matches</span>
-        </h2>
-      </section>
-    );
+  const state = props.state ?? Loaded.idle();
+  const empty =
+    (state.status === "done" || state.status === "degraded") &&
+    state.data.items.length === 0;
+  const heading = (
+    <h2 id={headingId} className="group-heading">
+      {props.title}
+    </h2>
+  );
   return (
-    <section aria-labelledby={headingId} aria-busy={state.status === "loading"}>
-      <h2 id={headingId} className="group-heading">
-        {props.title}
-        {state.status === "done" && state.correctedQuery !== undefined && (
-          <span className="group-note">
-            Showing results for “{state.correctedQuery}”
-          </span>
+    <section
+      className={empty ? "group-empty" : undefined}
+      aria-labelledby={headingId}
+      aria-busy={state.fetching || state.status === "loading"}
+    >
+      <LoadingBlock
+        values={{ group: state }}
+        delayMs={0}
+        minDurationMs={0}
+        fallback={
+          <>
+            {heading}
+            <ul className="rows">
+              <SkeletonRows count={2} />
+            </ul>
+          </>
+        }
+        renderError={(errors) => (
+          <>
+            {heading}
+            <p className="status">
+              <FailureNotice
+                failure={requestFailure(errors)}
+                onRetry={props.onRetry}
+                surface="search"
+              />
+            </p>
+          </>
         )}
-      </h2>
-      <ul className="rows">
-        {state.items.map((item, index) => (
-          <MediaRow key={item.key} item={{ ...item, rank: index + 1 }} />
-        ))}
-      </ul>
+      >
+        {({ group }, meta) => (
+          <>
+            <h2 id={headingId} className="group-heading">
+              {props.title}
+              {!meta.fetching && group.correctedQuery !== undefined && (
+                <span className="group-note">
+                  Showing results for “{group.correctedQuery}”
+                </span>
+              )}
+              {group.items.length === 0 && (
+                <span className="group-note"> · no matches</span>
+              )}
+            </h2>
+            {meta.errors[0] !== undefined && (
+              <p className="status">
+                <FailureNotice
+                  failure={requestFailure(meta.errors)}
+                  onRetry={props.onRetry}
+                  surface="search"
+                />
+              </p>
+            )}
+            {group.items.length > 0 && (
+              <ul className="rows">
+                {group.items.map((item, index) => (
+                  <MediaRow
+                    key={item.key}
+                    item={{ ...item, rank: index + 1 }}
+                  />
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </LoadingBlock>
     </section>
   );
 }

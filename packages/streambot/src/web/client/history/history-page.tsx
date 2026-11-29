@@ -2,6 +2,7 @@ import { HistoryPageSchema } from "@shepherdjerred/streambot/web/shared/contract
 import { ItemSection } from "@shepherdjerred/streambot/web/client/media/item-section.tsx";
 import { useRemote } from "@shepherdjerred/streambot/web/client/remote.tsx";
 import { useLoad } from "@shepherdjerred/streambot/web/client/use-load.ts";
+import { Loaded } from "@shepherdjerred/loaded";
 import {
   useBrowseGuild,
   useParamState,
@@ -41,7 +42,10 @@ export function HistoryPage() {
         reason="Playback history is not enabled in this server."
       />
     );
-  const total = load.state.status === "done" ? load.state.data.total : 0;
+  const total = Loaded.getOrElse(
+    Loaded.map(load.state, (data) => data.total),
+    0,
+  );
   return (
     <div className="page">
       <PageHeading title="History" />
@@ -80,7 +84,7 @@ export function HistoryPage() {
         items={(data) => data.items.map((entry) => historyItem(entry))}
         empty="No plays found. Try another filter, or play something."
         aside={
-          load.state.status === "done" ? (
+          load.state.status === "done" || load.state.status === "degraded" ? (
             <span className="muted numeric">{total} in all</span>
           ) : undefined
         }
