@@ -236,12 +236,14 @@ test("a list that continues says it shows the newest rows, not a total", async (
   await expect(main.getByRole("status")).toHaveText(
     `Showing the ${String(builds)} newest builds. Older ones are on the next page.`,
   );
-  // The last page can say it shows everything that exists.
-  await page.goto("/deployments");
+  // Birmel has three seeded deployments and no spec changes them.
+  // Other services gain deployments that stay in the shared history.
+  await page.goto("/deployments?environment=birmel%2Fprod");
+  const deploymentRows = main.locator("table tbody tr");
+  await expect(deploymentRows).toHaveCount(3);
   await expect(main.getByRole("link", { name: "Older" })).toHaveCount(0);
-  const deployments = await main.locator("table tbody tr").count();
   await expect(main.getByRole("status")).toHaveText(
-    `Showing all ${String(deployments)} deployments.`,
+    "Showing all 3 deployments that match these filters.",
   );
 });
 

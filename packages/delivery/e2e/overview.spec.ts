@@ -459,7 +459,10 @@ test("a deployment moves its tile without a reload", async ({
   ).toBeVisible();
   const { deployment, cancel } = await requestArcadeDeployment(page, baseURL);
   const chip = tile(page, "Arcade").getByRole("link", { name: /^prod / });
-  await expect(chip).toContainText(deployment.status.replaceAll("_", " "));
-  await cancel();
+  try {
+    await expect(chip).toContainText(deployment.status.replaceAll("_", " "));
+  } finally {
+    await cancel();
+  }
   await expect(chip).toContainText("canceled");
 });

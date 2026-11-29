@@ -368,14 +368,18 @@ test("committed changes appear live without a reload", async ({
   await expect(
     page.getByRole("status").filter({ hasText: "Live" }),
   ).toBeVisible();
-  const rows = page.getByRole("main").getByRole("row");
-  const before = await rows.count();
-  const { deployment, cancel } = await requestArcadeDeployment(page, baseURL);
-  await expect(rows).toHaveCount(before + (before === 0 ? 2 : 1));
-  await cancel();
+  const main = page.getByRole("main");
   await expect(
-    page.locator(`tr:has(a[href="/deployments/${deployment.id}"])`),
-  ).toContainText("canceled");
+    main.getByRole("status").filter({ hasText: /these filters\./u }),
+  ).toBeVisible();
+  const { deployment, cancel } = await requestArcadeDeployment(page, baseURL);
+  const row = main.locator(`tr:has(a[href="/deployments/${deployment.id}"])`);
+  try {
+    await expect(row).toBeVisible();
+  } finally {
+    await cancel();
+  }
+  await expect(row).toContainText("canceled");
 });
 
 function failDeploymentRead(route: Route) {
