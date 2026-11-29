@@ -127,6 +127,16 @@ export function requestList(persona: Persona): RequestList {
       rootMediaId: resolved.title.id,
       rootTitle: resolved.title.title,
       artwork: storedArtwork(resolved.title),
+      ...(seed.sequence === 25
+        ? {
+            download: {
+              progress: 0.62,
+              etaSeconds: 480,
+              observedAt: new Date().toISOString(),
+              transferGroup: 1,
+            },
+          }
+        : {}),
     };
   });
 }

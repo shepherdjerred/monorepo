@@ -33,6 +33,7 @@ import {
 export const DateTimeSchema = z
   .union([z.date(), z.iso.datetime()])
   .transform((value) => (value instanceof Date ? value.toISOString() : value));
+export const DOWNLOAD_PROGRESS_MAX_AGE_MS = 300_000;
 export const CommandResultSchema = z.object({
   operationId: z.string().optional(),
   requestId: z.string().optional(),
@@ -58,6 +59,15 @@ export const RequestListSchema = z.array(
     rootMediaId: z.string(),
     rootTitle: z.string(),
     artwork: ArtworkSchema,
+    download: z
+      .strictObject({
+        progress: z.number().min(0).lt(1),
+        etaSeconds: z.int().nonnegative().nullable(),
+        observedAt: z.iso.datetime(),
+        // Groups requests sharing the same transfer within this response.
+        transferGroup: z.int().nonnegative(),
+      })
+      .optional(),
   }),
 );
 export const OperationListSchema = z.array(

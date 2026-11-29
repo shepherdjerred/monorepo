@@ -1,5 +1,8 @@
 import { expect, test } from "vitest";
-import { QbittorrentClient } from "./qbittorrent.ts";
+import {
+  QbittorrentClient,
+  StoredTorrentObservationSchema,
+} from "./qbittorrent.ts";
 import { torrentInfoHashes } from "./torrent.ts";
 import fixture from "./fixtures/qbittorrent-5.2.4.json" with { type: "json" };
 
@@ -17,6 +20,50 @@ const login = () =>
     status: 204,
     headers: { "set-cookie": "QBT_SID_8080=fixture" },
   });
+
+test("reads ETA with an active download and omits it from other persisted observations", async () => {
+  const item = {
+    ...fixture.uploads[0],
+    ...fixture.unlimited,
+    name: "fixture",
+    state: "downloading",
+    category: "media",
+    tags: "",
+    progress: 0.62,
+    ratio: 0,
+    seeding_time: 0,
+    size: 1000,
+    save_path: savePath,
+    content_path: `${savePath}/fixture.mkv`,
+  };
+  const client = new QbittorrentClient(config, async (url) => {
+    if (url.pathname.endsWith("/login")) return login();
+    return Response.json([
+      { ...item, eta: 480 },
+      { ...item, state: "forcedDL", eta: 0 },
+      { ...item, eta: 8_640_000 },
+      { ...item, eta: -1 },
+      { ...item, eta: "unexpected" },
+      item,
+      { ...item, state: "stalledDL", eta: 480 },
+      { ...item, state: "queuedDL", eta: 480 },
+      { ...item, state: "stoppedDL", eta: 480 },
+      { ...item, state: "stalledUP", progress: 1, eta: 480 },
+      { ...item, progress: 1, eta: 480 },
+    ]);
+  });
+  await client.login();
+  const observations = await client.list();
+  expect(observations).toHaveLength(11);
+  expect(observations[0]).toMatchObject({ progress: 0.62, eta: 480 });
+  expect(observations[1]).toMatchObject({ progress: 0.62, eta: 0 });
+  for (const observation of observations.slice(2)) {
+    expect(Object.hasOwn(observation, "eta")).toBe(false);
+    expect(StoredTorrentObservationSchema.parse(observation)).toEqual(
+      observation,
+    );
+  }
+});
 
 test.each(["magnet", "torrent"])(
   "%s refuses an expired guard after observe without wrapping it as an uncertain add",

@@ -15,6 +15,7 @@ import {
 import { shortDate } from "#client/presentation/state-phrase.ts";
 import { classNames } from "#client/ui/class-names.ts";
 import { StatePill } from "#client/ui/poster-card.tsx";
+import { DownloadBadge } from "./download-badge.tsx";
 import {
   HomeSection,
   Item,
@@ -348,9 +349,17 @@ export function OnTheWay({ read }: { read: Read<OnTheWayTitle> }) {
             title={title.name}
             to={titleAddress(title.rootMediaId)}
           >
-            <p className={cx("itemState")}>
-              <StatePill state={title.stage} />
-            </p>
+            {title.download === null ? (
+              <p className={cx("itemState")}>
+                <StatePill state={title.stage} />
+              </p>
+            ) : (
+              <DownloadBadge
+                title={title.name}
+                stage={title.stage}
+                download={title.download}
+              />
+            )}
             <ItemDetail>{title.detail}</ItemDetail>
           </Item>
         ))}

@@ -955,6 +955,12 @@ watch" counts only episodes that can be played: one that is set aside or gone
 is neither ready nor on its way. Its steps are worded in
 `presentation/progress.ts`, finer than the Library's one "On the way".
 
+Hover, focus, or tap a **Downloading** badge to see the latest percentage and
+estimated download time. The request read supplies this from Media's recorded
+qBittorrent observations. A series with separate episode downloads shows the
+number downloading. The estimate covers the transfer through download
+completion. Validation and import happen afterward.
+
 A request stays `active` after the reader finishes it or stops following it,
 so the reader's interests decide what is listed, by the rule Mine uses
 (`releasedInterest` in `library/mine-model.ts`): a request whose interest is
