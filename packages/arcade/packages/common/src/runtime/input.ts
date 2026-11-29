@@ -25,8 +25,10 @@ export function encodeInput(
     throw new Error("Invalid controller port");
   ControllerSchema.parse(state);
   const held = new Set<string>(state.buttons);
-  if (state.triggerL >= 0.95) held.add("l");
-  if (state.triggerR >= 0.95) held.add("r");
+  if (state.independentTriggers !== true) {
+    if (state.triggerL >= 0.95) held.add("l");
+    if (state.triggerR >= 0.95) held.add("r");
+  }
   const pad: CubePad = {
     seat,
     buttons: Object.entries(wire.padButtons).reduce(

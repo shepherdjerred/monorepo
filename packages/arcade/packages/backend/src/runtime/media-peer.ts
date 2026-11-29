@@ -12,10 +12,21 @@ const HelloSchema = z.strictObject({
   sourceRevision: z.string(),
   format: MediaFormatSchema,
 });
+const RuntimeMediaDiagnosticsSchema = z.strictObject({
+  captureBusy: z.number().int().nonnegative().optional(),
+  captureBacklog: z.number().int().nonnegative().optional(),
+  bridgeEvicted: z.number().int().nonnegative().optional(),
+  readbackMs: z.array(z.number().nonnegative()).max(60).optional(),
+  peakBacklogBytes: z.number().int().nonnegative(),
+});
+export type RuntimeMediaDiagnostics = z.infer<
+  typeof RuntimeMediaDiagnosticsSchema
+>;
 export type RuntimeCallbacks = {
   frame: (bytes: Buffer, timeMs: number) => void;
   audio: (bytes: Buffer, timeMs: number) => void;
   telemetry: (data: unknown) => void;
+  mediaDiagnostics?: (data: RuntimeMediaDiagnostics) => void;
   fatal: (error: Error) => void;
 };
 
@@ -75,6 +86,13 @@ export class MediaPeer {
       case "telemetry": {
         const value: unknown = JSON.parse(data.toString("utf8"));
         this.expected.callbacks.telemetry(value);
+        return;
+      }
+      case "mediaDiagnostics": {
+        const value: unknown = JSON.parse(data.toString("utf8"));
+        this.expected.callbacks.mediaDiagnostics?.(
+          RuntimeMediaDiagnosticsSchema.parse(value),
+        );
         return;
       }
       case "saved":

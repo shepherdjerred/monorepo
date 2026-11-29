@@ -2,6 +2,7 @@
 /* Called by Module.onFrame on the game thread, after the previous simulation. */
 #include "pc/compat.h"
 #include <emscripten.h>
+#include <melee/ft/ftlib.h>
 #include <melee/gm/gm_1A3F.h>
 #include <melee/gm/gmresult.h>
 #include <melee/gm/gmvs.h>
@@ -71,6 +72,10 @@ EMSCRIPTEN_KEEPALIVE const char *arcade_melee_probe(void) {
                player ? player->self_destructs : Player_GetSelfDestructs(slot));
         if (player) append("%d", player->score);
         else if (rules->match_kind == MatchKind_Time) append("%d", gm_GetMatchEndPlayerScore(slot));
+        else append("null");
+        append(",\"activeFighterKind\":");
+        HSD_GObj *fighter = prepared ? Player_GetEntity(slot) : NULL;
+        if (fighter) append("%d", ftLib_GetKind(fighter));
         else append("null");
         append(",\"placement\":");
         if (player && !aborted) append("%u", (unsigned)player->is_big_loser + 1);

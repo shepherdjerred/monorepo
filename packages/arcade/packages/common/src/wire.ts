@@ -83,6 +83,7 @@ function packetKind(name: string): PacketKind {
     case "input":
     case "flush":
     case "stop":
+    case "mediaDiagnostics":
       return name;
     default:
       throw new Error("Unknown runtime packet kind");

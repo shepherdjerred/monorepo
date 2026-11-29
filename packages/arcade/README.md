@@ -17,6 +17,18 @@ in the session's voice channel; leaving voice or disconnecting clears its input.
 Players receive a separate browser feed. Spectators watch Discord Go-Live.
 Public room pages and statistics remain readable after a session stops.
 
+Open **Control settings** in the room to remap keyboard, mouse, or a connected
+gamepad. Profiles are stored per game in the current browser. A nonstandard
+controller starts with an empty map so its individual axes and buttons can be
+captured. Mouse bindings apply over the in-room video. Emerald submits a shared
+tap each time a mapped input is pressed.
+
+The Melee and Brawl rooms show specials, recovery, and practice sequences for
+the fighter on the player's controller port. The roster picker also works
+between matches. Rebuild private Melee WASM assets with the current
+`runtimes/prepare-assets.py` to expose live fighter forms to the guide. Older
+assets still allow manual guide selection.
+
 There is one save writer per server and game, one session per voice channel,
 and at most two sessions overall. Wii, Melee, and Brawl share one heavy-session
 slot. A new session snapshots the game's save entries before starting.
@@ -115,6 +127,14 @@ ROM-gated media acceptance can run without Discord accounts:
 bun packages/arcade/packages/backend/src/runtime/probe.ts --game melee --assets /private/arcade/assets --output /private/arcade/probe --seconds 30
 ```
 
-The probe writes a screenshot and bounded observations. It exercises the raw
-runtime bridge; full broadcast, statistics, and controller acceptance require
+The probe writes a screenshot and a JSON report with the longest capture gap,
+gaps over 50 ms, busy readbacks, and video dropped for bridge backlog. It
+exercises the raw runtime bridge. Compare it with the Discord Plays dashboard,
+which shows Arcade's captured and repeated frames, browser decoder resets, and
+encoder pressure. Full broadcast, statistics, and controller acceptance require
 the active Arcade application and its configured Flags deployment.
+
+Arcade records Mario Kart Wii, Melee, and Brawl to its private recording volume
+when `arcade_recordings_enabled` resolves true and `recordingsRoot` is set. Each
+encoder run captures the existing gameplay video and game audio before Discord
+transport. See [How to retrieve an Arcade gameplay recording](../docs/wiki/src/content/docs/how-to/retrieve-an-arcade-gameplay-recording.md).

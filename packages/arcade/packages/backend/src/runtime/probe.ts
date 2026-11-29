@@ -55,13 +55,35 @@ const codecs = {
 let frame: Buffer | undefined;
 let frames = 0;
 let audioBytes = 0;
+let lastFrameMs: number | undefined;
+let longestFrameGapMs = 0;
+let frameGapsOver50Ms = 0;
+let captureBusy = 0;
+let captureBacklog = 0;
+let bridgeEvicted = 0;
+let peakBridgeBacklogBytes = 0;
 let state: GameState | undefined;
 const failed = Promise.withResolvers<never>();
 const snapshots: GameState[] = [];
 const callbacks: RuntimeCallbacks = {
-  frame: (bytes) => {
-    frame = Buffer.from(bytes);
+  frame: (bytes, timeMs) => {
+    if (lastFrameMs !== undefined) {
+      const gap = timeMs - lastFrameMs;
+      longestFrameGapMs = Math.max(longestFrameGapMs, gap);
+      if (gap > 50) frameGapsOver50Ms++;
+    }
+    lastFrameMs = timeMs;
+    frame = bytes;
     frames++;
+  },
+  mediaDiagnostics: (report) => {
+    captureBusy += report.captureBusy ?? 0;
+    captureBacklog += report.captureBacklog ?? 0;
+    bridgeEvicted += report.bridgeEvicted ?? 0;
+    peakBridgeBacklogBytes = Math.max(
+      peakBridgeBacklogBytes,
+      report.peakBacklogBytes,
+    );
   },
   audio: (bytes) => {
     audioBytes += bytes.length;
@@ -152,6 +174,12 @@ try {
         game: args.game,
         frames,
         audioBytes,
+        longestFrameGapMs,
+        frameGapsOver50Ms,
+        captureBusy,
+        captureBacklog,
+        bridgeEvicted,
+        peakBridgeBacklogBytes,
         elapsedMs: performance.now() - started,
         snapshots,
       },

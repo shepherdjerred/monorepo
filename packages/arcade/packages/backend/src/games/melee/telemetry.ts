@@ -21,6 +21,7 @@ export const MeleeProbeSchema = z.strictObject({
         port: integer.min(0).max(3),
         type: z.literal([0, 1, 2]),
         characterId: integer.min(0).max(32),
+        activeFighterKind: integer.min(0).max(33).nullable().optional(),
         damage: counter,
         stocks: integer.min(-1).max(99),
         kos: counter,
@@ -37,6 +38,12 @@ type Original = Pick<
   Probe["players"][number],
   "slot" | "port" | "type" | "characterId"
 >;
+
+// FighterKind from the live entity, indexed into the CharacterKind namespace.
+const selectionByFighterKind = [
+  8, 2, 0, 1, 4, 5, 6, 19, 11, 12, 14, 14, 13, 16, 17, 15, 10, 7, 9, 18, 21, 22,
+  20, 24, 3, 25, 23,
+] as const;
 
 /** Match identity survives shader preparation, transformed fighters and sudden death. */
 export class MeleeTelemetry {
@@ -95,6 +102,10 @@ export class MeleeTelemetry {
           seat: original.type === 0 ? original.port : original.slot,
           human: original.type === 0,
           characterId: original.characterId,
+          activeCharacterId:
+            phase === "results" || current?.activeFighterKind == null
+              ? null
+              : (selectionByFighterKind[current.activeFighterKind] ?? null),
           ...fighterMetrics(current),
           stocks:
             active.mode === "stock" || probe.scene === 3

@@ -209,6 +209,14 @@
         "count": 1
       }
     ],
+    "arcade_recordings_enabled": [
+      {
+        "package": "@arcade/backend",
+        "file": "packages/arcade/packages/backend/src/config.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
     "artifacts-archive-grace-days": [
       {
         "package": "@shepherdjerred/artifacts",

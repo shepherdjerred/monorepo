@@ -15,8 +15,11 @@ import type { Logger } from "#src/logger.ts";
 import type { DriverFeedConfig } from "./config.ts";
 import {
   DRIVER_FEED_PATH,
+  DRIVER_FEED_REPORT_INTERVAL_MS,
   type DriverFeedInit,
+  type DriverFeedReport,
   DriverFeedReadySchema,
+  DriverFeedReportSchema,
 } from "./protocol.ts";
 import {
   DriverFeedEncoder,
@@ -67,6 +70,8 @@ export type DriverFeedServiceOptions = {
   readonly logger: Logger;
   /** WebSocket path; defaults to `DRIVER_FEED_PATH`. */
   readonly path?: string;
+  readonly onEncodedFrame?: () => void;
+  readonly onPlaybackReport?: (report: DriverFeedReport) => void;
 };
 
 const REJECT_ALL: DriverFeedAdmit = () => ({
@@ -122,7 +127,7 @@ export class DriverFeedService {
    * `attach.test.ts` pins both behaviours.
    */
   attach(server: HttpServer): () => void {
-    const wss = new WebSocketServer({ noServer: true });
+    const wss = new WebSocketServer({ noServer: true, maxPayload: 128 });
     const upgrade = (
       request: IncomingMessage,
       socket: Duplex,
@@ -180,6 +185,7 @@ export class DriverFeedService {
       this.logger,
       {
         onAccessUnit: (unit) => {
+          this.options.onEncodedFrame?.();
           this.removeInactiveClients();
           this.hub.broadcast(unit);
         },
@@ -216,6 +222,9 @@ export class DriverFeedService {
     ws: WebSocket,
     request: IncomingMessage,
   ): Promise<void> {
+    ws.on("error", (error) => {
+      this.logger.warn("driver feed client socket error", error);
+    });
     this.removeInactiveClients();
     if (!requestHasSameOrigin(request)) {
       this.logger.warn("driver feed rejected a cross-origin client");
@@ -230,6 +239,7 @@ export class DriverFeedService {
       ws.close(1011, "admission check failed");
       return;
     }
+    if (ws.readyState !== WebSocket.OPEN) return;
     if (!admission.admitted) {
       this.logger.warn("driver feed rejected a client", {
         reason: admission.reason,
@@ -262,14 +272,11 @@ export class DriverFeedService {
         ws.close(1000, reason.slice(0, 123));
       },
     };
-
-    ws.on("close", () => {
+    const removeClient = () => {
       this.removeClient(client);
-    });
-    ws.on("error", (error) => {
-      this.logger.warn("driver feed client socket error", error);
-      this.removeClient(client);
-    });
+    };
+    ws.on("close", removeClient);
+    ws.on("error", removeClient);
     ws.once("message", (data, isBinary) => {
       if (isBinary) {
         ws.close(1008, "expected driver feed readiness acknowledgement");
@@ -303,6 +310,31 @@ export class DriverFeedService {
         return;
       }
       this.activeClients.set(client, isStillAdmitted);
+      const report = this.options.onPlaybackReport;
+      if (report !== undefined) {
+        let lastReportAt = -Infinity;
+        ws.on("message", (reportData, binary) => {
+          const now = performance.now();
+          if (
+            binary ||
+            now - lastReportAt < DRIVER_FEED_REPORT_INTERVAL_MS - 500 ||
+            !this.activeClients.has(client) ||
+            !isStillAdmitted()
+          )
+            return;
+          lastReportAt = now;
+          const reportText = rawDataText(reportData);
+          if (reportText === undefined) return;
+          let value: unknown;
+          try {
+            value = JSON.parse(reportText);
+          } catch {
+            return;
+          }
+          const parsed = DriverFeedReportSchema.safeParse(value);
+          if (parsed.success) report(parsed.data);
+        });
+      }
     });
   }
 

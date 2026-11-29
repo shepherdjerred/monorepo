@@ -3,6 +3,11 @@ import * as timeseries from "@grafana/grafana-foundation-sdk/timeseries";
 import * as prometheus from "@grafana/grafana-foundation-sdk/prometheus";
 import { exportDashboardWithHelmEscaping } from "./dashboard-export.ts";
 
+import {
+  addNativeVideoPanels,
+  type TimeSeriesPanelOptions,
+} from "./discord-plays-native-video-panels.ts";
+
 /**
  * Stream-health dashboard for Arcade's shared game runtimes.
  * The runtimes retain the `emulator_*` / `stream_*` instruments from their
@@ -21,13 +26,7 @@ export function createDiscordPlaysDashboard() {
   const SCOPE = `namespace="arcade",runtime!=""`;
   const PROCESS_SCOPE = `namespace="arcade"`;
 
-  const timeSeriesPanel = (options: {
-    title: string;
-    description?: string;
-    targets: { expr: string; legend: string }[];
-    gridPos: { x: number; y: number; w: number; h: number };
-    unit?: string;
-  }) => {
+  const timeSeriesPanel = (options: TimeSeriesPanelOptions) => {
     let panel = new timeseries.PanelBuilder()
       .title(options.title)
       .datasource(prometheusDatasource)
@@ -403,6 +402,8 @@ export function createDiscordPlaysDashboard() {
       gridPos: { x: 12, y: 72, w: 12, h: 6 },
     }),
   );
+
+  addNativeVideoPanels(builder, timeSeriesPanel, PROCESS_SCOPE);
 
   return builder.build();
 }

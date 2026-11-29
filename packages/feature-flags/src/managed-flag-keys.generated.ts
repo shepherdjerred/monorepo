@@ -89,6 +89,7 @@ export const ARCADE_BOOLEAN_FLAG_KEYS = [
   "arcade_enabled",
   "arcade_mkwii_enabled",
   "arcade_melee_enabled",
+  "arcade_recordings_enabled",
   "arcade_brawl_enabled",
 ] as const;
 

@@ -66,6 +66,12 @@
     "reason": "Refreshable Codex credentials are seeded from 1Password and must stay outside backup archives"
   },
   {
+    "namespace": "arcade",
+    "name": "arcade-recordings",
+    "backup": "disabled",
+    "reason": "Short-lived private game troubleshooting recordings"
+  },
+  {
     "namespace": "storm-brain",
     "name": "storm-brain-budget",
     "backup": "enabled",

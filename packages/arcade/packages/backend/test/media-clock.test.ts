@@ -19,5 +19,15 @@ it("keeps 30 fps video aligned with PCM despite fractional source FPS and droppe
     clock.audio(Buffer.alloc(1920), 1000 + tick * 10);
   expect(frame).toHaveBeenCalledTimes(60);
   expect(frame.mock.calls.at(-1)?.[0]).toBe(latest);
+  expect(frame.mock.calls.filter((call) => call[2] === false)).toHaveLength(2);
   expect(() => clock.audio(Buffer.alloc(3), 2000)).toThrow("Partial");
+});
+
+it("reports when a frame is replaced before reaching an output slot", () => {
+  const clock = new NativeMediaClock({ frame: vi.fn(), audio: vi.fn() });
+  const frame = Buffer.from([1]);
+  expect(clock.video(frame, 0)).toBe(false);
+  expect(clock.video(frame, 10)).toBe(true);
+  clock.audio(Buffer.alloc(1920), 20);
+  expect(clock.video(frame, 30)).toBe(false);
 });

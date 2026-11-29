@@ -83,5 +83,6 @@ export const SessionViewSchema = z.strictObject({
   startedByUserId: DiscordIdSchema,
   startedAt: z.iso.datetime(),
   phase: z.enum(["starting", "running", "stopping", "failed"]),
+  recording: z.boolean().optional(),
 });
 export type SessionView = z.infer<typeof SessionViewSchema>;
