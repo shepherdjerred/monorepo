@@ -264,6 +264,35 @@ describe("allArray", () => {
   });
 });
 
+describe("fromQueryOutcome", () => {
+  test("reports cached absence and a failed retry without renderable data", () => {
+    expect(
+      Loaded.fromQueryOutcome(
+        {
+          data: { kind: "unavailable", error: boom },
+          error: splat,
+          isFetching: true,
+        },
+        ["record"],
+      ),
+    ).toEqual({
+      status: "error",
+      fetching: true,
+      errors: [errorAt(["record"], boom), errorAt(["record"], splat)],
+    });
+  });
+
+  test("keeps available data after an ordinary refresh failure", () => {
+    expect(
+      Loaded.fromQueryOutcome({
+        data: { kind: "data", value: null },
+        error: splat,
+        isFetching: false,
+      }),
+    ).toEqual(Loaded.degraded(null, [errorAt([], splat)]));
+  });
+});
+
 describe("fromQuery", () => {
   test("pending projects to loading", () => {
     expect(

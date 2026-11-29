@@ -53,7 +53,11 @@ const ADDRESS_ACCESSORS: Readonly<
 };
 
 export function StaffNetworkView() {
-  const query = useApiQuery("/api/staff/network", StaffNetworkResponseSchema);
+  const query = useApiQuery(
+    "/api/staff/network",
+    StaffNetworkResponseSchema,
+    "staff",
+  );
 
   return (
     <div className="stack-lg">

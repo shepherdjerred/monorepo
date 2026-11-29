@@ -108,6 +108,11 @@ pending child resolves.
   because an indexed access distributes over the union.
   Known limitation: a query whose success value is legitimately `undefined`
   projects to `loading`. Wrap such a value before handing it here.
+- Use `Loaded.fromQueryOutcome` when a response revokes access or confirms a
+  record's absence. Store `{ kind: "unavailable", error }` in the query cache so
+  a failed retry cannot revive the previous record. Store fresh successes as
+  `{ kind: "data", value }`. Let ordinary transport failures reject so Query
+  can retain the current outcome and `Loaded` can report the refresh error.
 - `Loaded.fromQuery`'s optional `path` is for a value that will _not_ travel
   through a keyed join. `Loaded.all` prefixes its own key, so passing
   `["user"]` and then joining under `user` yields `["user", "user"]`.

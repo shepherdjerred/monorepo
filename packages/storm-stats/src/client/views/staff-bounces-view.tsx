@@ -54,7 +54,11 @@ function categoryPillClass(category: BounceCategory): string {
 }
 
 export function StaffBouncesView() {
-  const query = useApiQuery("/api/staff/bounces", StaffBouncesResponseSchema);
+  const query = useApiQuery(
+    "/api/staff/bounces",
+    StaffBouncesResponseSchema,
+    "staff",
+  );
 
   return (
     <div className="stack-lg">
