@@ -228,6 +228,17 @@ spec:
               value: alert-dashboard
             - name: TELEMETRY_ENABLED
               value: "true"
+            - name: EXPERIMENTS_INTERNAL_URL
+              value: http://experiments.experiments.svc.cluster.local:7408
+            - name: EXPERIMENTS_HUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: EXPERIMENTS_HUB_TOKEN
+                  name: alert-dashboard-hub-experiments-auth
+            - name: HUB_EXPERIMENTS_INGRESS_IDENTITY_DIR
+              value: /var/run/hub-experiments-ingress
+            - name: HUB_EXPERIMENTS_OPERATOR_LOGINS
+              value: shepherdjerred@gmail.com
           image: '{{ required `Delivery requires image:alert-dashboard` (get (get (.Values.delivery | default dict) "images" | default dict) "alert-dashboard") }}'
           imagePullPolicy: Always
           livenessProbe:
@@ -279,6 +290,9 @@ spec:
               name: pvc-alert-dashboard-data
             - mountPath: /tmp
               name: tmp
+            - mountPath: /var/run/hub-experiments-ingress
+              name: ingress-observer
+              readOnly: true
       dnsPolicy: ClusterFirst
       hostNetwork: false
       imagePullSecrets:
@@ -377,6 +391,7 @@ spec:
         fsGroup: 1000
         fsGroupChangePolicy: Always
         runAsNonRoot: true
+      serviceAccountName: hub-experiments-ingress-observer
       setHostnameAsFQDN: false
       shareProcessNamespace: false
       terminationGracePeriodSeconds: 30
@@ -387,6 +402,18 @@ spec:
             readOnly: false
         - emptyDir: {}
           name: tmp
+        - name: ingress-observer
+          projected:
+            defaultMode: 288
+            sources:
+              - serviceAccountToken:
+                  expirationSeconds: 600
+                  path: token
+              - configMap:
+                  items:
+                    - key: ca.crt
+                      path: ca.crt
+                  name: kube-root-ca.crt
 ---
 apiVersion: onepassword.com/v1
 kind: OnePasswordItem
@@ -411,6 +438,14 @@ metadata:
   namespace: alert-dashboard
 spec:
   itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/vet52jaeh75chsalu6lulugium
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: alert-dashboard-hub-experiments-auth
+  namespace: alert-dashboard
+spec:
+  itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/experiments-hub-auth
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -571,6 +606,22 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: alloy-gateway
+    - ports:
+        - port: 6443
+          protocol: TCP
+      to:
+        - ipBlock:
+            cidr: 100.102.88.88/32
+    - ports:
+        - port: 7408
+          protocol: TCP
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: experiments
+          podSelector:
+            matchLabels:
+              app: experiments
   ingress:
     - from:
         - namespaceSelector:
@@ -602,6 +653,75 @@ spec:
   policyTypes:
     - Ingress
     - Egress
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: hub-experiments-ingress-observer
+  namespace: alert-dashboard
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: hub-experiments-ingress-observer
+  namespace: alert-dashboard
+rules:
+  - apiGroups:
+      - networking.k8s.io
+    resourceNames:
+      - alert-dashboard-alert-dashboard-hub-ingress-ingress
+    resources:
+      - ingresses
+    verbs:
+      - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: hub-experiments-ingress-observer
+  namespace: alert-dashboard
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: hub-experiments-ingress-observer
+subjects:
+  - kind: ServiceAccount
+    name: hub-experiments-ingress-observer
+    namespace: alert-dashboard
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: hub-experiments-ingress-observer
+  namespace: tailscale
+rules:
+  - apiGroups:
+      - ""
+    resources:
+      - pods
+    verbs:
+      - list
+  - apiGroups:
+      - apps
+    resources:
+      - statefulsets
+    verbs:
+      - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: hub-experiments-ingress-observer
+  namespace: tailscale
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: hub-experiments-ingress-observer
+subjects:
+  - kind: ServiceAccount
+    name: hub-experiments-ingress-observer
+    namespace: alert-dashboard
 ---
 apiVersion: onepassword.com/v1
 kind: OnePasswordItem
