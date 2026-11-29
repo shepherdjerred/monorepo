@@ -118,12 +118,15 @@ names the checksum. Renovate cannot compute it.
    bunx turbo run test --filter=@shepherdjerred/root-scripts
    ```
 
-3. Confirm Renovate extracts the pin. The wrapper needs no token and writes
-   nothing to the repository:
+3. Confirm Renovate extracts the pin. With configured Renovate secrets, run:
 
    ```bash
    bun run renovate-dry-run extract
    ```
+
+   Without those secrets, run `bun run renovate-dry-run extract --isolated-checkout`
+   in a disposable checkout. That option temporarily rewrites its Renovate
+   configuration to remove unavailable secret-backed host rules.
 
    The report is written to `$TMPDIR/renovate-extract.json` (pass
    `--report-path <path>` to override). The pin appears under

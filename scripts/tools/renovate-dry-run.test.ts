@@ -198,21 +198,29 @@ describe("runRenovateDryRun", () => {
       let capturedTempConfig: unknown;
       let capturedOptions: RunOptions | undefined;
 
-      const result = await runRenovateDryRun(["lookup"], {
-        cwd: repoDir,
-        env: { TMPDIR: repoDir },
-        runner: async (cmd, opts): Promise<RunResult> => {
-          capturedCmd = cmd;
-          capturedOptions = opts;
-          const configFile = opts?.env?.["RENOVATE_CONFIG_FILE"];
-          if (configFile === undefined) {
-            throw new Error("missing RENOVATE_CONFIG_FILE");
-          }
-          capturedTempConfigPath = configFile;
-          capturedTempConfig = await Bun.file(configFile).json();
-          return { stdout: "", stderr: "", exitCode: 0 };
+      const result = await runRenovateDryRun(
+        ["lookup", "--isolated-checkout"],
+        {
+          cwd: repoDir,
+          env: { TMPDIR: repoDir },
+          runner: async (cmd, opts): Promise<RunResult> => {
+            capturedCmd = cmd;
+            capturedOptions = opts;
+            const configFile = opts?.env?.["RENOVATE_CONFIG_FILE"];
+            if (configFile === undefined) {
+              throw new Error("missing RENOVATE_CONFIG_FILE");
+            }
+            capturedTempConfigPath = configFile;
+            capturedTempConfig = await Bun.file(configFile).json();
+            const reportArg = cmd.find((arg) =>
+              arg.startsWith("--report-path="),
+            );
+            if (reportArg === undefined) throw new Error("missing report path");
+            await Bun.write(reportArg.slice("--report-path=".length), "{}");
+            return { stdout: "", stderr: "", exitCode: 0 };
+          },
         },
-      });
+      );
 
       expect(result).toEqual({
         mode: "lookup",
@@ -225,17 +233,54 @@ describe("runRenovateDryRun", () => {
         "--require-config=ignored",
         "--dry-run=lookup",
         "--report-type=file",
-        `--report-path=${path.join(repoDir, "renovate-lookup.json")}`,
+        expect.stringMatching(/^--report-path=.*report\.json$/u),
       ]);
       expect(capturedOptions?.env?.["RENOVATE_SECRETS"]).toBe("{}");
       expect(
         z.record(z.string(), z.unknown()).parse(capturedTempConfig),
       ).toEqual({
-        extends: ["config:recommended"],
-        env: { BUN_CONFIG_MAX_HTTP_REQUESTS: "4" },
         allowedEnv: ["BUN_CONFIG_MAX_HTTP_REQUESTS"],
       });
       expect(await Bun.file(capturedTempConfigPath).exists()).toBe(false);
+    } finally {
+      await rm(repoDir, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects missing secrets before invoking Renovate outside an isolated checkout", async () => {
+    const repoDir = await mkdtemp(path.join(tmpdir(), "renovate-secret-test-"));
+    try {
+      await Bun.write(
+        path.join(repoDir, "renovate.json"),
+        JSON.stringify({
+          hostRules: [{ password: "{{ secrets.DOCKERHUB_RENOVATE_TOKEN }}" }],
+        }),
+      );
+      await expect(
+        runRenovateDryRun([], { cwd: repoDir, env: {} }),
+      ).rejects.toThrow(/disposable checkout with --isolated-checkout/);
+    } finally {
+      await rm(repoDir, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects a zero exit without a fresh report", async () => {
+    const repoDir = await mkdtemp(
+      path.join(tmpdir(), "renovate-no-report-test-"),
+    );
+    try {
+      await Bun.write(path.join(repoDir, "renovate.json"), "{}");
+      await Bun.write(path.join(repoDir, "renovate-extract.json"), "stale");
+      await expect(
+        runRenovateDryRun([], {
+          cwd: repoDir,
+          env: { TMPDIR: repoDir },
+          runner: async () => ({ stdout: "", stderr: "", exitCode: 0 }),
+        }),
+      ).rejects.toThrow(/did not produce a report/);
+      expect(
+        await Bun.file(path.join(repoDir, "renovate-extract.json")).text(),
+      ).toBe("stale");
     } finally {
       await rm(repoDir, { recursive: true, force: true });
     }
