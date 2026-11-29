@@ -946,4 +946,41 @@ describe("Herdr tab & split-pane replacement", () => {
       `do pane.close ${JSON.stringify({ pane: "p10" })}`,
     ]);
   });
+
+  it("surfaces source scan errors instead of reporting no session found when direct scan fails", async () => {
+    const dir = await makeTempDir();
+    const workspace = path.join(dir, "repo");
+    await mkdir(workspace, { recursive: true });
+    const brokenMuse: HistorySource = {
+      name: "muse",
+      label: "Meta Muse",
+      scan: () =>
+        Promise.resolve({
+          source: "muse",
+          available: true,
+          documents: [],
+          fingerprint: "unreadable",
+          error: "Malformed Muse model_completed record on line 54",
+          complete: false,
+          sourceIds: [],
+        }),
+      read: () =>
+        Promise.resolve({
+          source: "muse",
+          messages: new Map(),
+          missingSourceIds: [],
+          error: null,
+        }),
+    };
+
+    await expect(
+      resolveTakeoverSession({
+        cwd: workspace,
+        fromProvider: "muse",
+        historyPaths: defaultHistoryPaths(dir),
+        runtimePaths: defaultHistoryRuntimePaths(dir),
+        sources: [brokenMuse],
+      }),
+    ).rejects.toThrow("Failed to scan agent session history for workspace");
+  });
 });

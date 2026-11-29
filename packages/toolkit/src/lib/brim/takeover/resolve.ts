@@ -26,6 +26,7 @@ import {
   readAntigravitySubagentIds,
   readRecordMessages,
   scanWorkspaceSources,
+  throwNoSessionFound,
   trimTrailingSeparators,
   type SessionCandidate,
 } from "./resolve-sources.ts";
@@ -447,7 +448,7 @@ export async function resolveTakeoverSession(
     ]),
   );
 
-  const scanned = needsDirectSourceScan(
+  const scanOutcome = needsDirectSourceScan(
     indexedResult.opened,
     indexedResult.candidates,
     terminal,
@@ -464,21 +465,17 @@ export async function resolveTakeoverSession(
           ? {}
           : { customSources: options.sources }),
       })
-    : [];
+    : { candidates: [], errors: [] };
 
   const ranked = await rankWorkspaceCandidates({
     indexed: indexedResult.candidates,
-    scanned,
+    scanned: scanOutcome.candidates,
     targetSource,
     antigravityRoots: historyPaths.antigravityRoots,
     terminal,
   });
   if (ranked.length === 0) {
-    const providerHint =
-      effectiveProvider === null ? "" : ` for ${effectiveProvider}`;
-    throw new TakeoverError(
-      `No agent session found in workspace ${resolvedCwd}${providerHint}.`,
-    );
+    throwNoSessionFound(resolvedCwd, effectiveProvider, scanOutcome.errors);
   }
   return firstReadableSession({
     ranked,
