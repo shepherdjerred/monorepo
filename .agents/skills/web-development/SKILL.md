@@ -11,4 +11,8 @@ Use `modern-web-guidance` for applicable HTML, CSS, accessibility, and client-si
 
 Use TanStack Query and `@shepherdjerred/loaded` for async data consumption. Render loading and error states through `LoadingBlock` when a rendering boundary is needed. Do not introduce React Suspense, `React.lazy`, or suspense query hooks. For protocols and operations that cannot use the standard, establish the actual constraint and document the narrow exception.
 
+Keep a successful response renderable through an ordinary refresh failure, with a visible stale notice. Treat authoritative access loss and resource absence as cached outcomes. Scope protected queries to the identity and resource, and retire pending requests and data from a previous scope. Keep optional sections independent of each other.
+
+Use Query to load expensive browser chunks and retain `networkMode: "always"` when an offline service worker can supply them. Keep durable synchronization and continuous subscriptions in their owning engines. Use the web stack reference to identify the exception and cover its lifecycle in verification.
+
 Prefer Vitest browser mode for browser component and integration tests, including accessibility checks. Retain Playwright for full-application flows and follow the repository's affected E2E requirements. Run the focused checks required by repository and package guidance.

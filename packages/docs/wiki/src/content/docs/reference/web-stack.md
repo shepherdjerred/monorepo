@@ -24,7 +24,26 @@ First-party web frontends share the following stack. The [console stack](/refere
 | Validation                        | Zod                                                                            | Required at untrusted data boundaries          |
 | Runtime and build                 | Bun workspace, Vite, repository TypeScript toolchain                           | Required for applicable packages               |
 
-TanStack Query manages resource state; Loaded projects that state for consumption. Transport, streaming, transactions, and server execution may impose constraints. An exception identifies the specific unsupported operation and its reason.
+| Data behavior                   | Standard                                                                                                          |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Required data                   | `Loaded.fromQuery` and `LoadingBlock` at the smallest region that needs the resource.                             |
+| Independent data                | Progressive rendering with `Loaded` and error feedback local to each region.                                      |
+| Ordinary refresh failure        | Cached data with a visible stale notice.                                                                          |
+| Authoritative denial or absence | A typed cached outcome projected with `Loaded.fromQueryOutcome`. A failed retry keeps the prior record hidden.    |
+| Fresh authorization decision    | Strict or fresh state gates before protected children mount. Keys use the applicable identity and resource scope. |
+| Large browser components        | Query-backed dynamic imports, with an offline-capable network mode when a service worker can deliver the chunk.   |
+
+## Async engine exceptions
+
+| Surface                  | Engine ownership and verification                                                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TaskNotes Web            | The workspace sync engine owns IndexedDB, outbox replay, and cursor ordering. Coverage includes offline startup, editing, and replay.                               |
+| Streambot                | The room client owns event subscriptions and connection state. Coverage includes reconnect and room changes.                                                        |
+| Arcade and Discord Plays | Game sockets own ordered game state and controller input. Pokémon status shares the socket protocol. Coverage includes snapshot recovery, disconnect, and sign-out. |
+| Scout                    | The SSE client owns live updates and stream lifecycles. Coverage includes reconnection and scope changes.                                                           |
+| Artifacts and Tracker    | The live clients own event delivery and cache invalidation. Coverage includes reconnection and resource invalidation.                                               |
+
+Engine snapshots use the same UI renderability rules. Independent snapshots, reads, and bounded writes use Query when the protocol supports a request and response.
 
 ## Interface
 
