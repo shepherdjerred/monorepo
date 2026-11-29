@@ -215,14 +215,14 @@ for (const viewport of [PHONE, DESKTOP]) {
 }
 
 for (const colorScheme of ["light", "dark"] as const) {
-  test(`Traces pages have zero axe-core WCAG 2.2 AA violations in ${colorScheme} mode`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({ colorScheme });
-    await page.setViewportSize(DESKTOP);
-    for (const path of TRACE_PATHS) {
+  for (const path of TRACE_PATHS) {
+    test(`Traces ${path} has zero axe-core WCAG 2.2 AA violations in ${colorScheme} mode`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme });
+      await page.setViewportSize(DESKTOP);
       await gotoLoadedPage(page, path);
       expect(await violations(new AxeBuilder({ page })), path).toEqual([]);
-    }
-  });
+    });
+  }
 }
