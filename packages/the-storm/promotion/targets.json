@@ -216,7 +216,7 @@
       "action": "pending",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "Deferred; server-age eligibility and disclosure requirements remain unconfirmed."
+      "notes": "Awaiting FindMCServer approval. The Storm application is already filed. Confirm the existing listing is public before assigning maintenance."
     },
     {
       "id": "disboard-native-bump",
@@ -512,14 +512,14 @@
     {
       "id": "realm-explorer",
       "name": "Realm Explorer",
-      "url": "https://www.realmexplorer.xyz/",
+      "url": "https://www.realmexplorer.xyz/server/the-storm",
       "rulesUrl": "https://www.realmexplorer.xyz/",
       "account": "realm-explorer",
       "hosts": ["www.realmexplorer.xyz"],
-      "action": "pending",
+      "action": "inspect",
       "content": "directory",
       "minimumIntervalSeconds": 86400,
-      "notes": "Website onboarding is required. Prepare the listing and hand off new OAuth consent if requested."
+      "notes": "Inspect the verified public listing. Qualify owner editor access before assigning substantive updates."
     },
     {
       "id": "discord-level-ads",
