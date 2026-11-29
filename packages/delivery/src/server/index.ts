@@ -8,6 +8,7 @@ import { createDatabase } from "#infrastructure/database.ts";
 import { Delivery } from "#infrastructure/delivery.ts";
 import { createQualifier } from "#infrastructure/qualification.ts";
 import { createRecoveryInspector } from "#infrastructure/recovery.ts";
+import { createFirstReleaseNamespaceReader } from "#infrastructure/argo-recovery/first-release-native.ts";
 import { createWorkerJobsReader } from "#infrastructure/argo-recovery/test-stage-jobs.ts";
 import { createApplicationReader } from "#infrastructure/kubernetes/application-reader.ts";
 import { createMinecraftRecoveryInspector } from "#infrastructure/minecraft-recovery/inspector.ts";
@@ -128,6 +129,7 @@ const app = createApp({
   }),
   inspectRecovery: createRecoveryInspector({
     readApplication,
+    readFirstReleaseNamespace: createFirstReleaseNamespaceReader(),
     readWorkerJobs: createWorkerJobsReader(),
     ...(inspectTrmnl === undefined ? {} : { inspectTrmnl }),
   }),

@@ -626,7 +626,7 @@ panel only; no settlement reader uses it. The API holds no R2 credential.
 
 Recovery never reads ArgoCD through its server or with the executor's
 credential. The API's independent reader runs as the
-`delivery/delivery-application-reader` ServiceAccount and reads
+`delivery/delivery-forum-observer` ServiceAccount and reads
 `applications.argoproj.io` through the Kubernetes API with a projected token
 ([section 8](docs/model.md#8-position-on-argocd)). Recovery therefore works
 while ArgoCD is down or upgrading.
@@ -754,9 +754,10 @@ An ambiguous effect, an expired lease or an unsettled sub-step ends the
 deployment `recovery-required`, keeping its result and its locks
 ([4.15](docs/model.md#415-recovery-intent)). Each dispatch tick opens an intent itself for a recovery-required
 deployment that has no pending one, as the `delivery/auto-recovery` actor, and
-settles a pending `argo` intent once the API's own Application reader proves
-every operation finished; content targets are left to an operator. A failed
-intent, opened automatically or by an operator, is reopened as
+settles a pending `argo` intent once the API's own readers prove every operation
+finished or prove the guarded no-effect case below. Content targets are left
+to an operator. A failed intent, opened automatically or by an operator, is
+reopened as
 `auto-<DEPLOYMENT_ID>-<N>` at least five minutes after the last intent
 finished, up to five automatic intents per deployment, so a reader that met a
 Kubernetes API restart tries again and a refusal that persists still
@@ -783,9 +784,17 @@ never reached an operation (a pre-sync guard refused, AI-884) settles only when
 the Application is quiescent, its last operation carries an earlier request and
 finished before the sync stage started, and its `spec.source` is either the
 last synced history entry or exactly this deployment's selected chart; any
-other source keeps ownership. It
-rechecks the intent's binding generation and refuses an intent already
-settled. Every other kind is refused there and settled by its own reader.
+other source keeps ownership.
+
+The automatic reader also supports the declared first Artifacts release whose
+sync never reached ArgoCD. It verifies the frozen chart, the exact Application
+creation receipt, the absence of sync operations and history, and the chart's
+resource scope. It directly checks for the absence of the `artifacts` Namespace
+through the projected Kubernetes identity. That identity's Namespace grant
+allows only `get` for that name.
+
+The settlement transaction rechecks the intent's binding generation and
+refuses an intent already settled. Every other kind uses its own reader.
 Settlement records what it found and releases ownership without accepting the
 failed deployment or moving the accepted selection. `POST /recovery-intents/:id/abandon`
 (admin) closes a pending intent of any kind as `failed` when its deployment is

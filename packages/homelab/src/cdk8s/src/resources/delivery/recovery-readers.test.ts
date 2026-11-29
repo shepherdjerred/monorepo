@@ -108,6 +108,34 @@ test("every settlement reader is a read-only Role on exactly its resources, boun
   ).toEqual([]);
 });
 
+test("first-release recovery can read only the named Artifacts Namespace", () => {
+  const rendered = apiChart();
+  const name = "delivery-first-release-namespace-reader";
+  expect(
+    of(rendered, "ClusterRole", name).map((raw) => Role.parse(raw).rules),
+  ).toEqual([
+    [
+      {
+        apiGroups: [""],
+        resources: ["namespaces"],
+        verbs: ["get"],
+        resourceNames: ["artifacts"],
+      },
+    ],
+  ]);
+  const bindings = of(rendered, "ClusterRoleBinding", name).map((raw) =>
+    Binding.parse(raw),
+  );
+  expect(
+    bindings.map(({ roleRef, subjects }) => ({ roleRef, subjects })),
+  ).toEqual([
+    {
+      roleRef: { kind: "ClusterRole", name },
+      subjects: [{ kind: "ServiceAccount", ...api }],
+    },
+  ]);
+});
+
 /** `namespace/Role` for every binding in `rendered` whose subject is the API account. */
 function apiGrants(rendered: unknown[]) {
   return rendered
@@ -131,13 +159,18 @@ function apiGrants(rendered: unknown[]) {
     .toSorted();
 }
 
-/** `namespace/Role:verb resource` for every non-read verb among `grants`' Roles. */
+/** `scope/Role:verb resource` for every non-read verb among the API grants. */
 function nonReadVerbs(rendered: unknown[], grants: readonly string[]) {
   return rendered
     .flatMap((raw) => {
       const named = Named.parse(raw);
-      const grant = `${named.metadata.namespace ?? ""}/${named.metadata.name}`;
-      return named.kind === "Role" && grants.includes(grant)
+      const scope =
+        named.kind === "ClusterRole"
+          ? "cluster"
+          : (named.metadata.namespace ?? "");
+      const grant = `${scope}/${named.metadata.name}`;
+      return (named.kind === "Role" || named.kind === "ClusterRole") &&
+        grants.includes(grant)
         ? Role.parse(raw).rules.flatMap((rule) =>
             rule.verbs
               .filter((verb) => !["get", "list", "watch"].includes(verb))
@@ -156,7 +189,7 @@ function pairs(name: string, namespaces: readonly string[]) {
   return namespaces.map((namespace) => `${namespace}/${name}`);
 }
 
-test("every reader token is the API account, so its whole authority is pinned: read-only Roles plus the fenced Forum exec", () => {
+test("every reader token is the API account, so its whole authority is pinned: scoped reads plus the fenced Forum exec", () => {
   // Kubernetes projects only the pod's own ServiceAccount, so every reader
   // token carries this union; a grant added to the account must be added
   // here deliberately. Production activates the optional Forum observer.
@@ -181,6 +214,7 @@ test("every reader token is the API account, so its whole authority is pinned: r
       ]),
       ...forum,
       ...readers.flatMap((reader) => pairs(reader.name, reader.namespaces)),
+      "cluster/delivery-first-release-namespace-reader",
     ].toSorted(),
   );
   // The only non-read grant is the Forum's CONNECT, which the

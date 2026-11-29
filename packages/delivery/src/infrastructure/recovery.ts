@@ -20,6 +20,14 @@ import type { DeploymentDetail, EvidenceInput } from "#shared/contract.ts";
 import { RecoverDeploymentSchema } from "#shared/contract.ts";
 import type { ApplicationReader } from "#infrastructure/kubernetes/application-reader.ts";
 import type { KubernetesRead } from "#infrastructure/kubernetes/projected-reader.ts";
+import {
+  hasNoArgoOperation,
+  type FirstReleaseNamespaceReader,
+} from "./argo-recovery/first-release-native.ts";
+import {
+  initialApplicationRecipe,
+  inspectInitialApplication,
+} from "./argo-recovery/initial-application.ts";
 import { inspectRecordedTestStageJobs } from "./argo-recovery/test-stage-jobs.ts";
 import {
   ArgoRecoverySchema,
@@ -251,10 +259,28 @@ async function inspectRecordedSync(
     reason: string;
     neverRequestedOnly: boolean;
     specialized: DeliveryError;
+    firstReleaseNamespace: FirstReleaseNamespaceReader | undefined;
   },
 ): Promise<SettledApplicationReadback> {
   const { stage, reason } = sync;
   const raw = await readApplication(target.application);
+  if (
+    stage.status === "running" &&
+    !sync.neverRequestedOnly &&
+    hasNoArgoOperation(raw)
+  ) {
+    const recipe = initialApplicationRecipe(detail);
+    if (recipe !== null)
+      return await inspectInitialApplication({
+        raw,
+        detail,
+        recipe,
+        target,
+        reason,
+        readApplication,
+        readNamespace: sync.firstReleaseNamespace,
+      });
+  }
   const own =
     stage.status !== "running" || carriesRequest(raw, stage.operationId);
   if (own && sync.neverRequestedOnly) throw sync.specialized;
@@ -274,6 +300,7 @@ async function inspectRecordedSync(
  */
 export function createRecoveryInspector(options: {
   readApplication: ApplicationReader;
+  readFirstReleaseNamespace?: FirstReleaseNamespaceReader;
   readWorkerJobs?: KubernetesRead;
   inspectTrmnl?: (detail: DeploymentDetail) => Promise<EvidenceInput[]>;
 }) {
@@ -326,6 +353,7 @@ export function createRecoveryInspector(options: {
               reason: input.reason,
               neverRequestedOnly,
               specialized,
+              firstReleaseNamespace: options.readFirstReleaseNamespace,
             }),
       );
     }

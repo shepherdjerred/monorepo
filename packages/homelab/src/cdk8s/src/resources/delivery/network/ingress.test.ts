@@ -133,8 +133,11 @@ test("actual observer bindings permit only fixed Ingress get and namespace-scope
   }
   expect(bindings).toHaveLength(2);
   expect(
-    rendered.filter((raw) => Named.parse(raw).kind === "ClusterRoleBinding"),
-  ).toEqual([]);
+    rendered
+      .map((raw) => Named.parse(raw))
+      .filter((item) => item.kind === "ClusterRoleBinding")
+      .map((item) => item.metadata.name),
+  ).toEqual(["delivery-first-release-namespace-reader"]);
   for (const role of roles)
     for (const rule of role.rules) {
       expect(
