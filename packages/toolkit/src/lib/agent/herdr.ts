@@ -102,12 +102,26 @@ export class HerdrClient {
   constructor(private readonly run: AgentCommandRunner = defaultAgentRunner) {}
 
   async list(): Promise<{ machines: string[]; terminals: HerdrTerminal[] }> {
-    const result = await this.run(["hc", "ls", "--json"]);
+    let result: { exitCode: number; stdout: string; stderr: string };
+    try {
+      result = await this.run(["hc", "ls", "--json"]);
+    } catch (error: unknown) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(`Herdr discovery failed: ${detail}`, { cause: error });
+    }
     if (result.exitCode !== 0)
       throw new Error(
-        `hc ls failed (${String(result.exitCode)}): ${result.stderr.trim() || result.stdout.trim()}`,
+        `Herdr discovery failed: hc ls exited ${String(result.exitCode)}: ${result.stderr.trim() || result.stdout.trim()}`,
       );
-    const parsed = LsSchema.parse(JSON.parse(result.stdout));
+    let parsed: z.infer<typeof LsSchema>;
+    try {
+      parsed = LsSchema.parse(JSON.parse(result.stdout));
+    } catch (error: unknown) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(`Herdr discovery failed: invalid hc ls JSON: ${detail}`, {
+        cause: error,
+      });
+    }
     return {
       machines: (parsed.machines ?? []).map((m) => m.name),
       terminals: (parsed.terminals ?? []).map((t) => {

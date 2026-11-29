@@ -51,11 +51,20 @@ function asActor(value: unknown): ReachActor {
     metadata: a.metadata ?? {},
   };
 }
-async function detailFor(deps: AgentDeps, actor: ReachActor) {
-  const terminal = actor.metadata.hcAddress ?? actor.metadata.hcTerminal;
-  return terminal === undefined || terminal === ""
-    ? null
-    : deps.herdr.get(terminal);
+async function resolveWithDetail(
+  deps: AgentDeps,
+  input: Parameters<typeof resolveReach>[0],
+): Promise<ReachResult> {
+  const initial = resolveReach(input);
+  if (
+    !initial.live ||
+    initial.address === null ||
+    (initial.space !== null && initial.tab !== null)
+  ) {
+    return initial;
+  }
+  const detail = await deps.herdr.get(initial.address);
+  return detail === null ? initial : resolveReach({ ...input, detail });
 }
 function senderLabelOf(sender: ActorEnvelope | null): string {
   if (sender === null) return "unknown agent";
@@ -119,7 +128,7 @@ export async function agentReach(
     deps.herdr.locations(),
   ]);
   if (target.kind === "terminal") {
-    return resolveReach({
+    return resolveWithDetail(deps, {
       target: targetRaw,
       directAddress: target.address,
       terminals,
@@ -127,33 +136,31 @@ export async function agentReach(
       locations,
     });
   }
-  if (target.kind === "actor") {
-    const actor = await deps.tracker.actorByKey(options.to ?? target.key);
-    const detail = await detailFor(deps, actor);
-    return resolveReach({
-      target: targetRaw,
-      actor,
-      role: "actor",
-      terminals,
-      machines,
-      locations,
-      detail,
-    });
-  }
-  const source =
-    target.kind === "issue"
-      ? await deps.tracker.issue(target.identifier)
-      : await deps.tracker.forum(target.identifier);
+  // An address override resolves directly for every target kind, actor keys included.
   if (options.to !== undefined && parseTarget(options.to).kind === "terminal") {
-    return resolveReach({
+    return resolveWithDetail(deps, {
       target: targetRaw,
-      title: source.title,
       directAddress: options.to,
       terminals,
       machines,
       locations,
     });
   }
+  if (target.kind === "actor") {
+    const actor = await deps.tracker.actorByKey(options.to ?? target.key);
+    return resolveWithDetail(deps, {
+      target: targetRaw,
+      actor,
+      role: "actor",
+      terminals,
+      machines,
+      locations,
+    });
+  }
+  const source =
+    target.kind === "issue"
+      ? await deps.tracker.issue(target.identifier)
+      : await deps.tracker.forum(target.identifier);
   if (
     options.to !== undefined &&
     options.to !== chooseActor(source).actor.key &&
@@ -162,8 +169,7 @@ export async function agentReach(
     options.to !== source.creator.key
   ) {
     const actor = await deps.tracker.actorByKey(options.to);
-    const detail = await detailFor(deps, actor);
-    return resolveReach({
+    return resolveWithDetail(deps, {
       target: targetRaw,
       title: source.title,
       actor,
@@ -171,12 +177,10 @@ export async function agentReach(
       terminals,
       machines,
       locations,
-      detail,
     });
   }
   const { actor, role } = chooseActor(source, options.to);
-  const detail = await detailFor(deps, actor);
-  return resolveReach({
+  return resolveWithDetail(deps, {
     target: targetRaw,
     title: source.title,
     actor,
@@ -184,7 +188,6 @@ export async function agentReach(
     terminals,
     machines,
     locations,
-    detail,
   });
 }
 
@@ -206,7 +209,37 @@ export async function agentSend(
     fallback?: boolean | undefined;
   } = {},
 ): Promise<AgentSendResult> {
-  const reach = await agentReach(deps, targetRaw, { to: options.to });
+  // Transport discovery failure (core stopped, hc missing) is undeliverable,
+  // not fatal: the durable fallback below still preserves the message.
+  const reach = await agentReach(deps, targetRaw, { to: options.to }).catch(
+    (error: unknown): ReachResult => {
+      if (
+        !(error instanceof Error) ||
+        !error.message.startsWith("Herdr discovery failed")
+      )
+        throw error;
+      return {
+        target: targetRaw,
+        title: null,
+        actor: null,
+        role: null,
+        address: null,
+        machine: null,
+        live: false,
+        status: null,
+        app: null,
+        cwd: null,
+        where: null,
+        space: null,
+        tab: null,
+        pane: null,
+        sendCommand: null,
+        focusCommand: null,
+        reachable: false,
+        reason: error.message,
+      };
+    },
+  );
   const sender = await deps.tracker.sender().catch(() => null);
   const senderLabel = senderLabelOf(sender);
   const addressed = `from ${senderLabel} re ${targetRaw}: ${message}`;

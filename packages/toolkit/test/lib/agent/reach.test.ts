@@ -160,6 +160,62 @@ describe("resolveReach", () => {
     });
     expect(noHc.reason).toContain("no hc terminal");
   });
+  test("a machine-qualified stamp never falls back to a bare match on another core", () => {
+    const stamped: ReachActor = {
+      ...assignee,
+      metadata: { ...assignee.metadata, hcAddress: "karpathy/t5d" },
+    };
+    const result = resolveReach({
+      target: "AI-1",
+      actor: stamped,
+      terminals: [terminal({ address: "other/t5d" })],
+      machines: ["karpathy", "other"],
+      locations,
+    });
+    expect(result).toMatchObject({ live: false, reachable: false });
+    expect(result.address).toBe("karpathy/t5d");
+  });
+  test("a bare stamp disambiguates by hostname like a bare hcTerminal", () => {
+    const stamped: ReachActor = {
+      ...assignee,
+      metadata: { ...assignee.metadata, hcAddress: "t5d" },
+    };
+    const localCollision = new Map([
+      [
+        "t5d",
+        {
+          spaceId: "sp-local",
+          spaceName: "wrong local space",
+          tabId: "tb-local",
+          tabName: "wrong local tab",
+          pane: "p-local",
+        },
+      ],
+      [
+        "karpathy/t5d",
+        {
+          spaceId: "karpathy/sp-remote",
+          spaceName: "renovate",
+          tabId: "karpathy/tb-remote",
+          tabName: "1",
+          pane: "karpathy/p-remote",
+        },
+      ],
+    ]);
+    const result = resolveReach({
+      target: "AI-1",
+      actor: stamped,
+      terminals: [
+        terminal({ address: "t5d" }),
+        terminal({ address: "karpathy/t5d" }),
+      ],
+      machines: ["karpathy"],
+      locations: localCollision,
+    });
+    expect(result.address).toBe("karpathy/t5d");
+    expect(result.space?.name).toBe("renovate");
+    expect(result.pane).toBe("karpathy/p-remote");
+  });
   test("marks blocked terminals unreachable without force", () => {
     const result = resolveReach({
       target: "AI-1",
@@ -234,12 +290,27 @@ function fakeDeps(overrides: { state?: string; live?: boolean } = {}) {
 describe("agentReach / agentSend", () => {
   test("reach resolves an issue to its assignee's qualified terminal", async () => {
     const { deps } = fakeDeps();
+    const got: string[] = [];
+    deps.herdr.get = (address) => {
+      got.push(address);
+      return Promise.resolve({
+        address,
+        space: "karpathy/sp1",
+        tab: "karpathy/tb1",
+        app: "codex",
+        state: "idle",
+        cwd: "/repo",
+      });
+    };
     const result = await agentReach(deps, "AI-1");
     expect(result).toMatchObject({
       address: "karpathy/t5d",
       role: "assignee",
       reachable: true,
+      space: { id: "karpathy/sp1", name: null },
+      tab: { id: "karpathy/tb1", name: null },
     });
+    expect(got).toEqual(["karpathy/t5d"]);
     expect(result.actor?.key).toBe(assignee.key);
   });
   test("send delivers with a reply-to header and no force", async () => {
@@ -285,6 +356,26 @@ describe("agentReach / agentSend", () => {
     const result = await agentSend(deps, "AI-1", "interrupt", { force: true });
     expect(result).toMatchObject({ delivered: true, forced: true });
     expect(sends[0]?.force).toBe(true);
+  });
+  test("actor target with an address --to resolves the terminal directly", async () => {
+    const { deps } = fakeDeps();
+    deps.tracker.actorByKey = vi.fn(() =>
+      Promise.reject(new Error("should not be called")),
+    );
+    const result = await agentReach(deps, assignee.key, { to: "karpathy/t5d" });
+    expect(result).toMatchObject({ address: "karpathy/t5d", live: true });
+  });
+  test("Herdr discovery failure still preserves the message via fallback", async () => {
+    const { deps, comments } = fakeDeps();
+    deps.herdr.list = () =>
+      Promise.reject(
+        new Error("Herdr discovery failed: hc ls exited 1: no core"),
+      );
+    const result = await agentSend(deps, "AI-1", "core is down");
+    expect(result).toMatchObject({ delivered: false, fallback: "comment" });
+    expect(comments).toHaveLength(1);
+    expect(comments[0]).toContain("Herdr discovery failed");
+    expect(comments[0]).toContain("core is down");
   });
   test("direct terminal targets need no Tracker lookup", async () => {
     const { deps } = fakeDeps();

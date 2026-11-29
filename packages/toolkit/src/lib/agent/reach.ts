@@ -170,10 +170,18 @@ function pickAddress(
       error: `Actor ${actor.key} has no hc terminal recorded (last seen ${actor.lastSeenAt ?? "unknown"}). It may not be running under Herdr.`,
     };
   const matches = terminals.filter((t) => t.bare === bare);
-  const exact =
-    stamped === null ? undefined : matches.find((t) => t.address === stamped);
+  // A machine-qualified stamp names one core: only its exact terminal counts.
+  // A bare stamp gets no shortcut — it goes through the same unique/hostname
+  // disambiguation as a bare hcTerminal, or it could land on the wrong core.
+  if (stamped?.includes("/") === true) {
+    const exact = matches.find((t) => t.address === stamped);
+    return exact === undefined
+      ? {
+          error: `Terminal ${stamped} for ${actor.key} is not live on any connected core (actor last seen ${actor.lastSeenAt ?? "unknown"}). The session ended or its core is unreachable.`,
+        }
+      : { address: exact.address };
+  }
   const only = matches.at(0);
-  if (exact !== undefined) return { address: exact.address };
   if (only !== undefined && matches.length === 1)
     return { address: only.address };
   if (matches.length === 0)
@@ -193,15 +201,22 @@ function pickAddress(
   };
 }
 
+function namedId(
+  id: string | null,
+  name: string | null = null,
+): { id: string; name: string | null } | null {
+  return id === null ? null : { id, name };
+}
+
 function locationOf(input: ReachInput, address: string) {
-  const loc =
-    input.locations.get(bareOf(address)) ?? input.locations.get(address);
-  const spaceId = loc?.spaceId ?? input.detail?.space ?? null;
-  const tabId = loc?.tabId ?? input.detail?.tab ?? null;
+  const loc = input.locations.get(address);
+  const meta = input.actor?.metadata;
+  const spaceId =
+    loc?.spaceId ?? input.detail?.space ?? meta?.herdrSpace ?? null;
+  const tabId = loc?.tabId ?? input.detail?.tab ?? meta?.herdrTab ?? null;
   return {
-    space:
-      spaceId === null ? null : { id: spaceId, name: loc?.spaceName ?? null },
-    tab: tabId === null ? null : { id: tabId, name: loc?.tabName ?? null },
+    space: namedId(spaceId, loc?.spaceName),
+    tab: namedId(tabId, loc?.tabName),
     pane: loc?.pane ?? null,
   };
 }
