@@ -615,10 +615,18 @@ export default class Takeover extends View {
     const seq = ++this.machineLoadSeq;
     cx.spawn(async (cx) => {
       try {
-        const env = await this.resolveTargetEnv(machine);
-        if (seq !== this.machineLoadSeq) return;
-        this.windowsTarget = env.windowsTarget;
-        this.userHome = env.userHome;
+        // Resolve local targets synchronously so `loadAgents` starts its host
+        // `exec("brim", ...)` inside `init`'s call scope instead of queueing a
+        // QuickJS microtask that a closing menu overlay can drain and cancel.
+        if (!machine) {
+          this.windowsTarget = window()?.platform === "windows";
+          this.userHome = home();
+        } else {
+          const env = await this.resolveTargetEnv(machine);
+          if (seq !== this.machineLoadSeq) return;
+          this.windowsTarget = env.windowsTarget;
+          this.userHome = env.userHome;
+        }
         await this.loadAgents(cx, seq);
         if (seq !== this.machineLoadSeq) return;
         this.loadCatalog(this.provider(), cx);
