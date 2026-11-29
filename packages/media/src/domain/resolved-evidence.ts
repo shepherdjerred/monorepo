@@ -38,9 +38,14 @@ export const SeriesPackResolvedEvidenceV1Schema = ResolvedEvidenceSchema.extend(
     parserVersion: z.literal("scene-series-pack-v1"),
   },
 ).strict();
+export const MovieResolvedEvidenceV5Schema = ResolvedEvidenceSchema.extend({
+  source: z.literal("radarr"),
+  parserVersion: z.literal("scene-movie-v5"),
+}).strict();
 export const ResolvedEvidenceProtocolSchema = z.union([
   ResolvedEvidenceSchema,
   SeriesPackResolvedEvidenceV1Schema,
+  MovieResolvedEvidenceV5Schema,
 ]);
 export type ResolvedEvidence = z.infer<typeof ResolvedEvidenceProtocolSchema>;
 /** Current catalog facts are evaluation inputs; the retained measured evidence stays literal. */

@@ -7,7 +7,7 @@ import { MovieEditionHashSchema, MovieEditionScopeSchema } from "./registry.ts";
 export const MovieReleaseAssessmentSchema = z
   .strictObject({
     schemaVersion: z.literal(1),
-    parserVersion: z.literal("movie-release-v4"),
+    parserVersion: z.enum(["movie-release-v4", "movie-release-v5"]),
     releaseId: z.uuid(),
     scope: MovieEditionScopeSchema,
     sourceHash: MovieEditionHashSchema,

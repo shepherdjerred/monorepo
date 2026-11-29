@@ -21,7 +21,10 @@ import { FileGuardError } from "#automation/files/types.ts";
 import { assertMovieCutV2 } from "#infrastructure/movie-editions/cut-v2.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { collectResolvedEvidence } from "#migration/runtime-evidence.ts";
-import { prepareResolvedMovieEvidenceV4 } from "#migration/movie-evidence/prepare.ts";
+import {
+  prepareResolvedMovieEvidenceV4,
+  prepareResolvedMovieEvidenceV5,
+} from "#migration/movie-evidence/prepare.ts";
 import { measureQuality } from "#automation/files/resolved-measurement.ts";
 import type { MovieFileAuthorityV4 } from "./authority.ts";
 import { assertMovieMeasuredUpgradeV4 } from "./authority.ts";
@@ -91,7 +94,11 @@ export async function prepareMovieFilePlanV4(
   };
   const profile = authority.profile.resolved;
   if (profile !== undefined) {
-    const prepared = prepareResolvedMovieEvidenceV4(
+    const prepareEvidence =
+      authority.assessment.parserVersion === "movie-release-v5"
+        ? prepareResolvedMovieEvidenceV5
+        : prepareResolvedMovieEvidenceV4;
+    const prepared = prepareEvidence(
       profile,
       {
         id: measured.id,

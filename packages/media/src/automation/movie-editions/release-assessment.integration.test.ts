@@ -1,9 +1,14 @@
 import { expect, test } from "vitest";
 import { z } from "zod";
 import { automationTestHarness } from "#testing/automation.ts";
-import { KnabenProvider } from "#integrations/providers.ts";
+import {
+  KnabenProvider,
+  type ProviderCandidate,
+} from "#integrations/providers.ts";
 import { matchRelease } from "#domain/release-parser.ts";
-import { evaluateRelease } from "#domain/quality.ts";
+import { chooseUpgrade, evaluateRelease } from "#domain/quality.ts";
+import { compileQualityGuide } from "#domain/quality-guide/compile.ts";
+import guides from "#domain/quality-guide/guide-fixture.json";
 import { persistCandidateSnapshot } from "#automation/candidate-evidence.ts";
 import { chooseTestMovieEdition } from "#infrastructure/movie-editions/test-support.ts";
 import {
@@ -11,12 +16,16 @@ import {
   identityHash,
 } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { canonicalJson } from "#migration/profile-import.ts";
+import { prepareResolvedMovieEvidenceV4 } from "#migration/movie-evidence/prepare.ts";
 import {
   QualityRulesSchema,
   PublicReleaseAttributesSchema,
 } from "#shared/api.ts";
 import { MovieEditionScopeSchema } from "#shared/movie-editions/registry.ts";
-import { assertCurrentMovieAssessment } from "#infrastructure/movie-editions/release-assessment.ts";
+import {
+  appendMovieAssessment,
+  assertCurrentMovieAssessment,
+} from "#infrastructure/movie-editions/release-assessment.ts";
 import {
   assessRetainedMovieRelease,
   prepareMovieAssessment,
@@ -238,6 +247,141 @@ test("concurrent v4 observations deduplicate one immutable source/work/edition/p
       where: { releaseId: f.original.id },
     }),
   ).toBe(1);
+});
+
+test("a progressive remux assessment replaces a rejected interpretation without rewriting it", async () => {
+  const f = await h.fixture();
+  const db = h.database();
+  const title = "Avengers: Endgame";
+  await db.mediaItem.update({
+    where: { id: f.media.id },
+    data: { title, year: 2019, runtimeMinutes: 181, originalLanguage: "en" },
+  });
+  const { name, rules } = compileQualityGuide("movie", {
+    revision: guides.revision,
+    committedAt: guides.committedAt,
+    ...guides.sources.movie,
+  });
+  const profile = await db.qualityProfile.create({
+    data: { name, rules, versions: { create: { version: 0, rules } } },
+  });
+  const scope = MovieEditionScopeSchema.parse({
+    mediaId: f.media.id,
+    rootMediaId: f.media.id,
+    edition: "default",
+  });
+  await db.mediaIntent.update({
+    where: {
+      mediaId_edition: { mediaId: scope.mediaId, edition: scope.edition },
+    },
+    data: { profileId: profile.id },
+  });
+  const source = {
+    ...f.source,
+    providerId: "knaben",
+    providerReleaseId: crypto.randomUUID(),
+    title:
+      "Avengers: Endgame 2019 2160p UHD BluRay Hybrid REMUX DV HDR HEVC TrueHD 7.1 Atmos-FraMeSToR",
+    sizeBytes: 57_877_634_184,
+    download: { kind: "magnet", value: f.source.download.value },
+  } satisfies ProviderCandidate;
+  const release = matchRelease({
+    id: crypto.randomUUID(),
+    providerId: source.providerId,
+    title: source.title,
+    sizeBytes: source.sizeBytes,
+    media: { id: scope.mediaId, kind: "movie", title, year: 2019 },
+    knownEpisodes: [],
+  }).attributes;
+  const qualityProfile = { id: profile.id, version: profile.version, ...rules };
+  const stored = await persistCandidateSnapshot(h.context(), {
+    source,
+    attributes: release,
+    evaluation: evaluateRelease(
+      release,
+      qualityProfile,
+      [scope.mediaId],
+      "listing",
+    ),
+    searchedForMediaId: scope.mediaId,
+  });
+  if (stored === null || rules.resolved === undefined)
+    throw new Error("Expected a retained movie listing and resolved profile");
+  const input = { scope, releaseId: stored.id };
+  const prepared = await prepareMovieAssessment(h.context(), input);
+  const oldEvidence = prepareResolvedMovieEvidenceV4(
+    rules.resolved,
+    {
+      id: stored.id,
+      title: source.title,
+      identityConfirmed: true,
+      sizeBytes: source.sizeBytes,
+      runtimeMinutes: 181,
+      originalLanguage: "en",
+      audioLanguages: null,
+      specialEpisode: false,
+    },
+    prepared.cut,
+  );
+  expect(oldEvidence.protectedReasons).toEqual(["source_parse_unsupported"]);
+  const original = await db.$transaction((tx) =>
+    appendMovieAssessment(tx, {
+      ...prepared,
+      parserVersion: "movie-release-v4",
+      attributes: { ...prepared.attributes, resolvedEvidence: oldEvidence },
+    }),
+  );
+  const corrected = await assessRetainedMovieRelease(h.context(), input);
+  expect(corrected.value.parserVersion).toBe("movie-release-v5");
+  expect(corrected.ref.id).not.toBe(original.ref.id);
+  const historical = await assertCurrentMovieAssessment(
+    db,
+    original.ref,
+    scope,
+    stored.id,
+  );
+  expect(historical.value).toEqual(original.value);
+  expect(await assessRetainedMovieRelease(h.context(), input)).toEqual(
+    corrected,
+  );
+  const candidate = {
+    ...corrected.value.attributes,
+    id: stored.id,
+    title: source.title,
+    providerId: source.providerId,
+  };
+  const current = {
+    id: crypto.randomUUID(),
+    providerId: source.providerId,
+    title,
+    mediaIds: [scope.mediaId],
+    identityConfidence: "exact" as const,
+    quality: "Bluray-2160p",
+    sizeBytes: 7_796_215_158,
+    codec: "hevc",
+    audioLanguages: ["en"],
+    scoreTags: [],
+    videoCompatibility: "compatible" as const,
+  };
+  expect(
+    chooseUpgrade({
+      candidate,
+      current,
+      profile: qualityProfile,
+      mediaIds: [scope.mediaId],
+      phase: "listing",
+    }),
+  ).toMatchObject({
+    upgrade: true,
+    reason: "quality_upgrade",
+    evaluation: { accepted: true, reasons: [] },
+  });
+  expect(
+    evaluateRelease(candidate, qualityProfile, [scope.mediaId], "measured"),
+  ).toMatchObject({
+    accepted: false,
+    reasons: expect.arrayContaining(["resolved_language_evidence_unknown"]),
+  });
 });
 
 test("metadata and profile changes append assessments, protect stale authority, and preserve prior literal evidence", async () => {

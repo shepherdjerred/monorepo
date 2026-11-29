@@ -3174,6 +3174,12 @@ guessing. File inspection replaces advertised resolution and audio with
 measured values. Missing catalog runtime or original-language evidence remains
 unknown; no default English track or guessed runtime is introduced.
 
+Progressive movie profiles accept UHD BluRay and hybrid remux labels after an
+exact canonical title match. The parser preserves the original release suffix
+for custom-format scoring and records a new assessment version alongside prior
+immutable assessments. Files inspection follows the assessment's parser
+version and still requires the measured audio and playback checks.
+
 New acquisition attempts bind an immutable identity snapshot to the selected
 candidate, canonical media, sponsor and recovery epoch. The release review lets the current
 unrestricted owner confirm an ambiguous or yearless release against exact
