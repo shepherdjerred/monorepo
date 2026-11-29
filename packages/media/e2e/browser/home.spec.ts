@@ -167,6 +167,51 @@ test.describe("a member's Home", () => {
     }
   });
 
+  test("shows a download's progress and ETA without opening the title", async ({
+    page,
+  }, testInfo) => {
+    await openAs(page, "member", "/");
+    const arrival = item(list(page, "On the way"), "Arrival");
+    const title = arrival.getByRole("link", { name: "Arrival" });
+    const badge = arrival.getByRole("button", {
+      name: "Downloading details for Arrival",
+    });
+    const estimate = arrival.getByText("62% complete · About 8 min left");
+    await expect(badge).toHaveAttribute("aria-expanded", "false");
+    await expect(estimate).toBeHidden();
+
+    if (testInfo.project.name === "mobile") {
+      await badge.tap();
+      await expect(estimate).toBeVisible();
+      await expect(badge).toHaveAttribute("aria-expanded", "true");
+      await expect.poll(() => address(page)).toBe("/");
+      await page
+        .getByRole("heading", { name: "On the way", exact: true })
+        .tap();
+      await expect(estimate).toBeHidden();
+    } else {
+      await badge.hover();
+      await expect(estimate).toBeVisible();
+      await estimate.hover();
+      await expect(estimate).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(estimate).toBeHidden();
+      await title.focus();
+      await page.keyboard.press("Tab");
+      await expect(badge).toBeFocused();
+      await expect(estimate).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(estimate).toBeHidden();
+      await expect(badge).toBeFocused();
+    }
+
+    expect(await horizontalOverflow(page)).toBe(0);
+    await title.click();
+    await expect
+      .poll(() => address(page))
+      .toBe(`/media/${titleNamed("Arrival").id}`);
+  });
+
   test("asks for each list once, and shares the library's answer with the Library", async ({
     page,
   }) => {
