@@ -24,14 +24,14 @@ First-party web frontends share the following stack. The [console stack](/refere
 | Validation                        | Zod                                                                            | Required at untrusted data boundaries          |
 | Runtime and build                 | Bun workspace, Vite, repository TypeScript toolchain                           | Required for applicable packages               |
 
-| Data behavior                   | Standard                                                                                                          |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Required data                   | `Loaded.fromQuery` and `LoadingBlock` at the smallest region that needs the resource.                             |
-| Independent data                | Progressive rendering with `Loaded` and error feedback local to each region.                                      |
-| Ordinary refresh failure        | Cached data with a visible stale notice.                                                                          |
-| Authoritative denial or absence | A typed cached outcome projected with `Loaded.fromQueryOutcome`. A failed retry keeps the prior record hidden.    |
-| Fresh authorization decision    | Strict or fresh state gates before protected children mount. Keys use the applicable identity and resource scope. |
-| Large browser components        | Query-backed dynamic imports, with an offline-capable network mode when a service worker can deliver the chunk.   |
+| Data behavior                   | Standard                                                                                                                                                                      |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Required data                   | `Loaded.fromQuery` and `LoadingBlock` at the smallest region that needs the resource.                                                                                         |
+| Independent data                | Progressive rendering with `Loaded` and error feedback local to each region.                                                                                                  |
+| Ordinary refresh failure        | Cached data with a visible stale notice.                                                                                                                                      |
+| Authoritative denial or absence | A typed cached outcome projected with `Loaded.fromQuery` and `Loaded.flatMap`, mapping unavailable outcomes to `Loaded.failed`. A failed retry keeps the prior record hidden. |
+| Fresh authorization decision    | Strict or fresh state gates before protected children mount. Keys use the applicable identity and resource scope.                                                             |
+| Large browser components        | Query-backed dynamic imports, with an offline-capable network mode when a service worker can deliver the chunk.                                                               |
 
 ## Async engine exceptions
 
