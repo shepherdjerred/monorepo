@@ -1,6 +1,6 @@
 ---
 title: Track a version pin with Renovate
-description: Put a hand-written version pin under Renovate with a hint comment, group it with the pins it must equal, and finish the half upgrades Renovate cannot complete.
+description: Track a hand-written version pin in Hub, group it with matching pins, and refresh companion values when applying an upgrade.
 sidebar:
   order: 10
 ---
@@ -9,6 +9,10 @@ A version pin outside a package manifest is tracked by a hint comment directly
 above it. One custom manager in [`renovate.json`](https://github.com/shepherdjerred/monorepo/blob/main/renovate.json), "Hinted
 version pins", reads every hint. A check fails the build when a hint is not
 read.
+
+The daily CLI scan publishes available updates and lookup warnings to Hub.
+Keep exclusions in `renovate.json`. Scope the rule to the dependency or
+version range and record the reason in the rule description.
 
 ## 1. Check that the pin needs a hint
 
@@ -89,7 +93,8 @@ already. For any other file, add its path to the `managerFilePatterns` of the
 ## 4. Group pins that must be equal
 
 When a check or a build requires two pins to match, add a `packageRules` entry
-with a `groupName` that matches both. Renovate then moves them in one branch.
+with a `groupName` that matches both. Hub then tracks them as one candidate for
+the dependency updater.
 Match on `matchPackageNames`: the mise manager reports a tool under its
 upstream package name, so one rule covers the `.mise.toml` pin and the hinted
 copy.
@@ -161,12 +166,11 @@ name.
 
 ## Finish a half upgrade
 
-A Renovate pull request whose body says **Half upgrade** changed a version but
-not the checksum pinned beside it. The image build or a pin check fails until
-the checksum matches.
+An upgrade can require a companion checksum, lockfile, or generated file. When
+applying an upgrade manually, refresh those files on the same branch as the pin.
 
-1. Check out the Renovate branch.
-2. Refresh the companion the pull request body names, from the checksum file
+1. Check out the branch with the proposed pin change.
+2. Refresh the companion the package rule names, from the checksum file
    upstream publishes for that release.
 3. For a `.mise.toml` change, relock:
 

@@ -1,11 +1,12 @@
 import type { Fetch } from "@shepherdjerred/ops-clients/http.ts";
 import { z } from "zod";
-import { extractGithubOwnerRepoFromText } from "./pr-body-parser.ts";
+import { parseRepoUrlToOwnerRepo } from "./registry-resolver.ts";
 import {
   normalizeImageRepo,
   normalizeVersionString,
   sanitizeHttpsUrl,
 } from "./semver-utils.ts";
+import type { RepoPinEntry } from "./version-resolver.ts";
 
 const VersionCatalogSchema = z.object({
   entries: z.array(
@@ -48,17 +49,6 @@ const TofuProvidersSchema = z.object({
     }),
   ),
 });
-
-export type RepoPinEntry = {
-  readonly pinnedVersion: string;
-  readonly consumers: readonly string[];
-  readonly aliases: readonly string[];
-  readonly datasource?: string | undefined;
-  readonly registryUrl?: string | undefined;
-  readonly upstreamGithubRepo?: string | undefined;
-  readonly overrideNotes?: string | undefined;
-  readonly overrideUrl?: string | undefined;
-};
 
 export type MainRepoManifests = {
   readonly byKey: ReadonlyMap<string, RepoPinEntry>;
@@ -117,17 +107,19 @@ export function parseCatalogManifest(
       normalizeImageRepo(item.name),
       ...(mgmtPkg === undefined ? [] : [mgmtPkg, normalizeImageRepo(mgmtPkg)]),
     ];
-    const overrideRepo =
-      item.releaseNotesOverride?.url === undefined
-        ? undefined
-        : extractGithubOwnerRepoFromText(item.releaseNotesOverride.url, "");
+    const overrideRepo = parseRepoUrlToOwnerRepo(
+      item.releaseNotesOverride?.url,
+    );
     registerPin(target, aliases, {
       pinnedVersion,
       consumers: ["version-catalog", "packages/homelab"],
       aliases: [...new Set(aliases)],
       datasource: item.management?.datasource,
       registryUrl: item.management?.registryUrl,
-      upstreamGithubRepo: overrideRepo,
+      upstreamGithubRepo:
+        overrideRepo === undefined
+          ? undefined
+          : overrideRepo.owner + "/" + overrideRepo.name,
       overrideNotes: item.releaseNotesOverride?.summary,
       overrideUrl: sanitizeHttpsUrl(item.releaseNotesOverride?.url),
     });
@@ -284,10 +276,11 @@ async function fetchRepoRawFile(input: {
   readonly owner: string;
   readonly name: string;
   readonly path: string;
+  readonly ref: string;
   readonly token: string;
   readonly fetchImpl: Fetch;
 }): Promise<string | undefined> {
-  const url = `https://api.github.com/repos/${encodeURIComponent(input.owner)}/${encodeURIComponent(input.name)}/contents/${input.path}?ref=main`;
+  const url = `https://api.github.com/repos/${encodeURIComponent(input.owner)}/${encodeURIComponent(input.name)}/contents/${input.path}?ref=${encodeURIComponent(input.ref)}`;
   const response = await input.fetchImpl(url, {
     headers: {
       Accept: "application/vnd.github.raw+json",
@@ -302,6 +295,7 @@ async function fetchRepoRawFile(input: {
 export async function fetchMainRepoManifests(input: {
   readonly owner: string;
   readonly name: string;
+  readonly ref: string;
   readonly token: () => Promise<string>;
   readonly fetchImpl?: Fetch;
 }): Promise<MainRepoManifests> {
@@ -311,6 +305,7 @@ export async function fetchMainRepoManifests(input: {
     fetchRepoRawFile({
       owner: input.owner,
       name: input.name,
+      ref: input.ref,
       path: "packages/version-catalog/src/catalog.json",
       token: authToken,
       fetchImpl,
@@ -318,6 +313,7 @@ export async function fetchMainRepoManifests(input: {
     fetchRepoRawFile({
       owner: input.owner,
       name: input.name,
+      ref: input.ref,
       path: "package.json",
       token: authToken,
       fetchImpl,
@@ -325,6 +321,7 @@ export async function fetchMainRepoManifests(input: {
     fetchRepoRawFile({
       owner: input.owner,
       name: input.name,
+      ref: input.ref,
       path: ".mise.toml",
       token: authToken,
       fetchImpl,
@@ -332,6 +329,7 @@ export async function fetchMainRepoManifests(input: {
     fetchRepoRawFile({
       owner: input.owner,
       name: input.name,
+      ref: input.ref,
       path: "packages/homelab/src/tofu/provider-versions.json",
       token: authToken,
       fetchImpl,

@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+export const RENOVATE_MAX_SCAN_AGE_MS = 36 * 60 * 60 * 1000;
+const CommitShaSchema = z.string().regex(/^[a-f0-9]{40}$/u);
+const UpstreamUrlSchema = z.url({ protocol: /^https?$/u });
+
 export const RenovateTargetSchema = z.object({
   manager: z.string().min(1),
   datasource: z.string().nullable(),
@@ -11,6 +15,11 @@ export const RenovateTargetSchema = z.object({
   targetVersion: z.string().nullable(),
   currentDigest: z.string().nullable().default(null),
   digest: z.string().nullable(),
+  lookupName: z.string().min(1).optional(),
+  installedVersion: z.string().nullable().optional(),
+  updateType: z.string().optional(),
+  sourceUrl: UpstreamUrlSchema.optional(),
+  changelogUrl: UpstreamUrlSchema.optional(),
 });
 export type RenovateTarget = z.infer<typeof RenovateTargetSchema>;
 
@@ -26,7 +35,7 @@ export const RankedRenovateUpdateSchema = z.object({
   effort: z.enum(effort),
   needed: z.boolean(),
   rationale: z.string().min(1),
-  evidenceUrls: z.array(z.url({ protocol: /^https?$/u })),
+  evidenceUrls: z.array(UpstreamUrlSchema),
   bake: z.object({
     state: z.enum(["ready", "waiting", "unknown"]),
     eligibleAt: z.iso.datetime().nullable(),
@@ -36,16 +45,47 @@ export const RankedRenovateUpdateSchema = z.object({
 });
 export type RankedRenovateUpdate = z.infer<typeof RankedRenovateUpdateSchema>;
 
+const RenovateScanDeprecationSchema = z.object({
+  current: z.string(),
+  replacement: z.string().nullable(),
+  notes: z.string().optional(),
+});
+export type RenovateScanDeprecation = z.infer<
+  typeof RenovateScanDeprecationSchema
+>;
+
+const RenovateScanExclusionSchema = z.object({
+  manager: z.string(),
+  datasource: z.string().nullable(),
+  packageName: z.string(),
+  filePath: z.string(),
+  reason: z.string(),
+});
+export type RenovateScanExclusion = z.infer<typeof RenovateScanExclusionSchema>;
+
 export const RenovateRankingSnapshotSchema = z.object({
   scannedAt: z.iso.datetime(),
-  baseSha: z.string().regex(/^[a-f0-9]{40}$/u),
+  baseSha: CommitShaSchema,
   coverage: z.enum(["complete", "partial"]),
   warnings: z.array(z.string()),
   candidates: z.array(RankedRenovateUpdateSchema),
+  renovateVersion: z.string().min(1).optional(),
+  lookupWarnings: z.array(z.string()).optional(),
+  deprecations: z.array(RenovateScanDeprecationSchema).optional(),
+  exclusions: z.array(RenovateScanExclusionSchema).optional(),
 });
 export type RenovateRankingSnapshot = z.infer<
   typeof RenovateRankingSnapshotSchema
 >;
+
+export const RenovateScanAttemptSchema = z.object({
+  startedAt: z.iso.datetime(),
+  finishedAt: z.iso.datetime(),
+  status: z.enum(["succeeded", "failed"]),
+  baseSha: CommitShaSchema.optional(),
+  reason: z.string().optional(),
+});
+export type RenovateScanAttempt = z.infer<typeof RenovateScanAttemptSchema>;
 
 export const RenovateDispositionSchema = z.object({
   status: z.enum([
@@ -66,6 +106,7 @@ export type RenovateDisposition = z.infer<typeof RenovateDispositionSchema>;
 export const RenovateRankedQueueSchema = z.object({
   snapshot: RenovateRankingSnapshotSchema,
   dispositions: z.record(z.string(), RenovateDispositionSchema),
+  latestAttempt: RenovateScanAttemptSchema.optional(),
 });
 export type RenovateRankedQueue = z.infer<typeof RenovateRankedQueueSchema>;
 

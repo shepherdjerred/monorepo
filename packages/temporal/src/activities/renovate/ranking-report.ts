@@ -1,16 +1,21 @@
 import { createHash } from "node:crypto";
 import type {
   RankedRenovateUpdate,
+  RenovateScanDeprecation,
+  RenovateScanExclusion,
   RenovateTarget,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { z } from "zod";
 
-import { sanitizeHttpsUrl } from "#activities/ops/renovate-delta/semver-utils.ts";
 import {
   AgeConfigSchema,
   bakeForUpdate,
   type AgeConfig,
 } from "./ranking-age.ts";
+import {
+  publicEvidenceUrl,
+  rankingDiagnostics,
+} from "./ranking-diagnostics.ts";
 
 const UpdateSchema = z.object({
   branchName: z.string().optional(),
@@ -39,6 +44,8 @@ const DependencySchema = z.object({
   currentDigest: z.string().nullish(),
   sourceUrl: z.string().nullish(),
   changelogUrl: z.string().nullish(),
+  deprecationMessage: z.string().nullish(),
+  replacementName: z.string().nullish(),
   skipReason: z.string().optional(),
   lookupFailed: z.boolean().optional(),
   warnings: z.array(z.unknown()).optional(),
@@ -62,6 +69,15 @@ const ReportSchema = z.object({
   repositories: z.record(z.string(), RepositoryReportSchema),
   problems: z.array(z.unknown()).optional(),
 });
+
+const INCOMPLETE_LOOKUP_REASONS = new Set([
+  "github-token-required",
+  "internal-error",
+  "invalid-config",
+  "malicious-update-proposed",
+  "unknown-registry",
+  "unsupported-datasource",
+]);
 
 type Dependency = z.infer<typeof DependencySchema>;
 type LookupUpdate = z.infer<typeof UpdateSchema>;
@@ -90,6 +106,9 @@ export type LookupInventory = {
   readonly targets: LookupTarget[];
   readonly incompleteLookups: number;
   readonly warnings: string[];
+  readonly lookupWarnings: string[];
+  readonly deprecations: RenovateScanDeprecation[];
+  readonly exclusions: RenovateScanExclusion[];
 };
 
 function safeRepoPath(path: string): boolean {
@@ -155,15 +174,6 @@ function matchingGroups(config: AgeConfig, member: Declaration): string[] {
       ? [group.groupName]
       : [];
   });
-}
-
-export function publicEvidenceUrl(raw: string | undefined): string | undefined {
-  const safe = sanitizeHttpsUrl(raw);
-  if (safe === undefined) return undefined;
-  const url = new URL(safe);
-  if (url.username !== "" || url.password !== "") return undefined;
-  url.search = "";
-  return url.href;
 }
 
 function evidenceUrls(dependency: Dependency): string[] {
@@ -265,6 +275,11 @@ function targetForLookup(
     targetValue,
     targetVersion: update.newVersion ?? null,
     digest: update.newDigest ?? null,
+    lookupName,
+    installedVersion,
+    updateType: update.updateType,
+    sourceUrl: publicEvidenceUrl(dependency.sourceUrl ?? undefined),
+    changelogUrl: publicEvidenceUrl(dependency.changelogUrl ?? undefined),
   };
   return {
     target,
@@ -332,6 +347,8 @@ export function parseRenovateLookupInventory(
   }
   const config = AgeConfigSchema.parse(rawConfig);
   const declarations = lookupDeclarations(lookup.packageFiles);
+  if (declarations.length === 0)
+    throw new Error("Renovate returned an empty dependency inventory.");
   const incompleteIdentities = new Set<string>();
   const incompleteGroups = new Set<string>();
   const results = declarations.map((item) =>
@@ -364,6 +381,18 @@ export function parseRenovateLookupInventory(
           `Renovate reported ${String(problems)} lookup or configuration problems.`,
         ]),
   ];
+  const lookupWarnings = [
+    ...new Set(
+      incomplete.map(({ member, filePath, skipReason }) => {
+        const location = safeRepoPath(filePath) ? ` in ${filePath}` : "";
+        const reason =
+          skipReason === undefined || !INCOMPLETE_LOOKUP_REASONS.has(skipReason)
+            ? ""
+            : ` (${skipReason})`;
+        return `Incomplete lookup for ${member.name || member.manager}${location}${reason}.`;
+      }),
+    ),
+  ].sort();
   return {
     targets: targets.map((entry) => {
       if (entry.blocker !== null) return entry;
@@ -387,6 +416,8 @@ export function parseRenovateLookupInventory(
     }),
     incompleteLookups: incompleteLookups + problems,
     warnings,
+    lookupWarnings,
+    ...rankingDiagnostics(declarations, config),
   };
 }
 
@@ -414,10 +445,20 @@ function collectDeclarationTargets(
   now: Date,
 ) {
   const { dependency, manager } = item;
+  const member = declaration(manager, dependency);
+  const { skipReason } = dependency;
   const targets: LookupTarget[] = [];
+  if (skipReason === "disabled" || skipReason === "ignored")
+    return {
+      incomplete: false,
+      member,
+      targets,
+      filePath: item.filePath,
+      skipReason,
+    };
   let incomplete =
     dependency.lookupFailed === true ||
-    dependency.skipReason === "internal-error" ||
+    (skipReason !== undefined && INCOMPLETE_LOOKUP_REASONS.has(skipReason)) ||
     (dependency.warnings?.length ?? 0) > 0;
   for (const update of dependency.updates ?? []) {
     const entry = targetForLookup(item, update, config, now);
@@ -431,7 +472,7 @@ function collectDeclarationTargets(
         targets.push(pendingAlternative(entry, version));
     }
   }
-  return { incomplete, member: declaration(manager, dependency), targets };
+  return { incomplete, member, targets, filePath: item.filePath, skipReason };
 }
 
 export function targetKey(target: RenovateTarget): string {

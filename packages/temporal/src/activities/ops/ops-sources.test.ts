@@ -85,27 +85,15 @@ describe("ops source collectors", () => {
       token: () => Promise.resolve("t"),
       fetch: (_input, init) => {
         const body = typeof init?.body === "string" ? init.body : "";
-        const data = body.includes("IssueSearch")
-          ? {
-              search: {
-                nodes: [
-                  {
-                    number: 481,
-                    title: "Dependency Dashboard",
-                    url: "https://github.com/shepherdjerred/monorepo/issues/481",
-                    body: " - [ ] <!-- approve-branch=renovate/a -->update a",
-                  },
-                ],
-              },
-            }
-          : {
-              repository: {
-                pullRequests: {
-                  pageInfo: { hasNextPage: false, endCursor: null },
-                  nodes: [],
-                },
-              },
-            };
+        expect(body).not.toContain("IssueSearch");
+        const data = {
+          repository: {
+            pullRequests: {
+              pageInfo: { hasNextPage: false, endCursor: null },
+              nodes: [],
+            },
+          },
+        };
         return Promise.resolve(Response.json({ data }));
       },
     });
@@ -120,18 +108,19 @@ describe("ops source collectors", () => {
       dispositions: {},
     };
     const result = await collectRenovate(github, {
-      readDeltas: () => Promise.resolve({}),
+      now: new Date("2026-11-26T20:00:00.000Z"),
+      readEnrichment: () => Promise.resolve({}),
       readRanking: () => Promise.resolve(ranking),
     });
     expect(result.signals.map((signal) => signal.id)).toEqual([
-      "renovate:awaiting-approval",
+      "renovate:scan-coverage",
     ]);
     expect("counts" in result).toBe(false);
-    expect(result.facets?.renovate?.counts["awaiting-approval"]).toBe(1);
+    expect(result.facets?.renovate?.counts["awaiting-approval"]).toBe(0);
     expect(result.facets?.renovate?.ranking).toEqual(ranking);
     const text = await metricsText();
     expect(text).toContain(
-      'renovate_updates_pending{state="awaiting-approval",component="temporal-worker"} 1',
+      'renovate_updates_pending{state="awaiting-approval",component="temporal-worker"} 0',
     );
     expect(text).toContain(
       'renovate_updates_pending{state="rate-limited",component="temporal-worker"} 0',

@@ -11,7 +11,7 @@ import {
   readLatestRenovateDeltas,
   type S3DeltaClient,
 } from "./facets/renovate-facet.ts";
-import { mapRenovate } from "./renovate.ts";
+import { mapRenovate, mapRenovateQueue } from "./renovate.ts";
 
 const now = new Date("2026-11-21T22:00:00.000Z");
 
@@ -52,6 +52,57 @@ function mergedPr(
 }
 
 describe("renovate mapper and enriched facet", () => {
+  test("links journaled bundles and reports a failed attempt without a dashboard", () => {
+    const bundle = openPr({
+      author: { login: "repo-worker[bot]", kind: "bot" },
+      branch: "chore/renovate-bundle-aabbccddeeff0011",
+      exactHeadApproved: false,
+    });
+    const facet = buildRenovateFacet({
+      dashboard: null,
+      now,
+      openPullRequests: [
+        bundle,
+        { ...bundle, number: 502, url: `${bundle.url}2` },
+      ],
+      merged30d: [],
+      latestAttempt: {
+        startedAt: now.toISOString(),
+        finishedAt: now.toISOString(),
+        status: "failed",
+        reason: "The CLI exited early.",
+      },
+      ranking: {
+        snapshot: {
+          baseSha: "f".repeat(40),
+          scannedAt: now.toISOString(),
+          coverage: "complete",
+          candidates: [],
+          warnings: [],
+          deprecations: [{ current: "legacy", replacement: "supported" }],
+        },
+        dispositions: {
+          published: {
+            status: "published",
+            reason: "Verified",
+            updatedAt: now.toISOString(),
+            prUrl: bundle.url,
+          },
+        },
+      },
+    });
+    expect(facet.items.map(({ prNumber }) => prNumber)).toEqual([
+      bundle.number,
+    ]);
+    expect(facet.deprecations).toEqual([
+      { current: "legacy", replacement: "supported" },
+    ]);
+    expect(mapRenovateQueue(facet, now).signals.map(({ id }) => id)).toEqual([
+      "renovate:scan-coverage",
+      "renovate:awaiting-approval",
+    ]);
+  });
+
   test("parses all 7 dashboard states, deprecations, warnings, PR metadata, and S3 deltas", () => {
     const body = [
       "> [!WARNING]",

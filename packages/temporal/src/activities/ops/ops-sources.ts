@@ -15,7 +15,6 @@ import {
   type TempoClient,
 } from "@shepherdjerred/ops-clients/tempo.ts";
 import type { PrometheusClient } from "@shepherdjerred/ops-clients/prometheus.ts";
-import { DEPENDENCY_DASHBOARD_TITLE } from "@shepherdjerred/ops-clients/renovate.ts";
 import { OPS_POLICY } from "@shepherdjerred/ops-model/policy.ts";
 import {
   bugsinkIssuesUnresolved,
@@ -25,7 +24,12 @@ import {
   talosServiceHealthy,
 } from "#observability/metrics-ops.ts";
 import { recordVeleroOutcomes } from "#observability/metrics-velero.ts";
-import { readLatestRenovateQueue } from "#activities/renovate/store.ts";
+import { createStructuredLogger } from "#observability/logging.ts";
+import {
+  readLatestRenovateAttempt,
+  readLatestRenovateQueue,
+} from "#activities/renovate/store.ts";
+import { readLatestRenovateEnrichment } from "./renovate-delta/s3-cache.ts";
 import { aiQueries, mapAi, monthToDateWindow } from "./ai.ts";
 import { mapAlerts } from "./alerts.ts";
 import { mapArgoApplications, updateOutOfSyncSince } from "./argocd.ts";
@@ -46,11 +50,7 @@ import {
   POSTHOG_FUNNEL_EVENTS,
   recordPostHogFacetGauges,
 } from "./facets/posthog-facet.ts";
-import {
-  buildRenovateFacet,
-  readLatestRenovateDeltas,
-  type RenovateDeltaReader,
-} from "./facets/renovate-facet.ts";
+import { buildRenovateFacet } from "./facets/renovate-facet.ts";
 import { buildTrackerFacet } from "./facets/tracker-facet.ts";
 import {
   authorClass,
@@ -72,7 +72,7 @@ import {
   type OpsContext,
 } from "./ops-types.ts";
 import { mapPostHog, mapProbes, PROBE_QUERY } from "./product.ts";
-import { mapRenovate } from "./renovate.ts";
+import { mapRenovateQueue } from "./renovate.ts";
 import { mapTalos, parseMachineStatuses, parseServices } from "./talos.ts";
 import { mapTraces, TRACE_WINDOW_MS } from "./traces.ts";
 import { veleroOutcomes } from "./velero-outcomes.ts";
@@ -84,6 +84,7 @@ import {
 
 // Each collector does the I/O for one source, updates that source's gauges,
 // and hands the upstream data to its pure mapper.
+const log = createStructuredLogger("ops.sources");
 
 export async function collectAlerts(
   alertmanager: AlertmanagerClient,
@@ -196,41 +197,50 @@ export async function collectRenovate(
   github: GitHubClient,
   options?: {
     now?: Date;
-    readDeltas?: RenovateDeltaReader;
+    readEnrichment?: typeof readLatestRenovateEnrichment;
+    readAttempt?: typeof readLatestRenovateAttempt;
     readRanking?: typeof readLatestRenovateQueue;
   },
 ): Promise<OpsCollection> {
   const now = options?.now ?? new Date();
-  const readDeltas = options?.readDeltas ?? readLatestRenovateDeltas;
-  const [dashboard, open, merged30d, deltasByBranch, ranking] =
-    await Promise.all([
-      github.openIssueByTitle(DEPENDENCY_DASHBOARD_TITLE),
-      github.openPullRequests(),
-      github.mergedPullRequests(daysBefore(now, 30)),
-      readDeltas(),
-      (options?.readRanking ?? readLatestRenovateQueue)(),
-    ]);
-  const { counts: legacyCounts, ...collection } = mapRenovate(dashboard, open);
+  const [open, merged30d, ranking] = await Promise.all([
+    github.openPullRequests(),
+    github.mergedPullRequests(daysBefore(now, 30)),
+    (options?.readRanking ?? readLatestRenovateQueue)(),
+  ]);
+  const [latestAttempt, enrichmentByCandidate] = await Promise.all([
+    ranking === undefined
+      ? (options?.readAttempt ?? readLatestRenovateAttempt)()
+      : ranking.latestAttempt,
+    ranking === undefined
+      ? undefined
+      : (options?.readEnrichment ?? readLatestRenovateEnrichment)(
+          ranking.snapshot,
+        ).catch(() => {
+          log(
+            "warning",
+            "Dependency release-note summaries could not be loaded",
+          );
+          return {};
+        }),
+  ]);
   const renovateFacet = buildRenovateFacet({
-    dashboard,
+    dashboard: null,
     openPullRequests: open,
     merged30d,
-    deltasByBranch,
+    ranking,
+    latestAttempt,
+    enrichmentByCandidate,
     now,
   });
   renovateUpdatesPending.reset();
   for (const [state, count] of Object.entries(renovateFacet.counts)) {
     renovateUpdatesPending.set({ state }, count);
   }
-  renovateUpdatesPending.set({ state: "open-pr" }, legacyCounts["open-pr"]);
+  renovateUpdatesPending.set({ state: "open-pr" }, renovateFacet.openPrCount);
   return {
-    ...collection,
-    facets: {
-      renovate: {
-        ...renovateFacet,
-        ...(ranking === undefined ? {} : { ranking }),
-      },
-    },
+    ...mapRenovateQueue(renovateFacet, now),
+    facets: { renovate: renovateFacet },
   };
 }
 

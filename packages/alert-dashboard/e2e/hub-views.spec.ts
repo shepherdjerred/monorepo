@@ -8,7 +8,7 @@ import {
   violations,
 } from "./helpers.ts";
 
-test("/renovate renders KPIs, charts, tabs, and LLM version-delta drawers", async ({
+test("/renovate shows scan health, release-note evidence, and dependency history", async ({
   page,
 }) => {
   await page.setViewportSize(DESKTOP);
@@ -17,55 +17,39 @@ test("/renovate renders KPIs, charts, tabs, and LLM version-delta drawers", asyn
   await expect(
     page.getByRole("heading", { level: 1, name: "Renovate" }),
   ).toBeVisible();
-
   await expect(
-    page.getByRole("meter", { name: "Open Renovate PRs" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("meter", { name: "LLM delta coverage" }),
-  ).toBeVisible();
-  await expect(page.locator(".eng-kpi-card")).toHaveCount(5);
-  await expect(
-    page.locator(".eng-kpi-card", { hasText: "Awaiting approval" }),
-  ).toContainText("18");
-  await expect(
-    page.locator(".eng-kpi-card", { hasText: "Merged (7d / 30d)" }),
-  ).toContainText("29 / 114");
+    page.getByRole("region", { name: "Scan failure" }),
+  ).toContainText("The CLI lookup timed out.");
   await expect(page.locator(".chart-panel canvas")).toHaveCount(3);
 
-  const openPrsTable = page.getByRole("table", {
-    name: "Renovate updates (prs)",
+  const queue = page.getByRole("table", {
+    name: "Ranked dependency updates",
   });
-  await expect(openPrsTable).toContainText("hono");
-  await expect(openPrsTable).toContainText("Running v4.12.18 → v4.13.2");
-
-  await page.getByRole("tab", { name: /Pending approval/u }).click();
-  await expect(page).toHaveURL(/tab=approval/u);
-  const approvalTable = page.getByRole("table", {
-    name: "Renovate updates (approval)",
-  });
-  await expect(approvalTable).toContainText("prisma");
-  await expect(approvalTable).toContainText("Running v7.10.0 → v8.0.0");
-  await expect(approvalTable).toContainText("Breaking");
-
-  await approvalTable
-    .getByRole("button", { name: "Expand details for prisma" })
-    .click();
-  const drawer = approvalTable.locator(".eng-delta-drawer");
-  await expect(drawer).toBeVisible();
-  await expect(drawer).toContainText("v7.10.0");
-  await expect(drawer).toContainText("v8.0.0");
+  await queue
+    .getByRole("button", { name: "Expand details for Hono" })
+    .press("Space");
+  const drawer = queue.getByRole("region", { name: "Release-note evidence" });
+  await expect(drawer).toContainText("4.12.18 → 4.13.0");
+  await expect(drawer).toContainText("Deployed 4.12.15");
   await expect(drawer).toContainText(
-    "PrismaClient constructor requires an explicit driver adapter",
+    "Custom streaming adapters must pass an abort signal.",
   );
-  await expect(drawer).toContainText(
-    "alert-dashboard and delivery already pass driver adapters; audit Json filter call sites.",
-  );
-
-  await page.getByRole("tab", { name: /Recent merges/u }).click();
-  await expect(page).toHaveURL(/tab=merged/u);
   await expect(
-    page.getByRole("table", { name: "Recently merged Renovate pull requests" }),
+    drawer.getByRole("link", { name: "Release notes 1" }),
+  ).toBeVisible();
+
+  await page
+    .getByText("Excluded and deprecated dependencies", { exact: false })
+    .click();
+  await expect(
+    page.getByRole("region", { name: "Repository exclusions" }),
+  ).toContainText("The Corretto rule owns this pin.");
+
+  await page.getByText("Recent merges", { exact: false }).click();
+  await expect(
+    page.getByRole("table", {
+      name: "Recently merged dependency pull requests",
+    }),
   ).toContainText("#4805");
 });
 
@@ -299,7 +283,7 @@ test("deep /services/:id views render StatusMatrix, facet tables, and alias redi
 });
 
 const HUB_PATHS = [
-  "/renovate?tab=approval&expand=renovate:prisma-8",
+  "/renovate?expand=Hono",
   "/product",
   "/cluster",
   "/cluster?tab=workloads&retained=1",
