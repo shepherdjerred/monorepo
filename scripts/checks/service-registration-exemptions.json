@@ -1,6 +1,7 @@
 {
   "imagesBuiltOutsideBake": {
     "ci-base": "CI toolchain image, built and pinned by the CI-image pipeline",
+    "ci-image-refresh-verifier": "Separately qualified verifier target in the ci-base repository, built and pinned by the CI-image pipeline",
     "ci-playwright": "CI browser image, built and pinned by the CI-image pipeline",
     "macos-cross-compiler": "public toolchain image, built by the CI-image pipeline",
     "windows-cross-compiler": "public toolchain image, built by the CI-image pipeline",
