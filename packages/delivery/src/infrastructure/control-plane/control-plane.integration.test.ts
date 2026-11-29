@@ -381,6 +381,26 @@ test("a queued original identity blocks replacement before any Temporal Visibili
   await fixture.delivery.claim(controller.id, testExecutor);
 });
 
+test("a queued controller replacement cannot drain the ordinary request it waits for", async () => {
+  const ordinary = await context.delivery.createDeployment(
+    context.input(),
+    testOperator,
+  );
+  const controller = await fixture.delivery.requestControlPlaneUpgrade(
+    fixture.environment.id,
+    fixture.input,
+    testOperator,
+  );
+  await expect(
+    fixture.delivery.claim(controller.id, testExecutor),
+  ).rejects.toThrow("all existing Delivery operations");
+  await expect(
+    context.delivery.claim(ordinary.id, testExecutor),
+  ).resolves.toMatchObject({
+    deployment: { id: ordinary.id, status: "running" },
+  });
+});
+
 test.each(["worker", "minecraft", "platform", "forum"] as const)(
   "pending %s intent remains a strong barrier even without a started Workflow",
   async (kind) => {

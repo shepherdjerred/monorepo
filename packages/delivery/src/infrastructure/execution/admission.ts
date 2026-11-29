@@ -16,14 +16,11 @@ import {
 } from "#shared/model/recipe-bindings.ts";
 import {
   artifact,
-  environment as readEnvironment,
   orderKey,
   type Transaction,
 } from "#infrastructure/delivery-data.ts";
 import { liveSet } from "#infrastructure/composition/automatic.ts";
 import { required, wire } from "#infrastructure/delivery-records.ts";
-import { staleSource } from "#infrastructure/selection/selection.ts";
-import { AWAITING_HUMAN_GATE } from "#infrastructure/selection/views.ts";
 import { targetInstances } from "./ownership.ts";
 import { legacyPipelineOf } from "./legacy-recipe.ts";
 
@@ -287,6 +284,40 @@ export async function requireRelatedWorkerRolloutsIdle(
   }
 }
 
+export async function admissionDefinition(tx: Transaction, id: string) {
+  return PipelineRevisionSchema.parse(
+    wire(required(await tx.pipeline.findUnique({ where: { id } }), "Pipeline")),
+  ).definition;
+}
+
+/** Read the queued target and input gates without taking ownership. */
+export async function inspectQueuedAdmission(
+  tx: Transaction,
+  row: Parameters<typeof requireRelatedWorkerRolloutsIdle>[1] & {
+    versionSetRevisionId: string;
+  },
+  input: Pick<Environment, "promotionSourceEnvironmentId"> & {
+    definition: StoredRecipeDefinition;
+    instances: string[];
+  },
+): Promise<AdmissionSnapshot> {
+  const { definition, instances, promotionSourceEnvironmentId } = input;
+  if (instances.length === 0)
+    throw new DeliveryError("INVALID", "Pipeline has no deployment target");
+  for (const instance of instances) {
+    const held = await tx.targetLock.findUnique({ where: { instance } });
+    if (held !== null && held.deploymentId !== row.id)
+      throw new DeliveryError(
+        "BUSY",
+        `Deployment target ${instance} is owned by another deployment`,
+      );
+  }
+  await requireRelatedWorkerRolloutsIdle(tx, row, promotionSourceEnvironmentId);
+  // Freeze prerequisites, runners and accepted-elsewhere artifacts before
+  // any ownership is taken (Z1).
+  return freezeAdmission(tx, row, definition);
+}
+
 /** Refuses when another self-hosted deployment is running or quarantined (D8). */
 export async function requireNoSelfHostedBarrierHolder(
   tx: Transaction,
@@ -305,129 +336,4 @@ export async function requireNoSelfHostedBarrierHolder(
       "BUSY",
       `Self-hosted deployment ${holder.id} of ${holder.environmentId} holds the dispatch barrier`,
     );
-}
-
-async function isAdmissibleSelfHostedCandidate(
-  tx: Transaction,
-  candidate: {
-    id: string;
-    environmentId: string;
-    versionSetRevisionId: string;
-    pipelineRevisionId: string;
-    expectedGeneration: number;
-    kind: string;
-    sourceEnvironmentId: string | null;
-  },
-): Promise<boolean> {
-  const env = await readEnvironment(tx, candidate.environmentId);
-  if (
-    env.lifecycle !== "active" ||
-    env.activeDeploymentId !== null ||
-    env.generation !== candidate.expectedGeneration
-  )
-    return false;
-  try {
-    if ((await staleSource(tx, candidate, env)) !== null) return false;
-    const pipeline = PipelineRevisionSchema.parse(
-      wire(
-        required(
-          await tx.pipeline.findUnique({
-            where: { id: candidate.pipelineRevisionId },
-          }),
-          "Pipeline",
-        ),
-      ),
-    );
-    const { instances } = admissionTargets(
-      pipeline.definition,
-      env.application,
-    );
-    if (instances.length === 0) return false;
-    const quarantinedTarget = await tx.targetLock.findFirst({
-      where: {
-        instance: { in: instances },
-        deploymentId: { not: candidate.id },
-        deployment: { status: { not: "running" } },
-      },
-      select: { instance: true },
-    });
-    if (quarantinedTarget !== null) return false;
-    await freezeAdmission(tx, candidate, pipeline.definition);
-    return true;
-  } catch (error) {
-    if (error instanceof DeliveryError && error.code === "BUSY") return false;
-    throw error;
-  }
-}
-
-async function findAdmissibleQueuedSelfHosted(tx: Transaction) {
-  const candidates = await tx.deployment.findMany({
-    where: {
-      status: "queued",
-      cancelRequested: false,
-      service: { selfHosted: true },
-      environment: { lifecycle: "active", activeDeploymentId: null },
-    },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: {
-      id: true,
-      environmentId: true,
-      versionSetRevisionId: true,
-      pipelineRevisionId: true,
-      expectedGeneration: true,
-      kind: true,
-      sourceEnvironmentId: true,
-    },
-  });
-  for (const candidate of candidates) {
-    if (await isAdmissibleSelfHostedCandidate(tx, candidate)) return candidate;
-  }
-  return null;
-}
-
-/** The self-hosted dispatch barrier (D8): one self-hosted deployment owns the executor at a time. */
-export async function requireDispatchBarrier(
-  tx: Transaction,
-  row: { id: string; serviceId: string; status: string },
-  env: Pick<Environment, "id">,
-) {
-  await requireNoSelfHostedBarrierHolder(tx, row.id);
-  const service = await tx.service.findUniqueOrThrow({
-    where: { id: row.serviceId },
-  });
-  if (!service.selfHosted) {
-    // Drain mode (AI-572): once a queued self-hosted release is otherwise
-    // admissible, pause new ordinary claims while in-flight runs finish.
-    if (row.status === "queued") {
-      const waiter = await findAdmissibleQueuedSelfHosted(tx);
-      if (waiter !== null)
-        throw new DeliveryError(
-          "BUSY",
-          `Self-hosted deployment ${waiter.id} of ${waiter.environmentId} is draining running work before taking the dispatch barrier (D8)`,
-        );
-    }
-    return;
-  }
-  // Queues drain first: active running work finishes before the executor is
-  // replaced. Deployments parked solely on a human saved-plan decision or an
-  // operator-run attestation gate have no active in-cluster step and do not
-  // starve self-hosted recovery releases (AI-572).
-  const blockers = await tx.deployment.findMany({
-    where: {
-      id: { not: row.id },
-      status: "running",
-      NOT: AWAITING_HUMAN_GATE,
-    },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { id: true, environmentId: true },
-  });
-  if (blockers.length > 0) {
-    const named = blockers
-      .map((blocker) => `${blocker.environmentId} (${blocker.id})`)
-      .join(", ");
-    throw new DeliveryError(
-      "BUSY",
-      `${env.id} is self-hosted; waiting for every running deployment to finish before taking the dispatch barrier (D8): ${named}`,
-    );
-  }
 }

@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { recipeFromPipeline } from "#shared/model/recipe-adapter.ts";
 import { RecipeDefinitionSchema } from "#shared/model/recipe-contract.ts";
+import { deliveryWorkflowId } from "#shared/contract.ts";
 import { useDeliveryFixture } from "#testing/delivery-fixture.ts";
 import {
   arcadePipeline,
@@ -24,6 +25,7 @@ async function registerNamedApp(
   appName: string,
   options: {
     pipelineNumber: number;
+    requireApproval?: boolean;
     recipeOverride?: (
       base: ReturnType<typeof recipeFromPipeline>,
     ) => Record<string, unknown>;
@@ -70,6 +72,9 @@ async function registerNamedApp(
       application: appName,
       pipelineRevisionId: `${serviceId}/1`,
       declaredConfigurationId: `${serviceId}/1`,
+      ...(options.requireApproval === true
+        ? { approvalPolicy: "required" }
+        : {}),
     },
   });
   const { set } = await publishVerifiedSet(context, {
@@ -312,4 +317,209 @@ test("an inadmissible queued self-hosted deployment does not block the prerequis
   // Because selfHosted is waiting on prereq-svc/prod, drain mode does not block prereq-svc/prod.
   const claimedPrereq = await context.delivery.claim(prereq.id, testExecutor);
   expect(claimedPrereq.deployment.status).toBe("running");
+});
+
+async function queueNamedApp(
+  serviceId: string,
+  pipelineNumber: number,
+  requireApproval = false,
+) {
+  const { envId, set } = await registerNamedApp(serviceId, serviceId, {
+    pipelineNumber,
+    requireApproval,
+  });
+  return context.delivery.createDeployment(
+    {
+      requestId: `ordinary-turn/${serviceId}`,
+      environmentId: envId,
+      versionSetRevisionId: set.id,
+      expectedGeneration: 0,
+      kind: "deploy",
+    },
+    testOperator,
+  );
+}
+
+async function submit(deployment: { id: string }) {
+  await context.delivery.submitted(
+    deployment.id,
+    deliveryWorkflowId(deployment.id),
+  );
+}
+
+async function claimNamed(deployment: { id: string }) {
+  return context.delivery.claim(deployment.id, testExecutor);
+}
+
+async function succeedNamed(deployment: {
+  id: string;
+  versionSetRevisionId: string;
+}) {
+  return context.delivery.finish(
+    deployment.id,
+    {
+      status: "succeeded",
+      message: "Release completed",
+      observedRevisionId: deployment.versionSetRevisionId,
+      recoveryRequired: false,
+      evidence: [
+        { kind: "reconciliation", summary: "synced" },
+        { kind: "acceptance", summary: "healthy" },
+      ],
+    },
+    testExecutor,
+  );
+}
+
+const reservedForOrdinary = {
+  code: "BUSY",
+  message: expect.stringMatching(/has the next claim/u),
+};
+
+test("one oldest submitted ordinary request claims between each pair of successful self-hosted releases", async () => {
+  await publishCiRunner(context.delivery);
+  const initial = await queueNamedApp("temporal", 101);
+  const successors = [
+    await queueNamedApp("delivery", 102),
+    await queueNamedApp("delivery-control-plane", 103),
+    await queueNamedApp("argocd", 104),
+  ];
+  await claimNamed(initial);
+  const ordinary = [
+    await queueNamedApp("sjer-red", 105),
+    await queueNamedApp("starlight", 106),
+    await queueNamedApp("storm-stats", 107),
+  ];
+  for (const row of ordinary) await submit(row);
+  await expect(claimNamed(ordinary[0]!)).rejects.toMatchObject({
+    code: "BUSY",
+    message: expect.stringMatching(/holds the dispatch barrier/u),
+  });
+
+  let current = initial;
+  for (const [index, oldest] of ordinary.entries()) {
+    const next = successors[index]!;
+    await succeedNamed(current);
+    await expect(claimNamed(next)).rejects.toMatchObject(reservedForOrdinary);
+    const younger = ordinary[index + 1];
+    if (younger === undefined) {
+      await claimNamed(oldest);
+    } else {
+      // The election and ownership use the same lock. A younger request
+      // racing the selected request still cannot claim.
+      await Promise.all([
+        expect(claimNamed(younger)).rejects.toMatchObject({ code: "BUSY" }),
+        expect(claimNamed(oldest)).resolves.toMatchObject({
+          deployment: { id: oldest.id, status: "running" },
+        }),
+      ]);
+    }
+    await expect(claimNamed(next)).rejects.toMatchObject({
+      code: "BUSY",
+      message: expect.stringContaining(oldest.id),
+    });
+    await succeedNamed(oldest);
+    if (younger !== undefined) {
+      // A terminal ordinary start still counts as the turn used.
+      await expect(claimNamed(younger)).rejects.toMatchObject({
+        code: "BUSY",
+        message: expect.stringMatching(/draining running work/u),
+      });
+    }
+    await expect(claimNamed(next)).resolves.toMatchObject({
+      deployment: { id: next.id, status: "running" },
+    });
+    current = next;
+  }
+});
+
+test("the ordinary turn ignores unsubmitted and ineligible requests", async () => {
+  await publishCiRunner(context.delivery);
+  const previous = await queueNamedApp("temporal", 111);
+  const next = await queueNamedApp("delivery", 112);
+  await claimNamed(previous);
+  const unsubmitted = await queueNamedApp("unsubmitted", 113);
+  const stale = await queueNamedApp("stale", 114);
+  const human = await queueNamedApp("human-gated", 115, true);
+  const locked = await queueNamedApp("locked", 116);
+  const needsPrerequisite = await queueNamedApp("needs-prerequisite", 117);
+  const eligible = await queueNamedApp("eligible", 118);
+  for (const row of [stale, locked, needsPrerequisite, eligible])
+    await submit(row);
+  expect(human.status).toBe("awaiting_approval");
+
+  const db = context.cluster.database;
+  await db.environment.update({
+    where: { id: stale.environmentId },
+    data: { generation: { increment: 1 } },
+  });
+  await db.targetLock.create({
+    data: { instance: "application:locked", deploymentId: unsubmitted.id },
+  });
+  await db.prerequisiteEdge.create({
+    data: {
+      dependentId: needsPrerequisite.environmentId,
+      prerequisiteId: unsubmitted.environmentId,
+      rule: "any-accepted",
+    },
+  });
+  await succeedNamed(previous);
+  await expect(claimNamed(next)).rejects.toMatchObject({
+    code: "BUSY",
+    message: expect.stringContaining(eligible.id),
+  });
+  await expect(claimNamed(eligible)).resolves.toMatchObject({
+    deployment: { id: eligible.id, status: "running" },
+  });
+});
+
+test("an unclaimed ordinary turn expires at the original self-hosted finish time", async () => {
+  await publishCiRunner(context.delivery);
+  const previous = await queueNamedApp("temporal", 121);
+  const next = await queueNamedApp("delivery", 122);
+  await claimNamed(previous);
+  const ordinary = await queueNamedApp("ordinary", 123);
+  await submit(ordinary);
+  await succeedNamed(previous);
+  await expect(claimNamed(next)).rejects.toMatchObject(reservedForOrdinary);
+
+  const database = context.cluster.database;
+  const oldBoundary = new Date(Date.now() - 91_000);
+  await database.deployment.update({
+    where: { id: previous.id },
+    data: { finishedAt: oldBoundary },
+  });
+  await database.outbox.update({
+    where: { deploymentId: ordinary.id },
+    data: { createdAt: oldBoundary },
+  });
+  await expect(claimNamed(next)).resolves.toMatchObject({
+    deployment: { id: next.id, status: "running" },
+  });
+});
+
+test("a newer failed self-hosted attempt cannot reopen the preceding successful release's turn", async () => {
+  await publishCiRunner(context.delivery);
+  const previous = await queueNamedApp("temporal", 131);
+  const failed = await queueNamedApp("delivery", 132);
+  const next = await queueNamedApp("argocd", 133);
+  await claimNamed(previous);
+  const waiting = await queueNamedApp("waiting", 134);
+  await succeedNamed(previous);
+  // The outbox was queued, but its Workflow had not yet started.
+  await claimNamed(failed);
+  await context.delivery.finish(
+    failed.id,
+    {
+      status: "failed",
+      message: "Preflight failed before effects",
+      recoveryRequired: false,
+      evidence: [],
+    },
+    testExecutor,
+  );
+  await submit(waiting);
+  await expect(claimNamed(next)).resolves.toMatchObject({
+    deployment: { id: next.id, status: "running" },
+  });
 });
