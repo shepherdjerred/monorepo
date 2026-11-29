@@ -26,6 +26,9 @@ COPY --from=bun-harness --chown=1000:1000 --chmod=0755 \
 COPY --chown=1000:1000 \
   ci/scripts/images/smoke-app-in-image.ts \
   /app/ci/scripts/images/
+COPY --chown=1000:1000 \
+  ci/scripts/images/smoke-commands/streambot.ts \
+  /app/ci/scripts/images/smoke-commands/
 
 # Scout and Media production images deliberately exclude PostgreSQL. Their
 # exact-digest smokes start ephemeral databases to exercise deployed migrations,

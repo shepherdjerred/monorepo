@@ -122,6 +122,9 @@ describe("application image inputs", () => {
     expect(dockerfile).toContain(
       'exec "$(command -v bun || echo /tmp/smoke-bun)" /app/ci/scripts/images/smoke-app-in-image.ts',
     );
+    expect(dockerfile).toContain(
+      "ci/scripts/images/smoke-commands/streambot.ts",
+    );
   });
 
   test("boots Artifacts with the shared smoke command's isolated environment", () => {
