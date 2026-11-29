@@ -9,7 +9,15 @@ import {
   psqlMaintenanceCommandsAsync,
   runCommandAsync,
 } from "@shepherdjerred/test-postgres";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from "vitest";
 import { z } from "zod";
 import { PrismaClient } from "#generated/prisma/client.ts";
 import { createFacetApp } from "../app.ts";
@@ -267,6 +275,12 @@ describe("PostgreSQL PrismaFacetStore API Tokens & Mutation Ledger", () => {
     expect(deleteLabelRes.status).toBe(200);
 
     // 5. Concurrent edits serialize before-snapshots accurately, and recurring completion serializes with reschedule
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-22T12:00:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+
     const recurringRes = await app.request("/api/v1/tasks", {
       method: "POST",
       headers: bearer(claude.token),

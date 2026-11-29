@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { z } from "zod";
 import { bearerHeaders, reqJson, reqStatus } from "./test-http-helpers.ts";
 import { createFacetApp } from "../app.ts";
@@ -307,6 +307,12 @@ describe("Transactional Multi-LLM Mutation Audit Ledger", () => {
   });
 
   test("records REST, Sync, and MCP mutations with diffs, savepoint rollback, idempotency, and cursor pagination", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-22T12:00:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+
     const claude = await mintToken(app, { name: "Claude Assistant" });
     const chatgpt = await mintToken(app, { name: "ChatGPT Planner" });
 
