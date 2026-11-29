@@ -106,12 +106,12 @@
   outline: 3px solid color-mix(in srgb, var(--ui-accent) 35%, transparent);
   outline-offset: 2px;
 }
-/* Hub has three groups and eighteen pages, more than the shared sidebar's
-   default row height and group spacing fit beside a 720px-tall window; 26px
+/* Hub has three groups and twenty pages, more than the shared sidebar's
+   default row height and group spacing fit beside a 720px-tall window; 25px
    rows and tighter group gaps keep every row and the theme row on screen
    without scrolling (the phone drawer overrides .ui-nav-item to 38px below). */
 .ui-nav-item {
-  height: 26px;
+  height: 25px;
 }
 .ui-nav-group {
   margin-top: 6px;
