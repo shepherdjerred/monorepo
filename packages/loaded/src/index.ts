@@ -116,6 +116,11 @@ export type QueryLike = {
   readonly isFetching: boolean;
 };
 
+/** A cached response that either supplies data or makes earlier data unusable. */
+export type QueryOutcome<T> =
+  | { readonly kind: "data"; readonly value: T }
+  | { readonly kind: "unavailable"; readonly error: unknown };
+
 /**
  * The renderable data type behind a query result: its `data`, minus absence.
  * Spelled as `Exclude` (rather than an intersection with a "defined" union)
@@ -519,6 +524,16 @@ function fromQuery<Q extends QueryLike>(
     : { status: "error", fetching: query.isFetching, errors };
 }
 
+/** Project a cached denial or absence as an error, including during retries. */
+function fromQueryOutcome<T>(
+  query: QueryLike & { readonly data: QueryOutcome<T> | undefined },
+  path: readonly string[] = [],
+): Loaded<T> {
+  return flatMap(fromQuery(query, path), (outcome) =>
+    outcome.kind === "data" ? done(outcome.value) : failed(outcome.error, path),
+  );
+}
+
 /**
  * The namespace shares its name with the type on purpose, so a call site reads
  * `Loaded.all(...)` while an annotation reads `Loaded<User>`.
@@ -539,4 +554,5 @@ export const Loaded = {
   strict,
   messageOf,
   fromQuery,
+  fromQueryOutcome,
 };

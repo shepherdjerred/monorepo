@@ -1,4 +1,4 @@
-import { Loaded } from "@shepherdjerred/loaded";
+import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
 import { createContext, useContext } from "react";
 import {
   useQuery,
@@ -50,23 +50,15 @@ export class ApiError extends Error {
 }
 
 export type ApiAccess = "viewer" | "staff" | "public";
-export type ApiOutcome<T> =
-  | { readonly kind: "data"; readonly value: T }
-  | { readonly kind: "denied"; readonly error: ApiError };
-
 export function projectApiQuery<T>(
   query: {
-    readonly data: ApiOutcome<T> | undefined;
+    readonly data: QueryOutcome<T> | undefined;
     readonly error: unknown;
     readonly isFetching: boolean;
   },
   access: ApiAccess,
 ) {
-  const state = Loaded.flatMap(Loaded.fromQuery(query), (outcome) =>
-    outcome.kind === "denied"
-      ? Loaded.failed(outcome.error)
-      : Loaded.done(outcome.value),
-  );
+  const state = Loaded.fromQueryOutcome(query);
   return access === "public" ? state : Loaded.strict(state);
 }
 
@@ -120,20 +112,24 @@ export function apiQueryOptions<T>(
       signal,
     }: {
       signal: AbortSignal;
-    }): Promise<ApiOutcome<T>> => {
+    }): Promise<QueryOutcome<T>> => {
       if (url === null) throw new Error("Disabled query executed");
       try {
         return { kind: "data", value: await fetchApi(url, schema, signal) };
       } catch (error) {
-        // A public pause responds with 503. Cache access failures as data so a
-        // later transient error cannot restore an earlier authorized response.
+        // Cache definitive outcomes so a transient retry failure cannot restore
+        // the previous record or bypass a public pause.
         if (
           error instanceof ApiError &&
           (error.httpStatus === 401 ||
             error.httpStatus === 403 ||
-            error.httpStatus === 503)
+            (error.httpStatus === 503 &&
+              error.message === "Public stats temporarily unavailable") ||
+            (error.httpStatus === 404 &&
+              error.message === "Player not found" &&
+              /^\/api\/v1\/players\/[^/?]+$/.test(url)))
         ) {
-          return { kind: "denied", error };
+          return { kind: "unavailable", error };
         }
         throw error;
       }

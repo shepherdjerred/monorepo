@@ -69,7 +69,7 @@ describe("API render and authorization state", () => {
       const result = projectApiQuery(
         {
           data: {
-            kind: "denied",
+            kind: "unavailable",
             error: new ApiError("Access unavailable", status),
           },
           error: null,
@@ -81,14 +81,22 @@ describe("API render and authorization state", () => {
     }
   });
 
-  test("revocation survives a later server failure until a successful response", async () => {
-    for (const status of [401, 403, 503]) {
+  test.each([
+    { status: 401, message: "Sign in required", url: "/api/v1/players" },
+    { status: 403, message: "Access denied", url: "/api/v1/players" },
+    {
+      status: 503,
+      message: "Public stats temporarily unavailable",
+      url: "/api/v1/players",
+    },
+    { status: 404, message: "Player not found", url: "/api/v1/players/ada" },
+  ])(
+    "keeps a definitive $status response through a later server failure",
+    async ({ status, message, url }) => {
       const fetchSpy = vi
         .spyOn(globalThis, "fetch")
         .mockResolvedValueOnce(Response.json({ count: 1 }))
-        .mockResolvedValueOnce(
-          Response.json({ error: "Access unavailable" }, { status }),
-        )
+        .mockResolvedValueOnce(Response.json({ error: message }, { status }))
         .mockResolvedValueOnce(
           Response.json({ error: "Server error" }, { status: 500 }),
         )
@@ -96,12 +104,7 @@ describe("API render and authorization state", () => {
       const client = new QueryClient();
       const observer = new QueryObserver(
         client,
-        apiQueryOptions(
-          client,
-          "/api/v1/test",
-          z.object({ count: z.number() }),
-          "public",
-        ),
+        apiQueryOptions(client, url, z.object({ count: z.number() }), "public"),
       );
       try {
         let result = await observer.refetch();
@@ -122,8 +125,40 @@ describe("API render and authorization state", () => {
         client.clear();
         fetchSpy.mockRestore();
       }
-    }
-  });
+    },
+  );
+
+  test.each([404, 503])(
+    "retains public data on an unrecognized HTTP %i error",
+    async (status) => {
+      const fetchSpy = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValueOnce(Response.json({ count: 1 }))
+        .mockResolvedValueOnce(new Response("Proxy error", { status }));
+      const client = new QueryClient();
+      const observer = new QueryObserver(
+        client,
+        apiQueryOptions(
+          client,
+          "/api/v1/players/ada",
+          z.object({ count: z.number() }),
+          "public",
+        ),
+      );
+      try {
+        await observer.refetch();
+        expect(
+          projectApiQuery(await observer.refetch(), "public"),
+        ).toMatchObject({
+          status: "degraded",
+          data: { count: 1 },
+        });
+      } finally {
+        client.clear();
+        fetchSpy.mockRestore();
+      }
+    },
+  );
 
   test("separates public and staff query caches", () => {
     const client = new QueryClient();
