@@ -52,7 +52,7 @@ export type ScheduleHealthObservation = {
   /** null means a cached running action could not be described. */
   running: boolean | null;
   actions: ScheduleExecutionObservation[];
-  /** Successful scheduled executions retained across the full audit window. */
+  /** The audit retains all 24h completions; snapshots only need evidence for apparent first runs. */
   completedActions: ScheduleCompletedExecutionObservation[];
 };
 
@@ -73,7 +73,10 @@ export type ScheduleHealthReader = {
     status: WorkflowExecutionStatusName | "MISSING";
     closedAt?: string;
   }>;
-  listCompletedActions: (since: Date) => Promise<ScheduleCompletedAction[]>;
+  listCompletedActions: (
+    since: Date,
+    firstForSchedule?: string,
+  ) => Promise<ScheduleCompletedAction[]>;
 };
 
 export const TEMPORAL_SCHEDULED_BY_ID = defineSearchAttributeKey(
@@ -92,14 +95,18 @@ export async function listCompletedScheduleActions(
     pageSize: number;
   }) => AsyncIterable<CompletedScheduleWorkflowExecution>,
   since: Date,
+  firstForSchedule?: string,
 ): Promise<ScheduleCompletedAction[]> {
   const query = [
-    `${TEMPORAL_SCHEDULED_BY_ID.name} IS NOT NULL`,
+    firstForSchedule === undefined
+      ? `${TEMPORAL_SCHEDULED_BY_ID.name} IS NOT NULL`
+      : `${TEMPORAL_SCHEDULED_BY_ID.name} = ${JSON.stringify(firstForSchedule)}`,
     `TemporalScheduledStartTime > ${JSON.stringify(since.toISOString())}`,
     'ExecutionStatus = "Completed"',
   ].join(" AND ");
   const actions: ScheduleCompletedAction[] = [];
-  for await (const execution of list({ query, pageSize: 1000 })) {
+  const pageSize = firstForSchedule === undefined ? 1000 : 1;
+  for await (const execution of list({ query, pageSize })) {
     const scheduleId = execution.typedSearchAttributes.get(
       TEMPORAL_SCHEDULED_BY_ID,
     );
@@ -118,6 +125,7 @@ export async function listCompletedScheduleActions(
         ? {}
         : { closedAt: execution.closeTime.toISOString() }),
     });
+    if (firstForSchedule !== undefined) break;
   }
   return actions;
 }
@@ -158,10 +166,11 @@ export function scheduleHealthReader(client: Client): ScheduleHealthReader {
         throw error;
       }
     },
-    listCompletedActions: (since) =>
+    listCompletedActions: (since, firstForSchedule) =>
       listCompletedScheduleActions(
         (options) => client.workflow.list(options),
         since,
+        firstForSchedule,
       ),
   };
 }
@@ -170,22 +179,25 @@ export async function inspectScheduleHealth(
   reader: ScheduleHealthReader,
   namespace: TemporalNamespace,
   now: Date,
-  scope?: ScheduleReadScope,
+  options: { scope?: ScheduleReadScope; purpose?: "audit" | "snapshot" } = {},
 ): Promise<ScheduleHealthObservation[]> {
-  return scope === undefined
-    ? withScheduleReads((boundedScope) =>
-        inspectScheduleHealth(reader, namespace, now, boundedScope),
-      )
-    : reader.withReadScope(scope, () =>
-        inspectScheduleHealthInScope(reader, namespace, now, scope.read),
-      );
+  const inspect = (scope: ScheduleReadScope) =>
+    reader.withReadScope(scope, () =>
+      inspectScheduleHealthInScope(reader, namespace, now, {
+        read: scope.read,
+        purpose: options.purpose ?? "audit",
+      }),
+    );
+  return options.scope === undefined
+    ? withScheduleReads(inspect)
+    : inspect(options.scope);
 }
 
 async function inspectScheduleHealthInScope(
   reader: ScheduleHealthReader,
   namespace: TemporalNamespace,
   now: Date,
-  read: ScheduleRead,
+  { read, purpose }: { read: ScheduleRead; purpose: "audit" | "snapshot" },
 ): Promise<ScheduleHealthObservation[]> {
   const ids = await read(async () => {
     const entries: string[] = [];
@@ -198,11 +210,12 @@ async function inspectScheduleHealthInScope(
     string,
     ScheduleCompletedExecutionObservation[]
   >();
-  for (const { scheduleId, ...action } of await read(() =>
-    reader.listCompletedActions(
-      new Date(now.getTime() - SCHEDULE_AUDIT_LOOKBACK_MS),
-    ),
-  )) {
+  const since = new Date(now.getTime() - SCHEDULE_AUDIT_LOOKBACK_MS);
+  const auditCompletions =
+    purpose === "audit"
+      ? await read(() => reader.listCompletedActions(since))
+      : [];
+  for (const { scheduleId, ...action } of auditCompletions) {
     const actions = completedBySchedule.get(scheduleId) ?? [];
     actions.push(action);
     completedBySchedule.set(scheduleId, actions);
@@ -251,7 +264,6 @@ async function inspectScheduleHealthInScope(
           },
         ),
       );
-      const completedActions = completedBySchedule.get(scheduleId) ?? [];
       const describedIds = new Set(actions.map((action) => action.workflowId));
       // Running actions can outlive the recent-action ring. Describe these
       // separately without inventing a scheduledAt ordering for them.
@@ -276,6 +288,15 @@ async function inspectScheduleHealthInScope(
       )
         ? null
         : runningStatuses.includes("RUNNING");
+      // The current-health mapper only consults historical completions when
+      // deciding if a schedule with empty history has genuinely never run.
+      const completedActions =
+        purpose === "snapshot" &&
+        running === false &&
+        actions.length === 0 &&
+        description.info.numActionsTaken === 0
+          ? await read(() => reader.listCompletedActions(since, scheduleId))
+          : (completedBySchedule.get(scheduleId) ?? []);
       return {
         namespace,
         scheduleId,
@@ -317,7 +338,7 @@ export async function readTemporalScheduleHealth(
               scheduleHealthReader(client),
               namespace,
               now,
-              scope,
+              { scope, purpose: "snapshot" },
             );
           },
         ),

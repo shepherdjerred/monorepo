@@ -1410,16 +1410,18 @@ recovered failures from failures without proven recovery. A long-running Workflo
 needs a stale pending task or repeated Workflow-task failures to become a stall;
 quiet waits and recent Activity heartbeats remain informational.
 
-Ops schedule-health collection scans completed scheduled executions once per
-namespace over the previous 24 hours, groups them by schedule, and deduplicates
-execution descriptions within that namespace. Production and beta share eight
-concurrent read slots and a 45-second deadline inside the collector's 60-second
-Activity budget. Visibility requests fetch up to 1,000 executions per page to
-reduce repeated RPCs across that window. Direct audit callers use the same
-bounded SDK scope.
+Ops snapshots describe recent and running executions once per namespace and
+execution chain. For a schedule with zero reported actions, an empty recent
+history, and no running execution, the snapshot looks for one completion for
+that schedule in the previous 24 hours before classifying it as never run.
+The homelab audit reads all completions in that window to establish recovery.
+The audit fetches up to 1,000 executions per visibility page. Production and
+beta share eight concurrent read slots and a 45-second deadline inside the
+snapshot collector's 60-second Activity budget. Direct audit callers use the
+same bounded SDK scope.
 Cancellation reaches the Temporal RPCs and queued reads. An incomplete
 collection fails the source and preserves the last complete metric
-observation; it cannot publish a fresh healthy inventory.
+observation.
 
 Ops digest Activity results retain the dashboard's `periodKey`, `status`
 (`sent` or `skipped`), and `duplicate` outcome in Workflow history and results.
