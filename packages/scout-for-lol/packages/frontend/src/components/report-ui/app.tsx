@@ -1,6 +1,18 @@
-import { useState, useEffect } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
 import { z } from "zod";
-import { getExampleMatch, type AnyMatch } from "@scout-for-lol/data/index.ts";
+import {
+  getExampleMatch,
+  RiotMatchIdSchema,
+  type AnyMatch,
+  type RiotMatchId,
+} from "@scout-for-lol/data/index.ts";
 // Import from browser-safe entry point to avoid satori/resvg dependencies
 import { Report } from "@scout-for-lol/report/html/report.tsx";
 import { ArenaReport } from "@scout-for-lol/report/html/arena/report.tsx";
@@ -43,6 +55,15 @@ function MatchReportRenderer({ match }: { match: AnyMatch }): React.ReactNode {
 }
 
 export function App() {
+  const [queryClient] = useState(() => new QueryClient());
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ReportApp />
+    </QueryClientProvider>
+  );
+}
+
+function ReportApp() {
   const getInitialViewMode = (): ViewMode => {
     const params = new URLSearchParams(globalThis.location.search);
     const view = params.get("view");
@@ -61,11 +82,35 @@ export function App() {
   const [matchType, setMatchType] = useState<MatchType>(getInitialMatchType());
   const [matchId, setMatchId] = useState("");
   const [region, setRegion] = useState("na1");
-  const [apiToken, setApiToken] = useState(
-    localStorage.getItem("riot-api-token") ?? "",
-  );
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [apiToken, setApiToken] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const requestId = useId();
+  const request = useRef<{
+    matchId: RiotMatchId;
+    region: string;
+    apiToken: string;
+  }>(null);
+  const matchQuery = useQuery({
+    queryKey: ["report-ui", "riot-match", requestId],
+    enabled: false,
+    retry: false,
+    gcTime: 0,
+    queryFn: async ({ signal }) => {
+      const input = request.current;
+      if (input === null)
+        throw new Error("A match lookup must be submitted first.");
+      const { fetchMatchFromRiot } = await import("../../lib/report-ui/api.ts");
+      return fetchMatchFromRiot(
+        input.matchId,
+        input.region,
+        input.apiToken,
+        signal,
+      );
+    },
+  });
+  const matchValue = Loaded.fromQuery(matchQuery);
+  const isLoading = matchValue.fetching || matchQuery.isPaused;
 
   const exampleMatch = getExampleMatch(matchType);
 
@@ -78,43 +123,28 @@ export function App() {
     globalThis.history.replaceState(null, "", `?${params.toString()}`);
   }, [viewMode, matchType]);
 
+  useEffect(() => {
+    localStorage.removeItem("riot-api-token");
+  }, []);
+
   const handleFetchMatch = async () => {
     if (!matchId || !apiToken) {
-      setError("Please enter both match ID and API token");
+      setValidationError("Please enter both match ID and API token");
       return;
     }
-
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      const { fetchMatchFromRiot } = await import("../../lib/report-ui/api");
-      const result = await fetchMatchFromRiot(matchId, region, apiToken);
-
-      if (result.error !== undefined && result.error.length > 0) {
-        setError(result.error);
-      } else {
-        // result.match is always null for now
-        console.log("Match parsing not yet implemented");
-        setError("Match parsing not yet implemented");
-      }
-    } catch (error_) {
-      const ErrorOrStringSchema = z.union([z.instanceof(Error), z.string()]);
-      const errorZod = ErrorOrStringSchema.safeParse(error_);
-      let errorMessage = "Unknown error";
-      if (errorZod.success) {
-        const errorData = errorZod.data;
-        errorMessage =
-          errorData instanceof Error ? errorData.message : errorData;
-      }
-      setError(errorMessage);
-    } finally {
-      setIsLoading(false);
+    const parsed = RiotMatchIdSchema.safeParse(matchId.trim());
+    if (!parsed.success) {
+      setValidationError("Enter a match ID such as NA1_1234567890.");
+      return;
     }
-
-    // Save API token to localStorage
-    if (apiToken) {
-      localStorage.setItem("riot-api-token", apiToken);
+    if (request.current !== null) return;
+    setSubmitted(true);
+    setValidationError(null);
+    request.current = { matchId: parsed.data, region, apiToken };
+    try {
+      await matchQuery.refetch();
+    } finally {
+      request.current = null;
     }
   };
 
@@ -239,6 +269,7 @@ export function App() {
             <input
               id="riot-api-token"
               type="password"
+              disabled={isLoading}
               value={apiToken}
               onChange={(e) => {
                 setApiToken(e.target.value);
@@ -258,7 +289,7 @@ export function App() {
               >
                 developer.riotgames.com
               </a>
-              . Saved locally in browser storage.
+              .
             </small>
           </div>
 
@@ -270,6 +301,7 @@ export function App() {
               <input
                 id="match-id"
                 type="text"
+                disabled={isLoading}
                 value={matchId}
                 onChange={(e) => {
                   setMatchId(e.target.value);
@@ -284,6 +316,7 @@ export function App() {
               </label>
               <select
                 id="region"
+                disabled={isLoading}
                 value={region}
                 onChange={(e) => {
                   setRegion(e.target.value);
@@ -299,6 +332,7 @@ export function App() {
           </div>
 
           <button
+            type="button"
             onClick={() => {
               void handleFetchMatch();
             }}
@@ -319,16 +353,41 @@ export function App() {
             {isLoading ? "Loading..." : "Fetch Match"}
           </button>
 
-          {error !== null && error.length > 0 && (
+          {validationError !== null && (
             <div
+              role="alert"
               style={{
                 marginTop: "10px",
                 color: "var(--scout-color-danger)",
                 fontSize: "14px",
               }}
             >
-              ⚠️ {error}
+              {validationError}
             </div>
+          )}
+          {submitted && validationError === null && (
+            <LoadingBlock
+              values={{ match: isLoading ? Loaded.loading() : matchValue }}
+              fallback={
+                <p role="status">
+                  {matchQuery.isPaused
+                    ? "Waiting for a connection…"
+                    : "Fetching match…"}
+                </p>
+              }
+              renderError={(errors) => (
+                <p role="alert" style={{ color: "var(--scout-color-danger)" }}>
+                  {Loaded.messageOf(errors[0].error)}
+                </p>
+              )}
+            >
+              {() => (
+                <p>
+                  Riot returned match data. Parsing is unavailable in this
+                  preview.
+                </p>
+              )}
+            </LoadingBlock>
           )}
         </div>
 

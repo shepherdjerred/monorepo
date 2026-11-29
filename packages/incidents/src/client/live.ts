@@ -106,11 +106,18 @@ const serverSnapshot = (): StreamSnapshot => DISCONNECTED;
  * Subscribe to the module stream (`identifier === null`) or one incident's,
  * refetching every incidents query on each frame and after a reconnect.
  */
-export function useIncidentStream(identifier: string | null): StreamSnapshot {
+export function useIncidentStream(
+  identifier: string | null,
+  enabled = true,
+): StreamSnapshot {
   const queryClient = useQueryClient();
   const stream = streamFor(streamUrl(identifier));
   const subscribe = useCallback(
     (onChange: () => void) => {
+      if (!enabled)
+        return () => {
+          // There is no stream subscription to release.
+        };
       const refetch = () => {
         void queryClient.invalidateQueries({ queryKey: incidentsKeys.all });
       };
@@ -120,9 +127,13 @@ export function useIncidentStream(identifier: string | null): StreamSnapshot {
         onReconnect: refetch,
       });
     },
-    [stream, queryClient],
+    [enabled, stream, queryClient],
   );
-  return useSyncExternalStore(subscribe, stream.snapshot, serverSnapshot);
+  return useSyncExternalStore(
+    subscribe,
+    enabled ? stream.snapshot : serverSnapshot,
+    serverSnapshot,
+  );
 }
 
 /** The sentence the live region announces for a frame. */

@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
+import { LoadingBlockDefaults } from "@shepherdjerred/loaded/react.tsx";
 import type { ChangeFeed } from "#client/change-feed.ts";
 import { ConfirmDialogProvider } from "#client/components/confirm-dialog.tsx";
 import { PageHeader } from "#client/components/page-header.tsx";
@@ -20,7 +21,16 @@ function RootLayout() {
     <DeliveryShell feed={feed}>
       <main id="main" tabIndex={-1}>
         <ConfirmDialogProvider>
-          <Outlet />
+          <LoadingBlockDefaults
+            fallback={
+              <p className="pending" role="status">
+                Loading…
+              </p>
+            }
+            renderError={([failure]) => <RouteError error={failure.error} />}
+          >
+            <Outlet />
+          </LoadingBlockDefaults>
         </ConfirmDialogProvider>
       </main>
     </DeliveryShell>
@@ -64,9 +74,11 @@ function refused(error: unknown) {
 export function RouteError({
   error,
   recovery,
+  onRetry,
 }: {
   error: unknown;
   recovery?: ReactNode;
+  onRetry?: () => void;
 }) {
   const router = useRouter();
   if (error instanceof DeliveryClientError && error.status === 404)
@@ -89,7 +101,8 @@ export function RouteError({
             type="button"
             className="secondary-button"
             onClick={() => {
-              void router.invalidate();
+              if (onRetry === undefined) void router.invalidate();
+              else onRetry();
             }}
           >
             Try again
@@ -100,17 +113,8 @@ export function RouteError({
   );
 }
 
-export function Pending() {
-  return (
-    <p className="pending" role="status">
-      Loading…
-    </p>
-  );
-}
-
 export const Route = createRootRouteWithContext<RouterContext>()({
   component: RootLayout,
   notFoundComponent: NotFound,
   errorComponent: RouteError,
-  pendingComponent: Pending,
 });

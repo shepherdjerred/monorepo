@@ -1,8 +1,14 @@
 import { useState, type ReactElement, type SyntheticEvent } from "react";
+import { useMutation } from "@tanstack/react-query";
 import type { OperatorInputRequest } from "@shepherdjerred/pr-fleet-controller/src/domain/schemas.ts";
 import { z } from "zod";
 
 const ErrorBodySchema = z.object({ error: z.string() });
+type Answer = {
+  questionId: string;
+  optionId: string | null;
+  freeText: string | null;
+};
 
 export function OperatorRequest({
   request,
@@ -13,14 +19,35 @@ export function OperatorRequest({
 }): ReactElement {
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [accepted, setAccepted] = useState(false);
+  const [validation, setValidation] = useState<string | null>(null);
+  const answerRequest = useMutation({
+    mutationFn: async (answers: Answer[]) => {
+      const response = await fetch(
+        `/api/operator-requests/${encodeURIComponent(request.id)}/answer`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ requestId: request.id, answers }),
+        },
+      );
+      if (!response.ok) {
+        const body: unknown = await response.json();
+        const parsed = ErrorBodySchema.safeParse(body);
+        throw new Error(
+          parsed.success
+            ? parsed.data.error
+            : `Answer failed (${String(response.status)})`,
+        );
+      }
+    },
+  });
+  const submitting = answerRequest.isPending;
+  const accepted = answerRequest.isSuccess;
+  const error = validation ?? answerRequest.error?.message ?? null;
 
-  const submit = async (
-    event: SyntheticEvent<HTMLFormElement>,
-  ): Promise<void> => {
+  const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
+    if (!interactive || submitting || accepted) return;
     const answers = request.questions.map((question) => {
       const freeText = notes[question.id]?.trim() ?? "";
       return {
@@ -34,38 +61,11 @@ export function OperatorRequest({
         (answer) => answer.optionId === null && answer.freeText === null,
       )
     ) {
-      setError("Answer every question with a choice or free text.");
+      setValidation("Answer every question with a choice or free text.");
       return;
     }
-    setSubmitting(true);
-    setError(null);
-    try {
-      const response = await fetch(
-        `/api/operator-requests/${encodeURIComponent(request.id)}/answer`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ requestId: request.id, answers }),
-        },
-      );
-      if (!response.ok) {
-        const body: unknown = await response.json();
-        const parsed = ErrorBodySchema.safeParse(body);
-        const message = parsed.success
-          ? parsed.data.error
-          : `Answer failed (${String(response.status)})`;
-        throw new Error(message);
-      }
-      setAccepted(true);
-    } catch (submissionError) {
-      setError(
-        submissionError instanceof Error
-          ? submissionError.message
-          : String(submissionError),
-      );
-    } finally {
-      setSubmitting(false);
-    }
+    setValidation(null);
+    answerRequest.mutate(answers);
   };
 
   return (
@@ -77,7 +77,7 @@ export function OperatorRequest({
         </div>
         <span className="mono">{request.id}</span>
       </div>
-      <form onSubmit={(event) => void submit(event)}>
+      <form onSubmit={submit}>
         {request.questions.map((question) => (
           <fieldset key={question.id} disabled={!interactive || submitting}>
             <legend>{question.header}</legend>

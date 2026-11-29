@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -58,21 +59,34 @@ export function MarkdownViewer({
   const documentUrl = contentFileUrl(version, version.entryPath);
   const prefix = version.contentUrl;
 
-  const source = useQuery({
+  const source = useQuery<QueryOutcome<string>>({
     queryKey: ["markdown", documentUrl],
-    enabled: documentUrl !== null,
-    queryFn: async () => {
-      if (documentUrl === null) return "";
-      const response = await fetch(documentUrl, {
-        referrerPolicy: "no-referrer",
-      });
-      if (!response.ok)
-        throw new Error(
-          `Could not load the document (${String(response.status)})`,
-        );
-      return response.text();
-    },
+    queryFn:
+      documentUrl === null
+        ? skipToken
+        : async ({ signal }) => {
+            const response = await fetch(documentUrl, {
+              referrerPolicy: "no-referrer",
+              signal,
+            });
+            if (!response.ok) {
+              const error = new Error(
+                `Could not load the document (${String(response.status)})`,
+              );
+              if (
+                response.status === 401 ||
+                response.status === 403 ||
+                response.status === 404
+              ) {
+                return { kind: "unavailable", error };
+              }
+              throw error;
+            }
+            return { kind: "data", value: await response.text() };
+          },
   });
+  const markdown = Loaded.fromQueryOutcome(source);
+  const text = Loaded.getOrElse(markdown, null);
 
   const adapter = useMemo<AnchorAdapter>(
     () => ({
@@ -112,14 +126,20 @@ export function MarkdownViewer({
     return () => {
       observer.disconnect();
     };
-  }, [onViewChange, source.data]);
+  }, [onViewChange, text]);
 
   if (documentUrl === null || prefix === null)
     return <p className="ar-note">This version’s files were deleted.</p>;
-  if (source.isError)
+  if (markdown.status === "error")
     return (
       <p className="ar-note" role="alert">
-        {source.error.message}
+        {Loaded.messageOf(markdown.errors[0].error)}
+      </p>
+    );
+  if (markdown.status === "loading")
+    return (
+      <p className="ar-note" role="status">
+        Loading document…
       </p>
     );
 
@@ -130,6 +150,11 @@ export function MarkdownViewer({
       onScroll={onViewChange}
       data-testid="markdown-scroll"
     >
+      {markdown.status === "degraded" && (
+        <p className="ar-note" role="status">
+          Showing the last available document. The refresh failed.
+        </p>
+      )}
       <article
         className="ar-md"
         ref={contentRef}
@@ -175,7 +200,7 @@ export function MarkdownViewer({
             },
           }}
         >
-          {source.data ?? ""}
+          {markdown.data}
         </ReactMarkdown>
       </article>
     </div>

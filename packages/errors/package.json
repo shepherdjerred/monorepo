@@ -39,6 +39,7 @@
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/ops-model": "workspace:*",
+    "@shepherdjerred/loaded": "workspace:*",
     "@tanstack/react-query": "catalog:",
     "hono": "catalog:",
     "lucide-react": "catalog:",

@@ -1,21 +1,25 @@
-import { Suspense, lazy, useId, useRef, useState } from "react";
+import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
+import { useMutation } from "@tanstack/react-query";
+import { useId, useRef, useState } from "react";
 import { Paperclip } from "lucide-react";
 import { z } from "zod";
 import { currentActor } from "#client/data/identity.ts";
 import { requestIdHeader } from "#client/live/request-ids.ts";
 
-const MarkdownRenderer = lazy(async () => {
-  const module = await import("./markdown-renderer.tsx");
-  return { default: module.MarkdownRenderer };
-});
+const MarkdownRenderer = queryComponent(
+  "tracker:markdown",
+  async () => {
+    const module = await import("./markdown-renderer.tsx");
+    return { default: module.MarkdownRenderer };
+  },
+  ({ body }) => <p className="markdown-source">{body}</p>,
+);
 
 /** Rendered markdown; the source text stands in while the renderer loads. */
 export function Markdown({ body }: { body: string }) {
   return (
     <div className="markdown">
-      <Suspense fallback={<p className="markdown-source">{body}</p>}>
-        <MarkdownRenderer body={body} />
-      </Suspense>
+      <MarkdownRenderer body={body} />
     </div>
   );
 }
@@ -30,6 +34,24 @@ const UploadedSchema = z.object({
   filename: z.string(),
   contentType: z.string(),
 });
+
+async function uploadAttachment(file: File) {
+  const form = new FormData();
+  form.set("file", file);
+  const encoded = new TextEncoder().encode(JSON.stringify(currentActor()));
+  const response = await fetch("/api/attachments", {
+    method: "POST",
+    headers: {
+      "X-Tracker-Actor": btoa(String.fromCodePoint(...encoded)),
+      ...requestIdHeader(),
+    },
+    body: form,
+  });
+  if (!response.ok)
+    throw new Error(`Upload failed (${String(response.status)})`);
+  return UploadedSchema.parse(await response.json());
+}
+
 export function MarkdownEditor({
   value,
   onChange,
@@ -50,33 +72,15 @@ export function MarkdownEditor({
 }) {
   const base = useId();
   const [preview, setPreview] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string>();
   const input = useRef<HTMLInputElement>(null);
   const text = useRef<HTMLTextAreaElement>(null);
   const latest = useRef(value);
   latest.current = value;
-  async function upload(files: File[]) {
-    setUploading(true);
-    setError(undefined);
-    try {
+  const upload = useMutation({
+    scope: { id: base },
+    mutationFn: async (files: File[]) => {
       for (const file of files) {
-        const form = new FormData();
-        form.set("file", file);
-        const encoded = new TextEncoder().encode(
-          JSON.stringify(currentActor()),
-        );
-        const response = await fetch("/api/attachments", {
-          method: "POST",
-          headers: {
-            "X-Tracker-Actor": btoa(String.fromCodePoint(...encoded)),
-            ...requestIdHeader(),
-          },
-          body: form,
-        });
-        if (!response.ok)
-          throw new Error(`Upload failed (${String(response.status)})`);
-        const uploaded = UploadedSchema.parse(await response.json());
+        const uploaded = await uploadAttachment(file);
         const markdown = `${uploaded.contentType.startsWith("image/") ? "!" : ""}[${uploaded.filename.replaceAll(/[[\]\\]/gu, "_")}](${uploaded.url})`;
         const start = text.current?.selectionStart ?? latest.current.length;
         const end = text.current?.selectionEnd ?? start;
@@ -85,12 +89,8 @@ export function MarkdownEditor({
         onChange(next);
         onAttachments([uploaded.id]);
       }
-    } catch (error_) {
-      setError(error_ instanceof Error ? error_.message : "Upload failed");
-    } finally {
-      setUploading(false);
-    }
-  }
+    },
+  });
   return (
     <div className="editor">
       <div className="editor-toolbar">
@@ -126,11 +126,11 @@ export function MarkdownEditor({
         <span className="spacer" />
         <button
           type="button"
-          disabled={uploading}
+          disabled={upload.isPending}
           onClick={() => input.current?.click()}
         >
           <Paperclip size={14} />
-          {uploading ? "Uploading…" : "Attach"}
+          {upload.isPending ? "Uploading…" : "Attach"}
         </button>
       </div>
       <div
@@ -155,7 +155,7 @@ export function MarkdownEditor({
               const files = [...e.clipboardData.files];
               if (files.length > 0) {
                 e.preventDefault();
-                void upload(files);
+                upload.mutate(files);
               }
             }}
             onDragOver={(e) => {
@@ -166,7 +166,7 @@ export function MarkdownEditor({
             onDrop={(e) => {
               if (e.dataTransfer.files.length > 0) {
                 e.preventDefault();
-                void upload([...e.dataTransfer.files]);
+                upload.mutate([...e.dataTransfer.files]);
               }
             }}
           />
@@ -178,13 +178,13 @@ export function MarkdownEditor({
         multiple
         hidden
         onChange={(e) => {
-          void upload([...(e.target.files ?? [])]);
+          upload.mutate([...(e.target.files ?? [])]);
           e.target.value = "";
         }}
       />
-      {error !== undefined && (
+      {upload.error !== null && (
         <p className="error" role="alert">
-          {error}
+          {upload.error.message}
         </p>
       )}
       <div className="editor-hint">

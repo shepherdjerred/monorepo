@@ -379,17 +379,17 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
   ...entries("feeds", "missing", TRPC, API),
   ...entries("feeds", "missing", PRISMA, DATABASE),
   // Go link is on the shared server and client kits: nothing left to allowlist.
-  // Rust consoles: single pages reading the URL by hand, no TanStack Query yet.
+  // The Rust consoles still read their route state directly.
   ...entries(
     "charts",
     "missing",
-    ["@tanstack/react-router", "@tanstack/react-query"],
-    "single page reading the URL by hand until Charts' client PR",
+    ["@tanstack/react-router"],
+    "single page reading route state from the URL",
   ),
   ...entries(
     "ci-cache",
     "missing",
-    ["@tanstack/react-router", "@tanstack/react-query"],
-    "single page reading the URL by hand until CI cache's client PR",
+    ["@tanstack/react-router"],
+    "single page reading route state from the URL",
   ),
 ];

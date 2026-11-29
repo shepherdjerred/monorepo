@@ -1,3 +1,5 @@
+import { Loaded } from "@shepherdjerred/loaded";
+import { PageRead } from "./page-read.tsx";
 import { Button, Field, HeaderBar } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCwIcon } from "lucide-react";
@@ -144,47 +146,30 @@ export function ReleasesPage(): React.JSX.Element {
     setSearchParams(updated);
   };
 
-  if (releasesQuery.isPending) {
-    return (
-      <main>
-        <title>Releases · Errors</title>
-        <HeaderBar title="Releases" />
-        <p className="er-state" role="status">
-          Loading releases…
-        </p>
-      </main>
-    );
-  }
-
-  if (releasesQuery.isError) {
-    return (
-      <main>
-        <title>Releases · Errors</title>
-        <HeaderBar title="Releases" />
-        <div className="er-banner" data-sev="error" role="alert">
-          <span>{releasesQuery.error.message}</span>
-          <Button
-            onClick={() => {
-              void releasesQuery.refetch();
-            }}
-          >
-            Retry
-          </Button>
-        </div>
-      </main>
-    );
-  }
-
   return (
-    <ReleasesView
-      releases={releasesQuery.data.items}
-      projects={projectsQuery.data ?? []}
-      projectFilter={projectFilter}
-      isRefreshing={releasesQuery.isFetching}
-      onProjectFilterChange={handleProjectChange}
-      onRefresh={() => {
-        void Promise.all([releasesQuery.refetch(), projectsQuery.refetch()]);
+    <PageRead
+      state={Loaded.fromQuery(releasesQuery)}
+      title={"Releases"}
+      loading="Loading releases…"
+      retry={() => {
+        void releasesQuery.refetch();
       }}
-    />
+    >
+      {(data) => (
+        <ReleasesView
+          releases={data.items}
+          projects={Loaded.getOrElse(Loaded.fromQuery(projectsQuery), [])}
+          projectFilter={projectFilter}
+          isRefreshing={releasesQuery.isFetching}
+          onProjectFilterChange={handleProjectChange}
+          onRefresh={() => {
+            void Promise.all([
+              releasesQuery.refetch(),
+              projectsQuery.refetch(),
+            ]);
+          }}
+        />
+      )}
+    </PageRead>
   );
 }

@@ -1,5 +1,9 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import { useMutation } from "@tanstack/react-query";
 import type { GameId } from "@arcade/common/catalog.ts";
+import type { Stats } from "@arcade/common/stats.ts";
 import {
   useMe,
   signIn,
@@ -14,34 +18,29 @@ import {
   GoalForm,
 } from "./room-controls.tsx";
 import { Statistics } from "./stats.tsx";
+import { LoadError } from "./ui/load-status.tsx";
 
 /** Transport and authority are shared; each game owns its complete presentation. */
 export function useGameRoom(guildId: string, gameId: GameId) {
   const connection = useRoom(guildId, gameId);
   const { me } = useMe();
   const signOut = useSignOut(connection.socket);
-  const stats = useStats(guildId, gameId);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [occupiedRoom, setOccupiedRoom] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const statsQuery = useStats(guildId, gameId);
+  const stats: Loaded<Stats> = Loaded.fromQuery(statsQuery);
+  const command = useMutation({
+    mutationFn: (work: () => Promise<void>) => work(),
+  });
   const action = async (work: () => Promise<void>) => {
-    setBusy(true);
-    setActionError(null);
-    setOccupiedRoom(null);
     try {
-      await work();
-    } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Request failed");
-      if (error instanceof SessionConflict)
-        setOccupiedRoom(
-          `/servers/${error.session.guildId}/games/${error.session.gameId}`,
-        );
-    } finally {
-      setBusy(false);
+      await command.mutateAsync(work);
+    } catch {
+      // RoomNotice renders the mutation error.
     }
   };
-  const room = connection.snapshot;
+  const room = Loaded.getOrElse(connection.snapshot, null);
   const session = room?.session ?? null;
+  const conflict =
+    command.error instanceof SessionConflict ? command.error.session : null;
   return {
     gameId,
     guildId,
@@ -51,10 +50,17 @@ export function useGameRoom(guildId: string, gameId: GameId) {
     access:
       connection.access?.sessionId === session?.id ? connection.access : null,
     me,
-    stats: stats.data,
-    notice: actionError ?? connection.error ?? room?.error ?? null,
-    occupiedRoom,
-    busy,
+    stats: Loaded.getOrElse(stats, undefined),
+    statsState: stats,
+    refreshStats: () => {
+      void statsQuery.refetch();
+    },
+    notice: command.error?.message ?? connection.error ?? room?.error ?? null,
+    occupiedRoom:
+      conflict === null
+        ? null
+        : `/servers/${conflict.guildId}/games/${conflict.gameId}`,
+    busy: command.isPending,
     action,
     signOut: () => action(signOut),
   };
@@ -80,32 +86,62 @@ export function RoomAccount({ model }: { readonly model: GameRoomModel }) {
 }
 
 export function RoomStatus({ model }: { readonly model: GameRoomModel }) {
+  const stage = model.connection.snapshot.status;
+  const status = {
+    loading: "CONNECTING",
+    error: "ROOM UNAVAILABLE",
+    degraded: "RECONNECTING",
+    done:
+      model.session?.phase === "running"
+        ? "GAME IN PROGRESS"
+        : (model.session?.phase.toUpperCase() ?? "READY TO PLAY"),
+  }[stage];
   return (
     <span
       className={`connection-status ${model.connection.connected ? "connected" : ""}`}
       role="status"
     >
       <i aria-hidden="true" />
-      {model.connection.connected
-        ? model.session?.phase === "running"
-          ? "GAME IN PROGRESS"
-          : (model.session?.phase.toUpperCase() ?? "READY TO PLAY")
-        : "RECONNECTING"}
+      {status}
     </span>
   );
 }
 
 export function RoomNotice({ model }: { readonly model: GameRoomModel }) {
-  return model.notice === null ? null : (
-    <p role="alert" className="notice">
-      {model.notice}
-      {model.occupiedRoom !== null && (
-        <>
-          {" "}
-          <a href={model.occupiedRoom}>Open the active game →</a>
-        </>
+  const room = model.connection.snapshot;
+  const stats = model.statsState;
+  return (
+    <>
+      {model.notice !== null && (
+        <p role="alert" className="notice">
+          {model.notice}
+          {model.occupiedRoom !== null && (
+            <>
+              {" "}
+              <a href={model.occupiedRoom}>Open the active game →</a>
+            </>
+          )}
+        </p>
       )}
-    </p>
+      {room.status === "degraded" && (
+        <p role="status" className="notice">
+          {Loaded.messageOf(room.errors[0].error)}
+        </p>
+      )}
+      {model.gameId === "emerald" && stats.status === "error" && (
+        <LoadError
+          message={Loaded.messageOf(stats.errors[0].error)}
+          retry={model.refreshStats}
+          fetching={stats.fetching}
+        />
+      )}
+      {model.gameId === "emerald" && stats.status === "degraded" && (
+        <p role="status" className="notice">
+          Could not refresh the adventure journal. Showing the last available
+          records.
+        </p>
+      )}
+    </>
   );
 }
 
@@ -117,17 +153,31 @@ export function GameStage({
   readonly art: ReactNode;
 }) {
   return (
-    <PlayStage
-      gameId={model.gameId}
-      guildId={model.guildId}
-      connection={model.connection}
-      session={model.session}
-      access={model.access}
-      signedIn={model.me.signedIn}
-      busy={model.busy}
-      action={model.action}
-      art={art}
-    />
+    <LoadingBlock
+      values={{ room: model.connection.snapshot }}
+      fallback={<p className="empty">Connecting to the room…</p>}
+      renderError={([{ error }]) => (
+        <LoadError
+          message={Loaded.messageOf(error)}
+          fetching={model.connection.snapshot.fetching}
+          retry={model.connection.reconnect}
+        />
+      )}
+    >
+      {({ room }) => (
+        <PlayStage
+          gameId={model.gameId}
+          guildId={model.guildId}
+          connection={model.connection}
+          session={room.session}
+          access={model.access}
+          signedIn={model.me.signedIn}
+          busy={model.busy}
+          action={model.action}
+          art={art}
+        />
+      )}
+    </LoadingBlock>
   );
 }
 
@@ -172,7 +222,8 @@ export function GameRecords({ model }: { readonly model: GameRoomModel }) {
 }
 
 export function AdventureGoal({ model }: { readonly model: GameRoomModel }) {
-  return model.session !== null &&
+  return model.connection.connected &&
+    model.session !== null &&
     model.me.signedIn &&
     model.session.startedByUserId === model.me.user.discordId ? (
     <GoalForm

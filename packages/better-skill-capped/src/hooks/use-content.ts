@@ -37,6 +37,7 @@ export type UseContentResult = {
    */
   content: Loaded<Content>;
   itemsByUuid: Map<string, ContentItem>;
+  retry: () => void;
   /** Changes whenever a new manifest payload lands; usable as a cache key. */
   dataUpdatedAt: number;
 };
@@ -66,6 +67,9 @@ export function useContent(): UseContentResult {
   return {
     content: Loaded.fromQuery(query, ["manifest"]),
     itemsByUuid,
+    retry: () => {
+      void query.refetch();
+    },
     dataUpdatedAt: query.dataUpdatedAt,
   };
 }

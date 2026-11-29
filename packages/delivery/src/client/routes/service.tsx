@@ -5,8 +5,11 @@ import {
   useMatchRoute,
 } from "@tanstack/react-router";
 import { NavTabs } from "@shepherdjerred/console-ui";
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { queries } from "#client/queries.ts";
+import { useQuery } from "@tanstack/react-query";
+import { createContext, useContext } from "react";
+import { RouteData } from "#client/routes/route-data.tsx";
+import type { hub } from "#client/api.ts";
+import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { Status } from "#client/components/status.tsx";
 import { RelativeTime } from "#client/components/time.tsx";
@@ -16,6 +19,9 @@ import { pipelineStages } from "#client/components/pipeline/pipeline-view-model.
 import { CursorSearchSchema } from "./search-schemas.ts";
 import { Route as rootRoute } from "./root.tsx";
 import { revisionLabel } from "#client/components/identifier.tsx";
+
+type ServicePipeline = Awaited<ReturnType<typeof hub.pipeline>>;
+const ServicePipelineContext = createContext<ServicePipeline | null>(null);
 
 function ServiceTabs({ serviceId }: { readonly serviceId: string }) {
   const matchRoute = useMatchRoute();
@@ -74,7 +80,16 @@ function ServiceTabs({ serviceId }: { readonly serviceId: string }) {
 
 function ServiceLayout() {
   const { serviceId } = serviceRoute.useParams();
-  const { data } = useSuspenseQuery(queries.pipeline(serviceId));
+  const query = useQuery(queries.pipeline(serviceId));
+  return (
+    <RouteData query={query}>
+      {(data) => <ServiceContent data={data} />}
+    </RouteData>
+  );
+}
+
+function ServiceContent({ data }: { data: ServicePipeline }) {
+  const { serviceId } = serviceRoute.useParams();
   return (
     <>
       <PageHeader
@@ -84,7 +99,9 @@ function ServiceLayout() {
         tabs={<ServiceTabs serviceId={serviceId} />}
         actions={<ToolLinks links={data.service.links} />}
       />
-      <Outlet />
+      <ServicePipelineContext value={data}>
+        <Outlet />
+      </ServicePipelineContext>
     </>
   );
 }
@@ -92,17 +109,23 @@ function ServiceLayout() {
 const serviceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/pipelines/$serviceId",
-  loader: ({ context, params }) =>
-    context.queryClient.query({
-      ...queries.pipeline(params.serviceId),
-      staleTime: "static",
-    }),
+  loader: ({ context, params }) => {
+    void prefetchRouteQuery(
+      context.queryClient,
+      queries.pipeline(params.serviceId),
+    );
+  },
   component: ServiceLayout,
 });
 
+function useServicePipeline() {
+  const data = useContext(ServicePipelineContext);
+  if (data === null) throw new Error("Service route is missing its pipeline");
+  return data;
+}
+
 function PipelinePage() {
-  const { serviceId } = serviceRoute.useParams();
-  const { data } = useSuspenseQuery(queries.pipeline(serviceId));
+  const data = useServicePipeline();
   const buildId = data.latestBuild?.id;
   const ci = useQuery({
     ...queries.ci(buildId ?? ""),
@@ -135,7 +158,21 @@ const pipelineRoute = createRoute({
 function ExecutionsPage() {
   const { serviceId } = serviceRoute.useParams();
   const { cursor } = executionsRoute.useSearch();
-  const { data } = useSuspenseQuery(queries.executions(serviceId, cursor));
+  const query = useQuery(queries.executions(serviceId, cursor));
+  return (
+    <RouteData query={query}>
+      {(data) => <ExecutionsContent data={data} />}
+    </RouteData>
+  );
+}
+
+function ExecutionsContent({
+  data,
+}: {
+  data: Awaited<ReturnType<typeof hub.executions>>;
+}) {
+  const { serviceId } = serviceRoute.useParams();
+  const { cursor } = executionsRoute.useSearch();
   return (
     <section aria-labelledby="executions-heading">
       <h2 id="executions-heading">Executions</h2>
@@ -241,11 +278,12 @@ const executionsRoute = createRoute({
   path: "/executions",
   validateSearch: CursorSearchSchema,
   loaderDeps: ({ search }) => ({ cursor: search.cursor }),
-  loader: ({ context, params, deps }) =>
-    context.queryClient.query({
-      ...queries.executions(params.serviceId, deps.cursor),
-      staleTime: "static",
-    }),
+  loader: ({ context, params, deps }) => {
+    void prefetchRouteQuery(
+      context.queryClient,
+      queries.executions(params.serviceId, deps.cursor),
+    );
+  },
   component: ExecutionsPage,
 });
 

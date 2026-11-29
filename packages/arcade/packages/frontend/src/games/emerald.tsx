@@ -97,9 +97,10 @@ function PartyPanel({ state }: { readonly state: PokemonState | null }) {
   );
 }
 function AdventureJournal({ stats }: Pick<GamePageProps, "stats">) {
+  if (stats === undefined) return null;
   return (
     <Panel title="Adventure journal">
-      {stats !== undefined && stats.milestones.length > 0 ? (
+      {stats.milestones.length > 0 ? (
         <ol className="journal">
           {stats.milestones.map((event) => (
             <li key={event.id}>

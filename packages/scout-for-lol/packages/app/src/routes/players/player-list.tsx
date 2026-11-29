@@ -1,6 +1,8 @@
 import type { DiscordChannelId } from "@scout-for-lol/data";
 import { useRouteGuildId } from "#src/lib/routes/route-params.ts";
 import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import { StaleState } from "@scout-for-lol/design-system/domain/states";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
@@ -30,6 +32,7 @@ import {
 } from "@scout-for-lol/design-system/components/table";
 import { DiscordUser } from "#src/components/discord-user.tsx";
 import { LoadMore } from "#src/components/chrome/load-more.tsx";
+import { ErrorPanel } from "#src/components/chrome/route-error-panel.tsx";
 import { STALE_TIME_SLOW_LIST } from "#src/lib/query/stale-times.ts";
 
 function channelLabel(
@@ -66,7 +69,9 @@ export function PlayerList() {
       getNextPageParam: (lastPage) => lastPage.nextCursor,
     }),
   );
-  const playersValue = Loaded.fromQuery(playersQuery, ["player.list"]);
+  const playersValue = Loaded.map(Loaded.fromQuery(playersQuery), (data) =>
+    data.pages.flatMap((page) => page.items),
+  );
   const currentPlayerQuery = useQuery(
     trpc.player.getCurrentLinkedPlayer.queryOptions(
       { guildId: safeGuildId },
@@ -83,7 +88,9 @@ export function PlayerList() {
     return <p className="text-sm text-scout-danger">Missing guild id</p>;
   }
 
-  const players = playersQuery.data?.pages.flatMap((page) => page.items) ?? [];
+  const linkedPlayerValue = Loaded.fromQuery(currentPlayerQuery);
+  const linkedPlayer = Loaded.getOrElse(linkedPlayerValue, null);
+  const channels = Loaded.getOrElse(Loaded.fromQuery(channelsQuery), []);
 
   return (
     <div className="space-y-4">
@@ -104,14 +111,11 @@ export function PlayerList() {
           <Button
             type="button"
             variant="outline"
-            disabled={
-              currentPlayerQuery.isLoading || currentPlayerQuery.data === null
-            }
+            disabled={linkedPlayer === null}
             onClick={() => {
-              const player = currentPlayerQuery.data;
-              if (player === undefined || player === null) return;
+              if (linkedPlayer === null) return;
               void navigate(
-                `/g/${guildId}/players/${encodeURIComponent(player.alias)}`,
+                `/g/${guildId}/players/${encodeURIComponent(linkedPlayer.alias)}`,
               );
             }}
           >
@@ -141,92 +145,104 @@ export function PlayerList() {
         />
       </div>
 
-      {playersValue.status === "loading" && (
-        <p role="status" className="text-sm text-scout-subtle">
-          Loading players...
+      {linkedPlayerValue.status === "error" && (
+        <p role="alert" className="text-sm text-scout-danger">
+          Failed to load linked player:{" "}
+          {Loaded.messageOf(linkedPlayerValue.errors[0].error)}
         </p>
       )}
-      {playersQuery.error && (
-        <p className="text-sm text-scout-danger">
-          Failed to load: {playersQuery.error.message}
-        </p>
-      )}
-      {currentPlayerQuery.error && (
-        <p className="text-sm text-scout-danger">
-          Failed to load linked player: {currentPlayerQuery.error.message}
-        </p>
+      {linkedPlayerValue.status === "degraded" && (
+        <StaleState errors={linkedPlayerValue.errors} />
       )}
 
-      {playersQuery.data && players.length === 0 && (
-        <p className="text-sm text-scout-subtle">No players found.</p>
-      )}
+      <LoadingBlock
+        values={{ players: playersValue }}
+        renderError={(errors) => (
+          <ErrorPanel
+            title="Unable to load players"
+            detail={Loaded.messageOf(errors[0].error)}
+            onRetry={() => {
+              void playersQuery.refetch();
+            }}
+          />
+        )}
+      >
+        {({ players }, meta) => (
+          <>
+            <StaleState errors={meta.errors} />
+            {meta.errors.length === 0 && players.length === 0 && (
+              <p className="text-sm text-scout-subtle">No players found.</p>
+            )}
 
-      {playersQuery.data && players.length > 0 && (
-        <>
-          <p className="mb-2 text-xs text-scout-subtle md:hidden">
-            Swipe or scroll horizontally to see all columns.
-          </p>
-          <div className="rounded-md border border-border">
-            <Table className="min-w-[44rem]">
-              <caption className="sr-only">Tracked players</caption>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Alias</TableHead>
-                  <TableHead>Discord</TableHead>
-                  <TableHead>Accounts</TableHead>
-                  <TableHead>Subscribed channels</TableHead>
-                  <TableHead>Updated</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {players.map((player) => (
-                  <TableRow key={player.id}>
-                    <TableCell className="font-medium">
-                      {/* No hover prefetch of getPlayer: that read triggers a
+            {players.length > 0 && (
+              <>
+                <p className="mb-2 text-xs text-scout-subtle md:hidden">
+                  Swipe or scroll horizontally to see all columns.
+                </p>
+                <div className="rounded-md border border-border">
+                  <Table className="min-w-[44rem]">
+                    <caption className="sr-only">Tracked players</caption>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Alias</TableHead>
+                        <TableHead>Discord</TableHead>
+                        <TableHead>Accounts</TableHead>
+                        <TableHead>Subscribed channels</TableHead>
+                        <TableHead>Updated</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {players.map((player) => (
+                        <TableRow key={player.id}>
+                          <TableCell className="font-medium">
+                            {/* No hover prefetch of getPlayer: that read triggers a
                         synchronous Riot ID refresh server-side, so hovering a
                         long list would fan out dozens of Riot API calls without
                         the user opening any player. */}
-                      <Link
-                        className="underline"
-                        to={`/g/${guildId}/players/${encodeURIComponent(player.alias)}`}
-                      >
-                        {player.alias}
-                      </Link>
-                    </TableCell>
-                    <TableCell>
-                      <DiscordUser
-                        id={player.discordId}
-                        name={player.discordUser}
-                      />
-                    </TableCell>
-                    <TableCell>{player.accountCount}</TableCell>
-                    <TableCell className="text-scout-subtle">
-                      {player.channelIds.length === 0
-                        ? "—"
-                        : player.channelIds
-                            .map((channelId) =>
-                              channelLabel(channelsQuery.data, channelId),
-                            )
-                            .join(", ")}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-scout-subtle">
-                      {formatDate(player.updatedTime)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </>
-      )}
+                            <Link
+                              className="underline"
+                              to={`/g/${guildId}/players/${encodeURIComponent(player.alias)}`}
+                            >
+                              {player.alias}
+                            </Link>
+                          </TableCell>
+                          <TableCell>
+                            <DiscordUser
+                              id={player.discordId}
+                              name={player.discordUser}
+                            />
+                          </TableCell>
+                          <TableCell>{player.accountCount}</TableCell>
+                          <TableCell className="text-scout-subtle">
+                            {player.channelIds.length === 0
+                              ? "—"
+                              : player.channelIds
+                                  .map((channelId) =>
+                                    channelLabel(channels, channelId),
+                                  )
+                                  .join(", ")}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-scout-subtle">
+                            {formatDate(player.updatedTime)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </>
+            )}
 
-      <LoadMore
-        hasNextPage={playersQuery.hasNextPage}
-        isFetchingNextPage={playersQuery.isFetchingNextPage}
-        onLoadMore={() => {
-          void playersQuery.fetchNextPage();
-        }}
-      />
+            <LoadMore
+              hasNextPage={playersQuery.hasNextPage}
+              isFetchingNextPage={playersQuery.isFetchingNextPage}
+              onLoadMore={() => {
+                void playersQuery.fetchNextPage();
+              }}
+            />
+          </>
+        )}
+      </LoadingBlock>
 
       <AddSubscriptionDialogFromQuery
         guildId={guildId}

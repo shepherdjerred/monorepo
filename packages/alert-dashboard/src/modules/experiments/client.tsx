@@ -1,24 +1,24 @@
 import { FlaskConicalIcon, PlusIcon } from "lucide-react";
-import { lazy } from "react";
+import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
 
 import type { ClientModule, ModuleSearch } from "#client/platform/module.ts";
 import { fetchReportsJson } from "#client/reports/reports-api.ts";
 
 const API = "/api/experiments";
 
-const ListPage = lazy(async () => {
+const ListPage = queryComponent("hub-experiments:ListPage", async () => {
   const { ExperimentsListPage } =
     await import("@shepherdjerred/experiments/browser/list");
   return { default: () => <ExperimentsListPage api={API} /> };
 });
 
-const NewPage = lazy(async () => {
+const NewPage = queryComponent("hub-experiments:NewPage", async () => {
   const { NewExperimentPage } =
     await import("@shepherdjerred/experiments/browser/draft");
   return { default: () => <NewExperimentPage api={API} /> };
 });
 
-const DetailPage = lazy(async () => {
+const DetailPage = queryComponent("hub-experiments:DetailPage", async () => {
   const { ExperimentDetailPage } =
     await import("@shepherdjerred/experiments/browser/detail");
   return { default: () => <ExperimentDetailPage api={API} /> };

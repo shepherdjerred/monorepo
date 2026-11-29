@@ -1,10 +1,11 @@
+import { Loaded } from "@shepherdjerred/loaded";
 import type { ObservabilityFacet } from "@shepherdjerred/ops-model/facets.ts";
 import { ExternalLinkIcon } from "lucide-react";
 import { useId } from "react";
 import { useSearchParams } from "react-router";
 import { z } from "zod";
 
-import { useOptionalFacet } from "./platform-facet.ts";
+import { FacetStatus, useOptionalFacet } from "./platform-facet.tsx";
 import { SeriesChart } from "#client/charts/series-chart.tsx";
 import {
   ServiceLink,
@@ -255,12 +256,14 @@ export function ObservabilityServiceView({
 }): React.JSX.Element {
   const baseId = useId();
   const [params, setParams] = useSearchParams();
-  const obs = useOptionalFacet("observability");
+  const obsState = useOptionalFacet("observability");
+  const obs = Loaded.getOrElse(obsState, null);
   const parsed = ObsTabSchema.safeParse(params.get("tab"));
   const activeTab: ObsTab = parsed.success ? parsed.data : "prometheus";
 
   return (
     <div className="platform-section">
+      <FacetStatus state={obsState} label="Observability data" />
       <UrlTabBar
         baseId={baseId}
         label="Observability stack"

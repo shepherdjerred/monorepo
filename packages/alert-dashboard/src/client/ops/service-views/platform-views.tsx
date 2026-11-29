@@ -1,3 +1,4 @@
+import { Loaded } from "@shepherdjerred/loaded";
 import type {
   BugsinkTopIssue,
   ClusterFacet,
@@ -10,7 +11,7 @@ import {
   NetworkingServiceView,
   StorageServiceView,
 } from "./platform-edge-views.tsx";
-import { useOptionalFacet } from "./platform-facet.ts";
+import { FacetStatus, useOptionalFacet } from "./platform-facet.tsx";
 import { ObservabilityServiceView } from "./platform-observability-views.tsx";
 import { SeriesChart } from "#client/charts/series-chart.tsx";
 import {
@@ -107,7 +108,8 @@ function TemporalServiceView({
 }: {
   readonly range: SeriesRange;
 }): React.JSX.Element {
-  const temporal = useOptionalFacet("temporal");
+  const temporalState = useOptionalFacet("temporal");
+  const temporal = Loaded.getOrElse(temporalState, null);
   const [stateFilter, setStateFilter] = useState("all");
   const summary = temporal?.scheduleSummary;
   const sortedSchedules = useMemo(() => {
@@ -123,6 +125,7 @@ function TemporalServiceView({
 
   return (
     <div className="platform-section">
+      <FacetStatus state={temporalState} label="Temporal data" />
       <h2 className="block-heading">Temporal control plane & schedules</h2>
       {summary === undefined ? null : (
         <div className="platform-kpi-grid">
@@ -225,9 +228,11 @@ function ClusterBaselineView({
 }: {
   readonly range: SeriesRange;
 }): React.JSX.Element {
-  const cluster = useOptionalFacet("cluster");
+  const clusterState = useOptionalFacet("cluster");
+  const cluster = Loaded.getOrElse(clusterState, null);
   return (
     <div className="platform-section">
+      <FacetStatus state={clusterState} label="Cluster data" />
       <h2 className="block-heading">Kubernetes & Talos baseline</h2>
       <ChartGrid
         range={range}
@@ -313,8 +318,10 @@ export function UniversalServiceTelemetry(props: {
   const { detail, range } = props;
   const hasNs = detail.service.namespaces.length > 0;
   const hasBugsink = detail.service.bugsinkProjects.length > 0;
-  const cluster = useOptionalFacet("cluster", hasNs);
-  const bugsink = useOptionalFacet("bugsink", hasNs && hasBugsink);
+  const clusterState = useOptionalFacet("cluster", hasNs);
+  const cluster = Loaded.getOrElse(clusterState, null);
+  const bugsinkState = useOptionalFacet("bugsink", hasNs && hasBugsink);
+  const bugsink = Loaded.getOrElse(bugsinkState, null);
 
   if (!hasNs) {
     return null;
@@ -333,6 +340,8 @@ export function UniversalServiceTelemetry(props: {
 
   return (
     <div className="platform-section">
+      <FacetStatus state={clusterState} label="Cluster data" />
+      <FacetStatus state={bugsinkState} label="Bugsink data" />
       <h2 className="block-heading">Namespace & service telemetry</h2>
       <ChartGrid
         range={range}

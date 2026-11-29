@@ -2,12 +2,15 @@ import {
   type DiscordChannelId,
   DEFAULT_REPORT_CRON,
 } from "@scout-for-lol/data";
-import { lazy, Suspense } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { formOptions } from "@tanstack/react-form";
 import type { z } from "zod";
 import { Link } from "react-router";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@scout-for-lol/design-system/components/button";
+import { ErrorPanel } from "#src/components/chrome/route-error-panel.tsx";
 import {
   ChannelSelectControl,
   type ChannelAvailability,
@@ -35,10 +38,46 @@ import {
 } from "#src/components/semantic-form.tsx";
 import { ReportFormValueSchema } from "#src/lib/form-schemas.ts";
 
-// Lazy so Monaco is split out of the main bundle and only loaded with this form.
-const ReportQueryEditor = lazy(
-  () => import("#src/components/report/report-query-editor.tsx"),
-);
+/** Keep Monaco out of the main bundle until the editor is visible. */
+function ReportQueryEditorField(props: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const query = useQuery({
+    queryKey: ["scout", "report-query-editor"],
+    queryFn: () => import("#src/components/report/report-query-editor.tsx"),
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: false,
+  });
+  return (
+    <LoadingBlock
+      values={{ editorModule: Loaded.fromQuery(query) }}
+      fallback={
+        <div
+          role="status"
+          className="flex h-[180px] items-center justify-center rounded-md border border-border text-sm text-scout-subtle"
+        >
+          Loading editor…
+        </div>
+      }
+      renderError={(errors) => (
+        <ErrorPanel
+          title="Unable to load the ScoutQL editor"
+          detail={Loaded.messageOf(errors[0].error)}
+          onRetry={() => {
+            void query.refetch();
+          }}
+        />
+      )}
+    >
+      {({ editorModule }) => {
+        const Editor = editorModule.default;
+        return <Editor {...props} />;
+      }}
+    </LoadingBlock>
+  );
+}
 
 export type ReportFormState = z.input<typeof ReportFormValueSchema>;
 
@@ -253,30 +292,22 @@ export const ReportFormFields = withScoutForm({
                         name={field.name}
                         value={field.state.value}
                       />
-                      <Suspense
-                        fallback={
-                          <div className="flex h-[180px] items-center justify-center rounded-md border border-border text-sm text-scout-subtle">
-                            Loading editor…
-                          </div>
+                      <div
+                        role="group"
+                        aria-labelledby="report-query-label"
+                        aria-describedby={
+                          message === undefined
+                            ? "report-query-description"
+                            : "report-query-description report-query-error"
                         }
+                        aria-invalid={message !== undefined || undefined}
+                        tabIndex={message === undefined ? undefined : -1}
                       >
-                        <div
-                          role="group"
-                          aria-labelledby="report-query-label"
-                          aria-describedby={
-                            message === undefined
-                              ? "report-query-description"
-                              : "report-query-description report-query-error"
-                          }
-                          aria-invalid={message !== undefined || undefined}
-                          tabIndex={message === undefined ? undefined : -1}
-                        >
-                          <ReportQueryEditor
-                            value={field.state.value}
-                            onChange={field.handleChange}
-                          />
-                        </div>
-                      </Suspense>
+                        <ReportQueryEditorField
+                          value={field.state.value}
+                          onChange={field.handleChange}
+                        />
+                      </div>
                       <FieldDescription id="report-query-description">
                         End the query with a <code>RENDER &lt;kind&gt;</code>{" "}
                         clause to set the display, e.g.{" "}

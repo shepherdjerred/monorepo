@@ -123,6 +123,7 @@ COPY --parents \
   packages/discord-plays-pokemon/packages/frontend \
   packages/discord-plays-core \
   packages/discord-plays-web \
+  packages/loaded \
   packages/bugsink-config \
   packages/text \
   packages/discord-stream-lifecycle \

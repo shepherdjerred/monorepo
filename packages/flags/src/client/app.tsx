@@ -14,6 +14,8 @@ import {
   ShellFrame,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useDeployments, useDocument } from "./api.ts";
 import { DeploymentHeading } from "./deployment-heading.tsx";
 import { Editor } from "./editor.tsx";
@@ -30,6 +32,7 @@ import {
 } from "./model.ts";
 import { viewOf, viewTitle } from "./nav.ts";
 import { FlagsPalette } from "./palette.tsx";
+import { FlagsReadFailure, FlagsRefreshNotice } from "./query-state.tsx";
 import { DeploymentSidebar, FlagsTopBar } from "./sidebar.tsx";
 import { ThemeContext } from "./theme-context.ts";
 import { ArchivePage, archivedCount } from "./views/archive-page.tsx";
@@ -51,12 +54,21 @@ function useDeploymentRoute(): Route | undefined {
 function Shell({ theme }: { theme: ThemeStore }) {
   const route = useDeploymentRoute();
   const view = viewOf(useLocation().pathname);
-  const deployments = useDeployments();
-  const drift = useDrift();
-  const archive = useArchive();
-  const ids = deployments.data?.map((deployment) => deployment.id);
+  const deployments = Loaded.fromQuery(useDeployments());
+  const deployed = Loaded.getOrElse(deployments, undefined);
+  const driftCount = Loaded.getOrElse(
+    Loaded.map(Loaded.fromQuery(useDrift()), (drift) =>
+      itemCount(totalCounts(drift.deployments)),
+    ),
+    undefined,
+  );
+  const retiredCount = Loaded.getOrElse(
+    Loaded.map(Loaded.fromQuery(useArchive()), archivedCount),
+    undefined,
+  );
+  const ids = deployed?.map((deployment) => deployment.id);
   const counts = new Map(
-    (deployments.data ?? []).map(
+    (deployed ?? []).map(
       (deployment) => [deployment.id, deployment.flagCount] as const,
     ),
   );
@@ -66,14 +78,14 @@ function Shell({ theme }: { theme: ThemeStore }) {
     counts,
     route,
     view,
-    driftCount:
-      drift.data === undefined
-        ? undefined
-        : itemCount(totalCounts(drift.data.deployments)),
-    archivedCount:
-      archive.data === undefined ? undefined : archivedCount(archive.data),
-    status: deployments.isPending ? "Loading deployments…" : undefined,
-    failure: deployments.isError ? deployments.error.message : undefined,
+    driftCount,
+    archivedCount: retiredCount,
+    status:
+      deployments.status === "loading" ? "Loading deployments…" : undefined,
+    failure:
+      deployments.status === "error" || deployments.status === "degraded"
+        ? Loaded.messageOf(deployments.errors[0].error)
+        : undefined,
     theme,
   };
 
@@ -111,107 +123,120 @@ function Deployment({
   stage: string;
   flagKey: string | undefined;
 }) {
-  const document = useDocument(catalog, stage);
+  const documentQuery = useDocument(catalog, stage);
   const descriptions = descriptionsOf(
-    useFlagMetadata(catalog, stage).data?.flags,
+    Loaded.getOrElse(
+      Loaded.fromQuery(useFlagMetadata(catalog, stage)),
+      undefined,
+    )?.flags,
   );
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
   const title = `${catalog} / ${stage}`;
-  if (document.isPending) {
-    return (
-      <PageBody>
-        <DeploymentHeading catalog={catalog} stage={stage} />
-        <p className="ui-state" role="status">
-          Loading flags…
-        </p>
-      </PageBody>
-    );
-  }
-  if (document.isError) {
-    return (
-      <PageBody>
-        <DeploymentHeading catalog={catalog} stage={stage} />
-        <p className="ui-state" role="alert">
-          {document.error.message}
-        </p>
-      </PageBody>
-    );
-  }
-  // While the next deployment loads, the previous table stays on screen,
-  // inert, and its links still point at the deployment it lists.
-  const loading = document.isPlaceholderData;
-  const listed = loading
-    ? splitDeploymentId(document.data.id)
-    : { catalog, stage };
-  const flags = document.data.flags;
-  const shown = filterFlags(flags, query, (flag) => descriptions.get(flag.key));
-
   function search(next: string) {
     setParams((current) => withQuery(current, next), { replace: true });
   }
-
   return (
-    <PageBody>
-      <DeploymentHeading
-        catalog={catalog}
-        stage={stage}
-        meta={
-          loading ? "Loading…" : `Revision ${String(document.data.revision)}`
-        }
-      />
-      <div
-        className="fl-body"
-        data-flag={flagKey === undefined ? undefined : ""}
-        aria-busy={loading ? true : undefined}
-      >
-        <div className="fl-list" inert={loading}>
-          <Card label={`${title} flags`}>
-            <CardToolbar>
-              <SearchField
-                label="Search"
-                value={query}
-                placeholder="Filter flags by key or description"
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(event) => {
-                  search(event.target.value);
-                }}
-              />
-              <span className="ui-count" aria-live="polite">
-                {shown.length} of {flags.length}
-              </span>
-            </CardToolbar>
-            {shown.length === 0 ? (
-              <p className="ui-state">No flags match “{query.trim()}”.</p>
-            ) : (
-              <FlagTable
-                catalog={listed.catalog}
-                stage={listed.stage}
-                flags={shown}
-                descriptions={descriptions}
-                selectedKey={loading ? undefined : flagKey}
-                query={query}
-              />
-            )}
-          </Card>
-        </div>
-        {flagKey === undefined ? (
-          <p className="fl-detail fl-empty">Select a flag.</p>
-        ) : loading ? (
-          <p className="fl-detail fl-empty">Loading flag…</p>
-        ) : (
-          <Editor
-            key={`${catalog}/${stage}/${flagKey}`}
-            catalog={catalog}
-            stage={stage}
-            flagKey={flagKey}
-            document={document.data}
-            backTo={`${deploymentPath(catalog, stage)}${searchSuffix(query)}`}
+    <LoadingBlock
+      values={{ document: Loaded.fromQuery(documentQuery) }}
+      fallback={
+        <PageBody className="fl-deployment">
+          <DeploymentHeading catalog={catalog} stage={stage} />
+          <p className="ui-state" role="status">
+            Loading flags…
+          </p>
+        </PageBody>
+      }
+      renderError={(errors) => (
+        <PageBody className="fl-deployment">
+          <DeploymentHeading catalog={catalog} stage={stage} />
+          <FlagsReadFailure
+            label="Flags failed to load."
+            errors={errors}
+            onRetry={() => {
+              void documentQuery.refetch();
+            }}
           />
-        )}
-      </div>
-    </PageBody>
+        </PageBody>
+      )}
+    >
+      {({ document }, meta) => {
+        // While the next deployment loads, the previous table stays on screen,
+        // inert, and its links still point at the deployment it lists.
+        const loading = documentQuery.isPlaceholderData;
+        const listed = loading
+          ? splitDeploymentId(document.id)
+          : { catalog, stage };
+        const flags = document.flags;
+        const shown = filterFlags(flags, query, (flag) =>
+          descriptions.get(flag.key),
+        );
+
+        return (
+          <PageBody className="fl-deployment">
+            <DeploymentHeading
+              catalog={catalog}
+              stage={stage}
+              meta={
+                loading ? "Loading…" : `Revision ${String(document.revision)}`
+              }
+            />
+            {meta.errors.length > 0 && <FlagsRefreshNotice />}
+            <div
+              className="fl-body"
+              data-flag={flagKey === undefined ? undefined : ""}
+              aria-busy={loading ? true : undefined}
+            >
+              <div className="fl-list" inert={loading}>
+                <Card label={`${title} flags`}>
+                  <CardToolbar>
+                    <SearchField
+                      label="Search"
+                      value={query}
+                      placeholder="Filter flags by key or description"
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(event) => {
+                        search(event.target.value);
+                      }}
+                    />
+                    <span className="ui-count" aria-live="polite">
+                      {shown.length} of {flags.length}
+                    </span>
+                  </CardToolbar>
+                  {shown.length === 0 ? (
+                    <p className="ui-state">No flags match “{query.trim()}”.</p>
+                  ) : (
+                    <FlagTable
+                      catalog={listed.catalog}
+                      stage={listed.stage}
+                      flags={shown}
+                      descriptions={descriptions}
+                      selectedKey={loading ? undefined : flagKey}
+                      query={query}
+                    />
+                  )}
+                </Card>
+              </div>
+              {flagKey === undefined ? (
+                <p className="fl-detail fl-empty">Select a flag.</p>
+              ) : loading ? (
+                <p className="fl-detail fl-empty">Loading flag…</p>
+              ) : (
+                <Editor
+                  key={`${catalog}/${stage}/${flagKey}`}
+                  catalog={catalog}
+                  stage={stage}
+                  flagKey={flagKey}
+                  document={document}
+                  backTo={`${deploymentPath(catalog, stage)}${searchSuffix(query)}`}
+                />
+              )}
+            </div>
+          </PageBody>
+        );
+      }}
+    </LoadingBlock>
   );
 }
 

@@ -1,9 +1,9 @@
 import { useRouteGuildId } from "#src/lib/routes/route-params.ts";
 import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { Link, Navigate, Outlet, useLocation } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Suspense, type ReactNode } from "react";
-import { SectionSkeleton } from "#src/components/chrome/section-skeleton.tsx";
+import type { ReactNode } from "react";
 import type { Permission } from "@scout-for-lol/data";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { usePermissions } from "#src/hooks/use-permissions.ts";
@@ -33,7 +33,7 @@ export function GuildWorkspace() {
     }),
   );
   const guild = guilds?.find((g) => g.id === guildId);
-  const { perms, access, hasAccess } = usePermissions(guildId);
+  const { access, hasAccess, retry } = usePermissions(guildId);
 
   // This is the only component mounted for every `/g/:guildId/*` route, so it
   // owns the guild super property: every subsequent event — autocapture and
@@ -79,14 +79,6 @@ export function GuildWorkspace() {
   const actionRoutePermissions = permissionsForGuildActionRoute(
     location.pathname,
   );
-  const sectionForbidden =
-    access.status !== "loading" &&
-    hasAccess &&
-    actionRoutePermissions === null &&
-    activeNav !== undefined &&
-    perms.cannot(activeNav.permission.resource, activeNav.permission.action);
-  const accessDenied = access.status !== "loading" && !hasAccess;
-
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-6 py-8 sm:px-8 sm:py-12">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -95,7 +87,7 @@ export function GuildWorkspace() {
             Guild
           </p>
           <h1 className="font-serif text-3xl font-bold tracking-tight text-scout-ink">
-            {guild?.name ?? "…"}
+            {(hasAccess ? guild?.name : undefined) ?? "…"}
           </h1>
         </div>
         <Link
@@ -105,25 +97,42 @@ export function GuildWorkspace() {
           Setup guide
         </Link>
       </div>
-      {access.status === "error" ? (
-        <PermissionLoadError
-          message={Loaded.messageOf(access.errors[0].error)}
-        />
-      ) : accessDenied ? (
-        <ForbiddenPanel
-          title="No access to this server"
-          message="You aren't a member of this server, or a Scout admin hasn't granted you access yet."
-        />
-      ) : sectionForbidden ? (
-        <ForbiddenPanel
-          title={`No access to ${activeNav.label}`}
-          message={`Ask a Scout admin to grant you ${activeNav.label} access.`}
-        />
-      ) : (
-        <Suspense fallback={<SectionSkeleton />}>
-          <Outlet />
-        </Suspense>
-      )}
+      <LoadingBlock
+        values={{ access }}
+        renderError={(errors) => (
+          <PermissionLoadError
+            message={Loaded.messageOf(errors[0].error)}
+            onRetry={retry}
+          />
+        )}
+      >
+        {({ access: permissions }) => {
+          if (!hasAccess) {
+            return (
+              <ForbiddenPanel
+                title="No access to this server"
+                message="You aren't a member of this server, or a Scout admin hasn't granted you access yet."
+              />
+            );
+          }
+          if (
+            actionRoutePermissions === null &&
+            activeNav !== undefined &&
+            permissions.cannot(
+              activeNav.permission.resource,
+              activeNav.permission.action,
+            )
+          ) {
+            return (
+              <ForbiddenPanel
+                title={`No access to ${activeNav.label}`}
+                message={`Ask a Scout admin to grant you ${activeNav.label} access.`}
+              />
+            );
+          }
+          return <Outlet key={guildId} />;
+        }}
+      </LoadingBlock>
     </div>
   );
 }
@@ -202,6 +211,12 @@ export function GuildPermissionsGate(props: {
   return props.children;
 }
 
-function PermissionLoadError(props: { message: string }) {
-  return <ErrorPanel title="Unable to load access" message={props.message} />;
+function PermissionLoadError(props: { message: string; onRetry?: () => void }) {
+  return (
+    <ErrorPanel
+      title="Unable to load access"
+      message={props.message}
+      {...(props.onRetry === undefined ? {} : { onRetry: props.onRetry })}
+    />
+  );
 }

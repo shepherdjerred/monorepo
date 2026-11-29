@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
+import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import {
   DiscordIdSchema,
   GameIdSchema,
@@ -8,6 +10,7 @@ import { ServersSchema } from "@arcade/common/protocol.ts";
 import { useMe, signIn } from "@shepherdjerred/discord-plays-web/session/me.ts";
 import { clientModules } from "./games/registry.ts";
 import { useGameRoom } from "./room.tsx";
+import { LoadError } from "./ui/load-status.tsx";
 
 export function App() {
   const segments = globalThis.location.pathname.split("/").filter(Boolean);
@@ -24,7 +27,13 @@ export function App() {
     const guildId = DiscordIdSchema.safeParse(segments[1]);
     const gameId = GameIdSchema.safeParse(segments[3]);
     if (guildId.success && gameId.success)
-      return <GameRoom guildId={guildId.data} gameId={gameId.data} />;
+      return (
+        <GameRoom
+          key={`${guildId.data}:${gameId.data}`}
+          guildId={guildId.data}
+          gameId={gameId.data}
+        />
+      );
   }
   return (
     <main className="catalog">
@@ -34,17 +43,80 @@ export function App() {
   );
 }
 
-function Catalog({ selected }: { readonly selected?: GameId }) {
-  const { me } = useMe();
-  const servers = useQuery({
-    queryKey: ["servers"],
-    enabled: me.signedIn,
-    queryFn: async () => {
-      const response = await fetch("/api/servers");
-      if (!response.ok) throw new Error("Could not load your servers");
-      return ServersSchema.parse(await response.json());
-    },
+async function fetchServers({ signal }: { readonly signal: AbortSignal }) {
+  const response = await fetch("/api/servers", { signal });
+  const error = new Error("Could not load your servers.");
+  if (response.status === 401 || response.status === 403) {
+    return { kind: "unavailable", error } satisfies QueryOutcome<never>;
+  }
+  if (!response.ok) throw error;
+  return {
+    kind: "data",
+    value: ServersSchema.parse(await response.json()),
+  } as const;
+}
+
+function ServerPicker({
+  gameId,
+  viewerId,
+}: {
+  readonly gameId: GameId;
+  readonly viewerId: string;
+}) {
+  const query = useQuery({
+    queryKey: ["servers", viewerId],
+    queryFn: fetchServers,
   });
+  const servers = Loaded.fromQueryOutcome(query);
+  return (
+    <LoadingBlock
+      values={{ servers }}
+      fallback={<p>Finding your servers…</p>}
+      renderError={([{ error }]) => (
+        <LoadError
+          message={Loaded.messageOf(error)}
+          fetching={servers.fetching}
+          retry={() => {
+            void query.refetch();
+          }}
+        />
+      )}
+    >
+      {({ servers: list }, meta) => (
+        <>
+          {meta.errors.length > 0 && (
+            <p className="notice" role="status">
+              Could not refresh your servers. Showing the last available list.
+            </p>
+          )}
+          {list.length === 0 ? (
+            <p>
+              No shared servers found. Invite Arcade to your server to play.
+            </p>
+          ) : (
+            <div className="server-list">
+              {list.map((server) => (
+                <a
+                  key={server.id}
+                  href={`/servers/${server.id}/games/${gameId}`}
+                >
+                  <strong>{server.name}</strong>
+                  <span>
+                    {server.voiceChannelName ?? "Join a voice channel to play"}
+                  </span>
+                  <span aria-hidden="true">→</span>
+                </a>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </LoadingBlock>
+  );
+}
+
+function Catalog({ selected }: { readonly selected?: GameId }) {
+  const { me, loading } = useMe();
   return (
     <div className="arcade">
       <header className="arcade-header">
@@ -99,32 +171,10 @@ function Catalog({ selected }: { readonly selected?: GameId }) {
         {selected && (
           <section className="server-picker">
             <h2>Where are we playing?</h2>
-            {me.signedIn ? (
-              servers.isPending ? (
-                <p>Finding your servers…</p>
-              ) : servers.error ? (
-                <p role="alert">Could not load your servers.</p>
-              ) : servers.data.length === 0 ? (
-                <p>
-                  No shared servers found. Invite Arcade to your server to play.
-                </p>
-              ) : (
-                <div className="server-list">
-                  {servers.data.map((server) => (
-                    <a
-                      key={server.id}
-                      href={`/servers/${server.id}/games/${selected}`}
-                    >
-                      <strong>{server.name}</strong>
-                      <span>
-                        {server.voiceChannelName ??
-                          "Join a voice channel to play"}
-                      </span>
-                      <span aria-hidden="true">→</span>
-                    </a>
-                  ))}
-                </div>
-              )
+            {loading ? (
+              <p>Checking your Discord session…</p>
+            ) : me.signedIn ? (
+              <ServerPicker gameId={selected} viewerId={me.user.discordId} />
             ) : (
               <p>
                 <button onClick={signIn}>Sign in with Discord</button> to choose

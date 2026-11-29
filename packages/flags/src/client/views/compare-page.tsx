@@ -9,6 +9,8 @@ import {
   SeverityBadge,
   SummaryGrid,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { ArrowLeftRightIcon, ExternalLinkIcon } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import {
@@ -17,6 +19,10 @@ import {
 } from "@shepherdjerred/flags/client/api.ts";
 import { FlagStateCell } from "@shepherdjerred/flags/client/flag-table.tsx";
 import { LinkButton } from "@shepherdjerred/flags/client/link-button.tsx";
+import {
+  FlagsReadFailure,
+  FlagsRefreshNotice,
+} from "@shepherdjerred/flags/client/query-state.tsx";
 import {
   flagPath,
   flagText,
@@ -357,23 +363,35 @@ function CompareResults({
 
 /** Loads both documents and shows their comparison, or why it cannot. */
 function CompareDocuments({ pair }: { readonly pair: Pair }) {
-  const documents = useDocuments([pair.left, pair.right]);
-  const [leftResult, rightResult] = documents;
-  const failure = documents.find((result) => result.isError)?.error;
-  if (failure !== undefined)
-    return (
-      <p className="ui-state" role="alert">
-        {failure.message}
-      </p>
-    );
-  const left = leftResult?.data;
-  const right = rightResult?.data;
-  return left === undefined || right === undefined ? (
-    <p className="ui-state" role="status">
-      Loading flags…
-    </p>
-  ) : (
-    <CompareResults pair={pair} left={left} right={right} />
+  const [left, right] = useDocuments([pair.left, pair.right]);
+  if (left === undefined || right === undefined) {
+    throw new Error("Flag comparison requires two query results");
+  }
+  return (
+    <LoadingBlock
+      values={{ left: Loaded.fromQuery(left), right: Loaded.fromQuery(right) }}
+      fallback={
+        <p className="ui-state" role="status">
+          Loading flags…
+        </p>
+      }
+      renderError={(errors) => (
+        <FlagsReadFailure
+          label="Comparison failed to load."
+          errors={errors}
+          onRetry={() => {
+            void Promise.all([left.refetch(), right.refetch()]);
+          }}
+        />
+      )}
+    >
+      {(documents, meta) => (
+        <>
+          {meta.errors.length > 0 && <FlagsRefreshNotice />}
+          <CompareResults pair={pair} {...documents} />
+        </>
+      )}
+    </LoadingBlock>
   );
 }
 
@@ -381,11 +399,17 @@ function CompareDocuments({ pair }: { readonly pair: Pair }) {
 export function ComparePage(): React.JSX.Element {
   const deployments = useDeployments();
   const [params, setParams] = useSearchParams();
-  const ids = deployments.data?.map((deployment) => deployment.id) ?? [];
-  const pair = comparePair(ids, {
-    left: params.get("left"),
-    right: params.get("right"),
+  const selection = Loaded.map(Loaded.fromQuery(deployments), (list) => {
+    const ids = list.map((deployment) => deployment.id);
+    return {
+      ids,
+      pair: comparePair(ids, {
+        left: params.get("left"),
+        right: params.get("right"),
+      }),
+    };
   });
+  const pair = Loaded.getOrElse(selection, undefined)?.pair;
 
   function choose(next: Pair): void {
     const updated = new URLSearchParams(params);
@@ -395,7 +419,7 @@ export function ComparePage(): React.JSX.Element {
   }
 
   return (
-    <PageBody>
+    <PageBody className="fl-view">
       <PageHeading
         eyebrow="Flags"
         title="Compare"
@@ -418,42 +442,57 @@ export function ComparePage(): React.JSX.Element {
           )
         }
       />
-      {deployments.isPending ? (
-        <p className="ui-state" role="status">
-          Loading deployments…
-        </p>
-      ) : deployments.isError ? (
-        <p className="ui-state" role="alert">
-          {deployments.error.message}
-        </p>
-      ) : pair === undefined ? (
-        <p className="ui-state">Comparing needs at least two deployments.</p>
-      ) : (
-        <>
-          <div className="fl-cmp-pick">
-            <DeploymentSelect
-              label="Left"
-              ids={ids}
-              value={pair.left}
-              onChange={(id) => {
-                choose({ left: id, right: pair.right });
-              }}
-            />
-            <span className="ui-muted" aria-hidden="true">
-              vs
-            </span>
-            <DeploymentSelect
-              label="Right"
-              ids={ids}
-              value={pair.right}
-              onChange={(id) => {
-                choose({ left: pair.left, right: id });
-              }}
-            />
-          </div>
-          <CompareDocuments pair={pair} />
-        </>
-      )}
+      <LoadingBlock
+        values={{ selection }}
+        fallback={
+          <p className="ui-state" role="status">
+            Loading deployments…
+          </p>
+        }
+        renderError={(errors) => (
+          <FlagsReadFailure
+            label="Deployments failed to load."
+            errors={errors}
+            onRetry={() => {
+              void deployments.refetch();
+            }}
+          />
+        )}
+      >
+        {({ selection: { ids, pair: chosen } }, meta) =>
+          chosen === undefined ? (
+            <p className="ui-state">
+              Comparing needs at least two deployments.
+            </p>
+          ) : (
+            <>
+              {meta.errors.length > 0 && <FlagsRefreshNotice />}
+              <div className="fl-cmp-pick">
+                <DeploymentSelect
+                  label="Left"
+                  ids={ids}
+                  value={chosen.left}
+                  onChange={(id) => {
+                    choose({ left: id, right: chosen.right });
+                  }}
+                />
+                <span className="ui-muted" aria-hidden="true">
+                  vs
+                </span>
+                <DeploymentSelect
+                  label="Right"
+                  ids={ids}
+                  value={chosen.right}
+                  onChange={(id) => {
+                    choose({ left: chosen.left, right: id });
+                  }}
+                />
+              </div>
+              <CompareDocuments pair={chosen} />
+            </>
+          )
+        }
+      </LoadingBlock>
     </PageBody>
   );
 }

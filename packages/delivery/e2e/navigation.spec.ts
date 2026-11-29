@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Route } from "@playwright/test";
 import { HubOverviewSchema } from "#shared/hub/hub-contract.ts";
 import {
   api,
@@ -306,6 +306,44 @@ test("focus reaches the heading of a page that was slow to load", async ({
   await expect(page.locator("#main-heading")).toBeFocused();
 });
 
+test("a deep link keeps the shell while loading and retries a failed read", async ({
+  page,
+}) => {
+  const firstRead = Promise.withResolvers<null>();
+  let fail = true;
+  await page.route("**/api/v1/commits/aaaaaaa", async (route) => {
+    if (!fail) return route.continue();
+    await firstRead.promise;
+    await route.fulfill({
+      status: 503,
+      json: {
+        error: {
+          code: "UNAVAILABLE",
+          message: "Commit record unavailable",
+          requestId: "commit-read-fixture",
+        },
+      },
+    });
+  });
+
+  await page.goto("/commits/aaaaaaa");
+  const main = page.getByRole("main");
+  await expect(
+    page.getByRole("link", { name: "Skip to content" }),
+  ).toBeAttached();
+  await expect(
+    main.getByRole("status").filter({ hasText: "Loading…" }),
+  ).toBeVisible();
+  firstRead.resolve(null);
+
+  await expect(main.getByRole("alert")).toHaveText("Commit record unavailable");
+  fail = false;
+  await main.getByRole("button", { name: "Try again" }).click();
+  await expect(
+    main.getByRole("heading", { name: "Commit aaaaaaa" }),
+  ).toBeVisible();
+});
+
 test("the skip link moves focus into the main landmark", async ({ page }) => {
   await page.goto("/activity");
   await expect(page.locator("#main-heading")).toBeVisible();
@@ -330,14 +368,59 @@ test("committed changes appear live without a reload", async ({
   await expect(
     page.getByRole("status").filter({ hasText: "Live" }),
   ).toBeVisible();
-  const rows = page.getByRole("main").getByRole("row");
-  const before = await rows.count();
-  const { deployment, cancel } = await requestArcadeDeployment(page, baseURL);
-  await expect(rows).toHaveCount(before + (before === 0 ? 2 : 1));
-  await cancel();
+  const main = page.getByRole("main");
   await expect(
-    page.locator(`tr:has(a[href="/deployments/${deployment.id}"])`),
-  ).toContainText("canceled");
+    main.getByRole("status").filter({ hasText: /these filters\./u }),
+  ).toBeVisible();
+  const { deployment, cancel } = await requestArcadeDeployment(page, baseURL);
+  const row = main.locator(`tr:has(a[href="/deployments/${deployment.id}"])`);
+  try {
+    await expect(row).toBeVisible();
+  } finally {
+    await cancel();
+  }
+  await expect(row).toContainText("canceled");
+});
+
+function failDeploymentRead(route: Route) {
+  return route.fulfill({
+    status: 503,
+    json: {
+      error: {
+        code: "UNAVAILABLE",
+        message: "Deployment list unavailable",
+        requestId: "deployment-read-fixture",
+      },
+    },
+  });
+}
+
+test("a failed list refresh keeps the last page and labels it", async ({
+  page,
+  baseURL,
+}) => {
+  await page.goto("/deployments?environment=scout-for-lol%2Fprod");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Live" }),
+  ).toBeVisible();
+  const list = page.getByRole("main").getByRole("table");
+  await expect(list).toBeVisible();
+  const rows = list.locator("tbody tr");
+  const before = await rows.count();
+  const deploymentReads = /\/api\/v1\/deployments\?environmentId=/u;
+  await page.route(deploymentReads, failDeploymentRead);
+  const { cancel } = await requestArcadeDeployment(page, baseURL);
+  try {
+    await expect(
+      page.getByRole("status").filter({
+        hasText: "Showing the last known data. The most recent refresh failed.",
+      }),
+    ).toBeVisible();
+    await expect(rows).toHaveCount(before);
+  } finally {
+    await page.unroute(deploymentReads, failDeploymentRead);
+    await cancel();
+  }
 });
 
 test("deployment lists name a release by its revision number", async ({

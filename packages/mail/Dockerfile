@@ -27,7 +27,7 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/mail'
 
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/mail packages/console-ui packages/eslint-config packages/feature-flags packages/ops-model ./
+COPY --parents tsconfig.base.json packages/mail packages/console-ui packages/eslint-config packages/feature-flags packages/ops-model packages/loaded ./
 RUN cd packages/mail && bun run build
 
 FROM base AS prod-deps

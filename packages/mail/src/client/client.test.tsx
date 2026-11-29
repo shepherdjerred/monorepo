@@ -353,8 +353,14 @@ describe("Shell, routing, and Outbox view", () => {
   test("renders Hub-style shell, single primary nav when drawer closed, FigureStrip, and accessible outbox table", () => {
     const emptyFilter: OutboxFilter = {};
     const html = renderApp("/", (client) => {
-      client.setQueryData(mailKeys.overview(), OVERVIEW_FIXTURE);
-      client.setQueryData(mailKeys.messages(emptyFilter), MESSAGES_FIXTURE);
+      client.setQueryData(mailKeys.overview(), {
+        kind: "data",
+        value: OVERVIEW_FIXTURE,
+      });
+      client.setQueryData(mailKeys.messages(emptyFilter), {
+        kind: "data",
+        value: MESSAGES_FIXTURE,
+      });
     });
 
     expect(html).toContain("<title>Outbox | Mail</title>");
@@ -417,10 +423,16 @@ describe("Shell, routing, and Outbox view", () => {
   test("applies exact aria-current filter matching for status and sender routes and renders Clear filters", () => {
     const failedFilter: OutboxFilter = { status: "failed" };
     const failedHtml = renderApp("/?status=failed", (client) => {
-      client.setQueryData(mailKeys.overview(), OVERVIEW_FIXTURE);
+      client.setQueryData(mailKeys.overview(), {
+        kind: "data",
+        value: OVERVIEW_FIXTURE,
+      });
       client.setQueryData(mailKeys.messages(failedFilter), {
-        items: [MESSAGES_FIXTURE.items[2]!],
-        total: 1,
+        kind: "data",
+        value: {
+          items: [MESSAGES_FIXTURE.items[2]!],
+          total: 1,
+        },
       });
     });
 
@@ -435,10 +447,16 @@ describe("Shell, routing, and Outbox view", () => {
 
     const hubFilter: OutboxFilter = { client: "alert-dashboard" };
     const hubHtml = renderApp("/?client=alert-dashboard", (client) => {
-      client.setQueryData(mailKeys.overview(), OVERVIEW_FIXTURE);
+      client.setQueryData(mailKeys.overview(), {
+        kind: "data",
+        value: OVERVIEW_FIXTURE,
+      });
       client.setQueryData(mailKeys.messages(hubFilter), {
-        items: [MESSAGES_FIXTURE.items[0]!],
-        total: 1,
+        kind: "data",
+        value: {
+          items: [MESSAGES_FIXTURE.items[0]!],
+          total: 1,
+        },
       });
     });
 
@@ -485,8 +503,14 @@ describe("Shell, routing, and Outbox view", () => {
 describe("Message Detail view, sandboxed HTML preview, and retry mutation", () => {
   test("renders metadata grid, retry button on failed/retrying, tabs, attempts & headers tables, and sandboxed iframe", () => {
     const html = renderApp("/messages/msg_failed_3", (client) => {
-      client.setQueryData(mailKeys.overview(), OVERVIEW_FIXTURE);
-      client.setQueryData(mailKeys.message("msg_failed_3"), DETAIL_FIXTURE);
+      client.setQueryData(mailKeys.overview(), {
+        kind: "data",
+        value: OVERVIEW_FIXTURE,
+      });
+      client.setQueryData(mailKeys.message("msg_failed_3"), {
+        kind: "data",
+        value: DETAIL_FIXTURE,
+      });
     });
 
     expect(html).toContain(
@@ -618,9 +642,18 @@ describe("Message Detail view, sandboxed HTML preview, and retry mutation", () =
     ).rejects.toEqual(new MailApiError("Message not found", 404));
 
     const queryClient = new QueryClient();
-    queryClient.setQueryData(mailKeys.overview(), OVERVIEW_FIXTURE);
-    queryClient.setQueryData(mailKeys.messages({}), MESSAGES_FIXTURE);
-    queryClient.setQueryData(mailKeys.message("msg_failed_3"), DETAIL_FIXTURE);
+    queryClient.setQueryData(mailKeys.overview(), {
+      kind: "data",
+      value: OVERVIEW_FIXTURE,
+    });
+    queryClient.setQueryData(mailKeys.messages({}), {
+      kind: "data",
+      value: MESSAGES_FIXTURE,
+    });
+    queryClient.setQueryData(mailKeys.message("msg_failed_3"), {
+      kind: "data",
+      value: DETAIL_FIXTURE,
+    });
 
     const retryResult = await postRetryMessage("msg_failed_3", {
       fetchImpl: fakeFetch,
@@ -632,10 +665,8 @@ describe("Message Detail view, sandboxed HTML preview, and retry mutation", () =
       method: "POST",
     });
     expect(
-      queryClient.getQueryData<AdminMessageDetail>(
-        mailKeys.message("msg_failed_3"),
-      )?.status,
-    ).toBe("queued");
+      queryClient.getQueryData(mailKeys.message("msg_failed_3")),
+    ).toMatchObject({ kind: "data", value: { status: "queued" } });
     expect(queryClient.getQueryState(mailKeys.overview())?.isInvalidated).toBe(
       true,
     );

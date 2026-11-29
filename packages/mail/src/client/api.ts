@@ -15,6 +15,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { z } from "zod";
+import type { QueryOutcome } from "@shepherdjerred/loaded";
 
 import type { OutboxFilter } from "./format.ts";
 
@@ -183,7 +184,13 @@ export async function applyRetryMutationResult(
   id: string,
   result: AdminRetryResponse,
 ): Promise<void> {
-  queryClient.setQueryData(mailKeys.message(id), result.message);
+  queryClient.setQueryData<QueryOutcome<AdminMessageDetail>>(
+    mailKeys.message(id),
+    (current) =>
+      current?.kind === "unavailable"
+        ? current
+        : { kind: "data", value: result.message },
+  );
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: mailKeys.message(id) }),
     queryClient.invalidateQueries({ queryKey: mailKeys.messagesAll() }),
@@ -191,10 +198,29 @@ export async function applyRetryMutationResult(
   ]);
 }
 
+async function readMail<T>(
+  load: () => Promise<T>,
+  detail = false,
+): Promise<QueryOutcome<T>> {
+  try {
+    return { kind: "data", value: await load() };
+  } catch (error) {
+    if (
+      error instanceof MailApiError &&
+      (error.status === 401 ||
+        error.status === 403 ||
+        (detail && error.status === 404))
+    ) {
+      return { kind: "unavailable", error };
+    }
+    throw error;
+  }
+}
+
 export function useAdminOverview() {
   return useQuery({
     queryKey: mailKeys.overview(),
-    queryFn: ({ signal }) => fetchAdminOverview({ signal }),
+    queryFn: ({ signal }) => readMail(() => fetchAdminOverview({ signal })),
     refetchInterval: 15_000,
   });
 }
@@ -202,7 +228,8 @@ export function useAdminOverview() {
 export function useAdminMessages(filter: OutboxFilter) {
   return useQuery({
     queryKey: mailKeys.messages(filter),
-    queryFn: ({ signal }) => fetchAdminMessages(filter, { signal }),
+    queryFn: ({ signal }) =>
+      readMail(() => fetchAdminMessages(filter, { signal })),
     refetchInterval: 15_000,
   });
 }
@@ -210,7 +237,8 @@ export function useAdminMessages(filter: OutboxFilter) {
 export function useAdminMessageDetail(id: string) {
   return useQuery({
     queryKey: mailKeys.message(id),
-    queryFn: ({ signal }) => fetchAdminMessageDetail(id, { signal }),
+    queryFn: ({ signal }) =>
+      readMail(() => fetchAdminMessageDetail(id, { signal }), true),
     enabled: id.length > 0,
   });
 }

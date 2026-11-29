@@ -1,4 +1,5 @@
-import { Chip } from "@shepherdjerred/console-ui";
+import { Button, Chip } from "@shepherdjerred/console-ui";
+import { Loaded, type LoadedErrors } from "@shepherdjerred/loaded/index.ts";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useEffect, useRef } from "react";
 import "./experiments.css";
@@ -109,5 +110,47 @@ export function FormError({ error }: { readonly error: Error | null }) {
     >
       {error.message}
     </p>
+  );
+}
+
+export function ExperimentLoadError({
+  errors,
+  retry,
+  fetching,
+}: {
+  readonly errors: LoadedErrors;
+  readonly retry: () => void;
+  readonly fetching: boolean;
+}) {
+  return (
+    <div className="experiments-empty">
+      <p role="alert">{Loaded.messageOf(errors[0].error)}</p>
+      <Button type="button" onClick={retry} disabled={fetching}>
+        Try again
+      </Button>
+    </div>
+  );
+}
+
+export function ExperimentRefreshWarning({
+  errors,
+  fetching,
+  retry,
+}: {
+  readonly errors: readonly { readonly error: unknown }[];
+  readonly fetching: boolean;
+  readonly retry: () => void;
+}) {
+  const first = errors[0];
+  if (first === undefined) return null;
+  return (
+    <div className="experiments-notice">
+      <p role="status">
+        Could not refresh Experiments. {Loaded.messageOf(first.error)}
+      </p>
+      <Button type="button" onClick={retry} disabled={fetching}>
+        Try again
+      </Button>
+    </div>
   );
 }

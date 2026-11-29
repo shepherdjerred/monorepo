@@ -1,16 +1,19 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { Link } from "react-router";
-import { readApi } from "#client/api.ts";
+import { ApiError, readApi } from "#client/api.ts";
 import { OperationListSchema, type OperationList } from "#shared/api.ts";
 import {
   dateLabel,
   EmptyState,
-  ErrorNotice,
   humanize,
   Loading,
+  Notice,
   Status,
 } from "#client/components.tsx";
 import { classNames } from "#client/ui/class-names.ts";
+import { ErrorState } from "#client/ui/states.tsx";
 import {
   LegacyActivityPageSchema,
   legacyActivitySourceLabel,
@@ -168,23 +171,7 @@ function chronologicalRows(
   );
 }
 
-function TimelineFeedback({
-  loading,
-  mediaError,
-  importError,
-  empty,
-  showMedia,
-}: {
-  loading: boolean;
-  mediaError: Error | null;
-  importError: Error | null;
-  empty: boolean;
-  showMedia: boolean;
-}) {
-  if (loading) return <Loading />;
-  if (mediaError !== null) return <ErrorNotice error={mediaError} />;
-  if (importError !== null) return <ErrorNotice error={importError} />;
-  if (!empty) return null;
+function TimelineEmpty({ showMedia }: { showMedia: boolean }) {
   return (
     <EmptyState title={showMedia ? "All quiet here" : "No imported activity"}>
       {showMedia
@@ -192,6 +179,35 @@ function TimelineFeedback({
         : "Archived activity from Sonarr, Radarr, and Bazarr appears here after import."}
     </EmptyState>
   );
+}
+
+async function activityOutcome<T>(
+  read: () => Promise<T>,
+): Promise<QueryOutcome<T>> {
+  try {
+    return { kind: "data", value: await read() };
+  } catch (error) {
+    if (
+      error instanceof ApiError &&
+      (error.status === 401 || error.status === 403)
+    ) {
+      return { kind: "unavailable", error };
+    }
+    throw error;
+  }
+}
+
+function importedItems({
+  pages,
+}: {
+  pages: readonly QueryOutcome<LegacyActivityPage>[];
+}): QueryOutcome<LegacyActivityPage["items"]> {
+  const items: LegacyActivityPage["items"] = [];
+  for (const page of pages) {
+    if (page.kind === "unavailable") return page;
+    items.push(...page.value.items);
+  }
+  return { kind: "data", value: items };
 }
 
 export function ActivityTimeline({
@@ -204,40 +220,69 @@ export function ActivityTimeline({
   const importedSource = showMedia ? "imported" : source;
   const media = useQuery({
     queryKey: ["activity"],
-    queryFn: async () => readApi("/activity", OperationListSchema),
+    queryFn: () =>
+      activityOutcome(() => readApi("/activity", OperationListSchema)),
     refetchInterval: 10_000,
     enabled: showMedia,
   });
   const imported = useInfiniteQuery({
     queryKey: ["activity", importedSource],
     initialPageParam: "",
-    queryFn: async ({ pageParam }) => {
+    queryFn: ({ pageParam }) => {
       const query = new URLSearchParams({ source: importedSource });
       if (pageParam !== "") query.set("before", pageParam);
-      return readApi(`/activity?${query.toString()}`, LegacyActivityPageSchema);
+      return activityOutcome(() =>
+        readApi(`/activity?${query.toString()}`, LegacyActivityPageSchema),
+      );
     },
-    getNextPageParam: (page) => page.nextCursor,
+    getNextPageParam: (page) =>
+      page.kind === "data" ? page.value.nextCursor : undefined,
+    select: importedItems,
     enabled: showImported,
   });
+  const operations = showMedia
+    ? Loaded.fromQueryOutcome(media)
+    : Loaded.done([]);
+  const history = showImported
+    ? Loaded.fromQueryOutcome(imported)
+    : Loaded.done([]);
+  const historyItems = Loaded.getOrElse(history, null);
+  // Either source can contribute while the other is pending or unavailable.
   const rows = chronologicalRows(
-    (showMedia ? media.data : undefined) ?? [],
-    (showImported
-      ? imported.data?.pages.flatMap((page) => page.items)
-      : undefined) ?? [],
+    Loaded.getOrElse(operations, []),
+    historyItems ?? [],
   );
-  const loading =
-    (showMedia && media.isPending) || (showImported && imported.isPending);
-  const mediaError = showMedia ? media.error : null;
-  const importError = showImported ? imported.error : null;
+  const retry = () => {
+    if (showMedia) void media.refetch();
+    if (showImported) void imported.refetch();
+  };
   return (
     <>
-      <TimelineFeedback
-        loading={loading}
-        mediaError={mediaError}
-        importError={importError}
-        empty={rows.length === 0}
-        showMedia={showMedia}
-      />
+      <LoadingBlock
+        values={{ operations, history }}
+        fallback={<Loading />}
+        renderError={([{ error }]) => (
+          <ErrorState
+            error={
+              error instanceof Error
+                ? error
+                : new Error(Loaded.messageOf(error))
+            }
+            what="Library activity"
+            onRetry={retry}
+          />
+        )}
+      >
+        {(_, meta) =>
+          meta.errors.length > 0 ? (
+            <Notice>
+              Some activity could not load. Showing the last available activity.
+            </Notice>
+          ) : rows.length === 0 ? (
+            <TimelineEmpty showMedia={showMedia} />
+          ) : null
+        }
+      </LoadingBlock>
       <ol className={cx("list")} aria-label="Library activity">
         {rows.map((row) => (
           <li className={cx("timelineItem")} key={row.id}>
@@ -246,7 +291,7 @@ export function ActivityTimeline({
           </li>
         ))}
       </ol>
-      {showImported && imported.hasNextPage && (
+      {showImported && historyItems !== null && imported.hasNextPage && (
         <button
           className="button"
           type="button"

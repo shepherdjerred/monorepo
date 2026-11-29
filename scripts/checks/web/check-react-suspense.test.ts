@@ -25,16 +25,15 @@ describe("Suspense source check", () => {
         ({ kind, spelling }) => `${kind}:${spelling}`,
       ),
     ).toEqual([
-      "lazy:later",
-      "lazy:R.lazy",
-      "suspense:Wait",
-      "suspense:R.Suspense",
-      "suspense:React.Suspense",
-      "suspense:Wait",
-      "query:q",
-      "query:useSuspenseQueries",
-      "query:useSuspenseInfiniteQuery",
-      "query:Query.useSuspenseQuery",
+      "import:Suspense",
+      "import:lazy",
+      "import:useSuspenseQuery",
+      "import:useSuspenseQueries",
+      "import:useSuspenseInfiniteQuery",
+      "namespace:R.lazy",
+      "namespace:R.Suspense",
+      "namespace:React.Suspense",
+      "namespace:Query.useSuspenseQuery",
     ]);
   });
   test("does not flag comments, strings, type imports or similarly named unrelated functions", () => {
@@ -49,6 +48,37 @@ describe("Suspense source check", () => {
     `,
       ),
     ).toEqual([]);
+  });
+  test("reports app-owned re-exports, promise readers and router options", () => {
+    const source = `
+      export { Suspense as Boundary } from "react";
+      import * as React from "react";
+      import { Await } from "react-router";
+      const read = React["use"];
+      const R = React;
+      const more = R.Suspense;
+      const { lazy: load } = await import("react");
+      const router = { defaultPendingComponent: Loading, wrapInSuspense: true };
+      const route = { wrapInSuspense: false };
+    `;
+    expect(
+      scanSource("packages/demo/a.tsx", source).map(({ kind }) => kind),
+    ).toEqual([
+      "re-export",
+      "import",
+      "namespace",
+      "namespace",
+      "namespace",
+      "router",
+      "router",
+    ]);
+  });
+  test("checks authored Astro script and MDX imports while skipping fenced examples", () => {
+    const astro = `---\nimport { Suspense } from "react";\n---\n<script>import { lazy } from "react";</script>`;
+    const mdx =
+      'import { Await } from "react-router";\n\n```tsx\nimport { Suspense } from "react";\n```';
+    expect(scanSource("packages/demo/a.astro", astro)).toHaveLength(2);
+    expect(scanSource("packages/demo/a.mdx", mdx)).toHaveLength(1);
   });
   test("ratchets exact counts in both directions", () => {
     expect(compare({ x: 2 }, { x: 1 })).toEqual([
@@ -67,7 +97,7 @@ describe("Suspense source check", () => {
     const after = counts(
       scanSource(
         "packages/demo/a.tsx",
-        'import { lazy } from "react"; lazy(() => import("./b"));',
+        'import { lazy as load } from "react"; load(() => import("./b"));',
       ),
     );
     expect(compare(after, before)).toHaveLength(2);

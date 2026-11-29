@@ -34,12 +34,14 @@ async function fetchFeedsApi(
   options?: {
     readonly method?: "GET" | "POST" | "PATCH" | "DELETE";
     readonly jsonBody?: unknown;
+    readonly signal?: AbortSignal;
   },
 ): Promise<unknown> {
   const method = options?.method ?? "GET";
   const hasJson = options?.jsonBody !== undefined;
   const response = await fetch(endpoint, {
     method,
+    ...(options?.signal === undefined ? {} : { signal: options.signal }),
     ...(hasJson
       ? {
           headers: { "content-type": "application/json" },
@@ -64,8 +66,14 @@ async function fetchFeedsApi(
 async function fetchParsedFeedsApi<T>(
   endpoint: string,
   schema: z.ZodType<T>,
+  signal?: AbortSignal,
 ): Promise<T> {
-  return schema.parse(await fetchFeedsApi(endpoint));
+  return schema.parse(
+    await fetchFeedsApi(
+      endpoint,
+      signal === undefined ? undefined : { signal },
+    ),
+  );
 }
 
 function invalidateFeedsConsoleQueries(
@@ -94,8 +102,8 @@ function entriesQueryPath(
 export function useSummary() {
   return useQuery({
     queryKey: ["summary"],
-    queryFn: () =>
-      fetchParsedFeedsApi("/api/v1/summary", SummaryResponseSchema),
+    queryFn: ({ signal }) =>
+      fetchParsedFeedsApi("/api/v1/summary", SummaryResponseSchema, signal),
   });
 }
 
@@ -103,8 +111,8 @@ export function useFeedsList(enabled = true) {
   return useQuery({
     queryKey: ["feeds"],
     enabled,
-    queryFn: () =>
-      fetchParsedFeedsApi("/api/v1/feeds", FeedsListResponseSchema),
+    queryFn: ({ signal }) =>
+      fetchParsedFeedsApi("/api/v1/feeds", FeedsListResponseSchema, signal),
   });
 }
 
@@ -125,10 +133,11 @@ export function useEntries(filter: EntriesFilter, enabled = true) {
     ],
     enabled,
     initialPageParam: null,
-    queryFn: ({ pageParam }) =>
+    queryFn: ({ pageParam, signal }) =>
       fetchParsedFeedsApi(
         entriesQueryPath(filter, pageParam ?? undefined),
         EntriesResponseSchema,
+        signal,
       ),
     getNextPageParam: (lastPage) => lastPage.nextCursor,
   });

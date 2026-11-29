@@ -15,6 +15,7 @@
     "lint": "bunx eslint --cache ."
   },
   "dependencies": {
+    "@shepherdjerred/loaded": "workspace:*",
     "@shepherdjerred/pr-fleet-controller": "workspace:*",
     "@tanstack/react-query": "^5.101.2",
     "react": "19.3.1",

@@ -1,4 +1,5 @@
-import { StrictMode, Suspense, lazy } from "react";
+import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
+import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Link,
@@ -25,10 +26,14 @@ import { useShell } from "#client/shell/shell-context.ts";
 import { viewHandle } from "#client/shell/route.ts";
 import "./styles.css";
 
-const Settings = lazy(async () => {
-  const module = await import("#client/pages/settings.tsx");
-  return { default: module.Settings };
-});
+const Settings = queryComponent(
+  "tracker:settings",
+  async () => {
+    const module = await import("#client/pages/settings.tsx");
+    return { default: module.Settings };
+  },
+  () => <SettingsSkeleton />,
+);
 
 function Home() {
   return (
@@ -50,11 +55,7 @@ function IssuePage() {
 }
 function SettingsPage() {
   const { bootstrap, teamKey } = useShell();
-  return (
-    <Suspense fallback={<SettingsSkeleton />}>
-      <Settings bootstrap={bootstrap} teamKey={teamKey} />
-    </Suspense>
-  );
+  return <Settings bootstrap={bootstrap} teamKey={teamKey} />;
 }
 function NotFound() {
   return (

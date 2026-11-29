@@ -41,6 +41,7 @@
     "@shepherdjerred/bugsink-config": "workspace:*",
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
+    "@shepherdjerred/loaded": "workspace:*",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-virtual": "catalog:",
     "@trpc/client": "catalog:",

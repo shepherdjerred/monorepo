@@ -2,7 +2,10 @@ import {
   queryOptions,
   useMutation,
   useQueryClient,
+  type QueryClient,
+  type QueryKey,
 } from "@tanstack/react-query";
+import type { QueryOutcome } from "@shepherdjerred/loaded/index.ts";
 import { useRef } from "react";
 import type { z } from "zod";
 
@@ -30,6 +33,55 @@ export class ExperimentRequestError extends Error {
   }
 }
 
+type OperatorAccess = {
+  generation: number;
+  denial: ExperimentRequestError | undefined;
+};
+
+const operatorAccess = new WeakMap<QueryClient, Map<string, OperatorAccess>>();
+
+function accessFor(client: QueryClient, api: string): OperatorAccess {
+  let endpoints = operatorAccess.get(client);
+  if (endpoints === undefined) {
+    endpoints = new Map();
+    operatorAccess.set(client, endpoints);
+  }
+  let access = endpoints.get(api);
+  if (access === undefined) {
+    access = { generation: 0, denial: undefined };
+    endpoints.set(api, access);
+  }
+  return access;
+}
+
+function operatorDenial(error: unknown): ExperimentRequestError | undefined {
+  return error instanceof ExperimentRequestError &&
+    (error.status === 401 || error.status === 403)
+    ? error
+    : undefined;
+}
+
+function revokeAccess(
+  client: QueryClient,
+  api: string,
+  error: ExperimentRequestError,
+  source?: QueryKey,
+): QueryOutcome<never> {
+  const access = accessFor(client, api);
+  access.generation += 1;
+  access.denial = error;
+  const queryKey = ["experiments", api];
+  const outcome = { kind: "unavailable", error } as const;
+  // TanStack Query cancels synchronously. Cancel first so reverting a sibling
+  // request cannot restore its previous authorized data after the cache write.
+  void client.cancelQueries({
+    queryKey,
+    predicate: (query) => query.queryKey !== source,
+  });
+  client.setQueriesData<QueryOutcome<unknown>>({ queryKey }, outcome);
+  return outcome;
+}
+
 async function request<Schema extends z.ZodType>(
   url: string,
   schema: Schema,
@@ -54,6 +106,42 @@ async function request<Schema extends z.ZodType>(
   return schema.parse(await response.json());
 }
 
+type ExperimentReadContext = {
+  readonly client: QueryClient;
+  readonly queryKey: readonly ["experiments", string, ...string[]];
+  readonly signal: AbortSignal;
+};
+
+async function readExperimentData<Schema extends z.ZodType>(
+  { client, queryKey, signal }: ExperimentReadContext,
+  url: string,
+  schema: Schema,
+  missingMeansUnavailable = false,
+): Promise<QueryOutcome<z.output<Schema>>> {
+  const [, api] = queryKey;
+  const access = accessFor(client, api);
+  try {
+    const value = await request(url, schema, { signal });
+    signal.throwIfAborted();
+    access.denial = undefined;
+    return { kind: "data", value };
+  } catch (error) {
+    signal.throwIfAborted();
+    const denial = operatorDenial(error);
+    if (denial !== undefined) {
+      return revokeAccess(client, api, denial, queryKey);
+    }
+    if (
+      missingMeansUnavailable &&
+      error instanceof ExperimentRequestError &&
+      error.status === 404
+    ) {
+      return { kind: "unavailable", error };
+    }
+    throw error;
+  }
+}
+
 export function experimentListQuery(
   api: string,
   view: ExperimentView,
@@ -63,8 +151,12 @@ export function experimentListQuery(
   if (search !== "") query.set("q", search);
   return queryOptions({
     queryKey: ["experiments", api, "list", view, search] as const,
-    queryFn: ({ signal }) =>
-      request(`${api}?${query.toString()}`, ExperimentListSchema, { signal }),
+    queryFn: (context) =>
+      readExperimentData(
+        context,
+        `${api}?${query.toString()}`,
+        ExperimentListSchema,
+      ),
     retry: false,
   });
 }
@@ -76,44 +168,73 @@ function detailKey(api: string, id: string) {
 export function experimentDetailQuery(api: string, id: string) {
   return queryOptions({
     queryKey: detailKey(api, id),
-    queryFn: ({ signal }) =>
-      request(`${api}/${encodeURIComponent(id)}`, ExperimentSchema, { signal }),
+    queryFn: (context) =>
+      readExperimentData(
+        context,
+        `${api}/${encodeURIComponent(id)}`,
+        ExperimentSchema,
+        true,
+      ),
     retry: false,
   });
 }
 
 export function useExperimentMutation(api: string) {
   const queryClient = useQueryClient();
+  const access = accessFor(queryClient, api);
   const attempt = useRef<{ key: string; requestId: string } | undefined>(
     undefined,
   );
   return useMutation({
-    mutationFn: ({ path = "", method, body }: Mutation) => {
+    onMutate: () => access.generation,
+    mutationFn: async ({ path = "", method, body }: Mutation) => {
+      if (access.denial !== undefined) throw access.denial;
+      const generation = access.generation;
       const key = JSON.stringify([path, method, body]);
       if (attempt.current?.key !== key) {
         attempt.current = { key, requestId: crypto.randomUUID() };
       }
-      return request(api + path, ExperimentSchema, {
-        method,
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...body, requestId: attempt.current.requestId }),
-      });
+      try {
+        const record = await request(api + path, ExperimentSchema, {
+          method,
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            ...body,
+            requestId: attempt.current.requestId,
+          }),
+        });
+        if (generation !== access.generation) {
+          throw new Error("Experiment access changed. Try again.");
+        }
+        return record;
+      } catch (error) {
+        const denial = operatorDenial(error);
+        if (denial !== undefined && generation === access.generation) {
+          revokeAccess(queryClient, api, denial);
+        }
+        throw error;
+      }
     },
-    onSuccess: (record) => {
+    onSuccess: (record, _variables, generation) => {
       attempt.current = undefined;
-      queryClient.setQueryData<Experiment>(
+      if (generation !== access.generation) return;
+      queryClient.setQueryData<QueryOutcome<Experiment>>(
         detailKey(api, record.id),
         (latest) =>
-          latest !== undefined && latest.revision > record.revision
+          latest?.kind === "data" && latest.value.revision > record.revision
             ? latest
-            : record,
+            : { kind: "data", value: record },
       );
       void queryClient.invalidateQueries({
         queryKey: ["experiments", api, "list"],
       });
     },
-    onError: (error) => {
-      if (error instanceof ExperimentRequestError && error.status === 409) {
+    onError: (error, _variables, generation) => {
+      if (
+        generation === access.generation &&
+        error instanceof ExperimentRequestError &&
+        error.status === 409
+      ) {
         void queryClient.invalidateQueries({ queryKey: ["experiments", api] });
       }
     },

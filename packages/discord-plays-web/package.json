@@ -21,6 +21,7 @@
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "dependencies": {
+    "@shepherdjerred/loaded": "workspace:*",
     "@sentry/react": "^11.18.0",
     "@shepherdjerred/discord-plays-core": "workspace:*",
     "@shepherdjerred/bugsink-config": "workspace:*",

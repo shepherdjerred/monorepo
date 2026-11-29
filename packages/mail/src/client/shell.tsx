@@ -32,6 +32,7 @@ import {
 } from "react-router";
 
 import { useAdminOverview } from "./api.ts";
+import { Loaded } from "@shepherdjerred/loaded";
 import {
   formatSenderCount,
   parseOutboxFilter,
@@ -263,7 +264,10 @@ export function MailShell({
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const filter = useMemo(() => parseOutboxFilter(searchParams), [searchParams]);
-  const overviewQuery = useAdminOverview();
+  const overview = Loaded.getOrElse(
+    Loaded.fromQueryOutcome(useAdminOverview()),
+    undefined,
+  );
 
   const triggerSearch = useCallback((): void => {
     const focused = focusSearchOrQueue();
@@ -324,7 +328,7 @@ export function MailShell({
           <MailNavGroups
             pathname={location.pathname}
             filter={filter}
-            overview={overviewQuery.data}
+            overview={overview}
             {...(close === undefined ? {} : { onNavigate: close })}
           />
         )}

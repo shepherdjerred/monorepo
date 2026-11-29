@@ -1,5 +1,7 @@
 import { useRouteGuildId } from "#src/lib/routes/route-params.ts";
 import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import { StaleState } from "@scout-for-lol/design-system/domain/states";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -13,6 +15,7 @@ import { summarizeCriteria } from "#src/lib/format/criteria-summary.ts";
 import { Button } from "@scout-for-lol/design-system/components/button";
 import { usePermissions } from "#src/hooks/use-permissions.ts";
 import { LoadMore } from "#src/components/chrome/load-more.tsx";
+import { ErrorPanel } from "#src/components/chrome/route-error-panel.tsx";
 import { CompetitionStatusBadge } from "#src/components/chrome/status-badge.tsx";
 import {
   Table,
@@ -43,20 +46,14 @@ export function CompetitionList() {
     ),
   );
 
-  const competitionsValue = Loaded.fromQuery(competitionsQuery, [
-    "competition.list",
-  ]);
+  const competitionsValue = Loaded.map(
+    Loaded.fromQuery(competitionsQuery),
+    (data) => data.pages.flatMap((page) => page.items),
+  );
 
   if (guildId === undefined) {
     return <p className="text-sm text-scout-danger">Missing guild id</p>;
   }
-
-  const competitions = Loaded.getOrElse(
-    Loaded.map(competitionsValue, (data) =>
-      data.pages.flatMap((page) => page.items),
-    ),
-    [],
-  );
 
   return (
     <div className="space-y-4">
@@ -83,79 +80,89 @@ export function CompetitionList() {
         </div>
       </div>
 
-      {competitionsValue.status === "loading" && (
-        <p className="text-sm text-scout-subtle">Loading competitions…</p>
-      )}
-      {(competitionsValue.status === "error" ||
-        competitionsValue.status === "degraded") && (
-        <p className="text-sm text-scout-danger">
-          Failed to load: {Loaded.messageOf(competitionsValue.errors[0].error)}
-        </p>
-      )}
+      <LoadingBlock
+        values={{ competitions: competitionsValue }}
+        renderError={(errors) => (
+          <ErrorPanel
+            title="Unable to load competitions"
+            detail={Loaded.messageOf(errors[0].error)}
+            onRetry={() => {
+              void competitionsQuery.refetch();
+            }}
+          />
+        )}
+      >
+        {({ competitions }, meta) => (
+          <>
+            <StaleState errors={meta.errors} />
+            {meta.errors.length === 0 && competitions.length === 0 && (
+              <p className="text-sm text-scout-subtle">
+                No competitions yet — click &quot;New competition&quot; to get
+                started.
+              </p>
+            )}
 
-      {competitionsValue.status !== "loading" && competitions.length === 0 && (
-        <p className="text-sm text-scout-subtle">
-          No competitions yet — click &quot;New competition&quot; to get
-          started.
-        </p>
-      )}
+            {competitions.length > 0 && (
+              <div className="rounded-md border border-border">
+                <Table>
+                  <caption className="sr-only">Competitions</caption>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Competition</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Criteria</TableHead>
+                      <TableHead>Dates</TableHead>
+                      <TableHead>Players</TableHead>
+                      <TableHead>Visibility</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {competitions.map((competition) => (
+                      <TableRow key={competition.id}>
+                        <TableCell className="font-medium">
+                          <Link
+                            className="underline"
+                            to={`/g/${guildId}/competitions/${competition.id.toString()}`}
+                          >
+                            {competition.title}
+                          </Link>
+                        </TableCell>
+                        <TableCell>
+                          <CompetitionStatusBadge status={competition.status} />
+                        </TableCell>
+                        <TableCell className="text-scout-subtle">
+                          <span className="block text-scout-ink">
+                            {competitionGameVariantToString(
+                              competition.gameVariant,
+                            )}
+                          </span>
+                          {summarizeCriteria(competition.criteria)}
+                        </TableCell>
+                        <TableCell className="text-scout-subtle">
+                          {formatDate(competition.startDate)} →{" "}
+                          {formatDate(competition.endDate)}
+                        </TableCell>
+                        <TableCell>{competition.participantCount}</TableCell>
+                        <TableCell className="text-scout-subtle">
+                          {visibilityToString(competition.visibility)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
 
-      {competitions.length > 0 && (
-        <div className="rounded-md border border-border">
-          <Table>
-            <caption className="sr-only">Competitions</caption>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Competition</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Criteria</TableHead>
-                <TableHead>Dates</TableHead>
-                <TableHead>Players</TableHead>
-                <TableHead>Visibility</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {competitions.map((competition) => (
-                <TableRow key={competition.id}>
-                  <TableCell className="font-medium">
-                    <Link
-                      className="underline"
-                      to={`/g/${guildId}/competitions/${competition.id.toString()}`}
-                    >
-                      {competition.title}
-                    </Link>
-                  </TableCell>
-                  <TableCell>
-                    <CompetitionStatusBadge status={competition.status} />
-                  </TableCell>
-                  <TableCell className="text-scout-subtle">
-                    <span className="block text-scout-ink">
-                      {competitionGameVariantToString(competition.gameVariant)}
-                    </span>
-                    {summarizeCriteria(competition.criteria)}
-                  </TableCell>
-                  <TableCell className="text-scout-subtle">
-                    {formatDate(competition.startDate)} →{" "}
-                    {formatDate(competition.endDate)}
-                  </TableCell>
-                  <TableCell>{competition.participantCount}</TableCell>
-                  <TableCell className="text-scout-subtle">
-                    {visibilityToString(competition.visibility)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-
-      <LoadMore
-        hasNextPage={competitionsQuery.hasNextPage}
-        isFetchingNextPage={competitionsQuery.isFetchingNextPage}
-        onLoadMore={() => {
-          void competitionsQuery.fetchNextPage();
-        }}
-      />
+            <LoadMore
+              hasNextPage={competitionsQuery.hasNextPage}
+              isFetchingNextPage={competitionsQuery.isFetchingNextPage}
+              onLoadMore={() => {
+                void competitionsQuery.fetchNextPage();
+              }}
+            />
+          </>
+        )}
+      </LoadingBlock>
     </div>
   );
 }

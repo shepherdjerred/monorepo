@@ -1,5 +1,6 @@
 import { Bug, ChevronDown, LogOut, Shield } from "lucide-react";
 import { Link } from "react-router";
+import { useMutation } from "@tanstack/react-query";
 import { Button } from "@scout-for-lol/design-system/components/button";
 import {
   DropdownMenu,
@@ -37,6 +38,7 @@ async function logout() {
  * in the global navbar so it is available consistently on every surface.
  */
 export function UserMenu(props: { username: string }) {
+  const signOut = useMutation({ mutationFn: logout, networkMode: "always" });
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -78,8 +80,9 @@ export function UserMenu(props: { username: string }) {
         <DropdownMenuSeparator />
         <DropdownMenuItem
           className="gap-2 text-xs text-scout-danger focus:bg-scout-danger-fill/10 focus:text-scout-danger"
+          disabled={signOut.isPending}
           onSelect={() => {
-            void logout();
+            signOut.mutate();
           }}
         >
           <LogOut className="size-3.5" aria-hidden="true" />

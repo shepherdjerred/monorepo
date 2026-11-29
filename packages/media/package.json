@@ -82,6 +82,7 @@
     "@prisma/client-runtime-utils": "7.10.1",
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
+    "@shepherdjerred/loaded": "workspace:*",
     "@tanstack/react-query": "^5.101.2",
     "@temporalio/client": "1.27.0",
     "cheerio": "1.2.0",

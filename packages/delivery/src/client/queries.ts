@@ -1,4 +1,10 @@
-import { queryOptions } from "@tanstack/react-query";
+import {
+  queryOptions,
+  type DefaultError,
+  type QueryClient,
+  type QueryExecuteOptions,
+  type QueryKey,
+} from "@tanstack/react-query";
 import type {
   ActivityQuery,
   BuildListQuery,
@@ -9,6 +15,18 @@ import { GRID_KEY } from "./change-keys.ts";
 
 /** A running CI pipeline is not a Delivery change, so it is polled. */
 const RUNNING_CI_POLL_MS = 10_000;
+
+/** Warm the cache without blocking a route transition. */
+export async function prefetchRouteQuery<T, Key extends QueryKey>(
+  client: QueryClient,
+  options: QueryExecuteOptions<T, DefaultError, T, T, Key>,
+): Promise<void> {
+  try {
+    await client.query(options);
+  } catch {
+    // Query stores the failure for the page's LoadingBlock.
+  }
+}
 
 export const queries = {
   identity: () =>

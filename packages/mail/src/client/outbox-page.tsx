@@ -11,9 +11,12 @@ import {
 } from "@shepherdjerred/console-ui";
 import {
   formatMailClientLabel,
+  type AdminMessagesResponse,
   type AdminMessageSummary,
 } from "@shepherdjerred/mail/shared/contract.ts";
 import { useCallback, useMemo } from "react";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { Link, useSearchParams } from "react-router";
 
 import { useAdminMessages, useAdminOverview } from "./api.ts";
@@ -101,40 +104,48 @@ function OutboxTable({
 }
 
 function OutboxResults({
-  query,
+  messages,
   filtered,
   onRetry,
 }: {
-  readonly query: ReturnType<typeof useAdminMessages>;
+  readonly messages: Loaded<AdminMessagesResponse>;
   readonly filtered: boolean;
   readonly onRetry: () => void;
 }): React.JSX.Element {
-  if (query.isError) {
-    return (
-      <Banner
-        severity="error"
-        role="alert"
-        actions={<Button onClick={onRetry}>Retry</Button>}
-      >
-        {query.error instanceof Error
-          ? query.error.message
-          : "Unable to load outbound messages."}
-      </Banner>
-    );
-  }
-  if (query.data === undefined) {
-    return <State kind="loading">Loading outbound messages…</State>;
-  }
-  if (query.data.items.length === 0) {
-    return (
-      <State kind="empty">
-        {filtered
-          ? "No outbound messages match the current filter."
-          : "No outbound messages stored yet."}
-      </State>
-    );
-  }
-  return <OutboxTable items={query.data.items} />;
+  return (
+    <LoadingBlock
+      values={{ messages }}
+      fallback={<State kind="loading">Loading outbound messages…</State>}
+      renderError={([failure]) => (
+        <Banner
+          severity="error"
+          role="alert"
+          actions={<Button onClick={onRetry}>Retry</Button>}
+        >
+          {Loaded.messageOf(failure.error)}
+        </Banner>
+      )}
+    >
+      {({ messages: data }, { errors }) => (
+        <>
+          {errors.length > 0 && (
+            <Banner severity="warning" role="status">
+              Showing the last known outbound messages. Refresh failed.
+            </Banner>
+          )}
+          {data.items.length === 0 ? (
+            <State kind="empty">
+              {filtered
+                ? "No outbound messages match the current filter."
+                : "No outbound messages stored yet."}
+            </State>
+          ) : (
+            <OutboxTable items={data.items} />
+          )}
+        </>
+      )}
+    </LoadingBlock>
+  );
 }
 
 export function OutboxPage(): React.JSX.Element {
@@ -146,6 +157,16 @@ export function OutboxPage(): React.JSX.Element {
 
   const overviewQuery = useAdminOverview();
   const messagesQuery = useAdminMessages(filter);
+  const overview = Loaded.fromQueryOutcome(overviewQuery);
+  const messages = Loaded.fromQueryOutcome(messagesQuery);
+  const figures = Loaded.getOrElse(
+    Loaded.map(overview, buildOutboxFigures),
+    null,
+  );
+  function retry() {
+    void messagesQuery.refetch();
+    void overviewQuery.refetch();
+  }
 
   const rawSearchValue = searchParams.get("q") ?? "";
   const isFiltered = hasActiveOutboxFilter(filter);
@@ -166,17 +187,22 @@ export function OutboxPage(): React.JSX.Element {
     setSearchParams(new URLSearchParams(), { replace: true });
   }, [setSearchParams]);
 
-  const relayMeta =
-    overviewQuery.data === undefined
-      ? overviewQuery.isError
-        ? "Relay status unavailable"
-        : "Loading relay status…"
-      : formatRelayMeta(overviewQuery.data.relay);
+  const relayMeta = Loaded.match(overview, {
+    available: (data, meta) =>
+      `${formatRelayMeta(data.relay)}${meta.errors.length > 0 ? " · Last known status" : ""}`,
+    error: () => "Relay status unavailable",
+    loading: () => "Loading relay status…",
+  });
 
-  const totalCount = messagesQuery.data?.total;
+  const totalCount = Loaded.getOrElse(
+    Loaded.map(messages, (data) => data.total),
+    undefined,
+  );
   const countLabel =
     totalCount === undefined
-      ? "Loading…"
+      ? messages.status === "error"
+        ? "Messages unavailable"
+        : "Loading…"
       : `${String(totalCount)} message${totalCount === 1 ? "" : "s"}`;
 
   return (
@@ -184,9 +210,7 @@ export function OutboxPage(): React.JSX.Element {
       <title>{pageTitle}</title>
       <HeaderBar title={heading} meta={relayMeta} />
 
-      {overviewQuery.data === undefined ? null : (
-        <FigureStrip figures={buildOutboxFigures(overviewQuery.data)} />
-      )}
+      {figures !== null && <FigureStrip figures={figures} />}
 
       <div className="ui-toolbar">
         <search aria-label="Search outbound messages" className="mail-search">
@@ -215,12 +239,9 @@ export function OutboxPage(): React.JSX.Element {
       </div>
 
       <OutboxResults
-        query={messagesQuery}
+        messages={messages}
         filtered={isFiltered}
-        onRetry={() => {
-          void messagesQuery.refetch();
-          void overviewQuery.refetch();
-        }}
+        onRetry={retry}
       />
     </main>
   );

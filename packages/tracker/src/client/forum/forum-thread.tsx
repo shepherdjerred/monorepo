@@ -1,5 +1,8 @@
 import { useCallback, useRef, useState } from "react";
+import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { TRPCClientError } from "@trpc/client";
+import { z } from "zod";
 import { Link, Navigate, useParams } from "react-router";
 import { Check } from "lucide-react";
 import { api, queryClient, type BootstrapData } from "#client/data/api.ts";
@@ -404,19 +407,38 @@ export function ForumThreadPage() {
   const actor = useCurrentActor();
   const rawIdentifier = useParams()["identifier"] ?? "";
 
-  const detail = useQuery({
+  const detail = useQuery<QueryOutcome<PostDetail>>({
     queryKey: forumPostKey(rawIdentifier, actor.key),
-    queryFn: () =>
-      api.forum.byId.query({ id: rawIdentifier, viewerActorKey: actor.key }),
+    queryFn: async () => {
+      try {
+        return {
+          kind: "data",
+          value: await api.forum.byId.query({
+            id: rawIdentifier,
+            viewerActorKey: actor.key,
+          }),
+        };
+      } catch (error) {
+        const unavailable =
+          error instanceof TRPCClientError &&
+          z
+            .object({ httpStatus: z.literal([401, 403, 404]) })
+            .safeParse(error.data).success;
+        if (unavailable) {
+          return { kind: "unavailable", error };
+        }
+        throw error;
+      }
+    },
     enabled: bootstrap.forumEnabled && rawIdentifier !== "",
-    refetchInterval: (observed) =>
-      expiryDelay(
-        observed.state.data === undefined ? [] : [observed.state.data],
-        observed.state.data === undefined
-          ? undefined
-          : new Date(observed.state.dataUpdatedAt).toISOString(),
-        observed.state.dataUpdatedAt,
-      ),
+    refetchInterval: ({ state }) =>
+      state.data?.kind === "data"
+        ? expiryDelay(
+            [state.data.value],
+            new Date(state.dataUpdatedAt).toISOString(),
+            state.dataUpdatedAt,
+          )
+        : false,
   });
 
   if (!bootstrap.forumEnabled) {
@@ -428,16 +450,25 @@ export function ForumThreadPage() {
     );
   }
 
-  if (detail.error !== null) {
+  const state = Loaded.fromQueryOutcome(detail);
+  if (state.status === "error") {
     return (
       <div className="reading-page forum-page">
         <h1 tabIndex={-1}>Forum</h1>
-        <ErrorNotice error={detail.error} />
+        <ErrorNotice error={state.errors[0].error} />
+        <button
+          type="button"
+          onClick={() => {
+            void detail.refetch();
+          }}
+        >
+          Retry
+        </button>
       </div>
     );
   }
 
-  if (detail.data === undefined) {
+  if (state.status === "loading") {
     return (
       <div className="reading-page forum-page">
         <ActivitySkeleton />
@@ -445,13 +476,24 @@ export function ForumThreadPage() {
     );
   }
 
-  if (rawIdentifier !== detail.data.identifier) {
-    queryClient.setQueryData(
-      forumPostKey(detail.data.identifier, actor.key),
-      detail.data,
+  const post = state.data;
+  if (rawIdentifier !== post.identifier) {
+    queryClient.setQueryData<QueryOutcome<PostDetail>>(
+      forumPostKey(post.identifier, actor.key),
+      (current): QueryOutcome<PostDetail> =>
+        current ?? { kind: "data", value: post },
     );
-    return <Navigate replace to={`/forum/${detail.data.identifier}`} />;
+    return <Navigate replace to={`/forum/${post.identifier}`} />;
   }
 
-  return <ForumThreadContent post={detail.data} bootstrap={bootstrap} />;
+  return (
+    <>
+      {state.status === "degraded" && (
+        <p role="status" className="muted">
+          Showing the last available thread. The refresh failed.
+        </p>
+      )}
+      <ForumThreadContent post={post} bootstrap={bootstrap} />
+    </>
+  );
 }

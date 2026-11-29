@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
 
 export type JsonEditorProps = {
   /** The text shown. Changing it from outside replaces the editor's text. */
@@ -23,8 +23,16 @@ export type DiffViewProps = {
 
 // Monaco is several hundred kilobytes; these chunks load the first time an
 // editor or diff is shown, never for the flag table.
-const MonacoJsonEditor = lazy(() => import("./monaco/json-editor.tsx"));
-const MonacoDiffView = lazy(() => import("./monaco/diff-view.tsx"));
+export const JsonEditor = queryComponent(
+  "flags:json-editor",
+  () => import("./monaco/json-editor.tsx"),
+  (props) => <Loading text={props.value} />,
+);
+export const DiffView = queryComponent(
+  "flags:diff-view",
+  () => import("./monaco/diff-view.tsx"),
+  (props) => <Loading text={props.modified} />,
+);
 
 /** The text, unstyled by Monaco, while the editor chunk loads. */
 function Loading({ text }: { text: string }) {
@@ -32,21 +40,5 @@ function Loading({ text }: { text: string }) {
     <pre className="fl-code fl-code-loading" aria-busy="true">
       {text}
     </pre>
-  );
-}
-
-export function JsonEditor(props: JsonEditorProps): React.JSX.Element {
-  return (
-    <Suspense fallback={<Loading text={props.value} />}>
-      <MonacoJsonEditor {...props} />
-    </Suspense>
-  );
-}
-
-export function DiffView(props: DiffViewProps): React.JSX.Element {
-  return (
-    <Suspense fallback={<Loading text={props.modified} />}>
-      <MonacoDiffView {...props} />
-    </Suspense>
   );
 }

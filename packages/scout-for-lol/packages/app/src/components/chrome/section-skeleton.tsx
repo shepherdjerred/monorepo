@@ -2,9 +2,8 @@ import { useDelayedLoading } from "@shepherdjerred/loaded/react.tsx";
 import { LoadingState } from "@scout-for-lol/design-system/domain/states";
 
 /**
- * Minimal Suspense fallback for a routed section — matches the muted
- * "Loading…" text the sections rendered inline before they moved to
- * `useSuspenseQuery`. Delayed so a fast load never flashes the status line.
+ * Minimal loading fallback for a routed section. Delayed so a fast load
+ * never flashes the status line.
  */
 export function SectionSkeleton() {
   const show = useDelayedLoading(true);

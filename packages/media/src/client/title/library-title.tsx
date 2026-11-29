@@ -1,4 +1,5 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
+import { type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import type { MediaDetail } from "#shared/api.ts";
@@ -39,10 +40,14 @@ import styles from "./title.module.css";
 const cx = classNames(styles);
 
 /** The owner's tools arrive only when the owner opens them. */
-const ManageTitle = lazy(async () => {
-  const { ManageTitle: Manage } = await import("./manage/manage-title.tsx");
-  return { default: Manage };
-});
+const ManageTitle = queryComponent(
+  "media:manage-title",
+  async () => {
+    const { ManageTitle: Manage } = await import("./manage/manage-title.tsx");
+    return { default: Manage };
+  },
+  () => <RowsSkeleton label="Loading the owner’s tools" />,
+);
 
 type TitleProps = {
   user: MediaUser;
@@ -230,14 +235,12 @@ function TitleFrame({
         </div>
       )}
       {managing ? (
-        <Suspense fallback={<RowsSkeleton label="Loading the owner’s tools" />}>
-          <ManageTitle
-            user={user}
-            media={media}
-            context={context}
-            paired={paired}
-          />
-        </Suspense>
+        <ManageTitle
+          user={user}
+          media={media}
+          context={context}
+          paired={paired}
+        />
       ) : (
         children
       )}
