@@ -171,6 +171,7 @@ describe("Renovate exact bundle pins", () => {
   });
 
   test("does not hold unrelated updates", () => {
+    expect(hasManualOnlyTarget(candidate())).toBe(false);
     expect(
       hasManualOnlyTarget(
         candidate("other-plugin", {

@@ -26,6 +26,9 @@ const MANUAL_PACKAGES = new Set([
   "ryanoasis/nerd-fonts",
   "realm/SwiftLint",
   "ffsubsync",
+  "git-ecosystem/git-credential-manager",
+  "sublimehq/package_control",
+  "Homebrew/install",
 ]);
 
 export function manualOnlyReason(
