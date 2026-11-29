@@ -19,7 +19,7 @@ import {
   isOrphanSchedule,
   isOwnedScoutReportSchedule,
   isReconcilableDynamicAgentTaskSchedule,
-} from "./orphan-detection.ts";
+} from "./reconciliation/orphan-detection.ts";
 import { buildScheduleState } from "./schedule-state.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {

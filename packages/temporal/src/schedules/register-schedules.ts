@@ -9,9 +9,10 @@ import {
   detectOrphanSchedules,
   isDynamicAgentTaskSchedule,
   isReconcilableDynamicAgentTaskSchedule,
-} from "./orphan-detection.ts";
+} from "./reconciliation/orphan-detection.ts";
 import { buildScheduleState } from "./schedule-state.ts";
 import { CATCHUP_RELAXED, SCHEDULES } from "./schedule-definitions.ts";
+import { deleteRetiredSchedules } from "./reconciliation/delete-retired-schedules.ts";
 import type { CatchupWindow, ScheduleDefinition } from "./schedule-types.ts";
 import type { TemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
@@ -416,16 +417,11 @@ export async function registerSchedules(
   );
   const declaredIds = new Set(schedules.map((schedule) => schedule.id));
 
-  for (const { id: scheduleId } of deletedSchedules) {
-    try {
-      await scheduleClient.getHandle(scheduleId).delete();
-      console.warn(`Deleted orphaned schedule: ${scheduleId}`);
-    } catch (error: unknown) {
-      if (!(error instanceof ScheduleNotFoundError)) {
-        throw error;
-      }
-    }
-  }
+  await deleteRetiredSchedules(
+    scheduleClient,
+    deletedSchedules,
+    options.namespace,
+  );
 
   // Dynamic schedules are intentionally absent from SCHEDULES, but their next
   // action must move with the deterministic Workflow Worker. Reconcile every

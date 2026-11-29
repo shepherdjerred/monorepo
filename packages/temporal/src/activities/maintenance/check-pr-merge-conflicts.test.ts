@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { runCommand } from "#activities/data-dragon/data-dragon-shell.ts";
 import {
   parseConflictPaths,
   runCheckPrMergeConflictsImpl,
@@ -26,6 +30,7 @@ function makeClient(prs: ConflictCheckPullRef[]): {
   const statusCalls: StatusCall[] = [];
   const client: ConflictCheckClient = {
     listOpenPrs: async () => prs,
+    readCommitStatus: async () => null,
     createCommitStatus: async (params) => {
       statusCalls.push({
         sha: params.sha,
@@ -67,6 +72,28 @@ const stubPrepareWorkDir = async (): Promise<{
   cleanup: () => Promise<void>;
 }> => {
   return { workDir: STUB_WORKDIR, cleanup: noopCleanup };
+};
+
+const CLEAN_STATUS = {
+  state: "success",
+  description: "Clean merge with main",
+  target_url: null,
+} as const;
+
+const SINGLE_PR_INPUT = {
+  kind: "single-pr",
+  owner: OWNER,
+  repo: REPO,
+  prNumber: 777,
+  headSha: "d".repeat(40),
+  baseRef: "main",
+} as const satisfies CheckPrMergeConflictsInput;
+
+const singlePrDeps = {
+  createInstallationToken: async () => TOKEN,
+  prepareWorkDir: stubPrepareWorkDir,
+  runMergeBase: async () => "base-sha",
+  runMergeTree: async () => ({ exitCode: 0, stdout: "treeoid\n", stderr: "" }),
 };
 
 describe("parseConflictPaths", () => {
@@ -224,34 +251,194 @@ describe("runCheckPrMergeConflictsImpl (all-prs)", () => {
   });
 });
 
-describe("runCheckPrMergeConflictsImpl (single-pr)", () => {
+describe("runCheckPrMergeConflictsImpl status publication", () => {
   it("posts a single status for the targeted PR", async () => {
-    const headSha = "d".repeat(40);
-    const input: CheckPrMergeConflictsInput = {
-      kind: "single-pr",
-      owner: OWNER,
-      repo: REPO,
-      prNumber: 777,
-      headSha,
-      baseRef: "main",
-    };
     const { client, statusCalls } = makeClient([]);
-    const result = await runCheckPrMergeConflictsImpl(input, {
-      createInstallationToken: async () => TOKEN,
+    const result = await runCheckPrMergeConflictsImpl(SINGLE_PR_INPUT, {
+      ...singlePrDeps,
       createClient: () => client,
-      prepareWorkDir: stubPrepareWorkDir,
-      runMergeBase: async () => "base-sha",
-      runMergeTree: async () => ({
-        exitCode: 0,
-        stdout: "treeoid\n",
-        stderr: "",
-      }),
     });
     expect(result.prsChecked).toBe(1);
     expect(result.clean).toBe(1);
     expect(statusCalls).toHaveLength(1);
-    expect(statusCalls[0]?.sha).toBe(headSha);
+    expect(statusCalls[0]?.sha).toBe(SINGLE_PR_INPUT.headSha);
     expect(statusCalls[0]?.state).toBe("success");
+  });
+
+  it("recomputes mergeability without posting an identical status", async () => {
+    const { client, statusCalls } = makeClient([]);
+    const readCommitStatus = vi.fn(async () => CLEAN_STATUS);
+    const runMergeTree = vi.fn(singlePrDeps.runMergeTree);
+    const result = await runCheckPrMergeConflictsImpl(SINGLE_PR_INPUT, {
+      ...singlePrDeps,
+      createClient: () => ({ ...client, readCommitStatus }),
+      runMergeTree,
+    });
+
+    expect(runMergeTree).toHaveBeenCalledOnce();
+    expect(readCommitStatus).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        owner: OWNER,
+        repo: REPO,
+        sha: SINGLE_PR_INPUT.headSha,
+        context: "ci/merge-conflict",
+      }),
+    );
+    expect(result).toMatchObject({ clean: 1, conflicts: 0, errored: 0 });
+    expect(statusCalls).toHaveLength(0);
+  });
+
+  it("finds the matching context on a later page of combined statuses", async () => {
+    const endpoint = `https://api.github.com/repos/${OWNER}/${REPO}/commits/${SINGLE_PR_INPUT.headSha}/status`;
+    const unrelated = Array.from({ length: 100 }, (_, index) => ({
+      ...CLEAN_STATUS,
+      context: `unrelated-${index.toString()}`,
+    }));
+    const fetch = vi
+      .fn<(url: string) => Promise<Response>>()
+      .mockResolvedValueOnce(
+        Response.json({
+          url: endpoint,
+          total_count: 101,
+          statuses: unrelated,
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          url: endpoint,
+          total_count: 101,
+          statuses: [{ ...CLEAN_STATUS, context: "CI/Merge-Conflict" }],
+        }),
+      );
+    vi.stubGlobal("fetch", fetch);
+    try {
+      const result = await runCheckPrMergeConflictsImpl(
+        SINGLE_PR_INPUT,
+        singlePrDeps,
+      );
+      expect(result).toMatchObject({ clean: 1, errored: 0 });
+      expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+        `${endpoint}?per_page=100&page=1`,
+        `${endpoint}?per_page=100&page=2`,
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    { ...CLEAN_STATUS, state: "failure" },
+    { ...CLEAN_STATUS, description: "Previously documented result" },
+    {
+      ...CLEAN_STATUS,
+      target_url: "https://github.com/shepherdjerred/monorepo",
+    },
+  ])("replaces the status when its payload differs (%j)", async (current) => {
+    const { client, statusCalls } = makeClient([]);
+    const result = await runCheckPrMergeConflictsImpl(SINGLE_PR_INPUT, {
+      ...singlePrDeps,
+      createClient: () => ({
+        ...client,
+        readCommitStatus: async () => current,
+      }),
+    });
+
+    expect(result).toMatchObject({ clean: 1, errored: 0 });
+    expect(statusCalls).toEqual([
+      {
+        sha: SINGLE_PR_INPUT.headSha,
+        context: "ci/merge-conflict",
+        state: CLEAN_STATUS.state,
+        description: CLEAN_STATUS.description,
+      },
+    ]);
+  });
+
+  it.each([
+    { code: 422, readBack: CLEAN_STATUS, reads: 2, clean: 1, errored: 0 },
+    { code: 422, readBack: null, reads: 2, clean: 0, errored: 1 },
+    { code: 500, readBack: CLEAN_STATUS, reads: 1, clean: 0, errored: 1 },
+  ])(
+    "checks a rejected status write (HTTP $code, $errored errors)",
+    async (scenario) => {
+      const { client } = makeClient([]);
+      const readCommitStatus = vi
+        .fn<ConflictCheckClient["readCommitStatus"]>()
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(scenario.readBack);
+      const createCommitStatus = vi.fn().mockRejectedValue(
+        Object.assign(new Error("Status write failed"), {
+          status: scenario.code,
+        }),
+      );
+      const result = await runCheckPrMergeConflictsImpl(SINGLE_PR_INPUT, {
+        ...singlePrDeps,
+        createClient: () => ({
+          ...client,
+          readCommitStatus,
+          createCommitStatus,
+        }),
+      });
+
+      expect(createCommitStatus).toHaveBeenCalledOnce();
+      expect(readCommitStatus).toHaveBeenCalledTimes(scenario.reads);
+      expect(result).toMatchObject({
+        clean: scenario.clean,
+        errored: scenario.errored,
+      });
+    },
+  );
+});
+
+describe("runCheckPrMergeConflictsImpl single-PR ref guards", () => {
+  it("does not publish against the old SHA after the fetched PR head moves", async () => {
+    const workDir = await mkdtemp(
+      path.join(tmpdir(), "merge-conflict-fixture-"),
+    );
+    try {
+      await runCommand(["git", "init", "-q", "-b", "main"], { cwd: workDir });
+      await runCommand(
+        [
+          "git",
+          "-c",
+          "user.name=Fixture",
+          "-c",
+          "user.email=fixture@example.invalid",
+          "-c",
+          "commit.gpgsign=false",
+          "commit",
+          "--allow-empty",
+          "-m",
+          "fetched head",
+        ],
+        { cwd: workDir },
+      );
+      await runCommand(
+        [
+          "git",
+          "update-ref",
+          `refs/pull/${SINGLE_PR_INPUT.prNumber.toString()}/head`,
+          "HEAD",
+        ],
+        { cwd: workDir },
+      );
+      const { client, statusCalls } = makeClient([]);
+      const readCommitStatus = vi.fn(async () => null);
+      const runMergeTree = vi.fn(singlePrDeps.runMergeTree);
+      const result = await runCheckPrMergeConflictsImpl(SINGLE_PR_INPUT, {
+        createInstallationToken: singlePrDeps.createInstallationToken,
+        createClient: () => ({ ...client, readCommitStatus }),
+        prepareWorkDir: async () => ({ workDir, cleanup: noopCleanup }),
+        runMergeTree,
+      });
+
+      expect(result).toMatchObject({ clean: 0, errored: 1 });
+      expect(runMergeTree).not.toHaveBeenCalled();
+      expect(readCommitStatus).not.toHaveBeenCalled();
+      expect(statusCalls).toHaveLength(0);
+    } finally {
+      await rm(workDir, { recursive: true, force: true });
+    }
   });
 
   it("skips PRs targeting a non-main base", async () => {

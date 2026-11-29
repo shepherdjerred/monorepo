@@ -89,16 +89,21 @@ export async function defaultPrepareWorkDir(input: {
 export async function defaultRunMergeBase(
   workDir: string,
   prNumber: number,
+  expectedHeadSha: string,
 ): Promise<string> {
-  return runCommand(
-    [
-      "git",
-      "merge-base",
-      "refs/heads/main",
-      `refs/pull/${String(prNumber)}/head`,
-    ],
+  const prHead = `refs/pull/${String(prNumber)}/head`;
+  const fetchedHeadSha = await runCommand(
+    ["git", "rev-parse", "--verify", prHead],
     { cwd: workDir },
   );
+  if (fetchedHeadSha !== expectedHeadSha) {
+    throw new Error(
+      `PR #${String(prNumber)} head moved before merge-conflict check (expected ${expectedHeadSha}, fetched ${fetchedHeadSha})`,
+    );
+  }
+  return runCommand(["git", "merge-base", "refs/heads/main", prHead], {
+    cwd: workDir,
+  });
 }
 
 export async function defaultRunMergeTree(
