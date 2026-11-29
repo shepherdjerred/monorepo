@@ -1,4 +1,7 @@
 import { describe, expect, test } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import nodePath from "node:path";
 import { BootstrapSchema as ArtifactsBootstrapSchema } from "../../../packages/artifacts/src/infrastructure/config.ts";
 import { imageSmokeCommand } from "./smoke-app-in-image.ts";
 import { renderBakeConfig } from "./bake/config.ts";
@@ -67,29 +70,37 @@ describe("application image inputs", () => {
     expect(dockerfile).not.toContain("--no-cache-dir uv \\");
   });
 
-  test("rejects a Scout candidate whose baked contract hash is stale", async () => {
-    const child = Bun.spawn(
-      ["bun", "ci/scripts/images/smoke-app-in-image.ts"],
-      {
-        cwd: repoRoot,
+  test("loads from its one copied file and rejects a stale Scout contract", async () => {
+    const directory = await mkdtemp(nodePath.join(tmpdir(), "in-image-smoke-"));
+    try {
+      // Dedicated Dockerfiles copy the entrypoint alone into the smoke stage.
+      const entry = nodePath.join(directory, "smoke-app-in-image.ts");
+      await Bun.write(
+        entry,
+        await read("ci/scripts/images/smoke-app-in-image.ts"),
+      );
+      const child = Bun.spawn(["bun", entry], {
+        cwd: directory,
         env: {
           ...Bun.env,
           CI_IMAGE_SMOKE_TARGET: "scout-for-lol",
           CONTRACT_HASH: "candidate-contract",
           EXPECTED_CONTRACT_HASH: "current-contract",
         },
-        stdout: "pipe",
+        stdout: "ignore",
         stderr: "pipe",
-      },
-    );
-    const [stderr, exitCode] = await Promise.all([
-      new Response(child.stderr).text(),
-      child.exited,
-    ]);
-    expect(exitCode).not.toBe(0);
-    expect(stderr).toContain(
-      "Scout contract hash mismatch: expected current-contract, found candidate-contract",
-    );
+      });
+      const [stderr, exitCode] = await Promise.all([
+        new Response(child.stderr).text(),
+        child.exited,
+      ]);
+      expect(exitCode).not.toBe(0);
+      expect(stderr).toContain(
+        "Scout contract hash mismatch: expected current-contract, found candidate-contract",
+      );
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   test("only copies ci/ files that exist into image build contexts", async () => {
@@ -121,9 +132,6 @@ describe("application image inputs", () => {
     expect(dockerfile).toContain("/tmp/smoke-bun");
     expect(dockerfile).toContain(
       'exec "$(command -v bun || echo /tmp/smoke-bun)" /app/ci/scripts/images/smoke-app-in-image.ts',
-    );
-    expect(dockerfile).toContain(
-      "ci/scripts/images/smoke-commands/streambot.ts",
     );
   });
 

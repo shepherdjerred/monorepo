@@ -1,14 +1,13 @@
 #!/usr/bin/env bun
 
-import { streambotImageSmokeEnv } from "./smoke-commands/streambot.ts";
-
 /**
  * Runs production-image smoke assertions inside a BuildKit solve.
  *
  * This deliberately has no Docker client dependency: every command executes
  * in the image filesystem that will be pushed. Package-local Docker wrappers
  * continue to provide the same checks for developers, while CI invokes this
- * file from each Dockerfile's `smoke` target.
+ * file from each Dockerfile's `smoke` target. Keep it standalone so stages
+ * can copy just this entrypoint.
  */
 
 type SmokeResult = { readonly exitCode: number; readonly output: string };
@@ -290,7 +289,16 @@ const commands: Record<string, SmokeCommand> = {
         discordAuthPattern +
         '"',
     ].join("\n"),
-    env: { ...streambotImageSmokeEnv },
+    env: {
+      BOT_TOKEN: "smoke-test-dummy",
+      USER_TOKENS: "smoke-test-dummy",
+      ADMIN_IDS: "000000000000000000",
+      VIDEOS_DIR: "/tmp/videos",
+      STATE_DIR: "/tmp/state",
+      FEATURE_FLAGS_MODE: "disabled",
+      // Smoke has no PostHog destination and still reaches Discord auth.
+      USAGE_ANALYTICS_ENABLED: "false",
+    },
   },
   "tasknotes-server": {
     command: [
