@@ -78,15 +78,12 @@ final class MachineVitalsController: NSObject, NSApplicationDelegate, NSWindowDe
     }
 
     let label =
-      warnings == 0
-      ? "Machine Vitals, all machines healthy"
-      : "Machine Vitals, \(warnings) machines need attention"
-    let icon = NSImage(
-      systemSymbolName: warnings == 0 ? "waveform.path" : "exclamationmark.circle",
-      accessibilityDescription: label
-    )
-    icon?.isTemplate = true
-    statusItem.button?.image = icon
+      switch warnings {
+      case 0: "Machine Vitals, all machines healthy"
+      case 1: "Machine Vitals, 1 machine needs attention"
+      default: "Machine Vitals, \(warnings) machines need attention"
+      }
+    statusItem.button?.image = warnings == 0 ? StatusIcon.healthy : StatusIcon.attention
     statusItem.button?.setAccessibilityLabel(label)
   }
 
