@@ -162,7 +162,7 @@ async function findOrdinaryTurn(tx: Transaction, concurrency: number) {
     where: {
       ...QUEUED,
       ...ORDINARY,
-      outbox: { createdAt: { lte: boundary }, submittedAt: { not: null } },
+      outbox: { submittedAt: { not: null } },
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: CANDIDATE_FIELDS,

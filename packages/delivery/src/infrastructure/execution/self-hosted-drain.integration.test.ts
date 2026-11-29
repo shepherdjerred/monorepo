@@ -20,6 +20,30 @@ import {
 
 const context = useDeliveryFixture({ registration: arcadeRegistration });
 
+async function publishNamedSet(
+  serviceId: string,
+  appName: string,
+  pipelineNumber: number,
+) {
+  const { set } = await publishVerifiedSet(context, {
+    requestId: `publish/${serviceId}/${String(pipelineNumber)}`,
+    serviceId,
+    pipelineNumber,
+    sourceRevision: pipelineNumber.toString(16).padStart(40, "0"),
+    artifacts: [
+      {
+        id: `${serviceId}/chart/${String(pipelineNumber)}`,
+        component: `chart:${appName}`,
+        kind: "chart",
+        uri: Object.values(context.fixture.versionSet.components)[0]!.uri,
+        version: "1.0.0",
+        digest: `sha256:${pipelineNumber.toString(16).padStart(64, "0")}`,
+      },
+    ],
+  });
+  return set;
+}
+
 async function registerNamedApp(
   serviceId: string,
   appName: string,
@@ -77,22 +101,10 @@ async function registerNamedApp(
         : {}),
     },
   });
-  const { set } = await publishVerifiedSet(context, {
-    serviceId,
-    pipelineNumber: options.pipelineNumber,
-    sourceRevision: options.pipelineNumber.toString(16).padStart(40, "0"),
-    artifacts: [
-      {
-        id: `${serviceId}/chart`,
-        component: `chart:${appName}`,
-        kind: "chart",
-        uri: Object.values(context.fixture.versionSet.components)[0]!.uri,
-        version: "1.0.0",
-        digest: `sha256:${options.pipelineNumber.toString(16).padStart(64, "0")}`,
-      },
-    ],
-  });
-  return { envId, set };
+  return {
+    envId,
+    set: await publishNamedSet(serviceId, appName, options.pipelineNumber),
+  };
 }
 
 test("ordinary queued claims pause for an admissible queued self-hosted release while in-flight work finishes, and human-gated waiters do not starve it (AI-572)", async () => {
@@ -433,6 +445,85 @@ test("one oldest submitted ordinary request claims between each pair of successf
   }
 });
 
+test("eligible automatic replacements after a clean completion share the same ordinary turn", async () => {
+  await publishCiRunner(context.delivery);
+  const database = context.cluster.database;
+  const previous = await queueNamedApp("temporal", 201);
+  const next = await queueNamedApp("delivery", 202);
+  const services = ["experiments", "hub"];
+  const environments: string[] = [];
+  for (const [index, serviceId] of services.entries()) {
+    const { envId } = await registerNamedApp(serviceId, serviceId, {
+      pipelineNumber: 203 + index,
+    });
+    environments.push(envId);
+    await database.environment.update({
+      where: { id: envId },
+      data: { automatic: true },
+    });
+  }
+  await claimNamed(previous);
+  const initial = await context.delivery.reconcile(environments, testExecutor);
+  expect(initial.deployments).toHaveLength(2);
+  for (const id of initial.deployments) await submit({ id });
+
+  const settled = await succeedNamed(previous);
+  const finishedAt = settled.finishedAt;
+  if (finishedAt === null || finishedAt === undefined)
+    throw new Error("Self-hosted completion did not record its time");
+  const latestSets = new Set<string>();
+  for (const [index, serviceId] of services.entries()) {
+    const set = await publishNamedSet(serviceId, serviceId, 205 + index);
+    latestSets.add(set.id);
+  }
+
+  const replacement = await context.delivery.reconcile(
+    environments,
+    testExecutor,
+  );
+  expect(replacement.deployments).toHaveLength(2);
+  for (const id of initial.deployments) {
+    expect(
+      await database.deployment.findUniqueOrThrow({ where: { id } }),
+    ).toMatchObject({ status: "canceled", startedAt: null });
+    expect(
+      await database.outbox.findUnique({ where: { deploymentId: id } }),
+    ).toBeNull();
+  }
+  for (const id of replacement.deployments) await submit({ id });
+  const current = await database.deployment.findMany({
+    where: { id: { in: replacement.deployments } },
+    include: { outbox: true },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+  expect(new Set(current.map((row) => row.versionSetRevisionId))).toEqual(
+    latestSets,
+  );
+  for (const row of current) {
+    if (row.outbox === null) throw new Error("Replacement outbox missing");
+    expect(row.outbox.createdAt.getTime()).toBeGreaterThan(
+      Date.parse(finishedAt),
+    );
+  }
+
+  const [oldest, younger] = current;
+  if (oldest === undefined || younger === undefined)
+    throw new Error("Expected both automatic replacements");
+  await expect(claimNamed(next)).rejects.toMatchObject({
+    ...reservedForOrdinary,
+    message: expect.stringContaining(oldest.id),
+  });
+  await claimNamed(oldest);
+  await succeedNamed(oldest);
+  await expect(claimNamed(younger)).rejects.toMatchObject({
+    code: "BUSY",
+    message: expect.stringMatching(/draining running work/u),
+  });
+  await expect(claimNamed(next)).resolves.toMatchObject({
+    deployment: { id: next.id, status: "running" },
+  });
+});
+
 test("the ordinary turn ignores unsubmitted and ineligible requests", async () => {
   await publishCiRunner(context.delivery);
   const previous = await queueNamedApp("temporal", 111);
@@ -492,10 +583,6 @@ test("a catalog carry cannot renew an expired ordinary turn", async () => {
       startedAt: new Date(oldBoundary.getTime() - 1000),
       finishedAt: oldBoundary,
     },
-  });
-  await database.outbox.update({
-    where: { deploymentId: ordinary.id },
-    data: { createdAt: oldBoundary },
   });
   const carriedAt = new Date();
   await database.deployment.create({
