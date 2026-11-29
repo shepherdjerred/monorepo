@@ -2,11 +2,7 @@
 // asked for; the server pushes a fresh leaderboard after every recorded race,
 // which also means any player's stats and the race list may have changed.
 import { useEffect } from "react";
-import {
-  keepPreviousData,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   PlayerRecord,
   PlayerStats,
@@ -59,7 +55,6 @@ export function usePlayerStats(discordId: string | undefined) {
     queryKey: playerStatsKey(discordId ?? ""),
     queryFn: () => requestPlayerStats(discordId ?? ""),
     enabled: discordId !== undefined,
-    placeholderData: keepPreviousData,
   });
 }
 

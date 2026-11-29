@@ -1,5 +1,6 @@
 import { noop } from "#client/lib/noop.ts";
-import { lazy, Suspense, useCallback, useRef, useState } from "react";
+import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
+import { useCallback, useRef, useState } from "react";
 import { FileViewer } from "./file-viewer.tsx";
 import { FrameViewer } from "./frame-viewer.tsx";
 import { ImageViewer } from "./image-viewer.tsx";
@@ -25,8 +26,21 @@ async function loadCastViewer() {
   const module = await import("./cast-viewer.tsx");
   return { default: module.CastViewer };
 }
-const PdfViewer = lazy(loadPdfViewer);
-const CastViewer = lazy(loadCastViewer);
+const viewerLoading = () => (
+  <p className="ar-note" role="status">
+    Loading viewer…
+  </p>
+);
+const PdfViewer = queryComponent(
+  "artifacts:pdf-viewer",
+  loadPdfViewer,
+  viewerLoading,
+);
+const CastViewer = queryComponent(
+  "artifacts:cast-viewer",
+  loadCastViewer,
+  viewerLoading,
+);
 import type { VersionView } from "@shepherdjerred/artifacts/procedures";
 
 export type ArtifactViewerProps = {
@@ -117,15 +131,7 @@ export function ArtifactViewer({
       data-commenting={commenting}
       onClickCapture={place}
     >
-      <Suspense
-        fallback={
-          <p className="ar-note" role="status">
-            Loading viewer…
-          </p>
-        }
-      >
-        <Viewer {...props} />
-      </Suspense>
+      <Viewer {...props} />
       {review === null ? null : (
         <PinsOverlay
           pins={review.pins}

@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { Link, createRoute, useNavigate } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { RouteData } from "#client/routes/route-data.tsx";
 import type {
   CommitEnvironmentGroup,
   CommitService,
   CommitStatus,
   CommitSummary,
 } from "#shared/hub/hub-contract.ts";
-import { queries } from "#client/queries.ts";
+import type { hub } from "#client/api.ts";
+import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { Status } from "#client/components/status.tsx";
 import { RelativeTime } from "#client/components/time.tsx";
@@ -180,7 +182,20 @@ function FindCommit() {
 
 function CommitsPage() {
   const search = commitsRoute.useSearch();
-  const { data } = useSuspenseQuery(queries.commits(search.cursor));
+  const query = useQuery(queries.commits(search.cursor));
+  return (
+    <RouteData query={query}>
+      {(data) => <CommitsContent data={data} />}
+    </RouteData>
+  );
+}
+
+function CommitsContent({
+  data,
+}: {
+  data: Awaited<ReturnType<typeof hub.commits>>;
+}) {
+  const search = commitsRoute.useSearch();
   return (
     <>
       <PageHeader
@@ -309,7 +324,15 @@ function CommitIdentity({ commit }: { commit: CommitStatus }) {
 
 function CommitPage() {
   const { sha } = commitRoute.useParams();
-  const { data } = useSuspenseQuery(queries.commit(sha));
+  const query = useQuery(queries.commit(sha));
+  return (
+    <RouteData query={query}>
+      {(data) => <CommitContent data={data} />}
+    </RouteData>
+  );
+}
+
+function CommitContent({ data }: { data: CommitStatus }) {
   const carried = data.carriedFailures ?? [];
   const isCarried = (build: { id: string }) =>
     carried.some((entry) => entry.buildId === build.id);
@@ -392,22 +415,18 @@ const commitsRoute = createRoute({
   path: "/commits",
   validateSearch: CursorSearchSchema,
   loaderDeps: ({ search }) => search,
-  loader: ({ context, deps }) =>
-    context.queryClient.query({
-      ...queries.commits(deps.cursor),
-      staleTime: "static",
-    }),
+  loader: ({ context, deps }) => {
+    void prefetchRouteQuery(context.queryClient, queries.commits(deps.cursor));
+  },
   component: CommitsPage,
 });
 
 const commitRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/commits/$sha",
-  loader: ({ context, params }) =>
-    context.queryClient.query({
-      ...queries.commit(params.sha),
-      staleTime: "static",
-    }),
+  loader: ({ context, params }) => {
+    void prefetchRouteQuery(context.queryClient, queries.commit(params.sha));
+  },
   component: CommitPage,
 });
 

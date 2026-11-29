@@ -4,7 +4,13 @@
  * shared contract. The pages never import the router type, so the client
  * layer depends on `shared` alone.
  */
-import { queryOptions } from "@tanstack/react-query";
+import type { QueryOutcome } from "@shepherdjerred/loaded/index.ts";
+import {
+  queryOptions,
+  type QueryClient,
+  type QueryFunctionContext,
+  type QueryKey,
+} from "@tanstack/react-query";
 import type { z } from "zod";
 import {
   ActorInputSchema,
@@ -88,6 +94,46 @@ async function query<S extends z.ZodType>(
   return settle(response, output);
 }
 
+function clearIncidentAccess(
+  client: QueryClient,
+  error: IncidentsApiError,
+  source?: QueryKey,
+): QueryOutcome<never> {
+  const queryKey = incidentsKeys.all;
+  const unavailable = { kind: "unavailable", error } as const;
+  // Cancel first: a cancelled answer must not restore its pre-request cache.
+  void client.cancelQueries({
+    queryKey,
+    predicate: (entry) => entry.queryKey !== source,
+  });
+  client.setQueriesData<QueryOutcome<unknown>>({ queryKey }, unavailable);
+  return unavailable;
+}
+
+async function queryResource<S extends z.ZodType>(
+  path: "viewer" | "list" | "byRef",
+  input: unknown,
+  output: S,
+  { client, queryKey, signal }: QueryFunctionContext,
+): Promise<QueryOutcome<z.output<S>>> {
+  try {
+    const value = await query(path, input, output, signal);
+    signal.throwIfAborted();
+    return { kind: "data", value };
+  } catch (error) {
+    signal.throwIfAborted();
+    if (error instanceof IncidentsApiError) {
+      if (error.code === "UNAUTHORIZED" || error.code === "FORBIDDEN") {
+        return clearIncidentAccess(client, error, queryKey);
+      }
+      if (path === "byRef" && error.code === "NOT_FOUND") {
+        return { kind: "unavailable", error };
+      }
+    }
+    throw error;
+  }
+}
+
 const MUTATIONS = {
   declare: { input: DeclareIncidentInputSchema, output: IncidentDetailSchema },
   postUpdate: { input: PostUpdateInputSchema, output: IncidentDetailSchema },
@@ -154,6 +200,31 @@ export async function mutateIncident<K extends IncidentMutation>(
   return COMMANDS[name](input);
 }
 
+/** Execute the typed command through Query's mutation cache. */
+export function runIncidentMutation<K extends IncidentMutation>(
+  client: QueryClient,
+  name: K,
+  input: MutationInput<K>,
+): Promise<MutationOutput<K>> {
+  return client
+    .getMutationCache()
+    .build(client, {
+      mutationKey: [...incidentsKeys.all, name],
+      mutationFn: (variables: MutationInput<K>) =>
+        mutateIncident(name, variables),
+      onError: (error) => {
+        // FORBIDDEN also represents a refused domain transition on commands.
+        if (
+          error instanceof IncidentsApiError &&
+          error.code === "UNAUTHORIZED"
+        ) {
+          clearIncidentAccess(client, error);
+        }
+      },
+    })
+    .execute(input);
+}
+
 /**
  * Who the browser acts as when Hub's ingress names no Tailscale user (local
  * and fixture runs). With a Tailscale identity the server replaces any human
@@ -181,8 +252,8 @@ export const incidentsKeys = {
 export function viewerQuery() {
   return queryOptions({
     queryKey: incidentsKeys.viewer(),
-    queryFn: ({ signal }) =>
-      query("viewer", undefined, ActorInputSchema.nullable(), signal),
+    queryFn: (context) =>
+      queryResource("viewer", undefined, ActorInputSchema.nullable(), context),
     staleTime: Number.POSITIVE_INFINITY,
   });
 }
@@ -190,12 +261,12 @@ export function viewerQuery() {
 export function incidentListQuery(input: ListIncidentsInput) {
   return queryOptions({
     queryKey: incidentsKeys.list(input),
-    queryFn: ({ signal }) =>
-      query(
+    queryFn: (context) =>
+      queryResource(
         "list",
         ListIncidentsInputSchema.parse(input),
         IncidentSummarySchema.array(),
-        signal,
+        context,
       ),
   });
 }
@@ -203,12 +274,12 @@ export function incidentListQuery(input: ListIncidentsInput) {
 export function incidentDetailQuery(ref: string) {
   return queryOptions({
     queryKey: incidentsKeys.detail(ref),
-    queryFn: ({ signal }) =>
-      query(
+    queryFn: (context) =>
+      queryResource(
         "byRef",
         IncidentRefInputSchema.parse({ ref }),
         IncidentDetailSchema,
-        signal,
+        context,
       ),
   });
 }

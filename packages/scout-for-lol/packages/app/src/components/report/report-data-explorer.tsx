@@ -1,10 +1,15 @@
 import type { DiscordGuildId } from "@scout-for-lol/data";
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import { Copy, CornerDownLeft, Plus, Trash2 } from "lucide-react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import { StaleState } from "@scout-for-lol/design-system/domain/states";
 import { scoutQlSourceCatalog } from "@scout-for-lol/data/model/scoutql/catalog/catalog-columns.ts";
 import { Button } from "@scout-for-lol/design-system/components/button";
 import { ClipboardError } from "#src/components/clipboard-error.tsx";
+import { ErrorPanel } from "#src/components/chrome/route-error-panel.tsx";
+import { ExplorerResults } from "#src/components/report/explorer-results.tsx";
 import { Input } from "@scout-for-lol/design-system/components/forms/field";
 import {
   Select,
@@ -13,15 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@scout-for-lol/design-system/components/forms/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@scout-for-lol/design-system/components/table";
-import { useTRPC } from "#src/lib/query/trpc.ts";
+import { type RouterOutputs, useTRPC } from "#src/lib/query/trpc.ts";
 import { track } from "#src/lib/analytics.ts";
 import { copyToClipboard } from "#src/lib/clipboard.ts";
 
@@ -65,33 +62,78 @@ export function ReportDataExplorer(props: {
 }) {
   const trpc = useTRPC();
   const [tableId, setTableId] = useState<ExplorerTableId>("match_participants");
-  const [selectedColumns, setSelectedColumns] = useState<string[]>([]);
+  const schemaQuery = useQuery(
+    trpc.report.dataExplorerSchema.queryOptions({ guildId: props.guildId }),
+  );
+
+  return (
+    <section className="report-data-explorer space-y-4 border-t border-border pt-6">
+      <h3 className="text-base font-semibold">Data explorer</h3>
+      <LoadingBlock
+        values={{ schema: Loaded.fromQuery(schemaQuery) }}
+        renderError={(errors) => (
+          <ErrorPanel
+            title="Unable to load report data schema"
+            detail={Loaded.messageOf(errors[0].error)}
+            onRetry={() => {
+              void schemaQuery.refetch();
+            }}
+          />
+        )}
+      >
+        {({ schema }, meta) => {
+          const table = schema.find((entry) => entry.id === tableId);
+          if (table === undefined) {
+            throw new Error(`No report data schema for "${tableId}".`);
+          }
+          return (
+            <>
+              <p className="text-sm text-scout-subtle">{table.description}</p>
+              <StaleState errors={meta.errors} />
+              <ReportDataTable
+                key={props.guildId}
+                {...props}
+                schema={schema}
+                table={table}
+                tableId={tableId}
+                onTableChange={setTableId}
+              />
+            </>
+          );
+        }}
+      </LoadingBlock>
+    </section>
+  );
+}
+
+type ExplorerSchema = RouterOutputs["report"]["dataExplorerSchema"];
+
+function defaultColumnIds(table: ExplorerSchema[number]): string[] {
+  return table.columns
+    .filter((column) => column.defaultVisible)
+    .map((column) => column.id);
+}
+
+function ReportDataTable(props: {
+  guildId: DiscordGuildId;
+  schema: ExplorerSchema;
+  table: ExplorerSchema[number];
+  tableId: ExplorerTableId;
+  onTableChange: (tableId: ExplorerTableId) => void;
+  onInsertIdentifier: (identifier: string) => void;
+}) {
+  const { table, tableId } = props;
+  const trpc = useTRPC();
+  const [selectedColumns, setSelectedColumns] = useState(() =>
+    defaultColumnIds(table),
+  );
   const [filters, setFilters] = useState<ExplorerFilter[]>([]);
-  const [sortColumn, setSortColumn] = useState("");
+  const [sortColumn, setSortColumn] = useState(table.defaultSort);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [cursor, setCursor] = useState(0);
   const [copyError, setCopyError] = useState(false);
   const pageSize = 25;
   const insertable = insertableColumnIds(tableId);
-
-  const schemaQuery = useQuery(
-    trpc.report.dataExplorerSchema.queryOptions({ guildId: props.guildId }),
-  );
-  const table = schemaQuery.data?.find((entry) => entry.id === tableId);
-
-  useEffect(() => {
-    if (table === undefined) {
-      return;
-    }
-    setSelectedColumns(
-      table.columns
-        .filter((column) => column.defaultVisible)
-        .map((column) => column.id),
-    );
-    setSortColumn(table.defaultSort);
-    setFilters([]);
-    setCursor(0);
-  }, [table]);
 
   const browseQuery = useQuery(
     trpc.report.browseData.queryOptions(
@@ -115,7 +157,7 @@ export function ReportDataExplorer(props: {
         pageSize,
       },
       {
-        enabled: table !== undefined && selectedColumns.length > 0,
+        enabled: selectedColumns.length > 0,
         // Keep the current rows visible while the next page/filter loads.
         placeholderData: keepPreviousData,
       },
@@ -123,14 +165,7 @@ export function ReportDataExplorer(props: {
   );
 
   return (
-    <section className="report-data-explorer space-y-4 border-t border-border pt-6">
-      <div>
-        <h3 className="text-base font-semibold">Data explorer</h3>
-        <p className="text-sm text-scout-subtle">
-          {table?.description ?? "Loading report data schema…"}
-        </p>
-      </div>
-
+    <>
       <div className="grid gap-3 md:grid-cols-[minmax(12rem,0.7fr)_1fr]">
         <Select
           value={tableId}
@@ -139,7 +174,15 @@ export function ReportDataExplorer(props: {
               value === "match_participants" ||
               value === "prematch_participants"
             ) {
-              setTableId(value);
+              const nextTable = props.schema.find(
+                (entry) => entry.id === value,
+              );
+              if (nextTable === undefined || value === tableId) return;
+              setSelectedColumns(defaultColumnIds(nextTable));
+              setSortColumn(nextTable.defaultSort);
+              setFilters([]);
+              setCursor(0);
+              props.onTableChange(value);
               track("data_explorer_action", { action: "table_switch" });
             }
           }}
@@ -148,7 +191,7 @@ export function ReportDataExplorer(props: {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {(schemaQuery.data ?? []).map((entry) => (
+            {props.schema.map((entry) => (
               <SelectItem key={entry.id} value={entry.id}>
                 {entry.label}
               </SelectItem>
@@ -157,7 +200,7 @@ export function ReportDataExplorer(props: {
         </Select>
 
         <div className="space-y-2">
-          {columnGroups(table?.columns ?? []).map(([group, columns]) => (
+          {columnGroups(table.columns).map(([group, columns]) => (
             <fieldset key={group} className="space-y-1">
               <legend className="text-xs font-medium text-scout-subtle">
                 {group}
@@ -239,7 +282,7 @@ export function ReportDataExplorer(props: {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {(table?.columns ?? []).map((column) => (
+                {table.columns.map((column) => (
                   <SelectItem key={column.id} value={column.id}>
                     {column.label}
                   </SelectItem>
@@ -300,9 +343,9 @@ export function ReportDataExplorer(props: {
           type="button"
           variant="outline"
           size="sm"
-          disabled={table === undefined || filters.length >= 5}
+          disabled={filters.length >= 5}
           onClick={() => {
-            const firstColumn = table?.columns[0]?.id;
+            const firstColumn = table.columns[0]?.id;
             if (firstColumn !== undefined) {
               setFilters((current) => [
                 ...current,
@@ -333,7 +376,7 @@ export function ReportDataExplorer(props: {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {(table?.columns ?? []).map((column) => (
+            {table.columns.map((column) => (
               <SelectItem key={column.id} value={column.id}>
                 {column.label}
               </SelectItem>
@@ -359,91 +402,40 @@ export function ReportDataExplorer(props: {
         </Select>
       </div>
 
-      {browseQuery.error !== null && (
-        <p className="text-sm text-scout-danger">{browseQuery.error.message}</p>
+      {selectedColumns.length > 0 && (
+        <LoadingBlock
+          values={{ rows: Loaded.fromQuery(browseQuery) }}
+          renderError={(errors) => (
+            <ErrorPanel
+              title="Unable to load rows"
+              detail={Loaded.messageOf(errors[0].error)}
+              onRetry={() => {
+                void browseQuery.refetch();
+              }}
+            />
+          )}
+        >
+          {({ rows: result }, meta) => (
+            <>
+              <StaleState errors={meta.errors} />
+              {browseQuery.isPlaceholderData && (
+                <p role="status" className="text-sm text-scout-subtle">
+                  Updating rows…
+                </p>
+              )}
+              <ExplorerResults
+                result={result}
+                cursor={cursor}
+                pageSize={pageSize}
+                isFetching={meta.fetching || browseQuery.isPlaceholderData}
+                onCursor={setCursor}
+              />
+            </>
+          )}
+        </LoadingBlock>
       )}
-      <div className="overflow-x-auto rounded-md border border-border">
-        <Table>
-          <caption className="sr-only">Report data rows</caption>
-          <TableHeader>
-            <TableRow>
-              {(browseQuery.data?.columns ?? []).map((column) => (
-                <TableHead key={column.id}>{column.label}</TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {(browseQuery.data?.rows ?? []).map((row, rowIndex) => (
-              <TableRow key={rowIndex.toString()}>
-                {(browseQuery.data?.columns ?? []).map((column) => (
-                  <TableCell key={column.id} className="whitespace-nowrap">
-                    {formatExplorerValue(row[column.id], column.type)}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-      {browseQuery.isPending && (
-        <p role="status" className="text-sm text-scout-subtle">
-          Loading rows…
-        </p>
-      )}
-      <ExplorerPagination
-        cursor={cursor}
-        pageSize={pageSize}
-        nextCursor={browseQuery.data?.nextCursor}
-        isFetching={browseQuery.isFetching}
-        onCursor={setCursor}
-      />
-    </section>
+    </>
   );
-}
-
-function ExplorerPagination(props: {
-  cursor: number;
-  pageSize: number;
-  nextCursor: number | null | undefined;
-  isFetching: boolean;
-  onCursor: (cursor: number) => void;
-}) {
-  // Disable while fetching: with keepPreviousData the visible nextCursor still
-  // belongs to the prior criteria, so paging now would apply a stale cursor to
-  // the new filter/sort/column/table result.
-  const nextCursor = usableCursor(props.nextCursor);
-  return (
-    <div className="flex justify-between">
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={props.cursor === 0 || props.isFetching}
-        onClick={() => {
-          props.onCursor(Math.max(0, props.cursor - props.pageSize));
-        }}
-      >
-        Previous
-      </Button>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={nextCursor === null || props.isFetching}
-        onClick={() => {
-          if (nextCursor !== null) {
-            props.onCursor(nextCursor);
-          }
-        }}
-      >
-        Next
-      </Button>
-    </div>
-  );
-}
-
-function usableCursor(value: number | null | undefined): number | null {
-  return typeof value === "number" ? value : null;
 }
 
 type ExplorerColumnInfo = {
@@ -480,29 +472,4 @@ function updateFilter(
       filter.id === id ? { ...filter, ...update } : filter,
     ),
   );
-}
-
-function formatExplorerValue(
-  value: string | number | boolean | null | undefined,
-  type: string,
-): string {
-  if (value === null || value === undefined) {
-    return "—";
-  }
-  if (typeof value === "boolean") {
-    return value ? "Yes" : "No";
-  }
-  if (typeof value === "number") {
-    return value.toLocaleString();
-  }
-  // Only date-format actual timestamp columns. String columns (Riot IDs,
-  // summoner names, etc.) are shown literally — a tagline like "2026" happens
-  // to be Date-parseable and would otherwise be mangled into a date.
-  if (type === "timestamp") {
-    const date = new Date(value);
-    if (!Number.isNaN(date.getTime())) {
-      return date.toLocaleString();
-    }
-  }
-  return value;
 }

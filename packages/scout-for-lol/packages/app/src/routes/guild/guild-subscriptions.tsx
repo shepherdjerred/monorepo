@@ -1,5 +1,7 @@
 import { useRouteGuildId } from "#src/lib/routes/route-params.ts";
 import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import { StaleState } from "@scout-for-lol/design-system/domain/states";
 import { useState } from "react";
 import { Link } from "react-router";
 import {
@@ -36,6 +38,7 @@ import {
   DropdownMenuTrigger,
 } from "@scout-for-lol/design-system/components/overlays/dropdown-menu";
 import { LoadMore } from "#src/components/chrome/load-more.tsx";
+import { ErrorPanel } from "#src/components/chrome/route-error-panel.tsx";
 import {
   Table,
   TableBody,
@@ -57,6 +60,18 @@ function accountLabel(account: {
       ? account.alias
       : `${account.riotGameName}#${account.riotTagLine ?? ""}`;
   return `${name} (${account.region})`;
+}
+
+function NoSubscriptions() {
+  return (
+    <p className="text-sm text-scout-subtle">
+      No subscriptions yet — click &quot;Add subscription&quot;, or follow the{" "}
+      <Link to="/welcome" className="underline">
+        setup guide
+      </Link>
+      .
+    </p>
+  );
 }
 
 export function GuildSubscriptions() {
@@ -96,15 +111,16 @@ export function GuildSubscriptions() {
     },
   );
   const subsQuery = useInfiniteQuery(subsOptions);
-  const subscriptions =
-    subsQuery.data?.pages.flatMap((page) => page.items) ?? [];
+  const subsValue = Loaded.map(Loaded.fromQuery(subsQuery), (data) =>
+    data.pages.flatMap((page) => page.items),
+  );
   const channelsQuery = useQuery(
     trpc.guild.listChannels.queryOptions(
       { guildId: safeGuildId },
       { enabled: guildId !== undefined, staleTime: STALE_TIME_SLOW_LIST },
     ),
   );
-  const subsValue = Loaded.fromQuery(subsQuery, ["guild.subscriptions"]);
+  const channels = Loaded.getOrElse(Loaded.fromQuery(channelsQuery), []);
   const removeMutation = useMutation(
     trpc.subscription.remove.mutationOptions({
       meta: analyticsMeta("subscription_removed"),
@@ -221,16 +237,6 @@ export function GuildSubscriptions() {
         </div>
       </div>
 
-      {subsValue.status === "loading" && (
-        <p role="status" className="text-sm text-scout-subtle">
-          Loading subscriptions…
-        </p>
-      )}
-      {subsQuery.error && (
-        <p className="text-sm text-scout-danger">
-          Failed to load: {subsQuery.error.message}
-        </p>
-      )}
       {removeMutation.error && (
         <p className="text-sm text-scout-danger">
           Failed to remove: {removeMutation.error.message}
@@ -241,193 +247,204 @@ export function GuildSubscriptions() {
         <p className="text-sm text-scout-subtle">{message}</p>
       )}
 
-      {subsQuery.data && subscriptions.length === 0 && (
-        <p className="text-sm text-scout-subtle">
-          No subscriptions yet — click &quot;Add subscription&quot;, or follow
-          the{" "}
-          <Link to="/welcome" className="underline">
-            setup guide
-          </Link>
-          .
-        </p>
-      )}
+      <LoadingBlock
+        values={{ subscriptions: subsValue }}
+        renderError={(errors) => (
+          <ErrorPanel
+            title="Unable to load subscriptions"
+            detail={Loaded.messageOf(errors[0].error)}
+            onRetry={() => {
+              void subsQuery.refetch();
+            }}
+          />
+        )}
+      >
+        {({ subscriptions }, meta) => (
+          <>
+            <StaleState errors={meta.errors} />
+            {meta.errors.length === 0 && subscriptions.length === 0 && (
+              <NoSubscriptions />
+            )}
 
-      {subsQuery.data && subscriptions.length > 0 && (
-        <>
-          <p className="mb-2 text-xs text-scout-subtle md:hidden">
-            Swipe or scroll horizontally to see all columns.
-          </p>
-          <div className="rounded-md border border-border">
-            <Table className="min-w-[48rem]">
-              <caption className="sr-only">
-                Subscriptions: tracked players and the channels their match
-                reports post to
-              </caption>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Alias</TableHead>
-                  <TableHead>Accounts</TableHead>
-                  <TableHead>Channel</TableHead>
-                  <TableHead>Filters</TableHead>
-                  <TableHead className="w-1">
-                    {/* Named for assistive tech rather than left empty: axe
+            {subscriptions.length > 0 && (
+              <>
+                <p className="mb-2 text-xs text-scout-subtle md:hidden">
+                  Swipe or scroll horizontally to see all columns.
+                </p>
+                <div className="rounded-md border border-border">
+                  <Table className="min-w-[48rem]">
+                    <caption className="sr-only">
+                      Subscriptions: tracked players and the channels their
+                      match reports post to
+                    </caption>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Alias</TableHead>
+                        <TableHead>Accounts</TableHead>
+                        <TableHead>Channel</TableHead>
+                        <TableHead>Filters</TableHead>
+                        <TableHead className="w-1">
+                          {/* Named for assistive tech rather than left empty: axe
                       flags a header cell with no accessible text
                       (empty-table-header), and a screen reader announcing
                       "blank" gives no clue what the column holds. */}
-                    <span className="scout-sr-only">Actions</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {subscriptions.map((sub) => {
-                  const channel = channelsQuery.data?.find(
-                    (c) => c.id === sub.channelId,
-                  );
-                  return (
-                    <TableRow key={sub.subscriptionId}>
-                      <TableCell className="font-medium">
-                        <Link
-                          className="underline"
-                          to={`/g/${guildId}/players/${encodeURIComponent(sub.player.alias)}`}
-                        >
-                          {sub.player.alias}
-                        </Link>
-                      </TableCell>
-                      <TableCell className="text-scout-subtle">
-                        {sub.player.accounts
-                          .map((account) => accountLabel(account))
-                          .join(", ")}
-                      </TableCell>
-                      <TableCell className="text-scout-subtle">
-                        {channel === undefined
-                          ? sub.channelId
-                          : `#${channel.name}`}
-                      </TableCell>
-                      <TableCell className="text-scout-subtle">
-                        <FilterSummary
-                          filters={sub.filters}
-                          isMuted={sub.isMuted}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center justify-end gap-1">
-                          {canUpdate && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              aria-haspopup="dialog"
-                              onClick={() => {
-                                setFilterAction({
-                                  kind: "edit",
-                                  alias: sub.player.alias,
-                                  channelId: sub.channelId,
-                                  initial: sub.filters,
-                                });
-                              }}
-                            >
-                              Edit filters
-                            </Button>
-                          )}
-                          {(canUpdate || canCreate || canDelete) && (
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={`Actions for ${sub.player.alias}`}
-                                >
-                                  <MoreHorizontal className="h-4 w-4" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
+                          <span className="scout-sr-only">Actions</span>
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {subscriptions.map((sub) => {
+                        const channel = channels.find(
+                          (c) => c.id === sub.channelId,
+                        );
+                        return (
+                          <TableRow key={sub.subscriptionId}>
+                            <TableCell className="font-medium">
+                              <Link
+                                className="underline"
+                                to={`/g/${guildId}/players/${encodeURIComponent(sub.player.alias)}`}
+                              >
+                                {sub.player.alias}
+                              </Link>
+                            </TableCell>
+                            <TableCell className="text-scout-subtle">
+                              {sub.player.accounts
+                                .map((account) => accountLabel(account))
+                                .join(", ")}
+                            </TableCell>
+                            <TableCell className="text-scout-subtle">
+                              {channel === undefined
+                                ? sub.channelId
+                                : `#${channel.name}`}
+                            </TableCell>
+                            <TableCell className="text-scout-subtle">
+                              <FilterSummary
+                                filters={sub.filters}
+                                isMuted={sub.isMuted}
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex items-center justify-end gap-1">
                                 {canUpdate && (
-                                  <>
-                                    <DropdownMenuItem
-                                      onSelect={() => {
-                                        setChannelAction({
-                                          kind: "move",
-                                          alias: sub.player.alias,
-                                          fromChannelId: sub.channelId,
-                                        });
-                                      }}
-                                    >
-                                      Move to another channel
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem
-                                      disabled={muteMutation.isPending}
-                                      onSelect={() => {
-                                        muteMutation.mutate({
-                                          guildId,
-                                          channelId: sub.channelId,
-                                          alias: sub.player.alias,
-                                          isMuted: !sub.isMuted,
-                                        });
-                                      }}
-                                    >
-                                      {sub.isMuted ? "Unmute" : "Mute"}
-                                    </DropdownMenuItem>
-                                  </>
-                                )}
-                                {canCreate && (
-                                  <DropdownMenuItem
-                                    onSelect={() => {
-                                      setChannelAction({
-                                        kind: "add-channel",
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    aria-haspopup="dialog"
+                                    onClick={() => {
+                                      setFilterAction({
+                                        kind: "edit",
                                         alias: sub.player.alias,
+                                        channelId: sub.channelId,
+                                        initial: sub.filters,
                                       });
                                     }}
                                   >
-                                    Add channel
-                                  </DropdownMenuItem>
+                                    Edit filters
+                                  </Button>
                                 )}
-                                {canDelete && (
-                                  <>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem
-                                      disabled={removeMutation.isPending}
-                                      className="text-scout-danger focus:text-scout-danger"
-                                      onSelect={() => {
-                                        if (
-                                          !globalThis.confirm(
-                                            `Remove "${sub.player.alias}" from this channel?`,
-                                          )
-                                        ) {
-                                          return;
-                                        }
-                                        removeMutation.mutate({
-                                          guildId,
-                                          channelId: sub.channelId,
-                                          alias: sub.player.alias,
-                                        });
-                                      }}
-                                    >
-                                      Remove
-                                    </DropdownMenuItem>
-                                  </>
+                                {(canUpdate || canCreate || canDelete) && (
+                                  <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        aria-label={`Actions for ${sub.player.alias}`}
+                                      >
+                                        <MoreHorizontal className="h-4 w-4" />
+                                      </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                      {canUpdate && (
+                                        <>
+                                          <DropdownMenuItem
+                                            onSelect={() => {
+                                              setChannelAction({
+                                                kind: "move",
+                                                alias: sub.player.alias,
+                                                fromChannelId: sub.channelId,
+                                              });
+                                            }}
+                                          >
+                                            Move to another channel
+                                          </DropdownMenuItem>
+                                          <DropdownMenuItem
+                                            disabled={muteMutation.isPending}
+                                            onSelect={() => {
+                                              muteMutation.mutate({
+                                                guildId,
+                                                channelId: sub.channelId,
+                                                alias: sub.player.alias,
+                                                isMuted: !sub.isMuted,
+                                              });
+                                            }}
+                                          >
+                                            {sub.isMuted ? "Unmute" : "Mute"}
+                                          </DropdownMenuItem>
+                                        </>
+                                      )}
+                                      {canCreate && (
+                                        <DropdownMenuItem
+                                          onSelect={() => {
+                                            setChannelAction({
+                                              kind: "add-channel",
+                                              alias: sub.player.alias,
+                                            });
+                                          }}
+                                        >
+                                          Add channel
+                                        </DropdownMenuItem>
+                                      )}
+                                      {canDelete && (
+                                        <>
+                                          <DropdownMenuSeparator />
+                                          <DropdownMenuItem
+                                            disabled={removeMutation.isPending}
+                                            className="text-scout-danger focus:text-scout-danger"
+                                            onSelect={() => {
+                                              if (
+                                                !globalThis.confirm(
+                                                  `Remove "${sub.player.alias}" from this channel?`,
+                                                )
+                                              ) {
+                                                return;
+                                              }
+                                              removeMutation.mutate({
+                                                guildId,
+                                                channelId: sub.channelId,
+                                                alias: sub.player.alias,
+                                              });
+                                            }}
+                                          >
+                                            Remove
+                                          </DropdownMenuItem>
+                                        </>
+                                      )}
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
                                 )}
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
-        </>
-      )}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              </>
+            )}
 
-      <LoadMore
-        hasNextPage={subsQuery.hasNextPage}
-        isFetchingNextPage={subsQuery.isFetchingNextPage}
-        onLoadMore={() => {
-          void subsQuery.fetchNextPage();
-        }}
-      />
+            <LoadMore
+              hasNextPage={subsQuery.hasNextPage}
+              isFetchingNextPage={subsQuery.isFetchingNextPage}
+              onLoadMore={() => {
+                void subsQuery.fetchNextPage();
+              }}
+            />
+          </>
+        )}
+      </LoadingBlock>
 
       <AddSubscriptionDialogFromQuery
         guildId={guildId}
@@ -442,7 +459,7 @@ export function GuildSubscriptions() {
       />
       <SubscriptionChannelDialog
         guildId={guildId}
-        channels={channelsQuery.data ?? []}
+        channels={channels}
         action={channelAction}
         onOpenChange={(open) => {
           if (!open) setChannelAction(null);
@@ -457,7 +474,7 @@ export function GuildSubscriptions() {
       />
       <SubscriptionFilterDialog
         guildId={guildId}
-        channels={channelsQuery.data ?? []}
+        channels={channels}
         action={filterAction}
         onOpenChange={(open) => {
           if (!open) setFilterAction(null);

@@ -1,3 +1,5 @@
+import { Loaded } from "@shepherdjerred/loaded";
+import { PageRead } from "./page-read.tsx";
 import { Button, HeaderBar } from "@shepherdjerred/console-ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckIcon, CopyIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
@@ -251,37 +253,6 @@ export function ProjectsPage(): React.JSX.Element {
     },
   });
 
-  if (projectsQuery.isPending) {
-    return (
-      <main>
-        <title>Projects &amp; DSNs · Errors</title>
-        <HeaderBar title="Projects & DSNs" />
-        <p className="er-state" role="status">
-          Loading projects…
-        </p>
-      </main>
-    );
-  }
-
-  if (projectsQuery.isError) {
-    return (
-      <main>
-        <title>Projects &amp; DSNs · Errors</title>
-        <HeaderBar title="Projects & DSNs" />
-        <div className="er-banner" data-sev="error" role="alert">
-          <span>{projectsQuery.error.message}</span>
-          <Button
-            onClick={() => {
-              void projectsQuery.refetch();
-            }}
-          >
-            Retry
-          </Button>
-        </div>
-      </main>
-    );
-  }
-
   const handleCopyDsn = (project: ProjectSummary): void => {
     void (async () => {
       try {
@@ -300,40 +271,51 @@ export function ProjectsPage(): React.JSX.Element {
   };
 
   return (
-    <>
-      <ProjectsView
-        projects={projectsQuery.data}
-        copiedProjectId={copiedProjectId}
-        updatingProjectId={
-          updateMutation.isPending ? updateMutation.variables.id : null
-        }
-        isRefreshing={projectsQuery.isFetching}
-        mutationError={
-          updateMutation.isError ? updateMutation.error.message : null
-        }
-        onCopyDsn={handleCopyDsn}
-        onUpdateProject={(id, patch) => {
-          updateMutation.mutate({ id, patch });
-        }}
-        onOpenCreateDialog={() => {
-          setCreateOpen(true);
-        }}
-        onRefresh={() => {
-          void projectsQuery.refetch();
-        }}
-      />
-      <NewProjectDialog
-        key={String(createOpen)}
-        open={createOpen}
-        isSubmitting={createMutation.isPending}
-        errorMessage={
-          createMutation.isError ? createMutation.error.message : null
-        }
-        onOpenChange={setCreateOpen}
-        onSubmit={(input) => {
-          createMutation.mutate(input);
-        }}
-      />
-    </>
+    <PageRead
+      state={Loaded.fromQuery(projectsQuery)}
+      title={"Projects & DSNs"}
+      loading="Loading projects…"
+      retry={() => {
+        void projectsQuery.refetch();
+      }}
+    >
+      {(data) => (
+        <>
+          <ProjectsView
+            projects={data}
+            copiedProjectId={copiedProjectId}
+            updatingProjectId={
+              updateMutation.isPending ? updateMutation.variables.id : null
+            }
+            isRefreshing={projectsQuery.isFetching}
+            mutationError={
+              updateMutation.isError ? updateMutation.error.message : null
+            }
+            onCopyDsn={handleCopyDsn}
+            onUpdateProject={(id, patch) => {
+              updateMutation.mutate({ id, patch });
+            }}
+            onOpenCreateDialog={() => {
+              setCreateOpen(true);
+            }}
+            onRefresh={() => {
+              void projectsQuery.refetch();
+            }}
+          />
+          <NewProjectDialog
+            key={String(createOpen)}
+            open={createOpen}
+            isSubmitting={createMutation.isPending}
+            errorMessage={
+              createMutation.isError ? createMutation.error.message : null
+            }
+            onOpenChange={setCreateOpen}
+            onSubmit={(input) => {
+              createMutation.mutate(input);
+            }}
+          />
+        </>
+      )}
+    </PageRead>
   );
 }

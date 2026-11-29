@@ -1,4 +1,6 @@
 import { FigureStrip, type Figure } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded/index.ts";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { PlusIcon, XIcon } from "lucide-react";
 import { useId, useMemo } from "react";
@@ -13,6 +15,10 @@ import {
   type ListIncidentsInput,
 } from "#shared/contract.ts";
 import { actingActor, incidentListQuery, viewerQuery } from "#client/api.ts";
+import {
+  IncidentLoadError,
+  IncidentRefreshWarning,
+} from "#client/data-status.tsx";
 import {
   describeCommand,
   formatAge,
@@ -327,9 +333,13 @@ function FilterBar({
 function ListPage({ preset }: { readonly preset: ListPreset }) {
   const [params, setParams] = useSearchParams();
   const filter = useMemo(() => listFilter(preset, params), [preset, params]);
-  const list = useQuery(incidentListQuery(filter));
-  const viewer = useQuery(viewerQuery());
-  const stream = useIncidentStream(null);
+  const listQuery = useQuery(incidentListQuery(filter));
+  const incidents = Loaded.map(
+    Loaded.fromQueryOutcome(listQuery),
+    sortIncidents,
+  );
+  const viewerQueryResult = useQuery(viewerQuery());
+  const viewer = Loaded.fromQueryOutcome(viewerQueryResult);
   const nowMs = useNow();
   const baseId = useId();
   const captionId = `${baseId}-caption`;
@@ -345,36 +355,46 @@ function ListPage({ preset }: { readonly preset: ListPreset }) {
     setParams(next, { replace: true });
   };
 
-  const incidents = list.data === undefined ? [] : sortIncidents(list.data);
-  const viewerValue = viewer.data ?? null;
+  const items = Loaded.getOrElse(incidents, null);
+  const viewerValue = Loaded.getOrElse(viewer, undefined);
+  const stream = useIncidentStream(null, items !== null);
 
   return (
     <main className="inc-page">
       <title>{`${title} · Hub`}</title>
       <IncidentsHeading eyebrow={eyebrow} title={title}>
-        <LiveStatus snapshot={stream} />
-        <Link
-          className="ui-btn"
-          data-variant="primary"
-          to={`${INCIDENTS_BASE_PATH}/new`}
-        >
-          <PlusIcon aria-hidden="true" />
-          Declare incident
-        </Link>
+        {items !== null && <LiveStatus snapshot={stream} />}
+        {viewerValue !== undefined && (
+          <Link
+            className="ui-btn"
+            data-variant="primary"
+            to={`${INCIDENTS_BASE_PATH}/new`}
+          >
+            <PlusIcon aria-hidden="true" />
+            Declare incident
+          </Link>
+        )}
       </IncidentsHeading>
-      <ActingAs viewer={viewerValue} actor={actingActor(viewerValue)} />
-      <ViewLinks current={preset} />
-      {list.data === undefined ? null : (
-        <FigureStrip figures={listFigures(incidents, nowMs)} />
+      {viewerValue !== undefined && (
+        <ActingAs viewer={viewerValue} actor={actingActor(viewerValue)} />
       )}
+      {viewer.status === "error" && items !== null && (
+        <IncidentLoadError
+          message={`Could not verify incident actions. ${Loaded.messageOf(viewer.errors[0].error)}`}
+          fetching={viewer.fetching}
+          retry={() => {
+            void viewerQueryResult.refetch();
+          }}
+        />
+      )}
+      <ViewLinks current={preset} />
+      {items !== null && <FigureStrip figures={listFigures(items, nowMs)} />}
       <section className="inc-panel">
         <div className="ui-section-head">
           <h2 className="ui-section-title" id={captionId}>
             {title}
           </h2>
-          {list.data === undefined ? null : (
-            <span className="ui-count">{incidents.length}</span>
-          )}
+          {items !== null && <span className="ui-count">{items.length}</span>}
         </div>
         <FilterBar
           filter={filter}
@@ -388,19 +408,36 @@ function ListPage({ preset }: { readonly preset: ListPreset }) {
           }
           baseId={baseId}
         />
-        {list.isPending ? (
-          <p className="loading-state">Loading incidents…</p>
-        ) : list.isError ? (
-          <p className="error-state">
-            Incidents are unavailable: {list.error.message}
-          </p>
-        ) : (
-          <IncidentTable
-            incidents={incidents}
-            nowMs={nowMs}
-            captionId={captionId}
-          />
-        )}
+        <LoadingBlock
+          values={{ incidents }}
+          fallback={<p className="loading-state">Loading incidents…</p>}
+          renderError={(errors) => (
+            <IncidentLoadError
+              message={`Incidents are unavailable: ${Loaded.messageOf(errors[0].error)}`}
+              fetching={incidents.fetching}
+              retry={() => {
+                void listQuery.refetch();
+              }}
+            />
+          )}
+        >
+          {({ incidents: rows }, meta) => (
+            <>
+              <IncidentRefreshWarning
+                errors={
+                  meta.errors.length === 0 && viewer.status === "degraded"
+                    ? viewer.errors
+                    : meta.errors
+                }
+              />
+              <IncidentTable
+                incidents={rows}
+                nowMs={nowMs}
+                captionId={captionId}
+              />
+            </>
+          )}
+        </LoadingBlock>
       </section>
     </main>
   );

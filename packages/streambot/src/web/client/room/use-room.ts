@@ -1,4 +1,5 @@
-import { useEffect, useReducer, useState } from "react";
+import { useCallback, useEffect, useReducer, useState } from "react";
+import { Loaded } from "@shepherdjerred/loaded";
 import {
   RoomSchema,
   RoomStreamErrorSchema,
@@ -69,9 +70,23 @@ async function refetchRoom(
  * refetches `/api/room` (which also reveals an expired sign-in) and opens a new stream.
  */
 export function useRoom(guildHint: string | null, enabled: boolean) {
-  const [view, setView] = useState<RoomView | null>(null);
+  const [snapshot, setSnapshot] = useState<{
+    guildHint: string | null;
+    view: RoomView;
+  } | null>(null);
   const [connection, dispatch] = useReducer(nextConnection, INITIAL_CONNECTION);
   const [generation, setGeneration] = useState(0);
+  const accept = useCallback(
+    (room: WebRoom) => {
+      setSnapshot((current) => ({
+        guildHint,
+        view: showNewer(room)(
+          current?.guildHint === guildHint ? current.view : null,
+        ),
+      }));
+    },
+    [guildHint],
+  );
 
   useEffect(() => {
     if (!enabled) return;
@@ -82,9 +97,6 @@ export function useRoom(guildHint: string | null, enabled: boolean) {
     // page may be allowed where the last one was not.
     dispatch({ type: "reopen" });
     let reconnecting = false;
-    const accept = (room: WebRoom) => {
-      setView(showNewer(room));
-    };
     source.addEventListener("open", () => {
       // An automatic reconnect: the new stream's first event is a full snapshot, and the
       // refetch covers anything the page missed while the connection was down.
@@ -93,6 +105,7 @@ export function useRoom(guildHint: string | null, enabled: boolean) {
       void refetchRoom(params, refetch.signal, accept);
     });
     source.addEventListener("room", (event) => {
+      if (source.readyState === EventSource.CLOSED) return;
       const data: unknown = event.data;
       const room = typeof data === "string" ? parseRoom(data) : null;
       if (room === null) return;
@@ -104,10 +117,10 @@ export function useRoom(guildHint: string | null, enabled: boolean) {
         // The server's terminal `error` event: the stream ends after it.
         const parsed = RoomStreamErrorSchema.safeParse(parseJson(event.data));
         source.close();
-        dispatch({
-          type: "terminal",
-          code: parsed.success ? parsed.data.code : "unavailable",
-        });
+        refetch.abort();
+        const code = parsed.success ? parsed.data.code : "unavailable";
+        if (code !== "unavailable") setSnapshot(null);
+        dispatch({ type: "terminal", code });
         return;
       }
       const closed = source.readyState === EventSource.CLOSED;
@@ -130,7 +143,7 @@ export function useRoom(guildHint: string | null, enabled: boolean) {
       refetch.abort();
       source.close();
     };
-  }, [enabled, guildHint, generation]);
+  }, [accept, enabled, guildHint, generation]);
 
   useEffect(() => {
     if (connection.status !== "waiting") return;
@@ -146,10 +159,11 @@ export function useRoom(guildHint: string | null, enabled: boolean) {
         ? null
         : refusalFor(result.failure.status, result.failure.code);
       if (reason !== null) {
+        setSnapshot(null);
         dispatch({ type: "refused", reason });
         return;
       }
-      if (result.ok) setView(showNewer(result.data));
+      if (result.ok) accept(result.data);
       setGeneration((value) => value + 1);
     };
     const timer = setTimeout(() => {
@@ -159,10 +173,23 @@ export function useRoom(guildHint: string | null, enabled: boolean) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [connection, guildHint]);
+  }, [accept, connection, guildHint]);
+
+  const view =
+    enabled && snapshot?.guildHint === guildHint ? snapshot.view : null;
+  const state =
+    connection.status === "stopped"
+      ? Loaded.failed(connection.reason)
+      : view === null
+        ? Loaded.loading()
+        : connection.status === "live"
+          ? Loaded.done(view)
+          : Loaded.degraded(view, [
+              { path: [], error: "Room connection interrupted" },
+            ]);
 
   return {
-    view,
+    state,
     connection,
     /** Try again after a refusal, for example once the viewer was given access. */
     reconnect: () => {

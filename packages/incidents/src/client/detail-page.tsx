@@ -1,16 +1,22 @@
+import { Loaded, type LoadedMeta } from "@shepherdjerred/loaded/index.ts";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router";
-import type { IncidentDetail } from "#shared/contract.ts";
+import type { ActorInput, IncidentDetail } from "#shared/contract.ts";
 import {
   actingActor,
   incidentDetailQuery,
   incidentsKeys,
   IncidentsApiError,
-  mutateIncident,
+  runIncidentMutation,
   viewerQuery,
 } from "#client/api.ts";
+import {
+  IncidentLoadError,
+  IncidentRefreshWarning,
+} from "#client/data-status.tsx";
 import {
   AddLinkForm,
   ResolutionControls,
@@ -42,7 +48,7 @@ function useRunCommand(): RunCommand {
   return useCallback<RunCommand>(
     async (name, input) => {
       try {
-        return await mutateIncident(name, input);
+        return await runIncidentMutation(queryClient, name, input);
       } catch (error: unknown) {
         if (
           error instanceof IncidentsApiError &&
@@ -100,65 +106,100 @@ export function IncidentDetailView({
   );
 }
 
-export function IncidentDetailPage(): React.JSX.Element {
-  const { ref = "" } = useParams();
-  const detail = useQuery(incidentDetailQuery(ref));
-  const viewer = useQuery(viewerQuery());
-  const stream = useIncidentStream(
-    detail.data === undefined ? null : detail.data.identifier,
-  );
+function IncidentDetailContent({
+  incident,
+  viewer,
+  errors,
+}: {
+  readonly incident: IncidentDetail;
+  readonly viewer: ActorInput | null;
+  readonly errors: LoadedMeta["errors"];
+}): React.JSX.Element {
+  const stream = useIncidentStream(incident.identifier);
   const nowMs = useNow();
   const run = useRunCommand();
   const [notice, setNotice] = useState<PageNotice | null>(null);
-  const viewerValue = viewer.data ?? null;
-  const actor = actingActor(viewerValue);
-  const incident = detail.data;
+  const actor = actingActor(viewer);
+
+  return (
+    <>
+      <IncidentsHeading
+        eyebrow={`${KIND_LABEL[incident.kind]} · ${incident.identifier}`}
+        title={incident.title}
+        compact
+      >
+        <LiveStatus snapshot={stream} />
+        <ResolutionControls
+          incident={incident}
+          actor={actor}
+          nowMs={nowMs}
+          run={run}
+          report={setNotice}
+        />
+      </IncidentsHeading>
+      <ActingAs viewer={viewer} actor={actor} />
+      <IncidentRefreshWarning errors={errors} />
+      <IncidentDetailView
+        incident={incident}
+        notice={notice}
+        props={{ incident, actor, nowMs, run, report: setNotice }}
+      />
+    </>
+  );
+}
+
+export function IncidentDetailPage(): React.JSX.Element {
+  const { ref = "" } = useParams();
+  const detailQuery = useQuery(incidentDetailQuery(ref));
+  const viewerQueryResult = useQuery(viewerQuery());
+  const detail = Loaded.fromQueryOutcome(detailQuery);
+  const viewer = Loaded.fromQueryOutcome(viewerQueryResult);
+  const identifier = Loaded.getOrElse(detail, null)?.identifier ?? ref;
+
+  function retry(): void {
+    void detailQuery.refetch();
+    void viewerQueryResult.refetch();
+  }
 
   return (
     <main className="inc-page">
-      <title>{`${incident?.identifier ?? ref} · Incidents · Hub`}</title>
+      <title>{`${identifier} · Incidents · Hub`}</title>
       <Link className="back-link" to={INCIDENTS_BASE_PATH}>
         <ArrowLeftIcon aria-hidden="true" />
         Incidents
       </Link>
-      {incident === undefined ? (
-        <>
-          <IncidentsHeading eyebrow="Incident" title={ref} />
-          {detail.isError ? (
-            <p className="error-state">
-              {detail.error instanceof IncidentsApiError &&
-              detail.error.code === "NOT_FOUND"
-                ? `${ref} does not exist.`
-                : `${ref} is unavailable: ${detail.error.message}`}
-            </p>
-          ) : (
+      <LoadingBlock
+        values={{ detail, viewer }}
+        fallback={
+          <>
+            <IncidentsHeading eyebrow="Incident" title={ref} />
             <p className="loading-state">Loading {ref}…</p>
-          )}
-        </>
-      ) : (
-        <>
-          <IncidentsHeading
-            eyebrow={`${KIND_LABEL[incident.kind]} · ${incident.identifier}`}
-            title={incident.title}
-            compact
-          >
-            <LiveStatus snapshot={stream} />
-            <ResolutionControls
-              incident={incident}
-              actor={actor}
-              nowMs={nowMs}
-              run={run}
-              report={setNotice}
+          </>
+        }
+        renderError={([{ error }]) => (
+          <>
+            <IncidentsHeading eyebrow="Incident" title={ref} />
+            <IncidentLoadError
+              message={
+                error instanceof IncidentsApiError && error.code === "NOT_FOUND"
+                  ? `${ref} does not exist.`
+                  : `${ref} is unavailable: ${Loaded.messageOf(error)}`
+              }
+              fetching={detail.fetching || viewer.fetching}
+              retry={retry}
             />
-          </IncidentsHeading>
-          <ActingAs viewer={viewerValue} actor={actor} />
-          <IncidentDetailView
+          </>
+        )}
+      >
+        {({ detail: incident, viewer: actor }, meta) => (
+          <IncidentDetailContent
+            key={`${incident.id}:${actor?.key ?? "anonymous"}`}
             incident={incident}
-            notice={notice}
-            props={{ incident, actor, nowMs, run, report: setNotice }}
+            viewer={actor}
+            errors={meta.errors}
           />
-        </>
-      )}
+        )}
+      </LoadingBlock>
     </main>
   );
 }

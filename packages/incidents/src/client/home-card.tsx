@@ -1,8 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
+import { Loaded } from "@shepherdjerred/loaded/index.ts";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { CalendarClockIcon, SirenIcon } from "lucide-react";
 import { Link } from "react-router";
 import type { IncidentSummary } from "#shared/contract.ts";
 import { incidentListQuery } from "#client/api.ts";
+import {
+  IncidentLoadError,
+  IncidentRefreshWarning,
+} from "#client/data-status.tsx";
 import { formatAge, formatInstant, sortIncidents } from "#client/format.ts";
 import { useIncidentStream, useNow } from "#client/live.ts";
 import { INCIDENTS_BASE_PATH, incidentPath } from "#client/paths.ts";
@@ -104,21 +110,35 @@ export function HomeCardView({
 
 /** Home's incidents block: every open record, most severe first, live. */
 export function IncidentsHomeCard(): React.JSX.Element {
-  const list = useQuery(incidentListQuery({ state: "open", limit: 200 }));
-  useIncidentStream(null);
+  const query = useQuery(incidentListQuery({ state: "open", limit: 200 }));
+  const incidents = Loaded.fromQueryOutcome(query);
+  useIncidentStream(null, Loaded.getOrElse(incidents, null) !== null);
   const nowMs = useNow();
   return (
     <section className="inc-home" aria-labelledby="inc-home-heading">
       <h2 className="block-heading" id="inc-home-heading">
         <Link to={INCIDENTS_BASE_PATH}>Incidents</Link>
       </h2>
-      {list.isPending ? (
-        <p className="loading-state">Loading incidents…</p>
-      ) : list.isError ? (
-        <p className="error-state">Incidents are unavailable.</p>
-      ) : (
-        <HomeCardView incidents={list.data} nowMs={nowMs} />
-      )}
+      <LoadingBlock
+        values={{ incidents }}
+        fallback={<p className="loading-state">Loading incidents…</p>}
+        renderError={(errors) => (
+          <IncidentLoadError
+            message={`Incidents are unavailable: ${Loaded.messageOf(errors[0].error)}`}
+            fetching={incidents.fetching}
+            retry={() => {
+              void query.refetch();
+            }}
+          />
+        )}
+      >
+        {({ incidents: records }, meta) => (
+          <>
+            <IncidentRefreshWarning errors={meta.errors} />
+            <HomeCardView incidents={records} nowMs={nowMs} />
+          </>
+        )}
+      </LoadingBlock>
     </section>
   );
 }

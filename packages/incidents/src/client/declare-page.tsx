@@ -1,4 +1,6 @@
 import { Button } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded/index.ts";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftIcon, SirenIcon, UsersRoundIcon } from "lucide-react";
 import { useCallback, useId, useState } from "react";
@@ -17,9 +19,13 @@ import {
   actingActor,
   incidentsKeys,
   IncidentsApiError,
-  mutateIncident,
+  runIncidentMutation,
   viewerQuery,
 } from "#client/api.ts";
+import {
+  IncidentLoadError,
+  IncidentRefreshWarning,
+} from "#client/data-status.tsx";
 import {
   KIND_LABEL,
   SEVERITY_HINT,
@@ -238,10 +244,12 @@ function TextField({
   );
 }
 
-export function DeclareIncidentPage(): React.JSX.Element {
-  const viewer = useQuery(viewerQuery());
-  const viewerValue = viewer.data ?? null;
-  const actor = actingActor(viewerValue);
+function DeclareIncidentForm({
+  viewer,
+}: {
+  readonly viewer: ActorInput | null;
+}): React.JSX.Element {
+  const actor = actingActor(viewer);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const nowMs = useNow();
@@ -260,7 +268,8 @@ export function DeclareIncidentPage(): React.JSX.Element {
     setError(null);
     setDuplicate(null);
     try {
-      const created = await mutateIncident(
+      const created = await runIncidentMutation(
+        queryClient,
         "declare",
         declareInput(new FormData(form), actor),
       );
@@ -281,7 +290,10 @@ export function DeclareIncidentPage(): React.JSX.Element {
   const join = async (existing: DuplicateIncident["existing"]) => {
     setPending(true);
     try {
-      await mutateIncident("join", { actor, ref: existing.identifier });
+      await runIncidentMutation(queryClient, "join", {
+        actor,
+        ref: existing.identifier,
+      });
       await queryClient.invalidateQueries({ queryKey: incidentsKeys.all });
       void navigate(incidentPath(existing.number));
     } catch (error_: unknown) {
@@ -292,17 +304,8 @@ export function DeclareIncidentPage(): React.JSX.Element {
   };
 
   return (
-    <main className="inc-page">
-      <title>Declare incident · Hub</title>
-      <Link className="back-link" to={INCIDENTS_BASE_PATH}>
-        <ArrowLeftIcon aria-hidden="true" />
-        Incidents
-      </Link>
-      <IncidentsHeading
-        eyebrow="Incidents · new record"
-        title="Declare incident"
-      />
-      <ActingAs viewer={viewerValue} actor={actor} />
+    <>
+      <ActingAs viewer={viewer} actor={actor} />
       {duplicate === null ? null : (
         <DuplicateNotice
           duplicate={duplicate}
@@ -428,6 +431,47 @@ export function DeclareIncidentPage(): React.JSX.Element {
           </Button>
         </div>
       </form>
+    </>
+  );
+}
+
+export function DeclareIncidentPage(): React.JSX.Element {
+  const query = useQuery(viewerQuery());
+  const viewer = Loaded.fromQueryOutcome(query);
+  return (
+    <main className="inc-page">
+      <title>Declare incident · Hub</title>
+      <Link className="back-link" to={INCIDENTS_BASE_PATH}>
+        <ArrowLeftIcon aria-hidden="true" />
+        Incidents
+      </Link>
+      <IncidentsHeading
+        eyebrow="Incidents · new record"
+        title="Declare incident"
+      />
+      <LoadingBlock
+        values={{ viewer }}
+        fallback={<p className="loading-state">Verifying incident access…</p>}
+        renderError={(errors) => (
+          <IncidentLoadError
+            message={`Could not verify incident actions. ${Loaded.messageOf(errors[0].error)}`}
+            fetching={viewer.fetching}
+            retry={() => {
+              void query.refetch();
+            }}
+          />
+        )}
+      >
+        {({ viewer: currentViewer }, meta) => (
+          <>
+            <IncidentRefreshWarning errors={meta.errors} />
+            <DeclareIncidentForm
+              key={currentViewer?.key ?? "anonymous"}
+              viewer={currentViewer}
+            />
+          </>
+        )}
+      </LoadingBlock>
     </main>
   );
 }

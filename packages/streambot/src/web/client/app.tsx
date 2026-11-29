@@ -84,7 +84,7 @@ function Remote(props: { me: Me }) {
   return (
     <RemoteProvider
       me={props.me}
-      view={room.view}
+      view={Loaded.getOrElse(room.state, null)}
       connection={room.connection}
       chooseGuild={setGuildHint}
       reconnect={room.reconnect}
@@ -162,7 +162,7 @@ export function App() {
             </p>
           </main>
         ) : (
-          <Remote me={data} />
+          <Remote key={data.user.userId} me={data} />
         )
       }
     </LoadingBlock>

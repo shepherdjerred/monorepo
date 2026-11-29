@@ -11,7 +11,7 @@ import { SeriesChart } from "#client/charts/series-chart.tsx";
 import { mapGitHubPrToStackPr } from "#client/ops/flow-enrichment.tsx";
 import { facetQuery } from "#client/ops/ops-api.ts";
 import { buildExpensiveTaskColumns } from "#client/ops/pages/monorepo-page.tsx";
-import { StaleNotice } from "#client/stale-notice.tsx";
+import { FacetStatus } from "./platform-facet.tsx";
 import { CiJobs } from "./ci-jobs.tsx";
 import {
   DataTable,
@@ -116,6 +116,8 @@ export function CiServiceView({
 
   return (
     <section className="eng-service-view" aria-label="CI telemetry and queue">
+      <FacetStatus state={githubLoaded} label="GitHub data" />
+      <FacetStatus state={monorepoLoaded} label="Monorepo data" />
       <CiJobs />
       <div className="chart-grid">
         <SeriesChart
@@ -248,9 +250,7 @@ export function GitOpsServiceView({
 
   return (
     <section className="eng-service-view" aria-label="Argo CD GitOps status">
-      {loaded.status === "degraded" ? (
-        <StaleNotice errors={loaded.errors} />
-      ) : null}
+      <FacetStatus state={loaded} label="Argo CD data" />
       <div className="chart-grid">
         <SeriesChart
           preset="argocd-sync-status"

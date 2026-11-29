@@ -1,5 +1,4 @@
 import { ExternalLinkIcon } from "lucide-react";
-import { Suspense } from "react";
 
 import { APPS, TOOLS, type ExternalEntry } from "./external-links.ts";
 import { useOpsHomeHeader } from "./ops/home-overview.tsx";
@@ -77,12 +76,7 @@ export function HomePage(): React.JSX.Element {
       <PageHeading title="Home" {...header} />
       {modules.flatMap((module) =>
         (module.homeCards ?? []).map((entry) => (
-          <Suspense
-            key={`${module.id}:${entry.id}`}
-            fallback={<div className="loading-state">Loading…</div>}
-          >
-            <entry.card />
-          </Suspense>
+          <entry.card key={`${module.id}:${entry.id}`} />
         )),
       )}
       <Launcher />

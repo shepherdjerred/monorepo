@@ -11,6 +11,7 @@ import {
   Tag,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
 import { normalizeShortSlug, type LinkItem } from "#shared/contract.ts";
 import {
   computeKindCounts,
@@ -53,10 +54,8 @@ export function App({
   const directoryQuery = useQuery(trpc.links.list.queryOptions());
   const saveLink = useMutation(trpc.links.upsert.mutationOptions());
   const deleteLink = useMutation(trpc.links.delete.mutationOptions());
-  const directory = directoryQuery.data ?? null;
-  const loadError = directoryQuery.isError
-    ? errorMessage(directoryQuery.error, "Unable to load shortlink directory.")
-    : null;
+  const directoryState = Loaded.fromQuery(directoryQuery);
+  const directory = Loaded.getOrElse(directoryState, null);
   const reloadDirectory = useCallback(
     async () =>
       queryClient.invalidateQueries({ queryKey: trpc.links.list.queryKey() }),
@@ -122,7 +121,7 @@ export function App({
     return bindFormValidation(node);
   }, []);
 
-  const writesEnabled = directory?.writesEnabled ?? true;
+  const writesEnabled = directory?.writesEnabled === true;
   const links = useMemo(() => directory?.links ?? [], [directory]);
   const shortcuts = directory?.shortcuts ?? [];
   const counts = useMemo(() => computeKindCounts(links), [links]);
@@ -303,7 +302,7 @@ export function App({
                   <PlusIcon aria-hidden />
                   New link
                 </Button>
-              ) : (
+              ) : directory === null ? null : (
                 <Tag>Read-only</Tag>
               )
             }
@@ -346,10 +345,10 @@ export function App({
             counts={counts}
             onQueryChange={setQuery}
             onKindFilterChange={setKindFilter}
-            loadError={loadError}
-            isInitialLoading={directoryQuery.isPending}
-            items={filteredLinks}
-            totalCount={links.length}
+            directory={Loaded.map(directoryState, ({ links: all }) => ({
+              items: filteredLinks,
+              totalCount: all.length,
+            }))}
             writesEnabled={writesEnabled}
             copiedShort={copiedShort}
             deletingShort={deletingShort}

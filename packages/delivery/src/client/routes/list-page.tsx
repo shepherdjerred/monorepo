@@ -248,19 +248,6 @@ export function isFiltered(search: Record<string, string | undefined>) {
   );
 }
 
-/**
- * The page of results a list shows. A disabled query still returns whatever
- * is cached under its key, and a filter that could not be resolved shares
- * the unfiltered list's key, so its problem is shown alone: no rows and no
- * paging from another filter.
- */
-export function resolvedPage<Page>(
-  data: Page | undefined,
-  problems: readonly unknown[],
-) {
-  return problems.length === 0 ? data : undefined;
-}
-
 type Search = Record<string, string | undefined>;
 
 /** What a filter submit searches for: the ids its names resolve to. */

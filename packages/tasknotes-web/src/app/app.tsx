@@ -1,4 +1,6 @@
 import type { Task } from "@shepherdjerred/facet-protocol";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { TaskEditorLoader } from "./task-editor-loader.tsx";
 import { Link } from "react-router";
@@ -61,13 +63,6 @@ export function App() {
     void workspaceEngine.initialize();
   }, []);
 
-  if (snapshot.phase === "loading") {
-    return (
-      <main className="gate">
-        <p role="status">Opening Facet…</p>
-      </main>
-    );
-  }
   if (snapshot.phase === "setup") {
     return (
       <ConnectScreen
@@ -90,13 +85,34 @@ export function App() {
       />
     );
   }
+  const workspace =
+    snapshot.phase === "loading"
+      ? Loaded.loading()
+      : snapshot.syncStatus === "error" && snapshot.error !== null
+        ? Loaded.degraded(snapshot, [{ path: [], error: snapshot.error }])
+        : snapshot.syncStatus === "syncing"
+          ? Loaded.refreshing(snapshot)
+          : Loaded.done(snapshot);
   return (
-    <Workspace
-      key={snapshot.profile?.key ?? "workspace"}
-      snapshot={snapshot}
-      preferences={preferences}
-      onPreferences={onPreferences}
-    />
+    <LoadingBlock
+      values={{ workspace }}
+      delayMs={0}
+      minDurationMs={0}
+      fallback={
+        <main className="gate" aria-busy="true">
+          <p>Opening Facet…</p>
+        </main>
+      }
+    >
+      {({ workspace: opened }) => (
+        <Workspace
+          key={opened.profile?.key ?? "workspace"}
+          snapshot={opened}
+          preferences={preferences}
+          onPreferences={onPreferences}
+        />
+      )}
+    </LoadingBlock>
   );
 }
 

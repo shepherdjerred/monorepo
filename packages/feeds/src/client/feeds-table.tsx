@@ -9,6 +9,8 @@ import {
   State,
   StatusGlyph,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { FeedHealthItem } from "@shepherdjerred/feeds/shared/contract.ts";
 import {
   feedHealthStatus,
@@ -195,40 +197,52 @@ export function FeedsTable({
 
 export function FeedsSection({
   feeds,
-  isPending,
-  errorMessage,
+  onRetry,
   deletingId,
   onEditFeed,
   onDeleteFeed,
   onNavigate,
 }: {
-  readonly feeds: readonly FeedHealthItem[] | undefined;
-  readonly isPending: boolean;
-  readonly errorMessage: string | undefined;
+  readonly feeds: Loaded<readonly FeedHealthItem[]>;
+  readonly onRetry: () => void;
   readonly deletingId: number | undefined;
   readonly onEditFeed: (feed: FeedHealthItem) => void;
   readonly onDeleteFeed: (feed: FeedHealthItem) => void;
   readonly onNavigate: (href: string) => void;
 }): React.JSX.Element {
   return (
-    <Section title="Feeds" count={feeds?.length}>
-      {isPending ? (
-        <State kind="loading">Loading feeds…</State>
-      ) : errorMessage === undefined ? (
-        feeds === undefined || feeds.length === 0 ? (
-          <State kind="empty">No feeds configured.</State>
-        ) : (
-          <FeedsTable
-            feeds={feeds}
-            deletingId={deletingId}
-            onEdit={onEditFeed}
-            onDelete={onDeleteFeed}
-            onNavigate={onNavigate}
-          />
-        )
-      ) : (
-        <State kind="error">{errorMessage}</State>
-      )}
+    <Section title="Feeds" count={Loaded.getOrElse(feeds, undefined)?.length}>
+      <LoadingBlock
+        values={{ feeds }}
+        fallback={<State kind="loading">Loading feeds…</State>}
+        renderError={([failure]) => (
+          <State kind="error" action={<Button onClick={onRetry}>Retry</Button>}>
+            {Loaded.messageOf(failure.error)}
+          </State>
+        )}
+      >
+        {({ feeds: data }, { errors: [failure] }) => (
+          <>
+            {failure !== undefined && (
+              <p className="fd-banner-error" role="status">
+                Showing the last known feeds. Refresh failed:{" "}
+                {Loaded.messageOf(failure.error)}
+              </p>
+            )}
+            {data.length === 0 ? (
+              <State kind="empty">No feeds configured.</State>
+            ) : (
+              <FeedsTable
+                feeds={data}
+                deletingId={deletingId}
+                onEdit={onEditFeed}
+                onDelete={onDeleteFeed}
+                onNavigate={onNavigate}
+              />
+            )}
+          </>
+        )}
+      </LoadingBlock>
     </Section>
   );
 }

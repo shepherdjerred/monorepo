@@ -1,11 +1,17 @@
 import { useId, useState } from "react";
 import { ChevronDownIcon, ChevronRightIcon, HistoryIcon } from "lucide-react";
 import { Button, Tag } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
 import {
   useFlagHistory,
   type HistoryEntry,
 } from "@shepherdjerred/flags/client/management-api.ts";
+import {
+  FlagsReadFailure,
+  FlagsRefreshNotice,
+} from "@shepherdjerred/flags/client/query-state.tsx";
 import { FlagDiff } from "./flag-diff.tsx";
 import {
   ACTION_LABEL,
@@ -129,48 +135,65 @@ export function HistoryPanel({
 }): React.JSX.Element {
   const headingId = useId();
   const history = useFlagHistory(catalog, stage, flagKey);
-  const entries = history.data?.pages.flatMap((page) => page.entries) ?? [];
-  const startedAt = history.data?.pages[0]?.auditStartedAt;
   return (
     <section className="fl-history" aria-labelledby={headingId}>
       <h3 id={headingId} className="fl-history-title">
         <HistoryIcon aria-hidden="true" />
         History
       </h3>
-      {history.isPending ? (
-        <p className="ui-muted" role="status">
-          Loading history…
-        </p>
-      ) : history.isError ? (
-        <p className="ui-field-error" role="alert">
-          History failed to load: {history.error.message}
-        </p>
-      ) : entries.length === 0 ? (
-        <p className="ui-muted">
-          {startedAt === undefined
-            ? "No recorded changes."
-            : `No recorded changes since ${formatInstant(startedAt)}.`}
-        </p>
-      ) : (
-        <ol className="fl-history-list">
-          {entries.map((entry) => (
-            <Entry key={entry.id} entry={entry} restore={restore} />
-          ))}
-        </ol>
-      )}
-      {history.hasNextPage ? (
-        <div>
-          <Button
-            type="button"
-            disabled={history.isFetchingNextPage}
-            onClick={() => {
-              void history.fetchNextPage();
+      <LoadingBlock
+        values={{ history: Loaded.fromQuery(history) }}
+        fallback={
+          <p className="ui-muted" role="status">
+            Loading history…
+          </p>
+        }
+        renderError={(errors) => (
+          <FlagsReadFailure
+            label="History failed to load."
+            errors={errors}
+            onRetry={() => {
+              void history.refetch();
             }}
-          >
-            {history.isFetchingNextPage ? "Loading…" : "Load older"}
-          </Button>
-        </div>
-      ) : null}
+          />
+        )}
+      >
+        {({ history: data }, meta) => {
+          const entries = data.pages.flatMap((page) => page.entries);
+          const startedAt = data.pages[0]?.auditStartedAt;
+          return (
+            <>
+              {meta.errors.length > 0 && <FlagsRefreshNotice />}
+              {entries.length === 0 ? (
+                <p className="ui-muted">
+                  {startedAt === undefined
+                    ? "No recorded changes."
+                    : `No recorded changes since ${formatInstant(startedAt)}.`}
+                </p>
+              ) : (
+                <ol className="fl-history-list">
+                  {entries.map((entry) => (
+                    <Entry key={entry.id} entry={entry} restore={restore} />
+                  ))}
+                </ol>
+              )}
+              {history.hasNextPage ? (
+                <div>
+                  <Button
+                    type="button"
+                    disabled={history.isFetchingNextPage}
+                    onClick={() => {
+                      void history.fetchNextPage();
+                    }}
+                  >
+                    {history.isFetchingNextPage ? "Loading…" : "Load older"}
+                  </Button>
+                </div>
+              ) : null}
+            </>
+          );
+        }}
+      </LoadingBlock>
     </section>
   );
 }

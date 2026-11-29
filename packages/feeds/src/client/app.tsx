@@ -7,6 +7,7 @@ import {
   State,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
 import type {
   EntryListItem,
   FeedHealthItem,
@@ -91,11 +92,13 @@ function WorkspaceBody(props: WorkspaceBodyProps): React.JSX.Element {
   if (props.route.kind === "feeds") {
     return (
       <FeedsSection
-        feeds={props.feedsQuery.data?.feeds}
-        isPending={props.feedsQuery.isPending}
-        errorMessage={
-          props.feedsQuery.isError ? props.feedsQuery.error.message : undefined
-        }
+        feeds={Loaded.map(
+          Loaded.fromQuery(props.feedsQuery),
+          (data) => data.feeds,
+        )}
+        onRetry={() => {
+          void props.feedsQuery.refetch();
+        }}
         deletingId={props.deletingId}
         onEditFeed={props.onEditFeed}
         onDeleteFeed={props.onDeleteFeed}
@@ -103,8 +106,14 @@ function WorkspaceBody(props: WorkspaceBodyProps): React.JSX.Element {
       />
     );
   }
-  const pages = props.entriesQuery.data?.pages;
-  const entries = pages?.flatMap((page) => page.items) ?? [];
+  const data = Loaded.map(
+    Loaded.fromQuery(props.entriesQuery),
+    ({ pages }) => ({
+      entries: pages.flatMap((page) => page.items),
+      nextCursor: pages.at(-1)?.nextCursor ?? null,
+      totalMatching: pages[0]?.totalMatching ?? 0,
+    }),
+  );
   return (
     <EntriesSection
       route={props.route}
@@ -112,16 +121,10 @@ function WorkspaceBody(props: WorkspaceBodyProps): React.JSX.Element {
       pathname={props.pathname}
       query={props.query}
       searchInputRef={props.searchInputRef}
-      entries={entries}
-      hasLoaded={pages !== undefined}
-      nextCursor={pages?.at(-1)?.nextCursor ?? null}
-      totalMatching={pages?.[0]?.totalMatching ?? 0}
-      isPending={props.entriesQuery.isPending}
-      errorMessage={
-        props.entriesQuery.isError
-          ? props.entriesQuery.error.message
-          : undefined
-      }
+      data={data}
+      onRetry={() => {
+        void props.entriesQuery.refetch();
+      }}
       isFetchingNextPage={props.entriesQuery.isFetchingNextPage}
       activeIndex={props.activeIndex}
       onQueryChange={props.onQueryChange}
@@ -157,7 +160,8 @@ export function App({
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const route = parseRoute(pathname, searchStr);
-  const summary = useSummary();
+  const summary = Loaded.fromQuery(useSummary());
+  const summaryData = Loaded.getOrElse(summary, undefined);
   const isEntriesRoute = route?.kind === "entries";
   const feedsQuery = useFeedsList(shouldLoadFeeds(route));
   const entriesQuery = useEntries(
@@ -298,11 +302,11 @@ export function App({
 
   const feedsList = feedsQuery.data?.feeds;
   const title = route === undefined ? "Feeds" : routeTitle(route, feedsList);
-  const figures = buildSummaryFigures(summary.data);
+  const figures = buildSummaryFigures(summaryData);
 
   return (
     <FeedsShell
-      summary={summary.data}
+      summary={summaryData}
       route={route}
       theme={theme}
       onNavigate={navigate}
@@ -311,7 +315,7 @@ export function App({
         <FeedsHeader
           title={title}
           route={route}
-          summary={summary.data}
+          summary={summaryData}
           query={query}
           hasEntries={entries.length > 0}
           isRefreshing={refreshMutation.isPending}
@@ -323,9 +327,15 @@ export function App({
             setDialogState({ kind: "create" });
           }}
         />
-        {summary.isError ? (
+        {summary.status === "error" ? (
           <Banner severity="error" role="alert">
-            {summary.error.message}
+            {Loaded.messageOf(summary.errors[0].error)}
+          </Banner>
+        ) : null}
+        {summary.status === "degraded" ? (
+          <Banner severity="warning" role="status">
+            Showing the last known summary. Refresh failed.{" "}
+            {Loaded.messageOf(summary.errors[0].error)}
           </Banner>
         ) : null}
         {figures === undefined ? null : <FigureStrip figures={figures} />}
@@ -361,7 +371,7 @@ export function App({
         <UserFeedDialog
           state={dialogState}
           categories={
-            feedsQuery.data?.categories ?? summary.data?.categories ?? []
+            feedsQuery.data?.categories ?? summaryData?.categories ?? []
           }
           onClose={() => {
             setDialogState({ kind: "closed" });

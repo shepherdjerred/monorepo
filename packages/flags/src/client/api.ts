@@ -1,5 +1,6 @@
 import {
   keepPreviousData,
+  QueryCache,
   QueryClient,
   useMutation,
   useQuery,
@@ -65,11 +66,30 @@ function errorMessage(body: unknown, status: number): string {
     : `Request failed (${String(status)})`;
 }
 
+class FlagsReadError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "FlagsReadError";
+  }
+}
+
 async function getJson<T>(path: string, schema: z.ZodType<T>): Promise<T> {
   const response = await fetch(path);
-  const body = await readJson(response);
-  if (!response.ok) throw new Error(errorMessage(body, response.status));
-  return schema.parse(body);
+  if (response.ok) return schema.parse(await readJson(response));
+  let body: unknown;
+  try {
+    body = await readJson(response);
+  } catch {
+    // HTTP status still identifies a refused read even if the error body
+    // comes from a proxy instead of the JSON API.
+  }
+  throw new FlagsReadError(
+    errorMessage(body, response.status),
+    response.status,
+  );
 }
 
 const ListedSchema = z.array(
@@ -111,6 +131,19 @@ function keepSummariesFresh(queryClient: QueryClient): void {
  */
 export function createQueryClient(): QueryClient {
   const queryClient = new QueryClient({
+    queryCache: new QueryCache({
+      onError: (error, query) => {
+        if (
+          error instanceof FlagsReadError &&
+          [401, 403, 404].includes(error.status) &&
+          query.state.data !== undefined
+        ) {
+          // Keep the refusal visible and discard the last usable response.
+          // The next transient failure must have no old data to restore.
+          query.setState({ data: undefined, dataUpdatedAt: 0 });
+        }
+      },
+    }),
     defaultOptions: {
       queries: {
         retry: false,

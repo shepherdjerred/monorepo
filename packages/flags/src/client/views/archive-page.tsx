@@ -7,6 +7,8 @@ import {
   PageHeading,
   SummaryGrid,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { FlagsArchiveResponse } from "@shepherdjerred/feature-flags/flags-wire.ts";
 import { useArchive } from "@shepherdjerred/flags/client/management-api.ts";
 import {
@@ -14,6 +16,10 @@ import {
   splitDeploymentId,
 } from "@shepherdjerred/flags/client/model.ts";
 import { HistoryPanel } from "./history-panel.tsx";
+import {
+  FlagsReadFailure,
+  FlagsRefreshNotice,
+} from "@shepherdjerred/flags/client/query-state.tsx";
 import {
   actorLabel,
   actorTitle,
@@ -141,27 +147,39 @@ export function ArchivePage(): React.JSX.Element {
       description="Flags retired from a deployment, with their last value and history. Read-only."
     />
   );
-  if (archive.isPending) {
-    return (
-      <PageBody>
-        {heading}
-        <p className="ui-state" role="status">
-          Loading the archive…
-        </p>
-      </PageBody>
-    );
-  }
-  if (archive.isError) {
-    return (
-      <PageBody>
-        {heading}
-        <p className="ui-state" role="alert">
-          The archive failed to load: {archive.error.message}
-        </p>
-      </PageBody>
-    );
-  }
-  const deployments = archive.data.deployments;
+  return (
+    <PageBody>
+      {heading}
+      <LoadingBlock
+        values={{ archive: Loaded.fromQuery(archive) }}
+        fallback={
+          <p className="ui-state" role="status">
+            Loading the archive…
+          </p>
+        }
+        renderError={(errors) => (
+          <FlagsReadFailure
+            label="The archive failed to load."
+            errors={errors}
+            onRetry={() => {
+              void archive.refetch();
+            }}
+          />
+        )}
+      >
+        {({ archive: data }, meta) => (
+          <>
+            {meta.errors.length > 0 && <FlagsRefreshNotice />}
+            <ArchiveContents data={data} />
+          </>
+        )}
+      </LoadingBlock>
+    </PageBody>
+  );
+}
+
+function ArchiveContents({ data }: { readonly data: FlagsArchiveResponse }) {
+  const deployments = data.deployments;
   const unrecorded = deployments.reduce(
     (total, deployment) =>
       total +
@@ -170,12 +188,11 @@ export function ArchivePage(): React.JSX.Element {
     0,
   );
   return (
-    <PageBody>
-      {heading}
+    <>
       <SummaryGrid
         label="Archive summary"
         items={[
-          { label: "Retired flags", value: archivedCount(archive.data) },
+          { label: "Retired flags", value: archivedCount(data) },
           { label: "Deployments", value: deployments.length },
           { label: "Retired before audit", value: unrecorded },
         ]}
@@ -192,6 +209,6 @@ export function ArchivePage(): React.JSX.Element {
           ))
         )}
       </div>
-    </PageBody>
+    </>
   );
 }

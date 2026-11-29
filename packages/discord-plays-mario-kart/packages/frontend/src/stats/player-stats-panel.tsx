@@ -1,3 +1,4 @@
+import { Loaded } from "@shepherdjerred/loaded";
 import IconArrowLeft from "~icons/ph/arrow-left-bold";
 import IconDiscord from "~icons/ph/discord-logo-fill";
 import {
@@ -188,7 +189,8 @@ export function PlayerStatsPanel({
     </div>
   );
 
-  if (query.isPending) {
+  const result = Loaded.fromQuery(query);
+  if (result.status === "loading") {
     return (
       <>
         {header}
@@ -196,12 +198,12 @@ export function PlayerStatsPanel({
       </>
     );
   }
-  if (query.isError) {
+  if (result.status === "error") {
     return (
       <>
         {header}
         <PanelError
-          error={query.error}
+          error={result.errors[0].error}
           onRetry={() => {
             void query.refetch();
           }}
@@ -212,12 +214,17 @@ export function PlayerStatsPanel({
   return (
     <>
       {header}
-      {query.data === null ? (
+      {result.status === "degraded" && (
+        <p role="status" className="text-ink-muted">
+          Showing the last available results. The refresh failed.
+        </p>
+      )}
+      {result.data === null ? (
         <PanelMessage title="No ranked races yet">
           Grand Prix and VS races count. Time trials and battles don&apos;t.
         </PanelMessage>
       ) : (
-        <StatsBody stats={query.data} />
+        <StatsBody stats={result.data} />
       )}
     </>
   );

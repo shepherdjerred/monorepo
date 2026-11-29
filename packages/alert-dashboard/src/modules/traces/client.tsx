@@ -3,7 +3,7 @@ import {
   TracesSearchResponseSchema,
 } from "@shepherdjerred/ops-model/llm-traces.ts";
 import { WaypointsIcon } from "lucide-react";
-import { lazy } from "react";
+import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
 
 import type {
   ClientModule,
@@ -12,15 +12,18 @@ import type {
 } from "#client/platform/module.ts";
 import { fetchReportsJson } from "#client/reports/reports-api.ts";
 
-const TracesListPage = lazy(async () => {
+const TracesListPage = queryComponent("hub-traces:TracesListPage", async () => {
   const mod = await import("./traces-list-page.tsx");
   return { default: mod.TracesListPage };
 });
 
-const TraceDetailPage = lazy(async () => {
-  const mod = await import("./trace-detail-page.tsx");
-  return { default: mod.TraceDetailPage };
-});
+const TraceDetailPage = queryComponent(
+  "hub-traces:TraceDetailPage",
+  async () => {
+    const mod = await import("./trace-detail-page.tsx");
+    return { default: mod.TraceDetailPage };
+  },
+);
 
 export const tracesPaletteSearch: ModuleSearch = async (query, signal) => {
   const trimmed = query.trim();

@@ -1,5 +1,10 @@
 import { Loaded } from "@shepherdjerred/loaded";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  skipToken,
+  useQuery,
+  type UseQueryOptions,
+} from "@tanstack/react-query";
 import type { Content } from "#src/model/content";
 import { useContent } from "#src/hooks/use-content";
 import { useBookmarks } from "#src/hooks/use-bookmarks";
@@ -10,47 +15,42 @@ import type { SearchIndex } from "./index-builder.ts";
 import { runSearch } from "./run-search.ts";
 import type { SearchRunParams, SearchRunResult } from "./run-search.ts";
 
-// Index memoized on the manifest stamp: rebuilt only when a new manifest
-// payload lands, never on filter/bookmark/watch changes. Keyed by the same
-// `dataUpdatedAt` value that keys the search query, so the queryFn never
-// closes over reactive state that isn't in its queryKey.
-const indexByStamp = new Map<number, Promise<SearchIndex>>();
+// Searches over the same catalog share the index, including while it builds.
+const indexes = new WeakMap<Content, Promise<SearchIndex>>();
 
-function getSearchIndex(stamp: number, content: Content): Promise<SearchIndex> {
-  let cached = indexByStamp.get(stamp);
+async function getSearchIndex(content: Content): Promise<SearchIndex> {
+  let cached = indexes.get(content);
   if (cached === undefined) {
     cached = createSearchIndex(contentToSearchDocs(content));
-    indexByStamp.clear();
-    indexByStamp.set(stamp, cached);
+    indexes.set(content, cached);
   }
-  return cached;
+  try {
+    return await cached;
+  } catch (error) {
+    if (indexes.get(content) === cached) indexes.delete(content);
+    throw error;
+  }
 }
 
-export type UseSearchResult = {
-  result: SearchRunResult | undefined;
-  isPending: boolean;
-  isPlaceholderData: boolean;
-};
-
-/**
- * Search-as-a-query: the in-memory Orama pass runs in a TanStack Query keyed
- * on every input, so results are cached, deduplicated across renders, and
- * `keepPreviousData` prevents flicker while typing. No effects involved.
- */
-export function useSearch(params: SearchRunParams): UseSearchResult {
-  const { content: contentValue, dataUpdatedAt } = useContent();
-  const content = Loaded.getOrElse(contentValue, undefined);
-  const { watchedUuids } = useWatchStatus();
-  const { bookmarkedUuids } = useBookmarks();
-
-  // Warm the stamp-keyed cache during render so the queryFn only needs the
-  // stamp (which is part of the queryKey). The promise is consumed inside
-  // the queryFn; rejections surface through the query state there.
-  if (content !== undefined) {
-    void getSearchIndex(dataUpdatedAt, content);
-  }
-
-  const query = useQuery({
+function searchOptions(input: {
+  content: Content | undefined;
+  dataUpdatedAt: number;
+  params: SearchRunParams;
+  watchedUuids: ReadonlySet<string>;
+  bookmarkedUuids: ReadonlySet<string>;
+}): UseQueryOptions<SearchRunResult> {
+  const { content, dataUpdatedAt, params, watchedUuids, bookmarkedUuids } =
+    input;
+  const execute =
+    content === undefined
+      ? skipToken
+      : async () =>
+          runSearch(await getSearchIndex(content), params, {
+            watchedUuids,
+            bookmarkedUuids,
+          });
+  return {
+    // Use the catalog version instead of serializing every document in the key.
     queryKey: [
       "search",
       dataUpdatedAt,
@@ -58,23 +58,31 @@ export function useSearch(params: SearchRunParams): UseSearchResult {
       [...watchedUuids].sort().join(","),
       [...bookmarkedUuids].sort().join(","),
     ],
-    enabled: content !== undefined,
     placeholderData: keepPreviousData,
     // The search runs entirely in memory; never persist or refetch it.
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 60 * 1000,
-    queryFn: async () => {
-      const index = indexByStamp.get(dataUpdatedAt);
-      if (index === undefined) {
-        throw new Error("Search ran before the index was built");
-      }
-      return runSearch(await index, params, { watchedUuids, bookmarkedUuids });
-    },
-  });
+    queryFn: execute,
+  };
+}
+
+export function useSearch(params: SearchRunParams) {
+  const { content: contentValue, dataUpdatedAt } = useContent();
+  const { watchedUuids } = useWatchStatus();
+  const { bookmarkedUuids } = useBookmarks();
+  const query = useQuery(
+    searchOptions({
+      content: Loaded.getOrElse(contentValue, undefined),
+      dataUpdatedAt,
+      params,
+      watchedUuids,
+      bookmarkedUuids,
+    }),
+  );
 
   return {
-    result: query.data,
-    isPending: query.isPending,
+    state: Loaded.fromQuery(query),
+    refetch: query.refetch,
     isPlaceholderData: query.isPlaceholderData,
   };
 }

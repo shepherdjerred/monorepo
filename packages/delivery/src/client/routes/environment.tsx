@@ -1,7 +1,8 @@
 import { Link, createRoute, useNavigate } from "@tanstack/react-router";
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { RouteData } from "#client/routes/route-data.tsx";
 import type { EnvironmentPageDetail } from "#shared/hub/hub-contract.ts";
-import { queries } from "#client/queries.ts";
+import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { ToolLinks } from "#client/components/links.tsx";
 import { useNow } from "#client/components/time.tsx";
@@ -83,10 +84,18 @@ function Summary({
 
 function EnvironmentPage() {
   const { _splat: environmentId = "" } = Route.useParams();
+  const query = useQuery(queries.environment(environmentId));
+  return (
+    <RouteData query={query}>
+      {(detail) => <EnvironmentContent detail={detail} />}
+    </RouteData>
+  );
+}
+
+function EnvironmentContent({ detail }: { detail: EnvironmentPageDetail }) {
   const search = Route.useSearch();
   const navigate = useNavigate();
   const now = useNow();
-  const { data: detail } = useSuspenseQuery(queries.environment(environmentId));
   const identity = useQuery(queries.identity());
   const overview = useQuery(queries.overview());
   const { environment } = detail;
@@ -213,10 +222,11 @@ export const Route = createRoute({
   getParentRoute: () => rootRoute,
   path: "/environments/$",
   validateSearch: EnvironmentSearchSchema,
-  loader: ({ context, params }) =>
-    context.queryClient.query({
-      ...queries.environment(params._splat ?? ""),
-      staleTime: "static",
-    }),
+  loader: ({ context, params }) => {
+    void prefetchRouteQuery(
+      context.queryClient,
+      queries.environment(params._splat ?? ""),
+    );
+  },
   component: EnvironmentPage,
 });

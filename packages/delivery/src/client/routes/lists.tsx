@@ -1,11 +1,13 @@
 import { Link, createRoute, useNavigate } from "@tanstack/react-router";
-import type { ErrorComponentProps } from "@tanstack/react-router";
 import {
   useQuery,
-  useSuspenseQuery,
   type QueryClient,
+  type UseQueryResult,
 } from "@tanstack/react-query";
-import { queries } from "#client/queries.ts";
+import type { ReactNode } from "react";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { DeploymentTable } from "#client/components/deployment-table.tsx";
 import { catalogNames } from "#client/components/catalog-name.tsx";
@@ -31,9 +33,9 @@ import {
   CatalogOptions,
   ENVIRONMENT_OPTIONS,
   FilterForm,
+  FilterProblems,
   ListPanel,
   ResultSummary,
-  resolvedPage,
   submitted,
   SERVICE_OPTIONS,
   isFiltered,
@@ -45,54 +47,112 @@ import {
   formSearch,
 } from "./search-schemas.ts";
 import { Route as rootRoute, RouteError } from "./root.tsx";
+import { RouteData } from "./route-data.tsx";
 
 /**
  * The catalog a service or environment filter resolves against. Without it a
  * filter still works by exact id, so a failed read never blocks the list.
  */
-async function loadCatalog(queryClient: QueryClient, search: Search) {
-  if (search["service"] === undefined && search["environment"] === undefined)
-    return [];
-  try {
-    return catalogServices(
-      await queryClient.query({ ...queries.grid(), staleTime: "static" }),
-    );
-  } catch {
-    return [];
-  }
+function needsCatalog(search: Search) {
+  return search["service"] !== undefined || search["environment"] !== undefined;
 }
 
-function useCatalog() {
-  return catalogServices(useQuery(queries.grid()).data);
-}
-
-/** A failed read of a list keeps the page and offers to start again. */
-function listError(to: "/deployments" | "/artifacts" | "/activity") {
-  return function ListError({ error }: ErrorComponentProps) {
-    return (
-      <RouteError
-        error={error}
-        recovery={
-          <Link to={to} search={{}}>
-            Clear filters and paging
-          </Link>
-        }
-      />
-    );
+function useCatalog(search: Search = {}) {
+  const state = Loaded.fromQuery(useQuery(queries.grid()));
+  return {
+    services: Loaded.getOrElse(Loaded.map(state, catalogServices), []),
+    loading: needsCatalog(search) && state.status === "loading",
   };
+}
+
+/** Start name resolution on hover when the catalog is not in cache yet. */
+function prefetchCatalog(client: QueryClient, search: Search) {
+  const options = queries.grid();
+  const catalog = client.getQueryData(options.queryKey);
+  if (catalog === undefined && needsCatalog(search)) {
+    void prefetchRouteQuery(client, options);
+    return null;
+  }
+  return catalogServices(catalog);
+}
+
+type ListPath = "/deployments" | "/artifacts" | "/activity";
+
+function CatalogResults<Item>({
+  to,
+  search,
+  loading,
+  problems,
+  query,
+  noun,
+  children,
+}: {
+  to: "/deployments" | "/artifacts";
+  search: Search;
+  loading: boolean;
+  problems: readonly string[];
+  query: UseQueryResult<{ items: Item[]; nextCursor: string | null }>;
+  noun: [string, string];
+  children: (items: Item[]) => ReactNode;
+}) {
+  if (loading) {
+    return (
+      <LoadingBlock values={{ catalog: Loaded.loading() }}>
+        {() => null}
+      </LoadingBlock>
+    );
+  }
+  if (problems.length > 0)
+    return <FilterProblems problems={problems} clearTo={to} />;
+  return (
+    <RouteData query={query}>
+      {({ items, nextCursor }) => (
+        <>
+          <ResultSummary
+            count={items.length}
+            noun={noun}
+            filtered={isFiltered(search)}
+            older={search["cursor"] !== undefined}
+            more={nextCursor !== null}
+            problems={[]}
+            clearTo={to}
+          />
+          {items.length > 0 && children(items)}
+          <OlderLink to={to} search={search} cursor={nextCursor} />
+        </>
+      )}
+    </RouteData>
+  );
+}
+
+/** A refused list read offers to start again without its cursor or filters. */
+function ListError({ to, query }: { to: ListPath; query: UseQueryResult }) {
+  return (
+    <RouteError
+      error={query.error}
+      onRetry={() => {
+        void query.refetch();
+      }}
+      recovery={
+        <Link to={to} search={{}}>
+          Clear filters and paging
+        </Link>
+      }
+    />
+  );
 }
 
 function DeploymentsPage() {
   const search = deploymentsRoute.useSearch();
   const navigate = useNavigate({ from: deploymentsRoute.fullPath });
-  const services = useCatalog();
+  const { services, loading } = useCatalog(search);
   const filters = deploymentFilters(search, services);
-  const { data } = useQuery({
+  const query = useQuery({
     ...queries.deployments(filters.query),
-    enabled: filters.problems.length === 0,
+    enabled: !loading && filters.problems.length === 0,
   });
-  const shown = resolvedPage(data, filters.problems);
-  const items = shown?.items ?? [];
+  if (!loading && filters.problems.length === 0 && query.isLoadingError)
+    return <ListError to="/deployments" query={query} />;
   return (
     <>
       <PageHeader
@@ -143,27 +203,22 @@ function DeploymentsPage() {
             </select>
           </label>
         </FilterForm>
-        <ResultSummary
-          count={items.length}
-          noun={["deployment", "deployments"]}
-          filtered={isFiltered(search)}
-          older={search.cursor !== undefined}
-          more={shown?.nextCursor != null}
-          problems={filters.problems}
-          clearTo="/deployments"
-        />
-        {items.length > 0 && (
-          <DeploymentTable
-            deployments={items}
-            empty="No deployments match these filters."
-            names={catalogNames(services)}
-          />
-        )}
-        <OlderLink
+        <CatalogResults
           to="/deployments"
           search={search}
-          cursor={shown?.nextCursor ?? null}
-        />
+          loading={loading}
+          problems={filters.problems}
+          query={query}
+          noun={["deployment", "deployments"]}
+        >
+          {(items) => (
+            <DeploymentTable
+              deployments={items}
+              empty="No deployments match these filters."
+              names={catalogNames(services)}
+            />
+          )}
+        </CatalogResults>
       </ListPanel>
     </>
   );
@@ -174,59 +229,51 @@ const deploymentsRoute = createRoute({
   path: "/deployments",
   validateSearch: DeploymentSearchSchema,
   loaderDeps: ({ search }) => search,
-  loader: async ({ context, deps }) => {
-    const filters = deploymentFilters(
-      deps,
-      await loadCatalog(context.queryClient, deps),
-    );
+  loader: ({ context, deps }) => {
+    const services = prefetchCatalog(context.queryClient, deps);
+    if (services === null) return;
+    const filters = deploymentFilters(deps, services);
     if (filters.problems.length === 0)
-      await context.queryClient.query({
-        ...queries.deployments(filters.query),
-        staleTime: "static",
-      });
+      void prefetchRouteQuery(
+        context.queryClient,
+        queries.deployments(filters.query),
+      );
   },
   component: DeploymentsPage,
-  errorComponent: listError("/deployments"),
 });
 
 function ApprovalsPage() {
-  const { data } = useSuspenseQuery(queries.approvals());
-  const services = useCatalog();
+  const query = useQuery(queries.approvals());
+  const { services } = useCatalog();
   // The waiting deployments' list rows carry their set revision's number.
   const waiting = useQuery(
     queries.deployments({ status: "awaiting_approval" }),
   ).data;
   return (
-    <>
-      <PageHeader
-        title="Approvals"
-        description="Review the exact selection before it reaches production."
-      />
-      <ApprovalQueue
-        items={data}
-        services={services}
-        revisions={waiting?.items ?? []}
-      />
-    </>
+    <RouteData query={query}>
+      {(data) => (
+        <>
+          <PageHeader
+            title="Approvals"
+            description="Review the exact selection before it reaches production."
+          />
+          <ApprovalQueue
+            items={data}
+            services={services}
+            revisions={waiting?.items ?? []}
+          />
+        </>
+      )}
+    </RouteData>
   );
 }
 
 const approvalsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/approvals",
-  loader: async ({ context }) => {
-    // The catalog names the services and environments the rows lead with; a
-    // failed read still shows the list, its ids said as words.
-    const [approvals] = await Promise.all([
-      context.queryClient.query({
-        ...queries.approvals(),
-        staleTime: "static",
-      }),
-      context.queryClient
-        .query({ ...queries.grid(), staleTime: "static" })
-        .catch(() => null),
-    ]);
-    return approvals;
+  loader: ({ context }) => {
+    void prefetchRouteQuery(context.queryClient, queries.approvals());
+    void prefetchRouteQuery(context.queryClient, queries.grid());
   },
   component: ApprovalsPage,
 });
@@ -234,14 +281,14 @@ const approvalsRoute = createRoute({
 function ArtifactsPage() {
   const search = artifactsRoute.useSearch();
   const navigate = useNavigate({ from: artifactsRoute.fullPath });
-  const services = useCatalog();
+  const { services, loading } = useCatalog(search);
   const filters = artifactFilters(search, services);
-  const { data } = useQuery({
+  const query = useQuery({
     ...queries.builds(filters.query),
-    enabled: filters.problems.length === 0,
+    enabled: !loading && filters.problems.length === 0,
   });
-  const shown = resolvedPage(data, filters.problems);
-  const items = shown?.items ?? [];
+  if (!loading && filters.problems.length === 0 && query.isLoadingError)
+    return <ListError to="/artifacts" query={query} />;
   return (
     <>
       <PageHeader
@@ -288,23 +335,18 @@ function ArtifactsPage() {
             </select>
           </label>
         </FilterForm>
-        <ResultSummary
-          count={items.length}
-          noun={["build", "builds"]}
-          filtered={isFiltered(search)}
-          older={search.cursor !== undefined}
-          more={shown?.nextCursor != null}
-          problems={filters.problems}
-          clearTo="/artifacts"
-        />
-        {items.length > 0 && (
-          <BuildTable builds={items} names={catalogNames(services)} />
-        )}
-        <OlderLink
+        <CatalogResults
           to="/artifacts"
           search={search}
-          cursor={shown?.nextCursor ?? null}
-        />
+          loading={loading}
+          problems={filters.problems}
+          query={query}
+          noun={["build", "builds"]}
+        >
+          {(items) => (
+            <BuildTable builds={items} names={catalogNames(services)} />
+          )}
+        </CatalogResults>
       </ListPanel>
     </>
   );
@@ -315,35 +357,31 @@ const artifactsRoute = createRoute({
   path: "/artifacts",
   validateSearch: ArtifactSearchSchema,
   loaderDeps: ({ search }) => search,
-  loader: async ({ context, deps }) => {
-    const filters = artifactFilters(
-      deps,
-      await loadCatalog(context.queryClient, deps),
-    );
+  loader: ({ context, deps }) => {
+    const services = prefetchCatalog(context.queryClient, deps);
+    if (services === null) return;
+    const filters = artifactFilters(deps, services);
     if (filters.problems.length === 0)
-      await context.queryClient.query({
-        ...queries.builds(filters.query),
-        staleTime: "static",
-      });
+      void prefetchRouteQuery(
+        context.queryClient,
+        queries.builds(filters.query),
+      );
   },
   component: ArtifactsPage,
-  errorComponent: listError("/artifacts"),
 });
 
 function ActivityPage() {
   const search = activityRoute.useSearch();
   const navigate = useNavigate({ from: activityRoute.fullPath });
   const filters = activityFilters(search);
-  const services = useCatalog();
-  const { data } = useQuery({
+  const { services } = useCatalog();
+  const query = useQuery({
     ...queries.activity(filters.query),
     enabled: filters.problems.length === 0,
   });
-  const shown = resolvedPage(data, filters.problems);
-  const items = shown?.items ?? [];
-  // A row can fold several events, so the count says rows and events both.
-  const rows = foldActivity(items).length;
   const now = useNow();
+  if (filters.problems.length === 0 && query.isLoadingError)
+    return <ListError to="/activity" query={query} />;
   return (
     <>
       <PageHeader
@@ -386,28 +424,46 @@ function ActivityPage() {
             />
           </label>
         </FilterForm>
-        <ResultSummary
-          count={rows}
-          noun={rows === items.length ? ["event", "events"] : ["row", "rows"]}
-          entries={{
-            count: items.length,
-            noun: ["event", "events"],
-            folded: "steps and repeats folded",
-          }}
-          filtered={isFiltered(search)}
-          older={search.cursor !== undefined}
-          more={shown?.nextCursor != null}
-          problems={filters.problems}
-          clearTo="/activity"
-        />
-        {items.length > 0 && (
-          <ActivityList entries={items} services={services} />
+        {filters.problems.length > 0 ? (
+          <FilterProblems problems={filters.problems} clearTo="/activity" />
+        ) : (
+          <RouteData query={query}>
+            {({ items, nextCursor }) => {
+              // One row can fold multiple events. Show both counts.
+              const rows = foldActivity(items).length;
+              return (
+                <>
+                  <ResultSummary
+                    count={rows}
+                    noun={
+                      rows === items.length
+                        ? ["event", "events"]
+                        : ["row", "rows"]
+                    }
+                    entries={{
+                      count: items.length,
+                      noun: ["event", "events"],
+                      folded: "steps and repeats folded",
+                    }}
+                    filtered={isFiltered(search)}
+                    older={search.cursor !== undefined}
+                    more={nextCursor !== null}
+                    problems={[]}
+                    clearTo="/activity"
+                  />
+                  {items.length > 0 && (
+                    <ActivityList entries={items} services={services} />
+                  )}
+                  <OlderLink
+                    to="/activity"
+                    search={search}
+                    cursor={nextCursor}
+                  />
+                </>
+              );
+            }}
+          </RouteData>
         )}
-        <OlderLink
-          to="/activity"
-          search={search}
-          cursor={shown?.nextCursor ?? null}
-        />
       </ListPanel>
     </>
   );
@@ -418,16 +474,15 @@ const activityRoute = createRoute({
   path: "/activity",
   validateSearch: ActivitySearchSchema,
   loaderDeps: ({ search }) => search,
-  loader: async ({ context, deps }) => {
+  loader: ({ context, deps }) => {
     const filters = activityFilters(deps);
     if (filters.problems.length === 0)
-      await context.queryClient.query({
-        ...queries.activity(filters.query),
-        staleTime: "static",
-      });
+      void prefetchRouteQuery(
+        context.queryClient,
+        queries.activity(filters.query),
+      );
   },
   component: ActivityPage,
-  errorComponent: listError("/activity"),
 });
 
 export const listRoutes = [

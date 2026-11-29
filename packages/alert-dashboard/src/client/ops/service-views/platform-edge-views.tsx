@@ -1,3 +1,4 @@
+import { Loaded } from "@shepherdjerred/loaded";
 import type {
   CloudflareCheckStatus,
   CloudflareFacet,
@@ -5,7 +6,7 @@ import type {
   TailscaleFacet,
 } from "@shepherdjerred/ops-model/facets.ts";
 
-import { useOptionalFacet } from "./platform-facet.ts";
+import { FacetStatus, useOptionalFacet } from "./platform-facet.tsx";
 import { SeriesChart } from "#client/charts/series-chart.tsx";
 import {
   ChartGrid,
@@ -168,8 +169,10 @@ export function NetworkingServiceView({
 }: {
   readonly range: SeriesRange;
 }): React.JSX.Element {
-  const cf = useOptionalFacet("cloudflare");
-  const ts = useOptionalFacet("tailscale");
+  const cfState = useOptionalFacet("cloudflare");
+  const cf = Loaded.getOrElse(cfState, null);
+  const tsState = useOptionalFacet("tailscale");
+  const ts = Loaded.getOrElse(tsState, null);
   const r2Meters: readonly [
     string,
     number | null,
@@ -202,6 +205,8 @@ export function NetworkingServiceView({
 
   return (
     <div className="platform-section">
+      <FacetStatus state={cfState} label="Cloudflare data" />
+      <FacetStatus state={tsState} label="Tailscale data" />
       <h2 className="block-heading">Cloudflare & RDAP domain posture</h2>
       <StatusMatrix
         caption="Domain DNS, email & TLS baseline"
@@ -328,10 +333,12 @@ export function StorageServiceView({
 }: {
   readonly range: SeriesRange;
 }): React.JSX.Element {
-  const cluster = useOptionalFacet("cluster");
+  const clusterState = useOptionalFacet("cluster");
+  const cluster = Loaded.getOrElse(clusterState, null);
   const sw = cluster?.seaweedfs;
   return (
     <div className="platform-section">
+      <FacetStatus state={clusterState} label="Storage data" />
       <h2 className="block-heading">SeaweedFS, Backblaze B2, Velero & ZFS</h2>
       <div className="panel platform-meter-card">
         <BudgetMeter

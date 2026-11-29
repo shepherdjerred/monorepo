@@ -1,10 +1,11 @@
 import {
-  Button,
   HeaderBar,
   SearchField,
   Section,
   Tabs,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded/index.ts";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { PlusIcon } from "lucide-react";
 import { useDeferredValue } from "react";
@@ -15,6 +16,8 @@ import { experimentListQuery, type ExperimentView } from "./api.ts";
 import {
   EXPERIMENTS_PATH,
   NEW_EXPERIMENT_PATH,
+  ExperimentLoadError,
+  ExperimentRefreshWarning,
   ExperimentStatus,
   ReviewDate,
   experimentPath,
@@ -76,7 +79,13 @@ export function ExperimentsListPage({ api }: { readonly api: string }) {
     VIEWS.find((option) => option.value === params.get("view"))?.value ?? "all";
   const query = params.get("q") ?? "";
   const search = useDeferredValue(query.trim());
-  const list = useQuery(experimentListQuery(api, view, search));
+  const listQuery = useQuery(experimentListQuery(api, view, search));
+  const list = Loaded.fromQueryOutcome(listQuery);
+  const canCreate = list.status === "done" || list.status === "degraded";
+
+  function retry(): void {
+    void listQuery.refetch();
+  }
 
   function changeParam(
     name: "view" | "q",
@@ -94,13 +103,15 @@ export function ExperimentsListPage({ api }: { readonly api: string }) {
       <HeaderBar
         title="Experiments"
         actions={
-          <Link
-            className="ui-btn"
-            data-variant="primary"
-            to={NEW_EXPERIMENT_PATH}
-          >
-            <PlusIcon aria-hidden="true" /> New experiment
-          </Link>
+          canCreate ? (
+            <Link
+              className="ui-btn"
+              data-variant="primary"
+              to={NEW_EXPERIMENT_PATH}
+            >
+              <PlusIcon aria-hidden="true" /> New experiment
+            </Link>
+          ) : undefined
         }
       />
       <Section title="Results">
@@ -132,30 +143,38 @@ export function ExperimentsListPage({ api }: { readonly api: string }) {
             />
           </form>
         </search>
-        {list.isPending && (
-          <p className="experiments-empty" role="status">
-            Loading experiments…
-          </p>
-        )}
-        {list.isError && (
-          <div className="experiments-empty">
-            <p role="alert">{list.error.message}</p>
-            <Button
-              type="button"
-              onClick={() => {
-                void list.refetch();
-              }}
-            >
-              Try again
-            </Button>
-          </div>
-        )}
-        {list.data !== undefined &&
-          (list.data.items.length === 0 ? (
-            <p className="experiments-empty">No experiments match this view.</p>
-          ) : (
-            <ExperimentTable items={list.data.items} />
-          ))}
+        <LoadingBlock
+          values={{ list }}
+          fallback={
+            <p className="experiments-empty" role="status">
+              Loading experiments…
+            </p>
+          }
+          renderError={(errors) => (
+            <ExperimentLoadError
+              errors={errors}
+              fetching={list.fetching}
+              retry={retry}
+            />
+          )}
+        >
+          {({ list: { items } }, meta) => (
+            <>
+              <ExperimentRefreshWarning
+                errors={meta.errors}
+                fetching={meta.fetching}
+                retry={retry}
+              />
+              {items.length === 0 ? (
+                <p className="experiments-empty">
+                  No experiments match this view.
+                </p>
+              ) : (
+                <ExperimentTable items={items} />
+              )}
+            </>
+          )}
+        </LoadingBlock>
       </Section>
     </main>
   );

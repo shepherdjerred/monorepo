@@ -1,7 +1,9 @@
 import { Button, HeaderBar, Section } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded/index.ts";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeftIcon } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 
 import type {
@@ -15,6 +17,8 @@ import {
   DECISIONS,
   EXPERIMENTS_PATH,
   PLAN_FIELDS,
+  ExperimentLoadError,
+  ExperimentRefreshWarning,
   ExperimentStatus,
   ExperimentTime,
   LinkedReference,
@@ -149,9 +153,11 @@ const DETAIL_ACTIONS = {
 function ExperimentDetail({
   api,
   experiment,
+  refreshWarning,
 }: {
   readonly api: string;
   readonly experiment: Experiment;
+  readonly refreshWarning: ReactNode;
 }) {
   const [open, setOpen] = useState<{
     action: DetailAction;
@@ -161,7 +167,7 @@ function ExperimentDetail({
   const actions = DETAIL_ACTIONS[experiment.status];
 
   return (
-    <main id="main" className="experiments-page">
+    <>
       <HeaderBar
         lead={
           <Link to={EXPERIMENTS_PATH} className="experiments-back">
@@ -199,6 +205,7 @@ function ExperimentDetail({
             : undefined
         }
       />
+      {refreshWarning}
       {notice !== "" && (
         <p className="experiments-notice" role="status">
           {notice}
@@ -242,37 +249,71 @@ function ExperimentDetail({
           </div>
         </Section>
       </div>
-    </main>
+    </>
+  );
+}
+
+function ExperimentDetailPlaceholder({
+  children,
+}: {
+  readonly children: ReactNode;
+}) {
+  return (
+    <>
+      <HeaderBar
+        title="Experiment"
+        lead={<Link to={EXPERIMENTS_PATH}>Back to experiments</Link>}
+      />
+      {children}
+    </>
   );
 }
 
 export function ExperimentDetailPage({ api }: { readonly api: string }) {
   const { id = "" } = useParams<"id">();
-  const detail = useQuery(experimentDetailQuery(api, id));
-  if (detail.data !== undefined)
-    return <ExperimentDetail key={id} api={api} experiment={detail.data} />;
+  const detailQuery = useQuery(experimentDetailQuery(api, id));
+  const detail = Loaded.fromQueryOutcome(detailQuery);
+
+  function retry(): void {
+    void detailQuery.refetch();
+  }
+
   return (
     <main id="main" className="experiments-page">
-      <HeaderBar
-        title="Experiment"
-        lead={<Link to={EXPERIMENTS_PATH}>Back to experiments</Link>}
-      />
-      <div className="ui-section-body">
-        {detail.isPending && <p role="status">Loading experiment…</p>}
-        {detail.isError && (
-          <div>
-            <p role="alert">{detail.error.message}</p>
-            <Button
-              type="button"
-              onClick={() => {
-                void detail.refetch();
-              }}
-            >
-              Try again
-            </Button>
-          </div>
+      <LoadingBlock
+        values={{ detail }}
+        fallback={
+          <ExperimentDetailPlaceholder>
+            <p className="experiments-empty" role="status">
+              Loading experiment…
+            </p>
+          </ExperimentDetailPlaceholder>
+        }
+        renderError={(errors) => (
+          <ExperimentDetailPlaceholder>
+            <ExperimentLoadError
+              errors={errors}
+              fetching={detail.fetching}
+              retry={retry}
+            />
+          </ExperimentDetailPlaceholder>
         )}
-      </div>
+      >
+        {({ detail: experiment }, meta) => (
+          <ExperimentDetail
+            key={id}
+            api={api}
+            experiment={experiment}
+            refreshWarning={
+              <ExperimentRefreshWarning
+                errors={meta.errors}
+                fetching={meta.fetching}
+                retry={retry}
+              />
+            }
+          />
+        )}
+      </LoadingBlock>
     </main>
   );
 }

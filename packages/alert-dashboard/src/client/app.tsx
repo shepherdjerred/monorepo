@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import { Route, Routes } from "react-router";
 
 import { registry } from "./modules.ts";
@@ -8,17 +7,7 @@ import { Shell } from "./shell.tsx";
 
 function page(route: ResolvedRoute): React.JSX.Element {
   const Page = route.page;
-  return (
-    <Suspense
-      fallback={
-        <main>
-          <div className="loading-state">Loading…</div>
-        </main>
-      }
-    >
-      <Page />
-    </Suspense>
-  );
+  return <Page />;
 }
 
 function routeElement(route: ResolvedRoute): React.JSX.Element {

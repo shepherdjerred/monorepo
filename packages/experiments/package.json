@@ -39,6 +39,7 @@
   "devDependencies": {
     "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/eslint-config": "workspace:*",
+    "@shepherdjerred/loaded": "workspace:*",
     "@shepherdjerred/ops-model": "workspace:*",
     "@shepherdjerred/test-postgres": "workspace:*",
     "@tanstack/react-query": "^5.101.2",

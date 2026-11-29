@@ -10,6 +10,8 @@ import {
   Section,
   State,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type {
   EntryListItem,
   EntryView,
@@ -298,12 +300,12 @@ export type EntriesSectionProps = {
   readonly pathname: string;
   readonly query: string;
   readonly searchInputRef: RefObject<HTMLInputElement | null>;
-  readonly entries: readonly EntryListItem[];
-  readonly hasLoaded: boolean;
-  readonly nextCursor: number | null;
-  readonly totalMatching: number;
-  readonly isPending: boolean;
-  readonly errorMessage: string | undefined;
+  readonly data: Loaded<{
+    readonly entries: readonly EntryListItem[];
+    readonly nextCursor: number | null;
+    readonly totalMatching: number;
+  }>;
+  readonly onRetry: () => void;
   readonly isFetchingNextPage: boolean;
   readonly activeIndex: number | undefined;
   readonly onQueryChange: (next: string) => void;
@@ -316,13 +318,14 @@ export type EntriesSectionProps = {
 
 export function EntriesSection(props: EntriesSectionProps): React.JSX.Element {
   const trimmed = props.query.trim();
+  const available = Loaded.getOrElse(props.data, undefined);
   return (
     <Section
       title="Entries"
       count={
-        props.hasLoaded
-          ? `${String(props.entries.length)} of ${String(props.totalMatching)}`
-          : undefined
+        available === undefined
+          ? undefined
+          : `${String(available.entries.length)} of ${String(available.totalMatching)}`
       }
     >
       <EntriesSearchToolbar
@@ -332,33 +335,48 @@ export function EntriesSection(props: EntriesSectionProps): React.JSX.Element {
         inputRef={props.searchInputRef}
         onQueryChange={props.onQueryChange}
       />
-      {props.isPending ? (
-        <State kind="loading">Loading entries…</State>
-      ) : props.errorMessage === undefined ? (
-        props.entries.length === 0 ? (
-          <State kind="empty">
-            {trimmed.length > 0
-              ? `No entries match “${trimmed}”.`
-              : "No entries in this view."}
+      <LoadingBlock
+        values={{ view: props.data }}
+        fallback={<State kind="loading">Loading entries…</State>}
+        renderError={([failure]) => (
+          <State
+            kind="error"
+            action={<Button onClick={props.onRetry}>Retry</Button>}
+          >
+            {Loaded.messageOf(failure.error)}
           </State>
-        ) : (
-          <EntryTable
-            entries={props.entries}
-            view={props.route.view}
-            activeIndex={props.activeIndex}
-            nextCursor={props.nextCursor}
-            totalMatching={props.totalMatching}
-            isLoadingMore={props.isFetchingNextPage}
-            onSelectIndex={props.onSelectIndex}
-            onToggleRead={props.onToggleRead}
-            onToggleStar={props.onToggleStar}
-            onLoadMore={props.onLoadMore}
-            onNavigate={props.onNavigate}
-          />
-        )
-      ) : (
-        <State kind="error">{props.errorMessage}</State>
-      )}
+        )}
+      >
+        {({ view }, { errors: [failure] }) => (
+          <>
+            {failure !== undefined && (
+              <p className="fd-banner-error" role="status">
+                Showing the last known entries. Update failed:{" "}
+                {Loaded.messageOf(failure.error)}
+              </p>
+            )}
+            {view.entries.length === 0 ? (
+              <State kind="empty">
+                {trimmed.length > 0
+                  ? `No entries match “${trimmed}”.`
+                  : "No entries in this view."}
+              </State>
+            ) : (
+              <EntryTable
+                {...view}
+                view={props.route.view}
+                activeIndex={props.activeIndex}
+                isLoadingMore={props.isFetchingNextPage}
+                onSelectIndex={props.onSelectIndex}
+                onToggleRead={props.onToggleRead}
+                onToggleStar={props.onToggleStar}
+                onLoadMore={props.onLoadMore}
+                onNavigate={props.onNavigate}
+              />
+            )}
+          </>
+        )}
+      </LoadingBlock>
     </Section>
   );
 }

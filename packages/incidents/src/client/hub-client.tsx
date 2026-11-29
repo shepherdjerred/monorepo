@@ -10,7 +10,7 @@ import {
   PlusIcon,
   SirenIcon,
 } from "lucide-react";
-import { lazy } from "react";
+import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
 import {
   INCIDENTS_MODULE_ID,
   incidentIdentifier,
@@ -20,30 +20,49 @@ import { fetchIncidentsForSearch } from "#client/api.ts";
 import { SEVERITY_LABEL, sortIncidents, STATUS_LABEL } from "#client/format.ts";
 import { INCIDENTS_BASE_PATH, incidentPath } from "#client/paths.ts";
 
-const OpenIncidentsPage = lazy(async () => {
-  const module = await import("#client/list-page.tsx");
-  return { default: module.OpenIncidentsPage };
-});
-const MaintenancePage = lazy(async () => {
-  const module = await import("#client/list-page.tsx");
-  return { default: module.MaintenancePage };
-});
-const IncidentHistoryPage = lazy(async () => {
-  const module = await import("#client/list-page.tsx");
-  return { default: module.IncidentHistoryPage };
-});
-const IncidentDetailPage = lazy(async () => {
-  const module = await import("#client/detail-page.tsx");
-  return { default: module.IncidentDetailPage };
-});
-const DeclareIncidentPage = lazy(async () => {
-  const module = await import("#client/declare-page.tsx");
-  return { default: module.DeclareIncidentPage };
-});
-const IncidentsHomeCard = lazy(async () => {
-  const module = await import("#client/home-card.tsx");
-  return { default: module.IncidentsHomeCard };
-});
+const OpenIncidentsPage = queryComponent(
+  "incidents:OpenIncidentsPage",
+  async () => {
+    const module = await import("#client/list-page.tsx");
+    return { default: module.OpenIncidentsPage };
+  },
+);
+const MaintenancePage = queryComponent(
+  "incidents:MaintenancePage",
+  async () => {
+    const module = await import("#client/list-page.tsx");
+    return { default: module.MaintenancePage };
+  },
+);
+const IncidentHistoryPage = queryComponent(
+  "incidents:IncidentHistoryPage",
+  async () => {
+    const module = await import("#client/list-page.tsx");
+    return { default: module.IncidentHistoryPage };
+  },
+);
+const IncidentDetailPage = queryComponent(
+  "incidents:IncidentDetailPage",
+  async () => {
+    const module = await import("#client/detail-page.tsx");
+    return { default: module.IncidentDetailPage };
+  },
+);
+const DeclareIncidentPage = queryComponent(
+  "incidents:DeclareIncidentPage",
+  async () => {
+    const module = await import("#client/declare-page.tsx");
+    return { default: module.DeclareIncidentPage };
+  },
+);
+const IncidentsHomeCard = queryComponent(
+  "incidents:IncidentsHomeCard",
+  async () => {
+    const module = await import("#client/home-card.tsx");
+    return { default: module.IncidentsHomeCard };
+  },
+  () => <div className="loading-state">Loading…</div>,
+);
 
 const GROUP = "Incidents";
 

@@ -1,12 +1,14 @@
 import { Link, createRoute, useNavigate } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { RouteData } from "#client/routes/route-data.tsx";
 import {
   PipelineStatusSchema,
   type BuildView,
   type HubService,
+  type HubOverview,
   type PipelineStatus,
 } from "#shared/hub/hub-contract.ts";
-import { queries } from "#client/queries.ts";
+import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import {
   ATTENTION_COLLAPSE_AFTER,
   AttentionPanel,
@@ -169,9 +171,17 @@ function PipelineRow({ pipeline }: { pipeline: HubService }) {
 }
 
 function PipelinesPage() {
+  const query = useQuery(queries.hub());
+  return (
+    <RouteData query={query}>
+      {(data) => <PipelinesContent data={data} />}
+    </RouteData>
+  );
+}
+
+function PipelinesContent({ data }: { data: HubOverview }) {
   const search = pipelinesRoute.useSearch();
   const navigate = useNavigate({ from: pipelinesRoute.fullPath });
-  const { data } = useSuspenseQuery(queries.hub());
   const chosen = resolveChoice(
     search.status,
     plainChoices(PipelineStatusSchema.options),
@@ -283,8 +293,9 @@ const pipelinesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/pipelines",
   validateSearch: PipelineSearchSchema,
-  loader: ({ context }) =>
-    context.queryClient.query({ ...queries.hub(), staleTime: "static" }),
+  loader: ({ context }) => {
+    void prefetchRouteQuery(context.queryClient, queries.hub());
+  },
   component: PipelinesPage,
 });
 

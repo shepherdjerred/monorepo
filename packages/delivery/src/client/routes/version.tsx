@@ -1,7 +1,9 @@
 import { Link, createRoute, useNavigate } from "@tanstack/react-router";
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { RouteData } from "#client/routes/route-data.tsx";
+import type { ExecutionTrace } from "#shared/hub/hub-contract.ts";
 import { delivery } from "#client/api.ts";
-import { queries } from "#client/queries.ts";
+import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { ErrorNotice } from "#client/components/notices.tsx";
 import { TracePage } from "./trace-page.tsx";
 import { VersionSearchSchema, formSearch } from "./search-schemas.ts";
@@ -35,9 +37,18 @@ function Comparison({ from, to }: { from: string; to: string }) {
 
 function VersionPage() {
   const { versionSetId } = Route.useParams();
+  const query = useQuery(queries.versionTrace(versionSetId));
+  return (
+    <RouteData query={query}>
+      {(data) => <VersionContent data={data} />}
+    </RouteData>
+  );
+}
+
+function VersionContent({ data }: { data: ExecutionTrace }) {
+  const { versionSetId } = Route.useParams();
   const { compare } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const { data } = useSuspenseQuery(queries.versionTrace(versionSetId));
   const versions = useQuery(queries.versions(data.service.id));
   const revision = data.versionSet?.revision ?? 0;
   return (
@@ -93,10 +104,11 @@ export const Route = createRoute({
   getParentRoute: () => rootRoute,
   path: "/versions/$versionSetId",
   validateSearch: VersionSearchSchema,
-  loader: ({ context, params }) =>
-    context.queryClient.query({
-      ...queries.versionTrace(params.versionSetId),
-      staleTime: "static",
-    }),
+  loader: ({ context, params }) => {
+    void prefetchRouteQuery(
+      context.queryClient,
+      queries.versionTrace(params.versionSetId),
+    );
+  },
   component: VersionPage,
 });

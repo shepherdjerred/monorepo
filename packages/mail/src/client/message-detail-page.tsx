@@ -14,7 +14,9 @@ import {
   formatMailClientLabel,
   type AdminMessageDetail,
 } from "@shepherdjerred/mail/shared/contract.ts";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useParams } from "react-router";
 
 import {
@@ -188,7 +190,10 @@ export function MessageDetailPage(): React.JSX.Element {
   const retryMutation = useRetryMessageMutation(id);
   const [retryNotice, setRetryNotice] = useState<string | null>(null);
 
-  const pageTitle = detailDocumentTitle(detailQuery.data?.subject);
+  const detail = Loaded.fromQueryOutcome(detailQuery);
+  const pageTitle = detailDocumentTitle(
+    Loaded.getOrElse(detail, null)?.subject,
+  );
   syncDocumentTitle(pageTitle);
 
   const handleRetry = (): void => {
@@ -209,61 +214,83 @@ export function MessageDetailPage(): React.JSX.Element {
         ? "Unable to retry message delivery."
         : null;
 
-  const backLead = <BackLink href="/" label="Outbox" renderLink={routerLink} />;
-
-  if (detailQuery.isError) {
-    const described = describeDetailError(detailQuery.error);
-    return (
-      <main id="main">
-        <title>{pageTitle}</title>
-        <HeaderBar
-          lead={backLead}
-          title={
-            described.isNotFound ? "Message not found" : "Message unavailable"
-          }
-        />
-        <Banner
-          severity="error"
-          role="alert"
-          actions={
-            described.isNotFound ? undefined : (
-              <Button
-                onClick={() => {
-                  void detailQuery.refetch();
-                }}
-              >
-                Retry
-              </Button>
-            )
-          }
-        >
-          {described.message}
-        </Banner>
-      </main>
-    );
-  }
-
-  if (detailQuery.data === undefined) {
-    return (
-      <main id="main">
-        <title>{pageTitle}</title>
-        <HeaderBar lead={backLead} title="Loading message…" />
-        <State kind="loading">Loading message details…</State>
-      </main>
-    );
-  }
-
   return (
     <main id="main">
       <title>{pageTitle}</title>
-      <MessageDetailView
-        key={detailQuery.data.id}
-        detail={detailQuery.data}
-        isRetrying={retryMutation.isPending}
-        retryNotice={retryNotice}
-        retryError={retryError}
-        onRetry={handleRetry}
-      />
+      <LoadingBlock
+        values={{ detail }}
+        fallback={
+          <UnavailableMessage title="Loading message…">
+            <State kind="loading">Loading message details…</State>
+          </UnavailableMessage>
+        }
+        renderError={([failure]) => {
+          const described = describeDetailError(failure.error);
+          return (
+            <UnavailableMessage
+              title={
+                described.isNotFound
+                  ? "Message not found"
+                  : "Message unavailable"
+              }
+            >
+              <Banner
+                severity="error"
+                role="alert"
+                actions={
+                  described.isNotFound ? undefined : (
+                    <Button
+                      onClick={() => {
+                        void detailQuery.refetch();
+                      }}
+                    >
+                      Retry
+                    </Button>
+                  )
+                }
+              >
+                {described.message}
+              </Banner>
+            </UnavailableMessage>
+          );
+        }}
+      >
+        {({ detail: data }, { errors }) => (
+          <>
+            {errors.length > 0 && (
+              <Banner severity="warning" role="status">
+                Showing the last known message details. Refresh failed.
+              </Banner>
+            )}
+            <MessageDetailView
+              key={data.id}
+              detail={data}
+              isRetrying={retryMutation.isPending}
+              retryNotice={retryNotice}
+              retryError={retryError}
+              onRetry={handleRetry}
+            />
+          </>
+        )}
+      </LoadingBlock>
     </main>
+  );
+}
+
+function UnavailableMessage({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <HeaderBar
+        lead={<BackLink href="/" label="Outbox" renderLink={routerLink} />}
+        title={title}
+      />
+      {children}
+    </>
   );
 }

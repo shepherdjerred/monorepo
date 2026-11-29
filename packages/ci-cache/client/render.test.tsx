@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { createThemeStore } from "@shepherdjerred/console-ui";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./app.tsx";
 import {
   DEMO_SUMMARY,
@@ -25,7 +26,9 @@ const theme = createThemeStore("ci-cache-theme", {
 
 test("renders full CI cache console shell, headline figures, watermark meter, and tables", () => {
   const html = renderToStaticMarkup(
-    <App theme={theme} initialSummary={DEMO_SUMMARY} />,
+    <QueryClientProvider client={new QueryClient()}>
+      <App theme={theme} initialSummary={DEMO_SUMMARY} />
+    </QueryClientProvider>,
   );
 
   // AppSwitcher mark + title + Read-only badge
@@ -69,6 +72,27 @@ test("renders full CI cache console shell, headline figures, watermark meter, an
   expect(html).toContain("turbo:monorepo");
   expect(html).toContain("sccache:trusted");
   expect(html).toContain("Signed");
+});
+
+test("labels failed refreshes while retaining the cache summary", async () => {
+  const queryClient = new QueryClient();
+  const queryKey = ["ci-cache-summary", "live"];
+  queryClient.setQueryData(queryKey, DEMO_SUMMARY);
+  await expect(
+    queryClient.query({
+      queryKey,
+      queryFn: () => Promise.reject(new Error("HTTP 503")),
+    }),
+  ).rejects.toThrow("HTTP 503");
+  const html = renderToStaticMarkup(
+    <QueryClientProvider client={queryClient}>
+      <App theme={theme} />
+    </QueryClientProvider>,
+  );
+  expect(html).toContain(
+    "Showing the last known cache telemetry. Refresh failed: ",
+  );
+  expect(html).toContain("turbo:monorepo");
 });
 
 test("marks selected sidebar item aria-current and renders the shared shell", () => {

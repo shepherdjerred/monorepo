@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
+  Banner,
   Button,
   FigureStrip,
   Meter,
@@ -11,6 +12,9 @@ import {
   type Figure,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import { useQuery } from "@tanstack/react-query";
 import { fetchCatalogSummary } from "./api.ts";
 import { ChartsTable } from "./charts-table.tsx";
 import {
@@ -67,34 +71,18 @@ function buildFigures(
 }
 
 function CatalogBody({
-  loadError,
-  isInitialLoading,
   totalCount,
   shown,
   query,
   expandedNames,
   onToggleExpand,
-  onRetry,
 }: {
-  readonly loadError: string | null;
-  readonly isInitialLoading: boolean;
   readonly totalCount: number;
   readonly shown: readonly ChartSummaryItem[];
   readonly query: string;
   readonly expandedNames: ReadonlySet<string>;
   readonly onToggleExpand: (name: string) => void;
-  readonly onRetry: () => void;
 }): React.JSX.Element {
-  if (loadError !== null) {
-    return (
-      <State kind="error" action={<Button onClick={onRetry}>Retry</Button>}>
-        Unable to load chart catalog: {loadError}
-      </State>
-    );
-  }
-  if (isInitialLoading) {
-    return <State kind="loading">Loading Helm chart catalog…</State>;
-  }
   if (totalCount === 0) {
     return (
       <State kind="empty">
@@ -120,10 +108,29 @@ function CatalogBody({
   );
 }
 
+function CatalogNotice({
+  error,
+  stale = false,
+  onRetry,
+}: {
+  error: unknown;
+  stale?: boolean;
+  onRetry: () => void;
+}) {
+  const retry = <Button onClick={onRetry}>Retry</Button>;
+  return stale ? (
+    <Banner severity="warning" role="status" actions={retry}>
+      Showing the last known catalog. Refresh failed: {Loaded.messageOf(error)}
+    </Banner>
+  ) : (
+    <State kind="error" action={retry}>
+      Unable to load chart catalog: {Loaded.messageOf(error)}
+    </State>
+  );
+}
+
 export function CatalogWorkspace({
-  summary,
-  loadError,
-  isInitialLoading,
+  catalog,
   query,
   filter,
   expandedNames,
@@ -134,9 +141,7 @@ export function CatalogWorkspace({
   onToggleExpand,
   onRetry,
 }: {
-  readonly summary: CatalogSummary | null;
-  readonly loadError: string | null;
-  readonly isInitialLoading: boolean;
+  readonly catalog: Loaded<CatalogSummary>;
   readonly query: string;
   readonly filter: CatalogFilter;
   readonly expandedNames: ReadonlySet<string>;
@@ -147,6 +152,7 @@ export function CatalogWorkspace({
   readonly onToggleExpand: (name: string) => void;
   readonly onRetry: () => void;
 }): React.JSX.Element {
+  const summary = Loaded.getOrElse(catalog, null);
   const charts = useMemo(() => summary?.charts ?? [], [summary]);
   const counts = useMemo(() => computeCatalogCounts(charts), [charts]);
   const shown = useMemo(
@@ -213,16 +219,28 @@ export function CatalogWorkspace({
           )}
         </div>
 
-        <CatalogBody
-          loadError={loadError}
-          isInitialLoading={isInitialLoading}
-          totalCount={charts.length}
-          shown={shown}
-          query={query}
-          expandedNames={expandedNames}
-          onToggleExpand={onToggleExpand}
-          onRetry={onRetry}
-        />
+        <LoadingBlock
+          values={{ catalog }}
+          fallback={<State kind="loading">Loading Helm chart catalog…</State>}
+          renderError={([failure]) => (
+            <CatalogNotice error={failure.error} onRetry={onRetry} />
+          )}
+        >
+          {({ catalog: data }, { errors: [failure] }) => (
+            <>
+              {failure !== undefined && (
+                <CatalogNotice error={failure.error} stale onRetry={onRetry} />
+              )}
+              <CatalogBody
+                totalCount={data.charts.length}
+                shown={shown}
+                query={query}
+                expandedNames={expandedNames}
+                onToggleExpand={onToggleExpand}
+              />
+            </>
+          )}
+        </LoadingBlock>
       </main>
     </ChartsShell>
   );
@@ -238,9 +256,13 @@ export function App({
     [],
   );
 
-  const [summary, setSummary] = useState<CatalogSummary | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const catalog = useQuery({
+    queryKey: ["chart-catalog", initialUrl.fixture],
+    queryFn: ({ signal }) => fetchCatalogSummary(initialUrl.fixture, signal),
+    retry: false,
+    networkMode: initialUrl.fixture === null ? "online" : "always",
+    staleTime: initialUrl.fixture === null ? 30_000 : Infinity,
+  });
 
   const [query, setQuery] = useState(initialUrl.query);
   const [filter, setFilter] = useState<CatalogFilter>(initialUrl.filter);
@@ -267,38 +289,6 @@ export function App({
     [initialUrl.fixture],
   );
 
-  const loadCatalog = useCallback(
-    async (signal?: AbortSignal) => {
-      setLoadError(null);
-      try {
-        const result = await fetchCatalogSummary(initialUrl.fixture, signal);
-        setSummary(result);
-        setIsLoading(false);
-      } catch (error) {
-        if (signal?.aborted === true) {
-          return;
-        }
-        setLoadError(error instanceof Error ? error.message : "Request failed");
-        setIsLoading(false);
-      }
-    },
-    [initialUrl.fixture],
-  );
-
-  const rootRef = useCallback(
-    (node: HTMLDivElement | null) => {
-      if (node === null) {
-        return;
-      }
-      const controller = new AbortController();
-      void loadCatalog(controller.signal);
-      return () => {
-        controller.abort();
-      };
-    },
-    [loadCatalog],
-  );
-
   const handleQueryChange = (next: string): void => {
     setQuery(next);
     syncUrl(next, filter);
@@ -322,24 +312,19 @@ export function App({
   };
 
   return (
-    <div ref={rootRef}>
-      <CatalogWorkspace
-        summary={summary}
-        loadError={loadError}
-        isInitialLoading={isLoading && summary === null}
-        query={query}
-        filter={filter}
-        expandedNames={expandedNames}
-        theme={theme}
-        searchInputRef={searchInputRef}
-        onQueryChange={handleQueryChange}
-        onFilterChange={handleFilterChange}
-        onToggleExpand={handleToggleExpand}
-        onRetry={() => {
-          setIsLoading(true);
-          void loadCatalog();
-        }}
-      />
-    </div>
+    <CatalogWorkspace
+      catalog={Loaded.fromQuery(catalog)}
+      query={query}
+      filter={filter}
+      expandedNames={expandedNames}
+      theme={theme}
+      searchInputRef={searchInputRef}
+      onQueryChange={handleQueryChange}
+      onFilterChange={handleFilterChange}
+      onToggleExpand={handleToggleExpand}
+      onRetry={() => {
+        void catalog.refetch();
+      }}
+    />
   );
 }

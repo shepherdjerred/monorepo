@@ -20,14 +20,14 @@ createRoot(root).render(
       <TRPCProvider queryClient={queryClient} trpcClient={trpcClient}>
         <LoadingBlockDefaults
           fallback={
-            <main>
-              <div className="loading-state">Loading…</div>
-            </main>
+            <div className="loading-state" role="status">
+              Loading…
+            </div>
           }
           renderError={() => (
-            <main>
-              <div className="error-state">Something went wrong.</div>
-            </main>
+            <div className="error-state" role="alert">
+              Something went wrong.
+            </div>
           )}
         >
           <BrowserRouter>

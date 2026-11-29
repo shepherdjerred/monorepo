@@ -1,4 +1,5 @@
-import { Button, HeaderBar } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
+import { PageRead } from "./page-read.tsx";
 import {
   useInfiniteQuery,
   useMutation,
@@ -116,12 +117,11 @@ export function IssuesPage(): React.JSX.Element {
     },
   });
 
+  const list = Loaded.fromQuery(issuesQuery);
+  const pages = Loaded.getOrElse(list, undefined)?.pages;
   const items = useMemo(
-    () =>
-      issuesQuery.data === undefined
-        ? []
-        : issuesQuery.data.pages.flatMap((page) => page.items),
-    [issuesQuery.data],
+    () => pages?.flatMap((page) => page.items) ?? [],
+    [pages],
   );
   const visibleIdSet = useMemo(
     () => new Set(items.map((item) => item.id)),
@@ -137,45 +137,15 @@ export function IssuesPage(): React.JSX.Element {
     return filtered;
   }, [selectedIds, visibleIdSet]);
 
+  const projects = Loaded.getOrElse(Loaded.fromQuery(projectsQuery), []);
   const projectSummary =
-    projectQuery.data ??
+    Loaded.getOrElse(Loaded.fromQuery(projectQuery), undefined) ??
     (lockedSlug === undefined
       ? undefined
-      : projectsQuery.data?.find((item) => item.slug === lockedSlug));
+      : projects.find((item) => item.slug === lockedSlug));
 
   const title =
     lockedSlug === undefined ? "Issues" : (projectSummary?.name ?? lockedSlug);
-
-  if (issuesQuery.isError) {
-    return (
-      <main>
-        <title>{`${title} · Errors`}</title>
-        <HeaderBar title={title} />
-        <div className="er-banner" data-sev="error" role="alert">
-          <span>{issuesQuery.error.message}</span>
-          <Button
-            onClick={() => {
-              void issuesQuery.refetch();
-            }}
-          >
-            Retry
-          </Button>
-        </div>
-      </main>
-    );
-  }
-
-  if (issuesQuery.isPending) {
-    return (
-      <main>
-        <title>{`${title} · Errors`}</title>
-        <HeaderBar title={title} />
-        <p className="er-state" role="status">
-          Loading issues…
-        </p>
-      </main>
-    );
-  }
 
   const handleCopyDsn = (): void => {
     if (projectSummary === undefined) {
@@ -198,66 +168,79 @@ export function IssuesPage(): React.JSX.Element {
   };
 
   return (
-    <IssuesInboxView
+    <PageRead
+      state={list}
       title={title}
-      tab={tab}
-      query={query}
-      sort={sort}
-      projectFilter={projectFilter}
-      lockedProjectSlug={lockedSlug}
-      projectSummary={projectSummary}
-      projects={projectsQuery.data ?? []}
-      items={items}
-      selectedIds={activeSelectedIds}
-      hasNextPage={issuesQuery.hasNextPage}
-      isFetchingNextPage={issuesQuery.isFetchingNextPage}
-      isRefreshing={issuesQuery.isFetching}
-      isMutating={bulkMutation.isPending}
-      copiedDsn={copiedDsn}
-      mutationError={bulkMutation.isError ? bulkMutation.error.message : null}
-      onTabChange={(nextTab) => {
-        updateParam("tab", nextTab, "unresolved");
+      loading="Loading issues…"
+      retry={() => {
+        void issuesQuery.refetch();
       }}
-      onQueryChange={(nextQuery) => {
-        updateParam("q", nextQuery);
-      }}
-      onProjectFilterChange={(nextProject) => {
-        updateParam("project", nextProject);
-      }}
-      onSortChange={(nextSort) => {
-        updateParam("sort", nextSort, "last_seen");
-      }}
-      onToggleAll={(checked) => {
-        setSelectedIds(
-          checked ? new Set(items.map((item) => item.id)) : new Set(),
-        );
-      }}
-      onToggleOne={(id, checked) => {
-        const next = new Set(activeSelectedIds);
-        if (checked) {
-          next.add(id);
-        } else {
-          next.delete(id);
-        }
-        setSelectedIds(next);
-      }}
-      onBulkState={(state) => {
-        bulkMutation.mutate(state);
-      }}
-      onClearSelection={() => {
-        setSelectedIds(new Set());
-      }}
-      onLoadMore={() => {
-        void issuesQuery.fetchNextPage();
-      }}
-      onRefresh={() => {
-        void Promise.all([
-          issuesQuery.refetch(),
-          projectsQuery.refetch(),
-          ...(lockedSlug === undefined ? [] : [projectQuery.refetch()]),
-        ]);
-      }}
-      onCopyDsn={handleCopyDsn}
-    />
+    >
+      {() => (
+        <IssuesInboxView
+          title={title}
+          tab={tab}
+          query={query}
+          sort={sort}
+          projectFilter={projectFilter}
+          lockedProjectSlug={lockedSlug}
+          projectSummary={projectSummary}
+          projects={projects}
+          items={items}
+          selectedIds={activeSelectedIds}
+          hasNextPage={issuesQuery.hasNextPage}
+          isFetchingNextPage={issuesQuery.isFetchingNextPage}
+          isRefreshing={issuesQuery.isFetching}
+          isMutating={bulkMutation.isPending}
+          copiedDsn={copiedDsn}
+          mutationError={
+            bulkMutation.isError ? bulkMutation.error.message : null
+          }
+          onTabChange={(nextTab) => {
+            updateParam("tab", nextTab, "unresolved");
+          }}
+          onQueryChange={(nextQuery) => {
+            updateParam("q", nextQuery);
+          }}
+          onProjectFilterChange={(nextProject) => {
+            updateParam("project", nextProject);
+          }}
+          onSortChange={(nextSort) => {
+            updateParam("sort", nextSort, "last_seen");
+          }}
+          onToggleAll={(checked) => {
+            setSelectedIds(
+              checked ? new Set(items.map((item) => item.id)) : new Set(),
+            );
+          }}
+          onToggleOne={(id, checked) => {
+            const next = new Set(activeSelectedIds);
+            if (checked) {
+              next.add(id);
+            } else {
+              next.delete(id);
+            }
+            setSelectedIds(next);
+          }}
+          onBulkState={(state) => {
+            bulkMutation.mutate(state);
+          }}
+          onClearSelection={() => {
+            setSelectedIds(new Set());
+          }}
+          onLoadMore={() => {
+            void issuesQuery.fetchNextPage();
+          }}
+          onRefresh={() => {
+            void Promise.all([
+              issuesQuery.refetch(),
+              projectsQuery.refetch(),
+              ...(lockedSlug === undefined ? [] : [projectQuery.refetch()]),
+            ]);
+          }}
+          onCopyDsn={handleCopyDsn}
+        />
+      )}
+    </PageRead>
   );
 }

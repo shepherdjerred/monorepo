@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   MemoryRouter,
   useLocation,
@@ -60,7 +61,11 @@ const noop = (): void => {
 
 /** Static markup inside a router, which `<Link>` needs. */
 function staticHtml(node: ReactNode): string {
-  return renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>);
+  return renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>{node}</MemoryRouter>
+    </QueryClientProvider>,
+  );
 }
 const environment: ThemeEnvironment = {
   storage: () => ({ getItem: () => null, setItem: noop, removeItem: noop }),

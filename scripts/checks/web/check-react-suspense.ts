@@ -24,138 +24,252 @@ const queryHooks = new Set([
   "useSuspenseQueries",
   "useSuspenseInfiniteQuery",
 ]);
+const reactSuspendingApis = new Set(["Suspense", "lazy", "use"]);
+const routerModules = new Set([
+  "@tanstack/react-router",
+  "react-router",
+  "react-router-dom",
+]);
+const routerSuspendingApis = new Set([
+  "Await",
+  "useAwaited",
+  "lazyRouteComponent",
+  "createLazyFileRoute",
+]);
+const routerSuspenseOptions = new Set([
+  "pendingComponent",
+  "defaultPendingComponent",
+  "wrapInSuspense",
+]);
 
-type Bindings = {
-  reactNamespaces: Set<string>;
-  queryNamespaces: Set<string>;
-  suspense: Set<string>;
-  lazy: Set<string>;
-  createElement: Set<string>;
-  hooks: Set<string>;
-};
+type Match = { kind: string; node: ts.Node; occurrence: ts.Node };
+type RestrictedModule = ReadonlySet<string>;
 
-function addNamedBinding(
-  bindings: Bindings,
-  react: boolean,
-  element: ts.ImportSpecifier,
-): void {
-  if (element.isTypeOnly) return;
-  const imported = (element.propertyName ?? element.name).text;
-  const local = element.name.text;
-  if (react && imported === "Suspense") bindings.suspense.add(local);
-  if (react && imported === "lazy") bindings.lazy.add(local);
-  if (react && imported === "createElement") bindings.createElement.add(local);
-  if (!react && queryHooks.has(imported)) bindings.hooks.add(local);
+function restrictedModule(module: string): RestrictedModule | undefined {
+  if (module === "react") return reactSuspendingApis;
+  if (module === "@tanstack/react-query") return queryHooks;
+  return routerModules.has(module) ? routerSuspendingApis : undefined;
 }
 
-function collectImport(statement: ts.Statement, bindings: Bindings): void {
-  if (
-    !ts.isImportDeclaration(statement) ||
-    !ts.isStringLiteral(statement.moduleSpecifier)
-  )
-    return;
-  const module = statement.moduleSpecifier.text;
-  const react = module === "react";
-  if (!react && module !== "@tanstack/react-query") return;
+function namespaceBindings(file: ts.SourceFile): Map<string, RestrictedModule> {
+  const namespaces = new Map<string, RestrictedModule>();
+  for (const statement of file.statements) {
+    if (
+      !ts.isImportDeclaration(statement) ||
+      !ts.isStringLiteral(statement.moduleSpecifier)
+    )
+      continue;
+    const restricted = restrictedModule(statement.moduleSpecifier.text);
+    const clause = statement.importClause;
+    if (
+      restricted === undefined ||
+      clause === undefined ||
+      clause.phaseModifier === ts.SyntaxKind.TypeKeyword
+    )
+      continue;
+    if (clause.name !== undefined) namespaces.set(clause.name.text, restricted);
+    const named = clause.namedBindings;
+    if (named !== undefined && ts.isNamespaceImport(named)) {
+      namespaces.set(named.name.text, restricted);
+    }
+  }
+  return namespaces;
+}
+
+function restrictedNames(
+  declaration: ts.ImportDeclaration | ts.ExportDeclaration,
+  names: readonly (ts.ImportSpecifier | ts.ExportSpecifier)[],
+  restricted: RestrictedModule,
+  kind: "import" | "re-export",
+): Match[] {
+  return names.flatMap((element) => {
+    const name = element.propertyName ?? element.name;
+    return !element.isTypeOnly && restricted.has(name.text)
+      ? [{ kind, node: name, occurrence: declaration }]
+      : [];
+  });
+}
+
+function importMatches(
+  statement: ts.ImportDeclaration,
+  restricted: RestrictedModule,
+): Match[] {
   const clause = statement.importClause;
   if (
     clause === undefined ||
     clause.phaseModifier === ts.SyntaxKind.TypeKeyword
   )
-    return;
-  if (react && clause.name !== undefined)
-    bindings.reactNamespaces.add(clause.name.text);
-  const named = clause.namedBindings;
-  if (named === undefined) return;
-  if (ts.isNamespaceImport(named)) {
-    (react ? bindings.reactNamespaces : bindings.queryNamespaces).add(
-      named.name.text,
-    );
-    return;
-  }
-  for (const element of named.elements)
-    addNamedBinding(bindings, react, element);
+    return [];
+  const binding = clause.namedBindings;
+  return binding !== undefined && ts.isNamedImports(binding)
+    ? restrictedNames(statement, binding.elements, restricted, "import")
+    : [];
 }
 
-function collectBindings(file: ts.SourceFile): Bindings {
-  const bindings: Bindings = {
-    reactNamespaces: new Set(),
-    queryNamespaces: new Set(),
-    suspense: new Set(),
-    lazy: new Set(),
-    createElement: new Set(),
-    hooks: new Set(),
-  };
-  for (const statement of file.statements) collectImport(statement, bindings);
-  return bindings;
+function exportMatches(
+  statement: ts.ExportDeclaration,
+  specifier: ts.StringLiteral,
+  restricted: RestrictedModule,
+): Match[] {
+  if (statement.isTypeOnly) return [];
+  const clause = statement.exportClause;
+  return clause !== undefined && ts.isNamedExports(clause)
+    ? restrictedNames(statement, clause.elements, restricted, "re-export")
+    : [{ kind: "re-export", node: specifier, occurrence: statement }];
 }
 
-function member(node: ts.Node, namespaces: Set<string>, name: string): boolean {
-  return (
-    ts.isPropertyAccessExpression(node) &&
-    ts.isIdentifier(node.expression) &&
-    namespaces.has(node.expression.text) &&
-    node.name.text === name
-  );
+function restrictedImports(file: ts.SourceFile): Match[] {
+  return file.statements.flatMap((statement) => {
+    if (
+      !ts.isImportDeclaration(statement) &&
+      !ts.isExportDeclaration(statement)
+    )
+      return [];
+    const { moduleSpecifier } = statement;
+    if (moduleSpecifier === undefined || !ts.isStringLiteral(moduleSpecifier))
+      return [];
+    const restricted = restrictedModule(moduleSpecifier.text);
+    if (restricted === undefined) return [];
+    return ts.isImportDeclaration(statement)
+      ? importMatches(statement, restricted)
+      : exportMatches(statement, moduleSpecifier, restricted);
+  });
 }
-function matches(
+
+function propertyOf(
   node: ts.Node,
-  names: Set<string>,
-  namespaces: Set<string>,
-  name: string,
-): boolean {
-  return (
-    (ts.isIdentifier(node) && names.has(node.text)) ||
-    member(node, namespaces, name)
-  );
-}
-function isSuspense(node: ts.Node, bindings: Bindings): boolean {
-  return matches(node, bindings.suspense, bindings.reactNamespaces, "Suspense");
+): { owner: ts.Expression; property: string } | undefined {
+  if (ts.isPropertyAccessExpression(node))
+    return { owner: node.expression, property: node.name.text };
+  if (
+    ts.isElementAccessExpression(node) &&
+    ts.isStringLiteral(node.argumentExpression)
+  ) {
+    return { owner: node.expression, property: node.argumentExpression.text };
+  }
+  return undefined;
 }
 
-type Match = { kind: string; node: ts.Node; occurrence: ts.Node };
-function classifyCall(node: ts.CallExpression, bindings: Bindings): Match[] {
-  const found: Match[] = [];
-  const fn = node.expression;
-  if (matches(fn, bindings.lazy, bindings.reactNamespaces, "lazy"))
-    found.push({ kind: "lazy", node: fn, occurrence: node });
-  if (
-    (ts.isIdentifier(fn) && bindings.hooks.has(fn.text)) ||
-    [...queryHooks].some((name) => member(fn, bindings.queryNamespaces, name))
-  )
-    found.push({ kind: "query", node: fn, occurrence: node });
-  const first = node.arguments[0];
-  if (
-    first !== undefined &&
-    matches(
-      fn,
-      bindings.createElement,
-      bindings.reactNamespaces,
-      "createElement",
-    ) &&
-    isSuspense(first, bindings)
-  )
-    found.push({ kind: "suspense", node: first, occurrence: node });
-  return found;
+function isRestrictedAccess(
+  node: ts.Node,
+  namespaces: Map<string, RestrictedModule>,
+): boolean {
+  const access = propertyOf(node);
+  return (
+    access !== undefined &&
+    namespaceOf(access.owner, namespaces)?.has(access.property) === true
+  );
 }
-function classify(node: ts.Node, bindings: Bindings): Match[] {
+
+function namespaceOf(
+  expression: ts.Expression,
+  namespaces: Map<string, RestrictedModule>,
+): RestrictedModule | undefined {
+  if (ts.isIdentifier(expression)) return namespaces.get(expression.text);
   if (
-    (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
-    isSuspense(node.tagName, bindings)
-  )
-    return [{ kind: "suspense", node: node.tagName, occurrence: node }];
-  return ts.isCallExpression(node) ? classifyCall(node, bindings) : [];
+    ts.isParenthesizedExpression(expression) ||
+    ts.isAwaitExpression(expression)
+  ) {
+    return namespaceOf(expression.expression, namespaces);
+  }
+  if (!ts.isCallExpression(expression)) return undefined;
+  const name = expression.arguments[0];
+  if (name === undefined || !ts.isStringLiteral(name)) return undefined;
+  const callee = expression.expression;
+  return callee.kind === ts.SyntaxKind.ImportKeyword ||
+    (ts.isIdentifier(callee) && callee.text === "require")
+    ? restrictedModule(name.text)
+    : undefined;
+}
+
+function isSuspenseRouterOption(node: ts.Node): boolean {
+  return (
+    ts.isPropertyAssignment(node) &&
+    (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
+    routerSuspenseOptions.has(node.name.text) &&
+    node.initializer.kind !== ts.SyntaxKind.FalseKeyword &&
+    node.initializer.kind !== ts.SyntaxKind.NullKeyword &&
+    !(
+      ts.isIdentifier(node.initializer) && node.initializer.text === "undefined"
+    )
+  );
+}
+
+function embeddedSource(path: string, source: string): string {
+  if (path.endsWith(".astro")) {
+    return [
+      /^---\r?\n([\s\S]*?)^---[ \t]*$/m.exec(source)?.[1] ?? "",
+      ...Array.from(
+        source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi),
+        (match) => match[1],
+      ),
+      ...templateMembers(source),
+    ].join("\n");
+  }
+  if (path.endsWith(".mdx")) {
+    const withoutExamples = withoutFences(source);
+    const declarations = withoutExamples.matchAll(
+      /^(?:import|export)\s[^;]*?\bfrom\s+["'][^"'\n]+["'];?/gm,
+    );
+    return [
+      ...Array.from(declarations, (match) => match[0]),
+      ...templateMembers(withoutExamples),
+    ].join("\n");
+  }
+  return source;
+}
+
+function withoutFences(source: string): string {
+  let fence: string | undefined;
+  return source
+    .split("\n")
+    .filter((line) => {
+      const match = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+      if (fence === undefined) {
+        fence = match;
+        return match === undefined;
+      }
+      if (match?.startsWith(fence) === true && line.trim() === match)
+        fence = undefined;
+      return false;
+    })
+    .join("\n");
+}
+
+function templateMembers(source: string): string[] {
+  return Array.from(
+    source.matchAll(/<([a-z_$][\w$]*\.[a-z_$][\w$]*)\b/gi),
+    (match) => `${match[1] ?? ""};`,
+  );
+}
+
+function bindNamespace(
+  node: ts.VariableDeclaration,
+  namespaces: Map<string, RestrictedModule>,
+): Match[] {
+  if (node.initializer === undefined) return [];
+  const module = namespaceOf(node.initializer, namespaces);
+  if (module === undefined) return [];
+  if (ts.isIdentifier(node.name)) namespaces.set(node.name.text, module);
+  if (!ts.isObjectBindingPattern(node.name)) return [];
+  return node.name.elements.flatMap(({ propertyName, name }) => {
+    const key = propertyName ?? name;
+    return (ts.isIdentifier(key) || ts.isStringLiteral(key)) &&
+      module.has(key.text)
+      ? [{ kind: "namespace", node: key, occurrence: node }]
+      : [];
+  });
 }
 
 export function scanSource(path: string, source: string): Finding[] {
   const file = ts.createSourceFile(
     path,
-    source,
+    embeddedSource(path, source),
     ts.ScriptTarget.Latest,
     true,
     /\.[jt]sx$/.test(path) ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
-  const bindings = collectBindings(file);
+  const namespaces = namespaceBindings(file);
   const findings: Finding[] = [];
   const add = (kind: string, node: ts.Node, occurrence: ts.Node): void => {
     const fingerprint = createHash("sha256")
@@ -169,9 +283,15 @@ export function scanSource(path: string, source: string): Finding[] {
       line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1,
     });
   };
+  for (const match of restrictedImports(file))
+    add(match.kind, match.node, match.occurrence);
   function visit(node: ts.Node): void {
-    for (const match of classify(node, bindings))
-      add(match.kind, match.node, match.occurrence);
+    if (ts.isVariableDeclaration(node)) {
+      for (const match of bindNamespace(node, namespaces))
+        add(match.kind, match.node, match.occurrence);
+    }
+    if (isRestrictedAccess(node, namespaces)) add("namespace", node, node);
+    if (isSuspenseRouterOption(node)) add("router", node, node);
     ts.forEachChild(node, visit);
   }
   visit(file);
@@ -181,7 +301,7 @@ export function scanSource(path: string, source: string): Finding[] {
 export function included(path: string): boolean {
   return (
     path.startsWith("packages/") &&
-    /\.[cm]?[jt]sx?$/.test(path) &&
+    /\.(?:[cm]?[jt]sx?|astro|mdx)$/.test(path) &&
     !/(?:^|\/)(?:node_modules|dist|build|generated|vendor|examples?|fixtures?|__tests__|coverage)(?:\/|$)/.test(
       path,
     ) &&
@@ -254,7 +374,13 @@ export async function collect(root: string): Promise<Finding[]> {
       if (
         !source.includes("Suspense") &&
         !source.includes("lazy") &&
-        !source.includes("react-query")
+        !source.includes("react-query") &&
+        !source.includes('"react"') &&
+        !source.includes("'react'") &&
+        !source.includes("react-router") &&
+        !source.includes("pendingComponent") &&
+        !source.includes("defaultPendingComponent") &&
+        !source.includes("wrapInSuspense")
       )
         continue;
       result.push(...scanSource(filePath, source));

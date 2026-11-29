@@ -4,7 +4,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "build": "bun build ./src/index.ts ./src/react.tsx --target browser --outdir dist --external react --external react/jsx-runtime",
+    "build": "bun build ./src/index.ts ./src/react.tsx ./src/query-component.tsx --target browser --outdir dist --external react --external react/jsx-runtime --external @tanstack/react-query",
     "lint": "bunx --no-install eslint --cache .",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
@@ -15,10 +15,17 @@
     "./*": "./src/*"
   },
   "peerDependencies": {
+    "@tanstack/react-query": "^5.101.2",
     "react": "19.3.1"
+  },
+  "peerDependenciesMeta": {
+    "@tanstack/react-query": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@shepherdjerred/eslint-config": "workspace:*",
+    "@tanstack/react-query": "^5.101.2",
     "@tsconfig/node-lts": "^24.0.1",
     "@tsconfig/recommended": "^1.0.13",
     "@tsconfig/strictest": "^2.0.8",

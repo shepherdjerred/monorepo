@@ -1,4 +1,4 @@
-import { createContext, use, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { ContextMenu } from "@base-ui/react/context-menu";
 import {
   CalendarClock,
@@ -66,7 +66,7 @@ export function Item({
   checked?: boolean;
 }) {
   const hint = shortcut === undefined ? undefined : shortcutKeys(shortcut);
-  const released = use(ReleaseContext);
+  const released = useContext(ReleaseContext);
   return (
     <ContextMenu.Item
       className={`menu-item ${danger ? "danger" : ""}`}
@@ -100,7 +100,7 @@ function Submenu({
   label: string;
   children: ReactNode;
 }) {
-  const released = use(ReleaseContext);
+  const released = useContext(ReleaseContext);
   return (
     <ContextMenu.SubmenuRoot
       onOpenChange={(open, details) => {
@@ -206,6 +206,7 @@ export function PropertyMenus({
   anchor: () => HTMLElement | null;
 }) {
   const identifiers = issues.map(({ identifier }) => identifier);
+  const released = useContext(ReleaseContext);
   const [first] = issues;
   if (first === undefined) {
     return null;
@@ -217,7 +218,6 @@ export function PropertyMenus({
   const due = shared(issues.map((issue) => issue.dueDate)) ?? null;
   const today = localToday();
   const me = currentActor().key;
-  const released = use(ReleaseContext);
   const people = groupActors(
     bootstrap.actors.filter(({ key }) => key !== me),
     { query: "", expanded: new Set() },

@@ -1,5 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { Button, Field, HeaderBar } from "@shepherdjerred/console-ui";
+import { Button, Field } from "@shepherdjerred/console-ui";
+import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
+import { PageRead } from "./page-read.tsx";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type SyntheticEvent } from "react";
 import { Link, useParams } from "react-router";
@@ -8,9 +10,11 @@ import {
   TrackerTriageImpactSchema,
   TrackerTriageUrgencySchema,
   type CreateTrackerIssueInput,
+  type IssueDetail,
   type UpdateIssueStateInput,
 } from "#shared/contract.ts";
 import {
+  ErrorsApiError,
   createTrackerIssue,
   fetchEventDetail,
   fetchIssueDetail,
@@ -178,7 +182,19 @@ export function IssueDetailPage(): React.JSX.Element {
 
   const issueQuery = useQuery({
     queryKey: queryKeys.issue(issueId),
-    queryFn: ({ signal }) => fetchIssueDetail(issueId, signal),
+    queryFn: async ({ signal }): Promise<QueryOutcome<IssueDetail>> => {
+      try {
+        return { kind: "data", value: await fetchIssueDetail(issueId, signal) };
+      } catch (error) {
+        if (
+          error instanceof ErrorsApiError &&
+          [401, 403, 404].includes(error.status)
+        ) {
+          return { kind: "unavailable", error };
+        }
+        throw error;
+      }
+    },
     enabled: issueId.length > 0,
   });
 
@@ -198,7 +214,13 @@ export function IssueDetailPage(): React.JSX.Element {
     mutationFn: (input: UpdateIssueStateInput) =>
       updateIssueState(issueId, input),
     onSuccess: async (updated) => {
-      queryClient.setQueryData(queryKeys.issue(issueId), updated);
+      queryClient.setQueryData<QueryOutcome<IssueDetail>>(
+        queryKeys.issue(issueId),
+        (current) =>
+          current?.kind === "unavailable"
+            ? current
+            : { kind: "data", value: updated },
+      );
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.issuesRoot }),
         queryClient.invalidateQueries({ queryKey: queryKeys.overview }),
@@ -220,96 +242,104 @@ export function IssueDetailPage(): React.JSX.Element {
     },
   });
 
-  if (issueQuery.isPending) {
-    return (
-      <main>
-        <title>Issue · Errors</title>
-        <HeaderBar title="Issue" />
-        <p className="er-state" role="status">
-          Loading issue…
-        </p>
-      </main>
-    );
-  }
-
-  if (issueQuery.isError) {
-    return (
-      <main>
-        <title>Issue not found · Errors</title>
-        <HeaderBar title="Issue" />
-        <div className="er-banner" data-sev="error" role="alert">
-          <span>{issueQuery.error.message}</span>
+  const selectedEvent = Loaded.fromQuery(specificEventQuery);
+  const events = Loaded.fromQuery(eventsQuery);
+  return (
+    <PageRead
+      state={Loaded.fromQueryOutcome(issueQuery)}
+      title="Issue"
+      loading="Loading issue…"
+      retry={() => {
+        void issueQuery.refetch();
+      }}
+      recover={(error) =>
+        error instanceof ErrorsApiError && error.status === 404 ? (
           <Link className="ui-btn" data-variant="default" to="/issues">
             Back to issues
           </Link>
-        </div>
-      </main>
-    );
-  }
-
-  const issue = issueQuery.data;
-  const activeEvent =
-    selectedEventId === undefined
-      ? issue.latestEvent
-      : (specificEventQuery.data ?? issue.latestEvent);
-  const defaultTrackerTitle =
-    issue.value.length > 0 ? `${issue.type}: ${issue.value}` : issue.type;
-
-  const handleCopyMarkdown = (): void => {
-    if (activeEvent === null || activeEvent.stacktraceMd.length === 0) {
-      return;
-    }
-    void (async () => {
-      try {
-        await globalThis.navigator.clipboard.writeText(
-          activeEvent.stacktraceMd,
-        );
-        setCopiedMd(true);
-        if (copyTimerRef.current !== undefined) {
-          globalThis.clearTimeout(copyTimerRef.current);
-        }
-        copyTimerRef.current = globalThis.setTimeout(() => {
-          setCopiedMd(false);
-        }, 1800);
-      } catch {
-        // Ignore clipboard errors cleanly.
+        ) : undefined
       }
-    })();
-  };
+    >
+      {(issue) => {
+        const activeEvent =
+          selectedEventId === undefined
+            ? issue.latestEvent
+            : Loaded.getOrElse(selectedEvent, null);
+        const defaultTrackerTitle =
+          issue.value.length > 0 ? `${issue.type}: ${issue.value}` : issue.type;
 
-  return (
-    <>
-      <IssueDetailView
-        issue={issue}
-        activeEvent={activeEvent}
-        events={eventsQuery.data?.items ?? []}
-        isMutating={stateMutation.isPending || trackerMutation.isPending}
-        copiedMarkdown={copiedMd}
-        actionError={stateMutation.isError ? stateMutation.error.message : null}
-        onUpdateState={(nextState) => {
-          stateMutation.mutate({
-            state: nextState,
-            expectedRevision: issue.revision,
-          });
-        }}
-        onOpenCreateTrackerDialog={() => {
-          setTrackerDialogOpen(true);
-        }}
-        onCopyMarkdown={handleCopyMarkdown}
-      />
-      <CreateTrackerIssueDialog
-        key={`${issue.id}-${String(trackerDialogOpen)}`}
-        open={trackerDialogOpen}
-        defaultTitle={defaultTrackerTitle}
-        isSubmitting={trackerMutation.isPending}
-        errorMessage={
-          trackerMutation.isError ? trackerMutation.error.message : null
-        }
-        onOpenChange={setTrackerDialogOpen}
-        onSubmit={(input) => {
-          trackerMutation.mutate(input);
-        }}
-      />
-    </>
+        const handleCopyMarkdown = (): void => {
+          if (activeEvent === null || activeEvent.stacktraceMd.length === 0) {
+            return;
+          }
+          void (async () => {
+            try {
+              await globalThis.navigator.clipboard.writeText(
+                activeEvent.stacktraceMd,
+              );
+              setCopiedMd(true);
+              if (copyTimerRef.current !== undefined) {
+                globalThis.clearTimeout(copyTimerRef.current);
+              }
+              copyTimerRef.current = globalThis.setTimeout(() => {
+                setCopiedMd(false);
+              }, 1800);
+            } catch {
+              // Ignore clipboard errors cleanly.
+            }
+          })();
+        };
+
+        return (
+          <>
+            {selectedEventId !== undefined &&
+              selectedEvent.status === "loading" && (
+                <p className="er-state" role="status">
+                  Loading selected event…
+                </p>
+              )}
+            {selectedEventId !== undefined &&
+              selectedEvent.status === "error" && (
+                <p className="er-banner" data-sev="error" role="alert">
+                  {Loaded.messageOf(selectedEvent.errors[0].error)}
+                </p>
+              )}
+            <IssueDetailView
+              issue={issue}
+              activeEvent={activeEvent}
+              events={Loaded.getOrElse(events, null)?.items ?? []}
+              isMutating={stateMutation.isPending || trackerMutation.isPending}
+              copiedMarkdown={copiedMd}
+              actionError={
+                stateMutation.isError ? stateMutation.error.message : null
+              }
+              onUpdateState={(nextState) => {
+                stateMutation.mutate({
+                  state: nextState,
+                  expectedRevision: issue.revision,
+                });
+              }}
+              onOpenCreateTrackerDialog={() => {
+                setTrackerDialogOpen(true);
+              }}
+              onCopyMarkdown={handleCopyMarkdown}
+            />
+            <CreateTrackerIssueDialog
+              key={`${issue.id}-${String(trackerDialogOpen)}`}
+              open={trackerDialogOpen}
+              defaultTitle={defaultTrackerTitle}
+              isSubmitting={trackerMutation.isPending}
+              errorMessage={
+                trackerMutation.isError ? trackerMutation.error.message : null
+              }
+              onOpenChange={setTrackerDialogOpen}
+              onSubmit={(input) => {
+                trackerMutation.mutate(input);
+              }}
+            />
+          </>
+        );
+      }}
+    </PageRead>
   );
 }
