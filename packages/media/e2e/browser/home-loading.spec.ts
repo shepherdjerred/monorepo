@@ -163,8 +163,10 @@ test.describe("while it loads", () => {
       main(page).getByRole("list", { name: "On the way", exact: true }),
     ).toHaveCount(0);
     await expect(
-      main(page).getByRole("status").filter({ hasText: "Loading" }),
-    ).toHaveText("Loading what is on the way");
+      main(page)
+        .getByRole("status")
+        .filter({ hasText: /^Loading what is on the way$/u }),
+    ).toBeVisible();
 
     quiet.release();
     await expect(list(page, "On the way").getByRole("listitem")).toHaveCount(6);
