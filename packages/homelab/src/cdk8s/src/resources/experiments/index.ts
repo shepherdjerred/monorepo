@@ -30,7 +30,7 @@ export const experimentsHubConfig: Readonly<{
   active: boolean;
   authItem: string;
 }> = {
-  active: false,
+  active: true,
   authItem: "experiments-hub-auth",
 };
 export const EXPERIMENTS_OPERATOR_LOGIN = "shepherdjerred@gmail.com";
