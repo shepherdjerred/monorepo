@@ -268,6 +268,127 @@ test("the whole range is read by following the cursor, with nothing to press", a
   await expect(page.getByRole("button", { name: /more/iu })).toHaveCount(0);
 });
 
+test("a failed later page never publishes a partial range", async ({
+  page,
+}) => {
+  let laterPage: Route | undefined;
+  await page.route(CALENDAR_READS, (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.has("cursor")) {
+      laterPage = route;
+      return;
+    }
+    url.searchParams.set("limit", "7");
+    return route.continue({ url: url.toString() });
+  });
+  await openAs(page, "member", "/calendar?view=agenda");
+  await expect.poll(() => Boolean(laterPage)).toBe(true);
+  await expect(page.getByRole("status")).toContainText("Loading the calendar");
+  await expect(page.getByRole("list", { name: /^Releases /u })).toHaveCount(0);
+  if (laterPage === undefined) throw new Error("No later page was requested");
+  await laterPage.fulfill({
+    status: 500,
+    json: { error: { code: "internal", message: "Internal error" } },
+  });
+  await expect(page.getByRole("alert")).toContainText(
+    "The calendar did not load",
+  );
+  await expect(page.getByRole("list", { name: /^Releases /u })).toHaveCount(0);
+
+  await page.unroute(CALENDAR_READS);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(agendaDay(page, BUSY).getByRole("listitem")).toHaveCount(5);
+  await expect(undated(page).getByRole("listitem")).toHaveCount(2);
+});
+
+test("a failed refresh keeps releases until the server denies access", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await openAs(page, "member", "/calendar?view=agenda");
+  const releases = agendaDay(page, BUSY).getByRole("listitem");
+  await expect(releases).toHaveCount(5);
+
+  let deny = false;
+  await page.route(CALENDAR_READS, (route) =>
+    route.fulfill({
+      status: deny ? 403 : 500,
+      json: {
+        error: deny
+          ? { code: "plex_library_access_required", message: "Access denied" }
+          : { code: "internal", message: "Internal error" },
+      },
+    }),
+  );
+  await page.clock.fastForward(60_000);
+  await page.evaluate(() => {
+    globalThis.dispatchEvent(new globalThis.Event("visibilitychange"));
+  });
+  const staleNotice = page.getByRole("status").filter({
+    hasText: "The last refresh failed",
+  });
+  await expect(staleNotice).toBeVisible();
+  await expect(releases).toHaveCount(5);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  deny = true;
+  const retry = page.getByRole("button", { name: "Try again" });
+  await retry.click();
+  const accessError = page.getByRole("alert");
+  await expect(accessError).toContainText(
+    "Media could not confirm your Plex access",
+  );
+  await expect(releases).toHaveCount(0);
+  await expect(staleNotice).toHaveCount(0);
+
+  deny = false;
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/v1/calendar" &&
+        response.status() === 500,
+    ),
+    retry.click(),
+  ]);
+  await settle(page);
+  await expect(accessError).toContainText(
+    "Media could not confirm your Plex access",
+  );
+  await expect(releases).toHaveCount(0);
+
+  await page.unroute(CALENDAR_READS);
+  await retry.click();
+  await expect(releases).toHaveCount(5);
+  await expect(accessError).toHaveCount(0);
+});
+
+test.describe("when Home and Calendar show the same week", () => {
+  test.use({ timezoneId: "UTC" });
+
+  test("Home reuses a fresh Calendar range", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-03-08T12:00:00Z"));
+    const ranges: [string | null, string | null][] = [];
+    await page.route(CALENDAR_READS, (route) => {
+      const { searchParams } = new URL(route.request().url());
+      ranges.push([searchParams.get("from"), searchParams.get("to")]);
+      return route.fulfill({ json: { events: [], nextCursor: null } });
+    });
+    await openAs(page, "member", "/calendar?view=week");
+    await expect(
+      page.getByRole("heading", {
+        name: /^Nothing on the calendar for the week/u,
+      }),
+    ).toBeVisible();
+
+    await page.getByRole("link", { name: "Home", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Home" }),
+    ).toBeVisible();
+    await settle(page);
+    expect(ranges).toEqual([["2026-03-08", "2026-03-14"]]);
+  });
+});
+
 test("the calendar takes the same room while it loads, then says when it could not", async ({
   page,
 }) => {

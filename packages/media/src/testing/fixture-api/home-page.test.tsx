@@ -3,13 +3,17 @@ import {
   QueryClientProvider,
   type QueryKey,
 } from "@tanstack/react-query";
+import type { QueryOutcome } from "@shepherdjerred/loaded";
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { expect, test } from "vitest";
 import type { z } from "zod";
 import { RemovalListSchema, RequestListSchema } from "#shared/api.ts";
 import { DefaultTargetViewSchema } from "#shared/editions/target-view.ts";
-import { CalendarPageSchema } from "#shared/household/calendar.ts";
+import {
+  CalendarPageSchema,
+  type CalendarEvent,
+} from "#shared/household/calendar.ts";
 import { RequestInterestListSchema } from "#shared/household/interests.ts";
 import { LibraryPageSchema } from "#shared/household/library.ts";
 import { NowPlayingSchema } from "#shared/household/playback.ts";
@@ -85,6 +89,12 @@ function wholeList<Item>(items: readonly Item[]) {
   return { pages: [{ items, nextCursor: null }], pageParams: [null] };
 }
 
+function calendarRange(
+  events: readonly CalendarEvent[],
+): QueryOutcome<readonly CalendarEvent[]> {
+  return { kind: "data", value: events };
+}
+
 function interests(persona: Persona, scenario: FixtureScenario) {
   const items = [];
   let cursor: string | null = null;
@@ -133,7 +143,7 @@ function answered(persona: Persona, scenario: FixtureScenario = "default") {
   });
   client.setQueryData(
     key.week,
-    wholeList(
+    calendarRange(
       served(
         `/v1/calendar?from=${WEEK.from}&to=${WEEK.to}&kind=all&status=all`,
         CalendarPageSchema,
@@ -361,7 +371,7 @@ const EMPTY: Record<
     client.setQueryData(keys(persona).added, wholeList([]));
   },
   "This week": (client, persona) => {
-    client.setQueryData(keys(persona).week, wholeList([]));
+    client.setQueryData(keys(persona).week, calendarRange([]));
   },
   "Leaving soon": (client, persona) => {
     client.setQueryData(keys(persona).removals, []);

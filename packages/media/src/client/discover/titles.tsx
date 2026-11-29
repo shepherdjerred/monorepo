@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useIsFetching } from "@tanstack/react-query";
 import { queryClient } from "#client/api.ts";
 import { classNames } from "#client/ui/class-names.ts";
@@ -79,6 +81,47 @@ export function AccessNotice() {
   );
 }
 
+export function CatalogFailure({
+  error,
+  what,
+  onRetry,
+  headingLevel = 2,
+}: {
+  error: unknown;
+  what: string;
+  onRetry: () => void;
+  headingLevel?: 2 | 3;
+}) {
+  return (
+    <ErrorState
+      error={
+        error instanceof Error ? error : new Error(Loaded.messageOf(error))
+      }
+      what={what}
+      onRetry={onRetry}
+      headingLevel={headingLevel}
+    />
+  );
+}
+
+export function CatalogRefreshNotice({ list }: { list: CatalogList }) {
+  return (
+    <div className={`${cx("refresh")} notice`}>
+      <span role="status">
+        The last refresh failed. Showing the last known results.
+      </span>
+      <button
+        className="button"
+        type="button"
+        disabled={list.state.fetching}
+        onClick={list.retry}
+      >
+        Try again
+      </button>
+    </div>
+  );
+}
+
 /**
  * A search's results or a whole feed as a poster grid, with every state the
  * read can be in: loading, failed, empty, and more to come.
@@ -99,44 +142,72 @@ export function CatalogGrid({
   /** Shown when the read succeeded and found nothing. */
   empty: ReactNode;
 }) {
-  const failure = list.error !== null && (
-    <ErrorState error={list.error} what={what} onRetry={list.retry} />
-  );
-  if (list.entries.length === 0) {
-    if (list.error !== null) return failure;
-    // Nothing yet, or nothing left over from the question before this one.
-    return list.pending || list.stale ? (
-      <PosterGridSkeleton label="Loading titles" count={20} />
-    ) : (
-      empty
-    );
-  }
   return (
-    <>
-      <PosterGrid label={label} busy={list.stale}>
-        {list.entries.map(({ key, entry }) => (
-          <li key={key}>
-            <CatalogCard
-              entry={entry}
-              headingLevel={headingLevel}
-              layout="grid"
-            />
-          </li>
-        ))}
-      </PosterGrid>
-      {failure}
-      {list.error === null && list.hasMore && (
-        <div className={cx("more")}>
-          <button
-            className="button"
-            type="button"
-            disabled={list.loadingMore}
-            onClick={list.loadMore}
-          >
-            {list.loadingMore ? "Loading more…" : "Show more titles"}
-          </button>
-        </div>
+    <LoadingBlock
+      values={{ results: list.state }}
+      fallback={<PosterGridSkeleton label="Loading titles" count={20} />}
+      delayMs={0}
+      minDurationMs={0}
+      renderError={([{ error }]) => (
+        <CatalogFailure
+          error={error}
+          what={what}
+          onRetry={list.retry}
+          headingLevel={headingLevel}
+        />
       )}
-    </>
+    >
+      {({ results: { entries } }, meta) => {
+        const refreshFailed = meta.errors.length > 0 && !list.nextPageFailed;
+        return (
+          <>
+            {refreshFailed && <CatalogRefreshNotice list={list} />}
+            {entries.length === 0 ? (
+              empty
+            ) : (
+              <>
+                <PosterGrid label={label} busy={list.placeholder}>
+                  {entries.map(({ key, entry }) => (
+                    <li key={key}>
+                      <CatalogCard
+                        entry={entry}
+                        headingLevel={headingLevel}
+                        layout="grid"
+                      />
+                    </li>
+                  ))}
+                </PosterGrid>
+                {!refreshFailed && list.hasMore && (
+                  <CatalogPagination list={list} />
+                )}
+              </>
+            )}
+          </>
+        );
+      }}
+    </LoadingBlock>
+  );
+}
+
+function CatalogPagination({ list }: { list: CatalogList }) {
+  const label = list.loadingMore
+    ? "Loading more…"
+    : list.nextPageFailed
+      ? "Retry loading more titles"
+      : "Show more titles";
+  return (
+    <div className={cx("more")}>
+      {list.nextPageFailed && (
+        <span role="status">More titles could not load.</span>
+      )}
+      <button
+        className="button"
+        type="button"
+        aria-disabled={list.state.fetching}
+        onClick={list.loadMore}
+      >
+        {label}
+      </button>
+    </div>
   );
 }
