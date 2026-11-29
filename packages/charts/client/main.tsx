@@ -9,14 +9,14 @@ import {
 import { App } from "./app.tsx";
 import "./styles.css";
 
+migrateLegacyThemeInBrowser("charts-theme");
+const theme = createThemeStore();
+const queryClient = new QueryClient();
+
 const root = document.querySelector("#root");
 if (root === null) {
   throw new Error("Missing #root mount element");
 }
-
-migrateLegacyThemeInBrowser("charts-theme");
-const theme = createThemeStore();
-const queryClient = new QueryClient();
 
 createRoot(root).render(
   <StrictMode>
