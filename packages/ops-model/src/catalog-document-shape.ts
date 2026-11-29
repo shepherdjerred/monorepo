@@ -71,6 +71,7 @@ export const CatalogComponentSchema = z
     name: ComponentNameSchema,
     producer: ComponentProducerSchema,
     source: ComponentSourceSchema.optional(),
+    optional: z.literal(true).optional(),
   })
   .superRefine((component, context) => {
     if (
@@ -81,6 +82,12 @@ export const CatalogComponentSchema = z
         code: "custom",
         message:
           "A reference component names its source; first-party and acquired components name none",
+      });
+    }
+    if (component.optional === true && component.source?.mode !== "pinned") {
+      context.addIssue({
+        code: "custom",
+        message: "Only a pinned reference may be optional",
       });
     }
   });

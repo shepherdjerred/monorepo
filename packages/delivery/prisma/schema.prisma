@@ -49,6 +49,8 @@ model Build {
   artifacts              Artifact[]
   selections             BuildArtifactSelection[]
   platformDeployments    Deployment[]             @relation("PlatformSource")
+  triggeredReferenceSets VersionSet[]            @relation("QualifiedReferenceTrigger")
+  qualifiedReferenceRequests QualifiedReferenceRecompose[]
 
   @@index([serviceId, createdAt])
   @@index([serviceId, createdAt(sort: Desc), id(sort: Desc)])
@@ -112,6 +114,9 @@ model VersionSet {
   /// The source environment's accepting deployment that triggered a tracking recomposition (R7).
   triggerDeploymentId String?
   triggerDeployment   Deployment?       @relation("TrackingTrigger", fields: [triggerDeploymentId], references: [id], onDelete: Restrict)
+  /// The independently qualified producer whose reference update triggered this set.
+  triggerBuildId      String?
+  triggerBuild        Build?            @relation("QualifiedReferenceTrigger", fields: [triggerBuildId], references: [id], onDelete: Restrict)
   /// Section 7: the v1 accepted set revision this one carries onto the catalog's component names and owners.
   migratedFromId      String?
   migratedFrom        VersionSet?       @relation("CatalogMigration", fields: [migratedFromId], references: [id], onDelete: Restrict)
@@ -121,6 +126,7 @@ model VersionSet {
 
   @@unique([serviceId, revision])
   @@unique([migratedFromId, serviceId])
+  @@unique([serviceId, triggerBuildId])
   @@index([serviceId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([serviceId, lineage, orderMajor, orderMinor], map: "VersionSet_serviceId_lineage_order_idx")
 }
@@ -487,6 +493,20 @@ model ComponentReference {
 
   @@id([serviceId, component])
   @@index([sourceServiceId, sourceComponent])
+}
+
+/// Durable retry of an optional pinned-reference update after source qualification.
+model QualifiedReferenceRecompose {
+  sourceBuildId  String
+  sourceBuild    Build @relation(fields: [sourceBuildId], references: [id], onDelete: Restrict)
+  targetServiceId String
+  state          String @default("pending")
+  attempts       Int @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@id([sourceBuildId, targetServiceId])
+  @@index([state, updatedAt])
 }
 
 model Request {

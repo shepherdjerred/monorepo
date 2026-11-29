@@ -512,6 +512,11 @@ export async function deliveryDispatchWorkflow() {
     metadata.dispatchDeliveryForumBaselines(),
     metadata.dispatchDeliveryPlatformRecoveries(),
   ]);
+  const referenceResults =
+    patched("delivery-qualified-reference-reconciliation-v1") &&
+    qualified.status === "fulfilled"
+      ? await Promise.allSettled([qualification.reconcileQualifiedReferences()])
+      : [];
   const tickFailures = [
     ...(patched(DELIVERY_DISPATCH_MODEL_PATCH)
       ? await observeAcceptedSelections()
@@ -519,16 +524,22 @@ export async function deliveryDispatchWorkflow() {
     ...(await proposeDrainedRetirements()),
     ...(await reapSettledJobs()),
   ];
-  if (dispatched.status === "rejected") throw dispatched.reason;
-  if (qualified.status === "rejected") throw qualified.reason;
-  if (recovered.status === "rejected") throw recovered.reason;
-  if (minecraftRecovered.status === "rejected") throw minecraftRecovered.reason;
-  if (forumQualified.status === "rejected") throw forumQualified.reason;
-  if (forumBaseline.status === "rejected") throw forumBaseline.reason;
-  if (platformRecovered.status === "rejected") throw platformRecovered.reason;
+  for (const result of [
+    dispatched,
+    qualified,
+    recovered,
+    minecraftRecovered,
+    forumQualified,
+    forumBaseline,
+    platformRecovered,
+  ])
+    if (result.status === "rejected") throw result.reason;
   if (replicationFailures.length > 0) throw replicationFailures[0];
+  for (const result of referenceResults)
+    if (result.status === "rejected") throw result.reason;
   if (tickFailures.length > 0) throw tickFailures[0];
-  return dispatched.value;
+  if (dispatched.status === "fulfilled") return dispatched.value;
+  throw dispatched.reason;
 }
 
 export async function deliveryPlatformRecoveryWorkflow(input: {

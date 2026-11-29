@@ -88,6 +88,20 @@ describe("CatalogDocumentSchema", () => {
     ).toMatch(/runs on ci image:ci-base, which the catalog does not declare/u);
   });
 
+  test("optional parameters cannot bypass a required component", async () => {
+    const base = await document();
+    const changed = withApplicationRecipe(base, "arcade/3", (definition) => ({
+      ...definition,
+      artifactParameters: Object.fromEntries(
+        Object.entries(definition.artifactParameters).map(([key, value]) => [
+          key,
+          { ...value, optional: true as const },
+        ]),
+      ),
+    }));
+    expect(issues(changed)).toMatch(/must match the optional declaration/u);
+  });
+
   test("refuses an AppProject without an owner or an edge to it (Z3)", async () => {
     const base = await document();
     const withProject = (project: string) =>

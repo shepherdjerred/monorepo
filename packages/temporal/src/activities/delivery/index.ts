@@ -1,6 +1,7 @@
 import {
   dispatchPendingDeliveries,
   qualifyDeliveryBuilds,
+  reconcileQualifiedReferences,
 } from "./dispatch.ts";
 import {
   prepareDelivery,
@@ -58,6 +59,7 @@ import {
 import { reapSettledDeliveryWorkerJobs } from "./job-reaper.ts";
 
 export const deliveryActivities = {
+  reconcileQualifiedReferences,
   reapSettledDeliveryWorkerJobs,
   handOffDelivery,
   claimDeliveryHandoff,

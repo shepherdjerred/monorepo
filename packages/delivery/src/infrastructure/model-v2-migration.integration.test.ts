@@ -168,6 +168,14 @@ async function expectEnvironments(db: Database) {
 async function expectSetRevisions(db: Database, lineages: Map<string, string>) {
   const sets = await db.versionSet.findMany({
     orderBy: [{ revision: "asc" }, { id: "asc" }],
+    // This test inspects a historical checkpoint before later columns exist.
+    select: {
+      id: true,
+      serviceId: true,
+      lineage: true,
+      orderMajor: true,
+      orderMinor: true,
+    },
   });
   expect(
     sets.map((set) => [
@@ -247,7 +255,10 @@ async function expectArtifacts(db: Database) {
   expect(artifacts.find((row) => row.id === "art-chart-1")).toMatchObject({
     contentFingerprint: `sha256:${"d".repeat(64)}`,
   });
-  const builds = await db.build.findMany({ orderBy: { id: "asc" } });
+  const builds = await db.build.findMany({
+    orderBy: { id: "asc" },
+    select: { registrationSequence: true },
+  });
   expect(builds.map((row) => row.registrationSequence)).toEqual([
     1, 2, 3, 4, 5, 6, 7,
   ]);
