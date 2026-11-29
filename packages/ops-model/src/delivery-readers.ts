@@ -118,6 +118,12 @@ export const DELIVERY_KUBERNETES_READERS = {
   },
 } as const satisfies Record<string, DeliveryKubernetesReader>;
 
+/** Names whose absence the Application reader can prove for first-release recovery. */
+export const DELIVERY_FIRST_RELEASE_NAMESPACE_READER = {
+  name: "delivery-first-release-namespace-reader",
+  resourceNames: ["artifacts"],
+} as const;
+
 /**
  * The Minecraft controller's recovery report. The API presents a token
  * whose audience is the controller, so it authenticates nowhere else; the

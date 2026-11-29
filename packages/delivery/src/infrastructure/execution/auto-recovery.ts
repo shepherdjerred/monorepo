@@ -140,12 +140,10 @@ export async function openAutomaticRecoveryIntents(
 }
 
 /**
- * Settles each pending `argo` intent whose Applications the API's own
- * reader shows finished: the same inspector the admin route uses proves
- * each Application's recorded request, ownership annotation, finished phase
- * and settled Jobs, taking each one's operation identity from the readback.
- * Anything it cannot prove, or cannot read yet, stays pending for the next
- * tick and never fails the others.
+ * Settles each pending `argo` intent whose Applications the API can prove
+ * independently. The admin route uses the same inspector for finished
+ * operations and for exact requests that never reached Argo. Anything it
+ * cannot prove stays pending for the next tick.
  */
 export async function settleAutomaticArgoIntents(
   this: Delivery,
@@ -156,8 +154,7 @@ export async function settleAutomaticArgoIntents(
     select: { id: true, deploymentId: true },
   });
   const settled: string[] = [];
-  const reason =
-    "Settled automatically by independent Application readback of the finished operation";
+  const reason = "Settled automatically by independent Application readback";
   for (const intent of pending) {
     try {
       const detail = await this.detail(intent.deploymentId);
