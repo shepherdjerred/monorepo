@@ -13,6 +13,7 @@ import {
   createBrimOperatorCheck,
   createBrimServerModule,
 } from "../modules/brim/server.ts";
+import {
   createExperimentsServerModule,
   type ExperimentsUpstream,
 } from "../modules/experiments/server.ts";
@@ -92,13 +93,13 @@ export function createServerModules(
       ? null
       : new TempoClient({ baseUrl: config.TEMPO_URL });
   const archive = configuredArchive(config);
+  const experiments = configuredExperiments(config, peerAddress);
   const {
     BRIM_API_URL,
     BRIM_HUB_TOKEN,
     BRIM_INGRESS_IDENTITY_DIR,
     BRIM_OPERATOR_LOGINS,
   } = config;
-  const experiments = configuredExperiments(config, peerAddress);
   return [
     // Flags come from the module's default reader: Hub's process-wide flag
     // client (`alert-dashboard/prod`), initialised before this runs.
@@ -115,6 +116,9 @@ export function createServerModules(
       archiveReader: readArchiveObject,
       opsIngestToken: config.OPS_INGEST_TOKEN,
     }),
+    ...(experiments === undefined
+      ? []
+      : [createExperimentsServerModule(experiments)]),
     createBrimServerModule(
       BRIM_API_URL === undefined ||
         BRIM_HUB_TOKEN === undefined ||
@@ -133,8 +137,5 @@ export function createServerModules(
             }),
           },
     ),
-    ...(experiments === undefined
-      ? []
-      : [createExperimentsServerModule(experiments)]),
   ];
 }

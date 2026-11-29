@@ -6,6 +6,8 @@ import { createAlertDashboardDeployment } from "./index.ts";
 import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
 import { buildPostgresUrlExpr } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import { EXPERIMENTS_INTERNAL_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import { PostgresqlSpecUsers } from "@shepherdjerred/homelab/cdk8s/generated/imports/acid.zalan.do";
+import { singleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 
 const SecurityContextSchema = z
   .object({
@@ -108,7 +110,12 @@ test("Brim uses a projected token and read-only ingress observation after activa
     namespace: "alert-dashboard",
     disableResourceNameHashes: true,
   });
-  createAlertDashboardDeployment(chart, true);
+  const incidentsDatabase = singleAppDatabase(chart, {
+    app: "incidents",
+    provision: true,
+    userFlags: [PostgresqlSpecUsers.CREATEDB],
+  });
+  createAlertDashboardDeployment(chart, incidentsDatabase, true);
   const manifests = chart.toJson();
   const pod = DeploymentSchema.parse(
     manifests.find((resource) => resource.kind === "Deployment"),

@@ -8,13 +8,10 @@ const Manifest = z.looseObject({ kind: z.string() });
 
 beforeEach(resetProbeRegistry);
 
-test("a prepared service renders only its activation marker", () => {
+test("stays inert before activation", () => {
   const resources = createBrimServiceChart(new App(), false).toJson();
-  expect(resources).toHaveLength(1);
-  expect(resources[0]).toMatchObject({
-    kind: "ConfigMap",
-    data: { active: "false" },
-  });
+  expect(resources.map(({ kind }) => kind)).toEqual(["ConfigMap"]);
+  expect(resources[0]?.data).toEqual({ active: "false" });
 });
 
 test("an activated service renders its workload", () => {

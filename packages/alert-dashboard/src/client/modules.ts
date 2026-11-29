@@ -10,11 +10,6 @@ import { resolveModules } from "./platform/module.ts";
  * order. Adding a module means adding it here and, for its server half, in
  * `src/server/modules.ts`.
  */
-export const registry = resolveModules([
-  coreModule,
-  tracesClientModule,
-  brimClientModule,
-]);
 export function createClientRegistry(experimentsEnabled: boolean) {
   return resolveModules(
     experimentsEnabled
@@ -22,9 +17,15 @@ export function createClientRegistry(experimentsEnabled: boolean) {
           coreModule,
           incidentsClientModule,
           tracesClientModule,
+          brimClientModule,
           experimentsClientModule,
         ]
-      : [coreModule, incidentsClientModule, tracesClientModule],
+      : [
+          coreModule,
+          incidentsClientModule,
+          tracesClientModule,
+          brimClientModule,
+        ],
   );
 }
 

@@ -235,6 +235,8 @@
       "title": "Brim",
       "kind": "product",
       "package": "brim-service"
+    },
+    {
       "id": "artifacts",
       "title": "Artifacts",
       "kind": "product",
@@ -2760,6 +2762,9 @@
           "brim-service": "inactive"
         },
         "charts": ["brim-service"]
+      }
+    },
+    {
       "id": "artifacts",
       "title": "Artifacts",
       "package": "artifacts",

@@ -136,7 +136,7 @@ it("classifies 57 included and 50 excluded PVCs, including the separate BlueMap 
   expect(new Set(keys).size).toBe(107);
   expect(
     PVC_BACKUP_POLICY.filter((entry) => entry.backup === "enabled"),
-  ).toHaveLength(55);
+  ).toHaveLength(57);
   expect(
     PVC_BACKUP_POLICY.filter((entry) => entry.backup === "disabled"),
   ).toHaveLength(50);

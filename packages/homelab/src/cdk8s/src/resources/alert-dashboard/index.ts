@@ -13,8 +13,6 @@ import {
 import { OTLP_GATEWAY_BASE_URL } from "@shepherdjerred/homelab/cdk8s/src/misc/otlp.ts";
 import {
   BRIM_ENDPOINT,
-  MAIL_API_ENDPOINT,
-} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
   EXPERIMENTS_INTERNAL_ENDPOINT,
   MAIL_API_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
@@ -44,17 +42,16 @@ import {
   dnsEgressRule,
   kubernetesApiEgressRule,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
-import { BRIM_SERVICE_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/brim-service/index.ts";
-import { createTailscaleIngressObserver } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale-ingress-observer.ts";
 import { createTailscaleIngressObserver } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale-ingress-observer.ts";
 import {
   experimentsHubConfig,
   EXPERIMENTS_OPERATOR_LOGIN,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/experiments/index.ts";
+import { BRIM_SERVICE_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/brim-service/index.ts";
 
 const IMAGE = firstPartyImageRecipe("alert-dashboard");
-const BRIM_IDENTITY_DIR = "/var/run/brim-hub-ingress";
 const EXPERIMENTS_INGRESS_IDENTITY_DIR = "/var/run/hub-experiments-ingress";
+const BRIM_IDENTITY_DIR = "/var/run/brim-hub-ingress";
 
 function experimentsEnv(chart: Chart): Record<string, EnvValue> {
   if (!experimentsHubConfig.active) return {};
@@ -123,9 +120,8 @@ function incidentsMigrateContainer(
 
 export function createAlertDashboardDeployment(
   chart: Chart,
-  brimEnabled = BRIM_SERVICE_ACTIVE,
-) {
   incidentsDatabase: SingleAppDatabase,
+  brimEnabled = BRIM_SERVICE_ACTIVE,
 ) {
   const incidentsEnv = incidentsDatabaseEnv(incidentsDatabase);
   const web = new FirstPartyWebService(chart, "alert-dashboard-web-service", {
@@ -269,6 +265,7 @@ export function createAlertDashboardDeployment(
             ),
             OTEL_SERVICE_NAME: EnvValue.fromValue("alert-dashboard"),
             TELEMETRY_ENABLED: EnvValue.fromValue("true"),
+            ...experimentsEnv(chart),
             ...(brimEnabled
               ? {
                   BRIM_API_URL: EnvValue.fromValue(BRIM_ENDPOINT.url),
@@ -283,7 +280,6 @@ export function createAlertDashboardDeployment(
                   ),
                 }
               : {}),
-            ...experimentsEnv(chart),
           },
         },
       };
@@ -343,16 +339,22 @@ export function createAlertDashboardDeployment(
             ports: [tcp(3200)],
           },
           otlpEgress(),
-          ...(brimEnabled
-            ? [
-                { to: [BRIM_ENDPOINT.peer()], ports: [BRIM_ENDPOINT.tcp()] },
-                kubernetesApiEgressRule(),
+          ...(brimEnabled || experimentsHubConfig.active
+            ? [kubernetesApiEgressRule()]
+            : []),
           ...(experimentsHubConfig.active
             ? [
-                kubernetesApiEgressRule(),
                 {
                   to: [EXPERIMENTS_INTERNAL_ENDPOINT.peer()],
                   ports: [EXPERIMENTS_INTERNAL_ENDPOINT.tcp()],
+                },
+              ]
+            : []),
+          ...(brimEnabled
+            ? [
+                {
+                  to: [BRIM_ENDPOINT.peer()],
+                  ports: [BRIM_ENDPOINT.tcp()],
                 },
               ]
             : []),
@@ -360,16 +362,6 @@ export function createAlertDashboardDeployment(
       },
     ],
   });
-  if (brimEnabled) {
-    createTailscaleIngressObserver(web.deployment, {
-      accountConstructId: "brim-hub-ingress-observer-account",
-      accountName: "brim-hub-ingress-observer",
-      roleName: "brim-hub-ingress-observer",
-      constructSuffix: "brim-hub-ingress-observer",
-      ingressNamespace: "alert-dashboard",
-      ingressName: "alert-dashboard-alert-dashboard-hub-ingress-ingress",
-      proxyNamespace: "tailscale",
-      mountPath: BRIM_IDENTITY_DIR,
   if (experimentsHubConfig.active) {
     createTailscaleIngressObserver(web.deployment, {
       accountConstructId: "hub-experiments-ingress-observer-account",
@@ -380,6 +372,18 @@ export function createAlertDashboardDeployment(
       ingressName: "alert-dashboard-alert-dashboard-hub-ingress-ingress",
       proxyNamespace: "tailscale",
       mountPath: EXPERIMENTS_INGRESS_IDENTITY_DIR,
+    });
+  }
+  if (brimEnabled) {
+    createTailscaleIngressObserver(web.deployment, {
+      accountConstructId: "brim-hub-ingress-observer-account",
+      accountName: "brim-hub-ingress-observer",
+      roleName: "brim-hub-ingress-observer",
+      constructSuffix: "brim-hub-ingress-observer",
+      ingressNamespace: "alert-dashboard",
+      ingressName: "alert-dashboard-alert-dashboard-hub-ingress-ingress",
+      proxyNamespace: "tailscale",
+      mountPath: BRIM_IDENTITY_DIR,
     });
   }
   return web;

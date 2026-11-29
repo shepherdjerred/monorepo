@@ -201,10 +201,6 @@ const runHomeAssistantWorker = serializedWorker(async () => {
   }
 });
 
-const peers = new WeakMap<Request, string | null>();
-const serverModules = createServerModules(
-  config,
-  (request) => peers.get(request) ?? null,
 const requestPeers = new WeakMap<Request, string>();
 const serverModules = createServerModules(
   config,
@@ -235,7 +231,6 @@ const server = Bun.serve({
   port: config.PORT,
   idleTimeout: 30,
   fetch(request, bunServer) {
-    peers.set(request, bunServer.requestIP(request)?.address ?? null);
     const peer = bunServer.requestIP(request);
     if (peer !== null) requestPeers.set(request, peer.address);
     return app.fetch(request);

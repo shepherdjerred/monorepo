@@ -416,8 +416,11 @@ const app = createApp({
   digests: opsFixture.digests,
   reports: opsFixture.reports,
   opsIngestToken: "fixture-ops-ingest-token-with-32-characters",
-  modules: [tracesFixture.module, await createBrimFixtureModule()],
-  modules: [await createFixtureIncidentsServerModule(), tracesFixture.module],
+  modules: [
+    await createFixtureIncidentsServerModule(),
+    tracesFixture.module,
+    await createBrimFixtureModule(),
+  ],
 });
 const port = Number(
   Bun.argv[2] ?? Bun.env["ALERT_DASHBOARD_E2E_PORT"] ?? "17341",

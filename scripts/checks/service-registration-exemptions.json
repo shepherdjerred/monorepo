@@ -6,13 +6,10 @@
     "windows-cross-compiler": "public toolchain image, built by the CI-image pipeline",
     "windows-cross-compiler-winui": "public toolchain image, built by the CI-image pipeline"
   },
-  "pendingPrivateImages": {
-    "brim-service": "pre-provisioning: create the private Docker Hub repository before the Brim service image build target lands"
-  },
+  "pendingPrivateImages": {},
   "chartsWithoutRecipe": {
     "storm-forum-beta": "inactive chart: the catalog has no storm-forum/beta environment yet, so no recipe exists",
     "charts": "self-bootstrap: charts/prod deploys charts-bootstrap from Docker Hub OCI so recovering charts never depends on charts",
-    "artifacts": "prepared service: ARTIFACTS_ACTIVE is false, so no Application renders and no recipe exists until activation",
     "brim-service": "prepared service: BRIM_SERVICE_ACTIVE is false, so no Application renders and no recipe exists until activation"
   },
   "policyOnlyDelegations": {

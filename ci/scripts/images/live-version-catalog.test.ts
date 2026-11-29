@@ -135,10 +135,6 @@ function original(name: string) {
   });
 }
 
-test("canonical recipes have a fixed component/repository/owner without Git selected versions", () => {
-  expect(CANONICAL_IMAGE_TARGETS).toHaveLength(30);
-  expect(new Set(CANONICAL_IMAGE_TARGETS).size).toBe(30);
-  expect(CANONICAL_IMAGE_TARGETS).toContain("brim-service");
 test("all 31 canonical recipes have a fixed component/repository/owner without Git selected versions", () => {
   expect(CANONICAL_IMAGE_TARGETS).toHaveLength(31);
   expect(new Set(CANONICAL_IMAGE_TARGETS).size).toBe(31);
@@ -149,6 +145,7 @@ test("all 31 canonical recipes have a fixed component/repository/owner without G
   expect(CANONICAL_IMAGE_TARGETS).toContain("mail");
   expect(CANONICAL_IMAGE_TARGETS).toContain("errors");
   expect(CANONICAL_IMAGE_TARGETS).toContain("artifacts");
+  expect(CANONICAL_IMAGE_TARGETS).toContain("brim-service");
   expect(CANONICAL_IMAGE_TARGETS).not.toContain("obsidian-headless");
   expect(CANONICAL_IMAGE_TARGETS).toContain("golink");
   expect(imageIdentity("glitter-boys-launcher")).toMatchObject({

@@ -19,14 +19,6 @@ export const FLAGS_TAILSCALE_INGRESS = {
 } as const;
 
 export type FlagsKubernetesReader = (path: string) => Promise<unknown>;
-export type TailscaleIngressTarget = {
-  readonly namespace: string;
-  readonly name: string;
-  readonly proxyNamespace: string;
-  readonly serviceName: string;
-  readonly port: number;
-  readonly host: string;
-};
 
 export type TailscaleIngressIdentity = {
   readonly namespace: string;
@@ -61,14 +53,6 @@ function kubeObjectHeader() {
   });
 }
 
-const FlagsIngressDocument = z.looseObject({
-  metadata: kubeObjectHeader().extend({ annotations: StringMap.default({}) }),
-  spec: z.looseObject({
-    ingressClassName: z.literal("tailscale"),
-    defaultBackend: z.looseObject({
-      service: z.looseObject({
-        name: z.string(),
-        port: z.object({ number: z.number().int() }),
 function ingressDocument(identity: TailscaleIngressIdentity) {
   return z.looseObject({
     metadata: kubeObjectHeader().extend({ annotations: StringMap.default({}) }),
@@ -85,14 +69,6 @@ function ingressDocument(identity: TailscaleIngressIdentity) {
       ]),
       rules: z.array(z.unknown()).max(0).optional(),
     }),
-    tls: z.tuple([
-      z.looseObject({
-        hosts: z.tuple([z.string()]),
-      }),
-    ]),
-    rules: z.array(z.unknown()).max(0).optional(),
-  }),
-});
   });
 }
 
@@ -162,15 +138,6 @@ function isActiveResource(meta: {
 }
 
 function hasParentLabels(
-  labels: Readonly<Record<string, string>>,
-  target: TailscaleIngressTarget,
-): boolean {
-  return (
-    labels["tailscale.com/managed"] === "true" &&
-    labels["tailscale.com/parent-resource-type"] === "ingress" &&
-    labels["tailscale.com/parent-resource-ns"] === target.namespace &&
-    labels["tailscale.com/parent-resource"] === target.name
-  );
   identity: TailscaleIngressIdentity,
   labels: Readonly<Record<string, string>>,
 ): boolean {
@@ -241,10 +208,6 @@ export function createProjectedFlagsKubernetesReader(
       const coded = CodedFailure.safeParse(error);
       console.error(
         JSON.stringify({
-          message:
-            service === "flags"
-              ? "flags_kubernetes_read_failed"
-              : "private_ingress_kubernetes_read_failed",
           message: `${service}_kubernetes_read_failed`,
           service,
           path: path.split("?", 1)[0] ?? path,
@@ -262,9 +225,7 @@ export function createProjectedFlagsKubernetesReader(
 async function collectProxyNamespacePods(
   identity: TailscaleIngressIdentity,
   read: FlagsKubernetesReader,
-  target: TailscaleIngressTarget,
 ): Promise<z.infer<typeof ProxyPodDocument>[]> {
-  const endpoint = `/api/v1/namespaces/${target.proxyNamespace}/pods`;
   const endpoint = `/api/v1/namespaces/${identity.proxyNamespace}/pods`;
   const rawItems: Record<string, unknown>[] = [];
   let cursor: string | undefined;
@@ -288,10 +249,6 @@ async function collectProxyNamespacePods(
 }
 
 function isReadyProxyCandidate(
-  pod: z.infer<typeof ProxyPodDocument>,
-  target: TailscaleIngressTarget,
-): boolean {
-  if (!hasParentLabels(pod.metadata.labels, target)) return false;
   identity: TailscaleIngressIdentity,
   pod: z.infer<typeof ProxyPodDocument>,
 ): boolean {
@@ -310,11 +267,9 @@ function isReadyProxyCandidate(
 function assertUniqueNamespaceAddresses(
   identity: TailscaleIngressIdentity,
   pods: readonly z.infer<typeof ProxyPodDocument>[],
-  target: TailscaleIngressTarget,
 ): void {
   const seenIps = new Set<string>();
   for (const pod of pods) {
-    assertVerified(pod.metadata.namespace === target.proxyNamespace);
     assertVerified(pod.metadata.namespace === identity.proxyNamespace);
     const podAddresses = new Set<string>();
     if (pod.status?.podIP !== undefined) podAddresses.add(pod.status.podIP);
@@ -331,7 +286,6 @@ async function verifyProxyPodController(
   read: FlagsKubernetesReader,
   pod: z.infer<typeof ProxyPodDocument>,
   ingressUid: string,
-  target: TailscaleIngressTarget,
 ): Promise<{
   readonly podUid: string;
   readonly address: string;
@@ -352,7 +306,6 @@ async function verifyProxyPodController(
   }
   const statefulSet = ProxyStatefulSetDocument.parse(
     await read(
-      `/apis/apps/v1/namespaces/${target.proxyNamespace}/statefulsets/${encodeURIComponent(primaryOwner.name)}`,
       `/apis/apps/v1/namespaces/${identity.proxyNamespace}/statefulsets/${encodeURIComponent(primaryOwner.name)}`,
     ),
   );
@@ -360,15 +313,12 @@ async function verifyProxyPodController(
   const templateLabels = statefulSet.spec.template.metadata.labels;
   assertVerified(
     statefulSet.metadata.name === primaryOwner.name &&
-      statefulSet.metadata.namespace === target.proxyNamespace &&
       statefulSet.metadata.namespace === identity.proxyNamespace &&
       statefulSet.metadata.uid === primaryOwner.uid &&
       isActiveResource(statefulSet.metadata) &&
-      hasParentLabels(statefulSet.metadata.labels, target) &&
       hasParentLabels(identity, statefulSet.metadata.labels) &&
       selectorLabels["app"] === ingressUid &&
       templateLabels["app"] === ingressUid &&
-      hasParentLabels(templateLabels, target) &&
       hasParentLabels(identity, templateLabels) &&
       Object.entries(selectorLabels).every(
         ([key, expected]) => pod.metadata.labels[key] === expected,
@@ -389,10 +339,6 @@ async function verifyProxyPodController(
 }
 
 async function snapshotProxyState(
-  read: FlagsKubernetesReader,
-  target: TailscaleIngressTarget,
-) {
-  const ingressPath = `/apis/networking.k8s.io/v1/namespaces/${target.namespace}/ingresses/${target.name}`;
   identity: TailscaleIngressIdentity,
   schema: ReturnType<typeof ingressDocument>,
   read: FlagsKubernetesReader,
@@ -400,29 +346,20 @@ async function snapshotProxyState(
   const ingressPath = `/apis/networking.k8s.io/v1/namespaces/${identity.namespace}/ingresses/${identity.name}`;
   const [rawIngress, pods] = await Promise.all([
     read(ingressPath),
-    collectProxyNamespacePods(read, target),
     collectProxyNamespacePods(identity, read),
   ]);
   const ingress = schema.parse(rawIngress);
   assertVerified(
-    ingress.metadata.name === target.name &&
-      ingress.metadata.namespace === target.namespace &&
     ingress.metadata.name === identity.name &&
       ingress.metadata.namespace === identity.namespace &&
       isActiveResource(ingress.metadata) &&
-      ingress.spec.defaultBackend.service.name === target.serviceName &&
-      ingress.spec.defaultBackend.service.port.number === target.port &&
-      ingress.spec.tls[0].hosts[0] === target.host &&
       ingress.metadata.annotations["tailscale.com/funnel"] !== "true",
   );
-  assertUniqueNamespaceAddresses(pods, target);
-  const readyPods = pods.filter((pod) => isReadyProxyCandidate(pod, target));
   assertUniqueNamespaceAddresses(identity, pods);
   const readyPods = pods.filter((pod) => isReadyProxyCandidate(identity, pod));
   assertVerified(readyPods.length > 0);
   const verified = await Promise.all(
     readyPods.map((pod) =>
-      verifyProxyPodController(read, pod, ingress.metadata.uid, target),
       verifyProxyPodController(identity, read, pod, ingress.metadata.uid),
     ),
   );
@@ -436,9 +373,6 @@ async function snapshotProxyState(
 }
 
 /** Fence the current Ingress UID, owner chain, and ready proxy Pod IP twice for each human request. */
-export function createFlagsTrustedProxyAddresses(
-  read: FlagsKubernetesReader = createProjectedFlagsKubernetesReader(),
-  target: TailscaleIngressTarget = FLAGS_TAILSCALE_INGRESS,
 export function createTrustedTailscaleProxyAddresses(
   identity: TailscaleIngressIdentity,
   read: FlagsKubernetesReader = createProjectedFlagsKubernetesReader(
@@ -450,8 +384,6 @@ export function createTrustedTailscaleProxyAddresses(
   const schema = ingressDocument(identity);
   return async () => {
     try {
-      const first = await snapshotProxyState(read, target);
-      const second = await snapshotProxyState(read, target);
       const first = await snapshotProxyState(identity, schema, read);
       const second = await snapshotProxyState(identity, schema, read);
       assertVerified(Bun.deepEquals(first, second));

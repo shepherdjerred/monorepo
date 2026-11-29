@@ -1,20 +1,28 @@
 import { authenticate } from "@shepherdjerred/flags/auth.ts";
 import {
-  createFlagsTrustedProxyAddresses,
+  createTrustedTailscaleProxyAddresses,
   createProjectedFlagsKubernetesReader,
-  type TailscaleIngressTarget,
+  type TailscaleIngressIdentity,
 } from "@shepherdjerred/flags/ingress-proxy.ts";
 import type { Context } from "hono";
 
 import type { ServerModule } from "#server/platform/module";
 
-const hubIngress: TailscaleIngressTarget = {
+const hubIngress: TailscaleIngressIdentity = {
   namespace: "alert-dashboard",
   name: "alert-dashboard-alert-dashboard-hub-ingress-ingress",
   proxyNamespace: "tailscale",
   serviceName: "alert-dashboard-alert-dashboard-service",
   port: 7341,
   host: "hub",
+  directory: "/var/run/hub-brim-ingress",
+  parentLabels: {
+    "tailscale.com/managed": "true",
+    "tailscale.com/parent-resource-type": "ingress",
+    "tailscale.com/parent-resource-ns": "alert-dashboard",
+    "tailscale.com/parent-resource":
+      "alert-dashboard-alert-dashboard-hub-ingress-ingress",
+  },
 };
 
 export function createBrimOperatorCheck(options: {
@@ -22,13 +30,13 @@ export function createBrimOperatorCheck(options: {
   readonly operatorLogins: readonly string[];
   readonly peerAddress: (request: Request) => string | null;
 }): BrimOperatorCheck {
-  const trustedProxyAddresses = createFlagsTrustedProxyAddresses(
+  const trustedProxyAddresses = createTrustedTailscaleProxyAddresses(
+    { ...hubIngress, directory: options.identityDirectory },
     createProjectedFlagsKubernetesReader(
       options.identityDirectory,
       undefined,
       "alert-dashboard",
     ),
-    hubIngress,
   );
   return async (request) => {
     const principal = await authenticate(

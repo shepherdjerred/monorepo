@@ -929,6 +929,8 @@
       "package": "brim-service",
       "namespaces": ["brim-service"],
       "argoApps": []
+    },
+    {
       "id": "artifacts",
       "title": "Artifacts",
       "kind": "product",
