@@ -203,7 +203,13 @@
     },
     "packages/sjer.red": {
       "entry": ["playwright.config.ts", "src/**/*.astro"],
-      "project": ["src/**/*.{ts,tsx,astro,css,mdx,sass,scss}"]
+      "project": ["src/**/*.{ts,tsx,astro,css,mdx,sass,scss}"],
+      // Twoslash type-checks imports in article code fences during the Astro build.
+      "ignoreDependencies": [
+        "@eslint/js",
+        "@typescript-eslint/utils",
+        "typescript-eslint"
+      ]
     },
     "packages/docs/wiki": {
       "entry": ["playwright.config.ts", "public/posthog.js"]
