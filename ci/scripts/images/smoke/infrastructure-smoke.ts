@@ -1,6 +1,7 @@
 import { INFRASTRUCTURE_IMAGE_TARGETS } from "../image-targets.ts";
 import { caddyfileEntitlementArguments } from "../../migration-core.ts";
 import { retryTransientBuildx } from "../bake-retry.ts";
+import { renderBakeConfig, serializeBakeConfig } from "../bake/config.ts";
 import type { CommandExecutor } from "../bake-images.ts";
 import type { PushOptions } from "../bake-image-push-types.ts";
 import { runExactCandidateSmoke } from "./application-image-smoke.ts";
@@ -75,12 +76,20 @@ export async function runExactInfrastructureSmoke(
     throw new Error(`Unknown infrastructure smoke target ${target}`);
   if (!/@sha256:[a-f0-9]{64}$/u.test(candidate))
     throw new Error("Infrastructure smoke requires an immutable digest");
+  const smokeEnvironment = {
+    ...environment,
+    PUSH_CACHE: "false",
+    PUSH_IMAGES: "false",
+  };
+  const bakeInput = serializeBakeConfig(renderBakeConfig(smokeEnvironment));
   const code = await retryTransientBuildx(() =>
     executor(
       [
         "docker",
         "buildx",
         "bake",
+        "-f",
+        "-",
         "--progress=plain",
         "--builder",
         "ci",
@@ -94,7 +103,8 @@ export async function runExactInfrastructureSmoke(
         ),
         target,
       ],
-      { ...environment, PUSH_CACHE: "false", PUSH_IMAGES: "false" },
+      smokeEnvironment,
+      bakeInput,
     ),
   );
   if (code !== 0)

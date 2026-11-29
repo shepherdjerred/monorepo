@@ -457,8 +457,10 @@ test("refresh selects all images without relying on source changes", async () =>
 
 test("infrastructure smokes resolve each exact candidate digest", async () => {
   const commands: string[][] = [];
-  const executor: CommandExecutor = async (command) => {
+  const inputs: (string | undefined)[] = [];
+  const executor: CommandExecutor = async (command, _environment, stdin) => {
     commands.push([...command]);
+    inputs.push(stdin);
     return commandResult();
   };
   const candidate = `docker.io/shepherdjerred/example@sha256:${"a".repeat(64)}`;
@@ -467,9 +469,20 @@ test("infrastructure smokes resolve each exact candidate digest", async () => {
       CADDYFILE_SMOKE_PATH: "/tmp/caddy",
     });
     expect(commands.at(-1)).toContain(`${target}.target=smoke`);
+    expect(commands.at(-1)?.slice(0, 5)).toEqual([
+      "docker",
+      "buildx",
+      "bake",
+      "-f",
+      "-",
+    ]);
     expect(commands.at(-1)).toContain(
       `${target}.args.SMOKE_SOURCE=${candidate}`,
     );
+    if (target === "caddy-s3proxy") {
+      expect(commands.at(-1)).toContain("fs.read=/tmp/caddy");
+      expect(inputs.at(-1)).toContain("id=caddyfile,src=/tmp/caddy");
+    }
   }
   await expect(
     runExactInfrastructureSmoke("redlib", "unversioned", executor, {}),
