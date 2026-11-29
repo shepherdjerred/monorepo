@@ -70,7 +70,10 @@ test("projects redacted captures, scopes mirrored requests by device, and republ
   }
   await createCapture(path.join(directory, "macbook.sqlite"), "macbook");
   await createCapture(path.join(directory, "karpathy.sqlite"), "karpathy");
+  const macbookPath = path.join(directory, "macbook.sqlite");
+  const macbookBefore = await Bun.file(macbookPath).bytes();
   expect(await upload("macbook")).toBeGreaterThan(0);
+  expect(await Bun.file(macbookPath).bytes()).toEqual(macbookBefore);
   expect(await upload("karpathy")).toBeGreaterThan(0);
   expect(await upload("macbook")).toBe(0);
 

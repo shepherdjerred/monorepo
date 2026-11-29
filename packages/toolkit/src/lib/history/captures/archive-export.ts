@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { Database, type SQLQueryBindings } from "bun:sqlite";
 import { z } from "zod";
 import { sha256Hex, type Sealer } from "#lib/brim/sync/crypto.ts";
 import { MACHINE_ID_PATTERN } from "#lib/brim/sync/manifest.ts";
@@ -48,34 +48,94 @@ type ProjectionOptions = {
   readonly cutoff: string;
 };
 
+type ProjectionTable = "captures" | "capture_blocks" | "blobs";
+const ProjectionRowSchema = z.record(
+  z.string(),
+  z.union([
+    z.string(),
+    z.number(),
+    z.boolean(),
+    z.bigint(),
+    z.instanceof(Uint8Array),
+    z.null(),
+  ]),
+);
+
+function copyProjectionRows(options: {
+  readonly source: Database;
+  readonly projected: CaptureStore;
+  readonly table: ProjectionTable;
+  readonly query: string;
+  readonly bindings: readonly SQLQueryBindings[];
+}): void {
+  const statement = options.source.query(options.query);
+  for (const row of statement.iterate(...options.bindings)) {
+    const record = ProjectionRowSchema.parse(row);
+    const columns = Object.keys(record);
+    const names = columns.map((column) => `"${column.replaceAll('"', '""')}"`);
+    const values = columns.map((column) => {
+      const value = record[column];
+      if (value === undefined) {
+        throw new Error(`SQLite omitted ${options.table}.${column}`);
+      }
+      return value;
+    });
+    options.projected.run(
+      `INSERT INTO ${options.table} (${names.join(", ")}) VALUES (${values
+        .map(() => "?")
+        .join(", ")})`,
+      ...values,
+    );
+  }
+}
+
 async function projectSnapshot(
   options: ProjectionOptions,
 ): Promise<Uint8Array> {
   const projectedPath = path.join(options.directory, "projected.sqlite");
   const compactPath = path.join(options.directory, "compact.sqlite");
-  const source = pathToFileURL(options.sourcePath);
-  source.searchParams.set("mode", "ro");
+  const source = new Database(options.sourcePath, {
+    readonly: true,
+    strict: true,
+  });
   const projected = await CaptureStore.open(projectedPath);
   try {
-    projected.run("ATTACH DATABASE ? AS live", source.href);
+    source.run("PRAGMA trusted_schema = OFF;");
+    source.run("PRAGMA query_only = ON;");
+    source.run("BEGIN;");
     projected.transaction(() => {
-      projected.run(
-        "INSERT INTO captures SELECT * FROM live.captures WHERE started_at >= ?",
-        options.cutoff,
-      );
-      projected.run(`INSERT INTO capture_blocks
-        SELECT blocks.* FROM live.capture_blocks blocks JOIN captures capture
-          ON capture.id = blocks.capture_id`);
-      projected.run(`INSERT INTO blobs
-        SELECT * FROM live.blobs WHERE hash IN (
+      copyProjectionRows({
+        source,
+        projected,
+        table: "captures",
+        query: "SELECT * FROM captures WHERE started_at >= ?",
+        bindings: [options.cutoff],
+      });
+      copyProjectionRows({
+        source,
+        projected,
+        table: "capture_blocks",
+        query: `SELECT * FROM capture_blocks WHERE capture_id IN (
+          SELECT id FROM captures WHERE started_at >= ?
+        )`,
+        bindings: [options.cutoff],
+      });
+      copyProjectionRows({
+        source,
+        projected,
+        table: "blobs",
+        query: `SELECT * FROM blobs WHERE hash IN (
           SELECT hash FROM capture_blocks
-          UNION SELECT envelope_hash FROM captures WHERE envelope_hash IS NOT NULL
-          UNION SELECT response_hash FROM captures WHERE response_hash IS NOT NULL
-          UNION SELECT raw_request_hash FROM captures WHERE raw_request_hash IS NOT NULL
-          UNION SELECT raw_response_hash FROM captures WHERE raw_response_hash IS NOT NULL
-        )`);
+          WHERE capture_id IN (SELECT id FROM captures WHERE started_at >= ?)
+          UNION SELECT envelope_hash FROM captures WHERE started_at >= ? AND envelope_hash IS NOT NULL
+          UNION SELECT response_hash FROM captures WHERE started_at >= ? AND response_hash IS NOT NULL
+          UNION SELECT raw_request_hash FROM captures WHERE started_at >= ? AND raw_request_hash IS NOT NULL
+          UNION SELECT raw_response_hash FROM captures WHERE started_at >= ? AND raw_response_hash IS NOT NULL
+        )`,
+        bindings: Array.from({ length: 5 }, () => options.cutoff),
+      });
     });
-    projected.run("DETACH DATABASE live");
+    source.run("COMMIT;");
     await redactCaptures({
       store: projected,
       spoolDir: path.join(options.directory, "unused-spool"),
@@ -84,6 +144,7 @@ async function projectSnapshot(
     // A compact copy drops the freed pages of any blobs replaced during redaction.
     projected.run("VACUUM INTO ?", compactPath);
   } finally {
+    source.close();
     projected.close();
   }
   const compact = Bun.file(compactPath);
