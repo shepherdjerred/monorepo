@@ -38,7 +38,7 @@
  */
 import path from "node:path";
 import { z } from "zod";
-import { ImageTargetsPolicySchema } from "../../packages/ops-model/src/images/image-targets.ts";
+import { parseImageTargetsPolicy } from "../../packages/ops-model/src/images/image-targets.ts";
 import { imageRepository } from "../../packages/ops-model/src/delivery-catalog/ops-view.ts";
 import { catalogEnvironmentOf } from "@shepherdjerred/ops-model/delivery-catalog/migration.ts";
 import {
@@ -415,9 +415,7 @@ const readJson = async (root: string, file: string): Promise<unknown> =>
   JSON.parse(await readText(root, file));
 
 export async function loadImageTargets(root: string = REPOSITORY_ROOT) {
-  const policy = ImageTargetsPolicySchema.parse(
-    await readJson(root, IMAGE_TARGETS),
-  );
+  const policy = parseImageTargetsPolicy(await readJson(root, IMAGE_TARGETS));
   return {
     IMAGE_TARGET_REGISTRY: Object.fromEntries(
       Object.entries(policy.applications).map(([name, owner]) => [

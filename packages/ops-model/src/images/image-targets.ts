@@ -1,25 +1,47 @@
-import { z } from "zod";
 import raw from "@shepherdjerred/ops-model/image-targets.json" with { type: "json" };
 
-const Name = z.string().regex(/^[a-z0-9][a-z0-9-]*$/u);
-export const ImageTargetsPolicySchema = z
-  .object({
-    schemaVersion: z.literal(1),
-    applications: z.record(Name, z.string().min(1)),
-    infrastructure: z.array(Name),
-  })
-  .strict()
-  .superRefine((value, context) => {
+type ImageTargetsPolicy = {
+  schemaVersion: 1;
+  applications: Record<string, string>;
+  infrastructure: string[];
+};
+
+/** Used by CI selectors before workspace dependencies are installed. */
+export function parseImageTargetsPolicy(value: unknown): ImageTargetsPolicy {
+  if (value === null || typeof value !== "object" || Array.isArray(value))
+    throw new Error("Invalid image target policy");
+  const entries = Object.entries(value);
+  const fields: Record<string, unknown> = Object.fromEntries(entries);
+  if (
+    entries.length !== 3 ||
+    fields["schemaVersion"] !== 1 ||
+    fields["applications"] === null ||
+    typeof fields["applications"] !== "object" ||
+    Array.isArray(fields["applications"]) ||
+    !Array.isArray(fields["infrastructure"])
+  )
+    throw new Error("Invalid image target policy");
+  const name = /^[a-z0-9][a-z0-9-]*$/u;
+  const applications: Record<string, string> = {};
+  for (const [key, owner] of Object.entries(fields["applications"])) {
+    if (typeof owner !== "string" || owner.length === 0 || !name.test(key))
+      throw new Error("Invalid image target application");
+    applications[key] = owner;
+  }
+  const infrastructure: string[] = [];
+  for (const item of fields["infrastructure"]) {
     if (
-      new Set(value.infrastructure).size !== value.infrastructure.length ||
-      value.infrastructure.some((name) => name in value.applications)
+      typeof item !== "string" ||
+      !name.test(item) ||
+      Object.hasOwn(applications, item) ||
+      infrastructure.includes(item)
     )
-      context.addIssue({
-        code: "custom",
-        message: "Image target identities must be unique",
-      });
-  });
-export const IMAGE_TARGET_POLICY = ImageTargetsPolicySchema.parse(raw);
+      throw new Error("Invalid or duplicate infrastructure image target");
+    infrastructure.push(item);
+  }
+  return { schemaVersion: 1, applications, infrastructure };
+}
+export const IMAGE_TARGET_POLICY = parseImageTargetsPolicy(raw);
 export const IMAGE_TARGET_OWNERS: Readonly<Record<string, string>> =
   IMAGE_TARGET_POLICY.applications;
 export const IMAGE_TARGET_REGISTRY: Readonly<
