@@ -58,6 +58,7 @@ FROM web-deps AS web-build
 COPY --parents \
   tsconfig.base.json \
   packages/tasknotes-web \
+  packages/loaded \
   packages/facet-protocol \
   ./
 RUN cd packages/tasknotes-web && bun run build
