@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Build } from "#generated/prisma/client.ts";
 import type { ArtifactVersion } from "#shared/contract.ts";
+import { DeliveryError } from "#domain/error.ts";
 import {
   artifact,
   id,
@@ -10,12 +11,21 @@ import {
 import { lock } from "#infrastructure/delivery-records.ts";
 
 const DeclaredComponentsSchema = z.array(
-  z.object({ name: z.string().min(1) }).loose(),
+  z
+    .object({ name: z.string().min(1), optional: z.boolean().optional() })
+    .loose(),
 );
 
 /** The ordered component names a service declares for its current lineage (4.2). */
 export function declaredComponents(components: unknown): string[] {
   return DeclaredComponentsSchema.parse(components).map((entry) => entry.name);
+}
+
+/** Optional references may be absent during their producer's bootstrap. */
+export function requiredComponents(components: unknown): string[] {
+  return DeclaredComponentsSchema.parse(components)
+    .filter((entry) => entry.optional !== true)
+    .map((entry) => entry.name);
 }
 
 type OrderKey = { major: number; minor: number };
@@ -106,8 +116,21 @@ export type AutomaticComposition = {
   retainedOrigins?: Record<string, PipelineOrigin>;
   orderKey: OrderKey;
 } & (
-  | { qualifiedBuildId: string; triggerDeploymentId?: undefined }
-  | { triggerDeploymentId: string; qualifiedBuildId?: undefined }
+  | {
+      qualifiedBuildId: string;
+      triggerDeploymentId?: undefined;
+      triggerBuildId?: undefined;
+    }
+  | {
+      triggerDeploymentId: string;
+      qualifiedBuildId?: undefined;
+      triggerBuildId?: undefined;
+    }
+  | {
+      triggerBuildId: string;
+      qualifiedBuildId?: undefined;
+      triggerDeploymentId?: undefined;
+    }
 );
 
 type LiveSet = Awaited<ReturnType<typeof liveSet>>;
@@ -181,9 +204,25 @@ async function gatherComponents(
   for (const reference of await tx.componentReference.findMany({
     where: { serviceId: input.serviceId },
   })) {
-    // The composition's own outputs stand (a tracking recomposition names
-    // the accepted artifact itself, R7).
-    if (outputs[reference.component] !== undefined) continue;
+    // A tracking recomposition or qualified-reference job may name an exact
+    // frozen source artifact, but a target's own output cannot impersonate it.
+    const supplied = outputs[reference.component];
+    if (supplied !== undefined) {
+      const selected = await tx.artifact.findUnique({
+        where: { id: supplied },
+        include: { build: true },
+      });
+      if (
+        selected?.component !== reference.sourceComponent ||
+        selected.build.serviceId !== reference.sourceServiceId ||
+        selected.build.status !== "verified"
+      )
+        throw new DeliveryError(
+          "INVALID",
+          "Reference output is not a verified artifact of its configured source",
+        );
+      continue;
+    }
     // A5: every composition takes the reference's current source artifact,
     // so the live set's carried one never shadows a newer one. While the
     // source has none, the carried artifact stays (R2).
@@ -226,7 +265,11 @@ export async function composeAutomatic(
   const live = await liveSet(tx, input.serviceId);
   if (behindLive(live, input.orderKey)) return null;
   const components = await gatherComponents(tx, input, live, declared);
-  if (declared.some((component) => components[component] === undefined))
+  if (
+    requiredComponents(service.components).some(
+      (component) => components[component] === undefined,
+    )
+  )
     return null;
   const selected: Record<string, ArtifactVersion> = {};
   for (const [component, artifactId] of Object.entries(components))
@@ -249,6 +292,7 @@ export async function composeAutomatic(
       automatic: true,
       qualifiedBuildId: input.qualifiedBuildId ?? null,
       triggerDeploymentId: input.triggerDeploymentId ?? null,
+      triggerBuildId: input.triggerBuildId ?? null,
       entries: {
         create: Object.entries(components).map(([component, artifactId]) => ({
           component,

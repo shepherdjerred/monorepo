@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import documentSchema from "@shepherdjerred/ops-model/catalog-document.schema.json" with { type: "json" };
 import {
+  CatalogComponentSchema,
   forwardOnlyValue,
   RevisionIdSchema,
 } from "./catalog-document-shape.ts";
@@ -11,6 +12,33 @@ import {
 } from "./catalog-document.ts";
 
 const validateStructure = new Ajv2020({ strict: true }).compile(documentSchema);
+
+test("only pinned references can be optional", () => {
+  const reference = {
+    name: "image:ci-image-refresh-verifier",
+    producer: "reference",
+    optional: true,
+    source: {
+      service: "ci-image-refresh-verifier",
+      component: "image:ci-image-refresh-verifier",
+      mode: "pinned",
+    },
+  };
+  expect(CatalogComponentSchema.safeParse(reference).success).toBe(true);
+  expect(
+    CatalogComponentSchema.safeParse({
+      ...reference,
+      producer: "first-party",
+      source: undefined,
+    }).success,
+  ).toBe(false);
+  expect(
+    CatalogComponentSchema.safeParse({
+      ...reference,
+      source: { ...reference.source, mode: "tracking", environment: "ci/prod" },
+    }).success,
+  ).toBe(false);
+});
 
 type Json = Record<string, unknown>;
 

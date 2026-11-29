@@ -35,6 +35,34 @@ const CatalogDocumentBaseSchema = z.strictObject({
 });
 type CatalogDocumentBase = z.infer<typeof CatalogDocumentBaseSchema>;
 
+function refineOptionalParameters(
+  document: CatalogDocumentBase,
+  definition: RecipeDefinition,
+  binding: { serviceId: string; recipeId: string; index: number },
+  context: z.RefinementCtx,
+): void {
+  const service = document.services.find(
+    (candidate) => candidate.id === binding.serviceId,
+  );
+  for (const application of recipeApplications(definition)) {
+    for (const parameter of Object.values(application.parameters)) {
+      const component = service?.components.find(
+        (candidate) => candidate.name === parameter.component,
+      );
+      if (
+        component !== undefined &&
+        (component.optional === true) !== (parameter.optional === true)
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["environments", binding.index, "recipeRevisionId"],
+          message: `Recipe ${binding.recipeId} must match the optional declaration of ${parameter.component}`,
+        });
+      }
+    }
+  }
+}
+
 /** P3: a recipe binds only components of its own service; runners resolve to an image of the named service (A5). */
 function refineRecipeBindings(
   document: CatalogDocumentBase,
@@ -64,6 +92,16 @@ function refineRecipeBindings(
         });
       }
     }
+    refineOptionalParameters(
+      document,
+      definition,
+      {
+        serviceId: environmentService(environment.id),
+        recipeId: environment.recipeRevisionId,
+        index,
+      },
+      context,
+    );
     for (const runner of recipeRunners(definition)) {
       if (components.get(runner.service)?.has(runner.component) !== true) {
         context.addIssue({
