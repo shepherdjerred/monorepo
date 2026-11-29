@@ -67,9 +67,9 @@ describe("grouping", () => {
       today: "2026-11-11",
     });
     expect(rows.map((row) => describeRow(row))).toEqual([
-      "# Urgent 1",
+      "# P0 · Urgent 1",
       "1 AI-2",
-      "# High 2 (collapsed)",
+      "# P1 · High 2 (collapsed)",
       "# No priority 1",
       "2 AI-3",
     ]);
@@ -315,7 +315,7 @@ describe("filters", () => {
       filterChips(params, workspaceFixture).map(({ text }) => text),
     ).toEqual([
       "Status is In progress, Todo",
-      "Priority is Urgent",
+      "Priority is P0 · Urgent",
       "Assignee is me",
       "Creator is Helper",
       "Label has bug",

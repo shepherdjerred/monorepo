@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { RowProperty } from "#client/views/display-options.ts";
 
 /**
  * Placeholders shaped like what is loading. Each uses the real layout's
@@ -62,11 +63,17 @@ function RowSkeleton({ index }: { index: number }) {
   return (
     <li className="issue-row">
       <span className="row-check" />
-      <Bone width={16} height={16} className="bone-icon" />
-      <Bone width={16} height={16} className="bone-icon bone-round" />
+      <Bone width={20} height={14} className="row-priority bone-icon" />
+      <Bone
+        width={16}
+        height={16}
+        className="row-status bone-icon bone-round"
+      />
       <span className="issue-row-main">
-        <span className="identifier">
-          <Bone width={38} />
+        <span className="row-id">
+          <span className="identifier">
+            <Bone width={38} />
+          </span>
         </span>
         <span className="issue-row-title skeleton-title">
           <Bone width={titleWidths[index % titleWidths.length] ?? "50%"} />
@@ -75,16 +82,25 @@ function RowSkeleton({ index }: { index: number }) {
       <span className="row-date">
         <Bone width={28} />
       </span>
-      <Bone width={22} height={22} className="bone-avatar" />
+      <Bone width={22} height={22} className="row-assignee bone-avatar" />
     </li>
   );
 }
 
 /** The issue list's first page: a group heading, when grouped, and rows. */
-export function ListSkeleton({ grouped }: { grouped: boolean }) {
+export function ListSkeleton({
+  grouped,
+  hidden,
+}: {
+  grouped: boolean;
+  hidden: ReadonlySet<RowProperty>;
+}) {
   return (
     <Loading what="issues" className="issue-list-frame">
-      <ul className="issue-list skeleton-list">
+      <ul
+        className="issue-list skeleton-list"
+        data-hidden={[...hidden].join(" ")}
+      >
         {grouped && (
           <li className="group-row">
             <div className="group-heading">

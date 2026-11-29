@@ -96,10 +96,14 @@ export function ViewHeading({
 
 function ResultsSkeleton({ board }: { board: boolean }) {
   const [params] = useSearchParams();
+  const display = readDisplay(params);
   return board ? (
     <BoardSkeleton />
   ) : (
-    <ListSkeleton grouped={readDisplay(params).groupBy !== "none"} />
+    <ListSkeleton
+      grouped={display.groupBy !== "none"}
+      hidden={display.hidden}
+    />
   );
 }
 

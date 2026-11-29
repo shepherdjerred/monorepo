@@ -44,9 +44,9 @@ test("impact and urgency auto-compute priority, manual override pins it, Pinned 
   await expect(priority).toHaveValue("1");
   await expect(page.locator(".priority-mode")).toHaveText("Auto");
 
-  await priority.selectOption("Low");
+  await priority.selectOption("P3 · Low");
   await expect(
-    toastSaying(page, `${identifier} priority set to Low`),
+    toastSaying(page, `${identifier} priority set to P3 · Low`),
   ).toBeVisible();
   await expect(priority).toHaveValue("4");
   await expect(page.locator("#property-priority-auto")).toHaveText(
@@ -56,7 +56,7 @@ test("impact and urgency auto-compute priority, manual override pins it, Pinned 
 
   await page.locator("#property-priority-auto").click();
   await expect(
-    toastSaying(page, `${identifier} priority set to auto (Urgent)`),
+    toastSaying(page, `${identifier} priority set to auto (P0 · Urgent)`),
   ).toBeVisible();
   await expect(priority).toHaveValue("1");
   await expect(page.locator(".priority-mode")).toHaveText("Auto");

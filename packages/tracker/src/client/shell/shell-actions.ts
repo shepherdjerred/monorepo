@@ -142,7 +142,12 @@ function openProperty(name: Property, shell: Shell) {
       : targets.where === "selection"
         ? `#bulk-${name}`
         : rowSelector(name, first);
-  if (openPicker(document.querySelector(selector))) {
+  const picker = document.querySelector(selector);
+  if (
+    picker !== null &&
+    picker.getClientRects().length > 0 &&
+    openPicker(picker)
+  ) {
     return true;
   }
   // A property the row does not show opens from the row itself.

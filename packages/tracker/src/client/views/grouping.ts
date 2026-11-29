@@ -2,9 +2,9 @@ import type { BootstrapData, Issue } from "#client/data/api.ts";
 import {
   effortLabels,
   impactLabels,
-  priorities,
   urgencyLabels,
 } from "#client/data/issue-changes.ts";
+import { priorities } from "#client/data/priority-display.ts";
 import {
   effortOrder,
   impactOrder,

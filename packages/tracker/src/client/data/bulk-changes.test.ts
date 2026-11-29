@@ -77,7 +77,7 @@ describe("bulk edits", () => {
     ).toBe("Set 12 issues to In progress");
     expect(
       bulkSummary({ kind: "priority", priority: 1 }, 3, workspaceFixture),
-    ).toBe("Set 3 issues to Urgent");
+    ).toBe("Set 3 issues to P0 · Urgent");
     expect(
       bulkSummary(
         { kind: "assignee", assigneeKey: "human:jerred" },
