@@ -101,6 +101,29 @@ export type AdvisoryImpact = {
   readonly added: string[];
 };
 
+export function renovateAdvisoryWarnings(
+  impacts: Iterable<AdvisoryImpact>,
+): string[] {
+  let missingVersion = 0;
+  let unavailable = 0;
+  for (const { state } of impacts) {
+    if (state === "missing-version") missingVersion += 1;
+    if (state === "unavailable") unavailable += 1;
+  }
+  return [
+    ...(missingVersion === 0
+      ? []
+      : [
+          `OSV advisory checks need exact installed and target versions for ${String(missingVersion)} targets.`,
+        ]),
+    ...(unavailable === 0
+      ? []
+      : [
+          `OSV advisory lookups failed for ${String(unavailable)} ${unavailable === 1 ? "target" : "targets"}.`,
+        ]),
+  ];
+}
+
 export async function readRenovateAdvisories(
   targets: readonly LookupTarget[],
   fetchImpl: typeof fetch = fetch,

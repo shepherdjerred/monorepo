@@ -16,6 +16,75 @@ export function publicEvidenceUrl(raw: string | undefined): string | undefined {
   return url.href;
 }
 
+export function releaseEvidenceUrls(
+  dependency: {
+    readonly changelogUrl?: string | null | undefined;
+    readonly sourceUrl?: string | null | undefined;
+  },
+  sourceOverride: string | undefined,
+): string[] {
+  if (sourceOverride !== undefined) return [sourceOverride];
+  return [dependency.changelogUrl, dependency.sourceUrl].flatMap((url) => {
+    const safe = publicEvidenceUrl(url ?? undefined);
+    return safe === undefined ? [] : [safe];
+  });
+}
+
+export function safeRenovateRepoPath(path: string): boolean {
+  return (
+    !path.includes("\\") &&
+    !path.includes(":") &&
+    path
+      .split("/")
+      .every(
+        (part) =>
+          part !== "" &&
+          part !== "." &&
+          part !== ".." &&
+          part.toLowerCase() !== ".git",
+      )
+  );
+}
+
+const ReleaseSourceRuleSchema = z.object({
+  matchPackageNames: z.array(z.string()).min(1),
+  matchDatasources: z.array(z.string()).min(1),
+  sourceUrl: z.string(),
+});
+
+export function configuredReleaseSource(
+  config: AgeConfig,
+  lookupName: string,
+  datasource: string | null,
+): string | undefined {
+  // CLI lookup reports can contain the registry's source URL before Renovate
+  // applies the package rule used when fetching changelogs for a PR.
+  for (const raw of (config.packageRules ?? []).toReversed()) {
+    const rule = ReleaseSourceRuleSchema.safeParse(raw);
+    if (!rule.success) continue;
+    if (
+      Object.keys(raw).some(
+        (key) =>
+          key.startsWith("match") &&
+          key !== "matchPackageNames" &&
+          key !== "matchDatasources",
+      )
+    )
+      continue;
+    const { matchPackageNames, matchDatasources, sourceUrl } = rule.data;
+    if (
+      matchPackageNames.some(
+        (name) => name.toLowerCase() === lookupName.toLowerCase(),
+      ) &&
+      matchDatasources.includes(datasource ?? "") &&
+      !sourceUrl.includes("{{")
+    ) {
+      return publicEvidenceUrl(sourceUrl);
+    }
+  }
+  return undefined;
+}
+
 type LookupDeclaration = {
   readonly manager: string;
   readonly filePath: string;

@@ -106,6 +106,7 @@ type GitHubReleaseLookup = {
   owner: string;
   name: string;
   maxPages?: number;
+  pageSize?: number;
 };
 
 export type CommitComparison = {
@@ -458,13 +459,17 @@ export class GitHubClient {
     input: GitHubReleaseLookup,
   ): Promise<GitHubReleaseHistory> {
     const maxPages = Math.min(Math.max(input.maxPages ?? 3, 1), MAX_PAGES);
+    const pageSize = Math.min(
+      Math.max(input.pageSize ?? RELEASES_PER_PAGE, 1),
+      RELEASES_PER_PAGE,
+    );
     const PageSchema = z.array(RestReleaseSchema);
     const releases: GitHubReleaseNote[] = [];
     const repoPath = `/repos/${encodeURIComponent(input.owner)}/${encodeURIComponent(input.name)}/releases`;
     for (let page = 1; page <= maxPages; page += 1) {
       const pagination = { link: "" };
       const items = await this.#restGet(
-        `${repoPath}?per_page=${String(RELEASES_PER_PAGE)}&page=${String(page)}`,
+        `${repoPath}?per_page=${String(pageSize)}&page=${String(page)}`,
         PageSchema,
         (headers) => {
           pagination.link = headers.get("link") ?? "";

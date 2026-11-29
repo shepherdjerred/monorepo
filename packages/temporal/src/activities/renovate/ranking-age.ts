@@ -15,6 +15,7 @@ export const AgeConfigSchema = z
 const PackageAgeRuleSchema = z.object({
   matchPackageNames: z.array(z.string()).min(1).optional(),
   matchDatasources: z.array(z.string()).min(1).optional(),
+  matchUpdateTypes: z.array(z.string()).min(1).optional(),
   minimumReleaseAge: z.string().nullish(),
   minimumReleaseAgeBuffer: z.string().nullish(),
   minimumReleaseAgeBehaviour: z.string().optional(),
@@ -78,7 +79,8 @@ function parseAgeRule(rule: Record<string, unknown>) {
     (key) =>
       !key.startsWith("match") ||
       key === "matchPackageNames" ||
-      key === "matchDatasources",
+      key === "matchDatasources" ||
+      key === "matchUpdateTypes",
   );
   const parsed = PackageAgeRuleSchema.safeParse(rule);
   if (
@@ -90,6 +92,7 @@ function parseAgeRule(rule: Record<string, unknown>) {
   const selectors = [
     ...(parsed.data.matchPackageNames ?? []),
     ...(parsed.data.matchDatasources ?? []),
+    ...(parsed.data.matchUpdateTypes ?? []),
   ];
   return selectors.every((name) => isExactSelector(name)) ? parsed.data : null;
 }
@@ -98,13 +101,16 @@ function ageRuleMatches(
   rule: z.infer<typeof PackageAgeRuleSchema>,
   lookupName: string,
   datasource: string | null,
+  updateType = "",
 ): boolean {
   const matchesName =
     rule.matchPackageNames?.some(
       (name) => name.toLowerCase() === lookupName.toLowerCase(),
     ) ?? true;
   return (
-    matchesName && (rule.matchDatasources?.includes(datasource ?? "") ?? true)
+    matchesName &&
+    (rule.matchDatasources?.includes(datasource ?? "") ?? true) &&
+    (rule.matchUpdateTypes?.includes(updateType) ?? true)
   );
 }
 
@@ -112,6 +118,7 @@ function effectiveAge(
   config: AgeConfig,
   lookupName: string,
   datasource: string | null,
+  updateType: string | undefined,
 ):
   | {
       ageMs: number;
@@ -137,7 +144,7 @@ function effectiveAge(
     // Keep unsupported selectors out of the publishable set.
     const parsed = parseAgeRule(rule);
     if (parsed === null) return undefined;
-    if (!ageRuleMatches(parsed, lookupName, datasource)) continue;
+    if (!ageRuleMatches(parsed, lookupName, datasource, updateType)) continue;
     if (parsed.minimumReleaseAge !== undefined) age = parsed.minimumReleaseAge;
     if (parsed.minimumReleaseAgeBuffer !== undefined)
       buffer = parsed.minimumReleaseAgeBuffer;
@@ -160,7 +167,12 @@ export function bakeForUpdate(input: {
   now: Date;
 }): Bake {
   const { config, lookupName, datasource, update, now } = input;
-  const policy = effectiveAge(config, lookupName, datasource);
+  const policy = effectiveAge(
+    config,
+    lookupName,
+    datasource,
+    update.updateType,
+  );
   if (policy === undefined) {
     return {
       state: "unknown",
