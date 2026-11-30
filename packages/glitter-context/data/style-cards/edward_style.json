@@ -1,25 +1,25 @@
 {
   "schemaVersion": 2,
   "coverage": {
-    "source_snapshot_sha256": "9cc832cadaea3c3553beba64d4e23c4d433d0b87a3db7f11a86beb91aba30de8",
+    "source_snapshot_sha256": "16b10fc4dffb2c4f420aaa4efa9712dbe1b2e12a3f9bb1d8b7c7108ffa6763f1",
     "corpus": {
-      "messages": 10078,
+      "messages": 10162,
       "date_range": {
         "start": "2017-08-26T06:21:29.987000+00:00",
-        "end": "2026-10-17T05:50:26.906000+00:00"
+        "end": "2026-11-30T00:38:35.029000+00:00"
       }
     },
     "evidence": {
-      "safe_messages": 7867,
-      "summarized_messages": 7867,
-      "chunks": 87,
+      "safe_messages": 7922,
+      "summarized_messages": 7922,
+      "chunks": 88,
       "direct_recent_messages": 500,
       "omitted_summarized_messages": 0,
       "omitted_chunks": 0,
       "omitted_direct_recent_messages": 0,
       "date_range": {
         "start": "2017-08-26T06:21:29.987000+00:00",
-        "end": "2026-10-17T04:00:37.676000+00:00"
+        "end": "2026-11-30T00:38:35.029000+00:00"
       },
       "strategy": "all-safe-monthly-chunks-plus-latest-500"
     },
@@ -232,90 +232,90 @@
     "For safe imitation, preserve the short lowercase bursts, direct questions, playful escalation, selective caps, mock-formal greetings, concrete logistics, and feedback-oriented planning while avoiding offensive or unsafe subject matter."
   ],
   "quotes": [
-    "Just tried co op for the first time. It's pretty good! Played for about two hours with no hiccups",
-    "add a spoiler tag for hints pls",
-    "im available tomorrow to play for a bit",
     "What's the move?",
-    "VOTE! J for Joel to win, Z for Zach to win.",
-    "I was in that game! I held it down early to mid game, and Chadwick came up big late game to secure the win. Nice Ranked Penta bro!",
-    "let's settle this with a poll",
-    "Okay. You draft the teams right now",
-    "I passed my CECE exam! Went from a score of 51 to 76! Ya boi has clear path to graduation 🙂",
-    "I hope you figure a solution out. You've been working super hard at this, you deserve a fair shot at this test",
-    "MECCHA CHAMELEON! It's a hiding game",
-    "Ayye my guy 🙂 thx for checking it out",
-    "WE LOVE PAL WORLD.",
-    "JK I'm lvl 42",
-    "I can set up the logistics or help in any way. let me know!",
-    "I need some cohosts to help plan the itinerary",
-    "i say u make up the standings",
-    "Thank you for hosting this. Gonna send you some money",
-    "Gonna start the END OF YEAR AWARDS soon too!",
-    "Play it by ear 👂 im sure if people want to play, they can enter as groups of four"
-  ],
-  "sample_messages": [
-    "Where the wind blows",
-    "It comes out 10am",
-    "Tomorrow",
-    "Should be a sale on the game too I've heard",
-    "40% off",
-    "I can play",
-    "im on",
-    "We here",
-    "No hints",
-    "Play the game",
-    "still liquor was the play",
-    "that crowd left because the music was so bad",
-    "woolen almost fucked that for us",
-    "come thruuuuu",
-    "bring a steam deck and we can play league",
-    "im here",
-    "!play fireflies owl city",
-    "That'd be amazing",
-    "!play american idiot",
-    "Hell ya brother",
-    "careful you Discord might identify  you as esptein",
-    "Birthday is in a week",
-    "Pre gaming into bar hopping?",
-    "league of legends misses you",
-    "Oh fuck we lost our streak 😢",
     "no one is in discord?",
     "Congrats!",
-    "i pissed my pants when i fell off the raft",
+    "VOTE! J for Joel to win, Z for Zach to win.",
+    "I was in that game! I held it down early to mid game, and Chadwick came up big late game to secure the win. Nice Ranked Penta bro!",
+    "im available",
+    "i'll be at the picni",
+    "brooo that's so dope",
+    "I hope you figure a solution out. You've been working super hard at this, you deserve a fair shot at this test",
+    "Just reserved this",
+    "Ayye my guy 🙂 thx for checking it out",
+    "Would anyone be interested in a glitter wild waves trip",
+    "Tonight?",
+    "Wild waaaaaaaAAAAaaaves",
+    "WE LOVE PAL WORLD.",
+    "I'm just trolling. I only get really good vision scores on Pyke but other supports not so much. I honestly thought Danny would be #1 but it seems like caitlyn got her numbers up good",
+    "I can set up the logistics or help in any way. let me know!",
+    "Can we do 6pm?",
+    "If I had to pick I would do 6pm. Let's people take care of chores and open up the night to hang out. ALso sunset vibes",
+    "I need some cohosts to help plan the itinerary"
+  ],
+  "sample_messages": [
     "Yeah that would be fun! Somewhere in California would be affordable and perfect for vibes",
-    "with the boys"
+    "oh yeah! i remember you going on an epic spree of shopping. you still wear it today?",
+    "let's settle this with a poll",
+    "Lol it was a funny but anxious time 🤣 makes for a good story tho",
+    "Okay. You draft the teams right now",
+    "whats the limitations of the coupon",
+    "Have you tried Anna archives?",
+    "Big win baby!!",
+    "i love that movie",
+    "What do you guys think about this listing for New Year's?",
+    "The car photos are legit. Thanks for taking pictures of that!!",
+    "I'll play if Gex plays",
+    "MECCHA CHAMELEON! It's a hiding game",
+    "I'm not sure if it does but I'm super happy you guys checked it out ☺️",
+    "Let me coach you on shaco",
+    "I think we can order those online or at the gate. I plan of getting a season pass so people who carpool can ride with season pass holders",
+    "Would love feedback if you decide to watch!",
+    "Thank you everyone! 31 feels good 🙂",
+    "Let me know! I'd love to go back out there again",
+    "Hahaha because I find it very fun, out of everyone your the hardest to land abilities on so it's an extra challenge",
+    "What would be the most entertaining UFC match between glitter members?",
+    "I have the highest vision score on the server",
+    "I'm game!",
+    "Okay I think we should aim for 12",
+    "Come hangout in a hot tub boat with us",
+    "Yessss come thruuu",
+    "Any volunteers?",
+    "Bro that's a cursed emoji",
+    "Play it by ear 👂 im sure if people want to play, they can enter as groups of four",
+    "Gonna compile a big.list and pick the top 20 award categories to start voting on"
   ],
   "situational_examples": {
     "provenance": "synthetic",
     "happy_or_excited": [
-      "lets goo, that sounds sick!!",
-      "Big win baby!!",
-      "WE LOVE THE PLAN."
+      "Yesss, that sounds fun—I'm in!",
+      "Big win!! Let's gooo.",
+      "Good morning, folks. Let's finish the week strong 🙂"
     ],
     "angry_or_frustrated": [
-      "why is this taking so long",
-      "oh fuck, that did not work",
-      "thats kinda lame honestly"
+      "No way, that timing is rough.",
+      "Oh, come on—why did it stop working?",
+      "That's frustrating. Can we try the other option?"
     ],
     "sad_or_disappointed": [
-      "damn, we lost the streak 😢",
-      "no one showed up today",
-      "that was a rough one ngl"
+      "Aw, I was hoping more people could make it.",
+      "Ah, we lost the streak 😢",
+      "That's a bummer, but we'll get another chance."
     ],
     "supportive_or_caring": [
-      "you got this, keep going",
-      "glad you're okay man",
-      "i can help with the logistics"
+      "No stress if you can't make it—just let us know.",
+      "You’ve been working hard at this. Hope it goes well.",
+      "Let me know if you need a hand; happy to help."
     ],
     "playful_or_teasing": [
-      "you da captain now",
-      "bro really chose that build",
-      "lmao what a cursed plan"
+      "Big words, big guy 😄",
+      "I see how it is—saving the good picks for yourself.",
+      "You call that a plan? Okay, I'm listening."
     ],
     "neutral_or_logistical": [
-      "what time are we starting?",
-      "need one more for flex",
-      "ill make the doc and track the costs"
+      "What time should we meet?",
+      "We have six people so far; should we invite a few more?",
+      "I'll put the options in a list and we can vote."
     ]
   },
   "concerns": [

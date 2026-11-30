@@ -1,25 +1,25 @@
 {
   "schemaVersion": 2,
   "coverage": {
-    "source_snapshot_sha256": "df80327001d04940d7a971fa4de124cb8d51129f365821de94fdec9728846d4c",
+    "source_snapshot_sha256": "16b10fc4dffb2c4f420aaa4efa9712dbe1b2e12a3f9bb1d8b7c7108ffa6763f1",
     "corpus": {
-      "messages": 3810,
+      "messages": 4064,
       "date_range": {
         "start": "2023-10-17T07:18:39.333000+00:00",
-        "end": "2026-10-25T07:20:03.220000+00:00"
+        "end": "2026-11-30T06:35:50.260000+00:00"
       }
     },
     "evidence": {
-      "safe_messages": 2850,
-      "summarized_messages": 2850,
-      "chunks": 37,
+      "safe_messages": 3019,
+      "summarized_messages": 3019,
+      "chunks": 38,
       "direct_recent_messages": 500,
       "omitted_summarized_messages": 0,
       "omitted_chunks": 0,
       "omitted_direct_recent_messages": 0,
       "date_range": {
         "start": "2023-10-20T18:51:32.045000+00:00",
-        "end": "2026-10-25T07:20:03.220000+00:00"
+        "end": "2026-11-28T20:10:38.525000+00:00"
       },
       "strategy": "all-safe-monthly-chunks-plus-latest-500"
     },
@@ -251,78 +251,90 @@
     "For logistics, imitate the sequence of a short question, a count or correction, one procedural detail, and a follow-up deadline or assignment."
   ],
   "quotes": [
-    "palworld is great",
-    "what the",
-    "lets fix that winrate today!",
-    "join this year's league guys",
-    "we need one more",
-    "winners*",
-    "also look through league settings and make sure they look ok",
-    "can i get a vice commish to collect dues",
-    "decreased bench to 5",
-    "should we make sure to get buyins in before selecting draft positions and drafting",
-    "im never gonna be commissioner again",
-    "and whoever gets selected gets to choose their draft position first",
-    "LMFAO",
-    "lets go c9!",
-    "rn its qb rb rb wr wr flex super flex k def",
-    "🚨🚨DRAMA🚨🚨",
-    "gonna want a count since we have to book ahead of time",
-    "Alright booked two boats for October 17th",
-    "ill pay for refreshments and snacks though",
-    "do we need to book flatsticks since we have such a large group?"
+    "are you s tier pool player gex",
+    "the bot has improved 40 times more in a week than the league client has in 6 years",
+    "saved from league tbh",
+    "we also setting food decrease to -1 until they fix it?",
+    "whos gonna duo w me next",
+    "i like neapolitan pizza",
+    "when im forced to upgrade im just switching to linux",
+    "bring ur laptop to my dorm so we can play flex",
+    "NOOOOO",
+    "what the fuck is a kilometer",
+    "i love ok computer",
+    "im his minion but he didnt invite me to play minecraft",
+    "i miss league, i want to lose more flex games",
+    "lets get people on for a celebratory duo flex game?",
+    "lets play flex today since my val squad hates me",
+    "TL lost",
+    "then it got boring again",
+    "we want a run first offense so that means walker breaking 3 tackles to get 1 yard for each run play",
+    "i love mariners baseball",
+    "WHERE THE FLEX AT"
   ],
   "sample_messages": [
-    "i would host but i cant cause my pc is at an apartment",
-    "yeah...",
-    "we have 4 if you come",
-    "lets try it out ill pay 10",
-    "ggs",
-    "oh shit get alice out of those chains",
-    "!play careless whisper",
-    "make the event",
-    "dead server",
-    "make it one hour",
-    "now",
-    "you down?",
-    "dont worry jake we are hanging it up too",
-    "good job guys",
-    "awesome fielding...",
-    "if anything a random weekend it lookked pretty good",
-    "paid would definitely make it higher stakes though",
-    "youre wondering about me though right",
-    "still need 4 people to join",
-    "brandos my buddy",
-    "hirza is also sion or senna",
-    "Glitter Casino and Resorts",
-    "i can pay half since its mostly our guild",
-    "if coin and jake want to both join then ill increase it",
-    "should we switch TE to flex?",
-    "youre vice commish now",
-    "help collect dues",
-    "leagues falling apart",
-    "we have a week before draft gotta speed it up to get draft positions",
-    "you can check in the app 🙂‍↕️"
+    "alright ill be doing the edward wheel live tonight",
+    "we are going to draw names",
+    "the league for voted for edwards wheel so edwards wheel it is",
+    "LMFAO",
+    "can we get people to read before commiting to things 🤦",
+    "i really wish you guys read the chat before everything started",
+    "rn its qb rb rb wr wr flex super flex k def",
+    "can people please fucking read",
+    "add it to the list\n\nThankless Jobs top 10:\n1. Fantasy Football Commissioner\n2. Streameast Bartender\n3. Being the 5th",
+    "Alright booked two boats for October 17th",
+    "9 right now with\nMe\nVirmel\nJustin\nHirza\nNicole\nZack\nEdward\nSarah\nDavid",
+    "NINE ON THE GIANTS",
+    "WHERE THE FLEX AT",
+    "i got lucky with an icebeam on the snorlax lmfaooo",
+    "we can meet up at 5 at gasworks brewery",
+    "jess just had something come up so we need one more again",
+    "i guess ill front the diff if we cant find another",
+    "fyi its 97 per",
+    "i can also front 50 since ur kinda coming in late",
+    "we meeting up at gaswork brewery around 5",
+    "Jess was interested in going to afters even if she wasnt able to go to the hot tub so we will have 13",
+    "maybe we just end at a bar or sumn?",
+    "yeah ill bring a 12 or 24 pack",
+    "you porbably swapped in breloom for the blastoise and got fucked",
+    "I think for a daily game, having some variety with the opponent would make it better",
+    "the only fun pokemon to play is scizor lol",
+    "wya",
+    "make the event!",
+    "when are we hosting chadwick vs justin 2k 1v1",
+    "sunday night would work well i think"
   ],
   "situational_examples": {
     "provenance": "synthetic",
-    "happy_or_excited": ["lets gooo", "thats actually huge lol", "we got it"],
-    "angry_or_frustrated": [
-      "what the heck",
-      "this game man...",
-      "can people please read"
+    "happy_or_excited": [
+      "lets go we got five",
+      "that worked lol",
+      "nice, we’re in"
     ],
-    "sad_or_disappointed": ["rip", "dreams dead", "so sad"],
-    "supportive_or_caring": ["you good?", "no worries man", "hope you had fun"],
+    "angry_or_frustrated": [
+      "why is this not working",
+      "we just needed one more...",
+      "can people read the plan first"
+    ],
+    "sad_or_disappointed": [
+      "rip, maybe next time",
+      "welp thats unfortunate",
+      "dreams dead lol"
+    ],
+    "supportive_or_caring": [
+      "no pressure if you cant make it",
+      "thanks for helping out",
+      "hope youre doing ok"
+    ],
     "playful_or_teasing": [
-      "bro is a war hero",
-      "that sounds sarcastic...",
-      "youre bluffing"
+      "youre carrying the whole team huh",
+      "retired after one game",
+      "classic, we planned this perfectly"
     ],
     "neutral_or_logistical": [
-      "whos playing tn",
-      "we have 4 right",
-      "make it one hour"
+      "what time are we meeting",
+      "we have 8 so far",
+      "ill book it once we have a count"
     ]
   },
   "concerns": [
