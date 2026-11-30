@@ -192,7 +192,7 @@
       "action": "pending",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "No listing submitted; version compatibility and query mapping remain unconfirmed."
+      "notes": "Owner sign-in and Java 26.3 selection verified. The native crossplay connection check requires site-owner enablement of Java port 30000 and Bedrock port 30004 before a listing can be submitted."
     },
     {
       "id": "best-minecraft-servers",
@@ -204,7 +204,7 @@
       "action": "pending",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "No listing submitted; version compatibility unconfirmed."
+      "notes": "Owner sign-in verified. The Add Server form requires a version and lacks Java 26.3. It also requires a separate Query Port. Verify a supported connection check before submitting."
     },
     {
       "id": "findmcserver",
@@ -216,7 +216,7 @@
       "action": "pending",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "Awaiting FindMCServer approval. The Storm application is already filed. Confirm the existing listing is public before assigning maintenance."
+      "notes": "Existing FindMCServer application huoNpiv5Zl is awaiting approval. Verify that exact listing is publicly visible before assigning maintenance."
     },
     {
       "id": "disboard-native-bump",

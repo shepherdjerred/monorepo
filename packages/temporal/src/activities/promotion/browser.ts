@@ -1,7 +1,6 @@
 import { z } from "zod/v4";
 import {
   assertRedditReplyPlacement,
-  assertPromotionScreenshot,
   isRedditFlairDisclosure,
   listingDescriptionScript,
 } from "./access/browser-controls.ts";
@@ -50,6 +49,10 @@ import {
   BrowserIdentifierSchema as IdentifierSchema,
   type PromotionBrowserOptions,
 } from "./access/browser-profile.ts";
+import {
+  readPairedPromotionReceipt,
+  readPromotionScreenshot,
+} from "./access/paired-receipt.ts";
 
 const EvaluationSchema = z.object({ result: z.unknown() });
 
@@ -429,14 +432,13 @@ export class PromotionBrowser {
     this.challengeState = undefined;
   }
 
-  async screenshot(): Promise<Uint8Array> {
+  async screenshot() {
     await this.currentUrl();
-    const response = await this.request(
-      `${this.tab()}/screenshot?format=png&raw=true`,
-    );
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    assertPromotionScreenshot(bytes);
-    return bytes;
+    return readPromotionScreenshot(this.tab(), this.request.bind(this));
+  }
+
+  pairedReceipt() {
+    return readPairedPromotionReceipt(this.tab(), this.json.bind(this));
   }
 
   /** Independently reread the last successful region on this same receipt page. */

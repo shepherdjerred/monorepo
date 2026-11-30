@@ -6,11 +6,13 @@ import {
   type PromotionAbsenceResolution,
   type PromotionAbsenceEvidence,
 } from "@shepherdjerred/ops-model/promotion/absence-resolution.ts";
+import { BUZZ_LISTING_URL } from "@shepherdjerred/ops-model/promotion/buzz-receipt-evidence.ts";
 import {
-  BUZZ_LISTING_URL,
-  BuzzReceiptEvidenceSchema,
-  type BuzzReceiptEvidence,
-} from "@shepherdjerred/ops-model/promotion/buzz-receipt-evidence.ts";
+  BUILTBYBIT_TARGET_ID,
+  BUILTBYBIT_TARGET_URL,
+  PromotionBumpReceiptEvidenceSchema,
+  type PromotionBumpReceiptEvidence,
+} from "@shepherdjerred/ops-model/promotion/bump-receipt-evidence.ts";
 import {
   assertPromotionUrl,
   PromotionStateSchema,
@@ -21,6 +23,7 @@ import {
 import type { PromotionStore } from "#activities/promotion/store.ts";
 import type { BuzzActivityWindow } from "./buzz-activity-window.ts";
 import { validateBuzzReceiptEvidence } from "./buzz-receipt-evidence.ts";
+import { verifyBuiltByBitReceiptEvidence } from "./builtbybit-receipt-evidence.ts";
 import { verifyRedditPreSubmitAbsence } from "./reddit-pre-submit-absence.ts";
 
 const sha256 = (text: string) =>
@@ -50,7 +53,8 @@ type OwnerRead = (
   status: string;
   closedAt: string | null;
 }>;
-type ResolutionEvidence = PromotionAbsenceEvidence | BuzzReceiptEvidence;
+type ResolutionEvidence =
+  PromotionAbsenceEvidence | PromotionBumpReceiptEvidence;
 type ResolutionInput = {
   request: unknown;
   namespace: string;
@@ -102,7 +106,7 @@ function evidence(
   }
   const parsed = (
     input.operation === "resolve-bump-receipt"
-      ? BuzzReceiptEvidenceSchema
+      ? PromotionBumpReceiptEvidenceSchema
       : PromotionAbsenceEvidenceSchema
   ).safeParse(json);
   if (!parsed.success) throw new Error("Invalid promotion resolution evidence");
@@ -114,7 +118,16 @@ function evidence(
   )
     throw new Error("Absence evidence target or namespace mismatch");
   if ("decision" in value) {
-    if (target.action !== "bump" || target.url !== BUZZ_LISTING_URL)
+    const expectedUrl =
+      value.targetId === BUILTBYBIT_TARGET_ID
+        ? BUILTBYBIT_TARGET_URL
+        : BUZZ_LISTING_URL;
+    if (
+      target.action !== "bump" ||
+      target.url !== expectedUrl ||
+      (value.targetId === BUILTBYBIT_TARGET_ID &&
+        (target.account !== "builtbybit" || target.discord !== undefined))
+    )
       throw new Error("Bump receipt target manifest mismatch");
   } else if (value.action === "bump") {
     validateBumpEvidence(value, target);
@@ -278,10 +291,25 @@ async function validateResolutionEvidence(
       throw new Error("Bump receipt requires native Temporal Activity history");
     const workflowId = `storm-promotion/${facts.targetId}`;
     const runId = originalOwner.occurrenceId.slice(workflowId.length + 1);
+    const activityWindow = await input.readBuzzActivityWindow(
+      workflowId,
+      runId,
+    );
+    if (facts.targetId === BUILTBYBIT_TARGET_ID)
+      return {
+        entity: facts.entity,
+        ...(await verifyBuiltByBitReceiptEvidence({
+          evidence: facts,
+          attempt,
+          activityWindow,
+          store: input.store,
+          target: input.target,
+        })),
+      };
     validateBuzzReceiptEvidence({
       evidence: facts,
       attempt,
-      activityWindow: await input.readBuzzActivityWindow(workflowId, runId),
+      activityWindow,
       now: input.now(),
     });
   }

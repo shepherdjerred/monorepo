@@ -19,7 +19,7 @@ resolve-absence TARGET --evidence-file FILE --evidence-sha256 SHA --resolution-i
   --apply also requires
   --expected-state-etag ETAG. Resolution records no-action and pauses the target.
 resolve-bump-receipt TARGET --evidence-file FILE --evidence-sha256 SHA --resolution-id UUID
-  verifies a reviewed MinecraftServer.Buzz bump and pauses the target.
+  verifies a reviewed MinecraftServer.Buzz or BuiltByBit bump and pauses the target.
   --apply also requires --expected-state-etag ETAG.
 allocate-ai --file FILE plans conservative budget allocation for one closed
   execution with unknown exact AI usage. --apply uses the native reviewed plan.

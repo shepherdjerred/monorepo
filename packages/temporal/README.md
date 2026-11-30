@@ -1967,12 +1967,13 @@ watermark or a retained Reddit composer snapshot and native browser audit that
 prove the flair control failed before dispatch and later writes were rejected.
 The evidence schema is `@shepherdjerred/ops-model/promotion/absence-resolution.ts`.
 
-`toolkit promotion resolve-bump-receipt` verifies one uncertain MinecraftServer.Buzz
-bump from an independently reviewed official listing watermark. The control
-worker checks the timestamp against the original Activity's start, effect
-checkpoint, and completion. The review must establish that only the original
-occurrence could have produced the bump. The evidence schema is
-`@shepherdjerred/ops-model/promotion/buzz-receipt-evidence.ts`.
+`toolkit promotion resolve-bump-receipt` verifies a reviewed MinecraftServer.Buzz
+or BuiltByBit bump. Buzz uses the official listing watermark. BuiltByBit uses
+the original archived browser evidence, which must capture the native Bump
+click and subsequent confirmation on the same thread. The control worker
+checks the confirmation against the original Activity’s start, effect
+checkpoint, and completion. The evidence schema is
+`@shepherdjerred/ops-model/promotion/bump-receipt-evidence.ts`.
 
 Both commands use matching toolkit and Temporal control-worker releases. They
 read closed owners, bind the exact evidence to the reviewed state ETag, write an

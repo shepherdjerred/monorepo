@@ -1,4 +1,5 @@
 import type { z } from "zod/v4";
+import { BUILTBYBIT_TARGET_ID } from "@shepherdjerred/ops-model/promotion/bump-receipt-evidence.ts";
 import type {
   PromotionRunInput,
   PromotionState,
@@ -16,6 +17,10 @@ import { PromotionBrowser } from "./browser.ts";
 import { approvedDiscordCopy } from "./publication/approved-copy.ts";
 import { ensurePromotionDiscord } from "./discord-session.ts";
 import { savePromotionEvidence } from "./publication/evidence.ts";
+import {
+  BuiltByBitNativeBump,
+  type BuiltByBitNativeReceipt,
+} from "./publication/builtbybit-native-bump.ts";
 import { PromotionTaskJournal } from "./publication/task.ts";
 import { isPublicNewsPlacement } from "./publication/news-controls.ts";
 import { PromotionDiscordPreview } from "./discord-preview.ts";
@@ -106,6 +111,7 @@ export function promotionTransport(input: {
       : undefined;
   let discordTransport: PromotionDiscordPreview | undefined;
   let expectedReceipt: PromotionTaskResult["receipt"] = null;
+  let builtByBitReceipt: BuiltByBitNativeReceipt | undefined;
   const journal = new PromotionTaskJournal({
     ...input,
     enabled: async () => {
@@ -117,6 +123,7 @@ export function promotionTransport(input: {
     },
     now: Date.now,
     capture: async () => {
+      if (builtByBitReceipt !== undefined) return builtByBitReceipt;
       if (browser === undefined) {
         if (discordTransport === undefined)
           throw new Error("Discord transport unavailable");
@@ -217,6 +224,12 @@ export function promotionTransport(input: {
   }
   if (browser === undefined)
     throw new Error("Browser transport was not initialized");
+  const builtByBitBump =
+    input.target.id === BUILTBYBIT_TARGET_ID &&
+    input.target.action === "bump" &&
+    input.mode === "run"
+      ? new BuiltByBitNativeBump({ browser, journal, saveEvidence })
+      : undefined;
   return {
     journal,
     handle: createPromotionToolHandler({
@@ -228,6 +241,7 @@ export function promotionTransport(input: {
       reconciliation: input.mode === "reconcile",
       preview: input.mode === "preview",
       maxToolCalls: input.maxSteps,
+      ...(builtByBitBump === undefined ? {} : { builtByBitBump }),
       ...(input.approvedNews === undefined
         ? {}
         : {
@@ -238,6 +252,7 @@ export function promotionTransport(input: {
     }),
     contextFiles: (): Promise<Record<string, string>> => Promise.resolve({}),
     validateResult: (result: PromotionTaskResult): Promise<void> => {
+      builtByBitReceipt = builtByBitBump?.confirm(result);
       if (promotionNeedsNews(input.target)) expectedReceipt = result.receipt;
       if (input.target.id.startsWith("reddit-") && result.receipt !== null) {
         result.receipt.url = publicRedditReceiptUrl(result.receipt.url);

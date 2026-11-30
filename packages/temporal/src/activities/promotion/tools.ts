@@ -17,6 +17,7 @@ import {
 import { PromotionAuthentication } from "./access/authentication.ts";
 import { PromotionCaptchaSession } from "./access/captcha-session.ts";
 import { PromotionNewsControls } from "./publication/news-controls.ts";
+import type { BuiltByBitNativeBump } from "./publication/builtbybit-native-bump.ts";
 import type { PromotionTarget } from "#shared/promotion/model.ts";
 import {
   isPromotionDisclosure,
@@ -186,6 +187,7 @@ export function createPromotionToolHandler(input: {
   readEmailCode?: PromotionEmailCodeReader;
   replyText?: string;
   news?: { target: PromotionTarget; body: string; title?: string };
+  builtByBitBump?: BuiltByBitNativeBump;
 }) {
   const startedAt = Date.now();
   let queue: Promise<unknown> = Promise.resolve();
@@ -331,19 +333,26 @@ export function createPromotionToolHandler(input: {
     if (body.kind !== "click" || body.ref === undefined)
       return { handled: false };
     const node = await input.browser.accessibleControl(body.ref);
-    if (node.role === "link")
-      return {
-        handled: true,
-        result: await followPromotionLink({
+    if (node.role === "link") {
+      const ref = body.ref;
+      const follow = () =>
+        followPromotionLink({
           ...input,
-          body: { ...body, ref: body.ref },
+          body: { ...body, ref },
           label: node.name ?? "",
           approvedNews: news !== undefined,
           navigated: () => {
             authentication.navigated();
           },
-        }),
+        });
+      return {
+        handled: true,
+        result:
+          node.name === "Bump" && input.builtByBitBump !== undefined
+            ? await input.builtByBitBump.click(ref, follow)
+            : await follow(),
       };
+    }
     return authentication.allowsControl(node, await input.browser.currentUrl())
       ? {
           handled: true,

@@ -4,7 +4,7 @@ import {
   PromotionAbsenceEvidenceSchema,
   PromotionAbsenceResolutionSchema,
 } from "@shepherdjerred/ops-model/promotion/absence-resolution.ts";
-import { BuzzReceiptEvidenceSchema } from "@shepherdjerred/ops-model/promotion/buzz-receipt-evidence.ts";
+import { PromotionBumpReceiptEvidenceSchema } from "@shepherdjerred/ops-model/promotion/bump-receipt-evidence.ts";
 
 type Runtime = {
   read: (path: string) => Promise<string>;
@@ -62,7 +62,7 @@ export async function handlePromotionAbsence(
   const evidence = (
     operation === "resolve-absence"
       ? PromotionAbsenceEvidenceSchema
-      : BuzzReceiptEvidenceSchema
+      : PromotionBumpReceiptEvidenceSchema
   ).safeParse(raw);
   if (!evidence.success) throw new Error("Invalid absence evidence schema");
   const request = PromotionAbsenceResolutionSchema.safeParse({
