@@ -67,7 +67,7 @@ export function createSeaweedfsResources(chart: Chart): void {
   // changes, while SeaweedFS continues mounting the same datasets.
   for (const [name, storage] of [
     ["data-filer-seaweedfs-filer-0", "4Gi"],
-    ["data-seaweedfs-volume-0", "2048Gi"],
+    ["data-seaweedfs-volume-0", "3072Gi"],
   ] as const) {
     new KubePersistentVolumeClaim(chart, `${name}-capacity`, {
       metadata: {
@@ -270,7 +270,7 @@ export function createSeaweedfsApp(chart: Chart) {
           size: Size.gibibytes(512).asString(),
           storageClass: NVME_STORAGE_CLASS,
           // Volume-slot cap. With master.volumeSizeLimitMB at 30 GiB, a full
-          // volume holds 30 GiB, so the 2 TiB data PVC needs only ~70 full
+          // volume holds 30 GiB, so the 3 TiB data PVC needs only ~100 full
           // volumes; this cap is headroom, not a disk-coupled limit — the real
           // governor is bytes on the data PVC, and disk fill is caught by the
           // PVCStorageHigh alert (>90%). The count still climbs (~34/week,
