@@ -2129,6 +2129,10 @@ Dependency Dashboard issue is no longer a tracking input. To exclude an
 update, add a scoped rule and a reason to `renovate.json`.
 
 `renovate-bundle-dispatch` drains the same backlog as Woodpecker has room.
+Updates needing manually coordinated assets, checksums, or companion changes
+remain visible as reminders and are excluded from automated bundles. This
+includes XenForo, Storm plugins, the migration regex oracle, Glitter Boys,
+and the explicitly identified toolchain and renderer dependencies.
 Needed, aged updates estimated at XS, S, or M qualify. An isolated Codex turn
 groups compatible candidates and prepares the upgrade. The repo worker verifies
 the exact pins, changed paths, lockfiles, and affected checks before publishing.

@@ -17,6 +17,7 @@ import {
 } from "#activities/scout/scout-season-refresh-git.ts";
 import { runCodexAgentTurn } from "#lib/agent-runner/codex.ts";
 import { expectedPinFile, targetsByFile } from "./bundle-pins.ts";
+import { hasManualOnlyTarget } from "./manual-only.ts";
 import {
   canBundleTogether,
   candidateReservedPaths,
@@ -286,8 +287,10 @@ async function tryBundle(
 ): Promise<BundleAttempt> {
   const { signal, deps } = options;
   const now = (deps.now ?? Date.now)();
-  const candidatePool = input.candidates.filter((candidate) =>
-    isRenovateUpdateEligible(candidate, now),
+  const candidatePool = input.candidates.filter(
+    (candidate) =>
+      isRenovateUpdateEligible(candidate, now) &&
+      !hasManualOnlyTarget(candidate),
   );
   const reservedPaths = new Set(input.reservedPaths);
   const dispositions: RenovateBundleDisposition[] = [];

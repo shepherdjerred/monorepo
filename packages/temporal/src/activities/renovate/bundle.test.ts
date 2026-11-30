@@ -7,6 +7,7 @@ import {
 import { createScratchWorkspace } from "#activities/remediation/codex-pr-remediation-git.ts";
 import { runCommand } from "#activities/scout/scout-season-refresh-git.ts";
 import { actualPinFile, expectedPinFile } from "./bundle-pins.ts";
+import { hasManualOnlyTarget } from "./manual-only.ts";
 import { canBundleTogether, targetArtifactPaths } from "./bundle-policy.ts";
 import { sandboxBundleVerification } from "./bundle-sandbox.ts";
 import { missingVerification, readBundleDiff } from "./bundle-verify.ts";
@@ -121,6 +122,64 @@ async function editPins(
 }
 
 describe("Renovate exact bundle pins", () => {
+  test.each([
+    ["xenforo", "custom.xenforo", samplePath],
+    ["the-storm/paper", "custom.storm-paper", samplePath],
+    ["the-storm/geyser-line", "custom.storm-geyser-lines", samplePath],
+    ["the-storm/floodgate", "custom.storm-floodgate", samplePath],
+    ["the-storm/citizens-build", "custom.storm-citizens", samplePath],
+    ["the-storm/Chunky", "custom.modrinth", "packages/mc-harness/src/pins.ts"],
+    [
+      "the-storm/BlueMap",
+      "github-releases",
+      "packages/the-storm/server/plugins.json",
+    ],
+    [
+      "iw4x/launcher",
+      "github-releases",
+      "packages/glitter-boys-launcher/catalog.json",
+    ],
+    [
+      "dotnet-runtime",
+      "dotnet-version",
+      "packages/media/scripts/regex-oracle/RegexOracle.csproj",
+    ],
+    ...[
+      "unmined/unmined-cli",
+      "bluemap/archive-cli",
+      "woodpecker-ci/plugin-git",
+      "woodpeckerci/plugin-git",
+      "dotnet-sdk",
+      "jdx/mise",
+      "wine-mirror/wine",
+      "winehq-stable",
+      "rust-lang/rustup",
+      "rust-cross/cargo-xwin",
+      "Winetricks/winetricks",
+      "ryanoasis/nerd-fonts",
+      "realm/SwiftLint",
+      "ffsubsync",
+    ].map((name) => [name, "github-releases", samplePath]),
+    ["docker.io/library/swift", "docker", "ci/ci-image/Dockerfile"],
+    ["argo-cd", "helm", samplePath],
+  ])("holds manual target %s", (name, datasource, filePath) => {
+    expect(
+      hasManualOnlyTarget(
+        candidate(name, { ...target(name), datasource, filePath }),
+      ),
+    ).toBe(true);
+  });
+
+  test("does not hold unrelated updates", () => {
+    expect(
+      hasManualOnlyTarget(
+        candidate("other-plugin", {
+          ...target("other-plugin"),
+          datasource: "custom.modrinth",
+        }),
+      ),
+    ).toBe(false);
+  });
   test("allows small majors after their bake date and rejects a premature ready claim", () => {
     const update = candidate();
     expect(
@@ -383,6 +442,22 @@ describe("Renovate independent verification", () => {
 });
 
 describe("Renovate bundle executor", () => {
+  test("refuses a direct bundle request containing a XenForo target", async () => {
+    const xenforo = candidate("xenforo", {
+      ...target("xenforo"),
+      datasource: "custom.xenforo",
+    });
+    const publish = vi.fn();
+    const createWorkspace = vi.fn();
+    const result = await executeRenovateBundle(
+      { candidates: [xenforo] },
+      publish,
+      { createWorkspace },
+    );
+    expect(result.candidateIds).toEqual([]);
+    expect(createWorkspace).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
+  });
   test("publishes independently checked pins while the disposable checkout still exists", async () => {
     const { deps, verification } = sandboxRepo();
     const publish = vi.fn(async (bundle: VerifiedRenovateBundle) => {
