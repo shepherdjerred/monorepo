@@ -24,6 +24,7 @@ import {
   BRIM_HISTORY_SOURCES,
   localBrimHistorySource,
   type BrimHistorySourceName,
+  type BrimProviderId,
 } from "./providers.ts";
 
 export type SessionCandidate = {
@@ -229,6 +230,11 @@ async function documentMatchesTarget(options: {
   );
 }
 
+export type WorkspaceScanOutcome = {
+  readonly candidates: readonly SessionCandidate[];
+  readonly errors: readonly string[];
+};
+
 export async function scanWorkspaceSources(options: {
   readonly historyPaths: HistoryPaths;
   readonly canonicalTarget: string;
@@ -238,7 +244,7 @@ export async function scanWorkspaceSources(options: {
   readonly indexedByKey: ReadonlyMap<string, SessionCandidate>;
   readonly pathCache: Map<string, string>;
   readonly customSources?: readonly HistorySource[];
-}): Promise<readonly SessionCandidate[]> {
+}): Promise<WorkspaceScanOutcome> {
   const adapters = sourcesForDirectScan(
     options.targetSource,
     options.customSources,
@@ -249,7 +255,11 @@ export async function scanWorkspaceSources(options: {
     ),
   );
   const matched: SessionCandidate[] = [];
+  const errors: string[] = [];
   for (const result of scanResults) {
+    if (result.error !== null) {
+      errors.push(`${result.source}: ${result.error}`);
+    }
     const localSource = localBrimHistorySource(result.source);
     if (localSource === null) {
       continue;
@@ -279,5 +289,22 @@ export async function scanWorkspaceSources(options: {
       );
     }
   }
-  return matched;
+  return { candidates: matched, errors };
+}
+
+export function throwNoSessionFound(
+  resolvedCwd: string,
+  effectiveProvider: BrimProviderId | null,
+  scanErrors: readonly string[],
+): never {
+  if (scanErrors.length > 0) {
+    throw new TakeoverError(
+      `Failed to scan agent session history for workspace ${resolvedCwd}: ${scanErrors.join("; ")}`,
+    );
+  }
+  const providerHint =
+    effectiveProvider === null ? "" : ` for ${effectiveProvider}`;
+  throw new TakeoverError(
+    `No agent session found in workspace ${resolvedCwd}${providerHint}.`,
+  );
 }
