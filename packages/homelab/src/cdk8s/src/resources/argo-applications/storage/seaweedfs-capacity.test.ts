@@ -97,7 +97,10 @@ describe("SeaweedFS data-preserving capacity migration", () => {
     const valuesObject = applicationValuesObject();
     expect(valuesObject).toMatchObject({
       filer: { data: { size: "1Gi" } },
-      volume: { dataDirs: [{ size: "512Gi" }], idx: { size: "50Gi" } },
+      volume: {
+        dataDirs: [{ size: "512Gi", maxVolumes: 1000 }],
+        idx: { size: "50Gi" },
+      },
       master: { data: { size: "1Gi" }, volumeSizeLimitMB: 30_000 },
     });
     expect(valuesObject["filer"]).not.toHaveProperty("annotations");

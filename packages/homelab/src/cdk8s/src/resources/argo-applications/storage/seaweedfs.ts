@@ -269,16 +269,18 @@ export function createSeaweedfsApp(chart: Chart) {
           // reconciles templates after verifying the unchanged PVC bindings.
           size: Size.gibibytes(512).asString(),
           storageClass: NVME_STORAGE_CLASS,
-          // Volume-slot cap. With master.volumeSizeLimitMB at 30 GiB, 88 GiB of
-          // data packs into a few dozen volumes, so this is generous headroom, not
-          // a disk-coupled limit — the real governor is bytes on the data
-          // PVC, and disk fill is caught by the PVCStorageHigh alert (>90%). The
-          // pre-existing ~360 one-GiB volumes stay allocated but become writable
-          // up to 30 GiB, so they absorb new data instead of spawning fresh slots;
-          // the count stops climbing and slowly consolidates. Slot exhaustion (the
-          // failure mode that reded CI twice) is now alerted via the seaweedfs
-          // PrometheusRule (SeaweedFSVolumeCreationFailing).
-          maxVolumes: 500,
+          // Volume-slot cap. With master.volumeSizeLimitMB at 30 GiB, a full
+          // volume holds 30 GiB, so the 2 TiB data PVC needs only ~70 full
+          // volumes; this cap is headroom, not a disk-coupled limit — the real
+          // governor is bytes on the data PVC, and disk fill is caught by the
+          // PVCStorageHigh alert (>90%). The count still climbs (~34/week,
+          // measured 2026-11-29 at 498/500) because legacy one-GiB-era volumes
+          // and per-collection writable sets each hold a slot while carrying
+          // little data, so the cap was raised from 500 to 1000 rather than
+          // coupling it to disk size. Slot exhaustion (the failure mode that
+          // reded CI twice) is alerted via the seaweedfs PrometheusRule
+          // (SeaweedFSVolumeCreationFailing).
+          maxVolumes: 1000,
         },
       ],
       // Configure the PVC for volume data
