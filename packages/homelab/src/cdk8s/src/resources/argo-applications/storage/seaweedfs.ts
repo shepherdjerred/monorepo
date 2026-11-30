@@ -265,10 +265,10 @@ export function createSeaweedfsApp(chart: Chart) {
           name: "data",
           type: "persistentVolumeClaim",
           // Aligned with the root-owned claim above (3072Gi) after the 3 TiB
-          // expansion was verified live with unchanged claim bindings. This
-          // changes the immutable volumeClaimTemplate, so the volume
-          // component carries the one-time Force/Replace sync options below;
-          // they are removed in a cleanup release once accepted.
+          // expansion was verified live with unchanged claim bindings. The
+          // one-time Force/Replace sync options that replaced the immutable
+          // template were removed once the recreated StatefulSet was
+          // accepted on the original claims.
           size: Size.gibibytes(3072).asString(),
           storageClass: NVME_STORAGE_CLASS,
           // Volume-slot cap. With master.volumeSizeLimitMB at 30 GiB, a full
@@ -285,14 +285,6 @@ export function createSeaweedfsApp(chart: Chart) {
           maxVolumes: 1000,
         },
       ],
-      // One-time replacement intent for the immutable claim-template change
-      // above (see the expand-a-zfs-workload-volume how-to). Also reaches the
-      // volume headless Service and ServiceMonitor; removed in a cleanup
-      // release after the recreated StatefulSet is accepted on the original
-      // claims.
-      annotations: {
-        "argocd.argoproj.io/sync-options": "Force=true,Replace=true",
-      },
       // Configure the PVC for volume data
       idx: {
         type: "persistentVolumeClaim",
@@ -318,11 +310,6 @@ export function createSeaweedfsApp(chart: Chart) {
           cpu: "50m",
           memory: "896Mi",
         },
-      },
-      // One-time replacement intent for the immutable claim-template change
-      // below; removed in a cleanup release after acceptance.
-      annotations: {
-        "argocd.argoproj.io/sync-options": "Force=true,Replace=true",
       },
       data: {
         type: "persistentVolumeClaim",
