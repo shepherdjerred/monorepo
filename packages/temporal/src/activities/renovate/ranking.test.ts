@@ -5,7 +5,10 @@ import {
   RenovateRankingSnapshotSchema,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 
-import { readRenovateAdvisories } from "./ranking-advisories.ts";
+import {
+  readRenovateAdvisories,
+  renovateAdvisoryWarnings,
+} from "./ranking-advisories.ts";
 import { extractReleaseEvidence, rankLookupTargets } from "./ranking-assess.ts";
 import {
   parseRenovateLookupInventory,
@@ -81,6 +84,58 @@ function rank(targets: readonly LookupTarget[]) {
 }
 
 describe("Renovate lookup ranking", () => {
+  test("uses the configured public release source only for the matching datasource", () => {
+    const reportedSource = "https://github.com/acme/private-artifacts";
+    const publicSource = "https://github.com/acme/public-releases";
+    const inventory = lookup(
+      ["docker", "npm"].map((datasource) =>
+        dependency("acme/tool", {
+          datasource,
+          sourceUrl: reportedSource,
+          updates: [update("tool")],
+        }),
+      ),
+      {
+        config: {
+          ...policy,
+          packageRules: [
+            ...policy.packageRules,
+            {
+              matchPackageNames: ["acme/tool"],
+              matchDatasources: ["docker"],
+              sourceUrl: publicSource,
+            },
+            {
+              matchPackageNames: ["acme/tool"],
+              matchDatasources: ["docker"],
+              matchFileNames: ["other/package.json"],
+              sourceUrl: "https://github.com/acme/other-releases",
+            },
+          ],
+        },
+      },
+    );
+
+    expect(inventory.targets).toMatchObject([
+      { target: { sourceUrl: publicSource }, evidenceUrls: [publicSource] },
+      { target: { sourceUrl: reportedSource }, evidenceUrls: [reportedSource] },
+    ]);
+  });
+
+  test("distinguishes missing exact versions from failed OSV requests", () => {
+    expect(
+      renovateAdvisoryWarnings([
+        { state: "missing-version", fixed: [], added: [] },
+        { state: "missing-version", fixed: [], added: [] },
+        { state: "unavailable", fixed: [], added: [] },
+        { state: "assessed", fixed: [], added: [] },
+      ]),
+    ).toEqual([
+      "OSV advisory checks need exact installed and target versions for 2 targets.",
+      "OSV advisory lookups failed for 1 target.",
+    ]);
+  });
+
   test("preserves exact targets, group membership and candidate ID independently of lookup ordering", () => {
     const inventory = lookup(
       [dependency("react", { updates: [update("react-monorepo")] })],

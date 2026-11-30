@@ -147,7 +147,7 @@ test("extracts every managed structured version-catalog field", async () => {
   ).toEqual([]);
 });
 
-test("excludes all sandbox dependency files", async () => {
+test("excludes sandbox dependencies and synthetic Helm fixtures", async () => {
   const config = RenovateConfigSchema.parse(
     await Bun.file(`${root}/renovate.json`).json(),
   );
@@ -157,7 +157,10 @@ test("excludes all sandbox dependency files", async () => {
       "Sandbox is personal scratch space outside maintained dependency automation",
   );
 
-  expect(config.ignorePaths).toEqual(["sandbox/**"]);
+  expect(config.ignorePaths).toEqual([
+    "sandbox/**",
+    "packages/homelab/src/helm-types/src/__fixtures__/**",
+  ]);
   expect(sandboxRule).toEqual({
     description:
       "Sandbox is personal scratch space outside maintained dependency automation",

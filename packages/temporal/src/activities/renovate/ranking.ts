@@ -19,7 +19,10 @@ import { rootInstallWithoutHooks } from "#activities/bot-clone.ts";
 import { captureCommand } from "#activities/command-runner.ts";
 import { mapWithBoundedConcurrency } from "#activities/ops/renovate-delta/changelog-fetcher.ts";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
-import { readRenovateAdvisories } from "./ranking-advisories.ts";
+import {
+  readRenovateAdvisories,
+  renovateAdvisoryWarnings,
+} from "./ranking-advisories.ts";
 import {
   extractReleaseEvidence,
   githubReleaseSource,
@@ -30,6 +33,7 @@ import {
   parseRenovateLookupInventory,
   type LookupTarget,
 } from "./ranking-report.ts";
+import { bunInstalledVersionResolver } from "./ranking-versions.ts";
 
 const OWNER = "shepherdjerred";
 const REPOSITORY = "monorepo";
@@ -54,11 +58,11 @@ async function readReleaseEvidence(
   signal?: AbortSignal,
 ): Promise<{
   evidence: ReadonlyMap<LookupTarget, ReleaseEvidence>;
-  failed: number;
+  failed: string[];
 }> {
   const lookups = new Map<string, Promise<GitHubReleaseHistory | null>>();
   const evidence = new Map<LookupTarget, ReleaseEvidence>();
-  let failed = 0;
+  const failed: string[] = [];
   await mapWithBoundedConcurrency(targets, 4, async (entry) => {
     signal?.throwIfAborted();
     const source = githubReleaseSource(entry);
@@ -67,9 +71,15 @@ async function readReleaseEvidence(
     const request =
       lookups.get(key) ??
       optionalEvidence(
-        () => github.releasesBetweenWithCoverage({ ...source, maxPages: 3 }),
+        () =>
+          github.releasesBetweenWithCoverage({
+            ...source,
+            // Repositories with large release notes can time out at 100 per page.
+            maxPages: 15,
+            pageSize: 20,
+          }),
         () => {
-          failed += 1;
+          failed.push(key);
         },
       );
     lookups.set(key, request);
@@ -83,7 +93,7 @@ async function readReleaseEvidence(
       ),
     );
   });
-  return { evidence, failed };
+  return { evidence, failed: failed.sort() };
 }
 
 function createLookupCommandRunner(
@@ -189,6 +199,9 @@ async function collectRenovateRanking(
     await Bun.file(reportPath).json(),
     config,
     scannedAt,
+    bunInstalledVersionResolver(
+      await Bun.file(path.join(repoDir, "bun.lock")).text(),
+    ),
   );
   const warnings = [...inventory.warnings];
   safeHeartbeat({
@@ -200,19 +213,13 @@ async function collectRenovateRanking(
     readReleaseEvidence(inventory.targets, github, signal),
   ]);
   signal?.throwIfAborted();
-  if (releases.failed > 0) {
+  if (releases.failed.length > 0) {
     warnings.push(
-      `Release notes could not be read for ${String(releases.failed)} upstream repositories.`,
+      `Release notes could not be read for ${releases.failed.join(", ")}.`,
     );
   }
-  const advisoryGaps = [...advisories.values()].filter(
-    (item) => item.state !== "assessed",
-  ).length;
-  if (advisoryGaps > 0) {
-    warnings.push(
-      `OSV advisory assessment did not complete for ${String(advisoryGaps)} targets.`,
-    );
-  }
+  const advisoryWarnings = renovateAdvisoryWarnings(advisories.values());
+  warnings.push(...advisoryWarnings);
   const partialReleaseNotes = [...releases.evidence.values()].some(
     (item) => !item.complete,
   );
@@ -224,7 +231,9 @@ async function collectRenovateRanking(
     exclusions: inventory.exclusions,
     deprecations: inventory.deprecations,
     coverage:
-      partialReleaseNotes || inventory.incompleteLookups > 0 || advisoryGaps > 0
+      partialReleaseNotes ||
+      inventory.incompleteLookups > 0 ||
+      advisoryWarnings.length > 0
         ? "partial"
         : "complete",
     warnings: warnings.sort(),

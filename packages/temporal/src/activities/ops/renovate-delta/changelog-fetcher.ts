@@ -160,7 +160,11 @@ async function tryFetchGithubReleases(
   const key = (repo.owner + "/" + repo.name).toLowerCase();
   const history =
     releaseCache?.get(key) ??
-    github.releasesBetweenWithCoverage({ ...repo, maxPages: 3 });
+    github.releasesBetweenWithCoverage({
+      ...repo,
+      maxPages: 15,
+      pageSize: 20,
+    });
   releaseCache?.set(key, history);
   try {
     return releaseEvidence(await history, candidate);

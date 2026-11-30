@@ -530,6 +530,12 @@
       "matchPackageNames": ["aquasecurity/trivy", "aquasec/trivy"]
     },
     {
+      "description": "The Semgrep image label points at a private repository. Semgrep publishes the matching CLI release notes in its public repository.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["semgrep/semgrep"],
+      "sourceUrl": "https://github.com/semgrep/semgrep"
+    },
+    {
       "description": "The Temporal worker's Kometa checkout is a pinned git tag.",
       "groupName": "Kometa",
       "matchPackageNames": ["Kometa-Team/Kometa"]
@@ -669,5 +675,8 @@
   "prHourlyLimit": 5,
   "prConcurrentLimit": 3,
   "reviewers": ["shepherdjerred"],
-  "ignorePaths": ["sandbox/**"]
+  "ignorePaths": [
+    "sandbox/**",
+    "packages/homelab/src/helm-types/src/__fixtures__/**"
+  ]
 }
