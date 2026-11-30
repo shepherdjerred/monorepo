@@ -3543,7 +3543,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "seaweedfs/prod/2",
-      "configurationRevisionId": "seaweedfs/prod/4"
+      "configurationRevisionId": "seaweedfs/prod/5"
     },
     {
       "id": "velero/prod",

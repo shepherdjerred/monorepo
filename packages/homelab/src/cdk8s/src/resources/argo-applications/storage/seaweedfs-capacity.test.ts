@@ -93,18 +93,28 @@ describe("SeaweedFS data-preserving capacity migration", () => {
     );
   });
 
-  test("leaves immutable templates and replacement intent unchanged until expansion is verified", () => {
+  test("aligns immutable templates with the expanded claims and declares one-time replacement intent", () => {
     const valuesObject = applicationValuesObject();
     expect(valuesObject).toMatchObject({
-      filer: { data: { size: "1Gi" } },
+      filer: { data: { size: "4Gi" } },
       volume: {
-        dataDirs: [{ size: "512Gi", maxVolumes: 1000 }],
+        dataDirs: [{ size: "3072Gi", maxVolumes: 1000 }],
         idx: { size: "50Gi" },
       },
       master: { data: { size: "1Gi" }, volumeSizeLimitMB: 30_000 },
     });
-    expect(valuesObject["filer"]).not.toHaveProperty("annotations");
-    expect(valuesObject["volume"]).not.toHaveProperty("annotations");
+    // One-time Force/Replace for the immutable claim-template change (see
+    // the expand-a-zfs-workload-volume how-to); a cleanup release removes
+    // both annotations after the recreated StatefulSets are accepted.
+    const expectedAnnotations = {
+      "argocd.argoproj.io/sync-options": "Force=true,Replace=true",
+    };
+    expect(valuesObject["filer"]).toMatchObject({
+      annotations: expectedAnnotations,
+    });
+    expect(valuesObject["volume"]).toMatchObject({
+      annotations: expectedAnnotations,
+    });
   });
 });
 
