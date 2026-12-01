@@ -268,8 +268,11 @@ export function createSeaweedfsApp(chart: Chart) {
           // expansion was verified live with unchanged claim bindings. The
           // one-time Force/Replace sync options that replaced the immutable
           // template were removed once the recreated StatefulSet was
-          // accepted on the original claims.
-          size: Size.gibibytes(3072).asString(),
+          // accepted on the original claims. Rendered as 3Ti, the quantity's
+          // canonical form as stored live: rendering 3072Gi (the same
+          // quantity) made the apply-safety preflight report an immutable
+          // volumeClaimTemplates change and refuse the removal sync.
+          size: Size.tebibytes(3).asString(),
           storageClass: NVME_STORAGE_CLASS,
           // Volume-slot cap. With master.volumeSizeLimitMB at 30 GiB, a full
           // volume holds 30 GiB, so the 3 TiB data PVC needs only ~100 full
