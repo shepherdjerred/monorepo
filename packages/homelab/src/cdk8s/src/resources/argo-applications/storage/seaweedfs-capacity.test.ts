@@ -98,7 +98,7 @@ describe("SeaweedFS data-preserving capacity migration", () => {
     expect(valuesObject).toMatchObject({
       filer: { data: { size: "4Gi" } },
       volume: {
-        dataDirs: [{ size: "3072Gi", maxVolumes: 1000 }],
+        dataDirs: [{ size: "3Ti", maxVolumes: 1000 }],
         idx: { size: "50Gi" },
       },
       master: { data: { size: "1Gi" }, volumeSizeLimitMB: 30_000 },
