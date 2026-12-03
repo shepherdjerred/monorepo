@@ -732,8 +732,8 @@ operator's subsequent pause state.
 
 Describe the workflow and read its `ciMaintenance` memo for the pending request ID, pipeline receipt,
 queue and start times, any age-out, completed fingerprints, pre-work retry and
-age-out counts, the last successful inspection (`inspectedAt`),
-and blocked streams. The coordinator allows one submission at a time, coalesces repeated ticks, and retains fingerprints
+age-out counts, the last successful inspection (`inspectedAt`), when
+inspection tracking began (`inspectionTrackedSince`), and blocked streams. The coordinator allows one submission at a time, coalesces repeated ticks, and retains fingerprints
 across worker replacement and continue-as-new. The memo is refreshed after
 each tick; Workflow history records in-flight writes before that snapshot.
 CI image fingerprints cover
@@ -805,7 +805,11 @@ eight hours while its latest age-out check (`lastQueueCheck`) finds it
 fires while dispatch is enabled and the coordinator has not completed an
 inspection (`inspectedAt`) for 30 minutes on two reads a minute apart, so the
 tick's own wake, for example after dispatch is turned back on, can refresh it
-first. A `repo-automation` Activity holding that one-slot queue for over 30
+first. A coordinator that has never completed one is judged from
+`inspectionTrackedSince`, which its first tick writes to the memo before
+scheduling the inspection, so an inspection that fails or never finishes still
+pages; continue-as-new keeps it. Only a memo with neither field, written before
+tracking, is not judged. A `repo-automation` Activity holding that one-slot queue for over 30
 minutes, such as a long git backup, also trips it. `CiWorkspaceGoldenStale` fires once the
 selected golden snapshot is more than 36 hours old or its source commit trails
 main by more than 36 hours, while `ci-workspace-golden-refresh-enabled` is on.

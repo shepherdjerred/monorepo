@@ -64,6 +64,7 @@ export type CiMaintenanceHealthState = {
       | undefined;
   } | null;
   inspectedAt?: string | undefined;
+  inspectionTrackedSince?: string | undefined;
 };
 
 export type GoldenCommit = { sha: string; committedAt: Date };
@@ -211,31 +212,53 @@ function stalledProblem(
 }
 
 /**
- * Whether the coordinator has gone 30 minutes without a successful inspection.
- * Coordinators that predate `inspectedAt` are not judged by it.
+ * What the coordinator's inspections are judged from: its last successful
+ * inspection or, when it has never completed one, when it began tracking
+ * them. A memo with neither predates inspection tracking and is not judged.
  */
+function inspectionClock(
+  state: CiMaintenanceHealthState | null,
+): { since: string; completed: boolean } | undefined {
+  if (state?.inspectedAt !== undefined)
+    return { since: state.inspectedAt, completed: true };
+  if (state?.inspectionTrackedSince !== undefined)
+    return { since: state.inspectionTrackedSince, completed: false };
+  return undefined;
+}
+
+/** The inspection clock, once it has run 30 minutes without a successful inspection. */
+function staleInspectionClock(
+  state: CiMaintenanceHealthState | null,
+  now: Date,
+) {
+  const clock = inspectionClock(state);
+  return clock !== undefined &&
+    olderThan(clock.since, now, CI_MAINTENANCE_INSPECTION_ALERT_MS)
+    ? clock
+    : undefined;
+}
+
+/** Whether the coordinator has gone 30 minutes without a successful inspection. */
 export function coordinatorInspectionStale(
   state: CiMaintenanceHealthState | null,
   now: Date,
 ): boolean {
-  const inspectedAt = state?.inspectedAt;
-  return (
-    inspectedAt !== undefined &&
-    olderThan(inspectedAt, now, CI_MAINTENANCE_INSPECTION_ALERT_MS)
-  );
+  return staleInspectionClock(state, now) !== undefined;
 }
 
 function coordinatorStalledProblem(
   state: CiMaintenanceHealthState | null,
   now: Date,
 ): Problem | undefined {
-  const inspectedAt = state?.inspectedAt;
-  if (inspectedAt === undefined || !coordinatorInspectionStale(state, now))
-    return undefined;
+  const clock = staleInspectionClock(state, now);
+  if (clock === undefined) return undefined;
+  const { since, completed } = clock;
   return {
-    summary: `CI maintenance coordinator has not inspected since ${inspectedAt}`,
+    summary: completed
+      ? `CI maintenance coordinator has not inspected since ${since}`
+      : `CI maintenance coordinator has not completed an inspection since ${since}`,
     description: [
-      `${CI_MAINTENANCE_ID} last completed an inspection at ${inspectedAt}, although dispatch is enabled and the schedule wakes it every five minutes. Its inspections are failing, or its workflow task is stuck (for example on a nondeterminism error).`,
+      `${CI_MAINTENANCE_ID} ${completed ? `last completed an inspection at ${since}` : `has not completed an inspection since it began tracking them at ${since}`}, although dispatch is enabled and the schedule wakes it every five minutes. Its inspections are failing or never finishing, or its workflow task is stuck (for example on a nondeterminism error).`,
       `Read the observation in its ciMaintenance memo and its pending workflow task: toolkit temporal --namespace prod workflow describe --workflow-id ${CI_MAINTENANCE_ID}`,
     ].join("\n"),
   };

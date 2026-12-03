@@ -37,6 +37,13 @@ import { TASK_QUEUES } from "#shared/task-queues.ts";
 const CI_MAINTENANCE_BOUNDED_PATCH = "ci-maintenance-bounded-stalls-v1";
 /** Ticks also publish coordinator and golden-workspace health to Alertmanager. */
 const CI_MAINTENANCE_HEALTH_PATCH = "ci-maintenance-health-alerts-v1";
+/**
+ * Records in the memo when the coordinator began tracking inspections, before
+ * the first one is scheduled, so a coordinator whose inspections fail or never
+ * finish still pages. Histories without the marker replay without the field.
+ */
+const CI_MAINTENANCE_INSPECTION_TRACKING_PATCH =
+  "ci-maintenance-inspection-tracking-v1";
 
 const reads = proxyActivities<CiMaintenanceActivities>({
   taskQueue: TASK_QUEUES.REPO_AUTOMATION,
@@ -212,6 +219,16 @@ export async function runCiMaintenanceCoordinator(
   for (let ticks = 0; ticks < 100; ticks++) {
     await condition(() => requested);
     requested = false;
+    // Durable before the inspection, which may fail or never finish, and
+    // kept across continue-as-new. Workflow time is the task's recorded
+    // start, so replay derives the same value.
+    if (
+      patched(CI_MAINTENANCE_INSPECTION_TRACKING_PATCH) &&
+      state.inspectionTrackedSince === undefined
+    ) {
+      state.inspectionTrackedSince = new Date().toISOString();
+      upsertMemo({ ciMaintenance: state });
+    }
     try {
       const observation = await reads.inspectCiMaintenance(state.pending);
       const policy: MaintenancePolicy = {

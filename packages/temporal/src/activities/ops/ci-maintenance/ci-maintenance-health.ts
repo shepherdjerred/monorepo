@@ -51,6 +51,7 @@ const CiMaintenanceHealthMemoSchema = z.object({
     })
     .nullable(),
   inspectedAt: z.iso.datetime().optional(),
+  inspectionTrackedSince: z.iso.datetime().optional(),
 });
 
 export function parseCiMaintenanceHealthMemo(

@@ -180,6 +180,29 @@ describe("CI maintenance health publication", () => {
     expect(summary.firing).toContain("CiMaintenanceCoordinatorStalled");
   });
 
+  test("a coordinator that has never completed an inspection is confirmed, then pages", async () => {
+    const { inspectedAt: _inspectedAt, ...neverInspected } = memo;
+    const tracked = {
+      ...neverInspected,
+      observation: "Maintenance inspection failed; no new submission",
+      inspectionTrackedSince: "2026-11-27T05:00:00.000Z",
+    };
+    const sleep = vi.fn(() => Promise.resolve());
+    const { value } = deps({ readMemo: () => Promise.resolve(tracked), sleep });
+    const summary = await publishCiMaintenanceHealthWith(value);
+    expect(sleep).toHaveBeenCalledOnce();
+    expect(summary.firing).toContain("CiMaintenanceCoordinatorStalled");
+
+    // The production memo before tracking: neither field, so not judged.
+    const untracked = deps({
+      readMemo: () => Promise.resolve(neverInspected),
+      sleep: vi.fn(() => Promise.resolve()),
+    });
+    const before = await publishCiMaintenanceHealthWith(untracked.value);
+    expect(untracked.value.sleep).not.toHaveBeenCalled();
+    expect(before.firing).not.toContain("CiMaintenanceCoordinatorStalled");
+  });
+
   test("a fresh inspection, or dispatch off, is not read twice", async () => {
     const fresh = deps();
     await publishCiMaintenanceHealthWith(fresh.value);

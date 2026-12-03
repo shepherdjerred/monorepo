@@ -25,6 +25,12 @@ const idle: CiMaintenanceHealthState = {
   pending: null,
   inspectedAt: minutesAgo(4),
 };
+/** A coordinator memo that began tracking inspections and never completed one. */
+const tracked = (minutes: number): CiMaintenanceHealthState => ({
+  blocked: {},
+  pending: null,
+  inspectionTrackedSince: minutesAgo(minutes),
+});
 
 function healthy(
   state: CiMaintenanceHealthState | null = idle,
@@ -205,8 +211,6 @@ describe("CI maintenance alerts", () => {
       expect(
         keys({ coordinator: { state: stale, dispatch }, golden: fresh }),
       ).not.toContain("CiMaintenanceCoordinatorStalled");
-    // A coordinator that predates inspectedAt is not judged by it.
-    expect(firing(healthy({ blocked: {}, pending: null }))).toEqual([]);
   });
 
   test("a source that could not be read leaves out only its own occurrences", () => {
@@ -277,5 +281,45 @@ describe("CI maintenance alerts", () => {
 
   test("a coordinator that has not run yet raises nothing", () => {
     expect(firing(healthy(null))).toEqual([]);
+  });
+});
+
+describe("a coordinator that has never completed an inspection", () => {
+  test("pages once tracking began over 30 minutes ago", () => {
+    const stale = healthy(tracked(31));
+    expect(firing(stale)).toEqual(["CiMaintenanceCoordinatorStalled"]);
+    const alert = buildCiMaintenanceAlerts(stale, now).find((candidate) =>
+      isFiringAlert(candidate),
+    );
+    expect(alert?.annotations["summary"]).toBe(
+      `CI maintenance coordinator has not completed an inspection since ${minutesAgo(31)}`,
+    );
+    expect(alert?.annotations["description"]).toContain(
+      `has not completed an inspection since it began tracking them at ${minutesAgo(31)}`,
+    );
+  });
+
+  test("does not page while tracking is recent, or while dispatch is off", () => {
+    expect(firing(healthy(tracked(29)))).toEqual([]);
+    expect(
+      firing({ coordinator: { state: tracked(120), dispatch: "off" } }),
+    ).toEqual([]);
+  });
+
+  test("is judged by its last successful inspection once it has one", () => {
+    const recovered = { ...tracked(120), inspectedAt: minutesAgo(4) };
+    expect(firing(healthy(recovered))).toEqual([]);
+    // A success older than tracking still governs.
+    const lapsed = { ...tracked(5), inspectedAt: minutesAgo(31) };
+    expect(firing(healthy(lapsed))).toEqual([
+      "CiMaintenanceCoordinatorStalled",
+    ]);
+    expect(firingDescription(healthy(lapsed))).toContain(
+      `last completed an inspection at ${minutesAgo(31)}`,
+    );
+  });
+
+  test("is not judged when its memo predates inspection tracking", () => {
+    expect(firing(healthy({ blocked: {}, pending: null }))).toEqual([]);
   });
 });
