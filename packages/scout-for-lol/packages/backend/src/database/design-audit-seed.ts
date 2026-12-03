@@ -227,6 +227,9 @@ export async function seedDesignAuditDatabase(
     await prisma.player.deleteMany({
       where: { serverId: guildId },
     });
+    // The design audit's Compare route names its two players by id, so a
+    // re-seed numbers them as the first seed did: from the highest id left.
+    await prisma.$queryRaw`SELECT setval(pg_get_serial_sequence('"Player"', 'id'), COALESCE((SELECT MAX(id) FROM "Player"), 0) + 1, false)`;
 
     const player = await seedDesignAuditPlayerProfile({
       prisma,

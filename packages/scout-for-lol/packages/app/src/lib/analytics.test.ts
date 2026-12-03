@@ -176,6 +176,7 @@ describe("normalizePath", () => {
       "/players/:playerId/matches/:matchId",
     );
     expect(normalizePath("/champions/22")).toBe("/champions/:championId");
+    expect(normalizePath("/compare/3/7")).toBe("/compare/:left/:right");
     expect(normalizePath("/live")).toBe("/live");
     expect(normalizePath("/live/NA1_5500000777")).toBe("/live/:riotMatchId");
     expect(normalizePath("/servers/123")).toBe("/servers/:guildId");
