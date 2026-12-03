@@ -13,9 +13,9 @@ export const {
   allocateStormPromotionAi,
   reportStormPromotion,
   reportStormPromotionAcceptance,
-  scanStormWeeklyNews,
-  publishStormWeeklyNews,
-} = { ...promotion, ...stormNews, ...redditOutreach };
+} = { ...promotion, ...redditOutreach };
+export const scanStormWeeklyNews = stormNews.scanStormWeeklyNews;
+export const publishStormWeeklyNews = stormNews.publishStormWeeklyNews;
 import * as canary from "./notification-canary.ts";
 export const runDailyNotificationCanary = canary.runDailyNotificationCanary;
 import * as stormForum from "./homelab/storm-forum.ts";

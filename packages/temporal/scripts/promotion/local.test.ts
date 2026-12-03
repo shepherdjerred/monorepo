@@ -49,12 +49,13 @@ describe("durable local promotion", () => {
       const rows = z
         .array(z.object({ targetId: z.string(), status: z.string() }))
         .parse(JSON.parse(stdout));
-      expect(
-        rows.find((row) => row.targetId === "realm-explorer")?.status,
-      ).toBe("blocked");
-      expect(
-        rows.find((row) => row.targetId === "discord-lfg-fast")?.status,
-      ).toBe("idle");
+      expect(rows).toEqual(
+        expect.arrayContaining([
+          { targetId: "findmcserver", status: "blocked" },
+          { targetId: "realm-explorer", status: "idle" },
+          { targetId: "discord-lfg-fast", status: "idle" },
+        ]),
+      );
     } finally {
       await rm(directory, { recursive: true });
     }
