@@ -10,7 +10,7 @@ import {
   type LakePage,
 } from "#src/reports/duckdb/consumer/pages/lake-page.ts";
 import { readLaneResultsOnPage } from "#src/reports/duckdb/consumer/pages/lane-results-page-reads.ts";
-import { runSource } from "#src/reports/duckdb/consumer/profile-lake-reads.ts";
+import { runSource } from "#src/reports/duckdb/lake/statement.ts";
 import {
   buildMatchesSource,
   listParam,

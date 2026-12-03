@@ -3,7 +3,7 @@ import {
   LaneResultReadRowSchema,
 } from "#src/report-lake/lane-results/lane-result-columns.ts";
 import type { LakePage } from "#src/reports/duckdb/consumer/pages/lake-page.ts";
-import { runSource } from "#src/reports/duckdb/consumer/profile-lake-reads.ts";
+import { runSource } from "#src/reports/duckdb/lake/statement.ts";
 import type { SqlFragment } from "#src/reports/duckdb/lake.ts";
 import type { LaneResultsRead } from "#src/reports/duckdb/lake/lane-results-reads.ts";
 import { buildLaneResultsSource } from "#src/reports/duckdb/lake/lane-results-source.ts";
