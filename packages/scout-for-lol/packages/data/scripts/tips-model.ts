@@ -32,6 +32,7 @@ import {
   type TipModel,
   type TipModelPricing,
   type TipUsage,
+  TIP_MODEL_MAX_STEPS,
   TipOutputError,
 } from "#src/tips/model.ts";
 import type { WikiRevisions } from "#src/tips/schema.ts";
@@ -39,8 +40,6 @@ import type { WikiRevisions } from "#src/tips/schema.ts";
 export const DEFAULT_TIP_MODEL = "claude-haiku-5-5";
 const WORKLOAD = "scout.tips";
 const CALL_TIMEOUT_MS = 300_000;
-/** Steps a tool loop may take; the last one is forced to answer. */
-const MAX_STEPS = 8;
 
 const LOOKUP_DESCRIPTION =
   "Read a page of the official League of Legends Wiki by its title, for example an item, a status such as Slow, a mechanic, or a champion's ability notes. Returns the page text, or the closest titles when no page has that title.";
@@ -166,10 +165,10 @@ export function createLlmTipModel(
             ? {}
             : {
                 tools,
-                stopWhen: stepCountIs(MAX_STEPS),
+                stopWhen: stepCountIs(TIP_MODEL_MAX_STEPS),
                 // Spend the last step answering rather than looking up more.
                 prepareStep: ({ stepNumber }: { stepNumber: number }) =>
-                  stepNumber >= MAX_STEPS - 1
+                  stepNumber >= TIP_MODEL_MAX_STEPS - 1
                     ? { activeTools: [], toolChoice: "none" as const }
                     : undefined,
               }),

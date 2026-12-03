@@ -1,7 +1,7 @@
 import { mkdir, rename } from "node:fs/promises";
 import { z } from "zod";
 import { type WikiRevisions, WikiRevisionsSchema } from "#src/tips/schema.ts";
-import type { LookupResult } from "#src/tips/wiki.ts";
+import { LOOKUP_MAX_CHARS, type LookupResult } from "#src/tips/wiki.ts";
 
 /**
  * The model boundary of the tip generator, and the two cost ideas Glitter's
@@ -250,6 +250,54 @@ async function writeCacheEntry(
 }
 
 /**
+ * A cached answer that read wiki pages through the lookup tool is only as
+ * fresh as those pages: the request key does not contain them, so each page's
+ * revision is read again and a changed or vanished page makes the entry a miss.
+ */
+async function lookedUpPagesUnchanged(
+  lookup: WikiLookup | undefined,
+  lookedUp: WikiRevisions,
+): Promise<boolean> {
+  if (lookup === undefined) {
+    return true;
+  }
+  for (const [title, revision] of Object.entries(lookedUp)) {
+    const current = await lookup(title);
+    if (current.pages[title] !== revision) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Steps a model call with the lookup tool may take; the last one is forced to answer. */
+export const TIP_MODEL_MAX_STEPS = 8;
+
+/** The most tokens one lookup result adds to the conversation (UTF-8 bytes bound tokens). */
+const LOOKUP_RESULT_TOKEN_BOUND = LOOKUP_MAX_CHARS * 4 + 512;
+
+/**
+ * An upper bound on what a call can bill. With the lookup tool every step bills
+ * the whole conversation so far: the prompt, each earlier answer and each
+ * earlier lookup result.
+ */
+function worstCaseTokens(
+  request: Pick<
+    TipModelRequest<unknown>,
+    "system" | "prompt" | "maxOutputTokens" | "lookup"
+  >,
+): { input: number; output: number } {
+  const steps = request.lookup === undefined ? 1 : TIP_MODEL_MAX_STEPS;
+  const first =
+    tokenUpperBound(request.system) + tokenUpperBound(request.prompt);
+  const growth = request.maxOutputTokens + LOOKUP_RESULT_TOKEN_BOUND;
+  return {
+    input: steps * first + growth * ((steps * (steps - 1)) / 2),
+    output: steps * request.maxOutputTokens,
+  };
+}
+
+/**
  * Wrap a model with the request cache (when `cacheDirectory` is set) and the
  * budget. A cache hit costs nothing and is not charged; a miss reserves its
  * worst case, calls the model, caches the raw answer and settles the real
@@ -286,21 +334,19 @@ export function meteredModel(input: {
               `request cache entry ${path} does not match its key`,
             );
           }
-          budget.recordCacheHit(entry.usage);
-          return {
-            object: request.schema.parse(entry.object),
-            usage: entry.usage,
-            cached: true,
-            toolCalls: entry.toolCalls,
-            lookedUp: entry.lookedUp,
-          };
+          if (await lookedUpPagesUnchanged(request.lookup, entry.lookedUp)) {
+            budget.recordCacheHit(entry.usage);
+            return {
+              object: request.schema.parse(entry.object),
+              usage: entry.usage,
+              cached: true,
+              toolCalls: entry.toolCalls,
+              lookedUp: entry.lookedUp,
+            };
+          }
         }
       }
-      const worstCase = costUsd(model.pricing, {
-        input:
-          tokenUpperBound(request.system) + tokenUpperBound(request.prompt),
-        output: request.maxOutputTokens,
-      });
+      const worstCase = costUsd(model.pricing, worstCaseTokens(request));
       budget.reserve(worstCase);
       try {
         const result = await model.generate(request);

@@ -144,7 +144,11 @@ export function createTipStore(options: {
         `${directory}/${path}`,
         await format(path, snapshot()),
       );
-      dirty.delete(path);
+      // A set put while this write was in flight replaced the entry; keep it
+      // queued, because the bytes just written do not include it.
+      if (dirty.get(path) === snapshot) {
+        dirty.delete(path);
+      }
     }
   }
 
