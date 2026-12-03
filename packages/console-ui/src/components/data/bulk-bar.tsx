@@ -15,8 +15,9 @@ export type BulkBarProps = {
 /**
  * The bar that appears while rows are selected: "N selected", the actions
  * and "Clear selection". It sticks to the bottom of the viewport while its
- * section scrolls by. The count is announced politely from a live region
- * that is always mounted, so the first selection is heard too.
+ * section scrolls by, and toasts stack clear of it (`data-toasts-above`) so
+ * an Undo stays reachable. The count is announced politely from a live
+ * region that is always mounted, so the first selection is heard too.
  */
 export function BulkBar({
   count,
@@ -32,7 +33,12 @@ export function BulkBar({
         {count > 0 ? text : ""}
       </span>
       {count > 0 ? (
-        <div className="ui-bulkbar" role="region" aria-label={label}>
+        <div
+          className="ui-bulkbar"
+          role="region"
+          aria-label={label}
+          data-toasts-above=""
+        >
           <span className="ui-bulkbar-count">{text}</span>
           {actions === undefined ? null : (
             <div className="ui-bulkbar-actions">{actions}</div>

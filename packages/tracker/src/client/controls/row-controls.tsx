@@ -3,7 +3,7 @@ import type { Issue } from "#client/data/api.ts";
 import { effortLabels } from "#client/data/issue-changes.ts";
 import { priorities } from "#client/data/priority-display.ts";
 import { Avatar, Swatch } from "#client/ui/ui.tsx";
-import { Select, type PickerOption } from "@shepherdjerred/console-ui";
+import { Chip, Select, type PickerOption } from "@shepherdjerred/console-ui";
 import { applyChange, pickProperty } from "./issue-actions.ts";
 import { parseEffort } from "./property-options.tsx";
 
@@ -151,12 +151,12 @@ export function RowLabels({
       {/* Only screen readers hear the prefix; the labels shown are the rest. */}
       <span className="sr-only">Labels of {issue.identifier}: </span>
       {shown.map((label) => (
-        <span className="label" key={label.id}>
+        <Chip key={label.id}>
           <Swatch color={label.color} />
-          <span className="row-label-name">{label.name} </span>
-        </span>
+          <span className="ui-truncate">{label.name} </span>
+        </Chip>
       ))}
-      {more > 0 && <span className="label">+{more}</span>}
+      {more > 0 && <span className="ui-count row-labels-more">+{more}</span>}
       {issue.labels.length === 0 && (
         <>
           <Tag size={13} aria-hidden="true" />

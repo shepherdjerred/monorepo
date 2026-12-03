@@ -2,7 +2,7 @@ import type { CSSProperties, Ref } from "react";
 import { Link, useViewTransitionState } from "react-router";
 import { CalendarClock, ChevronRight, Plus } from "lucide-react";
 import type { Issue } from "#client/data/api.ts";
-import type { PickerOption } from "@shepherdjerred/console-ui";
+import { IconButton, type PickerOption } from "@shepherdjerred/console-ui";
 import {
   RowAssignee,
   RowEffort,
@@ -280,7 +280,7 @@ export function GroupHeading({
       data-collapsed={header.collapsed}
       data-empty={header.empty}
     >
-      <h3>
+      <h3 className="group-title">
         <button
           type="button"
           className="group-toggle"
@@ -293,23 +293,21 @@ export function GroupHeading({
             className="group-chevron"
             aria-hidden="true"
           />
+          {/* The group's own glyph beside its word, as a status reads. */}
           <span className="option-icon" aria-hidden="true">
             <GroupMarkIcon header={header} />
           </span>
           <span>{header.label}</span>
-          <span className="count">{header.count}</span>
+          <span className="ui-count">{header.count}</span>
         </button>
       </h3>
       {create !== undefined && (
-        <button
-          type="button"
-          className="icon-button group-create"
-          aria-label={`Create issue in ${header.label}`}
-          tabIndex={focusable ? undefined : -1}
+        <IconButton
+          icon={Plus}
+          label={`Create issue in ${header.label}`}
+          {...(focusable ? {} : { tabIndex: -1 })}
           onClick={create}
-        >
-          <Plus size={14} />
-        </button>
+        />
       )}
     </div>
   );

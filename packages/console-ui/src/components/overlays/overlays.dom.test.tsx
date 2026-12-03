@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
+import { CircleIcon } from "lucide-react";
 import { Button } from "@shepherdjerred/console-ui/components/button.tsx";
+import {
+  CommandPaletteSearch,
+  createCommandPaletteStore,
+  type CommandPaletteItem,
+} from "@shepherdjerred/console-ui/components/command-palette.tsx";
 import { Dialog } from "@shepherdjerred/console-ui/components/dialog.tsx";
 import { isComposing } from "@shepherdjerred/console-ui/components/keyboard/composition.ts";
 import {
@@ -13,6 +19,10 @@ import {
   Menu,
   MenuItem,
 } from "@shepherdjerred/console-ui/components/overlays/menu.tsx";
+import {
+  Popover,
+  type PopoverOpenChangeDetails,
+} from "@shepherdjerred/console-ui/components/overlays/popover.tsx";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -124,6 +134,107 @@ describe("Dialog", () => {
     const dialog = document.querySelector(".ui-dialog");
     expect(dialog?.querySelector("form")).not.toBeNull();
     expect(dialog?.querySelector(".ui-dialog-actions")).toBeNull();
+  });
+});
+
+describe("Popover", () => {
+  test("names why it closes, so Escape can step back inside it", () => {
+    const changed =
+      vi.fn<(open: boolean, details: PopoverOpenChangeDetails) => void>();
+    changed.mockImplementation((_open, details) => {
+      details.cancel();
+    });
+    mount(
+      <Popover
+        trigger={<Button>Filter</Button>}
+        label="Filter issues"
+        open
+        onOpenChange={changed}
+      >
+        <input aria-label="Filter by" />
+      </Popover>,
+    );
+    const input = document.querySelector("input");
+    act(() => {
+      input?.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    });
+    expect(changed).toHaveBeenCalledWith(
+      false,
+      expect.objectContaining({ reason: "escape-key" }),
+    );
+    expect(
+      document.querySelector('[aria-label="Filter issues"]'),
+    ).not.toBeNull();
+  });
+});
+
+/** An open palette with one issue that links to its page. */
+function palette(onSelect: (item: CommandPaletteItem) => void) {
+  const store = createCommandPaletteStore(null);
+  store.setOpen(true);
+  mount(
+    <CommandPaletteSearch
+      store={store}
+      label="Search"
+      query=""
+      onQueryChange={vi.fn()}
+      onSelect={onSelect}
+      sections={[
+        {
+          heading: "Issues",
+          items: [
+            { id: "AI-1", label: "Fix it", icon: CircleIcon, href: "/AI-1" },
+          ],
+        },
+      ]}
+    />,
+  );
+  return store;
+}
+
+describe("CommandPaletteSearch", () => {
+  test("an option with href is a link that ⌘ or Ctrl click opens elsewhere", () => {
+    const selected = vi.fn<(item: CommandPaletteItem) => void>();
+    const store = palette(selected);
+    const option = document.querySelector('a[role="option"]');
+    expect(option?.getAttribute("href")).toBe("/AI-1");
+    // What the palette left for the browser; jsdom itself cannot follow it.
+    const leftToBrowser: boolean[] = [];
+    const follow = (event: MouseEvent): void => {
+      leftToBrowser.push(!event.defaultPrevented);
+      event.preventDefault();
+    };
+    document.addEventListener("click", follow);
+    onTestFinished(() => {
+      document.removeEventListener("click", follow);
+    });
+    for (const modifier of [{ metaKey: true }, { ctrlKey: true }]) {
+      act(() => {
+        option?.dispatchEvent(
+          new MouseEvent("click", {
+            bubbles: true,
+            cancelable: true,
+            ...modifier,
+          }),
+        );
+      });
+    }
+    // The browser follows the link into a new tab; the palette stays.
+    expect(leftToBrowser).toEqual([true, true]);
+    expect(store.isOpen()).toBe(true);
+    expect(selected).not.toHaveBeenCalled();
+  });
+
+  test("a plain click on a linked option chooses it in place", () => {
+    const store = palette(vi.fn());
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+    act(() => {
+      document.querySelector('a[role="option"]')?.dispatchEvent(click);
+    });
+    expect(click.defaultPrevented).toBe(true);
+    expect(store.isOpen()).toBe(false);
   });
 });
 

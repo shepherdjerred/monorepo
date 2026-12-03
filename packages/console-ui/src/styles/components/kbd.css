@@ -19,6 +19,12 @@
   .ui-kbd + .ui-kbd {
     margin-left: 2px;
   }
+  /* Without a keyboard, a button's key hint is noise. */
+  @media (pointer: coarse) {
+    .ui-btn .ui-keys {
+      display: none;
+    }
+  }
   .ui-time {
     white-space: nowrap;
   }

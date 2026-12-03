@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { BookmarkPlus, RefreshCw } from "lucide-react";
+import { Button } from "@shepherdjerred/console-ui";
 import type { BootstrapData } from "#client/data/api.ts";
 import { useCurrentActor } from "#client/data/identity.ts";
 import { createView, updateView } from "./view-mutations.ts";
@@ -88,23 +89,19 @@ export function SaveView({
   return (
     <div className="save-view">
       {changed && (
-        <button
-          type="button"
-          className="toolbar-button"
+        <Button
           onClick={() => {
             void updateView(source.id, {
               params: scopedParams(current, source.teamKey),
             });
           }}
         >
-          <RefreshCw size={14} aria-hidden="true" />
+          <RefreshCw aria-hidden="true" />
           <span className="toolbar-label">Update view</span>
-        </button>
+        </Button>
       )}
-      <button
-        type="button"
+      <Button
         id="save-view"
-        className="toolbar-button"
         onPointerEnter={viewDialog.prefetch}
         onFocus={viewDialog.prefetch}
         onClick={() => {
@@ -114,11 +111,11 @@ export function SaveView({
           });
         }}
       >
-        <BookmarkPlus size={14} aria-hidden="true" />
+        <BookmarkPlus aria-hidden="true" />
         <span className="toolbar-label">
           {changed ? "Save as new view" : "Save view"}
         </span>
-      </button>
+      </Button>
       {ViewDialog !== undefined && (
         <ViewDialog
           key={dialog}

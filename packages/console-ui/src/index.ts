@@ -4,6 +4,7 @@
 // Segmented, TopBar, ThemeToggle, SeverityBadge) are deleted in K1.
 export {
   BREAKPOINTS,
+  ROW_HEIGHTS,
   SEVERITIES,
   SIDEBAR_QUERY,
   cssVariable,

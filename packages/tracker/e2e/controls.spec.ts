@@ -302,6 +302,10 @@ test("filters are picked in one popover and removed as chips", async ({
   const field = page.getByRole("combobox", { name: "Filter by" });
   await field.fill("lab");
   await page.keyboard.press("Enter");
+  // Typing goes on in the field's own list.
+  await expect(
+    page.getByRole("combobox", { name: "Filter by Label" }),
+  ).toBeFocused();
   await page.getByRole("option", { name: "bug" }).click();
   await expect(page).toHaveURL(/label=bug/u);
   await page.keyboard.press("Escape");

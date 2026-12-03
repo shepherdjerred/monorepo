@@ -1,13 +1,17 @@
 /*
  * Chips: 22px, 1px line border, radius 5. A tag (`children`) or a
  * label/value pair; a chip with `href` is a link. Spacing between chips
- * belongs to their container (gap), never to the chip.
+ * belongs to their container (gap), never to the chip. In a narrow flex
+ * row a chip may shrink; text in a `ui-truncate` span then ends in an
+ * ellipsis.
  */
 @layer ui.components {
   .ui-chip {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    min-width: 0;
+    max-width: 100%;
     height: 22px;
     padding: 0 7px;
     border: 1px solid var(--ui-line);

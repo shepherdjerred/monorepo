@@ -4,6 +4,7 @@ import {
   defaultRangeExtractor,
   useWindowVirtualizer,
 } from "@tanstack/react-virtual";
+import { Button, ROW_HEIGHTS } from "@shepherdjerred/console-ui";
 import { listRestore } from "#client/data/list-restore.ts";
 import { localToday } from "#client/due/dates.ts";
 import {
@@ -31,10 +32,19 @@ import {
 import { GroupHeading, IssueRowItem, type RowOptions } from "./issue-row.tsx";
 import { feedback } from "#client/feedback/index.ts";
 
-const phone = "(max-width: 767px)";
-/** A row's usual height under `list.css`, used until it has been measured. */
-const usualRowHeight = () => (globalThis.matchMedia(phone).matches ? 56 : 36);
-const headerHeight = 32;
+/**
+ * Row heights under `list.css`, used until a row has been measured: the
+ * console-ui row tokens, or the taller stacked rows of a list narrower than
+ * its 640px container query.
+ */
+const narrowList = 640;
+const rowHeights = {
+  wide: { issue: ROW_HEIGHTS.row, group: ROW_HEIGHTS.group },
+  narrow: { issue: 56, group: 40 },
+} as const;
+/** Before the list is measured, the viewport stands in for its width. */
+const firstGuessNarrow = () =>
+  globalThis.matchMedia(`(width < ${String(narrowList)}px)`).matches;
 /** A grouped list loads this many pages at once so groups fill in early. */
 const eagerPages = 10;
 
@@ -148,7 +158,7 @@ function MoreRows({ eager }: { eager: boolean }) {
     return (
       <div className="list-more" role="alert">
         <span>Could not load more issues.</span>
-        <button onClick={list.loadMore}>Retry</button>
+        <Button onClick={list.loadMore}>Retry</Button>
       </div>
     );
   }
@@ -252,11 +262,12 @@ export function IssueList() {
   );
   const [restore] = useState(() => listRestore.read(historyKey, url));
   const [margin, setMargin] = useState(0);
-  const rowHeight = usualRowHeight();
+  const [narrow, setNarrow] = useState(firstGuessNarrow);
+  const heights = narrow ? rowHeights.narrow : rowHeights.wide;
   const virtualizer = useWindowVirtualizer({
     count: rows.length,
     estimateSize: (index) =>
-      rows[index]?.kind === "group" ? headerHeight : rowHeight,
+      rows[index]?.kind === "group" ? heights.group : heights.issue,
     // Rows are measured by position, as the restored sizes are saved.
     overscan: 8,
     scrollMargin: margin,
@@ -292,9 +303,9 @@ export function IssueList() {
         return;
       }
       const measure = () => {
-        setMargin(
-          Math.round(element.getBoundingClientRect().top + globalThis.scrollY),
-        );
+        const box = element.getBoundingClientRect();
+        setMargin(Math.round(box.top + globalThis.scrollY));
+        setNarrow(box.width < narrowList);
       };
       const resized = new ResizeObserver(measure);
       resized.observe(document.body);

@@ -104,7 +104,7 @@ export function ListSkeleton({
         {grouped && (
           <li className="group-row">
             <div className="group-heading">
-              <h3>
+              <h3 className="group-title">
                 <span className="group-toggle">
                   <Bone width={14} height={14} className="bone-icon" />
                   <Bone width={72} />
@@ -121,26 +121,22 @@ export function ListSkeleton({
   );
 }
 
-/** The view toolbar: search, Filter, Sort, team and Display, at their heights. */
+/**
+ * The view toolbar (console-ui's `FilterBar`): search and Filter, then
+ * Sort, team and Display at the end, at their heights.
+ */
 export function ToolbarSkeleton() {
   return (
-    <div className="filters skeleton-toolbar" aria-hidden="true">
-      <span className="filter-search">
-        <Bone width={90} />
-      </span>
-      <span className="toolbar-button skeleton-control">
-        <Bone width={46} />
-      </span>
-      <span className="spacer" />
-      <span className="picker skeleton-control">
-        <Bone width={84} />
-      </span>
-      <span className="picker skeleton-control">
-        <Bone width={70} />
-      </span>
-      <span className="toolbar-button skeleton-control">
-        <Bone width={54} />
-      </span>
+    <div className="view-toolbar">
+      <div className="ui-toolbar ui-filterbar" aria-hidden="true">
+        <Bone width={280} className="skeleton-control skeleton-search" />
+        <Bone width={84} className="skeleton-control" />
+        <span className="ui-toolbar-end ui-filterbar-end">
+          <Bone width={150} className="skeleton-control" />
+          <Bone width={104} className="skeleton-control" />
+          <Bone width={88} className="skeleton-control" />
+        </span>
+      </div>
     </div>
   );
 }

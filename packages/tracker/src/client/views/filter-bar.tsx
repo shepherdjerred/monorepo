@@ -1,10 +1,5 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { Popover } from "@base-ui/react/popover";
-import { localToday } from "#client/due/dates.ts";
-import { duePresetNames, duePresets } from "#client/due/due-filter.ts";
-import { duePanel } from "#client/due/due-picker.tsx";
-import { notifyError } from "#client/ui/toast.ts";
 import {
   Archive,
   CalendarClock,
@@ -19,7 +14,19 @@ import {
   UserRound,
   X,
   Zap,
+  type LucideIcon,
 } from "lucide-react";
+import {
+  Button,
+  Chip,
+  KeyHint,
+  Popover,
+  type IconSlot,
+} from "@shepherdjerred/console-ui";
+import { localToday } from "#client/due/dates.ts";
+import { duePresetNames, duePresets } from "#client/due/due-filter.ts";
+import { duePanel } from "#client/due/due-picker.tsx";
+import { notifyError } from "#client/ui/toast.ts";
 import type { BootstrapData } from "#client/data/api.ts";
 import { useCurrentActor } from "#client/data/identity.ts";
 import type { ActorEnvelope } from "#shared/actor.ts";
@@ -41,28 +48,28 @@ import {
   meValue,
   setFilter,
   toggleFilterValue,
+  type FilterChip,
   type FilterField,
 } from "./filters.ts";
-import { leavingPopup } from "#client/ui/leaving.tsx";
 
-const fieldIcons: Record<FilterField, ReactNode> = {
-  state: <CircleDashed size={15} />,
-  priority: <SignalHigh size={15} />,
-  urgency: <Zap size={15} />,
-  impact: <Crosshair size={15} />,
-  effort: <Gauge size={15} />,
-  assignee: <UserRound size={15} />,
-  creator: <PenLine size={15} />,
-  label: <Tag size={15} />,
-  project: <Folder size={15} />,
-  due: <CalendarClock size={15} />,
-  archived: <Archive size={15} />,
+const fieldIcons: Record<FilterField, LucideIcon> = {
+  state: CircleDashed,
+  priority: SignalHigh,
+  urgency: Zap,
+  impact: Crosshair,
+  effort: Gauge,
+  assignee: UserRound,
+  creator: PenLine,
+  label: Tag,
+  project: Folder,
+  due: CalendarClock,
+  archived: Archive,
 };
 
 /** The due filter's own row that asks for a day instead of a preset. */
 const dueBefore = "before";
 
-type Options = { value: string; label: string; icon?: ReactNode }[];
+type Options = { value: string; label: string; icon?: IconSlot }[];
 
 function actorOptions(
   bootstrap: BootstrapData,
@@ -151,12 +158,98 @@ function fieldOptions(
   }
 }
 
+/** The filters in force, as chips; on a project page the project is the page. */
+export function activeFilterChips(
+  params: URLSearchParams,
+  bootstrap: BootstrapData,
+  projectRoute: boolean,
+): FilterChip[] {
+  return filterChips(params, bootstrap).filter(
+    (chip) => !(projectRoute && chip.field === "project"),
+  );
+}
+
+/** The address with every chip's filter removed. */
+export function withoutFilters(
+  params: URLSearchParams,
+  chips: readonly FilterChip[],
+): URLSearchParams {
+  let next = new URLSearchParams(params);
+  for (const chip of chips) {
+    next = setFilter(next, chip.field, []);
+  }
+  return next;
+}
+
+/** Each filter in force as a chip that reopens its field or removes it. */
+function FilterChips({
+  chips,
+  reopen,
+  remove,
+}: {
+  chips: readonly FilterChip[];
+  reopen: (field: FilterField) => void;
+  remove: (field: FilterField) => void;
+}) {
+  if (chips.length === 0) {
+    return null;
+  }
+  return (
+    <ul className="ui-chips filter-chips" aria-label="Active filters">
+      {chips.map((chip) => {
+        const Icon = fieldIcons[chip.field];
+        return (
+          <li key={chip.field}>
+            <Chip>
+              <button
+                type="button"
+                className="filter-chip-body"
+                onClick={() => {
+                  reopen(chip.field);
+                }}
+              >
+                <Icon aria-hidden="true" />
+                {/* The spaces keep the name a phrase; the gap lays it out. */}
+                <span className="chip-subject">{chip.subject}</span>
+                {chip.verb !== "" && (
+                  <>
+                    {" "}
+                    <span className="chip-verb">{chip.verb}</span>
+                  </>
+                )}
+                {chip.values !== "" && (
+                  <>
+                    {" "}
+                    <span className="chip-values">{chip.values}</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                className="ui-combobox-chip-remove"
+                aria-label={`Remove filter: ${chip.text}`}
+                onClick={() => {
+                  remove(chip.field);
+                }}
+              >
+                <X aria-hidden="true" />
+              </button>
+            </Chip>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /**
  * The one Filter control: pick a field, then its values, with search and
- * multi-select for status and labels. Active filters show as chips that
- * reopen their field or remove it. Every filter keeps its URL parameter.
+ * multi-select for status and labels, in console-ui's `Popover`. Escape on
+ * a field's values steps back to the fields. Active filters show as chips
+ * that reopen their field or remove it. Every filter keeps its URL
+ * parameter.
  */
-export function FilterBar({
+export function IssueFilters({
   bootstrap,
   teamKey,
   projectRoute,
@@ -177,38 +270,66 @@ export function FilterBar({
   const fields = filterFields.filter(
     (info) => !(projectRoute && info.field === "project"),
   );
-  const chips = filterChips(params, bootstrap).filter(
-    (chip) => !(projectRoute && chip.field === "project"),
-  );
+  const chips = activeFilterChips(params, bootstrap, projectRoute);
   const write = (next: URLSearchParams) => {
     setParams(next, { preventScrollReset: true });
   };
-  const show = (next: FilterField | undefined) => {
-    setField(next);
-    setOpen(true);
+  const close = () => {
+    setOpen(false);
+    setField(undefined);
+    setPickingDay(false);
   };
   const info = fields.find((item) => item.field === field);
   const values = field === undefined ? [] : filterValues(params, field);
   const items: CommandItem[] =
     field === undefined
-      ? fields.map((item) => ({
-          id: item.field,
-          label: item.name,
-          icon: fieldIcons[item.field],
-          ...(filterValues(params, item.field).length > 0
-            ? { hint: String(filterValues(params, item.field).length) }
-            : {}),
-        }))
+      ? fields.map((item) => {
+          const count = filterValues(params, item.field).length;
+          return {
+            id: item.field,
+            label: item.name,
+            icon: fieldIcons[item.field],
+            ...(count > 0 ? { hint: String(count) } : {}),
+          };
+        })
       : fieldOptions(field, bootstrap, team?.id ?? "", me).map((option) => ({
           id: option.value,
           label: option.label,
-          icon: option.icon,
+          ...(option.icon === undefined ? {} : { icon: option.icon }),
           checked: values.includes(option.value),
         }));
+  const choose = (item: CommandItem) => {
+    if (field === undefined) {
+      const next = filterFields.find((each) => each.field === item.id)?.field;
+      if (next === "due") {
+        duePanel.prefetch();
+      }
+      setField(next);
+      return;
+    }
+    if (field === "due" && item.id === dueBefore) {
+      void (async () => {
+        try {
+          await duePanel.load();
+        } catch {
+          notifyError("The date picker could not load.");
+          return;
+        }
+        setPickingDay(true);
+      })();
+      return;
+    }
+    write(toggleFilterValue(params, field, item.id));
+    if (info?.multiple !== true) {
+      close();
+    }
+  };
   return (
-    <div className="filter-bar">
-      <Popover.Root
+    <>
+      <Popover
+        label="Filter issues"
         open={open}
+        initialFocus={input}
         onOpenChange={(next, details) => {
           // Escape on a field's values steps back to the list of fields.
           if (field !== undefined && !next && details.reason === "escape-key") {
@@ -220,157 +341,65 @@ export function FilterBar({
             }
             return;
           }
-          setOpen(next);
-          if (!next) {
-            setField(undefined);
-            setPickingDay(false);
+          if (next) {
+            setOpen(true);
+          } else {
+            close();
           }
         }}
+        trigger={
+          <Button id="filter-button" aria-keyshortcuts="f">
+            <ListFilter aria-hidden="true" />
+            Filter
+            <KeyHint keys="f" decorative />
+          </Button>
+        }
       >
-        <Popover.Trigger
-          id="filter-button"
-          className="toolbar-button"
-          aria-keyshortcuts="f"
-        >
-          <ListFilter size={14} aria-hidden="true" />
-          <span>Filter</span>
-          <kbd aria-hidden="true">F</kbd>
-        </Popover.Trigger>
-        <Popover.Portal>
-          <Popover.Positioner
-            className="picker-positioner"
-            side="bottom"
-            align="start"
-            sideOffset={6}
-            collisionPadding={8}
-          >
-            <Popover.Popup
-              className="picker-popup filter-popover"
-              render={leavingPopup}
-              initialFocus={input}
-              aria-label="Filter issues"
-            >
-              {pickingDay && DuePanel !== undefined ? (
-                <DuePanel
-                  autoFocus
-                  value={null}
-                  today={localToday()}
-                  clearable={false}
-                  label="Due on or before"
-                  inputRef={input}
-                  onPick={(day) => {
-                    if (day !== null) {
-                      write(setFilter(params, "due", [day]));
-                    }
-                    setOpen(false);
+        {pickingDay && DuePanel !== undefined ? (
+          <DuePanel
+            autoFocus
+            value={null}
+            today={localToday()}
+            clearable={false}
+            label="Due on or before"
+            inputRef={input}
+            onPick={(day) => {
+              if (day !== null) {
+                write(setFilter(params, "due", [day]));
+              }
+              close();
+            }}
+          />
+        ) : (
+          <CommandList
+            key={field ?? "fields"}
+            inputRef={input}
+            // Stepping into a field, or back out, keeps typing in the list.
+            focusOnMount
+            label={info === undefined ? "Filter by" : `Filter by ${info.name}`}
+            placeholder={info === undefined ? "Filter by…" : `${info.name} is…`}
+            items={items}
+            {...(field === undefined
+              ? {}
+              : {
+                  back: () => {
                     setField(undefined);
-                    setPickingDay(false);
-                  }}
-                />
-              ) : (
-                <CommandList
-                  key={field ?? "fields"}
-                  inputRef={input}
-                  label={
-                    info === undefined ? "Filter by" : `Filter by ${info.name}`
-                  }
-                  placeholder={
-                    info === undefined ? "Filter by…" : `${info.name} is…`
-                  }
-                  items={items}
-                  {...(field === undefined
-                    ? {}
-                    : {
-                        back: () => {
-                          setField(undefined);
-                        },
-                      })}
-                  choose={(item) => {
-                    if (field === undefined) {
-                      const next = filterFields.find(
-                        (each) => each.field === item.id,
-                      )?.field;
-                      if (next === "due") {
-                        duePanel.prefetch();
-                      }
-                      setField(next);
-                      return;
-                    }
-                    if (field === "due" && item.id === dueBefore) {
-                      void (async () => {
-                        try {
-                          await duePanel.load();
-                        } catch {
-                          notifyError("The date picker could not load.");
-                          return;
-                        }
-                        setPickingDay(true);
-                      })();
-                      return;
-                    }
-                    write(toggleFilterValue(params, field, item.id));
-                    if (info?.multiple !== true) {
-                      setOpen(false);
-                      setField(undefined);
-                    }
-                  }}
-                />
-              )}
-            </Popover.Popup>
-          </Popover.Positioner>
-        </Popover.Portal>
-      </Popover.Root>
-      {chips.length > 0 && (
-        <ul className="filter-chips" aria-label="Active filters">
-          {chips.map((chip) => (
-            <li className="filter-chip" key={chip.field}>
-              <button
-                type="button"
-                className="filter-chip-body"
-                onClick={() => {
-                  show(chip.field);
-                }}
-              >
-                <span className="option-icon">{fieldIcons[chip.field]}</span>
-                <span className="chip-subject">{chip.subject}</span>{" "}
-                {chip.verb !== "" && (
-                  <>
-                    <span className="chip-verb">{chip.verb}</span>{" "}
-                  </>
-                )}
-                <span className="chip-values">{chip.values}</span>
-              </button>
-              <button
-                type="button"
-                className="filter-chip-remove"
-                aria-label={`Remove filter: ${chip.text}`}
-                onClick={() => {
-                  write(setFilter(params, chip.field, []));
-                }}
-              >
-                <X size={12} />
-              </button>
-            </li>
-          ))}
-          {chips.length > 1 && (
-            <li>
-              <button
-                type="button"
-                className="text-button"
-                onClick={() => {
-                  let next = new URLSearchParams(params);
-                  for (const chip of chips) {
-                    next = setFilter(next, chip.field, []);
-                  }
-                  write(next);
-                }}
-              >
-                Clear filters
-              </button>
-            </li>
-          )}
-        </ul>
-      )}
-    </div>
+                  },
+                })}
+            choose={choose}
+          />
+        )}
+      </Popover>
+      <FilterChips
+        chips={chips}
+        reopen={(next) => {
+          setField(next);
+          setOpen(true);
+        }}
+        remove={(next) => {
+          write(setFilter(params, next, []));
+        }}
+      />
+    </>
   );
 }

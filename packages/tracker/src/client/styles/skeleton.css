@@ -28,6 +28,16 @@
 .bone-field {
   border-radius: 6px;
 }
+/* The loading toolbar: its controls as bars at their sizes. */
+.skeleton-control {
+  flex: none;
+  height: var(--ui-control);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-head);
+}
+.skeleton-search {
+  flex: 0 1 280px;
+}
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="off"]) .bone::after {
     content: "";
@@ -61,13 +71,6 @@
 }
 .skeleton-title {
   flex: 1;
-}
-.skeleton-toolbar .skeleton-control {
-  border-color: transparent;
-  background: var(--ui-head);
-}
-.skeleton-toolbar .filter-search {
-  min-height: 28px;
 }
 .skeleton-card {
   min-height: 92px;

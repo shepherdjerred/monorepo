@@ -22,13 +22,26 @@
     font-weight: var(--ui-weight-strong);
     font-variant-numeric: tabular-nums;
   }
+  /*
+   * The actions take the room between the count and Clear selection, and
+   * wrap there, so a long set of actions never pushes Clear onto a line
+   * of its own. On a phone they take a line of their own below.
+   */
   .ui-bulkbar-actions {
     display: flex;
+    flex: 1 1 0;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--ui-space-2);
+    min-width: 0;
   }
   .ui-bulkbar .ui-bulkbar-clear {
     margin-left: auto;
+  }
+  @media (width <= 600px) {
+    .ui-bulkbar-actions {
+      flex-basis: 100%;
+      order: 1;
+    }
   }
 }

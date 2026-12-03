@@ -102,6 +102,18 @@ the issue and forum thread pages draw their own `<h1>`, so their header
 title is plain text. Banners, empty and error states and the shell's
 buttons are console-ui's `Banner`, `State` and `Button`.
 
+A list or board view's toolbar is console-ui's `FilterBar`: the search box
+(written to `q` after a pause), the Filter control and its chips (console-ui
+`Chip`s), the loaded count ("100+ issues" while more pages exist), Clear
+filters, then save view, sort, team and Display. The Filter control is a
+console-ui `Popover` holding a searchable list of menu rows: pick a field,
+then its values; Escape on the values steps back to the fields. A selection
+brings up console-ui's `BulkBar` at the foot of the view. The issue rows and
+group rows are Tracker's own windowed list, drawn on console-ui tokens; its
+size estimates come from console-ui's `ROW_HEIGHTS` (36px rows, 32px group
+rows), or 56px and 40px once the list is narrower than 640px and stacks each
+title under its identifier.
+
 `src/client/styles/base.css` puts Tracker's bare element defaults (`button`,
 fields, headings, `kbd`, `pre`) in console-ui's reserved `ui.app` cascade
 layer, which console-ui orders between its tokens and its components, so

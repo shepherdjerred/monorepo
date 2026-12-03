@@ -1,177 +1,129 @@
 /*
- * The issue list in console-ui's table rhythm: a section head, one inline
- * toolbar of 28px controls, then full-bleed rows (36px, soft separators,
- * hover on --ui-hover) under 32px group rows on --ui-head. Side padding is
- * the panel's 20px throughout.
+ * The issue list in console-ui's table rhythm: the view's heading, its
+ * `FilterBar`, then full-bleed rows (--ui-row with the separator, soft
+ * separators, hover on --ui-hover) under --ui-group-row group rows on
+ * --ui-head. Side padding is the panel's gutter throughout. Every size is a
+ * console-ui token; issue-list.tsx estimates rows from the same tokens.
  */
 .view-heading {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  padding: 16px 20px 4px;
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-4) var(--ui-gutter) 0;
 }
-.view-heading h2 {
+.view-title {
   display: flex;
-  gap: 8px;
+  gap: var(--ui-space-2);
   align-items: baseline;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--ui-text-lg);
+  font-weight: var(--ui-weight-strong);
 }
-.view-heading h2 .heading-icon {
+.view-title .heading-icon {
   align-self: center;
 }
-.view-heading h2 .count {
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-}
-.view-heading p {
+.view-tagline {
   margin-top: 2px;
   color: var(--ui-muted);
-  font-size: 12.5px;
+  font-size: var(--ui-text-md);
 }
-/* List / board: a 28px segmented control. */
+/* List / board: two icon links in one 28px control. */
 .view-toggle {
   display: flex;
   flex: none;
-  height: 28px;
+  gap: 2px;
+  height: var(--ui-control);
   padding: 2px;
   border: 1px solid var(--ui-line);
-  border-radius: 6px;
+  border-radius: var(--ui-radius-md);
   background: var(--ui-panel);
-  gap: 2px;
 }
-.view-toggle a {
+.view-toggle-link {
   display: grid;
   place-items: center;
-  width: 28px;
+  width: calc(var(--ui-control) - 2px);
   color: var(--ui-muted);
-  border-radius: 4px;
+  border-radius: var(--ui-radius-xs);
 }
-.view-toggle a:hover {
+.view-toggle-link:hover,
+.view-toggle-link.active {
   color: var(--ui-ink);
 }
-.view-toggle a.active {
+.view-toggle-link.active {
   background: var(--ui-hover);
-  color: var(--ui-ink);
 }
-.view-toggle svg {
-  width: 15px;
-  height: 15px;
-}
-
-/* The view toolbar: every control is a flat 28px console field or button on
-   the panel line, as in console-ui's inline fields. */
-.filters {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 20px 12px;
-  flex-wrap: wrap;
-}
-.filter-search {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 220px;
-  height: 28px;
-  padding: 0 0 0 9px;
-  border: 1px solid var(--ui-line);
-  border-radius: 6px;
-  background: var(--ui-panel);
-  color: var(--ui-muted);
-}
-.filter-search:focus-within {
-  border-color: var(--ui-accent);
-  box-shadow: 0 0 0 1px var(--ui-accent);
-}
-.filter-search input {
-  height: 26px;
-  border: 0;
-  background: transparent;
-  padding: 0 9px 0 0;
-  width: 100%;
-  font-size: 12.5px;
-}
-.filter-search input:focus-visible {
-  border: 0;
-  outline: 0;
-  box-shadow: none;
-}
-.filters .toolbar-button {
-  height: 28px;
-  min-height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--ui-line);
-  border-radius: 6px;
-  background: var(--ui-panel);
-  color: var(--ui-ink);
-  font-size: 12.5px;
-  font-weight: 500;
-}
-.filters .toolbar-button svg {
-  color: var(--ui-muted);
-}
-.filters .toolbar-button:hover:not(:disabled),
-.filters .toolbar-button[data-popup-open] {
-  background: var(--ui-hover);
-  color: var(--ui-ink);
-}
-.filters .toolbar-button kbd {
-  color: var(--ui-faint);
-  font: 10.5px var(--ui-font-mono);
-}
-.filters .sort-dir-button {
-  width: 28px;
-  min-width: 28px;
-  padding: 0;
-}
-.filters .team-icon {
+/* The toolbar's team picker shows the team's key. */
+.view-toolbar .team-icon {
   min-width: 20px;
   height: 16px;
-  font-size: 10px;
+  font-size: var(--ui-text-xs);
 }
-/* The loading toolbar keeps the sizes and drops the borders. */
-.filters .skeleton-control {
-  border-color: transparent;
-  background: var(--ui-head);
+/* An active filter is a console-ui chip holding two buttons. */
+.filter-chips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-/* Active filters read as console chips: 5px radius on the panel line. */
-.filters .filter-chip {
-  height: 28px;
-  border-color: var(--ui-line);
-  border-radius: 5px;
-  background: var(--ui-panel);
-  font-size: 12.5px;
+.filter-chip-body {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-1);
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
+  cursor: pointer;
 }
-.filters .filter-chip-body {
-  min-height: 26px;
-  padding: 0 8px;
-  border-radius: 5px 0 0 5px;
-  font-size: 12.5px;
-}
-.filters .filter-chip-remove {
-  min-height: 26px;
-  border-radius: 0 5px 5px 0;
-}
-.filters .chip-values {
+.filter-chip-body:hover {
   color: var(--ui-ink);
 }
-.filters .filter-chips .text-button {
-  min-height: 28px;
-  padding: 0 4px;
-  font-size: 12.5px;
+.chip-values {
+  max-width: 260px;
+  overflow: hidden;
+  color: var(--ui-ink);
+  font-weight: var(--ui-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The filter popover: its search line, then rows as wide as the panel. */
+.command-list {
+  display: grid;
+  gap: var(--ui-space-2);
+}
+.command-items {
+  max-height: 300px;
+  margin-inline: calc(-1 * var(--ui-space-2));
+  overflow-y: auto;
+}
+/* The bulk bar's actions wrap; on a phone they keep one row that scrolls. */
+.bulk-actions {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-width: 0;
+}
+@media (width <= 600px) {
+  .bulk-actions {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
 }
 
 /* Rows: full-bleed, console table density. */
 .issue-list {
   position: relative;
-  border-top: 1px solid var(--ui-line);
   margin: 0;
   padding: 0;
+  border-top: 1px solid var(--ui-line);
   list-style: none;
 }
 .issue-list-frame {
+  position: relative;
   container: issue-list / inline-size;
 }
 
@@ -190,9 +142,9 @@
     [due] var(--row-due, 90px) [date] var(--row-date, 64px)
     [assignee] var(--row-assignee, 32px);
   align-items: center;
-  padding: 0 20px 0 14px;
-  /* 36px with the separator. */
-  min-height: 35px;
+  padding: 0 var(--ui-gutter) 0 14px;
+  /* --ui-row with the separator. */
+  min-height: calc(var(--ui-row) - 1px);
   border-bottom: 1px solid var(--ui-line-soft);
 }
 .issue-row
@@ -277,10 +229,27 @@
 .issue-row:hover {
   background: var(--ui-hover);
 }
+.issue-row[data-selected="true"],
+.issue-row[data-selected="true"]:hover {
+  background: var(--accent-soft);
+}
 /* A control on a hovered row would vanish into the row's own hover. */
 .issue-row:hover .row-control:hover:not(:disabled) {
   background: var(--ui-panel);
   box-shadow: inset 0 0 0 1px var(--ui-line);
+}
+/* The select box shows on hover, once checked, and while selecting. */
+.row-check {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  opacity: 0;
+}
+.issue-row:hover .row-check,
+.row-check:checked,
+.issue-list-frame[data-selecting="true"] .row-check {
+  opacity: 1;
 }
 /* Rows show priority as its code (P1), not the glyph the pickers list. */
 @layer ui.app {
@@ -292,17 +261,17 @@
   display: inline;
 }
 .issue-row-main {
-  min-width: 0;
-  min-height: 35px;
   display: grid;
   grid-template-columns: min(14ch, 38%) minmax(0, 1fr);
-  gap: 8px;
-  padding-inline-end: 8px;
+  gap: var(--ui-space-2);
   align-items: center;
-  text-align: left;
+  min-width: 0;
+  min-height: calc(var(--ui-row) - 1px);
+  padding-inline-end: var(--ui-space-2);
   border: 0;
   border-radius: 0;
   background: transparent;
+  text-align: left;
 }
 .issue-row-main:hover {
   background: transparent;
@@ -314,10 +283,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  min-height: 36px;
+  gap: var(--ui-space-3);
+  min-height: var(--ui-row);
   color: var(--ui-muted);
-  font-size: 12.5px;
+  font-size: var(--ui-text-md);
 }
 .list-sentinel {
   height: 1px;
@@ -327,54 +296,42 @@
 }
 .issue-row-main .row-id {
   min-width: 0;
+  font-size: var(--ui-text-sm);
   white-space: nowrap;
-  font-size: 12px;
 }
 .issue-row-main .row-parent,
-.row-project-name,
-.issue-row .row-label-name {
+.row-project-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .issue-row-title {
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
   overflow: hidden;
+  font-size: var(--ui-text-base);
+  font-weight: var(--ui-weight-medium);
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
+/* Labels are console-ui chips; past two the rest read as "+N". */
 .issue-row .row-labels {
   display: flex;
-  gap: 4px;
+  align-items: center;
+  gap: var(--ui-space-1);
+  min-width: 0;
   max-width: calc(100% - 6px);
-  min-width: 0;
 }
-.issue-row .row-labels .label {
-  min-width: 0;
-}
-.issue-row .row-labels .label:last-child:not(:has(.row-label-name)) {
+.row-labels-more {
   flex: none;
-}
-/* Labels on a row are console chips: 22px, 5px radius, the panel line. */
-.issue-row .label,
-.board-card .label,
-.lifted-card .label {
-  height: 22px;
-  padding: 0 7px;
-  gap: 6px;
-  border-color: var(--ui-line);
-  border-radius: 5px;
-  font-size: 12px;
+  font-size: var(--ui-text-sm);
 }
 .row-project {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--ui-muted);
-  font-size: 12px;
-  max-width: calc(100% - 6px);
   min-width: 0;
+  max-width: calc(100% - 6px);
+  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
   white-space: nowrap;
 }
 .row-project:hover {
@@ -384,69 +341,80 @@
   justify-self: stretch;
   padding-inline-end: 6px;
   color: var(--ui-muted);
-  font-size: 12px;
+  font-size: var(--ui-text-sm);
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
 }
 .row-votes {
   color: var(--ui-muted);
-  font-size: 12px;
+  font-size: var(--ui-text-sm);
   font-variant-numeric: tabular-nums;
 }
 
-/* Group rows: console table group rows, full-bleed on --ui-head. */
-.issue-list-frame .group-row {
+/*
+ * Group rows: console table group rows, full-bleed on --ui-head. They are
+ * rows of the window; the sticky copy follows the top of the viewport.
+ */
+.group-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
   border-bottom: 1px solid var(--ui-line-soft);
   background: var(--ui-head);
 }
-.issue-list-frame .group-sticky .group-heading {
-  background: var(--ui-head);
+.group-sticky {
+  position: sticky;
+  top: 0;
+  z-index: var(--ui-z-sticky);
+  height: 0;
+}
+.group-sticky .group-heading {
   border-bottom: 1px solid var(--ui-line-soft);
+  background: var(--ui-head);
   box-shadow: 0 1px 0 var(--ui-line-soft);
 }
-.issue-list-frame .group-heading {
+.group-heading {
+  display: flex;
+  align-items: center;
   gap: 6px;
-  min-height: 31px;
-  padding: 0 14px;
+  /* --ui-group-row with the separator. */
+  min-height: calc(var(--ui-group-row) - 1px);
+  padding: 0 var(--ui-space-2) 0 14px;
 }
-.issue-list-frame .group-heading h3 {
-  font-size: 13px;
+.group-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--ui-text-base);
 }
-.issue-list-frame .group-toggle {
+.group-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
   min-height: 24px;
   padding: 0 6px;
-  border-radius: 5px;
+  border: 0;
+  border-radius: var(--ui-radius-sm);
+  background: transparent;
   color: var(--ui-ink);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--ui-text-base);
+  font-weight: var(--ui-weight-strong);
+  cursor: pointer;
 }
-.issue-list-frame .group-toggle .count {
-  margin-left: 2px;
-  color: var(--ui-faint);
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
+.group-toggle:hover {
+  background: var(--ui-hover);
 }
-.issue-list-frame .group-heading[data-empty="true"] {
-  min-height: 31px;
-  opacity: 1;
-}
-.issue-list-frame .group-heading[data-empty="true"] .group-toggle {
+.group-chevron {
   color: var(--ui-muted);
-  font-weight: 500;
+  transform: rotate(90deg);
 }
-.issue-list-frame .group-create {
-  width: 24px;
-  height: 24px;
+.group-heading[data-collapsed="true"] .group-chevron {
+  transform: none;
 }
-
-@media (max-width: 1150px) {
-  .filters {
-    gap: 6px;
-  }
-  .filter-search {
-    width: 160px;
-  }
+.group-heading[data-empty="true"] .group-toggle {
+  color: var(--ui-muted);
+  font-weight: var(--ui-weight-medium);
 }
 
 @container issue-list (width < 960px) {
@@ -460,6 +428,10 @@
   }
 }
 
+/*
+ * A narrow list stacks each title under its identifier: rows grow to
+ * 56px and group rows to 40px, as issue-list.tsx estimates.
+ */
 @container issue-list (width < 640px) {
   .issue-list {
     --row-select: 0px;
@@ -472,8 +444,8 @@
     --row-select: 24px;
   }
   .issue-row {
-    padding: 0 16px 0 10px;
     min-height: 56px;
+    padding: 0 var(--ui-space-4) 0 10px;
   }
   .issue-row
     > :is(.row-check, .sub-issue-badge, .effort-pill, .row-due, .row-date) {
@@ -494,54 +466,19 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
+  .group-heading {
+    min-height: 39px;
+    padding: 0 var(--ui-space-2) 0 6px;
+  }
 }
-@media (max-width: 767px) {
-  .view-heading {
-    padding: 16px 16px 4px;
-  }
-  .view-heading h2 {
-    font-size: 15px;
-  }
-  /* Touch targets stay 40px on a phone. */
-  .view-toggle {
-    height: 40px;
-  }
-  .view-toggle a {
-    width: 40px;
-  }
-  .filters {
-    padding: 10px 16px 12px;
-    gap: 8px;
-  }
-  .filter-search {
-    width: 100%;
-    height: 40px;
-  }
-  .filter-search input {
-    height: 38px;
-    font-size: 16px;
-  }
-  .filters .toolbar-button,
-  .filters .filter-chip {
-    height: 40px;
-    min-height: 40px;
-  }
-  .filters .sort-dir-button {
-    width: 40px;
-    min-width: 40px;
-  }
-  .filters :is(.filter-chip-body, .filter-chip-remove) {
-    min-height: 38px;
-  }
-  .filters .spacer {
-    display: none;
-  }
-  .issue-list-frame .group-heading {
-    min-height: 40px;
-    padding: 0 12px 0 10px;
-  }
-  .issue-list-frame .group-create {
-    width: 36px;
-    height: 36px;
-  }
+
+/* The board's lifted card still draws its labels as Tracker's own chips. */
+.board-card .label,
+.lifted-card .label {
+  height: 22px;
+  padding: 0 7px;
+  gap: 6px;
+  border-color: var(--ui-line);
+  border-radius: var(--ui-radius-sm);
+  font-size: var(--ui-text-sm);
 }

@@ -1,9 +1,9 @@
 import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { NavLink, useParams, useSearchParams } from "react-router";
-import { LayoutGrid, List, Plus, Search } from "lucide-react";
+import { LayoutGrid, List, Plus } from "lucide-react";
 import type { BootstrapData } from "#client/data/api.ts";
-import { Button, State } from "@shepherdjerred/console-ui";
+import { Button, FilterBar, Select, State } from "@shepherdjerred/console-ui";
 import { ErrorNotice } from "#client/ui/ui.tsx";
 import {
   BoardSkeleton,
@@ -11,10 +11,14 @@ import {
   ToolbarSkeleton,
 } from "#client/ui/skeleton.tsx";
 import { readDisplay } from "#client/views/display-options.ts";
-import { Select } from "@shepherdjerred/console-ui";
+import { IssueBulkBar } from "#client/controls/bulk-bar.tsx";
 import { IssueContextMenu } from "#client/controls/issue-menu.tsx";
 import { DisplayMenu } from "#client/views/display-menu.tsx";
-import { FilterBar } from "#client/views/filter-bar.tsx";
+import {
+  activeFilterChips,
+  IssueFilters,
+  withoutFilters,
+} from "#client/views/filter-bar.tsx";
 import { SortControl } from "#client/views/sort-control.tsx";
 import { IssueList } from "./issue-list.tsx";
 import { useShell } from "#client/shell/shell-context.ts";
@@ -33,14 +37,12 @@ const Board = queryComponent(
 );
 
 /**
- * The view's title and list/board switch. It needs no data beyond its count,
- * so the loading skeleton shows the same heading in the same place.
+ * The view's title and list/board switch. It needs no data, so the loading
+ * skeleton shows the same heading in the same place.
  */
 export function ViewHeading({
-  count,
   views = [],
 }: {
-  count?: { loaded: number; more: boolean } | undefined;
   /** The saved views, once the workspace has loaded, to name one opened. */
   views?: BootstrapData["views"];
 }) {
@@ -52,7 +54,7 @@ export function ViewHeading({
   return (
     <div className="view-heading">
       <div>
-        <h2>
+        <h2 className="view-title">
           {source !== undefined && (
             <span className="heading-icon">
               <ViewIcon name={source.icon} size={16} />
@@ -60,23 +62,12 @@ export function ViewHeading({
           )}
           {source?.name ??
             (params.get("mine") === "true" ? "My issues" : "All issues")}
-          {count !== undefined && (
-            <span className="count">
-              {count.loaded}
-              {/* The server reports no total; "+" says more pages exist. */}
-              {count.more && (
-                <>
-                  <span aria-hidden="true">+</span>
-                  <span className="sr-only"> or more</span>
-                </>
-              )}
-            </span>
-          )}
         </h2>
-        <p>Keep the next step in sight.</p>
+        <p className="view-tagline">Keep the next step in sight.</p>
       </div>
       <div className="view-toggle">
         <NavLink
+          className="view-toggle-link"
           to={`/issues?${shared.toString()}`}
           onClick={() => {
             localStorage.setItem("tracker.view", "list");
@@ -86,6 +77,7 @@ export function ViewHeading({
           <List size={16} />
         </NavLink>
         <NavLink
+          className="view-toggle-link"
           to={`/board?${shared.toString()}`}
           onClick={() => {
             localStorage.setItem("tracker.view", "board");
@@ -131,16 +123,13 @@ export function IssueView() {
   const { bootstrap, teamKey, view, list, create, selectionScope } = useShell();
   const { slug } = useParams();
   const team = bootstrap.teams.find(({ key }) => key === teamKey);
+  const loaded = useMemo(
+    () => list.items.map(({ identifier }) => identifier),
+    [list.items],
+  );
   return (
     <>
-      <ViewHeading
-        views={bootstrap.views}
-        count={
-          list.loading
-            ? undefined
-            : { loaded: list.items.length, more: list.hasMore }
-        }
-      />
+      <ViewHeading views={bootstrap.views} />
       <Toolbar
         bootstrap={bootstrap}
         teamKey={teamKey}
@@ -191,19 +180,30 @@ export function IssueView() {
           )}
         </div>
       </IssueContextMenu>
+      {selectionScope !== "" && (
+        <IssueBulkBar
+          bootstrap={bootstrap}
+          teamKey={teamKey}
+          scope={selectionScope}
+          loaded={loaded}
+        />
+      )}
     </>
   );
 }
 
-/** Typing filters as you go without adding a history entry per keystroke. */
-function SearchFilter() {
+/**
+ * The search box's text, written to `q` after a pause without adding a
+ * history entry per keystroke. Back, Forward and "Clear filters" change
+ * the URL underneath it.
+ */
+function useSearchText() {
   const [params, setParams] = useSearchParams();
   const applied = params.get("q") ?? "";
   const [text, setText] = useState(applied);
   const [seen, setSeen] = useState(applied);
   const [written, setWritten] = useState(applied);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  // Back, Forward and "Clear filters" change the URL underneath the input.
   if (applied !== seen) {
     setSeen(applied);
     if (applied !== written) {
@@ -216,35 +216,36 @@ function SearchFilter() {
     },
     [],
   );
-  return (
-    <div className="filter-search">
-      <Search size={14} aria-hidden="true" />
-      <input
-        ref={cancelOnUnmount}
-        id="issue-search"
-        aria-label="Search issues"
-        placeholder="Search…"
-        value={text}
-        onChange={(event) => {
-          const value = event.target.value;
-          setText(value);
-          clearTimeout(timer.current);
-          timer.current = setTimeout(() => {
-            const next = new URLSearchParams(globalThis.location.search);
-            if (value === "") {
-              next.delete("q");
-            } else {
-              next.set("q", value);
-            }
-            setWritten(value);
-            setParams(next, { replace: true, preventScrollReset: true });
-          }, 200);
-        }}
-      />
-    </div>
-  );
+  const change = (value: string) => {
+    setText(value);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      const next = new URLSearchParams(globalThis.location.search);
+      if (value === "") {
+        next.delete("q");
+      } else {
+        next.set("q", value);
+      }
+      setWritten(value);
+      setParams(next, { replace: true, preventScrollReset: true });
+    }, 200);
+  };
+  /** Empties the box at once, for a change that clears `q` itself. */
+  const reset = () => {
+    clearTimeout(timer.current);
+    setText("");
+    setWritten("");
+  };
+  return { text, change, reset, cancelOnUnmount };
 }
 
+const issueNoun = { one: "issue", other: "issues" };
+
+/**
+ * The view toolbar on console-ui's `FilterBar`: search, the Filter control
+ * and its chips, how many issues the view holds, "Clear filters", then
+ * saving, sorting, the team and display options.
+ */
 function Toolbar({
   bootstrap,
   teamKey,
@@ -259,45 +260,79 @@ function Toolbar({
   projectSlug: string | undefined;
 }) {
   const [params, setParams] = useSearchParams();
+  const { list } = useShell();
+  const search = useSearchText();
+  const chips = activeFilterChips(params, bootstrap, projectRoute);
   return (
-    <div className="filters">
-      <SearchFilter />
+    <div className="view-toolbar" ref={search.cancelOnUnmount}>
       <FilterBar
-        bootstrap={bootstrap}
-        teamKey={teamKey}
-        projectRoute={projectRoute}
-      />
-      <span className="spacer" />
-      <SaveView
-        bootstrap={bootstrap}
-        teamKey={teamKey}
-        board={board}
-        projectSlug={projectSlug}
-      />
-      <SortControl board={board} />
-      <Select
-        id="team-picker"
-        label="Team"
-        value={teamKey}
-        options={bootstrap.teams.map((team) => ({
-          value: team.key,
-          label: team.name,
-          icon: <span className="team-icon">{team.key}</span>,
-        }))}
-        onValueChange={(value) => {
-          const next = new URLSearchParams(params);
-          next.set("team", value);
-          // Statuses and labels belong to a team.
-          next.delete("state");
-          next.delete("label");
-          next.delete("collapsed");
-          // A view belongs to the list it was opened as.
-          next.delete(savedViewParam);
-          rememberTeam(value);
+        search={{
+          id: "issue-search",
+          label: "Search issues",
+          placeholder: "Search…",
+          value: search.text,
+          onChange: search.change,
+        }}
+        filters={
+          <IssueFilters
+            bootstrap={bootstrap}
+            teamKey={teamKey}
+            projectRoute={projectRoute}
+          />
+        }
+        // The server reports no total; "100+" says more pages exist.
+        count={
+          list.loading
+            ? undefined
+            : {
+                shown: list.items.length,
+                total: list.items.length,
+                noun: issueNoun,
+                more: list.hasMore,
+              }
+        }
+        active={chips.length > 0 || search.text !== ""}
+        onClear={() => {
+          const next = withoutFilters(params, chips);
+          next.delete("q");
+          search.reset();
           setParams(next, { preventScrollReset: true });
         }}
+        end={
+          <>
+            <SaveView
+              bootstrap={bootstrap}
+              teamKey={teamKey}
+              board={board}
+              projectSlug={projectSlug}
+            />
+            <SortControl board={board} />
+            <Select
+              id="team-picker"
+              label="Team"
+              value={teamKey}
+              options={bootstrap.teams.map((team) => ({
+                value: team.key,
+                label: team.name,
+                icon: <span className="team-icon">{team.key}</span>,
+              }))}
+              onValueChange={(value) => {
+                const next = new URLSearchParams(params);
+                next.set("team", value);
+                // Statuses and labels belong to a team.
+                next.delete("state");
+                next.delete("label");
+                next.delete("collapsed");
+                // A view belongs to the list it was opened as.
+                next.delete(savedViewParam);
+                rememberTeam(value);
+                setParams(next, { preventScrollReset: true });
+              }}
+            />
+            <DisplayMenu board={board} />
+          </>
+        }
       />
-      <DisplayMenu board={board} />
     </div>
   );
 }
