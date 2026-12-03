@@ -93,9 +93,13 @@ export {
 export { gameResultTimestamp } from "@scout-for-lol/domain/artifacts/game-result.ts";
 export * from "./tips/output/champion-tips.ts";
 export {
-  type ChampionTipsReader,
   type VisibleGeneralTips,
   type VisibleTips,
+  selectGeneralTips,
+  selectMatchupTips,
+} from "./tips/output/champion-select.ts";
+export {
+  type ChampionTipsReader,
   committedChampionTips,
   createChampionTipsReader,
 } from "./tips/output/champion-reader.ts";

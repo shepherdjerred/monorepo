@@ -87,6 +87,51 @@
   flex: 1 1 auto;
 }
 
+/* Side by side: one icon and one sentence per tip, no rules between. */
+.scout-generated-tips__rows[data-layout="columns"] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 32px;
+}
+
+.scout-generated-tips__rows[data-layout="columns"]
+  > .scout-generated-tips__tip {
+  align-items: flex-start;
+  gap: 14px;
+  padding: 0;
+  box-shadow: none;
+}
+
+.scout-generated-tips__rows[data-layout="columns"]
+  .scout-generated-tips__icons {
+  min-width: 0;
+}
+
+/* Leads a tip that names no ability. */
+.scout-generated-tips__disc {
+  display: grid;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--scout-surface-inset-strong);
+}
+
+.scout-soft-panel--open .scout-generated-tips__disc {
+  background: color-mix(
+    in srgb,
+    var(--scout-color-text) 10%,
+    var(--scout-color-canvas)
+  );
+}
+
+.scout-generated-tips__disc img {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
 /* The other side, closed, with its first tip showing. */
 .scout-generated-tips__flip {
   margin-top: 16px;
@@ -290,6 +335,15 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 10px;
+  }
+
+  .scout-generated-tips__rows[data-layout="columns"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .scout-generated-tips__rows[data-layout="columns"]
+    > .scout-generated-tips__tip {
+    flex-direction: row;
   }
 
   .scout-generated-tips__flip > .scout-fold__summary {

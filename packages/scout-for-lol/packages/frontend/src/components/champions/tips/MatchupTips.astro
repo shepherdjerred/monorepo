@@ -1,0 +1,18 @@
+---
+import { MatchupTipRows } from "#src/components/champions/tips/champion-tips.tsx";
+import type { MatchupTipsModel } from "#src/components/champions/tips/model.ts";
+
+interface Props {
+  tips: NonNullable<MatchupTipsModel["tips"]>;
+}
+
+const { tips } = Astro.props;
+---
+
+<section
+  class="scout-soft-panel scout-soft-panel--panel champions-mu-tips"
+  aria-labelledby="tips-h"
+>
+  <h2 id="tips-h">Scout's tips</h2>
+  <MatchupTipRows tips={tips} />
+</section>

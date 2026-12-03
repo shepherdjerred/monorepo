@@ -493,6 +493,55 @@ a.champions-vs:hover .scout-face {
   border-radius: 6px;
 }
 
+/* ---------- Scout's tips ---------- */
+
+/* The champion page: three tips side by side, the rest behind a native
+   disclosure. Its summary sits in the heading row, at the right, and the rest
+   opens below the three. */
+.champions-tips .scout-generated-tips__rows {
+  margin-top: 14px;
+}
+
+.champions-tips-more > summary {
+  position: absolute;
+
+  /* Centred on the heading's first line, inside the panel's padding. */
+  top: calc(0.5rem + 14.5px);
+  right: 0.75rem;
+  transform: translateY(-50%);
+  list-style: none;
+  cursor: pointer;
+}
+
+.champions-tips-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.champions-tips-more:not([open]) .champions-tips-more-close,
+.champions-tips-more[open] .champions-tips-more-open {
+  display: none;
+}
+
+.champions-tips-more > .scout-generated-tips {
+  margin-top: 16px;
+}
+
+.champions-tips-stack .scout-generated-tips__rows[data-layout="columns"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The matchup page: the tips beside the lane figure. */
+.champions-mu-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.champions-mu-tips .scout-generated-tips__rows {
+  margin-top: 10px;
+}
+
 /* ---------- cards ---------- */
 
 .champions-cards {
@@ -592,6 +641,15 @@ a.champions-vs:hover .scout-face {
   .champions-cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+
+  /* One column: the lane comes first. */
+  .champions-mu-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .champions-mu-cols > .champions-mu-tips {
+    order: 2;
+  }
 }
 
 @media (max-width: 720px) {
@@ -619,6 +677,11 @@ a.champions-vs:hover .scout-face {
 
   .champions-main .scout-soft-panel--open {
     padding: 6px 6px 2px;
+  }
+
+  .champions-tips-more > summary {
+    top: calc(6px + 14.5px);
+    right: 6px;
   }
 
   .champions-main .scout-chip {
