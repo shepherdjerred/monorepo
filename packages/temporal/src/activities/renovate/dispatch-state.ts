@@ -15,6 +15,7 @@ import type {
   Publication,
   createRenovateStore,
 } from "./store.ts";
+import { hasManualOnlyTarget } from "./manual-only.ts";
 
 const PUBLISH_SETTLEMENT_MS = 5 * 60 * 1000;
 const RETAIN_MS = 30 * 24 * 60 * 60 * 1000;
@@ -303,6 +304,7 @@ export function candidatesForDispatch(
     .filter(
       (candidate) =>
         !reserved.has(candidate.id) &&
+        !hasManualOnlyTarget(candidate) &&
         isRenovateUpdateEligible(candidate, now) &&
         !blocksCurrentScan(
           record.value.dispositions[candidate.id],

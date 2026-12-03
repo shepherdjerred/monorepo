@@ -34,6 +34,7 @@ import {
   type RenovateGitHub,
 } from "./publication.ts";
 import { createRenovateStore, type DispatchRecord } from "./store.ts";
+import { hasManualOnlyTarget } from "./manual-only.ts";
 
 const log = createStructuredLogger("renovate.dispatch");
 
@@ -312,6 +313,7 @@ export async function dispatchRenovateBundle(
               snapshot.candidates.some(
                 (candidate) =>
                   candidate.id === id &&
+                  !hasManualOnlyTarget(candidate) &&
                   isRenovateUpdateEligible(candidate, now),
               ),
             ),

@@ -234,6 +234,36 @@ function mockMismatchedRecoveredPr(readbackHeadSha = HEAD): void {
 }
 
 describe("Renovate dispatch", () => {
+  test("does not offer manual targets from old or grouped snapshots", async () => {
+    const routine = candidate("routine");
+    const forum = { ...routine.targets[0]!, datasource: "custom.xenforo" };
+    const mixed = candidate("mixed", { targets: [routine.targets[0]!, forum] });
+    const pathOnly = candidate("path-only", {
+      targets: [
+        {
+          ...forum,
+          datasource: null,
+          filePath: "packages/ops-model/src/forum-bundle-policy.json",
+        },
+      ],
+    });
+    const mirror = candidate("mirror-only", {
+      targets: [
+        {
+          ...routine.targets[0]!,
+          packageName: "the-storm/Chunky",
+          datasource: "custom.modrinth",
+          filePath: "packages/mc-harness/src/pins.ts",
+        },
+      ],
+    });
+    const { deps } = fixture([routine, mixed, pathOnly, mirror]);
+    const execute = executor();
+    await dispatchRenovateBundle({ preview: true }, { ...deps, execute });
+    expect(execute.mock.calls[0]?.[0].candidates.map(({ id }) => id)).toEqual([
+      "routine",
+    ]);
+  });
   test("does not admit bundles when a paused or backlogged Woodpecker reports idle workers", () => {
     const queue = {
       paused: false,
@@ -330,6 +360,16 @@ describe("Renovate dispatch", () => {
 });
 
 describe("Renovate recovery conflicts", () => {
+  test("does not recover an old planned manual-only publication", async () => {
+    const original = candidate("xenforo");
+    const update = candidate("xenforo", {
+      targets: [{ ...original.targets[0]!, datasource: "custom.xenforo" }],
+    });
+    const { deps, recover, setPublications } = fixture([update]);
+    setPublications([plannedPublication(update)]);
+    await dispatchRenovateBundle({}, { ...deps, execute: executor() });
+    expect(recover).not.toHaveBeenCalled();
+  });
   test("reserves a conflicting branch while recovering an independent publication", async () => {
     const alpha = candidate("alpha");
     const beta = candidate("beta");

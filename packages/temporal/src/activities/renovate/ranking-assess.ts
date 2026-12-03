@@ -6,6 +6,7 @@ import {
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 
 import { isVersionInDeltaWindow } from "#activities/ops/renovate-delta/semver-utils.ts";
+import { manualOnlyReason } from "./manual-only.ts";
 import type { AdvisoryImpact } from "./ranking-advisories.ts";
 import { publicEvidenceUrl } from "./ranking-diagnostics.ts";
 import { candidateId, targetKey, type LookupTarget } from "./ranking-report.ts";
@@ -226,6 +227,7 @@ function classifyGroup(input: {
         const proof = platformProof(entry);
         return [
           entry.blocker,
+          manualOnlyReason(entry.target) ?? null,
           proof,
           advisoryBlocker(evidence.advisories.get(entry)),
         ].filter((message) => message !== null);

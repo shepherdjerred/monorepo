@@ -1,9 +1,12 @@
 import nodePath from "node:path";
 import { z } from "zod/v4";
 import type { RenovateTarget } from "@shepherdjerred/ops-model/renovate-ranking.ts";
+import { rankedNpmIntegrity } from "./bundle-bun.ts";
+import { expectedVersionCatalog } from "./bundle-catalog-pins.ts";
 import { dependencyFields } from "./bundle-policy.ts";
 
 const ManifestSchema = z.record(z.string(), z.unknown());
+const VERSION_CATALOG_FILE = "packages/version-catalog/src/catalog.json";
 
 function sortJson(value: unknown): unknown {
   if (Array.isArray(value)) return value.map((item) => sortJson(item));
@@ -55,7 +58,7 @@ function expectedPackageManifest(
     if (
       target.currentValue === null ||
       target.currentValue === target.targetValue ||
-      target.digest !== null ||
+      (target.digest !== null && rankedNpmIntegrity(target) === undefined) ||
       replaceManifestDependency(dependencies, target) === 0
     ) {
       return undefined;
@@ -194,13 +197,20 @@ export function expectedPinFile(
   before: string,
   targets: readonly RenovateTarget[],
 ): string | undefined {
+  if (file === VERSION_CATALOG_FILE) {
+    const expected = expectedVersionCatalog(before, targets);
+    return expected === undefined
+      ? undefined
+      : JSON.stringify(sortJson(expected));
+  }
   return nodePath.posix.basename(file) === "package.json"
     ? expectedPackageManifest(before, targets)
     : expectedTextManifest(before, targets);
 }
 
 export function actualPinFile(file: string, after: string): string {
-  return nodePath.posix.basename(file) === "package.json"
+  return file === VERSION_CATALOG_FILE ||
+    nodePath.posix.basename(file) === "package.json"
     ? JSON.stringify(sortJson(ManifestSchema.parse(JSON.parse(after))))
     : after.replaceAll("\r\n", "\n");
 }

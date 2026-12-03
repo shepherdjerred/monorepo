@@ -83,6 +83,32 @@ function rank(targets: readonly LookupTarget[]) {
   });
 }
 
+describe("Renovate manual reminders", () => {
+  test.each([
+    [
+      "xenforo",
+      "custom.xenforo",
+      "packages/ops-model/src/forum-bundle-policy.json",
+    ],
+    ["the-storm/Chunky", "custom.modrinth", "packages/mc-harness/src/pins.ts"],
+  ])("keeps %s visible as a manual reminder", (name, datasource, filePath) => {
+    const inventory = lookup([], {
+      additionalFiles: [
+        file(filePath, [
+          dependency(name, { datasource, updates: [update(name)] }),
+        ]),
+      ],
+    });
+    const candidates = rank(inventory.targets);
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0]).toMatchObject({
+      name,
+      bake: { state: "ready" },
+      blockers: [expect.stringContaining("reminder only")],
+    });
+  });
+});
+
 describe("Renovate lookup ranking", () => {
   test("uses the configured public release source only for the matching datasource", () => {
     const reportedSource = "https://github.com/acme/private-artifacts";

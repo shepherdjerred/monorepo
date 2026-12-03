@@ -21,10 +21,40 @@ const BunLockSchema = z.object({
   ),
   catalog: DependencySpecsSchema.optional(),
   catalogs: z.record(z.string(), DependencySpecsSchema).optional(),
+  overrides: z.record(z.string(), z.unknown()).optional(),
   packages: z.record(z.string(), z.tuple([z.string()], z.unknown())),
 });
 
-type BunLock = z.infer<typeof BunLockSchema>;
+export type BunLock = z.infer<typeof BunLockSchema>;
+
+export function parseBunLock(lockText: string): BunLock {
+  return BunLockSchema.parse(Bun.JSONC.parse(lockText));
+}
+
+export function bunWorkspaceDependencySpecs(
+  workspace: BunLock["workspaces"][string],
+  packageName: string,
+): string[] {
+  return DependencyTypeSchema.options.flatMap((depType) => {
+    const spec = workspace[depType]?.[packageName];
+    return spec === undefined ? [] : [spec];
+  });
+}
+
+export function bunLockOccurrence(
+  lock: BunLock,
+  workspacePath: string,
+  packageName: string,
+): BunLock["packages"][string] | undefined {
+  if (!Object.hasOwn(lock.workspaces, workspacePath)) return undefined;
+  if (workspacePath === "") return lock.packages[packageName];
+  // Bun stores a workspace-local override under workspace-name/dependency
+  // and uses the root package slot when the workspace shares a resolution.
+  const name = lock.workspaces[workspacePath]?.name;
+  return name === undefined
+    ? undefined
+    : (lock.packages[`${name}/${packageName}`] ?? lock.packages[packageName]);
+}
 
 type Occurrence = {
   readonly filePath: string;
@@ -67,7 +97,7 @@ function declaredRange(
 export function bunInstalledVersionResolver(
   lockText: string,
 ): (input: Occurrence) => string | null {
-  const lock = BunLockSchema.parse(Bun.JSONC.parse(lockText));
+  const lock = parseBunLock(lockText);
   return (input) => {
     const depType = DependencyTypeSchema.safeParse(input.depType);
     if (!depType.success) return null;
@@ -80,15 +110,11 @@ export function bunInstalledVersionResolver(
     const range = declaredRange(lock, input, declaration);
     if (range === undefined) return null;
 
-    // Bun stores a workspace-local override under workspace-name/dependency
-    // and uses the root package slot when the workspace shares a resolution.
-    const workspaceName = workspace?.name;
-    if (workspacePath !== "" && workspaceName === undefined) return null;
-    const workspaceSlot =
-      workspacePath === "" || workspaceName === undefined
-        ? undefined
-        : lock.packages[`${workspaceName}/${input.packageName}`];
-    const resolution = (workspaceSlot ?? lock.packages[input.packageName])?.[0];
+    const resolution = bunLockOccurrence(
+      lock,
+      workspacePath,
+      input.packageName,
+    )?.[0];
     const prefix = `${input.lookupName}@`;
     if (typeof resolution !== "string" || !resolution.startsWith(prefix))
       return null;
