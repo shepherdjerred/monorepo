@@ -14,6 +14,11 @@ import {
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { z } from "zod/v4";
 import { createSeaweedS3Client } from "#activities/ops/renovate-delta/s3-cache.ts";
+import {
+  retainLateArtifactReminder,
+  retainStaleArtifactReminder,
+  type ArtifactCheck,
+} from "./plutonium-artifact.ts";
 
 const ROOT = "renovate-ranking/v1";
 const RANKING_KEY = `${ROOT}/latest.json`;
@@ -95,15 +100,27 @@ export function createRenovateStore() {
     key: string,
     schema: z.ZodType<T>,
     value: T,
-    order: (record: T) => string,
-  ): Promise<void> {
+    options: {
+      order: (record: T) => string;
+      reconcile?: (record: T, previous: T | undefined) => T;
+      reconcileOlder?: (current: T, older: T) => T | undefined;
+    },
+  ): Promise<T> {
     for (let attempt = 1; ; attempt++) {
       const previous = await read(key, schema);
-      if (previous !== undefined && order(previous.value) >= order(value))
-        return;
+      const isOlder =
+        previous !== undefined &&
+        options.order(previous.value) >= options.order(value);
+      const late = isOlder
+        ? options.reconcileOlder?.(previous.value, value)
+        : undefined;
+      if (isOlder && late === undefined) return previous.value;
       try {
-        await write(key, schema.parse(value), previous?.etag);
-        return;
+        const reconciled = schema.parse(
+          late ?? options.reconcile?.(value, previous?.value) ?? value,
+        );
+        await write(key, reconciled, previous?.etag);
+        return reconciled;
       } catch (error: unknown) {
         if (
           attempt === 3 ||
@@ -122,12 +139,21 @@ export function createRenovateStore() {
       const result = await read(RANKING_KEY, RenovateRankingSnapshotSchema);
       return result?.value;
     },
-    async writeRanking(snapshot: RenovateRankingSnapshot): Promise<void> {
-      await writeLatest(
+    async writeRanking(
+      snapshot: RenovateRankingSnapshot,
+      artifact: ArtifactCheck,
+    ): Promise<RenovateRankingSnapshot> {
+      return await writeLatest(
         RANKING_KEY,
         RenovateRankingSnapshotSchema,
         snapshot,
-        (record) => record.scannedAt,
+        {
+          order: (record) => record.scannedAt,
+          reconcile: (record, previous) =>
+            retainStaleArtifactReminder(record, artifact, previous),
+          reconcileOlder: (current, older) =>
+            retainLateArtifactReminder(current, older, artifact),
+        },
       );
     },
     async readScanAttempt(): Promise<RenovateScanAttempt | undefined> {
@@ -135,12 +161,9 @@ export function createRenovateStore() {
       return result?.value;
     },
     async writeScanAttempt(attempt: RenovateScanAttempt): Promise<void> {
-      await writeLatest(
-        SCAN_ATTEMPT_KEY,
-        RenovateScanAttemptSchema,
-        attempt,
-        (record) => record.startedAt,
-      );
+      await writeLatest(SCAN_ATTEMPT_KEY, RenovateScanAttemptSchema, attempt, {
+        order: (record) => record.startedAt,
+      });
     },
     async readDispatch(): Promise<DispatchRecord> {
       return (

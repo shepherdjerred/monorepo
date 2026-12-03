@@ -11,7 +11,10 @@ import { candidateId } from "./ranking-report.ts";
 const CATALOG = "packages/glitter-boys-launcher/catalog.json";
 const UPDATER = "https://cdn.plutonium.pw/updater/plutonium.exe";
 const MAX_BYTES = 64 * 1024 * 1024;
+export const PLUTONIUM_UNAVAILABLE_WARNING =
+  "The Plutonium updater artifact digest check failed; its pinned file could not be verified.";
 type ArtifactFetch = (url: string, init: RequestInit) => Promise<Response>;
+type ArtifactFingerprint = { bytes: number; sha256: string };
 const CatalogSchema = z.object({
   plutonium: z.object({
     url: z.literal(UPDATER),
@@ -23,7 +26,7 @@ const CatalogSchema = z.object({
 export type ArtifactCheck =
   | { status: "matched" }
   | { status: "changed"; candidate: RankedRenovateUpdate }
-  | { status: "unavailable"; warning: string };
+  | { status: "unavailable"; warning: string; pinned: ArtifactFingerprint };
 
 export function mergeArtifactCheck(
   snapshot: RenovateRankingSnapshot,
@@ -42,6 +45,97 @@ export function mergeArtifactCheck(
       compareRankedRenovateUpdates,
     ),
   };
+}
+
+/** Keep a known change visible, but never present old bytes as a fresh check. */
+export function retainStaleArtifactReminder(
+  snapshot: RenovateRankingSnapshot,
+  result: ArtifactCheck,
+  previous: RenovateRankingSnapshot | undefined,
+): RenovateRankingSnapshot {
+  if (previous === undefined || result.status !== "unavailable")
+    return snapshot;
+  const old = previous.candidates.find((candidate) =>
+    candidate.targets.some(
+      (target) =>
+        target.manager === "artifact-digest-check" &&
+        target.filePath === CATALOG &&
+        target.packageName === "Plutonium updater",
+    ),
+  );
+  const target = old?.targets.find(
+    (item) =>
+      item.manager === "artifact-digest-check" && item.filePath === CATALOG,
+  );
+  const prior = /^([a-f0-9]{64}) \((\d+) bytes\)$/u.exec(
+    target?.targetValue ?? "",
+  );
+  const observedBytes = Number(prior?.[2]);
+  if (
+    prior?.[1] === undefined ||
+    target?.digest !== prior[1] ||
+    !Number.isSafeInteger(observedBytes) ||
+    observedBytes <= 0 ||
+    (result.pinned.sha256 === prior[1] && result.pinned.bytes === observedBytes)
+  )
+    return snapshot;
+
+  const candidate = artifactCandidate(
+    result.pinned,
+    { sha256: prior[1], bytes: observedBytes },
+    true,
+  );
+  return {
+    ...snapshot,
+    candidates: [...snapshot.candidates, candidate].sort(
+      compareRankedRenovateUpdates,
+    ),
+  };
+}
+
+/** Carry a late observation only into a newer failed check of the same commit. */
+export function retainLateArtifactReminder(
+  current: RenovateRankingSnapshot,
+  older: RenovateRankingSnapshot,
+  artifact: ArtifactCheck,
+): RenovateRankingSnapshot | undefined {
+  if (
+    artifact.status !== "changed" ||
+    current.scannedAt <= older.scannedAt ||
+    current.baseSha !== older.baseSha ||
+    !current.warnings.includes(PLUTONIUM_UNAVAILABLE_WARNING) ||
+    current.candidates.some((candidate) =>
+      candidate.targets.some(
+        (target) =>
+          target.manager === "artifact-digest-check" &&
+          target.filePath === CATALOG,
+      ),
+    )
+  )
+    return undefined;
+
+  const target = artifact.candidate.targets[0];
+  const pin = /^([a-f0-9]{64}) \((\d+) bytes\)$/u.exec(
+    target?.currentValue ?? "",
+  );
+  const bytes = Number(pin?.[2]);
+  if (
+    pin?.[1] === undefined ||
+    target?.currentDigest !== pin[1] ||
+    !Number.isSafeInteger(bytes) ||
+    bytes <= 0
+  )
+    return undefined;
+  const merged = retainStaleArtifactReminder(
+    current,
+    {
+      status: "unavailable",
+      warning: PLUTONIUM_UNAVAILABLE_WARNING,
+      pinned: { sha256: pin[1], bytes },
+    },
+    { ...older, candidates: [artifact.candidate] },
+  );
+  return merged === current ? undefined : merged;
 }
 
 async function downloadDigest(fetchImpl: ArtifactFetch, signal?: AbortSignal) {
@@ -88,12 +182,20 @@ export async function checkPlutoniumArtifact(
     options.signal?.throwIfAborted();
     return {
       status: "unavailable",
-      warning:
-        "The Plutonium updater artifact digest check failed; its pinned file could not be verified.",
+      pinned,
+      warning: PLUTONIUM_UNAVAILABLE_WARNING,
     };
   }
-  if (observed.bytes === pinned.bytes && observed.sha256 === pinned.sha256)
-    return { status: "matched" };
+  return observed.bytes === pinned.bytes && observed.sha256 === pinned.sha256
+    ? { status: "matched" }
+    : { status: "changed", candidate: artifactCandidate(pinned, observed) };
+}
+
+function artifactCandidate(
+  pinned: ArtifactFingerprint,
+  observed: ArtifactFingerprint,
+  stale = false,
+): RankedRenovateUpdate {
   const target = {
     manager: "artifact-digest-check",
     datasource: null,
@@ -109,26 +211,29 @@ export async function checkPlutoniumArtifact(
     updateType: "digest",
   };
   return {
-    status: "changed",
-    candidate: {
-      id: candidateId("artifact-digest/plutonium", [target]),
-      name: "Plutonium updater artifact",
-      ecosystem: "artifact digest check",
-      targets: [target],
-      urgency: "medium",
-      effort: "unknown",
-      needed: true,
-      rationale:
-        "The official updater bytes differ from the catalog pin. Manually review the artifact and update its checksum and size.",
-      evidenceUrls: [UPDATER],
-      bake: {
-        state: "unknown",
-        eligibleAt: null,
-        reason: "The upstream artifact has no release timestamp.",
-      },
-      blockers: [
-        "Manual artifact review and checksum and size update required; never dispatch automatically.",
-      ],
+    id: candidateId("artifact-digest/plutonium", [target]),
+    name: "Plutonium updater artifact",
+    ecosystem: "artifact digest check",
+    targets: [target],
+    urgency: "medium",
+    effort: "unknown",
+    needed: true,
+    rationale: stale
+      ? "A previous updater digest differed from the current catalog pin, but the latest check failed. This observation is stale; recheck the artifact before updating its checksum and size."
+      : "The official updater bytes differ from the catalog pin. Manually review the artifact and update its checksum and size.",
+    evidenceUrls: [UPDATER],
+    bake: {
+      state: "unknown",
+      eligibleAt: null,
+      reason: "The upstream artifact has no release timestamp.",
     },
+    blockers: [
+      "Manual artifact review and checksum and size update required; never dispatch automatically.",
+      ...(stale
+        ? [
+            "The last artifact observation is stale and could not be reverified.",
+          ]
+        : []),
+    ],
   };
 }

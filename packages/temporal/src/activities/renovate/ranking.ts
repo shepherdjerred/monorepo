@@ -37,6 +37,7 @@ import { bunInstalledVersionResolver } from "./ranking-versions.ts";
 import {
   checkPlutoniumArtifact,
   mergeArtifactCheck,
+  type ArtifactCheck,
 } from "./plutonium-artifact.ts";
 
 const OWNER = "shepherdjerred";
@@ -141,7 +142,7 @@ async function collectRenovateRanking(
   temp: string,
   signal: AbortSignal | undefined,
   scannedAt: Date,
-): Promise<RenovateRankingSnapshot> {
+): Promise<{ snapshot: RenovateRankingSnapshot; artifact: ArtifactCheck }> {
   const repoDir = path.join(temp, "repo");
   const run = createLookupCommandRunner(temp, signal);
   safeHeartbeat({ phase: "clone-main" });
@@ -247,14 +248,17 @@ async function collectRenovateRanking(
       releases: releases.evidence,
     }),
   });
-  return RenovateRankingSnapshotSchema.parse(
-    mergeArtifactCheck(snapshot, artifact),
-  );
+  return {
+    snapshot: RenovateRankingSnapshotSchema.parse(
+      mergeArtifactCheck(snapshot, artifact),
+    ),
+    artifact,
+  };
 }
 
 export async function rankRenovateUpdates(
   scannedAt: Date,
-): Promise<RenovateRankingSnapshot> {
+): Promise<{ snapshot: RenovateRankingSnapshot; artifact: ArtifactCheck }> {
   const temp = await mkdtemp(path.join(tmpdir(), "renovate-ranking-"));
   const signal = activityCancellationSignalOrUndefined();
   const heartbeat = setInterval(() => {

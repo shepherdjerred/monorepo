@@ -2124,8 +2124,9 @@ usable snapshot when a scan fails.
 
 The same scan hashes the unversioned Plutonium updater against the checked-out
 catalog. A changed digest or size appears as a manual reminder; an unavailable
-download marks coverage partial. This supplemental artifact check does not
-provide a Renovate release version or publish an update.
+download marks coverage partial and retains an unresolved prior observation as
+stale. This supplemental artifact check does not provide a Renovate release
+version or publish an update.
 
 `renovate-delta-enrichment` reads that queue every 30 minutes and fetches
 upstream evidence for exact version or digest ranges. Hub shows the resulting
