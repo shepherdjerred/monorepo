@@ -80,6 +80,7 @@ describe("ordinary clone ownership handoff", () => {
       enabled: true,
       credentialless: false,
       trustDomain: "trusted",
+      main: true,
       image: `docker.io/shepherdjerred/woodpecker-config-extension@sha256:${"a".repeat(64)}`,
     });
     const cachedVerify = cachedSteps[0];

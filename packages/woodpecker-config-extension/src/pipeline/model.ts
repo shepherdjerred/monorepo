@@ -163,6 +163,8 @@ export type CiStep = {
   readonly sourceCache?: {
     readonly image: string;
     readonly claim: string;
+    /** Default-branch work may fill more of the claim than a proposal. */
+    readonly tier: "main" | "proposal";
     readonly incremental?: boolean;
     readonly cold?: boolean;
     readonly gradle?: { readonly image: string };

@@ -168,6 +168,7 @@ export function benchmarkSteps(
   const cached = cacheSourceSteps([step], {
     enabled: true,
     trustDomain: request.trustDomain,
+    main: request.main,
     credentialless: false,
     image: trustedImage,
   }).map((candidate) => ({

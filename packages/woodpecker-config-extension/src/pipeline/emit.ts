@@ -98,6 +98,7 @@ type SourceCache = NonNullable<CiStep["sourceCache"]>;
 function cloneEnvironment(cache: SourceCache) {
   return {
     CI_SOURCE_CACHE_COLD: String(cache.cold === true),
+    CI_SOURCE_CACHE_TIER: cache.tier,
     CI_SOURCE_INCREMENTAL: String(cache.incremental === true),
     ...(cache.gradle === undefined
       ? {}

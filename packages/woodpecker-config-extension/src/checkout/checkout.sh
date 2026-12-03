@@ -24,5 +24,9 @@ flock --exclusive 9
 # before reading it; retain the shared GC lock inherited from our parent.
 if [[ -d "$snapshot" ]]; then
   flock --unlock 9
+  exec bun "$helper" "$cache" "$commit"
 fi
+# The claim's ceiling may refuse this miss's snapshot. The helper then unlocks
+# descriptor 9, so the commit's other workflows fetch instead of queueing.
+export CI_SOURCE_COMMIT_LOCK_FD=9
 exec bun "$helper" "$cache" "$commit"

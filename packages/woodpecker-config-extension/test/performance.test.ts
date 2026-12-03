@@ -320,6 +320,7 @@ test("performance options never grant caches to credentialless work", () => {
     enabled: true,
     credentialless: false,
     trustDomain: "pull-request",
+    main: false,
     image: helper,
   });
   const verify = performanceSteps(cached, enabled, "pr", false).find(
