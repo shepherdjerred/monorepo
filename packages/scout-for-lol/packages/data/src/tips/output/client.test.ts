@@ -92,6 +92,27 @@ describe("loadChampionTips", () => {
     });
   });
 
+  test("a connection that drops mid-body is a typed download error", async () => {
+    const cache: ChampionTipsCache = new Map();
+    const dropped = new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.error(new TypeError("network error"));
+        },
+      }),
+      { status: 200 },
+    );
+    const load = loadChampionTips("Ahri", {
+      fetcher: () => Promise.resolve(dropped),
+      cache,
+    });
+    await expect(load).rejects.toMatchObject({
+      name: "ChampionTipsLoadError",
+      status: 0,
+    });
+    expect(cache.size).toBe(0);
+  });
+
   test("an aborted request rethrows the abort", async () => {
     const controller = new AbortController();
     const reason = new Error("navigated away");

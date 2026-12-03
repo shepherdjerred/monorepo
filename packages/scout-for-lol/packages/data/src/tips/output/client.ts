@@ -46,7 +46,8 @@ const sessionCache: ChampionTipsCache = new Map();
  * One champion's generated tips file. The matrix is pruned to the champions
  * played in a lane, so a champion with no file (HTTP 404) has no tips and
  * answers `undefined`. Any other failed download, or a network failure, is an
- * expected boundary error and throws `ChampionTipsLoadError`; an aborted
+ * expected boundary error and throws `ChampionTipsLoadError`, as does a
+ * body that fails to finish downloading; an aborted
  * request rethrows the abort. A file that does not match its schema, or whose
  * champion is not the one asked for, is a broken contract and throws.
  * Successful answers, including "no file", are kept for the session.
@@ -74,7 +75,17 @@ export async function loadChampionTips(
     return undefined;
   }
   if (!response.ok) throw new ChampionTipsLoadError(key, response.status);
-  const file = ChampionTipsFileSchema.parse(await response.json());
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch (error) {
+    // A connection that drops mid-body rejects with a TypeError: the same
+    // expected download failure as one that drops before the headers.
+    if (signal?.aborted === true) throw error;
+    if (error instanceof TypeError) throw new ChampionTipsLoadError(key, 0);
+    throw error;
+  }
+  const file = ChampionTipsFileSchema.parse(body);
   if (file.champion !== key) {
     throw new Error(`${url} holds tips for ${file.champion}, expected ${key}`);
   }
