@@ -230,6 +230,76 @@ test.each(["automation", "minecraft"])(
   },
 );
 
+test("maintenance timing binds checkout and bootstrap to the requested verified source", () => {
+  const source = "b".repeat(40);
+  const maintenance = {
+    ...pipeline,
+    event: "manual",
+    branch: "main",
+    variables: { CI_MAINTENANCE_SOURCE: source },
+    workflows: [{ name: "maintenance-ci-images", state: "success" }],
+  };
+  const checkout = {
+    schemaVersion: 1,
+    sourceSha: source,
+    cache: "hit",
+    downloadedObjectBytes: 0,
+    downloadMs: 0,
+    materializationMs: 4,
+    totalMs: 20,
+  };
+  const bootstrap = {
+    schemaVersion: 1,
+    sourceSha: source,
+    scope: "automation",
+    elapsedSeconds: 2,
+  };
+  expect(
+    stepEvidence(
+      [
+        `CI_CHECKOUT_DIAGNOSTIC ${JSON.stringify(checkout)}`,
+        `CI_BOOTSTRAP_DIAGNOSTIC ${JSON.stringify(bootstrap)}`,
+      ],
+      maintenance,
+    ),
+  ).toEqual({ checkout, bootstrap: [bootstrap], installs: [] });
+  const legacy = { ...bootstrap, sourceSha: head };
+  expect(
+    stepEvidence(
+      [`CI_BOOTSTRAP_DIAGNOSTIC ${JSON.stringify(legacy)}`],
+      maintenance,
+    ).bootstrap,
+  ).toEqual([{ ...legacy, sourceIdentity: "pipeline-commit-legacy" }]);
+  expect(() =>
+    stepEvidence(
+      [
+        `CI_BOOTSTRAP_DIAGNOSTIC ${JSON.stringify({ ...bootstrap, sourceSha: "c".repeat(40) })}`,
+      ],
+      maintenance,
+    ),
+  ).toThrow("identity");
+  expect(() =>
+    stepEvidence(
+      [
+        `CI_CHECKOUT_DIAGNOSTIC ${JSON.stringify({ ...checkout, sourceSha: head })}`,
+      ],
+      maintenance,
+    ),
+  ).toThrow("identity");
+  const superseded = {
+    ...maintenance,
+    workflows: [{ name: "maintenance-superseded", state: "success" }],
+  };
+  expect(
+    stepEvidence(
+      [
+        `CI_BOOTSTRAP_DIAGNOSTIC ${JSON.stringify({ ...bootstrap, sourceSha: head })}`,
+      ],
+      superseded,
+    ).bootstrap,
+  ).toHaveLength(1);
+});
+
 test("install timing remains separate and failed installs are not successful latency samples", () => {
   const installs = [
     { schemaVersion: 1, elapsedSeconds: 8, exitCode: 0 },

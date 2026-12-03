@@ -330,15 +330,36 @@ case "${MISE_TOOLCHAIN_SCOPE:-full}" in
     ;;
 esac
 
-# Emit only fixed-schema measurements. Local shells without a CI commit do not
-# produce pipeline evidence; malformed commit identifiers are never interpolated.
-case "${CI_COMMIT_SHA:-}" in
+# Emit only fixed-schema measurements. A maintenance request may intentionally
+# check out a verified ancestor of Woodpecker's pipeline commit; verify its
+# selected source against Git before reporting it as sourceSha.
+CI_TOOLCHAIN_SOURCE=${CI_COMMIT_SHA:-}
+if [ -n "${CI_MAINTENANCE_SOURCE:-}" ]; then
+  case "$CI_MAINTENANCE_SOURCE" in
+    *[!0-9a-f]*) echo "Invalid maintenance source" >&2; false ;;
+  esac
+  if [ "${#CI_MAINTENANCE_SOURCE}" -ne 40 ] || \
+    [ "${CI_PIPELINE_EVENT:-}" != manual ] || \
+    [ -z "${CI_MAINTENANCE_KIND:-}" ]; then
+    echo "Invalid maintenance source context" >&2
+    false
+  fi
+  CI_TOOLCHAIN_HEAD=$(git rev-parse --verify 'HEAD^{commit}')
+  if [ "$CI_TOOLCHAIN_HEAD" != "$CI_MAINTENANCE_SOURCE" ]; then
+    echo "Maintenance source does not match checkout HEAD" >&2
+    false
+  fi
+  CI_TOOLCHAIN_SOURCE=$CI_TOOLCHAIN_HEAD
+fi
+# Local shells without a CI commit do not produce pipeline evidence;
+# malformed commit identifiers are never interpolated.
+case "$CI_TOOLCHAIN_SOURCE" in
   ''|*[!0-9a-f]*) ;;
   *)
-    if [ "${#CI_COMMIT_SHA}" -eq 40 ]; then
+    if [ "${#CI_TOOLCHAIN_SOURCE}" -eq 40 ]; then
       CI_TOOLCHAIN_FINISHED=$(date +%s)
       printf 'CI_BOOTSTRAP_DIAGNOSTIC {"schemaVersion":1,"sourceSha":"%s","scope":"%s","elapsedSeconds":%s}\n' \
-        "$CI_COMMIT_SHA" "${MISE_TOOLCHAIN_SCOPE:-full}" "$((CI_TOOLCHAIN_FINISHED - CI_TOOLCHAIN_STARTED))"
+        "$CI_TOOLCHAIN_SOURCE" "${MISE_TOOLCHAIN_SCOPE:-full}" "$((CI_TOOLCHAIN_FINISHED - CI_TOOLCHAIN_STARTED))"
     fi
     ;;
 esac
