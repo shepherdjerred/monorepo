@@ -4,7 +4,7 @@ import { Trash2 } from "lucide-react";
 import { z } from "zod";
 import type { IssueDetailData } from "#client/data/api.ts";
 import { addRelation, removeRelation } from "#client/data/detail-mutations.ts";
-import { Modal } from "#client/ui/ui.tsx";
+import { Dialog } from "@shepherdjerred/console-ui";
 import { IssueSearchCombobox } from "#client/controls/issue-search.tsx";
 
 const RelationTypeSchema = z.enum([
@@ -86,12 +86,11 @@ export function IssueRelations({
           </div>
         );
       })}
-      <Modal
+      <Dialog
         title="Add relation"
         open={adding}
-        onClose={() => {
-          setAdding(false);
-        }}
+        onOpenChange={setAdding}
+        size="lg"
       >
         <form
           onSubmit={(e) => {
@@ -131,7 +130,7 @@ export function IssueRelations({
             </button>
           </div>
         </form>
-      </Modal>
+      </Dialog>
     </section>
   );
 }

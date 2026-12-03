@@ -164,7 +164,7 @@ fade out.
 | Job                            | Piece                                                                                                |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------- |
 | Commands on a button           | `Menu` with `MenuItem`, `MenuLinkItem`, `MenuCheckboxItem`, `MenuRadioGroup`, `Submenu`, `MenuGroup` |
-| Commands on a target           | `ContextMenu` (right-click, long press, Shift+F10, Menu key), same items                             |
+| Commands on a target           | `ContextMenu` (right-click, long press, Shift+F10, Menu key), same items; `targets` for a whole list |
 | A few controls by a button     | `Popover`                                                                                            |
 | A short list of values         | `Select` (28px)                                                                                      |
 | A long or searched list        | `Combobox` (single or `multiple` with chips; `loadOptions`; `onCreate`)                              |
@@ -183,6 +183,9 @@ description, 44px on `pointer: coarse`): a 15px icon, the label and an
 optional muted description, then at the end a shortcut hint (muted mono, no
 keycap, hidden on touch screens), a check in `accent` or a submenu chevron.
 Destructive items use `sev-error-text`; disabled items use `faint`.
+An icon is a lucide icon or an element the app draws (`IconSlot`), such as
+an avatar, a swatch or a workflow-state glyph. A `MenuItem` that sets the
+current value shows the check and still closes the menu.
 
 ### Select
 
@@ -191,6 +194,15 @@ of rows. The native customizable select (`appearance: base-select`,
 `<selectedcontent>`) is Limited Availability (Chromium and Safari only), so
 the package does not use it; the consoles' browser-support policy needs an
 explicit request before any Limited Availability feature ships.
+
+| Variant          | Shows                                        | Used for                  |
+| ---------------- | -------------------------------------------- | ------------------------- |
+| `field`          | Icon, label, chevron                         | Forms, toolbars, panels   |
+| `variant="icon"` | The icon only (or a short label without one) | A property on a row, card |
+| `action`         | A fixed face; no value sticks                | A bulk bar's commands     |
+
+The control carries its value as `data-value`; `fill` takes the column's
+width.
 
 ### Toasts
 
@@ -202,7 +214,8 @@ explicit request before any Limited Availability feature ships.
 
 At most four show; older ones wait. F6 moves focus to the region, hover or
 focus holds them, and `toast.undoLatest()` runs the newest Undo (bind it to
-⌘Z). A toast is a labelled group, never a dialog.
+⌘Z). A toast is a labelled group, never a dialog. A bar fixed at the foot of the page (a floating bulk bar) marks itself
+`data-toasts-above` and the toasts stack clear of it.
 
 ## Keyboard shortcuts
 
@@ -223,7 +236,11 @@ focus holds them, and `toast.undoLatest()` runs the newest Undo (bind it to
 | A select, menu or listbox         | Ignored    | Run     |
 | An open dialog, popover or sheet  | Ignored    | Ignored |
 | Enter on a link, button or option | Ignored    | —       |
-| `anywhere: true`                  | Run        | Run     |
+
+An app replaces these rules with `ownsKeys(target)` and `isBlocked()`, for
+example so a non-modal record panel or a row's own picker leaves the row
+keys working.
+| `anywhere: true` | Run | Run |
 
 A shortcut whose `run` returns `false` leaves the key to the browser; one
 without `run` is listed only. The first key of a sequence wins over a
@@ -326,8 +343,9 @@ font path of its own.
 `createCommandPaletteStore()` creates the open state and binds ⌘K and Ctrl+K
 on the document. `CommandPalette` draws the modal dialog and
 `CommandPaletteSearch` its combobox and grouped listbox; the app supplies
-`sections` of `{ id, label, detail?, icon }` items and an `onSelect` that runs
-after the dialog has closed and returned focus. `ConsoleShell` adds the
+`sections` of `{ id, label, detail?, description?, icon, hint?, checked? }`
+items and an `onSelect` that runs after the dialog has closed and returned
+focus. A section heading may repeat; an IME's confirming Enter never picks. `ConsoleShell` adds the
 search button to the sidebar and the top bar when given the store.
 
 ## Data table contract

@@ -2,7 +2,7 @@ import { api, queryClient, type BootstrapData } from "./api.ts";
 import { bootstrapKey, listsKey, optimistic, type Outcome } from "./cache.ts";
 import { currentActor } from "./identity.ts";
 import { workspace } from "./mutations.ts";
-import { notify, notifyError } from "#client/ui/toast.tsx";
+import { notify, notifyError } from "#client/ui/toast.ts";
 
 type Label = BootstrapData["labels"][number];
 type Project = BootstrapData["projects"][number];

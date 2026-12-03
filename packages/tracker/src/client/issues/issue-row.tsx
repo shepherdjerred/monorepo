@@ -2,7 +2,7 @@ import type { CSSProperties, Ref } from "react";
 import { Link, useViewTransitionState } from "react-router";
 import { CalendarClock, ChevronRight, Plus } from "lucide-react";
 import type { Issue } from "#client/data/api.ts";
-import type { EnumOption } from "#client/controls/enum-picker.tsx";
+import type { PickerOption } from "@shepherdjerred/console-ui";
 import {
   RowAssignee,
   RowEffort,
@@ -26,9 +26,9 @@ import type { RowProperty } from "#client/views/display-options.ts";
 import type { GroupHeader } from "#client/views/grouping.ts";
 
 export type RowOptions = {
-  states: readonly EnumOption[];
-  priorities: readonly EnumOption[];
-  efforts: readonly EnumOption[];
+  states: readonly PickerOption[];
+  priorities: readonly PickerOption[];
+  efforts: readonly PickerOption[];
   hidden: ReadonlySet<RowProperty>;
   disabled: boolean;
 };

@@ -12,11 +12,14 @@ import {
   Banner,
   Button,
   ConsoleShell,
+  Dialog,
   HeaderBar,
+  ShortcutSheet,
+  ToastProvider,
 } from "@shepherdjerred/console-ui";
 import { api, queryClient, type BootstrapData } from "#client/data/api.ts";
 import { bootstrapKey, listsKey } from "#client/data/cache.ts";
-import { ErrorNotice, Modal } from "#client/ui/ui.tsx";
+import { ErrorNotice } from "#client/ui/ui.tsx";
 import { NewIssue, type IssuePrefill } from "#client/issues/issue-form.tsx";
 import { ControlsLayer } from "#client/controls/bulk-bar.tsx";
 import { SearchPickerHost } from "#client/controls/search-picker.tsx";
@@ -36,8 +39,7 @@ import { paletteStore } from "./palette-store.ts";
 import { trackerTheme } from "#client/ui/theme.ts";
 import { useIssueList, usePeek } from "#client/issues/issue-list-query.ts";
 import { useIssue } from "#client/issues/issue-query.ts";
-import { useShortcuts } from "./shortcuts.ts";
-import { ShortcutSheet } from "./shortcut-sheet.tsx";
+import { shortcutRegistry, useShortcuts } from "./shortcuts.ts";
 import {
   actionTargets,
   shellActions,
@@ -46,7 +48,6 @@ import {
 } from "./shell-actions.ts";
 import { useRoute, type RouteInfo } from "./route.ts";
 import { useTeamKey } from "./team.ts";
-import { Toaster } from "#client/ui/toast.tsx";
 import { useLiveUpdates } from "#client/live/connection.ts";
 import { LiveAnnouncer, LiveIndicator } from "#client/live/presence.tsx";
 import { ViewSkeleton } from "#client/issues/issue-view.tsx";
@@ -201,6 +202,29 @@ function useShownPeek(identifier: string | undefined) {
   return identifier ?? shown;
 }
 
+/**
+ * The shell's one open overlay. The shell's search buttons open the palette
+ * through its store, and the palette closes itself through it; the overlay
+ * follows both ways.
+ */
+function useOverlay() {
+  const [overlay, setOverlayState] = useState<Overlay>();
+  const setOverlay = (next: Overlay | undefined) => {
+    if (next === "palette" && overlay !== "palette") {
+      feedback("palette");
+    }
+    paletteStore.setOpen(next === "palette");
+    setOverlayState(next);
+  };
+  const paletteOpen = paletteStore.useOpen();
+  if (paletteOpen && overlay !== "palette") {
+    setOverlay("palette");
+  } else if (!paletteOpen && overlay === "palette") {
+    setOverlayState(undefined);
+  }
+  return [overlay, setOverlay] as const;
+}
+
 /** The persistent layout: navigation, overlays and shortcuts outlive every route. */
 export function Shell() {
   const bootstrap = useQuery({
@@ -217,23 +241,7 @@ export function Shell() {
   const peek = usePeek(route.isList);
   const pageIssue = useIssue(route.identifier);
   useLiveUpdates(data?.liveUpdatesEnabled === true);
-  const [overlay, setOverlayState] = useState<Overlay>();
-  // Each opening of the palette starts fresh; between openings it stays
-  // mounted so it can animate closed.
-  const [paletteSession, setPaletteSession] = useState(0);
-  const setOverlay = (next: Overlay | undefined) => {
-    if (next === "palette" && overlay !== "palette") {
-      setPaletteSession((session) => session + 1);
-      feedback("palette");
-    }
-    paletteStore.setOpen(next === "palette");
-    setOverlayState(next);
-  };
-  // The shell's search buttons open the palette through its store.
-  const paletteRequested = paletteStore.useOpen();
-  if (paletteRequested && overlay !== "palette") {
-    setOverlay("palette");
-  }
+  const [overlay, setOverlay] = useOverlay();
   const shownPeek = useShownPeek(peek.identifier);
   const viewTransitions = useViewTransitions();
   const [current, setCurrent] = useState<string>();
@@ -380,37 +388,39 @@ export function Shell() {
             }}
           />
           <ParentDialog />
-          <Modal
+          <Dialog
             title={shownPeek ?? "Issue"}
+            size="xl"
             open={peek.identifier !== undefined}
-            onClose={peek.close}
-            className="peek"
-            pickerScope="peek"
+            onOpenChange={(next) => {
+              if (!next) peek.close();
+            }}
           >
-            <SearchPickerHost bootstrap={context.bootstrap} scope="peek" />
-            <DuePickerHost scope="peek" />
-            {shownPeek !== undefined && (
-              <IssueDetail
-                identifier={shownPeek}
-                bootstrap={context.bootstrap}
-                peek
-                close={peek.close}
-              />
-            )}
-          </Modal>
+            {/* Pickers opened in the peek render in it; the peek leaves
+                the list's keys working (shortcuts.ts). */}
+            <div className="peek" data-picker-scope="peek">
+              <SearchPickerHost bootstrap={context.bootstrap} scope="peek" />
+              <DuePickerHost scope="peek" />
+              {shownPeek !== undefined && (
+                <IssueDetail
+                  identifier={shownPeek}
+                  bootstrap={context.bootstrap}
+                  peek
+                  close={peek.close}
+                />
+              )}
+            </div>
+          </Dialog>
         </>
       )}
-      {paletteSession > 0 && context !== undefined && (
+      {context !== undefined && (
         <Palette
-          key={paletteSession}
-          open={overlay === "palette"}
           bootstrap={context.bootstrap}
           targets={actionTargets(shellState)}
           prefill={prefill}
           views={views}
           teamKey={context.teamKey}
           action={(key) => actions[key]?.()}
-          close={closeOverlay}
           navigate={(to) => {
             // Opening an issue or forum thread from the palette morphs into it.
             void navigate(to, {
@@ -422,13 +432,13 @@ export function Shell() {
           create={create}
         />
       )}
-      <Modal
-        title="Keyboard shortcuts"
+      <ShortcutSheet
+        registry={shortcutRegistry}
         open={overlay === "help"}
-        onClose={closeOverlay}
-      >
-        <ShortcutSheet />
-      </Modal>
+        onOpenChange={(next) => {
+          if (!next) closeOverlay();
+        }}
+      />
       <IdentityModal open={overlay === "identity"} onClose={closeOverlay} />
       {context !== undefined && (
         <ControlsLayer
@@ -438,7 +448,7 @@ export function Shell() {
           loaded={loaded}
         />
       )}
-      <Toaster />
+      <ToastProvider />
       <LiveAnnouncer />
       <ScrollRestoration />
     </div>

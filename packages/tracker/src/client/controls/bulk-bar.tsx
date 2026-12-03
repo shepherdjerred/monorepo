@@ -15,8 +15,8 @@ import {
 } from "lucide-react";
 import type { BootstrapData } from "#client/data/api.ts";
 import { deleteIssues } from "#client/data/mutations.ts";
-import { Modal } from "#client/ui/ui.tsx";
-import { EnumPicker } from "./enum-picker.tsx";
+import { Button, Dialog, DialogClose } from "@shepherdjerred/console-ui";
+import { Select } from "@shepherdjerred/console-ui";
 import { SearchPickerHost } from "./search-picker.tsx";
 import { DuePickerHost, duePanel } from "#client/due/due-picker.tsx";
 import {
@@ -91,51 +91,54 @@ function BulkSizing({
   const count = String(identifiers.length);
   return (
     <>
-      <EnumPicker
-        id="bulk-urgency"
-        label={`Set urgency of ${count} issues`}
-        variant="action"
-        action={{ text: "Urgency", icon: <Zap size={14} /> }}
-        value=""
-        disabled={disabled}
-        options={urgencyOptions}
-        onChange={(value) => {
-          applyChange(identifiers, {
-            kind: "urgency",
-            urgency: parseUrgency(value),
-          });
-        }}
-      />
-      <EnumPicker
-        id="bulk-impact"
-        label={`Set impact of ${count} issues`}
-        variant="action"
-        action={{ text: "Impact", icon: <Crosshair size={14} /> }}
-        value=""
-        disabled={disabled}
-        options={impactOptions}
-        onChange={(value) => {
-          applyChange(identifiers, {
-            kind: "impact",
-            impact: parseImpact(value),
-          });
-        }}
-      />
-      <EnumPicker
-        id="bulk-effort"
-        label={`Set effort of ${count} issues`}
-        variant="action"
-        action={{ text: "Effort", icon: <Gauge size={14} /> }}
-        value=""
-        disabled={disabled}
-        options={effortOptions}
-        onChange={(value) => {
-          applyChange(identifiers, {
-            kind: "effort",
-            effort: parseEffort(value),
-          });
-        }}
-      />
+      <span className="bulk-pick">
+        <Select
+          id="bulk-urgency"
+          label={`Set urgency of ${count} issues`}
+          action={{ label: "Urgency", icon: Zap }}
+          value=""
+          disabled={disabled}
+          options={urgencyOptions}
+          onValueChange={(value) => {
+            applyChange(identifiers, {
+              kind: "urgency",
+              urgency: parseUrgency(value),
+            });
+          }}
+        />
+      </span>
+      <span className="bulk-pick">
+        <Select
+          id="bulk-impact"
+          label={`Set impact of ${count} issues`}
+          action={{ label: "Impact", icon: Crosshair }}
+          value=""
+          disabled={disabled}
+          options={impactOptions}
+          onValueChange={(value) => {
+            applyChange(identifiers, {
+              kind: "impact",
+              impact: parseImpact(value),
+            });
+          }}
+        />
+      </span>
+      <span className="bulk-pick">
+        <Select
+          id="bulk-effort"
+          label={`Set effort of ${count} issues`}
+          action={{ label: "Effort", icon: Gauge }}
+          value=""
+          disabled={disabled}
+          options={effortOptions}
+          onValueChange={(value) => {
+            applyChange(identifiers, {
+              kind: "effort",
+              effort: parseEffort(value),
+            });
+          }}
+        />
+      </span>
     </>
   );
 }
@@ -167,39 +170,45 @@ export function BulkBar({
     selectionStore.update(scope, () => emptySelection);
   };
   return (
-    <section className="bulk-bar" aria-label="Selected issues">
+    <section
+      className="bulk-bar"
+      aria-label="Selected issues"
+      data-toasts-above=""
+    >
       <span className="bulk-count">
         <strong>{identifiers.length}</strong> selected
       </span>
-      <EnumPicker
-        id="bulk-state"
-        label={`Set status of ${String(identifiers.length)} issues`}
-        variant="action"
-        action={{ text: "Status", icon: <CircleDashed size={14} /> }}
-        value=""
-        disabled={disabled}
-        options={stateOptions(
-          team === undefined ? [] : teamStates(bootstrap, team.id),
-        )}
-        onChange={(stateName) => {
-          applyChange(identifiers, { kind: "state", stateName });
-        }}
-      />
-      <EnumPicker
-        id="bulk-priority"
-        label={`Set priority of ${String(identifiers.length)} issues`}
-        variant="action"
-        action={{ text: "Priority", icon: <SignalHigh size={14} /> }}
-        value=""
-        disabled={disabled}
-        options={priorityOptions}
-        onChange={(priority) => {
-          applyChange(identifiers, {
-            kind: "priority",
-            priority: Number(priority),
-          });
-        }}
-      />
+      <span className="bulk-pick">
+        <Select
+          id="bulk-state"
+          label={`Set status of ${String(identifiers.length)} issues`}
+          action={{ label: "Status", icon: CircleDashed }}
+          value=""
+          disabled={disabled}
+          options={stateOptions(
+            team === undefined ? [] : teamStates(bootstrap, team.id),
+          )}
+          onValueChange={(stateName) => {
+            applyChange(identifiers, { kind: "state", stateName });
+          }}
+        />
+      </span>
+      <span className="bulk-pick">
+        <Select
+          id="bulk-priority"
+          label={`Set priority of ${String(identifiers.length)} issues`}
+          action={{ label: "Priority", icon: SignalHigh }}
+          value=""
+          disabled={disabled}
+          options={priorityOptions}
+          onValueChange={(priority) => {
+            applyChange(identifiers, {
+              kind: "priority",
+              priority: Number(priority),
+            });
+          }}
+        />
+      </span>
       <BulkSizing identifiers={identifiers} disabled={disabled} />
       <SearchButton
         id="bulk-assignee"
@@ -283,33 +292,38 @@ export function DeleteConfirm({ scope }: { scope: string }) {
   const what =
     count === 1 ? (request?.[0] ?? "this issue") : `${String(count)} issues`;
   return (
-    <Modal
+    <Dialog
       title={count === 1 ? "Delete this issue?" : `Delete ${what}?`}
+      size="sm"
       open={request !== undefined}
-      onClose={cancelDelete}
-    >
-      <p>
-        {count === 1
+      onOpenChange={(next) => {
+        if (!next) {
+          cancelDelete();
+        }
+      }}
+      description={`${
+        count === 1
           ? "The issue and its comments"
-          : "The issues and their comments"}{" "}
-        will be removed. Their audit history and attachments remain available.
-      </p>
-      <div className="actions">
-        <button onClick={cancelDelete}>Cancel</button>
-        <button
-          className="danger"
-          onClick={() => {
-            if (request !== undefined) {
-              deleteIssues(request);
-              selectionStore.update(scope, () => emptySelection);
-            }
-            cancelDelete();
-          }}
-        >
-          Delete {what}
-        </button>
-      </div>
-    </Modal>
+          : "The issues and their comments"
+      } will be removed. Their audit history and attachments remain available.`}
+      actions={
+        <>
+          <DialogClose render={<Button />}>Cancel</DialogClose>
+          <Button
+            variant="danger"
+            onClick={() => {
+              if (request !== undefined) {
+                deleteIssues(request);
+                selectionStore.update(scope, () => emptySelection);
+              }
+              cancelDelete();
+            }}
+          >
+            Delete {what}
+          </Button>
+        </>
+      }
+    />
   );
 }
 

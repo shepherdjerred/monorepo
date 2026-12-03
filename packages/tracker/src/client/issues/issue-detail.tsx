@@ -25,12 +25,13 @@ import { currentActor } from "#client/data/identity.ts";
 import { commentWasSaved } from "#client/data/pending-drafts.ts";
 import { useDraft } from "#client/data/use-draft.ts";
 import { deleteIssue, editIssue } from "#client/data/mutations.ts";
-import { ErrorNotice, Modal } from "#client/ui/ui.tsx";
+import { ErrorNotice } from "#client/ui/ui.tsx";
+import { Button, Dialog, DialogClose } from "@shepherdjerred/console-ui";
 import { MarkdownEditor } from "#client/ui/markdown.tsx";
 import { ActivityList } from "./activity.tsx";
 import { useIssue } from "./issue-query.ts";
 import { RemoteEditNotice } from "#client/live/presence.tsx";
-import { isComposing } from "#client/ui/ime.ts";
+import { isComposing } from "@shepherdjerred/console-ui";
 import { recentIssues } from "#client/shell/recent-issues.ts";
 import { SubIssues } from "#client/hierarchy/sub-issues.tsx";
 import { DetailSkeleton } from "#client/ui/skeleton.tsx";
@@ -323,41 +324,31 @@ function IssueContent({
           }}
         />
       </div>
-      <Modal
+      <Dialog
         title={`History · ${issue.identifier}`}
         open={showHistory}
-        onClose={() => {
-          setHistory(false);
-        }}
+        onOpenChange={setHistory}
+        size="lg"
       >
         {events.data !== undefined && (
           <ActivityList events={events.data} detailed />
         )}
-      </Modal>
-      <Modal
+      </Dialog>
+      <Dialog
         title="Delete this issue?"
+        size="sm"
         open={deleting}
-        onClose={() => {
-          setDeleting(false);
-        }}
-      >
-        <p>
-          The issue and comments will be removed. Their audit history and
-          attachments remain available.
-        </p>
-        <div className="actions">
-          <button
-            onClick={() => {
-              setDeleting(false);
-            }}
-          >
-            Cancel
-          </button>
-          <button className="danger" onClick={confirmDelete}>
-            Delete {issue.identifier}
-          </button>
-        </div>
-      </Modal>
+        onOpenChange={setDeleting}
+        description="The issue and comments will be removed. Their audit history and attachments remain available."
+        actions={
+          <>
+            <DialogClose render={<Button />}>Cancel</DialogClose>
+            <Button variant="danger" onClick={confirmDelete}>
+              Delete {issue.identifier}
+            </Button>
+          </>
+        }
+      />
     </article>
   );
 }

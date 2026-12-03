@@ -1,6 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
-import { ContextMenu } from "@base-ui/react/context-menu";
-import { z } from "zod";
+import { useState, type ReactNode } from "react";
 import {
   Archive,
   Copy,
@@ -14,6 +12,11 @@ import {
   Unlink,
   UserRoundCheck,
 } from "lucide-react";
+import {
+  ContextMenu,
+  MenuItem,
+  MenuSeparator,
+} from "@shepherdjerred/console-ui";
 import { duePanel } from "#client/due/due-picker.tsx";
 import {
   removeParent,
@@ -31,35 +34,8 @@ import {
   toggleArchived,
 } from "./issue-actions.ts";
 import { selectionStore, toggleSelected, useSelection } from "./selection.ts";
-import { Item, PropertyMenus, ReleaseContext } from "./menu-items.tsx";
+import { keysOf, PropertyMenus } from "./menu-items.tsx";
 import { feedback } from "#client/feedback/index.ts";
-import { leavingPopup } from "#client/ui/leaving.tsx";
-
-/**
- * Lifting the finger after a long press clicks the menu that opened under
- * it, at the point it was pressed; that click is not a choice.
- */
-const PointerSchema = z.object({ clientX: z.number(), clientY: z.number() });
-
-function isRelease(
-  event: Event,
-  pressedAt: { x: number; y: number } | undefined,
-) {
-  const point = PointerSchema.safeParse(event);
-  return (
-    pressedAt !== undefined &&
-    point.success &&
-    Math.hypot(
-      point.data.clientX - pressedAt.x,
-      point.data.clientY - pressedAt.y,
-    ) < 12
-  );
-}
-
-const rowOf = (target: EventTarget | null) =>
-  target instanceof Element
-    ? target.closest<HTMLElement>("[data-row-issue]")?.dataset["rowIssue"]
-    : undefined;
 
 /** Where the issues sit in a hierarchy: their parent, a new sub-issue. */
 function HierarchyItems({
@@ -72,31 +48,86 @@ function HierarchyItems({
   const [only, ...rest] = issues;
   return (
     <>
-      <Item
-        icon={<GitFork size={15} />}
-        label="Set parent…"
-        onClick={() => {
+      <MenuItem
+        icon={GitFork}
+        onSelect={() => {
           requestParent(targets);
         }}
-      />
+      >
+        Set parent…
+      </MenuItem>
       {only !== undefined && rest.length === 0 && (
-        <Item
-          icon={<ListPlus size={15} />}
-          label="Add sub-issue"
-          shortcut="O"
-          onClick={() => {
+        <MenuItem
+          icon={ListPlus}
+          {...keysOf("O")}
+          onSelect={() => {
             requestSubIssue(only.identifier);
           }}
-        />
+        >
+          Add sub-issue
+        </MenuItem>
       )}
       {issues.some((issue) => issue.parent !== null) && (
-        <Item
-          icon={<Unlink size={15} />}
-          label="Remove parent"
-          onClick={() => {
+        <MenuItem
+          icon={Unlink}
+          onSelect={() => {
             removeParent(targets);
           }}
-        />
+        >
+          Remove parent
+        </MenuItem>
+      )}
+    </>
+  );
+}
+
+/** Copying and opening: open to everyone, even while writes are off. */
+function CopyItems({
+  issues,
+  targets,
+}: {
+  issues: readonly Issue[];
+  targets: readonly string[];
+}) {
+  const [only] = issues;
+  const one = issues.length === 1;
+  return (
+    <>
+      <MenuItem
+        icon={Copy}
+        {...keysOf("copyId")}
+        onSelect={() => {
+          copyIds(targets);
+        }}
+      >
+        {one ? "Copy ID" : "Copy IDs"}
+      </MenuItem>
+      <MenuItem
+        icon={Link2}
+        {...keysOf("copyLink")}
+        onSelect={() => {
+          copyLinks(targets);
+        }}
+      >
+        {one ? "Copy link" : "Copy links"}
+      </MenuItem>
+      <MenuItem
+        icon={GitBranch}
+        onSelect={() => {
+          copyBranchNames(targets);
+        }}
+      >
+        {one ? "Copy branch name" : "Copy branch names"}
+      </MenuItem>
+      {only !== undefined && one && (
+        <MenuItem
+          icon={ExternalLink}
+          onSelect={() => {
+            openInNewTab(only.identifier);
+          }}
+        >
+          Open in new tab
+        </MenuItem>
       )}
     </>
   );
@@ -124,7 +155,7 @@ function MenuItems({
   const selected = only !== undefined && selection.ids.has(only.identifier);
   return (
     <>
-      <div className="menu-heading" aria-hidden="true">
+      <div className="ui-menu-label" aria-hidden="true">
         {issues.length === 1
           ? `${only?.identifier ?? ""} · ${only?.title ?? ""}`
           : `${String(issues.length)} issues`}
@@ -134,86 +165,57 @@ function MenuItems({
       )}
       {!disabled && (
         <>
-          <Item
-            icon={<UserRoundCheck size={15} />}
-            label="Assign to me"
-            shortcut="i"
-            onClick={() => {
+          <MenuItem
+            icon={UserRoundCheck}
+            {...keysOf("i")}
+            onSelect={() => {
               assignToMe(targets);
             }}
-          />
+          >
+            Assign to me
+          </MenuItem>
           <HierarchyItems issues={issues} targets={targets} />
         </>
       )}
       {only !== undefined && issues.length === 1 && (
-        <Item
-          icon={<SquareCheck size={15} />}
-          label={selected ? "Deselect" : "Select"}
-          shortcut="x"
-          onClick={() => {
+        <MenuItem
+          icon={SquareCheck}
+          {...keysOf("x")}
+          onSelect={() => {
             feedback("select");
             selectionStore.update(scope, (value) =>
               toggleSelected(value, only.identifier),
             );
           }}
-        />
+        >
+          {selected ? "Deselect" : "Select"}
+        </MenuItem>
       )}
-      <ContextMenu.Separator className="menu-separator" />
-      <Item
-        icon={<Copy size={15} />}
-        label={issues.length === 1 ? "Copy ID" : "Copy IDs"}
-        shortcut="copyId"
-        onClick={() => {
-          copyIds(targets);
-        }}
-      />
-      <Item
-        icon={<Link2 size={15} />}
-        label={issues.length === 1 ? "Copy link" : "Copy links"}
-        shortcut="copyLink"
-        onClick={() => {
-          copyLinks(targets);
-        }}
-      />
-      <Item
-        icon={<GitBranch size={15} />}
-        label={issues.length === 1 ? "Copy branch name" : "Copy branch names"}
-        onClick={() => {
-          copyBranchNames(targets);
-        }}
-      />
-      {only !== undefined && issues.length === 1 && (
-        <Item
-          icon={<ExternalLink size={15} />}
-          label="Open in new tab"
-          onClick={() => {
-            openInNewTab(only.identifier);
-          }}
-        />
-      )}
+      <MenuSeparator />
+      <CopyItems issues={issues} targets={targets} />
       {!disabled && (
         <>
-          <ContextMenu.Separator className="menu-separator" />
-          <Item
-            icon={<Archive size={15} />}
-            label={
-              issues.length > 0 &&
-              issues.every((issue) => issue.archivedAt !== null)
-                ? "Unarchive"
-                : "Archive"
-            }
-            onClick={() => {
+          <MenuSeparator />
+          <MenuItem
+            icon={Archive}
+            onSelect={() => {
               toggleArchived(targets);
             }}
-          />
-          <Item
-            icon={<Trash2 size={15} />}
-            label="Delete…"
+          >
+            {issues.length > 0 &&
+            issues.every((issue) => issue.archivedAt !== null)
+              ? "Unarchive"
+              : "Archive"}
+          </MenuItem>
+          <MenuItem
+            icon={Trash2}
             danger
-            onClick={() => {
+            onSelect={() => {
               confirmDelete(targets);
             }}
-          />
+          >
+            Delete…
+          </MenuItem>
         </>
       )}
     </>
@@ -222,7 +224,8 @@ function MenuItems({
 
 /**
  * Right click, or a long press on touch, on a row or card opens the issue's
- * actions: on the whole selection when that row is part of it.
+ * actions: on the whole selection when that row is part of it. One
+ * console-ui context menu serves the whole list.
  */
 export function IssueContextMenu({
   bootstrap,
@@ -239,32 +242,34 @@ export function IssueContextMenu({
 }) {
   const [targets, setTargets] = useState<readonly string[]>([]);
   const [open, setOpen] = useState(false);
-  const pressed = useRef<string>(undefined);
-  const touchedAt = useRef<{ x: number; y: number }>(undefined);
-  const pressedAt = useRef<{ x: number; y: number }>(undefined);
-  const beginMenuInput = () => {
-    touchedAt.current = undefined;
-  };
   const selection = useSelection(scope);
   const issues = items.filter(({ identifier }) => targets.includes(identifier));
   const [only] = issues;
   return (
-    <ContextMenu.Root
+    <ContextMenu
+      className={className}
+      targets="[data-row-issue]"
       open={open}
-      onOpenChange={(next, details) => {
+      label={
+        issues.length === 1
+          ? `Actions for ${only?.identifier ?? ""}`
+          : `Actions for ${String(issues.length)} issues`
+      }
+      onOpenChange={(next, { target, touch }) => {
         if (!next) {
           setOpen(false);
           return;
         }
         // The menu offers "Pick a date…"; its picker loads meanwhile.
         duePanel.prefetch();
-        const byTouch = details.event.type === "touchstart";
-        touchedAt.current = byTouch ? pressedAt.current : undefined;
-        const row = pressed.current;
+        const row =
+          target instanceof HTMLElement
+            ? target.dataset["rowIssue"]
+            : undefined;
         if (row === undefined) {
           return;
         }
-        if (byTouch) {
+        if (touch) {
           feedback("longPress");
         }
         setTargets(
@@ -276,47 +281,16 @@ export function IssueContextMenu({
         );
         setOpen(true);
       }}
+      menu={
+        <MenuItems
+          issues={issues}
+          targets={targets}
+          bootstrap={bootstrap}
+          scope={scope}
+        />
+      }
     >
-      <ContextMenu.Trigger
-        className={className}
-        onPointerDownCapture={(event) => {
-          pressed.current = rowOf(event.target);
-          pressedAt.current = { x: event.clientX, y: event.clientY };
-        }}
-        onContextMenuCapture={(event) => {
-          pressed.current = rowOf(event.target);
-          // Away from an issue the browser keeps its own menu.
-          if (pressed.current === undefined) {
-            event.stopPropagation();
-          }
-        }}
-      >
-        {children}
-      </ContextMenu.Trigger>
-      <ReleaseContext value={(event) => isRelease(event, touchedAt.current)}>
-        <ContextMenu.Portal>
-          <ContextMenu.Positioner className="picker-positioner">
-            <ContextMenu.Popup
-              render={leavingPopup}
-              className="menu-popup"
-              onPointerDownCapture={beginMenuInput}
-              onKeyDownCapture={beginMenuInput}
-              aria-label={
-                issues.length === 1
-                  ? `Actions for ${only?.identifier ?? ""}`
-                  : `Actions for ${String(issues.length)} issues`
-              }
-            >
-              <MenuItems
-                issues={issues}
-                targets={targets}
-                bootstrap={bootstrap}
-                scope={scope}
-              />
-            </ContextMenu.Popup>
-          </ContextMenu.Positioner>
-        </ContextMenu.Portal>
-      </ReleaseContext>
-    </ContextMenu.Root>
+      {children}
+    </ContextMenu>
   );
 }

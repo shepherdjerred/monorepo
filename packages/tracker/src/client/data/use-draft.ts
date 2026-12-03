@@ -6,7 +6,7 @@ import {
   settlePending,
   type Pending,
 } from "./pending-drafts.ts";
-import { notify } from "#client/ui/toast.tsx";
+import { notify } from "#client/ui/toast.ts";
 
 /** How a form recognises, after a reload, whether what it sent was saved. */
 export type Reconcile = SendMark & {

@@ -1,5 +1,5 @@
 import { Search } from "lucide-react";
-import { EnumPicker, type EnumOption } from "#client/controls/enum-picker.tsx";
+import { Select, type PickerOption } from "@shepherdjerred/console-ui";
 
 export function withSearchParam(
   params: URLSearchParams,
@@ -40,7 +40,7 @@ export function CollectionToolbar({
   sortId: string;
   sortLabel: string;
   sortValue: string;
-  sortOptions: readonly EnumOption[];
+  sortOptions: readonly PickerOption[];
   onSortChange: (value: string) => void;
 }) {
   return (
@@ -69,12 +69,12 @@ export function CollectionToolbar({
         />
       </div>
       <span className="spacer" />
-      <EnumPicker
+      <Select
         id={sortId}
         label={sortLabel}
         value={sortValue}
         options={sortOptions}
-        onChange={onSortChange}
+        onValueChange={onSortChange}
       />
     </search>
   );

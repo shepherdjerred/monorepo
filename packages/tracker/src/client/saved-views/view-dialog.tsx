@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Modal } from "#client/ui/ui.tsx";
-import { isComposing } from "#client/ui/ime.ts";
+import { Dialog } from "@shepherdjerred/console-ui";
+import { isComposing } from "@shepherdjerred/console-ui";
 import { viewIcons } from "./view-icons.tsx";
 import type { SavedView } from "./view-params.ts";
 
@@ -38,8 +38,17 @@ export function ViewDialog({
   const [global, setGlobal] = useState(view?.teamKey === null);
   const ownTeam = view?.teamKey ?? teamKey;
   return (
-    <Modal title={title} open={open} onClose={onClose} className="view-dialog">
+    <Dialog
+      title={title}
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) {
+          onClose();
+        }
+      }}
+    >
       <form
+        className="view-form"
         onSubmit={(event) => {
           event.preventDefault();
           if (name.trim() === "") {
@@ -128,6 +137,6 @@ export function ViewDialog({
           </button>
         </div>
       </form>
-    </Modal>
+    </Dialog>
   );
 }

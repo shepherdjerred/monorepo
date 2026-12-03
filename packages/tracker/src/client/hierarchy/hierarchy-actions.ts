@@ -17,7 +17,7 @@ import {
 import { applyChange } from "#client/controls/issue-actions.ts";
 import { teamStates } from "#client/controls/property-options.tsx";
 import type { IssuePrefill } from "#client/issues/issue-form.tsx";
-import { notifyError } from "#client/ui/toast.tsx";
+import { notifyError } from "#client/ui/toast.ts";
 
 /** A value that screens far apart publish and one host answers. */
 function requestStore<T>() {

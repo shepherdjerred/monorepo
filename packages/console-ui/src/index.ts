@@ -415,6 +415,7 @@ export {
 export {
   ContextMenu,
   isContextMenuKey,
+  type ContextMenuOpenDetails,
   type ContextMenuProps,
 } from "@shepherdjerred/console-ui/components/overlays/context-menu.tsx";
 export {
@@ -486,6 +487,8 @@ export {
   KeyHint,
   type KeyHintProps,
 } from "@shepherdjerred/console-ui/components/keyboard/key-hint.tsx";
+export { isComposing } from "@shepherdjerred/console-ui/components/keyboard/composition.ts";
+export type { IconSlot } from "@shepherdjerred/console-ui/components/icon-slot.tsx";
 export {
   CommandPaletteCommands,
   matchesCommand,

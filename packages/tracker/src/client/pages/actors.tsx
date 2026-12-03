@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { z } from "zod";
 import { api } from "#client/data/api.ts";
-import { EnumPicker, type EnumOption } from "#client/controls/enum-picker.tsx";
+import { Select, type PickerOption } from "@shepherdjerred/console-ui";
 import { CollectionToolbar, withSearchParam } from "./collection-toolbar.tsx";
 import {
   sortDirectionSummary,
@@ -44,7 +44,7 @@ const ActorDirectorySortSchema = z.enum([
 ]);
 type ActorDirectorySort = z.infer<typeof ActorDirectorySortSchema>;
 
-const actorSortOptions: (EnumOption & { value: ActorDirectorySort })[] = [
+const actorSortOptions: (PickerOption & { value: ActorDirectorySort })[] = [
   { value: "last-seen", label: "Last seen", icon: <Clock size={14} /> },
   {
     value: "mutations",
@@ -226,12 +226,12 @@ export function Actors() {
             <div className="section-heading">
               <h3>Created issues</h3>
               <div className="sort-control">
-                <EnumPicker
+                <Select
                   id="actor-issues-sort"
                   label="Sort created issues"
                   value={display.sort}
                   options={sortOptions}
-                  onChange={(value) => {
+                  onValueChange={(value) => {
                     setParams(
                       writeDisplay(params, { sort: SortSchema.parse(value) }),
                       { preventScrollReset: true },

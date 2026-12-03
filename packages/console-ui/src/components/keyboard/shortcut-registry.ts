@@ -81,6 +81,13 @@ export type ShortcutRegistryOptions = {
    * (a Base UI dialog, popover or sheet, or a native modal).
    */
   readonly isBlocked?: () => boolean;
+  /**
+   * Whether plain keys aimed at the focused element belong to it rather
+   * than to a shortcut. By default a field, select, menu, listbox,
+   * combobox or dialog owns them; an app passes its own rule when, say, a
+   * non-modal panel or a row's own picker should leave the row keys working.
+   */
+  readonly ownsKeys?: (target: EventTarget | null) => boolean;
   /** ⌘ or Ctrl in the hints; detected from the user agent by default. */
   readonly apple?: boolean;
   readonly now?: () => number;
@@ -177,6 +184,7 @@ export function createShortcutRegistry(
     sequenceTimeout = 900,
     groups: groupOrder = [],
     isBlocked = dialogOpen,
+    ownsKeys = isEditableTarget,
     apple = isApplePlatform(),
     now = () => performance.now(),
   } = options;
@@ -265,7 +273,7 @@ export function createShortcutRegistry(
       return run(chord, event, !isTextField(event.target) && !isBlocked());
     }
     const plainAllowed =
-      !isBlocked() && !isEditableTarget(event.target) && !takesEnter(event);
+      !isBlocked() && !ownsKeys(event.target) && !takesEnter(event);
     const typed = [...waiting, event.key];
     const sequences = live.flatMap((entry) =>
       entry.binding.kind === "sequence"

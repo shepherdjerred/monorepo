@@ -20,7 +20,7 @@ import {
 } from "#client/data/identity.ts";
 import { ActorIdentityForm } from "#client/shell/navigation.tsx";
 import { ActorChip, Swatch, TeamSelect } from "#client/ui/ui.tsx";
-import { notify } from "#client/ui/toast.tsx";
+import { notify } from "#client/ui/toast.ts";
 import { trackerTheme } from "#client/ui/theme.ts";
 import { FeedbackSettings } from "#client/feedback/feedback-settings.tsx";
 import { originOf, revealTheme } from "#client/feedback/motion.ts";

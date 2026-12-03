@@ -6,6 +6,7 @@ import {
   removeViews,
   scratchTag,
   scratchTeam,
+  toast,
   toastSaying,
   uniqueTag,
 } from "./data-helpers.ts";
@@ -63,7 +64,7 @@ test("with motion allowed a dialog animates in", async ({ page }) => {
         String(Reflect.get(globalThis, "__transitions")).split(","),
       ),
     )
-    .toContainEqual(expect.stringMatching(/^modal .*opacity$/u));
+    .toContainEqual(expect.stringMatching(/^ui-dialog .*opacity$/u));
 });
 
 test("Settings → Feedback switches start on and persist across reload", async ({
@@ -99,12 +100,12 @@ test("creating an issue sounds the create cue and buzzes success", async ({
     .getByLabel("Issue title", { exact: true })
     .fill(`Delight ${uniqueTag()}`);
   await page.getByRole("button", { name: "Create issue", exact: true }).click();
-  const toast = page.locator(".toast-title").filter({ hasText: / created$/u });
-  await expect(toast).toBeVisible();
+  const createdToast = toast(page).getByText(/ created$/u);
+  await expect(createdToast).toBeVisible();
   await expectCues(page, ["create"]);
   const created = await played(page);
   expect(created.vibrations).toContainEqual([10, 40, 10]);
-  const message = await toast.textContent();
+  const message = await createdToast.textContent();
   const [identifier = ""] = (message ?? "").split(" ");
   await removeIssue(page.request, identifier);
 });
@@ -121,7 +122,10 @@ test("completing from a row's status picker sounds the completion cue", async ({
   await page.goto(`/issues?team=${scratchTeam}&q=${tag}`);
   await statusPicker(page, identifier).click();
   await page.getByRole("option", { name: "Done" }).click();
-  await expect(statusPicker(page, identifier)).toHaveValue("Done");
+  await expect(statusPicker(page, identifier)).toHaveAttribute(
+    "data-value",
+    "Done",
+  );
   await expectCues(page, ["complete"]);
   await statusPicker(page, identifier).click();
   const saved = page.waitForResponse(
@@ -156,7 +160,9 @@ test("a failed save sounds the error cue and buzzes a warning", async ({
   await page.goto(`/issues?team=${scratchTeam}&q=${tag}`);
   await statusPicker(page, identifier).click();
   await page.getByRole("option", { name: "In progress" }).click();
-  await expect(page.locator('.toast[data-type="error"]')).toBeVisible();
+  await expect(
+    toast(page).and(page.locator('[data-type="error"]')),
+  ).toBeVisible();
   await expectCues(page, ["status", "error"]);
   const failed = await played(page);
   expect(failed.vibrations).toContainEqual([30, 60, 30]);
@@ -175,7 +181,10 @@ test("a change made in another session makes no sound here", async ({
     title: `Delight remote ${tag}`,
   });
   await page.goto(`/issues?team=${scratchTeam}&q=${tag}`);
-  await expect(statusPicker(page, identifier)).toHaveValue("Triage");
+  await expect(statusPicker(page, identifier)).toHaveAttribute(
+    "data-value",
+    "Triage",
+  );
   await expect(
     page.locator(".live-indicator").filter({ visible: true }),
   ).toHaveText("Live");
@@ -204,7 +213,10 @@ test("a change made in another session makes no sound here", async ({
     }
   })();
   // The live stream brings both here: the completion and a fresh row.
-  await expect(statusPicker(page, identifier)).toHaveValue("Done");
+  await expect(statusPicker(page, identifier)).toHaveAttribute(
+    "data-value",
+    "Done",
+  );
   await expect(
     page.locator(`li.issue-row[data-row-issue="${arrived}"]`),
   ).toBeVisible();

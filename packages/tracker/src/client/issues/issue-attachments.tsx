@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Paperclip } from "lucide-react";
 import type { IssueDetailData } from "#client/data/api.ts";
-import { Modal } from "#client/ui/ui.tsx";
+import { Dialog } from "@shepherdjerred/console-ui";
 
 type File = IssueDetailData["attachments"][number];
 const url = (file: File) =>
@@ -45,12 +45,16 @@ export function IssueAttachments({ files }: { files: File[] }) {
           </a>
         ),
       )}
-      <Modal
+      <Dialog
         title={preview?.filename ?? "Attachment"}
         open={preview !== undefined}
-        onClose={() => {
+        onOpenChange={(next) => {
+          if (next) {
+            return;
+          }
           setPreview(undefined);
         }}
+        size="lg"
       >
         {preview !== undefined && (
           <>
@@ -65,7 +69,7 @@ export function IssueAttachments({ files }: { files: File[] }) {
             </a>
           </>
         )}
-      </Modal>
+      </Dialog>
     </section>
   );
 }

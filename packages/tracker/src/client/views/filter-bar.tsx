@@ -4,7 +4,7 @@ import { Popover } from "@base-ui/react/popover";
 import { localToday } from "#client/due/dates.ts";
 import { duePresetNames, duePresets } from "#client/due/due-filter.ts";
 import { duePanel } from "#client/due/due-picker.tsx";
-import { notifyError } from "#client/ui/toast.tsx";
+import { notifyError } from "#client/ui/toast.ts";
 import {
   Archive,
   CalendarClock,

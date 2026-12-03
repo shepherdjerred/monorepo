@@ -26,14 +26,9 @@ import {
   saveActor,
   useCurrentActor,
 } from "#client/data/identity.ts";
-import {
-  ActorChip,
-  Avatar,
-  ErrorNotice,
-  Modal,
-  Swatch,
-} from "#client/ui/ui.tsx";
-import { notify } from "#client/ui/toast.tsx";
+import { ActorChip, Avatar, ErrorNotice, Swatch } from "#client/ui/ui.tsx";
+import { Dialog } from "@shepherdjerred/console-ui";
+import { notify } from "#client/ui/toast.ts";
 import { rememberTeam } from "./team.ts";
 import { ViewsNav } from "#client/saved-views/views-nav.tsx";
 
@@ -312,11 +307,15 @@ export function IdentityModal({
   const saved = hasSavedActor();
   const isJerred = actor.key === "human:jerred" && actor.kind === "human";
   return (
-    <Modal
+    <Dialog
       title="Browser identity"
       open={open}
-      onClose={onClose}
-      className="identity-modal"
+      onOpenChange={(next) => {
+        if (!next) {
+          onClose();
+        }
+      }}
+      size="md"
     >
       <div className="identity-current">
         <ActorChip actor={actor} />
@@ -366,6 +365,6 @@ export function IdentityModal({
         footerNote="Saved to this browser profile"
         onSaved={onClose}
       />
-    </Modal>
+    </Dialog>
   );
 }

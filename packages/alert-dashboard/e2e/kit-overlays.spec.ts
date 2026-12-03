@@ -388,6 +388,14 @@ async function eachOverlay(
   await page.keyboard.press("Escape");
   await expect(popover).toHaveCount(0);
 
+  // A modal Select keeps Base UI's focus guards out of the accessibility tree.
+  await page.getByRole("combobox", { name: "Status", exact: true }).click();
+  const options = page.getByRole("listbox");
+  await settled(options);
+  await check("select listbox");
+  await page.keyboard.press("Escape");
+  await expect(options).toHaveCount(0);
+
   await page.getByRole("combobox", { name: "Owner" }).first().click();
   const listbox = page.getByRole("listbox");
   await settled(listbox);

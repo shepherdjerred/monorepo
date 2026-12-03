@@ -11,7 +11,7 @@ import {
   ToolbarSkeleton,
 } from "#client/ui/skeleton.tsx";
 import { readDisplay } from "#client/views/display-options.ts";
-import { EnumPicker } from "#client/controls/enum-picker.tsx";
+import { Select } from "@shepherdjerred/console-ui";
 import { IssueContextMenu } from "#client/controls/issue-menu.tsx";
 import { DisplayMenu } from "#client/views/display-menu.tsx";
 import { FilterBar } from "#client/views/filter-bar.tsx";
@@ -275,17 +275,16 @@ function Toolbar({
         projectSlug={projectSlug}
       />
       <SortControl board={board} />
-      <EnumPicker
+      <Select
         id="team-picker"
         label="Team"
-        variant="field"
         value={teamKey}
         options={bootstrap.teams.map((team) => ({
           value: team.key,
           label: team.name,
           icon: <span className="team-icon">{team.key}</span>,
         }))}
-        onChange={(value) => {
+        onValueChange={(value) => {
           const next = new URLSearchParams(params);
           next.set("team", value);
           // Statuses and labels belong to a team.

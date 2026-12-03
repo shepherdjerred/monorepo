@@ -1,4 +1,9 @@
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import {
+  expect,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { z } from "zod";
 
 const actor = {
@@ -269,10 +274,30 @@ export async function reorderViews(
   expect(response.ok()).toBe(true);
 }
 
-export const toast = (page: Page) => page.locator(".toast");
+/**
+ * Toasts in console-ui's notification region, each a root with a
+ * `data-type`. Errors are announced through a separate alert, so their
+ * toast is hidden from the accessibility tree and role queries miss it.
+ */
+export const toast = (page: Page) =>
+  page
+    .getByRole("region", { name: "Notifications" })
+    .locator(":scope > [data-type]");
 /** The toast with this message; several toasts can be showing at once. */
 export const toastSaying = (page: Page, text: string) =>
   toast(page).filter({ hasText: text });
+/**
+ * Picks an option of a console-ui `Select`: a button that opens a listbox,
+ * so a native select's `selectOption` becomes a click on the option.
+ */
+export async function choose(select: Locator, option: string) {
+  await select.click();
+  await select
+    .page()
+    .getByRole("listbox")
+    .getByRole("option", { name: option, exact: true })
+    .click();
+}
 /** Undo on the newest toast, which is first in the notification region. */
 export const undo = (page: Page) =>
   toast(page).getByRole("button", { name: "Undo", exact: true }).first();

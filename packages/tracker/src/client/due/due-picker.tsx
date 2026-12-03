@@ -8,7 +8,7 @@ import {
 } from "#client/controls/popup-store.ts";
 import { deferred } from "#client/ui/lazy.ts";
 import { leavingPopup } from "#client/ui/leaving.tsx";
-import { notifyError } from "#client/ui/toast.tsx";
+import { notifyError } from "#client/ui/toast.ts";
 
 /**
  * The picker's panel, its month grid and the date parser are not needed
@@ -54,8 +54,8 @@ function DuePopover({ entry }: { entry: Open }) {
   return (
     <Popover.Root
       open={entry.open}
-      onOpenChange={(open) => {
-        if (!open) {
+      onOpenChange={(next) => {
+        if (!next) {
           close();
         }
       }}

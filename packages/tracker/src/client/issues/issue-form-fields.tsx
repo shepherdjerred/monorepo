@@ -11,7 +11,7 @@ import { localToday } from "#client/due/dates.ts";
 import { dueLabel } from "#client/due/due-display.ts";
 import { duePanel, openDuePicker } from "#client/due/due-picker.tsx";
 import type { BootstrapData } from "#client/data/api.ts";
-import { EnumPicker, type EnumOption } from "#client/controls/enum-picker.tsx";
+import { Select, type PickerOption } from "@shepherdjerred/console-ui";
 import {
   effortOptions,
   impactOptions,
@@ -185,7 +185,7 @@ export function FormSelects(props: {
       choose({ effort: parseEffort(value) });
     },
   };
-  const items: [SelectField, string, readonly EnumOption[]][] = [
+  const items: [SelectField, string, readonly PickerOption[]][] = [
     [
       "Team",
       props.teamKey,
@@ -202,11 +202,12 @@ export function FormSelects(props: {
       {items.map(([label, value, options]) => (
         <label key={label}>
           {label}
-          <EnumPicker
+          <Select
+            fill
             label={label}
             value={value}
             options={options}
-            onChange={handlers[label]}
+            onValueChange={handlers[label]}
           />
         </label>
       ))}

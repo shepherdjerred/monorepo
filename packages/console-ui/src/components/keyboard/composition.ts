@@ -9,18 +9,26 @@
  * that window immune to a blocked main thread.
  */
 let lastCompositionEnd: number | undefined;
-document.addEventListener(
-  "compositionend",
-  (event) => {
-    lastCompositionEnd = event.timeStamp;
-  },
-  { capture: true },
-);
 
-export function isComposing(event: KeyboardEvent): boolean {
+if (typeof document !== "undefined") {
+  document.addEventListener(
+    "compositionend",
+    (event) => {
+      lastCompositionEnd = event.timeStamp;
+    },
+    { capture: true },
+  );
+}
+
+/** The window after `compositionend` in which a keydown still confirms it. */
+const SAFARI_WINDOW_MS = 50;
+
+export function isComposing(
+  event: Pick<KeyboardEvent, "isComposing" | "timeStamp">,
+): boolean {
   return (
     event.isComposing ||
     (lastCompositionEnd !== undefined &&
-      Math.abs(event.timeStamp - lastCompositionEnd) < 50)
+      Math.abs(event.timeStamp - lastCompositionEnd) < SAFARI_WINDOW_MS)
   );
 }

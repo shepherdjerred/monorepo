@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { choose } from "./data-helpers.ts";
 
 async function prepareBoard(page: Page, title: string) {
   await page.goto("/board");
@@ -12,12 +13,13 @@ async function prepareBoard(page: Page, title: string) {
   await expect(page).toHaveURL(/\/issues\/AI-\d+$/u);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const identifier = page.url().split("/").at(-1);
-  await page
-    .getByRole("combobox", { name: "Status", exact: true })
-    .selectOption("In progress");
+  await choose(
+    page.getByRole("combobox", { name: "Status", exact: true }),
+    "In progress",
+  );
   await expect(
     page.getByRole("combobox", { name: "Status", exact: true }),
-  ).toHaveValue("In progress");
+  ).toHaveAttribute("data-value", "In progress");
   await page.goto("/board");
   const card = page.locator(".board-card").filter({ hasText: title });
   const target = page.getByRole("region", { name: "Todo", exact: true });
@@ -179,8 +181,9 @@ test("creates an issue, comments, votes, attaches and retains edit history", asy
   await expect(page.getByLabel("Issue title", { exact: true })).toHaveValue(
     title,
   );
-  await page.getByLabel("Status", { exact: true }).selectOption("In progress");
-  await expect(page.getByLabel("Status", { exact: true })).toHaveValue(
+  await choose(page.getByLabel("Status", { exact: true }), "In progress");
+  await expect(page.getByLabel("Status", { exact: true })).toHaveAttribute(
+    "data-value",
     "In progress",
   );
   await page.getByRole("button", { name: "0 votes", exact: true }).click();
@@ -225,7 +228,8 @@ test("creates an issue, comments, votes, attaches and retains edit history", asy
       .locator(".comment")
       .getByRole("link", { name: "acceptance.txt", exact: true }),
   ).toHaveAttribute("href", /\/attachments\//u);
-  await expect(page.getByLabel("Status", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Status", { exact: true })).toHaveAttribute(
+    "data-value",
     "In progress",
   );
   await expect(

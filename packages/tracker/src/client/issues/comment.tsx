@@ -6,7 +6,8 @@ import { queryClient } from "#client/data/api.ts";
 import { issueKey } from "#client/data/cache.ts";
 import { textWasSaved } from "#client/data/pending-drafts.ts";
 import { useDraft } from "#client/data/use-draft.ts";
-import { ActorChip, Modal } from "#client/ui/ui.tsx";
+import { ActorChip } from "#client/ui/ui.tsx";
+import { Button, Dialog, DialogClose } from "@shepherdjerred/console-ui";
 import { Markdown } from "#client/ui/markdown.tsx";
 import { RelativeTime } from "#client/ui/time.tsx";
 export function Comment({
@@ -106,33 +107,27 @@ export function Comment({
       ) : (
         <Markdown body={comment.body} />
       )}
-      <Modal
+      <Dialog
         title="Delete comment?"
+        size="sm"
         open={confirmDelete}
-        onClose={() => {
-          setConfirmDelete(false);
-        }}
-      >
-        <p>The original text remains in the audit history.</p>
-        <div className="actions">
-          <button
-            onClick={() => {
-              setConfirmDelete(false);
-            }}
-          >
-            Cancel
-          </button>
-          <button
-            className="danger"
-            onClick={() => {
-              setConfirmDelete(false);
-              void deleteComment(identifier, comment);
-            }}
-          >
-            Delete comment
-          </button>
-        </div>
-      </Modal>
+        onOpenChange={setConfirmDelete}
+        description="The original text remains in the audit history."
+        actions={
+          <>
+            <DialogClose render={<Button />}>Cancel</DialogClose>
+            <Button
+              variant="danger"
+              onClick={() => {
+                setConfirmDelete(false);
+                void deleteComment(identifier, comment);
+              }}
+            >
+              Delete comment
+            </Button>
+          </>
+        }
+      />
     </article>
   );
 }

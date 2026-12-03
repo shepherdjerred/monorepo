@@ -15,6 +15,14 @@
     gap: var(--ui-space-2);
     width: min(400px, calc(100vw - 2 * var(--ui-gutter)));
   }
+  /*
+   * A bar fixed at the foot of the page (a floating bulk bar) marks itself
+   * `data-toasts-above`; toasts then stack clear of it, so Undo stays
+   * reachable.
+   */
+  :root:has([data-toasts-above]) .ui-toasts {
+    bottom: calc(var(--ui-gutter) + 64px + env(safe-area-inset-bottom));
+  }
   .ui-toast {
     border: 1px solid var(--ui-line);
     border-radius: var(--ui-radius-md);

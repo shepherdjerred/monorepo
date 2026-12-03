@@ -2,7 +2,7 @@ import { api, queryClient, type BootstrapData } from "#client/data/api.ts";
 import { bootstrapKey, optimistic, type Outcome } from "#client/data/cache.ts";
 import { currentActor } from "#client/data/identity.ts";
 import { noteActor, workspace } from "#client/data/mutations.ts";
-import { notify, notifyError } from "#client/ui/toast.tsx";
+import { notify, notifyError } from "#client/ui/toast.ts";
 import type { SavedView, ViewParams } from "./view-params.ts";
 import { feedback } from "#client/feedback/index.ts";
 

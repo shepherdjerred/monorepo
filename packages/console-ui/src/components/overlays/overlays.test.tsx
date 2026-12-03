@@ -63,6 +63,22 @@ describe("ContextMenu", () => {
     expect(html).not.toContain("Copy");
   });
 
+  test("one menu can serve every row of a list", () => {
+    const html = renderToStaticMarkup(
+      <ContextMenu
+        label="Actions for AI-12"
+        targets="[data-row-id]"
+        open={false}
+        render={<ul />}
+        menu={<MenuItem>Copy</MenuItem>}
+      >
+        <li data-row-id="AI-12">AI-12</li>
+      </ContextMenu>,
+    );
+    expect(html).toContain('<li data-row-id="AI-12">AI-12</li>');
+    expect(html).toMatch(/^<ul/u);
+  });
+
   test("opens from Shift+F10 and the Menu key", () => {
     expect(isContextMenuKey({ key: "F10", shiftKey: true })).toBe(true);
     expect(isContextMenuKey({ key: "ContextMenu", shiftKey: false })).toBe(

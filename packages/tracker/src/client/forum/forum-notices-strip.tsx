@@ -6,7 +6,7 @@ import { currentActor, useCurrentActor } from "#client/data/identity.ts";
 import { useViewTransitions } from "#client/feedback/motion.ts";
 import { RelativeTime } from "#client/ui/time.tsx";
 import { Avatar } from "#client/ui/ui.tsx";
-import { notify, notifyError } from "#client/ui/toast.tsx";
+import { notify, notifyError } from "#client/ui/toast.ts";
 import { useRefreshForum, type Post } from "./data.ts";
 import { ForumPinnedBadge } from "./forum-badges.tsx";
 

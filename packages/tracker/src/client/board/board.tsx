@@ -21,7 +21,7 @@ import { GripVertical, MessageSquare, ThumbsUp } from "lucide-react";
 import type { BootstrapData, Issue } from "#client/data/api.ts";
 import { effortLabels } from "#client/data/issue-changes.ts";
 import { moveIssue } from "#client/data/mutations.ts";
-import type { EnumOption } from "#client/controls/enum-picker.tsx";
+import type { PickerOption } from "@shepherdjerred/console-ui";
 import {
   effortOptions,
   priorityOptions,
@@ -58,7 +58,7 @@ import {
 } from "#client/views/display-options.ts";
 
 type CardOptions = {
-  states: readonly EnumOption[];
+  states: readonly PickerOption[];
   hidden: ReadonlySet<RowProperty>;
   disabled: boolean;
   manualOrder: boolean;

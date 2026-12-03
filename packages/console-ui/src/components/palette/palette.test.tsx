@@ -72,6 +72,41 @@ describe("CommandPaletteSearch steps", () => {
   });
 });
 
+describe("CommandPaletteSearch rows", () => {
+  test("take an app's icon element and a second line", () => {
+    const html = renderToStaticMarkup(
+      <CommandPaletteSearch
+        store={createCommandPaletteStore(null)}
+        label="Search issues and commands"
+        query="restart"
+        onQueryChange={noop}
+        sections={[
+          {
+            heading: "Issues",
+            items: [
+              {
+                id: "AI-1",
+                label: "Investigate worker restart",
+                detail: "AI-1",
+                description: "Platform · In progress",
+                icon: <svg data-testid="state" />,
+              },
+            ],
+          },
+        ]}
+        onSelect={noop}
+      />,
+    );
+    expect(html).toContain(
+      '<span class="ui-palette-icon" data-slot="" aria-hidden="true"><svg data-testid="state"></svg></span>',
+    );
+    expect(html).toContain(
+      '<span class="ui-palette-text"><span class="ui-palette-label">Investigate worker restart</span><span class="ui-palette-description"><span class="ui-sr-only">. </span>Platform · In progress</span></span>',
+    );
+    expect(html).toContain('<span class="ui-palette-detail">AI-1</span>');
+  });
+});
+
 describe("CommandPaletteCommands", () => {
   const store = createCommandPaletteStore(null);
   const go: PaletteCommand<{ navigate: (to: string) => void }> = {

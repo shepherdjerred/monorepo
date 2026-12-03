@@ -33,7 +33,7 @@ import {
   notify,
   notifyError,
   notifyUndo,
-} from "#client/ui/toast.tsx";
+} from "#client/ui/toast.ts";
 import { feedback } from "#client/feedback/index.ts";
 import { editOutcome } from "#client/feedback/policy.ts";
 

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { IconSlot } from "@shepherdjerred/console-ui";
 import {
   ArrowUpDown,
   Crosshair,
@@ -39,7 +39,7 @@ import { Avatar, Swatch } from "#client/ui/ui.tsx";
 export type PaletteEntry = {
   id: string;
   label: string;
-  icon: ReactNode;
+  icon: IconSlot;
   section: string;
   hint?: string | undefined;
   checked?: boolean;

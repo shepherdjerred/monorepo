@@ -1,8 +1,8 @@
 import type { NavigateFunction } from "react-router";
-import { undoStack } from "#client/data/undo.ts";
+import { toast } from "@shepherdjerred/console-ui";
 import type { IssuePages } from "#client/issues/issue-list-query.ts";
 import type { IssuePrefill } from "#client/issues/issue-form.tsx";
-import { openPicker } from "#client/controls/enum-picker.tsx";
+import { openPicker } from "#client/controls/open-picker.ts";
 import {
   assignToMe,
   copyIds,
@@ -328,7 +328,7 @@ export function shellActions(shell: Shell): Record<string, () => boolean> {
       return search !== null;
     },
     f: () => openPicker(document.querySelector("#filter-button")),
-    undo: () => undoStack.runNewest(),
+    undo: () => toast.undoLatest(),
     j: () => listFocused && focusRow(1, shell),
     k: () => listFocused && focusRow(-1, shell),
     ...selection,
