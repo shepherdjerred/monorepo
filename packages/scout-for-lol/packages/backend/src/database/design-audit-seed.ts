@@ -19,7 +19,7 @@ import {
 import { seedDesignAuditClashHistory } from "#src/database/design-audit-clash-fixture.ts";
 import { seedDesignAuditFriends } from "#src/database/design-audit-friends-fixture.ts";
 import { seedDesignAuditLiveGame } from "#src/testing/design-audit/live-roster.ts";
-import { seedDesignAuditServerWeek } from "#src/database/design-audit-server-fixture.ts";
+import { seedDesignAuditPageWeeks } from "#src/database/design-audit-page-weeks.ts";
 import { seedDesignAuditPlayerProfile } from "#src/database/design-audit-player-fixture.ts";
 import {
   designAuditMatchFixtures,
@@ -258,11 +258,10 @@ export async function seedDesignAuditDatabase(
       main: { playerId: player.id, playerAlias, puuid },
       now: new Date(),
     });
-    // The Server page's week: LP movement and a pentakill.
-    const serverWeek = await seedDesignAuditServerWeek({
+    const { serverWeek, playerCompare } = await seedDesignAuditPageWeeks({
       prisma,
       guildId,
-      now: new Date(),
+      main: { playerId: player.id, playerAlias, puuid },
     });
 
     await prisma.subscription.create({
@@ -343,6 +342,7 @@ export async function seedDesignAuditDatabase(
         ...champions.tracked,
         ...playerFriends.matchFacts,
         ...serverWeek.matchFacts,
+        ...playerCompare.matchFacts,
         ...designAuditHistoryFixtures({
           playerId: player.id,
           playerAlias,
@@ -418,6 +418,7 @@ export async function seedDesignAuditDatabase(
       untrackedMatchFacts: [
         ...champions.untracked,
         ...playerFriends.untrackedMatchFacts,
+        ...playerCompare.untrackedMatchFacts,
         ...review.extra,
         {
           playerId: 901,
