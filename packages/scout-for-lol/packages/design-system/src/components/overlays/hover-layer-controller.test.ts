@@ -102,6 +102,22 @@ describe("layer controller", () => {
     expect(changes).toEqual([true, false]);
   });
 
+  test("a pinned layer stays open until it is closed, then forgets the pin", () => {
+    const { controller, changes } = harness();
+    controller.pin();
+    vi.advanceTimersByTime(RICH_TOOLTIP_CLOSE_DELAY * 10);
+    expect(changes).toEqual([true]);
+    expect(controller.isEngaged()).toBe(true);
+    controller.close();
+    expect(changes).toEqual([true, false]);
+    expect(controller.isEngaged()).toBe(false);
+    controller.pointerTrigger(true);
+    vi.advanceTimersByTime(RICH_TOOLTIP_OPEN_DELAY);
+    controller.pointerTrigger(false);
+    vi.advanceTimersByTime(RICH_TOOLTIP_CLOSE_DELAY);
+    expect(changes).toEqual([true, false, true, false]);
+  });
+
   test("close is immediate and forgets the content", () => {
     const { controller, changes } = harness();
     controller.pointerTrigger(true);

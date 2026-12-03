@@ -45,6 +45,11 @@ export type LayerController = {
   childEngaged: (id: string, engaged: boolean) => void;
   /** Open now, without the hover delay. */
   open: () => void;
+  /**
+   * Open now and stay open until closed: a tap has no hover or focus that
+   * would hold the layer, so it holds itself until an outside tap or Escape.
+   */
+  pin: () => void;
   /** Close now, without the grace period. */
   close: () => void;
   /** Drop timers and report disengagement; the layer is going away. */
@@ -63,6 +68,7 @@ export function createLayerController<Handle>(
   let pointerContent = false;
   let focusTrigger = false;
   let focusContent = false;
+  let pinned = false;
   const children = new Set<string>();
   let reported = false;
   let openTimer: Handle | undefined;
@@ -73,6 +79,7 @@ export function createLayerController<Handle>(
     pointerContent ||
     focusTrigger ||
     focusContent ||
+    pinned ||
     children.size > 0;
 
   function clearOpenTimer(): void {
@@ -92,6 +99,7 @@ export function createLayerController<Handle>(
       // The content unmounts without firing its own leave events.
       pointerContent = false;
       focusContent = false;
+      pinned = false;
       children.clear();
     }
     options.onOpenChange(next);
@@ -158,6 +166,12 @@ export function createLayerController<Handle>(
       setOpen(true);
       settle();
     },
+    pin: () => {
+      clearOpenTimer();
+      setOpen(true);
+      pinned = true;
+      settle();
+    },
     close: () => {
       clearOpenTimer();
       clearCloseTimer();
@@ -171,6 +185,7 @@ export function createLayerController<Handle>(
       pointerContent = false;
       focusTrigger = false;
       focusContent = false;
+      pinned = false;
       children.clear();
       if (reported) {
         reported = false;

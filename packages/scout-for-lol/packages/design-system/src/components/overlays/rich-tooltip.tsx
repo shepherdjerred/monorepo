@@ -210,11 +210,11 @@ function RichTooltipPopover(props: TooltipProps) {
             pointerTypeRef.current = event.pointerType;
           }}
           onClick={(event: React.MouseEvent) => {
-            // No hover on touch: the first tap shows the layer, the second
-            // follows the link.
+            // No hover on touch: the first tap shows the layer and pins it
+            // open, the second follows the link.
             if (pointerTypeRef.current === "touch" && !controller.isOpen()) {
               event.preventDefault();
-              controller.open();
+              controller.pin();
             }
           }}
           onFocus={(event: React.FocusEvent<HTMLElement>) => {
