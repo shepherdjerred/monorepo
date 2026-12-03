@@ -125,6 +125,14 @@ type WinStreak = {
   matchIds: ReadonlySet<RiotMatchId>;
 };
 
+/**
+ * The streak is read from every game the page holds for the person: the week's
+ * games and the newest form-window games before them, so it is as long as the
+ * history says, however far it runs. Its line reports that whole run; the feed
+ * folds the wins of it that fall inside the week, which are the only ones it
+ * shows. `atLeast` is true when the run is all the history held and that
+ * history may continue past it (a full form window or more).
+ */
 function winStreak(
   person: HomePerson,
   who: Who,
@@ -132,8 +140,7 @@ function winStreak(
 ): WinStreak | null {
   const newest = person.games[0];
   if (newest === undefined || newest.game_creation_ms < sinceMs) return null;
-  const recent = person.games.slice(0, ROSTER_FORM_GAMES);
-  const streak = runOfSameResult(recent);
+  const streak = runOfSameResult(person.games);
   if (streak?.result !== "win" || streak.games < HOME_STREAK_MIN_GAMES) {
     return null;
   }
@@ -143,10 +150,12 @@ function winStreak(
       ...who,
       at: newest.game_creation_ms,
       games: streak.games,
-      atLeast: streak.atLeast,
+      atLeast:
+        streak.games === person.games.length &&
+        person.games.length >= ROSTER_FORM_GAMES,
     },
     matchIds: new Set(
-      recent.slice(0, streak.games).map((game) => game.match_id),
+      person.games.slice(0, streak.games).map((game) => game.match_id),
     ),
   };
 }
