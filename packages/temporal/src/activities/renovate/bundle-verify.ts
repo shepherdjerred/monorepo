@@ -1,4 +1,4 @@
-import { lstat, realpath } from "node:fs/promises";
+import { lstat } from "node:fs/promises";
 import nodePath from "node:path";
 import { z } from "zod/v4";
 import type {
@@ -8,6 +8,10 @@ import type {
 import { rootInstallWithoutHooks } from "#activities/bot-clone.ts";
 import { listDirtyRepoPaths } from "#activities/remediation/codex-pr-remediation-git.ts";
 import type { GitCommandRunner } from "#activities/scout/scout-season-refresh-git.ts";
+import {
+  assertInstalledBunVersions,
+  assertRankedBunIntegrity,
+} from "./bundle-bun.ts";
 import {
   actualPinFile,
   expectedPinFile,
@@ -322,47 +326,6 @@ async function verifiedChangedFiles(
   return changedFiles;
 }
 
-async function assertInstalledBunVersions(
-  repoDir: string,
-  targets: readonly RenovateTarget[],
-): Promise<void> {
-  for (const target of targets) {
-    if (target.targetVersion === null || target.manager !== "npm") continue;
-    const project = posix.dirname(target.filePath);
-    const workspace = `${repoDir}/${project}`;
-    if (
-      !/^(?:@[\w.-]+\/)?[\w.-]+$/u.test(target.packageName) ||
-      target.packageName
-        .split("/")
-        .some((segment) => segment === "." || segment === "..")
-    ) {
-      throw new Error(
-        "The installed npm package name could not be verified safely.",
-      );
-    }
-    const installedFile = `${workspace}/node_modules/${target.packageName}/package.json`;
-    const resolved = Bun.file(installedFile);
-    // Root overrides and peer constraints have no direct installation at the
-    // declaring workspace. The frozen install still validates their lockfile.
-    if (!(await resolved.exists())) continue;
-    const resolvedPath = nodePath.relative(
-      await realpath(repoDir),
-      await realpath(installedFile),
-    );
-    if (nodePath.isAbsolute(resolvedPath) || resolvedPath.startsWith("..")) {
-      throw new Error(
-        `The installed npm package ${target.packageName} resolves outside the checkout.`,
-      );
-    }
-    const manifest = ManifestSchema.parse(await resolved.json());
-    if (manifest["version"] !== target.targetVersion) {
-      throw new Error(
-        `The installed version of ${target.packageName} in ${project} is different from the exact ranked target ${target.targetVersion}.`,
-      );
-    }
-  }
-}
-
 export async function readBundleDiff(
   repoDir: string,
   files: readonly string[],
@@ -442,6 +405,7 @@ export async function verifyPreparedRenovateBundle(
   await rootInstallWithoutHooks(input.repoDir, (args, { cwd, env }) =>
     runCheck(args, { cwd, ...(env === undefined ? {} : { env }) }),
   );
+  await assertRankedBunIntegrity(input, targets);
   if (input.verificationSandbox)
     await assertInstalledBunVersions(input.repoDir, targets);
   const commands = [
