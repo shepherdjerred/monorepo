@@ -61,7 +61,13 @@ async function fixture() {
     "fixture",
   ]);
   const commit = await git(repository, ["rev-parse", "HEAD"]);
-  return { root, repository, commit, cache: join(root, "cache") };
+  return {
+    root,
+    repository,
+    commit,
+    cache: join(root, "cache"),
+    tier: "main" as const,
+  };
 }
 
 test.each(["shared", "private"])(
@@ -415,6 +421,7 @@ test("unapproved work and local jobs cannot mount caches; trusted jobs mount onl
       enabled: true,
       credentialless: true,
       trustDomain: "pull-request",
+      main: false,
       image,
     }),
   ).toEqual(steps);
@@ -423,17 +430,22 @@ test("unapproved work and local jobs cannot mount caches; trusted jobs mount onl
       enabled: false,
       credentialless: false,
       trustDomain: "pull-request",
+      main: false,
       image,
     }),
   ).toEqual(steps);
-  for (const [trustDomain, claim] of [
-    ["trusted", "main"],
-    ["pull-request", "pr"],
+  // Owner pull requests share main's claim but publish under the lower
+  // proposal ceiling; Renovate and every other proposal stay on the PR claim.
+  for (const [trustDomain, main, claim, tier] of [
+    ["trusted", true, "main", "main"],
+    ["trusted", false, "main", "proposal"],
+    ["pull-request", false, "pr", "proposal"],
   ] as const) {
     const cached = cacheSourceSteps(steps, {
       enabled: true,
       credentialless: false,
       trustDomain,
+      main,
       image,
     });
     const verify = cached.find((step) => step.key === "verify");
@@ -446,6 +458,7 @@ test("unapproved work and local jobs cannot mount caches; trusted jobs mount onl
             image: z.string(),
             volumes: z.array(z.string()).optional(),
             commands: z.array(z.string()),
+            environment: z.record(z.string(), z.string()).optional(),
             backend_options: z.object({
               kubernetes: z.object({
                 securityContext: z.record(z.string(), z.unknown()),
@@ -484,6 +497,7 @@ test("unapproved work and local jobs cannot mount caches; trusted jobs mount onl
     expect(clone?.volumes).toContain(
       `woodpecker-source-${claim}:/woodpecker/source-cache`,
     );
+    expect(clone?.environment?.["CI_SOURCE_CACHE_TIER"]).toBe(tier);
     expect(prepare?.volumes).toEqual(clone?.volumes);
     expect(finalize.name).toBe("finalize-clone");
     expect(finalize.image).toBe(SOURCE_CACHE_PREPARATION_IMAGE);

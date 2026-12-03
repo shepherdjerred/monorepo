@@ -266,7 +266,11 @@ by the code under test, so a trusted pull request must not read the volume that
 Renovate writes. Cluster admission reserves main's formatter volume for main, so
 an owner pull request mounts neither and runs Prettier in full. Source objects
 are different: only the extension's pinned checkout image writes them, so owner
-pull requests share main's source cache.
+pull requests share main's source cache. Sharing the claim also shares its
+quota. Every snapshot is a full object store, so a burst of owner pull requests
+once filled the claim between two collections and failed main's checkouts. A
+miss now publishes only below a ceiling of the claim's capacity, and a
+proposal's ceiling sits below main's, so main always keeps room to publish.
 
 [`cacheTrustDomain`](https://github.com/shepherdjerred/monorepo/blob/main/packages/woodpecker-config-extension/src/pipeline/cache-trust-domain.ts)
 decides from forge identity alone. It reads the author and sender logins and

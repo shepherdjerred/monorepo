@@ -1,12 +1,24 @@
 import { z } from "zod";
 import path from "node:path";
 import { assertDeclaredCheckout } from "./declared.ts";
+import { SourceCacheTierSchema } from "./admission.ts";
+import { commitLockRelease } from "./commit-lock.ts";
 import { checkoutSource } from "./snapshot.ts";
 
 const [cache, commit] = z
   .tuple([z.string().min(1), z.string()])
   .parse(Bun.argv.slice(2));
 assertDeclaredCheckout(commit, Bun.env);
+const releaseCommitLock = commitLockRelease(
+  Bun.env["CI_SOURCE_COMMIT_LOCK_FD"],
+);
+// Rollout compatibility, not a default: the emitter and this helper ship in
+// one image, but a pipeline emitted before the tier existed names none. Its
+// misses publish under the proposal ceiling, the lower of the two. A named
+// tier that is not one of the two still fails.
+const tier = SourceCacheTierSchema.parse(
+  Bun.env["CI_SOURCE_CACHE_TIER"] ?? "proposal",
+);
 const result = await checkoutSource({
   cache:
     Bun.env["CI_SOURCE_CACHE_COLD"] === "true"
@@ -14,6 +26,8 @@ const result = await checkoutSource({
       : cache,
   ...(Bun.env["CI_SOURCE_CACHE_COLD"] === "true" ? { seedCache: cache } : {}),
   commit,
+  tier,
+  ...(releaseCommitLock === undefined ? {} : { releaseCommitLock }),
   workspace: process.cwd(),
   repository: "https://github.com/shepherdjerred/monorepo.git",
   incremental: Bun.env["CI_SOURCE_INCREMENTAL"] === "true",

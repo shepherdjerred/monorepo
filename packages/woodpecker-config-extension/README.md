@@ -105,11 +105,32 @@ its original mode and symlinks. Origin and later history fetches remain usable.
 
 Clones hold a shared GC lock and an exclusive per-commit lock. This collapses
 simultaneous misses and prevents collection during reads. The existing Temporal
-cache maintenance activity evicts entries unused for seven days and then the
-oldest entries above 8 GiB in each 10 GiB data claim. Disabling the flag rolls
-back checkout behavior without deleting claims. `CI_CHECKOUT_DIAGNOSTIC` logs
-cache outcome, source SHA, object bytes downloaded, fetch/materialization time,
-and total helper time; object bytes exclude network protocol overhead.
+cache maintenance activity runs every five minutes, evicting entries unused for
+seven days and then the oldest entries above 8 GiB in each 20 GiB data claim.
+Disabling the flag rolls back checkout behavior without deleting claims.
+`CI_CHECKOUT_DIAGNOSTIC` logs cache outcome, whether a miss published its
+snapshot, source SHA, object bytes downloaded, fetch/materialization time, and
+total helper time; object bytes exclude network protocol overhead.
+
+Every snapshot is a complete depth-one object store (about 1.16 GiB), and ZFS
+charges each block clone to the claim's quota in full, so collection alone
+cannot bound a claim: a burst of distinct commits between two runs fills it,
+after which even the preparation container's `chown` fails with EDQUOT. A miss
+therefore reserves its snapshot's size in the claim before fetching
+(`src/checkout/admission.ts`) and publishes only while every published and
+in-flight snapshot stays under a ceiling of the claim's `statfs` capacity:
+70% for proposals and 85% for main pushes and manual runs, so owner pull
+requests sharing `woodpecker-source-main` cannot take main's last headroom. A
+refused miss still checks out from its own fetch and unlocks the per-commit
+lock descriptor that `checkout.sh` hands it, so the commit's other workflows
+fetch alongside it instead of queueing. `statfs` reports the claim's ZFS
+`quota` (the OpenEBS volume's `quotaType`), 20 GiB for both source claims. A
+writer killed mid-copy leaves its reservation behind, still counted; the
+collector, which holds the GC lock exclusively and so never meets a live
+writer, removes every in-progress copy and any snapshot missing its manifest
+on each run. A pipeline emitted before the tier existed carries no
+`CI_SOURCE_CACHE_TIER`; for rollout compatibility its misses publish under the
+proposal ceiling.
 
 Registry access uses explicit per-lane grants. Image and toolchain publishers
 and Scout tag publication receive the scoped Docker Hub publisher identity.

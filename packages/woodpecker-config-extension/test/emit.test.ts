@@ -323,6 +323,7 @@ test("records the largest emitted clone pod as the workflow checkout tier", () =
     enabled: true,
     credentialless: false,
     trustDomain: "pull-request",
+    main: false,
     image,
   });
   expect(cached.some((step) => step.sourceCache !== undefined)).toBe(true);
@@ -355,7 +356,13 @@ test("every command reports the emitted checkout commit and no clone overrides W
   const steps = testPipelineSteps();
   const cached = cacheSourceSteps(
     steps.filter((step) => step.skipClone !== true && step.backend !== "local"),
-    { enabled: true, credentialless: false, trustDomain: "trusted", image },
+    {
+      enabled: true,
+      credentialless: false,
+      trustDomain: "trusted",
+      main: true,
+      image,
+    },
   );
   const Container = z.object({
     name: z.string(),

@@ -33,8 +33,10 @@ export const SOURCE_CACHE_CONTROL_PATH = "/woodpecker/source-control";
 
 /**
  * Only the pinned helper image's checkout writes either claim, never the code
- * under test, so the source cache follows the trust domain rather than the
- * branch: trusted proposals share main's objects.
+ * under test, so the claim follows the trust domain rather than the branch:
+ * trusted proposals share main's objects. The tier follows the branch: a
+ * proposal may publish into less of the claim than default-branch work, so a
+ * burst of owner pull requests cannot fill the claim main checks out from.
  */
 export function cacheSourceSteps(
   steps: readonly CiStep[],
@@ -42,6 +44,8 @@ export function cacheSourceSteps(
     enabled: boolean;
     credentialless: boolean;
     trustDomain: CacheTrustDomain;
+    /** A push or manual run on the default branch. */
+    main: boolean;
     image?: string | undefined;
   },
 ): CiStep[] {
@@ -59,6 +63,10 @@ export function cacheSourceSteps(
               input.trustDomain === "trusted"
                 ? SOURCE_CACHE_MAIN
                 : SOURCE_CACHE_PR,
+            tier:
+              input.main && input.trustDomain === "trusted"
+                ? "main"
+                : "proposal",
           },
         },
   );

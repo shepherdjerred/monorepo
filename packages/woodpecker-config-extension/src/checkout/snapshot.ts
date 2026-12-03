@@ -17,6 +17,15 @@ import {
   type GoldenMarker,
 } from "./golden.ts";
 import { restorePreparedSeed, restoreGradleSeed } from "./prepared.ts";
+import {
+  ceilingBytes,
+  claimCapacity,
+  releaseReservation,
+  reserveSnapshot,
+  resizeReservation,
+  surveySnapshots,
+  type SourceCacheTier,
+} from "./admission.ts";
 const { join } = nodePath;
 
 /** No symlinks, config, hooks, credentials, or external object references. */
@@ -92,6 +101,12 @@ export type CheckoutInput = {
     profile: "verify" | "browser";
     image: string;
   };
+  /** Whose checkout this is; decides how much of the claim a miss may fill. */
+  readonly tier: SourceCacheTier;
+  /** The claim's capacity in bytes; measured from the cache root if omitted. */
+  readonly capacity?: number;
+  /** Frees the caller's commit lock once this miss will not publish. */
+  readonly releaseCommitLock?: () => void;
 };
 
 async function shallowLines(path: string): Promise<string[]> {
@@ -245,6 +260,107 @@ async function goldenObjects(workspace: string) {
   };
 }
 
+/** Copy the workspace's verified objects into a reserved snapshot, then publish it. */
+async function publishSnapshot(
+  input: CheckoutInput,
+  temporary: string,
+  snapshot: string,
+  identity: { commit: string; tree: string; objectBytes: number },
+) {
+  await cloneTree(
+    join(input.workspace, ".git", "objects"),
+    join(temporary, "objects"),
+  );
+  // Seed objects may have their own shallow boundaries. Preserve all of them
+  // so later integrity checks do not interpret missing ancestors as damage.
+  const shallow = Bun.file(join(input.workspace, ".git", "shallow"));
+  await Bun.write(
+    join(temporary, "shallow"),
+    (await shallow.exists()) ? await shallow.text() : `${identity.commit}\n`,
+  );
+  await Bun.write(
+    join(temporary, "manifest.json"),
+    JSON.stringify({ version: 1, repository: input.repository, ...identity }),
+  );
+  await releaseReservation(temporary);
+  await rename(temporary, snapshot);
+}
+
+/**
+ * Fetch a missed commit and publish its snapshot if the claim's ceiling
+ * admits it. The reservation is made before the fetch, sized like the largest
+ * snapshot, so a refused miss frees the commit lock at once and the commit's
+ * other workflows fetch alongside it rather than one after another.
+ */
+async function fetchSnapshot(
+  input: CheckoutInput,
+  target: {
+    parent: string;
+    snapshot: string;
+    commit: string;
+    initialBytes: number;
+  },
+) {
+  const { parent, commit } = target;
+  const ceiling = ceilingBytes(
+    input.tier,
+    input.capacity ?? (await claimCapacity(parent)),
+  );
+  const survey = await surveySnapshots(parent, 0);
+  let temporary = await reserveSnapshot({
+    parent,
+    commit,
+    bytes: Math.max(survey.largest, target.initialBytes),
+    ceiling,
+  });
+  if (temporary === undefined) input.releaseCommitLock?.();
+  try {
+    const downloadStarted = performance.now();
+    // Eager depth-one fetch: no tree:0 filter and no lazy checkout hydration.
+    await git(input.workspace, [
+      "fetch",
+      "--no-tags",
+      "--depth=1",
+      "--no-filter",
+      "origin",
+      `+${commit}:`,
+    ]);
+    const downloadMs = performance.now() - downloadStarted;
+    const tree = await verifyObjects(input.workspace, commit);
+    const storedBytes = await objectBytes(
+      join(input.workspace, ".git", "objects"),
+    );
+    if (
+      temporary !== undefined &&
+      !(await resizeReservation({
+        parent,
+        temporary,
+        bytes: storedBytes,
+        ceiling,
+      }))
+    ) {
+      temporary = undefined;
+      input.releaseCommitLock?.();
+    }
+    if (temporary !== undefined)
+      await publishSnapshot(input, temporary, target.snapshot, {
+        commit,
+        tree,
+        objectBytes: storedBytes,
+      });
+    return {
+      tree,
+      downloadMs,
+      fetchedBytes: Math.max(0, storedBytes - target.initialBytes),
+      published: temporary !== undefined,
+    };
+  } catch (error) {
+    if (temporary !== undefined)
+      await rm(temporary, { recursive: true, force: true });
+    throw error;
+  }
+}
+
 export async function checkoutSource(input: CheckoutInput) {
   const commit = CommitSchema.parse(input.commit);
   const key = new Bun.CryptoHasher("sha256")
@@ -261,6 +377,7 @@ export async function checkoutSource(input: CheckoutInput) {
   let downloadMs = 0;
   let tree: string;
   let seedSha: string | undefined;
+  let published = false;
   if (hit) {
     const restored = await restoreObjects(
       snapshot,
@@ -275,46 +392,10 @@ export async function checkoutSource(input: CheckoutInput) {
         ? await seedObjects(input, parent, key, commit)
         : await goldenObjects(input.workspace);
     seedSha = seeded.seedSha;
-    const downloadStarted = performance.now();
-    // Eager depth-one fetch: no tree:0 filter and no lazy checkout hydration.
-    await git(input.workspace, [
-      "fetch",
-      "--no-tags",
-      "--depth=1",
-      "--no-filter",
-      "origin",
-      `+${commit}:`,
-    ]);
-    downloadMs = performance.now() - downloadStarted;
-    tree = await verifyObjects(input.workspace, commit);
-    const storedBytes = await objectBytes(
-      join(input.workspace, ".git", "objects"),
-    );
-    fetchedBytes = Math.max(0, storedBytes - seeded.initialBytes);
-    const temporary = join(parent, `${commit}.tmp-${crypto.randomUUID()}`);
-    await mkdir(temporary);
-    await cloneTree(
-      join(input.workspace, ".git", "objects"),
-      join(temporary, "objects"),
-    );
-    // Seed objects may have their own shallow boundaries. Preserve all of them
-    // so later integrity checks do not interpret missing ancestors as damage.
-    const shallow = Bun.file(join(input.workspace, ".git", "shallow"));
-    await Bun.write(
-      join(temporary, "shallow"),
-      (await shallow.exists()) ? await shallow.text() : `${commit}\n`,
-    );
-    await Bun.write(
-      join(temporary, "manifest.json"),
-      JSON.stringify({
-        version: 1,
-        repository: input.repository,
-        commit,
-        tree,
-        objectBytes: storedBytes,
-      }),
-    );
-    await rename(temporary, snapshot);
+    ({ tree, downloadMs, fetchedBytes, published } = await fetchSnapshot(
+      input,
+      { parent, snapshot, commit, initialBytes: seeded.initialBytes },
+    ));
     if (seedSha !== undefined)
       await git(input.workspace, ["update-ref", "-d", "refs/heads/cache-seed"]);
   }
@@ -349,13 +430,17 @@ export async function checkoutSource(input: CheckoutInput) {
   if ((await git(input.workspace, ["rev-parse", "HEAD"])) !== commit)
     throw new Error("Materialized checkout head mismatch");
   if (golden !== undefined) await rm(join(input.workspace, GOLDEN_MARKER));
-  const now = new Date();
-  await utimes(snapshot, now, now);
+  if (hit || published) {
+    const now = new Date();
+    await utimes(snapshot, now, now);
+  }
   return {
     schemaVersion: 1,
     sourceSha: commit,
     tree,
     cache: hit ? "hit" : "miss",
+    // False on a miss means the claim's ceiling refused the snapshot.
+    published,
     seedSha: seedSha ?? null,
     goldenSha: golden?.commit ?? null,
     prepared,

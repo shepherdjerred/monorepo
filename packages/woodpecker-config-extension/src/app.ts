@@ -184,6 +184,7 @@ async function pipelineEmitter(
             enabled,
             credentialless,
             trustDomain,
+            main,
             image: options.trustedGateImage,
           }),
           performance,
