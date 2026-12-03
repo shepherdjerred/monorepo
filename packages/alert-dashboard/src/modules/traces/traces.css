@@ -102,8 +102,10 @@
 }
 
 /* ---- Trajectory Step Cards ---- */
-.metadata > h3 {
-  margin: var(--ui-space-4) 0 var(--ui-space-1);
+@layer ui.app {
+  .metadata > h3 {
+    margin: var(--ui-space-4) 0 var(--ui-space-1);
+  }
 }
 
 .traces-tabpanel {

@@ -1,4 +1,4 @@
-import { ButtonLink } from "@shepherdjerred/console-ui";
+import { ButtonLink, Section } from "@shepherdjerred/console-ui";
 import { Temporal } from "@js-temporal/polyfill";
 import type {
   FlagsFlagSummary,
@@ -270,29 +270,32 @@ function FlagsServiceView({
                 range={range}
                 charts={[{ preset: "flags-evaluations" }]}
               />
-              <h2 className="block-heading">
-                Namespace prod / beta drift matrix
-              </h2>
-              <StatusMatrix
-                caption="Flags namespace sync status across prod and beta"
-                hideCaption
-                rowHeaderLabel="Namespace"
-                columns={[
-                  { key: "prod", label: "Prod" },
-                  { key: "beta", label: "Beta" },
-                ]}
-                rows={flags.namespaces.map((ns) => ({
-                  key: ns.namespace,
-                  label: ns.name,
-                  meta: `${ns.namespace} · ${String(ns.flagCount)} flags`,
-                  cells: {
-                    prod: mapFlagsCell(ns.prodStatus),
-                    beta: mapFlagsCell(ns.betaStatus),
-                  },
-                }))}
-              />
-              <h2 className="block-heading">Managed flags inventory</h2>
-              <FlagsInventorySection flags={flags.flags} namespaces={nsNames} />
+              <Section title="Namespace prod / beta drift matrix">
+                <StatusMatrix
+                  caption="Flags namespace sync status across prod and beta"
+                  hideCaption
+                  rowHeaderLabel="Namespace"
+                  columns={[
+                    { key: "prod", label: "Prod" },
+                    { key: "beta", label: "Beta" },
+                  ]}
+                  rows={flags.namespaces.map((ns) => ({
+                    key: ns.namespace,
+                    label: ns.name,
+                    meta: `${ns.namespace} · ${String(ns.flagCount)} flags`,
+                    cells: {
+                      prod: mapFlagsCell(ns.prodStatus),
+                      beta: mapFlagsCell(ns.betaStatus),
+                    },
+                  }))}
+                />
+              </Section>
+              <Section title="Managed flags inventory">
+                <FlagsInventorySection
+                  flags={flags.flags}
+                  namespaces={nsNames}
+                />
+              </Section>
             </>
           );
         }}

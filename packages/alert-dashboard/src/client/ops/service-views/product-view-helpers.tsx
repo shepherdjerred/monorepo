@@ -1,4 +1,4 @@
-import { State } from "@shepherdjerred/console-ui";
+import { Section, State } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import type { FacetByKey, FacetKey } from "@shepherdjerred/ops-model/facets.ts";
 import type { Severity } from "@shepherdjerred/ops-model/severity.ts";
@@ -89,22 +89,23 @@ export function PresetGrid(props: {
   readonly charts: readonly PresetSpec[];
 }): React.JSX.Element {
   return (
-    <section className="product-service-stack" aria-label={props.heading}>
-      <h2 className="block-heading">{props.heading}</h2>
-      <div className="chart-grid">
-        {props.charts.map((c) => (
-          <SeriesChart
-            key={`${c.preset}:${c.target ?? "all"}`}
-            preset={c.preset}
-            range={props.range}
-            title={c.title}
-            mode={c.mode}
-            target={c.target}
-            syncKey={props.syncKey}
-          />
-        ))}
-      </div>
-    </section>
+    <div className="product-service-stack">
+      <Section title={props.heading}>
+        <div className="chart-grid">
+          {props.charts.map((c) => (
+            <SeriesChart
+              key={`${c.preset}:${c.target ?? "all"}`}
+              preset={c.preset}
+              range={props.range}
+              title={c.title}
+              mode={c.mode}
+              target={c.target}
+              syncKey={props.syncKey}
+            />
+          ))}
+        </div>
+      </Section>
+    </div>
   );
 }
 

@@ -1,3 +1,4 @@
+import { Section } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import type {
   BugsinkTopIssue,
@@ -126,63 +127,64 @@ function TemporalServiceView({
   return (
     <div className="platform-section">
       <FacetStatus state={temporalState} label="Temporal data" />
-      <h2 className="block-heading">Temporal control plane & schedules</h2>
-      {summary === undefined ? null : (
-        <div className="platform-kpi-grid">
-          {kpiCard(
-            "Total schedules",
-            String(summary.total),
-            "Declarative fleet",
-          )}
-          {kpiCard("Active", String(summary.active), "Running on cadence")}
-          {kpiCard(
-            "Paused",
-            String(summary.paused),
-            "Explicitly paused",
-            "info",
-          )}
-          {kpiCard(
-            "Failing",
-            String(summary.failing),
-            "Recent workflow failures",
-            summary.failing > 0 ? "error" : "ok",
-          )}
-        </div>
-      )}
-      <SeriesChart
-        preset="temporal-schedules-by-state"
-        range={range}
-        mode="stacked-area"
-        syncKey="temporal"
-      />
-      <DataTable
-        caption="Temporal worker pools"
-        rows={temporal?.workerPools ?? []}
-        rowKey={(r) => `${r.deployment}:${r.taskQueue}`}
-        columns={POOL_COLUMNS}
-      />
-      <DataTable
-        caption="Declarative schedules"
-        rows={sortedSchedules}
-        rowKey={(r) => r.id}
-        columns={SCHEDULE_COLUMNS}
-        initialCap={25}
-        searchPlaceholder="Search schedule ID or task queue…"
-        searchText={(r) => `${r.id} ${r.taskQueue ?? ""} ${r.state}`}
-        filters={[
-          {
-            key: "state",
-            label: "Schedule state",
-            value: stateFilter,
-            onChange: setStateFilter,
-            options: [
-              { value: "all", label: "All" },
-              { value: "active", label: "Active" },
-              { value: "paused", label: "Paused" },
-            ],
-          },
-        ]}
-      />
+      <Section title="Temporal control plane & schedules">
+        {summary === undefined ? null : (
+          <div className="platform-kpi-grid">
+            {kpiCard(
+              "Total schedules",
+              String(summary.total),
+              "Declarative fleet",
+            )}
+            {kpiCard("Active", String(summary.active), "Running on cadence")}
+            {kpiCard(
+              "Paused",
+              String(summary.paused),
+              "Explicitly paused",
+              "info",
+            )}
+            {kpiCard(
+              "Failing",
+              String(summary.failing),
+              "Recent workflow failures",
+              summary.failing > 0 ? "error" : "ok",
+            )}
+          </div>
+        )}
+        <SeriesChart
+          preset="temporal-schedules-by-state"
+          range={range}
+          mode="stacked-area"
+          syncKey="temporal"
+        />
+        <DataTable
+          caption="Temporal worker pools"
+          rows={temporal?.workerPools ?? []}
+          rowKey={(r) => `${r.deployment}:${r.taskQueue}`}
+          columns={POOL_COLUMNS}
+        />
+        <DataTable
+          caption="Declarative schedules"
+          rows={sortedSchedules}
+          rowKey={(r) => r.id}
+          columns={SCHEDULE_COLUMNS}
+          initialCap={25}
+          searchPlaceholder="Search schedule ID or task queue…"
+          searchText={(r) => `${r.id} ${r.taskQueue ?? ""} ${r.state}`}
+          filters={[
+            {
+              key: "state",
+              label: "Schedule state",
+              value: stateFilter,
+              onChange: setStateFilter,
+              options: [
+                { value: "all", label: "All" },
+                { value: "active", label: "Active" },
+                { value: "paused", label: "Paused" },
+              ],
+            },
+          ]}
+        />
+      </Section>
     </div>
   );
 }
@@ -233,18 +235,19 @@ function ClusterBaselineView({
   return (
     <div className="platform-section">
       <FacetStatus state={clusterState} label="Cluster data" />
-      <h2 className="block-heading">Kubernetes & Talos baseline</h2>
-      <ChartGrid
-        range={range}
-        syncKey="cluster-baseline"
-        charts={["node-cpu", "node-memory", "node-temp", "etcd-db-bytes"]}
-      />
-      <DataTable
-        caption="Cluster nodes"
-        rows={cluster?.nodes ?? []}
-        rowKey={(r) => r.name}
-        columns={NODE_COLUMNS}
-      />
+      <Section title="Kubernetes & Talos baseline">
+        <ChartGrid
+          range={range}
+          syncKey="cluster-baseline"
+          charts={["node-cpu", "node-memory", "node-temp", "etcd-db-bytes"]}
+        />
+        <DataTable
+          caption="Cluster nodes"
+          rows={cluster?.nodes ?? []}
+          rowKey={(r) => r.name}
+          columns={NODE_COLUMNS}
+        />
+      </Section>
     </div>
   );
 }
@@ -261,18 +264,17 @@ export function renderPlatformServiceView(
     case "static-sites":
       return (
         <div className="platform-section">
-          <h2 className="block-heading">
-            SeaweedFS & Caddy static sites telemetry
-          </h2>
-          <ChartGrid
-            range={range}
-            syncKey="static-sites"
-            charts={[
-              "seaweedfs-s3-rps",
-              "cloudflare-probe-latency",
-              { preset: "namespace-cpu", target: "s3-static-sites" },
-            ]}
-          />
+          <Section title="SeaweedFS & Caddy static sites telemetry">
+            <ChartGrid
+              range={range}
+              syncKey="static-sites"
+              charts={[
+                "seaweedfs-s3-rps",
+                "cloudflare-probe-latency",
+                { preset: "namespace-cpu", target: "s3-static-sites" },
+              ]}
+            />
+          </Section>
         </div>
       );
     case "observability":
@@ -342,33 +344,34 @@ export function UniversalServiceTelemetry(props: {
     <div className="platform-section">
       <FacetStatus state={clusterState} label="Cluster data" />
       <FacetStatus state={bugsinkState} label="Bugsink data" />
-      <h2 className="block-heading">Namespace & service telemetry</h2>
-      <ChartGrid
-        range={range}
-        syncKey={`svc-${detail.service.id}`}
-        charts={[
-          { preset: "namespace-cpu", target: nsTarget },
-          { preset: "namespace-memory", target: nsTarget },
-          { preset: "namespace-restarts", target: nsTarget },
-          { preset: "service-span-rate", target: detail.service.id },
-        ]}
-      />
-      {workloads.length > 0 ? (
-        <DataTable
-          caption="Service workloads"
-          rows={workloads}
-          rowKey={(r) => `${r.namespace}/${r.kind}/${r.name}`}
-          columns={WORKLOAD_COLUMNS}
+      <Section title="Namespace & service telemetry">
+        <ChartGrid
+          range={range}
+          syncKey={`svc-${detail.service.id}`}
+          charts={[
+            { preset: "namespace-cpu", target: nsTarget },
+            { preset: "namespace-memory", target: nsTarget },
+            { preset: "namespace-restarts", target: nsTarget },
+            { preset: "service-span-rate", target: detail.service.id },
+          ]}
         />
-      ) : null}
-      {hasBugsink && issues.length > 0 ? (
-        <DataTable
-          caption="Bugsink unresolved issues"
-          rows={issues}
-          rowKey={(r) => r.id}
-          columns={ISSUE_COLUMNS}
-        />
-      ) : null}
+        {workloads.length > 0 ? (
+          <DataTable
+            caption="Service workloads"
+            rows={workloads}
+            rowKey={(r) => `${r.namespace}/${r.kind}/${r.name}`}
+            columns={WORKLOAD_COLUMNS}
+          />
+        ) : null}
+        {hasBugsink && issues.length > 0 ? (
+          <DataTable
+            caption="Bugsink unresolved issues"
+            rows={issues}
+            rowKey={(r) => r.id}
+            columns={ISSUE_COLUMNS}
+          />
+        ) : null}
+      </Section>
     </div>
   );
 }

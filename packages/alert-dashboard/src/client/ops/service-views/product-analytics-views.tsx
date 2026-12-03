@@ -1,3 +1,4 @@
+import { Section } from "@shepherdjerred/console-ui";
 import type {
   BugsinkProjectSummary,
   BugsinkTopIssue,
@@ -128,37 +129,38 @@ export function ScoutServiceView({
               className="product-service-stack"
               aria-label="Scout analytics"
             >
-              <h2 className="block-heading">Scout web & onboarding funnel</h2>
-              <div className="product-scout-envs">
-                {sites.map((site) => (
-                  <article key={site.host} className="product-scout-env-card">
-                    <div className="product-funnel-head">
-                      <h3 className="mono">{site.host}</h3>
-                      <Sparkline
-                        values={site.dailySeries7d}
-                        width={84}
-                        height={22}
-                      />
-                    </div>
-                    <p className="product-note">
-                      {`24h views ${formatValue(site.pageviews24h, "count")} · DAU ${formatValue(site.dau24h, "count")} · WAU ${formatValue(site.wau7d, "count")}`}
-                    </p>
-                  </article>
-                ))}
-              </div>
-              {funnels.map((f) => (
-                <div key={f.id} className="product-meter-card">
-                  <h3>{f.name}</h3>
-                  <StackedMeter
-                    label="7d funnel steps"
-                    segments={f.steps.map((s) => ({
-                      key: s.label,
-                      label: s.label,
-                      value: s.count7d,
-                    }))}
-                  />
+              <Section title="Scout web & onboarding funnel">
+                <div className="product-scout-envs">
+                  {sites.map((site) => (
+                    <article key={site.host} className="product-scout-env-card">
+                      <div className="product-funnel-head">
+                        <h3 className="mono">{site.host}</h3>
+                        <Sparkline
+                          values={site.dailySeries7d}
+                          width={84}
+                          height={22}
+                        />
+                      </div>
+                      <p className="product-note">
+                        {`24h views ${formatValue(site.pageviews24h, "count")} · DAU ${formatValue(site.dau24h, "count")} · WAU ${formatValue(site.wau7d, "count")}`}
+                      </p>
+                    </article>
+                  ))}
                 </div>
-              ))}
+                {funnels.map((f) => (
+                  <div key={f.id} className="product-meter-card">
+                    <h3>{f.name}</h3>
+                    <StackedMeter
+                      label="7d funnel steps"
+                      segments={f.steps.map((s) => ({
+                        key: s.label,
+                        label: s.label,
+                        value: s.count7d,
+                      }))}
+                    />
+                  </div>
+                ))}
+              </Section>
             </section>
           );
         }}
@@ -166,20 +168,21 @@ export function ScoutServiceView({
       <FacetSection facetKey="bugsink" label="Scout Bugsink">
         {(bugsink) => (
           <section className="product-service-stack" aria-label="Scout errors">
-            <h2 className="block-heading">Scout unresolved issues</h2>
-            <DataTable
-              caption="Scout unresolved Bugsink issues"
-              hideCaption
-              rows={bugsink.topIssues.filter(
-                (i) =>
-                  i.projectSlug === "scout-for-lol" ||
-                  i.projectSlug === "sentinel",
-              )}
-              rowKey={(i) => i.id}
-              columns={BUGSINK_ISSUE_COLUMNS}
-              initialCap={10}
-              emptyMessage="No unresolved Scout issues in Bugsink."
-            />
+            <Section title="Scout unresolved issues">
+              <DataTable
+                caption="Scout unresolved Bugsink issues"
+                hideCaption
+                rows={bugsink.topIssues.filter(
+                  (i) =>
+                    i.projectSlug === "scout-for-lol" ||
+                    i.projectSlug === "sentinel",
+                )}
+                rowKey={(i) => i.id}
+                columns={BUGSINK_ISSUE_COLUMNS}
+                initialCap={10}
+                emptyMessage="No unresolved Scout issues in Bugsink."
+              />
+            </Section>
           </section>
         )}
       </FacetSection>
@@ -225,30 +228,32 @@ export function BugsinkServiceView({
                 { preset: "bugsink-events-by-project", mode: "bar" },
               ]}
             />
-            <h2 className="block-heading">Projects error summary</h2>
-            <DataTable
-              caption="Bugsink projects error summary"
-              hideCaption
-              rows={bugsink.projects}
-              rowKey={(p) => String(p.id)}
-              columns={BUGSINK_PROJECT_COLUMNS}
-              defaultSort={{ key: "active7d", direction: "descending" }}
-              searchPlaceholder="Filter projects…"
-              searchText={(p) => `${p.name} ${p.slug}`}
-            />
-            <h2 className="block-heading">Top unresolved issues triage</h2>
-            <DataTable
-              caption="Top unresolved Bugsink issues"
-              hideCaption
-              rows={bugsink.topIssues}
-              rowKey={(i) => i.id}
-              columns={BUGSINK_ISSUE_COLUMNS}
-              defaultSort={{ key: "events", direction: "descending" }}
-              searchPlaceholder="Search exception type, message, or transaction…"
-              searchText={(i) =>
-                `${i.type} ${i.value} ${i.projectSlug} ${i.transaction}`
-              }
-            />
+            <Section title="Projects error summary">
+              <DataTable
+                caption="Bugsink projects error summary"
+                hideCaption
+                rows={bugsink.projects}
+                rowKey={(p) => String(p.id)}
+                columns={BUGSINK_PROJECT_COLUMNS}
+                defaultSort={{ key: "active7d", direction: "descending" }}
+                searchPlaceholder="Filter projects…"
+                searchText={(p) => `${p.name} ${p.slug}`}
+              />
+            </Section>
+            <Section title="Top unresolved issues triage">
+              <DataTable
+                caption="Top unresolved Bugsink issues"
+                hideCaption
+                rows={bugsink.topIssues}
+                rowKey={(i) => i.id}
+                columns={BUGSINK_ISSUE_COLUMNS}
+                defaultSort={{ key: "events", direction: "descending" }}
+                searchPlaceholder="Search exception type, message, or transaction…"
+                searchText={(i) =>
+                  `${i.type} ${i.value} ${i.projectSlug} ${i.transaction}`
+                }
+              />
+            </Section>
           </>
         )}
       </FacetSection>
