@@ -211,6 +211,21 @@ test.describe("delegated", () => {
     await page.keyboard.press("Escape");
     await expect(layer(page, "Malignance")).toHaveCount(0);
   });
+
+  test("tabbing to the next marked element hands the tooltip over at once", async ({
+    page,
+  }) => {
+    await page.goto(delegated);
+    const item = page.locator('[data-game-fact="item/3118"]');
+    await expect(item).toHaveAttribute("tabindex", "0");
+    await page.keyboard.press("Tab");
+    await expect(layer(page, "Malignance")).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(layer(page, "Malignance")).toHaveCount(0);
+    await expect(layer(page, "Ahri")).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(layer(page, "Ahri")).toHaveCount(0);
+  });
 });
 
 test.describe("phone", () => {

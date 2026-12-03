@@ -95,6 +95,23 @@ export function DelegatedGameFactTooltips() {
       },
       { signal: abort.signal },
     );
+    // Tabbing away dismisses the tooltip at once, unless focus is moving into
+    // its layer or the pointer is still on the element; the grace period is
+    // for a pointer travelling from the element into the layer.
+    document.addEventListener(
+      "focusout",
+      (event) => {
+        const element = current.current;
+        if (element === null || event.target !== element) return;
+        const next = event.relatedTarget;
+        if (next instanceof Element && next.closest('[role="dialog"]') !== null)
+          return;
+        if (element.matches(":hover")) return;
+        current.current = null;
+        setActive(null);
+      },
+      { signal: abort.signal },
+    );
     return () => {
       abort.abort();
     };
