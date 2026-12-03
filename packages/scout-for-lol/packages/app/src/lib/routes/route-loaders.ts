@@ -1,6 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import {
   CompetitionIdSchema,
+  DiscordGuildIdSchema,
   ExploreConversationIdSchema,
   PlayerIdSchema,
   ReportIdSchema,
@@ -131,6 +132,17 @@ export function consumerLiveGameLoader({ params }: LoaderFunctionArgs): null {
       trpcOptions.consumerLive.game.queryOptions({
         riotMatchId: parsed.data,
       }),
+    ),
+  );
+  return null;
+}
+
+export function consumerServerLoader({ params }: LoaderFunctionArgs): null {
+  const parsed = DiscordGuildIdSchema.safeParse(params["guildId"]);
+  if (!parsed.success) return null;
+  void preloadQuery(
+    queryClient.query(
+      trpcOptions.consumerGuild.server.queryOptions({ guildId: parsed.data }),
     ),
   );
   return null;

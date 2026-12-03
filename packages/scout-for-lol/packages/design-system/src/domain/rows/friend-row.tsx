@@ -1,3 +1,4 @@
+import type { MouseEventHandler } from "react";
 import { RankCrest, type ScoutRank } from "#src/assets/index.tsx";
 import { cn } from "#src/lib/cn.ts";
 import { NameText } from "#src/domain/profile/name-text.tsx";
@@ -13,6 +14,8 @@ export type FriendRowProps = {
   name: string;
   /** Makes the whole row a link. */
   href?: string;
+  /** For a link a router takes over: the row stays an anchor with its `href`. */
+  onClick?: MouseEventHandler<HTMLAnchorElement>;
   /** The viewer: the initial and the row take the brand colour. */
   you?: boolean;
   /** Ladder place. Switches to the ladder layout: place first, crest last. */
@@ -51,6 +54,7 @@ function rankLine(rank: FriendRowRank): string {
 export function FriendRow({
   name,
   href,
+  onClick,
   you = false,
   place,
   rank,
@@ -106,7 +110,7 @@ export function FriendRow({
   return href === undefined ? (
     <div {...common}>{content}</div>
   ) : (
-    <a {...common} href={href}>
+    <a {...common} href={href} onClick={onClick}>
       {content}
     </a>
   );
