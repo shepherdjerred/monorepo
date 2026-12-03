@@ -1,5 +1,11 @@
-import { CheckIcon, CopyIcon, CornerDownRightIcon } from "lucide-react";
-import { Button, IconButton, Tag } from "@shepherdjerred/console-ui";
+import { CornerDownRightIcon } from "lucide-react";
+import {
+  Button,
+  Chip,
+  CopyButton,
+  RelativeTime,
+  State,
+} from "@shepherdjerred/console-ui";
 import type { LinkItem } from "#shared/contract.ts";
 import {
   describeDynamicKind,
@@ -7,20 +13,17 @@ import {
   sourceIcon,
 } from "./directory-sections.tsx";
 
-function formatLastClicked(iso: string | null | undefined): string {
-  if (iso === undefined || iso === null || iso.length === 0) {
-    return "Never clicked";
-  }
-  const timestamp = Date.parse(iso);
-  if (Number.isNaN(timestamp)) {
-    return iso;
-  }
-  const formatter = new Intl.DateTimeFormat(undefined, {
-    month: "short",
-    day: "numeric",
-  });
-  return `Last ${formatter.format(new Date(timestamp))}`;
+/** The URL a `go/<short>` link answers at, for the copy button. */
+function shortUrl(short: string): string {
+  const origin = "location" in globalThis ? globalThis.location.origin : "";
+  return new URL(`/${encodeURIComponent(short)}`, origin || "http://go").href;
 }
+
+type RowHandlers = {
+  readonly onEdit: (item: LinkItem) => void;
+  readonly onOverride: (item: LinkItem) => void;
+  readonly onDelete: (item: LinkItem) => void;
+};
 
 function RowActionsCell({
   item,
@@ -29,13 +32,10 @@ function RowActionsCell({
   onEdit,
   onOverride,
   onDelete,
-}: {
-  item: LinkItem;
-  writesEnabled: boolean;
-  isDeleting: boolean;
-  onEdit: (item: LinkItem) => void;
-  onOverride: (item: LinkItem) => void;
-  onDelete: (item: LinkItem) => void;
+}: RowHandlers & {
+  readonly item: LinkItem;
+  readonly writesEnabled: boolean;
+  readonly isDeleting: boolean;
 }) {
   if (!writesEnabled) {
     return <span className="ui-muted">Read-only</span>;
@@ -44,7 +44,6 @@ function RowActionsCell({
     return (
       <div className="golink-row-actions">
         <Button
-          size="page"
           aria-label={`Edit go/${item.short}`}
           onClick={() => {
             onEdit(item);
@@ -53,8 +52,7 @@ function RowActionsCell({
           Edit
         </Button>
         <Button
-          size="page"
-          className="golink-danger"
+          variant="danger"
           aria-label={`Delete go/${item.short}`}
           disabled={isDeleting}
           onClick={() => {
@@ -69,7 +67,6 @@ function RowActionsCell({
   return (
     <div className="golink-row-actions">
       <Button
-        size="page"
         aria-label={`Override go/${item.short}`}
         onClick={() => {
           onOverride(item);
@@ -84,79 +81,67 @@ function RowActionsCell({
 function LinkTableRow({
   item,
   writesEnabled,
-  copiedShort,
   deletingShort,
-  onCopy,
-  onEdit,
-  onOverride,
-  onDelete,
-}: {
-  item: LinkItem;
-  writesEnabled: boolean;
-  copiedShort: string | null;
-  deletingShort: string | null;
-  onCopy: (short: string) => void;
-  onEdit: (item: LinkItem) => void;
-  onOverride: (item: LinkItem) => void;
-  onDelete: (item: LinkItem) => void;
+  ...handlers
+}: RowHandlers & {
+  readonly item: LinkItem;
+  readonly writesEnabled: boolean;
+  readonly deletingShort: string | null;
 }) {
-  const isCopied = copiedShort === item.short;
-  const hasDetail = item.detail !== undefined && item.detail.length > 0;
+  const detailTitle =
+    item.detail === undefined || item.detail.length === 0
+      ? {}
+      : { title: item.detail };
   const SourceIcon = sourceIcon(item.kind);
+  const lastClicked =
+    item.lastClickedAt === undefined || item.lastClickedAt === null
+      ? Number.NaN
+      : Date.parse(item.lastClickedAt);
 
   return (
     <tr>
-      <th scope="row" data-label="Shortlink">
-        <div className="golink-shortlink">
-          <a
-            href={`/${encodeURIComponent(item.short)}`}
-            className="golink-short"
-          >
-            go/{item.short}
-          </a>
-          <IconButton
-            icon={isCopied ? CheckIcon : CopyIcon}
-            label={
-              isCopied ? `Copied go/${item.short}` : `Copy go/${item.short} URL`
-            }
-            className="golink-copy"
-            onClick={() => {
-              onCopy(item.short);
-            }}
+      <th scope="row">
+        <span className="golink-shortlink">
+          <a href={`/${encodeURIComponent(item.short)}`}>go/{item.short}</a>
+          <CopyButton
+            text={shortUrl(item.short)}
+            label={`Copy go/${item.short} URL`}
           />
-        </div>
+        </span>
       </th>
 
-      <td className="golink-dest-cell" data-label="Destination">
-        <div className="golink-cell">
-          <a
-            href={item.targetUrl}
-            className="golink-dest"
-            title={item.targetUrl}
-            rel="noreferrer"
+      <td
+        className="ui-fill"
+        data-label="Destination"
+        {...(item.shadows === undefined ? {} : { "data-wrap": "" })}
+      >
+        <a
+          href={item.targetUrl}
+          className="ui-truncate"
+          title={item.targetUrl}
+          rel="noreferrer"
+        >
+          {item.targetUrl}
+        </a>
+        {item.shadows !== undefined && (
+          <span
+            className="golink-shadow ui-muted"
+            title={item.shadows.targetUrl}
           >
-            {item.targetUrl}
-          </a>
-          {item.shadows !== undefined && (
-            <p
-              className="golink-shadow ui-muted"
-              title={item.shadows.targetUrl}
-            >
-              <CornerDownRightIcon aria-hidden />
-              <span>
-                Overrides {describeDynamicKind(item.shadows.kind)}:{" "}
-                {item.shadows.targetUrl}
-              </span>
-            </p>
-          )}
-        </div>
+            <CornerDownRightIcon aria-hidden />
+            <span className="ui-truncate">
+              Overrides {describeDynamicKind(item.shadows.kind)}:{" "}
+              {item.shadows.targetUrl}
+            </span>
+          </span>
+        )}
       </td>
 
       <td data-label="Source">
-        <Tag title={hasDetail ? item.detail : undefined}>
+        <Chip {...detailTitle}>
           <SourceIcon aria-hidden />
           {describeLinkKind(item.kind)}
-        </Tag>
+        </Chip>
       </td>
 
       <td
@@ -169,16 +154,19 @@ function LinkTableRow({
         }
       >
         {item.kind === "manual" ? (
-          <div className="golink-cell">
-            <span className="golink-clicks">{String(item.clicks ?? 0)}</span>
-            <span className="golink-detail ui-muted">
-              {formatLastClicked(item.lastClickedAt)}
-            </span>
-          </div>
+          String(item.clicks ?? 0)
         ) : (
           <span className="ui-muted" aria-label="Not tracked for dynamic link">
             —
           </span>
+        )}
+      </td>
+
+      <td data-label="Last clicked" className="ui-muted">
+        {item.kind === "manual" && !Number.isNaN(lastClicked) ? (
+          <RelativeTime value={lastClicked} />
+        ) : (
+          "—"
         )}
       </td>
 
@@ -187,9 +175,7 @@ function LinkTableRow({
           item={item}
           writesEnabled={writesEnabled}
           isDeleting={deletingShort === item.short}
-          onEdit={onEdit}
-          onOverride={onOverride}
-          onDelete={onDelete}
+          {...handlers}
         />
       </td>
     </tr>
@@ -200,35 +186,26 @@ export function LinksTable({
   items,
   totalCount,
   writesEnabled,
-  copiedShort,
   deletingShort,
-  onCopy,
-  onEdit,
-  onOverride,
-  onDelete,
-}: {
-  items: readonly LinkItem[];
-  totalCount: number;
-  writesEnabled: boolean;
-  copiedShort: string | null;
-  deletingShort: string | null;
-  onCopy: (short: string) => void;
-  onEdit: (item: LinkItem) => void;
-  onOverride: (item: LinkItem) => void;
-  onDelete: (item: LinkItem) => void;
+  ...handlers
+}: RowHandlers & {
+  readonly items: readonly LinkItem[];
+  readonly totalCount: number;
+  readonly writesEnabled: boolean;
+  readonly deletingShort: string | null;
 }) {
   if (items.length === 0) {
     return (
-      <p className="ui-state">
+      <State kind="empty">
         {totalCount === 0
           ? "No shortlinks yet."
           : "No shortlinks match the current filter."}
-      </p>
+      </State>
     );
   }
   return (
-    <div className="ui-data-scroll">
-      <table className="ui-data golink-links">
+    <div className="ui-table-scroll">
+      <table className="ui-table" data-stack>
         <thead>
           <tr>
             <th scope="col">Shortlink</th>
@@ -237,6 +214,7 @@ export function LinksTable({
             <th scope="col" className="ui-num">
               Clicks
             </th>
+            <th scope="col">Last clicked</th>
             <th scope="col">
               <span className="ui-sr-only">Actions</span>
             </th>
@@ -248,12 +226,8 @@ export function LinksTable({
               key={item.short}
               item={item}
               writesEnabled={writesEnabled}
-              copiedShort={copiedShort}
               deletingShort={deletingShort}
-              onCopy={onCopy}
-              onEdit={onEdit}
-              onOverride={onOverride}
-              onDelete={onDelete}
+              {...handlers}
             />
           ))}
         </tbody>

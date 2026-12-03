@@ -1,15 +1,21 @@
-import type { ReactNode, RefCallback, RefObject } from "react";
-import { Button } from "@shepherdjerred/console-ui";
+import { useState } from "react";
 import {
-  SHORT_SLUG_PATTERN,
+  Banner,
+  Button,
+  Dialog,
+  DialogClose,
+  Field,
+  InputAddon,
+} from "@shepherdjerred/console-ui";
+import {
+  normalizeShortSlug,
+  validateShortSlug,
+  validateTargetUrl,
   type DynamicLinkKind,
   type LinkItem,
 } from "#shared/contract.ts";
 import { describeDynamicKind } from "./directory-sections.tsx";
-import {
-  syncShortInputValidity,
-  syncTargetInputValidity,
-} from "./validation.ts";
+import { errorMessage } from "./trpc.ts";
 
 export type FormMode =
   | { kind: "create" }
@@ -21,9 +27,14 @@ export type FormMode =
       previousTargetUrl: string;
     };
 
-function noop(): void {
-  // The form dialog keeps no state of its own to reset on close.
-}
+/** One opening of the form: a fresh object each time resets its fields. */
+export type LinkFormRequest = {
+  readonly mode: FormMode;
+  readonly short: string;
+  readonly target: string;
+};
+
+const FORM_ID = "link-form";
 
 function describeFormHeading(mode: FormMode): string {
   switch (mode.kind) {
@@ -39,67 +50,6 @@ function describeFormHeading(mode: FormMode): string {
   }
 }
 
-const openers = new WeakMap<HTMLDialogElement, Element | null>();
-
-/**
- * Opens a dialog modally and remembers the focused element, so closing it (by
- * button, Escape or backdrop) returns focus to whatever opened it.
- */
-export function showModalFromFocus(dialog: HTMLDialogElement | null): void {
-  if (dialog === null || dialog.open) {
-    return;
-  }
-  openers.set(dialog, document.activeElement);
-  dialog.showModal();
-}
-
-/**
- * A native modal `<dialog>`. The browser provides the focus trap and Escape;
- * the parent opens it with `showModalFromFocus` from an event handler.
- */
-export function ModalDialog({
-  dialogRef,
-  labelledBy,
-  busy,
-  onClose,
-  children,
-}: {
-  dialogRef: RefObject<HTMLDialogElement | null>;
-  labelledBy: string;
-  /** While a request runs the dialog cannot be dismissed, so a late result never closes a newer opening. */
-  busy: boolean;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <dialog
-      ref={dialogRef}
-      className="golink-dialog"
-      aria-labelledby={labelledBy}
-      onClose={(event) => {
-        const opener = openers.get(event.currentTarget);
-        if (opener instanceof HTMLElement && opener.isConnected) {
-          opener.focus();
-        }
-        onClose();
-      }}
-      onCancel={(event) => {
-        if (busy) {
-          event.preventDefault();
-        }
-      }}
-      onClick={(event) => {
-        // A click on the backdrop lands on the dialog element itself.
-        if (!busy && event.target === event.currentTarget) {
-          event.currentTarget.close();
-        }
-      }}
-    >
-      <div className="golink-dialog-body">{children}</div>
-    </dialog>
-  );
-}
-
 export function MissingSlugBanner({
   slug,
   writesEnabled,
@@ -112,254 +62,238 @@ export function MissingSlugBanner({
   onDismiss: () => void;
 }) {
   return (
-    <div className="ui-banner golink-missing" data-sev="info" role="status">
-      <span>
-        <code className="golink-short">go/{slug}</code> does not exist yet.
-      </span>
-      <span className="golink-banner-actions">
-        {writesEnabled && (
-          <Button size="page" variant="primary" onClick={onCreate}>
-            Create go/{slug}
-          </Button>
-        )}
-        <Button size="page" onClick={onDismiss}>
-          Dismiss
-        </Button>
-      </span>
-    </div>
+    <Banner
+      severity="info"
+      label="Not found"
+      role="status"
+      actions={
+        <>
+          {writesEnabled && (
+            <Button variant="primary" onClick={onCreate}>
+              Create go/{slug}
+            </Button>
+          )}
+          <Button onClick={onDismiss}>Dismiss</Button>
+        </>
+      }
+    >
+      <code className="ui-mono">go/{slug}</code> does not exist yet.
+    </Banner>
   );
 }
 
 export function DeleteConfirmDialog({
-  dialogRef,
   item,
   isDeleting,
   onConfirm,
   onClose,
 }: {
-  dialogRef: RefObject<HTMLDialogElement | null>;
   item: LinkItem | null;
   isDeleting: boolean;
   onConfirm: () => void;
   onClose: () => void;
 }) {
   return (
-    <ModalDialog
-      dialogRef={dialogRef}
-      labelledBy="delete-dialog-title"
-      busy={isDeleting}
-      onClose={onClose}
-    >
-      <h2 className="golink-dialog-title" id="delete-dialog-title">
-        {item === null ? "Delete link" : `Delete go/${item.short}?`}
-      </h2>
-      {item !== null && (
-        <p className="golink-dialog-text">
-          It currently points to{" "}
-          <span className="ui-mono golink-wrap">{item.targetUrl}</span>.
-        </p>
-      )}
-      <div className="golink-dialog-actions">
-        <Button
-          size="page"
-          disabled={isDeleting}
-          onClick={() => {
-            dialogRef.current?.close();
-          }}
-        >
-          Cancel
-        </Button>
-        <Button
-          size="page"
-          className="golink-danger"
-          disabled={isDeleting}
-          onClick={onConfirm}
-        >
-          {isDeleting ? "Deleting…" : "Delete"}
-        </Button>
-      </div>
-    </ModalDialog>
+    <Dialog
+      size="sm"
+      open={item !== null}
+      onOpenChange={(open) => {
+        if (!open && !isDeleting) onClose();
+      }}
+      title={item === null ? "Delete link" : `Delete go/${item.short}?`}
+      description={
+        item === null ? undefined : (
+          <>
+            It currently points to{" "}
+            <span className="ui-mono">{item.targetUrl}</span>.
+          </>
+        )
+      }
+      actions={
+        <>
+          <DialogClose render={<Button disabled={isDeleting} />} nativeButton>
+            Cancel
+          </DialogClose>
+          <Button variant="danger" disabled={isDeleting} onClick={onConfirm}>
+            {isDeleting ? "Deleting…" : "Delete"}
+          </Button>
+        </>
+      }
+    />
   );
 }
 
 export function LinkFormDialog({
-  dialogRef,
-  formMode,
+  request,
   writesEnabled,
-  shortValue,
-  targetValue,
-  shortErrorText,
-  targetErrorText,
-  isSubmitting,
-  mutationError,
-  formRef,
-  shortInputRef,
-  targetInputRef,
-  onShortValueChange,
-  onTargetValueChange,
-  onShortErrorChange,
-  onTargetErrorChange,
-  onSubmit,
+  onSave,
+  onClose,
 }: {
-  dialogRef: RefObject<HTMLDialogElement | null>;
-  formMode: FormMode;
+  request: LinkFormRequest | null;
   writesEnabled: boolean;
-  shortValue: string;
-  targetValue: string;
-  shortErrorText: string;
-  targetErrorText: string;
-  isSubmitting: boolean;
-  mutationError: string | null;
-  formRef: RefCallback<HTMLFormElement>;
-  shortInputRef: RefObject<HTMLInputElement | null>;
-  targetInputRef: RefObject<HTMLInputElement | null>;
-  onShortValueChange: (value: string) => void;
-  onTargetValueChange: (value: string) => void;
-  onShortErrorChange: (message: string) => void;
-  onTargetErrorChange: (message: string) => void;
-  onSubmit: () => void;
+  /** Rejects with the failure to show in the dialog. */
+  onSave: (short: string, targetUrl: string) => Promise<void>;
+  onClose: () => void;
 }) {
+  const [short, setShort] = useState("");
+  const [target, setTarget] = useState("");
+  const [touched, setTouched] = useState({ short: false, target: false });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  // A new opening starts clean: adjust during render, not in an effect.
+  const [seen, setSeen] = useState<LinkFormRequest | null>(null);
+  if (seen !== request) {
+    setSeen(request);
+    if (request !== null) {
+      setShort(request.short);
+      setTarget(request.target);
+      setTouched({ short: false, target: false });
+      setIsSubmitting(false);
+      setSubmitError(null);
+    }
+  }
+
+  const mode = request?.mode ?? { kind: "create" };
+  const focusShort = mode.kind === "create" && request?.short === "";
+  const shortError = touched.short ? validateShortSlug(short) : null;
+  const targetError = touched.target ? validateTargetUrl(target) : null;
+
+  const submit = async (): Promise<void> => {
+    if (isSubmitting || !writesEnabled) return;
+    setTouched({ short: true, target: true });
+    if (validateShortSlug(short) !== null) {
+      document.querySelector<HTMLElement>("#link-short")?.focus();
+      return;
+    }
+    if (validateTargetUrl(target) !== null) {
+      document.querySelector<HTMLElement>("#link-target")?.focus();
+      return;
+    }
+    setIsSubmitting(true);
+    setSubmitError(null);
+    try {
+      await onSave(normalizeShortSlug(short), target.trim());
+    } catch (error) {
+      setSubmitError(errorMessage(error, "Unable to save shortlink."));
+      setIsSubmitting(false);
+    }
+  };
+
   return (
-    <ModalDialog
-      dialogRef={dialogRef}
-      labelledBy="upsert-form-heading"
-      busy={isSubmitting}
-      onClose={noop}
-    >
-      <h2 className="golink-dialog-title" id="upsert-form-heading">
-        {describeFormHeading(formMode)}
-      </h2>
-      {formMode.kind === "override" && (
-        <p className="golink-dialog-text">
-          Currently resolves via{" "}
-          <strong>{describeDynamicKind(formMode.dynamicKind)}</strong> to{" "}
-          <span className="ui-mono golink-wrap">
-            {formMode.previousTargetUrl}
-          </span>
-          . A manual link takes precedence.
-        </p>
-      )}
-
-      <form
-        ref={formRef}
-        method="post"
-        action="/api/links"
-        className="golink-form"
-        aria-labelledby="upsert-form-heading"
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSubmit();
-        }}
-      >
-        <div className="ui-field">
-          <label className="ui-field-label" htmlFor="short-input">
-            Shortlink name
-          </label>
-          <div className="golink-slug">
-            <span className="golink-slug-prefix ui-mono" aria-hidden="true">
-              go/
-            </span>
-            <input
-              ref={shortInputRef}
-              id="short-input"
-              name="short"
-              type="text"
-              className="ui-input"
-              required
-              pattern={SHORT_SLUG_PATTERN}
-              maxLength={64}
-              placeholder="grafana"
-              value={shortValue}
-              disabled={!writesEnabled}
-              readOnly={formMode.kind !== "create"}
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              enterKeyHint="next"
-              aria-describedby="short-hint"
-              data-error="short-error"
-              onChange={(event) => {
-                onShortValueChange(event.target.value);
-                onShortErrorChange(syncShortInputValidity(event.target));
-              }}
-              onBlur={(event) => {
-                onShortErrorChange(syncShortInputValidity(event.target));
-              }}
-            />
-          </div>
-          <p id="short-hint" className="ui-field-hint">
-            1–64 letters, numbers, dots, hyphens, or underscores.
-          </p>
-          <p id="short-error" className="ui-field-error golink-error">
-            {shortErrorText}
-          </p>
-        </div>
-
-        <div className="ui-field">
-          <label className="ui-field-label" htmlFor="target-input">
-            Destination URL
-          </label>
-          <input
-            ref={targetInputRef}
-            id="target-input"
-            name="targetUrl"
-            type="url"
-            className="ui-input"
-            required
-            placeholder="https://grafana.tailnet-1a49.ts.net"
-            value={targetValue}
-            disabled={!writesEnabled}
-            autoComplete="url"
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            enterKeyHint="done"
-            aria-describedby="target-hint"
-            data-error="target-error"
-            onChange={(event) => {
-              onTargetValueChange(event.target.value);
-              onTargetErrorChange(syncTargetInputValidity(event.target));
-            }}
-            onBlur={(event) => {
-              onTargetErrorChange(syncTargetInputValidity(event.target));
-            }}
-          />
-          <p id="target-hint" className="ui-field-hint">
-            Full https:// or http:// address.
-          </p>
-          <p id="target-error" className="ui-field-error golink-error">
-            {targetErrorText}
-          </p>
-        </div>
-
-        {mutationError !== null && (
-          <p className="ui-banner" data-sev="error" role="alert">
-            {mutationError}
-          </p>
-        )}
-
-        <div className="golink-dialog-actions">
-          <Button
-            size="page"
-            type="button"
-            disabled={isSubmitting}
-            onClick={() => {
-              dialogRef.current?.close();
-            }}
-          >
+    <Dialog
+      open={request !== null}
+      onOpenChange={(open) => {
+        if (!open && !isSubmitting) onClose();
+      }}
+      title={describeFormHeading(mode)}
+      description={
+        mode.kind === "override" ? (
+          <>
+            Currently resolves via{" "}
+            <strong>{describeDynamicKind(mode.dynamicKind)}</strong> to{" "}
+            <span className="ui-mono">{mode.previousTargetUrl}</span>. A manual
+            link takes precedence.
+          </>
+        ) : undefined
+      }
+      actions={
+        <>
+          <DialogClose render={<Button disabled={isSubmitting} />} nativeButton>
             Cancel
-          </Button>
+          </DialogClose>
           <Button
-            size="page"
             type="submit"
+            form={FORM_ID}
             variant="primary"
             disabled={!writesEnabled || isSubmitting}
           >
             {isSubmitting ? "Saving…" : "Save link"}
           </Button>
-        </div>
+        </>
+      }
+    >
+      <form
+        id={FORM_ID}
+        method="post"
+        action="/api/links"
+        className="golink-form"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        <Field
+          label="Shortlink name"
+          id="link-short"
+          hint="1–64 letters, numbers, dots, hyphens, or underscores."
+          error={shortError ?? undefined}
+        >
+          {(control) => (
+            <InputAddon
+              {...control}
+              prefix="go/"
+              name="short"
+              type="text"
+              className="ui-mono"
+              required
+              maxLength={64}
+              placeholder="grafana"
+              value={short}
+              disabled={!writesEnabled}
+              readOnly={mode.kind !== "create"}
+              autoFocus={focusShort}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="next"
+              onChange={(event) => {
+                setShort(event.target.value);
+              }}
+              onBlur={() => {
+                setTouched((previous) => ({ ...previous, short: true }));
+              }}
+            />
+          )}
+        </Field>
+        <Field
+          label="Destination URL"
+          id="link-target"
+          hint="Full https:// or http:// address."
+          error={targetError ?? undefined}
+        >
+          {(control) => (
+            <input
+              {...control}
+              name="targetUrl"
+              type="url"
+              required
+              placeholder="https://grafana.tailnet-1a49.ts.net"
+              value={target}
+              disabled={!writesEnabled}
+              autoFocus={!focusShort}
+              autoComplete="url"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="done"
+              onChange={(event) => {
+                setTarget(event.target.value);
+              }}
+              onBlur={() => {
+                setTouched((previous) => ({ ...previous, target: true }));
+              }}
+            />
+          )}
+        </Field>
+        {submitError !== null && (
+          <Banner severity="error" role="alert">
+            {submitError}
+          </Banner>
+        )}
       </form>
-    </ModalDialog>
+    </Dialog>
   );
 }

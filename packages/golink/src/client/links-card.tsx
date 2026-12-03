@@ -1,24 +1,13 @@
-import type { RefObject } from "react";
-import {
-  Button,
-  Card,
-  CardToolbar,
-  SearchField,
-  Segmented,
-} from "@shepherdjerred/console-ui";
+import { Banner, Button, Section, State } from "@shepherdjerred/console-ui";
 import type { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { LinkItem } from "#shared/contract.ts";
-import {
-  KIND_FILTER_OPTIONS,
-  type KindCounts,
-  type KindFilter,
-} from "./directory-sections.tsx";
+import type { KindCounts } from "./directory-sections.tsx";
 import { LinksTable } from "./links-table.tsx";
 import { errorMessage } from "./trpc.ts";
 
-/** The headline figures above the links card; dashes until the first load. */
-export function summaryItems(
+/** The headline figures under the header bar; dashes until the first load. */
+export function summaryFigures(
   counts: KindCounts,
   links: readonly LinkItem[],
   loaded: boolean,
@@ -34,100 +23,44 @@ export function summaryItems(
   ];
 }
 
-type DirectoryBodyProps = {
+type LinksSectionProps = {
   directory: Loaded<{ items: readonly LinkItem[]; totalCount: number }>;
   writesEnabled: boolean;
-  copiedShort: string | null;
   deletingShort: string | null;
   onRetry: () => void;
-  onCopy: (short: string) => void;
   onEdit: (item: LinkItem) => void;
   onOverride: (item: LinkItem) => void;
   onDelete: (item: LinkItem) => void;
 };
 
-function DirectoryBody({ directory, onRetry, ...table }: DirectoryBodyProps) {
+/** The links section: the table, or its loading and error line. */
+export function LinksSection({
+  directory,
+  onRetry,
+  ...table
+}: LinksSectionProps) {
   return (
-    <LoadingBlock
-      values={{ directory }}
-      fallback={
-        <p className="ui-state" role="status">
-          Loading shortlink directory…
-        </p>
-      }
-      renderError={([failure]) => (
-        <div className="ui-state golink-load-error" role="alert">
-          <p>
+    <Section id="links" title="Links">
+      <LoadingBlock
+        values={{ directory }}
+        fallback={<State kind="loading">Loading shortlink directory…</State>}
+        renderError={([failure]) => (
+          <State kind="error" action={<Button onClick={onRetry}>Retry</Button>}>
             {errorMessage(failure.error, "Unable to load shortlink directory.")}
-          </p>
-          <Button size="page" onClick={onRetry}>
-            Retry
-          </Button>
-        </div>
-      )}
-    >
-      {({ directory: data }, { errors }) => (
-        <>
-          {errors.length > 0 && (
-            <p className="ui-banner" data-sev="warning" role="status">
-              Showing the last known links. Refresh failed.
-            </p>
-          )}
-          <LinksTable {...table} {...data} />
-        </>
-      )}
-    </LoadingBlock>
-  );
-}
-
-/** The links card: search and source filter over the table. */
-export function LinksCard({
-  searchInputRef,
-  query,
-  kindFilter,
-  counts,
-  onQueryChange,
-  onKindFilterChange,
-  ...body
-}: DirectoryBodyProps & {
-  searchInputRef: RefObject<HTMLInputElement | null>;
-  query: string;
-  kindFilter: KindFilter;
-  counts: KindCounts;
-  onQueryChange: (next: string) => void;
-  onKindFilterChange: (next: KindFilter) => void;
-}) {
-  return (
-    <Card label="Links" id="links">
-      <CardToolbar>
-        <SearchField
-          ref={searchInputRef}
-          label="Search links"
-          name="q"
-          value={query}
-          placeholder="Search name, destination or source…  /"
-          aria-keyshortcuts="/"
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          enterKeyHint="search"
-          onChange={(event) => {
-            onQueryChange(event.target.value);
-          }}
-        />
-        <Segmented
-          label="Source"
-          value={kindFilter}
-          options={KIND_FILTER_OPTIONS.map((option) => ({
-            value: option.value,
-            label: option.label,
-            count: counts[option.value],
-          }))}
-          onChange={onKindFilterChange}
-        />
-      </CardToolbar>
-      <DirectoryBody {...body} />
-    </Card>
+          </State>
+        )}
+      >
+        {({ directory: data }, { errors }) => (
+          <>
+            {errors.length > 0 && (
+              <Banner severity="warning" role="status">
+                Showing the last known links. Refresh failed.
+              </Banner>
+            )}
+            <LinksTable {...table} {...data} />
+          </>
+        )}
+      </LoadingBlock>
+    </Section>
   );
 }

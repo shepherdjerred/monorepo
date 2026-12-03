@@ -75,7 +75,7 @@ async function renderAt(url: string): Promise<HTMLElement> {
 describe("createGolinkRouter", () => {
   test("offers to create a valid ?missing= slug, normalized", async () => {
     const page = await renderAt("/?missing=NewThing");
-    expect(page.querySelector(".golink-missing code")?.textContent).toBe(
+    expect(page.querySelector(".ui-banner code")?.textContent).toBe(
       "go/newthing",
     );
     expect(page.textContent).toContain("go/docs");
@@ -84,7 +84,7 @@ describe("createGolinkRouter", () => {
   test("drops a reserved or empty slug instead of showing it", async () => {
     for (const url of ["/?missing=metrics", "/?missing=", "/"]) {
       const page = await renderAt(url);
-      expect(page.querySelector(".golink-missing")).toBeNull();
+      expect(page.querySelector(".ui-banner")).toBeNull();
       expect(page.textContent).toContain("go/docs");
     }
   });

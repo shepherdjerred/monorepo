@@ -76,7 +76,7 @@ describe("Go link page through the router and query providers", () => {
   test("offers to create a missing slug from ?missing=", () => {
     const html = renderPage("newthing", DIRECTORY);
     expect(html).toContain(
-      '<code class="golink-short">go/newthing</code> does not exist yet.',
+      '<code class="ui-mono">go/newthing</code> does not exist yet.',
     );
     expect(html).toContain("Create go/newthing");
   });

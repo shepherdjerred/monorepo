@@ -1,21 +1,21 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { PlusIcon } from "lucide-react";
 import {
+  Banner,
   Button,
-  PageBody,
-  PageHeading,
-  ShellFrame,
-  SummaryGrid,
-  Tag,
+  Chip,
+  FigureStrip,
+  HeaderBar,
+  ICONS,
+  SearchField,
+  useSearchShortcut,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
-import { normalizeShortSlug, type LinkItem } from "#shared/contract.ts";
+import type { LinkItem } from "#shared/contract.ts";
 import {
   computeKindCounts,
-  isSearchShortcut,
   matchesSearchAndKind,
 } from "./directory-filters.ts";
 import { ShortcutsSection, type KindFilter } from "./directory-sections.tsx";
@@ -23,22 +23,14 @@ import {
   DeleteConfirmDialog,
   LinkFormDialog,
   MissingSlugBanner,
-  showModalFromFocus,
   type FormMode,
+  type LinkFormRequest,
 } from "./link-dialogs.tsx";
-import { LinksCard, summaryItems } from "./links-card.tsx";
-import { GolinkSidebar, GolinkTopBar } from "./shell.tsx";
-import {
-  bindFormValidation,
-  focusFirstInvalidField,
-  resetFormValidationState,
-  syncShortInputValidity,
-  syncTargetInputValidity,
-} from "./validation.ts";
+import { LinksSection, summaryFigures } from "./links-card.tsx";
+import { GolinkShell } from "./shell.tsx";
 import { errorMessage, useTRPC } from "./trpc.ts";
 
-const INITIAL_SHORT_ERROR = "Enter a short link name, such as docs or ha.";
-const INITIAL_TARGET_ERROR = "Enter an http:// or https:// destination URL.";
+const AddIcon = ICONS.add;
 
 export function App({
   theme,
@@ -64,62 +56,16 @@ export function App({
   const clearMissingSlug = useCallback(() => {
     void navigate({ to: "/", search: {}, replace: true });
   }, [navigate]);
-  const [formMode, setFormMode] = useState<FormMode>({ kind: "create" });
-  const [shortValue, setShortValue] = useState("");
-  const [targetValue, setTargetValue] = useState("");
-  const [shortErrorText, setShortErrorText] = useState(INITIAL_SHORT_ERROR);
-  const [targetErrorText, setTargetErrorText] = useState(INITIAL_TARGET_ERROR);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [mutationError, setMutationError] = useState<string | null>(null);
+
+  const [formRequest, setFormRequest] = useState<LinkFormRequest | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
-  const [copiedShort, setCopiedShort] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<LinkItem | null>(null);
   const [deletingShort, setDeletingShort] = useState<string | null>(null);
-
-  const formElementRef = useRef<HTMLFormElement | null>(null);
-  const shortInputRef = useRef<HTMLInputElement | null>(null);
-  const targetInputRef = useRef<HTMLInputElement | null>(null);
-  const formDialogRef = useRef<HTMLDialogElement | null>(null);
-  const deleteDialogRef = useRef<HTMLDialogElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const copyResetTimerRef = useRef<
-    ReturnType<typeof globalThis.setTimeout> | undefined
-  >(undefined);
-
-  const shellRef = useCallback((node: HTMLDivElement | null) => {
-    if (node === null) {
-      return;
-    }
-    // On the document, so `/` works while focus is on the page body too.
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (!isSearchShortcut(event)) {
-        return;
-      }
-      event.preventDefault();
-      searchInputRef.current?.focus();
-      searchInputRef.current?.select();
-    };
-    document.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      if (copyResetTimerRef.current !== undefined) {
-        globalThis.clearTimeout(copyResetTimerRef.current);
-      }
-    };
-  }, []);
-
-  const formRef = useCallback((node: HTMLFormElement | null) => {
-    formElementRef.current = node;
-    if (node === null) {
-      return;
-    }
-    return bindFormValidation(node);
-  }, []);
+  useSearchShortcut(searchInputRef);
 
   const writesEnabled = directory?.writesEnabled === true;
   const links = useMemo(() => directory?.links ?? [], [directory]);
@@ -139,36 +85,18 @@ export function App({
     );
   }, [kindFilter, links, query]);
 
-  const openDialog = (mode: FormMode, short: string, target: string): void => {
-    setFormMode(mode);
-    setShortValue(short);
-    setTargetValue(target);
-    setShortErrorText(INITIAL_SHORT_ERROR);
-    setTargetErrorText(INITIAL_TARGET_ERROR);
-    setMutationError(null);
+  const openForm = (mode: FormMode, short: string, target: string): void => {
     setStatusMessage(null);
     setActionError(null);
-    if (formElementRef.current !== null) {
-      resetFormValidationState(formElementRef.current);
-    }
-    showModalFromFocus(formDialogRef.current);
-    // The values above land on the next render; select once they have.
-    globalThis.setTimeout(() => {
-      const field =
-        short === "" && mode.kind === "create"
-          ? shortInputRef.current
-          : targetInputRef.current;
-      field?.focus();
-      field?.select();
-    }, 0);
+    setFormRequest({ mode, short, target });
   };
 
   const handleNewLink = (prefill = ""): void => {
-    openDialog({ kind: "create" }, prefill, "");
+    openForm({ kind: "create" }, prefill, "");
   };
 
   const handleEditLink = (item: LinkItem): void => {
-    openDialog({ kind: "edit", short: item.short }, item.short, item.targetUrl);
+    openForm({ kind: "edit", short: item.short }, item.short, item.targetUrl);
   };
 
   const handleOverrideLink = (item: LinkItem): void => {
@@ -176,7 +104,7 @@ export function App({
       handleEditLink(item);
       return;
     }
-    openDialog(
+    openForm(
       {
         kind: "override",
         short: item.short,
@@ -188,45 +116,12 @@ export function App({
     );
   };
 
-  const focusSearch = (): void => {
-    searchInputRef.current?.focus();
-    searchInputRef.current?.select();
-  };
-
-  const submitUpsertForm = async (): Promise<void> => {
-    const form = formElementRef.current;
-    if (form === null || isSubmitting || !writesEnabled) {
-      return;
-    }
-    if (shortInputRef.current !== null) {
-      setShortErrorText(syncShortInputValidity(shortInputRef.current));
-    }
-    if (targetInputRef.current !== null) {
-      setTargetErrorText(syncTargetInputValidity(targetInputRef.current));
-    }
-    if (!form.checkValidity()) {
-      focusFirstInvalidField(form);
-      return;
-    }
-
-    setIsSubmitting(true);
-    setMutationError(null);
-    setStatusMessage(null);
-
-    try {
-      const saved = await saveLink.mutateAsync({
-        short: normalizeShortSlug(shortValue),
-        targetUrl: targetValue.trim(),
-      });
-      clearMissingSlug();
-      formDialogRef.current?.close();
-      setStatusMessage(`Saved go/${saved.short} → ${saved.targetUrl}`);
-      await reloadDirectory();
-    } catch (error) {
-      setMutationError(errorMessage(error, "Unable to save shortlink."));
-    } finally {
-      setIsSubmitting(false);
-    }
+  const save = async (short: string, targetUrl: string): Promise<void> => {
+    const saved = await saveLink.mutateAsync({ short, targetUrl });
+    clearMissingSlug();
+    setFormRequest(null);
+    setStatusMessage(`Saved go/${saved.short} → ${saved.targetUrl}`);
+    await reloadDirectory();
   };
 
   const confirmDelete = async (): Promise<void> => {
@@ -245,154 +140,113 @@ export function App({
       setActionError(errorMessage(error, `Unable to delete go/${item.short}.`));
     } finally {
       setDeletingShort(null);
-      deleteDialogRef.current?.close();
-    }
-  };
-
-  const handleCopyLink = async (short: string): Promise<void> => {
-    const shareUrl = new URL(
-      `/${encodeURIComponent(short)}`,
-      globalThis.location.origin,
-    ).href;
-    try {
-      await globalThis.navigator.clipboard.writeText(shareUrl);
-      setCopiedShort(short);
-      if (copyResetTimerRef.current !== undefined) {
-        globalThis.clearTimeout(copyResetTimerRef.current);
-      }
-      copyResetTimerRef.current = globalThis.setTimeout(() => {
-        setCopiedShort(null);
-      }, 1800);
-    } catch {
-      setStatusMessage(`Shortlink URL: ${shareUrl}`);
+      setPendingDelete(null);
     }
   };
 
   return (
-    <div ref={shellRef}>
-      <GolinkTopBar
-        linkCount={links.length}
-        shortcutCount={shortcuts.length}
-        theme={theme}
-        onSearch={focusSearch}
-      />
-      <ShellFrame
-        sidebar={
-          <GolinkSidebar
-            linkCount={links.length}
-            shortcutCount={shortcuts.length}
-            theme={theme}
-            onSearch={focusSearch}
-          />
-        }
-      >
-        <PageBody>
-          <PageHeading
-            eyebrow="Shortlink directory"
-            title="Go links"
-            description="Where every go/ name points: manual links, tailnet ingresses and public sites."
-            actions={
-              writesEnabled ? (
+    <GolinkShell
+      theme={theme}
+      counts={counts}
+      shortcutCount={shortcuts.length}
+      kindFilter={kindFilter}
+      onKindFilterChange={setKindFilter}
+    >
+      <main id="main">
+        <HeaderBar
+          title="Go links"
+          actions={
+            <div className="golink-header-actions">
+              <SearchField
+                ref={searchInputRef}
+                label="Search links"
+                name="q"
+                value={query}
+                placeholder="Search links  /"
+                aria-keyshortcuts="/"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                enterKeyHint="search"
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                }}
+              />
+              {writesEnabled ? (
                 <Button
-                  size="page"
+                  variant="primary"
                   onClick={() => {
                     handleNewLink();
                   }}
                 >
-                  <PlusIcon aria-hidden />
+                  <AddIcon aria-hidden />
                   New link
                 </Button>
               ) : directory === null ? null : (
-                <Tag>Read-only</Tag>
-              )
-            }
-          />
+                <Chip>Read-only</Chip>
+              )}
+            </div>
+          }
+        />
 
-          {activeMissingSlug !== null && (
-            <MissingSlugBanner
-              slug={activeMissingSlug}
-              writesEnabled={writesEnabled}
-              onCreate={() => {
-                handleNewLink(activeMissingSlug);
-              }}
-              onDismiss={clearMissingSlug}
-            />
-          )}
-
-          {actionError !== null && (
-            <p className="ui-banner" data-sev="error" role="alert">
-              {actionError}
-            </p>
-          )}
-          <p
-            role="status"
-            aria-live="polite"
-            className={statusMessage === null ? "ui-sr-only" : "ui-banner"}
-            data-sev={statusMessage === null ? undefined : "ok"}
-          >
-            {statusMessage ?? ""}
-          </p>
-
-          <SummaryGrid
-            label="Link summary"
-            items={summaryItems(counts, links, directory !== null)}
-          />
-
-          <LinksCard
-            searchInputRef={searchInputRef}
-            query={query}
-            kindFilter={kindFilter}
-            counts={counts}
-            onQueryChange={setQuery}
-            onKindFilterChange={setKindFilter}
-            directory={Loaded.map(directoryState, ({ links: all }) => ({
-              items: filteredLinks,
-              totalCount: all.length,
-            }))}
+        {activeMissingSlug !== null && (
+          <MissingSlugBanner
+            slug={activeMissingSlug}
             writesEnabled={writesEnabled}
-            copiedShort={copiedShort}
-            deletingShort={deletingShort}
-            onRetry={() => {
-              void directoryQuery.refetch();
+            onCreate={() => {
+              handleNewLink(activeMissingSlug);
             }}
-            onCopy={(short) => {
-              void handleCopyLink(short);
-            }}
-            onEdit={handleEditLink}
-            onOverride={handleOverrideLink}
-            onDelete={(item) => {
-              setPendingDelete(item);
-              showModalFromFocus(deleteDialogRef.current);
-            }}
+            onDismiss={clearMissingSlug}
           />
+        )}
 
-          <ShortcutsSection shortcuts={shortcuts} />
-        </PageBody>
-      </ShellFrame>
+        {actionError !== null && (
+          <Banner severity="error" role="alert">
+            {actionError}
+          </Banner>
+        )}
+        {statusMessage !== null && (
+          <Banner severity="ok" label="Done">
+            {statusMessage}
+          </Banner>
+        )}
+        <p role="status" aria-live="polite" className="ui-sr-only">
+          {statusMessage ?? ""}
+        </p>
+
+        <FigureStrip
+          label="Link summary"
+          figures={summaryFigures(counts, links, directory !== null)}
+        />
+
+        <LinksSection
+          directory={Loaded.map(directoryState, ({ links: all }) => ({
+            items: filteredLinks,
+            totalCount: all.length,
+          }))}
+          writesEnabled={writesEnabled}
+          deletingShort={deletingShort}
+          onRetry={() => {
+            void directoryQuery.refetch();
+          }}
+          onEdit={handleEditLink}
+          onOverride={handleOverrideLink}
+          onDelete={setPendingDelete}
+        />
+
+        <ShortcutsSection shortcuts={shortcuts} />
+      </main>
 
       <LinkFormDialog
-        dialogRef={formDialogRef}
-        formMode={formMode}
+        request={formRequest}
         writesEnabled={writesEnabled}
-        shortValue={shortValue}
-        targetValue={targetValue}
-        shortErrorText={shortErrorText}
-        targetErrorText={targetErrorText}
-        isSubmitting={isSubmitting}
-        mutationError={mutationError}
-        formRef={formRef}
-        shortInputRef={shortInputRef}
-        targetInputRef={targetInputRef}
-        onShortValueChange={setShortValue}
-        onTargetValueChange={setTargetValue}
-        onShortErrorChange={setShortErrorText}
-        onTargetErrorChange={setTargetErrorText}
-        onSubmit={() => {
-          void submitUpsertForm();
+        onSave={save}
+        onClose={() => {
+          setFormRequest(null);
         }}
       />
       <DeleteConfirmDialog
-        dialogRef={deleteDialogRef}
         item={pendingDelete}
         isDeleting={deletingShort !== null}
         onConfirm={() => {
@@ -402,6 +256,6 @@ export function App({
           setPendingDelete(null);
         }}
       />
-    </div>
+    </GolinkShell>
   );
 }

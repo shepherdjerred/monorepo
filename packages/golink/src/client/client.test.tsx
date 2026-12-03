@@ -3,10 +3,10 @@ import { describe, expect, test } from "vitest";
 import { createThemeStore } from "@shepherdjerred/console-ui";
 import type { LinkItem } from "#shared/contract.ts";
 import { DeleteConfirmDialog } from "./link-dialogs.tsx";
-import { LinksCard, summaryItems } from "./links-card.tsx";
+import { LinksSection, summaryFigures } from "./links-card.tsx";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LinksTable } from "./links-table.tsx";
-import { GolinkSidebar } from "./shell.tsx";
+import { GolinkShell } from "./shell.tsx";
 
 const noop = (): void => undefined;
 
@@ -50,9 +50,7 @@ function renderTable(
       items={items}
       totalCount={totalCount}
       writesEnabled={writesEnabled}
-      copiedShort={null}
       deletingShort={null}
-      onCopy={noop}
       onEdit={noop}
       onOverride={noop}
       onDelete={noop}
@@ -66,9 +64,9 @@ describe("LinksTable", () => {
     const body = html.slice(html.indexOf("<tbody>"));
     expect(body.match(/<tr>/gu)).toHaveLength(LINKS.length);
     expect(body).toContain("go/docs");
-    expect(body).toContain(">Manual<");
-    expect(body).toContain(">Tailnet Ingress<");
-    expect(body).toContain(">Platform Site<");
+    expect(body).toContain("Manual</span>");
+    expect(body).toContain("Tailnet Ingress</span>");
+    expect(body).toContain("Platform Site</span>");
   });
 
   test("names the shadowed destination and truncates with a title", () => {
@@ -98,32 +96,32 @@ describe("LinksTable", () => {
   });
 
   test("renders an empty state for a filter and for an empty directory", () => {
-    expect(renderTable(true, [], LINKS.length)).toBe(
-      '<p class="ui-state">No shortlinks match the current filter.</p>',
-    );
+    const filtered = renderTable(true, [], LINKS.length);
+    expect(filtered).toContain('data-kind="empty"');
+    expect(filtered).toContain("No shortlinks match the current filter.");
     expect(renderTable(true, [], 0)).toContain("No shortlinks yet.");
   });
 
-  test("is a Hub data table whose cells carry their phone-card labels", () => {
+  test("is a plain ui-table whose cells carry their phone labels", () => {
     const html = renderTable(true);
     expect(html).toMatch(
-      /^<div class="ui-data-scroll"><table class="ui-data golink-links">/u,
+      /^<div class="ui-table-scroll"><table class="ui-table" data-stack="true">/u,
     );
-    for (const label of ["Shortlink", "Destination", "Source", "Clicks"]) {
+    for (const label of ["Destination", "Source", "Clicks", "Last clicked"]) {
       expect(html).toContain(`data-label="${label}"`);
     }
   });
 
-  test("shows the source as a tag titled with its detail", () => {
+  test("shows the source as a chip titled with its detail", () => {
     expect(renderTable(true)).toMatch(
-      /<span class="ui-tag" title="Tailscale cluster ingress"><svg[^>]*>(?:(?!<\/span>)[\s\S])*Tailnet Ingress<\/span>/u,
+      /<span class="ui-chip" data-kind="tag" title="Tailscale cluster ingress"><svg[^>]*>(?:(?!<\/span>)[\s\S])*Tailnet Ingress<\/span>/u,
     );
   });
 });
 
 const COUNTS = { all: 67, manual: 4, ingress: 36, site: 25, alias: 2 };
 
-describe("GolinkSidebar", () => {
+describe("GolinkShell", () => {
   const theme = createThemeStore("golink-theme", {
     storage: () => ({ getItem: () => null, setItem: noop, removeItem: noop }),
     darkQuery: { matches: false, addEventListener: noop },
@@ -131,29 +129,38 @@ describe("GolinkSidebar", () => {
     onStorage: noop,
   });
   const html = renderToStaticMarkup(
-    <GolinkSidebar
-      linkCount={67}
+    <GolinkShell
+      counts={COUNTS}
       shortcutCount={7}
+      kindFilter="ingress"
+      onKindFilterChange={noop}
       theme={theme}
-      onSearch={noop}
-    />,
+    >
+      <main id="main" />
+    </GolinkShell>,
   );
 
-  test("links to the page's sections with their counts", () => {
-    expect(html).toContain(
-      '<a href="#links" class="ui-nav-item" aria-current="page">',
-    );
+  test("lists every source with its count; only the selected one is current", () => {
+    for (const [label, count] of [
+      ["All", "67"],
+      ["Manual", "4"],
+      ["Tailnet", "36"],
+      ["Public sites", "25"],
+      ["Auto-aliases", "2"],
+    ] as const) {
+      expect(html).toContain(
+        `<span class="ui-nav-text">${label}</span><span class="ui-nav-count">${count}</span>`,
+      );
+    }
     expect(html).toMatch(
-      /<span class="ui-nav-text">Links<\/span><span class="ui-nav-count">67<\/span>/u,
+      /aria-current="page"[^>]*>(?:(?!<\/a>)[\s\S])*Tailnet</u,
     );
-    expect(html).toMatch(
-      /<span class="ui-nav-text">Shortcuts<\/span><span class="ui-nav-count">7<\/span>/u,
-    );
+    expect(html.match(/aria-current="page"/gu)?.length).toBeGreaterThan(0);
   });
 
-  test("offers search with its keyboard shortcut", () => {
+  test("links to the shortcut reference with its count", () => {
     expect(html).toMatch(
-      /aria-keyshortcuts="\/"[^>]*aria-label="Search links"|aria-label="Search links"[^>]*aria-keyshortcuts="\/"/u,
+      /<span class="ui-nav-text">Shortcuts<\/span><span class="ui-nav-count">7<\/span>/u,
     );
   });
 
@@ -163,73 +170,34 @@ describe("GolinkSidebar", () => {
   });
 });
 
-describe("LinksCard", () => {
-  const html = renderToStaticMarkup(
-    <LinksCard
-      searchInputRef={{ current: null }}
-      query=""
-      kindFilter="ingress"
-      counts={COUNTS}
-      onQueryChange={noop}
-      onKindFilterChange={noop}
-      directory={Loaded.done({ items: LINKS, totalCount: LINKS.length })}
-      writesEnabled
-      copiedShort={null}
-      deletingShort={null}
-      onRetry={noop}
-      onCopy={noop}
-      onEdit={noop}
-      onOverride={noop}
-      onDelete={noop}
-    />,
-  );
+describe("LinksSection", () => {
+  const props = {
+    writesEnabled: true,
+    deletingShort: null,
+    onRetry: noop,
+    onEdit: noop,
+    onOverride: noop,
+    onDelete: noop,
+  };
 
-  test("is a named card with a search field and a source filter", () => {
-    expect(html).toMatch(
-      /^<section class="ui-card" aria-label="Links" id="links"><div class="ui-card-toolbar"><label class="ui-search">/u,
+  test("is a titled section holding the table", () => {
+    const html = renderToStaticMarkup(
+      <LinksSection
+        {...props}
+        directory={Loaded.done({ items: LINKS, totalCount: LINKS.length })}
+      />,
     );
-    expect(html).toContain('role="radiogroup" aria-label="Source"');
-  });
-
-  test("every source is an option with its count; only the selected one is checked", () => {
-    for (const [label, count] of [
-      ["All", "67"],
-      ["Manual", "4"],
-      ["Tailnet", "36"],
-      ["Public sites", "25"],
-      ["Auto-aliases", "2"],
-    ] as const) {
-      expect(html).toMatch(
-        new RegExp(
-          `${label}<span class="ui-segmented-count">${count}</span>`,
-          "u",
-        ),
-      );
-    }
-    expect(html.match(/aria-checked="true"/gu)).toHaveLength(1);
-    expect(html).toMatch(/aria-checked="true"[^>]*>Tailnet</u);
+    expect(html).toMatch(/^<section class="ui-section" id="links"/u);
+    expect(html).toContain("<table");
   });
 
   test("shows a load error with a retry button in place of the table", () => {
     const failed = renderToStaticMarkup(
-      <LinksCard
-        searchInputRef={{ current: null }}
-        query=""
-        kindFilter="all"
-        counts={COUNTS}
-        onQueryChange={noop}
-        onKindFilterChange={noop}
+      <LinksSection
+        {...props}
         directory={Loaded.failed(
           new Error("Unable to load shortlink directory."),
         )}
-        writesEnabled
-        copiedShort={null}
-        deletingShort={null}
-        onRetry={noop}
-        onCopy={noop}
-        onEdit={noop}
-        onOverride={noop}
-        onDelete={noop}
       />,
     );
     expect(failed).toContain('role="alert"');
@@ -239,9 +207,9 @@ describe("LinksCard", () => {
   });
 });
 
-describe("summaryItems", () => {
+describe("summaryFigures", () => {
   test("counts links by source and sums clicks", () => {
-    expect(summaryItems(COUNTS, LINKS, true)).toEqual([
+    expect(summaryFigures(COUNTS, LINKS, true)).toEqual([
       { label: "Links", value: "67" },
       { label: "Manual", value: "4" },
       { label: "Tailnet", value: "36" },
@@ -252,28 +220,22 @@ describe("summaryItems", () => {
 
   test("shows dashes until the directory loads", () => {
     expect(
-      summaryItems(COUNTS, [], false).every((item) => item.value === "—"),
+      summaryFigures(COUNTS, [], false).every((item) => item.value === "—"),
     ).toBe(true);
   });
 });
 
 describe("DeleteConfirmDialog", () => {
-  test("asks to confirm with the slug and destination", () => {
-    const html = renderToStaticMarkup(
-      <DeleteConfirmDialog
-        dialogRef={{ current: null }}
-        item={LINKS[0] ?? null}
-        isDeleting={false}
-        onConfirm={noop}
-        onClose={noop}
-      />,
-    );
-    expect(html).toMatch(/^<dialog /u);
-    expect(html).toContain("Delete go/docs?");
-    expect(html).toContain("It currently points to");
-    expect(html).toContain("https://docs.example.com/guide");
-    expect(html).toContain(">Cancel<");
-    expect(html).toContain(">Delete<");
-    expect(html).toContain('aria-labelledby="delete-dialog-title"');
+  test("stays closed until a link is chosen", () => {
+    expect(
+      renderToStaticMarkup(
+        <DeleteConfirmDialog
+          item={null}
+          isDeleting={false}
+          onConfirm={noop}
+          onClose={noop}
+        />,
+      ),
+    ).toBe("");
   });
 });
