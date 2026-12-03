@@ -24,7 +24,7 @@ import {
   resolveComparedPeople,
   type ComparedPerson,
 } from "#src/trpc/router/consumer/compare/compare-people.ts";
-import { STANDARD_COMMUNITY_QUEUES } from "#src/trpc/router/consumer/standard-rift.ts";
+import { STANDARD_COMMUNITY_QUEUES } from "#src/reports/lanes/standard-rift.ts";
 
 /** The most champions listed under "Champions you both play". */
 export const COMPARE_CHAMPION_LIMIT = 6;
