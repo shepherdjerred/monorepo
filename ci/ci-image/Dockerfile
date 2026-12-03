@@ -26,7 +26,11 @@ RUN set -eu; \
     while IFS= read -r runtime_library; do \
       cp -L "$runtime_library" /swiftlint-output/opt/swiftlint/lib/; \
     done < /swiftlint-input/runtime-libraries.txt
-RUN python3 /swiftlint-input/producer.py collect-licenses
+# Fail here, naming the missing lines, when the binary or a shipped library links
+# a Swift toolchain library that runtime-libraries.txt does not copy.
+COPY ci/scripts/swiftlint/verify-runtime-libraries.py /swiftlint-input/verify-runtime-libraries.py
+RUN python3 /swiftlint-input/verify-runtime-libraries.py /swiftlint-output/opt/swiftlint /usr/lib/swift \
+    && python3 /swiftlint-input/producer.py collect-licenses
 
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS swiftlint-runtime
 # hadolint ignore=DL3008

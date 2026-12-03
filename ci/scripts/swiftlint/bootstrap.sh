@@ -51,6 +51,7 @@ for swiftlint_input in \
   ci/scripts/swiftlint/runtime-libraries.txt \
   ci/scripts/swiftlint/runtime.sh \
   ci/scripts/swiftlint/verify-capabilities.sh \
+  ci/scripts/swiftlint/verify-runtime-libraries.py \
   packages/tasknotes-macos/.swiftlint.yml \
   packages/tasknotes-macos/.swiftlint-appkit-baseline.json; do
   mkdir -p "$swiftlint_build/context/$(dirname "$swiftlint_input")"
