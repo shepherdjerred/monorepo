@@ -1,9 +1,22 @@
-import { Button, State } from "@shepherdjerred/console-ui";
+import {
+  Banner,
+  Button,
+  ButtonLink,
+  Checkbox,
+  DescriptionList,
+  Field,
+  Fieldset,
+  FormActions,
+  RadioGroup,
+  Section,
+  State,
+  Textarea,
+} from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded/index.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { SirenIcon, UsersRoundIcon } from "lucide-react";
-import { useCallback, useId, useState } from "react";
+import { UsersRoundIcon } from "lucide-react";
+import { useCallback, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
   INCIDENT_SYSTEMS,
@@ -42,7 +55,7 @@ import {
   IncidentsBackLink,
   IncidentsHeading,
   Notice,
-  SeverityBadge,
+  SeverityGlyph,
   StatusBadge,
   SystemList,
 } from "#client/ui.tsx";
@@ -109,91 +122,60 @@ export function DuplicateNotice({
     heading?.scrollIntoView({ block: "center" });
   }, []);
   return (
-    <section
-      className="inc-duplicate"
-      aria-labelledby="inc-duplicate-title"
-      role="alert"
-    >
-      <h2
-        id="inc-duplicate-title"
-        className="ui-section-title"
-        tabIndex={-1}
-        ref={revealOnMount}
+    <>
+      <Banner
+        severity="warning"
+        role="alert"
+        actions={
+          <>
+            <Button variant="primary" disabled={pending} onClick={onJoin}>
+              <UsersRoundIcon aria-hidden="true" />
+              Join it instead
+            </Button>
+            <ButtonLink render={<Link to={incidentPath(existing.number)} />}>
+              Open {existing.identifier}
+            </ButtonLink>
+          </>
+        }
       >
-        {existing.identifier} already covers{" "}
-        {duplicate.systems.map((system) => systemLabel(system)).join(", ")}
-      </h2>
-      <p>
+        <h2 className="ui-strong" tabIndex={-1} ref={revealOnMount}>
+          {existing.identifier} already covers{" "}
+          {duplicate.systems.map((system) => systemLabel(system)).join(", ")}
+        </h2>
+        <Link to={incidentPath(existing.number)}>{existing.title}</Link>
+        <br />
         One open incident holds each system, so agents coordinate on a single
         owner. Join it as affected instead of declaring another.
-      </p>
-      <div className="inc-duplicate-card">
-        <Link className="inc-row-link" to={incidentPath(existing.number)}>
-          <span className="inc-id">{existing.identifier}</span>
-          <span className="inc-title">{existing.title}</span>
-        </Link>
-        <div className="inc-duplicate-meta">
-          <SeverityBadge severity={existing.severity} />
-          <StatusBadge status={existing.status} />
-          <SystemList systems={existing.systems} />
-        </div>
-        <CommandState
-          command={existing.command}
-          kind={existing.kind}
-          nowMs={nowMs}
+      </Banner>
+      <Section title="Existing incident">
+        <DescriptionList
+          items={[
+            {
+              label: "Severity",
+              value: <SeverityGlyph severity={existing.severity} />,
+            },
+            {
+              label: "Status",
+              value: <StatusBadge status={existing.status} />,
+            },
+            {
+              label: "Systems",
+              value: <SystemList systems={existing.systems} />,
+            },
+            {
+              label: "Command",
+              value: (
+                <CommandState
+                  command={existing.command}
+                  kind={existing.kind}
+                  nowMs={nowMs}
+                />
+              ),
+            },
+          ]}
         />
-      </div>
-      <div className="inc-form-actions">
-        <Button variant="primary" disabled={pending} onClick={onJoin}>
-          <UsersRoundIcon aria-hidden="true" />
-          Join it instead
-        </Button>
-        <Link className="ui-btn" to={incidentPath(existing.number)}>
-          Open {existing.identifier}
-        </Link>
-      </div>
-    </section>
-  );
-}
-
-function Choice({
-  name,
-  value,
-  label,
-  hint,
-  type,
-  checked,
-  defaultChecked,
-  onChange,
-}: {
-  readonly name: string;
-  readonly value: string;
-  readonly label: React.ReactNode;
-  readonly hint?: string;
-  readonly type: "radio" | "checkbox";
-  readonly checked?: boolean;
-  readonly defaultChecked?: boolean;
-  readonly onChange?: () => void;
-}): React.JSX.Element {
-  const id = useId();
-  return (
-    <div className="inc-choice">
-      <input
-        id={id}
-        type={type}
-        name={name}
-        value={value}
-        {...(checked === undefined ? {} : { checked })}
-        {...(defaultChecked === undefined ? {} : { defaultChecked })}
-        {...(onChange === undefined ? {} : { onChange })}
-      />
-      <label htmlFor={id}>
-        {label}
-        {hint === undefined ? null : (
-          <span className="ui-muted"> — {hint}</span>
-        )}
-      </label>
-    </div>
+      </Section>
+    </>
   );
 }
 
@@ -214,34 +196,25 @@ function TextField({
   readonly minLength?: number;
   readonly maxLength?: number;
 }): React.JSX.Element {
-  const id = useId();
-  const hintId = `${id}-hint`;
-  const shared = {
-    id,
-    name,
-    required,
-    className: "ui-field-control",
-    ...(hint === undefined ? {} : { "aria-describedby": hintId }),
-  };
   return (
-    <div className="ui-field">
-      <div className="ui-field-box">
-        <label className="ui-field-label" htmlFor={id}>
-          {label}
-          {required ? <span aria-hidden="true"> *</span> : null}
-        </label>
-        {multiline ? (
-          <textarea {...shared} {...rest} rows={3} />
+    <Field
+      label={required ? `${label} (required)` : label}
+      {...(hint === undefined ? {} : { hint })}
+    >
+      {(control) =>
+        multiline ? (
+          <Textarea
+            {...control}
+            {...rest}
+            name={name}
+            required={required}
+            rows={3}
+          />
         ) : (
-          <input {...shared} {...rest} />
-        )}
-      </div>
-      {hint === undefined ? null : (
-        <p className="ui-field-hint" id={hintId}>
-          {hint}
-        </p>
-      )}
-    </div>
+          <input {...control} {...rest} name={name} required={required} />
+        )
+      }
+    </Field>
   );
 }
 
@@ -262,7 +235,7 @@ function DeclareIncidentForm({
   const declare = async (form: HTMLFormElement) => {
     if (new FormData(form).getAll("systems").length === 0) {
       setError("Choose at least one affected system.");
-      form.querySelector<HTMLInputElement>('input[name="systems"]')?.focus();
+      form.querySelector<HTMLElement>('[role="checkbox"]')?.focus();
       return;
     }
     setPending(true);
@@ -306,7 +279,6 @@ function DeclareIncidentForm({
 
   return (
     <>
-      <ActingAs viewer={viewer} actor={actor} />
       {duplicate === null ? null : (
         <DuplicateNotice
           duplicate={duplicate}
@@ -317,120 +289,119 @@ function DeclareIncidentForm({
       )}
       {error === null ? null : <Notice tone="error">{error}</Notice>}
       <form
-        className="inc-panel inc-declare"
+        className="inc-form"
         aria-label="Declare incident"
         onSubmit={(event) => {
           event.preventDefault();
           void declare(event.currentTarget);
         }}
       >
-        <fieldset className="inc-fieldset">
-          <legend>Kind</legend>
-          {IncidentKindSchema.options.map((option) => (
-            <Choice
-              key={option}
-              type="radio"
+        <div className="inc-fields inc-declare">
+          <Fieldset legend="Kind">
+            <RadioGroup
+              label="Kind"
               name="kind"
-              value={option}
-              label={KIND_LABEL[option]}
-              hint={
-                option === "incident"
-                  ? "something shared is broken"
-                  : "planned work"
-              }
-              checked={kind === option}
-              onChange={() => {
-                setKind(option);
+              value={kind}
+              onValueChange={(value) => {
+                const next = IncidentKindSchema.safeParse(value);
+                if (next.success) setKind(next.data);
               }}
+              options={IncidentKindSchema.options.map((option) => ({
+                value: option,
+                label: KIND_LABEL[option],
+                hint:
+                  option === "incident"
+                    ? "something shared is broken"
+                    : "planned work",
+              }))}
             />
-          ))}
-        </fieldset>
-        <TextField
-          name="title"
-          label="Title"
-          required
-          minLength={3}
-          maxLength={200}
-        />
-        <fieldset className="inc-fieldset">
-          <legend>Severity</legend>
-          {IncidentSeveritySchema.options.map((option) => (
-            <Choice
-              key={option}
-              type="radio"
+          </Fieldset>
+          <TextField
+            name="title"
+            label="Title"
+            required
+            minLength={3}
+            maxLength={200}
+          />
+          <Fieldset legend="Severity">
+            <RadioGroup
+              label="Severity"
               name="severity"
-              value={option}
-              label={<strong>{SEVERITY_LABEL[option]}</strong>}
-              hint={SEVERITY_HINT[option]}
-              defaultChecked={option === "sev2"}
+              defaultValue="sev2"
+              options={IncidentSeveritySchema.options.map((option) => ({
+                value: option,
+                label: (
+                  <strong className="ui-strong">
+                    {SEVERITY_LABEL[option]}
+                  </strong>
+                ),
+                hint: SEVERITY_HINT[option],
+              }))}
             />
-          ))}
-        </fieldset>
-        <fieldset className="inc-fieldset inc-systems-field">
-          <legend>
-            Systems <span aria-hidden="true">*</span>
-          </legend>
-          <p className="ui-field-hint">
-            One open incident holds each system; pick every one that is broken.
-          </p>
-          <div className="inc-choice-grid">
-            {INCIDENT_SYSTEMS.map((system) => (
-              <Choice
-                key={system}
-                type="checkbox"
-                name="systems"
-                value={system}
-                label={systemLabel(system)}
-              />
-            ))}
-          </div>
-        </fieldset>
-        <TextField
-          name="components"
-          label="Components"
-          hint="Comma-separated workloads, for example temporal-workers, delivery-api."
-        />
-        <TextField
-          name="summary"
-          label="What is happening"
-          multiline
-          maxLength={20_000}
-        />
-        <TextField name="impact" label="Impact" multiline maxLength={5000} />
-        <TextField
-          name="exitCondition"
-          label="Exit condition"
-          hint="The observable state that ends this record."
-          multiline
-          required
-          minLength={3}
-          maxLength={5000}
-        />
-        {kind === "maintenance" ? (
-          <fieldset className="inc-fieldset inc-window">
-            <legend>Window (your local time)</legend>
-            <TextField
-              name="scheduledStart"
-              label="Starts"
-              type="datetime-local"
-            />
-            <TextField name="scheduledEnd" label="Ends" type="datetime-local" />
-          </fieldset>
-        ) : null}
-        <Choice
-          type="checkbox"
-          name="takeCommand"
-          value="on"
-          label="Take command now (I am handling it)"
-        />
-        <div className="inc-form-actions">
-          <Button type="submit" variant="primary" disabled={pending}>
-            <SirenIcon aria-hidden="true" />
-            {pending
-              ? "Declaring…"
-              : `Declare ${kind === "incident" ? "incident" : "maintenance"}`}
-          </Button>
+          </Fieldset>
+          <Fieldset
+            legend="Systems (required)"
+            hint="One open incident holds each system; pick every one that is broken."
+          >
+            <div className="inc-choice-grid">
+              {INCIDENT_SYSTEMS.map((system) => (
+                <Checkbox
+                  key={system}
+                  name="systems"
+                  value={system}
+                  label={systemLabel(system)}
+                />
+              ))}
+            </div>
+          </Fieldset>
+          <TextField
+            name="components"
+            label="Components"
+            hint="Comma-separated workloads, for example temporal-workers, delivery-api."
+          />
+          <TextField
+            name="summary"
+            label="What is happening"
+            multiline
+            maxLength={20_000}
+          />
+          <TextField name="impact" label="Impact" multiline maxLength={5000} />
+          <TextField
+            name="exitCondition"
+            label="Exit condition"
+            hint="The observable state that ends this record."
+            multiline
+            required
+            minLength={3}
+            maxLength={5000}
+          />
+          {kind === "maintenance" ? (
+            <Fieldset legend="Window (your local time)">
+              <div className="inc-row">
+                <TextField
+                  name="scheduledStart"
+                  label="Starts"
+                  type="datetime-local"
+                />
+                <TextField
+                  name="scheduledEnd"
+                  label="Ends"
+                  type="datetime-local"
+                />
+              </div>
+            </Fieldset>
+          ) : null}
+          <Checkbox
+            name="takeCommand"
+            value="on"
+            label="Take command now (I am handling it)"
+          />
         </div>
+        <FormActions
+          submit={`Declare ${kind === "incident" ? "incident" : "maintenance"}`}
+          pending={pending}
+          pendingLabel="Declaring…"
+        />
       </form>
     </>
   );
@@ -440,22 +411,25 @@ export function DeclareIncidentPage(): React.JSX.Element {
   const query = useQuery(viewerQuery());
   const viewer = Loaded.fromQueryOutcome(query);
   return (
-    <main className="inc-page">
+    <main>
       <title>Declare incident · Hub</title>
-      <IncidentsHeading
-        eyebrow="Incidents · new record"
-        title="Declare incident"
-        lead={<IncidentsBackLink />}
-      />
       <LoadingBlock
         values={{ viewer }}
         fallback={
-          <div className="inc-body">
+          <>
+            <IncidentsHeading
+              title="Declare incident"
+              lead={<IncidentsBackLink />}
+            />
             <State kind="loading">Verifying incident access…</State>
-          </div>
+          </>
         }
         renderError={(errors) => (
-          <div className="inc-body">
+          <>
+            <IncidentsHeading
+              title="Declare incident"
+              lead={<IncidentsBackLink />}
+            />
             <IncidentLoadError
               message={`Could not verify incident actions. ${Loaded.messageOf(errors[0].error)}`}
               fetching={viewer.fetching}
@@ -463,17 +437,27 @@ export function DeclareIncidentPage(): React.JSX.Element {
                 void query.refetch();
               }}
             />
-          </div>
+          </>
         )}
       >
         {({ viewer: currentViewer }, meta) => (
-          <div className="inc-body">
+          <>
+            <IncidentsHeading
+              title="Declare incident"
+              lead={<IncidentsBackLink />}
+              meta={
+                <ActingAs
+                  viewer={currentViewer}
+                  actor={actingActor(currentViewer)}
+                />
+              }
+            />
             <IncidentRefreshWarning errors={meta.errors} />
             <DeclareIncidentForm
               key={currentViewer?.key ?? "anonymous"}
               viewer={currentViewer}
             />
-          </div>
+          </>
         )}
       </LoadingBlock>
     </main>

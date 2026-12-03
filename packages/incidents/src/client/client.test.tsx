@@ -159,7 +159,7 @@ describe("incident list", () => {
   it("shows id, severity, status, systems, command, signals, affected, and age per row", () => {
     const html = render(
       <IncidentTable
-        captionId="caption"
+        caption="Open incidents"
         nowMs={NOW_MS}
         incidents={[
           summary({
@@ -191,7 +191,7 @@ describe("incident list", () => {
 
   it("says so when nothing matches", () => {
     expect(
-      render(<IncidentTable captionId="c" nowMs={NOW_MS} incidents={[]} />),
+      render(<IncidentTable caption="c" nowMs={NOW_MS} incidents={[]} />),
     ).toContain("No incidents match these filters.");
   });
 

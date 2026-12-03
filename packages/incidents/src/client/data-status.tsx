@@ -1,4 +1,4 @@
-import { Button, State } from "@shepherdjerred/console-ui";
+import { Banner, Button, State } from "@shepherdjerred/console-ui";
 import { Loaded, type LoadedMeta } from "@shepherdjerred/loaded/index.ts";
 
 export function IncidentLoadError({
@@ -32,9 +32,9 @@ export function IncidentRefreshWarning({
   const error = errors[0];
   if (error === undefined) return null;
   return (
-    <p className="inc-notice" data-sev="warning" role="status">
+    <Banner severity="warning" role="status">
       Showing the last available data. Refresh failed.{" "}
       {Loaded.messageOf(error.error)}
-    </p>
+    </Banner>
   );
 }

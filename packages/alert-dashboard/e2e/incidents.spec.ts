@@ -110,12 +110,12 @@ test("Take on an unowned, eligible incident makes the viewer commander", async (
 }) => {
   await page.setViewportSize(DESKTOP);
   await gotoLoadedPage(page, "/incidents/INC-5");
-  const command = page.locator(".inc-command-panel");
+  const command = page.getByRole("region", { name: "Command", exact: true });
   await expect(command).toContainText("Unowned — takeover eligible now");
 
   await command.getByRole("button", { name: "Take command" }).click();
   await expect(page.getByRole("alert")).toHaveText(
-    "You hold command of INC-5.",
+    /You hold command of INC-5\.$/u,
   );
   await expect(command).toContainText("Owned by Hub browser");
   await expect(
@@ -137,7 +137,7 @@ test("maintenance shows its owner without takeover language", async ({
 }) => {
   await page.setViewportSize(DESKTOP);
   await gotoLoadedPage(page, "/incidents/INC-2");
-  const owner = page.locator(".inc-command-panel");
+  const owner = page.getByRole("region", { name: "Owner", exact: true });
   await expect(owner.getByRole("heading", { name: "Owner" })).toBeVisible();
   await expect(owner).toContainText("No owner");
   await expect(owner).not.toContainText("eligible");
@@ -165,7 +165,7 @@ test("declaring onto a held system offers to join the existing incident", async 
   );
   await notice.getByRole("button", { name: "Join it instead" }).click();
   await expect(page).toHaveURL(/\/incidents\/INC-4$/u);
-  await expect(page.locator(".inc-detail")).toContainText("Hub browser");
+  await expect(page.getByRole("main")).toContainText("Hub browser");
 });
 
 test("incident pages fit a phone without sideways scrolling", async ({

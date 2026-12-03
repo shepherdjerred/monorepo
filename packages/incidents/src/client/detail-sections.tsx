@@ -1,7 +1,22 @@
 /** Read-only sections of an incident's page: facts, signals, links, affected actors, timeline. */
+import {
+  Chip,
+  DescriptionList,
+  Section,
+  State,
+  StatusGlyph,
+  Timeline as EventTimeline,
+  type DescriptionItem,
+  type Severity,
+  type TimelineItem,
+} from "@shepherdjerred/console-ui";
 import { ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import type { IncidentDetail, IncidentSuspect } from "#shared/contract.ts";
+import type {
+  IncidentDetail,
+  IncidentEventType,
+  IncidentSuspect,
+} from "#shared/contract.ts";
 import {
   actorLabel,
   EVENT_LABEL,
@@ -10,22 +25,7 @@ import {
   formatInstant,
   KIND_LABEL,
 } from "#client/format.ts";
-import { SeverityBadge, StatusBadge, SystemList } from "#client/ui.tsx";
-
-function Fact({
-  term,
-  children,
-}: {
-  readonly term: string;
-  readonly children: ReactNode;
-}): React.JSX.Element {
-  return (
-    <div className="inc-fact">
-      <dt>{term}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
+import { SeverityGlyph, StatusBadge, SystemList } from "#client/ui.tsx";
 
 function suspectParts(suspect: IncidentSuspect): string[] {
   return [
@@ -37,6 +37,104 @@ function suspectParts(suspect: IncidentSuspect): string[] {
   ].filter((part) => part !== null);
 }
 
+/** Prose the author wrote: line breaks and long words are kept. */
+function Prose({ text }: { readonly text: string }): React.JSX.Element {
+  return <span className="inc-prose">{text}</span>;
+}
+
+function factItems(incident: IncidentDetail, nowMs: number): DescriptionItem[] {
+  return [
+    {
+      label: "Severity",
+      value: <SeverityGlyph severity={incident.severity} />,
+    },
+    { label: "Status", value: <StatusBadge status={incident.status} /> },
+    { label: "Kind", value: KIND_LABEL[incident.kind] },
+    { label: "Systems", value: <SystemList systems={incident.systems} /> },
+    {
+      label: "Components",
+      value:
+        incident.components.length === 0 ? "—" : incident.components.join(", "),
+    },
+    {
+      label: "Declared",
+      value: (
+        <>
+          <time dateTime={incident.declaredAt}>
+            {formatInstant(incident.declaredAt, nowMs)}
+          </time>{" "}
+          ({formatAge(incident.declaredAt, nowMs)} ago, {incident.source})
+        </>
+      ),
+    },
+    {
+      label: "Creator",
+      value: incident.creator === null ? "—" : actorLabel(incident.creator),
+    },
+    {
+      label: "Suspect",
+      value:
+        incident.suspect === null
+          ? "None recorded"
+          : suspectParts(incident.suspect).join(" · "),
+    },
+    ...(incident.scheduledStart === null
+      ? []
+      : [
+          {
+            label: "Window",
+            value: (
+              <>
+                <time dateTime={incident.scheduledStart}>
+                  {formatInstant(incident.scheduledStart, nowMs)}
+                </time>
+                {incident.scheduledEnd === null ? null : (
+                  <>
+                    {" – "}
+                    <time dateTime={incident.scheduledEnd}>
+                      {formatInstant(incident.scheduledEnd, nowMs)}
+                    </time>
+                  </>
+                )}
+              </>
+            ),
+          },
+        ]),
+    {
+      label: "Exit condition",
+      value: <Prose text={incident.exitCondition} />,
+      wide: true,
+    },
+    ...(incident.summary === ""
+      ? []
+      : [
+          {
+            label: "What is happening",
+            value: <Prose text={incident.summary} />,
+            wide: true,
+          },
+        ]),
+    ...(incident.impact === null
+      ? []
+      : [
+          {
+            label: "Impact",
+            value: <Prose text={incident.impact} />,
+            wide: true,
+          },
+        ]),
+    ...(incident.resolutionNote === null
+      ? []
+      : [
+          {
+            label: "Resolution",
+            value: <Prose text={incident.resolutionNote} />,
+            wide: true,
+          },
+        ]),
+  ];
+}
+
 export function IncidentFacts({
   incident,
   nowMs,
@@ -45,79 +143,9 @@ export function IncidentFacts({
   readonly nowMs: number;
 }): React.JSX.Element {
   return (
-    <section className="inc-panel inc-facts" aria-labelledby="inc-facts-title">
-      <h2 className="ui-section-title inc-panel-title" id="inc-facts-title">
-        Summary
-      </h2>
-      <dl className="inc-fact-grid">
-        <Fact term="Severity">
-          <SeverityBadge severity={incident.severity} />
-        </Fact>
-        <Fact term="Status">
-          <StatusBadge status={incident.status} />
-        </Fact>
-        <Fact term="Kind">{KIND_LABEL[incident.kind]}</Fact>
-        <Fact term="Systems">
-          <SystemList systems={incident.systems} />
-        </Fact>
-        <Fact term="Components">
-          {incident.components.length === 0
-            ? "—"
-            : incident.components.join(", ")}
-        </Fact>
-        <Fact term="Declared">
-          <time dateTime={incident.declaredAt}>
-            {formatInstant(incident.declaredAt, nowMs)}
-          </time>{" "}
-          ({formatAge(incident.declaredAt, nowMs)} ago, {incident.source})
-        </Fact>
-        <Fact term="Creator">
-          {incident.creator === null ? "—" : actorLabel(incident.creator)}
-        </Fact>
-        <Fact term="Suspect">
-          {incident.suspect === null
-            ? "None recorded"
-            : suspectParts(incident.suspect).join(" · ")}
-        </Fact>
-        {incident.scheduledStart === null ? null : (
-          <Fact term="Window">
-            <time dateTime={incident.scheduledStart}>
-              {formatInstant(incident.scheduledStart, nowMs)}
-            </time>
-            {incident.scheduledEnd === null ? null : (
-              <>
-                {" – "}
-                <time dateTime={incident.scheduledEnd}>
-                  {formatInstant(incident.scheduledEnd, nowMs)}
-                </time>
-              </>
-            )}
-          </Fact>
-        )}
-      </dl>
-      <div className="inc-prose">
-        <h3>Exit condition</h3>
-        <p className="inc-exit">{incident.exitCondition}</p>
-        {incident.summary === "" ? null : (
-          <>
-            <h3>What is happening</h3>
-            <p>{incident.summary}</p>
-          </>
-        )}
-        {incident.impact === null ? null : (
-          <>
-            <h3>Impact</h3>
-            <p>{incident.impact}</p>
-          </>
-        )}
-        {incident.resolutionNote === null ? null : (
-          <>
-            <h3>Resolution</h3>
-            <p>{incident.resolutionNote}</p>
-          </>
-        )}
-      </div>
-    </section>
+    <Section title="Summary">
+      <DescriptionList items={factItems(incident, nowMs)} />
+    </Section>
   );
 }
 
@@ -129,26 +157,17 @@ export function SignalsTable({
   readonly nowMs: number;
 }): React.JSX.Element {
   return (
-    <section className="inc-panel">
-      <div className="ui-section-head">
-        <h2 className="ui-section-title" id="inc-signals-title">
-          Signals
-        </h2>
-        <span className="ui-count">{incident.signals.length}</span>
-      </div>
+    <Section title="Signals" count={incident.signals.length}>
       {incident.signals.length === 0 ? (
-        <p className="inc-empty">No machine signals are attached.</p>
+        <State kind="empty">No machine signals are attached.</State>
       ) : (
         <div
-          className="inc-table-wrap"
+          className="ui-table-scroll"
           role="region"
-          aria-labelledby="inc-signals-title"
+          aria-label="Signals"
           tabIndex={0}
         >
-          <table
-            className="ui-table inc-table inc-signal-table"
-            aria-labelledby="inc-signals-title"
-          >
+          <table className="ui-table" data-stack aria-label="Signals">
             <thead>
               <tr>
                 <th scope="col">Signal</th>
@@ -161,18 +180,17 @@ export function SignalsTable({
             <tbody>
               {incident.signals.map((signal) => (
                 <tr key={signal.key}>
-                  <th scope="row" className="inc-lead">
-                    <span className="inc-title">{signal.title}</span>
-                    <span className="inc-key ui-mono">{signal.key}</span>
+                  <th scope="row" data-wrap>
+                    {signal.title}
+                    <br />
+                    <span className="ui-mono ui-muted">{signal.key}</span>
                   </th>
                   <td data-label="Source">{signal.source}</td>
                   <td data-label="State">
-                    <span
-                      className="inc-sev"
-                      data-sev={signal.firing ? "error" : "ok"}
-                    >
-                      {signal.firing ? "Firing" : "Cleared"}
-                    </span>
+                    <StatusGlyph
+                      severity={signal.firing ? "error" : "ok"}
+                      label={signal.firing ? "Firing" : "Cleared"}
+                    />
                   </td>
                   <td data-label="First fired">
                     <time dateTime={signal.firstFiredAt}>
@@ -190,7 +208,7 @@ export function SignalsTable({
           </table>
         </div>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -203,26 +221,28 @@ export function LinksList({
   readonly children?: ReactNode;
 }): React.JSX.Element {
   return (
-    <section className="inc-panel" aria-labelledby="inc-links-title">
-      <div className="ui-section-head">
-        <h2 className="ui-section-title" id="inc-links-title">
-          Links
-        </h2>
-        <span className="ui-count">{incident.links.length}</span>
-      </div>
+    <Section title="Links" count={incident.links.length}>
       {incident.links.length === 0 ? (
-        <p className="inc-empty">No links yet.</p>
+        <State kind="empty">No links yet.</State>
       ) : (
         <ul className="inc-list">
           {incident.links.map((link) => (
-            <li key={link.id}>
-              <span className="inc-link-kind">{link.kind}</span>
+            <li key={link.id} className="inc-list-item">
+              <Chip>{link.kind}</Chip>
               {link.url === undefined ? (
                 <span>{link.title ?? link.ref}</span>
               ) : (
-                <a href={link.url} target="_blank" rel="noreferrer">
+                <a
+                  className="inc-link"
+                  href={link.url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   {link.title ?? link.ref}
-                  <ExternalLinkIcon aria-hidden="true" />
+                  <ExternalLinkIcon
+                    className="inc-link-icon"
+                    aria-hidden="true"
+                  />
                 </a>
               )}
               {link.title === undefined ? null : (
@@ -233,7 +253,7 @@ export function LinksList({
         </ul>
       )}
       {children}
-    </section>
+    </Section>
   );
 }
 
@@ -245,19 +265,13 @@ export function AffectedList({
   readonly nowMs: number;
 }): React.JSX.Element {
   return (
-    <section className="inc-panel" aria-labelledby="inc-affected-title">
-      <div className="ui-section-head">
-        <h2 className="ui-section-title" id="inc-affected-title">
-          Affected
-        </h2>
-        <span className="ui-count">{incident.affected.length}</span>
-      </div>
+    <Section title="Affected" count={incident.affected.length}>
       {incident.affected.length === 0 ? (
-        <p className="inc-empty">Nobody has joined as blocked.</p>
+        <State kind="empty">Nobody has joined as blocked.</State>
       ) : (
         <ul className="inc-list">
           {incident.affected.map(({ actor, joinedAt }) => (
-            <li key={actor.id}>
+            <li key={actor.id} className="inc-list-item">
               <span>{actorLabel(actor)}</span>
               <span className="ui-muted">
                 joined{" "}
@@ -268,50 +282,55 @@ export function AffectedList({
           ))}
         </ul>
       )}
-    </section>
+    </Section>
+  );
+}
+
+const EVENT_SEVERITY: Readonly<Partial<Record<IncidentEventType, Severity>>> = {
+  claimed: "ok",
+  resolved: "ok",
+  "signal-cleared": "ok",
+  "handed-off": "ok",
+  "signal-firing": "error",
+  reopened: "error",
+  dispatched: "info",
+  "status-changed": "info",
+  update: "info",
+};
+
+/** The system's description of an event, then the author's own words. */
+function eventBody(detail: string | null, body: string | null): ReactNode {
+  if (detail === null) return body === null ? undefined : <Prose text={body} />;
+  if (body === null) return detail;
+  return (
+    <>
+      {detail}
+      <br />
+      <Prose text={body} />
+    </>
   );
 }
 
 export function Timeline({
   incident,
-  nowMs,
 }: {
   readonly incident: IncidentDetail;
-  readonly nowMs: number;
 }): React.JSX.Element {
   const events = [...incident.timeline].sort((a, b) => b.seq - a.seq);
+  const items: TimelineItem[] = events.map((event) => {
+    const detail = eventDetail(event.type, event.data);
+    return {
+      id: event.id,
+      when: event.createdAt,
+      title: EVENT_LABEL[event.type],
+      severity: EVENT_SEVERITY[event.type],
+      actor: event.actor === null ? "system" : actorLabel(event.actor),
+      detail: eventBody(detail, event.body),
+    };
+  });
   return (
-    <section className="inc-panel" aria-labelledby="inc-timeline-title">
-      <div className="ui-section-head">
-        <h2 className="ui-section-title" id="inc-timeline-title">
-          Timeline
-        </h2>
-        <span className="ui-count">{events.length}</span>
-      </div>
-      <ol className="inc-timeline" aria-label="Timeline, newest first">
-        {events.map((event) => {
-          const detail = eventDetail(event.type, event.data);
-          return (
-            <li key={event.id} className="inc-event" data-type={event.type}>
-              <div className="inc-event-head">
-                <strong>{EVENT_LABEL[event.type]}</strong>
-                <span className="ui-muted">
-                  {event.actor === null ? "system" : actorLabel(event.actor)}
-                </span>
-                <time dateTime={event.createdAt} className="ui-muted">
-                  {formatInstant(event.createdAt, nowMs)}
-                </time>
-              </div>
-              {detail === null ? null : (
-                <p className="inc-event-detail">{detail}</p>
-              )}
-              {event.body === null ? null : (
-                <p className="inc-event-body">{event.body}</p>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-    </section>
+    <Section title="Timeline" count={events.length}>
+      <EventTimeline items={items} label="Timeline, newest first" />
+    </Section>
   );
 }

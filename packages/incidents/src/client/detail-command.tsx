@@ -4,14 +4,19 @@
  * against the current record); hand-off and release send the loaded
  * `revision` and fail with a stale-revision CONFLICT when it moved.
  */
-import { Button } from "@shepherdjerred/console-ui";
+import {
+  Button,
+  DescriptionList,
+  Field,
+  Section,
+} from "@shepherdjerred/console-ui";
 import {
   HandIcon,
   ShieldAlertIcon,
   UserRoundXIcon,
   UsersRoundIcon,
 } from "lucide-react";
-import { useId, useState } from "react";
+import { useState } from "react";
 import type {
   ActorInput,
   IncidentDetail,
@@ -110,31 +115,38 @@ export function CommandPanel({
   };
 
   return (
-    <section
-      className="inc-panel inc-command-panel"
-      aria-labelledby="inc-command-title"
-    >
-      <h2 className="ui-section-title inc-panel-title" id="inc-command-title">
-        {maintenance ? "Owner" : "Command"}
-      </h2>
-      <div className="inc-command-body">
-        <CommandState
-          command={incident.command}
-          kind={incident.kind}
-          nowMs={nowMs}
-          withDetail
-        />
-        {maintenance ? null : (
-          <p className="ui-muted">
-            Takeover eligible{" "}
-            <time dateTime={incident.command.takeoverEligibleAt}>
-              {formatInstant(incident.command.takeoverEligibleAt, nowMs)}
-            </time>
-            .
-          </p>
-        )}
-      </div>
-      <div className="ui-toolbar inc-actions">
+    <Section title={maintenance ? "Owner" : "Command"}>
+      <DescriptionList
+        items={[
+          {
+            label: maintenance ? "Owner" : "Commander",
+            value: (
+              <CommandState
+                command={incident.command}
+                kind={incident.kind}
+                nowMs={nowMs}
+                withDetail
+              />
+            ),
+          },
+          ...(maintenance
+            ? []
+            : [
+                {
+                  label: "Takeover eligible",
+                  value: (
+                    <time dateTime={incident.command.takeoverEligibleAt}>
+                      {formatInstant(
+                        incident.command.takeoverEligibleAt,
+                        nowMs,
+                      )}
+                    </time>
+                  ),
+                },
+              ]),
+        ]}
+      />
+      <div className="ui-toolbar">
         {actions.canTake ? (
           <Button
             variant="primary"
@@ -216,7 +228,7 @@ export function CommandPanel({
           </>
         ) : null}
       </div>
-    </section>
+    </Section>
   );
 }
 
@@ -226,23 +238,19 @@ function noteOf(form: FormData): { note?: string } {
 }
 
 function HandoffTarget(): React.JSX.Element {
-  const id = useId();
   return (
-    <div className="ui-field">
-      <div className="ui-field-box">
-        <label className="ui-field-label" htmlFor={id}>
-          New commander key <span aria-hidden="true">*</span>
-        </label>
+    <Field label="New commander key (required)">
+      {(control) => (
         <input
-          id={id}
+          {...control}
           name="to"
-          className="ui-field-control"
           required
+          autoFocus
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
         />
-      </div>
-    </div>
+      )}
+    </Field>
   );
 }
