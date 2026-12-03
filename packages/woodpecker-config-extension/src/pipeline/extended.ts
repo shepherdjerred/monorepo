@@ -22,6 +22,7 @@ import {
 import { GITHUB_DOWNLOAD, HANDOFF_KEYS } from "#src/pipeline/lanes/tofu.ts";
 import { stormE2eSteps } from "#src/pipeline/lanes/storm-e2e.ts";
 import { requestedSourcePipeline } from "#src/pipeline/maintenance.ts";
+import { EXTENDED_SOURCE_VARIABLE } from "#src/checkout/declared.ts";
 import { TURBO_VERIFY_TIER } from "#src/pipeline/tiers.ts";
 import {
   TURBO_CACHE_TOKEN,
@@ -41,8 +42,6 @@ import {
 
 /** Dispatcher-chosen identity of one request; echoed into the step's environment. */
 export const EXTENDED_REQUEST_VARIABLE = "CI_EXTENDED_REQUEST";
-/** The verified main commit the dispatcher selected; see `requestedSourcePipeline`. */
-export const EXTENDED_SOURCE_VARIABLE = "CI_EXTENDED_SOURCE";
 export const EXTENDED_STEP_KEY = "verify-extended";
 export const EXTENDED_SUPERSEDED_KEY = "extended-superseded";
 

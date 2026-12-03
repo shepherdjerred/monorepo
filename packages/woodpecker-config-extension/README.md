@@ -719,6 +719,12 @@ before its pipelines finish. Woodpecker still starts the manual pipeline at the
 tip. When the source is still that verified commit, the extension checks it out
 through the source cache in place of the tip. Otherwise, or without the source
 cache, it emits a no-work receipt and the dispatcher selects again.
+Woodpecker's pipeline record and its `CI_COMMIT_SHA` still name the tip, so
+every emitted command container sets `CI_COMMIT_SHA` to the commit its workflow
+checked out, and pins, image builds and diagnostics report the built source.
+The source-cache clone keeps Woodpecker's value and fails unless the commit it
+was told to check out is that `CI_COMMIT_SHA` or the request's declared
+`CI_MAINTENANCE_SOURCE` or `CI_EXTENDED_SOURCE`.
 Maintenance runs on its own one-slot `maintenance` agent at main's admission
 priority, sharing one concurrency group across all kinds. Its pods queue for
 compute quota like any other workflow and take no slot from the main or PR
