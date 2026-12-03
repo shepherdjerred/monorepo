@@ -11,8 +11,6 @@
 
 :root {
   font-synthesis: none;
-  /* The phone top bar's height, for anything that scrolls under it. */
-  --hub-topbar-h: 52px;
 }
 
 /*
@@ -66,131 +64,6 @@
   clip: rect(0, 0, 0, 0);
 }
 /* ---- Shell ---- */
-.skip-link {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  z-index: 30;
-  padding: 0.5rem 0.8rem;
-  border: 1px solid var(--ui-line);
-  border-radius: 6px;
-  background: var(--ui-panel);
-  color: var(--ui-ink);
-  font-weight: 650;
-  text-decoration: none;
-  transform: translateY(-200%);
-}
-.skip-link:focus {
-  transform: none;
-}
-.brand {
-  font-weight: 650;
-  font-size: 1rem;
-  text-decoration: none;
-}
-/* The top bar's and drawer's icon buttons keep a 44px touch target. */
-.icon-button {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
-  color: var(--ui-ink-2);
-  cursor: pointer;
-}
-.icon-button:hover {
-  background: var(--ui-side-hover);
-}
-.icon-button:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--ui-accent) 35%, transparent);
-  outline-offset: 2px;
-}
-/* Hub has three groups and twenty pages, more than the shared sidebar's
-   default row height and group spacing fit beside a 720px-tall window; 25px
-   rows and tighter group gaps keep every row and the theme row on screen
-   without scrolling (the phone drawer overrides .ui-nav-item to 38px below). */
-.ui-nav-item {
-  height: 25px;
-}
-.ui-nav-group {
-  margin-top: 6px;
-}
-.ui-nav-group:first-child {
-  margin-top: 4px;
-}
-/* Below 900px the shared sidebar hides; this bar and its drawer replace it. */
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: none;
-  align-items: center;
-  gap: 2px;
-  height: var(--hub-topbar-h);
-  padding: 0 6px;
-  border-bottom: 1px solid var(--ui-line);
-  background: color-mix(in srgb, var(--ui-bg) 92%, transparent);
-  backdrop-filter: blur(12px);
-}
-.topbar .ui-workspace {
-  flex: 0 1 auto;
-  margin-right: auto;
-}
-.nav-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  background: rgb(10 12 10 / 0.45);
-}
-.nav-drawer {
-  position: fixed;
-  inset: 0 auto 0 0;
-  z-index: 21;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: min(300px, calc(100vw - 56px));
-  padding: 4px 8px 12px;
-  overflow-y: auto;
-  border-right: 1px solid var(--ui-line);
-  background: var(--ui-bg);
-  box-shadow: 0 24px 60px rgb(0 0 0 / 0.28);
-}
-.nav-drawer:focus-visible {
-  outline: none;
-}
-.nav-drawer-head {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  height: 44px;
-  padding-left: 8px;
-  margin-right: -4px;
-}
-.nav-drawer .ui-nav {
-  flex: none;
-}
-.nav-drawer .ui-nav-item {
-  height: 38px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .nav-drawer {
-    transition: transform 180ms ease-out;
-  }
-  .nav-backdrop {
-    transition: opacity 180ms ease-out;
-  }
-  .nav-drawer[data-starting-style],
-  .nav-drawer[data-ending-style] {
-    transform: translateX(-100%);
-  }
-  .nav-backdrop[data-starting-style],
-  .nav-backdrop[data-ending-style] {
-    opacity: 0;
-  }
-}
 @media (forced-colors: active) {
   .ui-nav-item[aria-current="page"] {
     outline: 2px solid Highlight;
@@ -205,11 +78,6 @@
 }
 .app-content:focus-visible {
   outline: none;
-}
-@media (max-width: 900px) {
-  .topbar {
-    display: flex;
-  }
 }
 main {
   max-width: 1440px;
@@ -979,7 +847,7 @@ select {
 @media (max-width: 900px) {
   /* The top bar is sticky at this width and would cover the panel's heading. */
   .attention-panel {
-    scroll-margin-top: calc(var(--hub-topbar-h) + 12px);
+    scroll-margin-top: calc(var(--ui-topbar) + 12px);
   }
 }
 

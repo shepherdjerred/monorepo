@@ -1,8 +1,17 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 
+import { createClientRegistry } from "#client/modules.ts";
+
 export const PHONE = { width: 375, height: 812 };
 export const DESKTOP = { width: 1280, height: 720 };
+
+/**
+ * Pages in the sidebar and the palette's Pages group, from the module
+ * registry. The e2e server configures no Experiments upstream, so the
+ * Experiments module is not mounted.
+ */
+export const NAV_LINK_COUNT = createClientRegistry(false).nav.length;
 
 export async function gotoLoadedPage(page: Page, path: string): Promise<void> {
   await page.goto(path);
