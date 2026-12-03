@@ -4,6 +4,11 @@ import {
   type ExploreQuotaLimits,
 } from "#src/configuration/explore-quota.ts";
 import { DEFAULT_EXPLORE_SPEND_POLICY } from "#src/configuration/explore-spend.ts";
+import {
+  EVIDENCE_RECOVERY_FLAG,
+  evidenceRecoveryDefault,
+  managedEnvironment,
+} from "#src/config/managed-environment.ts";
 import { createLogger } from "#src/logger.ts";
 import { featureFlagMetrics } from "#src/metrics/platform/feature-flags.ts";
 import { defineConfig } from "@shepherdjerred/config";
@@ -20,40 +25,11 @@ import {
   flagValueKind,
   flagValueSchema,
 } from "@shepherdjerred/feature-flags/flag-value-schemas.ts";
-import { parseFlagsDeployment } from "@shepherdjerred/feature-flags/config/schema.ts";
 import { managedBooleanDefault } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 import { z } from "zod";
 import type { RiotBudgetMode } from "#src/league/api/client/rate-budget.ts";
 
 const logger = createLogger("config-dynamic");
-
-const EVIDENCE_RECOVERY_FLAG = "scout-evidence-recovery-enabled";
-
-/** The stage whose managed defaults a Scout process starts from. */
-function managedEnvironment(
-  environment: Readonly<Record<string, string | undefined>>,
-): "prod" | "beta" {
-  const deploymentStage =
-    environment["FLAGS_DEPLOYMENT"] === undefined
-      ? undefined
-      : parseFlagsDeployment(environment["FLAGS_DEPLOYMENT"])?.stage;
-  return (deploymentStage ?? environment["ENVIRONMENT"]) === "prod"
-    ? "prod"
-    : "beta";
-}
-
-/**
- * The evidence-recovery value a process uses when no flag answers: the managed
- * inventory's default for its environment (on in beta, off in prod).
- */
-export function evidenceRecoveryDefault(
-  environment: Readonly<Record<string, string | undefined>>,
-): boolean {
-  return managedBooleanDefault(
-    EVIDENCE_RECOVERY_FLAG,
-    managedEnvironment(environment),
-  );
-}
 
 /**
  * How long, in seconds, an end-of-game record waits after its upload for the
@@ -87,13 +63,6 @@ export const DEFAULT_PARTICIPANT_CRAWL_UTILISATION_TARGET = 0.25;
  * `client_upgrade_required` refusal and keeps its outbox until it upgrades.
  */
 export const DEFAULT_SCOUT_CLIENT_MINIMUM_VERSION = "0.1.0";
-
-/** A strict semantic version, as a Scout Client reports its own build. */
-export const SemanticVersionSchema = z
-  .string()
-  .regex(
-    /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[\da-z-]+(?:\.[\da-z-]+)*)?(?:\+[\da-z-]+(?:\.[\da-z-]+)*)?$/i,
-  );
 
 /**
  * Scout's dynamically configurable values.

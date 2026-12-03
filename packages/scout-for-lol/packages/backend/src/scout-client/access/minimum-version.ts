@@ -2,10 +2,15 @@ import {
   ScoutClientUpgradeRequiredSchema,
   type ScoutClientUpgradeRequired,
 } from "@scout-for-lol/data";
-import {
-  scoutClientMinimumVersion,
-  SemanticVersionSchema,
-} from "#src/config/dynamic.ts";
+import { z } from "zod";
+import { scoutClientMinimumVersion } from "#src/config/dynamic.ts";
+
+/** A strict semantic version, as a Scout Client reports its own build. */
+const SemanticVersionSchema = z
+  .string()
+  .regex(
+    /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[\da-z-]+(?:\.[\da-z-]+)*)?(?:\+[\da-z-]+(?:\.[\da-z-]+)*)?$/i,
+  );
 
 /**
  * The typed refusal for a Scout Client build older than the configured

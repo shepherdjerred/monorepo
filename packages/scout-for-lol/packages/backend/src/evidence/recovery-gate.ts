@@ -1,8 +1,6 @@
 import { resolveEnvironment } from "#src/configuration.ts";
-import {
-  evidenceRecoveryBootDecision,
-  evidenceRecoveryDefault,
-} from "#src/config/dynamic.ts";
+import { evidenceRecoveryBootDecision } from "#src/config/dynamic.ts";
+import { evidenceRecoveryDefault } from "#src/config/managed-environment.ts";
 
 /**
  * One rollout boundary for the evidence-recovery contract in Riot match
