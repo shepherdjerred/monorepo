@@ -73,30 +73,18 @@ export function fixedCorpusLaneMetadata(
 export function parseBakeArguments(rawArguments: readonly string[]): {
   readonly affected: boolean;
   readonly push: boolean;
-  readonly refresh: boolean;
   /** Look up retained images under the Delivery v2 catalog's owners. */
   readonly catalogV2: boolean;
 } {
   const flags = new Set(rawArguments);
   for (const argument of flags) {
-    if (
-      !["--affected", "--push", "--catalog-v2", "--refresh"].includes(argument)
-    ) {
+    if (!["--affected", "--push", "--catalog-v2"].includes(argument)) {
       throw new Error(`Unknown argument: ${argument}`);
     }
-  }
-  if (
-    flags.has("--refresh") &&
-    (!flags.has("--push") || flags.has("--affected"))
-  ) {
-    throw new Error(
-      "--refresh requires --push and cannot be combined with --affected",
-    );
   }
   return {
     affected: flags.has("--affected"),
     push: flags.has("--push"),
-    refresh: flags.has("--refresh"),
     catalogV2: flags.has("--catalog-v2"),
   };
 }

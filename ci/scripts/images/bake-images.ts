@@ -121,7 +121,6 @@ export async function selectedTargets(
   options: {
     readonly affected: boolean;
     readonly push: boolean;
-    readonly refresh?: boolean;
     readonly environment?: Readonly<Record<string, string | undefined>>;
   },
   commit: string,
@@ -130,12 +129,6 @@ export async function selectedTargets(
     current,
   ) => lastSuccessfulImageReleaseCommit(current, executor),
 ): Promise<{ readonly targets: string[]; readonly fallbackReason: string }> {
-  if (options.refresh === true) {
-    return {
-      targets: knownImageTargets,
-      fallbackReason: "OS package refresh requested",
-    };
-  }
   if (fixedCorpusMode(options.environment ?? Bun.env)) {
     return {
       targets: knownImageTargets,
@@ -481,7 +474,6 @@ async function main(): Promise<void> {
           selection.fallbackReason,
           selectionReport,
         ),
-        refresh: options.refresh,
       },
       {
         owners,
