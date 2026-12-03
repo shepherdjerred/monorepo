@@ -7,7 +7,7 @@ import { eventsKey, issueKey } from "#client/data/cache.ts";
 import { currentActor, useCurrentActor } from "#client/data/identity.ts";
 import { useViewTransitions } from "#client/feedback/motion.ts";
 import { StateIcon } from "#client/ui/icons.tsx";
-import { notify, notifyError } from "#client/ui/toast.tsx";
+import { notify, notifyError } from "#client/ui/toast.ts";
 import { ActorChip, Swatch } from "#client/ui/ui.tsx";
 import { useRefreshForum, type PostDetail } from "./data.ts";
 import { EmojiReactionBar } from "./forum-badges.tsx";

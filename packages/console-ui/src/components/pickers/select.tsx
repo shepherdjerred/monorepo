@@ -1,5 +1,10 @@
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import type { FocusEventHandler } from "react";
+import {
+  SlotIcon,
+  type IconSlot,
+} from "@shepherdjerred/console-ui/components/icon-slot.tsx";
 import { leavingPopup } from "@shepherdjerred/console-ui/components/overlays/leaving-popup.tsx";
 import {
   flattenOptions,
@@ -30,12 +35,72 @@ export type SelectProps = {
    * focus to the trigger as the list closes.
    */
   readonly onOpenChangeComplete?: (open: boolean) => void;
+  /**
+   * `field` (default) shows the chosen option's icon, label and a chevron;
+   * `icon` only its icon (or the label of an option without one),
+   * borderless, for a property on a list row or card; `label` stays the
+   * accessible name.
+   */
+  readonly variant?: "field" | "icon";
+  /**
+   * A fixed face for a command bar, e.g. "Status" on a bulk bar: the
+   * control always shows it and no value sticks, so picking the same value
+   * twice runs twice.
+   */
+  readonly action?: { readonly label: string; readonly icon?: IconSlot };
+  /** Fills the width of its column, e.g. in a form grid. */
+  readonly fill?: boolean;
+  /** -1 leaves the control to a row that opens it with a shortcut. */
+  readonly tabIndex?: number;
+  readonly onFocus?: FocusEventHandler<HTMLButtonElement>;
+  /** `data-*` attributes for the control, e.g. `{ issue: "AI-12" }`. */
+  readonly data?: Readonly<Record<string, string | undefined>>;
 };
+
+function dataAttributes(
+  data: SelectProps["data"],
+): Record<`data-${string}`, string | undefined> {
+  return Object.fromEntries(
+    Object.entries(data ?? {}).map(([key, value]) => [`data-${key}`, value]),
+  );
+}
+
+/** The closed control's face: an action, the chosen option, or the placeholder. */
+function TriggerFace({
+  action,
+  selected,
+  placeholder,
+}: {
+  readonly action: SelectProps["action"];
+  readonly selected: ReturnType<typeof flattenOptions>[number] | undefined;
+  readonly placeholder: string;
+}): React.JSX.Element {
+  if (action !== undefined) {
+    return (
+      <>
+        {action.icon === undefined ? null : (
+          <SlotIcon icon={action.icon} className="ui-menu-icon" />
+        )}
+        <span className="ui-menu-text">
+          <span className="ui-menu-label-text">{action.label}</span>
+        </span>
+      </>
+    );
+  }
+  return selected === undefined ? (
+    <span className="ui-picker-placeholder">{placeholder}</span>
+  ) : (
+    <OptionContent option={selected} compact />
+  );
+}
 
 /**
  * The 28px picker for a short list of values: a status, a sort order. A
  * Base UI select, so every browser gets the same look and keyboard. Use
- * `Combobox` when the list is long enough to search.
+ * `Combobox` when the list is long enough to search. The control carries
+ * the value as `data-value`. It is modal while open, as a native select
+ * is: the page under it neither scrolls nor takes clicks, and Base UI's
+ * focus guards stay out of the accessibility tree (axe `aria-hidden-focus`).
  */
 export function Select({
   label,
@@ -49,15 +114,21 @@ export function Select({
   "aria-describedby": describedBy,
   invalid = false,
   onOpenChangeComplete,
+  variant = "field",
+  action,
+  fill = false,
+  tabIndex,
+  onFocus,
+  data,
 }: SelectProps): React.JSX.Element {
   const selected = flattenOptions(options).find(
     (option) => option.value === value,
   );
   return (
     <SelectPrimitive.Root
-      value={value}
+      value={action === undefined ? value : null}
       disabled={disabled}
-      modal={false}
+      modal
       {...(onOpenChangeComplete === undefined ? {} : { onOpenChangeComplete })}
       {...(name === undefined ? {} : { name })}
       onValueChange={(next) => {
@@ -69,18 +140,27 @@ export function Select({
         aria-label={label}
         aria-describedby={describedBy}
         aria-invalid={invalid ? true : undefined}
+        data-variant={action === undefined ? variant : "action"}
+        data-fill={fill ? "" : undefined}
+        data-value={action === undefined ? value : undefined}
+        title={variant === "icon" ? label : undefined}
         {...(id === undefined ? {} : { id })}
+        {...(tabIndex === undefined ? {} : { tabIndex })}
+        {...(onFocus === undefined ? {} : { onFocus })}
+        {...dataAttributes(data)}
       >
         <span className="ui-picker-value">
-          {selected === undefined ? (
-            <span className="ui-picker-placeholder">{placeholder}</span>
-          ) : (
-            <OptionContent option={selected} compact />
-          )}
+          <TriggerFace
+            action={action}
+            selected={selected}
+            placeholder={placeholder}
+          />
         </span>
-        <SelectPrimitive.Icon className="ui-picker-chevron">
-          <ChevronDownIcon aria-hidden="true" />
-        </SelectPrimitive.Icon>
+        {variant === "field" && action === undefined ? (
+          <SelectPrimitive.Icon className="ui-picker-chevron">
+            <ChevronDownIcon aria-hidden="true" />
+          </SelectPrimitive.Icon>
+        ) : null}
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal>
         <SelectPrimitive.Positioner

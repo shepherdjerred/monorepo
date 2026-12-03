@@ -4,7 +4,7 @@ import { displayDate, quickChoices, type CalendarDay } from "./dates.ts";
 import { dueFullLabel } from "./due-display.ts";
 import { parseDue } from "./parse-due.ts";
 import { MonthCalendar } from "./calendar.tsx";
-import { isComposing } from "#client/ui/ime.ts";
+import { isComposing } from "@shepherdjerred/console-ui";
 
 const weekdayShort = new Intl.DateTimeFormat(undefined, {
   weekday: "short",

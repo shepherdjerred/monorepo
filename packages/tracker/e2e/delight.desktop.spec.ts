@@ -172,7 +172,7 @@ test("a bulk status change over three issues plays one cue", async ({
   for (const identifier of identifiers) {
     await expect(
       page.locator(`[data-picker="state"][data-issue="${identifier}"]`),
-    ).toHaveValue("In progress");
+    ).toHaveAttribute("data-value", "In progress");
   }
   await expectCues(page, ["status"]);
   await afterPacing(page);

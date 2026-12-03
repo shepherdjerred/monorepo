@@ -8,14 +8,14 @@ import {
   Hash,
 } from "lucide-react";
 import { z } from "zod";
-import type { EnumOption } from "#client/controls/enum-picker.tsx";
+import type { PickerOption } from "@shepherdjerred/console-ui";
 import { useShell } from "#client/shell/shell-context.ts";
 import { CollectionToolbar, withSearchParam } from "./collection-toolbar.tsx";
 
 const ProjectSortSchema = z.enum(["name-asc", "name-desc", "slug"]);
 type ProjectSort = z.infer<typeof ProjectSortSchema>;
 
-const projectSortOptions: (EnumOption & { value: ProjectSort })[] = [
+const projectSortOptions: (PickerOption & { value: ProjectSort })[] = [
   { value: "name-asc", label: "Name (A–Z)", icon: <ArrowDownAZ size={14} /> },
   { value: "name-desc", label: "Name (Z–A)", icon: <ArrowUpAZ size={14} /> },
   { value: "slug", label: "Slug", icon: <Hash size={14} /> },

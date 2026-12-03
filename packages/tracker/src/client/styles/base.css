@@ -209,12 +209,6 @@ button:where(.primary) {
 .danger {
   color: var(--ui-sev-error-text);
 }
-.avatar {
-  height: 22px;
-  width: 22px;
-  border-radius: 6px;
-  flex-shrink: 0;
-}
 .priority {
   width: 17px;
   text-align: center;
@@ -251,13 +245,6 @@ button:where(.primary) {
   height: 7px;
   border-radius: 2px;
   flex-shrink: 0;
-}
-.actor-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  min-width: 0;
 }
 .kind {
   font-size: 12px;

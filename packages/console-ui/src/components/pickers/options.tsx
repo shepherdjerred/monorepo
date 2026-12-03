@@ -1,11 +1,15 @@
-import type { LucideIcon } from "lucide-react";
+import {
+  SlotIcon,
+  type IconSlot,
+} from "@shepherdjerred/console-ui/components/icon-slot.tsx";
 
 /** One choice in a `Select` or `Combobox`. */
 export type PickerOption = {
   readonly value: string;
   /** Sentence case; also what typing matches. */
   readonly label: string;
-  readonly icon?: LucideIcon;
+  /** A lucide icon, or an element such as an avatar or a swatch. */
+  readonly icon?: IconSlot;
   /** A muted second line; typing matches it too. Hidden on the closed control. */
   readonly description?: string;
   readonly disabled?: boolean;
@@ -58,11 +62,10 @@ export function OptionContent({
   readonly option: PickerOption;
   readonly compact?: boolean;
 }): React.JSX.Element {
-  const Icon = option.icon;
   return (
     <>
-      {Icon === undefined ? null : (
-        <Icon className="ui-menu-icon" aria-hidden="true" />
+      {option.icon === undefined ? null : (
+        <SlotIcon icon={option.icon} className="ui-menu-icon" />
       )}
       <span className="ui-menu-text">
         <span className="ui-menu-label-text">{option.label}</span>

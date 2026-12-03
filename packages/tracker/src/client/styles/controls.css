@@ -1,13 +1,7 @@
-/* Pickers: one look for the customizable select, the Base UI fallback, the
-   searchable picker, menus and the filter and display popovers. Popups are
+/* Tracker's own anchored pickers (assignee, labels, project, issue search,
+   filters, due date) and the loading skeleton's picker. Their popups match
    console-ui menus (.ui-menu): 8px panel, --ui-line border, a tight shadow,
    30px rows with the --ui-hover highlight. */
-@supports (appearance: base-select) {
-  select.picker,
-  select.picker::picker(select) {
-    appearance: base-select;
-  }
-}
 .picker {
   display: inline-flex;
   align-items: center;
@@ -27,40 +21,11 @@
 .picker:hover:not(:disabled) {
   background: var(--ui-hover);
 }
-/* The customizable select's inner button: the select is the control. */
-.picker-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  color: inherit;
-  font: inherit;
-}
-.picker-button > :is(selectedcontent, span) {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-select.picker::picker-icon {
-  color: var(--ui-muted);
-  margin-left: auto;
-}
 .picker .option-label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.picker-chevron {
-  display: flex;
-  margin-left: auto;
-  color: var(--ui-muted);
 }
 .option-icon {
   display: inline-flex;
@@ -70,17 +35,14 @@ select.picker::picker-icon {
   width: 16px;
   color: var(--ui-muted);
 }
-.option-icon .avatar {
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
-}
 .state-icon {
   display: block;
   flex: none;
 }
-.priority svg {
-  display: block;
+@layer ui.app {
+  .priority svg {
+    display: block;
+  }
 }
 .priority {
   display: inline-flex;
@@ -109,64 +71,14 @@ select.picker::picker-icon {
 .effort-xl {
   color: var(--ui-accent);
 }
-/* A field fills its label in forms and the properties panel. */
-.properties .picker-field,
-.form-selects .picker-field {
-  width: 100%;
-}
-/* On a row or card: only the icon, the row's own hover shows it is live. */
-.picker-icon {
-  min-height: 24px;
-  min-width: 24px;
-  padding: 3px;
-  border-color: transparent;
-  background: transparent;
-  justify-content: center;
-}
-select.picker-icon::picker-icon {
-  display: none;
-}
-/* The label stays for assistive technology; the icon is what shows. */
-.picker-icon selectedcontent .option-label,
-.picker-icon > .option-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-.picker-icon .option-icon {
-  width: 16px;
-}
+/* A priority's code (P1) shows in place of its glyph on rows (list.css). */
 .priority-code {
   display: none;
 }
 .priority-code::before {
   content: attr(data-code);
 }
-[data-picker="priority"].picker-icon {
-  min-inline-size: 30px;
-}
-[data-picker="priority"].picker-icon selectedcontent .option-icon,
-[data-picker="priority"].picker-icon > .option-icon {
-  width: auto;
-}
-[data-picker="priority"].picker-icon selectedcontent .priority,
-[data-picker="priority"].picker-icon > .option-icon .priority {
-  width: auto;
-  min-inline-size: 21px;
-}
-[data-picker="priority"].picker-icon selectedcontent .priority-code,
-[data-picker="priority"].picker-icon > .option-icon .priority-code {
-  display: inline;
-}
-[data-picker="priority"].picker-icon selectedcontent .priority svg,
-[data-picker="priority"].picker-icon > .option-icon .priority svg {
-  display: none;
-}
 /* Effort shows on rows and cards as a compact T-shirt chip (XS..XL). */
-[data-picker="effort"].picker-icon,
 .effort-pill {
   display: inline-flex;
   align-items: center;
@@ -182,43 +94,18 @@ select.picker-icon::picker-icon {
   font-weight: 600;
   white-space: nowrap;
 }
-[data-picker="effort"].picker-icon selectedcontent .option-label,
-[data-picker="effort"].picker-icon > .option-label {
-  position: static;
-  width: auto;
-  height: auto;
-  overflow: visible;
-  clip-path: none;
-}
-[data-picker="effort"].picker-icon selectedcontent .option-icon,
-[data-picker="effort"].picker-icon > .option-icon {
-  width: 13px;
-}
-/* The bulk bar's buttons: a fixed label, the value never sticks. */
-.picker-action {
-  background: transparent;
-  border-color: transparent;
-}
-select.picker-action::picker-icon {
-  display: none;
-}
 .bulk-clear-count {
   display: none;
 }
 /* Without a keyboard, key hints are noise. */
 @media (pointer: coarse) {
-  .menu-item kbd,
   .picker-number,
-  .palette-results kbd,
   .toolbar-button kbd,
   .modal-footer kbd,
   .modal-keys {
     display: none;
   }
 }
-/* Selectors a browser does not know drop their whole rule, so the
-   customizable select's pseudo-elements never share a rule with the
-   Base UI fallback's classes. */
 .picker-popup {
   min-width: 200px;
   max-width: min(340px, calc(100vw - 16px));
@@ -231,23 +118,8 @@ select.picker-action::picker-icon {
   color: var(--ui-ink);
   box-shadow: var(--shadow-menu);
 }
-select.picker::picker(select) {
-  min-width: 200px;
-  max-width: min(340px, calc(100vw - 16px));
-  max-height: min(380px, var(--available-height, 380px));
-  overflow-y: auto;
-  padding: 4px;
-  border: 1px solid var(--ui-line);
-  border-radius: 8px;
-  background: var(--ui-panel);
-  color: var(--ui-ink);
-  box-shadow: var(--shadow-menu);
-  margin-block: 4px;
-}
 /* Rows are flat menu items, whatever element renders them. */
-select.picker option,
-.picker-item,
-.menu-item {
+.picker-item {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -267,45 +139,27 @@ select.picker option,
   width: 100%;
   justify-content: flex-start;
 }
-select.picker option:hover,
-select.picker option:focus-visible,
-.picker-item[data-highlighted],
-.menu-item[data-highlighted],
-.menu-item[data-popup-open] {
+.picker-item[data-highlighted] {
   background: var(--ui-hover);
-}
-select.picker option:checked {
-  font-weight: 600;
-}
-select.picker option::checkmark {
-  order: 3;
-  margin-left: auto;
-  color: var(--ui-accent);
-}
-select.picker option[hidden] {
-  display: none;
 }
 .picker-positioner {
   z-index: 70;
   outline: none;
 }
-.picker-popup:focus-visible,
-.menu-popup:focus-visible {
+.picker-popup:focus-visible {
   outline: none;
 }
 .picker-list {
   outline: none;
 }
-.picker-item .option-label,
-.menu-item .option-label {
+.picker-item .option-label {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.picker-check,
-.menu-check {
+.picker-check {
   display: flex;
   color: var(--ui-accent);
 }
@@ -320,9 +174,7 @@ select.picker option[hidden] {
   text-overflow: ellipsis;
 }
 /* Key hints: console mono in muted ink, no keycap. */
-.picker-number,
-.menu-item kbd,
-.palette-results kbd {
+.picker-number {
   margin-left: auto;
   padding-left: 8px;
   color: var(--ui-muted);
@@ -371,18 +223,11 @@ select.picker option[hidden] {
   padding-top: 4px;
   border-top: 1px solid var(--ui-line-soft);
 }
-.picker-group-label,
-.menu-heading {
+.picker-group-label {
   padding: 4px 8px;
   color: var(--ui-muted);
   font-size: 12px;
   font-weight: 400;
-}
-.menu-heading {
-  max-width: 280px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .picker-empty {
   padding: 12px 10px;
@@ -399,34 +244,6 @@ select.picker option[hidden] {
 .search-picker {
   width: 300px;
 }
-/* Menus */
-.menu-popup {
-  min-width: 220px;
-  padding: 4px;
-  border: 1px solid var(--ui-line);
-  border-radius: 8px;
-  background: var(--ui-panel);
-  color: var(--ui-ink);
-  box-shadow: var(--shadow-menu);
-  outline: none;
-  max-height: var(--available-height);
-  overflow-y: auto;
-}
-.menu-item.danger {
-  color: var(--ui-sev-error-text);
-}
-.menu-item.danger .option-icon {
-  color: var(--ui-sev-error-text);
-}
-.menu-chevron {
-  margin-left: auto;
-  color: var(--ui-muted);
-}
-.menu-separator {
-  height: 1px;
-  margin: 4px -4px;
-  background: var(--ui-line-soft);
-}
 /* Rows and cards: their properties are buttons that open pickers. */
 .row-control {
   display: inline-flex;
@@ -441,8 +258,7 @@ select.picker option[hidden] {
   color: var(--ui-muted);
   font-weight: 400;
 }
-.row-control:hover:not(:disabled),
-.picker-icon:hover:not(:disabled) {
+.row-control:hover:not(:disabled) {
   background: var(--ui-hover);
 }
 .row-control:disabled,
@@ -569,6 +385,11 @@ select.picker option[hidden] {
   box-shadow: var(--shadow-menu);
   transform: translateX(-50%);
 }
+/* A picker keeps its width; the bar scrolls sideways on a phone. */
+.bulk-pick {
+  display: inline-flex;
+  flex: none;
+}
 .bulk-count {
   margin-right: 8px;
   white-space: nowrap;
@@ -594,8 +415,7 @@ select.picker option[hidden] {
   font-weight: 500;
   white-space: nowrap;
 }
-.bulk-action svg,
-.bulk-bar .picker-action .option-icon {
+.bulk-action svg {
   color: var(--ui-muted);
 }
 .bulk-danger,
@@ -605,9 +425,6 @@ select.picker option[hidden] {
 .bulk-action:hover,
 .toolbar-button:hover {
   background: var(--ui-hover);
-}
-body:has(.bulk-bar) .toast-viewport {
-  bottom: 76px;
 }
 /* The view toolbar: search, the one Filter control, its chips, display. */
 .toolbar-button {
@@ -711,15 +528,6 @@ body:has(.bulk-bar) .toast-viewport {
   overflow-y: auto;
   padding: 4px;
 }
-.display-popover {
-  width: 290px;
-  padding: 12px;
-}
-.popover-title {
-  margin-bottom: 10px;
-  font-size: 12.5px;
-  font-weight: 600;
-}
 /* A row may be a label or a div (Ordering holds two controls). */
 .display-row {
   display: flex;
@@ -732,16 +540,14 @@ body:has(.bulk-bar) .toast-viewport {
   font-size: 12.5px;
   font-weight: 400;
 }
-.display-row .picker {
+.display-field {
   width: 160px;
 }
 .display-order-controls {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-}
-.display-order-controls .picker {
-  width: 132px;
+  width: 166px;
 }
 .sort-control {
   display: inline-flex;
@@ -875,70 +681,16 @@ body:has(.bulk-bar) .toast-viewport {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.form-selects .picker {
-  width: 100%;
-}
-/* The palette's nested steps. */
-.palette-steps {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px 0;
-  font-size: 12px;
-}
-.palette-back {
-  width: 26px;
-  height: 26px;
-  min-height: 26px;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--ui-muted);
-}
-.palette-back:hover {
-  background: var(--ui-hover);
-  color: var(--ui-ink);
-}
-.palette-step-title {
-  font-weight: 600;
-}
-.palette-results .option-icon {
-  color: var(--ui-muted);
-}
-.shortcut-sheet {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 28px;
-}
-.shortcut-sheet h3 {
-  margin: 14px 0 4px;
-  color: var(--ui-muted);
-  font-size: 12px;
-  font-weight: 500;
-}
 @media (max-width: 767px) {
-  select.picker option,
-  .picker-item,
-  .menu-item {
+  .picker-item {
     min-height: 44px;
     font-size: 14px;
   }
-  .palette-back {
-    width: 44px;
-    height: 44px;
-    min-height: 44px;
-  }
-  .picker-popup,
-  .menu-popup {
-    max-width: calc(100vw - 16px);
-  }
-  select.picker::picker(select) {
+  .picker-popup {
     max-width: calc(100vw - 16px);
   }
   .search-picker,
-  .filter-popover,
-  .display-popover {
+  .filter-popover {
     width: calc(100vw - 16px);
   }
   .picker-search,
@@ -948,14 +700,6 @@ body:has(.bulk-bar) .toast-viewport {
   }
   .picker {
     min-height: 40px;
-  }
-  .picker-icon {
-    min-height: 36px;
-    min-width: 32px;
-  }
-  [data-picker="effort"].picker-icon {
-    min-height: 28px;
-    padding: 2px 7px;
   }
   .priority-mode-reset {
     min-height: 26px;
@@ -968,14 +712,13 @@ body:has(.bulk-bar) .toast-viewport {
   .bulk-bar {
     left: 8px;
     right: 8px;
-    bottom: calc(76px + env(safe-area-inset-bottom));
+    bottom: calc(16px + env(safe-area-inset-bottom));
     max-width: none;
     overflow-x: auto;
     transform: none;
     padding: 4px 6px;
   }
-  .bulk-action,
-  .bulk-bar .picker-action {
+  .bulk-action {
     min-height: 44px;
     min-width: 44px;
     justify-content: center;
@@ -1003,9 +746,6 @@ body:has(.bulk-bar) .toast-viewport {
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  body:has(.bulk-bar) .toast-viewport {
-    bottom: calc(140px + env(safe-area-inset-bottom));
-  }
   .toolbar-button,
   #team-picker {
     min-height: 40px;
@@ -1013,9 +753,6 @@ body:has(.bulk-bar) .toast-viewport {
   .filter-chip-body,
   .filter-chip-remove {
     min-height: 36px;
-  }
-  .shortcut-sheet {
-    grid-template-columns: 1fr;
   }
   .group-heading {
     padding: 0 12px 0 6px;

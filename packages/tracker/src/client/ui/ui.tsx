@@ -1,63 +1,17 @@
-import { Dialog } from "@base-ui/react/dialog";
-import { X } from "lucide-react";
-import type { ReactNode } from "react";
-import { Banner } from "@shepherdjerred/console-ui";
+import {
+  ActorChip as SharedActorChip,
+  Avatar as SharedAvatar,
+  Banner,
+} from "@shepherdjerred/console-ui";
 import { priorities, priorityCode } from "#client/data/priority-display.ts";
 import { PriorityGlyph } from "./icons.tsx";
-import { leavingPopup } from "./leaving.tsx";
 
-export function Modal({
-  title,
-  open,
-  onClose,
-  children,
-  className = "",
-  pickerScope,
-  onEscape,
-}: {
-  title: string;
-  open: boolean;
-  onClose: () => void;
-  children: ReactNode;
-  className?: string;
-  /** Pickers opened inside render in the host with this scope. */
-  pickerScope?: string;
-  /** Handle Escape first; returning true keeps the dialog open. */
-  onEscape?: () => boolean;
-}) {
-  return (
-    <Dialog.Root
-      open={open}
-      onOpenChange={(value, details) => {
-        if (value) return;
-        if (details.reason === "escape-key" && onEscape?.() === true) {
-          details.cancel();
-          return;
-        }
-        onClose();
-      }}
-    >
-      <Dialog.Portal>
-        <Dialog.Backdrop className="modal-backdrop" />
-        <Dialog.Popup
-          render={leavingPopup}
-          className={`modal ${className}`}
-          data-picker-scope={pickerScope}
-        >
-          <div className="modal-heading">
-            <Dialog.Title>{title}</Dialog.Title>
-            <Dialog.Close className="icon-button" aria-label="Close">
-              <X size={18} />
-            </Dialog.Close>
-          </div>
-          {children}
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}
+const avatarUrl = (key: string) => `/avatars/${encodeURIComponent(key)}.svg`;
 
-/** `decorative` hides the image from assistive technology when the name is adjacent. */
+/**
+ * An actor's picture, as console-ui's `Avatar`. `decorative` hides it from
+ * assistive technology when the name is adjacent.
+ */
 export function Avatar({
   actor,
   decorative = false,
@@ -66,14 +20,10 @@ export function Avatar({
   decorative?: boolean;
 }) {
   return (
-    <img
-      className="avatar"
-      src={`/avatars/${encodeURIComponent(actor.key)}.svg`}
-      alt={decorative ? "" : actor.name}
-      aria-hidden={decorative ? true : undefined}
-      title={decorative ? undefined : actor.name}
-      width={22}
-      height={22}
+    <SharedAvatar
+      name={actor.name}
+      src={avatarUrl(actor.key)}
+      decorative={decorative}
     />
   );
 }
@@ -82,17 +32,18 @@ export function Swatch({ color }: { color: string }) {
     <span className="swatch" style={{ background: color }} aria-hidden="true" />
   );
 }
+/** An actor as console-ui's `ActorChip`: picture, name and kind. */
 export function ActorChip({
   actor,
 }: {
   actor: { key: string; name: string; kind: string };
 }) {
   return (
-    <span className="actor-chip">
-      <Avatar actor={actor} decorative />
-      <span>{actor.name}</span>
-      <span className="kind">{actor.kind}</span>
-    </span>
+    <SharedActorChip
+      name={actor.name}
+      src={avatarUrl(actor.key)}
+      kind={actor.kind}
+    />
   );
 }
 export function Priority({

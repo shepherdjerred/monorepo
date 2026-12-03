@@ -1,6 +1,21 @@
 import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu";
-import type { KeyboardEvent, ReactElement, ReactNode } from "react";
+import {
+  useRef,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { MenuPopupFrame } from "@shepherdjerred/console-ui/components/overlays/menu.tsx";
+
+/** What opened the menu, for one menu shared by many rows. */
+export type ContextMenuOpenDetails = {
+  /** The `targets` element it opened on; null without `targets` or on close. */
+  readonly target: Element | null;
+  /** Opened by a long press on a touch screen. */
+  readonly touch: boolean;
+};
 
 export type ContextMenuProps = {
   /** Names the menu, e.g. "Actions for AI-12". */
@@ -12,7 +27,18 @@ export type ContextMenuProps = {
   /** The target element to render instead of a `div`, e.g. `<tr />`. */
   readonly render?: ReactElement;
   readonly className?: string;
-  readonly onOpenChange?: (open: boolean) => void;
+  /** Controlled open state; omit to let the target open it. */
+  readonly open?: boolean;
+  readonly onOpenChange?: (
+    open: boolean,
+    details: ContextMenuOpenDetails,
+  ) => void;
+  /**
+   * A selector for the rows of a list that share one menu, e.g.
+   * `"[data-row-id]"`. Only those open it (the rest of the target keeps the
+   * browser's menu), and `onOpenChange` names the row it opened on.
+   */
+  readonly targets?: string;
   readonly disabled?: boolean;
 };
 
@@ -44,10 +70,64 @@ function openFromKeyboard(event: KeyboardEvent<HTMLElement>): void {
   );
 }
 
+/** How far the finger may drift between press and lift, in px. */
+const RELEASE_SLOP = 12;
+
+type Point = { readonly x: number; readonly y: number };
+
+/**
+ * Lifting the finger after a long press clicks the menu that just opened
+ * under it, at the point it was pressed. That click is not a choice: until
+ * the next press or key, mouse input at that point is stopped before the
+ * items see it.
+ */
+function useReleaseGuard(): {
+  readonly arm: (point: Point | undefined) => void;
+  readonly handlers: NonNullable<Parameters<typeof MenuPopupFrame>[0]["guard"]>;
+} {
+  const pressedAt = useRef<Point | undefined>(undefined);
+  const stop = (event: MouseEvent): void => {
+    const point = pressedAt.current;
+    if (
+      point !== undefined &&
+      Math.hypot(event.clientX - point.x, event.clientY - point.y) <
+        RELEASE_SLOP
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+  const disarm = (): void => {
+    pressedAt.current = undefined;
+  };
+  return {
+    arm: (point) => {
+      pressedAt.current = point;
+    },
+    handlers: {
+      onPointerDownCapture: disarm,
+      onKeyDownCapture: disarm,
+      onMouseDownCapture: stop,
+      onMouseUpCapture: stop,
+      onClickCapture: stop,
+    },
+  };
+}
+
+function matchTarget(
+  target: EventTarget | null,
+  selector: string | undefined,
+): Element | null {
+  return selector !== undefined && target instanceof Element
+    ? target.closest(selector)
+    : null;
+}
+
 /**
  * A menu on a target, opened at the pointer by right-click or long press,
  * or by Shift+F10 or the Menu key on the focused element. Its items are the
  * same as `Menu`'s. Away from the target the browser keeps its own menu.
+ * With `targets`, one menu serves every row of a list.
  */
 export function ContextMenu({
   label,
@@ -55,23 +135,45 @@ export function ContextMenu({
   children,
   render,
   className,
+  open,
   onOpenChange,
+  targets,
   disabled = false,
 }: ContextMenuProps): React.JSX.Element {
+  const pressed = useRef<{ target: Element | null; point: Point }>(undefined);
+  const guard = useReleaseGuard();
+  const press = (event: MouseEvent | PointerEvent): Element | null => {
+    const target = matchTarget(event.target, targets);
+    pressed.current = { target, point: { x: event.clientX, y: event.clientY } };
+    return target;
+  };
   return (
     <ContextMenuPrimitive.Root
       disabled={disabled}
-      {...(onOpenChange === undefined
-        ? {}
-        : {
-            onOpenChange: (next: boolean) => {
-              onOpenChange(next);
-            },
-          })}
+      {...(open === undefined ? {} : { open })}
+      onOpenChange={(next, details) => {
+        const target = next ? (pressed.current?.target ?? null) : null;
+        // A long press away from every row opens nothing.
+        if (next && targets !== undefined && target === null) {
+          details.cancel();
+          return;
+        }
+        const touch = next && details.event.type === "touchstart";
+        guard.arm(touch ? pressed.current?.point : undefined);
+        onOpenChange?.(next, { target, touch });
+      }}
     >
       <ContextMenuPrimitive.Trigger
         className={className}
         onKeyDown={openFromKeyboard}
+        onPointerDownCapture={press}
+        onContextMenuCapture={(event) => {
+          const row = press(event);
+          // Away from a row the browser keeps its own menu.
+          if (targets !== undefined && row === null) {
+            event.stopPropagation();
+          }
+        }}
         {...(render === undefined ? {} : { render })}
       >
         {children}
@@ -81,7 +183,9 @@ export function ContextMenu({
           className="ui-menu-positioner"
           collisionPadding={8}
         >
-          <MenuPopupFrame label={label}>{menu}</MenuPopupFrame>
+          <MenuPopupFrame label={label} guard={guard.handlers}>
+            {menu}
+          </MenuPopupFrame>
         </ContextMenuPrimitive.Positioner>
       </ContextMenuPrimitive.Portal>
     </ContextMenuPrimitive.Root>

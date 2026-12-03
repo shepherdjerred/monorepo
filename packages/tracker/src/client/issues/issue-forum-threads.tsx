@@ -7,8 +7,9 @@ import { api, queryClient, type IssueDetailData } from "#client/data/api.ts";
 import { eventsKey, issueKey } from "#client/data/cache.ts";
 import { currentActor } from "#client/data/identity.ts";
 import { useViewTransitions } from "#client/feedback/motion.ts";
-import { ErrorNotice, Modal } from "#client/ui/ui.tsx";
-import { notify, notifyError } from "#client/ui/toast.tsx";
+import { ErrorNotice } from "#client/ui/ui.tsx";
+import { Dialog } from "@shepherdjerred/console-ui";
+import { notify, notifyError } from "#client/ui/toast.ts";
 
 type LinkedThread = IssueDetailData["forumThreads"][number];
 
@@ -65,7 +66,16 @@ function LinkThreadModal({
     (item) => !linkedIds.has(item.id),
   );
   return (
-    <Modal title="Link forum thread" open={open} onClose={onClose}>
+    <Dialog
+      title="Link forum thread"
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) {
+          onClose();
+        }
+      }}
+      size="lg"
+    >
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -125,7 +135,7 @@ function LinkThreadModal({
           </button>
         </div>
       </form>
-    </Modal>
+    </Dialog>
   );
 }
 

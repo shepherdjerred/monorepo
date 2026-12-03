@@ -118,7 +118,10 @@ test("S, I and the arrow keys edit the focused row without opening it", async ({
   const option = page.getByRole("option", { name: "Done" });
   await expect(option).toBeVisible();
   await option.click();
-  await expect(picker(page, "state", identifier)).toHaveValue("Done");
+  await expect(picker(page, "state", identifier)).toHaveAttribute(
+    "data-value",
+    "Done",
+  );
   await expect(
     toastSaying(page, `${identifier} status set to Done`),
   ).toBeVisible();
@@ -215,11 +218,17 @@ test("x, Shift+J, ⌘ A and Esc select rows, and one Undo reverts a bulk edit", 
   await page.getByRole("option", { name: "P1 · High" }).click();
   await expect(toastSaying(page, "Set 4 issues to P1 · High")).toBeVisible();
   for (const identifier of identifiers) {
-    await expect(picker(page, "priority", identifier)).toHaveValue("2");
+    await expect(picker(page, "priority", identifier)).toHaveAttribute(
+      "data-value",
+      "2",
+    );
   }
   await page.keyboard.press("ControlOrMeta+z");
   for (const identifier of identifiers) {
-    await expect(picker(page, "priority", identifier)).toHaveValue("0");
+    await expect(picker(page, "priority", identifier)).toHaveAttribute(
+      "data-value",
+      "0",
+    );
   }
 });
 
@@ -258,7 +267,8 @@ test("Shift+C creates an issue in the view, ⌘ Enter stays and ⌘ ⇧ Enter op
   await expect(page.locator("a[data-issue-row]").first()).toBeVisible();
   await page.keyboard.press("Shift+C");
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByLabel("Status", { exact: true })).toHaveValue(
+  await expect(dialog.getByLabel("Status", { exact: true })).toHaveAttribute(
+    "data-value",
     "Todo",
   );
   await expect(

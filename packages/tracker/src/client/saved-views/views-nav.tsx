@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router";
-import { Menu } from "@base-ui/react/menu";
 import { ArrowDown, ArrowUp, Ellipsis, Pencil, Trash2 } from "lucide-react";
 import type { BootstrapData } from "#client/data/api.ts";
 import { useCurrentActor } from "#client/data/identity.ts";
-import { Modal } from "#client/ui/ui.tsx";
+import {
+  Dialog,
+  Menu,
+  MenuItem,
+  MenuSeparator,
+} from "@shepherdjerred/console-ui";
 import { deleteView, reorderViews, updateView } from "./view-mutations.ts";
 import { viewDialog, withViewDialog } from "./save-view.tsx";
 import { ViewIcon } from "./view-icons.tsx";
@@ -19,7 +23,6 @@ import {
   visibleViews,
   type SavedView,
 } from "./view-params.ts";
-import { leavingPopup } from "#client/ui/leaving.tsx";
 
 const dragType = "application/x-tracker-view";
 
@@ -62,60 +65,49 @@ function ViewActions({
   move: (delta: number) => void;
 }) {
   return (
-    <Menu.Root open={open} onOpenChange={setOpen}>
-      <Menu.Trigger
-        className="icon-button view-actions"
-        aria-label={`Actions for view ${view.name}`}
-        disabled={disabled}
+    <Menu
+      open={open}
+      onOpenChange={setOpen}
+      label={`Actions for view ${view.name}`}
+      trigger={
+        <button
+          type="button"
+          className="icon-button view-actions"
+          aria-label={`Actions for view ${view.name}`}
+          disabled={disabled}
+        >
+          <Ellipsis size={14} />
+        </button>
+      }
+    >
+      <MenuItem icon={Pencil} onSelect={edit}>
+        Rename or change icon…
+      </MenuItem>
+      <MenuItem
+        icon={ArrowUp}
+        shortcut="Alt+ArrowUp"
+        disabled={index === 0}
+        onSelect={() => {
+          move(-1);
+        }}
       >
-        <Ellipsis size={14} />
-      </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Positioner className="picker-positioner" align="start">
-          <Menu.Popup className="menu-popup" render={leavingPopup}>
-            <Menu.Item className="menu-item" onClick={edit}>
-              <span className="option-icon">
-                <Pencil size={15} />
-              </span>
-              <span className="option-label">Rename or change icon…</span>
-            </Menu.Item>
-            <Menu.Item
-              className="menu-item"
-              disabled={index === 0}
-              onClick={() => {
-                move(-1);
-              }}
-            >
-              <span className="option-icon">
-                <ArrowUp size={15} />
-              </span>
-              <span className="option-label">Move up</span>
-              <kbd aria-hidden="true">⌥ ↑</kbd>
-            </Menu.Item>
-            <Menu.Item
-              className="menu-item"
-              disabled={index === count - 1}
-              onClick={() => {
-                move(1);
-              }}
-            >
-              <span className="option-icon">
-                <ArrowDown size={15} />
-              </span>
-              <span className="option-label">Move down</span>
-              <kbd aria-hidden="true">⌥ ↓</kbd>
-            </Menu.Item>
-            <Menu.Separator className="menu-separator" />
-            <Menu.Item className="menu-item danger" onClick={remove}>
-              <span className="option-icon">
-                <Trash2 size={15} />
-              </span>
-              <span className="option-label">Delete view…</span>
-            </Menu.Item>
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
-    </Menu.Root>
+        Move up
+      </MenuItem>
+      <MenuItem
+        icon={ArrowDown}
+        shortcut="Alt+ArrowDown"
+        disabled={index === count - 1}
+        onSelect={() => {
+          move(1);
+        }}
+      >
+        Move down
+      </MenuItem>
+      <MenuSeparator />
+      <MenuItem icon={Trash2} danger onSelect={remove}>
+        Delete view…
+      </MenuItem>
+    </Menu>
   );
 }
 
@@ -286,12 +278,16 @@ export function ViewsNav({
           }}
         />
       )}
-      <Modal
+      <Dialog
         title={`Delete view “${deleting?.name ?? ""}”?`}
         open={deleting !== undefined}
-        onClose={() => {
+        onOpenChange={(next) => {
+          if (next) {
+            return;
+          }
           setDeleting(undefined);
         }}
+        size="lg"
       >
         <p>The view is removed for everyone. Its issues are not changed.</p>
         <div className="actions">
@@ -314,7 +310,7 @@ export function ViewsNav({
             Delete view
           </button>
         </div>
-      </Modal>
+      </Dialog>
     </div>
   );
 }

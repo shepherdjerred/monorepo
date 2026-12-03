@@ -3,7 +3,7 @@ import type { Issue } from "#client/data/api.ts";
 import { effortLabels } from "#client/data/issue-changes.ts";
 import { priorities } from "#client/data/priority-display.ts";
 import { Avatar, Swatch } from "#client/ui/ui.tsx";
-import { EnumPicker, type EnumOption } from "./enum-picker.tsx";
+import { Select, type PickerOption } from "@shepherdjerred/console-ui";
 import { applyChange, pickProperty } from "./issue-actions.ts";
 import { parseEffort } from "./property-options.tsx";
 
@@ -23,19 +23,18 @@ export function RowStatus({
   options,
   disabled,
   onFocus,
-}: RowProps & { options: readonly EnumOption[] }) {
+}: RowProps & { options: readonly PickerOption[] }) {
   return (
-    <EnumPicker
+    <Select
       variant="icon"
       label={`Status of ${issue.identifier}`}
       value={issue.state.name}
       options={options}
       disabled={disabled}
       tabIndex={-1}
-      picker="state"
-      issue={issue.identifier}
+      data={{ picker: "state", issue: issue.identifier }}
       onFocus={onFocus}
-      onChange={(stateName) => {
+      onValueChange={(stateName) => {
         applyChange([issue.identifier], { kind: "state", stateName });
       }}
     />
@@ -47,19 +46,18 @@ export function RowPriority({
   options,
   disabled,
   onFocus,
-}: RowProps & { options: readonly EnumOption[] }) {
+}: RowProps & { options: readonly PickerOption[] }) {
   return (
-    <EnumPicker
+    <Select
       variant="icon"
       label={`Priority of ${issue.identifier}: ${priorities[issue.priority] ?? "No priority"}`}
       value={String(issue.priority)}
       options={options}
       disabled={disabled}
       tabIndex={-1}
-      picker="priority"
-      issue={issue.identifier}
+      data={{ picker: "priority", issue: issue.identifier }}
       onFocus={onFocus}
-      onChange={(priority) => {
+      onValueChange={(priority) => {
         applyChange([issue.identifier], {
           kind: "priority",
           priority: Number(priority),
@@ -74,28 +72,30 @@ export function RowEffort({
   options,
   disabled,
   onFocus,
-}: RowProps & { options: readonly EnumOption[] }) {
+}: RowProps & { options: readonly PickerOption[] }) {
   if (issue.effort === null) {
     return null;
   }
+  // Rows show effort as a T-shirt size chip: the label, not the glyph.
   return (
-    <EnumPicker
-      variant="icon"
-      label={`Effort of ${issue.identifier}: ${effortLabels[issue.effort]}`}
-      value={issue.effort}
-      options={options}
-      disabled={disabled}
-      tabIndex={-1}
-      picker="effort"
-      issue={issue.identifier}
-      onFocus={onFocus}
-      onChange={(value) => {
-        applyChange([issue.identifier], {
-          kind: "effort",
-          effort: parseEffort(value),
-        });
-      }}
-    />
+    <span className="effort-pill">
+      <Select
+        variant="icon"
+        label={`Effort of ${issue.identifier}: ${effortLabels[issue.effort]}`}
+        value={issue.effort}
+        options={options.map(({ value, label }) => ({ value, label }))}
+        disabled={disabled}
+        tabIndex={-1}
+        data={{ picker: "effort", issue: issue.identifier }}
+        onFocus={onFocus}
+        onValueChange={(value) => {
+          applyChange([issue.identifier], {
+            kind: "effort",
+            effort: parseEffort(value),
+          });
+        }}
+      />
+    </span>
   );
 }
 

@@ -5,82 +5,18 @@
    and the in-app Motion switch turn all transitions and animations off in
    base.css. */
 
-/* Dialogs, palette, peek and mobile sheet: crisp opacity fade, zero movement. */
-.modal-backdrop {
-  transition: opacity var(--dur-1) var(--ease-out);
-}
-.modal-backdrop[data-starting-style],
-.modal-backdrop[data-ending-style] {
-  opacity: 0;
-}
-.modal {
-  transition: opacity var(--dur-1) var(--ease-out);
-}
-.modal[data-starting-style],
-.modal[data-ending-style] {
-  opacity: 0;
-}
-@starting-style {
-  .modal-backdrop {
-    opacity: 0;
-  }
-  .modal {
-    opacity: 0;
-  }
-}
-
 /* Popovers, menus and pickers: instant geometry, subtle opacity fade only. */
-.picker-popup,
-.menu-popup {
+.picker-popup {
   transition: opacity var(--dur-1) var(--ease-out);
 }
 .picker-popup[data-starting-style],
-.picker-popup[data-ending-style],
-.menu-popup[data-starting-style],
-.menu-popup[data-ending-style] {
+.picker-popup[data-ending-style] {
   opacity: 0;
 }
 @starting-style {
-  .picker-popup,
-  .menu-popup {
+  .picker-popup {
     opacity: 0;
   }
-}
-@supports (appearance: base-select) {
-  select.picker::picker(select) {
-    transition:
-      opacity var(--dur-1) var(--ease-out),
-      overlay var(--dur-1) allow-discrete,
-      display var(--dur-1) allow-discrete;
-  }
-  select.picker:not(:open)::picker(select) {
-    opacity: 0;
-  }
-  @starting-style {
-    select.picker:open::picker(select) {
-      opacity: 0;
-    }
-  }
-}
-
-/* Toasts: fade in and out in place so the Undo button never bounces away. */
-.toast {
-  transition: opacity var(--dur-1) var(--ease-out);
-}
-.toast[data-starting-style],
-.toast[data-ending-style] {
-  opacity: 0;
-}
-@starting-style {
-  .toast {
-    opacity: 0;
-  }
-}
-.toast[data-ending-style][data-swipe-direction="right"] {
-  translate: 40px 0;
-}
-.toast[data-ending-style][data-swipe-direction="down"] {
-  translate: 0 24px;
 }
 
 /* List rows and controls: paint-only hover feedback, never spatial scaling or
@@ -180,11 +116,7 @@
 }
 
 /* A surface on its way out takes no clicks; they reach what is beneath. */
-.modal[data-ending-style],
-.modal-backdrop[data-ending-style],
-.picker-popup[data-ending-style],
-.menu-popup[data-ending-style],
-.toast[data-ending-style] {
+.picker-popup[data-ending-style] {
   pointer-events: none;
 }
 .picker-positioner:has(> [data-ending-style]) {

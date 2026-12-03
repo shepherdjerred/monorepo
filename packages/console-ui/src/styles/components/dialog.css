@@ -40,10 +40,36 @@
   .ui-dialog[data-size="lg"] {
     width: min(720px, calc(100vw - 2 * var(--ui-space-4)));
   }
+  .ui-dialog[data-size="xl"] {
+    width: min(1000px, calc(100vw - 2 * var(--ui-space-4)));
+  }
+  @media (width <= 600px) {
+    .ui-dialog[data-size="xl"]:not(dialog) {
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100dvh;
+      max-height: 100dvh;
+      border: 0;
+      border-radius: 0;
+      transform: none;
+    }
+    .ui-dialog[data-size="xl"]:not(dialog):is(
+        [data-starting-style],
+        [data-ending-style]
+      ) {
+      transform: translateY(8px);
+    }
+  }
   .ui-dialog:focus-visible {
     outline: none;
   }
+  /* The title row stays in view while a long dialog scrolls. */
   .ui-dialog-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--ui-panel);
     display: flex;
     align-items: center;
     gap: var(--ui-space-2);
@@ -83,6 +109,16 @@
     .ui-dialog:not(dialog):is([data-starting-style], [data-ending-style]) {
       opacity: 0;
       transform: translate(-50%, calc(-50% + 8px));
+    }
+    /*
+     * Base UI can mount an opening dialog already past its starting style,
+     * so it would appear without a fade. `@starting-style` (Baseline 2024)
+     * gives it one; without it the dialog simply appears.
+     */
+    @starting-style {
+      .ui-dialog:not(dialog) {
+        opacity: 0;
+      }
     }
   }
 }

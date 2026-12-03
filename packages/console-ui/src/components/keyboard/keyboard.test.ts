@@ -224,6 +224,27 @@ describe("createShortcutRegistry", () => {
     expect(ran).toEqual(["palette"]);
   });
 
+  test("an app's ownsKeys decides which focused elements keep plain keys", () => {
+    const rowPicker = new EventTarget();
+    const field = new EventTarget();
+    const shortcuts = createShortcutRegistry({
+      target: null,
+      isBlocked: () => false,
+      ownsKeys: (target) => target === field,
+    });
+    const ran: string[] = [];
+    shortcuts.register({
+      id: "next",
+      keys: "j",
+      description: "Next",
+      group: "Navigation",
+      run: () => ran.push("j"),
+    });
+    shortcuts.handleKeyDown(press("j", { target: field }));
+    shortcuts.handleKeyDown(press("j", { target: rowPicker }));
+    expect(ran).toEqual(["j"]);
+  });
+
   test("ignores a key another handler already took", () => {
     const shortcuts = registry();
     let ran = false;

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide } from "lucide-react";
-import { EnumPicker } from "#client/controls/enum-picker.tsx";
+import { Select } from "@shepherdjerred/console-ui";
 import {
   boardSortOptions,
   searchSortOptions,
@@ -42,12 +42,12 @@ export function SortControl({ board }: { board: boolean }) {
 
   return (
     <div className="sort-control">
-      <EnumPicker
+      <Select
         id="sort-picker"
         label="Sort issues"
         value={selectedValue}
         options={options}
-        onChange={(value) => {
+        onValueChange={(value) => {
           if (board) {
             const nextSort = BoardSortSchema.parse(value);
             const nextDir = defaultSortDirection(nextSort);

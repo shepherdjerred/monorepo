@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  choose,
   createIssue,
   inFlightTrpc,
   recordCalls,
@@ -193,7 +194,8 @@ test("the app pages its lists and an edit refetches only what it touched", async
   ).toBeVisible();
   await page.goto(`/issues?team=${scratchTeam}&peek=${identifier}`);
   const peek = page.getByRole("dialog");
-  await expect(peek.getByLabel("Status", { exact: true })).toHaveValue(
+  await expect(peek.getByLabel("Status", { exact: true })).toHaveAttribute(
+    "data-value",
     "Triage",
   );
   expect(calls.filter((call) => call.includes('"limit":"all"'))).toEqual([]);
@@ -204,7 +206,7 @@ test("the app pages its lists and an edit refetches only what it touched", async
 
   // The unclaimed session actor (`webdriver:<tab>`) is recorded on its first
   // mutation, which refetches `meta.bootstrap` once so it becomes assignable.
-  await peek.locator("#property-priority").selectOption("P0 · Urgent");
+  await choose(peek.locator("#property-priority"), "P0 · Urgent");
   await expect(toastSaying(page, `${identifier} priority set`)).toBeVisible();
   await expect
     .poll(() => calls.some((call) => call.includes("meta.bootstrap")))
@@ -221,7 +223,7 @@ test("the app pages its lists and an edit refetches only what it touched", async
       response.url().includes("issues.list") &&
       response.request().method() === "GET",
   );
-  await peek.locator("#property-priority").selectOption("P1 · High");
+  await choose(peek.locator("#property-priority"), "P1 · High");
   await refetched;
   await expect(
     toastSaying(page, `${identifier} priority set to P1 · High`),

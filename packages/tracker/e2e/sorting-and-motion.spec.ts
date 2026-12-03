@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  choose,
   createIssue,
   removeScratchIssues,
   scratchTag,
@@ -54,7 +55,7 @@ test("toolbar SortControl orders list rows and board cards in both directions wh
   await page.goto(`/issues?team=${scratchTeam}&group=none&q=${tag}`);
   await expect(page.locator(`li[data-row-issue="${alpha}"]`)).toBeVisible();
 
-  await page.locator("#sort-picker").selectOption("effort");
+  await choose(page.locator("#sort-picker"), "Effort");
   await expect(page).toHaveURL(/sort=effort/u);
   await expect(page).not.toHaveURL(/dir=/u);
   await expect
@@ -68,7 +69,7 @@ test("toolbar SortControl orders list rows and board cards in both directions wh
     .poll(() => listedIdentifiers(page))
     .toEqual([bravo, alpha, charlie]);
 
-  await page.locator("#sort-picker").selectOption("title");
+  await choose(page.locator("#sort-picker"), "Title");
   await expect
     .poll(() => listedIdentifiers(page))
     .toEqual([alpha, bravo, charlie]);
@@ -82,9 +83,12 @@ test("toolbar SortControl orders list rows and board cards in both directions wh
   await expect(
     page.locator(`.board-card[data-row-issue="${alpha}"]`),
   ).toBeVisible();
-  await expect(page.locator("#sort-picker")).toHaveValue("board");
+  await expect(page.locator("#sort-picker")).toHaveAttribute(
+    "data-value",
+    "board",
+  );
 
-  await page.locator("#sort-picker").selectOption("title");
+  await choose(page.locator("#sort-picker"), "Title");
   await expect
     .poll(() => boardIdentifiers(page))
     .toEqual([alpha, bravo, charlie]);
@@ -102,18 +106,18 @@ test("Projects and Actors pages expose search and sort controls", async ({
   await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
   await expect(page.getByLabel("Search projects")).toBeVisible();
   const projectsSort = page.locator("#projects-sort");
-  await expect(projectsSort).toHaveValue("name-asc");
-  await projectsSort.selectOption("name-desc");
-  await expect(projectsSort).toHaveValue("name-desc");
+  await expect(projectsSort).toHaveAttribute("data-value", "name-asc");
+  await choose(projectsSort, "Name (Z–A)");
+  await expect(projectsSort).toHaveAttribute("data-value", "name-desc");
   await expect(page).toHaveURL(/sort=name-desc/u);
 
   await page.goto("/actors");
   await expect(page.getByRole("heading", { name: "Actors" })).toBeVisible();
   await expect(page.getByLabel("Search actors")).toBeVisible();
   const actorsSort = page.locator("#actors-sort");
-  await expect(actorsSort).toHaveValue("last-seen");
-  await actorsSort.selectOption("name");
-  await expect(actorsSort).toHaveValue("name");
+  await expect(actorsSort).toHaveAttribute("data-value", "last-seen");
+  await choose(actorsSort, "Name (A–Z)");
+  await expect(actorsSort).toHaveAttribute("data-value", "name");
   await expect(page).toHaveURL(/actorSort=name/u);
 });
 

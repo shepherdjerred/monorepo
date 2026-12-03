@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactElement } from "react";
 import {
   Activity,
   Archive,
@@ -296,7 +296,7 @@ const pages = [
   ["Settings", "/settings", <Settings2 size={15} key="icon" />, undefined],
 ] as const;
 
-const themes: { value: Theme; label: string; icon: ReactNode }[] = [
+const themes: { value: Theme; label: string; icon: ReactElement }[] = [
   { value: "system", label: "System", icon: <Monitor size={15} /> },
   { value: "light", label: "Light", icon: <Sun size={15} /> },
   { value: "dark", label: "Dark", icon: <Moon size={15} /> },

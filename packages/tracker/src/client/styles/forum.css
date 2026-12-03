@@ -369,9 +369,6 @@
 }
 
 /* Composer & forms */
-.forum-composer-modal {
-  width: min(740px, calc(100vw - 32px));
-}
 
 .forum-form {
   display: grid;
@@ -821,9 +818,6 @@
   .forum-project-control select {
     min-height: 44px;
     font-size: 16px;
-  }
-  .forum-composer-modal {
-    width: calc(100vw - 16px);
   }
   .forum-subreplies {
     margin-left: 8px;

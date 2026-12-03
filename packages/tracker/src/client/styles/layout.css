@@ -37,11 +37,6 @@
 .view-nav .ui-nav-item[aria-current] svg {
   color: var(--ui-accent);
 }
-.identity-button .avatar {
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
-}
 
 /* The page under the header bar fills the panel, so a page can grow to its
    foot (the issue page's properties rail does). */

@@ -1,5 +1,5 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { CheckIcon, CornerDownLeftIcon, type LucideIcon } from "lucide-react";
+import { CheckIcon, CornerDownLeftIcon } from "lucide-react";
 import {
   createContext,
   useContext,
@@ -11,6 +11,11 @@ import {
   type ReactNode,
 } from "react";
 import { IconButton } from "@shepherdjerred/console-ui/components/icon-button.tsx";
+import {
+  SlotIcon,
+  type IconSlot,
+} from "@shepherdjerred/console-ui/components/icon-slot.tsx";
+import { isComposing } from "@shepherdjerred/console-ui/components/keyboard/composition.ts";
 import { KeyHint } from "@shepherdjerred/console-ui/components/keyboard/key-hint.tsx";
 import { ICONS } from "@shepherdjerred/console-ui/icons.ts";
 
@@ -23,7 +28,10 @@ export type CommandPaletteItem = {
   readonly label: string;
   /** Muted monospace text at the end of the row, e.g. a path or an id. */
   readonly detail?: string;
-  readonly icon: LucideIcon;
+  /** A muted second line under the label, e.g. an issue's project. */
+  readonly description?: string;
+  /** A lucide icon, or an element such as a workflow-state glyph. */
+  readonly icon: IconSlot;
   /** Shows a check: the option is the current value. */
   readonly checked?: boolean;
   /** The keys that run the same command elsewhere, e.g. `"g i"`. */
@@ -287,7 +295,8 @@ export function CommandPaletteSearch<Item extends CommandPaletteItem>({
         break;
       }
       case "Enter": {
-        if (event.nativeEvent.isComposing) break;
+        // An IME's confirming Enter picks a conversion, not a result.
+        if (isComposing(event.nativeEvent)) break;
         event.preventDefault();
         choose(items[active]);
         break;
@@ -354,7 +363,13 @@ export function CommandPaletteSearch<Item extends CommandPaletteItem>({
       </div>
       <div className="ui-palette-results" id={listboxId} role="listbox">
         {sections.map((section, sectionIndex) => (
-          <div key={section.heading} role="group" aria-label={section.heading}>
+          // A heading may return further down (named commands before
+          // search results, weaker matches after), so its place is its key.
+          <div
+            key={`${String(sectionIndex)}-${section.heading}`}
+            role="group"
+            aria-label={section.heading}
+          >
             <p className="ui-palette-heading" aria-hidden="true">
               {section.heading}
             </p>
@@ -376,8 +391,18 @@ export function CommandPaletteSearch<Item extends CommandPaletteItem>({
                     choose(item);
                   }}
                 >
-                  <item.icon aria-hidden="true" />
-                  <span className="ui-palette-label">{item.label}</span>
+                  <SlotIcon icon={item.icon} className="ui-palette-icon" />
+                  {item.description === undefined ? (
+                    <span className="ui-palette-label">{item.label}</span>
+                  ) : (
+                    <span className="ui-palette-text">
+                      <span className="ui-palette-label">{item.label}</span>
+                      <span className="ui-palette-description">
+                        <span className="ui-sr-only">. </span>
+                        {item.description}
+                      </span>
+                    </span>
+                  )}
                   {item.detail === undefined ? null : (
                     <span className="ui-palette-detail">{item.detail}</span>
                   )}

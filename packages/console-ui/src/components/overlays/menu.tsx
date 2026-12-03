@@ -1,6 +1,10 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import { CheckIcon, ChevronRightIcon, type LucideIcon } from "lucide-react";
-import type { ReactElement, ReactNode } from "react";
+import { CheckIcon, ChevronRightIcon } from "lucide-react";
+import type { HTMLAttributes, ReactElement, ReactNode } from "react";
+import {
+  SlotIcon,
+  type IconSlot,
+} from "@shepherdjerred/console-ui/components/icon-slot.tsx";
 import { KeyHint } from "@shepherdjerred/console-ui/components/keyboard/key-hint.tsx";
 import { ariaKeyshortcuts } from "@shepherdjerred/console-ui/components/keyboard/shortcut-keys.ts";
 import { leavingPopup } from "@shepherdjerred/console-ui/components/overlays/leaving-popup.tsx";
@@ -27,7 +31,8 @@ export type MenuProps = {
 };
 
 type RowProps = {
-  readonly icon?: LucideIcon | undefined;
+  /** A lucide icon, or an element such as an avatar or a swatch. */
+  readonly icon?: IconSlot | undefined;
   readonly children: ReactNode;
   /** A muted line under the label. */
   readonly description?: ReactNode | undefined;
@@ -40,11 +45,10 @@ function RowContent({
   description,
   trailing,
 }: RowProps & { readonly trailing?: ReactNode }): React.JSX.Element {
-  const Icon = icon;
   return (
     <>
-      {Icon === undefined ? null : (
-        <Icon className="ui-menu-icon" aria-hidden="true" />
+      {icon === undefined ? null : (
+        <SlotIcon icon={icon} className="ui-menu-icon" />
       )}
       <span className="ui-menu-text">
         <span className="ui-menu-label-text">{children}</span>
@@ -61,14 +65,25 @@ function RowContent({
 export function MenuPopupFrame({
   label,
   children,
+  guard,
 }: {
   readonly label?: string | undefined;
   readonly children: ReactNode;
+  /** Capture handlers that may stop an input before the items see it. */
+  readonly guard?: Pick<
+    HTMLAttributes<HTMLDivElement>,
+    | "onPointerDownCapture"
+    | "onKeyDownCapture"
+    | "onMouseDownCapture"
+    | "onMouseUpCapture"
+    | "onClickCapture"
+  >;
 }): React.JSX.Element {
   return (
     <MenuPrimitive.Popup
       className="ui-menu"
       render={leavingPopup}
+      {...guard}
       {...(label === undefined ? {} : { "aria-label": label })}
     >
       {children}
@@ -118,6 +133,11 @@ export type MenuItemProps = RowProps & {
   readonly disabled?: boolean;
   /** Keep the menu open after choosing, e.g. for a stepper. */
   readonly keepOpen?: boolean;
+  /**
+   * Shows a check: the command sets the value that is current now, e.g.
+   * "In progress" in a status submenu. It still closes the menu.
+   */
+  readonly checked?: boolean;
 };
 
 /** A command: icon, label, optional description and shortcut hint. */
@@ -130,6 +150,7 @@ export function MenuItem({
   danger = false,
   disabled = false,
   keepOpen = false,
+  checked = false,
 }: MenuItemProps): React.JSX.Element {
   return (
     <MenuPrimitive.Item
@@ -148,7 +169,16 @@ export function MenuItem({
         icon={icon}
         description={description}
         trailing={
-          shortcut === undefined ? null : <KeyHint keys={shortcut} decorative />
+          <>
+            {checked ? (
+              <span className="ui-menu-check">
+                <CheckIcon aria-hidden="true" />
+              </span>
+            ) : null}
+            {shortcut === undefined ? null : (
+              <KeyHint keys={shortcut} decorative />
+            )}
+          </>
         }
       >
         {children}
@@ -322,7 +352,7 @@ export function MenuSeparator(): React.JSX.Element {
 }
 
 export type SubmenuProps = {
-  readonly icon?: LucideIcon;
+  readonly icon?: IconSlot;
   /** The trigger row's label. */
   readonly label: ReactNode;
   readonly description?: ReactNode;

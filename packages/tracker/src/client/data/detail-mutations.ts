@@ -13,7 +13,7 @@ import {
   notify,
   notifyError,
   notifyUndo,
-} from "#client/ui/toast.tsx";
+} from "#client/ui/toast.ts";
 import { feedback } from "#client/feedback/index.ts";
 
 type Comment = IssueDetailData["comments"][number];

@@ -5,7 +5,7 @@ import type { BootstrapData } from "#client/data/api.ts";
 import { useCurrentActor } from "#client/data/identity.ts";
 import { createView, updateView } from "./view-mutations.ts";
 import { deferred } from "#client/ui/lazy.ts";
-import { notifyError } from "#client/ui/toast.tsx";
+import { notifyError } from "#client/ui/toast.ts";
 
 /** The save and edit dialog and its icon picker load when first wanted. */
 export const viewDialog = deferred(() => import("./view-dialog.tsx"));

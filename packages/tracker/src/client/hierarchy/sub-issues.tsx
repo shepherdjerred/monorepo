@@ -15,7 +15,7 @@ import {
 import { z } from "zod";
 import type { BootstrapData, IssueDetailData } from "#client/data/api.ts";
 import { editIssue } from "#client/data/mutations.ts";
-import { EnumPicker, type EnumOption } from "#client/controls/enum-picker.tsx";
+import { Select, type PickerOption } from "@shepherdjerred/console-ui";
 import { IssueSearchCombobox } from "#client/controls/issue-search.tsx";
 import {
   stateOptions,
@@ -31,7 +31,7 @@ import {
   ensureIssue,
 } from "./hierarchy-actions.ts";
 import { ProgressRing } from "./progress.tsx";
-import { isComposing } from "#client/ui/ime.ts";
+import { isComposing } from "@shepherdjerred/console-ui";
 
 type Child = IssueDetailData["children"][number];
 
@@ -45,7 +45,7 @@ const SubIssueSortSchema = z.enum([
 ]);
 type SubIssueSort = z.infer<typeof SubIssueSortSchema>;
 
-const subIssueSortOptions: (EnumOption & { value: SubIssueSort })[] = [
+const subIssueSortOptions: (PickerOption & { value: SubIssueSort })[] = [
   { value: "board", label: "Manual", icon: <GripVertical size={14} /> },
   { value: "priority", label: "Priority", icon: <SignalHigh size={14} /> },
   { value: "status", label: "Status", icon: <CircleDashed size={14} /> },
@@ -131,13 +131,13 @@ function ChildRow({
       data-pending={saving ? "" : undefined}
       data-sub-issue={saving ? undefined : child.identifier}
     >
-      <EnumPicker
+      <Select
         variant="icon"
         label={`Status of ${saving ? child.title : child.identifier}`}
         value={child.state.name}
         options={stateOptions(teamStates(bootstrap, parent.teamId))}
         disabled={disabled || saving}
-        onChange={(stateName) => {
+        onValueChange={(stateName) => {
           void (async () => {
             await ensureIssue(child.identifier);
             await editIssue(child.identifier, { kind: "state", stateName });
@@ -282,12 +282,12 @@ export function SubIssues({
         <span className="spacer" />
         {children.length > 1 && (
           <div className="sort-control">
-            <EnumPicker
+            <Select
               id="sub-issues-sort"
               label="Sort sub-issues"
               value={sort}
               options={subIssueSortOptions}
-              onChange={(value) => {
+              onValueChange={(value) => {
                 const next = SubIssueSortSchema.parse(value);
                 setSort(next);
                 setDesc(next === "number");

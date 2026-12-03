@@ -428,7 +428,7 @@ progress.progress-ring::-moz-progress-bar {
 }
 
 /* The save view dialog. */
-.view-dialog form {
+.view-form {
   display: flex;
   flex-direction: column;
   gap: 16px;

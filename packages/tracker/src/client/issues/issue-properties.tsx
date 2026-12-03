@@ -13,7 +13,7 @@ import { AbsoluteTime } from "#client/ui/time.tsx";
 import type { BootstrapData, IssueDetailData } from "#client/data/api.ts";
 import type { IssueChange } from "#client/data/issue-changes.ts";
 import { editIssue } from "#client/data/mutations.ts";
-import { EnumPicker } from "#client/controls/enum-picker.tsx";
+import { Select } from "@shepherdjerred/console-ui";
 import { pickDue, pickProperty } from "#client/controls/issue-actions.ts";
 import { DueDate } from "#client/due/due-chip.tsx";
 import { duePanel } from "#client/due/due-picker.tsx";
@@ -184,52 +184,56 @@ function SizingFields({
             update={update}
           />
         </div>
-        <EnumPicker
+        <Select
+          fill
           id="property-priority"
           label="Priority"
           disabled={disabled}
           value={String(issue.priority)}
           options={priorityOptions}
-          onChange={(priority) => {
+          onValueChange={(priority) => {
             update({ kind: "priority", priority: Number(priority) });
           }}
         />
       </div>
       <label>
         Urgency
-        <EnumPicker
+        <Select
+          fill
           id="property-urgency"
           label="Urgency"
           disabled={disabled}
           value={issue.urgency ?? ""}
           options={urgencyOptions}
-          onChange={(value) => {
+          onValueChange={(value) => {
             update({ kind: "urgency", urgency: parseUrgency(value) });
           }}
         />
       </label>
       <label>
         Impact
-        <EnumPicker
+        <Select
+          fill
           id="property-impact"
           label="Impact"
           disabled={disabled}
           value={issue.impact ?? ""}
           options={impactOptions}
-          onChange={(value) => {
+          onValueChange={(value) => {
             update({ kind: "impact", impact: parseImpact(value) });
           }}
         />
       </label>
       <label>
         Effort
-        <EnumPicker
+        <Select
+          fill
           id="property-effort"
           label="Effort"
           disabled={disabled}
           value={issue.effort ?? ""}
           options={effortOptions}
-          onChange={(value) => {
+          onValueChange={(value) => {
             update({ kind: "effort", effort: parseEffort(value) });
           }}
         />
@@ -254,13 +258,14 @@ export function IssueProperties({
       <h2>Properties</h2>
       <label>
         Status
-        <EnumPicker
+        <Select
+          fill
           id="property-state"
           label="Status"
           disabled={disabled}
           value={issue.state.name}
           options={stateOptions(teamStates(bootstrap, issue.teamId))}
-          onChange={(stateName) => {
+          onValueChange={(stateName) => {
             update({ kind: "state", stateName });
           }}
         />

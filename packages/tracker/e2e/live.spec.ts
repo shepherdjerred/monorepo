@@ -7,6 +7,7 @@ import {
   type TestInfo,
 } from "@playwright/test";
 import {
+  choose,
   createIssue,
   inFlightTrpc,
   recordCalls,
@@ -95,7 +96,7 @@ test("another session's edit reaches the open issue and names who made it", asyn
     await update(other.request, identifier, { stateName: "In progress" });
     await expect(
       page.getByRole("combobox", { name: "Status", exact: true }),
-    ).toHaveValue("In progress");
+    ).toHaveAttribute("data-value", "In progress");
     await expect(page.locator(".remote-edit")).toHaveText(
       "Updated by Live Peer just now",
     );
@@ -139,7 +140,7 @@ test("this tab's own edit is not fetched again when the stream reports it", asyn
     (response) =>
       response.url().includes("issues.update") && response.status() === 200,
   );
-  await peek.getByLabel("Status", { exact: true }).selectOption("Done");
+  await choose(peek.getByLabel("Status", { exact: true }), "Done");
   await saved;
   // Wait for this tab's post-save refetches (including first-mutation actor
   // bootstrap and paginated list refresh) to settle before mutating `marker`

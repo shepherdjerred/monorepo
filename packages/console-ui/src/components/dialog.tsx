@@ -17,11 +17,15 @@ export type DialogProps = {
   readonly description?: ReactNode;
   /**
    * Buttons at the bottom right, primary last. Wrap a cancel button in
-   * `DialogClose` so it closes the dialog and returns focus.
+   * `DialogClose` so it closes the dialog and returns focus. Omit them when
+   * the body is a form that ends in its own `FormActions`, or has none.
    */
-  readonly actions: ReactNode;
-  /** `sm` 400px, `md` 520px (default), `lg` 720px. */
-  readonly size?: "sm" | "md" | "lg";
+  readonly actions?: ReactNode;
+  /**
+   * `sm` 400px, `md` 520px (default), `lg` 720px; `xl` 1000px for a record
+   * opened over its list, which fills the screen on a phone.
+   */
+  readonly size?: "sm" | "md" | "lg" | "xl";
   /** Controlled open state; omit both to let `trigger` open it. */
   readonly open?: boolean;
   readonly onOpenChange?: (open: boolean) => void;
@@ -98,7 +102,9 @@ export function Dialog({
             )}
             {children}
           </div>
-          <div className="ui-dialog-actions">{actions}</div>
+          {actions === undefined ? null : (
+            <div className="ui-dialog-actions">{actions}</div>
+          )}
         </DialogPrimitive.Popup>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

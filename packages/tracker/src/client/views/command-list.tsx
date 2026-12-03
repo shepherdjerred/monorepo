@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode, type Ref } from "react";
 import { Check, Search } from "lucide-react";
-import { isComposing } from "#client/ui/ime.ts";
+import { isComposing } from "@shepherdjerred/console-ui";
 
 export type CommandItem = {
   id: string;

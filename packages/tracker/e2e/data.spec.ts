@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  choose,
   createIssue,
   recordCalls,
   scratchTeam,
@@ -19,16 +20,16 @@ test("a status change shows before the server answers, and Undo reverts it", asy
     title: `Optimistic status ${info.project.name} ${String(Date.now())}`,
   });
   await page.goto(`/issues/${identifier}`);
-  await expect(status(page)).toHaveValue("Triage");
+  await expect(status(page)).toHaveAttribute("data-value", "Triage");
 
   const held = Promise.withResolvers<undefined>();
   await page.route(/\/trpc\/issues\.update/u, async (route) => {
     await held.promise;
     await route.continue();
   });
-  await status(page).selectOption("In progress");
+  await choose(status(page), "In progress");
   // The request is still held: what shows is the optimistic value.
-  await expect(status(page)).toHaveValue("In progress");
+  await expect(status(page)).toHaveAttribute("data-value", "In progress");
   // A toast is a labelled group, never a dialog that would take the keyboard.
   await expect(toast(page)).toHaveAttribute("role", "group");
   await expect(toast(page)).not.toHaveAttribute("aria-modal");
@@ -43,9 +44,9 @@ test("a status change shows before the server answers, and Undo reverts it", asy
   await saved;
   await page.unroute(/\/trpc\/issues\.update/u);
   await page.reload();
-  await expect(status(page)).toHaveValue("In progress");
+  await expect(status(page)).toHaveAttribute("data-value", "In progress");
 
-  await status(page).selectOption("Done");
+  await choose(status(page), "Done");
   await expect(
     toastSaying(page, `${identifier} status set to Done`),
   ).toBeVisible();
@@ -55,11 +56,11 @@ test("a status change shows before the server answers, and Undo reverts it", asy
       (response.request().postData() ?? "").includes("In progress"),
   );
   await undo(page).click();
-  await expect(status(page)).toHaveValue("In progress");
+  await expect(status(page)).toHaveAttribute("data-value", "In progress");
   const reverted = await undone;
   expect(reverted.ok()).toBe(true);
   await page.reload();
-  await expect(status(page)).toHaveValue("In progress");
+  await expect(status(page)).toHaveAttribute("data-value", "In progress");
 });
 
 test("Undo is offered from inside a peek without closing it", async ({
@@ -76,9 +77,10 @@ test("Undo is offered from inside a peek without closing it", async ({
   await expect(peek.getByLabel("Issue title", { exact: true })).toHaveValue(
     title,
   );
-  await peek.getByLabel("Status", { exact: true }).selectOption("Done");
+  await choose(peek.getByLabel("Status", { exact: true }), "Done");
   await undo(page).click();
-  await expect(peek.getByLabel("Status", { exact: true })).toHaveValue(
+  await expect(peek.getByLabel("Status", { exact: true })).toHaveAttribute(
+    "data-value",
     "Triage",
   );
   await expect(peek).toBeVisible();

@@ -84,6 +84,27 @@
     flex: none;
     color: var(--ui-muted);
   }
+  /* An app's own icon element (a workflow-state glyph) in the icon's place. */
+  .ui-palette-icon[data-slot] {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 15px;
+    color: var(--ui-muted);
+  }
+  .ui-palette-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .ui-palette-description {
+    overflow: hidden;
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .ui-palette-label {
     min-width: 0;
     overflow: hidden;
@@ -153,7 +174,7 @@
     white-space: nowrap;
   }
   /* A check (the current value) and a shortcut hint end the row. */
-  .ui-palette-label + :is(.ui-keys, .ui-palette-check) {
+  :is(.ui-palette-label, .ui-palette-text) + :is(.ui-keys, .ui-palette-check) {
     margin-left: auto;
   }
   .ui-palette-option .ui-palette-check {

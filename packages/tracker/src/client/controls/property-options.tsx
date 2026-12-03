@@ -45,7 +45,11 @@ import type {
   Sort,
   SortDir,
 } from "#client/views/display-options.ts";
-import type { EnumOption } from "./enum-picker.tsx";
+import type { ReactElement } from "react";
+import type { PickerOption } from "@shepherdjerred/console-ui";
+
+/** A choice with an icon, as palette steps and menus show it. */
+export type IconOption = PickerOption & { readonly icon: ReactElement };
 
 type State = BootstrapData["states"][number];
 
@@ -56,7 +60,7 @@ export function teamStates(bootstrap: BootstrapData, teamId: string) {
     .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
 }
 
-export function stateOptions(states: readonly State[]): EnumOption[] {
+export function stateOptions(states: readonly State[]): IconOption[] {
   return states.map((state) => ({
     value: state.name,
     label: state.name,
@@ -67,7 +71,7 @@ export function stateOptions(states: readonly State[]): EnumOption[] {
 // Listed as Linear does: no priority, then urgent down to low.
 export const priorityOrder = [0, 1, 2, 3, 4];
 
-export const priorityOptions: EnumOption[] = priorityOrder.map((value) => ({
+export const priorityOptions: IconOption[] = priorityOrder.map((value) => ({
   value: String(value),
   label: priorities[value] ?? "No priority",
   icon: (
@@ -86,7 +90,7 @@ export const urgencyOrder: readonly Urgency[] = ["high", "medium", "low"];
 export const impactOrder: readonly Impact[] = ["high", "medium", "low"];
 export const effortOrder: readonly Effort[] = ["xs", "s", "m", "l", "xl"];
 
-export const urgencyOptions: EnumOption[] = [
+export const urgencyOptions: IconOption[] = [
   {
     value: "",
     label: "No urgency",
@@ -107,7 +111,7 @@ export const urgencyOptions: EnumOption[] = [
   })),
 ];
 
-export const impactOptions: EnumOption[] = [
+export const impactOptions: IconOption[] = [
   {
     value: "",
     label: "No impact",
@@ -128,7 +132,7 @@ export const impactOptions: EnumOption[] = [
   })),
 ];
 
-export const effortOptions: EnumOption[] = [
+export const effortOptions: IconOption[] = [
   {
     value: "",
     label: "No effort",
@@ -156,7 +160,7 @@ export const parseImpact = (value: string): Impact | null =>
 export const parseEffort = (value: string): Effort | null =>
   value === "" ? null : EffortSchema.parse(value);
 
-export const sortOptions: (EnumOption & { value: Sort })[] = [
+export const sortOptions: (IconOption & { value: Sort })[] = [
   { value: "updated", label: "Last updated", icon: <Clock size={14} /> },
   { value: "created", label: "Last created", icon: <CalendarPlus size={14} /> },
   { value: "priority", label: "Priority", icon: <SignalHigh size={14} /> },
@@ -169,14 +173,14 @@ export const sortOptions: (EnumOption & { value: Sort })[] = [
   { value: "title", label: "Title", icon: <CaseSensitive size={14} /> },
 ];
 
-export const searchSortOptions: (EnumOption & {
+export const searchSortOptions: (IconOption & {
   value: Sort | "relevance";
 })[] = [
   { value: "relevance", label: "Relevance", icon: <Search size={14} /> },
   ...sortOptions,
 ];
 
-export const boardSortOptions: (EnumOption & { value: BoardSort })[] = [
+export const boardSortOptions: (IconOption & { value: BoardSort })[] = [
   { value: "board", label: "Manual", icon: <GripVertical size={14} /> },
   ...sortOptions,
 ];
@@ -203,7 +207,7 @@ export function sortDirectionSummary(sort: BoardSort, dir: SortDir): string {
   return dir === "asc" ? asc : desc;
 }
 
-export const groupOptions: (EnumOption & { value: GroupBy })[] = [
+export const groupOptions: (IconOption & { value: GroupBy })[] = [
   { value: "status", label: "Status", icon: <CircleDashed size={14} /> },
   {
     value: "priority",

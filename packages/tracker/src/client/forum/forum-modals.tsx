@@ -7,8 +7,9 @@ import { api, queryClient, type BootstrapData } from "#client/data/api.ts";
 import { eventsKey, issueKey, listsKey } from "#client/data/cache.ts";
 import { currentActor, useCurrentActor } from "#client/data/identity.ts";
 import { priorities } from "#client/data/priority-display.ts";
-import { notify } from "#client/ui/toast.tsx";
-import { ErrorNotice, Modal, TeamSelect } from "#client/ui/ui.tsx";
+import { notify } from "#client/ui/toast.ts";
+import { ErrorNotice, TeamSelect } from "#client/ui/ui.tsx";
+import { Dialog } from "@shepherdjerred/console-ui";
 import { useRefreshForum, type PostDetail } from "./data.ts";
 
 export function HandoffNoticeModal({
@@ -60,7 +61,16 @@ export function HandoffNoticeModal({
   });
 
   return (
-    <Modal title="Handoff notice" open={open} onClose={onClose}>
+    <Dialog
+      title="Handoff notice"
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) {
+          onClose();
+        }
+      }}
+      size="lg"
+    >
       <form
         className="forum-form"
         onSubmit={(event) => {
@@ -131,7 +141,7 @@ export function HandoffNoticeModal({
           </button>
         </div>
       </form>
-    </Modal>
+    </Dialog>
   );
 }
 
@@ -168,7 +178,16 @@ export function LinkIssueModal({
   });
 
   return (
-    <Modal title="Link issue" open={open} onClose={onClose}>
+    <Dialog
+      title="Link issue"
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) {
+          onClose();
+        }
+      }}
+      size="lg"
+    >
       <form
         className="forum-form"
         onSubmit={(event) => {
@@ -203,7 +222,7 @@ export function LinkIssueModal({
           </button>
         </div>
       </form>
-    </Modal>
+    </Dialog>
   );
 }
 
@@ -285,7 +304,16 @@ export function PromoteToIssueModal({
   );
 
   return (
-    <Modal title="Promote to issue" open={open} onClose={onClose}>
+    <Dialog
+      title="Promote to issue"
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) {
+          onClose();
+        }
+      }}
+      size="lg"
+    >
       <form
         className="forum-form"
         onSubmit={(event) => {
@@ -373,6 +401,6 @@ export function PromoteToIssueModal({
           </button>
         </div>
       </form>
-    </Modal>
+    </Dialog>
   );
 }

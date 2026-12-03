@@ -15,7 +15,8 @@ import {
   SearchPickerHost,
 } from "#client/controls/search-picker.tsx";
 import type { SearchPickerKind } from "#client/controls/picker-items.tsx";
-import { ErrorNotice, Modal } from "#client/ui/ui.tsx";
+import { ErrorNotice } from "#client/ui/ui.tsx";
+import { Dialog } from "@shepherdjerred/console-ui";
 import { MarkdownEditor } from "#client/ui/markdown.tsx";
 import {
   chosenValues,
@@ -248,15 +249,21 @@ export function NewIssue({
     });
   }
   return (
-    <Modal
+    <Dialog
       title="New issue"
       open={open}
-      onClose={close}
-      pickerScope="new-issue"
+      onOpenChange={(next) => {
+        if (!next) {
+          close();
+        }
+      }}
+      size="lg"
     >
       <SearchPickerHost bootstrap={bootstrap} scope="new-issue" />
       <DuePickerHost scope="new-issue" />
+      {/* Pickers opened inside the form render in the dialog, not behind it. */}
       <form
+        data-picker-scope="new-issue"
         onSubmit={(event) => {
           event.preventDefault();
           create.mutate(false);
@@ -340,6 +347,6 @@ export function NewIssue({
           </button>
         </div>
       </form>
-    </Modal>
+    </Dialog>
   );
 }

@@ -9,7 +9,7 @@ import {
   workspace,
 } from "#client/data/mutations.ts";
 import { openDuePicker } from "#client/due/due-picker.tsx";
-import { notify, notifyError } from "#client/ui/toast.tsx";
+import { notify, notifyError } from "#client/ui/toast.ts";
 import { branchName, issueUrl, joinLines } from "./copy-formats.ts";
 import { openSearchPicker } from "./search-picker.tsx";
 import type { SearchPickerKind } from "./picker-items.tsx";

@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide } from "lucide-react";
 import { z } from "zod";
 import { api } from "#client/data/api.ts";
-import { EnumPicker, type EnumOption } from "#client/controls/enum-picker.tsx";
+import { Select, type PickerOption } from "@shepherdjerred/console-ui";
 import { ErrorNotice } from "#client/ui/ui.tsx";
 import { ActivitySkeleton } from "#client/ui/skeleton.tsx";
 import { ActivityList } from "#client/issues/activity.tsx";
@@ -12,7 +12,7 @@ import { ActivityList } from "#client/issues/activity.tsx";
 const ActivitySortSchema = z.enum(["newest", "oldest"]);
 type ActivitySort = z.infer<typeof ActivitySortSchema>;
 
-const activitySortOptions: (EnumOption & { value: ActivitySort })[] = [
+const activitySortOptions: (PickerOption & { value: ActivitySort })[] = [
   {
     value: "newest",
     label: "Newest first",
@@ -45,12 +45,12 @@ export function GlobalActivity() {
       <div className="collection-toolbar">
         <span className="muted">Latest 100 workspace events</span>
         <span className="spacer" />
-        <EnumPicker
+        <Select
           id="activity-sort"
           label="Sort activity"
           value={sort}
           options={activitySortOptions}
-          onChange={(value) => {
+          onValueChange={(value) => {
             const nextSort = ActivitySortSchema.parse(value);
             const next = new URLSearchParams(params);
             if (nextSort === "newest") {

@@ -4,8 +4,8 @@ import type { IssueDetailData } from "#client/data/api.ts";
 import { editIssue, loadedIssue } from "#client/data/mutations.ts";
 import { applyChange } from "#client/controls/issue-actions.ts";
 import { IssueSearchCombobox } from "#client/controls/issue-search.tsx";
-import { Modal } from "#client/ui/ui.tsx";
-import { isComposing } from "#client/ui/ime.ts";
+import { Dialog } from "@shepherdjerred/console-ui";
+import { isComposing } from "@shepherdjerred/console-ui";
 import {
   cannotParent,
   parentRequest,
@@ -124,10 +124,15 @@ export function ParentDialog() {
     request !== undefined &&
     identifiers.some((identifier) => loadedIssue(identifier).parent !== null);
   return (
-    <Modal
+    <Dialog
       title={`Set parent of ${subject}`}
       open={request !== undefined}
-      onClose={close}
+      onOpenChange={(next) => {
+        if (!next) {
+          close();
+        }
+      }}
+      size="lg"
     >
       {request !== undefined && (
         <form
@@ -163,6 +168,6 @@ export function ParentDialog() {
           )}
         </form>
       )}
-    </Modal>
+    </Dialog>
   );
 }

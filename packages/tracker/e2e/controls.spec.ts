@@ -1,12 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import { z } from "zod";
 import {
+  choose,
   createIssue,
   recordCalls,
   openMenu,
   removeIssue,
   selectRows,
   scratchTeam,
+  toast,
   toastSaying,
   undo,
   uniqueTag,
@@ -55,22 +57,20 @@ async function scratchIssues(
   return { tag, identifiers };
 }
 
-test("a row's status changes in place, through the customizable select, without a peek", async ({
+test("a row's status changes in place, through its select, without a peek", async ({
   page,
 }) => {
   const { tag, identifiers } = await scratchIssues(page, 1);
   const [identifier = ""] = identifiers;
   await page.goto(`/issues?team=${scratchTeam}&q=${tag}`);
   const status = picker(page, "state", identifier);
-  await expect(status).toHaveValue("Triage");
-  // Chromium renders the customizable select; other engines get Base UI.
-  expect(
-    await status.evaluate((element) => getComputedStyle(element).appearance),
-  ).toBe("base-select");
+  await expect(status).toHaveAttribute("data-value", "Triage");
+  // console-ui's Select: a button that opens a listbox, in every browser.
+  await expect(status).toHaveAttribute("aria-haspopup", "listbox");
   const done = saved(page, "In progress");
   await status.click();
   await page.getByRole("option", { name: "In progress" }).click();
-  await expect(status).toHaveValue("In progress");
+  await expect(status).toHaveAttribute("data-value", "In progress");
   await expect(
     toastSaying(page, `${identifier} status set to In progress`),
   ).toBeVisible();
@@ -78,7 +78,10 @@ test("a row's status changes in place, through the customizable select, without 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await done;
   await page.reload();
-  await expect(picker(page, "state", identifier)).toHaveValue("In progress");
+  await expect(picker(page, "state", identifier)).toHaveAttribute(
+    "data-value",
+    "In progress",
+  );
 });
 
 test("the assignee picker filters as you type and Enter assigns", async ({
@@ -148,13 +151,16 @@ test("three selected issues change priority in one atomic request and one Undo r
     calls.filter((call) =>
       (call.split("?")[0] ?? "").split(",").includes(procedure),
     );
-  await bar.locator("#bulk-priority").selectOption("P0 · Urgent");
+  await choose(bar.locator("#bulk-priority"), "P0 · Urgent");
   await expect(toastSaying(page, "Set 3 issues to P0 · Urgent")).toBeVisible();
   for (const identifier of identifiers) {
-    await expect(picker(page, "priority", identifier)).toHaveValue("1");
+    await expect(picker(page, "priority", identifier)).toHaveAttribute(
+      "data-value",
+      "1",
+    );
   }
   // One toast for the three edits, not one each.
-  await expect(page.locator(".toast")).toHaveCount(1);
+  await expect(toast(page)).toHaveCount(1);
   for (const identifier of identifiers) {
     await expect.poll(() => serverPriority(page, identifier)).toBe(1);
   }
@@ -163,7 +169,10 @@ test("three selected issues change priority in one atomic request and one Undo r
   expect(sent("issues.update")).toEqual([]);
   await undo(page).click();
   for (const identifier of identifiers) {
-    await expect(picker(page, "priority", identifier)).toHaveValue("0");
+    await expect(picker(page, "priority", identifier)).toHaveAttribute(
+      "data-value",
+      "0",
+    );
   }
   for (const identifier of identifiers) {
     await expect.poll(() => serverPriority(page, identifier)).toBe(0);
@@ -173,7 +182,10 @@ test("three selected issues change priority in one atomic request and one Undo r
   expect(sent("issues.update")).toEqual([]);
   await page.reload();
   for (const identifier of identifiers) {
-    await expect(picker(page, "priority", identifier)).toHaveValue("0");
+    await expect(picker(page, "priority", identifier)).toHaveAttribute(
+      "data-value",
+      "0",
+    );
   }
 });
 
@@ -307,7 +319,8 @@ test("the palette steps into Set status and back out again", async ({
   const [identifier = ""] = identifiers;
   await page.goto(`/issues?team=${scratchTeam}&peek=${identifier}`);
   const peek = page.getByRole("dialog");
-  await expect(peek.getByLabel("Status", { exact: true })).toHaveValue(
+  await expect(peek.getByLabel("Status", { exact: true })).toHaveAttribute(
+    "data-value",
     "Triage",
   );
   await page.keyboard.press("ControlOrMeta+k");
@@ -333,7 +346,8 @@ test("the palette steps into Set status and back out again", async ({
   await expect(
     toastSaying(page, `${identifier} status set to In progress`),
   ).toBeVisible();
-  await expect(peek.getByLabel("Status", { exact: true })).toHaveValue(
+  await expect(peek.getByLabel("Status", { exact: true })).toHaveAttribute(
+    "data-value",
     "In progress",
   );
 });

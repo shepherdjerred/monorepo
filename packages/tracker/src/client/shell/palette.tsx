@@ -1,23 +1,45 @@
-import { useState, type KeyboardEvent } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, Search } from "lucide-react";
+import { History, MessagesSquare } from "lucide-react";
+import {
+  CommandPalette,
+  CommandPaletteSearch,
+  type CommandPaletteItem,
+  type CommandPaletteSection,
+} from "@shepherdjerred/console-ui";
 import { api, type BootstrapData } from "#client/data/api.ts";
-import { Modal, ErrorNotice } from "#client/ui/ui.tsx";
 import type { IssuePrefill } from "#client/issues/issue-form.tsx";
+import { StateIcon } from "#client/ui/icons.tsx";
 import { rootEntries } from "./palette-commands.tsx";
 import { matchesEntry, rankEntries } from "./palette-rank.ts";
-import {
-  PaletteResults,
-  paletteListId,
-  paletteOptionId,
-  type ForumResult,
-  type IssueResult,
-} from "./palette-results.tsx";
 import type { PaletteEntry, PaletteStep } from "./palette-steps.tsx";
+import { paletteStore } from "./palette-store.ts";
 import { recentIssues } from "./recent-issues.ts";
 import type { Targets } from "./shell-actions.ts";
-import { isComposing } from "#client/ui/ime.ts";
 import type { SavedView } from "#client/saved-views/view-params.ts";
+
+type IssueResult = {
+  id: string;
+  identifier: string;
+  title: string;
+  subtitle?: string;
+  state?: { type: BootstrapData["states"][number]["type"]; color: string };
+};
+
+type ForumResult = {
+  id: string;
+  identifier: string;
+  title: string;
+  searchSnippet?: string;
+};
+
+/** A palette row and what choosing it does. */
+type Option = CommandPaletteItem &
+  (
+    | { kind: "issue"; identifier: string }
+    | { kind: "forum"; identifier: string }
+    | { kind: "entry"; entry: PaletteEntry }
+  );
 
 /** Issues to offer: search results while typing, else the recent ones. */
 function offeredIssues(
@@ -48,89 +70,7 @@ function subjectOf(targets: Targets | undefined) {
     : `${String(targets.identifiers.length)} issues`;
 }
 
-type Option =
-  | { kind: "issue"; issue: IssueResult }
-  | { kind: "forum"; thread: ForumResult }
-  | { kind: "entry"; entry: PaletteEntry };
-
-function handlePaletteKey(
-  event: KeyboardEvent<HTMLInputElement>,
-  options: {
-    count: number;
-    active: number;
-    hasStep: boolean;
-    query: string;
-    move: (delta: number) => void;
-    choose: (index: number) => void;
-    back: () => void;
-  },
-) {
-  if (isComposing(event.nativeEvent)) return;
-  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-    event.preventDefault();
-    options.move(event.key === "ArrowDown" ? 1 : -1);
-  } else if (event.key === "Enter" && options.count > 0) {
-    event.preventDefault();
-    options.choose(options.active);
-  } else if (
-    options.hasStep &&
-    options.query === "" &&
-    event.key === "Backspace"
-  ) {
-    event.preventDefault();
-    options.back();
-  }
-}
-
-function executePaletteChoice(
-  option: Option | undefined,
-  handlers: {
-    picking: PaletteStep["issues"] | undefined;
-    close: () => void;
-    navigate: (to: string) => void;
-    pushStep: (next: PaletteStep) => void;
-    bumpVersion: () => void;
-  },
-) {
-  if (option === undefined) return;
-  if (option.kind === "issue") {
-    const { identifier } = option.issue;
-    handlers.close();
-    requestAnimationFrame(() => {
-      if (handlers.picking === undefined) {
-        handlers.navigate(`/issues/${identifier}`);
-      } else {
-        handlers.picking.pick(identifier);
-      }
-    });
-    return;
-  }
-  if (option.kind === "forum") {
-    const { identifier } = option.thread;
-    handlers.close();
-    requestAnimationFrame(() => {
-      handlers.navigate(`/forum/${identifier}`);
-    });
-    return;
-  }
-  const { entry } = option;
-  if (entry.step !== undefined) {
-    handlers.pushStep(entry.step);
-    return;
-  }
-  if (entry.stay === true) {
-    entry.run?.();
-    handlers.bumpVersion();
-    return;
-  }
-  handlers.close();
-  requestAnimationFrame(() => {
-    entry.run?.();
-  });
-}
-
 function usePaletteQueries(
-  open: boolean,
   query: string,
   step: PaletteStep | undefined,
   forumEnabled: boolean,
@@ -138,11 +78,11 @@ function usePaletteQueries(
   const trimmed = query.trim();
   const searching =
     (step === undefined || step.issues !== undefined) && trimmed.length > 0;
-  const searchForum = open && searching && step === undefined && forumEnabled;
+  const searchForum = searching && step === undefined && forumEnabled;
   const results = useQuery({
     queryKey: ["search", query],
     queryFn: () => api.search.query.query({ query }),
-    enabled: open && searching,
+    enabled: searching,
   });
   const forumResults = useQuery({
     queryKey: ["forum", "palette-search", trimmed],
@@ -158,20 +98,65 @@ function usePaletteQueries(
   };
 }
 
-export function Palette({
-  open,
-  close,
-  navigate,
-  create,
-  action,
-  bootstrap,
-  targets,
-  prefill,
-  views,
-  teamKey,
-}: {
-  open: boolean;
-  close: () => void;
+/** Consecutive entries of one section share a heading. */
+function entrySections(
+  entries: readonly PaletteEntry[],
+): CommandPaletteSection<Option>[] {
+  const sections: { heading: string; items: Option[] }[] = [];
+  for (const entry of entries) {
+    const item: Option = {
+      kind: "entry",
+      entry,
+      id: entry.id,
+      label: entry.label,
+      icon: entry.icon,
+      ...(entry.checked === undefined ? {} : { checked: entry.checked }),
+      ...(entry.hint === undefined ? {} : { hint: entry.hint }),
+    };
+    const last = sections.at(-1);
+    if (last?.heading === entry.section) {
+      last.items.push(item);
+    } else {
+      sections.push({ heading: entry.section, items: [item] });
+    }
+  }
+  return sections;
+}
+
+function issueOption(issue: IssueResult): Option {
+  return {
+    kind: "issue",
+    identifier: issue.identifier,
+    id: `issue:${issue.id}`,
+    label: issue.title,
+    detail: issue.identifier,
+    icon:
+      issue.state === undefined ? (
+        History
+      ) : (
+        <StateIcon type={issue.state.type} color={issue.state.color} />
+      ),
+    ...(issue.subtitle === undefined || issue.subtitle === ""
+      ? {}
+      : { description: issue.subtitle }),
+  };
+}
+
+function forumOption(thread: ForumResult): Option {
+  return {
+    kind: "forum",
+    identifier: thread.identifier,
+    id: `forum:${thread.id}`,
+    label: thread.title,
+    detail: thread.identifier,
+    icon: MessagesSquare,
+    ...(thread.searchSnippet === undefined || thread.searchSnippet === ""
+      ? {}
+      : { description: thread.searchSnippet }),
+  };
+}
+
+type PaletteProps = {
   navigate: (to: string) => void;
   create: (prefill?: IssuePrefill) => void;
   action: (key: string) => void;
@@ -180,156 +165,115 @@ export function Palette({
   prefill: IssuePrefill;
   views: readonly SavedView[];
   teamKey: string;
-}) {
+};
+
+/**
+ * The palette's body: it mounts with each opening, so the query and steps
+ * start fresh. Commands the query names lead, then issue and forum
+ * results, then weaker command matches.
+ */
+function PaletteSearch(props: PaletteProps) {
+  const { bootstrap, navigate, targets } = props;
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState(0);
   const [steps, setSteps] = useState<readonly PaletteStep[]>([]);
   const [, setVersion] = useState(0);
   const step = steps.at(-1);
   const { searching, issues, forumThreads, error, fetching } =
-    usePaletteQueries(open, query, step, bootstrap.forumEnabled);
-  const rawEntries =
-    step === undefined
-      ? rootEntries({
-          bootstrap,
-          targets,
-          action,
-          navigate,
-          create,
-          prefill,
-          views,
-          teamKey,
-        })
-      : step.entries(query);
-  const entries = rawEntries.filter(
-    (entry) => entry.always === true || matchesEntry(entry, query),
-  );
+    usePaletteQueries(query, step, bootstrap.forumEnabled);
+  const entries = (
+    step === undefined ? rootEntries(props) : step.entries(query)
+  ).filter((entry) => entry.always === true || matchesEntry(entry, query));
   const { leading, trailing } = rankEntries(entries, query);
-  const ordered: Option[] = [
-    ...leading.map((entry) => ({ kind: "entry" as const, entry })),
-    ...issues.map((issue) => ({ kind: "issue" as const, issue })),
-    ...forumThreads.map((thread) => ({ kind: "forum" as const, thread })),
-    ...trailing.map((entry) => ({ kind: "entry" as const, entry })),
+  const sections: CommandPaletteSection<Option>[] = [
+    ...entrySections(leading),
+    ...(issues.length === 0
+      ? []
+      : [
+          {
+            heading: searching ? "Issues" : "Recent issues",
+            items: issues.map((issue) => issueOption(issue)),
+          },
+        ]),
+    ...(forumThreads.length === 0
+      ? []
+      : [
+          {
+            heading: "Forum threads",
+            items: forumThreads.map((thread) => forumOption(thread)),
+          },
+        ]),
+    ...entrySections(trailing),
   ];
-  const count = ordered.length;
-  const active = Math.min(selected, count - 1);
-  function back() {
-    setSteps((known) => known.slice(0, -1));
-    setQuery("");
-    setSelected(0);
-  }
-  function choose(index: number) {
-    executePaletteChoice(ordered[index], {
-      picking: step?.issues,
-      close,
-      navigate,
-      pushStep: (next) => {
-        setSteps((known) => [...known, next]);
-        setQuery("");
-        setSelected(0);
-      },
-      bumpVersion: () => {
-        setVersion((version) => version + 1);
-      },
-    });
-  }
-  function move(delta: number) {
-    if (count === 0) return;
-    const next = (active + delta + count) % count;
-    setSelected(next);
-    document
-      .querySelector(`#${paletteOptionId(next)}`)
-      ?.scrollIntoView({ block: "nearest" });
-  }
+  const count = sections.reduce(
+    (total, section) => total + section.items.length,
+    0,
+  );
   const subject = subjectOf(targets);
+  function enter(next: readonly PaletteStep[]) {
+    setSteps(next);
+    setQuery("");
+  }
   return (
-    <Modal
-      title="Search and commands"
-      open={open}
-      onClose={close}
-      className="palette"
-      onEscape={() => {
-        if (step === undefined) return false;
-        back();
-        return true;
+    <CommandPaletteSearch<Option>
+      store={paletteStore}
+      label="Search issues and commands"
+      placeholder={step?.placeholder ?? "Search issues, or type a command…"}
+      query={query}
+      onQueryChange={setQuery}
+      sections={sections}
+      status={
+        error === null
+          ? count === 0 && !fetching
+            ? "No results. Try an identifier or a different phrase."
+            : undefined
+          : error.message
+      }
+      breadcrumb={
+        step === undefined
+          ? []
+          : [...(subject === undefined ? [] : [subject]), step.title]
+      }
+      listKey={steps.map(({ id }) => id).join(" ")}
+      onBack={() => {
+        enter(steps.slice(0, -1));
       }}
-    >
-      {step !== undefined && (
-        <div className="palette-steps">
-          <button
-            type="button"
-            className="palette-back"
-            aria-label="Back"
-            onClick={back}
-          >
-            <ChevronLeft size={14} />
-          </button>
-          {subject !== undefined && <span className="label">{subject}</span>}
-          <span className="palette-step-title">{step.title}</span>
-        </div>
-      )}
-      <div className="palette-search">
-        <Search size={19} aria-hidden="true" />
-        <input
-          role="combobox"
-          aria-label={
-            step === undefined ? "Search issues and commands" : step.title
+      keepOpen={(option) =>
+        option.kind === "entry" &&
+        (option.entry.step !== undefined || option.entry.stay === true)
+      }
+      onSelect={(option) => {
+        if (option.kind === "issue") {
+          if (step?.issues === undefined) {
+            navigate(`/issues/${option.identifier}`);
+          } else {
+            step.issues.pick(option.identifier);
           }
-          aria-expanded="true"
-          aria-controls={paletteListId}
-          aria-autocomplete="list"
-          aria-activedescendant={
-            count === 0 ? undefined : paletteOptionId(active)
-          }
-          placeholder={step?.placeholder ?? "Search issues, or type a command…"}
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setSelected(0);
-          }}
-          onKeyDown={(e) => {
-            handlePaletteKey(e, {
-              count,
-              active,
-              hasStep: step !== undefined,
-              query,
-              move,
-              choose,
-              back,
-            });
-          }}
-        />
-      </div>
-      {error !== null && <ErrorNotice error={error} />}
-      <PaletteResults
-        leading={leading}
-        issues={issues}
-        forumThreads={forumThreads}
-        trailing={trailing}
-        searching={searching}
-        active={active}
-        step={step}
-        close={close}
-        choose={choose}
-      />
-      {count === 0 && !fetching && (
-        <p className="palette-empty muted">
-          No results. Try an identifier or a different phrase.
-        </p>
-      )}
-      <div className="palette-footer">
-        <span>
-          <kbd>↑↓</kbd>navigate
-        </span>
-        <span>
-          <kbd>↵</kbd>
-          {step === undefined ? "open" : "choose"}
-        </span>
-        <span>
-          <kbd>Esc</kbd>
-          {step === undefined ? "close" : "back"}
-        </span>
-      </div>
-    </Modal>
+          return;
+        }
+        if (option.kind === "forum") {
+          navigate(`/forum/${option.identifier}`);
+          return;
+        }
+        const { entry } = option;
+        if (entry.step !== undefined) {
+          enter([...steps, entry.step]);
+          return;
+        }
+        entry.run?.();
+        // A `stay` command changes what the rows show, e.g. a check.
+        if (entry.stay === true) {
+          setVersion((version) => version + 1);
+        }
+      }}
+    />
+  );
+}
+
+/** Search and commands, on console-ui's palette (⌘K). */
+export function Palette(props: PaletteProps) {
+  return (
+    <CommandPalette store={paletteStore} label="Search and commands">
+      <PaletteSearch {...props} />
+    </CommandPalette>
   );
 }

@@ -42,6 +42,12 @@
     width: 14px;
     height: 14px;
   }
+  /* An app's own icon element keeps its size, e.g. a priority code. */
+  .ui-picker .ui-menu-icon[data-slot] {
+    width: auto;
+    min-width: 14px;
+    height: auto;
+  }
   /* The closed control shows the label only. */
   .ui-picker-value .ui-menu-description {
     display: none;
@@ -59,6 +65,36 @@
   .ui-picker-chevron svg {
     width: 14px;
     height: 14px;
+  }
+  .ui-picker[data-fill] {
+    width: 100%;
+  }
+  /* A property on a row or card: only the icon; the row's hover shows it is live. */
+  .ui-picker[data-variant="icon"] {
+    justify-content: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 3px;
+    border-color: transparent;
+    background: transparent;
+  }
+  .ui-picker[data-variant="icon"] .ui-picker-value {
+    flex: none;
+  }
+  /* An option without an icon shows its (short) label instead. */
+  .ui-picker[data-variant="icon"] .ui-menu-icon + .ui-menu-text {
+    display: none;
+  }
+  /* A command bar's fixed face: a quiet button. */
+  .ui-picker[data-variant="action"] {
+    border-color: transparent;
+    background: transparent;
+  }
+  .ui-picker:is([data-variant="icon"], [data-variant="action"]):is(
+      :disabled,
+      [data-disabled]
+    ) {
+    cursor: default;
   }
 
   /* Touch: the control stays 28px with a 44px hit area. */

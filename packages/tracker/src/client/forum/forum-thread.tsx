@@ -12,7 +12,8 @@ import { useShell } from "#client/shell/shell-context.ts";
 import { Markdown } from "#client/ui/markdown.tsx";
 import { ActivitySkeleton } from "#client/ui/skeleton.tsx";
 import { AbsoluteTime, RelativeTime } from "#client/ui/time.tsx";
-import { Avatar, ErrorNotice, Modal } from "#client/ui/ui.tsx";
+import { Avatar, ErrorNotice } from "#client/ui/ui.tsx";
+import { Dialog } from "@shepherdjerred/console-ui";
 import {
   expiryDelay,
   forumPostKey,
@@ -222,13 +223,11 @@ function ForumThreadModals({
 }) {
   return (
     <>
-      <Modal
+      <Dialog
         title={`Edit ${post.identifier}`}
         open={editing}
-        onClose={() => {
-          setEditing(false);
-        }}
-        className="forum-composer-modal"
+        onOpenChange={setEditing}
+        size="lg"
       >
         {editing && (
           <PostForm
@@ -238,7 +237,7 @@ function ForumThreadModals({
             }}
           />
         )}
-      </Modal>
+      </Dialog>
       {handoffOpen && (
         <HandoffNoticeModal
           open

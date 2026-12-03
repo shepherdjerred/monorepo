@@ -9,7 +9,8 @@ import { api, type BootstrapData } from "#client/data/api.ts";
 import { useCurrentActor } from "#client/data/identity.ts";
 import { useShell } from "#client/shell/shell-context.ts";
 import { Button, State } from "@shepherdjerred/console-ui";
-import { ErrorNotice, Modal } from "#client/ui/ui.tsx";
+import { ErrorNotice } from "#client/ui/ui.tsx";
+import { Dialog } from "@shepherdjerred/console-ui";
 import { expiryDelay, type ForumScopeItem, type Post } from "./data.ts";
 import { ActiveNoticesStrip } from "./forum-notices-strip.tsx";
 import {
@@ -463,11 +464,15 @@ export function Forum() {
           }}
         />
       )}
-      <Modal
+      <Dialog
         title="New post"
         open={composerOpen}
-        onClose={closeComposer}
-        className="forum-composer-modal"
+        onOpenChange={(next) => {
+          if (!next) {
+            closeComposer();
+          }
+        }}
+        size="lg"
       >
         {composerOpen && (
           <PostForm
@@ -478,7 +483,7 @@ export function Forum() {
             }}
           />
         )}
-      </Modal>
+      </Dialog>
     </div>
   );
 }

@@ -109,6 +109,54 @@ describe("Select", () => {
       '<span class="ui-picker-placeholder">Pick a status</span>',
     );
   });
+
+  test("carries its value, and an app's icon element, on the control", () => {
+    const html = renderToStaticMarkup(
+      <Select
+        label="Status of AI-12"
+        value="todo"
+        variant="icon"
+        tabIndex={-1}
+        data={{ picker: "state", issue: "AI-12" }}
+        onValueChange={noop}
+        options={[
+          {
+            value: "todo",
+            label: "Todo",
+            icon: <svg data-testid="state-glyph" />,
+          },
+        ]}
+      />,
+    );
+    expect(html).toContain('data-value="todo"');
+    expect(html).toContain('data-variant="icon"');
+    expect(html).toContain('data-picker="state"');
+    expect(html).toContain('data-issue="AI-12"');
+    expect(html).toContain('tabindex="-1"');
+    expect(html).toContain('title="Status of AI-12"');
+    // The element sits in the icon slot, hidden beside the name.
+    expect(html).toContain(
+      '<span class="ui-menu-icon" data-slot="" aria-hidden="true"><svg data-testid="state-glyph"></svg></span>',
+    );
+    // An icon picker has no chevron.
+    expect(html).not.toContain("ui-picker-chevron");
+  });
+
+  test("an action keeps a fixed face and no value", () => {
+    const html = renderToStaticMarkup(
+      <Select
+        label="Set status of 3 issues"
+        value="done"
+        action={{ label: "Status", icon: CircleIcon }}
+        onValueChange={noop}
+        options={STATUSES}
+      />,
+    );
+    expect(html).toContain('data-variant="action"');
+    expect(html).toContain('<span class="ui-menu-label-text">Status</span>');
+    expect(html).not.toContain("data-value");
+    expect(html).not.toContain(">Done<");
+  });
 });
 
 describe("Combobox", () => {

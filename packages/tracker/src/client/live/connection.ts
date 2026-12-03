@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { api, queryClient } from "#client/data/api.ts";
 import { bootstrapKey } from "#client/data/cache.ts";
 import { currentActor } from "#client/data/identity.ts";
-import { notifyError } from "#client/ui/toast.tsx";
+import { notifyError } from "#client/ui/toast.ts";
 import { createLiveSync } from "./live-sync.ts";
 import { ownRequests } from "./request-ids.ts";
 import { noteFreshRows, noteRemoteEdit } from "./remote-activity.ts";

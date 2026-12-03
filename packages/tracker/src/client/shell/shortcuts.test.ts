@@ -1,70 +1,81 @@
 import { describe, expect, test } from "vitest";
+import { Circle } from "lucide-react";
+import { createShortcutRegistry } from "@shepherdjerred/console-ui";
 import { createRecentIssues } from "./recent-issues.ts";
-import { bindingId, resolveShortcut, shortcuts } from "./shortcuts.ts";
+import { ownsKeys, shortcutEntries, shortcuts } from "./shortcuts.ts";
 import { matchesEntry, namesCommand, rankEntries } from "./palette-rank.ts";
 import type { PaletteEntry } from "./palette-steps.tsx";
 
-const press = (key: string, modifiers: Partial<KeyboardEvent> = {}) => ({
-  key,
-  code: modifiers.code ?? "",
-  metaKey: modifiers.metaKey ?? false,
-  ctrlKey: modifiers.ctrlKey ?? false,
-  altKey: modifiers.altKey ?? false,
-  shiftKey: modifiers.shiftKey ?? false,
-});
+/** Tracker's shortcuts in a registry of their own, recording what runs. */
+function keyboard() {
+  const registry = createShortcutRegistry({
+    target: null,
+    isBlocked: () => false,
+    ownsKeys,
+    apple: true,
+  });
+  const ran: string[] = [];
+  registry.register(
+    shortcutEntries((action) => {
+      ran.push(action);
+      return true;
+    }),
+  );
+  return (key: string, modifiers: Partial<KeyboardEvent> = {}) => {
+    const before = ran.length;
+    registry.handleKeyDown({
+      key,
+      code: modifiers.code ?? "",
+      metaKey: modifiers.metaKey ?? false,
+      ctrlKey: modifiers.ctrlKey ?? false,
+      altKey: modifiers.altKey ?? false,
+      shiftKey: modifiers.shiftKey ?? false,
+      target: null,
+      defaultPrevented: false,
+      preventDefault: () => {
+        // The registry takes the key; nothing to stop in a test.
+      },
+    });
+    return ran.slice(before);
+  };
+}
 
 describe("shortcut registry", () => {
   test("no two shortcuts share a binding or an action", () => {
-    const bindings = shortcuts.map(({ binding }) => bindingId(binding));
-    expect(new Set(bindings).size).toBe(bindings.length);
+    // The registry refuses a second shortcut on one binding.
+    expect(() => keyboard()).not.toThrow();
     const actions = shortcuts.map(({ action }) => action);
     expect(new Set(actions).size).toBe(actions.length);
   });
 
   test("a key that starts a sequence is never also a shortcut of its own", () => {
     const starts = shortcuts.flatMap(({ binding }) =>
-      binding.type === "sequence" ? [binding.keys[0]] : [],
+      /\s/u.test(binding) ? [binding.split(" ")[0] ?? ""] : [],
     );
     for (const start of starts) {
-      expect(resolveShortcut(press(start), undefined).shortcut).toBeUndefined();
+      expect(keyboard()(start)).toEqual([]);
     }
   });
 
   test("plain keys, Shift keys and sequences resolve to their actions", () => {
-    expect(resolveShortcut(press("x"), undefined).shortcut?.action).toBe("x");
-    expect(
-      resolveShortcut(press("J", { shiftKey: true }), undefined).shortcut
-        ?.action,
-    ).toBe("J");
-    expect(
-      resolveShortcut(press("C", { shiftKey: true }), undefined).shortcut
-        ?.action,
-    ).toBe("C");
-    expect(resolveShortcut(press("g"), undefined)).toEqual({ start: "g" });
-    expect(resolveShortcut(press("i"), "g").shortcut?.action).toBe("gi");
-    expect(resolveShortcut(press("i"), undefined).shortcut?.action).toBe("i");
+    const press = keyboard();
+    expect(press("x")).toEqual(["x"]);
+    expect(press("J", { shiftKey: true })).toEqual(["J"]);
+    expect(press("C", { shiftKey: true })).toEqual(["C"]);
+    expect(press("g")).toEqual([]);
+    expect(press("i")).toEqual(["gi"]);
+    expect(press("i")).toEqual(["i"]);
   });
 
   test("only the registered chords are taken from the browser", () => {
+    const press = keyboard();
     const mod = { metaKey: true };
-    expect(
-      resolveShortcut(press("k", { ...mod, code: "KeyK" }), undefined).shortcut
-        ?.action,
-    ).toBe("palette");
-    expect(
-      resolveShortcut(press(".", { ...mod, code: "Period" }), undefined)
-        .shortcut?.action,
-    ).toBe("copyId");
-    expect(
-      resolveShortcut(
-        press("<", { ...mod, shiftKey: true, code: "Comma" }),
-        undefined,
-      ).shortcut?.action,
-    ).toBe("copyLink");
-    expect(
-      resolveShortcut(press("a", { ctrlKey: true, code: "KeyA" }), undefined)
-        .shortcut?.action,
-    ).toBe("selectAll");
+    expect(press("k", { ...mod, code: "KeyK" })).toEqual(["palette"]);
+    expect(press(".", { ...mod, code: "Period" })).toEqual(["copyId"]);
+    expect(press("<", { ...mod, shiftKey: true, code: "Comma" })).toEqual([
+      "copyLink",
+    ]);
+    expect(press("a", { ctrlKey: true, code: "KeyA" })).toEqual(["selectAll"]);
     // Copy, paste, browser back and Alt chords stay with the browser.
     for (const [key = "", code = ""] of [
       ["c", "KeyC"],
@@ -72,18 +83,17 @@ describe("shortcut registry", () => {
       ["[", "BracketLeft"],
       [",", "Comma"],
     ]) {
-      expect(resolveShortcut(press(key, { ...mod, code }), undefined)).toEqual(
-        {},
-      );
+      expect(press(key, { ...mod, code })).toEqual([]);
     }
-    expect(resolveShortcut(press("c", { altKey: true }), undefined)).toEqual(
-      {},
-    );
+    expect(press("c", { altKey: true, code: "KeyC" })).toEqual([]);
   });
 
   test("editor chords are listed for the help sheet but left to their dialog", () => {
     const local = shortcuts.filter((shortcut) => shortcut.local === true);
-    expect(local.map(({ keys }) => keys)).toEqual(["⌘ Enter", "⌘ ⇧ Enter"]);
+    expect(local.map(({ binding }) => binding)).toEqual([
+      "Mod+Enter",
+      "Mod+Shift+Enter",
+    ]);
   });
 });
 
@@ -110,7 +120,7 @@ describe("recent issues", () => {
 const entry = (label: string, section = "Commands"): PaletteEntry => ({
   id: label,
   label,
-  icon: null,
+  icon: Circle,
   section,
 });
 

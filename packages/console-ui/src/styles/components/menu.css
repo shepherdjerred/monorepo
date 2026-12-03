@@ -88,6 +88,15 @@
     flex: none;
     color: var(--ui-muted);
   }
+  /* An app's own icon element (an avatar, a swatch) centred in the slot. */
+  .ui-menu-icon[data-slot] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    min-width: 15px;
+    height: auto;
+  }
   .ui-menu-text {
     display: flex;
     flex: 1;

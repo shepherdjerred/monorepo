@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  choose,
   createIssue,
   recordCalls,
   scratchTeam,
@@ -16,21 +17,21 @@ test("Cmd/Ctrl+Z undoes the newest change, but not while typing", async ({
   });
   await page.goto(`/issues/${identifier}`);
   const priority = page.locator("#property-priority");
-  await priority.selectOption("P1 · High");
+  await choose(priority, "P1 · High");
   await expect(
     toastSaying(page, `${identifier} priority set to P1 · High`),
   ).toBeVisible();
   // In a text field the chord belongs to the field's own undo history.
   await page.getByPlaceholder("Leave a comment…").click();
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(priority).toHaveValue("2");
+  await expect(priority).toHaveAttribute("data-value", "2");
 
   await page.getByRole("heading", { name: "Properties" }).click();
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(priority).toHaveValue("0");
+  await expect(priority).toHaveAttribute("data-value", "0");
   await expect(toastSaying(page, `${identifier} change undone`)).toBeVisible();
   await page.reload();
-  await expect(priority).toHaveValue("0");
+  await expect(priority).toHaveAttribute("data-value", "0");
   await page.keyboard.press("?");
   await expect(page.getByRole("dialog")).toContainText("Undo the last change");
 });

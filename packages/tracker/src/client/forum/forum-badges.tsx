@@ -5,7 +5,7 @@ import {
   type ForumEmoji,
   type ForumKind,
 } from "#shared/forum.ts";
-import { Modal } from "#client/ui/ui.tsx";
+import { Dialog } from "@shepherdjerred/console-ui";
 import type { ForumAttachment, ForumReaction, Post } from "./data.ts";
 
 export function ForumPinnedBadge() {
@@ -90,12 +90,16 @@ export function ForumAttachments({
           ),
         )}
       </div>
-      <Modal
+      <Dialog
         title={preview?.filename ?? "Attachment"}
         open={preview !== undefined}
-        onClose={() => {
+        onOpenChange={(next) => {
+          if (next) {
+            return;
+          }
           setPreview(undefined);
         }}
+        size="lg"
       >
         {preview !== undefined && (
           <>
@@ -110,7 +114,7 @@ export function ForumAttachments({
             </a>
           </>
         )}
-      </Modal>
+      </Dialog>
     </div>
   );
 }
