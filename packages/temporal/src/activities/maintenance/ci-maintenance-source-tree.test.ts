@@ -41,7 +41,11 @@ const dir = (children: Record<string, FakeNode>): FakeNode => ({
 });
 
 /** A main-shaped commit: every maintenance input plus decoys around them. */
-function mainCommit(options: { extraPatches?: number; playwright?: boolean }) {
+function mainCommit(options: {
+  extraPatches?: number;
+  playwright?: boolean;
+  verifier?: Record<string, string>;
+}) {
   const extra = Array.from({ length: options.extraPatches ?? 0 }, (_, i) => [
     `extra-${i.toString()}.patch`,
     blob(`extra patch ${i.toString()}\n`),
@@ -58,6 +62,12 @@ function mainCommit(options: { extraPatches?: number; playwright?: boolean }) {
       "ci-image": dir({
         Dockerfile: blob("FROM debian:trixie\n"),
         "entrypoint.sh": blob("#!/bin/sh\n"),
+        ...Object.fromEntries(
+          Object.entries(options.verifier ?? {}).map(([name, content]) => [
+            name,
+            blob(content),
+          ]),
+        ),
       }),
       ...(options.playwright === false
         ? {}
@@ -263,6 +273,34 @@ test("inputs still fingerprint when GitHub truncates the whole recursive tree", 
   expect(truncated.data.truncated).toBe(true);
 
   expect(await candidateFingerprints(fake.github)).toEqual(whole);
+});
+
+test("each verifier input changes only the CI image maintenance fingerprint", async () => {
+  const verifier = {
+    "image-refresh-verifier.mjs": "verifier",
+    "image-refresh-run.mjs": "runner",
+    "image-refresh-run.sh": "wrapper",
+    "IMAGE_REFRESH_PUBLIC_KEY.pem": "public key",
+  };
+  const baseline = await candidateFingerprints(
+    fakeGitHub(mainCommit({ verifier }), 100_000).github,
+  );
+  const absent = await candidateFingerprints(
+    fakeGitHub(mainCommit({}), 100_000).github,
+  );
+  expect(absent["ci-images"]).not.toBe(baseline["ci-images"]);
+  expect(absent["workspace-golden"]).toBe(baseline["workspace-golden"]);
+
+  for (const name of Object.keys(verifier)) {
+    const changed = await candidateFingerprints(
+      fakeGitHub(
+        mainCommit({ verifier: { ...verifier, [name]: "changed" } }),
+        100_000,
+      ).github,
+    );
+    expect(changed["ci-images"]).not.toBe(baseline["ci-images"]);
+    expect(changed["workspace-golden"]).toBe(baseline["workspace-golden"]);
+  }
 });
 
 test("a truncated input subtree fails with its path", async () => {
