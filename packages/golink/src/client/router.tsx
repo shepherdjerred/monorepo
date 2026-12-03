@@ -3,18 +3,26 @@ import {
   createRoute,
   createRouter,
   Outlet,
+  parseSearchWith,
+  stringifySearchWith,
   useSearch,
   type RouterHistory,
 } from "@tanstack/react-router";
 import type { ThemeStore } from "@shepherdjerred/console-ui";
-import { focusOnNavigate, zodSearch } from "@shepherdjerred/console-client";
+import {
+  focusOnNavigate,
+  searchText,
+  zodSearch,
+} from "@shepherdjerred/console-client";
 import { z } from "zod";
 import { normalizeShortSlug, RESERVED_SLUGS } from "#shared/contract.ts";
 import { App } from "./app.tsx";
 
-/** `?missing=<slug>`: a go/ name that did not resolve, offered for creation. */
-const MissingSlugSchema = z
-  .string()
+/**
+ * `?missing=<slug>`: a go/ name that did not resolve, offered for creation.
+ * `searchText` keeps a numeric name such as `go/123` as text.
+ */
+const MissingSlugSchema = searchText
   .transform((value) => normalizeShortSlug(value))
   .refine((value) => value.length > 0 && !RESERVED_SLUGS.has(value));
 
@@ -62,6 +70,10 @@ export function createGolinkRouter(theme: ThemeStore, history?: RouterHistory) {
   });
   const router = createRouter({
     routeTree: rootRoute.addChildren([directoryRoute]),
+    // Plain text both ways, as in Charts and CI cache: no JSON parsing on top
+    // of the query-string decoder, and a string is written back unquoted.
+    parseSearch: parseSearchWith((value) => value),
+    stringifySearch: stringifySearchWith(JSON.stringify),
     ...(history === undefined ? {} : { history }),
   });
   focusOnNavigate(router);

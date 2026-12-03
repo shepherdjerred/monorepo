@@ -88,4 +88,10 @@ describe("createGolinkRouter", () => {
       expect(page.textContent).toContain("go/docs");
     }
   });
+
+  test("keeps a numeric ?missing= slug as text", async () => {
+    // The router's decoder turns `123` into a number; `searchText` keeps it.
+    const page = await renderAt("/?missing=123");
+    expect(page.textContent).toContain("go/123");
+  });
 });
