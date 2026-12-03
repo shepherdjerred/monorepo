@@ -59,9 +59,44 @@ async function assertVisibleDialogs(page: Page): Promise<void> {
   }
 }
 
+/**
+ * The tooltip references inside a generated tip or combo. A tip names an
+ * entity in a sentence and a page lists a dozen tips, so visiting every
+ * reference the way the dialog triggers are visited costs a minute a page.
+ * They are all one component, so three stand for them: the first, the middle
+ * and the last, which also covers a tooltip near each end of a long page.
+ */
+const TIP_REFERENCE = ".scout-tip-text__ref";
+
+async function assertTipReferences(page: Page): Promise<void> {
+  const references = page.locator(`${TIP_REFERENCE}:visible`);
+  const count = await references.count();
+  const sampled = [...new Set([0, Math.floor((count - 1) / 2), count - 1])];
+  for (const index of count === 0 ? [] : sampled) {
+    const reference = references.nth(index);
+    const description = await reference.evaluate(
+      (element) => element.outerHTML,
+    );
+    await reference.scrollIntoViewIfNeeded();
+    await reference.click();
+    await expect(
+      page.locator('[role="dialog"]:visible'),
+      `a tip reference opens a visible dialog: ${description}`,
+    ).not.toHaveCount(0);
+    await assertVisibleDialogs(page);
+    await page.keyboard.press("Escape");
+    await expect(page.locator('[role="dialog"]:visible')).toHaveCount(0);
+  }
+}
+
 export async function assertInteractiveStates(page: Page): Promise<void> {
+  // The keyboard sweep before this ends on the page's last control. When that
+  // is a tip reference its tooltip is open, and the triggers inside it would
+  // be counted below and gone by the time they are visited.
+  await page.keyboard.press("Escape");
+  await expect(page.locator('[role="dialog"]:visible')).toHaveCount(0);
   const dialogTriggers = page.locator(
-    '[aria-haspopup="dialog"]:visible:not([aria-label="Open navigation"]):not([data-game-fact]), [data-dialog-trigger]:visible',
+    `[aria-haspopup="dialog"]:visible:not([aria-label="Open navigation"]):not([data-game-fact]):not(${TIP_REFERENCE}), [data-dialog-trigger]:visible`,
   );
   const dialogTriggerCount = await dialogTriggers.count();
   for (let index = 0; index < dialogTriggerCount; index += 1) {
@@ -89,6 +124,7 @@ export async function assertInteractiveStates(page: Page): Promise<void> {
     }
   }
 
+  await assertTipReferences(page);
   await assertTooltipTriggers(page);
   await assertVisibleDialogs(page);
 
