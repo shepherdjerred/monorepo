@@ -1,11 +1,23 @@
 import { createContext, type ReactElement, type ReactNode } from "react";
 
+/**
+ * What the layer opens from: either one rendered element, or an element the
+ * page rendered itself. The second is how one delegated script serves many
+ * server-rendered triggers: the tooltip attaches its listeners and ARIA
+ * attributes to the element and removes them again when it unmounts.
+ */
+export type RichTooltipTrigger =
+  | {
+      /**
+       * The trigger: one element that takes a ref and DOM event handlers. It
+       * is not wrapped, so a link stays a link and a button stays a button.
+       */
+      children: ReactElement;
+      triggerElement?: undefined;
+    }
+  | { children?: undefined; triggerElement: HTMLElement };
+
 export type RichTooltipProps = {
-  /**
-   * The trigger: one element that takes a ref and DOM event handlers. It is
-   * not wrapped, so a link stays a link and a button stays a button.
-   */
-  children: ReactElement;
   /** The layer's body. A tooltip never fetches; the body does its own loading. */
   content: ReactNode;
   /** Names the layer for assistive technology and the sheet. */
@@ -23,7 +35,7 @@ export type RichTooltipProps = {
    * `popover` and `sheet` pin one or the other.
    */
   presentation?: "auto" | "popover" | "sheet";
-};
+} & RichTooltipTrigger;
 
 /** What a layer exposes to the layers it contains. */
 export type LayerContextValue = {

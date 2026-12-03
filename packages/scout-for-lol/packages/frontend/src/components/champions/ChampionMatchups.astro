@@ -1,4 +1,8 @@
 ---
+import {
+  championTrigger,
+  gameFactAttributes,
+} from "@scout-for-lol/data/game-facts/trigger.ts";
 import { ChampionFace } from "@scout-for-lol/design-system/domain/profile/champion-face";
 import { formatPercent } from "@scout-for-lol/design-system/domain/profile/win-rate-bar";
 import {
@@ -53,7 +57,11 @@ const sides: { heading: string; rows: MatchupRow[] }[] = [
               const Row = href === undefined ? "div" : "a";
               return (
                 <li>
-                  <Row class="champions-vs" href={href}>
+                  <Row
+                    class="champions-vs"
+                    href={href}
+                    {...gameFactAttributes(championTrigger(row.id))}
+                  >
                     <ChampionFace champion={row.id} size={46} alt="" />
                     <span class="champions-vs-text">
                       <b>{row.name}</b>

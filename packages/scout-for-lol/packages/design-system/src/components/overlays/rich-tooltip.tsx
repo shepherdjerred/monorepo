@@ -12,6 +12,11 @@ import {
 } from "react";
 import { createLayerController } from "#src/components/overlays/hover-layer-controller.ts";
 import {
+  useTriggerAria,
+  useTriggerListeners,
+  type TriggerRules,
+} from "#src/components/overlays/rich-tooltip-external.ts";
+import {
   LayerContext,
   SheetContext,
   type RichTooltipProps as TooltipProps,
@@ -49,6 +54,9 @@ export function RichTooltip(props: TooltipProps) {
   const sheet = useContext(SheetContext);
   const phone = useMediaQuery(RICH_TOOLTIP_PHONE_QUERY);
   if (sheet !== undefined) {
+    if (props.children === undefined) {
+      throw new Error(`The part ${props.label} needs a trigger element`);
+    }
     return (
       <RichTooltipSheetPart
         content={props.content}
@@ -86,7 +94,14 @@ function focusLayer(content: HTMLElement | null): void {
 }
 
 function RichTooltipPopover(props: TooltipProps) {
-  const { children, content, label, defaultOpen = false, onIntent } = props;
+  const {
+    children,
+    triggerElement,
+    content,
+    label,
+    defaultOpen = false,
+    onIntent,
+  } = props;
   const parent = useContext(LayerContext);
   const id = useId();
   const contentId = `${id}-layer`;
@@ -185,6 +200,56 @@ function RichTooltipPopover(props: TooltipProps) {
   const isTrigger = (target: EventTarget): boolean =>
     target instanceof Node && triggerRef.current?.contains(target) === true;
 
+  // The trigger's rules, in terms both React's and the DOM's events satisfy, so
+  // a rendered trigger and a page-rendered one behave identically.
+  const rules = useMemo<TriggerRules>(
+    () => ({
+      pointerEnter: (event) => {
+        if (event.pointerType !== "touch") controller.pointerTrigger(true);
+      },
+      pointerLeave: (event) => {
+        if (event.pointerType !== "touch") controller.pointerTrigger(false);
+      },
+      pointerDown: (event) => {
+        pointerTypeRef.current = event.pointerType;
+      },
+      click: (event) => {
+        // No hover on touch: the first tap shows the layer and pins it
+        // open, the second follows the link.
+        if (pointerTypeRef.current === "touch" && !controller.isOpen()) {
+          event.preventDefault();
+          controller.pin();
+        }
+      },
+      focus: (element) => {
+        if (suppressFocusRef.current) {
+          suppressFocusRef.current = false;
+          return;
+        }
+        if (element.matches(":focus-visible")) {
+          controller.focusTrigger(true);
+        }
+      },
+      blur: () => {
+        controller.focusTrigger(false);
+      },
+      keyDown: (event, element) => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        const isLink = element instanceof HTMLAnchorElement;
+        const enters =
+          event.key === "ArrowRight" ||
+          (!isLink && (event.key === "Enter" || event.key === " "));
+        if (!enters) return;
+        event.preventDefault();
+        enterLayer();
+      },
+    }),
+    [controller, enterLayer],
+  );
+
+  useTriggerListeners(triggerElement, triggerRef, rules);
+  useTriggerAria(triggerElement, { open, contentId });
+
   return (
     <LayerContext.Provider value={layer}>
       <PopoverPrimitive.Root
@@ -194,54 +259,38 @@ function RichTooltipPopover(props: TooltipProps) {
         }}
       >
         <PopoverPrimitive.Anchor virtualRef={anchorRef} />
-        <Slot
-          ref={triggerRef}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          data-open={open ? "" : undefined}
-          aria-controls={open ? contentId : undefined}
-          onPointerEnter={(event: React.PointerEvent) => {
-            if (event.pointerType !== "touch") controller.pointerTrigger(true);
-          }}
-          onPointerLeave={(event: React.PointerEvent) => {
-            if (event.pointerType !== "touch") controller.pointerTrigger(false);
-          }}
-          onPointerDown={(event: React.PointerEvent) => {
-            pointerTypeRef.current = event.pointerType;
-          }}
-          onClick={(event: React.MouseEvent) => {
-            // No hover on touch: the first tap shows the layer and pins it
-            // open, the second follows the link.
-            if (pointerTypeRef.current === "touch" && !controller.isOpen()) {
-              event.preventDefault();
-              controller.pin();
-            }
-          }}
-          onFocus={(event: React.FocusEvent<HTMLElement>) => {
-            if (suppressFocusRef.current) {
-              suppressFocusRef.current = false;
-              return;
-            }
-            if (event.currentTarget.matches(":focus-visible")) {
-              controller.focusTrigger(true);
-            }
-          }}
-          onBlur={() => {
-            controller.focusTrigger(false);
-          }}
-          onKeyDown={(event: React.KeyboardEvent<HTMLElement>) => {
-            if (event.altKey || event.ctrlKey || event.metaKey) return;
-            const isLink = event.currentTarget instanceof HTMLAnchorElement;
-            const enters =
-              event.key === "ArrowRight" ||
-              (!isLink && (event.key === "Enter" || event.key === " "));
-            if (!enters) return;
-            event.preventDefault();
-            enterLayer();
-          }}
-        >
-          {children}
-        </Slot>
+        {children === undefined ? null : (
+          <Slot
+            ref={triggerRef}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            data-open={open ? "" : undefined}
+            aria-controls={open ? contentId : undefined}
+            onPointerEnter={(event: React.PointerEvent) => {
+              rules.pointerEnter(event);
+            }}
+            onPointerLeave={(event: React.PointerEvent) => {
+              rules.pointerLeave(event);
+            }}
+            onPointerDown={(event: React.PointerEvent) => {
+              rules.pointerDown(event);
+            }}
+            onClick={(event: React.MouseEvent) => {
+              rules.click(event);
+            }}
+            onFocus={(event: React.FocusEvent<HTMLElement>) => {
+              rules.focus(event.currentTarget);
+            }}
+            onBlur={() => {
+              rules.blur();
+            }}
+            onKeyDown={(event: React.KeyboardEvent<HTMLElement>) => {
+              rules.keyDown(event, event.currentTarget);
+            }}
+          >
+            {children}
+          </Slot>
+        )}
         <PopoverPrimitive.Portal>
           <PopoverPrimitive.Content
             ref={contentRef}

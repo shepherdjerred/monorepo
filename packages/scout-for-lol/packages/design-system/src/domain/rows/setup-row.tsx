@@ -1,3 +1,4 @@
+import { gameFactAttributes } from "@scout-for-lol/data/game-facts/trigger.ts";
 import { ChevronRight } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { cn } from "#src/lib/cn.ts";
@@ -64,6 +65,7 @@ export function SetupRow({
               className="scout-setup-row__item"
               data-kind={item.asset.kind}
               data-keystone={item.keystone === true ? "true" : undefined}
+              {...gameFactAttributes(item.asset.tooltip)}
             >
               <AssetIcon asset={item.asset} label="" />
               <span>{item.label}</span>

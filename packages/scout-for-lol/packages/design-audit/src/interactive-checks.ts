@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { assertSemanticForms } from "#src/semantic-form-checks.ts";
+import { assertTooltipTriggers } from "#src/tooltip-triggers.ts";
 
 /**
  * `role="dialog"` covers two different widgets, and only one of them is modal.
@@ -60,7 +61,7 @@ async function assertVisibleDialogs(page: Page): Promise<void> {
 
 export async function assertInteractiveStates(page: Page): Promise<void> {
   const dialogTriggers = page.locator(
-    '[aria-haspopup="dialog"]:visible:not([aria-label="Open navigation"]), [data-dialog-trigger]:visible',
+    '[aria-haspopup="dialog"]:visible:not([aria-label="Open navigation"]):not([data-game-fact]), [data-dialog-trigger]:visible',
   );
   const dialogTriggerCount = await dialogTriggers.count();
   for (let index = 0; index < dialogTriggerCount; index += 1) {
@@ -88,6 +89,7 @@ export async function assertInteractiveStates(page: Page): Promise<void> {
     }
   }
 
+  await assertTooltipTriggers(page);
   await assertVisibleDialogs(page);
 
   const tabLists = page.locator('[role="tablist"]:visible');

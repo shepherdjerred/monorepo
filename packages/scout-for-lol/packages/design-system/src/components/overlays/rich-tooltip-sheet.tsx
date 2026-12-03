@@ -1,10 +1,15 @@
 import { Slot } from "@radix-ui/react-slot";
 import { ChevronLeft } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactElement } from "react";
 import {
   BottomSheet,
   BottomSheetContent,
 } from "#src/components/overlays/bottom-sheet.tsx";
+import {
+  useTriggerAria,
+  useTriggerListeners,
+  type TriggerRules,
+} from "#src/components/overlays/rich-tooltip-external.ts";
 import {
   SheetContext,
   type RichTooltipProps,
@@ -16,7 +21,8 @@ import {
  * the part's content replaces the sheet's.
  */
 export function RichTooltipSheetPart(
-  props: Pick<RichTooltipProps, "children" | "content" | "label"> & {
+  props: Pick<RichTooltipProps, "content" | "label"> & {
+    children: ReactElement;
     push: (entry: SheetEntry) => void;
   },
 ) {
@@ -35,10 +41,30 @@ export function RichTooltipSheetPart(
 
 /** The top-level layer on a phone: a tap opens the content in a bottom sheet. */
 export function RichTooltipSheet(props: RichTooltipProps) {
-  const { children, content, label, defaultOpen = false } = props;
+  const {
+    children,
+    triggerElement,
+    content,
+    label,
+    defaultOpen = false,
+  } = props;
   const [open, setOpen] = useState(defaultOpen);
   const [pushed, setPushed] = useState<SheetEntry[]>([]);
   const triggerRef = useRef<HTMLElement | null>(null);
+
+  // A page-rendered trigger only needs to open the sheet; a tap is all a phone
+  // has, so the hover and focus rules do nothing here.
+  const rules = useMemo<Partial<TriggerRules>>(
+    () => ({
+      click: (event) => {
+        event.preventDefault();
+        setOpen(true);
+      },
+    }),
+    [],
+  );
+  useTriggerListeners(triggerElement, triggerRef, rules);
+  useTriggerAria(triggerElement, { open, contentId: undefined });
 
   const sheet = useMemo(
     () => ({
@@ -56,18 +82,20 @@ export function RichTooltipSheet(props: RichTooltipProps) {
 
   return (
     <>
-      <Slot
-        ref={triggerRef}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        data-open={open ? "" : undefined}
-        onClick={(event: React.MouseEvent) => {
-          event.preventDefault();
-          setOpen(true);
-        }}
-      >
-        {children}
-      </Slot>
+      {children === undefined ? null : (
+        <Slot
+          ref={triggerRef}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          data-open={open ? "" : undefined}
+          onClick={(event: React.MouseEvent) => {
+            event.preventDefault();
+            setOpen(true);
+          }}
+        >
+          {children}
+        </Slot>
+      )}
       <BottomSheet
         open={open}
         onOpenChange={(next) => {

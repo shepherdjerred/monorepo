@@ -5,7 +5,7 @@ import {
 import {
   spellAsset,
   spellName,
-  type CatalogAsset,
+  type TooltipAsset,
 } from "#src/components/champions/catalog.ts";
 import { matchupHref, pageOpponents } from "./pages.ts";
 import { matchupContextLine } from "#src/lib/champion-meta/public-context.ts";
@@ -37,7 +37,7 @@ export function edgeOf(rate: Rate): Edge {
 
 export type SpellSide = {
   label: string;
-  assets: CatalogAsset[];
+  assets: TooltipAsset[];
   winRate: number;
   games: number;
 };

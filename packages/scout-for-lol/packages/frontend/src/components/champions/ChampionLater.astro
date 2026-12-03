@@ -1,5 +1,6 @@
 ---
 import { AssetIcon } from "@scout-for-lol/design-system/domain/rows/asset-icon";
+import { gameFactAttributes } from "@scout-for-lol/data/game-facts/trigger.ts";
 import { formatPercent } from "@scout-for-lol/design-system/domain/profile/win-rate-bar";
 import { hasLater, laterModel } from "#src/components/champions/later.ts";
 import type { SnapshotChampion } from "#src/lib/champion-meta/snapshot-v2-schema.ts";
@@ -46,7 +47,10 @@ const { boots } = later;
               <h3 class="champions-mini">Usually bought after the core</h3>
               <ul class="champions-things">
                 {later.afterCore.map((item) => (
-                  <li class="champions-thing">
+                  <li
+                    class="champions-thing"
+                    {...gameFactAttributes(item.asset.tooltip)}
+                  >
                     <AssetIcon asset={item.asset} label="" />
                     <span>{item.label}</span>
                   </li>
@@ -56,7 +60,10 @@ const { boots } = later;
           )}
           {boots !== null && (
             <ul class="champions-things champions-boots">
-              <li class="champions-thing">
+              <li
+                class="champions-thing"
+                {...gameFactAttributes(boots.asset.tooltip)}
+              >
                 <AssetIcon asset={boots.asset} label="" />
                 <span>{boots.label}</span>
               </li>

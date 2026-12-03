@@ -32,6 +32,7 @@ const { championName, home, others } = Astro.props;
             winRate={row.winRate}
             games={row.games}
             {...(row.note === null ? {} : { note: row.note })}
+            tooltip
           />
         </li>
       ))}
