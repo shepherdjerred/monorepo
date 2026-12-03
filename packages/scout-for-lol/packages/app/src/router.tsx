@@ -78,6 +78,7 @@ import {
   consumerCompareLoader,
   consumerLiveGameLoader,
   consumerLiveLoader,
+  consumerMatchLoader,
   consumerPlayerLoader,
   consumerServerLoader,
   consumerPlayersLoader,
@@ -274,6 +275,7 @@ export const routes: RouteObject[] = [
               {
                 path: "players/:playerId/matches/:matchId",
                 element: <ConsumerMatch />,
+                loader: consumerMatchLoader,
                 errorElement: <RouteErrorPanel />,
               },
               {

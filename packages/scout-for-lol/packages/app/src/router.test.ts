@@ -25,6 +25,7 @@ const KNOWN_URLS = [
   "/live",
   "/live/NA1_5500000777",
   "/servers/1",
+  "/players/42/matches/NA1_5000000001",
   "/halls",
   "/halls/1",
   "/challenges",
