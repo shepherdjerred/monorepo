@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { App, Chart } from "cdk8s";
 import { z } from "zod";
 import { createStashChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/media/stash.ts";
@@ -203,7 +204,7 @@ describe("Stash chart", () => {
     const appContainer = deployment.spec.template.spec.containers.at(0);
     if (appContainer === undefined) throw new Error("Missing app container");
     expect(appContainer.image).toBe(
-      "stashapp/stash:v0.31.1@sha256:df744af5a0c976e2ec671052ecc1f8a9aa757fa12b8f9930b59910b7295f0da6",
+      `stashapp/stash:${versions["stashapp/stash"]}`,
     );
     expect(appContainer.command).toEqual(["stash"]);
     expect(appContainer.args).toEqual(["--nobrowser"]);

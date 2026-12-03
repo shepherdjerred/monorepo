@@ -888,6 +888,10 @@ function acquiredSourceVersion(originCommit: string) {
 test("an acquired source is reused while its tag is pinned and acquired again when the tag moves", async () => {
   if (cloudflareSource === undefined)
     throw new Error("cloudflare-operator source entry missing");
+  // A synthetic tag no real pin uses, so the move is a move whatever the
+  // catalog currently pins.
+  const movedTag = "v999.0.0";
+  expect(cloudflareSource.value).not.toBe(movedTag);
   const archived = acquiredSourceVersion(sourceCommit);
   await expect(
     componentArtifactsForPublication(
@@ -919,7 +923,7 @@ test("an acquired source is reused while its tag is pinned and acquired again wh
         return verified(input);
       },
     },
-    catalog({ ...cloudflareSource, value: "v0.14.0" }),
+    catalog({ ...cloudflareSource, value: movedTag }),
     producer,
     {
       credentials: unexpected,
@@ -938,10 +942,10 @@ test("an acquired source is reused while its tag is pinned and acquired again wh
     },
   );
   expect(reads[0]).toBe(
-    "https://api.github.com/repos/adyanth/cloudflare-operator/commits/v0.14.0",
+    `https://api.github.com/repos/adyanth/cloudflare-operator/commits/${movedTag}`,
   );
   expect(requests.map((request) => request.artifact.origin)).toEqual([
-    expect.objectContaining({ version: "v0.14.0", commit: "9".repeat(40) }),
+    expect.objectContaining({ version: movedTag, commit: "9".repeat(40) }),
   ]);
   expect(stored).toEqual(requests.map((request) => request.artifact.uri));
   // The contract binds a source artifact to the commit it stored.
