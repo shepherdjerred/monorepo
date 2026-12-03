@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import {
+  Banner,
   Button,
-  Card,
-  PageBody,
-  PageHeading,
-  SummaryGrid,
+  CodeBlock,
+  ExactTime,
+  FigureStrip,
+  HeaderBar,
+  Section,
+  State,
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
@@ -20,12 +23,7 @@ import {
   FlagsReadFailure,
   FlagsRefreshNotice,
 } from "@shepherdjerred/flags/client/query-state.tsx";
-import {
-  actorLabel,
-  actorTitle,
-  finalText,
-  formatInstant,
-} from "./history-model.ts";
+import { actorLabel, actorTitle, finalText } from "./history-model.ts";
 
 type ArchivedDeployment = FlagsArchiveResponse["deployments"][number];
 type ArchivedFlag = ArchivedDeployment["flags"][number];
@@ -41,19 +39,17 @@ export function archivedCount(archive: FlagsArchiveResponse): number {
 function Retirement({ flag }: { readonly flag: ArchivedFlag }) {
   if (flag.basis === "declared-retired") {
     return (
-      <p className="ui-muted">
+      <p className="ui-muted fl-pad">
         Retired before audit; final value not recorded.
       </p>
     );
   }
   return (
     <>
-      <p className="ui-muted">
+      <p className="ui-muted fl-pad">
         Retired{" "}
         {flag.retiredAt === null ? null : (
-          <time dateTime={flag.retiredAt} title={flag.retiredAt}>
-            {formatInstant(flag.retiredAt)}
-          </time>
+          <ExactTime value={flag.retiredAt} year />
         )}
         {flag.retiredBy === null ? null : (
           <>
@@ -65,9 +61,11 @@ function Retirement({ flag }: { readonly flag: ArchivedFlag }) {
         )}
         {flag.revision === null ? null : ` · rev ${String(flag.revision)}`}
       </p>
-      <pre className="fl-command" aria-label={`${flag.key} final value`}>
-        {finalText(flag.final)}
-      </pre>
+      <CodeBlock
+        code={finalText(flag.final)}
+        label={`${flag.key} final value`}
+        wrap
+      />
     </>
   );
 }
@@ -86,9 +84,11 @@ function ArchivedRow({
   const [showHistory, setShowHistory] = useState(false);
   const { catalog, stage } = splitDeploymentId(id);
   return (
-    <li className="fl-drift-item fl-archive-item">
-      <div className="fl-drift-row">
-        <span className="ui-mono fl-archive-key">{flag.key}</span>
+    <li className="fl-drift-item" data-archived={flag.key}>
+      <div className="fl-drift-row fl-pad">
+        <span className="ui-mono" data-archived-key="">
+          {flag.key}
+        </span>
         {flag.basis === "declared-retired" ? null : (
           <Button
             type="button"
@@ -116,21 +116,16 @@ function DeploymentArchive({
 }): React.JSX.Element {
   const { catalog, stage } = splitDeploymentId(deployment.id);
   return (
-    <Card label={`${deployment.id} archived flags`}>
-      <div className="fl-drift-body">
-        <div className="fl-drift-head">
-          <h2 className="fl-drift-title">
-            <Link to={deploymentPath(catalog, stage)}>{deployment.id}</Link>
-          </h2>
-          <span className="ui-muted">{deployment.flags.length} retired</span>
-        </div>
-        <ul className="fl-drift-items">
-          {deployment.flags.map((flag) => (
-            <ArchivedRow key={flag.key} id={deployment.id} flag={flag} />
-          ))}
-        </ul>
-      </div>
-    </Card>
+    <Section
+      title={<Link to={deploymentPath(catalog, stage)}>{deployment.id}</Link>}
+      count={`${String(deployment.flags.length)} retired`}
+    >
+      <ul className="fl-drift-items">
+        {deployment.flags.map((flag) => (
+          <ArchivedRow key={flag.key} id={deployment.id} flag={flag} />
+        ))}
+      </ul>
+    </Section>
   );
 }
 
@@ -140,23 +135,15 @@ const RESTORE_HINT =
 /** `/archive`: flags retired from each deployment, read-only. */
 export function ArchivePage(): React.JSX.Element {
   const archive = useArchive();
-  const heading = (
-    <PageHeading
-      eyebrow="Flags"
-      title="Archived"
-      description="Flags retired from a deployment, with their last value and history. Read-only."
-    />
-  );
   return (
-    <PageBody>
-      {heading}
+    <main id="main">
+      <HeaderBar
+        title="Archived"
+        meta="Flags retired from a deployment, with their last value and history. Read-only."
+      />
       <LoadingBlock
         values={{ archive: Loaded.fromQuery(archive) }}
-        fallback={
-          <p className="ui-state" role="status">
-            Loading the archive…
-          </p>
-        }
+        fallback={<State kind="loading">Loading the archive…</State>}
         renderError={(errors) => (
           <FlagsReadFailure
             label="The archive failed to load."
@@ -174,7 +161,7 @@ export function ArchivePage(): React.JSX.Element {
           </>
         )}
       </LoadingBlock>
-    </PageBody>
+    </main>
   );
 }
 
@@ -189,26 +176,24 @@ function ArchiveContents({ data }: { readonly data: FlagsArchiveResponse }) {
   );
   return (
     <>
-      <SummaryGrid
+      <FigureStrip
         label="Archive summary"
-        items={[
+        figures={[
           { label: "Retired flags", value: archivedCount(data) },
           { label: "Deployments", value: deployments.length },
           { label: "Retired before audit", value: unrecorded },
         ]}
       />
-      <div className="fl-drift-sections">
-        <div className="fl-remedy">
-          <p>{RESTORE_HINT}</p>
-        </div>
-        {deployments.length === 0 ? (
-          <p className="ui-state">No flags have been retired.</p>
-        ) : (
-          deployments.map((deployment) => (
-            <DeploymentArchive key={deployment.id} deployment={deployment} />
-          ))
-        )}
+      <div data-restore-hint="">
+        <Banner severity="info">{RESTORE_HINT}</Banner>
       </div>
+      {deployments.length === 0 ? (
+        <State kind="empty">No flags have been retired.</State>
+      ) : (
+        deployments.map((deployment) => (
+          <DeploymentArchive key={deployment.id} deployment={deployment} />
+        ))
+      )}
     </>
   );
 }

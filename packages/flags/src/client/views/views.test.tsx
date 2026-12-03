@@ -11,11 +11,12 @@ import {
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
 import type { FlagsDiffResponse } from "@shepherdjerred/feature-flags/flags-wire.ts";
 import {
+  choosePicker,
   mountApp,
   settle,
 } from "@shepherdjerred/flags/client/app-harness.test-support.tsx";
 import { paletteStore } from "@shepherdjerred/flags/client/palette.tsx";
-import { DeploymentSidebar } from "@shepherdjerred/flags/client/sidebar.tsx";
+import { FlagsShell } from "@shepherdjerred/flags/client/shell.tsx";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -28,7 +29,7 @@ const environment: ThemeEnvironment = {
   root: { dataset: {} },
   onStorage: noop,
 };
-const theme = createThemeStore("flags-views-test", environment);
+const theme = createThemeStore("ops-theme", environment);
 
 const bool = (key: string, on: boolean) => ({
   type: "boolean" as const,
@@ -184,22 +185,31 @@ function all(selector: string): Element[] {
   return [...document.querySelectorAll(selector)];
 }
 
-/** Each summary card's label mapped to its figure. */
+/** The figure strip's cells: each label's `<dt>` with the cell around it. */
+function cells(): { label: string; cell: Element }[] {
+  return all("main dl dt").flatMap((term) =>
+    term.parentElement === null
+      ? []
+      : [{ label: term.textContent, cell: term.parentElement }],
+  );
+}
+
+/** Each figure's label mapped to its value. */
 function stats(): Record<string, string> {
   return Object.fromEntries(
-    all(".ui-summary-card").map((card) => [
-      card.querySelector("dt")?.textContent ?? "",
-      card.querySelector("dd")?.textContent ?? "",
+    cells().map(({ label, cell }) => [
+      label,
+      cell.querySelector("dd")?.textContent ?? "",
     ]),
   );
 }
 
-/** Each summary card's label mapped to the severity that tints its figure. */
+/** Each figure's label mapped to the severity that tints it. */
 function statSeverities(): Record<string, string | null> {
   return Object.fromEntries(
-    all(".ui-summary-card").map((card) => [
-      card.querySelector("dt")?.textContent ?? "",
-      card instanceof HTMLElement ? (card.dataset["sev"] ?? null) : null,
+    cells().map(({ label, cell }) => [
+      label,
+      cell instanceof HTMLElement ? (cell.dataset["sev"] ?? null) : null,
     ]),
   );
 }
@@ -237,19 +247,21 @@ async function type(input: Element, value: string): Promise<void> {
 }
 
 const rowKeys = (page: Awaited<ReturnType<typeof mount>>): string[] =>
-  page.all(".fl-cmp-body tbody a.fl-key").map((link) => link.textContent);
+  page.all(".fl-cmp-body tbody a").map((link) => link.textContent);
 
 test("the sidebar leads with a Views group and counts drift", () => {
   const html = renderToStaticMarkup(
     <MemoryRouter>
-      <DeploymentSidebar
+      <FlagsShell
         ids={["scout/beta", "scout/prod", "golink/prod"]}
         counts={new Map()}
         route={undefined}
         theme={theme}
         view="drift"
         driftCount={4}
-      />
+      >
+        <main id="main" />
+      </FlagsShell>
     </MemoryRouter>,
   );
   expect(html).toMatch(/>Views<\/p>/);
@@ -267,6 +279,9 @@ test("the sidebar leads with a Views group and counts drift", () => {
   for (const row of rows) expect(row).toContain("ui-nav-icon");
 });
 
+const cellsOf = (row: Element | undefined): string[] =>
+  [...(row?.querySelectorAll("td") ?? [])].map((cell) => cell.textContent);
+
 test("the home page lists catalogs with flag counts and drift", async () => {
   stubApi();
   const page = await mount("/");
@@ -282,14 +297,15 @@ test("the home page lists catalogs with flag counts and drift", async () => {
     Flags: null,
     "Drifted deployments": "error",
   });
-  const scout = page
-    .all(".fl-card")
-    .find((card) => card.textContent.startsWith("scout"));
-  expect(scout?.textContent).toContain("4 flags · r5");
-  expect(scout?.textContent).toContain("4 drift");
-  expect(scout?.querySelector(".fl-card-foot")?.getAttribute("href")).toBe(
-    "/compare?left=scout%2Fbeta&right=scout%2Fprod",
-  );
+  const rowOf = (href: string) =>
+    page.all("tbody tr").find((row) => row.querySelector(`a[href="${href}"]`));
+  // Flags, revision, drift, last fetched (no usage here) and the compare link.
+  expect(cellsOf(rowOf("/scout/prod"))).toEqual(["4", "r5", "4 drift", "", ""]);
+  expect(
+    rowOf("/scout/beta")
+      ?.querySelector('a[href^="/compare"]')
+      ?.getAttribute("href"),
+  ).toBe("/compare?left=scout%2Fbeta&right=scout%2Fprod");
   expect(page.query('.ui-nav-item[href="/drift"]').textContent).toBe("Drift4");
 });
 
@@ -311,7 +327,9 @@ test("compare pairs beta with prod, hides identical flags and keeps state in the
     "Only in Prod": "info",
     Identical: "ok",
   });
-  expect(page.query(".fl-cmp-body .ui-count").textContent).toBe("3 of 5");
+  expect(page.query('.fl-cmp-body [role="status"]').textContent).toBe(
+    "3 of 5 flags",
+  );
 
   // The Show toggle is a radio group: Differences is on, All turns identical flags on.
   const show = page.all(
@@ -343,14 +361,17 @@ test("selecting a compared flag shows its diff and links to both editors", async
   stubApi();
   const page = await mount("/compare");
   const dares = page
-    .all(".fl-cmp-body a.fl-key")
+    .all(".fl-cmp-body tbody a")
     .find((link) => link.textContent === "dares");
   if (dares === undefined) throw new Error("no dares row");
   await click(dares);
   expect(page.location()).toBe(
     "/compare?left=scout%2Fbeta&right=scout%2Fprod&key=dares",
   );
-  expect(page.query("#compare-flag-heading").textContent).toBe("dares");
+  expect(page.all("h2").map((title) => title.textContent)).toEqual([
+    "Compared flags",
+    "dares",
+  ]);
   const removed = page
     .all('.fl-diff-text[data-sev="error"]')
     .map((cell) => cell.textContent);
@@ -360,25 +381,17 @@ test("selecting a compared flag shows its diff and links to both editors", async
   expect(removed).toEqual(['−removed:   "default": true,']);
   expect(added).toEqual(['+added:   "default": false,']);
   expect(
-    page
-      .all(".fl-cmp-detail a.ui-btn")
-      .map((link) => link.getAttribute("href")),
+    page.all(".fl-cmp-detail a").map((link) => link.getAttribute("href")),
   ).toEqual(["/scout/beta/dares", "/scout/prod/dares"]);
 
   // Changing a side keeps the selection and the other side.
-  const right = page.all(".fl-cmp-pick select")[1];
-  if (!(right instanceof HTMLSelectElement))
-    throw new TypeError("no right select");
-  await act(async () => {
-    right.value = "golink/prod";
-    right.dispatchEvent(new Event("change", { bubbles: true }));
-    await Promise.resolve();
-  });
-  await settle();
+  const right = page.query('button[aria-label="Right deployment"]');
+  if (!(right instanceof HTMLElement)) throw new TypeError("no right picker");
+  await choosePicker(right, "golink/prod");
   expect(page.location()).toBe(
     "/compare?left=scout%2Fbeta&right=golink%2Fprod&key=dares",
   );
-  expect(page.query(".fl-cmp-detail .ui-badge").textContent).toBe(
+  expect(page.query('dl[aria-label="Comparison"] dd').textContent).toBe(
     "Only in scout/beta",
   );
 });
@@ -386,16 +399,14 @@ test("selecting a compared flag shows its diff and links to both editors", async
 test("a deployment heading links to compare and to its drift", async () => {
   stubApi();
   const page = await mount("/scout/prod");
-  expect(page.query(".ui-eyebrow").textContent).toBe("scout");
-  expect(page.heading()).toBe("Prod");
-  expect(page.query(".fl-revision").textContent).toBe("Revision 5");
-  expect(page.query(".ui-page-actions a.ui-btn").getAttribute("href")).toBe(
+  expect(page.heading()).toBe("scout / Prod");
+  expect(page.query("[data-revision]").textContent).toBe("Revision 5");
+  const compare = page.query('header a[href^="/compare"]');
+  expect(compare.getAttribute("href")).toBe(
     "/compare?left=scout%2Fbeta&right=scout%2Fprod",
   );
-  expect(page.query(".ui-page-actions a.ui-btn").textContent).toBe(
-    "Compare with Beta",
-  );
-  const chip = page.query(".ui-page-actions .fl-drift-chip");
+  expect(compare.textContent).toBe("Compare with Beta");
+  const chip = page.query('header a[href^="/drift"]');
   expect(chip.getAttribute("href")).toBe("/drift#scout/prod");
   expect(chip.textContent).toBe("4 drift");
 });
@@ -417,7 +428,7 @@ test("the drift page lists each category with fixes and links", async () => {
     Missing: "info",
     Extra: "info",
   });
-  expect(page.query(".ui-badge-large").textContent).toBe("4 drifted");
+  expect(page.query("header .ui-glyph").textContent).toBe("4 drifted");
 
   const section = page.query('section[id="scout/prod"]');
   // The #scout/prod hash scrolls its section into view.
@@ -437,9 +448,9 @@ test("the drift page lists each category with fixes and links", async () => {
   expect(section.querySelector(".fl-diff thead")?.textContent).toBe(
     "Declared (inventory)Live (Flags)",
   );
-  const commands = [...section.querySelectorAll(".fl-command")].map(
-    (pre) => pre.textContent,
-  );
+  const commands = [
+    ...section.querySelectorAll('[role="region"][aria-label^="Fix for"]'),
+  ].map((code) => code.textContent);
   expect(commands.join("\n")).toContain(
     "--deployment scout/prod --apply-missing",
   );
@@ -450,15 +461,18 @@ test("the drift page lists each category with fixes and links", async () => {
     "toolkit flags get scout/prod budget --json",
   );
   // Clean deployments are listed once, together.
-  expect(
-    page.query('[aria-label="In sync deployments"]').textContent,
-  ).toContain("golink/prod");
+  const inSync = page
+    .all("section")
+    .find(
+      (candidate) => candidate.querySelector("h2")?.textContent === "In sync",
+    );
+  expect(inSync?.textContent).toContain("golink/prod");
 });
 
 test("a failed drift report says so", async () => {
   stubApi({ diffStatus: 500 });
   const page = await mount("/drift");
-  expect(page.query('[role="alert"]').textContent).toBe(
+  expect(page.query('[role="alert"]').textContent).toContain(
     "The drift report failed: internal error",
   );
 });

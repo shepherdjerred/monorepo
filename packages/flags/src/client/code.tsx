@@ -1,3 +1,4 @@
+import { CodeBlock } from "@shepherdjerred/console-ui";
 import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
 
 export type JsonEditorProps = {
@@ -37,8 +38,8 @@ export const DiffView = queryComponent(
 /** The text, unstyled by Monaco, while the editor chunk loads. */
 function Loading({ text }: { text: string }) {
   return (
-    <pre className="fl-code fl-code-loading" aria-busy="true">
-      {text}
-    </pre>
+    <div aria-busy="true">
+      <CodeBlock code={text} label="Loading editor" wrap />
+    </div>
   );
 }

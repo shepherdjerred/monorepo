@@ -1,10 +1,13 @@
-import { useState } from "react";
-import { Chip } from "@shepherdjerred/console-ui";
+import {
+  DescriptionList,
+  RelativeTime,
+  type DescriptionItem,
+} from "@shepherdjerred/console-ui";
 import {
   useFlagMetadata,
   type FlagMetadata,
 } from "@shepherdjerred/flags/client/management-api.ts";
-import { addedText, lastChangedText } from "./history-model.ts";
+import { actorLabel, addedText } from "./history-model.ts";
 
 /** A deployment's flag descriptions by key, for the table and its search. */
 export function descriptionsOf(
@@ -17,64 +20,96 @@ export function descriptionsOf(
   );
 }
 
-const CHIPS = ["owner", "namespace", "source"] as const;
+const INVENTORY_FACTS = [
+  { name: "owner", label: "Owner" },
+  { name: "namespace", label: "Namespace" },
+  { name: "source", label: "Source" },
+] as const;
 
 /**
- * The inventory's description of a flag (read-only: it is edited in
- * `managed-flag-inventory.json`), its owner, namespace and source, and when it
- * was added and last changed.
+ * The inventory's facts about a flag (read-only: they are edited in
+ * `managed-flag-inventory.json`): its description, owner, namespace and
+ * source, and when it was added and last changed.
  */
-export function FlagMeta({
+function inventoryItems(
+  meta: FlagMetadata,
+  auditStartedAt: string,
+): DescriptionItem[] {
+  const items: DescriptionItem[] = [];
+  if (meta.purpose !== undefined) {
+    items.push({ label: "Description", value: meta.purpose, wide: true });
+  }
+  if (!meta.declared) {
+    items.push({
+      label: "Inventory",
+      value: "Not declared in the inventory",
+      severity: "warning",
+      wide: true,
+    });
+  }
+  for (const { name, label } of INVENTORY_FACTS) {
+    const value = meta[name];
+    if (value !== undefined) items.push({ label, value, mono: true });
+  }
+  items.push({ label: "Added", value: addedText(meta, auditStartedAt) });
+  if (meta.lastChangedAt !== null && meta.lastChangedBy !== null) {
+    items.push({
+      label: "Last changed",
+      value: (
+        <>
+          <RelativeTime value={meta.lastChangedAt} /> by{" "}
+          {actorLabel(meta.lastChangedBy)}
+        </>
+      ),
+    });
+  }
+  return items;
+}
+
+/**
+ * A flag's facts as a description list: its kind and revision, then what the
+ * inventory says. While the metadata loads, or when it fails, only the
+ * editor's own facts show (and the failure is stated).
+ */
+export function FlagFacts({
   catalog,
   stage,
   flagKey,
+  kind,
+  revision,
 }: {
   readonly catalog: string;
   readonly stage: string;
   readonly flagKey: string;
-}): React.JSX.Element | null {
+  readonly kind: string;
+  readonly revision: number;
+}): React.JSX.Element {
   const metadata = useFlagMetadata(catalog, stage);
-  // "3 hours ago" is measured from when the editor opened.
-  const [now] = useState(Date.now);
-  if (metadata.isPending) return null;
-  if (metadata.isError) {
-    return (
-      <p className="ui-muted fl-meta-failed">
-        Description and dates unavailable: {metadata.error.message}
-      </p>
-    );
-  }
-  const meta = metadata.data.flags.find((flag) => flag.key === flagKey);
-  if (meta === undefined) return null;
-  const chips = CHIPS.flatMap((name) => {
-    const value = meta[name];
-    return value === undefined ? [] : [{ name, value }];
-  });
-  const changed = lastChangedText(meta, now);
+  const own: DescriptionItem[] = [
+    { label: "Kind", value: kind },
+    { label: "Revision", value: String(revision), mono: true },
+  ];
+  const data = metadata.data;
+  const meta = data?.flags.find((flag) => flag.key === flagKey);
+  const inventory =
+    data === undefined || meta === undefined
+      ? []
+      : inventoryItems(meta, data.auditStartedAt);
+  const failure = metadata.isError
+    ? [
+        {
+          label: "Inventory",
+          value: `Description and dates unavailable: ${metadata.error.message}`,
+          severity: "warning" as const,
+          wide: true,
+        },
+      ]
+    : [];
   return (
-    <div className="fl-meta">
-      {meta.purpose === undefined ? null : (
-        <p className="fl-purpose">{meta.purpose}</p>
-      )}
-      {meta.declared ? null : (
-        <p className="fl-undeclared">Not declared in the inventory</p>
-      )}
-      {chips.length === 0 ? null : (
-        <div className="fl-chips fl-meta-chips">
-          {chips.map((chip) => (
-            <Chip key={chip.name} label={chip.name} value={chip.value} />
-          ))}
-        </div>
-      )}
-      <p className="ui-muted fl-meta-dates">
-        <span>{addedText(meta, metadata.data.auditStartedAt)}</span>
-        {changed === undefined ? null : (
-          <>
-            <span aria-hidden="true"> · </span>
-            <span title={meta.lastChangedAt ?? undefined}>{changed}</span>
-          </>
-        )}
-      </p>
-    </div>
+    <DescriptionList
+      label="Flag details"
+      layout="rail"
+      items={[...own, ...inventory, ...failure]}
+    />
   );
 }

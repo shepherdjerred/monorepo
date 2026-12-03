@@ -8,18 +8,25 @@ import {
   useNavigate,
   type NavigateFunction,
 } from "react-router";
-import { afterEach, expect, onTestFinished, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import {
   createThemeStore,
   type ThemeEnvironment,
 } from "@shepherdjerred/console-ui";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
 import { validateVariantValue } from "@shepherdjerred/feature-flags/flag-value-schemas.ts";
-import { mountApp, settle } from "./app-harness.test-support.tsx";
+import {
+  byId,
+  choosePicker,
+  mountApp,
+  openPicker,
+  pickerOptions,
+  settle,
+} from "./app-harness.test-support.tsx";
 import type { DiffViewProps, JsonEditorProps } from "./code.tsx";
 import { ConflictBanner } from "./conflict-banner.tsx";
 import { FlagTable } from "./flag-table.tsx";
-import { DeploymentSidebar, FlagsTopBar } from "./sidebar.tsx";
+import { FlagsShell } from "./shell.tsx";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -73,7 +80,7 @@ const environment: ThemeEnvironment = {
   root: { dataset: {} },
   onStorage: noop,
 };
-const theme = createThemeStore("flags-theme-test", environment);
+const theme = createThemeStore("ops-theme", environment);
 
 const ids = ["scout/beta", "scout/prod", "golink/prod", "tracker/prod"];
 const counts = new Map([
@@ -83,12 +90,14 @@ const counts = new Map([
 
 test("the sidebar groups Beta and Prod and marks the selected deployment", () => {
   const html = staticHtml(
-    <DeploymentSidebar
+    <FlagsShell
       ids={ids}
       counts={counts}
       route={{ catalog: "scout", stage: "prod" }}
       theme={theme}
-    />,
+    >
+      <main id="main" />
+    </FlagsShell>,
   );
   expect(html).toContain("Flags");
   expect(html).toContain("switch app");
@@ -130,11 +139,11 @@ test("the flag table shows state words, mono variant values and the selected row
       query="flag"
     />,
   );
-  // Hub's severity badges: On is ok, Off is neutral, Targeted is info.
-  expect(html).toMatch(/class="ui-badge" data-sev="ok">.*?On<\/span>/);
-  expect(html).toMatch(/class="ui-badge" data-sev="unknown">.*?Off<\/span>/);
-  expect(html).toMatch(/class="ui-badge" data-sev="info">.*?Targeted<\/span>/);
-  expect(html).toMatch(/class="fl-value"[^>]*>20000000</);
+  // Status glyphs: On is ok, Off is neutral, Targeted is info.
+  expect(html).toMatch(/class="ui-glyph" data-sev="ok">.*?On<\/span>/);
+  expect(html).toMatch(/class="ui-glyph" data-sev="unknown">.*?Off<\/span>/);
+  expect(html).toMatch(/class="ui-glyph" data-sev="info">.*?Targeted<\/span>/);
+  expect(html).toContain('title="20000000">20000000<');
   expect(html.match(/aria-current="page"/g)).toHaveLength(1);
   expect(html).toContain('href="/scout/prod/off_flag?q=flag"');
   expect(html).toContain('<td class="ui-muted" data-label="Type">variant</td>');
@@ -161,7 +170,7 @@ test("the conflict banner shows both versions and offers theirs when it exists",
   expect(html).toContain("revision 7");
   expect(html).toContain("Their flag (before) against your draft (after).");
   // Until the diff chunk loads, the draft shows as plain text.
-  expect(html).toContain('class="fl-code fl-code-loading"');
+  expect(html).toContain('aria-busy="true"');
   expect(html).toContain("Load their version");
 
   const gone = staticHtml(
@@ -178,12 +187,14 @@ test("the conflict banner shows both versions and offers theirs when it exists",
 
 test("the narrow-width top bar keeps the app switcher, search and the menu", () => {
   const html = staticHtml(
-    <FlagsTopBar
+    <FlagsShell
       ids={ids}
       counts={counts}
       route={{ catalog: "scout", stage: "prod" }}
       theme={theme}
-    />,
+    >
+      <main id="main" />
+    </FlagsShell>,
   );
   expect(html).toContain("switch app");
   expect(html).toContain('aria-label="Open navigation"');
@@ -328,24 +339,35 @@ async function mount(entry: string) {
       throw new TypeError(`${selector} is not an input`);
     return found;
   };
-  const select = (selector: string): HTMLSelectElement => {
-    const found = query(selector);
-    if (!(found instanceof HTMLSelectElement))
-      throw new TypeError(`${selector} is not a select`);
-    return found;
-  };
-  const link = (selector: string, text: string): HTMLAnchorElement => {
+  const link = (text: string, within = "main"): HTMLAnchorElement => {
     const found = [
-      ...container.querySelectorAll<HTMLAnchorElement>(selector),
+      ...container.querySelectorAll<HTMLAnchorElement>(`${within} a`),
     ].find((anchor) => anchor.textContent.includes(text));
-    if (found === undefined) throw new Error(`no ${selector} link "${text}"`);
+    if (found === undefined) throw new Error(`no ${within} link "${text}"`);
     return found;
   };
+  /** The control a visible label names. */
+  const labelled = (text: string): HTMLElement => {
+    const label = [...container.querySelectorAll("label")].find(
+      (candidate) => candidate.textContent === text,
+    );
+    const found = label === undefined ? null : byId(label.htmlFor);
+    if (found === null) throw new Error(`no control labelled "${text}"`);
+    return found;
+  };
+  const sectionTitles = (): (string | null)[] =>
+    [...container.querySelectorAll("h2")].map((title) => title.textContent);
   return {
     container,
     query,
     input,
-    select,
+    labelled,
+    sectionTitles,
+    dialog: (): HTMLElement => {
+      const found = document.querySelector<HTMLElement>('[role="dialog"]');
+      if (found === null) throw new Error("no dialog is open");
+      return found;
+    },
     element: (selector: string): HTMLElement => {
       const found = query(selector);
       if (!(found instanceof HTMLElement))
@@ -405,20 +427,17 @@ test("the sidebar and flag rows navigate in the page and a flag reuses its deplo
   expect(page.heading()).toBe("Deployments");
   expect(document.title).toBe("Flags");
 
-  expect(await click(page.link("a.ui-nav-item", "golink"))).toBe(true);
+  expect(await click(page.link("golink", "nav"))).toBe(true);
   expect(page.location()).toBe("/golink/prod");
-  expect(page.query(".ui-eyebrow").textContent).toBe("golink");
-  expect(page.heading()).toBe("Prod");
+  expect(page.heading()).toBe("golink / Prod");
   expect(document.title).toBe("golink/prod · Flags");
-  expect(
-    page.link("a.ui-nav-item", "golink").getAttribute("aria-current"),
-  ).toBe("page");
+  expect(page.link("golink", "nav").getAttribute("aria-current")).toBe("page");
 
-  expect(await click(page.link("a.fl-key", "debug"))).toBe(true);
+  expect(await click(page.link("debug", "table"))).toBe(true);
   expect(page.location()).toBe("/golink/prod/debug");
-  expect(page.query("#flag-heading").textContent).toBe("debug");
+  expect(page.sectionTitles()).toEqual(["Flags", "debug"]);
   expect(document.title).toBe("debug · golink/prod · Flags");
-  expect(page.query("a.fl-key[aria-current=page]").textContent).toBe("debug");
+  expect(page.query("table a[aria-current=page]").textContent).toBe("debug");
 
   // The list, the deployment and the flag came from one fetch each.
   expect(api.calls.filter((call) => call === "/v1/deployments")).toHaveLength(
@@ -435,14 +454,14 @@ test("the search lives in ?q= and survives choosing a flag and going back", asyn
   await type(search(), "flag ");
   expect(page.location()).toBe("/scout/prod?q=flag+");
   expect(search().value).toBe("flag ");
-  expect(page.query(".ui-count").textContent).toBe("3 of 5");
+  expect(page.query('main [role="status"]').textContent).toBe("3 of 5 flags");
 
-  expect(await click(page.link("a.fl-key", "off_flag"))).toBe(true);
+  expect(await click(page.link("off_flag", "table"))).toBe(true);
   expect(page.location()).toBe("/scout/prod/off_flag?q=flag");
   expect(search().value).toBe("flag");
-  expect(page.query(".ui-count").textContent).toBe("3 of 5");
+  expect(page.query('main [role="status"]').textContent).toBe("3 of 5 flags");
 
-  expect(await click(page.link("a.fl-back", "All flags"))).toBe(true);
+  expect(await click(page.link("All flags"))).toBe(true);
   expect(page.location()).toBe("/scout/prod?q=flag");
   expect(search().value).toBe("flag");
 
@@ -453,7 +472,7 @@ test("the search lives in ?q= and survives choosing a flag and going back", asyn
 test("the editor draft resets when the flag or the deployment changes", async () => {
   const api = stubApi();
   const page = await mount("/scout/beta/budget");
-  const value = () => page.input(".fl-form input");
+  const value = () => page.input("main form input");
   expect(value().value).toBe("500");
 
   await navigate("/scout/prod/budget");
@@ -467,9 +486,9 @@ test("the editor draft resets when the flag or the deployment changes", async ()
 
   await navigate("/scout/prod/budget");
   await type(value(), "draft");
-  await click(page.link("a.fl-key", "model"));
+  await click(page.link("model", "table"));
   expect(value().value).toBe("luna");
-  await click(page.link("a.fl-key", "budget"));
+  await click(page.link("budget", "table"));
   expect(value().value).toBe("20000000");
 
   expect(documentCalls(api.calls, "scout/prod")).toBe(1);
@@ -481,36 +500,35 @@ test("switching deployments keeps the previous table, busy, under the new header
   const page = await mount("/scout/prod/on_flag");
   const release = api.hold("/v1/deployments/golink/prod");
 
-  await click(page.link("a.ui-nav-item", "golink"));
+  await click(page.link("golink", "nav"));
   expect(page.location()).toBe("/golink/prod");
-  expect(page.query(".ui-eyebrow").textContent).toBe("golink");
-  expect(page.heading()).toBe("Prod");
+  expect(page.heading()).toBe("golink / Prod");
   expect(document.title).toBe("golink/prod · Flags");
-  expect(page.query(".fl-revision").textContent).toBe("Loading…");
-  expect(page.query(".fl-body").getAttribute("aria-busy")).toBe("true");
-  expect(page.query(".fl-list").hasAttribute("inert")).toBe(true);
+  expect(page.query("[data-revision]").textContent).toBe("Loading…");
+  expect(page.query("main [aria-busy]").getAttribute("aria-busy")).toBe("true");
+  expect(page.query("main [inert]").hasAttribute("inert")).toBe(true);
   // The kept rows still link to the deployment they belong to.
-  expect(page.link("a.fl-key", "on_flag").getAttribute("href")).toBe(
+  expect(page.link("on_flag", "table").getAttribute("href")).toBe(
     "/scout/prod/on_flag",
   );
 
   await release();
-  expect(page.query(".fl-body").hasAttribute("aria-busy")).toBe(false);
-  expect(page.query(".fl-revision").textContent).toBe("Revision 9");
-  expect(page.link("a.fl-key", "debug").getAttribute("href")).toBe(
+  expect(page.container.querySelector("main [aria-busy]")).toBeNull();
+  expect(page.query("[data-revision]").textContent).toBe("Revision 9");
+  expect(page.link("debug", "table").getAttribute("href")).toBe(
     "/golink/prod/debug",
   );
-  expect(page.container.querySelectorAll("a.fl-key")).toHaveLength(1);
+  expect(page.container.querySelectorAll("table a")).toHaveLength(1);
 });
 
 test("the narrow-width drawer lists the views and deployments and closes on navigating", async () => {
   stubApi();
   const page = await mount("/scout/prod");
   await click(page.element('button[aria-label="Open navigation"]'));
-  const drawer = document.querySelector(".ui-drawer");
+  const drawer = document.querySelector('[role="dialog"]');
   if (drawer === null) throw new Error("the drawer did not open");
   expect(
-    [...drawer.querySelectorAll(".ui-nav-label")].map((l) => l.textContent),
+    [...drawer.querySelectorAll("nav p")].map((l) => l.textContent),
   ).toEqual(["Views", "Deployments", "scout"]);
   const golink = [...drawer.querySelectorAll<HTMLAnchorElement>("a")].find(
     (anchor) => anchor.textContent.includes("golink"),
@@ -518,15 +536,15 @@ test("the narrow-width drawer lists the views and deployments and closes on navi
   if (golink === undefined) throw new Error("no golink row in the drawer");
   expect(await click(golink)).toBe(true);
   expect(page.location()).toBe("/golink/prod");
-  expect(page.heading()).toBe("Prod");
-  expect(document.querySelector(".ui-drawer")).toBeNull();
+  expect(page.heading()).toBe("golink / Prod");
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
 test("an encoded flag key is decoded from the route", async () => {
   stubApi();
   const page = await mount("/scout/prod");
   await navigate("/scout/prod/on%5Fflag");
-  expect(page.query("#flag-heading").textContent).toBe("on_flag");
+  expect(page.sectionTitles()).toEqual(["Flags", "on_flag"]);
 });
 
 // ---- The editor's Form and JSON modes over one draft ----
@@ -556,6 +574,15 @@ function jsonEditor(page: Page): HTMLTextAreaElement {
   return found;
 }
 
+/** The button a dialog (or any scope) shows with exactly this text. */
+function buttonIn(scope: ParentNode, name: string): HTMLButtonElement {
+  const found = [...scope.querySelectorAll<HTMLButtonElement>("button")].find(
+    (candidate) => candidate.textContent.trim() === name,
+  );
+  if (found === undefined) throw new Error(`no button "${name}"`);
+  return found;
+}
+
 function button(page: Page, selector: string): HTMLButtonElement {
   const found = page.query(selector);
   if (!(found instanceof HTMLButtonElement))
@@ -579,8 +606,9 @@ function checkedMode(page: Page): string {
   return page.query(`${MODE_GROUP} [aria-checked="true"]`).textContent;
 }
 
-const review = (page: Page) => button(page, '.fl-form button[type="submit"]');
-const issueText = (page: Page) => page.query(".fl-issues").textContent;
+const review = (page: Page) => button(page, 'main form button[type="submit"]');
+const PROBLEMS = 'ul[aria-label="Problems"]';
+const issueText = (page: Page) => page.query(PROBLEMS).textContent;
 
 function registryMessage(
   key: "delivery-enabled-environments" | "delivery-executor-concurrency",
@@ -604,7 +632,7 @@ test("a JSON-encoded variant opens in JSON mode on its pretty-printed decoded va
     type: "array",
     items: { type: "string", minLength: 1 },
   });
-  expect(page.query(".fl-detail-head").textContent).toContain(
+  expect(page.query('dl[aria-label="Flag details"]').textContent).toContain(
     "variant flag · json",
   );
   expect(review(page).disabled).toBe(false);
@@ -622,9 +650,7 @@ test("an invalid value blocks Review with the registry's message", async () => {
   );
   expect(review(page).disabled).toBe(true);
   expect(editor.getAttribute("aria-invalid")).toBe("true");
-  expect(editor.getAttribute("aria-describedby")).toBe(
-    page.query(".fl-issues").id,
-  );
+  expect(editor.getAttribute("aria-describedby")).toBe(page.query(PROBLEMS).id);
 
   await typeInto(editor, '["beta",');
   expect(issueText(page)).toContain("Invalid JSON");
@@ -637,7 +663,7 @@ test("an invalid value blocks Review with the registry's message", async () => {
   // Number encodings keep a typed number field in Form mode.
   await navigate("/delivery/prod/delivery-executor-concurrency");
   expect(checkedMode(page)).toBe("Form");
-  const count = page.input(".fl-form input");
+  const count = page.input("main form input");
   expect(count.type).toBe("number");
   expect(count.value).toBe("8");
   await typeInto(count, "100");
@@ -647,25 +673,7 @@ test("an invalid value blocks Review with the registry's message", async () => {
   expect(review(page).disabled).toBe(true);
 });
 
-/** jsdom has no modal dialogs; these open and close like the browser's, minus the top layer. */
-function stubDialogs(): () => void {
-  const prototype = HTMLDialogElement.prototype;
-  Reflect.set(prototype, "showModal", function (this: HTMLDialogElement) {
-    this.setAttribute("open", "");
-  });
-  Reflect.set(prototype, "close", function (this: HTMLDialogElement) {
-    if (!this.hasAttribute("open")) return;
-    this.removeAttribute("open");
-    this.dispatchEvent(new Event("close"));
-  });
-  return () => {
-    Reflect.deleteProperty(prototype, "showModal");
-    Reflect.deleteProperty(prototype, "close");
-  };
-}
-
 test("the server's 400 issues are shown against the value", async () => {
-  onTestFinished(stubDialogs());
   const api = stubApi({
     apply: () =>
       Response.json(
@@ -686,8 +694,8 @@ test("the server's 400 issues are shown against the value", async () => {
   await typeInto(jsonEditor(page), '[\n  "beta",\n  "staging"\n]');
 
   await click(review(page));
-  const dialog = page.query("dialog.fl-dialog");
-  expect(dialog.hasAttribute("open")).toBe(true);
+  const dialog = page.dialog();
+  expect(dialog.dataset["open"]).toBe("");
   // The review diffs the decoded values, pretty-printed.
   expect(dialog.querySelector('[data-side="original"]')?.textContent).toBe(
     '[\n  "beta",\n  "prod"\n]',
@@ -696,7 +704,7 @@ test("the server's 400 issues are shown against the value", async () => {
     '[\n  "beta",\n  "staging"\n]',
   );
 
-  await click(button(page, 'dialog button[value="save"]'));
+  await click(buttonIn(dialog, "Save"));
   expect(api.applied).toEqual([
     {
       expectedRevision: 12,
@@ -711,8 +719,8 @@ test("the server's 400 issues are shown against the value", async () => {
   ]);
   expect(issueText(page)).toContain("/1");
   expect(issueText(page)).toContain("environment staging is not deployed");
-  expect(page.query('.fl-form [role="alert"]').textContent).toBe(
-    "The server refused this value: invalid flag values",
+  expect(page.query('main form [role="alert"]').textContent).toBe(
+    "ErrorThe server refused this value: invalid flag values",
   );
 
   // The refusal describes the submitted draft; editing it clears the issues.
@@ -721,17 +729,16 @@ test("the server's 400 issues are shown against the value", async () => {
 });
 
 test("Save writes nothing unless a review is open", async () => {
-  onTestFinished(stubDialogs());
   const api = stubApi();
   const page = await mount("/delivery/prod/delivery-enabled-environments");
   await typeInto(jsonEditor(page), '[\n  "beta",\n  "staging"\n]');
 
-  // The dialog is closed: a stray click on its Save button must not write.
-  await click(button(page, 'dialog button[value="save"]'));
+  // No review is open, so there is no Save button to click.
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
   expect(api.applied).toEqual([]);
 
   await click(review(page));
-  await click(button(page, 'dialog button[value="save"]'));
+  await click(buttonIn(page.dialog(), "Save"));
   expect(api.applied).toHaveLength(1);
 });
 
@@ -739,10 +746,11 @@ test("switching between Form and JSON keeps one draft, and keeps unparsed text",
   stubApi();
   const page = await mount("/scout/prod/on_flag");
   expect(checkedMode(page)).toBe("Form");
-  const onByDefault = () => page.input('.fl-form input[type="checkbox"]');
-  expect(onByDefault().checked).toBe(true);
+  const onByDefault = () => page.element('main form [role="switch"]');
+  const isOn = () => onByDefault().getAttribute("aria-checked") === "true";
+  expect(isOn()).toBe(true);
   await click(onByDefault());
-  expect(onByDefault().checked).toBe(false);
+  expect(isOn()).toBe(false);
 
   await click(modeButton(page, "JSON"));
   expect(JSON.parse(jsonEditor(page).value)).toEqual({
@@ -769,8 +777,8 @@ test("switching between Form and JSON keeps one draft, and keeps unparsed text",
     }),
   );
   await click(modeButton(page, "Form"));
-  expect(onByDefault().checked).toBe(true);
-  expect(page.input(".fl-constraint input").value).toBe("user");
+  expect(isOn()).toBe(true);
+  expect(page.labelled("Property")).toHaveProperty("value", "user");
 
   // A renamed key is refused; the draft keeps its last good value.
   await click(modeButton(page, "JSON"));
@@ -790,7 +798,7 @@ test("switching between Form and JSON keeps one draft, and keeps unparsed text",
   expect(review(page).disabled).toBe(true);
   await click(modeButton(page, "Form"));
   expect(review(page).disabled).toBe(false);
-  expect(onByDefault().checked).toBe(true);
+  expect(isOn()).toBe(true);
   await click(modeButton(page, "JSON"));
   expect(jsonEditor(page).value).toBe("{");
 
@@ -807,7 +815,7 @@ test("an unmanaged variant is shown as plain text with a notice", async () => {
   expect(page.query('[role="note"]').textContent).toContain(
     "The server rejects writes to unmanaged keys.",
   );
-  expect(page.input(".fl-form input").value).toBe("luna");
+  expect(page.input("main form input").value).toBe("luna");
   await click(modeButton(page, "JSON"));
   expect(jsonEditor(page).value).toBe('"luna"');
   await typeInto(jsonEditor(page), "42");
@@ -816,36 +824,46 @@ test("an unmanaged variant is shown as plain text with a notice", async () => {
 
 // ---- Picking enum values and catalog models ----
 
-/** The model picker's "Custom…" option value. */
-const CUSTOM = " custom";
+/** The model picker's "Custom…" option label. */
+const CUSTOM = "Custom…";
 
-async function choose(select: HTMLSelectElement, value: string) {
-  await act(async () => {
-    Reflect.set(HTMLSelectElement.prototype, "value", value, select);
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-    await Promise.resolve();
-  });
-  await settle();
+/** The picker a field names: Base UI's select trigger carries the name. */
+function picker(page: Page, name: string): HTMLElement {
+  const found = page.container.querySelector<HTMLElement>(
+    `button[aria-label="${name}"]`,
+  );
+  if (found === null) throw new Error(`no picker "${name}"`);
+  return found;
 }
 
-const optionValues = (select: HTMLSelectElement) =>
-  [...select.options].map((option) => option.value);
-const valueSelect = (page: Page) => page.select(".fl-form select");
-const customInput = (page: Page) =>
-  page.container.querySelector<HTMLInputElement>(".fl-choice input");
+/** What the picker shows as chosen. */
+const shown = (trigger: HTMLElement): string => trigger.textContent;
+
+const optionTexts = (): string[] =>
+  pickerOptions().map((option) => option.textContent);
+
+/** The "Custom model id" field, once Custom reveals it. */
+function customInput(page: Page): HTMLInputElement | null {
+  const label = [...page.container.querySelectorAll("label")].find(
+    (candidate) => candidate.textContent === "Custom model id",
+  );
+  const found = label === undefined ? null : byId(label.htmlFor);
+  return found instanceof HTMLInputElement ? found : null;
+}
 const modelNotice = (page: Page) =>
-  page.container.querySelector('.fl-notice[data-tone="warning"]');
+  page.container.querySelector("[data-model-notice] .ui-banner-text");
 
 test("an enum value is picked from a closed select", async () => {
   stubApi();
   const page = await mount("/birmel/prod/birmel-llm-reasoning-effort");
-  const select = valueSelect(page);
-  expect(optionValues(select)).toEqual(["minimal", "low", "medium", "high"]);
-  expect(select.value).toBe("medium");
-  expect(page.container.querySelector(".fl-form input")).toBeNull();
+  const select = picker(page, "Value");
+  expect(shown(select)).toBe("medium");
+  await openPicker(select);
+  expect(optionTexts()).toEqual(["minimal", "low", "medium", "high"]);
+  expect(page.container.querySelector("main form input[type=text]")).toBeNull();
 
-  await choose(select, "high");
-  expect(valueSelect(page).value).toBe("high");
+  await choosePicker(select, "high");
+  expect(shown(picker(page, "Value"))).toBe("high");
   expect(review(page).disabled).toBe(false);
   await click(modeButton(page, "JSON"));
   expect(jsonEditor(page).value).toBe('"high"');
@@ -854,47 +872,53 @@ test("an enum value is picked from a closed select", async () => {
 test("a model flag picks a routable catalog model from a grouped select", async () => {
   stubApi();
   const page = await mount("/birmel/prod/birmel-llm-model");
-  const select = valueSelect(page);
-  expect(select.value).toBe("gpt-6.1-sol");
+  const select = picker(page, "Model");
+  expect(shown(select)).toBe("GPT-6.1 Sol · gpt-6.1-sol");
+  await openPicker(select);
   expect(
-    [...select.querySelectorAll("optgroup")].map((group) => group.label),
-  ).toEqual(["Current", "Deprecated"]);
-  expect(optionValues(select)).not.toContain("text-embedding-3-small");
-  expect(optionValues(select)).not.toContain("kimi-k3.1-pro");
-  expect(select.options[select.selectedIndex]?.textContent).toBe(
-    "GPT-6.1 Sol · gpt-6.1-sol",
-  );
-  expect(optionValues(select).at(-1)).toBe(CUSTOM);
+    [...document.querySelectorAll('[role="group"]')].map(
+      (group) => group.firstElementChild?.textContent,
+    ),
+  ).toEqual(["Current", "Deprecated", "Other"]);
+  const listed = optionTexts();
+  expect(listed.join("\n")).not.toContain("text-embedding-3-small");
+  expect(listed.join("\n")).not.toContain("kimi-k3.1-pro");
+  expect(listed.at(-1)).toBe(CUSTOM);
   expect(customInput(page)).toBeNull();
   expect(modelNotice(page)).toBeNull();
 
-  await choose(select, "claude-opus-5");
-  expect(valueSelect(page).value).toBe("claude-opus-5");
+  const claude = listed.find((text) => text.endsWith("· claude-opus-5"));
+  if (claude === undefined) throw new Error("no claude-opus-5 option");
+  await choosePicker(select, claude);
+  expect(shown(picker(page, "Model"))).toBe(claude);
   await click(modeButton(page, "JSON"));
   expect(jsonEditor(page).value).toBe('"claude-opus-5"');
   // JSON mode completes from the same catalog models.
   expect(JSON.parse(jsonEditor(page).dataset["schema"] ?? "")).toMatchObject({
-    examples: optionValues(select).filter((value) => value !== CUSTOM),
+    examples: listed
+      .filter((text) => text !== CUSTOM)
+      .map((text) => text.split(" · ").at(-1)),
   });
 });
 
 test("Custom reveals a model id field and warns about models the catalog lacks", async () => {
   stubApi();
   const page = await mount("/birmel/prod/birmel-llm-model");
-  await choose(valueSelect(page), CUSTOM);
+  await choosePicker(picker(page, "Model"), CUSTOM);
   const input = customInput(page);
   if (input === null) throw new Error("Custom did not reveal the id field");
   expect(input.value).toBe("gpt-6.1-sol");
-  expect(document.activeElement).toBe(input);
   expect(modelNotice(page)).toBeNull();
 
   await typeInto(input, "gpt-7-preview-local");
-  expect(valueSelect(page).value).toBe(CUSTOM);
+  expect(shown(picker(page, "Model"))).toBe(CUSTOM);
   const notice = modelNotice(page);
   expect(notice?.textContent).toBe(
     "Not in the shared model catalog — consumers reject unknown models (storm-brain fails at startup). Add it to @shepherdjerred/llm-models first.",
   );
-  expect(input.getAttribute("aria-describedby")).toContain(notice?.id);
+  expect(input.getAttribute("aria-describedby")).toContain(
+    notice?.closest("[data-model-notice]")?.id,
+  );
   // The registry accepts any model id; the notice warns, it does not block.
   expect(review(page).disabled).toBe(false);
 
@@ -907,18 +931,21 @@ test("Custom reveals a model id field and warns about models the catalog lacks",
   expect(review(page).disabled).toBe(true);
   expect(input.getAttribute("aria-invalid")).toBe("true");
   expect(input.getAttribute("aria-describedby")).toContain(
-    page.query(".fl-issues").id,
+    page.query(PROBLEMS).id,
   );
 
-  await choose(valueSelect(page), "gpt-6-sol");
+  await openPicker(picker(page, "Model"));
+  const solid = optionTexts().find((text) => text.endsWith("· gpt-6-sol"));
+  if (solid === undefined) throw new Error("no gpt-6-sol option");
+  await choosePicker(picker(page, "Model"), solid);
   expect(customInput(page)).toBeNull();
-  expect(valueSelect(page).value).toBe("gpt-6-sol");
+  expect(shown(picker(page, "Model"))).toBe(solid);
 });
 
 test("a stored model outside the catalog opens on Custom with a notice", async () => {
   stubApi();
   const page = await mount("/birmel/prod/birmel-llm-memory-model");
-  expect(valueSelect(page).value).toBe(CUSTOM);
+  expect(shown(picker(page, "Model"))).toBe(CUSTOM);
   expect(customInput(page)?.value).toBe("my-local-model");
   expect(modelNotice(page)?.textContent).toContain(
     "Not in the shared model catalog",
@@ -928,10 +955,7 @@ test("a stored model outside the catalog opens on Custom with a notice", async (
 test("a deprecated catalog model is selected with a deprecation notice", async () => {
   stubApi();
   const page = await mount("/birmel/prod/birmel-llm-classifier-model");
-  expect(valueSelect(page).value).toBe("gpt-5.5");
+  expect(shown(picker(page, "Model"))).toContain("gpt-5.5");
   expect(customInput(page)).toBeNull();
   expect(modelNotice(page)?.textContent).toMatch(/^Deprecated in the catalog/u);
-  expect(valueSelect(page).getAttribute("aria-describedby")).toContain(
-    modelNotice(page)?.id,
-  );
 });

@@ -9,11 +9,11 @@ import {
   testTheme,
   unmountAll,
 } from "@shepherdjerred/flags/client/app-harness.test-support.tsx";
-import { groupReadSites, livenessText, sourceUrl } from "./usage-panel.tsx";
+import { groupReadSites, livenessOf, sourceUrl } from "./usage-panel.tsx";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
-const theme = testTheme("flags-usage-test");
+const theme = testTheme();
 const SINCE = "2026-11-26T10:00:00.000Z";
 const lease = "delivery-lease-seconds";
 const deliveryConfig = "packages/delivery/src/infrastructure/config.ts";
@@ -161,18 +161,29 @@ async function open(path: string) {
   return { container, find };
 }
 
+/** The "Read by" section: the one headed `h3` "Read by". */
+function readBy(page: Awaited<ReturnType<typeof open>>): Element {
+  const found = [...page.container.querySelectorAll("section")].find(
+    (candidate) => candidate.querySelector("h3")?.textContent === "Read by",
+  );
+  if (found === undefined) throw new Error("no Read by section");
+  return found;
+}
+
 test("Read by groups a key's read sites by package, links each file and names its kinds", async () => {
   const page = await open(`/delivery/prod/${lease}`);
-  const panel = page.find(".fl-usage");
+  const panel = readBy(page);
   expect(panel.querySelector("h3")?.textContent).toBe("Read by");
-  const packages = [...panel.querySelectorAll(".fl-usage-package")].map(
+  const packages = [...panel.querySelectorAll("tr th[colspan]")].map(
     (node) => node.textContent,
   );
   expect(packages).toEqual([
     "@shepherdjerred/delivery",
     "@shepherdjerred/toolkit",
   ]);
-  const files = [...panel.querySelectorAll<HTMLElement>(".fl-usage-file")];
+  const files = [...panel.querySelectorAll<HTMLElement>("tbody tr")].filter(
+    (row) => row.querySelector("a") !== null,
+  );
   expect(files.map((row) => row.querySelector("a")?.textContent)).toEqual([
     "packages/delivery/src/app/lease.ts",
     deliveryConfig,
@@ -184,59 +195,54 @@ test("Read by groups a key's read sites by package, links each file and names it
   );
   expect(config?.querySelector("a")?.getAttribute("rel")).toBe("noreferrer");
   expect(
-    [...(config?.querySelectorAll(".fl-usage-kind") ?? [])].map(
+    [...(config?.querySelectorAll("td:last-child .ui-chip") ?? [])].map(
       (node) => node.textContent,
     ),
   ).toEqual(["call-argument ×2", "config-flag-name"]);
   // A TypeScript-read key has no Java evaluation line.
-  expect(panel.querySelector(".fl-usage-eval")).toBeNull();
+  expect(panel.querySelector("[data-java-evaluation]")).toBeNull();
 });
 
 test("a key without a read site says no static reference was found, never unused", async () => {
   const page = await open("/delivery/prod/delivery-unread");
-  const panel = page.find(".fl-usage");
-  expect(page.find(".fl-usage-none").textContent).toBe(
-    "No static reference found",
-  );
+  const panel = readBy(page);
+  expect(panel.textContent).toContain("No static reference found");
   expect(panel.textContent.toLowerCase()).not.toContain("unused");
 });
 
 test("the deployment heading says when a consumer last fetched it, or since when none has", async () => {
   const page = await open("/delivery/prod");
-  expect(page.find(".ui-page-lede .fl-liveness").textContent).toMatch(
-    /^Last fetched .+ ago$/u,
+  expect(page.find("header .fl-liveness").textContent).toBe(
+    "Last fetched 5m ago",
   );
-  expect(page.find(".fl-liveness").getAttribute("title")).toBe(
-    "2026-11-26 11:55 UTC · 2 full, 40 not modified since 2026-11-26 10:00 UTC",
+  expect(page.find("header .fl-liveness").getAttribute("title")).toBe(
+    "2 full, 40 not modified since Nov 26, 2026, 02:00 PT",
   );
 
   const storm = await open("/storm/prod");
-  expect(storm.find(".fl-liveness").textContent).toBe(
-    "No consumer fetch since 2026-11-26 10:00 UTC",
+  expect(storm.find("header .fl-liveness").textContent).toBe(
+    "No consumer fetch since Nov 26, 2026, 02:00 PT",
   );
 });
 
 test("a Java-read key shows its last evaluation, or since when none was seen", async () => {
   const crier = await open("/storm/prod/the-storm-crier-enabled");
-  expect(crier.find(".fl-usage-eval").textContent).toMatch(
-    /^Last evaluated by the Java client .+ ago$/u,
+  expect(crier.find("[data-java-evaluation]").textContent).toBe(
+    "Last evaluated by the Java client 1h ago",
   );
   const letters = await open("/storm/prod/the-storm-letters-enabled");
-  expect(letters.find(".fl-usage-eval").textContent).toBe(
-    "No Java client evaluation since 2026-11-26 10:00 UTC",
+  expect(letters.find("[data-java-evaluation]").textContent).toBe(
+    "No Java client evaluation since Nov 26, 2026, 02:00 PT",
   );
 });
 
 test("overview cards show each deployment's liveness", async () => {
   const page = await open("/");
   expect(
-    [...page.container.querySelectorAll(".fl-card-live")].map(
+    [...page.container.querySelectorAll("td .fl-liveness")].map(
       (node) => node.textContent,
     ),
-  ).toEqual([
-    expect.stringMatching(/^Last fetched .+ ago$/u),
-    "No consumer fetch since 2026-11-26 10:00 UTC",
-  ]);
+  ).toEqual(["5m ago", "None since Nov 26, 2026, 02:00 PT"]);
 });
 
 test("the helpers group, link and word liveness", () => {
@@ -244,9 +250,9 @@ test("the helpers group, link and word liveness", () => {
     "https://github.com/shepherdjerred/monorepo/blob/main/packages/a%20b/c.ts",
   );
   expect(groupReadSites([])).toEqual([]);
-  expect(livenessText(usage, "nope/prod", Date.parse(SINCE))).toBeUndefined();
-  expect(
-    livenessText(usage, "delivery/prod", Date.parse("2026-11-26T12:00:00.000Z"))
-      ?.text,
-  ).toBe("Last fetched 5 minutes ago");
+  expect(livenessOf(usage, "nope/prod")).toBeUndefined();
+  expect(livenessOf(usage, "delivery/prod")).toEqual({
+    lastFetchedAt: "2026-11-26T11:55:00.000Z",
+    counts: "2 full, 40 not modified since Nov 26, 2026, 02:00 PT",
+  });
 });

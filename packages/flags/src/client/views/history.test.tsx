@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { Root } from "react-dom/client";
-import { afterEach, beforeAll, expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
 import type {
   FlagsArchiveResponse,
@@ -17,7 +17,7 @@ import {
 } from "@shepherdjerred/flags/client/app-harness.test-support.tsx";
 import type { DiffViewProps } from "@shepherdjerred/flags/client/code.tsx";
 import type { HistoryEntry } from "@shepherdjerred/flags/client/management-api.ts";
-import { finalText, relativeTime, restoreCheck } from "./history-model.ts";
+import { finalText, restoreCheck } from "./history-model.ts";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
 
@@ -34,27 +34,7 @@ vi.mock("@shepherdjerred/flags/client/monaco/diff-view.tsx", async () => {
   };
 });
 
-beforeAll(() => {
-  // jsdom has no modal dialogs; open and close them through `open`.
-  Object.defineProperties(HTMLDialogElement.prototype, {
-    showModal: {
-      configurable: true,
-      value(this: HTMLDialogElement) {
-        this.open = true;
-      },
-    },
-    close: {
-      configurable: true,
-      value(this: HTMLDialogElement) {
-        if (!this.open) return;
-        this.open = false;
-        this.dispatchEvent(new Event("close"));
-      },
-    },
-  });
-});
-
-const theme = testTheme("flags-history-test");
+const theme = testTheme();
 const AUDIT_START = "2026-11-01T00:00:00.000Z";
 const concurrency = "delivery-executor-concurrency";
 
@@ -316,6 +296,21 @@ function stubFlags() {
   return { paths, applied };
 }
 
+/** The row and, while it is open, the row holding its diff and restore. */
+function entryScope(row: HTMLElement): HTMLElement {
+  const next = row.nextElementSibling;
+  return next instanceof HTMLElement && next.dataset["action"] === undefined
+    ? next
+    : row;
+}
+
+/** A change row's expand button. */
+function toggleOf(row: HTMLElement): HTMLButtonElement {
+  const found = row.querySelector<HTMLButtonElement>("button[aria-expanded]");
+  if (found === null) throw new Error("no toggle");
+  return found;
+}
+
 async function open(path: string) {
   const { container, root } = await mountApp(path, theme, null);
   roots.push(root);
@@ -333,53 +328,62 @@ async function open(path: string) {
     if (found === undefined) throw new Error(`no button "${name}"`);
     return found;
   };
+  /** One recorded change per row; an opened row's diff is the row after it. */
   const historyEntries = () => [
-    ...container.querySelectorAll<HTMLElement>(".fl-history-entry"),
+    ...container.querySelectorAll<HTMLElement>("tr[data-action]"),
   ];
-  return { container, find, textOf, buttonNamed, historyEntries };
+  /** The flag details as label to value. */
+  const facts = (): Map<string, string> => {
+    const list = container.querySelector('dl[aria-label="Flag details"]');
+    return new Map(
+      [...(list?.querySelectorAll("dt") ?? [])].map((term) => [
+        term.textContent,
+        term.nextElementSibling?.textContent ?? "",
+      ]),
+    );
+  };
+  return {
+    container,
+    find,
+    textOf,
+    buttonNamed,
+    historyEntries,
+    facts,
+  };
 }
 
 test("the editor shows the inventory description, its chips and when the flag was added and changed", async () => {
   stubFlags();
   const page = await open("/scout/prod/dares_enabled");
-  expect(page.find(".fl-purpose").textContent).toBe(
-    "Turns on Dares for every guild",
-  );
-  expect(page.textOf(".fl-meta-chips .ui-chip")).toEqual([
-    "ownerscout",
-    "namespacescout-for-lol",
-    "sourcepackages/scout-for-lol",
-  ]);
-  expect(page.container.querySelector(".fl-undeclared")).toBeNull();
-  const dates = page.find(".fl-meta-dates").textContent;
-  expect(dates).toMatch(
-    /^Added 2026-11-20 14:03 UTC · Last changed .+ by toolkit$/u,
-  );
+  const facts = page.facts();
+  expect(facts.get("Description")).toBe("Turns on Dares for every guild");
+  expect([
+    facts.get("Owner"),
+    facts.get("Namespace"),
+    facts.get("Source"),
+  ]).toEqual(["scout", "scout-for-lol", "packages/scout-for-lol"]);
+  expect(facts.has("Inventory")).toBe(false);
+  expect(facts.get("Added")).toBe("Nov 20, 2026, 06:03 PT");
+  expect(facts.get("Last changed")).toMatch(/^.+ ago by toolkit$/u);
 });
 
 test("a key missing from the inventory says so, and each added-time basis is worded", async () => {
   stubFlags();
   const page = await open("/scout/prod/legacy_flag");
-  expect(page.find(".fl-undeclared").textContent).toBe(
-    "Not declared in the inventory",
-  );
-  expect(page.container.querySelector(".fl-purpose")).toBeNull();
-  expect(page.find(".fl-meta-dates").textContent).toBe(
-    "Added before audit (2026-11-01 00:00 UTC)",
-  );
-  // No recorded change means no "Last changed" and an empty timeline.
-  expect(page.find(".fl-history").textContent).toContain(
-    "No recorded changes since 2026-11-01 00:00 UTC.",
+  const facts = page.facts();
+  expect(facts.get("Inventory")).toBe("Not declared in the inventory");
+  expect(facts.has("Description")).toBe(false);
+  expect(facts.get("Added")).toBe("Before audit (Oct 31, 2026, 17:00 PT)");
+  expect(facts.has("Last changed")).toBe(false);
+  // No recorded change means an empty timeline.
+  expect(page.container.textContent).toContain(
+    "No recorded changes since Oct 31, 2026, 17:00 PT.",
   );
 
-  await press(page.find('a.fl-key[href="/scout/prod/old_flag"]'));
-  expect(page.find(".fl-meta-dates").textContent).toBe(
-    "Added: first declared 2026-09-01",
-  );
-  await press(page.find('a.fl-key[href="/scout/prod/older_flag"]'));
-  expect(page.find(".fl-meta-dates").textContent).toBe(
-    "Added on or before 2026-08-25",
-  );
+  await press(page.find('table a[href="/scout/prod/old_flag"]'));
+  expect(page.facts().get("Added")).toBe("First declared 2026-09-01");
+  await press(page.find('table a[href="/scout/prod/older_flag"]'));
+  expect(page.facts().get("Added")).toBe("On or before 2026-08-25");
 });
 
 test("the table shows descriptions under keys and its search matches them", async () => {
@@ -392,33 +396,30 @@ test("the table shows descriptions under keys and its search matches them", asyn
     "Filter flags by key or description",
   );
   await typeText(page.find('input[type="search"]'), "every GUILD");
-  expect(page.textOf("a.fl-key")).toEqual(["dares_enabled"]);
-  expect(page.find(".ui-count").textContent).toBe("1 of 4");
+  expect(page.textOf("table a")).toEqual(["dares_enabled"]);
+  expect(page.find('main [role="status"]').textContent).toBe("1 of 4 flags");
 });
 
 test("history lists changes newest first, expands to a diff and loads older pages", async () => {
   const api = stubFlags();
   const page = await open(`/delivery/prod/${concurrency}`);
-  const summaries = () =>
-    page
-      .historyEntries()
-      .map((item) => item.querySelector(".fl-history-toggle")?.textContent);
+  const summaries = () => page.historyEntries().map((row) => row.textContent);
   expect(summaries()).toEqual([
-    "Updatedoperator@example.test2026-11-20 10:00 UTCrev 11",
-    "Updatedtoolkit2026-11-20 10:00 UTCrev 9",
-    "Updatedunknown2026-11-20 10:00 UTCrev 6",
+    "Updatedoperator@example.testNov 20, 2026, 02:00 PTrev 11",
+    "Updatedtoolkit" + "Nov 20, 2026, 02:00 PTrev 9",
+    "Updatedunknown" + "Nov 20, 2026, 02:00 PTrev 6",
   ]);
 
   const [first] = page.historyEntries();
   if (first === undefined) throw new Error("no entries");
-  const toggle = page.find(".fl-history-toggle");
+  const toggle = toggleOf(first);
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
-  expect(first.querySelector(".fl-diff")).toBeNull();
+  expect(entryScope(first).querySelector(".fl-diff")).toBeNull();
   await press(toggle);
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
-  const changed = [...first.querySelectorAll(".fl-diff-text[data-sev]")].map(
-    (cell) => cell.textContent,
-  );
+  const changed = [
+    ...entryScope(first).querySelectorAll(".fl-diff-text[data-sev]"),
+  ].map((cell) => cell.textContent);
   expect(changed.some((text) => text.includes('"value": "4"'))).toBe(true);
   expect(changed.some((text) => text.includes('"value": "8"'))).toBe(true);
 
@@ -426,7 +427,7 @@ test("history lists changes newest first, expands to a diff and loads older page
   expect(api.paths).toContain(
     `/v1/deployments/delivery/prod/flags/${concurrency}/history?limit=20&before=${String(concurrencyNewest.at(-1)?.id)}`,
   );
-  expect(summaries().at(-1)).toBe("Createdseed2026-11-20 10:00 UTCrev 2");
+  expect(summaries().at(-1)).toBe("CreatedseedNov 20, 2026, 02:00 PTrev 2");
   expect(page.container.textContent).not.toContain("Load older");
 });
 
@@ -434,13 +435,13 @@ test("restore is offered only for a valid, different version of the same flag", 
   stubFlags();
   const page = await open(`/delivery/prod/${concurrency}`);
   await press(page.buttonNamed("Load older"));
-  for (const toggle of page.container.querySelectorAll(".fl-history-toggle"))
-    await press(toggle);
-  const restores = page.historyEntries().map((item) => {
-    const button = page.buttonNamed("Restore this version", item);
+  for (const row of page.historyEntries()) await press(toggleOf(row));
+  const restores = page.historyEntries().map((row) => {
+    const scope = entryScope(row);
+    const button = page.buttonNamed("Restore this version", scope);
     return {
       disabled: button.disabled,
-      hint: item.querySelector(".fl-history-restore .ui-muted")?.textContent,
+      hint: scope.querySelector("[data-restore] .ui-muted")?.textContent,
     };
   });
   expect(restores).toEqual([
@@ -462,19 +463,18 @@ test("restore is offered only for a valid, different version of the same flag", 
 test("a retirement has no restore, and a version of another type cannot be restored", async () => {
   stubFlags();
   const page = await open("/scout/prod/dares_enabled");
-  for (const toggle of page.container.querySelectorAll(".fl-history-toggle"))
-    await press(toggle);
+  for (const row of page.historyEntries()) await press(toggleOf(row));
   const [created, retyped, retired] = page.historyEntries();
   if (created === undefined || retyped === undefined || retired === undefined)
     throw new Error("missing entries");
-  expect(page.buttonNamed("Restore this version", created).disabled).toBe(
-    false,
-  );
-  expect(page.buttonNamed("Restore this version", retyped).title).toBe(
-    "This version is a variant flag; the stored flag is a boolean flag.",
-  );
+  expect(
+    page.buttonNamed("Restore this version", entryScope(created)).disabled,
+  ).toBe(false);
+  expect(
+    page.buttonNamed("Restore this version", entryScope(retyped)).title,
+  ).toBe("This version is a variant flag; the stored flag is a boolean flag.");
   expect(retired.dataset["action"]).toBe("retire");
-  expect(retired.querySelector(".fl-history-restore")).toBeNull();
+  expect(entryScope(retired).querySelector("[data-restore]")).toBeNull();
 });
 
 test("restore sets the draft, and saving it sends the editor's current revision", async () => {
@@ -482,18 +482,23 @@ test("restore sets the draft, and saving it sends the editor's current revision"
   const page = await open(`/delivery/prod/${concurrency}`);
   const older = page.historyEntries()[1];
   if (older === undefined) throw new Error("no older entry");
-  await press(older.querySelector(".fl-history-toggle") ?? older);
-  await press(page.buttonNamed("Restore this version", older));
-  const input = page.find(".fl-form input");
+  await press(toggleOf(older));
+  const scope = entryScope(older);
+  await press(page.buttonNamed("Restore this version", scope));
+  const input = page.find("main form input");
   expect(input instanceof HTMLInputElement ? input.value : "").toBe("4");
-  expect(older.querySelector('[role="status"]')?.textContent).toBe(
+  expect(scope.querySelector('[role="status"]')?.textContent).toBe(
     "Loaded into the draft. Review save to write it.",
   );
 
   await press(page.buttonNamed("Review save"));
-  const dialog = page.find("dialog.fl-dialog");
-  expect(dialog.hasAttribute("open")).toBe(true);
-  const review = page.find(".review-texts");
+  const dialog = document.querySelector('[role="dialog"]');
+  if (dialog === null) throw new Error("the review did not open");
+  expect(dialog instanceof HTMLElement ? dialog.dataset["open"] : null).toBe(
+    "",
+  );
+  const review = dialog.querySelector(".review-texts");
+  if (review === null) throw new Error("no review texts");
   if (!(review instanceof HTMLElement)) throw new TypeError("no review");
   expect(review.dataset["original"]).toContain('"value": "8"');
   expect(review.dataset["modified"]).toContain('"value": "4"');
@@ -521,22 +526,20 @@ test("the archive lists retired flags read-only, with their history inline", asy
   const page = await open("/archive");
   expect(page.find("h1").textContent).toBe("Archived");
   expect(document.title).toBe("Archived · Flags");
-  expect(
-    page.find('a.ui-nav-item[href="/archive"]').getAttribute("aria-current"),
-  ).toBe("page");
-  expect(
-    page.find('a.ui-nav-item[href="/archive"] .ui-nav-count').textContent,
-  ).toBe("3");
-  expect(page.find(".fl-remedy").textContent).toContain(
+  expect(page.find('nav a[href="/archive"]').getAttribute("aria-current")).toBe(
+    "page",
+  );
+  expect(page.find('nav a[href="/archive"]').textContent).toBe("Archived3");
+  expect(page.find("[data-restore-hint]").textContent).toContain(
     "re-declare the key in managed-flag-inventory.json and remove it from retired-flag-declarations.ts",
   );
-  expect(page.textOf(".fl-archive-key")).toEqual([
+  expect(page.textOf("[data-archived-key]")).toEqual([
     "gone_before_audit",
     "retired_flag",
     "delivery-old-limit",
   ]);
   const [unrecorded, recorded, variantRow] = [
-    ...page.container.querySelectorAll(".fl-archive-item"),
+    ...page.container.querySelectorAll("[data-archived]"),
   ];
   expect(unrecorded?.textContent).toContain(
     "Retired before audit; final value not recorded.",
@@ -544,7 +547,7 @@ test("the archive lists retired flags read-only, with their history inline", asy
   // Nothing was recorded for it, so there is no history to open.
   expect(unrecorded?.querySelector("button")).toBeNull();
   expect(recorded?.textContent).toContain(
-    "Retired 2026-11-22 08:30 UTC by operator@example.test · rev 3",
+    "Retired Nov 22, 2026, 00:30 PT by operator@example.test · rev 3",
   );
   expect(recorded?.querySelector("pre")?.textContent).toContain(
     '"default": true',
@@ -553,21 +556,15 @@ test("the archive lists retired flags read-only, with their history inline", asy
 
   if (recorded === undefined) throw new Error("no recorded row");
   await press(page.buttonNamed("History", recorded));
-  expect(recorded.querySelector(".fl-history-toggle")?.textContent).toContain(
+  expect(recorded.querySelector("tr[data-action]")?.textContent).toContain(
     "Retired",
   );
   // Read-only: nothing to restore, nothing to save.
-  expect(page.container.querySelector(".fl-history-restore")).toBeNull();
+  expect(page.container.querySelector("[data-restore]")).toBeNull();
   expect(page.container.querySelector("form")).toBeNull();
 });
 
 test("history helpers", () => {
-  const now = Date.parse("2026-11-21T12:00:00.000Z");
-  expect(relativeTime("2026-11-21T11:59:30.000Z", now)).toBe("just now");
-  expect(relativeTime("2026-11-21T09:00:00.000Z", now)).toBe("3 hours ago");
-  expect(relativeTime("2026-11-20T11:00:00.000Z", now)).toBe("yesterday");
-  // A write after the page measured `now` is not "in 2 minutes".
-  expect(relativeTime("2026-11-21T12:02:00.000Z", now)).toBe("just now");
   expect(finalText(variant("json-key-not-managed", "x"))).toBe("x");
   expect(
     restoreCheck(

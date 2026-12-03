@@ -1,9 +1,11 @@
+import { Fragment } from "react";
 import {
-  Card,
-  PageBody,
-  PageHeading,
-  SummaryGrid,
-  type SummaryItem,
+  ButtonLink,
+  FigureStrip,
+  HeaderBar,
+  Section,
+  State,
+  type Figure,
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
@@ -11,7 +13,6 @@ import type { FlagsDiffResponse } from "@shepherdjerred/feature-flags/flags-wire
 import { GitCompareArrowsIcon, RadarIcon } from "lucide-react";
 import { Link } from "react-router";
 import { useDeployments } from "@shepherdjerred/flags/client/api.ts";
-import { LinkButton } from "@shepherdjerred/flags/client/link-button.tsx";
 import {
   deploymentPath,
   splitDeploymentId,
@@ -40,64 +41,49 @@ type Summary = {
   readonly flagCount: number;
 };
 
-function CatalogCard({
-  catalog,
-  deployments,
+function DeploymentRow({
+  summary,
   ids,
   drift,
 }: {
-  readonly catalog: string;
-  readonly deployments: readonly Summary[];
+  readonly summary: Summary;
   readonly ids: readonly string[];
   readonly drift: ReadonlyMap<string, DeploymentDrift> | undefined;
 }): React.JSX.Element {
-  const headingId = `catalog-${catalog}`;
-  const beta = deployments.find(
-    (deployment) =>
-      splitDeploymentId(deployment.id).stage === "beta" &&
-      pairedStage(ids, deployment.id) !== undefined,
-  );
-  const partner = beta === undefined ? undefined : pairedStage(ids, beta.id);
+  const { catalog, stage } = splitDeploymentId(summary.id);
+  const Icon = deploymentIcon(stage);
+  const partner = stage === "beta" ? pairedStage(ids, summary.id) : undefined;
   return (
-    <li>
-      <Card className="fl-card">
-        <h3 className="fl-card-title" id={headingId}>
-          {catalog}
-        </h3>
-        <ul className="fl-card-rows" aria-labelledby={headingId}>
-          {deployments.map((deployment) => {
-            const { stage } = splitDeploymentId(deployment.id);
-            const Icon = deploymentIcon(stage);
-            return (
-              <li key={deployment.id} className="fl-card-row">
-                <Link
-                  className="fl-card-link"
-                  to={deploymentPath(catalog, stage)}
-                >
-                  <Icon aria-hidden="true" />
-                  <span>{stageLabel(stage)}</span>
-                </Link>
-                <span className="fl-card-meta">
-                  {deployment.flagCount} flags · r{deployment.revision}
-                </span>
-                <DriftChip entry={drift?.get(deployment.id)} />
-                <FetchLiveness
-                  deployment={deployment.id}
-                  className="fl-card-live"
-                />
-              </li>
-            );
-          })}
-        </ul>
-        {beta === undefined || partner === undefined ? null : (
-          <Link className="fl-card-foot" to={comparePath(beta.id, partner)}>
-            <GitCompareArrowsIcon aria-hidden="true" />
-            Compare {stageLabel(splitDeploymentId(beta.id).stage)} and{" "}
-            {stageLabel(splitDeploymentId(partner).stage)}
+    <tr>
+      <th scope="row" data-label="Deployment">
+        <Link
+          className="ui-row-link fl-row-link"
+          to={deploymentPath(catalog, stage)}
+        >
+          <Icon className="fl-icon" aria-hidden="true" />
+          {stageLabel(stage)}
+        </Link>
+      </th>
+      <td className="ui-num" data-label="Flags">
+        {summary.flagCount}
+      </td>
+      <td className="ui-num" data-label="Revision">
+        r{summary.revision}
+      </td>
+      <td data-label="Drift">
+        <DriftChip entry={drift?.get(summary.id)} />
+      </td>
+      <td className="ui-muted" data-label="Last fetched">
+        <FetchLiveness deployment={summary.id} compact />
+      </td>
+      <td data-label="Compare">
+        {partner === undefined ? null : (
+          <Link to={comparePath(summary.id, partner)}>
+            Compare with {stageLabel(splitDeploymentId(partner).stage)}
           </Link>
         )}
-      </Card>
-    </li>
+      </td>
+    </tr>
   );
 }
 
@@ -123,7 +109,7 @@ function Catalogs({
     drift?.deployments.filter(
       (entry) => itemCount(deploymentCounts(entry)) > 0,
     ) ?? [];
-  const totals: SummaryItem[] = [
+  const totals: Figure[] = [
     { label: "Deployments", value: list.length },
     { label: "Flags", value: flagTotal },
     drift === undefined
@@ -136,54 +122,77 @@ function Catalogs({
   ];
   return (
     <>
-      <SummaryGrid label="Totals" items={totals} />
-      <h2 className="ui-block-head">Catalogs</h2>
-      <ul className="fl-cards">
-        {[...byCatalog.entries()].map(([catalog, entries]) => (
-          <CatalogCard
-            key={catalog}
-            catalog={catalog}
-            deployments={entries}
-            ids={ids}
-            drift={driftById}
-          />
-        ))}
-      </ul>
+      <FigureStrip label="Totals" figures={totals} />
+      <Section title="Catalogs" count={byCatalog.size}>
+        <div className="ui-table-scroll">
+          <table className="ui-table" data-stack="">
+            <caption className="ui-sr-only">Deployments by catalog</caption>
+            <thead>
+              <tr>
+                <th scope="col">Deployment</th>
+                <th scope="col" className="ui-num">
+                  Flags
+                </th>
+                <th scope="col" className="ui-num">
+                  Revision
+                </th>
+                <th scope="col">Drift</th>
+                <th scope="col">Last fetched</th>
+                <th scope="col">Compare</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...byCatalog.entries()].map(([catalog, entries]) => (
+                <Fragment key={catalog}>
+                  <tr className="ui-table-group">
+                    <th scope="colgroup" colSpan={6} className="ui-mono">
+                      {catalog}
+                    </th>
+                  </tr>
+                  {entries.map((summary) => (
+                    <DeploymentRow
+                      key={summary.id}
+                      summary={summary}
+                      ids={ids}
+                      drift={driftById}
+                    />
+                  ))}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Section>
     </>
   );
 }
 
-/** The landing page: totals, then one card per catalog with its stages. */
+/** The landing page: totals, then each catalog's stages in one table. */
 export function HomePage(): React.JSX.Element {
   const deployments = useDeployments();
   const drift = useDrift();
   const driftValue = Loaded.fromQuery(drift);
   return (
-    <PageBody className="fl-view">
-      <PageHeading
-        eyebrow="Flags"
+    <main id="main">
+      <HeaderBar
         title="Deployments"
-        description="Live flag documents for every first-party deployment."
+        meta="Live flag documents for every first-party deployment"
         actions={
           <>
-            <LinkButton to="/compare">
+            <ButtonLink render={<Link to="/compare" />}>
               <GitCompareArrowsIcon aria-hidden="true" />
               Compare
-            </LinkButton>
-            <LinkButton to="/drift">
+            </ButtonLink>
+            <ButtonLink render={<Link to="/drift" />}>
               <RadarIcon aria-hidden="true" />
               Drift
-            </LinkButton>
+            </ButtonLink>
           </>
         }
       />
       <LoadingBlock
         values={{ deployments: Loaded.fromQuery(deployments) }}
-        fallback={
-          <p className="ui-state" role="status">
-            Loading deployments…
-          </p>
-        }
+        fallback={<State kind="loading">Loading deployments…</State>}
         renderError={(errors) => (
           <FlagsReadFailure
             label="Deployments failed to load."
@@ -215,6 +224,6 @@ export function HomePage(): React.JSX.Element {
           </>
         )}
       </LoadingBlock>
-    </PageBody>
+    </main>
   );
 }

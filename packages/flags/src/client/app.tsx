@@ -7,13 +7,15 @@ import {
   type RouteObject,
 } from "react-router";
 import {
-  Card,
-  CardToolbar,
-  PageBody,
-  SearchField,
-  ShellFrame,
+  BackLink,
+  FigureStrip,
+  FilterBar,
+  Section,
+  State,
+  type Figure,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
+import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useDeployments, useDocument } from "./api.ts";
@@ -24,6 +26,7 @@ import { useArchive, useFlagMetadata } from "./management-api.ts";
 import {
   deploymentPath,
   filterFlags,
+  flagState,
   pageTitle,
   searchSuffix,
   splitDeploymentId,
@@ -33,7 +36,7 @@ import {
 import { viewOf, viewTitle } from "./nav.ts";
 import { FlagsPalette } from "./palette.tsx";
 import { FlagsReadFailure, FlagsRefreshNotice } from "./query-state.tsx";
-import { DeploymentSidebar, FlagsTopBar } from "./sidebar.tsx";
+import { FlagsShell, renderRouterLink } from "./shell.tsx";
 import { ThemeContext } from "./theme-context.ts";
 import { ArchivePage, archivedCount } from "./views/archive-page.tsx";
 import { ComparePage } from "./views/compare-page.tsx";
@@ -86,16 +89,14 @@ function Shell({ theme }: { theme: ThemeStore }) {
       deployments.status === "error" || deployments.status === "degraded"
         ? Loaded.messageOf(deployments.errors[0].error)
         : undefined,
-    theme,
   };
 
   return (
     <>
       <title>{title}</title>
-      <FlagsTopBar {...navigation} />
-      <ShellFrame sidebar={<DeploymentSidebar {...navigation} />}>
+      <FlagsShell {...navigation} theme={theme}>
         <Outlet />
-      </ShellFrame>
+      </FlagsShell>
       <FlagsPalette />
     </>
   );
@@ -112,6 +113,19 @@ function DeploymentPage() {
       flagKey={route.key}
     />
   );
+}
+
+/** The deployment's flag counts by state, as the figure strip shows them. */
+function flagFigures(flags: readonly FlagValue[]): Figure[] {
+  const count = (kind: string): number =>
+    flags.filter((flag) => flagState(flag).kind === kind).length;
+  return [
+    { label: "Flags", value: flags.length },
+    { label: "On", value: count("on") },
+    { label: "Off", value: count("off") },
+    { label: "Targeted", value: count("targeted") },
+    { label: "Variants", value: count("variant") },
+  ];
 }
 
 function Deployment({
@@ -132,24 +146,30 @@ function Deployment({
   );
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
-  const title = `${catalog} / ${stage}`;
   function search(next: string) {
     setParams((current) => withQuery(current, next), { replace: true });
   }
+  const backTo = `${deploymentPath(catalog, stage)}${searchSuffix(query)}`;
+  const lead =
+    flagKey === undefined ? undefined : (
+      <BackLink
+        href={backTo}
+        label="All flags"
+        renderLink={renderRouterLink(undefined)}
+      />
+    );
   return (
     <LoadingBlock
       values={{ document: Loaded.fromQuery(documentQuery) }}
       fallback={
-        <PageBody className="fl-deployment">
-          <DeploymentHeading catalog={catalog} stage={stage} />
-          <p className="ui-state" role="status">
-            Loading flags…
-          </p>
-        </PageBody>
+        <main id="main" className="fl-deployment">
+          <DeploymentHeading catalog={catalog} stage={stage} lead={lead} />
+          <State kind="loading">Loading flags…</State>
+        </main>
       }
       renderError={(errors) => (
-        <PageBody className="fl-deployment">
-          <DeploymentHeading catalog={catalog} stage={stage} />
+        <main id="main" className="fl-deployment">
+          <DeploymentHeading catalog={catalog} stage={stage} lead={lead} />
           <FlagsReadFailure
             label="Flags failed to load."
             errors={errors}
@@ -157,7 +177,7 @@ function Deployment({
               void documentQuery.refetch();
             }}
           />
-        </PageBody>
+        </main>
       )}
     >
       {({ document }, meta) => {
@@ -173,39 +193,37 @@ function Deployment({
         );
 
         return (
-          <PageBody className="fl-deployment">
+          <main id="main" className="fl-deployment">
             <DeploymentHeading
               catalog={catalog}
               stage={stage}
-              meta={
-                loading ? "Loading…" : `Revision ${String(document.revision)}`
-              }
+              lead={lead}
+              revision={loading ? undefined : document.revision}
             />
             {meta.errors.length > 0 && <FlagsRefreshNotice />}
+            <FigureStrip label="Flag states" figures={flagFigures(flags)} />
             <div
               className="fl-body"
               data-flag={flagKey === undefined ? undefined : ""}
               aria-busy={loading ? true : undefined}
             >
               <div className="fl-list" inert={loading}>
-                <Card label={`${title} flags`}>
-                  <CardToolbar>
-                    <SearchField
-                      label="Search"
-                      value={query}
-                      placeholder="Filter flags by key or description"
-                      autoComplete="off"
-                      spellCheck={false}
-                      onChange={(event) => {
-                        search(event.target.value);
-                      }}
-                    />
-                    <span className="ui-count" aria-live="polite">
-                      {shown.length} of {flags.length}
-                    </span>
-                  </CardToolbar>
+                <Section title="Flags">
+                  <FilterBar
+                    search={{
+                      label: "Search",
+                      value: query,
+                      placeholder: "Filter flags by key or description",
+                      onChange: search,
+                    }}
+                    count={{
+                      shown: shown.length,
+                      total: flags.length,
+                      noun: { one: "flag", other: "flags" },
+                    }}
+                  />
                   {shown.length === 0 ? (
-                    <p className="ui-state">No flags match “{query.trim()}”.</p>
+                    <State kind="empty">No flags match “{query.trim()}”.</State>
                   ) : (
                     <FlagTable
                       catalog={listed.catalog}
@@ -216,24 +234,25 @@ function Deployment({
                       query={query}
                     />
                   )}
-                </Card>
+                </Section>
               </div>
-              {flagKey === undefined ? (
-                <p className="fl-detail fl-empty">Select a flag.</p>
-              ) : loading ? (
-                <p className="fl-detail fl-empty">Loading flag…</p>
-              ) : (
-                <Editor
-                  key={`${catalog}/${stage}/${flagKey}`}
-                  catalog={catalog}
-                  stage={stage}
-                  flagKey={flagKey}
-                  document={document}
-                  backTo={`${deploymentPath(catalog, stage)}${searchSuffix(query)}`}
-                />
-              )}
+              <div className="fl-detail">
+                {flagKey === undefined ? (
+                  <State kind="empty">Select a flag.</State>
+                ) : loading ? (
+                  <State kind="loading">Loading flag…</State>
+                ) : (
+                  <Editor
+                    key={`${catalog}/${stage}/${flagKey}`}
+                    catalog={catalog}
+                    stage={stage}
+                    flagKey={flagKey}
+                    document={document}
+                  />
+                )}
+              </div>
             </div>
-          </PageBody>
+          </main>
         );
       }}
     </LoadingBlock>

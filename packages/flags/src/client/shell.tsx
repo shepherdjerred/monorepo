@@ -1,12 +1,8 @@
-import { SearchIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import {
-  AppSwitcher,
-  CommandPaletteButton,
-  Sidebar,
+  ConsoleShell,
   SidebarGroup,
   SidebarItem,
-  ThemeRow,
-  TopBar,
   type SidebarLinkProps,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
@@ -29,7 +25,7 @@ const APPS = CONSOLE_LINKS.map(({ label, url, group }) => ({
 }));
 
 const CURRENT_APP = { label: "Flags", mark: "F" };
-const NAV_LABEL = "Flags";
+const NAV_LABEL = "Flags navigation";
 
 function hrefOf(id: string): string {
   const [catalog, stage] = id.split("/");
@@ -42,7 +38,7 @@ function hrefOf(id: string): string {
  * A sidebar row that navigates in the page instead of reloading it. The
  * drawer passes `onNavigate` so following a link closes it.
  */
-function routerLink(onNavigate?: () => void) {
+export function renderRouterLink(onNavigate: (() => void) | undefined) {
   return ({ href, ...props }: SidebarLinkProps): React.JSX.Element => (
     <Link
       to={href}
@@ -94,9 +90,9 @@ function NavigationGroups({
   failure,
   onNavigate,
 }: NavigationProps & {
-  readonly onNavigate?: () => void;
+  readonly onNavigate?: (() => void) | undefined;
 }): React.JSX.Element {
-  const renderLink = routerLink(onNavigate);
+  const renderLink = renderRouterLink(onNavigate);
   const entries: SidebarEntry[] = ids === undefined ? [] : sidebarEntries(ids);
   const singles = entries.filter((entry) => entry.kind === "single");
   const groups = entries.filter((entry) => entry.kind === "group");
@@ -159,65 +155,31 @@ function NavigationGroups({
   );
 }
 
-function Switcher(): React.JSX.Element {
-  return <AppSwitcher current={CURRENT_APP} apps={APPS} />;
-}
-
-export type DeploymentSidebarProps = NavigationProps & {
+export type FlagsShellProps = NavigationProps & {
   readonly theme: ThemeStore;
+  readonly children: ReactNode;
 };
 
-/** The workspace switcher and search, the views, the deployments and the theme row. */
-export function DeploymentSidebar({
-  theme,
-  ...navigation
-}: DeploymentSidebarProps): React.JSX.Element {
-  return (
-    <Sidebar
-      label="Flags"
-      navLabel={NAV_LABEL}
-      top={
-        <>
-          <Switcher />
-          <CommandPaletteButton store={paletteStore} label={PALETTE_LABEL} />
-        </>
-      }
-      footer={<ThemeRow store={theme} />}
-    >
-      <NavigationGroups {...navigation} />
-    </Sidebar>
-  );
-}
-
 /**
- * The navigation below 900px, where the sidebar is hidden: the shared top bar
- * with search, and the same views and deployments in its drawer.
+ * The app frame: the workspace switcher and search, the views and the
+ * deployments in the sidebar, the same navigation in the phone drawer, and
+ * the theme row. The navigation is declared once.
  */
-export function FlagsTopBar({
+export function FlagsShell({
   theme,
+  children,
   ...navigation
-}: DeploymentSidebarProps): React.JSX.Element {
+}: FlagsShellProps): React.JSX.Element {
   return (
-    <TopBar
-      switcher={<Switcher />}
-      brand="Flags"
-      navLabel={NAV_LABEL}
+    <ConsoleShell
+      app={CURRENT_APP}
+      apps={APPS}
       theme={theme}
-      actions={
-        <button
-          className="ui-topbar-btn"
-          type="button"
-          aria-label={PALETTE_LABEL}
-          aria-keyshortcuts="Meta+K Control+K"
-          onClick={() => {
-            paletteStore.setOpen(true);
-          }}
-        >
-          <SearchIcon aria-hidden="true" />
-        </button>
-      }
+      navLabel={NAV_LABEL}
+      palette={{ store: paletteStore, label: PALETTE_LABEL }}
+      nav={(close) => <NavigationGroups {...navigation} onNavigate={close} />}
     >
-      {(close) => <NavigationGroups {...navigation} onNavigate={close} />}
-    </TopBar>
+      {children}
+    </ConsoleShell>
   );
 }

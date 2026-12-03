@@ -92,8 +92,8 @@ export function unmountAll(roots: Root[]): void {
 }
 
 /** A light theme store whose storage and media query never change. */
-export function testTheme(name: string): ThemeStore {
-  return createThemeStore(name, {
+export function testTheme(): ThemeStore {
+  return createThemeStore("ops-theme", {
     storage: () => ({
       getItem: () => null,
       setItem: noop,
@@ -123,6 +123,52 @@ export async function typeText(input: Element, text: string): Promise<void> {
   await act(async () => {
     Reflect.set(HTMLInputElement.prototype, "value", text, input);
     input.dispatchEvent(new Event("input", { bubbles: true }));
+    await Promise.resolve();
+  });
+  await settle();
+}
+
+/** The element with this id anywhere in the document, or null. */
+export function byId(id: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`#${CSS.escape(id)}`);
+}
+
+/** Opens a Base UI select the way a press does, so its list mounts. */
+export async function openPicker(trigger: HTMLElement): Promise<void> {
+  await act(async () => {
+    for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"])
+      trigger.dispatchEvent(
+        new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }),
+      );
+    trigger.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }),
+    );
+    await Promise.resolve();
+  });
+  await settle();
+}
+
+/** The open picker's options, in order. */
+export function pickerOptions(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+}
+
+/** Opens the picker and picks the option with exactly this text. */
+export async function choosePicker(
+  trigger: HTMLElement,
+  text: string,
+): Promise<void> {
+  await openPicker(trigger);
+  const target = pickerOptions().find((option) => option.textContent === text);
+  if (target === undefined) throw new Error(`no option "${text}"`);
+  await act(async () => {
+    // Base UI commits a click that began with a pointer press on the item.
+    target.dispatchEvent(
+      new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
+    );
+    target.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }),
+    );
     await Promise.resolve();
   });
   await settle();

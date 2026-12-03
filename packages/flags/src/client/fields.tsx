@@ -1,6 +1,17 @@
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { PlusIcon, Trash2Icon } from "lucide-react";
-import { Button, Chip, Field, IconButton } from "@shepherdjerred/console-ui";
+import {
+  Banner,
+  Button,
+  Chip,
+  Field,
+  Fieldset,
+  IconButton,
+  Select,
+  Switch,
+  Textarea,
+  type PickerOptions,
+} from "@shepherdjerred/console-ui";
 import type {
   BooleanFlagValue,
   VariantFlagValue,
@@ -37,28 +48,25 @@ export function BooleanFields({
 }) {
   return (
     <>
-      <fieldset className="fl-group">
-        <legend>Default</legend>
-        <label className="fl-check">
-          <input
-            type="checkbox"
-            checked={flag.default}
-            onChange={(event) => {
-              onChange(setBooleanDefault(flag, event.target.checked));
-            }}
-          />
-          On when no segment matches
-        </label>
-      </fieldset>
-      <fieldset className="fl-group">
-        <legend>Segments</legend>
+      <Fieldset legend="Default">
+        <Switch
+          label="On when no segment matches"
+          checked={flag.default}
+          onCheckedChange={(checked) => {
+            onChange(setBooleanDefault(flag, checked));
+          }}
+        />
+      </Fieldset>
+      <Fieldset legend="Segments">
         {flag.rollouts.length === 0 ? (
           <p className="ui-muted">No segments.</p>
         ) : null}
         {flag.rollouts.map((rollout, rolloutIndex) => (
-          <fieldset className="fl-segment" key={rolloutIndex}>
-            <legend>Segment {rolloutIndex + 1}</legend>
-            <p className="fl-chips" aria-label="Constraints">
+          <Fieldset
+            legend={`Segment ${String(rolloutIndex + 1)}`}
+            key={rolloutIndex}
+          >
+            <p className="ui-chips" aria-label="Constraints">
               {rollout.constraints.map((constraint, constraintIndex) => (
                 <Chip
                   key={constraintIndex}
@@ -119,18 +127,13 @@ export function BooleanFields({
                 />
               </div>
             ))}
-            <label className="fl-check">
-              <input
-                type="checkbox"
-                checked={rollout.result}
-                onChange={(event) => {
-                  onChange(
-                    setSegmentResult(flag, rolloutIndex, event.target.checked),
-                  );
-                }}
-              />
-              Segment result is on
-            </label>
+            <Switch
+              label="Segment result is on"
+              checked={rollout.result}
+              onCheckedChange={(checked) => {
+                onChange(setSegmentResult(flag, rolloutIndex, checked));
+              }}
+            />
             <div className="fl-actions">
               <Button
                 type="button"
@@ -150,7 +153,7 @@ export function BooleanFields({
                 Remove segment
               </Button>
             </div>
-          </fieldset>
+          </Fieldset>
         ))}
         <div className="fl-actions">
           <Button
@@ -163,7 +166,7 @@ export function BooleanFields({
             Add segment
           </Button>
         </div>
-      </fieldset>
+      </Fieldset>
     </>
   );
 }
@@ -197,34 +200,32 @@ export function VariantFields({
 function ClosedChoiceField({
   flag,
   onChange,
-  describedBy,
-  invalid,
   values,
 }: VariantFieldProps & { values: readonly ValueChoice[] }) {
   const allowed = values.some((choice) => choice.value === flag.value);
+  const options: PickerOptions = [
+    ...(allowed
+      ? []
+      : [
+          {
+            value: flag.value,
+            label: `${flag.value === "" ? "(empty)" : flag.value} (not allowed)`,
+          },
+        ]),
+    ...values.map((choice) => ({ value: choice.value, label: choice.label })),
+  ];
   return (
     <Field label="Value">
       {(control) => (
-        <select
-          {...control}
-          aria-describedby={describedBy}
-          aria-invalid={invalid ? true : undefined}
+        <Select
+          id={control.id}
+          label="Value"
           value={flag.value}
-          onChange={(event) => {
-            onChange(setVariantValue(flag, event.target.value));
+          options={options}
+          onValueChange={(next) => {
+            onChange(setVariantValue(flag, next));
           }}
-        >
-          {allowed ? null : (
-            <option value={flag.value}>
-              {flag.value === "" ? "(empty)" : flag.value} (not allowed)
-            </option>
-          )}
-          {values.map((choice) => (
-            <option key={choice.value} value={choice.value}>
-              {choice.label}
-            </option>
-          ))}
-        </select>
+        />
       )}
     </Field>
   );
@@ -241,6 +242,28 @@ const STATUS_GROUPS: readonly {
   { status: "preview", label: "Preview" },
   { status: "deprecated", label: "Deprecated" },
 ];
+
+function modelOptions(
+  choices: Extract<ValueChoices, { closed: false }>,
+): PickerOptions {
+  return [
+    ...STATUS_GROUPS.flatMap(({ status, label }) => {
+      const group = choices.values.filter((choice) => choice.status === status);
+      return group.length === 0
+        ? []
+        : [
+            {
+              label,
+              options: group.map((choice) => ({
+                value: choice.value,
+                label: `${choice.label} · ${choice.value}`,
+              })),
+            },
+          ];
+    }),
+    { label: "Other", options: [{ value: CUSTOM, label: "Custom…" }] },
+  ];
+}
 
 /**
  * A catalog model the flag's consumer can route, or "Custom…" with a text
@@ -259,7 +282,6 @@ function ModelChoiceField({
   const listed = choices.values.some((choice) => choice.value === flag.value);
   // Typing a listed id into the custom field keeps the field, not the select.
   const [customChosen, setCustomChosen] = useState(false);
-  const focusCustom = useRef(false);
   const noticeId = useId();
   const custom = customChosen || !listed;
   const notice = modelValueNotice(choices, flag.value);
@@ -271,42 +293,20 @@ function ModelChoiceField({
     <div className="fl-choice">
       <Field label="Model">
         {(control) => (
-          <select
-            {...control}
-            aria-describedby={described}
-            aria-invalid={invalid && !custom ? true : undefined}
+          <Select
+            id={control.id}
+            label="Model"
             value={custom ? CUSTOM : flag.value}
-            onChange={(event) => {
-              const next = event.target.value;
+            options={modelOptions(choices)}
+            onValueChange={(next) => {
               if (next === CUSTOM) {
-                focusCustom.current = true;
                 setCustomChosen(true);
                 return;
               }
               setCustomChosen(false);
               onChange(setVariantValue(flag, next));
             }}
-          >
-            {STATUS_GROUPS.map(({ status, label }) => {
-              const group = choices.values.filter(
-                (choice) => choice.status === status,
-              );
-              return group.length === 0 ? null : (
-                <optgroup key={status} label={label}>
-                  {group.map((choice) => (
-                    <option
-                      key={choice.value}
-                      value={choice.value}
-                      title={choice.detail}
-                    >
-                      {choice.label} · {choice.value}
-                    </option>
-                  ))}
-                </optgroup>
-              );
-            })}
-            <option value={CUSTOM}>Custom…</option>
-          </select>
+          />
         )}
       </Field>
       {custom ? (
@@ -314,11 +314,6 @@ function ModelChoiceField({
           {(control) => (
             <input
               {...control}
-              ref={(element: HTMLInputElement | null) => {
-                if (element === null || !focusCustom.current) return;
-                focusCustom.current = false;
-                element.focus();
-              }}
               aria-describedby={described}
               aria-invalid={invalid ? true : undefined}
               value={flag.value}
@@ -334,9 +329,9 @@ function ModelChoiceField({
         </Field>
       ) : null}
       {notice === undefined ? null : (
-        <p id={noticeId} className="fl-notice" data-tone="warning" role="note">
-          {notice}
-        </p>
+        <div id={noticeId} role="note" data-model-notice="">
+          <Banner severity="warning">{notice}</Banner>
+        </div>
       )}
     </div>
   );
@@ -354,7 +349,7 @@ function TypedField({
   const label = encoding === "json" ? "Value (stored JSON text)" : "Value";
   return (
     <Field label={label}>
-      {(control) => {
+      {({ className, ...control }) => {
         const props = {
           ...control,
           "aria-describedby": describedBy,
@@ -364,9 +359,9 @@ function TypedField({
         };
         if (encoding === "json") {
           return (
-            <textarea
+            <Textarea
               {...props}
-              className={`${control.className} fl-textarea ui-mono`}
+              className="ui-mono"
               rows={4}
               onChange={(event) => {
                 onChange(setVariantValue(flag, event.target.value));
@@ -377,6 +372,7 @@ function TypedField({
         return (
           <input
             {...props}
+            className={className}
             type={encoding === "number" ? "number" : "text"}
             step={encoding === "number" ? "any" : undefined}
             inputMode={encoding === "number" ? "decimal" : undefined}

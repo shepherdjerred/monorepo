@@ -1,8 +1,14 @@
 import { useId, useRef, useState, type SubmitEvent } from "react";
-import { ArrowLeftIcon } from "lucide-react";
-import { Link } from "react-router";
 import { z } from "zod";
-import { Button, Tabs } from "@shepherdjerred/console-ui";
+import {
+  Banner,
+  Button,
+  Dialog,
+  DialogClose,
+  SavedStatus,
+  Section,
+  Tabs,
+} from "@shepherdjerred/console-ui";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
 import type { VariantEncoding } from "@shepherdjerred/feature-flags/flag-value-spec.ts";
 import { ConflictBanner } from "./conflict-banner.tsx";
@@ -26,7 +32,7 @@ import {
   type EditorIssue,
   type ValueKind,
 } from "./model.ts";
-import { FlagMeta } from "./views/flag-meta.tsx";
+import { FlagFacts } from "./views/flag-meta.tsx";
 import { HistoryPanel } from "./views/history-panel.tsx";
 import { UsagePanel } from "./views/usage-panel.tsx";
 
@@ -58,14 +64,11 @@ export function Editor({
   stage,
   flagKey,
   document,
-  backTo,
 }: {
   catalog: string;
   stage: string;
   flagKey: string;
   document: DeploymentDocument;
-  /** The deployment's list, with the active search, for the "All flags" link. */
-  backTo: string;
 }) {
   const stored = document.flags.find((flag) => flag.key === flagKey);
   const [draft, setDraft] = useState<FlagValue | undefined>(stored);
@@ -89,7 +92,6 @@ export function Editor({
   >(undefined);
   const [saved, setSaved] = useState(false);
   const [reviewing, setReviewing] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const saving = useRef(false);
   const issuesId = useId();
   const apply = useApplyFlag(catalog, stage);
@@ -152,27 +154,17 @@ export function Editor({
       return;
     }
     setError(undefined);
-    const dialog = dialogRef.current;
-    if (dialog !== null && !dialog.open) {
-      setReviewing(true);
-      dialog.showModal();
-    }
+    setReviewing(true);
   }
 
   function confirmSave() {
-    const dialog = dialogRef.current;
-    // Save only from an open review of a savable draft: the same checks as
-    // Review, so a stray click on a closed dialog never writes.
-    const reviewed = dialog?.open === true;
-    dialog?.close();
-    if (blocked || !reviewed || draft === undefined || saving.current) return;
+    // Save only a savable draft: the same checks as Review. The dialog's
+    // Save button exists only while a review is open.
+    setReviewing(false);
+    if (blocked || draft === undefined || saving.current) return;
     if (draftError(draft) !== undefined) return;
     if (baseFlag !== undefined && sameFlag(draft, baseFlag)) return;
     void save(draft);
-  }
-
-  function cancelReview() {
-    dialogRef.current?.close();
   }
 
   async function save(flag: FlagValue) {
@@ -241,20 +233,14 @@ export function Editor({
   const describedBy = issues.length === 0 ? undefined : issuesId;
 
   return (
-    <section className="fl-detail" aria-labelledby="flag-heading">
-      <div className="fl-detail-head">
-        <Link className="fl-back" to={backTo}>
-          <ArrowLeftIcon aria-hidden="true" />
-          All flags
-        </Link>
-        <h2 id="flag-heading" className="ui-mono fl-detail-title">
-          {flagKey}
-        </h2>
-        <p className="ui-muted">
-          {kindLabel(kind)} · Revision {revision}
-        </p>
-        <FlagMeta catalog={catalog} stage={stage} flagKey={flagKey} />
-      </div>
+    <Section title={<span className="ui-mono">{flagKey}</span>}>
+      <FlagFacts
+        catalog={catalog}
+        stage={stage}
+        flagKey={flagKey}
+        kind={kindLabel(kind)}
+        revision={revision}
+      />
       {conflict === undefined ? null : (
         <ConflictBanner
           revision={conflict.revision}
@@ -264,13 +250,15 @@ export function Editor({
         />
       )}
       {kind.kind === "unmanaged" ? (
-        <p className="fl-notice" role="note">
-          This key is not in the value registry, so its value is shown as plain
-          text. The server rejects writes to unmanaged keys.
-        </p>
+        <div role="note">
+          <Banner severity="info">
+            This key is not in the value registry, so its value is shown as
+            plain text. The server rejects writes to unmanaged keys.
+          </Banner>
+        </div>
       ) : null}
       <form className="fl-form" onSubmit={review}>
-        <div className="fl-mode">
+        <div className="ui-toolbar">
           <Tabs
             label="Edit as"
             options={MODES}
@@ -278,42 +266,42 @@ export function Editor({
             onChange={chooseMode}
           />
         </div>
-        {mode === "json" ? (
-          <div className="fl-json">
-            <span className="fl-json-label">{jsonLabel(kind)}</span>
-            <JsonEditor
-              value={json.text}
-              onChange={editJson}
-              schema={jsonSchemaFor(draft)}
-              modelPath={modelPath}
-              label={`${flagKey} ${jsonLabel(kind)}`}
+        <div className="fl-form-body">
+          {mode === "json" ? (
+            <div className="fl-json">
+              <span className="ui-muted">{jsonLabel(kind)}</span>
+              <JsonEditor
+                value={json.text}
+                onChange={editJson}
+                schema={jsonSchemaFor(draft)}
+                modelPath={modelPath}
+                label={`${flagKey} ${jsonLabel(kind)}`}
+                describedBy={describedBy}
+                invalid={blocked}
+              />
+            </div>
+          ) : draft.type === "boolean" ? (
+            <BooleanFields flag={draft} onChange={edit} />
+          ) : (
+            <VariantFields
+              flag={draft}
+              kind={kind}
+              onChange={edit}
               describedBy={describedBy}
               invalid={blocked}
             />
-          </div>
-        ) : draft.type === "boolean" ? (
-          <BooleanFields flag={draft} onChange={edit} />
-        ) : (
-          <VariantFields
-            flag={draft}
-            kind={kind}
-            onChange={edit}
-            describedBy={describedBy}
-            invalid={blocked}
-          />
-        )}
+          )}
+        </div>
         <IssueList id={issuesId} issues={issues} />
         {error === undefined ? null : (
-          <p role="alert" className="ui-field-error">
+          <Banner severity="error" role="alert">
             {error}
-          </p>
+          </Banner>
         )}
-        {saved ? (
-          <p role="status" className="ui-muted">
-            Saved.
-          </p>
-        ) : null}
-        <div>
+        <div className="ui-form-actions">
+          <div className="ui-form-actions-status">
+            <SavedStatus saved={saved} />
+          </div>
           <Button
             type="submit"
             variant="primary"
@@ -331,51 +319,32 @@ export function Editor({
         flagKey={flagKey}
         restore={{ stored: baseFlag, onRestore: restore }}
       />
-      <dialog
-        ref={dialogRef}
-        className="fl-dialog"
-        aria-labelledby="save-title"
-        onClose={() => {
-          setReviewing(false);
-        }}
+      <Dialog
+        open={reviewing}
+        onOpenChange={setReviewing}
+        size="lg"
+        title={
+          <>
+            Save <span className="ui-mono">{flagKey}</span>
+          </>
+        }
+        description={`The value stored at revision ${String(revision)} (before) against your draft (after).`}
+        actions={
+          <>
+            <DialogClose render={<Button type="button">Cancel</Button>} />
+            <Button type="button" variant="primary" onClick={confirmSave}>
+              Save
+            </Button>
+          </>
+        }
       >
-        <h2 id="save-title" className="fl-dialog-title">
-          Save <span className="ui-mono">{flagKey}</span>
-        </h2>
-        <p className="ui-muted fl-dialog-legend">
-          The value stored at revision {revision} (before) against your draft
-          (after).
-        </p>
-        {reviewing ? (
-          <DiffView
-            original={reviewText(baseFlag)}
-            modified={reviewText(draft)}
-            labels={{ original: "Stored", modified: "Draft" }}
-          />
-        ) : null}
-        <div className="fl-dialog-actions">
-          <Button
-            type="button"
-            value="cancel"
-            onClick={cancelReview}
-            // The native dialog focuses the safe action when it opens.
-            ref={(element: HTMLButtonElement | null) => {
-              element?.setAttribute("autofocus", "");
-            }}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            value="save"
-            variant="primary"
-            onClick={confirmSave}
-          >
-            Save
-          </Button>
-        </div>
-      </dialog>
-    </section>
+        <DiffView
+          original={reviewText(baseFlag)}
+          modified={reviewText(draft)}
+          labels={{ original: "Stored", modified: "Draft" }}
+        />
+      </Dialog>
+    </Section>
   );
 }
 
@@ -409,7 +378,7 @@ function IssueList({
   issues: readonly EditorIssue[];
 }) {
   return (
-    <ul id={id} className="fl-issues" aria-live="polite">
+    <ul id={id} className="fl-issues" aria-label="Problems" aria-live="polite">
       {issues.map((issue, index) => (
         <li key={`${issue.path}:${String(index)}`}>
           <code className="ui-mono">{issuePathLabel(issue.path)}</code>

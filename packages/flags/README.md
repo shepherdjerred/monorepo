@@ -236,17 +236,19 @@ grouped with Beta and Prod rows. Below 900px the sidebar is replaced by the
 shared top bar: the app switcher, a search button and a menu whose drawer lists
 the same views and deployments.
 
-Every page is built from the console-ui page kit, the way Hub's and Go link's
-pages are: a `PageBody` with a `PageHeading`, then `SummaryGrid` and `Card`s. A
-deployment's heading names the catalog and stage, says when a consumer last
-fetched it (see [Where a flag is read](#where-a-flag-is-read)), and shows its
-revision, a drift badge linking to its section of the drift page, and "Compare with Beta/Prod"
-when the catalog has both stages. The flag table lists each flag's key with its
-inventory description as a muted, truncated second line, its state (an On, Off
-or Targeted `SeverityBadge`, or the variant string) and its type. The search
-field filters flags by key or description and keeps the filter in the `?q=`
-query, so it survives choosing a flag. Choosing a flag opens its editor beside
-the table.
+Every page is the console-ui page: a `HeaderBar`, a `FigureStrip`, then
+`Section`s with `.ui-table` lists, in the shell's inset panel. A deployment's
+header names the catalog and stage, shows its revision and when a consumer last
+fetched it (a `RelativeTime`; see [Where a flag is read](#where-a-flag-is-read)),
+a drift status linking to its section of the drift page, and "Compare with
+Beta/Prod" when the catalog has both stages. The figure strip counts its flags
+by state. The flag table lists each flag's key with its inventory description
+as a muted, truncated second line, its state (an On, Off or Targeted
+`StatusGlyph`, or the variant string) and its type. The search field filters
+flags by key or description and keeps the filter in the `?q=` query, so it
+survives choosing a flag. Choosing a flag opens its editor beside the table,
+with its kind, revision and inventory facts in a `DescriptionList`, and its
+review dialog is the shared `Dialog`.
 
 Navigation is client-side (`react-router`): the sidebar, the drawer, flag rows
 and the "All flags" link change the URL without reloading the page, and choosing another flag in the same deployment reuses the loaded
@@ -256,8 +258,8 @@ the open flag and deployment, e.g. `dares_enabled · scout/prod · Flags`.
 
 The views:
 
-- **Overview** (`/`): totals and one card per catalog with each stage's flag
-  count, revision, drift and when a consumer last fetched it.
+- **Overview** (`/`): totals and one table, grouped by catalog, with each
+  stage's flag count, revision, drift and when a consumer last fetched it.
 - **Compare** (`/compare?left=<catalog/stage>&right=<catalog/stage>`): two
   deployments' documents, every key classified as differs, only-left,
   only-right or identical (`sameFlag`). The Show toggle adds identical rows
@@ -271,7 +273,7 @@ The views:
   documented remediation command. `/drift#<catalog/stage>` scrolls to one
   deployment. A deployment missing from the report fails the request, so the
   page shows the error rather than a partial result.
-- **Archived** (`/archive`): `GET /v1/archive` as one card per deployment
+- **Archived** (`/archive`): `GET /v1/archive` as one section per deployment
   listing each retired key with when and by whom it was retired, its revision
   and its final value (a variant's value, or the boolean flag as JSON). A key
   with basis `declared-retired` was deleted before the audit trail and reads
@@ -294,9 +296,10 @@ The editor has a Form / JSON toggle over one draft. Switching modes never loses
 an edit: the JSON text is rebuilt from the draft only when the form changed it,
 so text that does not parse yet is still there when you switch back.
 
-- **Form** shows typed controls: a boolean flag's default and segments; a
-  variant's stored string in a number field (`number` encoding), a wrapping
-  text area (`json` encoding), or a text field (`string` encoding).
+- **Form** shows typed controls on the shared `Field`, `Switch`, `Select` and
+  `Textarea`: a boolean flag's default and segments; a variant's stored string
+  in a number field (`number` encoding), a wrapping text area (`json`
+  encoding), or a text field (`string` encoding).
 - **JSON** edits in Monaco. A boolean flag is edited as its whole object, with
   `type` and `key` fixed by the schema. A `json`-encoded variant is edited as
   its decoded value, pretty-printed (an array, not a one-line string), and
