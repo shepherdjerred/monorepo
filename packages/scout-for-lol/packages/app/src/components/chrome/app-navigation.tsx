@@ -5,6 +5,7 @@ import {
   Bell,
   Compass,
   FileBarChart,
+  House,
   KeyRound,
   Settings,
   ShieldCheck,
@@ -67,6 +68,9 @@ function guildNavIcon(to: string) {
 function ToolNavIcon(props: { to: string }) {
   if (props.to === "/feedback")
     return <MessageSquare className="size-4 shrink-0 text-scout-subtle" />;
+  if (props.to === "/") {
+    return <House className="size-4 shrink-0 text-scout-subtle" />;
+  }
   if (props.to === "/explore") {
     return <Compass className="size-4 shrink-0 text-scout-subtle" />;
   }
@@ -108,7 +112,7 @@ function ToolsNavigationSection(props: {
           <div key={item.to} className="space-y-0.5">
             <NavLink
               to={item.to}
-              end={item.to === "/explore"}
+              end={item.to === "/explore" || item.to === "/"}
               className="scout-app-sidebar-link flex items-center gap-2.5 px-2.5 py-2 text-sm"
             >
               <ToolNavIcon to={item.to} />

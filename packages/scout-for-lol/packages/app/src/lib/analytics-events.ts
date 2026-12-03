@@ -48,6 +48,7 @@ const SCOUT_ANALYTICS_EVENTS = [
   "player_profile_filter_changed",
   "champion_comparison_opened",
   "compare_opened",
+  "home_opened",
   "live_games_opened",
   "live_game_opened",
   "server_page_opened",

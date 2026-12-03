@@ -111,6 +111,11 @@ export function laneOf(participant: LiveParticipant): Lane | null {
   return LaneSchema.nullable().parse(participant.lane);
 }
 
+/** "in mid", "in the jungle", "as support": where someone plays. */
+export function lanePlaying(lane: Lane): string {
+  return LANE_PLAYING[lane];
+}
+
 /** "top laner", "jungler": who a lane's player is. */
 export function lanePerson(lane: Lane): string {
   return LANE_PERSON[lane];
@@ -198,7 +203,8 @@ export type LiveTeam = {
   participants: LiveParticipant[];
 };
 
-function joinNames(names: readonly string[]): string {
+/** "A", "A and B", "A, B and C". */
+export function joinNames(names: readonly string[]): string {
   return names.length <= 1
     ? names.join("")
     : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;

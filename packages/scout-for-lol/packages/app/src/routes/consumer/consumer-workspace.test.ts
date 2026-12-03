@@ -42,6 +42,7 @@ describe("consumer navigation", () => {
       clashAvailable: true,
       daresAvailable: true,
       expected: [
+        "Home",
         "Explore",
         "Players",
         "Champions",
@@ -55,7 +56,14 @@ describe("consumer navigation", () => {
       profilesAvailable: true,
       challengesAvailable: true,
       daresAvailable: true,
-      expected: ["Explore", "Players", "Champions", "Challenges", "Dares"],
+      expected: [
+        "Home",
+        "Explore",
+        "Players",
+        "Champions",
+        "Challenges",
+        "Dares",
+      ],
     },
     {
       exploreAvailable: true,
@@ -69,7 +77,7 @@ describe("consumer navigation", () => {
       profilesAvailable: true,
       challengesAvailable: false,
       daresAvailable: false,
-      expected: ["Players", "Champions"],
+      expected: ["Home", "Players", "Champions"],
     },
     {
       exploreAvailable: false,
@@ -93,6 +101,7 @@ describe("consumer navigation", () => {
       daresAvailable: true,
       hallAvailable: true,
       expected: [
+        "Home",
         "Explore",
         "Players",
         "Champions",
