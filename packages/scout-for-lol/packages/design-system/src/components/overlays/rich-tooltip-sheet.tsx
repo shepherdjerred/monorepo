@@ -60,6 +60,7 @@ export function RichTooltipSheet(props: RichTooltipProps) {
         ref={triggerRef}
         aria-haspopup="dialog"
         aria-expanded={open}
+        data-open={open ? "" : undefined}
         onClick={(event: React.MouseEvent) => {
           event.preventDefault();
           setOpen(true);

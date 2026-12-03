@@ -198,6 +198,7 @@ function RichTooltipPopover(props: TooltipProps) {
           ref={triggerRef}
           aria-haspopup="dialog"
           aria-expanded={open}
+          data-open={open ? "" : undefined}
           aria-controls={open ? contentId : undefined}
           onPointerEnter={(event: React.PointerEvent) => {
             if (event.pointerType !== "touch") controller.pointerTrigger(true);

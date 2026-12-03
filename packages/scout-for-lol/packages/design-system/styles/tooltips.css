@@ -263,7 +263,7 @@ button.scout-tooltip__chip:hover {
 }
 
 .scout-tooltip__keyword:hover,
-.scout-tooltip__keyword[aria-expanded="true"] {
+.scout-tooltip__keyword[data-open] {
   background: color-mix(in srgb, var(--scout-color-primary) 18%, transparent);
 }
 
@@ -328,7 +328,7 @@ button.scout-tooltip__chip:hover {
 }
 
 .scout-tooltip__ability:hover,
-.scout-tooltip__ability[aria-expanded="true"] {
+.scout-tooltip__ability[data-open] {
   color: var(--scout-color-text);
   background: var(--scout-surface-inset);
 }
@@ -360,7 +360,7 @@ button.scout-tooltip__part {
 }
 
 button.scout-tooltip__part:hover,
-button.scout-tooltip__part[aria-expanded="true"] {
+button.scout-tooltip__part[data-open] {
   background: var(--scout-surface-inset);
 }
 
