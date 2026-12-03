@@ -135,6 +135,7 @@ export function playerSummary(
     championForm: [],
     playsWith: { windowDays: 90, friends: [] },
     guild: { id: RIFT_STUDY_GROUP, name: "Rift Study Group", icon: null },
+    lane: { status: "unavailable" },
     ...overrides,
   };
 }
