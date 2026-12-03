@@ -15,12 +15,8 @@ import {
   filterEntries,
   filterNamespaces,
 } from "./fixture.ts";
-import {
-  CacheFilterBar,
-  CacheHeader,
-  CacheShell,
-  parseNamespaceFilter,
-} from "./shell.tsx";
+import { cacheSearchFor, type CacheSearch } from "./search.ts";
+import { CacheFilterBar, CacheHeader, CacheShell } from "./shell.tsx";
 import { CacheHeadline, EntriesSection, NamespacesTable } from "./tables.tsx";
 import {
   SummaryResponseSchema,
@@ -28,41 +24,6 @@ import {
   type NamespaceFilter,
   type SummaryResponse,
 } from "./types.ts";
-
-function readInitialSearchState(): {
-  isDemo: boolean;
-  query: string;
-  selected: NamespaceFilter;
-} {
-  if (!("location" in globalThis)) {
-    return { isDemo: false, query: "", selected: "overview" };
-  }
-  const params = new URLSearchParams(globalThis.location.search);
-  return {
-    isDemo: params.get("fixture") === "demo",
-    query: params.get("q") ?? "",
-    selected: parseNamespaceFilter(params.get("ns")),
-  };
-}
-
-function syncUrlState(selected: NamespaceFilter, query: string): void {
-  if (!("location" in globalThis) || !("history" in globalThis)) {
-    return;
-  }
-  const url = new URL(globalThis.location.href);
-  if (selected === "overview") {
-    url.searchParams.delete("ns");
-  } else {
-    url.searchParams.set("ns", selected);
-  }
-  const trimmed = query.trim();
-  if (trimmed === "") {
-    url.searchParams.delete("q");
-  } else {
-    url.searchParams.set("q", query);
-  }
-  globalThis.history.replaceState(null, "", `${url.pathname}${url.search}`);
-}
 
 async function fetchSummary(signal: AbortSignal): Promise<SummaryResponse> {
   const response = await fetch("/api/summary", {
@@ -97,15 +58,23 @@ function SummaryNotice({
   );
 }
 
+/**
+ * The cache page. The route hands it the validated search and writes the
+ * next search back (replacing the history entry, as typing a filter should).
+ */
 export function App({
   theme,
+  search,
+  onSearchChange,
   initialSummary,
 }: {
   theme: ThemeStore;
+  search: CacheSearch;
+  onSearchChange: (next: CacheSearch) => void;
   initialSummary?: SummaryResponse;
 }) {
-  const initial = useMemo(() => readInitialSearchState(), []);
-  const seeded = initialSummary ?? (initial.isDemo ? DEMO_SUMMARY : undefined);
+  const seeded =
+    initialSummary ?? (search.fixture === "demo" ? DEMO_SUMMARY : undefined);
   const queryResult = useQuery({
     queryKey: ["ci-cache-summary", seeded === undefined ? "live" : "fixture"],
     queryFn: ({ signal }) => fetchSummary(signal),
@@ -119,21 +88,25 @@ export function App({
   function retry() {
     void queryResult.refetch();
   }
-  const [selected, setSelected] = useState<NamespaceFilter>(initial.selected);
-  const [query, setQuery] = useState(initial.query);
+  const selected: NamespaceFilter = search.ns ?? "overview";
+  // The field keeps its own text so typing never waits on a navigation.
+  const [query, setQuery] = useState(search.q ?? "");
   const [entryTab, setEntryTab] = useState<EntryViewTab>("largest");
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   useSearchShortcut(searchInputRef);
 
   const handleSelectNamespace = (next: NamespaceFilter): void => {
-    setSelected(next);
-    syncUrlState(next, query);
+    onSearchChange(
+      cacheSearchFor({ selected: next, query, fixture: search.fixture }),
+    );
   };
 
   const handleQueryChange = (next: string): void => {
     setQuery(next);
-    syncUrlState(selected, next);
+    onSearchChange(
+      cacheSearchFor({ selected, query: next, fixture: search.fixture }),
+    );
   };
 
   const summary = Loaded.getOrElse(telemetry, null);

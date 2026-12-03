@@ -56,13 +56,15 @@ export const SummaryResponseSchema = z.object({
 
 export type SummaryResponse = z.infer<typeof SummaryResponseSchema>;
 
-export type NamespaceFilter =
-  | "overview"
-  | "turbo-main"
-  | "turbo-pr"
-  | "gradle"
-  | "sccache-main"
-  | "sccache-pr";
+export const NamespaceFilterSchema = z.enum([
+  "overview",
+  "turbo-main",
+  "turbo-pr",
+  "gradle",
+  "sccache-main",
+  "sccache-pr",
+]);
+export type NamespaceFilter = z.infer<typeof NamespaceFilterSchema>;
 
 export type NamespaceCounts = Readonly<Record<NamespaceFilter, number>>;
 

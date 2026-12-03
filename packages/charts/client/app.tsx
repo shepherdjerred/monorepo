@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Banner,
   Button,
@@ -18,14 +18,15 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchCatalogSummary } from "./api.ts";
 import { ChartsTable } from "./charts-table.tsx";
 import {
-  buildSearchSuffix,
+  catalogSearchFor,
   computeCatalogCounts,
+  expandedNamesOf,
   filterCharts,
   latestBuildSummary,
-  parseUrlState,
   quotaMeterState,
   type CatalogCounts,
   type CatalogFilter,
+  type CatalogSearch,
   type CatalogSummary,
   type ChartSummaryItem,
 } from "./model.ts";
@@ -246,57 +247,46 @@ export function CatalogWorkspace({
   );
 }
 
+/**
+ * The catalog page. The route hands it the validated search and writes the
+ * next search back (replacing the history entry, as typing a filter should).
+ */
 export function App({
   theme,
+  search,
+  onSearchChange,
 }: {
   readonly theme: ThemeStore;
+  readonly search: CatalogSearch;
+  readonly onSearchChange: (next: CatalogSearch) => void;
 }): React.JSX.Element {
-  const initialUrl = useMemo(
-    () => parseUrlState(globalThis.location.search),
-    [],
-  );
+  const fixture = search.fixture ?? null;
+  const filter: CatalogFilter = search.kind ?? "all";
 
   const catalog = useQuery({
-    queryKey: ["chart-catalog", initialUrl.fixture],
-    queryFn: ({ signal }) => fetchCatalogSummary(initialUrl.fixture, signal),
+    queryKey: ["chart-catalog", fixture],
+    queryFn: ({ signal }) => fetchCatalogSummary(fixture, signal),
     retry: false,
-    networkMode: initialUrl.fixture === null ? "online" : "always",
-    staleTime: initialUrl.fixture === null ? 30_000 : Infinity,
+    networkMode: fixture === null ? "online" : "always",
+    staleTime: fixture === null ? 30_000 : Infinity,
   });
 
-  const [query, setQuery] = useState(initialUrl.query);
-  const [filter, setFilter] = useState<CatalogFilter>(initialUrl.filter);
-  const [expandedNames, setExpandedNames] = useState<ReadonlySet<string>>(
-    initialUrl.expanded,
+  // The field keeps its own text so typing never waits on a navigation.
+  const [query, setQuery] = useState(search.q ?? "");
+  const [expandedNames, setExpandedNames] = useState<ReadonlySet<string>>(() =>
+    expandedNamesOf(search.expand),
   );
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   useSearchShortcut(searchInputRef);
 
-  const syncUrl = useCallback(
-    (nextQuery: string, nextFilter: CatalogFilter) => {
-      const suffix = buildSearchSuffix({
-        query: nextQuery,
-        filter: nextFilter,
-        fixture: initialUrl.fixture,
-      });
-      globalThis.history.replaceState(
-        null,
-        "",
-        `${globalThis.location.pathname}${suffix}`,
-      );
-    },
-    [initialUrl.fixture],
-  );
-
   const handleQueryChange = (next: string): void => {
     setQuery(next);
-    syncUrl(next, filter);
+    onSearchChange(catalogSearchFor({ query: next, filter, fixture }));
   };
 
   const handleFilterChange = (next: CatalogFilter): void => {
-    setFilter(next);
-    syncUrl(query, next);
+    onSearchChange(catalogSearchFor({ query, filter: next, fixture }));
   };
 
   const handleToggleExpand = (name: string): void => {

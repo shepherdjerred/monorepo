@@ -43,11 +43,6 @@ export const NAMESPACE_OPTIONS: readonly {
   { value: "sccache-pr", label: "sccache (PR)", icon: DatabaseIcon },
 ];
 
-export function parseNamespaceFilter(raw: string | null): NamespaceFilter {
-  const match = NAMESPACE_OPTIONS.find((item) => item.value === raw);
-  return match?.value ?? "overview";
-}
-
 export function namespaceFilterLabel(filter: NamespaceFilter): string {
   return (
     NAMESPACE_OPTIONS.find((item) => item.value === filter)?.label ?? "Overview"

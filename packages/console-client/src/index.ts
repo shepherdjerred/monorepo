@@ -9,6 +9,7 @@ export {
   focusOnNavigate,
   lenient,
   moveFocus,
+  searchText,
   zodSearch,
   type ConsoleLinkProps,
   type ConsoleRouterLinkOptions,

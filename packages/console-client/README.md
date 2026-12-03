@@ -55,7 +55,15 @@ const trpcClient = createConsoleTRPCClient<AppRouter>(); // "/trpc"
   the repository's lint forbids `useEffect`.
 - `zodSearch({ key: schema, … })` is a route's `validateSearch`: every key is
   optional, a value that fails its schema is dropped and the rest kept, unknown
-  keys are stripped. `lenient(schema)` is the per-field form.
+  keys are stripped. Every key of the shape is present in the result
+  (`undefined` when absent or invalid), because the router spreads a route's
+  validated search over the raw one and would otherwise let an invalid raw
+  value through to `useSearch()`. `lenient(schema)` is the per-field form.
+- `searchText` is the schema for free text in a search parameter: the
+  router's decoder turns `?q=1234` into a number, and `searchText` gives back
+  the string `"1234"`. Charts and CI cache also set
+  `parseSearch: parseSearchWith((value) => value)` so no JSON parsing runs on
+  top and every value reaches the schema as typed.
 
 ## Tests
 

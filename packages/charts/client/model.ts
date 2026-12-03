@@ -1,12 +1,14 @@
 import { z } from "zod";
 import type { Severity } from "@shepherdjerred/console-ui";
+import { searchText, zodSearch } from "@shepherdjerred/console-client";
 
 export const ChartKindSchema = z.enum(["first-party", "upstream"]);
 export type ChartKind = z.infer<typeof ChartKindSchema>;
 
 export type CatalogFilter = "all" | "first-party" | "upstream";
 
-export type FixtureMode = "demo" | "empty";
+export const FixtureModeSchema = z.enum(["demo", "empty"]);
+export type FixtureMode = z.infer<typeof FixtureModeSchema>;
 
 export const ChartReleaseViewSchema = z.object({
   name: z.string(),
@@ -49,13 +51,6 @@ export const CatalogSummarySchema = z.object({
 export type CatalogSummary = z.infer<typeof CatalogSummarySchema>;
 
 export type CatalogCounts = Readonly<Record<CatalogFilter, number>>;
-
-export type UrlState = {
-  readonly query: string;
-  readonly filter: CatalogFilter;
-  readonly fixture: FixtureMode | null;
-  readonly expanded: ReadonlySet<string>;
-};
 
 const FIRST_PARTY_VERSION_RE = /^2\.0\.0-(\d+)$/u;
 
@@ -170,45 +165,47 @@ export function shortFingerprint(fingerprint: string | null): string | null {
   return clean.slice(0, 12);
 }
 
-export function parseCatalogFilter(raw: string | null): CatalogFilter {
-  return raw === "first-party" || raw === "upstream" ? raw : "all";
-}
+/**
+ * The catalog route's search. Every key is optional; a value that fails its
+ * schema (an unknown `kind`, say) is dropped, so the page falls back to its
+ * default for that key. Every output also parses as input, so the page can
+ * validate the search the route already validated.
+ */
+export const validateCatalogSearch = zodSearch({
+  q: searchText,
+  kind: ChartKindSchema,
+  fixture: FixtureModeSchema,
+  /** `?expand=a,b`: the charts whose release rows start open. */
+  expand: searchText,
+});
+export type CatalogSearch = ReturnType<typeof validateCatalogSearch>;
 
-export function parseUrlState(search: string): UrlState {
-  const params = new URLSearchParams(search);
-  const query = params.get("q") ?? "";
-  const filter = parseCatalogFilter(params.get("kind"));
-  const rawFixture = params.get("fixture");
-  const fixture: FixtureMode | null =
-    rawFixture === "demo" || rawFixture === "empty" ? rawFixture : null;
-  const rawExpand = params.get("expand") ?? "";
-  const expanded = new Set(
-    rawExpand
+/** The chart names in `?expand=a,b`. */
+export function expandedNamesOf(expand = ""): Set<string> {
+  return new Set(
+    expand
       .split(",")
       .map((name) => name.trim())
       .filter((name) => name !== ""),
   );
-  return { query, filter, fixture, expanded };
 }
 
-export function buildSearchSuffix(input: {
+/**
+ * The search the URL keeps while the page is open: the filter and trimmed
+ * query, minus their defaults, and the fixture. `expand` only seeds the first
+ * render, so it is not written back.
+ */
+export function catalogSearchFor(input: {
   readonly query: string;
   readonly filter: CatalogFilter;
   readonly fixture: FixtureMode | null;
-}): string {
-  const params = new URLSearchParams();
-  if (input.fixture !== null) {
-    params.set("fixture", input.fixture);
-  }
-  if (input.filter !== "all") {
-    params.set("kind", input.filter);
-  }
-  const trimmedQuery = input.query.trim();
-  if (trimmedQuery !== "") {
-    params.set("q", trimmedQuery);
-  }
-  const serialized = params.toString();
-  return serialized === "" ? "" : `?${serialized}`;
+}): CatalogSearch {
+  const query = input.query.trim();
+  return {
+    ...(input.fixture === null ? {} : { fixture: input.fixture }),
+    ...(input.filter === "all" ? {} : { kind: input.filter }),
+    ...(query === "" ? {} : { q: query }),
+  };
 }
 
 export function parseCatalogSummary(raw: unknown): CatalogSummary {
