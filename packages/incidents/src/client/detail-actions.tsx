@@ -3,14 +3,15 @@
  * loaded record's `revision`; a stale one comes back as CONFLICT, the page
  * refetches, and the message says so.
  */
-import { Button } from "@shepherdjerred/console-ui";
 import {
-  CheckCircle2Icon,
-  LinkIcon,
-  RotateCcwIcon,
-  SendIcon,
-} from "lucide-react";
-import { useId, useState } from "react";
+  Button,
+  Field,
+  Fieldset,
+  FormActions,
+  Textarea,
+} from "@shepherdjerred/console-ui";
+import { CheckCircle2Icon, LinkIcon, RotateCcwIcon } from "lucide-react";
+import { useState } from "react";
 import {
   IncidentLinkKindSchema,
   type IncidentStatus,
@@ -34,7 +35,6 @@ export function StatusControl({
   const [target, setTarget] = useState<IncidentStatus | "">("");
   const [note, setNote] = useState("");
   const [pending, setPending] = useState(false);
-  const id = useId();
   if (moves.length === 0) return null;
   const noteRequired = target === "canceled";
 
@@ -61,58 +61,58 @@ export function StatusControl({
 
   return (
     <form
-      className="inc-inline-form"
-      aria-labelledby={`${id}-title`}
+      className="inc-form"
       onSubmit={(event) => {
         event.preventDefault();
         if (target !== "") void submit(target);
       }}
     >
-      <h3 id={`${id}-title`}>Change status</h3>
-      <div className="inc-form-row">
-        <div className="ui-field">
-          <div className="ui-field-box">
-            <label className="ui-field-label" htmlFor={`${id}-status`}>
-              New status
-            </label>
-            <select
-              id={`${id}-status`}
-              className="ui-field-control"
-              value={target}
-              required
-              onChange={(event) => {
-                const next = moves.find((move) => move === event.target.value);
-                setTarget(next ?? "");
-              }}
-            >
-              <option value="">Choose…</option>
-              {moves.map((move) => (
-                <option key={move} value={move}>
-                  {STATUS_LABEL[move]}
-                </option>
-              ))}
-            </select>
+      <div className="inc-fields">
+        <Fieldset legend="Change status">
+          <div className="inc-row">
+            <Field label="New status">
+              {(control) => (
+                <select
+                  {...control}
+                  value={target}
+                  required
+                  onChange={(event) => {
+                    const next = moves.find(
+                      (move) => move === event.target.value,
+                    );
+                    setTarget(next ?? "");
+                  }}
+                >
+                  <option value="">Choose…</option>
+                  {moves.map((move) => (
+                    <option key={move} value={move}>
+                      {STATUS_LABEL[move]}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <div className="inc-grow">
+              <Field
+                label={`Note${noteRequired ? " (required to cancel)" : " (optional)"}`}
+              >
+                {(control) => (
+                  <input
+                    {...control}
+                    value={note}
+                    required={noteRequired}
+                    onChange={(event) => {
+                      setNote(event.target.value);
+                    }}
+                  />
+                )}
+              </Field>
+            </div>
+            <Button type="submit" disabled={pending}>
+              Change status
+            </Button>
           </div>
-        </div>
-        <div className="ui-field inc-grow">
-          <div className="ui-field-box">
-            <label className="ui-field-label" htmlFor={`${id}-note`}>
-              Note{noteRequired ? " (required to cancel)" : " (optional)"}
-            </label>
-            <input
-              id={`${id}-note`}
-              className="ui-field-control"
-              value={note}
-              required={noteRequired}
-              onChange={(event) => {
-                setNote(event.target.value);
-              }}
-            />
-          </div>
-        </div>
-        <Button type="submit" disabled={pending}>
-          Change status
-        </Button>
+        </Fieldset>
       </div>
     </form>
   );
@@ -126,7 +126,6 @@ export function UpdateComposer({
 }: ActionProps): React.JSX.Element {
   const [body, setBody] = useState("");
   const [pending, setPending] = useState(false);
-  const id = useId();
 
   const submit = async (text: string) => {
     setPending(true);
@@ -150,38 +149,35 @@ export function UpdateComposer({
 
   return (
     <form
-      className="inc-inline-form"
-      aria-labelledby={`${id}-title`}
+      className="inc-form"
       onSubmit={(event) => {
         event.preventDefault();
         const text = body.trim();
         if (text !== "") void submit(text);
       }}
     >
-      <h3 id={`${id}-title`}>Post an update</h3>
-      <div className="ui-field">
-        <div className="ui-field-box">
-          <label className="ui-field-label" htmlFor={`${id}-body`}>
-            Update for the timeline
-          </label>
-          <textarea
-            id={`${id}-body`}
-            className="ui-field-control"
-            rows={3}
-            required
-            value={body}
-            onChange={(event) => {
-              setBody(event.target.value);
-            }}
-          />
-        </div>
+      <div className="inc-fields">
+        <Fieldset legend="Post an update">
+          <Field label="Update for the timeline">
+            {(control) => (
+              <Textarea
+                {...control}
+                rows={3}
+                required
+                value={body}
+                onChange={(event) => {
+                  setBody(event.target.value);
+                }}
+              />
+            )}
+          </Field>
+        </Fieldset>
       </div>
-      <div className="inc-form-actions">
-        <Button type="submit" variant="primary" disabled={pending}>
-          <SendIcon aria-hidden="true" />
-          Post update
-        </Button>
-      </div>
+      <FormActions
+        submit="Post update"
+        pending={pending}
+        pendingLabel="Posting…"
+      />
     </form>
   );
 }
@@ -195,7 +191,6 @@ export function AddLinkForm({
   report,
 }: ActionProps): React.JSX.Element {
   const [pending, setPending] = useState(false);
-  const id = useId();
 
   const submit = async (form: HTMLFormElement) => {
     const data = new FormData(form);
@@ -225,79 +220,54 @@ export function AddLinkForm({
 
   return (
     <form
-      className="inc-inline-form inc-link-form"
-      aria-labelledby={`${id}-title`}
+      className="inc-form"
       onSubmit={(event) => {
         event.preventDefault();
         void submit(event.currentTarget);
       }}
     >
-      <h3 id={`${id}-title`}>Add a link</h3>
-      <div className="inc-form-row">
-        <div className="ui-field">
-          <div className="ui-field-box">
-            <label className="ui-field-label" htmlFor={`${id}-kind`}>
-              Kind
-            </label>
-            <select
-              id={`${id}-kind`}
-              name="kind"
-              className="ui-field-control"
-              defaultValue="pr"
-            >
-              {LINK_KINDS.map((kind) => (
-                <option key={kind} value={kind}>
-                  {kind}
-                </option>
-              ))}
-            </select>
+      <div className="inc-fields">
+        <Fieldset legend="Add a link">
+          <div className="inc-row">
+            <Field label="Kind">
+              {(control) => (
+                <select {...control} name="kind" defaultValue="pr">
+                  {LINK_KINDS.map((kind) => (
+                    <option key={kind} value={kind}>
+                      {kind}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <Field label="Reference (required)">
+              {(control) => (
+                <input
+                  {...control}
+                  name="ref"
+                  required
+                  placeholder="5145, AI-123, FM-12"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              )}
+            </Field>
+            <div className="inc-grow">
+              <Field label="URL (optional)">
+                {(control) => <input {...control} name="url" type="url" />}
+              </Field>
+            </div>
+            <div className="inc-grow">
+              <Field label="Title (optional)">
+                {(control) => <input {...control} name="title" />}
+              </Field>
+            </div>
+            <Button type="submit" disabled={pending}>
+              <LinkIcon aria-hidden="true" />
+              Add link
+            </Button>
           </div>
-        </div>
-        <div className="ui-field">
-          <div className="ui-field-box">
-            <label className="ui-field-label" htmlFor={`${id}-ref`}>
-              Reference <span aria-hidden="true">*</span>
-            </label>
-            <input
-              id={`${id}-ref`}
-              name="ref"
-              className="ui-field-control"
-              required
-              placeholder="5145, AI-123, FM-12"
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </div>
-        </div>
-        <div className="ui-field inc-grow">
-          <div className="ui-field-box">
-            <label className="ui-field-label" htmlFor={`${id}-url`}>
-              URL (optional)
-            </label>
-            <input
-              id={`${id}-url`}
-              name="url"
-              type="url"
-              className="ui-field-control"
-            />
-          </div>
-        </div>
-        <div className="ui-field inc-grow">
-          <div className="ui-field-box">
-            <label className="ui-field-label" htmlFor={`${id}-title-input`}>
-              Title (optional)
-            </label>
-            <input
-              id={`${id}-title-input`}
-              name="title"
-              className="ui-field-control"
-            />
-          </div>
-        </div>
-        <Button type="submit" disabled={pending}>
-          <LinkIcon aria-hidden="true" />
-          Add link
-        </Button>
+        </Fieldset>
       </div>
     </form>
   );

@@ -1,9 +1,19 @@
-import { FigureStrip, State, type Figure } from "@shepherdjerred/console-ui";
+import {
+  ButtonLink,
+  Chip,
+  Field,
+  FigureStrip,
+  FilterBar,
+  NavTabs,
+  Section,
+  State,
+  type Figure,
+} from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded/index.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
-import { PlusIcon, XIcon } from "lucide-react";
-import { useId, useMemo } from "react";
+import { PlusIcon } from "lucide-react";
+import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
   INCIDENT_SYSTEMS,
@@ -30,12 +40,10 @@ import { useIncidentStream, useNow } from "#client/live.ts";
 import { INCIDENTS_BASE_PATH, incidentPath } from "#client/paths.ts";
 import {
   ActingAs,
-  CommandState,
   IncidentsHeading,
+  IncidentStateCells,
+  IncidentTableFrame,
   LiveStatus,
-  SeverityBadge,
-  StatusBadge,
-  SystemList,
 } from "#client/ui.tsx";
 import "./incidents.css";
 
@@ -44,28 +52,15 @@ export type ListPreset = "open" | "maintenance" | "history";
 const PRESETS: Readonly<
   Record<
     ListPreset,
-    {
-      readonly title: string;
-      readonly eyebrow: string;
-      readonly filter: ListIncidentsInput;
-    }
+    { readonly title: string; readonly filter: ListIncidentsInput }
   >
 > = {
-  open: {
-    title: "Open incidents",
-    eyebrow: "Incidents · shared-system breakage",
-    filter: { state: "open" },
-  },
+  open: { title: "Open incidents", filter: { state: "open" } },
   maintenance: {
     title: "Maintenance",
-    eyebrow: "Incidents · planned windows",
     filter: { state: "open", kind: "maintenance" },
   },
-  history: {
-    title: "Incident history",
-    eyebrow: "Incidents · resolved and completed",
-    filter: { state: "resolved" },
-  },
+  history: { title: "Incident history", filter: { state: "resolved" } },
 };
 
 const StateParamSchema = ListIncidentsInputSchema.shape.state.unwrap();
@@ -153,180 +148,165 @@ const VIEW_LINKS: readonly {
   { preset: "history", label: "History", to: `${INCIDENTS_BASE_PATH}/history` },
 ];
 
-/** The three list views, as links: each is its own URL and history entry. */
-export function ViewLinks({
+/** The three list views as route tabs: each is its own URL and history entry. */
+export function ViewTabs({
   current,
 }: {
   readonly current: ListPreset;
 }): React.JSX.Element {
   return (
-    <nav className="inc-views" aria-label="Incident views">
-      {VIEW_LINKS.map((view) => (
-        <Link
-          key={view.preset}
-          className="inc-view"
-          to={view.to}
-          aria-current={view.preset === current ? "page" : undefined}
-        >
-          {view.label}
-        </Link>
-      ))}
-    </nav>
+    <NavTabs
+      label="Incident views"
+      items={VIEW_LINKS.map((view) => ({
+        href: view.to,
+        label: view.label,
+        current: view.preset === current,
+      }))}
+      renderLink={({ href, ...props }) => <Link to={href} {...props} />}
+    />
   );
 }
 
 export function IncidentTable({
   incidents,
   nowMs,
-  captionId,
+  caption,
 }: {
   readonly incidents: readonly IncidentSummary[];
   readonly nowMs: number;
-  readonly captionId: string;
+  /** The table's accessible name. */
+  readonly caption: string;
 }): React.JSX.Element {
   if (incidents.length === 0)
-    return <p className="empty-state">No incidents match these filters.</p>;
+    return <State kind="empty">No incidents match these filters.</State>;
   return (
-    <div
-      className="inc-table-wrap"
-      role="region"
-      aria-labelledby={captionId}
-      tabIndex={0}
+    <IncidentTableFrame
+      caption={caption}
+      trailingHead={
+        <>
+          <th scope="col" className="ui-num">
+            Firing
+          </th>
+          <th scope="col" className="ui-num">
+            Affected
+          </th>
+          <th scope="col" className="ui-num">
+            Age
+          </th>
+        </>
+      }
     >
-      <table className="ui-table inc-table" aria-labelledby={captionId}>
-        <thead>
-          <tr>
-            <th scope="col">Incident</th>
-            <th scope="col">Severity</th>
-            <th scope="col">Status</th>
-            <th scope="col">Systems</th>
-            <th scope="col">Command</th>
-            <th scope="col" className="ui-num">
-              Firing
-            </th>
-            <th scope="col" className="ui-num">
-              Affected
-            </th>
-            <th scope="col" className="ui-num">
-              Age
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {incidents.map((incident) => (
-            <tr key={incident.id} data-open={isOpenStatus(incident.status)}>
-              <th scope="row" className="inc-lead">
-                <Link
-                  className="inc-row-link"
-                  to={incidentPath(incident.number)}
+      <tbody>
+        {incidents.map((incident) => (
+          <tr key={incident.id} data-open={isOpenStatus(incident.status)}>
+            <th scope="row" data-wrap>
+              <Link className="ui-row-link" to={incidentPath(incident.number)}>
+                <span className="ui-mono ui-muted">{incident.identifier}</span>{" "}
+                <span
+                  className={
+                    isOpenStatus(incident.status) ? undefined : "ui-muted"
+                  }
                 >
-                  <span className="inc-id">{incident.identifier}</span>
-                  <span className="inc-title">{incident.title}</span>
-                </Link>
-                {incident.kind === "maintenance" ? (
-                  <span className="inc-kind">{KIND_LABEL.maintenance}</span>
-                ) : null}
-              </th>
-              <td data-label="Severity">
-                <SeverityBadge severity={incident.severity} />
-              </td>
-              <td data-label="Status">
-                <StatusBadge status={incident.status} />
-              </td>
-              <td data-label="Systems">
-                <SystemList systems={incident.systems} />
-              </td>
-              <td data-label="Command">
-                <CommandState
-                  command={incident.command}
-                  kind={incident.kind}
-                  nowMs={nowMs}
-                />
-              </td>
-              <td data-label="Firing signals" className="ui-num">
-                {incident.firingSignals}
-              </td>
-              <td data-label="Affected" className="ui-num">
-                {incident.affectedCount}
-              </td>
-              <td data-label="Age" className="ui-num">
-                <time dateTime={incident.declaredAt}>
-                  {formatAge(incident.declaredAt, nowMs)}
-                </time>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+                  {incident.title}
+                </span>
+              </Link>
+              {incident.kind === "maintenance" ? (
+                <>
+                  {" "}
+                  <Chip>{KIND_LABEL.maintenance}</Chip>
+                </>
+              ) : null}
+            </th>
+            <IncidentStateCells incident={incident} nowMs={nowMs} />
+            <td data-label="Firing signals" className="ui-num">
+              {incident.firingSignals}
+            </td>
+            <td data-label="Affected" className="ui-num">
+              {incident.affectedCount}
+            </td>
+            <td data-label="Age" className="ui-num">
+              <time dateTime={incident.declaredAt}>
+                {formatAge(incident.declaredAt, nowMs)}
+              </time>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </IncidentTableFrame>
   );
 }
 
-function FilterBar({
+type FilterKey = "kind" | "state" | "system";
+
+function ListFilters({
   filter,
   onChange,
   onReset,
-  baseId,
+  end,
 }: {
   readonly filter: ListIncidentsInput;
-  readonly onChange: (key: "kind" | "state" | "system", value: string) => void;
+  readonly onChange: (key: FilterKey, value: string) => void;
   readonly onReset: (() => void) | null;
-  readonly baseId: string;
+  readonly end: React.ReactNode;
 }): React.JSX.Element {
   return (
-    <search className="ui-toolbar inc-filters">
-      <div className="inc-filter">
-        <label htmlFor={`${baseId}-state`}>State</label>
-        <select
-          id={`${baseId}-state`}
-          value={filter.state ?? "open"}
-          onChange={(event) => {
-            onChange("state", event.target.value);
-          }}
-        >
-          <option value="open">Open</option>
-          <option value="resolved">Resolved</option>
-          <option value="all">All</option>
-        </select>
-      </div>
-      <div className="inc-filter">
-        <label htmlFor={`${baseId}-kind`}>Kind</label>
-        <select
-          id={`${baseId}-kind`}
-          value={filter.kind ?? ALL_KINDS}
-          onChange={(event) => {
-            onChange("kind", event.target.value);
-          }}
-        >
-          <option value={ALL_KINDS}>All kinds</option>
-          <option value="incident">Incidents</option>
-          <option value="maintenance">Maintenance</option>
-        </select>
-      </div>
-      <div className="inc-filter">
-        <label htmlFor={`${baseId}-system`}>System</label>
-        <select
-          id={`${baseId}-system`}
-          value={filter.system ?? ""}
-          onChange={(event) => {
-            onChange("system", event.target.value);
-          }}
-        >
-          <option value="">All systems</option>
-          {INCIDENT_SYSTEMS.map((system) => (
-            <option key={system} value={system}>
-              {systemLabel(system)}
-            </option>
-          ))}
-        </select>
-      </div>
-      {onReset === null ? null : (
-        <button type="button" className="ui-btn" onClick={onReset}>
-          <XIcon aria-hidden="true" />
-          Reset
-        </button>
-      )}
-    </search>
+    <FilterBar
+      active={onReset !== null}
+      {...(onReset === null ? {} : { onClear: onReset })}
+      end={end}
+      filters={
+        <>
+          <Field label="State" layout="inline">
+            {(control) => (
+              <select
+                {...control}
+                value={filter.state ?? "open"}
+                onChange={(event) => {
+                  onChange("state", event.target.value);
+                }}
+              >
+                <option value="open">Open</option>
+                <option value="resolved">Resolved</option>
+                <option value="all">All</option>
+              </select>
+            )}
+          </Field>
+          <Field label="Kind" layout="inline">
+            {(control) => (
+              <select
+                {...control}
+                value={filter.kind ?? ALL_KINDS}
+                onChange={(event) => {
+                  onChange("kind", event.target.value);
+                }}
+              >
+                <option value={ALL_KINDS}>All kinds</option>
+                <option value="incident">Incidents</option>
+                <option value="maintenance">Maintenance</option>
+              </select>
+            )}
+          </Field>
+          <Field label="System" layout="inline">
+            {(control) => (
+              <select
+                {...control}
+                value={filter.system ?? ""}
+                onChange={(event) => {
+                  onChange("system", event.target.value);
+                }}
+              >
+                <option value="">All systems</option>
+                {INCIDENT_SYSTEMS.map((system) => (
+                  <option key={system} value={system}>
+                    {systemLabel(system)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        </>
+      }
+    />
   );
 }
 
@@ -341,14 +321,12 @@ function ListPage({ preset }: { readonly preset: ListPreset }) {
   const viewerQueryResult = useQuery(viewerQuery());
   const viewer = Loaded.fromQueryOutcome(viewerQueryResult);
   const nowMs = useNow();
-  const baseId = useId();
-  const captionId = `${baseId}-caption`;
-  const { title, eyebrow } = PRESETS[preset];
+  const { title } = PRESETS[preset];
   const hasOverrides = ["kind", "state", "system"].some((key) =>
     params.has(key),
   );
 
-  const change = (key: "kind" | "state" | "system", value: string) => {
+  const change = (key: FilterKey, value: string) => {
     const next = new URLSearchParams(params);
     if (value === "") next.delete(key);
     else next.set(key, value);
@@ -360,87 +338,77 @@ function ListPage({ preset }: { readonly preset: ListPreset }) {
   const stream = useIncidentStream(null, items !== null);
 
   return (
-    <main className="inc-page">
+    <main>
       <title>{`${title} · Hub`}</title>
-      <IncidentsHeading eyebrow={eyebrow} title={title}>
-        {items !== null && <LiveStatus snapshot={stream} />}
+      <IncidentsHeading
+        title="Incidents"
+        tabs={<ViewTabs current={preset} />}
+        meta={items === null ? undefined : <LiveStatus snapshot={stream} />}
+      >
         {viewerValue !== undefined && (
-          <Link
-            className="ui-btn"
-            data-variant="primary"
-            to={`${INCIDENTS_BASE_PATH}/new`}
+          <ButtonLink
+            variant="primary"
+            render={<Link to={`${INCIDENTS_BASE_PATH}/new`} />}
           >
             <PlusIcon aria-hidden="true" />
             Declare incident
-          </Link>
+          </ButtonLink>
         )}
       </IncidentsHeading>
-      <div className="inc-body">
-        {viewerValue !== undefined && (
-          <ActingAs viewer={viewerValue} actor={actingActor(viewerValue)} />
-        )}
-        {viewer.status === "error" && items !== null && (
-          <IncidentLoadError
-            message={`Could not verify incident actions. ${Loaded.messageOf(viewer.errors[0].error)}`}
-            fetching={viewer.fetching}
-            retry={() => {
-              void viewerQueryResult.refetch();
-            }}
-          />
-        )}
-        <ViewLinks current={preset} />
-        {items !== null && <FigureStrip figures={listFigures(items, nowMs)} />}
-        <section className="inc-panel">
-          <div className="ui-section-head">
-            <h2 className="ui-section-title" id={captionId}>
-              {title}
-            </h2>
-            {items !== null && <span className="ui-count">{items.length}</span>}
-          </div>
-          <FilterBar
-            filter={filter}
-            onChange={change}
-            onReset={
-              hasOverrides
-                ? () => {
-                    setParams(new URLSearchParams(), { replace: true });
-                  }
-                : null
-            }
-            baseId={baseId}
-          />
-          <LoadingBlock
-            values={{ incidents }}
-            fallback={<State kind="loading">Loading incidents…</State>}
-            renderError={(errors) => (
-              <IncidentLoadError
-                message={`Incidents are unavailable: ${Loaded.messageOf(errors[0].error)}`}
-                fetching={incidents.fetching}
-                retry={() => {
-                  void listQuery.refetch();
-                }}
+      {viewer.status === "error" && items !== null && (
+        <IncidentLoadError
+          message={`Could not verify incident actions. ${Loaded.messageOf(viewer.errors[0].error)}`}
+          fetching={viewer.fetching}
+          retry={() => {
+            void viewerQueryResult.refetch();
+          }}
+        />
+      )}
+      {items !== null && <FigureStrip figures={listFigures(items, nowMs)} />}
+      <Section title={title} count={items === null ? undefined : items.length}>
+        <ListFilters
+          filter={filter}
+          onChange={change}
+          onReset={
+            hasOverrides
+              ? () => {
+                  setParams(new URLSearchParams(), { replace: true });
+                }
+              : null
+          }
+          end={
+            viewerValue === undefined ? undefined : (
+              <ActingAs viewer={viewerValue} actor={actingActor(viewerValue)} />
+            )
+          }
+        />
+        <LoadingBlock
+          values={{ incidents }}
+          fallback={<State kind="loading">Loading incidents…</State>}
+          renderError={(errors) => (
+            <IncidentLoadError
+              message={`Incidents are unavailable: ${Loaded.messageOf(errors[0].error)}`}
+              fetching={incidents.fetching}
+              retry={() => {
+                void listQuery.refetch();
+              }}
+            />
+          )}
+        >
+          {({ incidents: rows }, meta) => (
+            <>
+              <IncidentRefreshWarning
+                errors={
+                  meta.errors.length === 0 && viewer.status === "degraded"
+                    ? viewer.errors
+                    : meta.errors
+                }
               />
-            )}
-          >
-            {({ incidents: rows }, meta) => (
-              <>
-                <IncidentRefreshWarning
-                  errors={
-                    meta.errors.length === 0 && viewer.status === "degraded"
-                      ? viewer.errors
-                      : meta.errors
-                  }
-                />
-                <IncidentTable
-                  incidents={rows}
-                  nowMs={nowMs}
-                  captionId={captionId}
-                />
-              </>
-            )}
-          </LoadingBlock>
-        </section>
-      </div>
+              <IncidentTable incidents={rows} nowMs={nowMs} caption={title} />
+            </>
+          )}
+        </LoadingBlock>
+      </Section>
     </main>
   );
 }

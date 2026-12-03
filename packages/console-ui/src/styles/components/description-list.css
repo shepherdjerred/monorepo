@@ -10,6 +10,7 @@
   .ui-dl[data-layout="grid"] {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
     gap: var(--ui-space-4) var(--ui-space-6);
+    align-items: start;
     padding: var(--ui-space-3) var(--ui-gutter) var(--ui-space-4);
   }
   .ui-dl[data-layout="rail"] {
@@ -24,6 +25,7 @@
   }
   .ui-dl-item {
     display: grid;
+    align-content: start;
     gap: var(--ui-space-1);
     min-width: 0;
   }

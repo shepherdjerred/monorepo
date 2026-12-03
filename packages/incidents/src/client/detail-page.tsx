@@ -1,4 +1,4 @@
-import { State } from "@shepherdjerred/console-ui";
+import { Section, State } from "@shepherdjerred/console-ui";
 import { Loaded, type LoadedMeta } from "@shepherdjerred/loaded/index.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,7 +36,6 @@ import {
   SignalsTable,
   Timeline,
 } from "#client/detail-sections.tsx";
-import { KIND_LABEL } from "#client/format.ts";
 import { useIncidentStream, useNow } from "#client/live.ts";
 import {
   ActingAs,
@@ -79,35 +78,25 @@ export function IncidentDetailView({
   readonly notice: PageNotice | null;
 }): React.JSX.Element {
   return (
-    <div className="inc-detail">
+    <>
       {notice === null ? null : (
         <Notice tone={notice.tone}>{notice.text}</Notice>
       )}
-      <div className="inc-detail-grid">
-        <div className="inc-detail-main">
-          <CommandPanel {...props} />
-          <IncidentFacts incident={incident} nowMs={props.nowMs} />
-          <section className="inc-panel" aria-labelledby="inc-work-title">
-            <h2
-              className="ui-section-title inc-panel-title"
-              id="inc-work-title"
-            >
-              Work the incident
-            </h2>
-            <StatusControl {...props} />
-            <UpdateComposer {...props} />
-          </section>
-          <Timeline incident={incident} nowMs={props.nowMs} />
-        </div>
-        <div className="inc-detail-side">
-          <SignalsTable incident={incident} nowMs={props.nowMs} />
-          <AffectedList incident={incident} nowMs={props.nowMs} />
-          <LinksList incident={incident}>
-            <AddLinkForm {...props} />
-          </LinksList>
-        </div>
+      <CommandPanel {...props} />
+      <IncidentFacts incident={incident} nowMs={props.nowMs} />
+      <Section title="Work the incident">
+        <StatusControl {...props} />
+        <UpdateComposer {...props} />
+      </Section>
+      <SignalsTable incident={incident} nowMs={props.nowMs} />
+      <div className="ui-columns">
+        <AffectedList incident={incident} nowMs={props.nowMs} />
+        <LinksList incident={incident}>
+          <AddLinkForm {...props} />
+        </LinksList>
       </div>
-    </div>
+      <Timeline incident={incident} />
+    </>
   );
 }
 
@@ -129,8 +118,8 @@ function IncidentDetailContent({
   return (
     <>
       <IncidentsHeading
-        eyebrow={`${KIND_LABEL[incident.kind]} · ${incident.identifier}`}
         title={incident.title}
+        meta={<ActingAs viewer={viewer} actor={actor} />}
         lead={<IncidentsBackLink />}
       >
         <LiveStatus snapshot={stream} />
@@ -142,15 +131,12 @@ function IncidentDetailContent({
           report={setNotice}
         />
       </IncidentsHeading>
-      <div className="inc-body">
-        <ActingAs viewer={viewer} actor={actor} />
-        <IncidentRefreshWarning errors={errors} />
-        <IncidentDetailView
-          incident={incident}
-          notice={notice}
-          props={{ incident, actor, nowMs, run, report: setNotice }}
-        />
-      </div>
+      <IncidentRefreshWarning errors={errors} />
+      <IncidentDetailView
+        incident={incident}
+        notice={notice}
+        props={{ incident, actor, nowMs, run, report: setNotice }}
+      />
     </>
   );
 }
@@ -169,41 +155,28 @@ export function IncidentDetailPage(): React.JSX.Element {
   }
 
   return (
-    <main className="inc-page">
+    <main>
       <title>{`${identifier} · Incidents · Hub`}</title>
       <LoadingBlock
         values={{ detail, viewer }}
         fallback={
           <>
-            <IncidentsHeading
-              eyebrow="Incident"
-              title={ref}
-              lead={<IncidentsBackLink />}
-            />
-            <div className="inc-body">
-              <State kind="loading">Loading {ref}…</State>
-            </div>
+            <IncidentsHeading title={ref} lead={<IncidentsBackLink />} />
+            <State kind="loading">Loading {ref}…</State>
           </>
         }
         renderError={([{ error }]) => (
           <>
-            <IncidentsHeading
-              eyebrow="Incident"
-              title={ref}
-              lead={<IncidentsBackLink />}
+            <IncidentsHeading title={ref} lead={<IncidentsBackLink />} />
+            <IncidentLoadError
+              message={
+                error instanceof IncidentsApiError && error.code === "NOT_FOUND"
+                  ? `${ref} does not exist.`
+                  : `${ref} is unavailable: ${Loaded.messageOf(error)}`
+              }
+              fetching={detail.fetching || viewer.fetching}
+              retry={retry}
             />
-            <div className="inc-body">
-              <IncidentLoadError
-                message={
-                  error instanceof IncidentsApiError &&
-                  error.code === "NOT_FOUND"
-                    ? `${ref} does not exist.`
-                    : `${ref} is unavailable: ${Loaded.messageOf(error)}`
-                }
-                fetching={detail.fetching || viewer.fetching}
-                retry={retry}
-              />
-            </div>
           </>
         )}
       >
