@@ -17,6 +17,7 @@ import {
   playersMatching,
   type Roster,
 } from "#src/lib/players/roster-page.ts";
+import { PROTECTED_QUERY_OPTIONS } from "#src/lib/query/protected-query-options.ts";
 import { useTRPC, type RouterOutputs } from "#src/lib/query/trpc.ts";
 
 /** Everyone in the viewer's servers: who is playing now, how they rank, how they did. */
@@ -27,6 +28,7 @@ export function ConsumerPlayers() {
   const query = useDebouncedValue(find.trim(), 250);
   const rosterQuery = useQuery(
     trpc.consumerPlayer.roster.queryOptions(undefined, {
+      ...PROTECTED_QUERY_OPTIONS,
       placeholderData: keepPreviousData,
     }),
   );

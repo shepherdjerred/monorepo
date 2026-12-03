@@ -169,7 +169,7 @@ async function seedRankClimb(input: {
     { length: EARLIER_GAMES },
     (_, index) => ({
       matchId: RiotMatchIdSchema.parse(
-        `NA1_${(9_460_000_000 + index).toString()}`,
+        `NA1_${(9_470_000_000 + index).toString()}`,
       ),
       win: EARLIER_PATTERN[index % EARLIER_PATTERN.length] ?? false,
       endedAt: new Date(splitStart.getTime() + (index + 1) * HOUR_MS),

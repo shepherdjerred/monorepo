@@ -17,6 +17,7 @@ import {
 import { playerSummaryInput } from "#src/lib/player/player-page.ts";
 import { usePlayerPageUrlState } from "#src/lib/player/use-player-page-url-state.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
+import { PROTECTED_QUERY_OPTIONS } from "#src/lib/query/protected-query-options.ts";
 import { useConsumerPlayerParams } from "#src/lib/routes/route-params.ts";
 
 /**
@@ -32,7 +33,12 @@ function ConsumerPlayerProfileContent() {
   const { playerId } = useConsumerPlayerParams();
   const { filters, setFilters } = usePlayerPageUrlState();
   const trpc = useTRPC();
-  const keep = { placeholderData: keepPreviousData };
+  // The answer depends on the viewer's current server access, so a remount
+  // asks again instead of showing a retained profile.
+  const keep = {
+    ...PROTECTED_QUERY_OPTIONS,
+    placeholderData: keepPreviousData,
+  };
   const summaryQuery = useQuery(
     trpc.consumerPlayer.profileSummary.queryOptions(
       playerSummaryInput(playerId, filters),

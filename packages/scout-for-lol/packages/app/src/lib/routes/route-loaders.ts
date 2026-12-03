@@ -101,7 +101,12 @@ export function operationsLoader(): null {
 
 export function consumerPlayersLoader(): null {
   void preloadQuery(
-    queryClient.query(trpcOptions.consumerPlayer.roster.queryOptions()),
+    queryClient.query(
+      trpcOptions.consumerPlayer.roster.queryOptions(
+        undefined,
+        PROTECTED_QUERY_OPTIONS,
+      ),
+    ),
   );
   return null;
 }
@@ -121,6 +126,7 @@ export function consumerPlayerLoader({
     queryClient.query(
       trpcOptions.consumerPlayer.profileSummary.queryOptions(
         playerSummaryInput(parsed.data, filters),
+        PROTECTED_QUERY_OPTIONS,
       ),
     ),
   );
@@ -128,14 +134,16 @@ export function consumerPlayerLoader({
     queryClient.query(
       trpcOptions.consumerPlayer.matchHistory.queryOptions(
         playerHistoryInput(parsed.data, filters),
+        PROTECTED_QUERY_OPTIONS,
       ),
     ),
   );
   void preloadQuery(
     queryClient.query(
-      trpcOptions.consumerPlayer.rankHistory.queryOptions({
-        playerId: parsed.data,
-      }),
+      trpcOptions.consumerPlayer.rankHistory.queryOptions(
+        { playerId: parsed.data },
+        PROTECTED_QUERY_OPTIONS,
+      ),
     ),
   );
   return null;
