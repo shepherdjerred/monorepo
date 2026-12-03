@@ -10,7 +10,7 @@ import {
 import type { Hono } from "hono";
 import { afterEach, describe, expect, test } from "vitest";
 import { z } from "zod";
-import { resolveAssetFilePath } from "#server/assets.ts";
+import { getZipCacheDir, resolveAssetFilePath } from "#server/assets.ts";
 import {
   SESSION_COOKIE_NAME,
   signSessionToken,
@@ -281,6 +281,65 @@ describe("Scythe server health, assets, and auth", () => {
       ok: false,
       status: 403,
     });
+  });
+
+  test("zip asset bundles unpack transparently into cache and serve manifest/files", async () => {
+    const workDir = await mkdtemp(path.join(os.tmpdir(), "scythe-zip-src-"));
+    const srcDir = path.join(workDir, "src");
+    const zipPath = path.join(workDir, "bundle.zip");
+    tempDirs.push(workDir, getZipCacheDir(zipPath));
+
+    await mkdir(path.join(srcDir, "icons"), { recursive: true });
+    await writeFile(
+      path.join(srcDir, "icons/encounter_token.webp"),
+      new Uint8Array([5, 6, 7, 8]),
+    );
+    await writeFile(
+      path.join(srcDir, "manifest.json"),
+      JSON.stringify({
+        version: 2,
+        assets: {
+          "icons/encounter_token": {
+            path: "icons/encounter_token.webp",
+            width: 512,
+            height: 512,
+          },
+        },
+      }),
+    );
+
+    const zipProc = Bun.spawn(["zip", "-rq", zipPath, "."], {
+      cwd: srcDir,
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+    expect(await zipProc.exited).toBe(0);
+
+    const app = createScytheApp({
+      repo: createMemoryRepo(),
+      assetsDir: zipPath,
+    });
+    const manifestRes = await app.request("/api/assets/manifest");
+    expect(manifestRes.status).toBe(200);
+    expect(await manifestRes.json()).toEqual({
+      mode: "steam",
+      assets: {
+        "icons/encounter_token": {
+          url: "/api/assets/icons/encounter_token.webp",
+          width: 512,
+          height: 512,
+        },
+      },
+    });
+
+    const assetRes = await app.request(
+      "/api/assets/icons/encounter_token.webp",
+    );
+    expect(assetRes.status).toBe(200);
+    expect(assetRes.headers.get("content-type")).toBe("image/webp");
+    expect(new Uint8Array(await assetRes.arrayBuffer())).toEqual(
+      new Uint8Array([5, 6, 7, 8]),
+    );
   });
 
   test("signed session cookies verify cleanly and reject tampering", () => {

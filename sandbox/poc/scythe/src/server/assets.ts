@@ -1,4 +1,5 @@
-import { realpath } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, realpath, rename, rm, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { Hono } from "hono";
@@ -53,8 +54,15 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".ogg": "audio/ogg",
 };
 
-export function resolveAssetsDir(overrideDir?: string): string | null {
-  const raw = overrideDir ?? Bun.env["SCYTHE_ASSETS_DIR"];
+const BundleStampSchema = z.object({
+  zipPath: z.string().min(1),
+  size: z.number().nonnegative(),
+  mtimeMs: z.number(),
+});
+
+const inFlightZipExtractions = new Map<string, Promise<string | null>>();
+
+function expandHomePath(raw: string | undefined): string | null {
   if (raw === undefined) return null;
   const trimmed = raw.trim();
   if (trimmed.length === 0) return null;
@@ -63,6 +71,139 @@ export function resolveAssetsDir(overrideDir?: string): string | null {
     return path.join(os.homedir(), trimmed.slice(2));
   }
   return path.resolve(trimmed);
+}
+
+export function resolveAssetsDir(overrideDir?: string): string | null {
+  return expandHomePath(overrideDir ?? Bun.env["SCYTHE_ASSETS_DIR"]);
+}
+
+export function getZipCacheDir(zipPath: string): string {
+  const hash = createHash("sha256").update(zipPath).digest("hex").slice(0, 12);
+  return path.join(os.homedir(), ".cache", "scythe-assets", hash);
+}
+
+async function hasMatchingBundleStamp(
+  cacheDir: string,
+  zipPath: string,
+  size: number,
+  mtimeMs: number,
+): Promise<boolean> {
+  const manifestExists = await Bun.file(
+    path.join(cacheDir, "manifest.json"),
+  ).exists();
+  if (!manifestExists) return false;
+  const stampFile = Bun.file(path.join(cacheDir, ".bundle-stamp.json"));
+  if (!(await stampFile.exists())) return false;
+  try {
+    const parsed = BundleStampSchema.safeParse(
+      JSON.parse(await stampFile.text()),
+    );
+    return (
+      parsed.success &&
+      parsed.data.zipPath === zipPath &&
+      parsed.data.size === size &&
+      parsed.data.mtimeMs === mtimeMs
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function extractZipBundle(
+  zipPath: string,
+  size: number,
+  mtimeMs: number,
+): Promise<string | null> {
+  const cacheDir = getZipCacheDir(zipPath);
+  if (await hasMatchingBundleStamp(cacheDir, zipPath, size, mtimeMs)) {
+    return cacheDir;
+  }
+
+  const cacheBase = path.dirname(cacheDir);
+  await mkdir(cacheBase, { recursive: true });
+  const tmpDir = path.join(
+    cacheBase,
+    `${path.basename(cacheDir)}.tmp-${String(process.pid)}-${String(Date.now())}`,
+  );
+
+  try {
+    await mkdir(tmpDir, { recursive: true });
+    const proc = Bun.spawn(["unzip", "-oq", zipPath, "-d", tmpDir], {
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+    const exitCode = await proc.exited;
+    if (
+      exitCode !== 0 ||
+      !(await Bun.file(path.join(tmpDir, "manifest.json")).exists())
+    ) {
+      return null;
+    }
+    await Bun.write(
+      path.join(tmpDir, ".bundle-stamp.json"),
+      JSON.stringify({ zipPath, size, mtimeMs }),
+    );
+    await rm(cacheDir, { recursive: true, force: true });
+    await rename(tmpDir, cacheDir);
+    return cacheDir;
+  } catch {
+    return null;
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+}
+
+async function resolveCandidateRoot(candidate: string): Promise<string | null> {
+  try {
+    const info = await stat(candidate);
+    if (info.isDirectory()) {
+      return (await Bun.file(path.join(candidate, "manifest.json")).exists())
+        ? candidate
+        : null;
+    }
+    if (!info.isFile() || !candidate.toLowerCase().endsWith(".zip")) {
+      return null;
+    }
+    const cacheKey = `${candidate}:${String(info.size)}:${String(info.mtimeMs)}`;
+    const existing = inFlightZipExtractions.get(cacheKey);
+    if (existing !== undefined) {
+      return await existing;
+    }
+    const pending = (async (): Promise<string | null> => {
+      try {
+        return await extractZipBundle(candidate, info.size, info.mtimeMs);
+      } finally {
+        inFlightZipExtractions.delete(cacheKey);
+      }
+    })();
+    inFlightZipExtractions.set(cacheKey, pending);
+    return await pending;
+  } catch {
+    return null;
+  }
+}
+
+export async function resolveAssetsRoot(
+  overrideDir?: string,
+): Promise<string | null> {
+  if (overrideDir !== undefined) {
+    const explicit = expandHomePath(overrideDir);
+    if (explicit === null) return null;
+    const resolved = await resolveCandidateRoot(explicit);
+    return resolved ?? explicit;
+  }
+
+  const candidates = [
+    expandHomePath(Bun.env["SCYTHE_ASSETS_DIR"]),
+    path.join(os.homedir(), "Sync", "Sync", "scythe-assets.zip"),
+    path.join(os.homedir(), ".local", "share", "scythe-assets"),
+  ];
+  for (const candidate of candidates) {
+    if (candidate === null) continue;
+    const resolved = await resolveCandidateRoot(candidate);
+    if (resolved !== null) return resolved;
+  }
+  return null;
 }
 
 function isWithinRoot(root: string, target: string): boolean {
@@ -176,7 +317,7 @@ function mapAudio(
 export async function loadAssetManifest(
   overrideDir?: string,
 ): Promise<AssetManifest> {
-  const dir = resolveAssetsDir(overrideDir);
+  const dir = await resolveAssetsRoot(overrideDir);
   if (dir === null) {
     return { mode: "procedural", assets: {} };
   }
@@ -251,7 +392,7 @@ export function registerAssetRoutes(
   });
 
   app.get("/api/assets/*", async (c) => {
-    const dir = resolveAssetsDir(options?.assetsDir);
+    const dir = await resolveAssetsRoot(options?.assetsDir);
     if (dir === null) {
       return c.json({ error: "Assets not configured" }, 404);
     }

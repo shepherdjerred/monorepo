@@ -20,8 +20,10 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import subprocess
 import sys
+import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -468,10 +470,37 @@ def refresh_manifest_dims(
         board_meta["height"] = board_entry["height"]
 
 
+def create_bundle_zip(output_dir: Path, bundle_zip_path: Path) -> None:
+    bundle_path = bundle_zip_path.expanduser().resolve()
+    assert_outside_repo(bundle_path)
+    bundle_path.parent.mkdir(parents=True, exist_ok=True)
+    part_path = bundle_path.with_name(bundle_path.name + ".part")
+    exclude_top = {".raw_stage", ".upscaled_tex", ".upscale_jobs.json", "upscale_cache.json"}
+    count = 0
+    with zipfile.ZipFile(part_path, "w") as zf:
+        for root, dirs, files in os.walk(output_dir):
+            rel_root = Path(root).relative_to(output_dir)
+            if rel_root == Path("."):
+                dirs[:] = sorted(d for d in dirs if d not in exclude_top and not d.startswith("."))
+            for fname in sorted(files):
+                if rel_root == Path(".") and fname in exclude_top:
+                    continue
+                if fname == ".DS_Store":
+                    continue
+                full_path = Path(root) / fname
+                arcname = fname if rel_root == Path(".") else str(rel_root / fname)
+                comp = zipfile.ZIP_DEFLATED if fname.endswith(".json") else zipfile.ZIP_STORED
+                zf.write(full_path, arcname, compress_type=comp)
+                count += 1
+    part_path.replace(bundle_path)
+    print(f"Bundled {count} served assets into {bundle_path}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--steam-dir", type=Path, default=DEFAULT_STEAM_DATA)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--bundle-zip", type=Path, default=None)
     parser.add_argument("--upscale", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--models", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--audio", action=argparse.BooleanOptionalAction, default=True)
@@ -742,6 +771,8 @@ def main() -> None:
     print(
         f"Prepared {len(manifest)} 2D assets, {len(models_manifest)} 3D GLB models, and {len(audio_manifest)} audio tracks in {output_dir}"
     )
+    if args.bundle_zip is not None:
+        create_bundle_zip(output_dir, args.bundle_zip)
 
 
 if __name__ == "__main__":
