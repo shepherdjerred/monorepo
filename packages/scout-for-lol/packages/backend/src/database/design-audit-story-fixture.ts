@@ -5,7 +5,10 @@ import {
   type LeaguePuuid,
 } from "@scout-for-lol/data";
 import type { PrismaClient } from "#generated/prisma/client/index.js";
+import { designAuditArenaGame } from "#src/database/design-audit-arena-fixture.ts";
+import type { TestLakeMatchFact } from "#src/testing/report-lake/rows.ts";
 import { storyMatchFixture } from "#src/testing/report-lake/story-match-fixture.ts";
+import { STORY_SEATS } from "#src/testing/report-lake/story-match-seats.ts";
 
 /**
  * The Match page's audit game: a ranked Summoner's Rift win with a 28-minute
@@ -21,6 +24,23 @@ const FRIEND_SEATS = new Map([
   [5, "s"],
 ]);
 
+/**
+ * What the audit player holds at the end of the story game, from the purchases
+ * on its timeline: the boots were upgraded to Sorcerer's Shoes, so the Boots
+ * bought first are gone, and the build is Malignance, Sorcerer's Shoes,
+ * Shadowflame, Rabadon's and Zhonya's, then the trinket.
+ */
+const VIEWER_FINAL_ITEMS = [3118, 3020, 4645, 3089, 3157, 0, 3340];
+
+/** Everyone else ends with the boots they bought and their three core items. */
+function finalItems(fact: TestLakeMatchFact): number[] {
+  const seat = STORY_SEATS.find(
+    (candidate) => candidate.participantId === fact.participantId,
+  );
+  if (seat === undefined) throw new Error("Story fact names no seat");
+  return [1001, ...seat.core, 0, 0, 3340];
+}
+
 function puuidFor(participantId: number): LeaguePuuid {
   const friend = FRIEND_SEATS.get(participantId);
   return LeaguePuuidSchema.parse(
@@ -31,7 +51,10 @@ function puuidFor(participantId: number): LeaguePuuid {
   );
 }
 
-/** The lake rows for the story game, with the viewer as the audit player. */
+/**
+ * The lake rows for the story game, with the viewer as the audit player, and
+ * the Match page's Arena game beside it.
+ */
 export function designAuditStoryGame(viewer: {
   playerId: number;
   alias: string;
@@ -48,12 +71,24 @@ export function designAuditStoryGame(viewer: {
     },
     puuidOf: puuidFor,
   });
+  const arena = designAuditArenaGame(viewer);
   return {
     ...story,
-    matchFacts: story.matchFacts.map((fact) => ({
-      ...fact,
-      discordId: viewer.discordId,
-    })),
+    matchFacts: [
+      ...story.matchFacts.map((fact) => ({
+        ...fact,
+        discordId: viewer.discordId,
+        items: VIEWER_FINAL_ITEMS,
+      })),
+      ...arena.matchFacts,
+    ],
+    untrackedMatchFacts: [
+      ...story.untrackedMatchFacts.map((fact) => ({
+        ...fact,
+        items: finalItems(fact),
+      })),
+      ...arena.untrackedMatchFacts,
+    ],
   };
 }
 

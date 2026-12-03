@@ -114,17 +114,21 @@ export function compactNumber(value: number): string {
 }
 
 /**
- * Tracked teammates of the player the page is about, in roster order. The
- * signed-in viewer is among them when the page is about someone else.
+ * Tracked teammates of the player the page is about, in roster order: in Arena
+ * the duo partner, whose team id the other duos share. The signed-in viewer is
+ * among them when the page is about someone else.
  */
 export function friendsOf(
   match: DetailMatch,
   viewer: DetailParticipant,
 ): DetailParticipant[] {
+  const arena = match.arenaSubteams !== null;
   return allParticipants(match).filter(
     (participant) =>
       participant !== viewer &&
-      participant.teamId === viewer.teamId &&
+      (arena
+        ? participant.subteamId === viewer.subteamId
+        : participant.teamId === viewer.teamId) &&
       participant.scoutAliases.length > 0,
   );
 }

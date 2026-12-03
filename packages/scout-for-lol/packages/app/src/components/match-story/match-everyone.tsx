@@ -2,18 +2,16 @@ import { Fold } from "@scout-for-lol/design-system/components/surfaces/fold";
 import { ChampionFace } from "@scout-for-lol/design-system/domain/profile/champion-face";
 import { AssetIcon } from "@scout-for-lol/design-system/domain/rows/asset-icon";
 import { builtItems } from "./match-build.ts";
+import type { Side } from "./match-sides.ts";
 import {
   championLabel,
   compactNumber,
   displayNameOf,
   riotIdOf,
-  type DetailMatch,
   type DetailParticipant,
   type MatchStory,
   type StoryParticipant,
 } from "./match-model.ts";
-
-type Team = DetailMatch["teams"][number];
 
 function storyOf(
   story: MatchStory | undefined,
@@ -77,20 +75,20 @@ function EveryoneRow(props: {
 
 /** Everyone's minions, vision, gold, build and skill order, behind one fold. */
 export function MatchEveryone(props: {
-  teams: readonly Team[];
+  sides: readonly Side[];
   story: MatchStory | undefined;
 }) {
   return (
     <div className="mt-6">
       <Fold summary="Show more stats">
         <div className="grid gap-x-11 min-[1181px]:grid-cols-2">
-          {props.teams.map((team) => (
-            <ul key={team.teamId} className="divide-y divide-scout-border">
-              {team.participants.map((participant, index) => (
+          {props.sides.map((side) => (
+            <ul key={side.key} className="divide-y divide-scout-border">
+              {side.participants.map((participant, index) => (
                 <EveryoneRow
                   key={
                     participant.participantId ??
-                    `${team.teamId.toString()}:${index.toString()}`
+                    `${side.key}:${index.toString()}`
                   }
                   participant={participant}
                   story={storyOf(props.story, participant)}

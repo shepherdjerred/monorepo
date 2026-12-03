@@ -15,8 +15,7 @@ import {
   type MatchStory,
 } from "./match-model.ts";
 import { MatchEveryone } from "./match-everyone.tsx";
-
-type Team = DetailMatch["teams"][number];
+import { sidesOf, type Side } from "./match-sides.ts";
 
 function ParticipantName(props: { participant: DetailParticipant }) {
   const { participant } = props;
@@ -93,20 +92,16 @@ function TeamRow(props: { participant: DetailParticipant; maxDamage: number }) {
   );
 }
 
-function TeamColumn(props: {
-  title: string;
-  team: Team;
-  showResult: boolean;
-  maxDamage: number;
-}) {
+function SideColumn(props: { side: Side; maxDamage: number }) {
+  const { side } = props;
   return (
     <div>
       <div className="flex min-h-7 items-center justify-between gap-3">
         <span className="flex items-center gap-2.5">
           <h3 className="text-base font-semibold text-scout-subtle">
-            {props.title}
+            {side.title}
           </h3>
-          {props.showResult && props.team.win ? (
+          {side.won ? (
             <span className="rounded-full bg-[var(--scout-win-soft)] px-2.5 py-0.5 text-sm font-semibold">
               Won
             </span>
@@ -115,12 +110,9 @@ function TeamColumn(props: {
         <span className="hidden text-scout-subtle sm:inline">Damage</span>
       </div>
       <ul className="-mx-3 mt-2 grid gap-0.5">
-        {props.team.participants.map((participant, index) => (
+        {side.participants.map((participant, index) => (
           <TeamRow
-            key={
-              participant.participantId ??
-              `${props.team.teamId.toString()}:${index.toString()}`
-            }
+            key={participant.participantId ?? `${side.key}:${index.toString()}`}
             participant={participant}
             maxDamage={props.maxDamage}
           />
@@ -130,17 +122,10 @@ function TeamColumn(props: {
   );
 }
 
-function teamTitle(
-  match: DetailMatch,
-  team: Team,
-  viewer: DetailParticipant,
-  index: number,
-): string {
-  if (match.teams.length !== 2) return `Team ${(index + 1).toString()}`;
-  return team.teamId === viewer.teamId ? "Your team" : "Their team";
-}
-
-/** Both teams, the viewer's first; everyone's build and stats fold away. */
+/**
+ * The scoreboard: both teams with the viewer's first, or in Arena every duo in
+ * placement order. Everyone's build and stats fold away.
+ */
 export function MatchTeams(props: {
   match: DetailMatch;
   viewer: DetailParticipant;
@@ -151,17 +136,13 @@ export function MatchTeams(props: {
     0,
     ...allParticipants(match).map((p) => p.damageToChampions),
   );
-  const teams = match.teams.toSorted(
-    (left, right) =>
-      Number(right.teamId === viewer.teamId) -
-      Number(left.teamId === viewer.teamId),
-  );
+  const sides = sidesOf(match, viewer);
   const best = topDamage(match);
   return (
     <Panel asChild>
       <section aria-labelledby="match-teams-title">
         <h2 id="match-teams-title" className="font-display text-2xl font-bold">
-          Both teams
+          {match.arenaSubteams === null ? "Both teams" : "All duos"}
         </h2>
         {best === null ? null : (
           <p className="mt-2 text-scout-subtle">
@@ -169,17 +150,11 @@ export function MatchTeams(props: {
           </p>
         )}
         <div className="mt-5 grid gap-x-11 gap-y-6 min-[1181px]:grid-cols-2">
-          {teams.map((team, index) => (
-            <TeamColumn
-              key={team.teamId}
-              title={teamTitle(match, team, viewer, index)}
-              team={team}
-              showResult={!match.remake}
-              maxDamage={maxDamage}
-            />
+          {sides.map((side) => (
+            <SideColumn key={side.key} side={side} maxDamage={maxDamage} />
           ))}
         </div>
-        <MatchEveryone teams={teams} story={props.story} />
+        <MatchEveryone sides={sides} story={props.story} />
       </section>
     </Panel>
   );
