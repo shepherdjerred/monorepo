@@ -9,6 +9,7 @@ import {
   type Instant,
   type LiveGameData,
 } from "#src/lib/live/live-game.ts";
+import type { FriendRecordLine } from "#src/lib/live/live-friend-record.ts";
 import { watchLines } from "#src/lib/live/live-watch.ts";
 
 /** One game's lobby: who is playing, both teams, and who to watch. */
@@ -17,6 +18,8 @@ export function LiveGameView(props: {
   now: Instant;
   /** The panel on the friend's lane; none when there is nothing to say. */
   matchup: ReactNode;
+  /** How the lone friend does on their champion, once read; none while it loads or fails. */
+  friendRecord?: FriendRecordLine | undefined;
 }) {
   const { game } = props;
   const watch = watchLines(game);
@@ -30,7 +33,7 @@ export function LiveGameView(props: {
             : "min-[1181px]:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]"
         }`}
       >
-        <LiveFriendsPanel game={game} />
+        <LiveFriendsPanel game={game} record={props.friendRecord} />
         <div className="grid min-w-0 gap-7">
           {props.matchup}
           <LiveWatch lines={watch} />

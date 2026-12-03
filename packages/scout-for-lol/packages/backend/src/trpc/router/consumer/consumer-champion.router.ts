@@ -9,6 +9,7 @@ import {
   ChampionIdSchema,
   computeKda,
   DiscordGuildIdSchema,
+  PlayerIdSchema,
   PlayerProfileGameWindowSchema,
   PlayerProfileQueueSelectionSchema,
   getChampionDisplayName,
@@ -31,6 +32,9 @@ import {
 import { buildChampionBuilds } from "#src/trpc/router/consumer/champion-builds/champion-builds.ts";
 import { buildChampionMatchups } from "#src/trpc/router/consumer/consumer-champion-matchups.ts";
 import { getChampionMatchup } from "#src/trpc/router/consumer/champion-matchup/get-champion-matchup.ts";
+import { getPublicMatchup } from "#src/trpc/router/consumer/champion-matchup/get-public-matchup.ts";
+import { assertConsumerPlayerScope } from "#src/consumer/player-access.ts";
+import { publishedMetaReader } from "#src/meta/published-meta-reader.ts";
 import { LANE_DELTA_CHECKPOINT_MS } from "#src/reports/lanes/role-matchups.ts";
 import { protectedProcedure, router } from "#src/trpc/trpc.ts";
 import { enqueueChampionMasteryRefresh } from "#src/temporal/work-store.ts";
@@ -55,6 +59,12 @@ const ComparisonInput = z.object({
   games: PlayerProfileGameWindowSchema.default(20),
   queues: PlayerProfileQueueSelectionSchema.optional(),
   guildIds: GuildSelectionSchema.optional(),
+  /**
+   * One player's row only, whatever its cohort: the Live lobby asks how one
+   * friend does on the champion they are playing. A player outside the
+   * viewer's scope has no row, as for any player that does not exist.
+   */
+  playerId: PlayerIdSchema.optional(),
   cohort: ChampionComparisonCohortSchema.default("qualified"),
   sort: ChampionComparisonSortSchema.default("win_rate"),
   cursor: ChampionComparisonCursorSchema.optional(),
@@ -78,6 +88,8 @@ const MatchupInput = z.object({
   guildIds: GuildSelectionSchema.optional(),
 });
 
+const PublicMatchupInput = MatchupInput.omit({ guildIds: true });
+
 const BuildsInput = PageScopeInput.extend({
   championId: ChampionIdSchema,
   lane: LaneSchema.optional(),
@@ -92,6 +104,11 @@ type ComparisonRow = {
   wins: number;
   losses: number;
   winRate: number;
+  /**
+   * Ahead at 15 minutes over the same games, or `null` while the published
+   * lake predates `lane_results`. Only games with a 15:00 checkpoint count.
+   */
+  ahead15: { games: number; ahead: number } | null;
   /** The newest games on the champion, newest first, at most 10. */
   last10: { matchId: RiotMatchId; win: boolean; playedAtMs: number }[];
   kda: number;
@@ -210,6 +227,16 @@ export const consumerChampionRouter = router({
   matchup: protectedProcedure
     .input(MatchupInput)
     .query(async ({ ctx, input }) => await getChampionMatchup(ctx.user, input)),
+  /**
+   * The public win rate of a matchup (games, patch, queue and rank bracket),
+   * for the Matchup page's hero. Behind the same consumer gate as the page.
+   */
+  publicMatchup: protectedProcedure
+    .input(PublicMatchupInput)
+    .query(async ({ ctx, input }) => {
+      await assertConsumerPlayerScope(ctx.user);
+      return await getPublicMatchup(publishedMetaReader, input);
+    }),
   builds: protectedProcedure
     .input(BuildsInput)
     .query(async ({ ctx, input }) => {
@@ -342,10 +369,12 @@ export const consumerChampionRouter = router({
   compare: protectedProcedure
     .input(ComparisonInput)
     .query(async ({ ctx, input }) => {
-      const { accessibleGuilds, players } = await getScopedChampionPlayers(
-        ctx.user,
-        input.guildIds,
-      );
+      const { accessibleGuilds, players: scopedPlayers } =
+        await getScopedChampionPlayers(ctx.user, input.guildIds);
+      const players =
+        input.playerId === undefined
+          ? scopedPlayers
+          : scopedPlayers.filter((player) => player.id === input.playerId);
       const lakeRows = await fetchChampionComparisons({
         championId: input.championId,
         games: input.games,
@@ -380,6 +409,7 @@ export const consumerChampionRouter = router({
           wins: lakeRow.wins,
           losses: lakeRow.games - lakeRow.wins,
           winRate: lakeRow.wins / lakeRow.games,
+          ahead15: lakeRow.ahead15,
           last10: lakeRow.recent,
           kda: computeKda(lakeRow),
           csPerMinute: minutes > 0 ? lakeRow.creep_score / minutes : 0,
@@ -390,10 +420,12 @@ export const consumerChampionRouter = router({
         };
       });
       const cohortRows = rows
-        .filter((row) =>
-          input.cohort === "qualified"
-            ? row.games >= QUALIFYING_GAMES
-            : row.games < QUALIFYING_GAMES,
+        .filter(
+          (row) =>
+            input.playerId !== undefined ||
+            (input.cohort === "qualified"
+              ? row.games >= QUALIFYING_GAMES
+              : row.games < QUALIFYING_GAMES),
         )
         .toSorted(comparisonOrder(input.sort));
       const offset = input.cursor?.offset ?? 0;

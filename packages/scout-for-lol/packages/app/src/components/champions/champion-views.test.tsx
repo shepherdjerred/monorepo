@@ -203,6 +203,38 @@ describe("ChampionView", () => {
     expect(html).toContain("Change champion");
   });
 
+  test("states who is ahead at 15 minutes most often under the ranking", () => {
+    const html = view({
+      qualified: [
+        comparisonRow({
+          alias: "RiverQuartz",
+          ahead15: { games: 34, ahead: 21 },
+        }),
+        comparisonRow({
+          playerId: 2,
+          alias: "Northstar",
+          viewerLinked: true,
+          ahead15: { games: 39, ahead: 23 },
+        }),
+      ],
+    });
+    expect(html).toContain(
+      "RiverQuartz is ahead at 15 minutes most often, in 61.8% of 34 games. You&#x27;re next, with 59.0% of 39.",
+    );
+  });
+
+  test("leaves the lane line out, with no note, while the lake has no lane data", () => {
+    const html = view({
+      qualified: [
+        comparisonRow({ alias: "RiverQuartz", ahead15: null }),
+        comparisonRow({ playerId: 2, alias: "Northstar", ahead15: null }),
+      ],
+    });
+    expect(html).toContain("Who&#x27;s best on Ahri");
+    expect(html).not.toContain("ahead at 15");
+    expect(html).not.toMatch(/lane data|not available|rebuild/i);
+  });
+
   test("a champion with no tips has no tips section", () => {
     const html = view({});
     expect(html).not.toMatch(/tips/i);

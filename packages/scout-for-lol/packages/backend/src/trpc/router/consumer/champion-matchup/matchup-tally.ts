@@ -3,6 +3,7 @@ import type { LaneResultReadRow } from "#src/report-lake/lane-results/lane-resul
 import {
   addAheadAt15,
   emptyAheadAt15,
+  laneStanding,
   type AheadAt15,
   type LaneStanding,
 } from "#src/reports/lanes/ahead-at-15.ts";
@@ -106,4 +107,29 @@ export function tallyMatchupGames(games: readonly MatchupGame[]): MatchupTally {
     addAheadAt15(tally.ahead15, row);
   }
   return tally;
+}
+
+/** Games and wins among the games that stood one way at 15:00. */
+export type StandingTally = { games: number; wins: number };
+
+/**
+ * How the games ended by where the laner stood at 15:00: ahead, even or
+ * behind. A game with no checkpoint is in none of them, so the three add up to
+ * `ahead15.games`, never to the matchup's games.
+ */
+export type LaneSplit = Record<LaneStanding, StandingTally>;
+
+export function splitMatchupLane(games: readonly MatchupGame[]): LaneSplit {
+  const split: LaneSplit = {
+    ahead: { games: 0, wins: 0 },
+    even: { games: 0, wins: 0 },
+    behind: { games: 0, wins: 0 },
+  };
+  for (const { row } of games) {
+    const standing = laneStanding(row);
+    if (standing === null) continue;
+    split[standing].games += 1;
+    if (row.win) split[standing].wins += 1;
+  }
+  return split;
 }

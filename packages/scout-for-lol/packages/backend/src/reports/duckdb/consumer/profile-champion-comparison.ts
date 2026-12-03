@@ -7,6 +7,7 @@ import {
   RiotMatchIdSchema,
   type RiotMatchId,
 } from "@scout-for-lol/domain/identity/brands.ts";
+import { readChampionLane } from "#src/reports/duckdb/consumer/pages/champion-lane-reads.ts";
 import { withLakePage } from "#src/reports/duckdb/consumer/pages/lake-page.ts";
 import { runSource } from "#src/reports/duckdb/lake/statement.ts";
 import {
@@ -16,6 +17,7 @@ import {
   rankedEntryGames,
   type ChampionPageEntry,
 } from "#src/reports/duckdb/consumer/pages/ranked-entry-games.ts";
+import type { AheadAt15 } from "#src/reports/lanes/ahead-at-15.ts";
 import {
   scalarParam,
   GAME_CREATED_MS_SQL,
@@ -44,6 +46,11 @@ export type LakeChampionComparisonRow = z.infer<
 > & {
   /** The newest games in scope, newest first, at most {@link RECENT_GAMES}. */
   recent: LakeChampionRecentGame[];
+  /**
+   * Ahead at 15 minutes over the same games; `null` while the published lake
+   * predates `lane_results`, which is not the same as no lane games.
+   */
+  ahead15: AheadAt15 | null;
 };
 
 /** The "last 10" form line on a champion page. */
@@ -54,6 +61,11 @@ const ChampionRecentGameSchema = z.object({
   match_id: RiotMatchIdSchema,
   win: z.boolean(),
   played_at_ms: LakeIntSchema,
+});
+
+const ScopedGameSchema = z.object({
+  entry_key: z.string(),
+  match_id: RiotMatchIdSchema,
 });
 
 export type LakeChampionRecentGame = {
@@ -115,8 +127,22 @@ export async function fetchChampionComparisons(options: {
       schema: ChampionRecentGameSchema,
     });
     const recentByEntry = Map.groupBy(recent, (game) => game.entry_key);
+    const scopedGames = await runSource({
+      session: page.session,
+      source,
+      leadingParams: requestedParams,
+      trailingParams: windowParams,
+      sql: scopedSql + `SELECT entry_key, match_id FROM scoped`,
+      schema: ScopedGameSchema,
+    });
+    const lane = await readChampionLane(page, {
+      championId: options.championId,
+      pairs,
+      games: scopedGames,
+    });
     return aggregates.map((aggregate) => ({
       ...aggregate,
+      ahead15: lane?.get(aggregate.entry_key) ?? null,
       recent: (recentByEntry.get(aggregate.entry_key) ?? []).map((game) => ({
         matchId: game.match_id,
         win: game.win,

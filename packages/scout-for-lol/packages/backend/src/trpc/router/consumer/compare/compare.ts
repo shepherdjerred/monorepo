@@ -19,6 +19,7 @@ import {
   readRosterGames,
   type RosterGameRow,
 } from "#src/reports/duckdb/consumer/pages/roster-lake-reads.ts";
+import { readCompareLane } from "#src/trpc/router/consumer/compare/compare-lane.ts";
 import { duoHistory } from "#src/trpc/router/consumer/compare/duo-history.ts";
 import {
   resolveComparedPeople,
@@ -31,12 +32,13 @@ export const COMPARE_CHAMPION_LIMIT = 6;
 
 type GameTally = { games: number; wins: number };
 
-function recentForm(
+/** A person's newest games, one per match however many accounts were in it. */
+function recentGames(
   person: ComparedPerson,
   games: RosterGameRow[],
-): GameTally | null {
+): RosterGameRow[] {
   const puuids = new Set<string>(person.puuids);
-  const form = [
+  return [
     ...new Map(
       games
         .filter((game) => puuids.has(game.puuid))
@@ -48,6 +50,9 @@ function recentForm(
         .map((game) => [game.match_id, game] as const),
     ).values(),
   ].slice(0, ROSTER_FORM_GAMES);
+}
+
+function recentForm(form: RosterGameRow[]): GameTally | null {
   return form.length === 0
     ? null
     : { games: form.length, wins: form.filter((game) => game.win).length };
@@ -110,8 +115,8 @@ function soloRank(person: ComparedPerson, ranks: Map<LeaguePuuid, PuuidRanks>) {
 
 /**
  * Two players side by side, on one lake slot: each one's solo rank and last
- * twenty games, their games on the same team, their games against each other
- * and the champions both play. Each person's accounts count once; `against`
+ * twenty games, how often each was ahead at 15 minutes in them, their games on
+ * the same team, their games against each other and the champions both play. Each person's accounts count once; `against`
  * is an empty list when they never met.
  */
 export async function getConsumerCompare(input: {
@@ -122,37 +127,56 @@ export async function getConsumerCompare(input: {
 }) {
   const [left, right] = await resolveComparedPeople(input);
   const puuids = [...left.puuids, ...right.puuids];
-  const lake = await withLakePage(undefined, async (page) => ({
-    games: await readRosterGames(page, {
+  const lake = await withLakePage(undefined, async (page) => {
+    const games = await readRosterGames(page, {
       puuids,
       newestPerAccount: ROSTER_FORM_GAMES,
-    }),
-    champions: await readAccountChampions(page, {
-      puuids,
-      queues: STANDARD_COMMUNITY_QUEUES,
-    }),
-    shared: await readGuildMatchRows(page, {
-      puuids,
-      queues: STANDARD_COMMUNITY_QUEUES,
-      bothOf: { left: left.puuids, right: right.puuids },
-    }),
-  }));
+    });
+    const leftForm = recentGames(left, games);
+    const rightForm = recentGames(right, games);
+    return {
+      leftForm,
+      rightForm,
+      champions: await readAccountChampions(page, {
+        puuids,
+        queues: STANDARD_COMMUNITY_QUEUES,
+      }),
+      shared: await readGuildMatchRows(page, {
+        puuids,
+        queues: STANDARD_COMMUNITY_QUEUES,
+        bothOf: { left: left.puuids, right: right.puuids },
+      }),
+      // The lane figures cover the same games as the recent form.
+      lane: await readCompareLane(
+        page,
+        {
+          person: left,
+          matchIds: new Set(leftForm.map((game) => game.match_id)),
+        },
+        {
+          person: right,
+          matchIds: new Set(rightForm.map((game) => game.match_id)),
+        },
+      ),
+    };
+  });
   const ranks = await latestRanksByPuuid(puuids);
   const history = duoHistory({
     players: [left, right],
     rows: lake.shared,
     playerIds: [left.id, right.id],
   });
-  const side = (person: ComparedPerson) => ({
+  const side = (person: ComparedPerson, form: RosterGameRow[]) => ({
     playerId: person.id,
     alias: person.alias,
     isYou: person.isYou,
     rank: soloRank(person, ranks),
-    form: recentForm(person, lake.games),
+    form: recentForm(form),
   });
   return {
-    left: side(left),
-    right: side(right),
+    left: side(left, lake.leftForm),
+    right: side(right, lake.rightForm),
+    lane: lake.lane,
     together: {
       games: history.together.games,
       wins: history.together.wins,

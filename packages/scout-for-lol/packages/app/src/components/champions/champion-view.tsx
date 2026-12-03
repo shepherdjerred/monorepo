@@ -10,6 +10,7 @@ import { ChampionsShell } from "#src/components/champions/champions-shell.tsx";
 import { HeroWords } from "#src/components/champions/hero-words.tsx";
 import {
   championHeroLines,
+  laneLeadersLine,
   type ComparisonRow,
 } from "#src/lib/champions/champion-pages.ts";
 
@@ -93,6 +94,7 @@ export function ChampionView(props: {
             <RankingPanel
               championName={props.name}
               rows={props.qualified}
+              laneLine={laneLeadersLine(props.qualified, props.truncated)}
               controls={props.servers}
             />
           )}

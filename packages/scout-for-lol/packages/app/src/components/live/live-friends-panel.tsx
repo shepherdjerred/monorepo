@@ -3,6 +3,7 @@ import { RankLockup } from "@scout-for-lol/design-system/domain/profile/rank-loc
 import { Link } from "react-router";
 import { LiveFriendLine } from "#src/components/live/live-friend-line.tsx";
 import { TEXT_LINK } from "#src/components/live/live-classes.ts";
+import type { FriendRecordLine } from "#src/lib/live/live-friend-record.ts";
 import {
   championName,
   laneShort,
@@ -41,8 +42,11 @@ function rankProps(participant: LiveParticipant) {
 }
 
 /** One friend in the game: their profile and the rank they hold. */
-function OneFriend(props: { participant: LiveParticipant }) {
-  const { participant } = props;
+function OneFriend(props: {
+  participant: LiveParticipant;
+  record: FriendRecordLine | undefined;
+}) {
+  const { participant, record } = props;
   const rank = rankProps(participant).rank;
   return (
     <Panel asChild>
@@ -58,6 +62,12 @@ function OneFriend(props: { participant: LiveParticipant }) {
             See profile
           </Link>
         </div>
+        {record === undefined ? null : (
+          <p className="mt-3 mb-0 text-lg">
+            {record.record}
+            {record.lane === undefined ? null : ` ${record.lane}`}
+          </p>
+        )}
         {rank === undefined ? null : (
           <RankLockup
             className="mt-5"
@@ -116,13 +126,19 @@ function SeveralFriends(props: { friends: readonly LiveParticipant[] }) {
   );
 }
 
-/** The friends in the game: their rank, and the way to their profile. */
-export function LiveFriendsPanel(props: { game: LiveGameData }) {
+/**
+ * The friends in the game: their rank, and the way to their profile. A lone
+ * friend also gets their record on the champion they are playing, when read.
+ */
+export function LiveFriendsPanel(props: {
+  game: LiveGameData;
+  record?: FriendRecordLine | undefined;
+}) {
   const friends = liveFriends(props.game);
   const [only] = friends;
   if (only === undefined) return null;
   return friends.length === 1 ? (
-    <OneFriend participant={only} />
+    <OneFriend participant={only} record={props.record} />
   ) : (
     <SeveralFriends friends={friends} />
   );

@@ -124,6 +124,44 @@ describe("LiveGameView", () => {
     expect(text(html)).toContain("Emerald I");
   });
 
+  test("states the friend's record on their champion, and their lane when it is known", () => {
+    const words = text(
+      render(
+        <LiveGameView
+          game={liveGameFixture()}
+          now={LIVE_NOW}
+          matchup={null}
+          friendRecord={{
+            record: "Won 65% of 34 games.",
+            lane: "Ahead at 15 minutes in 62% of them.",
+          }}
+        />,
+      ),
+    );
+    expect(words).toContain(
+      "Won 65% of 34 games. Ahead at 15 minutes in 62% of them.",
+    );
+  });
+
+  test("states only the record while the lake has no lane data, with no note", () => {
+    const words = text(
+      render(
+        <LiveGameView
+          game={liveGameFixture()}
+          now={LIVE_NOW}
+          matchup={null}
+          friendRecord={{ record: "Won 65% of 34 games." }}
+        />,
+      ),
+    );
+    expect(words).toContain("Won 65% of 34 games.");
+    expect(words).not.toMatch(/ahead at 15|lane data|not available/i);
+  });
+
+  test("has no record line until one is read", () => {
+    expect(text(game())).not.toMatch(/Won \d+% of/);
+  });
+
   test("two friends share a panel of rows", () => {
     const html = render(
       <LiveGameView game={twoFriendsFixture()} now={LIVE_NOW} matchup={null} />,

@@ -1,5 +1,5 @@
 import { Loaded } from "@shepherdjerred/loaded";
-import { useQuery } from "@tanstack/react-query";
+import { skipToken, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { LiveGameView } from "#src/components/live/live-game-view.tsx";
 import { LiveMatchup } from "#src/components/live/live-matchup.tsx";
@@ -9,6 +9,10 @@ import {
   LiveUnavailable,
 } from "#src/components/live/live-shell.tsx";
 import { track } from "#src/lib/analytics.ts";
+import {
+  friendRecordLine,
+  onlyLiveFriend,
+} from "#src/lib/live/live-friend-record.ts";
 import { LIVE_REFRESH_MS } from "#src/lib/live/live-game.ts";
 import { isGameNotFound } from "#src/lib/live/live-errors.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
@@ -27,6 +31,21 @@ export function ConsumerLiveGame() {
         // Asking again cannot turn "no such game" into one.
         retry: (count, error) => !isGameNotFound(error) && count < 3,
       },
+    ),
+  );
+  // A lone friend's record on their champion only adds to the lobby, so a
+  // failed read is not worth a wait; it reuses the champion page's read.
+  const friend = onlyLiveFriend(game.data);
+  const record = useQuery(
+    trpc.consumerChampion.compare.queryOptions(
+      friend === undefined || friend.friend === null
+        ? skipToken
+        : {
+            championId: friend.championId,
+            games: "all",
+            playerId: friend.friend.playerId,
+          },
+      { retry: false },
     ),
   );
   const opened = useRef(false);
@@ -57,6 +76,7 @@ export function ConsumerLiveGame() {
       game={loaded.data}
       now={game.dataUpdatedAt}
       matchup={<LiveMatchup game={loaded.data} />}
+      friendRecord={friendRecordLine(record.data?.rows[0])}
     />
   );
 }

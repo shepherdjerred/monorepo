@@ -67,6 +67,26 @@ describe("CompareView", () => {
     expect(words).toContain("Won 13 of 20");
   });
 
+  test("shows how often each was ahead at 15 minutes", () => {
+    const { words, html } = view();
+    expect(words).toContain("In lane");
+    expect(words).toContain(
+      "RiverQuartz is ahead at 15 minutes a little more often",
+    );
+    expect(words).toContain("Ahead in 11 of 19 lane games");
+    expect(words).toContain("Ahead in 8 of 13 lane games");
+    expect(words).toContain("58%");
+    expect(words).toContain("62%");
+    expect(html).toContain("Northstar: ahead at 15 minutes in 58%");
+  });
+
+  test("leaves the lane section out, with no note, while the lake has no lane data", () => {
+    const { words } = view({ lane: { status: "unavailable" } });
+    expect(words).not.toContain("In lane");
+    expect(words).not.toMatch(/lane data|not available|rebuild/i);
+    expect(words).toContain("Lately");
+  });
+
   test("lists the games together behind a link, each to its match", () => {
     const { words, html } = view();
     expect(words).toContain("Won 6 of 9 on the same team");

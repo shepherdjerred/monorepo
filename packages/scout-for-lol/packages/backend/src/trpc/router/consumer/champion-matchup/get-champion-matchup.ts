@@ -7,7 +7,9 @@ import {
 } from "#src/trpc/router/consumer/champion-matchup/matchup-lake.ts";
 import {
   MATCHUP_RECENT_GAMES,
+  splitMatchupLane,
   tallyMatchupGames,
+  type LaneSplit,
   type MatchupGame,
   type MatchupRecentGame,
   type MatchupTally,
@@ -44,6 +46,11 @@ export type ChampionMatchup =
       you: MatchupTally;
       /** The other people in scope, one game per person and match. */
       friends: MatchupTally;
+      /**
+       * How the games of everyone in scope ended by where they stood at 15:00:
+       * one game per person and match, the viewer's and the friends' together.
+       */
+      standings: LaneSplit;
       /** The viewer's newest games in the matchup, newest first. */
       recent: MatchupRecentGame[];
     };
@@ -113,6 +120,7 @@ export async function getChampionMatchup(
     lane: input.lane,
     you: tallyMatchupGames(viewerGames),
     friends: tallyMatchupGames(read.games.filter((game) => !game.isViewer)),
+    standings: splitMatchupLane(read.games),
     recent: await Promise.all(
       viewerGames
         .slice(0, MATCHUP_RECENT_GAMES)

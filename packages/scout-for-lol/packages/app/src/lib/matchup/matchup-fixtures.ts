@@ -36,6 +36,13 @@ export function matchupFixture(overrides?: Partial<MatchupData>): MatchupData {
     lane: "middle",
     you: { games: 5, wins: 1, ahead15: { games: 5, ahead: 1 } },
     friends: { games: 8, wins: 3, ahead15: { games: 7, ahead: 5 } },
+    // Everyone's 12 games with a checkpoint: ahead in 5 (won 4), level in 1
+    // (won 1), behind in 6 (won 1).
+    standings: {
+      ahead: { games: 5, wins: 4 },
+      even: { games: 1, wins: 1 },
+      behind: { games: 6, wins: 1 },
+    },
     recent: [
       game(1, {
         win: false,

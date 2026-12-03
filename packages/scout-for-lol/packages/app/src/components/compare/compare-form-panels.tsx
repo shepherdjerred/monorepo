@@ -2,6 +2,8 @@ import { Panel } from "@scout-for-lol/design-system/components/surfaces/panel";
 import { Fold } from "@scout-for-lol/design-system/components/surfaces/fold";
 import { PersonInitial } from "@scout-for-lol/design-system/domain/profile/person-initial";
 import { ResultStrip } from "@scout-for-lol/design-system/domain/profile/result-strip";
+import { WinRateBar } from "@scout-for-lol/design-system/domain/profile/win-rate-bar";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { SECTION_HEADING } from "#src/components/live/live-classes.ts";
 import {
@@ -11,6 +13,7 @@ import {
   type LatelyPanel,
   type TogetherPanel,
 } from "#src/lib/compare/compare.ts";
+import type { LanePanel, LaneRow } from "#src/lib/compare/compare-lane.ts";
 import { matchPath } from "#src/lib/compare/compare-paths.ts";
 
 const GAME_DATE = new Intl.DateTimeFormat("en-US", {
@@ -18,17 +21,57 @@ const GAME_DATE = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
 });
 
+/** One person's line in a side-by-side panel: their initial, name, a sentence and a visual. */
+function PersonRow(props: {
+  name: string;
+  isYou: boolean;
+  summary: string;
+  children: ReactNode;
+}) {
+  return (
+    <li
+      className={`grid grid-cols-[46px_minmax(0,1fr)] items-center gap-x-3.5 gap-y-2 rounded-[var(--scout-radius-panel)] px-3 py-[7px] min-[721px]:grid-cols-[46px_minmax(0,1fr)_19rem] min-[721px]:rounded-[var(--scout-radius-pill)] ${props.isYou ? "bg-[var(--scout-brand-soft)]" : ""}`}
+    >
+      <PersonInitial name={props.name} you={props.isYou} />
+      <span className="grid min-w-0 leading-snug">
+        <b className="font-display text-xl">{props.name}</b>
+        <span className="text-scout-subtle">{props.summary}</span>
+      </span>
+      {props.children}
+    </li>
+  );
+}
+
+/** A panel of one row per person, under a sentence that compares them. */
+function PersonRowsPanel(props: {
+  id: string;
+  heading: string;
+  lead: string | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <Panel asChild>
+      <section aria-labelledby={props.id}>
+        <h2 id={props.id} className={SECTION_HEADING}>
+          {props.heading}
+        </h2>
+        {props.lead === undefined ? null : (
+          <p className="mt-3.5 mb-0 font-display text-2xl leading-tight">
+            {props.lead}
+          </p>
+        )}
+        <ul className="m-0 mt-4 grid list-none gap-0.5 p-0 sm:-mx-3.5">
+          {props.children}
+        </ul>
+      </section>
+    </Panel>
+  );
+}
+
 function LatelyRow(props: { row: FormRow }) {
   const { row } = props;
   return (
-    <li
-      className={`grid grid-cols-[46px_minmax(0,1fr)] items-center gap-x-3.5 gap-y-2 rounded-[var(--scout-radius-panel)] px-3 py-[7px] min-[721px]:grid-cols-[46px_minmax(0,1fr)_19rem] min-[721px]:rounded-[var(--scout-radius-pill)] ${row.isYou ? "bg-[var(--scout-brand-soft)]" : ""}`}
-    >
-      <PersonInitial name={row.name} you={row.isYou} />
-      <span className="grid min-w-0 leading-snug">
-        <b className="font-display text-xl">{row.name}</b>
-        <span className="text-scout-subtle">{row.summary}</span>
-      </span>
+    <PersonRow name={row.name} isYou={row.isYou} summary={row.summary}>
       {/* Only the counts are known, not the order, so wins come first and no
           run is picked out. */}
       <ResultStrip
@@ -38,7 +81,7 @@ function LatelyRow(props: { row: FormRow }) {
         minStreak={row.games + 1}
         label={`${row.summary} games`}
       />
-    </li>
+    </PersonRow>
   );
 }
 
@@ -46,23 +89,43 @@ function LatelyRow(props: { row: FormRow }) {
 export function CompareLatelyPanel(props: { panel: LatelyPanel }) {
   const { panel } = props;
   return (
-    <Panel asChild>
-      <section aria-labelledby="compare-lately-h">
-        <h2 id="compare-lately-h" className={SECTION_HEADING}>
-          Lately
-        </h2>
-        {panel.lead === undefined ? null : (
-          <p className="mt-3.5 mb-0 font-display text-2xl leading-tight">
-            {panel.lead}
-          </p>
-        )}
-        <ul className="m-0 mt-4 grid list-none gap-0.5 p-0 sm:-mx-3.5">
-          {panel.rows.map((row) => (
-            <LatelyRow key={row.side} row={row} />
-          ))}
-        </ul>
-      </section>
-    </Panel>
+    <PersonRowsPanel id="compare-lately-h" heading="Lately" lead={panel.lead}>
+      {panel.rows.map((row) => (
+        <LatelyRow key={row.side} row={row} />
+      ))}
+    </PersonRowsPanel>
+  );
+}
+
+function LaneRowItem(props: { row: LaneRow }) {
+  const { row } = props;
+  return (
+    <PersonRow name={row.name} isYou={row.isYou} summary={row.summary}>
+      <span className="flex items-center gap-3.5 max-[720px]:col-start-2">
+        <WinRateBar
+          className="min-w-0 flex-1"
+          value={row.percent}
+          you={row.isYou}
+          showValue={false}
+          label={row.label}
+        />
+        <b aria-hidden="true" className="font-display text-xl">
+          {`${row.percent.toString()}%`}
+        </b>
+      </span>
+    </PersonRow>
+  );
+}
+
+/** How often each person was ahead at 15 minutes, over the games they play lately. */
+export function CompareLanePanel(props: { panel: LanePanel }) {
+  const { panel } = props;
+  return (
+    <PersonRowsPanel id="compare-lane-h" heading="In lane" lead={panel.lead}>
+      {panel.rows.map((row) => (
+        <LaneRowItem key={row.side} row={row} />
+      ))}
+    </PersonRowsPanel>
   );
 }
 

@@ -6,6 +6,7 @@ import { Search } from "lucide-react";
 import { useSpaLink } from "#src/hooks/use-spa-link.ts";
 import { laneLine } from "#src/lib/matchup/matchup-page.ts";
 import { matchupPath } from "#src/lib/matchup/matchup-path.ts";
+import type { PublicHero } from "#src/lib/matchup/public-matchup.ts";
 
 export type MatchupSide = { championId: number; name: string };
 
@@ -37,8 +38,10 @@ export function MatchupHero(props: {
   champion: MatchupSide;
   opponent: MatchupSide;
   lane: Lane;
+  /** The public win rate, its games and the window behind it, when the meta has the pair. */
+  hero?: PublicHero | undefined;
 }) {
-  const { champion, opponent, lane } = props;
+  const { champion, opponent, lane, hero } = props;
   return (
     <DuelHero
       aria-labelledby="matchup-h"
@@ -53,6 +56,16 @@ export function MatchupHero(props: {
         <span className="font-medium text-scout-subtle">against</span>{" "}
         {opponent.name}
       </h1>
+      {hero === undefined ? null : (
+        <>
+          <p className="mt-4 mb-0 font-display text-3xl leading-tight text-balance">
+            {hero.lead}
+          </p>
+          <p className="mt-3 mb-0 max-w-[46ch] text-lg text-pretty text-scout-subtle">
+            {hero.sub}
+          </p>
+        </>
+      )}
       <div className="mt-4 flex flex-wrap justify-center gap-2">
         <Chip pressed>
           <ChampionFace champion={champion.championId} size={26} alt="" />
@@ -64,7 +77,9 @@ export function MatchupHero(props: {
         />
         <ChangeMatchup to={`/champions/${champion.championId.toString()}`} />
       </div>
-      <p className="mt-3.5 mb-0 text-scout-subtle">{laneLine(lane)}</p>
+      <p className="mt-3.5 mb-0 text-scout-subtle">
+        {hero === undefined ? laneLine(lane) : hero.context}
+      </p>
     </DuelHero>
   );
 }

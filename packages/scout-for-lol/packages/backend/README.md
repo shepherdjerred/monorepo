@@ -475,6 +475,20 @@ Each build manifest records `laneResultRows` and
 `laneResultIncompleteCheckpoints`, and
 `report_lake_lane_checkpoint_incomplete_total` counts incomplete checkpoints.
 
+Four app reads state lane figures from the table, each on its page's one lake
+slot: `consumerPlayer.profileSummary.lane`, `consumerPlayer.compare.lane`
+(each person's ahead-at-15 over the games their recent form covers),
+`consumerChampion.matchup` (`you`, `friends` and `standings`, which splits
+everyone's wins by where they stood at 15:00) and `consumerChampion.compare`
+(`ahead15` per player over the games their record counts). While the build is
+gated the answer is `unavailable` (`null` on a comparison row) and the page
+leaves the figure out without a note; the figures appear by themselves after
+the rebuild. The Matchup page's public win rate is not from the lake:
+`consumerChampion.publicMatchup` reads the published meta serving files the
+`/api/meta/v1/matchups/:champion/:opponent` route serves (patch, queue and
+bracket at the build's defaults) and answers `unavailable` for a pair the build
+does not list, so the browser never makes a request that fails.
+
 Every participant has a `matches` row. `puuid` is non-null exactly when the row
 names a player; a bot or an unresolved player has a `NULL` `puuid` and its
 `participant_kind`, and no League-client UUID ever reaches the lake. Prematch

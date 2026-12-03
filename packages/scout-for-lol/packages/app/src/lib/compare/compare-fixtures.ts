@@ -36,6 +36,12 @@ export function compareFixture(overrides?: Partial<CompareData>): CompareData {
       rank: { tier: "emerald", division: 1, lp: 22, wins: 41, losses: 30 },
       form: { games: 20, wins: 13 },
     },
+    // Northstar was ahead at 15 minutes in 11 of 19, RiverQuartz in 8 of 13.
+    lane: {
+      status: "available",
+      left: { games: 19, ahead: 11 },
+      right: { games: 13, ahead: 8 },
+    },
     together: {
       games: 9,
       wins: 6,

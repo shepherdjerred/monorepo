@@ -1,4 +1,8 @@
-import { laneToString, type Lane } from "@scout-for-lol/data";
+import {
+  LOW_SAMPLE_GAME_THRESHOLD,
+  laneToString,
+  type Lane,
+} from "@scout-for-lol/data";
 import { formatPercent } from "@scout-for-lol/design-system/domain/profile/win-rate-bar";
 import type { DiscordGuildId } from "@scout-for-lol/data";
 import type { PlayerProfileFilters } from "#src/lib/player/player-profile-filters.ts";
@@ -190,6 +194,52 @@ export function championHeroLines(input: ChampionHeroInput): PageLines {
   return {
     lead: `${plural(players, "player has", "players have")} played ${input.name}.`,
   };
+}
+
+type LaneCandidate = { row: ComparisonRow; games: number; rate: number };
+
+/**
+ * Who is ahead at 15 minutes most often on the champion, and where the viewer
+ * stands: "RiverQuartz is ahead at 15 minutes most often, in 62.0% of 34 games.
+ * You're next, with 59.0% of 39." Only people with enough lane games to compare
+ * count, and nothing is said while the lake has no lane data, with fewer than
+ * two such people, or when more people exist than the page read (the leader
+ * could be one of them).
+ */
+export function laneLeadersLine(
+  rows: readonly ComparisonRow[],
+  truncated: boolean,
+): string | undefined {
+  if (truncated) return undefined;
+  const ranked = rows
+    .flatMap((row): LaneCandidate[] =>
+      row.ahead15 === null || row.ahead15.games < LOW_SAMPLE_GAME_THRESHOLD
+        ? []
+        : [
+            {
+              row,
+              games: row.ahead15.games,
+              rate: row.ahead15.ahead / row.ahead15.games,
+            },
+          ],
+    )
+    .toSorted(
+      (left, right) =>
+        right.rate - left.rate ||
+        right.games - left.games ||
+        left.row.alias.localeCompare(right.row.alias),
+    );
+  const [leader] = ranked;
+  if (leader === undefined || ranked.length < 2) return undefined;
+  const subject = leader.row.viewerLinked
+    ? "You are"
+    : `${leader.row.alias} is`;
+  const first = `${subject} ahead at 15 minutes most often, in ${percent(leader.rate)} of ${leader.games.toString()} games.`;
+  const viewerIndex = ranked.findIndex((entry) => entry.row.viewerLinked);
+  const viewer = ranked[viewerIndex];
+  if (viewer === undefined || viewerIndex === 0) return first;
+  const place = viewerIndex === 1 ? "next" : ordinal(viewerIndex + 1);
+  return `${first} You're ${place}, with ${percent(viewer.rate)} of ${viewer.games.toString()}.`;
 }
 
 function matchupWinRate(tally: MatchupTally): number {
