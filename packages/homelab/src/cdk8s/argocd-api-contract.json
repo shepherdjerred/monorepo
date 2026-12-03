@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-11-21T12:52:57.155Z",
+  "generatedAt": "2026-12-03T17:12:44.562Z",
   "server": "https://argocd.sjer.red",
-  "argocdVersion": "v3.6.2",
+  "argocdVersion": "v3.6.3",
   "cases": [
     {
       "name": "resource-absent-from-application",
