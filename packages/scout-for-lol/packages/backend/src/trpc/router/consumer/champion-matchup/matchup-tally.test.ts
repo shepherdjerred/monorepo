@@ -63,6 +63,18 @@ describe("matchup tally", () => {
     expect(games.map((game) => game.isViewer)).toEqual([true, false]);
   });
 
+  test("gives an account tracked by the viewer and a friend to the viewer, whatever the order", () => {
+    const row = testLaneResultRow({ matchId: 1, puuid: main, goldDiff: 100 });
+    for (const shared of [
+      [person(1, true, [main]), person(2, false, [main])],
+      [person(2, false, [main]), person(1, true, [main])],
+    ]) {
+      expect(
+        attributeMatchupGames([row], shared).map((game) => game.isViewer),
+      ).toEqual([true]);
+    }
+  });
+
   test("rejects a row for an account nobody on the page owns", () => {
     expect(() =>
       attributeMatchupGames(

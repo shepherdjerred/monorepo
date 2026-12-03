@@ -36,18 +36,24 @@ export type MatchupGame = { isViewer: boolean; row: LaneResultReadRow };
 
 /**
  * Attribute lane rows to people. A person's accounts are one person, so a game
- * two of their accounts were both in counts once; a row for an account nobody
- * on the page owns is a broken contract, not data to skip.
+ * two of their accounts were both in counts once; an account the viewer and
+ * another tracked person share belongs to the viewer; a row for an account
+ * nobody on the page owns is a broken contract, not data to skip.
  */
 export function attributeMatchupGames(
   rows: readonly LaneResultReadRow[],
   people: readonly ChampionPagePerson[],
 ): MatchupGame[] {
-  const personByPuuid = new Map<string, ChampionPagePerson>(
-    people.flatMap((person) =>
-      person.puuids.map((puuid) => [puuid, person] as const),
-    ),
-  );
+  // The same account can be tracked by two people in different servers; the
+  // viewer's own entry owns it, so their games never turn into a friend's.
+  const personByPuuid = new Map<string, ChampionPagePerson>();
+  for (const person of people) {
+    for (const puuid of person.puuids) {
+      if (personByPuuid.get(puuid)?.isViewer !== true) {
+        personByPuuid.set(puuid, person);
+      }
+    }
+  }
   const seen = new Set<string>();
   const games: MatchupGame[] = [];
   for (const row of rows) {
