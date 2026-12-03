@@ -69,9 +69,9 @@ describe("toolSpend", () => {
 describe("ToolSpendPanel", () => {
   it("is a table of tool and API-equivalent spend with a total row", () => {
     const html = renderToStaticMarkup(<ToolSpendPanel signals={TOOLS} />);
-    expect(html).toContain('<h2 id="tool-spend-heading">Usage by tool</h2>');
+    expect(html).toContain("Usage by tool</h2>");
     expect(html).toContain(
-      '<table class="tool-table ui-table" aria-labelledby="tool-spend-heading" aria-describedby="tool-spend-note">',
+      '<table class="tool-table ui-table" aria-label="Usage by tool" aria-describedby="tool-spend-note">',
     );
     expect(html).toContain(
       '<th scope="col">Tool</th><th scope="col" class="ui-num">API-equivalent this month</th>',
@@ -100,9 +100,7 @@ describe("ToolSpendPanel", () => {
 
   it("explains what API-equivalent means", () => {
     const html = renderToStaticMarkup(<ToolSpendPanel signals={TOOLS} />);
-    expect(html).toContain(
-      '<p class="panel-summary tool-note" id="tool-spend-note">',
-    );
+    expect(html).toContain('<p class="tool-note" id="tool-spend-note">');
     expect(html).toContain("would have cost at API prices");
     expect(html).toContain("not money spent");
   });

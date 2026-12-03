@@ -1,3 +1,4 @@
+import { Section } from "@shepherdjerred/console-ui";
 import type { Signal } from "@shepherdjerred/ops-model/snapshot.ts";
 import { z } from "zod";
 
@@ -60,7 +61,7 @@ function ToolSpendTable({
   return (
     <table
       className="tool-table ui-table"
-      aria-labelledby="tool-spend-heading"
+      aria-label="Usage by tool"
       aria-describedby="tool-spend-note"
     >
       <thead>
@@ -115,15 +116,12 @@ export function ToolSpendPanel({
   readonly signals: readonly Signal[];
 }): React.JSX.Element {
   return (
-    <section className="panel tool-panel" aria-labelledby="tool-spend-heading">
-      <header className="panel-heading">
-        <h2 id="tool-spend-heading">Usage by tool</h2>
-      </header>
+    <Section title="Usage by tool">
       {signals.length === 0 ? (
         <p className="list-empty">No tool usage reported.</p>
       ) : (
         <>
-          <p className="panel-summary tool-note" id="tool-spend-note">
+          <p className="tool-note" id="tool-spend-note">
             API-equivalent is what each tool&apos;s usage on the Mac this month
             would have cost at API prices. Most of it runs on subscriptions, so
             it is not money spent.
@@ -131,6 +129,6 @@ export function ToolSpendPanel({
           <ToolSpendTable spend={toolSpend(signals)} />
         </>
       )}
-    </section>
+    </Section>
   );
 }

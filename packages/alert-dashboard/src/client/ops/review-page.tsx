@@ -1,4 +1,4 @@
-import { State, Tabs } from "@shepherdjerred/console-ui";
+import { Section, State, Tabs } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
@@ -59,16 +59,15 @@ function ReviewLists({
   readonly report: DigestReport;
 }): React.JSX.Element {
   return (
-    <div className="review-lists">
-      <section className="panel list-panel" aria-labelledby="review-new">
-        <header className="panel-heading">
-          <h2 id="review-new">
-            {report.kind === "daily"
-              ? "New since the last digest"
-              : "New this period"}{" "}
-            <span className="ui-count">{report.newSinceLast.length}</span>
-          </h2>
-        </header>
+    <div className="ui-columns">
+      <Section
+        title={
+          report.kind === "daily"
+            ? "New since the last digest"
+            : "New this period"
+        }
+        count={report.newSinceLast.length}
+      >
         <SignalList
           signals={report.newSinceLast}
           empty="Nothing new."
@@ -78,13 +77,10 @@ function ReviewLists({
               : "New this period"
           }
         />
-      </section>
-      <section className="panel list-panel" aria-labelledby="review-changes">
-        <header className="panel-heading">
-          <h2 id="review-changes">Changes</h2>
-        </header>
+      </Section>
+      <Section title="Changes">
         <ChangeTimeline changes={report.changes} />
-      </section>
+      </Section>
     </div>
   );
 }

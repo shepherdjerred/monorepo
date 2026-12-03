@@ -212,11 +212,14 @@ test("a section page leads with summaries, then trends, then the signals", async
   const trends = page.getByRole("heading", { level: 2, name: "Trends" });
   expect(await top(trends)).toBeGreaterThan(await top(summaries.last()));
   expect(await top(signals)).toBeGreaterThan(await top(trends));
-  const panels = page.locator(".signal-columns .panel");
+  const panels = page.locator(".ui-columns .ui-section");
   await expect(panels).toHaveCount(4);
   const backups = page.getByRole("region", { name: /^Maintenance/u });
   await expect(backups.getByRole("heading", { level: 3 })).toHaveText(
-    /^Maintenance\s*\d+$/u,
+    "Maintenance",
+  );
+  await expect(backups.locator(".ui-section-head .ui-count")).toHaveText(
+    /^\d+$/u,
   );
   await expect(backups.locator(".signal").first()).toBeVisible();
   expect(await top(panels.first())).toBeGreaterThan(await top(signals));

@@ -113,15 +113,9 @@ export function DigestRunBody({
 
             <div className="review-grid">
               {report.trends.length === 0 ? null : (
-                <TrendPanel
-                  trends={report.trends}
-                  headingId="digest-trends-heading"
-                />
+                <TrendPanel trends={report.trends} />
               )}
-              <IncidentPanel
-                incidents={report.incidents}
-                headingId="digest-incidents-heading"
-              />
+              <IncidentPanel incidents={report.incidents} />
             </div>
 
             <div className="rep-two-col">

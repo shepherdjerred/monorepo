@@ -32,7 +32,7 @@ function render(signals: readonly Signal[]): string {
     <QuotaTable
       model={quotaTable(signals, GENERATED_AT)}
       now={NOW}
-      labelledBy="quota-heading"
+      label="Subscription quota"
     />,
   );
 }
@@ -80,7 +80,7 @@ describe("QuotaTable", () => {
   it("is one table with a row group and a group header per provider", () => {
     const html = render(WINDOWS);
     expect(html).toContain(
-      '<table class="quota-table ui-table" role="table" aria-labelledby="quota-heading">',
+      '<table class="quota-table ui-table" role="table" aria-label="Subscription quota">',
     );
     expect(html.match(/<tbody/gu)).toHaveLength(3);
     expect(
@@ -245,7 +245,7 @@ describe("QuotaPanel", () => {
       <QuotaPanel signals={WINDOWS} generatedAt={GENERATED_AT} />,
     );
     expect(html).toContain(
-      '<h2 id="quota-heading">Subscription quota <span class="ui-count">4</span></h2>',
+      'Subscription quota</h2><span class="ui-count">4</span>',
     );
     expect(html.match(/role="meter"/gu)).toHaveLength(4);
   });

@@ -87,9 +87,6 @@
   border-bottom: 1px solid var(--ui-line);
 }
 /* Blocks side by side, split by a hairline; they stack when narrow. */
-.signal-columns,
-.review-lists,
-.service-layout,
 .ai-row,
 .review-grid,
 .chart-grid {
@@ -98,15 +95,7 @@
   border-bottom: 1px solid var(--ui-line);
   overflow: clip;
 }
-:is(
-    .signal-columns,
-    .review-lists,
-    .service-layout,
-    .ai-row,
-    .review-grid,
-    .chart-grid
-  )
-  > * {
+:is(.ai-row, .review-grid, .chart-grid) > * {
   min-width: 0;
   border-bottom: 0;
   box-shadow:
@@ -228,7 +217,7 @@
   gap: var(--ui-space-1) var(--ui-space-3);
   padding: var(--ui-space-4) var(--ui-gutter) 9px;
 }
-.panel-summary {
+.spend-summary {
   padding: 0 var(--ui-gutter) var(--ui-space-2);
   margin: 0;
 }
@@ -277,9 +266,6 @@
   color: var(--ui-ink);
   font-size: var(--ui-text-lg);
   font-weight: var(--ui-weight-strong);
-}
-.signal-columns > :only-child {
-  grid-column: 1 / -1;
 }
 
 .charts-heading {
@@ -471,6 +457,8 @@
   }
 }
 .tool-note {
+  margin: 0;
+  padding: 0 var(--ui-gutter) var(--ui-space-2);
   font-size: 0.85rem;
 }
 
@@ -482,9 +470,6 @@
   font-weight: 700;
 }
 
-.spend-panel {
-  padding-bottom: var(--ui-space-3);
-}
 .hero-figure {
   margin: 0;
   padding: 0 var(--ui-gutter) var(--ui-space-3);
@@ -508,10 +493,6 @@
    daily review has no trends, and its incident panel takes the row. */
 .review-grid > :only-child {
   grid-column: 1 / -1;
-}
-.incident-panel {
-  display: flex;
-  flex-direction: column;
 }
 
 /* Holds about the top block's height while the report loads, so the charts
@@ -693,9 +674,6 @@
   }
 }
 @container content (max-width: 900px) {
-  .service-layout,
-  .signal-columns,
-  .review-lists,
   .chart-grid,
   .review-grid {
     grid-template-columns: 1fr;
