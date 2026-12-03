@@ -14,13 +14,6 @@ import {
 } from "#src/lib/echarts/profile-chart.tsx";
 import { Button } from "@scout-for-lol/design-system/components/button";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@scout-for-lol/design-system/components/card";
-import {
   Tabs,
   TabsContent,
   TabsList,
@@ -75,43 +68,6 @@ export function queueHasCurrentPoints(queue: QueueRankHistoryView): boolean {
 function asDate(value: Date | string): Date {
   return value instanceof Date ? value : new Date(value);
 }
-
-export function PlayerRankHistoryPanel(props: {
-  status: "loading" | "error" | "ready";
-  history: RankHistoryView | undefined;
-  onRetry: () => void;
-}) {
-  if (props.status === "loading") {
-    return (
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold">Ranked history</h2>
-        <p className="text-sm text-scout-subtle">Loading ranked history…</p>
-      </section>
-    );
-  }
-  if (props.status === "error" || props.history === undefined) {
-    return (
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold">Ranked history</h2>
-        <Card>
-          <CardHeader>
-            <CardTitle>Could not load ranked history</CardTitle>
-            <CardDescription>
-              Rank history couldn’t load. Try again.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button type="button" onClick={props.onRetry}>
-              Retry
-            </Button>
-          </CardContent>
-        </Card>
-      </section>
-    );
-  }
-  return <PlayerRankHistoryCard history={props.history} />;
-}
-
 export function PlayerRankHistoryCard(props: { history: RankHistoryView }) {
   const { history } = props;
   const [period, setPeriod] = useState<RankHistoryPeriod>("season");
