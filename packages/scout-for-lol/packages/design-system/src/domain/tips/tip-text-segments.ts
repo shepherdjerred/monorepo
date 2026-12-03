@@ -64,3 +64,53 @@ export function splitTipText(
   }
   return segments;
 }
+
+/** Punctuation that belongs to the word before it: a clause or sentence end. */
+const TRAILING_PUNCTUATION = /^[;,.:!?)\]"'’”]+/;
+
+export type TipTextPiece =
+  | { type: "text"; start: number; text: string }
+  | {
+      type: "ref";
+      start: number;
+      text: string;
+      ref: TextRef;
+      repeat: boolean;
+      /** The punctuation straight after the phrase, to keep on its line. */
+      trailing: string;
+    };
+
+/**
+ * `splitTipText`, with the punctuation that follows a referenced phrase moved
+ * onto the phrase. A trigger is an atomic inline, so a browser may break the
+ * line between it and a ";" or "," that follows; the renderer keeps the phrase
+ * and that punctuation together.
+ */
+export function pieceTipText(
+  text: string,
+  refs: readonly TextRef[],
+): TipTextPiece[] {
+  const pieces: TipTextPiece[] = [];
+  for (const segment of splitTipText(text, refs)) {
+    const before = pieces.at(-1);
+    if (segment.type === "ref") {
+      pieces.push({ ...segment, trailing: "" });
+      continue;
+    }
+    const punctuation = TRAILING_PUNCTUATION.exec(segment.text)?.[0] ?? "";
+    if (punctuation === "" || before?.type !== "ref" || before.repeat) {
+      pieces.push(segment);
+      continue;
+    }
+    before.trailing = punctuation;
+    const rest = segment.text.slice(punctuation.length);
+    if (rest !== "") {
+      pieces.push({
+        type: "text",
+        start: segment.start + punctuation.length,
+        text: rest,
+      });
+    }
+  }
+  return pieces;
+}

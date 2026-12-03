@@ -4,10 +4,7 @@ import {
   type Rank,
   type RiotMatchId,
 } from "@scout-for-lol/data";
-import {
-  ROSTER_FORM_GAMES,
-  runOfSameResult,
-} from "#src/lib/player-profile/roster.ts";
+import { runOfSameResult } from "#src/lib/player-profile/roster.ts";
 import type { RosterGameRow } from "#src/reports/duckdb/consumer/pages/roster-lake-reads.ts";
 import type { HomePerson } from "#src/trpc/router/consumer/home/home-people.ts";
 import type { RankMove } from "#src/trpc/router/consumer/home/home-ranks.ts";
@@ -126,12 +123,15 @@ type WinStreak = {
 };
 
 /**
- * The streak is read from every game the page holds for the person: the week's
- * games and the newest form-window games before them, so it is as long as the
- * history says, however far it runs. Its line reports that whole run; the feed
- * folds the wins of it that fall inside the week, which are the only ones it
- * shows. `atLeast` is true when the run is all the history held and that
- * history may continue past it (a full form window or more).
+ * The streak is read from the games the page holds in full for the person: the
+ * week's games and the newest form-window games before them, so it is as long
+ * as the history says. Each account's history is held back to its own limit,
+ * so a person with several accounts is read only back to the newest of those
+ * limits (`completeSinceMs`); older games may have gaps, and a run through a
+ * gap could over-count. Its line reports that whole run; the feed folds the
+ * wins of it that fall inside the week, which are the only ones it shows.
+ * `atLeast` is true when the run is all the whole history and the history may
+ * continue past it.
  */
 function winStreak(
   person: HomePerson,
@@ -140,7 +140,9 @@ function winStreak(
 ): WinStreak | null {
   const newest = person.games[0];
   if (newest === undefined || newest.game_creation_ms < sinceMs) return null;
-  const streak = runOfSameResult(person.games);
+  const floorMs = person.completeSinceMs ?? Number.NEGATIVE_INFINITY;
+  const whole = person.games.filter((game) => game.game_creation_ms >= floorMs);
+  const streak = runOfSameResult(whole);
   if (streak?.result !== "win" || streak.games < HOME_STREAK_MIN_GAMES) {
     return null;
   }
@@ -150,12 +152,10 @@ function winStreak(
       ...who,
       at: newest.game_creation_ms,
       games: streak.games,
-      atLeast:
-        streak.games === person.games.length &&
-        person.games.length >= ROSTER_FORM_GAMES,
+      atLeast: streak.games === whole.length && person.completeSinceMs !== null,
     },
     matchIds: new Set(
-      person.games.slice(0, streak.games).map((game) => game.match_id),
+      whole.slice(0, streak.games).map((game) => game.match_id),
     ),
   };
 }

@@ -294,6 +294,28 @@ describe("LiveListView", () => {
     expect(words).toContain("Watch the lobby");
   });
 
+  test("names each game's region by who is in it when the queue and clock match", () => {
+    const [first, second] = liveListFixture();
+    if (first === undefined || second === undefined) {
+      throw new Error("The list fixture needs two games");
+    }
+    const alike = [
+      first,
+      { ...second, queueId: first.queueId, startedAt: first.startedAt },
+    ];
+    const html = render(<LiveListView games={alike} now={LIVE_NOW} />);
+    const names = [...html.matchAll(/<section aria-label="([^"]+)"/g)].map(
+      (match) => match[1],
+    );
+    expect(names).toEqual([
+      "RiverQuartz, Ranked Solo",
+      "Quillon and Halcyon, Ranked Solo",
+    ]);
+    expect(new Set(names).size).toBe(names.length);
+    // The visible headings are the same line; the regions still differ.
+    expect(html.match(/Ranked Solo, 6 minutes in/g)).toHaveLength(2);
+  });
+
   test("with nobody in a game it says so and lists nothing", () => {
     const html = render(<LiveListView games={[]} now={LIVE_NOW} />);
     expect(text(html)).toContain("No friends are in a game right now.");

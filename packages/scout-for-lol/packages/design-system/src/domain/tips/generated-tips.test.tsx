@@ -114,6 +114,28 @@ describe("TipText", () => {
     expect(markup).toContain("stops at the first enemy it hits");
   });
 
+  test("keeps a trigger and the punctuation after it in one unbreakable unit", () => {
+    const markup = html(
+      createElement(TipText, {
+        text: "Land Charm; then run.",
+        refs: [{ kind: "ability", key: "Ahri-E", start: 5, end: 10 }],
+      }),
+    );
+    expect(markup).toMatch(
+      /<span class="scout-tip-text__unit">.*>Charm<\/button>[^<]*;<\/span> then run\./,
+    );
+  });
+
+  test("a trigger with no punctuation after it needs no unit", () => {
+    const markup = html(
+      createElement(TipText, {
+        text: "Land Charm then run",
+        refs: [{ kind: "ability", key: "Ahri-E", start: 5, end: 10 }],
+      }),
+    );
+    expect(markup).not.toContain("scout-tip-text__unit");
+  });
+
   test("only the first mention of an entity in a tip is a trigger; later ones stay in the text", () => {
     const tip = generatedFiles
       .flatMap((file) => [...file.general, ...file.matchups])

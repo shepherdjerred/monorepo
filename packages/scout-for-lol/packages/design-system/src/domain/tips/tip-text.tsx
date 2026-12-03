@@ -4,7 +4,7 @@ import {
   GameFactTooltip,
   type EntityTooltipExtras,
 } from "#src/domain/tooltips/entity-tooltip.tsx";
-import { splitTipText } from "#src/domain/tips/tip-text-segments.ts";
+import { pieceTipText } from "#src/domain/tips/tip-text-segments.ts";
 import type { GameFactKind } from "@scout-for-lol/data/game-facts/schema.ts";
 import { gameFactAttributes } from "@scout-for-lol/data/game-facts/trigger.ts";
 import type { TextRef } from "@scout-for-lol/data/tips/output/champion-tips.ts";
@@ -68,12 +68,12 @@ export function TipText(props: TipTextProps) {
   const delegated = useContext(DelegatedTipsContext);
   return (
     <span className={cn("scout-tip-text", className)}>
-      {splitTipText(text, refs).map((segment) =>
-        segment.type === "text" || segment.repeat ? (
-          <Fragment key={segment.start}>{segment.text}</Fragment>
-        ) : delegated ? (
+      {pieceTipText(text, refs).map((segment) => {
+        if (segment.type === "text" || segment.repeat) {
+          return <Fragment key={segment.start}>{segment.text}</Fragment>;
+        }
+        const reference = delegated ? (
           <span
-            key={segment.start}
             className="scout-tip-text__ref"
             data-design-audit-allow-small-target=""
             {...gameFactAttributes({
@@ -86,7 +86,6 @@ export function TipText(props: TipTextProps) {
           </span>
         ) : (
           <GameFactTooltip
-            key={segment.start}
             kind={segment.ref.kind}
             factKey={segment.ref.key}
             label={segment.text}
@@ -100,8 +99,16 @@ export function TipText(props: TipTextProps) {
               {segment.text}
             </button>
           </GameFactTooltip>
-        ),
-      )}
+        );
+        return segment.trailing === "" ? (
+          <Fragment key={segment.start}>{reference}</Fragment>
+        ) : (
+          <span key={segment.start} className="scout-tip-text__unit">
+            {reference}
+            {segment.trailing}
+          </span>
+        );
+      })}
     </span>
   );
 }

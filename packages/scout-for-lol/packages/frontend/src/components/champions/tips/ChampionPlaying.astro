@@ -15,7 +15,12 @@ const { model, lane } = Astro.props;
   class="scout-soft-panel scout-soft-panel--open champions-tips"
   aria-labelledby="play-h"
 >
-  <div class="champions-head">
+  <div
+    class:list={[
+      "champions-head",
+      { "champions-head--more": model.allLabel !== null },
+    ]}
+  >
     <h2 id="play-h">{model.heading}</h2>
   </div>
   <ChampionTips tips={model.shown} lane={lane} />

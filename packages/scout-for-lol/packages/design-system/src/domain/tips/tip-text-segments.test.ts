@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { splitTipText } from "#src/domain/tips/tip-text-segments.ts";
+import {
+  pieceTipText,
+  splitTipText,
+} from "#src/domain/tips/tip-text-segments.ts";
 import type { TextRef } from "@scout-for-lol/data/tips/output/champion-tips.ts";
 
 const ref = (
@@ -89,5 +92,76 @@ describe("splitTipText", () => {
     expect(() =>
       splitTipText(text, [ref("Ahri-E", 5, 10), ref("Ahri-E", 5, 10)]),
     ).toThrow(/overlaps/);
+  });
+});
+
+describe("pieceTipText", () => {
+  test("moves the punctuation after a phrase onto it, and only that", () => {
+    const charm = ref("Ahri-E", 5, 10);
+    const foxFire = ref("Ahri-W", 35, 43);
+    expect(pieceTipText(text, [charm, foxFire])).toEqual([
+      { type: "text", start: 0, text: "Land " },
+      {
+        type: "ref",
+        start: 5,
+        text: "Charm",
+        ref: charm,
+        repeat: false,
+        trailing: "",
+      },
+      { type: "text", start: 10, text: " first, then follow with " },
+      {
+        type: "ref",
+        start: 35,
+        text: "Fox-Fire",
+        ref: foxFire,
+        repeat: false,
+        trailing: ".",
+      },
+    ]);
+  });
+
+  test("keeps a semicolon or comma with its phrase and the rest after it", () => {
+    const charm = ref("Ahri-E", 5, 10);
+    const pieces = pieceTipText("Land Charm; then run.", [charm]);
+    expect(pieces).toEqual([
+      { type: "text", start: 0, text: "Land " },
+      {
+        type: "ref",
+        start: 5,
+        text: "Charm",
+        ref: charm,
+        repeat: false,
+        trailing: ";",
+      },
+      { type: "text", start: 11, text: " then run." },
+    ]);
+  });
+
+  test("a repeat mention stays plain text with its punctuation", () => {
+    const pieces = pieceTipText("Charm, then Charm, again", [
+      ref("Ahri-E", 0, 5),
+      ref("Ahri-E", 12, 17),
+    ]);
+    expect(pieces.map((piece) => piece.type)).toEqual([
+      "ref",
+      "text",
+      "ref",
+      "text",
+    ]);
+    expect(pieces[3]).toEqual({ type: "text", start: 17, text: ", again" });
+  });
+
+  test("the pieces read back as the original text", () => {
+    const pieces = pieceTipText(text, [
+      ref("Ahri-E", 5, 10),
+      ref("Ahri-W", 35, 43),
+    ]);
+    const joined = pieces
+      .map((piece) =>
+        piece.type === "ref" ? piece.text + piece.trailing : piece.text,
+      )
+      .join("");
+    expect(joined).toBe(text);
   });
 });

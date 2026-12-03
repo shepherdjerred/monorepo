@@ -9,6 +9,11 @@
   text-wrap: pretty;
 }
 
+/* A trigger and the punctuation right after it never part across lines. */
+.scout-tip-text__unit {
+  white-space: nowrap;
+}
+
 .scout-tip-text__ref {
   display: inline;
   margin: 0;
