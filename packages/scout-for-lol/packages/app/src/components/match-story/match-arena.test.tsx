@@ -21,6 +21,7 @@ function render(detail: ReturnType<typeof arenaDetailFixture>): string {
         story={{ status: "loading" }}
         profilePath="/players/1"
         now={MATCH_FIXTURE_NOW}
+        tips={null}
       />
     </MemoryRouter>,
   );

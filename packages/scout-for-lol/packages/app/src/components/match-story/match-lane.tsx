@@ -1,5 +1,8 @@
 import { Panel } from "@scout-for-lol/design-system/components/surfaces/panel";
 import { ChampionFace } from "@scout-for-lol/design-system/domain/profile/champion-face";
+import { Link } from "react-router";
+import { TEXT_LINK } from "#src/components/live/live-classes.ts";
+import { matchupPath } from "#src/lib/matchup/matchup-path.ts";
 import {
   championLabel,
   selfName,
@@ -7,6 +10,7 @@ import {
   laneLead,
   riotIdOf,
   type DetailParticipant,
+  type LaneMatchup,
   type LaneResult,
 } from "./match-model.ts";
 
@@ -37,14 +41,33 @@ function Side(props: {
 export function MatchLane(props: {
   viewer: DetailParticipant;
   lane: LaneResult;
+  /** The matchup the lane was played in, for the way to its page. */
+  matchup: LaneMatchup | null;
 }) {
-  const { lane, viewer } = props;
+  const { lane, viewer, matchup } = props;
   return (
     <Panel asChild>
       <section aria-labelledby="match-lane-title">
-        <h2 id="match-lane-title" className="font-display text-2xl font-bold">
-          Lane
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <h2
+            id="match-lane-title"
+            className="m-0 font-display text-2xl font-bold"
+          >
+            Lane
+          </h2>
+          {matchup === null ? null : (
+            <Link
+              to={matchupPath(
+                matchup.champion.championId,
+                matchup.opponent.championId,
+                matchup.lane,
+              )}
+              className={TEXT_LINK}
+            >
+              {`How to play ${matchup.champion.name} into ${matchup.opponent.name}`}
+            </Link>
+          )}
+        </div>
         <p className="mt-3 font-display text-2xl leading-snug sm:text-3xl">
           {laneLead(lane)}
         </p>

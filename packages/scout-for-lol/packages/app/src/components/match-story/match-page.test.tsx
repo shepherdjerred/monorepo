@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, test, vi } from "vitest";
@@ -12,7 +13,11 @@ import {
   type StoryState,
 } from "#src/components/match-story/match-page.tsx";
 
-function render(options: MatchFixtureOptions, story: StoryState): string {
+function render(
+  options: MatchFixtureOptions,
+  story: StoryState,
+  tips: ReactNode = null,
+): string {
   return renderToStaticMarkup(
     <MemoryRouter>
       <MatchPage
@@ -20,6 +25,7 @@ function render(options: MatchFixtureOptions, story: StoryState): string {
         story={story}
         profilePath="/players/1?games=20"
         now={MATCH_FIXTURE_NOW}
+        tips={tips}
       />
     </MemoryRouter>,
   );
@@ -45,6 +51,11 @@ describe("a match with a timeline", () => {
   test("states the lane at 15 minutes as a figure", () => {
     expect(html).toContain("Ahead of Yasuo at 15 minutes, by 640 gold.");
     expect(html).toContain("14 more minions, 320 more experience");
+  });
+
+  test("links the lane to how to play the matchup", () => {
+    expect(html).toContain("How to play Ahri into Yasuo");
+    expect(html).toContain('href="/champions/103/middle/vs/157"');
   });
 
   test("draws the gold lead from the story and lists the moments", () => {
@@ -171,5 +182,19 @@ describe("who the signed-in account is", () => {
     expect(html).toContain("Northstar won as Ahri");
     expect(html).toContain("with TidalWren and you.");
     expect(html).toContain(">You</span>");
+  });
+});
+
+describe("Scout's tips on the match", () => {
+  test("sit in the page's right column with the build", () => {
+    const html = render({}, done({}), <section>Scout&apos;s tips</section>);
+    expect(html).toContain("Scout&#x27;s tips");
+    expect(html.indexOf("What you built")).toBeLessThan(
+      html.indexOf("Scout&#x27;s tips"),
+    );
+  });
+
+  test("with none to show the page has no tips section", () => {
+    expect(render({}, done({}))).not.toMatch(/tips/i);
   });
 });

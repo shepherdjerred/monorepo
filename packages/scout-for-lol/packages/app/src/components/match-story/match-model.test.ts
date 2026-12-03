@@ -9,6 +9,7 @@ import {
   heroText,
   joinNames,
   laneDetail,
+  laneMatchupOf,
   laneLead,
   laneResultOf,
   lpSentence,
@@ -188,5 +189,59 @@ describe("match model", () => {
     expect(
       relativeTime(MATCH_FIXTURE_NOW - 40 * 86_400_000, MATCH_FIXTURE_NOW),
     ).toBe("Oct 18, 2026");
+  });
+});
+
+describe("laneMatchupOf", () => {
+  test("is the viewer's champion against the player in their position", () => {
+    const { match, viewer } = setup();
+    expect(laneMatchupOf(match, viewer)).toEqual({
+      champion: { championId: 103, key: "Ahri", name: "Ahri" },
+      opponent: { championId: 157, key: "Yasuo", name: "Yasuo" },
+      lane: "middle",
+    });
+  });
+
+  test("does not need a timeline", () => {
+    const { match, viewer } = setup({ timeline: false });
+    expect(laneMatchupOf(match, viewer)?.opponent.key).toBe("Yasuo");
+  });
+
+  test("reads the other side's view of the same lane", () => {
+    const { match, viewer } = setup({ viewerOnRed: true });
+    const matchup = laneMatchupOf(match, viewer);
+    expect(matchup?.lane).toBe("middle");
+    expect(matchup?.champion.key).not.toBe(matchup?.opponent.key);
+  });
+
+  test("a mode with no positions has no matchup", () => {
+    const { match } = matchDetailFixture();
+    const positionless = {
+      ...match,
+      teams: match.teams.map((team) => ({
+        ...team,
+        participants: team.participants.map((participant) => ({
+          ...participant,
+          position: "",
+        })),
+      })),
+    };
+    expect(laneMatchupOf(positionless, viewerOf(positionless))).toBeNull();
+  });
+
+  test("two players in the viewer's position on the other team is no matchup", () => {
+    const { match, viewer } = setup();
+    const crowded = {
+      ...match,
+      teams: match.teams.map((team) => ({
+        ...team,
+        participants: team.participants.map((participant) =>
+          participant.teamId === viewer.teamId
+            ? participant
+            : { ...participant, position: "MIDDLE" },
+        ),
+      })),
+    };
+    expect(laneMatchupOf(crowded, viewer)).toBeNull();
   });
 });

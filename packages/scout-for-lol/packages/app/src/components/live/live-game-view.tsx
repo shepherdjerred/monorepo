@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { LiveFriendsPanel } from "#src/components/live/live-friends-panel.tsx";
 import { LiveHero } from "#src/components/live/live-hero.tsx";
 import { LiveLobby } from "#src/components/live/live-lobby.tsx";
@@ -11,7 +12,12 @@ import {
 import { watchLines } from "#src/lib/live/live-watch.ts";
 
 /** One game's lobby: who is playing, both teams, and who to watch. */
-export function LiveGameView(props: { game: LiveGameData; now: Instant }) {
+export function LiveGameView(props: {
+  game: LiveGameData;
+  now: Instant;
+  /** The panel on the friend's lane; none when there is nothing to say. */
+  matchup: ReactNode;
+}) {
   const { game } = props;
   const watch = watchLines(game);
   return (
@@ -26,6 +32,7 @@ export function LiveGameView(props: { game: LiveGameData; now: Instant }) {
       >
         <LiveFriendsPanel game={game} />
         <div className="grid min-w-0 gap-7">
+          {props.matchup}
           <LiveWatch lines={watch} />
           {game.ended ? null : (
             <p className="m-0 px-3 text-scout-subtle max-[720px]:px-1.5">

@@ -1,7 +1,9 @@
 import {
   championNameToDisplayName,
+  getChampionById,
   parseLane,
   rankToSimpleString,
+  type Lane,
   type Rank,
 } from "@scout-for-lol/data";
 import type { RouterOutputs } from "#src/lib/query/trpc.ts";
@@ -246,6 +248,55 @@ export function heroText(options: {
     .filter((part) => part !== null)
     .join(" ");
   return { title, lead, sub };
+}
+
+/** One champion of a lane matchup, as the tips and the Matchup page name it. */
+export type LaneMatchupSide = {
+  /** The numeric champion id the Matchup page's path carries. */
+  championId: number;
+  /** The Data Dragon key, which names the generated tips file. */
+  key: string;
+  name: string;
+};
+
+/** The viewer's champion against the champion that played their lane. */
+export type LaneMatchup = {
+  champion: LaneMatchupSide;
+  opponent: LaneMatchupSide;
+  lane: Lane;
+};
+
+function matchupSide(participant: DetailParticipant): LaneMatchupSide | null {
+  const entry = getChampionById(participant.championId);
+  return entry === undefined
+    ? null
+    : { championId: entry.id, key: entry.key, name: entry.name };
+}
+
+/**
+ * Who the viewer laned against: the one player on the other team in the
+ * viewer's position. `null` for a mode with no positions, when the opponent is
+ * not exactly one player, or for a champion the registry does not know. It
+ * does not need a timeline, unlike `laneResultOf`.
+ */
+export function laneMatchupOf(
+  match: DetailMatch,
+  viewer: DetailParticipant,
+): LaneMatchup | null {
+  const lane = parseLane(viewer.position);
+  if (lane === undefined) return null;
+  const opponents = allParticipants(match).filter(
+    (participant) =>
+      participant.teamId !== viewer.teamId &&
+      parseLane(participant.position) === lane,
+  );
+  const [opponent] = opponents;
+  if (opponent === undefined || opponents.length !== 1) return null;
+  const champion = matchupSide(viewer);
+  const against = matchupSide(opponent);
+  return champion === null || against === null
+    ? null
+    : { champion, opponent: against, lane };
 }
 
 export type LaneResult = {

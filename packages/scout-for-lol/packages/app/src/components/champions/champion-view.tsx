@@ -15,7 +15,7 @@ import {
 
 /**
  * A champion in the viewer's servers: the hero, who is best on it, who is still
- * warming up and, in the slots the route fills, the matchups and mastery.
+ * warming up and, in the slots the route fills, the matchups, mastery and tips.
  */
 export function ChampionView(props: {
   championId: number;
@@ -28,6 +28,8 @@ export function ChampionView(props: {
   servers: ReactNode;
   matchups: ReactNode;
   mastery: ReactNode;
+  /** What Scout says about playing the champion; none when it has nothing. */
+  tips: ReactNode;
 }) {
   if (props.qualified.length === 0 && props.small.length === 0) {
     return (
@@ -58,7 +60,8 @@ export function ChampionView(props: {
     small: props.small,
     truncated: props.truncated,
   });
-  const hasSide = props.small.length > 0 || props.mastery !== null;
+  const hasSide =
+    props.small.length > 0 || props.mastery !== null || props.tips !== null;
   return (
     <ChampionsShell>
       <HeroPanel
@@ -96,6 +99,7 @@ export function ChampionView(props: {
           <div className="grid min-w-0 gap-7">
             {props.small.length === 0 ? null : <WarmingUp rows={props.small} />}
             {props.mastery}
+            {props.tips}
           </div>
         ) : null}
       </div>

@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, test } from "vitest";
 import { MatchupsPanel } from "#src/components/champions/champion-matchups.tsx";
+import { ChampionPlaying } from "#src/components/champions/champion-playing.tsx";
 import { ChampionView } from "#src/components/champions/champion-view.tsx";
 import {
   ChampionsIndexView,
@@ -17,6 +18,8 @@ import {
   matchupEntry,
   matchupTally,
 } from "#src/lib/champions/champion-fixtures.ts";
+import { generalTips } from "#src/lib/tips/tip-selection.ts";
+import { tipsFileFor } from "#src/lib/tips/tips-fixtures.ts";
 
 function render(node: ReactNode): string {
   return renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>);
@@ -160,6 +163,7 @@ describe("ChampionView", () => {
     qualified?: typeof qualified;
     small?: typeof small;
     mastery?: ReactNode;
+    tips?: ReactNode;
   }) {
     return render(
       <ChampionView
@@ -172,6 +176,7 @@ describe("ChampionView", () => {
         servers={null}
         matchups={null}
         mastery={overrides.mastery ?? null}
+        tips={overrides.tips ?? null}
       />,
     );
   }
@@ -191,17 +196,51 @@ describe("ChampionView", () => {
     expect(html).toContain("Change champion");
   });
 
-  test("leaves no placeholder for the later waves", () => {
+  test("a champion with no tips has no tips section", () => {
     const html = view({});
     expect(html).not.toMatch(/tips/i);
     expect(html).not.toContain("How your friends build");
     expect(html).not.toContain("Playing Ahri");
   });
 
+  test("shows the tips in the side column", async () => {
+    const tips = generalTips(await tipsFileFor("Ahri"), "middle");
+    if (tips === undefined) throw new Error("Ahri has tips in mid");
+    const html = view({
+      small: [],
+      tips: <ChampionPlaying name="Ahri" tips={tips} />,
+    });
+    expect(html).toContain("Playing Ahri in mid");
+  });
+
   test("with nobody on the champion it is an empty page", () => {
     const html = view({ qualified: [], small: [] });
     expect(html).toContain("Nobody in your servers has played Ahri");
     expect(html).not.toContain("Who&#x27;s best");
+  });
+});
+
+describe("ChampionPlaying", () => {
+  test("lists the lane's tips led by their abilities, then the combos", async () => {
+    const tips = generalTips(await tipsFileFor("Jax"), "top");
+    if (tips === undefined) throw new Error("Jax has tips in top");
+    const html = render(<ChampionPlaying name="Jax" tips={tips} />);
+    expect(html).toContain("Playing Jax in top");
+    expect(html.match(/scout-generated-tips__tip/g)?.length).toBe(
+      tips.tips.length,
+    );
+    expect(html.match(/scout-combo-row"/g)?.length).toBe(tips.combos.length);
+    expect(html.indexOf("scout-generated-tips")).toBeLessThan(
+      html.indexOf("scout-combo-row"),
+    );
+  });
+
+  test("a champion with no combos shows only its tips", async () => {
+    const tips = generalTips(await tipsFileFor("Ahri"), "middle");
+    if (tips === undefined) throw new Error("Ahri has tips in mid");
+    const html = render(<ChampionPlaying name="Ahri" tips={tips} />);
+    expect(html).toContain("scout-generated-tips");
+    expect(html).not.toContain("scout-combo-row");
   });
 });
 

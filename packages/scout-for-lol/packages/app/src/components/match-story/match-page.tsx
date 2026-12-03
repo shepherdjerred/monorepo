@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Chip } from "@scout-for-lol/design-system/components/surfaces/chip";
 import {
   PageLoading,
@@ -8,6 +9,7 @@ import { MatchLane } from "./match-lane.tsx";
 import {
   friendsOf,
   heroText,
+  laneMatchupOf,
   laneResultOf,
   queueName,
   viewerOf,
@@ -60,10 +62,13 @@ export function MatchPage(props: {
   story: StoryState;
   profilePath: string;
   now: number;
+  /** Scout's tips for the viewer's champion into their lane opponent. */
+  tips: ReactNode;
 }) {
   const { match } = props.detail;
   const viewer = viewerOf(match);
   const lane = laneResultOf(match, viewer);
+  const matchup = laneMatchupOf(match, viewer);
   const story = props.story.status === "done" ? props.story.story : undefined;
   const viewerStory =
     story === undefined || viewer.participantId === null
@@ -97,7 +102,9 @@ export function MatchPage(props: {
       >
         {wide ? (
           <div className="grid min-w-0 gap-6">
-            {lane === null ? null : <MatchLane viewer={viewer} lane={lane} />}
+            {lane === null ? null : (
+              <MatchLane viewer={viewer} lane={lane} matchup={matchup} />
+            )}
             <StorySlot
               state={props.story}
               viewerTeamId={viewer.teamId}
@@ -108,6 +115,7 @@ export function MatchPage(props: {
         <div className={wide ? "grid min-w-0 gap-6" : "contents"}>
           <MatchFriends friends={friends} />
           <MatchBuild viewer={viewer} story={viewerStory} />
+          {props.tips}
         </div>
       </div>
       <MatchTeams match={match} viewer={viewer} story={story} />
