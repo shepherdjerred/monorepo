@@ -65,6 +65,11 @@ export function DelegatedGameFactTooltips() {
       TRIGGER_SELECTOR,
     )) {
       if (!element.matches(FOCUSABLE_SELECTOR)) element.tabIndex = 0;
+      // The open tooltip marks its element as having a popup, which a bare
+      // inline span has no role to carry; as a trigger it is a button.
+      if (element instanceof HTMLSpanElement && !element.hasAttribute("role")) {
+        element.setAttribute("role", "button");
+      }
     }
 
     const abort = new AbortController();

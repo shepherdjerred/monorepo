@@ -32,10 +32,10 @@ const DelegatedTipsContext = createContext(false);
 
 /**
  * Renders the tips inside it for a page that mounts
- * `DelegatedGameFactTooltips`: each reference is a plain element marked with
+ * `DelegatedGameFactTooltips`: each reference is an element marked with
  * `data-game-fact`, so the page's one script opens its tooltip and the tips
  * need no provider, no script of their own and no client render. Without the
- * script the marked phrases are just text.
+ * script nothing opens and nothing is missing.
  */
 export function DelegatedTipTooltips(props: { children: ReactNode }) {
   return (

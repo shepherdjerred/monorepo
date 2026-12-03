@@ -138,7 +138,7 @@ describe("TipText", () => {
     expect(plain).toBe(tip.text);
   });
 
-  test("inside the delegated tooltips each reference is a marked element, with no provider and no button", () => {
+  test("inside the delegated tooltips each reference is a marked element, with no provider and no popup attributes of its own", () => {
     const tip = ahriMiddle.tips[1];
     if (tip === undefined) throw new Error("Ahri has no second tip");
     const markup = renderToStaticMarkup(
@@ -148,7 +148,7 @@ describe("TipText", () => {
         createElement(TipText, { text: tip.text, refs: tip.refs }),
       ),
     );
-    expect(markup).not.toContain("<button");
+    expect(markup).not.toContain("aria-haspopup");
     expect(markup).toContain(
       'data-game-fact="ability/Ahri-E" data-game-fact-name="Charm"',
     );
