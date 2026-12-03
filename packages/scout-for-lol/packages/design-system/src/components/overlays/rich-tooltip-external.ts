@@ -21,6 +21,31 @@ export type TriggerRules = {
   keyDown: (event: KeyLike, element: Element) => void;
 };
 
+/** What a keyboard activates as a click itself, with no help from the tooltip. */
+const NATIVELY_ACTIVATED = "a[href], button, summary, input, select, textarea";
+
+/**
+ * Whether Enter or Space on this trigger already produces a click, so a rule
+ * for the click covers the keyboard and a key rule would open the layer twice.
+ */
+export function isNativelyActivated(element: Element): boolean {
+  return element.matches(NATIVELY_ACTIVATED);
+}
+
+/**
+ * Whether a key press on a trigger should open its bottom sheet. A page-
+ * rendered span or list item with a tabindex gets no click from Enter or
+ * Space, so without this a keyboard cannot open the sheet a tap opens.
+ */
+export function opensSheet(
+  event: KeyLike,
+  nativelyActivated: boolean,
+): boolean {
+  if (event.altKey || event.ctrlKey || event.metaKey) return false;
+  if (nativelyActivated) return false;
+  return event.key === "Enter" || event.key === " ";
+}
+
 /**
  * Wires a page-rendered element as the trigger: the same rules a rendered
  * trigger gets through its props, attached as DOM listeners and removed again

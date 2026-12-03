@@ -6,6 +6,8 @@ import {
   BottomSheetContent,
 } from "#src/components/overlays/bottom-sheet.tsx";
 import {
+  isNativelyActivated,
+  opensSheet,
   useTriggerAria,
   useTriggerListeners,
   type TriggerRules,
@@ -52,11 +54,18 @@ export function RichTooltipSheet(props: RichTooltipProps) {
   const [pushed, setPushed] = useState<SheetEntry[]>([]);
   const triggerRef = useRef<HTMLElement | null>(null);
 
-  // A page-rendered trigger only needs to open the sheet; a tap is all a phone
-  // has, so the hover and focus rules do nothing here.
+  // A trigger only needs to open the sheet, so the hover and focus rules do
+  // nothing here. A tap clicks; Enter or Space clicks a link or button, and
+  // anything else page-rendered with a tabindex needs the key rule. Opening
+  // the sheet moves focus into it, and Escape returns it to the trigger.
   const rules = useMemo<Partial<TriggerRules>>(
     () => ({
       click: (event) => {
+        event.preventDefault();
+        setOpen(true);
+      },
+      keyDown: (event, element) => {
+        if (!opensSheet(event, isNativelyActivated(element))) return;
         event.preventDefault();
         setOpen(true);
       },
@@ -89,8 +98,10 @@ export function RichTooltipSheet(props: RichTooltipProps) {
           aria-expanded={open}
           data-open={open ? "" : undefined}
           onClick={(event: React.MouseEvent) => {
-            event.preventDefault();
-            setOpen(true);
+            rules.click?.(event);
+          }}
+          onKeyDown={(event: React.KeyboardEvent<HTMLElement>) => {
+            rules.keyDown?.(event, event.currentTarget);
           }}
         >
           {children}

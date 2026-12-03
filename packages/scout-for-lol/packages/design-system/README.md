@@ -128,7 +128,12 @@ opens a layer after 350 ms, focus opens it at once, a layer stays open while
 the pointer or focus is in it or in a layer it opened (150 ms grace), and a
 `RichTooltip` inside another's `content` opens beside its parent. Escape closes
 the top layer only. Under 640 px a tap opens a bottom sheet instead, and a
-tapped part replaces the sheet's content behind a back control. The timing
+tapped part replaces the sheet's content behind a back control. The sheet is
+also keyboard-operable: Enter or Space on a trigger opens it (a page-rendered
+element with a `tabindex` gets no click from those keys, so the sheet handles
+them), focus moves into it, and Escape closes it and returns focus to the
+trigger. A page-rendered link stays a popover on a phone, so focus shows its
+layer and Enter follows the link. The timing
 rules live in `hover-layer-controller.ts` and are tested with fake timers. The
 shell never fetches.
 

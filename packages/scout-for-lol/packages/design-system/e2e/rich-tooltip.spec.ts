@@ -255,6 +255,91 @@ test.describe("phone", () => {
     expect(page.url()).not.toContain("#ahri");
   });
 
+  test("a keyboard opens the sheet from a page-rendered trigger, focus moves in and Escape returns it", async ({
+    page,
+  }) => {
+    await page.goto(delegated);
+    await page.waitForFunction(
+      () => document.querySelector("astro-island[ssr]") === null,
+    );
+    const item = page.locator('[data-game-fact="item/3118"]');
+    const sheet = page.getByRole("dialog", { name: "Malignance", exact: true });
+    // The island makes marked elements focusable once it has hydrated.
+    await expect(item).toHaveAttribute("tabindex", "0");
+
+    await page.keyboard.press("Tab");
+    await expect(item).toBeFocused();
+    // The tooltip listens once it has mounted on the focused element.
+    await expect(item).toHaveAttribute("aria-haspopup", "dialog");
+    // Focus alone shows nothing on a phone.
+    await expect(sheet).toHaveCount(0);
+
+    for (const key of ["Enter", "Space"]) {
+      await page.keyboard.press(key);
+      await expect(sheet).toBeVisible();
+      await expect(item).toHaveAttribute("aria-expanded", "true");
+      await expect(sheet.locator(":focus")).toHaveCount(1);
+
+      await page.keyboard.press("Escape");
+      await expect(sheet).toHaveCount(0);
+      await expect(item).toBeFocused();
+    }
+  });
+
+  test("a link takes the layer on focus and the second activation follows it", async ({
+    page,
+  }) => {
+    await page.goto(delegated);
+    await page.waitForFunction(
+      () => document.querySelector("astro-island[ssr]") === null,
+    );
+    const link = page.locator('[data-game-fact="champion/Ahri"]');
+    await expect(page.locator('[data-game-fact="item/3118"]')).toHaveAttribute(
+      "tabindex",
+      "0",
+    );
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(link).toBeFocused();
+    const popover = layer(page, "Ahri");
+    await expect(popover).toBeVisible();
+    // Focus shows the layer; the arrow moves into it and Escape comes back.
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator('[role="dialog"]:focus-within')).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(popover).toHaveCount(0);
+    await expect(link).toBeFocused();
+    expect(page.url()).not.toContain("#ahri");
+    // Enter on the link itself follows it.
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/#ahri$/);
+  });
+
+  test("a keyboard opens the sheet from a rendered trigger and Escape returns focus to it", async ({
+    page,
+  }) => {
+    await page.goto(interactive);
+    const trigger = page.getByRole("button", { name: "Ahri", exact: true });
+    await expect(trigger).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(trigger).toBeFocused();
+    const sheet = page.getByRole("dialog", { name: "Ahri", exact: true });
+    await expect(sheet).toHaveCount(0);
+
+    await page.keyboard.press("Enter");
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator(":focus")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+
+    await page.keyboard.press("Space");
+    await expect(sheet).toBeVisible();
+    await expect(sheet.locator(":focus")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+  });
+
   test("a tap opens a bottom sheet, a tapped part replaces its content, back returns", async ({
     page,
   }) => {
