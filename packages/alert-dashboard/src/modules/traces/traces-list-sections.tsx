@@ -9,7 +9,7 @@ import type {
   TraceRange,
   TracesFacetsResponse,
   TracesSearchQuery,
-} from "@shepherdjerred/ops-model/llm-traces.ts";
+} from "@shepherdjerred/llm-observability/llm-traces";
 import { Link, useLocation } from "react-router";
 
 import { ServiceLink, services } from "#client/ops/ops-ui.tsx";
