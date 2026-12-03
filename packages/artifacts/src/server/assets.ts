@@ -157,8 +157,9 @@ export function mermaidViewerHtml(options: {
 <title>Diagram</title>
 <style>
   :root { color-scheme: light dark; }
-  body { margin: 0; padding: 24px; font: 14px system-ui, sans-serif; display: flex; justify-content: center; }
-  #diagram svg { max-width: 100%; height: auto; }
+  body { margin: 0; padding: 24px; font: 14px system-ui, sans-serif; }
+  #diagram { width: 100%; }
+  #diagram svg { display: block; height: auto; margin: 0 auto; }
   .error { color: #b3261e; white-space: pre-wrap; }
 </style>
 </head>

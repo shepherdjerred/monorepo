@@ -227,7 +227,11 @@ export function createFakeService(
       const id = store.tokens.get(token);
       const version = id === undefined ? undefined : store.versions.get(id);
       if (version === undefined) return null;
+      const artifact = store.artifacts.get(version.artifactId);
+      if (artifact === undefined)
+        throw new Error(`version ${version.id} has no artifact`);
       return {
+        kind: artifact.kind,
         entryPath: version.entryPath,
         files: new Map(version.files.map((file) => [file.path, file])),
       };

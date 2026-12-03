@@ -229,7 +229,7 @@ test.describe("floating nav", () => {
     await expect(page.locator("header.ar-top")).toHaveCount(1);
   });
 
-  test("the canvas is full-bleed: the viewer starts at the top of the page", async ({
+  test("the canvas is full-bleed; the focused viewer starts below the pill", async ({
     page,
   }) => {
     await page.goto("/b/concepts");
@@ -239,7 +239,10 @@ test.describe("floating nav", () => {
     const pane = await page
       .getByRole("region", { name: "Artifact" })
       .boundingBox();
-    expect(pane?.y).toBe(0);
+    const pill = await page.getByTestId("floating-nav").boundingBox();
+    expect(pane?.y).toBeGreaterThanOrEqual(
+      (pill?.y ?? 0) + (pill?.height ?? 0),
+    );
   });
 
   test("the nav pill keeps the workspace switcher and Inbox, and the heading is the board title", async ({

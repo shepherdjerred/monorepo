@@ -2,6 +2,7 @@ import { Menu } from "@base-ui/react/menu";
 import { AppSwitcher } from "@shepherdjerred/console-ui";
 import { ThemeButton } from "@shepherdjerred/console-ui/components/shell/phone-nav.tsx";
 import { KeyboardIcon, MoreHorizontalIcon } from "lucide-react";
+import { useLayoutEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router";
 import { CURRENT_APP, SWITCHER_APPS } from "./app-nav.ts";
 import { useShell } from "./shell-context.tsx";
@@ -14,6 +15,37 @@ export type NavMenuItem = {
   readonly to?: string;
   readonly onSelect?: () => void;
 };
+
+/** The gap kept between the pill's bottom edge and the content below it. */
+const NAV_GAP = 8;
+
+/**
+ * Publishes how far down the pill reaches as `--ar-inset-top` (its bottom edge
+ * plus a small gap), kept current as the pill wraps or resizes, so a page whose
+ * content must not sit under the pill (the focused view) can start below it.
+ * The canvas does not read it: its frames pass under the pill on purpose.
+ */
+function useNavInset(ref: React.RefObject<HTMLElement | null>): void {
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (element === null) return;
+    const root = document.documentElement;
+    const publish = (): void => {
+      const { bottom } = element.getBoundingClientRect();
+      root.style.setProperty(
+        "--ar-inset-top",
+        `${String(Math.ceil(bottom + NAV_GAP))}px`,
+      );
+    };
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--ar-inset-top");
+    };
+  }, [ref]);
+}
 
 /**
  * The shell's top bar and the page's own header as one floating pill at the
@@ -35,8 +67,10 @@ export function FloatingNav({
 }): React.JSX.Element {
   const { openShortcuts } = useShell();
   const navigate = useNavigate();
+  const pill = useRef<HTMLDivElement>(null);
+  useNavInset(pill);
   return (
-    <div className="ar-fnav" data-testid="floating-nav">
+    <div className="ar-fnav" data-testid="floating-nav" ref={pill}>
       <AppSwitcher current={CURRENT_APP} apps={SWITCHER_APPS} />
       <nav aria-label="Primary" className="ar-fnav-links">
         <Link to="/">Inbox</Link>

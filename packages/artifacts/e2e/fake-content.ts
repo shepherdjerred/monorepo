@@ -4,11 +4,14 @@
  * headers, injects the bridge into HTML and serves `Range` requests so video
  * seeking works. There is no tRPC and no cookie on this origin.
  */
+import { contentHeaders } from "#domain/csp.ts";
+import { normalizeArtifactPath, type ArtifactKind } from "#shared/contract.ts";
 import {
-  ALLOWED_CDN_ORIGINS,
-  normalizeArtifactPath,
-} from "#shared/contract.ts";
-import { buildBridge, type BridgeAssets } from "#server/assets.ts";
+  buildBridge,
+  createViewerAssets,
+  mermaidViewerHtml,
+  type BridgeAssets,
+} from "#server/assets.ts";
 
 export type ContentFile = {
   readonly path: string;
@@ -18,6 +21,7 @@ export type ContentFile = {
 };
 
 export type ContentVersion = {
+  readonly kind: ArtifactKind;
   readonly entryPath: string;
   readonly files: ReadonlyMap<string, ContentFile>;
 };
@@ -28,48 +32,25 @@ export type ContentSource = {
   readonly origins: () => { readonly app: string; readonly content: string };
 };
 
+const VIEWER_PATH = /^\/_viewer\/([\w.-]+)$/u;
 const TOKEN_PATH = /^\/_t\/([\w-]+)\/(.*)$/u;
-const CDN = ALLOWED_CDN_ORIGINS.join(" ");
 const ALLOW = "GET, HEAD, OPTIONS";
 
 /** Types a browser may render inline; anything else is offered as a download. */
 const INLINE_TYPE =
   /^(?:text\/|image\/|video\/|audio\/|font\/|application\/(?:pdf|json|javascript|xml|wasm|x-asciicast))/u;
 
-/** The Content-Security-Policy of one token prefix, adapted so every source is an absolute origin plus path. */
-export function contentSecurityPolicy(
-  prefix: string,
-  origins: { readonly app: string; readonly content: string },
-): string {
-  return [
-    "sandbox allow-scripts allow-forms allow-popups",
-    "default-src 'none'",
-    `img-src ${prefix} data:`,
-    `media-src ${prefix}`,
-    `style-src ${prefix} 'unsafe-inline' ${CDN}`,
-    `script-src ${prefix} ${origins.content}/_bridge/ 'unsafe-inline' ${CDN}`,
-    `font-src ${prefix} ${CDN}`,
-    `connect-src ${prefix}`,
-    "form-action 'none'",
-    "base-uri 'none'",
-    "frame-src 'none'",
-    `frame-ancestors ${origins.app}`,
-  ].join("; ");
-}
-
+/** The real service's isolation headers, token-scoped: the e2e proves what ships. */
 function baseHeaders(
-  prefix: string,
+  token: string | null,
   origins: { readonly app: string; readonly content: string },
 ): Headers {
-  return new Headers({
-    "Content-Security-Policy": contentSecurityPolicy(prefix, origins),
-    "Access-Control-Allow-Origin": "*",
-    "Cross-Origin-Resource-Policy": "cross-origin",
-    "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
-    "Access-Control-Expose-Headers":
-      "Content-Length, Content-Range, Accept-Ranges, ETag",
-  });
+  return new Headers(
+    contentHeaders(
+      { appOrigin: origins.app, contentOrigin: origins.content },
+      token,
+    ),
+  );
 }
 
 function failure(
@@ -150,7 +131,7 @@ async function serveBridge(
   request: Request,
   origins: { readonly app: string; readonly content: string },
 ): Promise<Response> {
-  const headers = baseHeaders(`${origins.content}/_bridge/`, origins);
+  const headers = baseHeaders(null, origins);
   headers.set("Content-Type", "text/javascript; charset=utf-8");
   headers.set("Cache-Control", "no-cache");
   const bridge = await bridgeFor(origins.app);
@@ -159,6 +140,44 @@ async function serveBridge(
   return new Response(request.method === "HEAD" ? null : asset.bytes, {
     headers,
   });
+}
+
+function isRead(request: Request): boolean {
+  return request.method === "GET" || request.method === "HEAD";
+}
+
+/** The real Mermaid viewer bundle, built on the first Mermaid artifact opened. */
+const viewer = createViewerAssets();
+
+async function serveViewerAsset(
+  request: Request,
+  file: string,
+  origins: { readonly app: string; readonly content: string },
+): Promise<Response> {
+  const headers = baseHeaders(null, origins);
+  const asset = await viewer.get(file);
+  if (asset === undefined) return failure(404, "not found", headers);
+  headers.set("Content-Type", asset.contentType);
+  headers.set("Cache-Control", "private, max-age=31536000, immutable");
+  return new Response(request.method === "HEAD" ? null : asset.bytes, {
+    headers,
+  });
+}
+
+/** What `/_t/<token>/` serves for a Mermaid artifact: the real viewer page. */
+async function serveMermaidViewer(
+  request: Request,
+  entryPath: string,
+  headers: Headers,
+): Promise<Response> {
+  const html = mermaidViewerHtml({
+    entryPath,
+    viewerScript: await viewer.mermaidEntry(),
+    bridgeSrc: "/_bridge/v1.js",
+  });
+  headers.set("Content-Type", "text/html; charset=utf-8");
+  headers.set("Cache-Control", "no-cache");
+  return new Response(request.method === "HEAD" ? null : html, { headers });
 }
 
 type FileResponse = {
@@ -222,19 +241,14 @@ export function createContentHandler(
   return (request) => {
     const url = new URL(request.url);
     const origins = source.origins();
-    if (
-      url.pathname === "/_bridge/v1.js" &&
-      (request.method === "GET" || request.method === "HEAD")
-    )
+    if (url.pathname === "/_bridge/v1.js" && isRead(request))
       return serveBridge(request, origins);
+    const viewerFile = VIEWER_PATH.exec(url.pathname)?.[1];
+    if (viewerFile !== undefined && isRead(request))
+      return serveViewerAsset(request, viewerFile, origins);
     const match = TOKEN_PATH.exec(url.pathname);
     const token = match?.[1];
-    const headers = baseHeaders(
-      token === undefined
-        ? `${origins.content}/_t/`
-        : `${origins.content}/_t/${token}/`,
-      origins,
-    );
+    const headers = baseHeaders(token ?? null, origins);
     if (match === null || token === undefined)
       return failure(404, "not found", headers);
     if (request.method === "OPTIONS") {
@@ -246,10 +260,12 @@ export function createContentHandler(
       headers.set("Access-Control-Max-Age", "86400");
       return new Response(null, { status: 204, headers });
     }
-    if (request.method !== "GET" && request.method !== "HEAD")
+    if (!isRead(request))
       return failure(405, "method not allowed", headers, { Allow: ALLOW });
     const version = source.resolveToken(token);
     if (version === null) return failure(404, "not found", headers);
+    if (version.kind === "mermaid" && match[2] === "")
+      return serveMermaidViewer(request, version.entryPath, headers);
     const path = resolvePath(match[2] ?? "", version.entryPath);
     const file = path === null ? undefined : version.files.get(path);
     const blob = file === undefined ? null : source.blob(file.sha256);

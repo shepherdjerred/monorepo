@@ -29,6 +29,18 @@ and framed with the same sandbox tokens, without `allow-same-origin`. A
 content URL carries a random 24-byte token minted at commit
 (`Version.contentToken`), and sources are scoped to that token's prefix.
 
+The app host's CSRF rule (`src/domain/csrf.ts`) lets a top-level document
+navigation by GET or HEAD arrive `same-origin`, `none` (a typed URL) or
+`same-site` (a link from Hub or another console, which are same-site with this
+host). Every other `same-site` or `cross-site` request is refused, including a
+navigation from a sandboxed artifact (always `cross-site`) and any frame
+navigation. A hostile artifact that submits a form at the app from inside the
+viewer frame is stopped before a request is sent: the frame's own
+`form-action 'none'` reports a violation, and the app page's `frame-src` (the
+content origin only) refuses the navigation, which Chrome paints as an error
+page in that frame. The e2e proves nothing reaches the app (`hostile-frame.spec.ts`);
+the CSRF rule is the second line behind it.
+
 Every request needs a `Tailscale-User-Login` in the `operatorLogins`
 configuration. There is no bearer token: agents and Jerred present the same
 login, so a token would authenticate nothing new. This deviates from Flags,
