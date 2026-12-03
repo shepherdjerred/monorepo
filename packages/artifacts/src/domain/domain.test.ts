@@ -5,6 +5,7 @@ import { claimDecision } from "./claim.ts";
 import { contentHeaders, contentSecurityPolicy } from "./csp.ts";
 import { checkCsrf, type CsrfInput } from "./csrf.ts";
 import { servedType } from "./content-types.ts";
+import { fitScale, MAX_SCALE } from "./mermaid-fit.ts";
 import { mintContentToken, resolveContentPath } from "./paths.ts";
 import { ifRangeMatches, noneMatch, parseRange } from "./range.ts";
 
@@ -88,6 +89,12 @@ describe("csrf matrix", () => {
     fetchMode: "cors",
     fetchDest: "empty",
   };
+  const NAVIGATE = {
+    method: "GET",
+    origin: null,
+    fetchMode: "navigate",
+    fetchDest: "document",
+  } satisfies Partial<CsrfInput>;
   const cases: [string, Partial<CsrfInput>, string | null][] = [
     ["same-origin POST", {}, null],
     ["same-origin GET without Origin", { method: "GET", origin: null }, null],
@@ -97,10 +104,75 @@ describe("csrf matrix", () => {
       null,
     ],
     ["CLI GET", { method: "GET", origin: null, fetchSite: null }, null],
-    ["same-site", { fetchSite: "same-site" }, "cross-site"],
+    ["same-site POST", { fetchSite: "same-site" }, "cross-site"],
     [
-      "same-site GET",
-      { method: "GET", origin: null, fetchSite: "same-site" },
+      "same-site POST navigation",
+      {
+        origin: null,
+        fetchSite: "same-site",
+        fetchMode: "navigate",
+        fetchDest: "document",
+      },
+      "cross-site",
+    ],
+    [
+      "same-site document navigation (a link from another console)",
+      { ...NAVIGATE, fetchSite: "same-site" },
+      null,
+    ],
+    [
+      "same-site HEAD document navigation",
+      { ...NAVIGATE, method: "HEAD", fetchSite: "same-site" },
+      null,
+    ],
+    [
+      "same-site fetch (cors)",
+      {
+        ...NAVIGATE,
+        fetchSite: "same-site",
+        fetchMode: "cors",
+        fetchDest: "empty",
+      },
+      "cross-site",
+    ],
+    [
+      "same-site no-cors subresource",
+      {
+        ...NAVIGATE,
+        fetchSite: "same-site",
+        fetchMode: "no-cors",
+        fetchDest: "image",
+      },
+      "cross-site",
+    ],
+    [
+      "same-site same-origin-mode request",
+      {
+        ...NAVIGATE,
+        fetchSite: "same-site",
+        fetchMode: "same-origin",
+        fetchDest: "empty",
+      },
+      "cross-site",
+    ],
+    [
+      "same-site iframe navigation",
+      { ...NAVIGATE, fetchSite: "same-site", fetchDest: "iframe" },
+      "cross-site",
+    ],
+    [
+      "cross-site document navigation (a sandboxed artifact)",
+      { ...NAVIGATE, fetchSite: "cross-site" },
+      "cross-site",
+    ],
+    [
+      "cross-site iframe navigation",
+      { ...NAVIGATE, fetchSite: "cross-site", fetchDest: "iframe" },
+      "cross-site",
+    ],
+    [
+      "cross-site HEAD document navigation",
+      { ...NAVIGATE, method: "HEAD", fetchSite: "cross-site" },
       "cross-site",
     ],
     ["cross-site", { fetchSite: "cross-site" }, "cross-site"],
@@ -408,5 +480,23 @@ describe("board operations", () => {
       { op: "setLaunch", launch: { view: "focused", artifactId: C } },
     ]);
     expect(next.launch).toEqual({ view: "focused" });
+  });
+});
+
+describe("mermaid fit", () => {
+  const frame = { width: 1392, height: 852 };
+  it("enlarges a small diagram up to the cap", () => {
+    expect(fitScale({ width: 100, height: 100 }, frame)).toBe(MAX_SCALE);
+  });
+  it("fills the width of a wide diagram that fits in height", () => {
+    expect(fitScale({ width: 1000, height: 400 }, frame)).toBeCloseTo(1.392);
+  });
+  it("holds a tall diagram to the frame's height", () => {
+    expect(fitScale({ width: 300, height: 1200 }, frame)).toBe(1);
+    expect(fitScale({ width: 300, height: 600 }, frame)).toBeCloseTo(1.42);
+  });
+  it("shrinks a diagram wider than the frame to its width", () => {
+    expect(fitScale({ width: 2784, height: 400 }, frame)).toBeCloseTo(0.5);
+    expect(fitScale({ width: 2784, height: 4000 }, frame)).toBeCloseTo(0.5);
   });
 });

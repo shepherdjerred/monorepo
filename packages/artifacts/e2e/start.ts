@@ -17,6 +17,15 @@ const PLACEHOLDER_INDEX = `<!doctype html>
 </html>
 `;
 
+/** One request the app listener received, as the app's own handler would see it. */
+export type LoggedRequest = {
+  readonly method: string;
+  readonly path: string;
+  readonly site: string | null;
+  readonly mode: string | null;
+  readonly dest: string | null;
+};
+
 export type E2eServer = {
   readonly appOrigin: string;
   readonly contentOrigin: string;
@@ -51,6 +60,7 @@ export function startE2eServer(
   options?: FakeServiceOptions,
 ): E2eServer {
   const service = createFakeService(options ?? { settleMs: 0 });
+  const requests: LoggedRequest[] = [];
   const content = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -65,6 +75,21 @@ export function startE2eServer(
       const { pathname } = new URL(request.url);
       if (pathname === "/readyz" || pathname === "/healthz")
         return new Response("ok");
+      // The request log: every other request that reaches the app listener is
+      // recorded before any handler runs, so a spec can prove a request never
+      // arrived. The log and its reset are the only routes that are not logged.
+      if (pathname === "/api/_e2e/requests") {
+        if (request.method !== "DELETE") return Response.json(requests);
+        requests.length = 0;
+        return new Response(null, { status: 204 });
+      }
+      requests.push({
+        method: request.method,
+        path: pathname,
+        site: request.headers.get("Sec-Fetch-Site"),
+        mode: request.headers.get("Sec-Fetch-Mode"),
+        dest: request.headers.get("Sec-Fetch-Dest"),
+      });
       if (pathname.startsWith("/_"))
         return new Response("not found", { status: 404 });
       const served = await service.appFetch(request);
