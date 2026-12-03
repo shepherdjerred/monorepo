@@ -38,7 +38,9 @@ export type TipTextProps = {
 /**
  * One generated sentence with each referenced entity's first mention as a
  * rich-tooltip trigger: "Charm" opens the ability, "stunned" opens the
- * keyword. Later mentions of the same entity in the text are plain text. Must sit
+ * keyword. Later mentions of the same entity in the text are plain text. A
+ * reference sits inside a sentence, which WCAG 2.5.8 exempts from the 24px
+ * target size, so the design audit's small-target check skips it. Must sit
  * inside a `GameFactProvider`. A span that does not fit the text throws; see
  * `splitTipText`.
  */
@@ -57,7 +59,11 @@ export function TipText(props: TipTextProps) {
             label={segment.text}
             {...tooltipExtras?.(segment.ref.kind, segment.ref.key)}
           >
-            <button type="button" className="scout-tip-text__ref">
+            <button
+              type="button"
+              className="scout-tip-text__ref"
+              data-design-audit-allow-small-target=""
+            >
               {segment.text}
             </button>
           </GameFactTooltip>
