@@ -25,7 +25,6 @@ export type ValueChoice = {
 
 export type ModelChoice = ValueChoice & {
   readonly status: ModelStatus;
-  readonly detail?: string;
 };
 
 export type ValueChoices =
@@ -47,7 +46,6 @@ const CatalogSchema = z.record(
   z.object({
     id: z.string().min(1),
     displayName: z.string().min(1),
-    description: z.string().optional(),
     status: z.enum(["current", "preview", "deprecated"]),
     pricingOnly: z.boolean().optional(),
     capabilities: z.object({
@@ -139,7 +137,6 @@ export function modelChoices(route: ModelRoute): ModelChoice[] {
       value: entry.id,
       label: entry.displayName,
       status: entry.status,
-      ...(entry.description === undefined ? {} : { detail: entry.description }),
     }));
 }
 

@@ -24,6 +24,9 @@
   .ui-picker:hover:not(:disabled, [data-disabled]) {
     background: var(--ui-hover);
   }
+  .ui-picker[aria-invalid="true"] {
+    border-color: var(--ui-sev-error);
+  }
   .ui-picker:is(:disabled, [data-disabled]) {
     color: var(--ui-faint);
     cursor: not-allowed;

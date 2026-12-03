@@ -858,6 +858,7 @@ test("an enum value is picked from a closed select", async () => {
   const page = await mount("/birmel/prod/birmel-llm-reasoning-effort");
   const select = picker(page, "Value");
   expect(shown(select)).toBe("medium");
+  expect(select.getAttribute("aria-invalid")).toBeNull();
   await openPicker(select);
   expect(optionTexts()).toEqual(["minimal", "low", "medium", "high"]);
   expect(page.container.querySelector("main form input[type=text]")).toBeNull();
@@ -908,6 +909,8 @@ test("Custom reveals a model id field and warns about models the catalog lacks",
   const input = customInput(page);
   if (input === null) throw new Error("Custom did not reveal the id field");
   expect(input.value).toBe("gpt-6.1-sol");
+  // Once the list has closed, focus moves on to the id field.
+  expect(document.activeElement).toBe(input);
   expect(modelNotice(page)).toBeNull();
 
   await typeInto(input, "gpt-7-preview-local");
@@ -956,6 +959,9 @@ test("a deprecated catalog model is selected with a deprecation notice", async (
   stubApi();
   const page = await mount("/birmel/prod/birmel-llm-classifier-model");
   expect(shown(picker(page, "Model"))).toContain("gpt-5.5");
+  expect(picker(page, "Model").getAttribute("aria-describedby")).toBe(
+    page.query("[data-model-notice]").id,
+  );
   expect(customInput(page)).toBeNull();
   expect(modelNotice(page)?.textContent).toMatch(/^Deprecated in the catalog/u);
 });

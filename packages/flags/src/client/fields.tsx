@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import {
   Banner,
@@ -200,6 +200,8 @@ export function VariantFields({
 function ClosedChoiceField({
   flag,
   onChange,
+  describedBy,
+  invalid,
   values,
 }: VariantFieldProps & { values: readonly ValueChoice[] }) {
   const allowed = values.some((choice) => choice.value === flag.value);
@@ -220,6 +222,8 @@ function ClosedChoiceField({
         <Select
           id={control.id}
           label="Value"
+          aria-describedby={describedBy}
+          invalid={invalid}
           value={flag.value}
           options={options}
           onValueChange={(next) => {
@@ -283,6 +287,8 @@ function ModelChoiceField({
   // Typing a listed id into the custom field keeps the field, not the select.
   const [customChosen, setCustomChosen] = useState(false);
   const noticeId = useId();
+  const customField = useRef<HTMLInputElement>(null);
+  const focusCustom = useRef(false);
   const custom = customChosen || !listed;
   const notice = modelValueNotice(choices, flag.value);
   const described =
@@ -296,10 +302,20 @@ function ModelChoiceField({
           <Select
             id={control.id}
             label="Model"
+            aria-describedby={described}
+            invalid={invalid && !custom}
             value={custom ? CUSTOM : flag.value}
             options={modelOptions(choices)}
+            onOpenChangeComplete={(open) => {
+              // Base UI returns focus to the trigger as the list closes;
+              // after choosing Custom, move on to the id field.
+              if (open || !focusCustom.current) return;
+              focusCustom.current = false;
+              customField.current?.focus();
+            }}
             onValueChange={(next) => {
               if (next === CUSTOM) {
+                focusCustom.current = true;
                 setCustomChosen(true);
                 return;
               }
@@ -314,6 +330,7 @@ function ModelChoiceField({
           {(control) => (
             <input
               {...control}
+              ref={customField}
               aria-describedby={described}
               aria-invalid={invalid ? true : undefined}
               value={flag.value}
