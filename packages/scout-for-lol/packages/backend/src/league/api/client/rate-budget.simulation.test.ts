@@ -4,7 +4,7 @@ import {
   Pod,
   ROUTE,
   Simulation,
-} from "#src/testing/riot-rate-simulation.ts";
+} from "#src/testing/riot/rate-simulation.ts";
 import {
   DEFAULT_RIOT_BUDGET_CONFIG,
   RiotBudgetLedger,

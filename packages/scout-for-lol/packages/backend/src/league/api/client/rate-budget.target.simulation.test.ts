@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { simulateCrawlTarget } from "#src/testing/riot-rate-simulation.ts";
+import { simulateCrawlTarget } from "#src/testing/riot/rate-simulation.ts";
 
 /**
  * The crawl target on the production key's windows (500/10s, 30,000/600s)
