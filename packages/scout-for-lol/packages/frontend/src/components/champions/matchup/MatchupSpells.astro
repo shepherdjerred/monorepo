@@ -5,9 +5,11 @@ import type { TooltipAsset } from "#src/components/champions/catalog.ts";
 
 interface Props {
   assets: TooltipAsset[];
+  /** Punctuation after the last spell's name, inside its element so it never wraps alone. */
+  suffix?: string;
 }
 
-const { assets } = Astro.props;
+const { assets, suffix = "" } = Astro.props;
 ---
 
 {assets.map((asset, index) => (
@@ -15,7 +17,7 @@ const { assets } = Astro.props;
     {index > 0 && " and "}
     <span class="champions-in" {...gameFactAttributes(asset.tooltip)}>
       <AssetIcon asset={asset} label="" />
-      {asset.tooltip.name}
+      {`${asset.tooltip.name}${index === assets.length - 1 ? suffix : ""}`}
     </span>
   </Fragment>
 ))}

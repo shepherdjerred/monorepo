@@ -24,7 +24,8 @@ const { championName, spellFact } = Astro.props;
       <li>
         {championName} players who take{" "}
         <MatchupSpells assets={spellFact.better.assets} /> win this more often
-        than those who take <MatchupSpells assets={spellFact.worse.assets} />:{" "}
+        than those who take{" "}
+        <MatchupSpells assets={spellFact.worse.assets} suffix=":" />{" "}
         <b>{formatPercent(spellFact.better.winRate)}</b> from{" "}
         {gamesLabel(spellFact.better.games)} against{" "}
         <b>{formatPercent(spellFact.worse.winRate)}</b> from{" "}
