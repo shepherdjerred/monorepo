@@ -35,6 +35,7 @@
     "docker:build": "docker buildx build --cache-from type=registry,ref=docker.io/shepherdjerred/temporal-worker:buildcache ${DOCKER_BUILD_EXTRA_ARGS:-} --load -t temporal-worker:dev -f Dockerfile ../..",
     "smoke": "bun scripts/smoke.ts",
     "codex:bubblewrap-pins": "bun scripts/codex-bubblewrap-pins.ts",
+    "promotion:sandbox-acceptance": "bun scripts/promotion/sandbox-acceptance.ts",
     "canary:agent-task": "bun run scripts/agent-task-structured-output-canary.ts --production-only",
     "canary:report-reliability": "bun run scripts/scout/report-reliability-canary.ts --production-only",
     "inventory:report-schedules": "bun run scripts/scout/inventory-report-schedules.ts",

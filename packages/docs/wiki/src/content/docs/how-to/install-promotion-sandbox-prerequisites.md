@@ -74,11 +74,24 @@ Attach the safe operator receipt and those results to the delivery evidence.
 Only then release the separately reviewed chart opt-in.
 The node receipt does not establish that the promotion workload's sandbox or network boundaries work.
 
-After rollout, inspect the running promotion container's selected profile, effective capabilities, and `NoNewPrivs` state.
-Verify that its mounted `/tmp` is owned by root with mode `01777`.
+After rollout, run the read-only workload acceptance from a checkout of the released revision:
+
+```bash
+bun run --cwd packages/temporal promotion:sandbox-acceptance
+```
+
+The [acceptance probe](packages/temporal/scripts/promotion/sandbox-acceptance.ts) uses `kubectl exec` against the running promotion pod and changes no cluster object.
+It checks the selected profile and readiness, and the effective and bounding capabilities, `NoNewPrivs` and seccomp mode of the container's init and worker processes.
+It requires the mounted `/tmp` to be owned by root with mode `01777`.
 The promotion pod's existing [firewall init container](packages/homelab/src/cdk8s/src/resources/temporal/workers/agent-worker.ts) verifies ownership and sets this mode on the shared temporary volume before the worker starts.
 Its sticky bit prevents provider subprocesses from replacing parent-owned temporary files; the runtime guard rejects an unprotected directory.
-Run its offline sandbox boundary probe before resuming promotion work.
+The probe also checks the pinned Codex CLI version and bundled Bubblewrap helper digest.
+It then runs `codex sandbox` as the provider UID with that helper in read-only, workspace-write and network-enabled workspace-write modes.
+Each sandbox must start in its own PID namespace with `NoNewPrivs` and read-only `/etc` and `/app`, and must expose no credential-named environment.
+Only the workspace-write modes may write their working directory, and only the network-enabled mode may have a network route.
+The probe works in a throwaway directory under the pod's `/tmp` and removes it.
+Require `"status": "accepted"`; it exits non-zero when any check fails.
+Attach the receipt to the delivery evidence before resuming promotion work.
 Keep production publishing disabled until its own approved acceptance checks pass.
 
 ## 5. Replace a profile before upgrading its dependencies
