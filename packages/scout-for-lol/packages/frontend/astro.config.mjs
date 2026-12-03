@@ -29,7 +29,7 @@ const championMetaIndexFile =
 // The generated champion tips the champion and matchup pages read at build time.
 const championTipsDirectory = resolve(dirname, "../data/src/tips/generated");
 
-const beaufortBold =readFileSync(
+const beaufortBold = readFileSync(
   fileURLToPath(satoriFontUrl("BeaufortForLoL-TTF/BeaufortforLOL-Bold.ttf")),
 );
 const spiegelRegular = readFileSync(
