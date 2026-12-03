@@ -5,7 +5,7 @@
 //   judge-report.ts   (reads the committed reports, the Decisions verdicts and
 //                        the Sonnet verdicts; writes src/tips/eval/eval-decisions.md)
 
-import { format, resolveConfig } from "prettier";
+import { writeFormatted } from "../tips-eval/write-formatted.ts";
 import {
   DECISIONS_PATH,
   DecisionsFileSchema,
@@ -94,11 +94,7 @@ async function main(): Promise<void> {
     `Sonnet for comparison: ${sonnetBatch.join("; ")}; its batches take minutes to tens of minutes.`,
     "",
   ].join("\n");
-  const config = await resolveConfig(OUTPUT_PATH);
-  await Bun.write(
-    OUTPUT_PATH,
-    await format(markdown, { ...config, filepath: OUTPUT_PATH }),
-  );
+  await writeFormatted(OUTPUT_PATH, markdown);
   console.log(await Bun.file(OUTPUT_PATH).text());
 }
 

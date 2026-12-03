@@ -5,8 +5,6 @@
 //   decisions/rejudge.ts --max-cost-usd 2 [--concurrency 8]
 
 import { parseArgs } from "node:util";
-import { format, resolveConfig } from "prettier";
-import { getChampionIdByName } from "#src/model/riot/champion-registry.ts";
 import {
   DECISIONS_PATH,
   type DecisionCase,
@@ -15,9 +13,10 @@ import {
 import { buildJudgePrompt } from "#src/tips/eval/judge.ts";
 import { readReports, reportKey } from "#src/tips/eval/rejudge.ts";
 import { EVAL_MODELS } from "#src/tips/eval/report.ts";
-import { loadChampionGrounding } from "#src/tips/grounding.ts";
 import { mapPool } from "#src/tips/pool.ts";
-import { createWikiClient, prefetchChampionWiki } from "#src/tips/wiki.ts";
+import { createWikiClient } from "#src/tips/wiki.ts";
+import { reportedUnits } from "../tips-eval/reported-units.ts";
+import { writeFormatted } from "../tips-eval/write-formatted.ts";
 import {
   DECISION_MODEL,
   type DecisionTipInput,
@@ -25,14 +24,6 @@ import {
 } from "./client.ts";
 
 const WIKI_CACHE_DIRECTORY = `${import.meta.dir}/../../.tips-cache/wiki`;
-
-async function groundingByName(name: string) {
-  const id = getChampionIdByName(name);
-  if (id === undefined) {
-    throw new Error(`the report names an unknown champion: ${name}`);
-  }
-  return loadChampionGrounding(id);
-}
 
 async function main(): Promise<void> {
   const { values } = parseArgs({
@@ -49,35 +40,8 @@ async function main(): Promise<void> {
   const wiki = createWikiClient({ cacheDirectory: WIKI_CACHE_DIRECTORY });
   const decisions = createTipDecisions();
 
-  const units = reports.flatMap((report) =>
-    report.cases.flatMap((entry, caseIndex) =>
-      entry.status === "dropped" ? [] : [{ report, entry, caseIndex }],
-    ),
-  );
-  const prepared = await Promise.all(
-    units.map(async ({ report, entry, caseIndex }) => {
-      const sets = await Promise.all(
-        entry.sets.map(async (set) => ({
-          subject: await groundingByName(set.champion),
-          opponent:
-            set.opponent === undefined
-              ? undefined
-              : await groundingByName(set.opponent),
-          tips: set.tips.map((tip) => tip.text),
-        })),
-      );
-      const names = [
-        ...new Set(
-          sets.flatMap((set) => [
-            set.subject.name,
-            ...(set.opponent === undefined ? [] : [set.opponent.name]),
-          ]),
-        ),
-      ];
-      const pre = await prefetchChampionWiki(wiki, names);
-      const notes = new Map(
-        names.map((name, index) => [name, pre.notes[index] ?? ""] as const),
-      );
+  const prepared = (await reportedUnits(reports, wiki)).map(
+    ({ report, entry, caseIndex, sets, notes }) => {
       let index = 0;
       const tips: DecisionTipInput[] = sets.flatMap((set) =>
         set.tips.map((text) => {
@@ -101,7 +65,7 @@ async function main(): Promise<void> {
           { shareAll: true },
         ),
       };
-    }),
+    },
   );
 
   console.log(
@@ -142,11 +106,7 @@ async function main(): Promise<void> {
     seconds: Math.round((Date.now() - started) / 1000),
     cases,
   };
-  const config = await resolveConfig(DECISIONS_PATH);
-  await Bun.write(
-    DECISIONS_PATH,
-    await format(JSON.stringify(file), { ...config, filepath: DECISIONS_PATH }),
-  );
+  await writeFormatted(DECISIONS_PATH, JSON.stringify(file));
   console.log(
     `${cases.length.toString()} units judged in ${file.seconds.toString()}s for $${spent.toFixed(4)}`,
   );

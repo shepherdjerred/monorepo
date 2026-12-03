@@ -6,7 +6,7 @@
 //   eval-filter.ts            (reads the committed reports, the Sonnet verdicts
 //                              and the batch sample; writes src/tips/eval/eval-filter.md)
 
-import { format, resolveConfig } from "prettier";
+import { writeFormatted } from "./write-formatted.ts";
 import { z } from "zod";
 import {
   type FilterEvaluation,
@@ -166,11 +166,7 @@ async function main(): Promise<void> {
     ...projectionTable(projections),
     "",
   ].join("\n");
-  const config = await resolveConfig(OUTPUT_PATH);
-  await Bun.write(
-    OUTPUT_PATH,
-    await format(markdown, { ...config, filepath: OUTPUT_PATH }),
-  );
+  await writeFormatted(OUTPUT_PATH, markdown);
   console.log(await Bun.file(OUTPUT_PATH).text());
 }
 

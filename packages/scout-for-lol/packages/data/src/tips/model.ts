@@ -40,10 +40,12 @@ export function addUsage(left: TipUsage, right: TipUsage): TipUsage {
   };
 }
 
+const TokenCountSchema = z.number().int().nonnegative();
+
 const TipUsageSchema = z.strictObject({
-  inputTokens: z.number().int().nonnegative(),
-  outputTokens: z.number().int().nonnegative(),
-  cachedInputTokens: z.number().int().nonnegative(),
+  inputTokens: TokenCountSchema,
+  outputTokens: TokenCountSchema,
+  cachedInputTokens: TokenCountSchema,
   costUsd: z.number().nonnegative(),
 });
 

@@ -227,6 +227,36 @@ const NOT_JUDGED: JudgedResult = {
   toolCalls: 0,
 };
 
+type CaseShape = Pick<EvalCaseResult, "kind" | "lane" | "champions" | "sets">;
+
+/** The report row and usage a case reports, whichever kind of unit it ran. */
+function caseRun(
+  outcome: UnitOutcome<{ glossaryAdditions: readonly GlossaryEntry[] }>,
+  judged: JudgedResult,
+  shape: CaseShape,
+): CaseRun {
+  return {
+    usage: outcome.usage,
+    result: {
+      ...shape,
+      status: statusOf(outcome),
+      calls: outcome.attempts.length,
+      costUsd: outcome.usage.costUsd,
+      toolCalls: outcome.toolCalls,
+      wikiPages: Object.keys(outcome.wiki).length,
+      judgeCostUsd: judged.usage.costUsd,
+      judgeToolCalls: judged.toolCalls,
+      firstAttemptIssues: issueRows(outcome.firstAttemptIssues),
+      finalIssues:
+        outcome.status === "dropped" ? issueRows(outcome.issues) : [],
+      glossaryAdditions:
+        outcome.status === "ok"
+          ? glossaryRows(outcome.result.glossaryAdditions)
+          : [],
+    },
+  };
+}
+
 async function runGeneralCase(
   env: UnitEnvironment,
   context: JudgeContext,
@@ -255,29 +285,12 @@ async function runGeneralCase(
           judged.verdicts[0],
         )
       : draftTips(rejected.success ? rejected.data.tips : []);
-  return {
-    usage: outcome.usage,
-    result: {
-      kind: "general",
-      lane: testCase.lane,
-      champions: [grounding.name],
-      status: statusOf(outcome),
-      calls: outcome.attempts.length,
-      costUsd: outcome.usage.costUsd,
-      toolCalls: outcome.toolCalls,
-      wikiPages: Object.keys(outcome.wiki).length,
-      judgeCostUsd: judged.usage.costUsd,
-      judgeToolCalls: judged.toolCalls,
-      firstAttemptIssues: issueRows(outcome.firstAttemptIssues),
-      finalIssues:
-        outcome.status === "dropped" ? issueRows(outcome.issues) : [],
-      sets: [{ champion: grounding.name, tips }],
-      glossaryAdditions:
-        outcome.status === "ok"
-          ? glossaryRows(outcome.result.glossaryAdditions)
-          : [],
-    },
-  };
+  return caseRun(outcome, judged, {
+    kind: "general",
+    lane: testCase.lane,
+    champions: [grounding.name],
+    sets: [{ champion: grounding.name, tips }],
+  });
 }
 
 async function runMatchupCase(
@@ -351,29 +364,12 @@ async function runMatchupCase(
             tips: draftTips(rejected.success ? rejected.data.reverse : []),
           },
         ];
-  return {
-    usage: outcome.usage,
-    result: {
-      kind: "matchup",
-      lane: testCase.lane,
-      champions: [first.name, second.name],
-      status: statusOf(outcome),
-      calls: outcome.attempts.length,
-      costUsd: outcome.usage.costUsd,
-      toolCalls: outcome.toolCalls,
-      wikiPages: Object.keys(outcome.wiki).length,
-      judgeCostUsd: judged.usage.costUsd,
-      judgeToolCalls: judged.toolCalls,
-      firstAttemptIssues: issueRows(outcome.firstAttemptIssues),
-      finalIssues:
-        outcome.status === "dropped" ? issueRows(outcome.issues) : [],
-      sets,
-      glossaryAdditions:
-        outcome.status === "ok"
-          ? glossaryRows(outcome.result.glossaryAdditions)
-          : [],
-    },
-  };
+  return caseRun(outcome, judged, {
+    kind: "matchup",
+    lane: testCase.lane,
+    champions: [first.name, second.name],
+    sets: sets,
+  });
 }
 
 function runEvalCase(

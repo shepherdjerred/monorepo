@@ -6,8 +6,6 @@
 //                   [--judge claude-sonnet-5-5]
 
 import { parseArgs } from "node:util";
-import { format, resolveConfig } from "prettier";
-import { getChampionIdByName } from "#src/model/riot/champion-registry.ts";
 import {
   JUDGE_PROMPT_VERSION,
   JudgeDraftSchema,
@@ -23,33 +21,20 @@ import {
   reportKey,
 } from "#src/tips/eval/rejudge.ts";
 import { EVAL_MODELS } from "#src/tips/eval/report.ts";
-import { loadChampionGrounding } from "#src/tips/grounding.ts";
 import { GenerationBudget } from "#src/tips/model.ts";
 import { mapPool } from "#src/tips/pool.ts";
 import { knownSources } from "#src/tips/prompt.ts";
-import {
-  createWikiClient,
-  lookupWikiPage,
-  prefetchChampionWiki,
-} from "#src/tips/wiki.ts";
+import { createWikiClient, lookupWikiPage } from "#src/tips/wiki.ts";
 import {
   type BatchJob,
   createTipBatchClient,
   runBatchJobs,
 } from "../tips-batch.ts";
+import { reportedUnits } from "./reported-units.ts";
+import { writeFormatted } from "./write-formatted.ts";
 
 const WIKI_CACHE_DIRECTORY = `${import.meta.dir}/../../.tips-cache/wiki`;
 const MAX_TOKENS = 3000;
-
-async function groundingByName(name: string) {
-  const id = getChampionIdByName(name);
-  if (id === undefined) {
-    throw new Error(
-      `the report names a champion this registry does not know: ${name}`,
-    );
-  }
-  return loadChampionGrounding(id);
-}
 
 type JobMeta = { report: string; caseIndex: number; tipCounts: number[] };
 
@@ -91,35 +76,8 @@ async function main(): Promise<void> {
   const outputPath = values.out ?? REJUDGE_PATH;
 
   // One job per accepted unit; a unit shares its grounding across reports and variants.
-  const units = reports.flatMap((report) =>
-    report.cases.flatMap((entry, caseIndex) =>
-      entry.status === "dropped" ? [] : [{ report, entry, caseIndex }],
-    ),
-  );
-  const prepared = await Promise.all(
-    units.map(async ({ report, entry, caseIndex }) => {
-      const sets = await Promise.all(
-        entry.sets.map(async (set) => ({
-          subject: await groundingByName(set.champion),
-          opponent:
-            set.opponent === undefined
-              ? undefined
-              : await groundingByName(set.opponent),
-          tips: set.tips.map((tip) => tip.text),
-        })),
-      );
-      const names = [
-        ...new Set(
-          sets.flatMap((set) => [
-            set.subject.name,
-            ...(set.opponent === undefined ? [] : [set.opponent.name]),
-          ]),
-        ),
-      ];
-      const pre = await prefetchChampionWiki(wiki, names);
-      const notes = new Map(
-        names.map((name, index) => [name, pre.notes[index] ?? ""] as const),
-      );
+  const prepared = (await reportedUnits(reports, wiki)).map(
+    ({ report, entry, caseIndex, sets, notes }) => {
       const meta: JobMeta = {
         report: reportKey(report),
         caseIndex,
@@ -133,7 +91,7 @@ async function main(): Promise<void> {
           { shareAll: true },
         ),
       };
-    }),
+    },
   );
   // Jobs of one unit sit together so its shared prefix is read from the cache.
   prepared.sort((left, right) =>
@@ -255,11 +213,7 @@ async function main(): Promise<void> {
     console.log(
       `${name}: ${cases.length.toString()} judged, ${failed.toString()} failed, $${sum((r) => r.costUsd).toFixed(3)} (standard price $${sum((r) => r.listUsd).toFixed(3)}); budget spent $${budget.spentUsd.toFixed(3)}`,
     );
-    const config = await resolveConfig(outputPath);
-    await Bun.write(
-      outputPath,
-      await format(JSON.stringify(file), { ...config, filepath: outputPath }),
-    );
+    await writeFormatted(outputPath, JSON.stringify(file));
   }
 }
 

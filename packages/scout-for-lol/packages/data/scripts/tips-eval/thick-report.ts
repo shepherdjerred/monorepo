@@ -4,7 +4,7 @@
 //
 //   thick-report.ts
 
-import { format, resolveConfig } from "prettier";
+import { writeFormatted } from "./write-formatted.ts";
 import { z } from "zod";
 import { cacheBehavior, inputFactor } from "#src/tips/eval/filter.ts";
 import { GENERAL_TIPS_MIN, MATCHUP_TIPS_MIN } from "#src/tips/schema.ts";
@@ -484,11 +484,7 @@ async function main(): Promise<void> {
     "",
     ...results.flatMap(({ section }) => section),
   ].join("\n");
-  const config = await resolveConfig(OUTPUT_PATH);
-  await Bun.write(
-    OUTPUT_PATH,
-    await format(markdown, { ...config, filepath: OUTPUT_PATH }),
-  );
+  await writeFormatted(OUTPUT_PATH, markdown);
   console.log(await Bun.file(OUTPUT_PATH).text());
 }
 

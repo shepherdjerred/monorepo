@@ -15,7 +15,7 @@
 // see tips-model.ts (an Anthropic key and an OpenAI key).
 
 import { parseArgs } from "node:util";
-import { format, resolveConfig } from "prettier";
+import { writeFormatted } from "./write-formatted.ts";
 import { currentLanePriors } from "#src/lane-priors/current.ts";
 import { runEval } from "#src/tips/eval/eval.ts";
 import {
@@ -44,11 +44,6 @@ const MAX_OUTPUT_TOKENS = 4000;
 const DEFAULT_JUDGE_MODELS = "claude-opus-5-5,gpt-6.1-terra";
 /** Champions a typical patch changes (Riot's balance patches touch 10 to 15). */
 const PATCH_CHAMPIONS = 12;
-
-async function writeFormatted(path: string, text: string): Promise<void> {
-  const config = await resolveConfig(path);
-  await Bun.write(path, await format(text, { ...config, filepath: path }));
-}
 
 function planShape(): PlanShape {
   const plan = planTips(lanePriorTipPlanSource(currentLanePriors));

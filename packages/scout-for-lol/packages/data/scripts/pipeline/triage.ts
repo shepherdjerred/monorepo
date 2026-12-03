@@ -4,7 +4,6 @@
 // interaction between abilities (blocks, interrupts, reveals, collides,
 // cancels, stops), the claims the models most often invent.
 
-import { buildJudgePrompt } from "#src/tips/eval/judge.ts";
 import { verdictFromScores } from "#src/tips/eval/decisions.ts";
 import { mapPool } from "#src/tips/pool.ts";
 import type { DecisionTipInput } from "../decisions/client.ts";
@@ -15,7 +14,8 @@ import {
   type Thresholds,
   type TipState,
   type UnitState,
-  liveTips,
+  judgePromptFor,
+  selectedWork,
 } from "./state.ts";
 
 /**
@@ -64,32 +64,9 @@ export async function triage(
   select: (tip: TipState) => boolean = () => true,
 ): Promise<number> {
   let judged = 0;
-  const work = units.flatMap((unit) => {
-    const sets = unit.sets.map((set) => ({
-      set,
-      tips: liveTips(set).filter((tip) => select(tip)),
-    }));
-    return sets.some((entry) => entry.tips.length > 0) ? [{ unit, sets }] : [];
-  });
+  const work = selectedWork(units, select);
   await mapPool(work, DECISIONS_CONCURRENCY, async ({ unit, sets }) => {
-    const notes = new Map(
-      unit.groundings.map(
-        (grounding, position) =>
-          [grounding.name, unit.notes[position] ?? ""] as const,
-      ),
-    );
-    const prompt = buildJudgePrompt(
-      {
-        lane: unit.lane,
-        sets: sets.map(({ set, tips }) => ({
-          subject: set.subject,
-          ...(set.opponent === undefined ? {} : { opponent: set.opponent }),
-          tips: tips.map((tip) => tip.text),
-        })),
-        notes,
-      },
-      { anchor: unit.groundings[0]?.name, shareAll: false },
-    );
+    const prompt = judgePromptFor(unit, sets);
     let index = 0;
     const inputs: DecisionTipInput[] = sets.flatMap(({ set, tips }) =>
       tips.map((tip) => {

@@ -9,6 +9,7 @@ import type {
   AbilityNameIndex,
   ChampionGrounding,
 } from "#src/tips/grounding.ts";
+import { buildJudgePrompt } from "#src/tips/eval/judge.ts";
 import type { GenerationBudget } from "#src/tips/model.ts";
 import type { Cite, GlossaryEntry, GlossaryId } from "#src/tips/schema.ts";
 import type { WikiClient } from "#src/tips/wiki.ts";
@@ -141,6 +142,45 @@ export type Context = {
 
 export const liveTips = (set: SetState): TipState[] =>
   set.tips.filter((tip) => tip.status === "live");
+
+/** The units that still have a selected live tip, each with its sets' selected tips. */
+export function selectedWork(
+  units: readonly UnitState[],
+  select: (tip: TipState) => boolean,
+): { unit: UnitState; sets: { set: SetState; tips: TipState[] }[] }[] {
+  return units.flatMap((unit) => {
+    const sets = unit.sets.map((set) => ({
+      set,
+      tips: liveTips(set).filter((tip) => select(tip)),
+    }));
+    return sets.some((entry) => entry.tips.length > 0) ? [{ unit, sets }] : [];
+  });
+}
+
+/** The judge prompt for a unit's selected tips, with the wiki notes of its champions. */
+export function judgePromptFor(
+  unit: UnitState,
+  sets: readonly { set: SetState; tips: readonly TipState[] }[],
+): ReturnType<typeof buildJudgePrompt> {
+  const notes = new Map(
+    unit.groundings.map(
+      (grounding, position) =>
+        [grounding.name, unit.notes[position] ?? ""] as const,
+    ),
+  );
+  return buildJudgePrompt(
+    {
+      lane: unit.lane,
+      sets: sets.map(({ set, tips }) => ({
+        subject: set.subject,
+        ...(set.opponent === undefined ? {} : { opponent: set.opponent }),
+        tips: tips.map((tip) => tip.text),
+      })),
+      notes,
+    },
+    { anchor: unit.groundings[0]?.name, shareAll: false },
+  );
+}
 
 /** Tips per set after a pass, for the report. */
 export function snapshot(

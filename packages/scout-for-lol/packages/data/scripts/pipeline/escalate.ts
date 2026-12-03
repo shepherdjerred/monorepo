@@ -4,7 +4,7 @@
 // only when neither settles it. The model reads community pages for what the
 // game does; nothing from a search is stored but the URLs it returned.
 
-import { JudgeDraftSchema, buildJudgePrompt } from "#src/tips/eval/judge.ts";
+import { JudgeDraftSchema } from "#src/tips/eval/judge.ts";
 import { lookupWikiPage } from "#src/tips/wiki.ts";
 import type { BatchJob } from "../tips-batch.ts";
 import { runJobs } from "./draft.ts";
@@ -13,7 +13,8 @@ import {
   type TipState,
   type UnitState,
   type Verdict,
-  liveTips,
+  judgePromptFor,
+  selectedWork,
 } from "./state.ts";
 
 export const ESCALATION_RULES = `
@@ -48,33 +49,10 @@ export async function escalate(
   units: readonly UnitState[],
   options: EscalationOptions,
 ): Promise<Escalated[]> {
-  const work = units.flatMap((unit) => {
-    const sets = unit.sets.map((set) => ({
-      set,
-      tips: liveTips(set).filter((tip) => options.select(tip)),
-    }));
-    return sets.some((entry) => entry.tips.length > 0) ? [{ unit, sets }] : [];
-  });
+  const work = selectedWork(units, options.select);
   const jobs = work.map(
     ({ unit, sets }): BatchJob<typeof JudgeDraftSchema._output> => {
-      const notes = new Map(
-        unit.groundings.map(
-          (grounding, position) =>
-            [grounding.name, unit.notes[position] ?? ""] as const,
-        ),
-      );
-      const prompt = buildJudgePrompt(
-        {
-          lane: unit.lane,
-          sets: sets.map(({ set, tips }) => ({
-            subject: set.subject,
-            ...(set.opponent === undefined ? {} : { opponent: set.opponent }),
-            tips: tips.map((tip) => tip.text),
-          })),
-          notes,
-        },
-        { anchor: unit.groundings[0]?.name, shareAll: false },
-      );
+      const prompt = judgePromptFor(unit, sets);
       const count = sets.reduce((sum, entry) => sum + entry.tips.length, 0);
       return {
         id: `${options.label}:${unit.id}`,
