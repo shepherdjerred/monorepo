@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   createThemeStore,
+  formatRelative,
   type ThemeEnvironment,
 } from "@shepherdjerred/console-ui";
 import {
@@ -23,18 +24,14 @@ import {
   fetchOverview,
   updateIssueState,
 } from "./api.ts";
-import {
-  formatAge,
-  groupStackFrames,
-  issueSeverity,
-  trackerIssueUrl,
-} from "./format.ts";
+import { groupStackFrames, issueSeverity, trackerIssueUrl } from "./format.ts";
 import { IssueDetailView } from "./issue-detail-view.tsx";
 import { IssuesInboxView } from "./issues-table.tsx";
 import { OverviewView } from "./overview-page.tsx";
 import { ProjectsView } from "./projects-page.tsx";
 import { ReleasesView } from "./releases-page.tsx";
-import { ErrorsSidebar, Topbar } from "./shell-nav.tsx";
+import { loadIssueSections } from "./palette-model.ts";
+import { ErrorsShell } from "./shell.tsx";
 
 const noop = (): void => {
   // Static render tests do not invoke interactive callbacks.
@@ -253,17 +250,19 @@ const SAMPLE_EVENTS_LIST: readonly EventListItem[] = [
   },
 ];
 
-describe("Shell navigation & responsive topbar", () => {
+describe("Shell navigation & responsive top bar", () => {
   test("renders Triage and Projects groups with exact active route and counts", () => {
     const theme = createTestTheme();
     const html = renderToStaticMarkup(
       <MemoryRouter initialEntries={["/issues?tab=regressed"]}>
-        <ErrorsSidebar
+        <ErrorsShell
           projects={PROJECTS}
           totalUnresolved={4}
           totalRegressed={1}
-          store={theme}
-        />
+          theme={theme}
+        >
+          <main id="main" />
+        </ErrorsShell>
       </MemoryRouter>,
     );
 
@@ -291,16 +290,18 @@ describe("Shell navigation & responsive topbar", () => {
     expect(html).toContain('aria-label="Theme: system"');
   });
 
-  test("Topbar does not mount duplicate Primary navigation landmark while closed", () => {
+  test("the phone bar does not mount a duplicate Primary navigation landmark while closed", () => {
     const theme = createTestTheme();
     const html = renderToStaticMarkup(
       <MemoryRouter initialEntries={["/"]}>
-        <Topbar projects={PROJECTS} totalUnresolved={4} store={theme} />
+        <ErrorsShell projects={PROJECTS} totalUnresolved={4} theme={theme}>
+          <main id="main" />
+        </ErrorsShell>
       </MemoryRouter>,
     );
-    expect(html).toContain('class="topbar"');
+    expect(html).toContain('<header class="ui-topbar">');
     expect(html).toContain('aria-label="Open navigation"');
-    expect(html).not.toContain('aria-label="Primary navigation"');
+    expect(html.match(/aria-label="Primary"/gu)).toHaveLength(1);
   });
 });
 
@@ -337,7 +338,7 @@ describe("OverviewView", () => {
     expect(html).toContain("5m ago");
     expect(html).toContain("Scout Web");
     expect(html).toContain("1,420");
-    expect(html).toContain('class="ui-num ui-mono ui-zero">0<');
+    expect(html).toContain('class="ui-zero">0<');
   });
 });
 
@@ -366,13 +367,10 @@ describe("IssuesInboxView", () => {
           onQueryChange={noop}
           onProjectFilterChange={noop}
           onSortChange={noop}
-          onToggleAll={noop}
-          onToggleOne={noop}
+          onSelectionChange={noop}
           onBulkState={noop}
-          onClearSelection={noop}
           onLoadMore={noop}
           onRefresh={noop}
-          onCopyDsn={noop}
         />
       </MemoryRouter>,
     );
@@ -381,13 +379,13 @@ describe("IssuesInboxView", () => {
     expect(html).toContain('role="radiogroup" aria-label="Filter issues"');
     expect(html).toContain("https://abc123def456@logging.sjer.red/1");
     expect(html).toContain("Copy DSN");
-    expect(html).toContain("1 selected of 2");
-    expect(html).toContain('aria-label="Bulk issue actions"');
+    expect(html).toContain("1 selected");
+    expect(html).toContain('aria-label="Bulk actions"');
     expect(html).toContain(">Resolve<");
     expect(html).toContain(">Next release<");
     expect(html).toContain(">Mute<");
     expect(html).toContain(">Reopen<");
-    expect(html).toContain(">Clear<");
+    expect(html).toContain("Clear selection");
     expect(html).toContain(">Load more<");
     expect(html).toContain("AI-412");
   });
@@ -412,7 +410,6 @@ describe("IssueDetailView & stacktrace grouping", () => {
           nowMs={NOW_MS}
           onUpdateState={noop}
           onOpenCreateTrackerDialog={noop}
-          onCopyMarkdown={noop}
         />
       </MemoryRouter>,
     );
@@ -430,11 +427,11 @@ describe("IssueDetailView & stacktrace grouping", () => {
       `/issues/${SAMPLE_ISSUE_DETAIL.id}/events/44444444-4444-4444-8444-444444444444`,
     );
     expect(html).toContain(
-      '<details class="er-vendor-frames"><summary class="er-vendor-summary">2 vendor frames</summary>',
+      '<span class="ui-disclosure-title">2 vendor frames</span>',
     );
     expect(html).toContain("src/matches/loader.ts:42:15");
     expect(html).toContain("return participant.puuid;");
-    expect(html).toContain("Local variables (1)");
+    expect(html).toContain("Local variables");
     expect(html).toContain("NA1_5123456789");
     expect(html).toContain("Breadcrumbs");
     expect(html).toContain("Raw Event JSON");
@@ -454,7 +451,6 @@ describe("IssueDetailView & stacktrace grouping", () => {
           nowMs={NOW_MS}
           onUpdateState={noop}
           onOpenCreateTrackerDialog={noop}
-          onCopyMarkdown={noop}
         />
       </MemoryRouter>,
     );
@@ -469,8 +465,6 @@ describe("ProjectsView & ReleasesView", () => {
       <MemoryRouter>
         <ProjectsView
           projects={PROJECTS}
-          copiedProjectId={1}
-          onCopyDsn={noop}
           onUpdateProject={noop}
           onOpenCreateDialog={noop}
           onRefresh={noop}
@@ -483,7 +477,7 @@ describe("ProjectsView & ReleasesView", () => {
     expect(html).toContain("https://abc123def456@logging.sjer.red/1");
     expect(html).toContain("https://999888777666@logging.sjer.red/2");
     expect(html).toContain('aria-label="Copy DSN for Scout Web"');
-    expect(html).toContain(">Copied<");
+    expect(html).toContain("ui-copy");
     expect(html).toContain("New issue");
     expect(html).toContain("Regression");
     expect(html).toContain('aria-label="Retention max events for Scout Web"');
@@ -532,8 +526,8 @@ describe("Typed API client & format helpers", () => {
     expect(
       issueSeverity({ state: "RESOLVED", regressedCount: 0, level: "error" }),
     ).toBe("ok");
-    expect(formatAge("2026-11-25T02:29:40Z", NOW_MS)).toBe("just now");
-    expect(formatAge("2026-11-23T02:30:00Z", NOW_MS)).toBe("2d ago");
+    expect(formatRelative("2026-11-25T02:29:40Z", NOW_MS)).toBe("just now");
+    expect(formatRelative("2026-11-23T02:30:00Z", NOW_MS)).toBe("2d ago");
   });
 
   test("validates responses and builds query strings across API endpoints", async () => {
@@ -613,6 +607,38 @@ describe("Typed API client & format helpers", () => {
     expect(tracker.trackerIssueIdentifier).toBe("AI-500");
 
     await expect(fetchOverview()).rejects.toThrow(ErrorsApiError);
+  });
+
+  test("the palette's issue search loads matching issues as a navigable section", async () => {
+    const urls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url;
+      urls.push(url);
+      return Promise.resolve(
+        Response.json({ items: [ATTENTION_ISSUE], nextCursor: null }),
+      );
+    });
+    const sections = await loadIssueSections(
+      " puuid ",
+      new AbortController().signal,
+    );
+    expect(urls[0]).toBe("/api/v1/issues?tab=all&q=puuid&limit=8");
+    expect(sections.map((section) => section.heading)).toEqual([
+      "Matching issues",
+    ]);
+    const navigated: string[] = [];
+    sections[0]?.items[0]?.run?.({
+      navigate: (to) => {
+        navigated.push(to);
+      },
+      theme: createTestTheme(),
+    });
+    expect(navigated).toEqual([`/issues/${ATTENTION_ISSUE.id}`]);
   });
 
   test("styles.css contains zero hardcoded hex colors", async () => {

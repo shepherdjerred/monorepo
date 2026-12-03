@@ -1,11 +1,21 @@
-import { Chip } from "@shepherdjerred/console-ui";
+import {
+  Chip,
+  CodeBlock,
+  CopyButton,
+  DataTable,
+  Disclosure,
+  ExactTime,
+  Section,
+  State,
+  type DataTableColumn,
+} from "@shepherdjerred/console-ui";
 import type {
   BreadcrumbView,
   EventDetail,
   ExceptionView,
   StackFrameView,
 } from "#shared/contract.ts";
-import { formatTimestamp, groupStackFrames } from "./format.ts";
+import { groupStackFrames } from "./format.ts";
 
 function formatFrameLocation(frame: StackFrameView): string {
   const base = frame.filename ?? frame.module ?? "<anonymous>";
@@ -17,6 +27,11 @@ function formatFrameLocation(frame: StackFrameView): string {
     : `${base}:${String(frame.lineno)}:${String(frame.colno)}`;
 }
 
+function json(value: unknown): string {
+  return JSON.stringify(value, null, 2);
+}
+
+/** The source lines around a frame, numbered as in the file. */
 function FrameSourceContext({
   frame,
 }: {
@@ -30,35 +45,21 @@ function FrameSourceContext({
     return null;
   }
   const activeLine = frame.lineno ?? frame.preContext.length + 1;
-  const startLine = activeLine - frame.preContext.length;
-
+  const lines = [
+    ...frame.preContext,
+    ...(frame.contextLine === null ? [] : [frame.contextLine]),
+    ...frame.postContext,
+  ];
   return (
-    <div className="er-code-context">
-      {frame.preContext.map((line, offset) => {
-        const lineNumber = startLine + offset;
-        return (
-          <div key={`pre-${String(lineNumber)}`} className="er-code-line">
-            <span className="er-code-lineno">{lineNumber}</span>
-            <span>{line}</span>
-          </div>
-        );
-      })}
-      {frame.contextLine === null ? null : (
-        <div className="er-code-line er-code-line-active">
-          <span className="er-code-lineno">{activeLine}</span>
-          <span>{frame.contextLine}</span>
-        </div>
-      )}
-      {frame.postContext.map((line, offset) => {
-        const lineNumber = activeLine + offset + 1;
-        return (
-          <div key={`post-${String(lineNumber)}`} className="er-code-line">
-            <span className="er-code-lineno">{lineNumber}</span>
-            <span>{line}</span>
-          </div>
-        );
-      })}
-    </div>
+    <CodeBlock
+      code={lines.join("\n")}
+      label={`Source around ${formatFrameLocation(frame)}`}
+      lineNumbers
+      firstLine={activeLine - frame.preContext.length}
+      {...(frame.contextLine === null
+        ? {}
+        : { activeLine: frame.preContext.length + 1 })}
+    />
   );
 }
 
@@ -76,8 +77,8 @@ function StackFrameRow({
         <span className="er-frame-loc ui-mono">
           {formatFrameLocation(frame)}
         </span>
-        <span className="er-frame-fn">
-          in <code>{frame.function ?? "<anonymous>"}</code>
+        <span className="ui-muted">
+          in <code className="ui-mono">{frame.function ?? "<anonymous>"}</code>
         </span>
         {frame.inApp ? (
           <Chip label="Scope" value="in-app" severity="info" />
@@ -85,27 +86,27 @@ function StackFrameRow({
       </div>
       {showContext ? <FrameSourceContext frame={frame} /> : null}
       {varEntries.length > 0 ? (
-        <details className="er-frame-vars">
-          <summary>{`Local variables (${String(varEntries.length)})`}</summary>
-          <pre className="er-vars-pre ui-mono">
-            {JSON.stringify(frame.vars, null, 2)}
-          </pre>
-        </details>
+        <Disclosure title="Local variables" count={varEntries.length}>
+          <CodeBlock
+            code={json(frame.vars)}
+            label={`Local variables in ${frame.function ?? "<anonymous>"}`}
+          />
+        </Disclosure>
       ) : null}
     </div>
   );
 }
 
-function ExceptionCard({
+function ExceptionBlock({
   exception,
 }: {
   readonly exception: ExceptionView;
 }): React.JSX.Element {
   const groups = groupStackFrames(exception.frames);
   return (
-    <article className="er-exception-card">
+    <article className="er-exception">
       <div className="er-exception-head">
-        <span className="er-exception-title">
+        <span className="er-exception-title ui-mono">
           <strong>{exception.type}</strong>
           {exception.value.length > 0 ? `: ${exception.value}` : ""}
         </span>
@@ -121,45 +122,83 @@ function ExceptionCard({
         )}
       </div>
       {groups.length === 0 ? (
-        <div className="er-frame ui-muted">No stack frames captured.</div>
+        <State kind="empty">No stack frames captured.</State>
       ) : (
-        <div className="er-frames">
-          {groups.map((group) => {
-            if (group.kind === "app") {
-              return (
-                <StackFrameRow
-                  key={`app-${String(group.index)}`}
-                  frame={group.frame}
-                  showContext
-                />
-              );
-            }
-            const count = group.frames.length;
-            const label =
-              count === 1 ? "1 vendor frame" : `${String(count)} vendor frames`;
+        groups.map((group) => {
+          if (group.kind === "app") {
             return (
-              <details
-                key={`vendor-${String(group.startIndex)}`}
-                className="er-vendor-frames"
-              >
-                <summary className="er-vendor-summary">{label}</summary>
-                <div className="er-vendor-list">
-                  {group.frames.map((vendorFrame, offset) => (
-                    <StackFrameRow
-                      key={`vendor-${String(group.startIndex + offset)}`}
-                      frame={vendorFrame}
-                      showContext={false}
-                    />
-                  ))}
-                </div>
-              </details>
+              <StackFrameRow
+                key={`app-${String(group.index)}`}
+                frame={group.frame}
+                showContext
+              />
             );
-          })}
-        </div>
+          }
+          const count = group.frames.length;
+          return (
+            <Disclosure
+              key={`vendor-${String(group.startIndex)}`}
+              title={
+                count === 1
+                  ? "1 vendor frame"
+                  : `${String(count)} vendor frames`
+              }
+            >
+              {group.frames.map((vendorFrame, offset) => (
+                <StackFrameRow
+                  key={`vendor-${String(group.startIndex + offset)}`}
+                  frame={vendorFrame}
+                  showContext={false}
+                />
+              ))}
+            </Disclosure>
+          );
+        })
       )}
     </article>
   );
 }
+
+/** A breadcrumb has no id of its own; its place in the trail keys it. */
+type Crumb = BreadcrumbView & { readonly index: number };
+
+const BREADCRUMB_COLUMNS: readonly DataTableColumn<Crumb>[] = [
+  {
+    key: "timestamp",
+    header: "Time",
+    render: (crumb) => (
+      <span className="ui-muted">
+        {crumb.timestamp === null ? (
+          "—"
+        ) : (
+          <ExactTime value={crumb.timestamp} precision="second" />
+        )}
+      </span>
+    ),
+  },
+  {
+    key: "category",
+    header: "Category",
+    render: (crumb) => (
+      <span className="ui-mono">
+        {crumb.category ?? crumb.type ?? "default"}
+      </span>
+    ),
+  },
+  {
+    key: "level",
+    header: "Level",
+    render: (crumb) => (
+      <span className="ui-mono ui-muted">{crumb.level ?? "info"}</span>
+    ),
+  },
+  {
+    key: "message",
+    header: "Message",
+    render: (crumb) =>
+      crumb.message ?? (crumb.data === null ? "—" : JSON.stringify(crumb.data)),
+  },
+];
 
 function BreadcrumbsSection({
   breadcrumbs,
@@ -170,48 +209,15 @@ function BreadcrumbsSection({
     return null;
   }
   return (
-    <section className="er-section" aria-labelledby="er-breadcrumbs-heading">
-      <div className="ui-section-head">
-        <h2 className="ui-section-title" id="er-breadcrumbs-heading">
-          Breadcrumbs
-        </h2>
-        <span className="ui-count">{breadcrumbs.length}</span>
-      </div>
-      <div
-        className="ui-table-scroll"
-        tabIndex={0}
-        role="region"
-        aria-labelledby="er-breadcrumbs-heading"
-      >
-        <table className="ui-table er-table">
-          <thead>
-            <tr>
-              <th scope="col">Timestamp</th>
-              <th scope="col">Category</th>
-              <th scope="col">Level</th>
-              <th scope="col">Message</th>
-            </tr>
-          </thead>
-          <tbody>
-            {breadcrumbs.map((crumb, index) => (
-              <tr key={`crumb-${String(index)}`}>
-                <td className="ui-mono ui-muted">
-                  {formatTimestamp(crumb.timestamp)}
-                </td>
-                <td className="ui-mono">
-                  {crumb.category ?? crumb.type ?? "default"}
-                </td>
-                <td className="ui-mono ui-muted">{crumb.level ?? "info"}</td>
-                <td>
-                  {crumb.message ??
-                    (crumb.data === null ? "—" : JSON.stringify(crumb.data))}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+    <Section title="Breadcrumbs" count={breadcrumbs.length}>
+      <DataTable
+        caption="Breadcrumbs"
+        hideCaption
+        rows={breadcrumbs.map((crumb, index) => ({ ...crumb, index }))}
+        rowKey={(crumb) => String(crumb.index)}
+        columns={BREADCRUMB_COLUMNS}
+      />
+    </Section>
   );
 }
 
@@ -233,44 +239,26 @@ function TagsAndContextSection({
   }
 
   return (
-    <section className="er-section" aria-labelledby="er-tags-heading">
-      <div className="ui-section-head">
-        <h2 className="ui-section-title" id="er-tags-heading">
-          Tags &amp; Context
-        </h2>
-      </div>
-      <div className="er-section-body">
-        {hasTags ? (
-          <div className="er-chip-wrap">
-            {sdkLabel === null ? null : <Chip label="sdk" value={sdkLabel} />}
-            {tagEntries.map(([key, value]) => (
-              <Chip key={key} label={key} value={value} />
-            ))}
-          </div>
-        ) : null}
-
-        {hasContext ? (
-          <div className="er-context-grid">
-            {event.request === null ? null : (
-              <div className="er-context-card">
-                <h3 className="er-context-title">Request</h3>
-                <pre className="er-context-pre ui-mono">
-                  {JSON.stringify(event.request, null, 2)}
-                </pre>
-              </div>
-            )}
-            {contextEntries.map(([name, ctxValue]) => (
-              <div key={name} className="er-context-card">
-                <h3 className="er-context-title">{name}</h3>
-                <pre className="er-context-pre ui-mono">
-                  {JSON.stringify(ctxValue, null, 2)}
-                </pre>
-              </div>
-            ))}
-          </div>
-        ) : null}
-      </div>
-    </section>
+    <Section title="Tags & Context">
+      {hasTags ? (
+        <div className="ui-chips er-tags">
+          {sdkLabel === null ? null : <Chip label="sdk" value={sdkLabel} />}
+          {tagEntries.map(([key, value]) => (
+            <Chip key={key} label={key} value={value} />
+          ))}
+        </div>
+      ) : null}
+      {event.request === null ? null : (
+        <Disclosure title="Request" defaultOpen>
+          <CodeBlock code={json(event.request)} label="Request" />
+        </Disclosure>
+      )}
+      {contextEntries.map(([name, value]) => (
+        <Disclosure key={name} title={name} defaultOpen>
+          <CodeBlock code={json(value)} label={`Context ${name}`} />
+        </Disclosure>
+      ))}
+    </Section>
   );
 }
 
@@ -281,67 +269,57 @@ export function EventInspectorPanels({
 }): React.JSX.Element {
   if (event === null) {
     return (
-      <p className="er-state">
+      <State kind="empty">
         No stored event occurrences remain for this issue.
-      </p>
+      </State>
     );
   }
 
   return (
     <>
-      <section className="er-section" aria-labelledby="er-stacktrace-heading">
-        <div className="ui-section-head">
-          <h2 className="ui-section-title" id="er-stacktrace-heading">
-            Stacktrace
-          </h2>
-          {event.exceptions.length > 0 ? (
-            <span className="ui-count">
-              {event.exceptions.length}{" "}
-              {event.exceptions.length === 1 ? "exception" : "exceptions"}
-            </span>
-          ) : null}
-        </div>
-        <div className="er-section-body">
-          {event.exceptions.length > 0 ? (
-            <div className="er-exception-list">
-              {event.exceptions.map((exception, index) => (
-                <ExceptionCard
-                  key={`exc-${String(index)}`}
-                  exception={exception}
-                />
-              ))}
-            </div>
-          ) : (
-            <pre
-              className="er-stacktrace-md ui-mono"
-              tabIndex={0}
-              role="region"
-              aria-label="Formatted event summary"
-            >
-              {event.stacktraceMd.length > 0
+      <Section
+        title="Stacktrace"
+        {...(event.exceptions.length > 0
+          ? {
+              count: `${String(event.exceptions.length)} ${event.exceptions.length === 1 ? "exception" : "exceptions"}`,
+            }
+          : {})}
+        actions={
+          event.stacktraceMd.length > 0 ? (
+            <CopyButton
+              text={event.stacktraceMd}
+              label="Copy Markdown"
+              variant="text"
+            />
+          ) : undefined
+        }
+      >
+        {event.exceptions.length > 0 ? (
+          event.exceptions.map((exception, index) => (
+            <ExceptionBlock
+              key={`exc-${String(index)}`}
+              exception={exception}
+            />
+          ))
+        ) : (
+          <CodeBlock
+            code={
+              event.stacktraceMd.length > 0
                 ? event.stacktraceMd
-                : "No exception stacktrace recorded on this event."}
-            </pre>
-          )}
-        </div>
-      </section>
+                : "No exception stacktrace recorded on this event."
+            }
+            label="Formatted event summary"
+            wrap
+          />
+        )}
+      </Section>
 
       <TagsAndContextSection event={event} />
       <BreadcrumbsSection breadcrumbs={event.breadcrumbs} />
 
-      <section className="er-section">
-        <details className="er-raw-json">
-          <summary className="er-raw-summary">Raw Event JSON</summary>
-          <pre
-            className="er-raw-pre ui-mono"
-            tabIndex={0}
-            role="region"
-            aria-label="Raw event JSON"
-          >
-            {JSON.stringify(event.rawData, null, 2)}
-          </pre>
-        </details>
-      </section>
+      <Disclosure title="Raw Event JSON">
+        <CodeBlock code={json(event.rawData)} label="Raw event JSON" />
+      </Disclosure>
     </>
   );
 }

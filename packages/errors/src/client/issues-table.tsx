@@ -1,13 +1,18 @@
 import {
+  Banner,
   Button,
+  ButtonLink,
   Chip,
-  Field,
+  CopyButton,
+  DataTable,
+  FilterBar,
   HeaderBar,
-  StatusGlyph,
+  Select,
   Tabs,
+  type PickerOptions,
   type TabOption,
 } from "@shepherdjerred/console-ui";
-import { CheckIcon, CopyIcon, RefreshCwIcon, SettingsIcon } from "lucide-react";
+import { RefreshCwIcon, SettingsIcon } from "lucide-react";
 import { useMemo } from "react";
 import { Link } from "react-router";
 import {
@@ -18,13 +23,7 @@ import {
   type IssueState,
   type ProjectSummary,
 } from "#shared/contract.ts";
-import {
-  formatAge,
-  formatCount,
-  issueGlyphLabel,
-  issueSeverity,
-  trackerIssueUrl,
-} from "./format.ts";
+import { issueColumns } from "./issue-cell.tsx";
 
 export function parseSortParam(raw: string | null): IssueSort {
   const parsed = IssueSortSchema.safeParse(raw);
@@ -59,22 +58,15 @@ function buildTabOptions(
   ];
 }
 
-function BulkActionsBar({
-  selectedCount,
+function BulkActions({
   isMutating,
   onBulkState,
-  onClear,
 }: {
-  readonly selectedCount: number;
   readonly isMutating: boolean;
   readonly onBulkState: (state: IssueState) => void;
-  readonly onClear: () => void;
-}): React.JSX.Element | null {
-  if (selectedCount === 0) {
-    return null;
-  }
+}): React.JSX.Element {
   return (
-    <div className="er-bulk-bar" role="group" aria-label="Bulk issue actions">
+    <>
       <Button
         variant="primary"
         disabled={isMutating}
@@ -108,24 +100,17 @@ function BulkActionsBar({
       >
         Reopen
       </Button>
-      <Button disabled={isMutating} onClick={onClear}>
-        Clear
-      </Button>
-    </div>
+    </>
   );
 }
 
 function IssuesHeaderActions({
   projectSummary,
-  copiedDsn,
   isRefreshing,
-  onCopyDsn,
   onRefresh,
 }: {
   readonly projectSummary: ProjectSummary | undefined;
-  readonly copiedDsn: boolean;
   readonly isRefreshing: boolean;
-  readonly onCopyDsn: (() => void) | undefined;
   readonly onRefresh: () => void;
 }): React.JSX.Element {
   return (
@@ -133,20 +118,15 @@ function IssuesHeaderActions({
       {projectSummary === undefined ? null : (
         <>
           <Chip label="DSN" value={projectSummary.dsn} />
-          {onCopyDsn === undefined ? null : (
-            <Button onClick={onCopyDsn}>
-              {copiedDsn ? (
-                <CheckIcon aria-hidden="true" />
-              ) : (
-                <CopyIcon aria-hidden="true" />
-              )}
-              {copiedDsn ? "Copied" : "Copy DSN"}
-            </Button>
-          )}
-          <Link className="ui-btn" data-variant="default" to="/projects">
+          <CopyButton
+            text={projectSummary.dsn}
+            label="Copy DSN"
+            variant="text"
+          />
+          <ButtonLink render={<Link to="/projects" />}>
             <SettingsIcon aria-hidden="true" />
             Settings
-          </Link>
+          </ButtonLink>
         </>
       )}
       <Button disabled={isRefreshing} onClick={onRefresh}>
@@ -154,152 +134,6 @@ function IssuesHeaderActions({
         Refresh
       </Button>
     </>
-  );
-}
-
-function IssuesTable({
-  items,
-  selectedIds,
-  showProjectBadge,
-  onToggleAll,
-  onToggleOne,
-  nowMs,
-}: {
-  readonly items: readonly IssueListItem[];
-  readonly selectedIds: ReadonlySet<string>;
-  readonly showProjectBadge: boolean;
-  readonly onToggleAll: (checked: boolean) => void;
-  readonly onToggleOne: (id: string, checked: boolean) => void;
-  readonly nowMs?: number | undefined;
-}): React.JSX.Element {
-  const allSelected =
-    items.length > 0 && items.every((item) => selectedIds.has(item.id));
-
-  if (items.length === 0) {
-    return <p className="er-state">No issues match the current filters.</p>;
-  }
-
-  return (
-    <div
-      className="ui-table-scroll"
-      tabIndex={0}
-      role="region"
-      aria-label="Issues list"
-    >
-      <table className="ui-table er-table">
-        <thead>
-          <tr>
-            <th scope="col" className="er-check-col">
-              <input
-                type="checkbox"
-                className="er-checkbox"
-                aria-label="Select all visible issues"
-                checked={allSelected}
-                onChange={(event) => {
-                  onToggleAll(event.currentTarget.checked);
-                }}
-              />
-            </th>
-            <th scope="col">Issue</th>
-            <th scope="col">Tracker</th>
-            <th scope="col">Release</th>
-            <th scope="col" className="ui-num">
-              Events
-            </th>
-            <th scope="col" className="ui-num">
-              Last seen
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((issue) => {
-            const isChecked = selectedIds.has(issue.id);
-            return (
-              <tr key={issue.id} {...(isChecked ? { "data-current": "" } : {})}>
-                <td className="er-check-col">
-                  <input
-                    type="checkbox"
-                    className="er-checkbox"
-                    aria-label={`Select ${issue.type}: ${issue.value}`}
-                    checked={isChecked}
-                    onChange={(event) => {
-                      onToggleOne(issue.id, event.currentTarget.checked);
-                    }}
-                  />
-                </td>
-                <td className="ui-lead">
-                  <div className="er-issue-cell">
-                    <StatusGlyph
-                      severity={issueSeverity(issue)}
-                      label={issueGlyphLabel(issue)}
-                      hideLabel
-                    />
-                    <span className="er-issue-main">
-                      <Link
-                        className="er-issue-link"
-                        to={`/issues/${encodeURIComponent(issue.id)}`}
-                      >
-                        <strong>{issue.type}</strong>
-                        {issue.value.length > 0 ? (
-                          <span className="er-issue-value">{`: ${issue.value}`}</span>
-                        ) : null}
-                      </Link>
-                      {issue.transaction.length > 0 ? (
-                        <span className="ui-muted er-issue-tx">
-                          {issue.transaction}
-                        </span>
-                      ) : null}
-                    </span>
-                    {issue.regressedCount > 0 ? (
-                      <Chip
-                        label="Regressed"
-                        value={issue.regressedCount}
-                        severity="error"
-                      />
-                    ) : null}
-                    {showProjectBadge ? (
-                      <Link
-                        className="er-subtle-link ui-mono"
-                        to={`/projects/${encodeURIComponent(issue.projectSlug)}`}
-                      >
-                        {issue.projectSlug}
-                      </Link>
-                    ) : null}
-                  </div>
-                </td>
-                <td>
-                  {issue.trackerIssueIdentifier === null ? (
-                    <span className="ui-muted">—</span>
-                  ) : (
-                    <a
-                      className="er-chip-link"
-                      href={trackerIssueUrl(issue.trackerIssueIdentifier)}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <Chip
-                        label="Tracker"
-                        value={issue.trackerIssueIdentifier}
-                        severity="info"
-                      />
-                    </a>
-                  )}
-                </td>
-                <td className="ui-mono ui-muted">{issue.lastRelease ?? "—"}</td>
-                <td className="ui-num ui-mono">
-                  {formatCount(issue.digestedEventCount)}
-                </td>
-                <td className="ui-num ui-mono ui-muted">
-                  <time dateTime={issue.lastSeen}>
-                    {formatAge(issue.lastSeen, nowMs)}
-                  </time>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
   );
 }
 
@@ -318,21 +152,25 @@ export type IssuesInboxViewProps = {
   readonly isFetchingNextPage?: boolean;
   readonly isRefreshing?: boolean;
   readonly isMutating?: boolean;
-  readonly copiedDsn?: boolean;
   readonly mutationError?: string | null;
   readonly nowMs?: number | undefined;
   readonly onTabChange: (next: IssueFilterTab) => void;
   readonly onQueryChange: (next: string) => void;
   readonly onProjectFilterChange: (next: string) => void;
   readonly onSortChange: (next: IssueSort) => void;
-  readonly onToggleAll: (checked: boolean) => void;
-  readonly onToggleOne: (id: string, checked: boolean) => void;
+  readonly onSelectionChange: (ids: ReadonlySet<string>) => void;
   readonly onBulkState: (state: IssueState) => void;
-  readonly onClearSelection: () => void;
   readonly onLoadMore: () => void;
   readonly onRefresh: () => void;
-  readonly onCopyDsn?: () => void;
 };
+
+const SORT_OPTIONS: PickerOptions = [
+  { value: "last_seen", label: "Last seen" },
+  { value: "events", label: "Most events" },
+  { value: "first_seen", label: "First seen" },
+];
+
+const ISSUE_NOUN = { one: "issue", other: "issues" } as const;
 
 export function IssuesInboxView(
   props: IssuesInboxViewProps,
@@ -352,7 +190,6 @@ export function IssuesInboxView(
     isFetchingNextPage = false,
     isRefreshing = false,
     isMutating = false,
-    copiedDsn = false,
     mutationError = null,
     nowMs,
   } = props;
@@ -361,14 +198,24 @@ export function IssuesInboxView(
     () => buildTabOptions(projectSummary),
     [projectSummary],
   );
-  const issueWord = items.length === 1 ? "issue" : "issues";
-  const countAnnouncement =
-    selectedIds.size > 0
-      ? `${formatCount(selectedIds.size)} selected of ${formatCount(items.length)}`
-      : `${formatCount(items.length)} ${issueWord}`;
+  const projectOptions: PickerOptions = useMemo(
+    () => [
+      { value: "", label: "All projects" },
+      ...projects.map((project) => ({
+        value: project.slug,
+        label: project.name,
+      })),
+    ],
+    [projects],
+  );
+  const columns = useMemo(
+    () =>
+      issueColumns({ projectInline: lockedProjectSlug === undefined, nowMs }),
+    [lockedProjectSlug, nowMs],
+  );
 
   return (
-    <main>
+    <main id="main">
       <title>{`${title} · Errors`}</title>
       <HeaderBar
         title={title}
@@ -383,96 +230,72 @@ export function IssuesInboxView(
         actions={
           <IssuesHeaderActions
             projectSummary={projectSummary}
-            copiedDsn={copiedDsn}
             isRefreshing={isRefreshing}
-            onCopyDsn={props.onCopyDsn}
             onRefresh={props.onRefresh}
           />
         }
       />
 
       {mutationError === null ? null : (
-        <div className="er-banner" data-sev="error" role="alert">
-          <span>{mutationError}</span>
-        </div>
+        <Banner severity="error" role="alert">
+          {mutationError}
+        </Banner>
       )}
 
-      <div className="ui-toolbar">
-        <Field label="Search" layout="inline">
-          {(control) => (
-            <input
-              {...control}
-              type="search"
-              className={`${control.className} er-search-input`}
-              value={query}
-              placeholder="Type, message, fingerprint…"
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(event) => {
-                props.onQueryChange(event.currentTarget.value);
-              }}
-            />
-          )}
-        </Field>
-
-        {lockedProjectSlug === undefined ? (
-          <Field label="Project" layout="inline">
-            {(control) => (
-              <select
-                {...control}
+      <FilterBar
+        search={{
+          label: "Search issues",
+          placeholder: "Type, message, fingerprint…",
+          value: query,
+          onChange: props.onQueryChange,
+        }}
+        filters={
+          <>
+            {lockedProjectSlug === undefined ? (
+              <Select
+                label="Project"
                 value={projectFilter}
-                onChange={(event) => {
-                  props.onProjectFilterChange(event.currentTarget.value);
-                }}
-              >
-                <option value="">All projects</option>
-                {projects.map((project) => (
-                  <option key={project.id} value={project.slug}>
-                    {project.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-        ) : null}
-
-        <Field label="Sort" layout="inline">
-          {(control) => (
-            <select
-              {...control}
+                onValueChange={props.onProjectFilterChange}
+                options={projectOptions}
+              />
+            ) : null}
+            <Select
+              label="Sort"
               value={sort}
-              onChange={(event) => {
-                props.onSortChange(parseSortParam(event.currentTarget.value));
+              onValueChange={(next) => {
+                props.onSortChange(parseSortParam(next));
               }}
-            >
-              <option value="last_seen">Last seen</option>
-              <option value="events">Most events</option>
-              <option value="first_seen">First seen</option>
-            </select>
-          )}
-        </Field>
+              options={SORT_OPTIONS}
+            />
+          </>
+        }
+        count={{
+          shown: items.length,
+          total: items.length,
+          noun: ISSUE_NOUN,
+        }}
+      />
 
-        <span className="ui-count" aria-live="polite">
-          {countAnnouncement}
-        </span>
-
-        <div className="er-toolbar-spacer">
-          <BulkActionsBar
-            selectedCount={selectedIds.size}
+      <DataTable
+        caption="Issues"
+        hideCaption
+        rows={items}
+        rowKey={(issue) => issue.id}
+        rowLabel={(issue) => `${issue.type}: ${issue.value}`}
+        columns={columns}
+        emptyMessage="No issues match the current filters."
+        selectable
+        stack
+        selectedKeys={[...selectedIds]}
+        onSelectionChange={(keys) => {
+          props.onSelectionChange(new Set(keys));
+        }}
+        bulkActions={() => (
+          <BulkActions
             isMutating={isMutating}
             onBulkState={props.onBulkState}
-            onClear={props.onClearSelection}
           />
-        </div>
-      </div>
-
-      <IssuesTable
-        items={items}
-        selectedIds={selectedIds}
-        showProjectBadge={lockedProjectSlug === undefined}
-        onToggleAll={props.onToggleAll}
-        onToggleOne={props.onToggleOne}
-        nowMs={nowMs}
+        )}
       />
 
       {hasNextPage ? (

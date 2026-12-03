@@ -1,4 +1,4 @@
-import { Button, HeaderBar } from "@shepherdjerred/console-ui";
+import { Banner, Button, HeaderBar, State } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { ReactNode } from "react";
@@ -23,31 +23,33 @@ export function PageRead<T>({
     <LoadingBlock
       values={{ page: state }}
       fallback={
-        <main>
+        <main id="main">
           <title>{documentTitle}</title>
           <HeaderBar title={title} />
-          <p className="er-state" role="status">
-            {loading}
-          </p>
+          <State kind="loading">{loading}</State>
         </main>
       }
       renderError={([failure]) => (
-        <main>
+        <main id="main">
           <title>{documentTitle}</title>
           <HeaderBar title={title} />
-          <div className="er-banner" data-sev="error" role="alert">
-            <span>{Loaded.messageOf(failure.error)}</span>
-            {recover?.(failure.error) ?? <Button onClick={retry}>Retry</Button>}
-          </div>
+          <State
+            kind="error"
+            action={
+              recover?.(failure.error) ?? <Button onClick={retry}>Retry</Button>
+            }
+          >
+            {Loaded.messageOf(failure.error)}
+          </State>
         </main>
       )}
     >
       {({ page }, { errors }) => (
         <>
           {errors.length > 0 && (
-            <p className="er-banner" data-sev="warning" role="status">
+            <Banner severity="warning" role="status">
               Showing the last known data. Refresh failed.
-            </p>
+            </Banner>
           )}
           {children(page)}
         </>

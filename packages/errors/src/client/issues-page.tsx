@@ -6,7 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import {
   IssueFilterTabSchema,
@@ -43,10 +43,6 @@ export function IssuesPage(): React.JSX.Element {
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  const [copiedDsn, setCopiedDsn] = useState(false);
-  const copyTimerRef = useRef<
-    ReturnType<typeof globalThis.setTimeout> | undefined
-  >(undefined);
 
   const updateParam = (key: string, value: string, defaultValue = ""): void => {
     const next = new URLSearchParams(searchParams);
@@ -147,26 +143,6 @@ export function IssuesPage(): React.JSX.Element {
   const title =
     lockedSlug === undefined ? "Issues" : (projectSummary?.name ?? lockedSlug);
 
-  const handleCopyDsn = (): void => {
-    if (projectSummary === undefined) {
-      return;
-    }
-    void (async () => {
-      try {
-        await globalThis.navigator.clipboard.writeText(projectSummary.dsn);
-        setCopiedDsn(true);
-        if (copyTimerRef.current !== undefined) {
-          globalThis.clearTimeout(copyTimerRef.current);
-        }
-        copyTimerRef.current = globalThis.setTimeout(() => {
-          setCopiedDsn(false);
-        }, 1800);
-      } catch {
-        // Ignore clipboard unavailability cleanly.
-      }
-    })();
-  };
-
   return (
     <PageRead
       state={list}
@@ -192,7 +168,6 @@ export function IssuesPage(): React.JSX.Element {
           isFetchingNextPage={issuesQuery.isFetchingNextPage}
           isRefreshing={issuesQuery.isFetching}
           isMutating={bulkMutation.isPending}
-          copiedDsn={copiedDsn}
           mutationError={
             bulkMutation.isError ? bulkMutation.error.message : null
           }
@@ -208,25 +183,9 @@ export function IssuesPage(): React.JSX.Element {
           onSortChange={(nextSort) => {
             updateParam("sort", nextSort, "last_seen");
           }}
-          onToggleAll={(checked) => {
-            setSelectedIds(
-              checked ? new Set(items.map((item) => item.id)) : new Set(),
-            );
-          }}
-          onToggleOne={(id, checked) => {
-            const next = new Set(activeSelectedIds);
-            if (checked) {
-              next.add(id);
-            } else {
-              next.delete(id);
-            }
-            setSelectedIds(next);
-          }}
+          onSelectionChange={setSelectedIds}
           onBulkState={(state) => {
             bulkMutation.mutate(state);
-          }}
-          onClearSelection={() => {
-            setSelectedIds(new Set());
           }}
           onLoadMore={() => {
             void issuesQuery.fetchNextPage();
@@ -238,7 +197,6 @@ export function IssuesPage(): React.JSX.Element {
               ...(lockedSlug === undefined ? [] : [projectQuery.refetch()]),
             ]);
           }}
-          onCopyDsn={handleCopyDsn}
         />
       )}
     </PageRead>

@@ -3,13 +3,18 @@ import { PageRead } from "./page-read.tsx";
 import {
   Button,
   Chip,
+  DataTable,
   FigureStrip,
+  formatCount,
   HeaderBar,
-  StatusGlyph,
+  Section,
+  State,
+  type DataTableColumn,
   type Figure,
 } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCwIcon } from "lucide-react";
+import { useMemo } from "react";
 import { Link } from "react-router";
 import type {
   IssueListItem,
@@ -17,13 +22,7 @@ import type {
   ProjectSummary,
 } from "#shared/contract.ts";
 import { fetchOverview, queryKeys } from "./api.ts";
-import {
-  formatAge,
-  formatCount,
-  issueGlyphLabel,
-  issueSeverity,
-  trackerIssueUrl,
-} from "./format.ts";
+import { issueColumns } from "./issue-cell.tsx";
 
 function AttentionIssuesSection({
   issues,
@@ -32,119 +31,26 @@ function AttentionIssuesSection({
   readonly issues: readonly IssueListItem[];
   readonly nowMs?: number | undefined;
 }): React.JSX.Element {
+  const columns = useMemo(
+    () => issueColumns({ projectColumn: true, nowMs }),
+    [nowMs],
+  );
   return (
-    <section className="er-section" aria-labelledby="er-attention-heading">
-      <div className="ui-section-head">
-        <h2 className="ui-section-title" id="er-attention-heading">
-          Needs attention
-        </h2>
-        <span className="ui-count">{formatCount(issues.length)}</span>
-      </div>
+    <Section title="Needs attention" count={formatCount(issues.length)}>
       {issues.length === 0 ? (
-        <p className="er-state">
+        <State kind="empty">
           All clear — no unresolved or regressed issues need attention.
-        </p>
+        </State>
       ) : (
-        <div
-          className="ui-table-scroll"
-          tabIndex={0}
-          role="region"
-          aria-labelledby="er-attention-heading"
-        >
-          <table className="ui-table er-table">
-            <thead>
-              <tr>
-                <th scope="col">Issue</th>
-                <th scope="col">Project</th>
-                <th scope="col">Release</th>
-                <th scope="col">Tracker</th>
-                <th scope="col" className="ui-num">
-                  Events
-                </th>
-                <th scope="col" className="ui-num">
-                  Last seen
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {issues.map((issue) => (
-                <tr key={issue.id}>
-                  <td className="ui-lead">
-                    <div className="er-issue-cell">
-                      <StatusGlyph
-                        severity={issueSeverity(issue)}
-                        label={issueGlyphLabel(issue)}
-                        hideLabel
-                      />
-                      <span className="er-issue-main">
-                        <Link
-                          className="er-issue-link"
-                          to={`/issues/${encodeURIComponent(issue.id)}`}
-                        >
-                          <strong>{issue.type}</strong>
-                          {issue.value.length > 0 ? (
-                            <span className="er-issue-value">{`: ${issue.value}`}</span>
-                          ) : null}
-                        </Link>
-                        {issue.transaction.length > 0 ? (
-                          <span className="ui-muted er-issue-tx">
-                            {issue.transaction}
-                          </span>
-                        ) : null}
-                      </span>
-                      {issue.regressedCount > 0 ? (
-                        <Chip
-                          label="Regressed"
-                          value={issue.regressedCount}
-                          severity="error"
-                        />
-                      ) : null}
-                    </div>
-                  </td>
-                  <td>
-                    <Link
-                      className="er-subtle-link ui-mono"
-                      to={`/projects/${encodeURIComponent(issue.projectSlug)}`}
-                    >
-                      {issue.projectSlug}
-                    </Link>
-                  </td>
-                  <td className="ui-mono ui-muted">
-                    {issue.lastRelease ?? "—"}
-                  </td>
-                  <td>
-                    {issue.trackerIssueIdentifier === null ? (
-                      <span className="ui-muted">—</span>
-                    ) : (
-                      <a
-                        className="er-chip-link"
-                        href={trackerIssueUrl(issue.trackerIssueIdentifier)}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <Chip
-                          label="Tracker"
-                          value={issue.trackerIssueIdentifier}
-                          severity="info"
-                        />
-                      </a>
-                    )}
-                  </td>
-                  <td className="ui-num ui-mono">
-                    {formatCount(issue.digestedEventCount)}
-                  </td>
-                  <td className="ui-num ui-mono ui-muted">
-                    <time dateTime={issue.lastSeen}>
-                      {formatAge(issue.lastSeen, nowMs)}
-                    </time>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          caption="Needs attention"
+          hideCaption
+          rows={issues}
+          rowKey={(issue) => issue.id}
+          columns={columns}
+        />
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -154,19 +60,66 @@ function CountCell({
 }: {
   readonly value: number;
   readonly highlightError?: boolean;
-}): React.JSX.Element {
+}): React.ReactNode {
   if (value === 0) {
-    return <td className="ui-num ui-mono ui-zero">0</td>;
+    return <span className="ui-zero">0</span>;
   }
-  if (highlightError) {
-    return (
-      <td className="ui-num ui-mono" data-sev="error">
-        <Chip label="Regressed" value={value} severity="error" />
-      </td>
-    );
-  }
-  return <td className="ui-num ui-mono">{formatCount(value)}</td>;
+  return highlightError ? (
+    <Chip label="Regressed" value={value} severity="error" />
+  ) : (
+    formatCount(value)
+  );
 }
+
+const PROJECT_COLUMNS: readonly DataTableColumn<ProjectSummary>[] = [
+  {
+    key: "name",
+    header: "Name",
+    render: (project) => (
+      <>
+        <Link
+          className="er-link ui-strong"
+          to={`/projects/${encodeURIComponent(project.slug)}`}
+        >
+          {project.name}
+        </Link>{" "}
+        <span className="ui-mono ui-muted">{project.slug}</span>
+      </>
+    ),
+  },
+  {
+    key: "unresolved",
+    header: "Unresolved",
+    align: "right",
+    render: (project) => <CountCell value={project.unresolvedCount} />,
+  },
+  {
+    key: "regressed",
+    header: "Regressed",
+    align: "right",
+    render: (project) => (
+      <CountCell value={project.regressedCount} highlightError />
+    ),
+  },
+  {
+    key: "active",
+    header: "Active 7d",
+    align: "right",
+    render: (project) => <CountCell value={project.activeIssues7d} />,
+  },
+  {
+    key: "muted",
+    header: "Muted",
+    align: "right",
+    render: (project) => <CountCell value={project.mutedCount} />,
+  },
+  {
+    key: "digested",
+    header: "Digested total",
+    align: "right",
+    render: (project) => <CountCell value={project.digestedEventCount} />,
+  },
+];
 
 function ProjectsSummarySection({
   projects,
@@ -174,73 +127,22 @@ function ProjectsSummarySection({
   readonly projects: readonly ProjectSummary[];
 }): React.JSX.Element {
   return (
-    <section className="er-section" aria-labelledby="er-projects-heading">
-      <div className="ui-section-head">
-        <h2 className="ui-section-title" id="er-projects-heading">
-          Projects
-        </h2>
-        <span className="ui-count">{formatCount(projects.length)}</span>
-      </div>
+    <Section title="Projects" count={formatCount(projects.length)}>
       {projects.length === 0 ? (
-        <p className="er-state">
+        <State kind="empty">
           No projects registered yet. Create one in{" "}
-          <Link className="er-subtle-link" to="/projects">
-            Projects &amp; DSNs
-          </Link>
-          .
-        </p>
+          <Link to="/projects">Projects &amp; DSNs</Link>.
+        </State>
       ) : (
-        <div
-          className="ui-table-scroll"
-          tabIndex={0}
-          role="region"
-          aria-labelledby="er-projects-heading"
-        >
-          <table className="ui-table er-table">
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col" className="ui-num">
-                  Unresolved
-                </th>
-                <th scope="col" className="ui-num">
-                  Regressed
-                </th>
-                <th scope="col" className="ui-num">
-                  Active 7d
-                </th>
-                <th scope="col" className="ui-num">
-                  Muted
-                </th>
-                <th scope="col" className="ui-num">
-                  Digested total
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {projects.map((project) => (
-                <tr key={project.id}>
-                  <td>
-                    <Link
-                      className="er-issue-link ui-strong"
-                      to={`/projects/${encodeURIComponent(project.slug)}`}
-                    >
-                      {project.name}
-                    </Link>{" "}
-                    <span className="ui-mono ui-muted">{project.slug}</span>
-                  </td>
-                  <CountCell value={project.unresolvedCount} />
-                  <CountCell value={project.regressedCount} highlightError />
-                  <CountCell value={project.activeIssues7d} />
-                  <CountCell value={project.mutedCount} />
-                  <CountCell value={project.digestedEventCount} />
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          caption="Projects"
+          hideCaption
+          rows={projects}
+          rowKey={(project) => String(project.id)}
+          columns={PROJECT_COLUMNS}
+        />
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -284,7 +186,7 @@ export function OverviewView({
   ];
 
   return (
-    <main>
+    <main id="main">
       <title>Errors</title>
       <HeaderBar
         title="Errors"

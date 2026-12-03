@@ -1,5 +1,7 @@
 import {
   nextThemePreference,
+  type PaletteCommand,
+  type PaletteSections,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
 import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
@@ -12,122 +14,115 @@ import {
   RotateCcwIcon,
   SunMoonIcon,
   TagIcon,
-  type LucideIcon,
 } from "lucide-react";
+import { fetchIssues } from "./api.ts";
 import type { IssueListItem, ProjectSummary } from "#shared/contract.ts";
 
-export type PaletteItem = {
+/** What a palette command may act on when it runs. */
+export type PaletteContext = {
+  readonly navigate: (to: string) => void;
+  readonly theme: ThemeStore;
+};
+
+type ErrorsPaletteCommand = PaletteCommand<PaletteContext>;
+
+type Destination = {
   readonly id: string;
   readonly label: string;
-  readonly detail?: string | undefined;
+  readonly path: string;
   readonly keywords: string;
-  readonly icon: LucideIcon;
-  readonly run: (navigate: (to: string) => void) => void;
+  readonly icon: ErrorsPaletteCommand["icon"];
 };
 
-export type PaletteSection = {
-  readonly heading: string;
-  readonly items: readonly PaletteItem[];
-};
-
-export function matchesQuery(
-  item: PaletteItem,
-  normalizedTerm: string,
-): boolean {
-  if (normalizedTerm.length === 0) {
-    return true;
-  }
-  const haystack =
-    `${item.label} ${item.detail ?? ""} ${item.keywords}`.toLowerCase();
-  return normalizedTerm
-    .split(/\s+/u)
-    .every((token) => haystack.includes(token));
+function goTo({
+  id,
+  label,
+  path,
+  keywords,
+  icon,
+}: Destination): ErrorsPaletteCommand {
+  return {
+    id,
+    label,
+    detail: path,
+    keywords,
+    icon,
+    run: ({ navigate }) => {
+      navigate(path);
+    },
+  };
 }
 
 export function buildStaticSections(
   projects: readonly ProjectSummary[],
-  store: ThemeStore,
   preference: string,
-): readonly PaletteSection[] {
-  const triageItems: readonly PaletteItem[] = [
-    {
+  theme: ThemeStore,
+): PaletteSections<PaletteContext> {
+  const triage = [
+    goTo({
       id: "nav-overview",
       label: "Overview",
-      detail: "/",
+      path: "/",
       keywords: "home dashboard summary attention",
       icon: ActivityIcon,
-      run: (navigate) => {
-        navigate("/");
-      },
-    },
-    {
+    }),
+    goTo({
       id: "nav-unresolved",
       label: "Unresolved issues",
-      detail: "/issues",
+      path: "/issues",
       keywords: "inbox open triage errors bugs",
       icon: AlertCircleIcon,
-      run: (navigate) => {
-        navigate("/issues");
-      },
-    },
-    {
+    }),
+    goTo({
       id: "nav-regressed",
       label: "Regressed issues",
-      detail: "/issues?tab=regressed",
+      path: "/issues?tab=regressed",
       keywords: "regressions reopened",
       icon: RotateCcwIcon,
-      run: (navigate) => {
-        navigate("/issues?tab=regressed");
-      },
-    },
-    {
+    }),
+    goTo({
       id: "nav-releases",
       label: "Releases",
-      detail: "/releases",
+      path: "/releases",
       keywords: "versions deploys tags",
       icon: TagIcon,
-      run: (navigate) => {
-        navigate("/releases");
-      },
-    },
-    {
+    }),
+    goTo({
       id: "nav-projects",
       label: "Projects & DSNs",
-      detail: "/projects",
+      path: "/projects",
       keywords: "dsn keys ingest retention alerts settings",
       icon: FolderKeyIcon,
-      run: (navigate) => {
-        navigate("/projects");
-      },
-    },
+    }),
   ];
 
-  const projectItems: readonly PaletteItem[] = projects.map((project) => ({
+  const projectItems = projects.map((project): ErrorsPaletteCommand => ({
     id: `project-${project.slug}`,
     label: project.name,
     detail: `${project.slug} · ${String(project.unresolvedCount)} open`,
     keywords: `project ${project.slug} ${project.name}`,
     icon: FolderIcon,
-    run: (navigate) => {
+    run: ({ navigate }) => {
       navigate(`/projects/${encodeURIComponent(project.slug)}`);
     },
   }));
 
-  const nextTheme = nextThemePreference(store.getPreference());
-  const commandItems: readonly PaletteItem[] = [
+  const commands: readonly ErrorsPaletteCommand[] = [
     {
       id: "cmd-theme",
-      label: `Cycle theme (${preference} → ${nextTheme})`,
+      label: `Cycle theme (${preference} → ${nextThemePreference(theme.getPreference())})`,
       detail: "Appearance",
       keywords: "theme dark light system mode color",
       icon: SunMoonIcon,
-      run: () => {
-        store.setThemePreference(nextThemePreference(store.getPreference()));
+      run: (context) => {
+        context.theme.setThemePreference(
+          nextThemePreference(context.theme.getPreference()),
+        );
       },
     },
   ];
 
-  const consoleItems: readonly PaletteItem[] = CONSOLE_LINKS.map((link) => ({
+  const consoles = CONSOLE_LINKS.map((link): ErrorsPaletteCommand => ({
     id: `console-${link.id}`,
     label: `Open ${link.label}`,
     detail: link.group,
@@ -139,26 +134,46 @@ export function buildStaticSections(
   }));
 
   return [
-    { heading: "Triage", items: triageItems },
+    { heading: "Triage", items: triage },
     ...(projectItems.length > 0
       ? [{ heading: "Projects", items: projectItems }]
       : []),
-    { heading: "Commands", items: commandItems },
-    { heading: "Consoles", items: consoleItems },
+    { heading: "Commands", items: commands },
+    { heading: "Consoles", items: consoles },
   ];
 }
 
-export function issueToPaletteItem(issue: IssueListItem): PaletteItem {
+export function issueToPaletteCommand(
+  issue: IssueListItem,
+): ErrorsPaletteCommand {
   const headline =
     issue.value.length > 0 ? `${issue.type}: ${issue.value}` : issue.type;
   return {
     id: `issue-${issue.id}`,
     label: headline,
     detail: issue.projectSlug,
-    keywords: `${issue.type} ${issue.value} ${issue.projectSlug} ${issue.primaryFingerprint}`,
     icon: AlertCircleIcon,
-    run: (navigate) => {
+    run: ({ navigate }) => {
       navigate(`/issues/${encodeURIComponent(issue.id)}`);
     },
   };
+}
+
+/** The palette's server search: issues matching what is typed. */
+export async function loadIssueSections(
+  query: string,
+  signal: AbortSignal,
+): Promise<PaletteSections<PaletteContext>> {
+  const result = await fetchIssues(
+    { q: query.trim(), tab: "all", limit: 8 },
+    signal,
+  );
+  return result.items.length === 0
+    ? []
+    : [
+        {
+          heading: "Matching issues",
+          items: result.items.map((issue) => issueToPaletteCommand(issue)),
+        },
+      ];
 }

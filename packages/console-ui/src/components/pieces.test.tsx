@@ -167,6 +167,20 @@ describe("StatusGlyph and Chip", () => {
       '<a class="ui-chip" data-kind="metric" href="/open">Open<b class="ui-chip-value">3</b></a>',
     );
   });
+
+  test("an external link chip opens a new tab and draws the external icon", () => {
+    const html = renderToStaticMarkup(
+      <Chip
+        label="Tracker"
+        value="AI-1"
+        href="https://t.example/AI-1"
+        external
+      />,
+    );
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('rel="noreferrer"');
+    expect(html).toContain("lucide-external-link");
+  });
 });
 
 describe("Button", () => {

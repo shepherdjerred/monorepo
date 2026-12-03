@@ -106,6 +106,14 @@ describe("CodeBlock", () => {
     expect(html).toContain('aria-current="location"');
   });
 
+  test("starts its line numbers at firstLine for an excerpt", () => {
+    expect(
+      renderToStaticMarkup(
+        <CodeBlock code="a" label="x" lineNumbers firstLine={42} />,
+      ),
+    ).toContain("counter-reset:ui-line 41");
+  });
+
   test("wraps on request", () => {
     expect(
       renderToStaticMarkup(<CodeBlock code="x" label="x" wrap />),
