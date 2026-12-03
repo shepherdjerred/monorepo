@@ -204,6 +204,25 @@ function earlyBlocker(
     : null;
 }
 
+function installedVersionForLookup(
+  source: LookupDeclaration,
+  name: string,
+  lookupName: string,
+  currentVersion: string | null,
+): string | null {
+  const { dependency, filePath } = source;
+  return installedVersionFor({
+    ...dependency,
+    currentVersion,
+    bunVersion: source.resolveBunVersion?.({
+      ...dependency,
+      filePath,
+      packageName: name,
+      lookupName,
+    }),
+  });
+}
+
 function targetForLookup(
   source: LookupDeclaration,
   update: LookupUpdate,
@@ -222,16 +241,12 @@ function targetForLookup(
     return null;
   const currentVersion =
     dependency.currentVersion ?? update.currentVersion ?? null;
-  const installedVersion = installedVersionFor({
-    ...dependency,
+  const installedVersion = installedVersionForLookup(
+    source,
+    name,
+    lookupName,
     currentVersion,
-    bunVersion: source.resolveBunVersion?.({
-      ...dependency,
-      filePath,
-      packageName: name,
-      lookupName,
-    }),
-  });
+  );
   const sourceOverride = configuredReleaseSource(
     config,
     lookupName,
