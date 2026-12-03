@@ -82,7 +82,7 @@
           "name": "Flash Unstoppable Force",
           "category": "trick",
           "sequence": [
-            { "kind": "summoner-spell", "key": "2202" },
+            { "kind": "summoner-spell", "key": "4" },
             { "kind": "ability", "key": "Malphite-R" }
           ],
           "when": "You need to engage a backline target that expects to be out of your ultimate range.",

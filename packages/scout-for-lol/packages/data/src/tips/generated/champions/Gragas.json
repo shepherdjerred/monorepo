@@ -99,7 +99,7 @@
           "category": "trick",
           "sequence": [
             { "kind": "ability", "key": "Gragas-E" },
-            { "kind": "summoner-spell", "key": "2202" }
+            { "kind": "summoner-spell", "key": "4" }
           ],
           "when": "When the target is just out of reach or you want to change where the slam lands.",
           "whenRefs": [],

@@ -100,7 +100,7 @@
           "category": "trick",
           "sequence": [
             { "kind": "ability", "key": "Khazix-E" },
-            { "kind": "summoner-spell", "key": "2202" },
+            { "kind": "summoner-spell", "key": "4" },
             { "kind": "ability", "key": "Khazix-Q" }
           ],
           "when": "The target is just beyond your Leap range and you want to close the gap.",

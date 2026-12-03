@@ -104,7 +104,7 @@
           "category": "trick",
           "sequence": [
             { "kind": "ability", "key": "Camille-E" },
-            { "kind": "summoner-spell", "key": "2202" },
+            { "kind": "summoner-spell", "key": "4" },
             { "kind": "ability", "key": "Camille-E" }
           ],
           "when": "When you need to change the angle of your Hookshot dash or surprise a target.",
@@ -172,7 +172,7 @@
           "category": "trick",
           "sequence": [
             { "kind": "ability", "key": "Camille-E" },
-            { "kind": "summoner-spell", "key": "2202" },
+            { "kind": "summoner-spell", "key": "4" },
             { "kind": "ability", "key": "Camille-E" }
           ],
           "when": "You are perched on a wall and want to dive an enemy who is standing out of normal Wall Dive range.",

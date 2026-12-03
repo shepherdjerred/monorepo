@@ -197,7 +197,7 @@
           "sequence": [
             { "kind": "ability", "key": "Yasuo-E" },
             { "kind": "ability", "key": "Yasuo-Q" },
-            { "kind": "summoner-spell", "key": "2202" }
+            { "kind": "summoner-spell", "key": "4" }
           ],
           "when": "When an enemy is just out of dash range and you hold two stacks.",
           "whenRefs": [],

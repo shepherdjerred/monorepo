@@ -20,6 +20,8 @@ export type FactIndex = {
     "item" | "rune" | "summoner-spell" | "champion",
     ReadonlyMap<string, string>
   >;
+  /** A summoner spell's key to the classic key of the spell with its name (Flash is 4 in every mode). */
+  classicSpell: ReadonlyMap<string, string>;
 };
 
 const NamedFactSchema = z.object({ name: z.string(), key: z.string() });
@@ -37,6 +39,7 @@ export async function loadFactIndex(
   const keys = new Map<GameFactKind, Set<string>>(
     kinds.map((kind) => [kind, new Set<string>()]),
   );
+  const spellNames = new Map<string, string>();
   const names = new Map<string, Map<string, string>>(
     ["item", "rune", "summoner-spell", "champion"].map((kind) => [
       kind,
@@ -62,6 +65,9 @@ export async function loadFactIndex(
             );
             // Game modes repeat a name under other ids (Flash is 4, 74 and 2202); the classic id is the lowest.
             const name = fact.name.toLowerCase();
+            if (kind === "summoner-spell") {
+              spellNames.set(fact.key, name);
+            }
             const known = target.get(name);
             if (known === undefined || Number(fact.key) < Number(known)) {
               target.set(name, fact.key);
@@ -72,7 +78,16 @@ export async function loadFactIndex(
     }),
   );
   const empty = new Set<string>();
+  const classicSpell = new Map<string, string>();
+  for (const [key, name] of spellNames) {
+    const classic = names.get("summoner-spell")?.get(name);
+    if (classic === undefined) {
+      throw new Error(`summoner spell ${key} has no classic key for ${name}`);
+    }
+    classicSpell.set(key, classic);
+  }
   return {
+    classicSpell,
     keys: {
       champion: keys.get("champion") ?? empty,
       ability: keys.get("ability") ?? empty,

@@ -120,7 +120,7 @@
           "sequence": [
             { "kind": "ability", "key": "Samira-E" },
             { "kind": "ability", "key": "Samira-Q" },
-            { "kind": "summoner-spell", "key": "2202" }
+            { "kind": "summoner-spell", "key": "4" }
           ],
           "when": "When you want a surprise burst or need to change where the dash ends.",
           "whenRefs": [],

@@ -92,7 +92,7 @@
           "sequence": [
             { "kind": "ability", "key": "JarvanIV-E" },
             { "kind": "ability", "key": "JarvanIV-Q" },
-            { "kind": "summoner-spell", "key": "2202" }
+            { "kind": "summoner-spell", "key": "4" }
           ],
           "when": "Use it to change where the EQ lands, or to surprise an enemy who expects the dash from your position.",
           "whenRefs": [],

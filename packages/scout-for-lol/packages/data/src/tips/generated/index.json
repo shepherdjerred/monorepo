@@ -57,7 +57,7 @@
       "tips": 84,
       "hiddenTips": 2,
       "combos": 3,
-      "bytes": 48940
+      "bytes": 48937
     },
     {
       "key": "Ambessa",
@@ -244,7 +244,7 @@
       "tips": 152,
       "hiddenTips": 3,
       "combos": 3,
-      "bytes": 77577
+      "bytes": 77571
     },
     {
       "key": "Cassiopeia",
@@ -255,7 +255,7 @@
       "tips": 282,
       "hiddenTips": 4,
       "combos": 2,
-      "bytes": 154933
+      "bytes": 154930
     },
     {
       "key": "Chogath",
@@ -365,7 +365,7 @@
       "tips": 79,
       "hiddenTips": 7,
       "combos": 2,
-      "bytes": 53031
+      "bytes": 53028
     },
     {
       "key": "Fiora",
@@ -442,7 +442,7 @@
       "tips": 88,
       "hiddenTips": 2,
       "combos": 2,
-      "bytes": 44382
+      "bytes": 44379
     },
     {
       "key": "Graves",
@@ -475,7 +475,7 @@
       "tips": 77,
       "hiddenTips": 2,
       "combos": 1,
-      "bytes": 34244
+      "bytes": 34241
     },
     {
       "key": "Heimerdinger",
@@ -552,7 +552,7 @@
       "tips": 233,
       "hiddenTips": 2,
       "combos": 2,
-      "bytes": 127899
+      "bytes": 127896
     },
     {
       "key": "Jax",
@@ -662,7 +662,7 @@
       "tips": 85,
       "hiddenTips": 4,
       "combos": 2,
-      "bytes": 45639
+      "bytes": 45636
     },
     {
       "key": "Katarina",
@@ -717,7 +717,7 @@
       "tips": 241,
       "hiddenTips": 3,
       "combos": 2,
-      "bytes": 126565
+      "bytes": 126562
     },
     {
       "key": "Kindred",
@@ -849,7 +849,7 @@
       "tips": 254,
       "hiddenTips": 2,
       "combos": 2,
-      "bytes": 131898
+      "bytes": 131895
     },
     {
       "key": "Malzahar",
@@ -915,7 +915,7 @@
       "tips": 180,
       "hiddenTips": 4,
       "combos": 2,
-      "bytes": 105058
+      "bytes": 105055
     },
     {
       "key": "MonkeyKing",
@@ -1102,7 +1102,7 @@
       "tips": 83,
       "hiddenTips": 7,
       "combos": 1,
-      "bytes": 43564
+      "bytes": 43561
     },
     {
       "key": "Pyke",
@@ -1113,7 +1113,7 @@
       "tips": 181,
       "hiddenTips": 1,
       "combos": 3,
-      "bytes": 97415
+      "bytes": 97412
     },
     {
       "key": "Qiyana",
@@ -1245,7 +1245,7 @@
       "tips": 52,
       "hiddenTips": 0,
       "combos": 3,
-      "bytes": 29415
+      "bytes": 29412
     },
     {
       "key": "Sejuani",
@@ -1311,7 +1311,7 @@
       "tips": 165,
       "hiddenTips": 4,
       "combos": 4,
-      "bytes": 91149
+      "bytes": 91146
     },
     {
       "key": "Shyvana",
@@ -1597,7 +1597,7 @@
       "tips": 341,
       "hiddenTips": 3,
       "combos": 4,
-      "bytes": 171513
+      "bytes": 171507
     },
     {
       "key": "Veigar",
@@ -1740,7 +1740,7 @@
       "tips": 353,
       "hiddenTips": 18,
       "combos": 5,
-      "bytes": 178251
+      "bytes": 178248
     },
     {
       "key": "Yone",

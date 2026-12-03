@@ -105,7 +105,7 @@
           "category": "trick",
           "sequence": [
             { "kind": "ability", "key": "Pyke-Q" },
-            { "kind": "summoner-spell", "key": "2202" }
+            { "kind": "summoner-spell", "key": "4" }
           ],
           "when": "Use it when an enemy is just outside your hook range and expects you to be unable to reach them.",
           "whenRefs": [],

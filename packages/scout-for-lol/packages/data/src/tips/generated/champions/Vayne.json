@@ -95,7 +95,7 @@
           "category": "trick",
           "sequence": [
             { "kind": "ability", "key": "Vayne-E" },
-            { "kind": "summoner-spell", "key": "2202" }
+            { "kind": "summoner-spell", "key": "4" }
           ],
           "when": "When an enemy is near a wall but your Condemn would push them along it instead of into it.",
           "whenRefs": [
@@ -199,7 +199,7 @@
           "category": "trick",
           "sequence": [
             { "kind": "ability", "key": "Vayne-E" },
-            { "kind": "summoner-spell", "key": "2202" }
+            { "kind": "summoner-spell", "key": "4" }
           ],
           "when": "When an enemy is near a wall but your Condemn would not push them into it from where you stand.",
           "whenRefs": [

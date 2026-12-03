@@ -137,7 +137,7 @@
           "sequence": [
             { "kind": "ability", "key": "Fiddlesticks-R" },
             { "kind": "ability", "key": "Fiddlesticks-W" },
-            { "kind": "summoner-spell", "key": "2202" }
+            { "kind": "summoner-spell", "key": "4" }
           ],
           "when": "Engaging a fight from the fog or a brush when the enemy cannot see you coming.",
           "whenRefs": [],

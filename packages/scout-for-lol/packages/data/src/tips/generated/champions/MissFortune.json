@@ -117,7 +117,7 @@
           "category": "trick",
           "sequence": [
             { "kind": "ability", "key": "MissFortune-R" },
-            { "kind": "summoner-spell", "key": "2202" }
+            { "kind": "summoner-spell", "key": "4" }
           ],
           "when": "When enemies are trying to dodge your ultimate or are standing off to the side of your cast.",
           "whenRefs": [],

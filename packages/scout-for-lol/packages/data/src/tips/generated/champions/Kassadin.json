@@ -79,7 +79,7 @@
           "category": "trick",
           "sequence": [
             { "kind": "ability", "key": "Kassadin-R" },
-            { "kind": "summoner-spell", "key": "2202" }
+            { "kind": "summoner-spell", "key": "4" }
           ],
           "when": "When you need extra blink distance to catch a fleeing target or to escape a gank.",
           "whenRefs": [],

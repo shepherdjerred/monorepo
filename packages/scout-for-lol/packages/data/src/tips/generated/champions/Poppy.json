@@ -75,7 +75,7 @@
           "category": "trick",
           "sequence": [
             { "kind": "ability", "key": "Poppy-R" },
-            { "kind": "summoner-spell", "key": "2202" }
+            { "kind": "summoner-spell", "key": "4" }
           ],
           "when": "When you want a long-range knockback without the enemy seeing you close in.",
           "whenRefs": [],

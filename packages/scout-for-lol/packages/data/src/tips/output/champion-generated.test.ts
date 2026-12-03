@@ -40,6 +40,16 @@ describe("the generated champion tips", () => {
       );
       expect(`${file.champion}.json`).toBe(name);
       expect(fileIssues(file, index), name).toEqual([]);
+      // Every mode's Flash is one spell: a combo names the classic key.
+      for (const step of [...file.general, ...file.matchups]
+        .flatMap((set) => ("combos" in set ? set.combos : []))
+        .flatMap((combo) => combo.sequence)) {
+        if (step !== "attack" && step.kind === "summoner-spell") {
+          expect(step.key, `${name} spell step`).toBe(
+            index.classicSpell.get(step.key),
+          );
+        }
+      }
       const ids = [...file.general, ...file.matchups]
         .flatMap((set) => set.tips)
         .map((tip) => tip.id);

@@ -73,7 +73,7 @@
           "category": "trick",
           "sequence": [
             { "kind": "ability", "key": "Hecarim-E" },
-            { "kind": "summoner-spell", "key": "2202" },
+            { "kind": "summoner-spell", "key": "4" },
             "attack"
           ],
           "when": "You want a long-range engage or a catch on a fleeing target.",

@@ -182,7 +182,7 @@
           "category": "trick",
           "sequence": [
             { "kind": "ability", "key": "Shen-E" },
-            { "kind": "summoner-spell", "key": "2202" }
+            { "kind": "summoner-spell", "key": "4" }
           ],
           "when": "When the enemy is just out of Shadow Dash range and you want to taunt them anyway.",
           "whenRefs": [
