@@ -145,6 +145,22 @@ describe("MatchupRecords", () => {
     ).toContain("Ahri usually gets ahead");
   });
 
+  test("games that were even do not give the opponent the edge", () => {
+    const words = text(
+      records(
+        matchupFixture({
+          standings: {
+            ahead: { games: 0, wins: 0 },
+            even: { games: 4, wins: 2 },
+            behind: { games: 0, wins: 0 },
+          },
+        }),
+      ),
+    );
+    expect(words).toContain("Neither side usually gets ahead");
+    expect(words).not.toContain("Syndra usually gets ahead");
+  });
+
   test("names no edge when the lane is too close to call", () => {
     const words = text(
       records(

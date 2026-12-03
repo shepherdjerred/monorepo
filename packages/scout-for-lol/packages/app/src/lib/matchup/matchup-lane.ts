@@ -37,11 +37,17 @@ export type LaneModel = {
 };
 
 function leadOf(
-  range: { low: number; high: number },
+  ranges: {
+    ahead: { low: number; high: number };
+    behind: { low: number; high: number };
+  },
   names: { champion: string; opponent: string },
 ): string {
-  if (range.low > 50) return `${names.champion} usually gets ahead`;
-  return range.high < 50
+  // Each side is named by its own interval: games that were even are neither
+  // side getting ahead, so the opponent's edge cannot be read off the
+  // champion's ahead rate falling short of half.
+  if (ranges.ahead.low > 50) return `${names.champion} usually gets ahead`;
+  return ranges.behind.low > 50
     ? `${names.opponent} usually gets ahead`
     : "Neither side usually gets ahead";
 }
@@ -49,8 +55,8 @@ function leadOf(
 /**
  * The lane at 15 minutes for the viewer's servers: how often the champion was
  * ahead of its opponent over the games of everyone in scope that have a 15:00
- * checkpoint. An edge is named only when the interval is wholly on one side of
- * an even lane. Nothing when no game has a checkpoint.
+ * checkpoint. A side is named only when its own interval, the share of games it
+ * was ahead in, is wholly above half. Nothing when no game has a checkpoint.
  */
 export function laneModel(matchup: MatchupData): LaneModel | undefined {
   const { ahead, even, behind } = matchup.standings;
@@ -58,10 +64,13 @@ export function laneModel(matchup: MatchupData): LaneModel | undefined {
   if (games === 0) return undefined;
   const range = wilsonRange(ahead.games, games);
   return {
-    lead: leadOf(range, {
-      champion: matchup.champion.name,
-      opponent: matchup.opponent.name,
-    }),
+    lead: leadOf(
+      { ahead: range, behind: wilsonRange(behind.games, games) },
+      {
+        champion: matchup.champion.name,
+        opponent: matchup.opponent.name,
+      },
+    ),
     label: `${matchup.champion.name} is ahead at 15 minutes in your servers`,
     aheadRate: (ahead.games / games) * 100,
     range,
