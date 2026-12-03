@@ -1,4 +1,4 @@
-import { auditMatchId } from "#src/database/design-audit-match-ids.ts";
+import { auditMatchId } from "#src/database/design-audit/match-ids.ts";
 import {
   LeaguePuuidSchema,
   type DiscordAccountId,

@@ -1,6 +1,6 @@
 import { LeaguePuuidSchema } from "@scout-for-lol/domain/identity/league-account.ts";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
-import { auditMatchId } from "#src/database/design-audit-match-ids.ts";
+import { auditMatchId } from "#src/database/design-audit/match-ids.ts";
 import {
   TimelineEventLakeRowSchema,
   TimelineParticipantFrameLakeRowSchema,

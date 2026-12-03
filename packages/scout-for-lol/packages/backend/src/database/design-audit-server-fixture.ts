@@ -1,4 +1,4 @@
-import { auditMatchId } from "#src/database/design-audit-match-ids.ts";
+import { auditMatchId } from "#src/database/design-audit/match-ids.ts";
 import type { DiscordGuildId } from "@scout-for-lol/data";
 import type { PrismaClient } from "#generated/prisma/client/index.js";
 import type { TestLakeMatchFact } from "#src/testing/report-lake/rows.ts";

@@ -1,5 +1,5 @@
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
-import { auditMatchId } from "#src/database/design-audit-match-ids.ts";
+import { auditMatchId } from "#src/database/design-audit/match-ids.ts";
 import {
   CHALLENGE_CONTRACT_VERSION,
   CHALLENGE_EVALUATOR_VERSION,

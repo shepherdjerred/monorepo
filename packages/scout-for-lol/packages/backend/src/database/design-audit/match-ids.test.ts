@@ -3,7 +3,7 @@ import {
   AUDIT_MATCH_BLOCK_SIZE,
   AUDIT_MATCH_BLOCKS,
   auditMatchId,
-} from "#src/database/design-audit-match-ids.ts";
+} from "#src/database/design-audit/match-ids.ts";
 import { DESIGN_AUDIT_STORY_MATCH_ID } from "#src/database/design-audit-story-fixture.ts";
 
 describe("design-audit match ids", () => {
