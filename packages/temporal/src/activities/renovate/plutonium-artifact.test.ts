@@ -12,6 +12,7 @@ import { candidatesForDispatch } from "./dispatch-state.ts";
 import {
   checkPlutoniumArtifact,
   mergeArtifactCheck,
+  retainStaleArtifactReminder,
 } from "./plutonium-artifact.ts";
 
 const URL = "https://cdn.plutonium.pw/updater/plutonium.exe";
@@ -142,9 +143,93 @@ describe("Plutonium updater artifact check", () => {
     const merged = mergeArtifactCheck(snapshot, {
       status: "unavailable",
       warning: "Artifact lookup failed.",
+      pinned: { bytes: CONTENT.length, sha256: SHA },
     });
     expect(merged.coverage).toBe("partial");
     expect(merged.warnings).toEqual(["Artifact lookup failed."]);
+  });
+});
+
+describe("stale artifact reminder", () => {
+  test("retains a stale observation across outages and reconciles the current catalog", async () => {
+    const initial = await checkout({
+      bytes: CONTENT.length + 1,
+      sha256: "0".repeat(64),
+    });
+    const changed = await checkPlutoniumArtifact(initial, {
+      fetchImpl: () => Promise.resolve(new Response(CONTENT)),
+    });
+    if (changed.status !== "changed")
+      throw new Error("Expected a changed artifact");
+    const snapshot = {
+      scannedAt: "2026-12-03T00:00:00.000Z",
+      baseSha: "a".repeat(40),
+      coverage: "complete" as const,
+      warnings: [],
+      candidates: [],
+    };
+    const previous = mergeArtifactCheck(snapshot, changed);
+    const unavailable = await checkPlutoniumArtifact(initial, {
+      fetchImpl: () => Promise.reject(new Error("offline")),
+    });
+    if (unavailable.status !== "unavailable")
+      throw new Error("Expected an outage");
+    const current = {
+      ...snapshot,
+      scannedAt: "2026-12-04T00:00:00.000Z",
+      baseSha: "b".repeat(40),
+    };
+    const partial = mergeArtifactCheck(current, unavailable);
+    expect(
+      retainStaleArtifactReminder(partial, unavailable, undefined).candidates,
+    ).toEqual([]);
+    const retained = retainStaleArtifactReminder(
+      partial,
+      unavailable,
+      previous,
+    );
+    expect(retained.baseSha).toBe(current.baseSha);
+    expect(retained.coverage).toBe("partial");
+    expect(retained.candidates).toHaveLength(1);
+    expect(retained.candidates[0]?.rationale).toContain("stale");
+    expect(retained.candidates[0]?.targets[0]?.digest).toBe(SHA);
+    expect(hasManualOnlyTarget(retained.candidates[0]!)).toBe(true);
+    expect(RenovateRankingSnapshotSchema.parse(retained)).toEqual(retained);
+    expect(
+      retainStaleArtifactReminder(partial, unavailable, retained).candidates,
+    ).toHaveLength(1);
+
+    const updatedPin = { bytes: CONTENT.length + 2, sha256: "1".repeat(64) };
+    const different = retainStaleArtifactReminder(
+      partial,
+      { ...unavailable, pinned: updatedPin },
+      previous,
+    );
+    expect(different.candidates[0]?.targets[0]).toMatchObject({
+      currentDigest: updatedPin.sha256,
+      currentValue: `${updatedPin.sha256} (${String(updatedPin.bytes)} bytes)`,
+      digest: SHA,
+    });
+    expect(different.candidates[0]?.id).not.toBe(changed.candidate.id);
+
+    const resolved = retainStaleArtifactReminder(
+      partial,
+      {
+        ...unavailable,
+        pinned: { bytes: CONTENT.length, sha256: SHA },
+      },
+      previous,
+    );
+    expect(resolved.candidates).toEqual([]);
+    const sameHashWrongSize = retainStaleArtifactReminder(
+      partial,
+      {
+        ...unavailable,
+        pinned: { bytes: CONTENT.length + 1, sha256: SHA },
+      },
+      previous,
+    );
+    expect(sameHashWrongSize.candidates).toHaveLength(1);
   });
 
   test("propagates cancellation and rejects invalid catalog data", async () => {

@@ -44,6 +44,7 @@ import {
 import {
   checkPlutoniumArtifact,
   mergeArtifactCheck,
+  type ArtifactCheck,
 } from "./plutonium-artifact.ts";
 
 const OWNER = "shepherdjerred";
@@ -184,7 +185,7 @@ async function collectRenovateRanking(
   signal: AbortSignal | undefined,
   scannedAt: Date,
   previous: RenovateRankingSnapshot | undefined,
-): Promise<RenovateRankingSnapshot> {
+): Promise<{ snapshot: RenovateRankingSnapshot; artifact: ArtifactCheck }> {
   const repoDir = path.join(temp, "repo");
   const run = createLookupCommandRunner(temp, signal);
   safeHeartbeat({ phase: "clone-main" });
@@ -297,17 +298,21 @@ async function collectRenovateRanking(
       ...(xenforoSecurity.candidates ?? []),
     ].sort(compareRankedRenovateUpdates),
   });
-  return RenovateRankingSnapshotSchema.parse(mergeArtifactCheck(retainXenforoSecurityNotices(
-    ranking,
-    previous,
-    xenforoSecurity.reviewedThrough,
-  ), artifact));
+  return {
+    snapshot: RenovateRankingSnapshotSchema.parse(
+      mergeArtifactCheck(
+        retainXenforoSecurityNotices(ranking, previous, xenforoSecurity.reviewedThrough),
+        artifact,
+      ),
+    ),
+    artifact,
+  };
 }
 
 export async function rankRenovateUpdates(
   scannedAt: Date,
   previous?: RenovateRankingSnapshot,
-): Promise<RenovateRankingSnapshot> {
+): Promise<{ snapshot: RenovateRankingSnapshot; artifact: ArtifactCheck }> {
   const temp = await mkdtemp(path.join(tmpdir(), "renovate-ranking-"));
   const signal = activityCancellationSignalOrUndefined();
   const heartbeat = setInterval(() => {
