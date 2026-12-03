@@ -53,6 +53,26 @@ function Scout(props: { scout: ReactNode }) {
   );
 }
 
+/** Facts, description, Scout block and the link: the body shared by runes and summoner spells. */
+function DescribedBody(
+  props: {
+    facts: Parameters<typeof TooltipFacts>[0]["facts"];
+    description: string;
+    name: string;
+  } & EntityTooltipBodyExtras,
+) {
+  return (
+    <>
+      <TooltipBody>
+        <TooltipFacts facts={props.facts} />
+        <p className="scout-tooltip__desc">{props.description}</p>
+        <Scout scout={props.scout} />
+      </TooltipBody>
+      <Foot name={props.name} href={props.href} linkLabel={props.linkLabel} />
+    </>
+  );
+}
+
 function FactIcon(props: {
   fact: { patch: string; icon: string };
   size?: number;
@@ -323,12 +343,14 @@ export function RuneTooltip(props: FactProps<RuneFact>) {
             : `${fact.tree} ${type.value.toLowerCase()}`
         }
       />
-      <TooltipBody>
-        <TooltipFacts facts={rest} />
-        <p className="scout-tooltip__desc">{fact.description}</p>
-        <Scout scout={props.scout} />
-      </TooltipBody>
-      <Foot name={fact.name} href={props.href} linkLabel={props.linkLabel} />
+      <DescribedBody
+        facts={rest}
+        description={fact.description}
+        name={fact.name}
+        scout={props.scout}
+        href={props.href}
+        linkLabel={props.linkLabel}
+      />
     </>
   );
 }
@@ -343,12 +365,14 @@ export function SummonerSpellTooltip(props: FactProps<SummonerSpellFact>) {
         kind="Summoner spell"
         keyFact={fact.keyFact.value}
       />
-      <TooltipBody>
-        <TooltipFacts facts={fact.facts} />
-        <p className="scout-tooltip__desc">{fact.description}</p>
-        <Scout scout={props.scout} />
-      </TooltipBody>
-      <Foot name={fact.name} href={props.href} linkLabel={props.linkLabel} />
+      <DescribedBody
+        facts={fact.facts}
+        description={fact.description}
+        name={fact.name}
+        scout={props.scout}
+        href={props.href}
+        linkLabel={props.linkLabel}
+      />
     </>
   );
 }
