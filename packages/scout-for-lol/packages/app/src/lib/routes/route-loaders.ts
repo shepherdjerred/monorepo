@@ -9,6 +9,9 @@ import {
   RiotMatchIdSchema,
 } from "@scout-for-lol/data";
 import { championScopeInput } from "#src/lib/champions/champion-pages.ts";
+import { parsePlayerPageFilters } from "#src/lib/player/page-filters.ts";
+import { playerHistoryInput } from "#src/lib/player/player-feed.ts";
+import { playerSummaryInput } from "#src/lib/player/player-page.ts";
 import { parsePlayerProfileFilters } from "#src/lib/player/player-profile-filters.ts";
 import { ConsumerMatchupParamsSchema } from "#src/lib/routes/route-params.ts";
 import { queryClient } from "#src/lib/query/query-client.ts";
@@ -98,22 +101,49 @@ export function operationsLoader(): null {
 
 export function consumerPlayersLoader(): null {
   void preloadQuery(
-    queryClient.query(trpcOptions.consumerPlayer.status.queryOptions()),
-  );
-  void preloadQuery(
-    queryClient.query(trpcOptions.consumerPlayer.home.queryOptions()),
+    queryClient.query(
+      trpcOptions.consumerPlayer.roster.queryOptions(
+        undefined,
+        PROTECTED_QUERY_OPTIONS,
+      ),
+    ),
   );
   return null;
 }
 
-export function consumerPlayerLoader({ params }: LoaderFunctionArgs): null {
+/**
+ * The player page reads with the filters in the URL: the summary, the newest
+ * games and the rank history, the input a visit starts on.
+ */
+export function consumerPlayerLoader({
+  params,
+  request,
+}: LoaderFunctionArgs): null {
   const parsed = PlayerIdSchema.safeParse(Number(params["playerId"]));
   if (!parsed.success) return null;
+  const filters = parsePlayerPageFilters(new URL(request.url).searchParams);
   void preloadQuery(
     queryClient.query(
-      trpcOptions.consumerPlayer.status.queryOptions(undefined, {
-        staleTime: 0,
-      }),
+      trpcOptions.consumerPlayer.profileSummary.queryOptions(
+        playerSummaryInput(parsed.data, filters),
+        PROTECTED_QUERY_OPTIONS,
+      ),
+    ),
+  );
+  void preloadQuery(
+    queryClient.query(
+      trpcOptions.consumerPlayer.matchHistory.queryOptions(
+        playerHistoryInput(parsed.data, filters),
+        PROTECTED_QUERY_OPTIONS,
+      ),
+    ),
+  );
+  void preloadQuery(
+    queryClient.query(
+      trpcOptions.consumerPlayer.rankHistory.queryOptions(
+        { playerId: parsed.data },
+        PROTECTED_QUERY_OPTIONS,
+      ),
     ),
   );
   return null;
