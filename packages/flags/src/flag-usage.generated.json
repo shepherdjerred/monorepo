@@ -1430,7 +1430,7 @@
     "scout-evidence-recovery-enabled": [
       {
         "package": "@scout-for-lol/backend",
-        "file": "packages/scout-for-lol/packages/backend/src/config/dynamic.ts",
+        "file": "packages/scout-for-lol/packages/backend/src/config/managed-environment.ts",
         "kind": "constant",
         "count": 1
       }
@@ -1536,6 +1536,20 @@
       }
     ],
     "scout-participant-crawl-enabled": [
+      {
+        "package": "@scout-for-lol/backend",
+        "file": "packages/scout-for-lol/packages/backend/src/config/dynamic.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
+    "scout-participant-crawl-utilisation-target": [
+      {
+        "package": "@scout-for-lol/backend",
+        "file": "packages/scout-for-lol/packages/backend/src/config/dynamic.ts",
+        "kind": "call-argument",
+        "count": 2
+      },
       {
         "package": "@scout-for-lol/backend",
         "file": "packages/scout-for-lol/packages/backend/src/config/dynamic.ts",

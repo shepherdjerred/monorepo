@@ -4,6 +4,11 @@ import {
   type ExploreQuotaLimits,
 } from "#src/configuration/explore-quota.ts";
 import { DEFAULT_EXPLORE_SPEND_POLICY } from "#src/configuration/explore-spend.ts";
+import {
+  EVIDENCE_RECOVERY_FLAG,
+  evidenceRecoveryDefault,
+  managedEnvironment,
+} from "#src/config/managed-environment.ts";
 import { createLogger } from "#src/logger.ts";
 import { featureFlagMetrics } from "#src/metrics/platform/feature-flags.ts";
 import { defineConfig } from "@shepherdjerred/config";
@@ -20,40 +25,11 @@ import {
   flagValueKind,
   flagValueSchema,
 } from "@shepherdjerred/feature-flags/flag-value-schemas.ts";
-import { parseFlagsDeployment } from "@shepherdjerred/feature-flags/config/schema.ts";
 import { managedBooleanDefault } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 import { z } from "zod";
 import type { RiotBudgetMode } from "#src/league/api/client/rate-budget.ts";
 
 const logger = createLogger("config-dynamic");
-
-const EVIDENCE_RECOVERY_FLAG = "scout-evidence-recovery-enabled";
-
-/** The stage whose managed defaults a Scout process starts from. */
-function managedEnvironment(
-  environment: Readonly<Record<string, string | undefined>>,
-): "prod" | "beta" {
-  const deploymentStage =
-    environment["FLAGS_DEPLOYMENT"] === undefined
-      ? undefined
-      : parseFlagsDeployment(environment["FLAGS_DEPLOYMENT"])?.stage;
-  return (deploymentStage ?? environment["ENVIRONMENT"]) === "prod"
-    ? "prod"
-    : "beta";
-}
-
-/**
- * The evidence-recovery value a process uses when no flag answers: the managed
- * inventory's default for its environment (on in beta, off in prod).
- */
-export function evidenceRecoveryDefault(
-  environment: Readonly<Record<string, string | undefined>>,
-): boolean {
-  return managedBooleanDefault(
-    EVIDENCE_RECOVERY_FLAG,
-    managedEnvironment(environment),
-  );
-}
 
 /**
  * How long, in seconds, an end-of-game record waits after its upload for the
@@ -73,6 +49,13 @@ export const DEFAULT_SCOUT_CLIENT_END_OF_GAME_DEADLINE_SECONDS = 360;
 export const DEFAULT_PARTICIPANT_CRAWL_DAILY_MATCH_BUDGET = 1000;
 
 /**
+ * The crawl's share of every Riot window before the ramp: a quarter, the
+ * ceiling it had as a fixed constant. The ramp is 0.25, 0.5, 0.85; the ledger
+ * clamps anything above 0.85.
+ */
+export const DEFAULT_PARTICIPANT_CRAWL_UTILISATION_TARGET = 0.25;
+
+/**
  * The oldest Scout Client build check-in and observation batch accept.
  *
  * Every build released so far is 0.1.0, so the default refuses none of them.
@@ -80,13 +63,6 @@ export const DEFAULT_PARTICIPANT_CRAWL_DAILY_MATCH_BUDGET = 1000;
  * `client_upgrade_required` refusal and keeps its outbox until it upgrades.
  */
 export const DEFAULT_SCOUT_CLIENT_MINIMUM_VERSION = "0.1.0";
-
-/** A strict semantic version, as a Scout Client reports its own build. */
-export const SemanticVersionSchema = z
-  .string()
-  .regex(
-    /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[\da-z-]+(?:\.[\da-z-]+)*)?(?:\+[\da-z-]+(?:\.[\da-z-]+)*)?$/i,
-  );
 
 /**
  * Scout's dynamically configurable values.
@@ -278,6 +254,17 @@ const DEFINITION = {
     default: DEFAULT_PARTICIPANT_CRAWL_DAILY_MATCH_BUDGET,
     names: { flag: "scout-participant-crawl-daily-match-budget" },
   },
+  /**
+   * The Riot utilisation the crawl fills each window up to, tracked traffic
+   * included: the crawl takes what tracked traffic leaves of it. Read on every
+   * Riot admission in every pod.
+   */
+  participantCrawlUtilisationTarget: {
+    schema: flagValueSchema("scout-participant-crawl-utilisation-target"),
+    sources: ["flag", "default"],
+    default: DEFAULT_PARTICIPANT_CRAWL_UTILISATION_TARGET,
+    names: { flag: "scout-participant-crawl-utilisation-target" },
+  },
   /** See {@link DEFAULT_SCOUT_CLIENT_END_OF_GAME_DEADLINE_SECONDS}. */
   scoutClientEndOfGameDeadlineSeconds: {
     schema: flagValueSchema("scout-client-end-of-game-deadline-seconds"),
@@ -374,6 +361,9 @@ function buildSnapshot(
                 participantCrawlDailyMatchBudget: flagValueKind(
                   "scout-participant-crawl-daily-match-budget",
                 ),
+                participantCrawlUtilisationTarget: flagValueKind(
+                  "scout-participant-crawl-utilisation-target",
+                ),
                 scoutClientEndOfGameDeadlineSeconds: flagValueKind(
                   "scout-client-end-of-game-deadline-seconds",
                 ),
@@ -405,6 +395,8 @@ function buildSnapshot(
       scoutRankRefreshEnabled: rankRefreshDefault,
       participantCrawlDailyMatchBudget:
         DEFAULT_PARTICIPANT_CRAWL_DAILY_MATCH_BUDGET,
+      participantCrawlUtilisationTarget:
+        DEFAULT_PARTICIPANT_CRAWL_UTILISATION_TARGET,
       scoutClientEndOfGameDeadlineSeconds:
         DEFAULT_SCOUT_CLIENT_END_OF_GAME_DEADLINE_SECONDS,
       scoutClientMinimumVersion: DEFAULT_SCOUT_CLIENT_MINIMUM_VERSION,
@@ -628,6 +620,14 @@ export function participantCrawlDailyMatchBudget(): number {
   return (
     snapshot?.get("participantCrawlDailyMatchBudget") ??
     DEFAULT_PARTICIPANT_CRAWL_DAILY_MATCH_BUDGET
+  );
+}
+
+/** Per-admission read by the Riot budget ledger: the crawl's utilisation target. */
+export function participantCrawlUtilisationTarget(): number {
+  return (
+    snapshot?.get("participantCrawlUtilisationTarget") ??
+    DEFAULT_PARTICIPANT_CRAWL_UTILISATION_TARGET
   );
 }
 
