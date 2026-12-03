@@ -11,6 +11,11 @@
     gap: var(--ui-space-1);
   }
 
+  /* One "nothing" marker: the mono Clicks cell would draw a shorter dash. */
+  .golink-none {
+    font-family: var(--ui-font-sans);
+  }
+
   .golink-header-actions {
     display: flex;
     align-items: center;

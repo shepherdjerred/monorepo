@@ -1,16 +1,17 @@
 import { useState } from "react";
+import { useForm } from "@tanstack/react-form";
 import {
   Banner,
   Button,
   Dialog,
   DialogClose,
   Field,
+  fieldErrorMessage,
   InputAddon,
 } from "@shepherdjerred/console-ui";
 import {
   normalizeShortSlug,
-  validateShortSlug,
-  validateTargetUrl,
+  UpsertManualLinkInputSchema,
   type DynamicLinkKind,
   type LinkItem,
 } from "#shared/contract.ts";
@@ -123,6 +124,145 @@ export function DeleteConfirmDialog({
   );
 }
 
+type LinkFormValues = { short: string; targetUrl: string };
+
+/**
+ * The fields on TanStack Form, validated by the contract's Zod schema (which
+ * wraps `validateShortSlug` and `validateTargetUrl`). It mounts while the
+ * dialog is open, so every opening starts from the request's values.
+ */
+function LinkForm({
+  request,
+  writesEnabled,
+  submitError,
+  onChange,
+  onSubmit,
+}: {
+  request: LinkFormRequest;
+  writesEnabled: boolean;
+  submitError: string | null;
+  onChange: () => void;
+  onSubmit: (values: LinkFormValues) => Promise<void>;
+}) {
+  const { mode } = request;
+  const focusShort = mode.kind === "create" && request.short === "";
+  const form = useForm({
+    defaultValues: { short: request.short, targetUrl: request.target },
+    validators: {
+      onChange: UpsertManualLinkInputSchema,
+      onSubmit: UpsertManualLinkInputSchema,
+    },
+    onSubmit: async ({ value }) => {
+      await onSubmit(value);
+    },
+    onSubmitInvalid: () => {
+      const invalid = document.querySelector<HTMLElement>(
+        `#${FORM_ID} [aria-invalid="true"]`,
+      );
+      invalid?.focus();
+    },
+  });
+
+  return (
+    <form
+      id={FORM_ID}
+      method="post"
+      action="/api/links"
+      className="golink-form"
+      noValidate
+      onChange={onChange}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void form.handleSubmit();
+      }}
+    >
+      <form.Field name="short">
+        {(field) => {
+          const error = fieldErrorMessage(field.state.meta);
+          return (
+            <Field
+              label="Shortlink name"
+              {...(error === undefined
+                ? {
+                    hint: "1–64 letters, numbers, dots, hyphens, or underscores.",
+                  }
+                : {})}
+              error={error}
+            >
+              {(control) => (
+                <InputAddon
+                  {...control}
+                  prefix="go/"
+                  name={field.name}
+                  type="text"
+                  className="ui-mono"
+                  required
+                  maxLength={64}
+                  placeholder="grafana"
+                  value={field.state.value}
+                  disabled={!writesEnabled}
+                  readOnly={mode.kind !== "create"}
+                  autoFocus={focusShort}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  enterKeyHint="next"
+                  onBlur={field.handleBlur}
+                  onChange={(event) => {
+                    field.handleChange(event.target.value);
+                  }}
+                />
+              )}
+            </Field>
+          );
+        }}
+      </form.Field>
+      <form.Field name="targetUrl">
+        {(field) => {
+          const error = fieldErrorMessage(field.state.meta);
+          return (
+            <Field
+              label="Destination URL"
+              {...(error === undefined
+                ? { hint: "Full https:// or http:// address." }
+                : {})}
+              error={error}
+            >
+              {(control) => (
+                <input
+                  {...control}
+                  name={field.name}
+                  type="url"
+                  required
+                  placeholder="https://grafana.tailnet-1a49.ts.net"
+                  value={field.state.value}
+                  disabled={!writesEnabled}
+                  autoFocus={!focusShort}
+                  autoComplete="url"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  enterKeyHint="done"
+                  onBlur={field.handleBlur}
+                  onChange={(event) => {
+                    field.handleChange(event.target.value);
+                  }}
+                />
+              )}
+            </Field>
+          );
+        }}
+      </form.Field>
+      {submitError !== null && (
+        <Banner severity="error" role="alert">
+          {submitError}
+        </Banner>
+      )}
+    </form>
+  );
+}
+
 export function LinkFormDialog({
   request,
   writesEnabled,
@@ -135,9 +275,6 @@ export function LinkFormDialog({
   onSave: (short: string, targetUrl: string) => Promise<void>;
   onClose: () => void;
 }) {
-  const [short, setShort] = useState("");
-  const [target, setTarget] = useState("");
-  const [touched, setTouched] = useState({ short: false, target: false });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -145,35 +282,18 @@ export function LinkFormDialog({
   const [seen, setSeen] = useState<LinkFormRequest | null>(null);
   if (seen !== request) {
     setSeen(request);
-    if (request !== null) {
-      setShort(request.short);
-      setTarget(request.target);
-      setTouched({ short: false, target: false });
-      setIsSubmitting(false);
-      setSubmitError(null);
-    }
+    setIsSubmitting(false);
+    setSubmitError(null);
   }
 
   const mode = request?.mode ?? { kind: "create" };
-  const focusShort = mode.kind === "create" && request?.short === "";
-  const shortError = touched.short ? validateShortSlug(short) : null;
-  const targetError = touched.target ? validateTargetUrl(target) : null;
 
-  const submit = async (): Promise<void> => {
+  const save = async (values: LinkFormValues): Promise<void> => {
     if (isSubmitting || !writesEnabled) return;
-    setTouched({ short: true, target: true });
-    if (validateShortSlug(short) !== null) {
-      document.querySelector<HTMLElement>("#link-short")?.focus();
-      return;
-    }
-    if (validateTargetUrl(target) !== null) {
-      document.querySelector<HTMLElement>("#link-target")?.focus();
-      return;
-    }
     setIsSubmitting(true);
     setSubmitError(null);
     try {
-      await onSave(normalizeShortSlug(short), target.trim());
+      await onSave(normalizeShortSlug(values.short), values.targetUrl.trim());
     } catch (error) {
       setSubmitError(errorMessage(error, "Unable to save shortlink."));
       setIsSubmitting(false);
@@ -213,87 +333,17 @@ export function LinkFormDialog({
         </>
       }
     >
-      <form
-        id={FORM_ID}
-        method="post"
-        action="/api/links"
-        className="golink-form"
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
-      >
-        <Field
-          label="Shortlink name"
-          id="link-short"
-          hint="1–64 letters, numbers, dots, hyphens, or underscores."
-          error={shortError ?? undefined}
-        >
-          {(control) => (
-            <InputAddon
-              {...control}
-              prefix="go/"
-              name="short"
-              type="text"
-              className="ui-mono"
-              required
-              maxLength={64}
-              placeholder="grafana"
-              value={short}
-              disabled={!writesEnabled}
-              readOnly={mode.kind !== "create"}
-              autoFocus={focusShort}
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              enterKeyHint="next"
-              onChange={(event) => {
-                setShort(event.target.value);
-              }}
-              onBlur={() => {
-                setTouched((previous) => ({ ...previous, short: true }));
-              }}
-            />
-          )}
-        </Field>
-        <Field
-          label="Destination URL"
-          id="link-target"
-          hint="Full https:// or http:// address."
-          error={targetError ?? undefined}
-        >
-          {(control) => (
-            <input
-              {...control}
-              name="targetUrl"
-              type="url"
-              required
-              placeholder="https://grafana.tailnet-1a49.ts.net"
-              value={target}
-              disabled={!writesEnabled}
-              autoFocus={!focusShort}
-              autoComplete="url"
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              enterKeyHint="done"
-              onChange={(event) => {
-                setTarget(event.target.value);
-              }}
-              onBlur={() => {
-                setTouched((previous) => ({ ...previous, target: true }));
-              }}
-            />
-          )}
-        </Field>
-        {submitError !== null && (
-          <Banner severity="error" role="alert">
-            {submitError}
-          </Banner>
-        )}
-      </form>
+      {request === null ? null : (
+        <LinkForm
+          request={request}
+          writesEnabled={writesEnabled}
+          submitError={submitError}
+          onChange={() => {
+            setSubmitError(null);
+          }}
+          onSubmit={save}
+        />
+      )}
     </Dialog>
   );
 }

@@ -156,7 +156,10 @@ function LinkTableRow({
         {item.kind === "manual" ? (
           String(item.clicks ?? 0)
         ) : (
-          <span className="ui-muted" aria-label="Not tracked for dynamic link">
+          <span
+            className="ui-muted golink-none"
+            aria-label="Not tracked for dynamic link"
+          >
             —
           </span>
         )}
@@ -166,7 +169,7 @@ function LinkTableRow({
         {item.kind === "manual" && !Number.isNaN(lastClicked) ? (
           <RelativeTime value={lastClicked} />
         ) : (
-          "—"
+          <span className="golink-none">—</span>
         )}
       </td>
 
