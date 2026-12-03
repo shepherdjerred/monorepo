@@ -24,7 +24,7 @@ import {
   TIMELINE_CHECKPOINT_WINDOW_MS,
   type LaneDeltaFrame,
 } from "#src/reports/duckdb/consumer/profile-lake-reads.ts";
-import { bindParams } from "#src/reports/duckdb/lake-reads.ts";
+import { bindParams } from "#src/reports/duckdb/lake/statement.ts";
 import {
   buildUnionSource,
   GAME_CREATED_MS_SQL,

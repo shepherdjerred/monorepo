@@ -5,9 +5,9 @@ import {
   type LaneResultReadRow,
 } from "#src/report-lake/lane-results/lane-result-columns.ts";
 import { resolveLakeDir } from "#src/report-lake/paths.ts";
-import { runSource } from "#src/reports/duckdb/consumer/profile-lake-reads.ts";
 import { listParam, withLakeQueryRetry } from "#src/reports/duckdb/lake.ts";
 import { buildLaneResultsSource } from "#src/reports/duckdb/lake/lane-results-source.ts";
+import { runSource } from "#src/reports/duckdb/lake/statement.ts";
 
 /**
  * Lane results for a reader, or `unavailable` while the published build
