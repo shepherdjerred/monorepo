@@ -22,8 +22,6 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.8",
-    "@shepherdjerred/eslint-config": "workspace:*",
-    "jiti": "^2.7.0",
     "typescript": "^6.0.3",
     "@typescript/native": "npm:typescript@7.0.2"
   }

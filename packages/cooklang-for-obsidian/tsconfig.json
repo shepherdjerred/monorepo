@@ -7,7 +7,6 @@
     "declaration": false,
     "declarationMap": false,
     "allowJs": true,
-    "importHelpers": true,
     "noEmit": true,
     "lib": ["DOM", "ES2021"],
     "types": ["node", "bun-types"]

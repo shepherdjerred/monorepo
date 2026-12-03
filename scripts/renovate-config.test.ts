@@ -1097,3 +1097,70 @@ test("keeps every custom manager expression within RE2 syntax", async () => {
     expect(expression).not.toMatch(/\\[1-9]/);
   }
 });
+
+test("holds effect, PostgreSQL binaries, paper-api and the Velero plugin until their blockers lift", async () => {
+  const config = await loadRenovateConfig();
+  const rulesFor = (name: string) =>
+    config.packageRules.filter((rule) =>
+      rule.matchPackageNames?.includes(name),
+    );
+  const only = (name: string) => {
+    const rules = rulesFor(name).filter(
+      (rule) => rule.allowedVersions !== undefined,
+    );
+    expect(rules).toHaveLength(1);
+    return rules[0];
+  };
+  const range = (name: string, version: string) =>
+    Bun.semver.satisfies(version, String(only(name)?.allowedVersions));
+
+  // @prisma/config requires effect v3.
+  expect(only("effect")?.description).toContain("@prisma/config");
+  expect(range("effect", "3.22.5")).toBe(true);
+  expect(range("effect", "4.0.0")).toBe(false);
+
+  // Production runs PostgreSQL 18 and the operator CRD caps at 18 (AI-1040).
+  expect(only("theseus-rs/postgresql-binaries")?.description).toContain(
+    "AI-1040",
+  );
+  expect(range("theseus-rs/postgresql-binaries", "18.7.0")).toBe(true);
+  expect(range("theseus-rs/postgresql-binaries", "19.0.0")).toBe(false);
+
+  // Velero plugin 1.15 requires Velero 1.19, which the chart does not ship yet.
+  const velero = "velero/velero-plugin-for-aws";
+  expect(only(velero)?.description).toContain("1.19");
+  expect(range(velero, "1.14.0")).toBe(true);
+  expect(range(velero, "1.14.2")).toBe(false);
+  expect(range(velero, "1.14.4")).toBe(true);
+  expect(range(velero, "1.15.0")).toBe(false);
+
+  // MockBukkit#1684: paper-api 26.3 builds past 252 break MockBukkit 4.126.
+  const paper = only("io.papermc.paper:paper-api");
+  expect(paper?.description).toContain("MockBukkit#1684");
+  const blocked = new RegExp(
+    String(paper?.allowedVersions).replace(/^!\//, "").replace(/\/$/, ""),
+  );
+  for (const build of ["253", "259", "260", "299", "300", "999", "1000"]) {
+    expect(blocked.test(`26.3.build.${build}-stable`)).toBe(true);
+  }
+  for (const version of [
+    "26.3.build.252-stable",
+    "26.3.build.99-stable",
+    "26.3.build.1-stable",
+    "26.4.build.253-stable",
+  ]) {
+    expect(blocked.test(version)).toBe(false);
+  }
+  // The pin sits on the held build, and MockBukkit stays free to update.
+  const toml = await Bun.file(
+    `${root}/packages/the-storm/plugin/gradle/libs.versions.toml`,
+  ).text();
+  expect(toml).toMatch(/^paper = "26\.3\.build\.252-stable"$/m);
+  expect(
+    config.packageRules.filter((rule) =>
+      rule.matchPackageNames?.some((name) =>
+        name.toLowerCase().includes("mockbukkit"),
+      ),
+    ),
+  ).toEqual([]);
+});

@@ -15,6 +15,9 @@
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
     "@shepherdjerred/eslint-config": "workspace:*",
+    "@codemirror/commands": "^6.10.3",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.43.13",
     "@types/node": "^26.1.1",
     "builtin-modules": "^5.1.0",
     "bun-types": "1.4.5",
