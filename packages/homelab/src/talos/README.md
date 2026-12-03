@@ -103,7 +103,7 @@ See the original investigation for the full investigation and why hung-task-pani
 
 **Purpose**: Enforce NetworkPolicies by running `kube-network-policies` as a second container of the `kube-flannel` DaemonSet.
 
-**Current settings**: `KubeFlannelCNIConfig.kubeNetworkPoliciesEnabled: true`. The document is control-plane only, so `liskov` has no such patch; the control plane renders the DaemonSet for both nodes. Talos 1.14.6 pins enforcer v1.1.2.
+**Current settings**: `KubeFlannelCNIConfig.kubeNetworkPoliciesEnabled: true`. The document is control-plane only, so `liskov` has no such patch; the control plane renders the DaemonSet for both nodes. Talos 1.14.7 pins enforcer v1.1.2.
 
 The live `torvalds` configuration keeps the legacy `cluster.network` section, which Talos refuses beside this document. The live switch is the legacy key `cluster.network.cni.flannel.kubeNetworkPoliciesEnabled`. A change to either form only re-renders the bootstrap manifest; the cluster changes at the next manifest sync. The window procedure, its rollback and the enforcer's known bugs are in [Switch on network policy enforcement](../../../docs/wiki/src/content/docs/how-to/switch-on-network-policy-enforcement.md).
 
@@ -205,7 +205,7 @@ all four observed runtime versions; the current reviewed invocation is:
 ```bash
 /tmp/promotion-seccomp-generator \
   --profile-name promotion-codex-01720-containerd-237-v1.json \
-  --talos-version 1.14.6 \
+  --talos-version 1.14.7 \
   --containerd-version 2.3.7 \
   --codex-version 0.172.0 \
   --bubblewrap-version 0.12.0 \
