@@ -32,6 +32,7 @@
 /* CU2: detail, forms, time, feedback */
 @import "./components/description-list.css";
 @import "./components/disclosure.css";
+@import "./components/inset.css";
 @import "./components/code-block.css";
 @import "./components/pager.css";
 @import "./components/controls.css";

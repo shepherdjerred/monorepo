@@ -216,7 +216,7 @@ export function StepTimeline({
     ),
   );
   return (
-    <ol className="step-timeline">
+    <ol className="step-timeline ui-inset">
       {stages.map((stage) => {
         const items = groups.steps.get(stage.key) ?? [];
         const text = stepMessage(stage);

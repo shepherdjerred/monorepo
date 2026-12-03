@@ -49,8 +49,6 @@ export function ReasonField({
       {(control) => (
         <Textarea
           {...control}
-          // Textarea adds the field look itself; the control's class would repeat it.
-          className=""
           ref={field}
           name="reason"
           required

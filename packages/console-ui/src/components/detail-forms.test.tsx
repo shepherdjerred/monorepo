@@ -31,6 +31,7 @@ import { Textarea } from "@shepherdjerred/console-ui/components/forms/textarea.t
 import { Duration } from "@shepherdjerred/console-ui/components/time/duration.tsx";
 import { ExactTime } from "@shepherdjerred/console-ui/components/time/exact-time.tsx";
 import { RelativeTime } from "@shepherdjerred/console-ui/components/time/relative-time.tsx";
+import { Field } from "@shepherdjerred/console-ui/components/field.tsx";
 
 const noop = (): void => {
   // The list is rendered statically; the toggle never fires.
@@ -234,6 +235,22 @@ describe("form pieces", () => {
     expect(html).toContain("go/");
     expect(html).toContain("data-invalid");
     expect(html).toContain("ui-addon-input");
+  });
+
+  test("Textarea and InputAddon take Field's control props without repeating the field class", () => {
+    const textarea = renderToStaticMarkup(
+      <Field label="Notes">{(control) => <Textarea {...control} />}</Field>,
+    );
+    expect(textarea).toContain('<textarea id="');
+    expect(textarea).toMatch(/<textarea[^>]* class="ui-field-control">/u);
+    const addon = renderToStaticMarkup(
+      <Field label="Short link">
+        {(control) => <InputAddon {...control} prefix="go/" />}
+      </Field>,
+    );
+    expect(addon).toMatch(
+      /<input[^>]* class="ui-field-control ui-addon-input"\/>/u,
+    );
   });
 
   test("FormActions swaps the submit label while pending", () => {

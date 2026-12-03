@@ -82,7 +82,7 @@ export function FrozenWorkerPool({
           <tbody>
             {snapshot.versions.map((worker) => (
               <tr key={worker.id}>
-                <td data-wrap>
+                <td className="ui-inset" data-wrap>
                   <WorkerIdentity worker={worker} />
                 </td>
                 <td data-label="Desired hosts">
@@ -230,7 +230,7 @@ function WorkerGroupRow({
   const hosts = new Set(workers.map((worker) => hostSummary(worker.host)));
   return (
     <tr>
-      <td data-wrap>
+      <td className="ui-inset" data-wrap>
         <span className="worker-build">
           <strong>{workers.length} builds</strong>
         </span>
@@ -336,7 +336,7 @@ function WorkerRow({
   const build = useId();
   return (
     <tr>
-      <td data-wrap>
+      <td className="ui-inset" data-wrap>
         <WorkerSummary worker={worker} id={build} />
       </td>
       <td data-label="Desired hosts">{desiredHosts(worker, selected)}</td>

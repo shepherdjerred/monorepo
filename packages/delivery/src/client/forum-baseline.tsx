@@ -46,7 +46,7 @@ export function ForumBaselinePanel({
       {history.length === 0 ? (
         <State kind="empty">No original baseline requested.</State>
       ) : (
-        <ul className="intent-list">
+        <ul className="intent-list ui-inset">
           {history.map((intent) => (
             <li key={intent.id}>
               <NativeIntentHeading intent={intent} />

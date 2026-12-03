@@ -239,7 +239,7 @@ function CandidateOrigin({
       </p>
     );
   return (
-    <div className="candidate-origin">
+    <div className="candidate-origin ui-inset">
       <Disclosure
         title={
           <>
@@ -421,9 +421,11 @@ function RollbackCandidates({
       )}
       {list(shown, 1)}
       {older.length > 0 && (
-        <Disclosure title="Older candidates" count={older.length}>
-          {list(older, shown.length + 1)}
-        </Disclosure>
+        <div className="older-candidates">
+          <Disclosure title="Older candidates" count={older.length}>
+            {list(older, shown.length + 1)}
+          </Disclosure>
+        </div>
       )}
     </>
   );

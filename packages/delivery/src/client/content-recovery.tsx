@@ -52,7 +52,7 @@ export function ContentRecovery({ detail }: { detail: RecoveryDetail }) {
       {detail.contentRecoveries.length === 0 ? (
         <State kind="empty">No independent content recovery requested.</State>
       ) : (
-        <ul className="intent-list">
+        <ul className="intent-list ui-inset">
           {detail.contentRecoveries.map((intent) => (
             <li key={intent.id}>
               <NativeIntentHeading intent={intent} />

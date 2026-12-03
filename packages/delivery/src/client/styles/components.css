@@ -84,6 +84,10 @@
   .candidates > li:first-child {
     border-top: 0;
   }
+  /* Older candidates sit in a disclosure's body, which brings the gutter. */
+  .older-candidates .candidates > li {
+    padding-inline: 0;
+  }
   .intent {
     padding: var(--ui-space-3) 0;
     border-top: 1px solid var(--ui-line-soft);

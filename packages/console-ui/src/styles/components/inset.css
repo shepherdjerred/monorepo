@@ -1,0 +1,16 @@
+/*
+ * Inset content: inside padded content (a section's `.ui-section-body`, a
+ * disclosure's body, or anything marked `.ui-inset`), the full-bleed pieces
+ * drop their side gutter so they line up with the text around them instead
+ * of being indented twice. Loads after the pieces it adjusts.
+ */
+@layer ui.components {
+  :is(.ui-section-body, .ui-disclosure-body, .ui-inset)
+    :is(.ui-dl, .ui-banner, .ui-disclosure-summary) {
+    padding-inline: 0;
+  }
+  :is(.ui-section-body, .ui-disclosure-body, .ui-inset) .ui-disclosure-body {
+    padding-right: 0;
+    padding-left: 22px;
+  }
+}
