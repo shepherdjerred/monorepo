@@ -6,9 +6,10 @@ import {
   setDeliveryDigestMetadata,
 } from "../../../scripts/lib/ci/image-publication-handoff.ts";
 import {
-  classifyRuntimeChange,
+  exactSmokeHarnessChanged,
   imageRuntimeFingerprint,
   runExactCandidateSmoke,
+  runtimeOutcome,
   sourceLabelVerifier,
 } from "./application-image-runtime.ts";
 import {
@@ -42,14 +43,16 @@ import {
   type RegistryAccessVerifier,
 } from "./dockerhub-access.ts";
 import type { PushOptions, PushOutcome } from "./bake-image-push-types.ts";
-import { productionBakeEnvironment } from "./production-bake-environment.ts";
+import {
+  productionBakeEnvironment,
+  type ProductionBakeIdentity,
+} from "./production-bake-environment.ts";
 import { runMain } from "../../../scripts/lib/transient.ts";
 import {
   lastSuccessfulImageReleaseCommit,
   readRetainableImages,
 } from "./live-version-catalog.ts";
 import { includeMissingQualifiedImages } from "../selectors/select-image-targets-pins.ts";
-import { TransientError } from "../../../scripts/lib/transient-error.ts";
 import {
   writeFallbackReport,
   type TextWriter,
@@ -279,6 +282,45 @@ async function publishStarlightTag(
   if (tag.exitCode !== 0) throw new Error(`Version tag failed for ${name}`);
 }
 
+/** Push every target's candidate tag in one production bake. */
+async function runProductionPush(
+  targets: readonly string[],
+  identity: ProductionBakeIdentity,
+  runtime: {
+    readonly executor: CommandExecutor;
+    readonly environment: Readonly<Record<string, string | undefined>>;
+  },
+): Promise<void> {
+  const { executor, environment } = runtime;
+  const caddyfileArguments = caddyfileEntitlementArguments(
+    targets,
+    environment["CADDYFILE_SMOKE_PATH"],
+  );
+  const bakeEnvironment = productionBakeEnvironment(environment, identity);
+  const bakeInput = serializeBakeConfig(renderBakeConfig(bakeEnvironment));
+  const pushExitCode = await retryTransientBuildx(() =>
+    executor(
+      [
+        "docker",
+        "buildx",
+        "bake",
+        "-f",
+        "-",
+        "--progress=plain",
+        "--builder",
+        "ci",
+        "--push",
+        ...caddyfileArguments,
+        ...targets,
+      ],
+      bakeEnvironment,
+      bakeInput,
+    ),
+  );
+  if (pushExitCode === 34) process.exit(pushExitCode);
+  if (pushExitCode !== 0) throw new Error("Production image push failed");
+}
+
 export async function pushImages(
   options: PushOptions,
   dependencies: {
@@ -308,7 +350,8 @@ export async function pushImages(
     readonly writeText?: TextWriter;
   } = {},
 ): Promise<void> {
-  const { targets, commit, buildNumber, contractHash } = options;
+  const { targets, commit, buildNumber, contractHash, exactHarnessChanged } =
+    options;
   const executor = dependencies.executor ?? execute;
   const environment = dependencies.environment ?? Bun.env;
   const readOriginals =
@@ -348,37 +391,11 @@ export async function pushImages(
     dependencies.verifyPrivateRepositories ??
     ((names) => ensurePrivateDockerHubRepositories(names, environment));
   await verifyPrivateRepositories(targets);
-  const caddyfileArguments = caddyfileEntitlementArguments(
+  await runProductionPush(
     targets,
-    environment["CADDYFILE_SMOKE_PATH"],
+    { version: buildNumber, gitSha: commit, contractHash },
+    { executor, environment },
   );
-  const bakeEnvironment = productionBakeEnvironment(environment, {
-    version: buildNumber,
-    gitSha: commit,
-    contractHash,
-  });
-  const bakeInput = serializeBakeConfig(renderBakeConfig(bakeEnvironment));
-  const pushExitCode = await retryTransientBuildx(() =>
-    executor(
-      [
-        "docker",
-        "buildx",
-        "bake",
-        "-f",
-        "-",
-        "--progress=plain",
-        "--builder",
-        "ci",
-        "--push",
-        ...caddyfileArguments,
-        ...targets,
-      ],
-      bakeEnvironment,
-      bakeInput,
-    ),
-  );
-  if (pushExitCode === 34) process.exit(pushExitCode);
-  if (pushExitCode !== 0) throw new Error("Production image push failed");
 
   const deliveryDigests: Record<string, string> = {};
   const retained = unbuiltImageOriginals(originals, targets);
@@ -389,31 +406,27 @@ export async function pushImages(
     const digest = await getManifestDigest(candidateTag);
     const candidate = `${image}@${digest}`;
     await verifyRegistryAccess(name, digest);
-    if (applicationImageTargets.has(name)) {
-      await verifySourceLabel(candidate);
-      await smokeCandidate(name, candidate, contractHash);
-    }
-    const newFingerprint = await getRuntimeFingerprint(candidate);
-    if (newFingerprint === undefined)
-      throw new TransientError(`Candidate unavailable: ${candidate}`);
-    const outcome =
-      original === undefined
-        ? "no-pin-bumped"
-        : await classifyRuntimeChange(
-            {
-              image,
-              pinnedDigest: original.digest,
-              candidateFingerprint: newFingerprint,
-            },
-            getRuntimeFingerprint,
-          );
+    const applicationImage = applicationImageTargets.has(name);
+    if (applicationImage) await verifySourceLabel(candidate);
+    const outcome = await runtimeOutcome(
+      { image, candidate, original },
+      getRuntimeFingerprint,
+    );
     outcomes.push({ image: name, outcome });
     if (original !== undefined && outcome === "content-unchanged") {
       // Same runtime bytes (VERSION/GIT_SHA excluded): Delivery keeps the
       // original, pending or qualified, instead of registering a duplicate.
+      // That original already passed its own exact-digest smoke, so pulling
+      // and booting the discarded duplicate would prove nothing new — unless
+      // the harness itself changed, in which case the original meets it now.
+      if (applicationImage && exactHarnessChanged === true) {
+        await smokeCandidate(name, `${image}@${original.digest}`, contractHash);
+      }
       retained.push(original);
       continue;
     }
+    // Only a candidate Delivery will register is smoked at its exact digest.
+    if (applicationImage) await smokeCandidate(name, candidate, contractHash);
     await publishStarlightTag(name, candidate, buildNumber, executor);
     deliveryDigests[`shepherdjerred/${name}`] = digest;
   }
@@ -470,6 +483,10 @@ async function main(): Promise<void> {
         commit,
         buildNumber,
         contractHash,
+        exactHarnessChanged: await exactSmokeHarnessChanged(
+          selection.fallbackReason,
+          selectionReport,
+        ),
       },
       {
         owners,
