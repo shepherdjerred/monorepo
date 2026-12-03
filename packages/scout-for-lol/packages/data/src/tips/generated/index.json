@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "patch": "16.23.1",
+  "model": "claude-sonnet-5-5",
+  "promptVersion": "tips-4",
+  "champions": [
+    {
+      "key": "Ahri",
+      "file": "champions/Ahri.json",
+      "lanes": ["middle"],
+      "generalSets": 1,
+      "matchupSets": 43,
+      "tips": 222,
+      "hiddenTips": 4,
+      "combos": 0,
+      "bytes": 107433
+    },
+    {
+      "key": "Cassiopeia",
+      "file": "champions/Cassiopeia.json",
+      "lanes": ["middle", "adc"],
+      "generalSets": 2,
+      "matchupSets": 53,
+      "tips": 282,
+      "hiddenTips": 4,
+      "combos": 2,
+      "bytes": 154933
+    },
+    {
+      "key": "Jax",
+      "file": "champions/Jax.json",
+      "lanes": ["top", "jungle"],
+      "generalSets": 2,
+      "matchupSets": 30,
+      "tips": 155,
+      "hiddenTips": 2,
+      "combos": 5,
+      "bytes": 81888
+    },
+    {
+      "key": "Talon",
+      "file": "champions/Talon.json",
+      "lanes": ["jungle", "middle"],
+      "generalSets": 2,
+      "matchupSets": 66,
+      "tips": 321,
+      "hiddenTips": 6,
+      "combos": 5,
+      "bytes": 169219
+    },
+    {
+      "key": "Warwick",
+      "file": "champions/Warwick.json",
+      "lanes": ["jungle"],
+      "generalSets": 1,
+      "matchupSets": 15,
+      "tips": 80,
+      "hiddenTips": 1,
+      "combos": 1,
+      "bytes": 39334
+    },
+    {
+      "key": "Zed",
+      "file": "champions/Zed.json",
+      "lanes": ["jungle", "middle"],
+      "generalSets": 2,
+      "matchupSets": 58,
+      "tips": 277,
+      "hiddenTips": 2,
+      "combos": 6,
+      "bytes": 144305
+    }
+  ]
+}
