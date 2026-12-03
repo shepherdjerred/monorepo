@@ -281,7 +281,9 @@ export function goldenMaintenanceFingerprint(
 // GitHub's response limit, so candidates read only these entries: five
 // `getTree` requests (the root, `ci`, `ci/ci-image` and `ci/ci-playwright`
 // listings, and the recursive `patches` subtree).
-const SOURCE_TREE_INPUTS = [...new Set([...IMAGE_INPUTS, ...GOLDEN_INPUTS])];
+const SOURCE_TREE_INPUTS = [
+  ...new Set([...IMAGE_INPUTS, ...IMAGE_VERIFIER_INPUTS, ...GOLDEN_INPUTS]),
+];
 async function frozenBranch(github: Octokit, branch: string) {
   const prs = await github.rest.pulls.list({
     ...REPO,
