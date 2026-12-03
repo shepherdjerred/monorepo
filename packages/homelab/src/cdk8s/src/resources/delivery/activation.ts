@@ -1,5 +1,5 @@
 import { firstPartyImageRepository } from "@shepherdjerred/version-catalog/image-registry";
-import { CI_DOCKERHUB_PUBLISHER_ITEM } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
+import { CI_DOCKERHUB_PUBLISHER_ITEM } from "homelab/src/cdk8s/src/resources/argo-applications/ci/ci-credential-items.ts";
 
 /** Reviewed 1Password registration; no credential values belong in source. */
 export const DELIVERY_CREDENTIAL_ITEMS: {
