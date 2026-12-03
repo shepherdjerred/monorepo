@@ -5,6 +5,7 @@ import {
   type Severity,
   State,
   StatusGlyph,
+  Section as SectionBlock,
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
@@ -181,12 +182,7 @@ function AlertMetadataPanel({
 }): React.JSX.Element {
   const annotations = deduplicatedAnnotations(value.annotations, value.summary);
   return (
-    <section className="ledger-section" aria-labelledby="metadata-heading">
-      <header className="ui-section-head">
-        <h2 className="ui-section-title" id="metadata-heading">
-          Metadata
-        </h2>
-      </header>
+    <SectionBlock title="Metadata">
       <dl className="def-table">
         <div>
           <dt>Fingerprint</dt>
@@ -229,7 +225,7 @@ function AlertMetadataPanel({
           </code>
         ))}
       </div>
-    </section>
+    </SectionBlock>
   );
 }
 
@@ -322,20 +318,9 @@ function AlertDetailContent({
             <StaleNotice errors={meta.errors} />
             <div className="detail-columns">
               <AlertMetadataPanel value={value} />
-              <section
-                className="ledger-section"
-                aria-labelledby="lifecycle-heading"
-              >
-                <header className="ui-section-head">
-                  <h2 className="ui-section-title" id="lifecycle-heading">
-                    Lifecycle
-                  </h2>
-                </header>
+              <SectionBlock title="Lifecycle">
                 <div className="ui-table-scroll">
-                  <table
-                    className="ui-table"
-                    aria-labelledby="lifecycle-heading"
-                  >
+                  <table className="ui-table" aria-label="Lifecycle">
                     <thead>
                       <tr>
                         <th scope="col">When</th>
@@ -358,17 +343,9 @@ function AlertDetailContent({
                     </tbody>
                   </table>
                 </div>
-              </section>
+              </SectionBlock>
             </div>
-            <section
-              className="ledger-section"
-              aria-labelledby="evidence-heading"
-            >
-              <header className="ui-section-head">
-                <h2 className="ui-section-title" id="evidence-heading">
-                  Webhook evidence
-                </h2>
-              </header>
+            <SectionBlock title="Webhook evidence">
               {deliveries.length === 0 ? (
                 <p className="ledger-note">
                   No webhook delivery observed for this occurrence. It may have
@@ -376,10 +353,7 @@ function AlertDetailContent({
                 </p>
               ) : (
                 <div className="ui-table-scroll">
-                  <table
-                    className="ui-table"
-                    aria-labelledby="evidence-heading"
-                  >
+                  <table className="ui-table" aria-label="Webhook evidence">
                     <thead>
                       <tr>
                         <th scope="col">Received</th>
@@ -426,13 +400,8 @@ function AlertDetailContent({
                   </Button>
                 </div>
               ) : null}
-            </section>
-            <section className="previews" aria-labelledby="previews-heading">
-              <header className="ui-section-head">
-                <h2 className="ui-section-title" id="previews-heading">
-                  Observability previews
-                </h2>
-              </header>
+            </SectionBlock>
+            <SectionBlock title="Observability previews">
               {Loaded.match(previewsValue, {
                 loading: () => (
                   <State kind="loading">Loading bounded previews…</State>
@@ -464,7 +433,7 @@ function AlertDetailContent({
                   </>
                 ),
               })}
-            </section>
+            </SectionBlock>
           </main>
         );
       }}

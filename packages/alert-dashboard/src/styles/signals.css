@@ -5,19 +5,12 @@
  */
 
 /* ---- Sections on Home: edge to edge, split by hairlines ---- */
-.home-section {
-  min-width: 0;
-  border-bottom: 1px solid var(--ui-line);
-}
-.home-section .section-action {
-  margin-left: auto;
-}
-.attention-panel {
+#needs-attention {
   scroll-margin-top: 16px;
 }
 @media (max-width: 900px) {
   /* The top bar is sticky at this width and would cover the heading. */
-  .attention-panel {
+  #needs-attention {
     scroll-margin-top: calc(var(--ui-topbar) + 12px);
   }
 }

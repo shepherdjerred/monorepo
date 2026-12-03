@@ -16,6 +16,7 @@
     grid-auto-flow: row;
   }
   .ui-strip-cell {
+    position: relative;
     min-width: 0;
     padding: 11px var(--ui-gutter) 13px;
     box-shadow:
@@ -47,6 +48,12 @@
   .ui-strip-figure .ui-glyph-icon {
     width: 16px;
     height: 16px;
+  }
+  /* A linked figure stretches over its whole cell. */
+  a.ui-strip-figure::after {
+    content: "";
+    position: absolute;
+    inset: 0;
   }
   a.ui-strip-figure:hover {
     text-decoration: underline;

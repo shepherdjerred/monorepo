@@ -2,6 +2,7 @@ import {
   DataTable,
   type DataTableColumn,
   Chip,
+  Section as SectionBlock,
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import type { ClusterArgoApp } from "@shepherdjerred/ops-model/facets.ts";
@@ -168,15 +169,12 @@ export function CiServiceView({
         />
       </div>
       {github === null ? null : (
-        <div className="eng-flow-panel">
-          <header className="ui-section-head">
-            <h3 className="ui-section-title">Open pull request stacks</h3>
-          </header>
+        <SectionBlock title="Open pull request stacks" headingLevel={3}>
           <StackTree
             pullRequests={github.openPrs.map((pr) => mapGitHubPrToStackPr(pr))}
             emptyMessage="No open pull requests."
           />
-        </div>
+        </SectionBlock>
       )}
       {monorepo === null ? null : (
         <DataTable

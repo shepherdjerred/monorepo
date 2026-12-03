@@ -221,10 +221,30 @@ describe("FigureStrip", () => {
     expect(html).toMatch(
       /^<dl class="ui-strip" aria-label="Summary" data-layout="wrap">/,
     );
-    expect(html).toContain('<a class="ui-strip-figure" href="/open">4</a>');
+    expect(html).toContain('<a href="/open" class="ui-strip-figure">4</a>');
     expect(html).toContain("lucide-circle-alert ui-glyph-icon");
-    expect(html).toContain("</svg>2</span>");
+    expect(html).toContain(
+      '</svg>2<span class="ui-sr-only"> Warning</span></span>',
+    );
     expect(html).toContain('<span class="ui-strip-figure">9</span>');
+  });
+});
+
+describe("FigureStrip links", () => {
+  test("renders linked figures through renderLink, over the whole cell", () => {
+    const html = renderToStaticMarkup(
+      <FigureStrip
+        figures={[{ label: "Waiting", value: 4, href: "/waiting" }]}
+        renderLink={(props) => (
+          <a data-router="" href={props.href} className={props.className}>
+            {props.children}
+          </a>
+        )}
+      />,
+    );
+    expect(html).toContain(
+      '<a data-router="" href="/waiting" class="ui-strip-figure">4</a>',
+    );
   });
 });
 

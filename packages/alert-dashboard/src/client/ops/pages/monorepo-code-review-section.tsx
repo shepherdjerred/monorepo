@@ -322,6 +322,7 @@ export function MonorepoCodeReviewSection({
                 key: "prior-round",
                 label: "Prior-round saved",
                 value: o.priorRound,
+                tone: "accent",
               },
               {
                 key: "resolved",

@@ -240,7 +240,7 @@ test("separates Ops alerts (/alerts) from House chores (/house) and scopes Histo
   const houseSummary = page.getByRole("region", { name: "House summary" });
   await expect(houseSummary.locator(".ui-strip-cell")).toHaveText([
     "Open chores3",
-    "Urgent1",
+    "Urgent1 Warning",
     "Routine2",
     "Silenced0",
   ]);

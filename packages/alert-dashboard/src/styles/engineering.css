@@ -376,14 +376,6 @@
 }
 
 /* A section head, then tables edge to edge; panels split by hairlines. */
-.eng-flow-panel {
-  min-width: 0;
-  border-bottom: 1px solid var(--ui-line);
-}
-.eng-flow-panel .visual-empty {
-  margin: 0;
-  padding: 0 var(--ui-gutter) var(--ui-space-4);
-}
 
 .eng-rate-limits {
   display: grid;
@@ -524,8 +516,5 @@
   .eng-callout {
     flex-direction: column;
     gap: 8px;
-  }
-  .eng-flow-panel {
-    padding: 12px;
   }
 }

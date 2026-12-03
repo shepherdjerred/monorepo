@@ -6,19 +6,7 @@
  * word beside every glyph carries the meaning.
  */
 
-/* ---- Figures: a linked figure keeps the strip's mono figure ---- */
-.figure-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: inherit;
-  text-decoration: none;
-}
-.figure-link:hover {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-}
+/* ---- Figures: the external-link mark beside a linked figure ---- */
 .figure-link-icon {
   flex: none;
   width: 12px;

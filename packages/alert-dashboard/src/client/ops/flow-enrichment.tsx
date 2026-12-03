@@ -1,6 +1,7 @@
 import {
   Chip,
   DataTable,
+  Section as SectionBlock,
   type DataTableColumn,
   Meter,
   useCapped,
@@ -216,13 +217,11 @@ function GitHubStacksPanel({
   const capped = useCapped(nonRenovatePrs, FLOW_CAP);
 
   return (
-    <section className="eng-flow-panel" aria-labelledby="flow-stacks-heading">
-      <header className="ui-section-head">
-        <h3 id="flow-stacks-heading" className="ui-section-title">
-          git-spice PR stacks
-        </h3>
-        <span className="ui-count">{nonRenovatePrs.length}</span>
-      </header>
+    <SectionBlock
+      title="git-spice PR stacks"
+      count={nonRenovatePrs.length}
+      headingLevel={3}
+    >
       <div id={stackContainerId}>
         <StackTree
           pullRequests={capped.shown}
@@ -260,7 +259,7 @@ function GitHubStacksPanel({
           bucket={github.rateLimits.core}
         />
       </div>
-    </section>
+    </SectionBlock>
   );
 }
 
@@ -274,13 +273,11 @@ function TrackerCoordinationPanel({
   );
 
   return (
-    <section className="eng-flow-panel" aria-labelledby="flow-forum-heading">
-      <header className="ui-section-head">
-        <h3 id="flow-forum-heading" className="ui-section-title">
-          Forum coordination and throughput
-        </h3>
-        <span className="ui-count">{tracker.activeNotices.length}</span>
-      </header>
+    <SectionBlock
+      title="Forum coordination and throughput"
+      count={tracker.activeNotices.length}
+      headingLevel={3}
+    >
       <div className="eng-throughput-strip">
         <Chip label="Completed 7d" value={tracker.completed7dCount} />
         <Chip label="Triage" value={tracker.triageCount} />
@@ -308,7 +305,7 @@ function TrackerCoordinationPanel({
           emptyMessage="No active Tracker projects."
         />
       )}
-    </section>
+    </SectionBlock>
   );
 }
 

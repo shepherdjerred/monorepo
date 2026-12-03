@@ -1,13 +1,13 @@
-import { SEVERITY_LABEL, type Figure } from "@shepherdjerred/console-ui";
+import type { Figure } from "@shepherdjerred/console-ui";
 import type { Severity } from "@shepherdjerred/ops-model/severity.ts";
 import type { ReactNode } from "react";
 
 const PLAIN: ReadonlySet<Severity> = new Set(["ok", "info"]);
 
 /**
- * A figure whose severity is in words as well as colour: `FigureStrip` draws
- * the glyph for warning, error and unknown, and this adds the word after the
- * value for a screen reader. `ok` and `info` stay plain.
+ * A figure for a reading with a severity. `FigureStrip` draws the glyph and a
+ * screen-reader word for warning, error and unknown; `ok` and `info` stay
+ * plain, as Hub's figures always have.
  */
 export function severeFigure(
   label: string,
@@ -15,20 +15,9 @@ export function severeFigure(
   severity: Severity,
   extra: Pick<Figure, "hint" | "href"> = {},
 ): Figure {
-  if (PLAIN.has(severity)) {
-    return { label, value, ...extra };
-  }
-  return {
-    label,
-    value: (
-      <>
-        {value}
-        <span className="ui-sr-only"> {SEVERITY_LABEL[severity]}</span>
-      </>
-    ),
-    severity,
-    ...extra,
-  };
+  return PLAIN.has(severity)
+    ? { label, value, ...extra }
+    : { label, value, severity, ...extra };
 }
 
 /** A platform figure: label, value, a muted line of context and its severity. */

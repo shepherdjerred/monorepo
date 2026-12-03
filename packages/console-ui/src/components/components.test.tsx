@@ -241,7 +241,9 @@ describe("FigureStrip", () => {
         '<div class="ui-strip-cell"><dt class="ui-strip-label">Firing alerts</dt><dd class="ui-strip-value"><span class="ui-strip-figure">15</span><span class="ui-strip-hint">in 13 groups</span></dd></div>' +
         '<div class="ui-strip-cell" data-sev="error"><dt class="ui-strip-label">Critical</dt><dd class="ui-strip-value"><span class="ui-strip-figure"><svg',
     );
-    expect(html).toContain("</svg>1</span></dd></div></dl>");
+    expect(html).toContain(
+      '</svg>1<span class="ui-sr-only"> Error</span></span></dd></div></dl>',
+    );
   });
 });
 

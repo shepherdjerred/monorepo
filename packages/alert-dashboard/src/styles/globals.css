@@ -600,13 +600,13 @@
   }
 }
 
-.attention-panel {
+#needs-attention {
   scroll-margin-top: 16px;
 }
 
 @media (max-width: 900px) {
   /* The top bar is sticky at this width and would cover the panel's heading. */
-  .attention-panel {
+  #needs-attention {
     scroll-margin-top: calc(var(--ui-topbar) + 12px);
   }
 }
