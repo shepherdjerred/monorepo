@@ -2,12 +2,12 @@ import { expect, test } from "@playwright/test";
 import { HubGridSchema } from "#shared/hub/hub-contract.ts";
 import {
   api,
-  expectContainedInTiles,
+  expectContainedInRows,
   expectNoHorizontalOverflow,
   isPhone,
   mainNav,
   openOverview,
-  overviewTile as tile,
+  overviewRow as serviceRow,
   requestArcadeDeployment,
   showAllAttention,
   statusIn,
@@ -87,19 +87,17 @@ test("attention comes first and names the service and environment", async ({
   });
   await expect(stuck).toBeVisible();
   await expect(
-    tile(page, "Minecraft").getByRole("link", {
+    serviceRow(page, "Minecraft").getByRole("link", {
       name: /^tsmc .*recovery required/u,
     }),
   ).toHaveAttribute("href", "/environments/minecraft/tsmc");
   // Attention precedes every panel of services in the page.
   const order = await page
     .getByRole("main")
-    .getByRole("region")
-    .evaluateAll((regions) =>
-      regions.map((region) => region.getAttribute("aria-labelledby")),
-    );
-  expect(order[0]).toBe("attention-heading");
-  expect(order).toContain("overview-product");
+    .getByRole("heading", { level: 2 })
+    .allTextContents();
+  expect(order[0]).toBe("Needs attention");
+  expect(order).toContain("Products");
   await stuck.click();
   await expect(page).toHaveURL(/\/deployments\/[^/]+$/u);
   await expect(
@@ -157,7 +155,7 @@ test("every attention row keeps its kind, lead, summary and time in the same col
   await expectNoHorizontalOverflow(page);
 });
 
-test("a chip shows the accepted release apart from a newer request, each with its own status", async ({
+test("an environment shows the accepted release apart from a newer request, each with its own status", async ({
   page,
 }) => {
   await openOverview(page);
@@ -170,7 +168,7 @@ test("a chip shows the accepted release apart from a newer request, each with it
   const accepted = `r${String(birmel.acceptedRevision)}`;
   const queued = `r${String(birmel.request.revision)}`;
   expect(accepted).not.toBe(queued);
-  const chip = tile(page, "Birmel").getByRole("link", { name: /^prod / });
+  const chip = serviceRow(page, "Birmel").getByRole("link", { name: /^prod / });
   // The accepted release with its own status and age, then the newer request's own number and status.
   await expect(chip).toHaveAccessibleName(
     new RegExp(`^prod accepted ${accepted} .+ ${queued} queued$`, "u"),
@@ -178,7 +176,9 @@ test("a chip shows the accepted release apart from a newer request, each with it
   await expect(chip).not.toContainText(`${accepted} queued`);
   // Every chip carries a status glyph and words, a newer request or not.
   await expect(statusIn(chip)).toHaveCount(2);
-  for (const each of await page.locator("a.overview-chip").all())
+  for (const each of await page
+    .locator("main ol[aria-label$=' environments'] a")
+    .all())
     await expect(statusIn(each).first()).toHaveCount(1);
 
   // A deployment queued past the threshold with no stage started needs someone.
@@ -214,7 +214,7 @@ test("each attention item says what failed instead of the executor boilerplate",
   ).toContainText(/The \S+ of r\d+ failed and left the environment locked\./u);
 });
 
-test("each kind is a panel with its counts, and a group of several has its own", async ({
+test("each kind is a section with its counts, and a group of several has its own", async ({
   page,
 }) => {
   await openOverview(page);
@@ -226,14 +226,13 @@ test("each kind is a panel with its counts, and a group of several has its own",
   await expect(page.getByRole("main")).toContainText(
     `${String(total)} services`,
   );
-  const panels = page.getByRole("main").locator("section.overview-kind");
-  await expect(panels.getByRole("heading", { level: 2 })).toHaveText([
-    "Products",
-    "Workloads",
-    "Platform",
-  ]);
+  const kinds = page
+    .getByRole("main")
+    .getByRole("heading", { level: 2 })
+    .filter({ hasNotText: "Needs attention" });
+  await expect(kinds).toHaveText(["Products", "Workloads", "Platform"]);
   // Other specs deploy to the products, so their standings move between
-  // runs; a panel's counts always add up to the tiles directly under it,
+  // runs; a section's counts always add up to the rows directly under it,
   // and each group under it counts its own.
   const products = page.getByRole("region", { name: "Products", exact: true });
   const labels = await products
@@ -246,7 +245,7 @@ test("each kind is a panel with its counts, and a group of several has its own",
     0,
   );
   await expect(
-    products.locator(".overview-tile:not(.overview-group .overview-tile)"),
+    products.locator("table[aria-label='Products'] tbody tr"),
   ).toHaveCount(counted);
   // Platform services holds the two seeded v2-only services beside its own.
   const platform = page.getByRole("region", { name: "Platform", exact: true });
@@ -264,21 +263,21 @@ test("each kind is a panel with its counts, and a group of several has its own",
   await expect(
     group.getByRole("link", { name: "Node feature discovery", exact: true }),
   ).toHaveAttribute("href", "/pipelines/nfd");
-  await expect(tile(page, "1Password Connect")).toContainText(
+  await expect(serviceRow(page, "1Password Connect")).toContainText(
     "No environments",
   );
   await expect(
-    tile(page, "Node feature discovery").getByRole("link", {
+    serviceRow(page, "Node feature discovery").getByRole("link", {
       name: "prod not started",
     }),
   ).toHaveAttribute("href", "/environments/nfd/prod");
   await expectNoHorizontalOverflow(page);
 });
 
-test("a tile links its service and each environment chip", async ({ page }) => {
+test("a row links its service and each environment", async ({ page }) => {
   await openOverview(page);
-  const scout = tile(page, "Scout for LoL");
-  // A phone folds a service that needs nobody; open it to reach its chips.
+  const scout = serviceRow(page, "Scout for LoL");
+  // A phone folds a service that needs nobody; open it to reach its environments.
   if (isPhone(page) && !(await scout.isVisible()))
     await page
       .getByRole("region", { name: "Products", exact: true })
@@ -320,13 +319,13 @@ test("the overview filters through the URL", async ({ page }) => {
     (sum, group) => sum + group.services.length,
     0,
   );
-  const tiles = page.getByRole("main").locator(".overview-tile");
-  await expect(tiles).toHaveCount(total);
+  const rows = page.getByRole("main").locator("tbody tr");
+  await expect(rows).toHaveCount(total);
   const filters = page.getByRole("search", { name: "Filter services" });
   await filters.getByLabel("Service").fill("nfd");
   await filters.getByRole("button", { name: "Filter" }).click();
   await expect(page).toHaveURL(/\/\?q=nfd$/u);
-  await expect(tiles).toHaveCount(1);
+  await expect(rows).toHaveCount(1);
   await expect(page.getByRole("main")).toContainText(
     `1 of ${String(total)} services`,
   );
@@ -344,7 +343,7 @@ test("the overview filters through the URL", async ({ page }) => {
   await expect(page.getByRole("main")).toContainText(
     "No services match these filters.",
   );
-  await expect(tiles).toHaveCount(0);
+  await expect(rows).toHaveCount(0);
 
   // A submit keeps focus on its button; the form is not remounted.
   await expect(filters.getByRole("button", { name: "Filter" })).toBeFocused();
@@ -352,23 +351,23 @@ test("the overview filters through the URL", async ({ page }) => {
   // The controls follow the URL through history, not what was last chosen.
   await page.goBack();
   await expect(page).toHaveURL(/\/\?q=nfd$/u);
-  await expect(tiles).toHaveCount(1);
+  await expect(rows).toHaveCount(1);
   await expect(filters.getByLabel("Service")).toHaveValue("nfd");
   await expect(filters.getByLabel("Newest deployment")).toHaveValue("");
   await page.goBack();
   await expect(filters.getByLabel("Service")).toHaveValue("");
-  await expect(tiles).toHaveCount(total);
+  await expect(rows).toHaveCount(total);
   await page.goForward();
   await expect(page).toHaveURL(/\/\?q=nfd$/u);
   await expect(filters.getByLabel("Service")).toHaveValue("nfd");
-  await expect(tiles).toHaveCount(1);
+  await expect(rows).toHaveCount(1);
   await page.goForward();
   await expect(page).toHaveURL(/\/\?q=nfd&status=succeeded$/u);
   await expect(filters.getByLabel("Service")).toHaveValue("nfd");
   await expect(filters.getByLabel("Newest deployment")).toHaveValue(
     "succeeded",
   );
-  await expect(tiles).toHaveCount(0);
+  await expect(rows).toHaveCount(0);
 
   // A submit trims what was typed, and the control still follows the URL.
   await openOverview(page);
@@ -377,7 +376,7 @@ test("the overview filters through the URL", async ({ page }) => {
   await expect(page).toHaveURL(/\/\?q=nfd$/u);
   await expect(filters.getByLabel("Service")).toHaveValue("nfd");
   await page.goBack();
-  await expect(tiles).toHaveCount(total);
+  await expect(rows).toHaveCount(total);
   await expect(filters.getByLabel("Service")).toHaveValue("");
 
   // A deep link carries the filter, and a status alone filters too.
@@ -385,44 +384,48 @@ test("the overview filters through the URL", async ({ page }) => {
   await expect(filters.getByLabel("Newest deployment")).toHaveValue(
     "not_started",
   );
-  await expect(tile(page, "Node feature discovery")).toBeVisible();
-  await expect(tile(page, "1Password Connect")).toHaveCount(0);
+  await expect(serviceRow(page, "Node feature discovery")).toBeVisible();
+  await expect(serviceRow(page, "1Password Connect")).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
 });
 
-test("tiles fill the width on a desktop and sit two to a row on a phone", async ({
+test("each service row sets its name beside its environments on a desktop and stacks them on a phone", async ({
   page,
 }) => {
   await openOverview(page);
-  // Wait for the tiles to settle before measuring them.
-  await expect(
-    page
-      .getByRole("region", { name: "Products", exact: true })
-      .locator(".overview-tile")
-      .first(),
-  ).toBeVisible();
+  const products = page.getByRole("region", { name: "Products", exact: true });
+  const first = products
+    .locator("table[aria-label='Products'] tbody tr")
+    .first();
+  // Wait for the rows to settle before measuring them.
+  await expect(first).toBeVisible();
   await expectNoHorizontalOverflow(page);
-  const lefts = await page
-    .getByRole("region", { name: "Products", exact: true })
-    .locator(".overview-tile")
-    .evaluateAll((tiles) =>
-      tiles
+  const lefts = await products
+    .locator("table[aria-label='Products'] td[data-label='Environments']")
+    .evaluateAll((cells) =>
+      cells
         .filter((entry) => entry.checkVisibility())
         .map((entry) => Math.round(entry.getBoundingClientRect().left)),
     );
   expect(lefts.length).toBeGreaterThan(3);
-  const columns = new Set(lefts).size;
-  if (isPhone(page)) expect(columns).toBe(2);
-  else expect(columns).toBeGreaterThan(2);
+  // Every row's environments start at the same edge.
+  expect(new Set(lefts).size).toBe(1);
+  const name = await first.locator("th").boundingBox();
+  const environments = await first.locator("td").boundingBox();
+  if (name === null || environments === null)
+    throw new Error("The first row has a name and its environments");
+  // Side by side on a desktop; under their label on a phone.
+  if (isPhone(page)) expect(environments.y).toBeGreaterThan(name.y);
+  else expect(environments.x).toBeGreaterThan(name.x + name.width - 1);
   await expectNoHorizontalOverflow(page);
 });
 
-test("every chip stays inside its tile", async ({ page }) => {
+test("every environment stays inside its row", async ({ page }) => {
   await openOverview(page);
-  await expectContainedInTiles(page);
-  // A phone's narrow tiles are the hardest case; check that width too.
+  await expectContainedInRows(page);
+  // A phone's narrow rows are the hardest case; check that width too.
   await page.setViewportSize({ width: 390, height: 844 });
-  await expectContainedInTiles(page);
+  await expectContainedInRows(page);
 });
 
 test("a phone folds the services that need nobody behind a closed count", async ({
@@ -434,7 +437,7 @@ test("a phone folds the services that need nobody behind a closed count", async 
     has: page.locator("summary", { hasText: "healthy" }),
   });
   if (!isPhone(page)) {
-    // A wide screen shows every tile.
+    // A wide screen shows every row.
     await expect(
       page.locator("main details", { hasText: "healthy" }),
     ).toHaveCount(0);
@@ -444,13 +447,13 @@ test("a phone folds the services that need nobody behind a closed count", async 
   // The count reads as a count of healthy services, never as zero things.
   await expect(fold.locator("summary")).toHaveText(/^(?:All )?\d+ healthy$/u);
   // What needs a person stays in sight: a service that requires recovery.
-  await expect(tile(page, "Minecraft")).toBeVisible();
+  await expect(serviceRow(page, "Minecraft")).toBeVisible();
   await fold.locator("summary").click();
-  await expect(fold.locator(".overview-tile").first()).toBeVisible();
+  await expect(fold.locator("tbody tr").first()).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
 
-test("a deployment moves its tile without a reload", async ({
+test("a deployment moves its row without a reload", async ({
   page,
   baseURL,
 }) => {
@@ -459,7 +462,7 @@ test("a deployment moves its tile without a reload", async ({
     page.getByRole("status").filter({ hasText: "Live" }),
   ).toBeVisible();
   const { deployment, cancel } = await requestArcadeDeployment(page, baseURL);
-  const chip = tile(page, "Arcade").getByRole("link", { name: /^prod / });
+  const chip = serviceRow(page, "Arcade").getByRole("link", { name: /^prod / });
   try {
     await expect(chip).toContainText(deployment.status.replaceAll("_", " "));
   } finally {

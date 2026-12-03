@@ -164,10 +164,10 @@ export async function expectNoViolations(page: Page, path: string) {
 
 /**
  * Open every collapsed disclosure, then require that nothing inside any
- * overview tile reaches past the tile's right edge: a long status pill wraps
- * in its chip instead of spilling out of the card.
+ * overview service row reaches past the row's right edge: a long status
+ * wraps in its environment link instead of spilling out of the table.
  */
-export async function expectContainedInTiles(page: Page) {
+export async function expectContainedInRows(page: Page) {
   await page.evaluate(() => {
     for (const details of globalThis.document.querySelectorAll<HTMLDetailsElement>(
       "main details",
@@ -176,15 +176,15 @@ export async function expectContainedInTiles(page: Page) {
   });
   const escapes = await page.evaluate(() => {
     const found: string[] = [];
-    for (const tile of globalThis.document.querySelectorAll(".overview-tile")) {
-      if (!tile.checkVisibility()) continue;
-      const edge = tile.getBoundingClientRect().right;
-      for (const element of tile.querySelectorAll("*")) {
+    for (const row of globalThis.document.querySelectorAll("main tbody tr")) {
+      if (!row.checkVisibility()) continue;
+      const edge = row.getBoundingClientRect().right;
+      for (const element of row.querySelectorAll("*")) {
         const box = element.getBoundingClientRect();
         // The words a glyph already says are clipped to one pixel, by design.
         if (box.width > 1 && box.right > edge + 0.5)
           found.push(
-            `${tile.querySelector("a")?.textContent ?? "tile"}: ${element.textContent}`,
+            `${row.querySelector("a")?.textContent ?? "row"}: ${element.textContent}`,
           );
       }
     }
@@ -322,11 +322,11 @@ export async function expectPagesAgreeOnAttention(page: Page) {
   expect(leads[1]).toEqual(leads[0]);
 }
 
-/** The Overview tile of one service: the list item holding the link to its pipeline. */
-export function overviewTile(page: Page, title: string) {
+/** The Overview row of one service: the table row holding the link to its pipeline. */
+export function overviewRow(page: Page, title: string) {
   return page
     .getByRole("main")
-    .getByRole("listitem")
+    .getByRole("row")
     .filter({ has: page.getByRole("link", { name: title, exact: true }) });
 }
 

@@ -1,16 +1,13 @@
-import { expect, test, type Page } from "@playwright/test";
-import { expectNoHorizontalOverflow, openOverview } from "./helpers.ts";
+import { expect, test } from "@playwright/test";
+import {
+  expectNoHorizontalOverflow,
+  openOverview,
+  overviewRow as serviceRow,
+} from "./helpers.ts";
 
 // Served by e2e/model-server.ts: Arcade prod's accepted release has a firing
 // critical alarm under a hold policy, and Cloudflare's tofu stack has a saved
 // plan waiting for a decision.
-
-function tile(page: Page, title: string) {
-  return page
-    .getByRole("main")
-    .getByRole("listitem")
-    .filter({ has: page.getByRole("link", { name: title, exact: true }) });
-}
 
 test("an alarm on an accepted release needs attention and marks its chip", async ({
   page,
@@ -26,7 +23,7 @@ test("an alarm on an accepted release needs attention and marks its chip", async
   await expect(
     alarm.getByRole("link", { name: "Arcade prod monitor alarm" }),
   ).toHaveAttribute("href", "/environments/arcade/prod");
-  const prod = tile(page, "Arcade").getByRole("link", { name: /^prod / });
+  const prod = serviceRow(page, "Arcade").getByRole("link", { name: /^prod / });
   await expect(prod).toContainText("alarm firing");
   await expectNoHorizontalOverflow(page);
 });
@@ -40,7 +37,7 @@ test("a saved plan waiting for a decision is awaiting approval, not running", as
       name: "OpenTofu cloudflare stack prod awaits plan approval",
     }),
   ).toBeVisible();
-  const chip = tile(page, "OpenTofu cloudflare stack").getByRole("link", {
+  const chip = serviceRow(page, "OpenTofu cloudflare stack").getByRole("link", {
     name: /^prod /u,
   });
   await expect(chip).toContainText("awaiting approval");

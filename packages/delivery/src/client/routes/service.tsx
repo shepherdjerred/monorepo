@@ -135,19 +135,18 @@ function PipelinePage() {
   });
   const stages = pipelineStages(data.stages, ci.data);
   return (
-    <section aria-labelledby="pipeline-heading">
-      <h2 id="pipeline-heading" className="visually-hidden">
-        Promotion
-      </h2>
-      <p className="muted">
-        Each stage shows the newest run that reached it. Stages can show
-        different revisions while a change moves through.
-      </p>
-      <PipelineGraph
-        label={`${data.service.title} promotion`}
-        stages={stages}
-      />
-    </section>
+    <div className="page-sections">
+      <Section title="Promotion">
+        <p className="pipeline-lede">
+          Each stage shows the newest run that reached it. Stages can show
+          different revisions while a change moves through.
+        </p>
+        <PipelineGraph
+          label={`${data.service.title} promotion`}
+          stages={stages}
+        />
+      </Section>
+    </div>
   );
 }
 

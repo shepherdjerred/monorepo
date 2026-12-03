@@ -1,5 +1,5 @@
 import { Link, createRoute, useNavigate } from "@tanstack/react-router";
-import { Button, Section, State } from "@shepherdjerred/console-ui";
+import { Section, State } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 import { RouteData } from "#client/routes/route-data.tsx";
 import {
@@ -29,7 +29,12 @@ import {
   resolveChoice,
   unknownFilters,
 } from "./catalog-filter.ts";
-import { FilterInput, FilterProblems, FilterSelect } from "./list-page.tsx";
+import {
+  FilterForm,
+  FilterInput,
+  FilterProblems,
+  FilterSelect,
+} from "./list-page.tsx";
 import { PipelineSearchSchema, formSearch } from "./search-schemas.ts";
 import { Route as rootRoute } from "./root.tsx";
 
@@ -208,12 +213,12 @@ function PipelinesContent({ data }: { data: HubOverview }) {
         description="Every pipeline from commit to runtime: its newest CI run, and where each environment stands."
         actions={<ToolLinks links={data.tools} />}
       />
-      {/* What needs someone leads, as on the overview. */}
-      <AttentionPanel
-        items={data.attention}
-        collapseAfter={ATTENTION_COLLAPSE_AFTER}
-      />
       <div className="page-sections">
+        {/* What needs someone leads, as on the overview. */}
+        <AttentionPanel
+          items={data.attention}
+          collapseAfter={ATTENTION_COLLAPSE_AFTER}
+        />
         <Section
           title="Pipelines"
           count={`${String(pipelines.length)}${
@@ -222,17 +227,11 @@ function PipelinesContent({ data }: { data: HubOverview }) {
               : ` of ${String(data.services.length)}`
           }`}
         >
-          <form
-            className="ui-toolbar"
-            role="search"
-            aria-label="Filter pipelines"
-            data-search-form
-            onSubmit={(event) => {
-              event.preventDefault();
+          <FilterForm
+            label="Filter pipelines"
+            onSearch={(form) => {
               void navigate({
-                search: PipelineSearchSchema.parse(
-                  formSearch(event.currentTarget),
-                ),
+                search: PipelineSearchSchema.parse(formSearch(form)),
               });
             }}
           >
@@ -254,8 +253,7 @@ function PipelinesContent({ data }: { data: HubOverview }) {
                 </option>
               ))}
             </FilterSelect>
-            <Button type="submit">Filter</Button>
-          </form>
+          </FilterForm>
           {problems.length > 0 ? (
             <FilterProblems problems={problems} clearTo="/pipelines" />
           ) : pipelines.length === 0 ? (

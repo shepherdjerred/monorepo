@@ -2,30 +2,30 @@ import { expect, test } from "@playwright/test";
 import { HubGridSchema } from "#shared/hub/hub-contract.ts";
 import {
   api,
-  expectContainedInTiles,
+  expectContainedInRows,
   expectNoHorizontalOverflow,
   expectPagesAgreeOnAttention,
   isPhone,
   openOverview,
-  overviewTile as tile,
+  overviewRow as row,
 } from "./helpers.ts";
 
 // Served by e2e/model-server.ts, where Arcade prod's newest request waits for
 // approval beside the release it already accepted: the longest chip there is.
 
-test("a chip with an accepted release and a request awaiting approval stays inside its tile", async ({
+test("an environment with an accepted release and a request awaiting approval stays inside its row", async ({
   page,
 }) => {
   await page.goto("/");
   const chip = page
     .getByRole("main")
-    .locator(".overview-tile")
+    .locator("tbody tr")
     .filter({ has: page.getByRole("link", { name: "Arcade", exact: true }) })
     .getByRole("link", { name: /^prod / });
   await expect(chip).toContainText("awaiting approval");
-  await expectContainedInTiles(page);
+  await expectContainedInRows(page);
   await page.setViewportSize({ width: 360, height: 800 });
-  await expectContainedInTiles(page);
+  await expectContainedInRows(page);
 });
 
 test("a phone says how many services are healthy, never a bare number", async ({
@@ -102,7 +102,7 @@ test("a queued worker retirement of the accepted release is not a pending releas
     route.fulfill({ json: { ...grid, groups } }),
   );
   await openOverview(page);
-  const arcade = tile(page, "Arcade");
+  const arcade = row(page, "Arcade");
   if (isPhone(page) && !(await arcade.isVisible()))
     await page
       .getByRole("region", { name: "Products", exact: true })
@@ -117,7 +117,7 @@ test("a queued worker retirement of the accepted release is not a pending releas
   await expect(chip.getByText("worker retirement queued")).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expectContainedInTiles(page);
+  await expectContainedInRows(page);
 });
 
 test("the overview and the pipelines list name the same items needing attention", async ({

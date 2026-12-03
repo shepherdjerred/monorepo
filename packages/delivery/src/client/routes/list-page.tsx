@@ -52,10 +52,13 @@ export function FilterForm({
   label,
   onSearch,
   children,
+  end,
 }: {
   label: string;
   onSearch: (form: HTMLFormElement) => void;
   children: ReactNode;
+  /** Muted text at the toolbar's end, such as how many rows the filters leave. */
+  end?: ReactNode;
 }) {
   return (
     <form
@@ -70,6 +73,9 @@ export function FilterForm({
     >
       {children}
       <Button type="submit">Filter</Button>
+      {end === undefined ? null : (
+        <p className="ui-toolbar-end filter-count">{end}</p>
+      )}
     </form>
   );
 }

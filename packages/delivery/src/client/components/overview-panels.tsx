@@ -4,14 +4,13 @@ import type { GridEnvironment, GridService } from "#shared/hub/hub-contract.ts";
 import {
   foldHealthy,
   requestStanding,
-  serviceStanding,
   standingCounts,
   type KindPanel,
   type ServiceStanding,
 } from "#client/routes/overview-model.ts";
 import { Revision, revisionLabel } from "./identifier.tsx";
 import { Status, statusLabel } from "./status.tsx";
-import { RelativeTime } from "@shepherdjerred/console-ui";
+import { RelativeTime, Section } from "@shepherdjerred/console-ui";
 import { Disclosure } from "./disclosure.tsx";
 
 /** The shared status a standing borrows its glyph and color from. */
@@ -55,16 +54,16 @@ function Counts({
  * and when it was accepted, then, only when the newest deployment is a
  * different one, that deployment's own release and status ("r293
  * canceled"). One release's number never sits beside another's status. The
- * words of a settled chip are hidden from sight only.
+ * words of a settled status are hidden from sight only.
  */
-function EnvironmentChip({ environment }: { environment: GridEnvironment }) {
+function EnvironmentLink({ environment }: { environment: GridEnvironment }) {
   const { request } = environment;
   const newest = requestStanding(environment);
   return (
     <Link
       to="/environments/$"
       params={{ _splat: environment.id }}
-      className={`overview-chip overview-chip-${request === null ? newest : "request"}`}
+      className="env-link"
     >
       <span className="env-name">{environment.name}</span>
       {request === null && (
@@ -76,7 +75,7 @@ function EnvironmentChip({ environment }: { environment: GridEnvironment }) {
       )}
       {environment.acceptedRevision !== null && (
         <>
-          {/* A newer request holds the chip's status, so the accepted release keeps its own. */}
+          {/* A newer request holds the link's status, so the accepted release keeps its own. */}
           {request !== null && <Status value="succeeded" label="accepted" />}
           <span className="overview-accepted">
             <Revision revision={environment.acceptedRevision} />
@@ -114,48 +113,67 @@ function EnvironmentChip({ environment }: { environment: GridEnvironment }) {
  * One service: a link to its pipeline, then its environments in promotion
  * order. An arrow joins a stage to the one it promotes from.
  */
-function ServiceTile({ service }: { service: GridService }) {
+function ServiceRow({ service }: { service: GridService }) {
   return (
-    <li
-      className={`overview-tile overview-standing-${serviceStanding(service)}`}
-    >
-      <Link
-        to="/pipelines/$serviceId"
-        params={{ serviceId: service.id }}
-        className="overview-service"
-      >
-        {service.title}
-      </Link>
-      {service.environments.length === 0 ? (
-        <p className="overview-none">No environments</p>
-      ) : (
-        <ol
-          className="overview-chips"
-          aria-label={`${service.title} environments`}
+    <tr>
+      <th scope="row" data-label="Service" data-wrap className="overview-name">
+        <Link
+          to="/pipelines/$serviceId"
+          params={{ serviceId: service.id }}
+          className="overview-service"
         >
-          {service.environments.map((environment) => (
-            <li key={environment.id}>
-              {environment.promotesFrom !== null && (
-                <span className="overview-arrow" aria-hidden="true">
-                  →
-                </span>
-              )}
-              <EnvironmentChip environment={environment} />
-            </li>
-          ))}
-        </ol>
-      )}
-    </li>
+          {service.title}
+        </Link>
+      </th>
+      <td data-label="Environments" data-wrap>
+        {service.environments.length === 0 ? (
+          <span className="muted">No environments</span>
+        ) : (
+          <ol
+            className="overview-environments"
+            aria-label={`${service.title} environments`}
+          >
+            {service.environments.map((environment) => (
+              <li key={environment.id} className="overview-environment">
+                {environment.promotesFrom !== null && (
+                  <span className="overview-arrow" aria-hidden="true">
+                    →
+                  </span>
+                )}
+                <EnvironmentLink environment={environment} />
+              </li>
+            ))}
+          </ol>
+        )}
+      </td>
+    </tr>
   );
 }
 
-function Tiles({ services }: { services: GridService[] }) {
+/** A run of services as a table: the service, then where it runs. */
+function ServiceTable({
+  label,
+  services,
+}: {
+  label: string;
+  services: GridService[];
+}) {
   return (
-    <ul className="overview-tiles">
-      {services.map((service) => (
-        <ServiceTile key={service.id} service={service} />
-      ))}
-    </ul>
+    <div className="ui-table-scroll">
+      <table className="ui-table" data-stack aria-label={label}>
+        <thead>
+          <tr>
+            <th scope="col">Service</th>
+            <th scope="col">Environments</th>
+          </tr>
+        </thead>
+        <tbody>
+          {services.map((service) => (
+            <ServiceRow key={service.id} service={service} />
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -180,35 +198,37 @@ function useNarrow() {
 }
 
 /**
- * A run of tiles. On a phone, services that need nobody fold behind a
+ * A run of services. On a phone, services that need nobody fold behind a
  * closed disclosure that says how many are healthy ("All 8 healthy" when
  * nothing else is in the run) after the ones that need someone, so a screen
- * holds what matters; a wide screen shows every tile. A `whole` run (a
+ * holds what matters; a wide screen shows every row. A `whole` run (a
  * catalog group) folds only when every service in it is healthy, and
  * otherwise stays open together.
  */
-function TileRun({
+function ServiceRun({
+  label,
   services,
   healthy,
   narrow,
   whole = false,
 }: {
+  label: string;
   services: GridService[];
   healthy: ReadonlySet<string>;
   narrow: boolean;
   whole?: boolean;
 }) {
-  if (!narrow) return <Tiles services={services} />;
+  if (!narrow) return <ServiceTable label={label} services={services} />;
   const { open, settled } = foldHealthy(services, healthy, whole);
   return (
     <>
-      {open.length > 0 && <Tiles services={open} />}
+      {open.length > 0 && <ServiceTable label={label} services={open} />}
       {settled.length > 0 && (
         <Disclosure
           bleed="inline"
           title={`${open.length === 0 && settled.length > 2 ? "All " : ""}${String(settled.length)} healthy`}
         >
-          <Tiles services={settled} />
+          <ServiceTable label={label} services={settled} />
         </Disclosure>
       )}
     </>
@@ -216,66 +236,59 @@ function TileRun({
 }
 
 /**
- * One panel per catalog kind. Services the catalog groups alone come first
- * as plain tiles; each group of several follows under its own heading.
+ * One section per catalog kind. Services the catalog groups alone come first
+ * in the kind's own table; each group of several follows as a nested section
+ * under its own heading. A section counts the rows directly under it and each
+ * group counts its own, so no service is counted twice.
  */
 export function OverviewPanels({ panels }: { panels: KindPanel[] }) {
   const narrow = useNarrow();
   return (
     <>
-      {panels.map((panel) => {
-        const heading = `overview-${panel.kind}`;
-        return (
-          <section
-            key={panel.kind}
-            className="panel overview-kind"
-            aria-labelledby={heading}
-          >
-            <div className="section-heading">
-              <h2 id={heading}>{panel.title}</h2>
-              {/* The panel counts the tiles directly under it; each group
-                  below counts its own, so no service is counted twice. */}
-              {panel.ungrouped.length > 0 && (
-                <Counts
-                  label={`${panel.title} by status`}
-                  services={panel.ungrouped}
-                />
-              )}
-            </div>
-            {panel.ungrouped.length > 0 && (
-              <TileRun
+      {panels.map((panel) => (
+        <Section
+          key={panel.kind}
+          title={panel.title}
+          actions={
+            panel.ungrouped.length > 0 && (
+              <Counts
+                label={`${panel.title} by status`}
                 services={panel.ungrouped}
+              />
+            )
+          }
+        >
+          {panel.ungrouped.length > 0 && (
+            <ServiceRun
+              label={panel.title}
+              services={panel.ungrouped}
+              healthy={panel.healthy}
+              narrow={narrow}
+            />
+          )}
+          {panel.groups.map((group) => (
+            <Section
+              key={group.id}
+              title={group.title}
+              headingLevel={3}
+              actions={
+                <Counts
+                  label={`${group.title} by status`}
+                  services={group.services}
+                />
+              }
+            >
+              <ServiceRun
+                label={group.title}
+                services={group.services}
                 healthy={panel.healthy}
                 narrow={narrow}
+                whole
               />
-            )}
-            {panel.groups.map((group) => {
-              const id = `overview-group-${group.id}`;
-              return (
-                <section
-                  key={group.id}
-                  className="overview-group"
-                  aria-labelledby={id}
-                >
-                  <div className="section-heading">
-                    <h3 id={id}>{group.title}</h3>
-                    <Counts
-                      label={`${group.title} by status`}
-                      services={group.services}
-                    />
-                  </div>
-                  <TileRun
-                    services={group.services}
-                    healthy={panel.healthy}
-                    narrow={narrow}
-                    whole
-                  />
-                </section>
-              );
-            })}
-          </section>
-        );
-      })}
+            </Section>
+          ))}
+        </Section>
+      ))}
     </>
   );
 }
