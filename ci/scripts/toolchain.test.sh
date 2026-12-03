@@ -340,6 +340,36 @@ for profile in automation deployment tofu minecraft; do
 done
 rg -Fxq 'ln -sf /test/tools/gh /usr/local/bin/gh' "$TEST_ROOT/automation.log"
 
+# A maintenance checkout can intentionally be behind Woodpecker's branch tip.
+# The diagnostic must name the checked-out source, never an unverified input.
+cat >"$TEST_ROOT/profiles/git" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$CI_TEST_CHECKOUT_HEAD"
+EOF
+chmod +x "$TEST_ROOT/profiles/git"
+maintenance_log="$TEST_ROOT/maintenance.log"
+HOME="$TEST_ROOT/profile-home" PATH="$TEST_ROOT/profiles:$PATH" \
+  CI_PROFILE_COMMAND_LOG="$maintenance_log" \
+  CI_COMMIT_SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
+  CI_MAINTENANCE_SOURCE=cccccccccccccccccccccccccccccccccccccccc \
+  CI_MAINTENANCE_KIND=ci-images CI_PIPELINE_EVENT=manual \
+  CI_TEST_CHECKOUT_HEAD=cccccccccccccccccccccccccccccccccccccccc \
+  MISE_TOOLCHAIN_SCOPE=automation bash -c 'cd "$2"; . "$1"' \
+    _ "$TOOLCHAIN" "$TEST_ROOT/profile-workspace" >"$maintenance_log.stdout"
+rg -q '^CI_BOOTSTRAP_DIAGNOSTIC \{"schemaVersion":1,"sourceSha":"c{40}","scope":"automation","elapsedSeconds":[0-9]+\}$' "$maintenance_log.stdout"
+if HOME="$TEST_ROOT/profile-home" PATH="$TEST_ROOT/profiles:$PATH" \
+  CI_PROFILE_COMMAND_LOG="$maintenance_log" \
+  CI_COMMIT_SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
+  CI_MAINTENANCE_SOURCE=cccccccccccccccccccccccccccccccccccccccc \
+  CI_MAINTENANCE_KIND=ci-images CI_PIPELINE_EVENT=manual \
+  CI_TEST_CHECKOUT_HEAD=dddddddddddddddddddddddddddddddddddddddd \
+  MISE_TOOLCHAIN_SCOPE=automation bash -c 'cd "$2"; . "$1"' \
+    _ "$TOOLCHAIN" "$TEST_ROOT/profile-workspace" >"$maintenance_log.bad" 2>&1; then
+  echo "toolchain accepted a maintenance source that differs from HEAD" >&2
+  exit 1
+fi
+rg -Fq 'Maintenance source does not match checkout HEAD' "$maintenance_log.bad"
+
 # A root-hosted step with the shared mise claim mounted: the preamble must open
 # the claim root, its installs directory and the Postgres install there to the
 # nobody test user and leave other tools and the downloads directory alone. On
