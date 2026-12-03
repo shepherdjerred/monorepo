@@ -502,6 +502,13 @@ a.champions-vs:hover .scout-face {
   margin-top: 14px;
 }
 
+/* The disclosure floats over the row's right edge, so the heading leaves it
+   room and wraps inside what is left: a long champion name takes a second line
+   instead of running under "See all N tips". */
+.champions-head--more h2 {
+  max-width: calc(100% - 7.5rem);
+}
+
 .champions-tips-more > summary {
   position: absolute;
 

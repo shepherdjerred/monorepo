@@ -1,4 +1,9 @@
-import { LeaguePuuidSchema, type LeaguePuuid } from "@scout-for-lol/data";
+import {
+  DiscordAccountIdSchema,
+  DiscordGuildIdSchema,
+  LeaguePuuidSchema,
+  type LeaguePuuid,
+} from "@scout-for-lol/data";
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import { describe, expect, test } from "vitest";
 import type { RosterGameRow } from "#src/reports/duckdb/consumer/pages/roster-lake-reads.ts";
@@ -6,10 +11,15 @@ import {
   buildHomeFeed,
   HOME_FEED_LINES,
 } from "#src/trpc/router/consumer/home/home-feed.ts";
-import type { HomePerson } from "#src/trpc/router/consumer/home/home-people.ts";
+import {
+  accountCompleteSinceMs,
+  resolveHomePeople,
+  type HomePerson,
+} from "#src/trpc/router/consumer/home/home-people.ts";
 
 const NOW = Date.UTC(2026, 11, 3, 12);
 const HOUR = 3_600_000;
+const SINCE = NOW - 7 * 24 * HOUR;
 const PUUID: LeaguePuuid = LeaguePuuidSchema.parse("p".repeat(78));
 
 function game(
@@ -43,6 +53,7 @@ function person(
   games: RosterGameRow[],
   isYou = false,
 ): HomePerson {
+  // One account whose games are all the ones held, as the lake read keeps them.
   return {
     playerId,
     alias,
@@ -51,6 +62,7 @@ function person(
     puuids: new Set([PUUID]),
     playerIds: [playerId],
     games,
+    completeSinceMs: accountCompleteSinceMs(games, SINCE),
   };
 }
 
@@ -245,5 +257,80 @@ describe("buildHomeFeed: win streaks", () => {
     expect(feed.map((item) => item.at)).toEqual(
       feed.map((item) => item.at).toSorted((left, right) => right - left),
     );
+  });
+});
+
+describe("buildHomeFeed: a person with several accounts", () => {
+  const PUUID_A = LeaguePuuidSchema.parse("a".repeat(78));
+  const PUUID_B = LeaguePuuidSchema.parse("b".repeat(78));
+  const viewerDiscordId = DiscordAccountIdSchema.parse("300000000000000051");
+  const serverId = DiscordGuildIdSchema.parse("100000000000000001");
+
+  function twoAccounts(games: RosterGameRow[]) {
+    const people = resolveHomePeople({
+      players: [
+        {
+          id: 2,
+          alias: "Oakheart",
+          serverId,
+          discordId: null,
+          accounts: [{ puuid: PUUID_A }, { puuid: PUUID_B }],
+        },
+      ],
+      games,
+      viewerDiscordId,
+      sinceMs: SINCE,
+    });
+    return feedOf(people);
+  }
+
+  test("does not count a win across a gap left by an account's truncated history", () => {
+    // Account A: 25 wins this week; its loss 8 days ago is not read (the read
+    // keeps the week and the newest twenty). Account B: a win 9 days ago, then
+    // a loss. Joined naively the run is 26 wins; the real one is 25, ended by
+    // the loss from 8 days ago.
+    const week = Array.from({ length: 25 }, (_, index) =>
+      game(index + 1, index + 1, { puuid: PUUID_A }),
+    );
+    const bWin = game(60, 24 * 9, { puuid: PUUID_B });
+    const bLoss = game(61, 24 * 10, { puuid: PUUID_B, win: false });
+    const feed = twoAccounts([...week, bWin, bLoss]);
+    expect(feed).toHaveLength(1);
+    expect(feed[0]).toMatchObject({
+      kind: "streak",
+      games: 25,
+      // The real run is 25 and ended; the page only knows it is at least that.
+      atLeast: true,
+      at: NOW - HOUR,
+    });
+  });
+
+  test("counts across accounts whose histories are whole", () => {
+    // Two accounts under twenty games each hold everything they ever played,
+    // so a run that spans both is exact and has ended.
+    const a = [1, 2, 3].map((n) => game(n, n * 2, { puuid: PUUID_A }));
+    const b = [4, 5, 6].map((n) => game(n, n * 2 - 1, { puuid: PUUID_B }));
+    const loss = game(9, 30, { puuid: PUUID_A, win: false });
+    const feed = twoAccounts([...a, ...b, loss]);
+    expect(feed.filter((item) => item.kind === "streak")).toMatchObject([
+      { games: 6, atLeast: false },
+    ]);
+  });
+
+  test("an account is whole back to its oldest held game, or to the week when that is newer", () => {
+    // Twenty games reaching past the week: whole back to the twentieth.
+    const deep = Array.from({ length: 20 }, (_, index) =>
+      game(index, 24 * 8 + index),
+    );
+    expect(accountCompleteSinceMs(deep, SINCE)).toBe(
+      NOW - (24 * 8 + 19) * HOUR,
+    );
+    // Twenty games all inside the week: the read kept the whole week.
+    const recent = Array.from({ length: 20 }, (_, index) =>
+      game(index, 24 + index),
+    );
+    expect(accountCompleteSinceMs(recent, SINCE)).toBe(SINCE);
+    // Under twenty games is the account's whole history.
+    expect(accountCompleteSinceMs([game(1, 1)], SINCE)).toBeNull();
   });
 });

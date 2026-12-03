@@ -7,6 +7,7 @@ import { groupPeople } from "#src/lib/player-profile/people.ts";
 import {
   groupGamesByPuuid,
   personGames,
+  ROSTER_FORM_GAMES,
   type RosterPlayerRow,
 } from "#src/lib/player-profile/roster.ts";
 import type { RosterGameRow } from "#src/reports/duckdb/consumer/pages/roster-lake-reads.ts";
@@ -27,12 +28,52 @@ export type HomePerson = {
   puuids: ReadonlySet<LeaguePuuid>;
   /** Newest first, one row per match. */
   games: RosterGameRow[];
+  /**
+   * Every game at or after this time is in `games`; older games may be
+   * missing, so a run read through them can over-count. `null` when the
+   * history is whole.
+   */
+  completeSinceMs: number | null;
 };
+
+/**
+ * How far back one account's games are all held. The read keeps an account's
+ * newest `ROSTER_FORM_GAMES` plus every game since `sinceMs`, so an account
+ * with fewer games than that holds its whole history, and one with more is
+ * whole back to the older of its oldest held game and `sinceMs`.
+ */
+export function accountCompleteSinceMs(
+  games: readonly RosterGameRow[],
+  sinceMs: number,
+): number | null {
+  if (games.length < ROSTER_FORM_GAMES) return null;
+  const oldest = Math.min(...games.map((game) => game.game_creation_ms));
+  return Math.min(oldest, sinceMs);
+}
+
+/**
+ * A person's games are whole back to the newest of their accounts' limits:
+ * past it, one account may have games the others' do not stand in for.
+ */
+function personCompleteSinceMs(
+  puuids: ReadonlySet<string>,
+  gamesByPuuid: ReadonlyMap<string, RosterGameRow[]>,
+  sinceMs: number,
+): number | null {
+  const limits = [...puuids]
+    .map((puuid) =>
+      accountCompleteSinceMs(gamesByPuuid.get(puuid) ?? [], sinceMs),
+    )
+    .filter((limit) => limit !== null);
+  return limits.length === 0 ? null : Math.max(...limits);
+}
 
 export function resolveHomePeople(input: {
   players: RosterPlayerRow[];
   games: readonly RosterGameRow[];
   viewerDiscordId: DiscordAccountId;
+  /** The start of the window whose games the read kept in full. */
+  sinceMs: number;
 }): HomePerson[] {
   const byPuuid = groupGamesByPuuid(input.games);
   return groupPeople(input.players)
@@ -57,6 +98,7 @@ export function resolveHomePeople(input: {
         ].toSorted(),
         puuids,
         games: personGames(puuids, byPuuid),
+        completeSinceMs: personCompleteSinceMs(puuids, byPuuid, input.sinceMs),
       };
     })
     .toSorted((left, right) => left.playerId - right.playerId);

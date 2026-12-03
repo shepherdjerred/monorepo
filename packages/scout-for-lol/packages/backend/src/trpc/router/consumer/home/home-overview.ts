@@ -157,6 +157,7 @@ export async function getConsumerHome(input: HomeOverviewInput) {
     players,
     games,
     viewerDiscordId: input.viewer.discordId,
+    sinceMs,
   });
   const viewer = people.find((person) => person.isYou);
   const [live, you] = await Promise.all([

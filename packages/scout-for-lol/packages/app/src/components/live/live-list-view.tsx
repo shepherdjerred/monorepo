@@ -9,7 +9,9 @@ import {
   TEXT_LINK,
 } from "#src/components/live/live-classes.ts";
 import {
+  friendsTitle,
   liveListLead,
+  queueLabel,
   summaryFriendLine,
   summaryLine,
   type Instant,
@@ -19,16 +21,26 @@ import {
 
 const NOBODY_LIVE = "No friends are in a game right now.";
 
+/**
+ * Each game is its own region, so each needs a name no other game shares. The
+ * queue and the clock can match across games; the friends in it cannot.
+ */
+function gameRegionName(game: LiveSummary): string {
+  const names = game.friends.map((friend) => friend.alias);
+  const queue = queueLabel(game.queueId);
+  const who = friendsTitle(names);
+  return queue === undefined ? who : `${who}, ${queue}`;
+}
+
 function GamePanel(props: { game: LiveSummary; now: Instant }) {
   const { game } = props;
   const to = `/live/${game.riotMatchId}`;
+  const line = summaryLine(game, props.now);
   return (
     <Panel asChild>
-      <section aria-labelledby={`game-${game.riotMatchId}`}>
+      <section aria-label={gameRegionName(game)}>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-          <h2 id={`game-${game.riotMatchId}`} className={SECTION_HEADING}>
-            {summaryLine(game, props.now)}
-          </h2>
+          <h2 className={SECTION_HEADING}>{line}</h2>
           <Link to={to} className={TEXT_LINK}>
             Watch the lobby
           </Link>
