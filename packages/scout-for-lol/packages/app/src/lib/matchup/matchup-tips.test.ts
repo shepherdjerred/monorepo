@@ -22,7 +22,7 @@ describe("loadChampionTips", () => {
   });
 
   test("a champion with no file has no tips", async () => {
-    expect(await loadChampionTips("Syndra")).toBeUndefined();
+    expect(await loadChampionTips("Elise")).toBeUndefined();
   });
 });
 
