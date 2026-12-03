@@ -28,7 +28,11 @@ export function ChampionView(props: {
   servers: ReactNode;
   matchups: ReactNode;
   mastery: ReactNode;
-  /** What Scout says about playing the champion; none when it has nothing. */
+  /**
+   * What Scout says about playing the champion. It arrives after the page and
+   * may be nothing, so it only ever adds to the end of a column and never
+   * decides the layout.
+   */
   tips: ReactNode;
 }) {
   if (props.qualified.length === 0 && props.small.length === 0) {
@@ -60,8 +64,7 @@ export function ChampionView(props: {
     small: props.small,
     truncated: props.truncated,
   });
-  const hasSide =
-    props.small.length > 0 || props.mastery !== null || props.tips !== null;
+  const hasSide = props.small.length > 0 || props.mastery !== null;
   return (
     <ChampionsShell>
       <HeroPanel
@@ -94,6 +97,7 @@ export function ChampionView(props: {
             />
           )}
           {props.matchups}
+          {hasSide ? null : props.tips}
         </div>
         {hasSide ? (
           <div className="grid min-w-0 gap-7">

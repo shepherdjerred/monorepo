@@ -19,7 +19,11 @@ import {
 } from "#src/lib/live/live-matchup.ts";
 import { matchupPath } from "#src/lib/matchup/matchup-path.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
-import { useChampionTips } from "#src/lib/tips/champion-tips-query.ts";
+import {
+  useChampionTips,
+  type ChampionTipsRead,
+} from "#src/lib/tips/champion-tips-query.ts";
+import type { MatchupOutput } from "#src/lib/matchup/matchup-page.ts";
 
 /** The friend's lane: how it has gone, one tip, and the way to the Matchup page. */
 export function LiveMatchupPanel(props: {
@@ -65,11 +69,29 @@ export function LiveMatchupPanel(props: {
 }
 
 /**
+ * What the panel shows from what was read: the lane's record when the lake has
+ * lane results and the tip when the champion has one. A download that failed
+ * reads as no tip, so the panel still shows the record; with neither it shows
+ * nothing.
+ */
+export function LiveMatchupBody(props: {
+  matchup: LiveMatchupSides;
+  tips: ChampionTipsRead;
+  record: { pending: boolean; data: MatchupOutput | undefined };
+}) {
+  const { matchup, tips, record } = props;
+  if (tips.pending || record.pending) return null;
+  const line = liveLaneLine(record.data);
+  const tip = liveMatchupTip(matchup, tips.files[0]);
+  return line === undefined && tip === undefined ? null : (
+    <LiveMatchupPanel matchup={matchup} line={line} tip={tip} />
+  );
+}
+
+/**
  * The matchup panel for a lobby. It reads the friend's champion's tips file and
- * the lane's record, and shows what each has: without the lane results (the
- * lake has not been rebuilt, or the read failed) it shows the tip alone, and
- * with neither it shows nothing. A download that fails leaves the panel
- * without a tip; a tips file that breaks its contract fails loudly.
+ * the lane's record. Neither holds up the page, and a failure of either leaves
+ * the panel with the other. A tips file that breaks its contract fails loudly.
  */
 export function LiveMatchup(props: { game: LiveGameData }) {
   const matchup = liveMatchupOf(props.game);
@@ -90,10 +112,11 @@ export function LiveMatchup(props: { game: LiveGameData }) {
       { retry: false },
     ),
   );
-  if (matchup === undefined || tips.pending || record.isPending) return null;
-  const line = liveLaneLine(record.data);
-  const tip = liveMatchupTip(matchup, tips.files[0]);
-  return line === undefined && tip === undefined ? null : (
-    <LiveMatchupPanel matchup={matchup} line={line} tip={tip} />
+  return matchup === undefined ? null : (
+    <LiveMatchupBody
+      matchup={matchup}
+      tips={tips}
+      record={{ pending: record.isPending, data: record.data }}
+    />
   );
 }

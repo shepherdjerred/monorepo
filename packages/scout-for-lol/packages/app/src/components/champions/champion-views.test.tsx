@@ -1,10 +1,14 @@
 import { RiotMatchIdSchema } from "@scout-for-lol/data";
 import type { ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, test } from "vitest";
 import { MatchupsPanel } from "#src/components/champions/champion-matchups.tsx";
-import { ChampionPlaying } from "#src/components/champions/champion-playing.tsx";
+import {
+  ChampionPlaying,
+  ChampionPlayingSection,
+} from "#src/components/champions/champion-playing.tsx";
 import { ChampionView } from "#src/components/champions/champion-view.tsx";
 import {
   ChampionsIndexView,
@@ -19,7 +23,10 @@ import {
   matchupTally,
 } from "#src/lib/champions/champion-fixtures.ts";
 import { generalTips } from "#src/lib/tips/tip-selection.ts";
-import { tipsFileFor } from "#src/lib/tips/tips-fixtures.ts";
+import {
+  clientWithFailedTips,
+  tipsFileFor,
+} from "#src/lib/tips/tips-fixtures.ts";
 
 function render(node: ReactNode): string {
   return renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>);
@@ -217,6 +224,108 @@ describe("ChampionView", () => {
     const html = view({ qualified: [], small: [] });
     expect(html).toContain("Nobody in your servers has played Ahri");
     expect(html).not.toContain("Who&#x27;s best");
+  });
+});
+
+describe("a champion page whose tips did not arrive", () => {
+  const small = [
+    comparisonRow({
+      playerId: 3,
+      alias: "Oakheart",
+      games: 7,
+      wins: 5,
+      winRate: 5 / 7,
+    }),
+  ];
+
+  function pageWith(queryClient: QueryClient, side: boolean): string {
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <ChampionView
+          championId={103}
+          name="Ahri"
+          qualifyingGames={10}
+          qualified={[comparisonRow({})]}
+          small={side ? small : []}
+          truncated={false}
+          servers={null}
+          matchups={null}
+          mastery={null}
+          tips={
+            <ChampionPlayingSection
+              championId={103}
+              name="Ahri"
+              lane="middle"
+            />
+          }
+        />
+      </QueryClientProvider>,
+    );
+  }
+
+  test.each([
+    ["a server error", 500],
+    ["an unavailable origin", 503],
+    ["a network that is down", 0],
+  ])("renders fully without tips after %s", async (_, status) => {
+    const html = pageWith(await clientWithFailedTips(["Ahri"], status), true);
+    expect(html).toContain("Who&#x27;s best on Ahri");
+    expect(html).toContain("Still warming up");
+    expect(html).not.toContain("Playing Ahri");
+    expect(html).not.toMatch(/could not be loaded|unavailable/i);
+  });
+
+  test("renders fully while the tips are still loading", () => {
+    const html = pageWith(new QueryClient(), true);
+    expect(html).toContain("Who&#x27;s best on Ahri");
+    expect(html).not.toContain("Playing Ahri");
+  });
+
+  test("a champion with no tips file renders without tips and without an error", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(["champion-tips", "Ahri"], null);
+    const html = pageWith(queryClient, true);
+    expect(html).toContain("Who&#x27;s best on Ahri");
+    expect(html).not.toContain("Playing Ahri");
+  });
+
+  test("tips that arrive are added to the end of the side column, or of the one column", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(
+      ["champion-tips", "Ahri"],
+      await tipsFileFor("Ahri"),
+    );
+    const withSide = pageWith(queryClient, true);
+    expect(withSide.indexOf("Still warming up")).toBeLessThan(
+      withSide.indexOf("Playing Ahri in mid"),
+    );
+    const alone = pageWith(queryClient, false);
+    expect(alone).toContain("Playing Ahri in mid");
+    expect(alone).not.toContain("min-[1181px]:grid-cols-");
+  });
+
+  test("a tips file that breaks its contract is not hidden", () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retryOnMount: false } },
+    });
+    queryClient
+      .getQueryCache()
+      .build(queryClient, { queryKey: ["champion-tips", "Ahri"] })
+      .setState({
+        status: "error",
+        error: new Error("holds tips for Zed, expected Ahri"),
+        data: undefined,
+        dataUpdateCount: 0,
+        dataUpdatedAt: 0,
+        errorUpdateCount: 1,
+        errorUpdatedAt: Date.now(),
+        fetchFailureCount: 1,
+        fetchFailureReason: null,
+        fetchMeta: null,
+        isInvalidated: false,
+        fetchStatus: "idle",
+      });
+    expect(() => pageWith(queryClient, true)).toThrow("expected Ahri");
   });
 });
 

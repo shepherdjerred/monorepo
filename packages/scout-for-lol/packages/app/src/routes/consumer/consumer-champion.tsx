@@ -1,15 +1,11 @@
-import {
-  getChampionById,
-  type DiscordGuildId,
-  type Lane,
-} from "@scout-for-lol/data";
+import type { DiscordGuildId, Lane } from "@scout-for-lol/data";
 import { PageState } from "@scout-for-lol/design-system/domain/profile/page-states";
 import { Loaded } from "@shepherdjerred/loaded";
 import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
 import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { MatchupsPanel } from "#src/components/champions/champion-matchups.tsx";
-import { ChampionPlaying } from "#src/components/champions/champion-playing.tsx";
+import { ChampionPlayingSection } from "#src/components/champions/champion-playing.tsx";
 import { MasteryPanel } from "#src/components/champions/champion-side.tsx";
 import { ChampionView } from "#src/components/champions/champion-view.tsx";
 import {
@@ -23,8 +19,6 @@ import {
   championScopeInput,
 } from "#src/lib/champions/champion-pages.ts";
 import { usePlayerProfileUrlState } from "#src/lib/player/use-player-profile-url-state.ts";
-import { useChampionTips } from "#src/lib/tips/champion-tips-query.ts";
-import { generalTips } from "#src/lib/tips/tip-selection.ts";
 import { useTRPC, type RouterOutputs } from "#src/lib/query/trpc.ts";
 import { useConsumerChampionParams } from "#src/lib/routes/route-params.ts";
 
@@ -54,10 +48,6 @@ export function ConsumerChampion() {
     index.data?.champions.find((entry) => entry.championId === championId)
       ?.lanes ?? [];
   const lane = activeLane(lanes, chosenLane);
-  const championKey = getChampionById(championId)?.key;
-  const championTips = useChampionTips(
-    championKey === undefined ? [] : [championKey],
-  );
   const matchups = useQuery(
     trpc.consumerChampion.matchups.queryOptions(
       lane === undefined ? skipToken : { championId, lane, ...scope },
@@ -107,16 +97,15 @@ export function ConsumerChampion() {
     Loaded.fromQuery(matchups, ["matchups"]),
   );
   const masteryResult = Loaded.strict(Loaded.fromQuery(mastery, ["mastery"]));
-  // The page appears once, whole: matchups, mastery and tips would otherwise
-  // pop in below it and push the page around after the reader has started on it.
+  // The page appears once, whole: matchups and mastery would otherwise pop in
+  // below it and push the page around after the reader has started on it. The
+  // tips are optional and read on their own, so they never hold it back.
   if (
     masteryResult.status === "loading" ||
-    (lane !== undefined && matchupsResult.status === "loading") ||
-    championTips.pending
+    (lane !== undefined && matchupsResult.status === "loading")
   ) {
     return <ChampionsLoading />;
   }
-  const playing = generalTips(championTips.files[0], lane);
   return (
     <ChampionView
       championId={championId}
@@ -157,12 +146,11 @@ export function ConsumerChampion() {
         ) : null
       }
       tips={
-        playing === undefined ? null : (
-          <ChampionPlaying
-            name={page.data.qualified.champion.name}
-            tips={playing}
-          />
-        )
+        <ChampionPlayingSection
+          championId={championId}
+          name={page.data.qualified.champion.name}
+          lane={lane}
+        />
       }
     />
   );

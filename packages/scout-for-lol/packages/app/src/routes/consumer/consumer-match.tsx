@@ -10,12 +10,7 @@ import {
   PageLoading,
   PageState,
 } from "@scout-for-lol/design-system/domain/profile/page-states";
-import { MatchupTipsSection } from "#src/components/matchup/matchup-tips-panel.tsx";
-import {
-  laneMatchupOf,
-  viewerOf,
-  type DetailMatch,
-} from "#src/components/match-story/match-model.ts";
+import { MatchTips } from "#src/components/match-story/match-tips.tsx";
 import {
   MatchPage,
   type StoryState,
@@ -121,18 +116,6 @@ export function ConsumerMatch() {
       profilePath={profilePath}
       now={now}
       tips={<MatchTips match={detailValue.data.match} />}
-    />
-  );
-}
-
-/** Scout's tips for the viewer's champion into the player who laned against them. */
-function MatchTips(props: { match: DetailMatch }) {
-  const matchup = laneMatchupOf(props.match, viewerOf(props.match));
-  return matchup === null ? null : (
-    <MatchupTipsSection
-      champion={matchup.champion}
-      opponent={matchup.opponent}
-      lane={matchup.lane}
     />
   );
 }

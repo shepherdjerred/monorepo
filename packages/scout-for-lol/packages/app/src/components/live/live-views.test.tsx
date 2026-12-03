@@ -3,7 +3,11 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, test, vi } from "vitest";
 import { LiveGameView } from "#src/components/live/live-game-view.tsx";
 import { LiveListView } from "#src/components/live/live-list-view.tsx";
-import { LiveMatchupPanel } from "#src/components/live/live-matchup.tsx";
+import {
+  LiveMatchupBody,
+  LiveMatchupPanel,
+} from "#src/components/live/live-matchup.tsx";
+import { matchupFixture } from "#src/lib/matchup/matchup-fixtures.ts";
 import {
   LiveGameGone,
   LiveUnavailable,
@@ -206,6 +210,70 @@ describe("LiveMatchupPanel", () => {
     expect(html.indexOf("The matchup")).toBeLessThan(
       html.indexOf("Who to watch"),
     );
+  });
+});
+
+describe("a lobby whose tips did not arrive", () => {
+  const matchup = liveMatchupOf(liveGameFixture());
+  if (matchup === undefined) throw new Error("The fixture has a matchup");
+  // What useChampionTips answers once the download failed (see its tests).
+  const failed = { pending: false, files: [undefined] };
+
+  function lobby(body: React.ReactElement): string {
+    return render(
+      <LiveGameView game={liveGameFixture()} now={LIVE_NOW} matchup={body} />,
+    );
+  }
+
+  test("still shows the lane's record in the panel", () => {
+    const html = lobby(
+      <LiveMatchupBody
+        matchup={matchup}
+        tips={failed}
+        record={{ pending: false, data: matchupFixture() }}
+      />,
+    );
+    const words = text(html);
+    expect(words).toContain("The matchup");
+    expect(words).toContain("You've won 1 of 5");
+    expect(words).toContain("How to play Ahri into Syndra");
+    expect(html).not.toContain("scout-generated-tips");
+    expect(words).toContain("Both teams");
+  });
+
+  test("with no record either it shows no panel and the lobby is whole", () => {
+    const html = lobby(
+      <LiveMatchupBody
+        matchup={matchup}
+        tips={failed}
+        record={{ pending: false, data: undefined }}
+      />,
+    );
+    expect(text(html)).not.toContain("The matchup");
+    expect(text(html)).toContain("Playing Ahri in mid against Syndra");
+    expect(text(html)).toContain("Both teams");
+  });
+
+  test("while the reads are pending it shows no panel", () => {
+    const record = { pending: false, data: matchupFixture() };
+    expect(
+      lobby(
+        <LiveMatchupBody
+          matchup={matchup}
+          tips={{ pending: true, files: [undefined] }}
+          record={record}
+        />,
+      ),
+    ).not.toContain("The matchup");
+    expect(
+      lobby(
+        <LiveMatchupBody
+          matchup={matchup}
+          tips={failed}
+          record={{ pending: true, data: undefined }}
+        />,
+      ),
+    ).not.toContain("The matchup");
   });
 });
 

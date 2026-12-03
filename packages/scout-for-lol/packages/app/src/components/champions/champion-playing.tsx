@@ -4,7 +4,10 @@ import { GeneratedTipList } from "@scout-for-lol/design-system/domain/tips/gener
 import { GameFactProvider } from "@scout-for-lol/design-system/domain/tooltips/game-fact";
 import { loadGameFact } from "@scout-for-lol/data/game-facts/client.ts";
 import { lanePlaying } from "#src/lib/live/live-game.ts";
-import type { GeneralTips } from "#src/lib/tips/tip-selection.ts";
+import type { Lane } from "@scout-for-lol/data";
+import { getChampionById } from "@scout-for-lol/data";
+import { useChampionTips } from "#src/lib/tips/champion-tips-query.ts";
+import { generalTips, type GeneralTips } from "#src/lib/tips/tip-selection.ts";
 
 /**
  * What Scout says about playing a champion in a lane: the general tips, led by
@@ -35,5 +38,23 @@ export function ChampionPlaying(props: { name: string; tips: GeneralTips }) {
         </GameFactProvider>
       </section>
     </Panel>
+  );
+}
+
+/**
+ * The champion's tips, read after the page has painted: nothing while the file
+ * loads, when the champion has none, or when the download failed. A file that
+ * breaks its contract fails loudly.
+ */
+export function ChampionPlayingSection(props: {
+  championId: number;
+  name: string;
+  lane: Lane | undefined;
+}) {
+  const key = getChampionById(props.championId)?.key;
+  const read = useChampionTips(key === undefined ? [] : [key]);
+  const tips = generalTips(read.files[0], props.lane);
+  return tips === undefined ? null : (
+    <ChampionPlaying name={props.name} tips={tips} />
   );
 }

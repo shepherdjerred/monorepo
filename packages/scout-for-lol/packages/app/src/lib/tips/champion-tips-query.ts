@@ -17,16 +17,18 @@ export function championTipsQuery(
   return queryOptions({
     queryKey: ["champion-tips", key],
     staleTime: Infinity,
-    // A failed download may be retried; a broken file would only fail again.
+    // Tips are optional, so a failed download is tried once more, quickly, and
+    // then the page goes without them. A broken file would only fail again.
     retry: (count, error) =>
-      error instanceof ChampionTipsLoadError && count < 2,
+      error instanceof ChampionTipsLoadError && count < 1,
+    retryDelay: 500,
     queryFn: async ({ signal }) =>
       (await loadChampionTips(key, { ...loader, signal })) ?? null,
   });
 }
 
 export type ChampionTipsRead = {
-  /** Still loading: a page that wants to appear whole waits on this. */
+  /** Still loading. Tips are optional: a page renders without them meanwhile. */
   pending: boolean;
   /** Per key, in order: its file, or `undefined` for none or a failed download. */
   files: (ChampionTipsFile | undefined)[];
