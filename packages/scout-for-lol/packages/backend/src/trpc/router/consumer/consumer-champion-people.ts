@@ -1,9 +1,13 @@
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
-import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
+import type {
+  DiscordAccountId,
+  DiscordGuildId,
+} from "@scout-for-lol/domain/identity/discord.ts";
 import { TRPCError } from "@trpc/server";
 import { DiscordGuildIdSchema } from "@scout-for-lol/data";
 import { prisma } from "#src/database/index.ts";
 import { assertConsumerPlayerScope } from "#src/consumer/player-access.ts";
+import { groupPeople, personPuuids } from "#src/lib/player-profile/people.ts";
 
 const ScopedPlayerSelect = {
   id: true,
@@ -68,54 +72,43 @@ export type ChampionPagePerson = {
 };
 
 /**
- * One entry per real person. A person with several accounts has one entry, and
- * a person in several of the viewer's servers (the same Discord account on a
- * player in each) is one entry too, so a champion's games and players are
- * counted once however many accounts or servers they are in.
+ * One entry per real person, as the roster groups them (`groupPeople`: a
+ * shared Discord link or a shared PUUID). A person with several accounts has
+ * one entry, and a person in several of the viewer's servers is one entry
+ * too, even when only one of their rows has a Discord link, so a champion's
+ * games and players are counted once however many accounts or servers they
+ * are in.
  */
 export function groupChampionPagePeople(options: {
   players: readonly ScopedChampionPlayer[];
   guildNames: ReadonlyMap<string, string>;
-  viewerDiscordId: string;
+  viewerDiscordId: DiscordAccountId;
 }): ChampionPagePerson[] {
-  const ordered = options.players.toSorted((left, right) => left.id - right.id);
-  const people = new Map<string, ChampionPagePerson>();
-  for (const player of ordered) {
-    const guildName = options.guildNames.get(player.serverId);
-    if (guildName === undefined) {
-      throw new Error("Champion page returned an unscoped guild");
-    }
-    const key =
-      player.discordId === null
-        ? `player:${player.id.toString()}`
-        : `discord:${player.discordId}`;
-    const person = people.get(key) ?? {
-      playerId: player.id,
-      playerIds: [],
-      alias: player.alias,
-      isViewer: player.discordId === options.viewerDiscordId,
-      guilds: [],
-      puuids: [],
-    };
-    person.playerIds.push(player.id);
-    person.guilds.push({
-      guildId: DiscordGuildIdSchema.parse(player.serverId),
-      name: guildName,
-    });
-    for (const account of player.accounts) {
-      if (!person.puuids.includes(account.puuid)) {
-        person.puuids.push(account.puuid);
+  return groupPeople(options.players)
+    .map((members) => {
+      const primary = members[0];
+      if (primary === undefined) throw new Error("A person has no player");
+      const guilds = new Map<DiscordGuildId, string>();
+      for (const member of members) {
+        const guildName = options.guildNames.get(member.serverId);
+        if (guildName === undefined) {
+          throw new Error("Champion page returned an unscoped guild");
+        }
+        guilds.set(DiscordGuildIdSchema.parse(member.serverId), guildName);
       }
-    }
-    people.set(key, person);
-  }
-  return [...people.values()]
-    .map((person) => ({
-      ...person,
-      guilds: person.guilds.toSorted((left, right) =>
-        left.name.localeCompare(right.name),
-      ),
-    }))
+      return {
+        playerId: primary.id,
+        playerIds: members.map((member) => member.id),
+        alias: primary.alias,
+        isViewer: members.some(
+          (member) => member.discordId === options.viewerDiscordId,
+        ),
+        guilds: [...guilds]
+          .map(([guildId, name]) => ({ guildId, name }))
+          .toSorted((left, right) => left.name.localeCompare(right.name)),
+        puuids: personPuuids(members),
+      };
+    })
     .filter((person) => person.puuids.length > 0);
 }
 

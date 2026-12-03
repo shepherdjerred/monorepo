@@ -3,9 +3,9 @@ import type {
   DiscordGuildId,
   LeaguePuuid,
 } from "@scout-for-lol/data";
+import { groupPeople } from "#src/lib/player-profile/people.ts";
 import {
   groupGamesByPuuid,
-  groupPeople,
   personGames,
   type RosterPlayerRow,
 } from "#src/lib/player-profile/roster.ts";

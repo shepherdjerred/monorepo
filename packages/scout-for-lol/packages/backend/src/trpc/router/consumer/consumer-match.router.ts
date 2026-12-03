@@ -10,6 +10,12 @@ import {
 import type { User } from "#generated/prisma/client/index.js";
 import { assertConsumerPlayerScope } from "#src/consumer/player-access.ts";
 import { prisma } from "#src/database/index.ts";
+import {
+  groupPeople,
+  personOfPlayer,
+  personOfViewer,
+  personPuuids,
+} from "#src/lib/player-profile/people.ts";
 import { arenaAugmentsFromLakeRow } from "#src/report-lake/arena.ts";
 import {
   matchRowChampionName,
@@ -62,7 +68,7 @@ const TimelineEventPageInput = TimelinePageInput.extend({
 
 type AuthorizedMatch = {
   player: { id: number; puuids: Set<string> };
-  /** Every account linked to the signed-in viewer in the scoped servers. */
+  /** Every account of the signed-in viewer's person in the scoped servers. */
   viewerPuuids: Set<string>;
   rows: LakeMatchParticipantRow[];
   aliasesByPuuid: Map<
@@ -77,44 +83,46 @@ type ScopedPlayer = {
   viewerPuuids: Set<string>;
 };
 
-/** The viewer's guilds and the named player, before any lake read. */
+/**
+ * The viewer's guilds, the person the named player row belongs to and the
+ * viewer themself, before any lake read. Both are resolved as every consumer
+ * page resolves a person (`groupPeople`), over the rows in the viewer's scoped
+ * servers only: a game on any account of the person opens through any of
+ * their row ids, and a row or account outside that scope is never reached.
+ */
 async function findScopedPlayer(
   user: User,
   input: z.infer<typeof MatchInput>,
 ): Promise<ScopedPlayer> {
   const guilds = await assertConsumerPlayerScope(user);
-  const player = await prisma.player.findFirst({
-    where: {
-      id: input.playerId,
-      serverId: { in: guilds.map((guild) => guild.id) },
+  const players = await prisma.player.findMany({
+    where: { serverId: { in: guilds.map((guild) => guild.id) } },
+    select: {
+      id: true,
+      discordId: true,
+      accounts: { select: { puuid: true } },
     },
-    select: { id: true, accounts: { select: { puuid: true } } },
   });
-  if (player === null) {
+  const people = groupPeople(players);
+  const person = personOfPlayer(people, input.playerId);
+  if (person === undefined) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Match was not found" });
   }
-  // The viewer's own accounts: the players their Discord account is linked to
-  // in the scoped servers, as `consumerPlayer.home` finds "your" profiles.
-  const linked = await prisma.player.findMany({
-    where: {
-      discordId: user.discordId,
-      serverId: { in: guilds.map((guild) => guild.id) },
-    },
-    select: { accounts: { select: { puuid: true } } },
-  });
+  const viewer = personOfViewer(people, user.discordId);
   return {
     guilds,
-    viewerPuuids: new Set<string>(
-      linked.flatMap((entry) => entry.accounts.map((account) => account.puuid)),
-    ),
+    viewerPuuids: new Set<string>(personPuuids(viewer ?? [])),
     player: {
-      id: player.id,
-      puuids: new Set<string>(player.accounts.map((account) => account.puuid)),
+      id: input.playerId,
+      puuids: new Set<string>(personPuuids(person)),
     },
   };
 }
 
-/** Confirms the player was in the match and names the tracked participants. */
+/**
+ * Confirms the person played in the match, on any of their accounts, and names
+ * the tracked participants.
+ */
 async function completeAuthorization(
   scoped: ScopedPlayer,
   rows: LakeMatchParticipantRow[],

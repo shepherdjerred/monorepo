@@ -75,6 +75,20 @@ function rankJson(tier: string, division: number, lp: number) {
   return JSON.stringify({ tier, division, lp, wins: 30, losses: 20 });
 }
 
+type MatchDetail = Awaited<
+  ReturnType<ReturnType<typeof trpc.authedCaller>["consumerMatch"]["detail"]>
+>;
+
+/** The Scout player ids on the Match page's selected participant. */
+function selectedAliases(detail: MatchDetail): number[] {
+  return detail.match.teams
+    .flatMap((team) => team.participants)
+    .filter((participant) => participant.selectedPlayer)
+    .flatMap((participant) =>
+      participant.scoutAliases.map((alias) => alias.playerId),
+    );
+}
+
 describe("consumerPlayer.compare access", () => {
   test("is forbidden when no shared server has the feature", async () => {
     await expect(
@@ -343,6 +357,18 @@ describe("consumerPlayer.compare people and empty states", () => {
           right: { games: 2, wins: 2 },
         },
       ]);
+      // Every listed game opens on the Match page through the compared id,
+      // including the one played on the other server's row's account.
+      const opened = await Promise.all(
+        compare.together.matches.map(async ({ matchId }) =>
+          selectedAliases(
+            await trpc
+              .authedCaller(actorDiscordId)
+              .consumerMatch.detail({ playerId: rightPlayerId, matchId }),
+          ),
+        ),
+      );
+      expect(opened).toEqual([[inFirst.id], [inSecond.id]]);
     }
   });
 
@@ -402,5 +428,88 @@ describe("consumerPlayer.compare people and empty states", () => {
     expect(withIdle.right).toMatchObject({ rank: null, form: null });
     expect(withIdle.champions).toEqual([]);
     expect(withIdle.against).toEqual([]);
+  });
+});
+
+describe("consumerMatch through a person's rows", () => {
+  test("an account of a row outside the viewer's servers stays forbidden", async () => {
+    // The foreign server has the feature but the viewer is not in it.
+    profileFeature.enable(guildId, otherGuildId, foreignGuildId);
+    const mainPuuid = testPuuid("compare-scope-main");
+    const abroadPuuid = testPuuid("compare-scope-abroad");
+    const nearPuuid = testPuuid("compare-scope-near");
+    const farPuuid = testPuuid("compare-scope-far");
+    const travelling = await seedPlayer({
+      serverId: guildId,
+      alias: "Travelling",
+      discordId: friendDiscordId,
+      puuids: [mainPuuid],
+    });
+    const abroad = await seedPlayer({
+      serverId: foreignGuildId,
+      alias: "Travelling Abroad",
+      discordId: friendDiscordId,
+      puuids: [abroadPuuid],
+    });
+    // Two unlinked in-scope rows that only an out-of-scope row would join.
+    const near = await seedPlayer({
+      serverId: guildId,
+      alias: "Near",
+      puuids: [nearPuuid],
+    });
+    const far = await seedPlayer({
+      serverId: otherGuildId,
+      alias: "Far",
+      puuids: [farPuuid],
+    });
+    const bridge = await seedPlayer({
+      serverId: foreignGuildId,
+      alias: "Bridge",
+      puuids: [nearPuuid, farPuuid],
+    });
+    const now = Date.now();
+    const solo = (seat: Omit<Seat, "team">, hoursAgo: number) => {
+      const game = lobby({
+        at: new Date(now - hoursAgo * HOUR_MS),
+        winner: 100,
+        seats: [{ ...seat, team: 100 }],
+      });
+      const matchId = game.tracked[0]?.matchId;
+      if (matchId === undefined) throw new Error("A lobby has no match");
+      return { ...game, matchId };
+    };
+    const home = solo({ player: travelling, puuid: mainPuuid }, 1);
+    const away = solo({ player: abroad, puuid: abroadPuuid }, 2);
+    const farGame = solo({ player: far, puuid: farPuuid }, 3);
+    const lobbies = [home, away, farGame];
+    await writeTestLake(lakeDir, {
+      serverId: guildId,
+      alsoTrackedBy: [otherGuildId, foreignGuildId],
+      matchFacts: lobbies.flatMap((entry) => entry.tracked),
+      untrackedMatchFacts: lobbies.flatMap((entry) => entry.strangers),
+    });
+    const detail = (playerId: number, game: typeof home) =>
+      trpc
+        .authedCaller(actorDiscordId)
+        .consumerMatch.detail({ playerId, matchId: game.matchId });
+
+    // In scope, each game opens through its own row.
+    expect(selectedAliases(await detail(travelling.id, home))).toEqual([
+      travelling.id,
+    ]);
+    expect(selectedAliases(await detail(far.id, farGame))).toEqual([far.id]);
+    // A game on the out-of-scope row's account opens neither through the
+    // in-scope row of the same Discord account nor through its own id.
+    for (const playerId of [travelling.id, abroad.id]) {
+      await expect(detail(playerId, away)).rejects.toMatchObject({
+        code: "NOT_FOUND",
+      });
+    }
+    // An out-of-scope row holding both accounts never joins Near and Far.
+    for (const playerId of [near.id, bridge.id]) {
+      await expect(detail(playerId, farGame)).rejects.toMatchObject({
+        code: "NOT_FOUND",
+      });
+    }
   });
 });
