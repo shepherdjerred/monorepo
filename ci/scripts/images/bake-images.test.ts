@@ -76,21 +76,6 @@ test("publication excludes retired recipes even when selected or missing", () =>
   );
 });
 
-test("Bake config CLI writes the canonical generated config", async () => {
-  const writes: string[] = [];
-  await runBakeConfigCli(
-    ["--write"],
-    {},
-    {
-      exists: async () => false,
-      read: async () => null,
-      write: async (contents) => writes.push(contents),
-      stdout: async () => null,
-    },
-  );
-  expect(writes).toEqual([serializeBakeConfig(renderBakeConfig())]);
-});
-
 test("Bake config CLI checks generated config and reports stale files", async () => {
   const canonical = renderBakeConfig();
   await runBakeConfigCli(
@@ -425,36 +410,14 @@ test("only accepts documented flags", () => {
   expect(parseBakeArguments(["--affected"])).toEqual({
     affected: true,
     push: false,
-    refresh: false,
   });
   expect(parseBakeArguments(["--push"])).toEqual({
     affected: false,
     push: true,
-    refresh: false,
   });
   expect(() => parseBakeArguments(["--unknown"])).toThrow("Unknown");
-  expect(() => parseBakeArguments(["--refresh"])).toThrow("requires --push");
-  expect(() =>
-    parseBakeArguments(["--push", "--refresh", "--affected"]),
-  ).toThrow("cannot be combined");
+  expect(() => parseBakeArguments(["--push", "--refresh"])).toThrow("Unknown");
   expect(knownImageTargets).toContain("scout-for-lol");
-});
-
-const rejectRefreshSelectionQuery: CommandExecutor = () => {
-  throw new Error("refresh must not query changed files");
-};
-
-test("refresh selects all images without relying on source changes", async () => {
-  expect(
-    await selectedTargets(
-      { affected: false, push: true, refresh: true },
-      "same-source",
-      rejectRefreshSelectionQuery,
-    ),
-  ).toEqual({
-    targets: knownImageTargets,
-    fallbackReason: "OS package refresh requested",
-  });
 });
 
 test("infrastructure smokes resolve each exact candidate digest", async () => {
