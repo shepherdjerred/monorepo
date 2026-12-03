@@ -1,3 +1,4 @@
+import { serverPath } from "#src/lib/server/server-path.ts";
 import { HomeChallenge } from "#src/components/home/home-challenge.tsx";
 import { HomeClimbers } from "#src/components/home/home-climbers.tsx";
 import { HomeHero } from "#src/components/home/home-hero.tsx";
@@ -18,6 +19,9 @@ export function HomeView(props: { home: HomeData; now: Instant }) {
   const { home } = props;
   const nowMs = new Date(props.now).getTime();
   const climbers = climberRows(home.climbers);
+  // The week's climbs span every server; the ladder is one server's, and the
+  // servers are listed by name, so the first is the one the page leads with.
+  const [ladderGuild] = home.guilds;
   return (
     <HomeShell>
       <HomeHero hero={homeHero(home, props.now)} />
@@ -35,7 +39,12 @@ export function HomeView(props: { home: HomeData; now: Instant }) {
         </div>
         <div className="grid gap-7">
           {home.you === null ? null : <HomeYou you={youLines(home.you)} />}
-          {climbers.length === 0 ? null : <HomeClimbers rows={climbers} />}
+          {ladderGuild === undefined || climbers.length === 0 ? null : (
+            <HomeClimbers
+              rows={climbers}
+              ladderTo={serverPath(ladderGuild.id)}
+            />
+          )}
         </div>
       </div>
     </HomeShell>

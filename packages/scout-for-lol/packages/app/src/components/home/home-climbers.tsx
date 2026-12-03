@@ -2,11 +2,18 @@ import { Panel } from "@scout-for-lol/design-system/components/surfaces/panel";
 import { NameText } from "@scout-for-lol/design-system/domain/profile/name-text";
 import { PersonInitial } from "@scout-for-lol/design-system/domain/profile/person-initial";
 import { Link } from "react-router";
-import { SECTION_HEADING } from "#src/components/live/live-classes.ts";
+import {
+  SECTION_HEADING,
+  TEXT_LINK,
+} from "#src/components/live/live-classes.ts";
 import type { ClimberRow } from "#src/lib/home/home-page.ts";
 
 /** The biggest climbs of the week, on the open ground beside the panels. */
-export function HomeClimbers(props: { rows: readonly ClimberRow[] }) {
+export function HomeClimbers(props: {
+  rows: readonly ClimberRow[];
+  /** The server whose ladder "See the ladder" opens. */
+  ladderTo: string;
+}) {
   return (
     <Panel variant="open" asChild>
       <section aria-labelledby="week-h">
@@ -40,6 +47,12 @@ export function HomeClimbers(props: { rows: readonly ClimberRow[] }) {
             </li>
           ))}
         </ol>
+        <Link
+          to={props.ladderTo}
+          className={`${TEXT_LINK} mt-3 inline-flex min-h-11 items-center`}
+        >
+          See the ladder
+        </Link>
       </section>
     </Panel>
   );

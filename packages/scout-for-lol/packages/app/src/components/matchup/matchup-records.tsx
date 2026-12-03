@@ -1,11 +1,14 @@
 import type { ReactNode } from "react";
 import { Panel } from "@scout-for-lol/design-system/components/surfaces/panel";
 import { GameSentenceRow } from "@scout-for-lol/design-system/domain/rows/game-sentence-row";
+import { useSpaLink } from "#src/hooks/use-spa-link.ts";
+import { matchPath } from "#src/lib/compare/compare-paths.ts";
 import {
   aheadLine,
   recentRow,
   recordLead,
   type MatchupData,
+  type MatchupRecentGame,
   type MatchupTally,
 } from "#src/lib/matchup/matchup-page.ts";
 
@@ -35,6 +38,22 @@ function Record(props: {
   );
 }
 
+/** One of the viewer's games in the matchup, opening that game on its Match page. */
+function YourGame(props: {
+  game: MatchupRecentGame;
+  championId: number;
+  nowMs: number;
+}) {
+  const link = useSpaLink(matchPath(props.game.playerId, props.game.matchId));
+  return (
+    <GameSentenceRow
+      {...recentRow(props.game, props.championId, props.nowMs)}
+      href={link.href}
+      onClick={link.onClick}
+    />
+  );
+}
+
 /** The viewer's record in the matchup and their newest games in it. */
 export function YourGames(props: {
   matchup: MatchupData;
@@ -47,8 +66,10 @@ export function YourGames(props: {
       <ol className="m-0 mt-4 grid list-none gap-0.5 p-0 sm:-mx-3.5">
         {matchup.recent.map((game) => (
           <li key={game.matchId}>
-            <GameSentenceRow
-              {...recentRow(game, props.championId, props.nowMs)}
+            <YourGame
+              game={game}
+              championId={props.championId}
+              nowMs={props.nowMs}
             />
           </li>
         ))}

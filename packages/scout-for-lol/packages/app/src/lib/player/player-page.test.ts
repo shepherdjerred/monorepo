@@ -16,6 +16,7 @@ import {
   NOW_MS,
   PLAYER_ID,
   playerSummary,
+  RIFT_STUDY_GROUP,
   poolEntry,
 } from "#src/lib/player/player-fixtures.ts";
 
@@ -141,7 +142,7 @@ describe("heroAbout", () => {
   test("names the main position, the server and the three most played champions", () => {
     expect(heroAbout(playerSummary())).toEqual({
       main: "Mid main",
-      guild: "Rift Study Group",
+      guild: { id: RIFT_STUDY_GROUP, name: "Rift Study Group" },
       champions: [
         { championId: 103, name: "Ahri" },
         { championId: 134, name: "Syndra" },

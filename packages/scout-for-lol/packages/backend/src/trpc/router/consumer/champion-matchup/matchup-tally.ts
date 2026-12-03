@@ -20,6 +20,8 @@ export type MatchupTally = {
 
 export type MatchupRecentGame = {
   matchId: RiotMatchId;
+  /** The player row that owns the account in the game: the Match page opens for it. */
+  playerId: number;
   win: boolean;
   playedAtMs: number;
   kills: number;
@@ -32,7 +34,25 @@ export type MatchupRecentGame = {
 };
 
 /** One person's game in the matchup, counted once however many accounts they have. */
-export type MatchupGame = { isViewer: boolean; row: LaneResultReadRow };
+export type MatchupGame = {
+  isViewer: boolean;
+  /** The player row that tracks the account the game was played on. */
+  playerId: number;
+  row: LaneResultReadRow;
+};
+
+/** The player row that tracks the account a game was played on. */
+function owningPlayerId(
+  person: ChampionPagePerson,
+  row: LaneResultReadRow,
+): number {
+  const playerId =
+    row.puuid === null ? undefined : person.playerIdByPuuid.get(row.puuid);
+  if (playerId === undefined) {
+    throw new Error("Champion matchup game has no player row for its account");
+  }
+  return playerId;
+}
 
 /**
  * Attribute lane rows to people. A person's accounts are one person, so a game
@@ -65,7 +85,11 @@ export function attributeMatchupGames(
     const key = `${person.playerId.toString()}:${row.match_id}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    games.push({ isViewer: person.isViewer, row });
+    games.push({
+      isViewer: person.isViewer,
+      playerId: owningPlayerId(person, row),
+      row,
+    });
   }
   return games;
 }

@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { matchRoutes } from "react-router";
+import { DiscordGuildIdSchema, RiotMatchIdSchema } from "@scout-for-lol/data";
 import { routes } from "#src/router.tsx";
+import { comparePath, matchPath } from "#src/lib/compare/compare-paths.ts";
+import { matchupPath } from "#src/lib/matchup/matchup-path.ts";
+import { serverPath } from "#src/lib/server/server-path.ts";
 import { trpcOptions } from "#src/lib/query/trpc-options.ts";
 
 /**
@@ -70,6 +74,27 @@ describe("router route matching", () => {
     const leaf = matches?.at(-1)?.route;
     expect(leaf).toBeDefined();
     expect(leaf?.path).not.toBe("*");
+  });
+
+  // The pages link to one another through these helpers, so a link that
+  // does not resolve to its page fails here rather than redirecting Home.
+  test.each([
+    ["matchupPath", matchupPath(103, 134, "middle"), ":opponentChampionId"],
+    [
+      "serverPath",
+      serverPath(DiscordGuildIdSchema.parse("100000000000000051")),
+      "servers/:guildId",
+    ],
+    ["comparePath", comparePath(3, 7), "compare/:leftPlayerId/:rightPlayerId"],
+    [
+      "matchPath",
+      matchPath(3, RiotMatchIdSchema.parse("NA1_5500000101")),
+      "players/:playerId/matches/:matchId",
+    ],
+    ["the live lobby", "/live/NA1_5500000777", "live/:riotMatchId"],
+  ])("%s resolves to its page", (_name, url, pattern) => {
+    const path = matchRoutes(routes, url)?.at(-1)?.route.path;
+    expect(path).toContain(pattern);
   });
 
   test("an unknown URL falls through to the catch-all splat", () => {

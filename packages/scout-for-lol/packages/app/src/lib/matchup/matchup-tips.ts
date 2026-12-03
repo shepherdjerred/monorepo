@@ -1,4 +1,5 @@
 import type { Lane } from "@scout-for-lol/data";
+import { ZodError } from "zod";
 import type { GeneratedTipReverse } from "@scout-for-lol/design-system/domain/tips/generated-tip-list";
 import {
   ChampionTipsFileSchema,
@@ -24,10 +25,40 @@ const files = import.meta.glob<{ default: unknown }>(
 );
 const FILES_PREFIX = "../../../../data/src/tips/generated/champions";
 
+/** A generated tips file that contradicts what it was asked for. */
+export class TipsContractError extends Error {
+  override readonly name = "TipsContractError";
+}
+
+/**
+ * Whether a failure to read tips is a broken generated file rather than a
+ * download that did not finish. Only the second leaves a page without tips.
+ */
+export function isTipsContractViolation(error: unknown): boolean {
+  return error instanceof ZodError || error instanceof TipsContractError;
+}
+
+/** Fails loudly on a broken tips file; any other failure is left to the caller. */
+export function rethrowBrokenTips(error: unknown): void {
+  if (error instanceof ZodError || error instanceof TipsContractError) {
+    throw error;
+  }
+}
+
+/** One champion's file as read: it must match its schema and name the champion asked for. */
+export function readChampionTips(key: string, raw: unknown): ChampionTipsFile {
+  const file = ChampionTipsFileSchema.parse(raw);
+  if (file.champion !== key) {
+    throw new TipsContractError(`Tips file ${key}.json holds ${file.champion}`);
+  }
+  return file;
+}
+
 /**
  * One champion's generated tips file. The matrix is pruned to the champions
  * played in a lane, so a champion with no file has no tips: `undefined`, not an
- * error. A file that does not match its schema is a broken contract and throws.
+ * error. A file that does not match its schema, or holds another champion, is a
+ * broken contract and throws.
  */
 export async function loadChampionTips(
   key: string,
@@ -35,11 +66,7 @@ export async function loadChampionTips(
   const load = files[`${FILES_PREFIX}/${key}.json`];
   if (load === undefined) return undefined;
   const module = await load();
-  const file = ChampionTipsFileSchema.parse(module.default);
-  if (file.champion !== key) {
-    throw new Error(`Tips file ${key}.json holds ${file.champion}`);
-  }
-  return file;
+  return readChampionTips(key, module.default);
 }
 
 function sideTips(

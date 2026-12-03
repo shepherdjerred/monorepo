@@ -859,7 +859,9 @@ describe("consumerPlayer.roster facts", () => {
 
     const live = roster.players.find((p) => p.alias === "Live Player");
     expect(live?.lastSevenDays.games).toBe(2);
+    // The Live page is addressed by the Riot match id, which "Watch the lobby" links.
     expect(live?.live).toMatchObject({
+      riotMatchId: liveMatchId,
       gameId: "8801",
       queueId: 420,
       championId: 103,

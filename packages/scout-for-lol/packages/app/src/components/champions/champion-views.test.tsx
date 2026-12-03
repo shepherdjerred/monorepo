@@ -206,6 +206,7 @@ describe("ChampionView", () => {
 });
 
 describe("MatchupsPanel", () => {
+  const AHRI_ID = 103;
   const matchups = [
     matchupEntry(157, "Yasuo", matchupTally(5, 6, 5, 6)),
     matchupEntry(134, "Syndra", matchupTally(1, 5, 1, 5)),
@@ -214,6 +215,7 @@ describe("MatchupsPanel", () => {
   test("labels ahead at 15 minutes with its own game count", () => {
     const html = render(
       <MatchupsPanel
+        championId={AHRI_ID}
         matchups={matchups}
         lanes={["middle"]}
         lane="middle"
@@ -228,9 +230,24 @@ describe("MatchupsPanel", () => {
     expect(html).not.toContain('aria-label="Lane"');
   });
 
+  test("each matchup opens the Matchup page for the lane being shown", () => {
+    const html = render(
+      <MatchupsPanel
+        championId={AHRI_ID}
+        matchups={matchups}
+        lanes={["middle", "top"]}
+        lane="top"
+        onLane={NOOP}
+      />,
+    );
+    expect(html).toContain('href="/champions/103/top/vs/157"');
+    expect(html).toContain('href="/champions/103/top/vs/134"');
+  });
+
   test("offers the other lanes a champion plays", () => {
     const html = render(
       <MatchupsPanel
+        championId={AHRI_ID}
         matchups={matchups}
         lanes={["middle", "top"]}
         lane="top"
@@ -246,6 +263,7 @@ describe("MatchupsPanel", () => {
     expect(
       render(
         <MatchupsPanel
+          championId={AHRI_ID}
           matchups={[matchupEntry(1, "Annie", matchupTally(1, 2, 1, 2))]}
           lanes={["middle"]}
           lane="middle"

@@ -11,6 +11,7 @@ import {
   heroRank,
   type PlayerSummary,
 } from "#src/lib/player/player-page.ts";
+import { serverPath } from "#src/lib/server/server-path.ts";
 
 /** "A, B and C" from links, in the order given. */
 function NameList(props: { names: { championId: number; name: string }[] }) {
@@ -72,9 +73,11 @@ export function ProfileHero(props: { summary: PlayerSummary }) {
       </div>
       <p className="mt-4 mb-0 max-w-[46ch] text-lg text-pretty text-scout-subtle">
         <span>
-          {about.main === undefined
-            ? `Plays in ${about.guild}.`
-            : `${about.main} in ${about.guild}.`}
+          {about.main ?? "Plays"} in{" "}
+          <Link to={serverPath(about.guild.id)} className={TEXT_LINK}>
+            {about.guild.name}
+          </Link>
+          .
         </span>
         {about.champions.length === 0 ? null : (
           <>

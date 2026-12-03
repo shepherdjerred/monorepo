@@ -3,9 +3,10 @@ import { GeneratedTipList } from "@scout-for-lol/design-system/domain/tips/gener
 import { GameFactProvider } from "@scout-for-lol/design-system/domain/tooltips/game-fact";
 import { loadGameFact } from "@scout-for-lol/data/game-facts/client.ts";
 import { useQuery } from "@tanstack/react-query";
-import { ZodError } from "zod";
 import {
+  isTipsContractViolation,
   loadChampionTips,
+  rethrowBrokenTips,
   matchupTips,
   type MatchupTips,
 } from "#src/lib/matchup/matchup-tips.ts";
@@ -40,7 +41,8 @@ type Side = { key: string; name: string };
  * Reads both champions' tips files and shows the matchup's tips, or nothing
  * while they load or when the generated matrix has none for this pair. A
  * download that fails leaves the page without tips; a file that does not match
- * its schema is a broken contract and fails loudly.
+ * its schema, or declares another champion, is a broken contract and fails
+ * loudly.
  */
 export function MatchupTipsSection(props: {
   champion: Side;
@@ -51,7 +53,7 @@ export function MatchupTipsSection(props: {
   const tips = useQuery({
     queryKey: ["matchup-tips", champion.key, opponent.key, lane],
     staleTime: Infinity,
-    retry: (count, error) => !(error instanceof ZodError) && count < 2,
+    retry: (count, error) => !isTipsContractViolation(error) && count < 2,
     queryFn: async () => {
       const [championFile, opponentFile] = await Promise.all([
         loadChampionTips(champion.key),
@@ -66,7 +68,7 @@ export function MatchupTipsSection(props: {
       );
     },
   });
-  if (tips.error instanceof ZodError) throw tips.error;
+  rethrowBrokenTips(tips.error);
   return tips.data === undefined || tips.data === null ? null : (
     <MatchupTipsPanel tips={tips.data} />
   );

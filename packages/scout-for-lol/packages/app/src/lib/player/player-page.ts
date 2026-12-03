@@ -1,5 +1,6 @@
 import {
   laneToString,
+  type DiscordGuildId,
   parseLane,
   type PlayerId,
   type Rank,
@@ -104,7 +105,7 @@ export function heroRank(ranks: PlayerSummary["ranks"]): HeroRank | undefined {
 export type HeroAbout = {
   /** "Mid main", when one position is half the games. */
   main: string | undefined;
-  guild: string;
+  guild: { id: DiscordGuildId; name: string };
   champions: { championId: number; name: string }[];
 };
 
@@ -129,7 +130,7 @@ export function heroAbout(summary: PlayerSummary): HeroAbout {
       : undefined;
   return {
     main,
-    guild: summary.guild.name,
+    guild: { id: summary.guild.id, name: summary.guild.name },
     champions: summary.championPool
       .toSorted(byGames)
       .slice(0, HERO_CHAMPIONS)

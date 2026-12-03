@@ -1,7 +1,10 @@
 import { describe, expect, test } from "vitest";
 import {
+  isTipsContractViolation,
   loadChampionTips,
   matchupTips,
+  readChampionTips,
+  TipsContractError,
 } from "#src/lib/matchup/matchup-tips.ts";
 
 async function sides() {
@@ -23,6 +26,39 @@ describe("loadChampionTips", () => {
 
   test("a champion with no file has no tips", async () => {
     expect(await loadChampionTips("Elise")).toBeUndefined();
+  });
+});
+
+function schemaFailure(): unknown {
+  try {
+    readChampionTips("Ahri", {});
+  } catch (error) {
+    return error;
+  }
+  throw new Error("An empty tips file should not parse");
+}
+
+describe("readChampionTips", () => {
+  test("a file that declares another champion is a broken contract", async () => {
+    const ahri = await loadChampionTips("Ahri");
+    expect(() => readChampionTips("Zed", ahri)).toThrow(TipsContractError);
+    expect(() => readChampionTips("Zed", ahri)).toThrow(
+      "Tips file Zed.json holds Ahri",
+    );
+  });
+
+  test("a file that does not match its schema throws", () => {
+    expect(() => readChampionTips("Ahri", { champion: "Ahri" })).toThrow();
+  });
+
+  test("only a broken file is a contract violation, not a failed download", () => {
+    const failures = [new TipsContractError("x"), schemaFailure()];
+    expect(failures.map((failure) => isTipsContractViolation(failure))).toEqual(
+      [true, true],
+    );
+    expect(isTipsContractViolation(new TypeError("Failed to fetch"))).toBe(
+      false,
+    );
   });
 });
 

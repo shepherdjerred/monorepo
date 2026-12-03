@@ -8,6 +8,7 @@ import {
 import {
   MATCHUP_RECENT_GAMES,
   tallyMatchupGames,
+  type MatchupGame,
   type MatchupRecentGame,
   type MatchupTally,
 } from "#src/trpc/router/consumer/champion-matchup/matchup-tally.ts";
@@ -63,9 +64,10 @@ function requireStats(
 }
 
 async function recentGame(
-  row: LaneResultReadRow,
+  game: MatchupGame,
   stats: ReadonlyMap<RiotMatchId, RecentGameStats>,
 ): Promise<MatchupRecentGame> {
+  const { row } = game;
   const scoreline = requireStats(stats, row);
   const remake =
     scoreline.early_surrendered ||
@@ -79,6 +81,7 @@ async function recentGame(
   });
   return {
     matchId: row.match_id,
+    playerId: game.playerId,
     win: row.win,
     playedAtMs: row.game_created_ms,
     kills: scoreline.kills,
@@ -113,7 +116,7 @@ export async function getChampionMatchup(
     recent: await Promise.all(
       viewerGames
         .slice(0, MATCHUP_RECENT_GAMES)
-        .map(async (game) => await recentGame(game.row, read.recentStats)),
+        .map(async (game) => await recentGame(game, read.recentStats)),
     ),
   };
 }

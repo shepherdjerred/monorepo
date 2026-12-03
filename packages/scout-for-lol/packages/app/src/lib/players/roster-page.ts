@@ -93,6 +93,8 @@ export type RosterHero = {
   sub: string | undefined;
   /** The champion behind the hero's art, when there is one. */
   art: number | undefined;
+  /** The Live page for the game under way, when a friend is in one. */
+  watchTo: string | undefined;
 };
 
 function nameList(names: readonly string[]): string {
@@ -122,6 +124,7 @@ export function rosterHero(players: readonly RosterPlayer[]): RosterHero {
       lead: `${nameList(names)} ${names.length === 1 ? "is" : "are"} playing right now.`,
       sub: `As ${champion}${queue === undefined ? "" : ` in ${queue}`}.`,
       art: first.live.championId,
+      watchTo: `/live/${first.live.riotMatchId}`,
     };
   }
   const latest = players
@@ -136,5 +139,6 @@ export function rosterHero(players: readonly RosterPlayer[]): RosterHero {
     lead: `${active.toString()} of ${players.length.toString()} played this week.`,
     sub: undefined,
     art: latest?.championId,
+    watchTo: undefined,
   };
 }

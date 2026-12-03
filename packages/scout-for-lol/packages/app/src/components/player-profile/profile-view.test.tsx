@@ -60,7 +60,9 @@ describe("ProfileView", () => {
     expect(html).toContain("Northstar");
     expect(html).toContain("Emerald");
     expect(html).toContain("Platinum I, 12 LP in Flex");
-    expect(html).toContain("Mid main in Rift Study Group.");
+    expect(html).toMatch(
+      /Mid main in <a [^>]*href="\/servers\/1337623164146155593"[^>]*>Rift Study Group<\/a>\./,
+    );
     expect(html).toContain("Mostly plays");
     expect(html).toContain('href="/champions/134"');
     expect(html).toContain('href="/players"');

@@ -2,7 +2,11 @@ import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, test, vi } from "vitest";
-import { MatchupTipsPanel } from "#src/components/matchup/matchup-tips-panel.tsx";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  MatchupTipsPanel,
+  MatchupTipsSection,
+} from "#src/components/matchup/matchup-tips-panel.tsx";
 import {
   MatchupGone,
   MatchupUnavailable,
@@ -16,6 +20,7 @@ import type { MatchupOutput } from "#src/lib/matchup/matchup-page.ts";
 import {
   loadChampionTips,
   matchupTips,
+  TipsContractError,
 } from "#src/lib/matchup/matchup-tips.ts";
 
 const retry = vi.fn();
@@ -84,6 +89,12 @@ describe("MatchupRecords", () => {
     expect(words).toContain("Friends");
     expect(words).toContain("Friends have won 3 of 8");
     expect(words).toContain("Ahead at 15 minutes in 5 of 7.");
+  });
+
+  test("each of the viewer's games opens on its Match page", () => {
+    const html = records(matchupFixture());
+    expect(html).toContain('href="/players/3/matches/NA1_5500000101"');
+    expect(html).toContain('href="/players/3/matches/NA1_5500000103"');
   });
 
   test("a game with no 15:00 frame has no standing and no LP change", () => {
@@ -164,5 +175,47 @@ describe("MatchupTipsPanel", () => {
     expect(text(html)).toContain("Playing Zed into Ahri");
     expect(html).toContain("<details");
     expect(html).not.toContain("<details open");
+  });
+});
+
+function NOOP(): void {
+  // A rejected query is the state under test, not a failure of it.
+}
+
+describe("MatchupTipsSection", () => {
+  const sides = {
+    champion: { key: "Ahri", name: "Ahri" },
+    opponent: { key: "Zed", name: "Zed" },
+    lane: "middle",
+  } as const;
+
+  /** The section as the page renders it once its tips query has settled with `failure`. */
+  async function renderAfter(failure: Error): Promise<string> {
+    // The server render must read the failure already settled, not refetch it.
+    const client = new QueryClient({
+      defaultOptions: { queries: { retryOnMount: false } },
+    });
+    await client
+      .query({
+        queryKey: ["matchup-tips", "Ahri", "Zed", "middle"],
+        queryFn: () => Promise.reject(failure),
+        retry: false,
+      })
+      .catch(NOOP);
+    return render(
+      <QueryClientProvider client={client}>
+        <MatchupTipsSection {...sides} />
+      </QueryClientProvider>,
+    );
+  }
+
+  test("a tips file that declares another champion fails the page loudly", async () => {
+    await expect(
+      renderAfter(new TipsContractError("Tips file Ahri.json holds Zed")),
+    ).rejects.toThrow("Tips file Ahri.json holds Zed");
+  });
+
+  test("a download that did not finish leaves the page without tips", async () => {
+    expect(await renderAfter(new TypeError("Failed to fetch"))).toBe("");
   });
 });
