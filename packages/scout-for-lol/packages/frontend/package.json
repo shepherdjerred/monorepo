@@ -73,7 +73,6 @@
   },
   "imports": {
     "#architecture": "./architecture.config.ts",
-    "#champion-meta-snapshot": "./src/data/generated/champion-meta.snapshot.json",
     "#scripts/*": "./scripts/*",
     "#src/*": "./src/*"
   }
