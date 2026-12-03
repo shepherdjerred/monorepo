@@ -173,6 +173,56 @@ describe("buildHomeFeed: win streaks", () => {
     expect(feed.filter((item) => item.alias === "Oakheart")).toHaveLength(1);
   });
 
+  test("a 25-game streak inside the week folds into one line", () => {
+    const wins = Array.from({ length: 25 }, (_, index) =>
+      game(index + 1, index + 1),
+    );
+    const feed = feedOf([person(2, "Oakheart", wins)]);
+    expect(feed).toHaveLength(1);
+    expect(feed[0]).toMatchObject({
+      kind: "streak",
+      games: 25,
+      atLeast: true,
+      at: NOW - HOUR,
+    });
+  });
+
+  test("a streak that began before the week folds its in-week wins and reports its whole run", () => {
+    // Six wins in the week, then eight older wins from the form window, then a
+    // loss: the run is fourteen games and has ended, so it is not "at least".
+    const inWeek = [1, 2, 3, 4, 5, 6].map((n) => game(n, n));
+    const before = Array.from({ length: 8 }, (_, index) =>
+      game(50 + index, 24 * 9 + index),
+    );
+    const loss = game(99, 24 * 10, { win: false });
+    const feed = feedOf([person(2, "Oakheart", [...inWeek, ...before, loss])]);
+    expect(feed).toHaveLength(1);
+    expect(feed[0]).toMatchObject({
+      kind: "streak",
+      games: 14,
+      atLeast: false,
+      at: NOW - HOUR,
+    });
+  });
+
+  test("a streak through every game held, with a full form window, is at least that long", () => {
+    const inWeek = [1, 2, 3, 4, 5, 6].map((n) => game(n, n));
+    const before = Array.from({ length: 14 }, (_, index) =>
+      game(50 + index, 24 * 9 + index),
+    );
+    const feed = feedOf([person(2, "Oakheart", [...inWeek, ...before])]);
+    expect(feed).toHaveLength(1);
+    expect(feed[0]).toMatchObject({ kind: "streak", games: 20, atLeast: true });
+  });
+
+  test("a win outside the week is never a line of its own", () => {
+    const inWeek = [1, 2, 3, 4, 5].map((n) => game(n, n));
+    const before = game(50, 24 * 9);
+    const loss = game(99, 24 * 10, { win: false });
+    const feed = feedOf([person(2, "Oakheart", [...inWeek, before, loss])]);
+    expect(feed.map((item) => item.kind)).toEqual(["streak"]);
+  });
+
   test("the cap is applied after folding", () => {
     // The streak's fifteen wins are the newest games. Capping first would
     // spend fifteen of the fifty lines on them; folding first leaves room for
