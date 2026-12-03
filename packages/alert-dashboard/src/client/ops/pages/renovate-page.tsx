@@ -1,4 +1,9 @@
-import { State } from "@shepherdjerred/console-ui";
+import {
+  DataTable,
+  Section as SectionBlock,
+  StackedMeter,
+  State,
+} from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { RenovateFacet } from "@shepherdjerred/ops-model/facets.ts";
@@ -10,7 +15,6 @@ import { useRange } from "#client/charts/use-range.ts";
 import { facetQuery, isSnapshotUnavailable } from "#client/ops/ops-api.ts";
 import { PageHeading, RangePicker } from "#client/ops/ops-ui.tsx";
 import { StaleNotice } from "#client/stale-notice.tsx";
-import { DataTable, StackedMeter } from "#client/visuals/index.ts";
 import type { SeriesRange } from "#shared/ops-schema";
 import "#styles/engineering.css";
 
@@ -18,7 +22,7 @@ import {
   DEPRECATION_COLUMNS,
   LEGACY_UPDATE_COLUMNS,
   MERGED_COLUMNS,
-  TYPE_COLOR,
+  TYPE_SEVERITY,
   UPDATE_TYPES,
 } from "./renovate-helpers.tsx";
 import { RenovateRanking } from "./renovate-ranking.tsx";
@@ -85,15 +89,14 @@ function RenovateHistory(props: {
     key,
     label: key,
     value: renovate.updateTypeCounts[key] ?? 0,
-    color: TYPE_COLOR[key],
+    severity: TYPE_SEVERITY[key],
   }));
 
   return (
-    <section className="eng-renovate-ranking" aria-label="Dependency history">
-      <div className="charts-heading">
-        <h2 className="block-heading">Backlog & velocity</h2>
-        <RangePicker value={range} onChange={onRangeChange} />
-      </div>
+    <SectionBlock
+      title="Backlog & velocity"
+      actions={<RangePicker value={range} onChange={onRangeChange} />}
+    >
       <div className="chart-grid">
         <SeriesChart
           preset="renovate-pending"
@@ -117,8 +120,12 @@ function RenovateHistory(props: {
         />
         <div className="eng-mix-panel">
           <h3>Ecosystem & update-type mix</h3>
-          <StackedMeter label="Ecosystem breakdown" segments={ecosystems} />
-          <StackedMeter label="Update-type mix" segments={updateTypes} />
+          <StackedMeter
+            block
+            label="Ecosystem breakdown"
+            segments={ecosystems}
+          />
+          <StackedMeter block label="Update-type mix" segments={updateTypes} />
         </div>
       </div>
       <details
@@ -142,7 +149,7 @@ function RenovateHistory(props: {
           emptyMessage="No recent dependency merges recorded."
         />
       </details>
-    </section>
+    </SectionBlock>
   );
 }
 

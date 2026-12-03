@@ -22,6 +22,13 @@
     flex: 1 1 240px;
     min-width: 0;
   }
+  /* On a phone the text takes the full row under the glyph and word, not a
+     narrow column beside them. */
+  @media (width <= 600px) {
+    .ui-banner-text {
+      flex-basis: 100%;
+    }
+  }
   .ui-banner-actions {
     display: flex;
     flex-wrap: wrap;

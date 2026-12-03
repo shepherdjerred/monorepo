@@ -136,39 +136,40 @@ export function ProductPageView({
       <section aria-label="Headline analytics metrics">
         <MetricStrip metrics={kpis} />
       </section>
-      <div className="charts-heading">
-        <h2 className="block-heading">Traffic & Web Vitals trends</h2>
-        <RangePicker value={range} onChange={onRangeChange} />
-      </div>
-      <div className="chart-grid">
-        <SeriesChart
-          preset="posthog-pageviews-by-site"
-          range={range}
-          mode="stacked-area"
-          title="Pageviews by site (24h rolling)"
-          syncKey="product"
-        />
-        <SeriesChart
-          preset="posthog-dau-by-site"
-          range={range}
-          title="Daily active users by site"
-          syncKey="product"
-        />
-        <SeriesChart
-          preset="posthog-lcp-p75"
-          range={range}
-          threshold={{ value: 2500, label: "CWV good 2.5s", tone: "warning" }}
-          title="Web Vitals p75 LCP"
-          syncKey="product"
-        />
-        <SeriesChart
-          preset="scout-matches"
-          range={range}
-          mode="bar"
-          title="Scout matches processed"
-          syncKey="product"
-        />
-      </div>
+      <Section
+        title="Traffic & Web Vitals trends"
+        actions={<RangePicker value={range} onChange={onRangeChange} />}
+      >
+        <div className="chart-grid">
+          <SeriesChart
+            preset="posthog-pageviews-by-site"
+            range={range}
+            mode="stacked-area"
+            title="Pageviews by site (24h rolling)"
+            syncKey="product"
+          />
+          <SeriesChart
+            preset="posthog-dau-by-site"
+            range={range}
+            title="Daily active users by site"
+            syncKey="product"
+          />
+          <SeriesChart
+            preset="posthog-lcp-p75"
+            range={range}
+            threshold={{ value: 2500, label: "CWV good 2.5s", tone: "warning" }}
+            title="Web Vitals p75 LCP"
+            syncKey="product"
+          />
+          <SeriesChart
+            preset="scout-matches"
+            range={range}
+            mode="bar"
+            title="Scout matches processed"
+            syncKey="product"
+          />
+        </div>
+      </Section>
       {posthog === null ? (
         <State kind="empty">
           No PostHog analytics facet has been ingested yet.

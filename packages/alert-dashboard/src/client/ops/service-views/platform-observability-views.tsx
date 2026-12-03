@@ -1,7 +1,12 @@
+import {
+  FigureStrip,
+  Meter,
+  DataTable,
+  type DataTableColumn,
+} from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import type { ObservabilityFacet } from "@shepherdjerred/ops-model/facets.ts";
 import { ExternalLinkIcon } from "lucide-react";
-import { useId } from "react";
 import { useSearchParams } from "react-router";
 import { z } from "zod";
 
@@ -18,13 +23,8 @@ import {
   tableCol,
   UrlTabBar,
 } from "#client/ops/pages/cluster-page.tsx";
-import { kpiCard } from "#client/ops/pages/cluster-storage-section.tsx";
-import {
-  BudgetMeter,
-  DataTable,
-  type DataTableColumn,
-} from "#client/visuals/index.ts";
-import { formatValue } from "#shared/ops-format";
+import { kpiFigure } from "#client/ops/figures.tsx";
+import { formatValue, unitFormatter } from "#shared/ops-format";
 import type { SeriesRange } from "#shared/ops-schema";
 
 const PROM_TSDB_CAP_BYTES = 200 * 1024 * 1024 * 1024;
@@ -165,11 +165,12 @@ function ObsPrometheusPanel({
   return (
     <>
       <div className="platform-meter-card">
-        <BudgetMeter
+        <Meter
+          block
           label="Prometheus TSDB WAL + blocks (200 GiB cap)"
           value={obs?.prometheus.walPlusBlocksBytes ?? null}
           max={PROM_TSDB_CAP_BYTES}
-          unit="bytes"
+          format={unitFormatter("bytes")}
           detail={`Head series: ${formatValue(obs?.prometheus.headSeries ?? null, "count")}`}
         />
       </div>
@@ -215,19 +216,22 @@ function ObsLokiPanel({
 }): React.JSX.Element {
   return (
     <>
-      <div className="platform-kpi-grid">
-        {kpiCard(
-          "24h log ingestion",
-          formatValue(obs?.loki.ingestedBytes24h ?? null, "bytes"),
-          "Compressed stream volume",
-          "info",
-        )}
-        {kpiCard(
-          "Loki ruler rules",
-          String(obs?.loki.rulerRulesCount ?? 0),
-          "Active recording & alert rules",
-        )}
-      </div>
+      <FigureStrip
+        layout="wrap"
+        figures={[
+          kpiFigure(
+            "24h log ingestion",
+            formatValue(obs?.loki.ingestedBytes24h ?? null, "bytes"),
+            "Compressed stream volume",
+            "info",
+          ),
+          kpiFigure(
+            "Loki ruler rules",
+            String(obs?.loki.rulerRulesCount ?? 0),
+            "Active recording & alert rules",
+          ),
+        ]}
+      />
       <SeriesChart
         preset="loki-ingested-bps"
         range={range}
@@ -254,7 +258,6 @@ export function ObservabilityServiceView({
 }: {
   readonly range: SeriesRange;
 }): React.JSX.Element {
-  const baseId = useId();
   const [params, setParams] = useSearchParams();
   const obsState = useOptionalFacet("observability");
   const obs = Loaded.getOrElse(obsState, null);
@@ -265,7 +268,6 @@ export function ObservabilityServiceView({
     <div className="platform-section">
       <FacetStatus state={obsState} label="Observability data" />
       <UrlTabBar
-        baseId={baseId}
         label="Observability stack"
         tabs={OBS_TABS}
         labels={OBS_TAB_LABELS}
@@ -277,8 +279,8 @@ export function ObservabilityServiceView({
         }}
       />
       <div
-        role="tabpanel"
-        aria-labelledby={`${baseId}-${activeTab}`}
+        role="group"
+        aria-label="Observability stack view"
         className="platform-tabpanel"
       >
         {activeTab === "prometheus" ? (
@@ -302,19 +304,22 @@ export function ObservabilityServiceView({
           </>
         ) : activeTab === "grafana" ? (
           <>
-            <div className="platform-kpi-grid">
-              {kpiCard(
-                "Datasources",
-                String(obs?.grafana.datasourcesCount ?? 0),
-                "Provisioned backends",
-              )}
-              {kpiCard(
-                "Provisioned dashboards",
-                String(obs?.grafana.dashboardsCount ?? 0),
-                "GitOps managed",
-                "info",
-              )}
-            </div>
+            <FigureStrip
+              layout="wrap"
+              figures={[
+                kpiFigure(
+                  "Datasources",
+                  String(obs?.grafana.datasourcesCount ?? 0),
+                  "Provisioned backends",
+                ),
+                kpiFigure(
+                  "Provisioned dashboards",
+                  String(obs?.grafana.dashboardsCount ?? 0),
+                  "GitOps managed",
+                  "info",
+                ),
+              ]}
+            />
             <DataTable
               caption="Provisioned Grafana dashboards"
               rows={obs?.grafana.dashboards ?? []}

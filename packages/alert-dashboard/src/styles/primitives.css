@@ -6,111 +6,23 @@
  * word beside every glyph carries the meaning.
  */
 
-/* ---- Severity ---- */
-/* A figure that needs attention takes its severity's text-safe colour; its
-   glyph and word sit beside it. */
-:is(.metric, .glance-cell):is(
-    [data-sev="warning"],
-    [data-sev="error"],
-    [data-sev="unknown"]
-  )
-  :is(.metric-figure, .glance-figure) {
-  color: var(--ui-sev-ink);
-}
-
-/* ---- Figure strips: metrics as hairline-separated cells ---- */
-/* Each cell draws the hairlines on its left and top; the strip's border and
-   clipping hide the ones on the outer edge, so a partly filled last row
-   needs no filler. */
-.metric-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  margin: 0;
-  overflow: clip;
-  border-block: 1px solid var(--ui-line);
-}
-.metric {
-  min-width: 0;
-  padding: 9px var(--ui-gutter) 11px;
-  box-shadow:
-    -1px 0 0 var(--ui-line),
-    0 -1px 0 var(--ui-line);
-}
-.metric-label {
-  color: var(--ui-muted);
-  font-size: var(--ui-text-md);
-  overflow-wrap: anywhere;
-}
-.metric-value {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 10px;
-  margin: 1px 0 0;
-}
-.metric-figure,
-.glance-figure {
-  font: var(--ui-weight-strong) var(--ui-text-figure) / 1.2 var(--ui-font-mono);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-/* ---- Home's headline figures: one strip of linked cells ---- */
-.glance-strip {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  margin: 0;
-  padding: 0;
-  overflow: clip;
-  border-bottom: 1px solid var(--ui-line);
-  list-style: none;
-}
-.glance-cell {
-  min-width: 0;
-  box-shadow:
-    -1px 0 0 var(--ui-line),
-    0 -1px 0 var(--ui-line);
-}
-@layer ui.app {
-  .glance-cell a {
-    display: grid;
-    align-content: start;
-    gap: 1px;
-    height: 100%;
-    padding: 11px var(--ui-gutter) 13px;
-    text-decoration: none;
-  }
-  .glance-cell a:hover {
-    background: var(--ui-hover);
-  }
-}
-.glance-label {
-  display: flex;
+/* ---- Figures: a linked figure keeps the strip's mono figure ---- */
+.figure-link {
+  display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--ui-muted);
-  font-size: var(--ui-text-md);
+  color: inherit;
+  text-decoration: none;
 }
-.glance-external {
+.figure-link:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.figure-link-icon {
   flex: none;
   width: 12px;
   height: 12px;
-}
-.glance-value {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 10px;
-}
-.glance-hint {
-  min-width: 0;
-  color: var(--ui-muted);
-  font-size: var(--ui-text-md);
-}
-@container content (max-width: 720px) {
-  .glance-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @layer ui.app {
@@ -156,16 +68,12 @@
   grid-area: sev;
   align-self: center;
 }
-/* The metrics run to the row's edges, under its title. */
-.section-summary .metric-row {
+/* The figure strip runs to the row's edges, under its title. */
+.section-summary-metrics {
   grid-area: metrics;
-  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
   margin-inline: calc(-1 * var(--ui-gutter));
   margin-bottom: calc(-1 * var(--ui-space-4));
-  border-bottom: 0;
 }
-/* Three metrics no longer fit across a card: it keeps its title, verdict and
-   summary. */
 
 /* The summary drops under its title; the verdict stays beside the title. */
 @container content (max-width: 720px) {
@@ -176,11 +84,6 @@
       "summary summary"
       "metrics metrics";
     gap: 8px 12px;
-  }
-}
-@media (max-width: 600px) {
-  .section-summary .metric-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

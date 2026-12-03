@@ -135,7 +135,7 @@ function SignalRow({
         {rest.length === 0 ? null : (
           <span className="signal-meta">
             {rest.map((link) => (
-              <ExternalLink className="chip" key={link.url} link={link} />
+              <ExternalLink chip key={link.url} link={link} />
             ))}
           </span>
         )}

@@ -1,11 +1,11 @@
+import { Meter, Chip } from "@shepherdjerred/console-ui";
 import type {
   TrajectoryDecisionAnswer,
   TrajectoryItem,
 } from "@shepherdjerred/llm-observability/llm-traces";
 
 import { statusPill } from "#client/ops/pages/cluster-page.tsx";
-import { BudgetMeter } from "#client/visuals/index.ts";
-import { formatValue } from "#shared/ops-format";
+import { formatValue, unitFormatter } from "#shared/ops-format";
 
 import { formatTokenInt, prettyPrintJson } from "./traces-format.ts";
 
@@ -22,12 +22,13 @@ function ProbabilityMeters({
   return (
     <>
       {probabilities.map((opt) => (
-        <BudgetMeter
+        <Meter
+          block
           key={opt.label}
           label={`${prefix}${opt.label}`}
           value={opt.probability}
           max={1}
-          unit="ratio"
+          format={unitFormatter("ratio")}
           severity="info"
         />
       ))}
@@ -44,7 +45,9 @@ function ConfidenceCaption({
 }): React.JSX.Element {
   return (
     <>
-      <code className="rep-mailbox-chip">{name}</code>
+      <Chip>
+        <code className="ui-mono">{name}</code>
+      </Chip>
       <span className="traces-short-id mono">
         {`${String(Math.round(confidence * 100))}% conf`}
       </span>
@@ -62,16 +65,17 @@ function DecisionAnswerCard({
       return (
         <div className="traces-decision-card">
           <div className="traces-pill-wrap">
-            <span className="visual-pill" data-sev="info">
-              Predicate
-            </span>
-            <code className="rep-mailbox-chip">{answer.name}</code>
+            <Chip severity="info">Predicate</Chip>
+            <Chip>
+              <code className="ui-mono">{answer.name}</code>
+            </Chip>
           </div>
-          <BudgetMeter
+          <Meter
+            block
             label={`${answer.name} probability`}
             value={answer.probability}
             max={1}
-            unit="ratio"
+            format={unitFormatter("ratio")}
             severity="info"
             detail="Calibrated predicate probability"
           />
@@ -81,9 +85,7 @@ function DecisionAnswerCard({
       return (
         <div className="traces-decision-card">
           <div className="traces-pill-wrap">
-            <span className="visual-pill" data-sev="ok">
-              {`Choice · ${answer.choice}`}
-            </span>
+            <Chip severity="ok">{`Choice · ${answer.choice}`}</Chip>
             <ConfidenceCaption
               name={answer.name}
               confidence={answer.confidence}
@@ -99,9 +101,7 @@ function DecisionAnswerCard({
       return (
         <div className="traces-decision-card">
           <div className="traces-pill-wrap">
-            <span className="visual-pill" data-sev="info">
-              {`Score · ${answer.score.toFixed(2)}`}
-            </span>
+            <Chip severity="info">{`Score · ${answer.score.toFixed(2)}`}</Chip>
             <ConfidenceCaption
               name={answer.name}
               confidence={answer.confidence}
@@ -118,7 +118,9 @@ function DecisionAnswerCard({
         <div className="traces-decision-card">
           <div className="traces-pill-wrap">
             {statusPill("warning", "!", "Refusal")}
-            <code className="rep-mailbox-chip">{answer.name}</code>
+            <Chip>
+              <code className="ui-mono">{answer.name}</code>
+            </Chip>
           </div>
         </div>
       );

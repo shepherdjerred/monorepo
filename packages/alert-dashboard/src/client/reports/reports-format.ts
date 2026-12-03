@@ -236,22 +236,3 @@ export function dayCellLabel(cell: ScheduleDayCell): string {
 export function prActionLabel(autoMergeEnabled?: boolean): string {
   return autoMergeEnabled === true ? "Auto-merge PR" : "Review PR";
 }
-
-export function nextRovingTabIndex(
-  key: string,
-  index: number,
-  total: number,
-): number | null {
-  switch (key) {
-    case "ArrowRight":
-      return (index + 1) % total;
-    case "ArrowLeft":
-      return (index - 1 + total) % total;
-    case "Home":
-      return 0;
-    case "End":
-      return total - 1;
-    default:
-      return null;
-  }
-}

@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { ChangeTimeline, MetricTile, VerdictBanner } from "./ops-ui.tsx";
+import { ChangeTimeline, MetricStrip, VerdictBanner } from "./ops-ui.tsx";
 import { SEVERITY_LABEL } from "#shared/ops-format";
 import type { ChangeView } from "#shared/ops-schema";
 
@@ -17,28 +17,31 @@ function tile(severity: Severity): string {
     unit: "ratio",
     severity,
   };
-  return renderToStaticMarkup(createElement(MetricTile, { metric }));
+  return renderToStaticMarkup(
+    createElement(MetricStrip, { metrics: [metric] }),
+  );
 }
 
-describe("MetricTile", () => {
+describe("MetricStrip", () => {
   it.each(["ok", "info"] as const)("leaves an %s metric plain", (severity) => {
-    expect(tile(severity)).toBe(
-      `<div class="metric" data-sev="${severity}"><dt class="metric-label">Fullest disk</dt><dd class="metric-value"><span class="metric-figure">84%</span></dd></div>`,
-    );
+    const html = tile(severity);
+    expect(html).toContain(`<dt class="ui-strip-label">Fullest disk</dt>`);
+    expect(html).toContain(`<span class="ui-strip-figure">84%</span>`);
+    expect(html).not.toContain("data-sev");
   });
 
   it.each(["warning", "error", "unknown"] as const)(
     "flags a metric at %s with an icon and the word",
     (severity) => {
       const html = tile(severity);
-      expect(html).toContain(`class="metric" data-sev="${severity}"`);
-      expect(html).toContain('<span class="metric-figure">84%</span>');
+      expect(html).toContain(`class="ui-strip-cell" data-sev="${severity}"`);
+      expect(html).toContain("84%");
       // The icon is decoration; the word is what everyone, including a
       // screen reader, gets.
       expect(html).toMatch(/<svg[^>]*class="[^"]*ui-glyph-icon"/u);
       expect(html).toMatch(/<svg[^>]*aria-hidden="true"/u);
       expect(html).toContain(
-        `<span class="ui-glyph-label">${SEVERITY_LABEL[severity]}</span>`,
+        `<span class="ui-sr-only"> ${SEVERITY_LABEL[severity]}</span>`,
       );
     },
   );

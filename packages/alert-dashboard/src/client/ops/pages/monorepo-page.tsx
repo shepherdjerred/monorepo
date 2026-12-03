@@ -1,4 +1,13 @@
-import { State, StatusGlyph } from "@shepherdjerred/console-ui";
+import {
+  DataTable,
+  type DataTableColumn,
+  FigureStrip,
+  Meter,
+  Section as SectionBlock,
+  State,
+  StatusGlyph,
+  Chip,
+} from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type {
@@ -17,12 +26,7 @@ import { SeriesChart } from "#client/charts/series-chart.tsx";
 import { useRange } from "#client/charts/use-range.ts";
 import { StaleNotice } from "#client/stale-notice.tsx";
 import { age } from "#client/time.ts";
-import {
-  BudgetMeter,
-  DataTable,
-  type DataTableColumn,
-} from "#client/visuals/index.ts";
-import { formatValue } from "#shared/ops-format";
+import { formatValue, unitFormatter } from "#shared/ops-format";
 import type { SeriesRange } from "#shared/ops-schema";
 import "#styles/engineering.css";
 import { Identifier } from "#client/visuals/identifier.tsx";
@@ -81,7 +85,7 @@ export function buildExpensiveTaskColumns(options?: {
               <span>
                 <Identifier value={row.packageName} />
               </span>
-              <span className="visual-pill">{row.task}</span>
+              <Chip>{row.task}</Chip>
             </span>
           </div>
         ),
@@ -159,7 +163,7 @@ const PACKAGE_COLUMNS: readonly DataTableColumn<MonorepoPackage>[] = [
     key: "category",
     header: "Category",
     sortValue: (pkg) => pkg.category,
-    render: (pkg) => <span className="visual-pill">{pkg.category}</span>,
+    render: (pkg) => <Chip>{pkg.category}</Chip>,
   },
   {
     key: "serviceId",
@@ -179,9 +183,9 @@ const PACKAGE_COLUMNS: readonly DataTableColumn<MonorepoPackage>[] = [
     exportValue: (pkg) => pkg.hasExtendedTests,
     render: (pkg) =>
       pkg.hasExtendedTests ? (
-        <span className="visual-pill" data-sev="info">
+        <Chip severity="info">
           <span aria-hidden="true">✓</span>Extended
-        </span>
+        </Chip>
       ) : (
         <span className="muted">—</span>
       ),
@@ -221,10 +225,10 @@ const PACKAGE_COLUMNS: readonly DataTableColumn<MonorepoPackage>[] = [
     sortValue: (pkg) => pkg.bugsinkOpenCount,
     render: (pkg) =>
       pkg.bugsinkOpenCount > 0 ? (
-        <span className="visual-pill" data-sev="warning">
+        <Chip severity="warning">
           <span aria-hidden="true">!</span>
           {String(pkg.bugsinkOpenCount)}
-        </span>
+        </Chip>
       ) : (
         "0"
       ),
@@ -244,10 +248,7 @@ function AuditsStrip({
   readonly audits: readonly MonorepoAudit[];
 }): React.JSX.Element {
   return (
-    <section aria-labelledby="monorepo-audits-heading">
-      <h2 className="block-heading" id="monorepo-audits-heading">
-        Monorepo audits
-      </h2>
+    <SectionBlock title="Monorepo audits">
       {audits.length === 0 ? (
         <p className="visual-empty">No monorepo audit runs recorded yet.</p>
       ) : (
@@ -259,7 +260,9 @@ function AuditsStrip({
                 <StatusGlyph severity={audit.status} />
               </div>
               <div className="eng-audit-meta">
-                <code className="visual-branch-chip">{audit.id}</code>
+                <Chip>
+                  <code className="ui-mono">{audit.id}</code>
+                </Chip>
                 <span>
                   {audit.lastRunAt === null
                     ? "Never run"
@@ -267,13 +270,13 @@ function AuditsStrip({
                 </span>
               </div>
               {audit.detail === undefined ? null : (
-                <p className="eng-kpi-hint">{audit.detail}</p>
+                <p className="eng-audit-detail">{audit.detail}</p>
               )}
             </article>
           ))}
         </div>
       )}
-    </section>
+    </SectionBlock>
   );
 }
 
@@ -318,85 +321,77 @@ function MonorepoBody({
     <>
       <div className="eng-meters-grid">
         <div className="eng-meter-card">
-          <BudgetMeter
+          <Meter
+            block
             label="7d Turbo cache hit ratio"
             value={monorepo.turboHitRatio7d}
             max={1}
-            unit="ratio"
+            format={unitFormatter("ratio")}
             severity={hitRatioSeverity(monorepo.turboHitRatio7d)}
             detail={`Across ${String(monorepo.verifyRunsAnalyzed)} verify runs analyzed`}
           />
         </div>
-        <div
-          className="eng-kpi-grid"
-          style={{
-            marginBottom: 0,
-            gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-          }}
-        >
-          <div className="eng-kpi-card">
-            <span className="eng-kpi-label">Workspace packages</span>
-            <strong className="eng-kpi-value">
-              {formatValue(monorepo.packageCount, "count")}
-            </strong>
-            <span className="eng-kpi-hint">Isolated Bun workspace</span>
-          </div>
-          <div className="eng-kpi-card">
-            <span className="eng-kpi-label">Saved CI hours (7d)</span>
-            <strong className="eng-kpi-value">
-              {formatValue(monorepo.turboSavedHours7d, "hours")}
-            </strong>
-            <span className="eng-kpi-hint">Remote Turborepo cache</span>
-          </div>
-          <div className="eng-kpi-card">
-            <span className="eng-kpi-label">Verify runs analyzed</span>
-            <strong className="eng-kpi-value">
-              {formatValue(monorepo.verifyRunsAnalyzed, "count")}
-            </strong>
-            <span className="eng-kpi-hint">7-day CI sample window</span>
-          </div>
-          <div className="eng-kpi-card">
-            <span className="eng-kpi-label">Catalog pins</span>
-            <strong className="eng-kpi-value">
-              {formatValue(monorepo.catalogPinsCount, "count")}
-            </strong>
-            <span className="eng-kpi-hint">Shared version catalog</span>
-          </div>
-        </div>
+        <FigureStrip
+          layout="wrap"
+          label="Monorepo build figures"
+          figures={[
+            {
+              label: "Workspace packages",
+              value: formatValue(monorepo.packageCount, "count"),
+              hint: "Isolated Bun workspace",
+            },
+            {
+              label: "Saved CI hours (7d)",
+              value: formatValue(monorepo.turboSavedHours7d, "hours"),
+              hint: "Remote Turborepo cache",
+            },
+            {
+              label: "Verify runs analyzed",
+              value: formatValue(monorepo.verifyRunsAnalyzed, "count"),
+              hint: "7-day CI sample window",
+            },
+            {
+              label: "Catalog pins",
+              value: formatValue(monorepo.catalogPinsCount, "count"),
+              hint: "Shared version catalog",
+            },
+          ]}
+        />
       </div>
 
-      <div className="charts-heading">
-        <h2 className="block-heading">Build & cache performance</h2>
-        <RangePicker value={range} onChange={onRangeChange} />
-      </div>
-      <div className="chart-grid">
-        <SeriesChart
-          preset="turbo-hit-ratio"
-          range={range}
-          title="Turbo cache hit ratio (7d)"
-          syncKey="monorepo"
-        />
-        <SeriesChart
-          preset="turbo-network-bps"
-          range={range}
-          mode="stacked-area"
-          title="Turbo cache hit download vs miss upload"
-          syncKey="monorepo"
-        />
-        <SeriesChart
-          preset="woodpecker-pipelines"
-          range={range}
-          mode="bar"
-          title="CI pipeline outcomes"
-          syncKey="monorepo"
-        />
-        <SeriesChart
-          preset="kueue-cpu-quota"
-          range={range}
-          title="Kueue CI CPU usage"
-          syncKey="monorepo"
-        />
-      </div>
+      <SectionBlock
+        title="Build & cache performance"
+        actions={<RangePicker value={range} onChange={onRangeChange} />}
+      >
+        <div className="chart-grid">
+          <SeriesChart
+            preset="turbo-hit-ratio"
+            range={range}
+            title="Turbo cache hit ratio (7d)"
+            syncKey="monorepo"
+          />
+          <SeriesChart
+            preset="turbo-network-bps"
+            range={range}
+            mode="stacked-area"
+            title="Turbo cache hit download vs miss upload"
+            syncKey="monorepo"
+          />
+          <SeriesChart
+            preset="woodpecker-pipelines"
+            range={range}
+            mode="bar"
+            title="CI pipeline outcomes"
+            syncKey="monorepo"
+          />
+          <SeriesChart
+            preset="kueue-cpu-quota"
+            range={range}
+            title="Kueue CI CPU usage"
+            syncKey="monorepo"
+          />
+        </div>
+      </SectionBlock>
 
       <AuditsStrip audits={monorepo.audits} />
 
@@ -407,46 +402,48 @@ function MonorepoBody({
         />
       )}
 
-      <h2 className="block-heading">Expensive & cache-missing tasks</h2>
-      <DataTable
-        caption="Expensive and cache-missing Turborepo tasks"
-        hideCaption
-        rows={monorepo.expensiveTasks}
-        rowKey={(row) => row.taskId}
-        columns={EXPENSIVE_TASK_COLUMNS}
-        defaultSort={{ key: "totalMissMinutes", direction: "descending" }}
-        initialCap={15}
-        searchPlaceholder="Search task or package…"
-        searchText={(row) => `${row.taskId} ${row.packageName} ${row.task}`}
-        exportFilename="monorepo-expensive-tasks"
-        emptyMessage="No expensive cache misses recorded."
-      />
+      <SectionBlock title="Expensive & cache-missing tasks">
+        <DataTable
+          caption="Expensive and cache-missing Turborepo tasks"
+          hideCaption
+          rows={monorepo.expensiveTasks}
+          rowKey={(row) => row.taskId}
+          columns={EXPENSIVE_TASK_COLUMNS}
+          defaultSort={{ key: "totalMissMinutes", direction: "descending" }}
+          initialCap={15}
+          searchPlaceholder="Search task or package…"
+          searchText={(row) => `${row.taskId} ${row.packageName} ${row.task}`}
+          exportFilename="monorepo-expensive-tasks"
+          emptyMessage="No expensive cache misses recorded."
+        />
+      </SectionBlock>
 
-      <h2 className="block-heading">Workspace package directory</h2>
-      <DataTable
-        caption="Monorepo workspace packages"
-        hideCaption
-        rows={filteredPackages}
-        rowKey={(pkg) => pkg.name}
-        columns={PACKAGE_COLUMNS}
-        defaultSort={{ key: "name", direction: "ascending" }}
-        initialCap={25}
-        searchPlaceholder="Search package name or path…"
-        searchText={(pkg) =>
-          `${pkg.name} ${pkg.path} ${pkg.category} ${pkg.serviceId ?? ""}`
-        }
-        filters={[
-          {
-            key: "category",
-            label: "Package category",
-            value: categoryFilter,
-            onChange: setCategoryFilter,
-            options: categoryOptions,
-          },
-        ]}
-        exportFilename="monorepo-packages"
-        emptyMessage="No workspace packages found."
-      />
+      <SectionBlock title="Workspace package directory">
+        <DataTable
+          caption="Monorepo workspace packages"
+          hideCaption
+          rows={filteredPackages}
+          rowKey={(pkg) => pkg.name}
+          columns={PACKAGE_COLUMNS}
+          defaultSort={{ key: "name", direction: "ascending" }}
+          initialCap={25}
+          searchPlaceholder="Search package name or path…"
+          searchText={(pkg) =>
+            `${pkg.name} ${pkg.path} ${pkg.category} ${pkg.serviceId ?? ""}`
+          }
+          filters={[
+            {
+              key: "category",
+              label: "Package category",
+              value: categoryFilter,
+              onChange: setCategoryFilter,
+              options: categoryOptions,
+            },
+          ]}
+          exportFilename="monorepo-packages"
+          emptyMessage="No workspace packages found."
+        />
+      </SectionBlock>
     </>
   );
 }

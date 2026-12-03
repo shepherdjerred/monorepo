@@ -1,3 +1,8 @@
+import {
+  DataTable,
+  type DataTableColumn,
+  Chip,
+} from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import type { ClusterArgoApp } from "@shepherdjerred/ops-model/facets.ts";
 import {
@@ -13,13 +18,9 @@ import { facetQuery } from "#client/ops/ops-api.ts";
 import { buildExpensiveTaskColumns } from "#client/ops/pages/monorepo-page.tsx";
 import { FacetStatus } from "./platform-facet.tsx";
 import { CiJobs } from "./ci-jobs.tsx";
-import {
-  DataTable,
-  StackTree,
-  type DataTableColumn,
-} from "#client/visuals/index.ts";
+import { StackTree } from "#client/visuals/index.ts";
 import type { SeriesRange } from "#shared/ops-schema";
-import { pillSeverity } from "#client/visuals/pill.ts";
+import { toneProps } from "#client/visuals/pill.ts";
 
 const CI_TASK_COLUMNS = buildExpensiveTaskColumns({ compact: true });
 
@@ -51,15 +52,12 @@ const ARGO_COLUMNS: readonly DataTableColumn<ClusterArgoApp>[] = [
     header: "Sync status",
     sortValue: (app) => app.syncStatus,
     render: (app) => (
-      <span
-        className="visual-pill"
-        data-sev={pillSeverity(app.syncStatus === "Synced" ? "ok" : "warning")}
-      >
+      <Chip {...toneProps(app.syncStatus === "Synced" ? "ok" : "warning")}>
         <span aria-hidden="true">
           {app.syncStatus === "Synced" ? "✓" : "!"}
         </span>
         {app.syncStatus}
-      </span>
+      </Chip>
     ),
   },
   {
@@ -67,9 +65,8 @@ const ARGO_COLUMNS: readonly DataTableColumn<ClusterArgoApp>[] = [
     header: "Health",
     sortValue: (app) => app.healthStatus,
     render: (app) => (
-      <span
-        className="visual-pill"
-        data-sev={pillSeverity(
+      <Chip
+        {...toneProps(
           app.healthStatus === "Healthy"
             ? "ok"
             : app.healthStatus === "Progressing"
@@ -85,22 +82,24 @@ const ARGO_COLUMNS: readonly DataTableColumn<ClusterArgoApp>[] = [
               : "✕"}
         </span>
         {app.healthStatus}
-      </span>
+      </Chip>
     ),
   },
   {
     key: "autoSync",
     header: "Sync policy",
     sortValue: (app) => (app.autoSync ? "auto" : "manual"),
-    render: (app) => (
-      <span className="visual-pill">{app.autoSync ? "auto" : "manual"}</span>
-    ),
+    render: (app) => <Chip>{app.autoSync ? "auto" : "manual"}</Chip>,
   },
   {
     key: "revision",
     header: "Revision",
     sortValue: (app) => app.revision,
-    render: (app) => <code className="visual-branch-chip">{app.revision}</code>,
+    render: (app) => (
+      <Chip>
+        <code className="ui-mono">{app.revision}</code>
+      </Chip>
+    ),
   },
 ];
 

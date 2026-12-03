@@ -1,3 +1,8 @@
+import {
+  DataTable,
+  type DataTableColumn,
+  Chip,
+} from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import type {
   TrackerNotice,
@@ -16,7 +21,6 @@ import { SeriesChart } from "#client/charts/series-chart.tsx";
 import { facetQuery } from "#client/ops/ops-api.ts";
 import { StaleNotice } from "#client/stale-notice.tsx";
 import { age } from "#client/time.ts";
-import { DataTable, type DataTableColumn } from "#client/visuals/index.ts";
 import type { SeriesRange } from "#shared/ops-schema";
 import "#styles/engineering.css";
 
@@ -41,11 +45,7 @@ const TRACKER_NOTICE_COLUMNS: readonly DataTableColumn<TrackerNotice>[] = [
     key: "kind",
     header: "Kind",
     sortValue: (row) => row.kind,
-    render: (row) => (
-      <span className="visual-pill" data-sev="info">
-        {row.kind}
-      </span>
-    ),
+    render: (row) => <Chip severity="info">{row.kind}</Chip>,
   },
   {
     key: "title",
@@ -80,7 +80,7 @@ const TRACKER_PROJECT_COLUMNS: readonly DataTableColumn<TrackerProjectSummary>[]
       key: "team",
       header: "Team",
       sortValue: (row) => row.team,
-      render: (row) => <span className="visual-pill">{row.team}</span>,
+      render: (row) => <Chip>{row.team}</Chip>,
     },
     {
       key: "openCount",
@@ -132,10 +132,10 @@ const TRACKER_URGENT_COLUMNS: readonly DataTableColumn<TrackerUrgentIssue>[] = [
     header: "Urgency / impact",
     sortValue: (row) => row.urgency,
     render: (row) => (
-      <span className="visual-pill" data-sev="warning">
+      <Chip severity="warning">
         <span aria-hidden="true">!</span>
         {`${row.urgency} / ${row.impact}`}
-      </span>
+      </Chip>
     ),
   },
   {

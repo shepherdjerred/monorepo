@@ -1,4 +1,11 @@
-import { Section, StatusGlyph } from "@shepherdjerred/console-ui";
+import {
+  DataTable,
+  type DataTableColumn,
+  FigureStrip,
+  Meter,
+  Section,
+  StatusGlyph,
+} from "@shepherdjerred/console-ui";
 import type {
   ClusterFacet,
   ClusterNode,
@@ -7,12 +14,8 @@ import type {
 import type { Severity } from "@shepherdjerred/ops-model/severity.ts";
 
 import { SeriesChart } from "#client/charts/series-chart.tsx";
-import {
-  BudgetMeter,
-  DataTable,
-  type DataTableColumn,
-} from "#client/visuals/index.ts";
-import { formatValue } from "#shared/ops-format";
+import { kpiFigure } from "#client/ops/figures.tsx";
+import { formatValue, unitFormatter } from "#shared/ops-format";
 import type { SeriesPresetId, SeriesRange } from "#shared/ops-schema";
 
 function PresetChartGrid(props: {
@@ -30,24 +33,6 @@ function PresetChartGrid(props: {
           syncKey={props.syncKey}
         />
       ))}
-    </div>
-  );
-}
-
-export function kpiCard(
-  label: string,
-  value: string,
-  sub: string,
-  severity: Severity = "ok",
-): React.JSX.Element {
-  return (
-    <div key={label} className="platform-kpi-card" data-sev={severity}>
-      <div className="platform-kpi-head">
-        <span className="platform-kpi-label">{label}</span>
-        {severity === "info" ? null : <StatusGlyph severity={severity} />}
-      </div>
-      <strong className="platform-kpi-value">{value}</strong>
-      <p className="platform-kpi-sub">{sub}</p>
     </div>
   );
 }
@@ -84,43 +69,50 @@ export function ClusterOverviewStrip({
           : "ok";
 
   return (
-    <section className="platform-kpi-grid" aria-label="Cluster overview">
-      {kpiCard(
-        "Nodes ready",
-        `${String(readyNodes)}/${String(totalNodes)}`,
-        cluster.nodes.map((n) => n.name).join(" · ") || "Talos Linux",
-        nodesSev,
-      )}
-      {kpiCard(
-        "Workloads healthy",
-        `${String(healthy)} / ${String(total)}`,
-        degraded > 0
-          ? `${String(degraded)} degraded requiring attention`
-          : "0 degraded",
-        workSev,
-      )}
-      {kpiCard(
-        "Databases ready",
-        `${String(readyDbs)}/${String(totalDbs)}`,
-        `${String(backedUp)}/${String(totalDbs)} Velero backed up`,
-        readyDbs === totalDbs ? "ok" : "error",
-      )}
-      <div className="platform-kpi-card">
-        <BudgetMeter
-          label="SeaweedFS volume slots"
-          value={cluster.seaweedfs.volumeCount}
-          max={cluster.seaweedfs.maxVolumes}
-          unit="count"
-          detail={`${String(cluster.seaweedfs.bucketsCount)} S3 buckets`}
-        />
-      </div>
-      {kpiCard(
-        "SeaweedFS → B2 lag",
-        formatValue(lag, "seconds"),
-        "Offsite B2 replication",
-        lagSev,
-      )}
-    </section>
+    <FigureStrip
+      layout="wrap"
+      label="Cluster overview"
+      figures={[
+        kpiFigure(
+          "Nodes ready",
+          `${String(readyNodes)}/${String(totalNodes)}`,
+          cluster.nodes.map((n) => n.name).join(" · ") || "Talos Linux",
+          nodesSev,
+        ),
+        kpiFigure(
+          "Workloads healthy",
+          `${String(healthy)} / ${String(total)}`,
+          degraded > 0
+            ? `${String(degraded)} degraded requiring attention`
+            : "0 degraded",
+          workSev,
+        ),
+        kpiFigure(
+          "Databases ready",
+          `${String(readyDbs)}/${String(totalDbs)}`,
+          `${String(backedUp)}/${String(totalDbs)} Velero backed up`,
+          readyDbs === totalDbs ? "ok" : "error",
+        ),
+        {
+          label: "SeaweedFS volume slots",
+          value: (
+            <Meter
+              label="SeaweedFS volume slots"
+              value={cluster.seaweedfs.volumeCount}
+              max={cluster.seaweedfs.maxVolumes}
+              format={unitFormatter("count")}
+            />
+          ),
+          hint: `${String(cluster.seaweedfs.bucketsCount)} S3 buckets`,
+        },
+        kpiFigure(
+          "SeaweedFS → B2 lag",
+          formatValue(lag, "seconds"),
+          "Offsite B2 replication",
+          lagSev,
+        ),
+      ]}
+    />
   );
 }
 
@@ -147,18 +139,20 @@ function NodeCard({ node }: { readonly node: ClusterNode }): React.JSX.Element {
         <h3 id={`node-${node.name}`}>{node.name}</h3>
         <StatusGlyph severity={node.ready ? "ok" : "error"} />
       </header>
-      <BudgetMeter
+      <Meter
+        block
         label={`${node.name} CPU`}
         value={cpuPct}
         max={100}
-        unit="percent"
+        format={unitFormatter("percent")}
         detail={`${String(node.cpuCores)} cores`}
       />
-      <BudgetMeter
+      <Meter
+        block
         label={`${node.name} memory`}
         value={memUsed}
         max={node.memoryBytes}
-        unit="bytes"
+        format={unitFormatter("bytes")}
         detail={
           node.memoryRatio === null
             ? undefined
@@ -194,11 +188,12 @@ function NvmeCard({
       {drive.model === undefined ? null : (
         <p className="platform-card-subtitle">{drive.model}</p>
       )}
-      <BudgetMeter
+      <Meter
+        block
         label={`${title} 24h write budget`}
         value={drive.written24hBytes}
         max={drive.dailyBudgetBytes}
-        unit="bytes"
+        format={unitFormatter("bytes")}
         detail="5-year endurance daily write budget"
       />
     </article>

@@ -1,3 +1,5 @@
+import { Chip } from "@shepherdjerred/console-ui";
+import type { Severity } from "@shepherdjerred/ops-model/severity.ts";
 import {
   type RenovateDeprecation,
   type RenovateImpactLevel,
@@ -9,8 +11,8 @@ import { ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { age } from "#client/time.ts";
-import type { DataTableColumn } from "#client/visuals/index.ts";
-import { pillSeverity, type PillTone } from "#client/visuals/pill.ts";
+import type { DataTableColumn } from "@shepherdjerred/console-ui";
+import { toneProps, type PillTone } from "#client/visuals/pill.ts";
 import { Identifier } from "#client/visuals/identifier.tsx";
 
 export const UPDATE_TYPES = [
@@ -21,12 +23,11 @@ export const UPDATE_TYPES = [
   "pin",
   "unknown",
 ] as const;
-export const TYPE_COLOR: Record<string, string> = {
-  major: "var(--ui-sev-error)",
-  minor: "var(--ui-sev-warning)",
-  patch: "var(--ui-sev-ok)",
-  digest: "var(--ui-sev-info)",
-  pin: "var(--ui-accent)",
+export const TYPE_SEVERITY: Record<string, Severity | undefined> = {
+  major: "error",
+  minor: "warning",
+  patch: "ok",
+  digest: "info",
 };
 const IMPACT_META: Record<
   RenovateImpactLevel,
@@ -82,10 +83,10 @@ function Pill(p: {
   readonly text: string;
 }): React.JSX.Element {
   return (
-    <span className="visual-pill" data-sev={pillSeverity(p.tone)}>
+    <Chip {...toneProps(p.tone)}>
       {p.g === undefined ? null : <span aria-hidden="true">{p.g}</span>}
       {p.text}
-    </span>
+    </Chip>
   );
 }
 
@@ -243,7 +244,9 @@ export const MERGED_COLUMNS: readonly DataTableColumn<RenovateRecentMerged>[] =
         r.branch === undefined ? (
           "—"
         ) : (
-          <code className="visual-branch-chip">{r.branch}</code>
+          <Chip>
+            <code className="ui-mono">{r.branch}</code>
+          </Chip>
         ),
       (r) => r.branch ?? null,
     ),

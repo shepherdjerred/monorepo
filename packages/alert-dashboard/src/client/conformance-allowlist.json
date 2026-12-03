@@ -2,115 +2,79 @@
   {
     "rule": "bare-element-selector",
     "file": "src/client/promotion/promotion.css",
-    "count": 3,
-    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3\u2013H4."
+    "count": 2,
+    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3–H4."
   },
   {
     "rule": "shared-class-patch",
     "file": "src/client/promotion/promotion.css",
-    "count": 15,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3\u2013H4."
+    "count": 4,
+    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3–H4."
   },
   {
     "rule": "bare-element-selector",
     "file": "src/modules/traces/traces.css",
     "count": 6,
-    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3\u2013H4."
-  },
-  {
-    "rule": "local-copy",
-    "file": "src/styles/engineering.css",
-    "count": 2,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3\u2013H4."
+    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3–H4."
   },
   {
     "rule": "bare-element-selector",
     "file": "src/styles/globals.css",
     "count": 17,
-    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3\u2013H4."
+    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3–H4."
   },
   {
     "rule": "shared-class-patch",
     "file": "src/styles/globals.css",
     "count": 1,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3\u2013H4."
+    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3–H4."
   },
   {
     "rule": "bare-element-selector",
     "file": "src/styles/ledger.css",
     "count": 7,
-    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3\u2013H4."
+    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3–H4."
   },
   {
     "rule": "shared-class-patch",
     "file": "src/styles/ledger.css",
     "count": 5,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3\u2013H4."
+    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3–H4."
   },
   {
     "rule": "bare-element-selector",
     "file": "src/styles/platform.css",
     "count": 2,
-    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3\u2013H4."
-  },
-  {
-    "rule": "local-copy",
-    "file": "src/styles/platform.css",
-    "count": 2,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3\u2013H4."
-  },
-  {
-    "rule": "bare-element-selector",
-    "file": "src/styles/reports.css",
-    "count": 1,
-    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3\u2013H4."
+    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3–H4."
   },
   {
     "rule": "colour-literal",
     "file": "src/styles/reports.css",
     "count": 2,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3\u2013H4."
+    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3–H4."
   },
   {
     "rule": "local-copy",
     "file": "src/styles/reports.css",
     "count": 2,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3\u2013H4."
+    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3–H4."
   },
   {
     "rule": "bare-element-selector",
     "file": "src/styles/signals.css",
     "count": 3,
-    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3\u2013H4."
+    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3–H4."
   },
   {
     "rule": "shared-class-patch",
     "file": "src/styles/signals.css",
     "count": 3,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3\u2013H4."
+    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3–H4."
   },
   {
     "rule": "shared-class-patch",
     "file": "src/styles/tables.css",
     "count": 2,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3\u2013H4."
-  },
-  {
-    "rule": "bare-element-selector",
-    "file": "src/styles/visuals.css",
-    "count": 8,
-    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3\u2013H4."
-  },
-  {
-    "rule": "colour-literal",
-    "file": "src/styles/visuals.css",
-    "count": 1,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3\u2013H4."
-  },
-  {
-    "rule": "shared-class-patch",
-    "file": "src/styles/visuals.css",
-    "count": 3,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3\u2013H4."
+    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3–H4."
   }
 ]

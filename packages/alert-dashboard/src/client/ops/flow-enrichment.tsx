@@ -1,4 +1,10 @@
-import { Chip, useCapped } from "@shepherdjerred/console-ui";
+import {
+  Chip,
+  DataTable,
+  type DataTableColumn,
+  Meter,
+  useCapped,
+} from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import type {
   GitHubFacet,
@@ -19,15 +25,13 @@ import { facetsQuery } from "./ops-api.ts";
 import { StaleNotice } from "#client/stale-notice.tsx";
 import { age } from "#client/time.ts";
 import {
-  BudgetMeter,
-  DataTable,
   StackTree,
-  type DataTableColumn,
   type StackCheckState,
   type StackMergeableState,
   type StackPullRequest,
   type StackReviewDecision,
 } from "#client/visuals/index.ts";
+import { unitFormatter } from "#shared/ops-format";
 import "#styles/engineering.css";
 import { Identifier } from "#client/visuals/identifier.tsx";
 
@@ -122,14 +126,14 @@ const NOTICE_COLUMNS: readonly DataTableColumn<TrackerNotice>[] = [
       <div className="eng-pkg-cell">
         <span>{notice.title}</span>
         <span className="eng-pkg-sub">
-          <span className="visual-pill" data-sev="info">
-            {notice.kind}
-          </span>
+          <Chip severity="info">{notice.kind}</Chip>
           {notice.owner === null ? null : <span>{`@${notice.owner}`}</span>}
           {notice.scopes.slice(0, 3).map((scope) => (
-            <code key={scope} className="visual-branch-chip">
-              <Identifier value={scope} />
-            </code>
+            <Chip key={scope}>
+              <code className="ui-mono">
+                <Identifier value={scope} />
+              </code>
+            </Chip>
           ))}
         </span>
       </div>
@@ -157,7 +161,7 @@ const PROJECT_COLUMNS: readonly DataTableColumn<TrackerProjectSummary>[] = [
     key: "team",
     header: "Team",
     sortValue: (proj) => proj.team,
-    render: (proj) => <span className="visual-pill">{proj.team}</span>,
+    render: (proj) => <Chip>{proj.team}</Chip>,
   },
   {
     key: "openCount",
@@ -183,11 +187,12 @@ function RateLimitMeter({
   readonly bucket: GitHubRateLimitBucket | null;
 }): React.JSX.Element {
   return (
-    <BudgetMeter
+    <Meter
+      block
       label={label}
       value={bucket === null ? null : bucket.used}
       max={bucket === null ? 5000 : Math.max(1, bucket.limit)}
-      unit="count"
+      format={unitFormatter("count")}
       detail={
         bucket === null
           ? "Rate limit unavailable"

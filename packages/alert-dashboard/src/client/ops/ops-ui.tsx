@@ -11,6 +11,7 @@ import {
   Banner,
   ButtonLink,
   FigureStrip,
+  type Figure,
   HeaderBar,
   Section as SectionBlock,
   State,
@@ -28,6 +29,7 @@ import {
 import { useId, type ReactNode } from "react";
 import { Link } from "react-router";
 
+import { severeFigure } from "./figures.tsx";
 import { ListToggle } from "./capped-list.tsx";
 import { isSnapshotUnavailable, snapshotQuery } from "./ops-api.ts";
 import { StaleNotice } from "#client/stale-notice.tsx";
@@ -77,15 +79,21 @@ export function PageHeading({
   );
 }
 
+/** An external link, as a console-ui tag chip when `chip` is set. */
 export function ExternalLink({
   link,
-  className,
+  chip = false,
 }: {
   readonly link: OpsLink;
-  readonly className?: string;
+  readonly chip?: boolean;
 }): React.JSX.Element {
   return (
-    <a className={className} href={link.url} target="_blank" rel="noreferrer">
+    <a
+      {...(chip ? { className: "ui-chip", "data-kind": "tag" } : {})}
+      href={link.url}
+      target="_blank"
+      rel="noreferrer"
+    >
       {link.label}
       <ExternalLinkIcon aria-hidden="true" />
     </a>
@@ -113,52 +121,36 @@ export function ServiceLink({
 }): React.JSX.Element {
   const service = services.byId(id);
   return (
-    <Link className="chip service-chip" to={`/services/${id}`}>
+    <Link className="ui-chip" data-kind="tag" to={`/services/${id}`}>
       {service?.title ?? id}
     </Link>
   );
 }
 
 /**
- * One metric as a figure cell of a `MetricStrip`: its label, then the figure
- * in mono. A metric that needs attention colours its figure and adds a glyph
- * with its severity in words, so it never depends on colour alone. `ok` and
- * `info` stay plain.
+ * A metric as a figure: its label and formatted value. One that needs
+ * attention takes its severity, which colours the figure and adds a glyph;
+ * `ok` and `info` stay plain.
  */
-export function MetricTile({
-  metric,
-}: {
-  readonly metric: Metric;
-}): React.JSX.Element {
-  const flagged = metric.severity !== "ok" && metric.severity !== "info";
-  return (
-    <div className="metric" data-sev={metric.severity}>
-      <dt className="metric-label">{metric.label}</dt>
-      <dd className="metric-value">
-        <span className="metric-figure">
-          {formatValue(metric.value, metric.unit)}
-        </span>
-        {flagged ? <StatusGlyph severity={metric.severity} /> : null}
-      </dd>
-    </div>
+export function metricFigure(metric: Metric): Figure {
+  return severeFigure(
+    metric.label,
+    formatValue(metric.value, metric.unit),
+    metric.severity,
   );
 }
 
-/**
- * Metrics as one description list of figure cells separated by hairlines,
- * wrapping onto as many rows as the width needs.
- */
+/** Metrics as one figure strip, wrapping onto as many rows as the width needs. */
 export function MetricStrip({
   metrics,
 }: {
   readonly metrics: readonly Metric[];
 }): React.JSX.Element {
   return (
-    <dl className="metric-row">
-      {metrics.map((metric) => (
-        <MetricTile key={metric.id} metric={metric} />
-      ))}
-    </dl>
+    <FigureStrip
+      layout="wrap"
+      figures={metrics.map((metric) => metricFigure(metric))}
+    />
   );
 }
 
@@ -183,7 +175,9 @@ export function SectionSummary({
       </span>
       <p>{section.summary}</p>
       {section.metrics.length === 0 ? null : (
-        <MetricStrip metrics={section.metrics} />
+        <div className="section-summary-metrics">
+          <MetricStrip metrics={section.metrics} />
+        </div>
       )}
     </article>
   );

@@ -1,6 +1,7 @@
 import {
   ButtonLink,
   Section,
+  Sparkline,
   State,
   StatusGlyph,
 } from "@shepherdjerred/console-ui";
@@ -40,7 +41,6 @@ import {
 import { SignalList } from "#client/ops/signal-list.tsx";
 import { StaleNotice } from "#client/stale-notice.tsx";
 import { FacetStatus } from "#client/ops/service-views/platform-facet.tsx";
-import { Sparkline } from "#client/visuals/index.ts";
 import {
   ChangeListResponseSchema,
   type ChangeView,
@@ -227,7 +227,7 @@ function StormAnalyticsPanel({
               values={analytics.dailySeries7d}
               width={96}
               height={24}
-              tone="good"
+              severity="ok"
             />
           </div>
         )}
@@ -300,41 +300,40 @@ export function TheStormPageView({
       {analytics === null ? null : (
         <StormAnalyticsPanel analytics={analytics} />
       )}
-      <div className="charts-heading">
-        <h2 className="block-heading">
-          Players, companion & cluster resources
-        </h2>
-        <RangePicker value={range} onChange={onRangeChange} />
-      </div>
-      <div className="chart-grid">
-        <SeriesChart
-          preset="storm-players"
-          range={range}
-          title="Online players by edition"
-          syncKey="storm"
-        />
-        <SeriesChart
-          preset="storm-brain-requests"
-          range={range}
-          mode="bar"
-          title="Storm Brain companion requests"
-          syncKey="storm"
-        />
-        <SeriesChart
-          preset="namespace-cpu"
-          target="minecraft"
-          range={range}
-          title="Minecraft namespace CPU"
-          syncKey="storm"
-        />
-        <SeriesChart
-          preset="namespace-memory"
-          target="minecraft"
-          range={range}
-          title="Minecraft namespace memory"
-          syncKey="storm"
-        />
-      </div>
+      <Section
+        title="Players, companion & cluster resources"
+        actions={<RangePicker value={range} onChange={onRangeChange} />}
+      >
+        <div className="chart-grid">
+          <SeriesChart
+            preset="storm-players"
+            range={range}
+            title="Online players by edition"
+            syncKey="storm"
+          />
+          <SeriesChart
+            preset="storm-brain-requests"
+            range={range}
+            mode="bar"
+            title="Storm Brain companion requests"
+            syncKey="storm"
+          />
+          <SeriesChart
+            preset="namespace-cpu"
+            target="minecraft"
+            range={range}
+            title="Minecraft namespace CPU"
+            syncKey="storm"
+          />
+          <SeriesChart
+            preset="namespace-memory"
+            target="minecraft"
+            range={range}
+            title="Minecraft namespace memory"
+            syncKey="storm"
+          />
+        </div>
+      </Section>
       <div className="ui-columns">
         <Section title="Storm signals" count={stormSignals.length}>
           <SignalList

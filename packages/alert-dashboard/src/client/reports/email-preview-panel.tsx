@@ -1,12 +1,8 @@
 import { Section, Tabs } from "@shepherdjerred/console-ui";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router";
 
-import {
-  nextRovingTabIndex,
-  parseDetailViewMode,
-  type DetailViewMode,
-} from "./reports-format.ts";
+import { parseDetailViewMode, type DetailViewMode } from "./reports-format.ts";
 
 const DETAIL_VIEW_TABS: readonly {
   readonly id: DetailViewMode;
@@ -36,51 +32,22 @@ export function useDetailViewMode(): {
 
 export function DetailViewTabs(p: {
   readonly ariaLabel: string;
-  readonly idPrefix: string;
   readonly viewMode: DetailViewMode;
   readonly onSelect: (next: DetailViewMode) => void;
 }): React.JSX.Element {
-  const { ariaLabel, idPrefix, viewMode, onSelect } = p;
-  const tabRefs = useRef(new Map<DetailViewMode, HTMLButtonElement>());
   return (
-    <div role="tablist" aria-label={ariaLabel} className="eng-tablist">
-      {DETAIL_VIEW_TABS.map((tab, index) => (
-        <button
-          key={tab.id}
-          id={`${idPrefix}-tab-${tab.id}`}
-          ref={(node) => {
-            if (node === null) {
-              tabRefs.current.delete(tab.id);
-            } else {
-              tabRefs.current.set(tab.id, node);
-            }
-          }}
-          role="tab"
-          type="button"
-          className="eng-tab"
-          aria-selected={viewMode === tab.id}
-          tabIndex={viewMode === tab.id ? 0 : -1}
-          onClick={() => {
-            onSelect(tab.id);
-          }}
-          onKeyDown={(event) => {
-            const nextIdx = nextRovingTabIndex(
-              event.key,
-              index,
-              DETAIL_VIEW_TABS.length,
-            );
-            const nextTab =
-              nextIdx === null ? undefined : DETAIL_VIEW_TABS[nextIdx];
-            if (nextTab !== undefined) {
-              event.preventDefault();
-              onSelect(nextTab.id);
-              tabRefs.current.get(nextTab.id)?.focus();
-            }
-          }}
-        >
-          <span>{tab.label}</span>
-        </button>
-      ))}
+    <div className="ui-toolbar">
+      <div className="tabs-scroll">
+        <Tabs
+          label={p.ariaLabel}
+          value={p.viewMode}
+          onChange={p.onSelect}
+          options={DETAIL_VIEW_TABS.map((tab) => ({
+            value: tab.id,
+            label: tab.label,
+          }))}
+        />
+      </div>
     </div>
   );
 }

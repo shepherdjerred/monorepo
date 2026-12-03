@@ -1,21 +1,25 @@
 import {
   Button,
+  DataTable,
+  type DataTableColumn,
   Field,
   SearchField,
+  Section,
   State,
   StatusGlyph,
+  Tabs,
+  Chip,
 } from "@shepherdjerred/console-ui";
-import { pillSeverity } from "#client/visuals/pill.ts";
+import { toneProps } from "#client/visuals/pill.ts";
 import type { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { ReportVerdictSchema } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
 import { ExternalLinkIcon, XIcon } from "lucide-react";
-import { useId, useMemo, useRef } from "react";
+import { useId, useMemo } from "react";
 import { Link } from "react-router";
 
 import { StaleNotice } from "#client/stale-notice.tsx";
 import { age } from "#client/time.ts";
-import { DataTable, type DataTableColumn } from "#client/visuals/index.ts";
 import {
   ReportFeedDeliveryStatusSchema,
   type ReportFeedItem,
@@ -27,7 +31,6 @@ import {
 import {
   deliveryStatusMeta,
   formatPacificShort,
-  nextRovingTabIndex,
   prActionLabel,
   SEMANTIC_MAILBOXES,
   verdictLabel,
@@ -66,7 +69,9 @@ const FEED_COLUMNS: readonly DataTableColumn<ReportFeedItem>[] = [
     render: (item) => (
       <div className="eng-pkg-cell">
         <span className="rep-stream-eyebrow">{item.eyebrow}</span>
-        <code className="rep-mailbox-chip">{item.mailboxTo}</code>
+        <Chip>
+          <code className="ui-mono">{item.mailboxTo}</code>
+        </Chip>
       </div>
     ),
   },
@@ -118,9 +123,7 @@ const FEED_COLUMNS: readonly DataTableColumn<ReportFeedItem>[] = [
       const meta = deliveryStatusMeta(item.deliveryStatus);
       return (
         <div className="rep-delivery-cell">
-          <span className="visual-pill" data-sev={pillSeverity(meta.tone)}>
-            {meta.label}
-          </span>
+          <Chip {...toneProps(meta.tone)}>{meta.label}</Chip>
           {item.skipReason === undefined ? null : (
             <span className="rep-cell-sub mono">{item.skipReason}</span>
           )}
@@ -159,7 +162,6 @@ export function ReportsFeedSection(p: {
 }): React.JSX.Element {
   const { feed, searchInput, query, onUpdateQuery, onResetFilters } = p;
   const activeTab: ReportsFeedTab = query.tab ?? "all";
-  const tabRefs = useRef(new Map<ReportsFeedTab, HTMLButtonElement>());
   const baseId = useId();
   const searchId = `${baseId}-q`;
   const mailboxId = `${baseId}-mailbox`;
@@ -178,15 +180,10 @@ export function ReportsFeedSection(p: {
   );
 
   return (
-    <section
-      className="rep-feed-section"
-      aria-labelledby="reports-feed-heading"
-    >
-      <div className="rep-feed-head">
-        <h2 className="block-heading" id="reports-feed-heading">
-          Unified report &amp; mail history
-        </h2>
-        {hasActiveFilters ? (
+    <Section
+      title="Unified report & mail history"
+      actions={
+        hasActiveFilters ? (
           <Button
             type="button"
             className="rep-reset-btn"
@@ -195,50 +192,23 @@ export function ReportsFeedSection(p: {
             <XIcon aria-hidden="true" />
             <span>Reset filters</span>
           </Button>
-        ) : null}
-      </div>
-
-      <div
-        role="tablist"
-        aria-labelledby="reports-feed-heading"
-        className="eng-tablist"
-      >
-        {FEED_TABS.map((tab, index) => (
-          <button
-            key={tab.id}
-            id={`reports-tab-${tab.id}`}
-            ref={(node) => {
-              if (node === null) {
-                tabRefs.current.delete(tab.id);
-              } else {
-                tabRefs.current.set(tab.id, node);
-              }
+        ) : undefined
+      }
+    >
+      <div className="ui-toolbar">
+        <div className="tabs-scroll">
+          <Tabs
+            label="Report feed"
+            value={activeTab}
+            onChange={(tab) => {
+              onUpdateQuery({ tab });
             }}
-            role="tab"
-            type="button"
-            className="eng-tab"
-            aria-selected={tab.id === activeTab}
-            tabIndex={tab.id === activeTab ? 0 : -1}
-            onClick={() => {
-              onUpdateQuery({ tab: tab.id });
-            }}
-            onKeyDown={(event) => {
-              const nextIdx = nextRovingTabIndex(
-                event.key,
-                index,
-                FEED_TABS.length,
-              );
-              const nextTab = nextIdx === null ? undefined : FEED_TABS[nextIdx];
-              if (nextTab !== undefined) {
-                event.preventDefault();
-                onUpdateQuery({ tab: nextTab.id });
-                tabRefs.current.get(nextTab.id)?.focus();
-              }
-            }}
-          >
-            <span>{tab.label}</span>
-          </button>
-        ))}
+            options={FEED_TABS.map((tab) => ({
+              value: tab.id,
+              label: tab.label,
+            }))}
+          />
+        </div>
       </div>
 
       <div className="rep-feed-controls">
@@ -344,7 +314,9 @@ export function ReportsFeedSection(p: {
           <div className="rep-active-schedule-banner">
             <span>
               Filtered to stream:{" "}
-              <code className="rep-mailbox-chip">{query.scheduleId}</code>
+              <Chip>
+                <code className="ui-mono">{query.scheduleId}</code>
+              </Chip>
             </span>
             <Button
               type="button"
@@ -361,9 +333,8 @@ export function ReportsFeedSection(p: {
       </div>
 
       <div
-        role="tabpanel"
-        id={`reports-panel-${activeTab}`}
-        aria-labelledby={`reports-tab-${activeTab}`}
+        role="group"
+        aria-label="Report feed content"
         className="rep-tabpanel"
       >
         <LoadingBlock
@@ -394,6 +365,6 @@ export function ReportsFeedSection(p: {
           )}
         </LoadingBlock>
       </div>
-    </section>
+    </Section>
   );
 }

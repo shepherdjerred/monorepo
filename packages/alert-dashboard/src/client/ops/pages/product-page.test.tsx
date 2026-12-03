@@ -151,7 +151,7 @@ describe("ProductPage", () => {
     expect(html).toContain("scout.sjer.red");
     expect(html).toContain("ts-mc.net");
     expect(html).toContain("glitterboys.org");
-    expect(html).toContain("visual-sparkline");
+    expect(html).toContain("ui-sparkline");
     expect(html).toContain("Needs improvement");
     expect(html).toContain("Poor");
     expect(html).toContain("Good");

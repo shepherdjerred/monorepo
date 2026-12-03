@@ -1,4 +1,12 @@
-import { StatusGlyph } from "@shepherdjerred/console-ui";
+import {
+  DataTable,
+  type DataTableColumn,
+  FigureStrip,
+  Section as SectionBlock,
+  StackedMeter,
+  StatusGlyph,
+  Chip,
+} from "@shepherdjerred/console-ui";
 import type {
   MonorepoCodeReview,
   MonorepoCodeReviewProvider,
@@ -13,12 +21,8 @@ import { useMemo } from "react";
 
 import { SeriesChart } from "#client/charts/series-chart.tsx";
 import { Identifier } from "#client/visuals/identifier.tsx";
-import {
-  DataTable,
-  StackedMeter,
-  type DataTableColumn,
-} from "#client/visuals/index.ts";
-import { pillSeverity } from "#client/visuals/pill.ts";
+import { toneProps } from "#client/visuals/pill.ts";
+import { severeFigure } from "#client/ops/figures.tsx";
 import { formatValue } from "#shared/ops-format";
 import type { SeriesRange } from "#shared/ops-schema";
 
@@ -100,12 +104,9 @@ function buildProviderColumns(
             <code>
               <Identifier value={row.id} />
             </code>
-            <span
-              className="visual-pill"
-              data-sev={row.tier === "free" ? "ok" : "info"}
-            >
+            <Chip severity={row.tier === "free" ? "ok" : "info"}>
               {row.tier === "free" ? "$0 free" : "Paid exception"}
-            </span>
+            </Chip>
           </span>
         </div>
       ),
@@ -117,10 +118,10 @@ function buildProviderColumns(
       render: (row) => {
         const sev = poolStatusSeverity(row.status);
         return (
-          <span className="visual-pill" data-sev={pillSeverity(sev)}>
+          <Chip {...toneProps(sev)}>
             <StatusGlyph severity={sev} />
             {poolStatusLabel(row)}
-          </span>
+          </Chip>
         );
       },
     },
@@ -279,15 +280,10 @@ export function MonorepoCodeReviewSection({
   );
 
   return (
-    <section
+    <SectionBlock
       id="code-review"
-      aria-labelledby="monorepo-code-review-heading"
-      className="eng-code-review-section"
-    >
-      <div className="charts-heading eng-code-review-heading">
-        <h2 id="monorepo-code-review-heading" className="block-heading">
-          PR code review pool
-        </h2>
+      title="PR code review pool"
+      actions={
         <div className="eng-heading-links">
           <a
             className="eng-ext-link"
@@ -308,43 +304,42 @@ export function MonorepoCodeReviewSection({
             <ExternalLinkIcon aria-hidden="true" />
           </a>
         </div>
-      </div>
-
+      }
+    >
       <div className="eng-meters-grid">
         <div className="eng-mix-panel">
           <StackedMeter
+            block
             label="7d ci/code-review gate outcomes"
-            unit="count"
             segments={[
               {
                 key: "clean",
                 label: "Clean review",
                 value: o.clean,
-                color: "var(--ui-sev-ok)",
+                severity: "ok",
               },
               {
                 key: "prior-round",
                 label: "Prior-round saved",
                 value: o.priorRound,
-                color: "var(--ui-accent)",
               },
               {
                 key: "resolved",
                 label: "Threads resolved",
                 value: o.threadsResolved,
-                color: "var(--ui-sev-info)",
+                severity: "info",
               },
               {
                 key: "timeout",
                 label: "Timeout fallback",
                 value: o.providerTimeout,
-                color: "var(--ui-sev-warning)",
+                severity: "warning",
               },
               {
                 key: "quota-exempt",
                 label: "Quota-exempt pass",
                 value: o.quotaExempt,
-                color: "var(--ui-muted)",
+                severity: "unknown",
               },
               {
                 key: "skipped",
@@ -355,56 +350,39 @@ export function MonorepoCodeReviewSection({
                 key: "blocking",
                 label: "Blocking P0/P1",
                 value: blockingTotal,
-                color: "var(--ui-sev-error)",
+                severity: "error",
               },
             ]}
           />
         </div>
 
-        <div
-          className="eng-kpi-grid"
-          style={{
-            marginBottom: 0,
-            gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-          }}
-        >
-          <div className="eng-kpi-card" data-sev={poolCard.severity}>
-            <div className="eng-kpi-top">
-              <span className="eng-kpi-label">Active review pool</span>
-              {poolCard.severity === "ok" ? null : (
-                <StatusGlyph severity={poolCard.severity} />
-              )}
-            </div>
-            <strong className="eng-kpi-value">{poolCard.value}</strong>
-            <span className="eng-kpi-hint">{poolCard.hint}</span>
-          </div>
-
-          <div className="eng-kpi-card">
-            <span className="eng-kpi-label">Re-reviews saved (7d)</span>
-            <strong className="eng-kpi-value">
-              {formatValue(o.priorRound, "count")}
-            </strong>
-            <span className="eng-kpi-hint">
-              {`${String(savedPct)}% of 7d PR pushes conserved`}
-            </span>
-          </div>
-
-          <div className="eng-kpi-card">
-            <span className="eng-kpi-label">Median turnaround (7d)</span>
-            <strong className="eng-kpi-value">
-              {formatValue(codeReview.medianDurationSeconds7d, "seconds")}
-            </strong>
-            <span className="eng-kpi-hint">
-              {`p95 ${formatValue(codeReview.p95DurationSeconds7d, "seconds")}`}
-            </span>
-          </div>
-
-          <div className="eng-kpi-card">
-            <span className="eng-kpi-label">Coordinator events</span>
-            <strong className="eng-kpi-value">{coordinatorCard.value}</strong>
-            <span className="eng-kpi-hint">{coordinatorCard.hint}</span>
-          </div>
-        </div>
+        <FigureStrip
+          layout="wrap"
+          label="Code review pool"
+          figures={[
+            severeFigure(
+              "Active review pool",
+              poolCard.value,
+              poolCard.severity,
+              { hint: poolCard.hint },
+            ),
+            {
+              label: "Re-reviews saved (7d)",
+              value: formatValue(o.priorRound, "count"),
+              hint: `${String(savedPct)}% of 7d PR pushes conserved`,
+            },
+            {
+              label: "Median turnaround (7d)",
+              value: formatValue(codeReview.medianDurationSeconds7d, "seconds"),
+              hint: `p95 ${formatValue(codeReview.p95DurationSeconds7d, "seconds")}`,
+            },
+            {
+              label: "Coordinator events",
+              value: coordinatorCard.value,
+              hint: coordinatorCard.hint,
+            },
+          ]}
+        />
       </div>
 
       <div className="chart-grid">
@@ -438,6 +416,6 @@ export function MonorepoCodeReviewSection({
         exportFilename="monorepo-code-review-providers"
         emptyMessage="No PR code-review providers registered."
       />
-    </section>
+    </SectionBlock>
   );
 }

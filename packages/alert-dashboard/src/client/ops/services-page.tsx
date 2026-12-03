@@ -1,5 +1,8 @@
 import {
+  Chip,
   SearchField,
+  Section as SectionBlock,
+  Sparkline,
   State,
   StatusGlyph,
   Tabs,
@@ -25,7 +28,6 @@ import {
   WithSnapshot,
   services as serviceCatalog,
 } from "./ops-ui.tsx";
-import { Sparkline } from "#client/visuals/index.ts";
 import { formatValue } from "#shared/ops-format";
 import "#styles/platform.css";
 
@@ -159,29 +161,18 @@ function ServiceSummaryChips({
   return (
     <span className="service-card-chips">
       {analytics === null ? null : (
-        <span className="service-spark-chip">
-          <Sparkline
-            values={analytics.series7d}
-            width={60}
-            height={16}
-            tone="neutral"
-          />
+        <Chip>
+          <Sparkline values={analytics.series7d} width={60} height={16} />
           <span>{`${formatValue(analytics.views24h, "count")} views/24h`}</span>
-        </span>
+        </Chip>
       )}
       {pods === null ? null : (
-        <span className="service-metric-chip">
-          {`${String(pods.ready)}/${String(pods.desired)} ready`}
-        </span>
+        <Chip>{`${String(pods.ready)}/${String(pods.desired)} ready`}</Chip>
       )}
       {bugsinkActive === null ? null : (
-        <span className="service-metric-chip">
-          {`${String(bugsinkActive)} bugsink`}
-        </span>
+        <Chip>{`${String(bugsinkActive)} bugsink`}</Chip>
       )}
-      {flags === null ? null : (
-        <span className="service-metric-chip">{`${String(flags)} flags`}</span>
-      )}
+      {flags === null ? null : <Chip>{`${String(flags)} flags`}</Chip>}
     </span>
   );
 }
@@ -309,10 +300,11 @@ function ServiceGrid({
             return null;
           }
           return (
-            <section key={kind} aria-labelledby={`kind-${kind}`}>
-              <h2 className="block-heading" id={`kind-${kind}`}>
-                {KIND_HEADING[kind]}
-              </h2>
+            <SectionBlock
+              key={kind}
+              id={`kind-${kind}`}
+              title={KIND_HEADING[kind]}
+            >
               <ul className="service-grid">
                 {group.map(({ service, ownSignals, severity }) => (
                   <li key={service.id}>
@@ -332,7 +324,7 @@ function ServiceGrid({
                   </li>
                 ))}
               </ul>
-            </section>
+            </SectionBlock>
           );
         })
       )}

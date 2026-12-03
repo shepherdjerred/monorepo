@@ -230,8 +230,8 @@ describe("ClusterPage URL-synced explorer tabs", () => {
   it("renders the overview strip and Nodes & hardware tab by default", () => {
     const html = renderClusterAt("/cluster");
     expect(html).toContain("<title>Cluster · Hub</title>");
-    expect(html).toContain('role="tablist"');
-    expect(html).toContain('role="tabpanel"');
+    expect(html).toContain('role="radiogroup"');
+    expect(html).toContain('role="group"');
     expect(html).toContain("Nodes ready");
     expect(html).toContain("2/2");
     expect(html).toContain("2 degraded requiring attention");

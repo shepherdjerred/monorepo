@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 import { createClientRegistry } from "#client/modules.ts";
 
@@ -62,4 +62,12 @@ export async function violations(target: Page | AxeBuilder) {
     id: violation.id,
     nodes: violation.nodes.map((node) => node.target.join(" ")),
   }));
+}
+
+/**
+ * One figure of a `FigureStrip`: its cell, found by the label in its term.
+ * The cell carries `data-sev` when the figure needs attention.
+ */
+export function figure(strip: Locator, label: string | RegExp): Locator {
+  return strip.getByRole("term").filter({ hasText: label }).locator("..");
 }

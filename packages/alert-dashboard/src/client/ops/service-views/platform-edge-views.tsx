@@ -1,4 +1,14 @@
-import { Section } from "@shepherdjerred/console-ui";
+import {
+  FigureStrip,
+  DataTable,
+  type DataTableColumn,
+  Meter,
+  Section,
+  StatusMatrix,
+  type StatusMatrixColumn,
+  type StatusMatrixRow,
+  type MatrixStatus,
+} from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import type {
   CloudflareCheckStatus,
@@ -17,22 +27,13 @@ import {
   tableCol,
   ZPOOL_COLUMNS,
 } from "#client/ops/pages/cluster-page.tsx";
-import { kpiCard } from "#client/ops/pages/cluster-storage-section.tsx";
-import {
-  BudgetMeter,
-  DataTable,
-  StatusMatrix,
-  type DataTableColumn,
-  type MatrixCellStatus,
-  type StatusMatrixColumn,
-  type StatusMatrixRow,
-} from "#client/visuals/index.ts";
-import { formatValue } from "#shared/ops-format";
+import { kpiFigure } from "#client/ops/figures.tsx";
+import { formatValue, unitFormatter } from "#shared/ops-format";
 import type { SeriesRange } from "#shared/ops-schema";
 
 const R2_FREE_BYTES = 10 * 1024 * 1024 * 1024;
 
-function mapCfCheck(status: CloudflareCheckStatus): MatrixCellStatus {
+function mapCfCheck(status: CloudflareCheckStatus): MatrixStatus {
   return status === "ok" ? "ok" : status === "warn" ? "warning" : "missing";
 }
 
@@ -48,7 +49,7 @@ const CF_COLUMNS: readonly StatusMatrixColumn[] = [
 
 function domainRow(d: CloudflareFacet["domains"][number]): StatusMatrixRow {
   const days = d.registrarExpiryDays;
-  const expiryStatus: MatrixCellStatus =
+  const expiryStatus: MatrixStatus =
     days === null
       ? "missing"
       : days < 14
@@ -220,7 +221,13 @@ export function NetworkingServiceView({
         <div className="platform-three-col">
           {r2Meters.map(([label, val, max, unit]) => (
             <div key={label} className="platform-meter-card">
-              <BudgetMeter label={label} value={val} max={max} unit={unit} />
+              <Meter
+                block
+                label={label}
+                value={val}
+                max={max}
+                format={unitFormatter(unit)}
+              />
             </div>
           ))}
         </div>
@@ -247,25 +254,28 @@ export function NetworkingServiceView({
       </Section>
       <Section title="Tailscale tailnet & cluster ingress">
         {ts === null ? null : (
-          <div className="platform-kpi-grid">
-            {kpiCard(
-              "Devices online",
-              `${String(ts.onlineDevices)} / ${String(ts.totalDevices)}`,
-              "Tailnet fleet",
-            )}
-            {kpiCard(
-              "Expiring keys soon",
-              String(ts.expiringKeysSoon),
-              "Within warning window",
-              ts.expiringKeysSoon > 0 ? "warning" : "ok",
-            )}
-            {kpiCard(
-              "Cluster services",
-              String(ts.clusterServicesCount),
-              "Tailscale operator ingress",
-              "info",
-            )}
-          </div>
+          <FigureStrip
+            layout="wrap"
+            figures={[
+              kpiFigure(
+                "Devices online",
+                `${String(ts.onlineDevices)} / ${String(ts.totalDevices)}`,
+                "Tailnet fleet",
+              ),
+              kpiFigure(
+                "Expiring keys soon",
+                String(ts.expiringKeysSoon),
+                "Within warning window",
+                ts.expiringKeysSoon > 0 ? "warning" : "ok",
+              ),
+              kpiFigure(
+                "Cluster services",
+                String(ts.clusterServicesCount),
+                "Tailscale operator ingress",
+                "info",
+              ),
+            ]}
+          />
         )}
         <SeriesChart
           preset="tailscale-node-bps"
@@ -345,11 +355,12 @@ export function StorageServiceView({
       <FacetStatus state={clusterState} label="Storage data" />
       <Section title="SeaweedFS, Backblaze B2, Velero & ZFS">
         <div className="platform-meter-card">
-          <BudgetMeter
+          <Meter
+            block
             label="SeaweedFS volume slots"
             value={sw?.volumeCount ?? null}
             max={sw !== undefined && sw.maxVolumes > 0 ? sw.maxVolumes : 500}
-            unit="count"
+            format={unitFormatter("count")}
             detail={
               sw === undefined
                 ? "500 volume slot threshold"

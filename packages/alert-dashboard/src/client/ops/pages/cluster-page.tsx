@@ -1,4 +1,10 @@
-import { State } from "@shepherdjerred/console-ui";
+import {
+  type DataTableColumn,
+  Meter,
+  State,
+  Tabs,
+  Chip,
+} from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type {
@@ -13,13 +19,12 @@ import type { ChartMode, ChartThreshold } from "#client/charts/uplot-chart.tsx";
 import { facetQuery } from "#client/ops/ops-api.ts";
 import { PageHeading, ServiceLink } from "#client/ops/ops-ui.tsx";
 import { StaleNotice } from "#client/stale-notice.tsx";
-import { BudgetMeter, type DataTableColumn } from "#client/visuals/index.ts";
-import { formatValue, type ValueUnit } from "#shared/ops-format";
+import { formatValue, type ValueUnit, unitFormatter } from "#shared/ops-format";
 import type { SeriesPresetId, SeriesRange } from "#shared/ops-schema";
 import "#styles/platform.css";
 
 import { ClusterExplorerBody } from "./cluster-workloads-section.tsx";
-import { pillSeverity } from "#client/visuals/pill.ts";
+import { toneProps } from "#client/visuals/pill.ts";
 
 export const CLUSTER_TABS = [
   "nodes",
@@ -68,58 +73,25 @@ export function ChartGrid(props: {
   );
 }
 
+/** A view filter drawn as the shared `Tabs`, for a view held in the URL. */
 export function UrlTabBar<T extends string>(props: {
-  readonly baseId: string;
   readonly label: string;
   readonly tabs: readonly T[];
   readonly labels: Readonly<Record<T, string>>;
   readonly active: T;
   readonly onSelect: (next: T) => void;
 }): React.JSX.Element {
-  const { baseId, label, tabs, labels, active, onSelect } = props;
+  const { label, tabs, labels, active, onSelect } = props;
   return (
-    <div className="platform-tablist" role="tablist" aria-label={label}>
-      {tabs.map((tab, index) => {
-        const selected = tab === active;
-        return (
-          <button
-            key={tab}
-            id={`${baseId}-${tab}`}
-            type="button"
-            role="tab"
-            className="platform-tab"
-            aria-selected={selected}
-            tabIndex={selected ? 0 : -1}
-            onClick={() => {
-              onSelect(tab);
-            }}
-            onKeyDown={(event) => {
-              const nextMap: Record<string, number> = {
-                ArrowRight: (index + 1) % tabs.length,
-                ArrowLeft: (index - 1 + tabs.length) % tabs.length,
-                Home: 0,
-                End: tabs.length - 1,
-              };
-              const nextIdx = nextMap[event.key];
-              if (nextIdx !== undefined) {
-                const nextTab = tabs[nextIdx];
-                if (nextTab !== undefined) {
-                  event.preventDefault();
-                  onSelect(nextTab);
-                  const sibling = event.currentTarget.parentElement
-                    ?.querySelectorAll('[role="tab"]')
-                    .item(nextIdx);
-                  if (sibling instanceof HTMLElement) {
-                    sibling.focus();
-                  }
-                }
-              }
-            }}
-          >
-            {labels[tab]}
-          </button>
-        );
-      })}
+    <div className="ui-toolbar">
+      <div className="tabs-scroll">
+        <Tabs
+          label={label}
+          options={tabs.map((tab) => ({ value: tab, label: labels[tab] }))}
+          value={active}
+          onChange={onSelect}
+        />
+      </div>
     </div>
   );
 }
@@ -130,10 +102,10 @@ export function statusPill(
   text: string,
 ): React.JSX.Element {
   return (
-    <span className="visual-pill" data-sev={pillSeverity(tone)}>
+    <Chip {...toneProps(tone)}>
       <span aria-hidden="true">{glyph}</span>
       <span>{text}</span>
-    </span>
+    </Chip>
   );
 }
 
@@ -145,7 +117,13 @@ export function inlineBudgetMeter(
 ): React.JSX.Element {
   return (
     <div className="platform-inline-meter">
-      <BudgetMeter label={label} value={value} max={max} unit={unit} />
+      <Meter
+        block
+        label={label}
+        value={value}
+        max={max}
+        format={unitFormatter(unit)}
+      />
     </div>
   );
 }
@@ -365,9 +343,8 @@ export function ClusterPage(): React.JSX.Element {
                 workloadColumns={WORKLOAD_COLUMNS}
                 zpoolColumns={ZPOOL_COLUMNS}
                 filterWorkloads={filterClusterWorkloads}
-                renderTabBar={(baseId, active, onSelect) => (
+                renderTabBar={(active, onSelect) => (
                   <UrlTabBar
-                    baseId={baseId}
                     label="Cluster explorer"
                     tabs={CLUSTER_TABS}
                     labels={CLUSTER_TAB_LABELS}

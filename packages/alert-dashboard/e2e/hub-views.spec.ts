@@ -105,9 +105,7 @@ test("/product renders the 14-site PostHog table with sparklines, funnels, and c
   });
   const rows = sitesTable.locator("tbody tr");
   await expect(rows).toHaveCount(14);
-  await expect(sitesTable.locator("tbody svg.visual-sparkline")).toHaveCount(
-    14,
-  );
+  await expect(sitesTable.locator("tbody svg.ui-sparkline")).toHaveCount(14);
   await expect(sitesTable).toContainText("sjer.red");
   await expect(sitesTable).toContainText("scout.sjer.red");
 });
@@ -126,7 +124,7 @@ test("/cluster renders Nodes, Workloads retained toggle, Databases, and Storage 
   await expect(page.getByRole("heading", { name: "liskov" })).toBeVisible();
   await expect(page.locator(".chart-panel canvas")).toHaveCount(5);
 
-  await page.getByRole("tab", { name: "Workloads" }).click();
+  await page.getByRole("radio", { name: "Workloads" }).click();
   await expect(page).toHaveURL(/tab=workloads/u);
   await expect(page.locator(".platform-toolbar-meta")).toContainText(
     "Degraded workloads",
@@ -147,14 +145,14 @@ test("/cluster renders Nodes, Workloads retained toggle, Databases, and Storage 
   await expect(workloadsTable.locator("tbody tr")).toHaveCount(3);
   await expect(workloadsTable).toContainText("temporal-ops-worker-v42");
 
-  await page.getByRole("tab", { name: "Databases" }).click();
+  await page.getByRole("radio", { name: "Databases" }).click();
   await expect(page).toHaveURL(/tab=databases/u);
   const dbTable = page.getByRole("table", {
     name: "PostgreSQL and MariaDB clusters",
   });
   await expect(dbTable).toContainText("delivery-postgresql");
 
-  await page.getByRole("tab", { name: "Storage, ZFS & NVMe" }).click();
+  await page.getByRole("radio", { name: "Storage, ZFS & NVMe" }).click();
   await expect(page).toHaveURL(/tab=storage/u);
   await expect(
     page.getByRole("heading", { name: "torvalds/nvme0n1" }),
@@ -268,7 +266,7 @@ test("deep /services/:id views render StatusMatrix, facet tables, and alias redi
   await expect(
     page.getByRole("table", { name: "Top cardinality metric names" }),
   ).toContainText("container_cpu_usage_seconds_total");
-  await page.getByRole("tab", { name: "Tempo" }).click();
+  await page.getByRole("radio", { name: "Tempo" }).click();
   await expect(
     page.getByRole("table", { name: "Service RED span metrics" }),
   ).toContainText("Scout for LoL");

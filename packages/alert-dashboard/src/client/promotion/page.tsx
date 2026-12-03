@@ -1,4 +1,4 @@
-import { Button, HeaderBar } from "@shepherdjerred/console-ui";
+import { Button, HeaderBar, Section } from "@shepherdjerred/console-ui";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PromotionOverviewSchema } from "@shepherdjerred/ops-model/promotion/model.ts";
@@ -86,19 +86,20 @@ export function PromotionContent() {
               activity={activity}
               onHistory={historyFor}
             />
-            <details
+            <Section
               id="promotion-history"
-              className="p-history"
-              open={showHistory}
-              onToggle={(event) => {
-                setShowHistory(event.currentTarget.open);
-              }}
+              title="History, receipts and run details"
+              actions={
+                <Button
+                  aria-expanded={showHistory}
+                  onClick={() => {
+                    setShowHistory(!showHistory);
+                  }}
+                >
+                  {showHistory ? "Hide" : "Show"}
+                </Button>
+              }
             >
-              <summary className="ui-section-head">
-                <span className="ui-section-title">
-                  History, receipts and run details
-                </span>
-              </summary>
               {showHistory && (
                 <HistoryPanel
                   data={data}
@@ -112,7 +113,7 @@ export function PromotionContent() {
                   : "Scheduled sweeps: 8am, noon, 4pm and 8pm Pacific. Daily sources: 4–8pm."}{" "}
                 <PromotionSpendSummary spend={data.spend} />
               </p>
-            </details>
+            </Section>
           </>
         )}
       </main>

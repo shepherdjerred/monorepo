@@ -1,4 +1,10 @@
-import { Section } from "@shepherdjerred/console-ui";
+import {
+  DataTable,
+  type DataTableColumn,
+  Section,
+  StackedMeter,
+  Chip,
+} from "@shepherdjerred/console-ui";
 import type { GolinkLink } from "@shepherdjerred/ops-model/facets.ts";
 
 import {
@@ -9,11 +15,6 @@ import {
   txtCol,
   type PresetSpec,
 } from "./product-view-helpers.tsx";
-import {
-  DataTable,
-  StackedMeter,
-  type DataTableColumn,
-} from "#client/visuals/index.ts";
 import type { SeriesRange } from "#shared/ops-schema";
 
 const GOLINK_CANONICAL_TIERS = [
@@ -34,11 +35,7 @@ const GOLINK_COLUMNS: readonly DataTableColumn<GolinkLink>[] = [
   txtCol(
     "tier",
     "Tier",
-    (l) => (
-      <span className="visual-pill" data-sev="info">
-        {l.tier}
-      </span>
-    ),
+    (l) => <Chip severity="info">{l.tier}</Chip>,
     (l) => l.tier,
   ),
   txtCol(
@@ -57,11 +54,7 @@ const GOLINK_COLUMNS: readonly DataTableColumn<GolinkLink>[] = [
       ) : (
         <div className="product-inline-pills">
           {l.shadows.map((s) => (
-            <span
-              key={s}
-              className="visual-pill"
-              data-sev="warning"
-            >{`! Overrides ${s}`}</span>
+            <Chip key={s} severity="warning">{`! Overrides ${s}`}</Chip>
           ))}
         </div>
       ),
@@ -89,6 +82,7 @@ export function GolinkServiceView({
             <>
               <div className="product-meter-card">
                 <StackedMeter
+                  block
                   label="go/ shortlinks by resolution tier"
                   segments={tierOrder.map((t) => ({
                     key: t,

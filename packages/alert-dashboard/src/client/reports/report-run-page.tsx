@@ -1,5 +1,10 @@
-import { ButtonLink, State, StatusGlyph } from "@shepherdjerred/console-ui";
-import { pillSeverity } from "#client/visuals/pill.ts";
+import {
+  ButtonLink,
+  State,
+  StatusGlyph,
+  Chip,
+} from "@shepherdjerred/console-ui";
+import { toneProps } from "#client/visuals/pill.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { TOOL_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
@@ -61,13 +66,13 @@ export function ReportRunBody({
 
       <div className="rep-heading-badges">
         <StatusGlyph severity={verdictToSeverity(report.verdict)} />
-        <span className="visual-pill">
+        <Chip>
           {verdictLabel(report.verdict)} · {report.execution}
-        </span>
-        <span className="visual-pill" data-sev={pillSeverity(delivery.tone)}>
-          {delivery.label}
-        </span>
-        <code className="rep-mailbox-chip">{detail.mailboxTo}</code>
+        </Chip>
+        <Chip {...toneProps(delivery.tone)}>{delivery.label}</Chip>
+        <Chip>
+          <code className="ui-mono">{detail.mailboxTo}</code>
+        </Chip>
         <span className="rep-heading-actions">
           {report.remediation?.prUrl === undefined ? null : (
             <ButtonLink
@@ -108,15 +113,13 @@ export function ReportRunBody({
 
       <DetailViewTabs
         ariaLabel="Report detail view"
-        idPrefix="run-view"
         viewMode={viewMode}
         onSelect={setView}
       />
 
       <div
-        role="tabpanel"
-        id={`run-view-panel-${viewMode}`}
-        aria-labelledby={`run-view-tab-${viewMode}`}
+        role="group"
+        aria-label="Report detail content"
         className="rep-detail-page"
       >
         {viewMode === "email" ? (

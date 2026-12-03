@@ -181,9 +181,6 @@
     text-decoration: underline;
   }
 }
-.change-list .change-title .chip {
-  margin-left: 8px;
-}
 
 /* ---- Launcher: two compact groups of links ---- */
 .launcher-groups {

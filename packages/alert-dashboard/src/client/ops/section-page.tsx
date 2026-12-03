@@ -111,18 +111,20 @@ function SectionBody({
           <SectionSummary key={section.id} section={section} />
         ))}
       </section>
-      <div className="charts-heading">
-        <h2 className="block-heading">Trends</h2>
-        <RangePicker value={range} onChange={setRange} />
-      </div>
-      <div className="chart-grid">
-        {definition.charts.map((preset) => (
-          <SeriesChart key={preset} preset={preset} range={range} />
-        ))}
-      </div>
+      <SectionBlock
+        title="Trends"
+        actions={<RangePicker value={range} onChange={setRange} />}
+      >
+        <div className="chart-grid">
+          {definition.charts.map((preset) => (
+            <SeriesChart key={preset} preset={preset} range={range} />
+          ))}
+        </div>
+      </SectionBlock>
       {definition.enrichment}
-      <h2 className="block-heading">Signals</h2>
-      <SignalColumns sections={sections} newIds={newIds} />
+      <SectionBlock title="Signals">
+        <SignalColumns sections={sections} newIds={newIds} />
+      </SectionBlock>
     </>
   );
 }

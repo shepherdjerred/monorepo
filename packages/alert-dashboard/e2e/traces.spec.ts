@@ -8,11 +8,14 @@ import {
   gotoLoadedPage,
   PHONE,
   violations,
+  figure,
 } from "./helpers.ts";
 
 /** Each trajectory step is a labelled section inside the trace's tab panel. */
 function steps(page: Page): Locator {
-  return page.getByRole("tabpanel").getByRole("region");
+  return page
+    .getByRole("group", { name: "Trace inspector view" })
+    .getByRole("region");
 }
 
 test("navigates to /traces from sidebar and AI page, filters traces, and reconstructs >30d archive-only trace", async ({
@@ -36,16 +39,11 @@ test("navigates to /traces from sidebar and AI page, filters traces, and reconst
   await expect(page).toHaveURL(/\/traces$/u);
 
   // 5 KPI cards
-  await expect(page.locator(".eng-kpi-card")).toHaveCount(5);
-  await expect(
-    page.locator(".eng-kpi-card", { hasText: "Matched traces" }),
-  ).toContainText("5");
-  await expect(
-    page.locator(".eng-kpi-card", { hasText: "Error traces" }),
-  ).toContainText("1");
-  await expect(
-    page.locator(".eng-kpi-card", { hasText: "Archive index" }),
-  ).toContainText("6 traces");
+  const kpis = page.getByLabel("Key figures");
+  await expect(kpis.getByRole("term")).toHaveCount(5);
+  await expect(figure(kpis, "Matched traces")).toContainText("5");
+  await expect(figure(kpis, "Error traces")).toContainText("1");
+  await expect(figure(kpis, "Archive index")).toContainText("6 traces");
 
   const liveTable = page.getByRole("table", {
     name: "Live Tempo LLM traces",
@@ -66,7 +64,7 @@ test("navigates to /traces from sidebar and AI page, filters traces, and reconst
   await expect(liveTable.locator("tbody tr")).toHaveCount(5);
 
   // Switch to Archive index (365d) tab -> 65-day archive-only trace appears
-  await page.getByRole("tab", { name: "Archive index (365d)" }).click();
+  await page.getByRole("radio", { name: "Archive index (365d)" }).click();
   await expect(page).toHaveURL(/source=archive/u);
   const archiveTable = page.getByRole("table", {
     name: "SeaweedFS archived LLM traces",
@@ -111,7 +109,7 @@ test("renders specialized trajectory views for AI SDK chat, OpenAI decisions, Cl
     page.getByRole("link", { name: /Correlated Loki logs/u }),
   ).toHaveAttribute("href", /grafana\.tailnet-1a49\.ts\.net\/explore/u);
 
-  await page.getByRole("tab", { name: "Waterfall" }).click();
+  await page.getByRole("radio", { name: "Waterfall" }).click();
   await expect(page).toHaveURL(/tab=waterfall/u);
   const wfRegion = page.getByRole("region", { name: "Span timeline" });
   await expect(wfRegion.locator("button.traces-wf-row")).toHaveCount(6);
@@ -122,7 +120,7 @@ test("renders specialized trajectory views for AI SDK chat, OpenAI decisions, Cl
     page.getByRole("region", { name: /^execute_tool fetchMatchTimeline$/u }),
   ).toContainText("call_timeline_1");
 
-  await page.getByRole("tab", { name: "Archive & attributes" }).click();
+  await page.getByRole("radio", { name: "Archive & attributes" }).click();
   await expect(page).toHaveURL(/tab=archive/u);
   await expect(
     page.getByRole("table", { name: /SeaweedFS archive envelopes/u }),
@@ -145,7 +143,7 @@ test("renders specialized trajectory views for AI SDK chat, OpenAI decisions, Cl
   ).toBeVisible();
   await expect(page.getByText("4 turns", { exact: true })).toBeVisible();
   await expect(
-    page.locator(".eng-kpi-card", { hasText: "Cost & attribution" }),
+    figure(page.getByLabel("Key figures"), "Cost & attribution"),
   ).toContainText("Subscription est. $0.18");
   await expect(
     page.getByRole("link", { name: /Temporal workflow/u }),

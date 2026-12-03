@@ -1,5 +1,6 @@
 import {
   FigureStrip,
+  Section,
   StatusGlyph,
   type Severity,
 } from "@shepherdjerred/console-ui";
@@ -75,20 +76,22 @@ export function RunPanel({
     },
   ];
   return (
-    <section className="p-section p-run" aria-labelledby="run-verdict">
-      <header className="ui-section-head">
-        <h2 id="run-verdict" className="ui-section-title">
-          <StatusGlyph
-            severity={VERDICT_SEVERITY[summary.status]}
-            label={verdict(summary)}
-          />
-        </h2>
+    <Section
+      title={
+        <StatusGlyph
+          severity={VERDICT_SEVERITY[summary.status]}
+          label={verdict(summary)}
+        />
+      }
+      actions={
         <span className="p-run-when">
           {summary.scope === "all" ? "Latest full run" : "Latest run"}
           {summary.startedAt !== null && ` · ${time(summary.startedAt)}`}
         </span>
-      </header>
+      }
+    >
       <FigureStrip
+        layout="wrap"
         figures={[
           { label: "Completed", value: counts.done },
           {
@@ -112,25 +115,17 @@ export function RunPanel({
           additional posts.
         </p>
       )}
-      <ul className="glance-strip p-health" aria-label="Source health">
-        {groups.map((group) => (
-          <li
-            className="glance-cell"
-            data-sev={group.severity}
-            key={group.health}
-          >
-            <a href={`#sources-${group.health}`}>
-              <span className="ui-strip-label">
-                <StatusGlyph severity={group.severity} label={group.title} />
-              </span>
-              <span className="ui-strip-value">
-                <span className="ui-strip-figure">{group.count}</span>
-              </span>
-              <span className="ui-strip-hint">{group.description}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
+      <FigureStrip
+        layout="wrap"
+        label="Source health"
+        figures={groups.map((group) => ({
+          label: group.title,
+          value: group.count,
+          hint: group.description,
+          href: `#sources-${group.health}`,
+          ...(group.severity === "ok" ? {} : { severity: group.severity }),
+        }))}
+      />
+    </Section>
   );
 }
