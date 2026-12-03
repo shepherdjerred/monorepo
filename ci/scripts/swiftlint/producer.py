@@ -68,6 +68,22 @@ def collect_licenses() -> None:
         raise SystemExit("SwiftLint dependency license inventory is missing")
 
 
+def verify_runtime_dependencies(root: pathlib.Path) -> None:
+    libraries = sorted((root / "lib").glob("*.so"))
+    if not libraries:
+        raise SystemExit("SwiftLint runtime has no shared libraries")
+    environment = {**os.environ, "LD_LIBRARY_PATH": str(root / "lib")}
+    for artifact in [root / "bin/swiftlint", *libraries]:
+        result = subprocess.run(
+            ["ldd", str(artifact)], capture_output=True, text=True, env=environment, check=False
+        )
+        if result.returncode != 0 or "not found" in result.stdout or "not found" in result.stderr:
+            raise SystemExit(
+                f"SwiftLint runtime dependencies are incomplete for {artifact}:\n"
+                f"{result.stdout}{result.stderr}"
+            )
+
+
 def export_runtime() -> None:
     root = pathlib.Path("/opt/swiftlint")
     files = sorted(path for path in root.rglob("*") if path.is_file())
@@ -88,7 +104,10 @@ if __name__ == "__main__":
     if sys.platform != "linux":
         raise SystemExit("The SwiftLint producer requires its configured Linux build stages")
     if len(sys.argv) != 2:
-        raise SystemExit("Usage: producer.py <prepare-source|compile-source|collect-licenses|export-runtime>")
+        raise SystemExit(
+            "Usage: producer.py <prepare-source|compile-source|collect-licenses|"
+            "verify-runtime-dependencies|export-runtime>"
+        )
     match sys.argv[1]:
         case "prepare-source":
             prepare_source()
@@ -96,6 +115,8 @@ if __name__ == "__main__":
             compile_source()
         case "collect-licenses":
             collect_licenses()
+        case "verify-runtime-dependencies":
+            verify_runtime_dependencies(pathlib.Path("/opt/swiftlint"))
         case "export-runtime":
             export_runtime()
         case _:
