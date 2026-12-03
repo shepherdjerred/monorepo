@@ -27,7 +27,7 @@
 }
 
 .scout-tip-text__ref:hover,
-.scout-tip-text__ref[aria-expanded="true"] {
+.scout-tip-text__ref[data-open] {
   background: var(--scout-brand-soft);
   text-decoration-style: solid;
 }
@@ -189,7 +189,7 @@
 }
 
 .scout-combo-step:hover,
-.scout-combo-step[aria-expanded="true"] {
+.scout-combo-step[data-open] {
   box-shadow: 0 0 0 2px var(--scout-color-primary);
 }
 
