@@ -10,6 +10,7 @@ import {
   promotionLinuxSandboxHelper,
 } from "./isolation.ts";
 import {
+  promotionNeedsNews,
   type PromotionRunInput,
   type PromotionState,
   type PromotionTarget,
@@ -24,7 +25,7 @@ import {
   PromotionPreviewDraftSchema,
   type PromotionTaskResult,
 } from "./publication/task-contract.ts";
-import { promotionContent, promotionMaintenanceContext } from "./manifest.ts";
+import { promotionMaintenanceContext } from "./manifest.ts";
 import { promotionPrompt } from "./prompt.ts";
 import { promotionTaskFiles } from "./publication/task-files.ts";
 import { PromotionLoginsSchema, PromotionToolSchema } from "./tools.ts";
@@ -43,6 +44,11 @@ import { PromotionControlError } from "./control-error.ts";
 import { recordPromotionExecutionHealth } from "./control/execution-health.ts";
 import { promotionWindow } from "#shared/promotion/cadence.ts";
 import { readPromotionState } from "./store.ts";
+import {
+  assignmentContent,
+  assignmentMutationGuard,
+  type ApprovedPromotionNews,
+} from "./publication/news-assignment.ts";
 const PromotionAgentToolSchema = z.union([
   PromotionToolSchema,
   PromotionDiscordToolSchema,
@@ -65,7 +71,10 @@ function assertAssignment(
   target: PromotionTarget,
   mode: PromotionRunInput["mode"],
 ): void {
-  if (target.action === "pending")
+  if (
+    target.action === "pending" &&
+    (mode !== "preview" || target.hosts.includes("discord.com"))
+  )
     throw new Error(
       "Target has no assigned action; omit it or supply a concrete inspection/update task",
     );
@@ -80,6 +89,7 @@ type PromotionAgentInput = {
   state: PromotionState;
   occurrenceId: string;
   mode: PromotionRunInput["mode"];
+  approvedNews?: ApprovedPromotionNews;
   store: PromotionStore;
   browserProfile?: string;
   readEmailCode?: PromotionEmailCodeReader;
@@ -103,6 +113,11 @@ type PromotionAgentInput = {
   };
 };
 function assertAgentInput(input: PromotionAgentInput) {
+  if (
+    input.mode === "run" &&
+    promotionNeedsNews(input.target) !== (input.approvedNews !== undefined)
+  )
+    throw new Error("News destinations require an exact approved assignment");
   if (
     (input.target.action === "reply") !==
     (input.replyAssignment !== undefined)
@@ -140,21 +155,6 @@ async function agentConfiguration(input: PromotionAgentInput) {
   return input.local?.config ?? (await promotionConfig());
 }
 
-async function assignmentContent(input: PromotionAgentInput) {
-  return (
-    input.replyAssignment?.content ?? (await promotionContent(input.target))
-  );
-}
-
-function assignmentMutationGuard(input: PromotionAgentInput) {
-  return input.replyAssignment === undefined
-    ? {}
-    : {
-        beforeMutation: input.replyAssignment.beforeMutation,
-        replyText: input.replyAssignment.content,
-        beforeRedditNavigation: input.replyAssignment.beforeRedditNavigation,
-      };
-}
 async function publishingEnabled(input: PromotionAgentInput) {
   if (input.replyAssignment !== undefined)
     return await input.replyAssignment.enabled();

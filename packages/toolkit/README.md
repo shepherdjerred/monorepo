@@ -1415,17 +1415,25 @@ PinchTab credentials or config.
   [promotion task reference](../temporal/README.md#the-storm-promotion-task) for
   target inventory, ownership, credentials and activation requirements.
 - `toolkit promotion resolve-absence TARGET --evidence-file FILE --evidence-sha256 SHA --resolution-id UUID [--expected-state-etag ETAG] [--apply] [--json] [--dry-run]`
-  plans an independently reviewed absence decision for one uncertain native bump.
+  plans a reviewed absence decision for one uncertain native bump or Reddit post.
   Apply requires the reviewed state ETag, records `no-action`, and leaves the target paused.
   Evidence uses stdin rather than process arguments. See the
   [promotion task reference](../temporal/README.md#the-storm-promotion-task)
   for its evidence contract and committed-resolution readback.
+- `toolkit promotion resolve-bump-receipt TARGET --evidence-file FILE --evidence-sha256 SHA --resolution-id UUID [--expected-state-etag ETAG] [--apply] [--json] [--dry-run]`
+  plans an independently reviewed MinecraftServer.Buzz or BuiltByBit receipt.
+  Apply verifies the original occurrence, records the confirmed time, and pauses the target.
+  Apply requires the reviewed state ETag.
 - `toolkit promotion allocate-ai --file FILE [--apply] [--json] [--dry-run]`
   plans a conservative budget allocation for one closed execution with unknown
   exact AI usage. The native plan checks the reviewed provider window and returns
   the ledger version, row digest and computed audit identity required for apply. Allocation preserves
   unknown exact usage; it is separate from recorded charges. Input travels through
   stdin. `--dry-run` prints the invocation without starting the control Workflow.
+- `toolkit promotion news <list|show|revise|approve|reject|resume-scan>` reviews
+  private weekly news as a trusted Hub operator. Approval requires the exact
+  draft revision and explicit destinations. See the
+  [weekly news reference](../temporal/README.md#weekly-player-news).
 - `toolkit history ...` searches the private, rebuildable local agent-history
   index. It never treats prior conversation as current deployment truth.
 

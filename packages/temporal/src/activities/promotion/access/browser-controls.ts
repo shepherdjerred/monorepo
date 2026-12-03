@@ -1,0 +1,153 @@
+import type { PromotionTarget } from "#shared/promotion/model.ts";
+import type { AccessibleNode } from "./browser-snapshot.ts";
+import type { PromotionTaskJournal } from "#activities/promotion/publication/task.ts";
+
+type BrowserControls = {
+  attribute: (ref: string, name: string) => Promise<string | null>;
+  currentUrl: () => Promise<string>;
+  followLink: (
+    body: Record<string, unknown>,
+    address: string,
+  ) => Promise<unknown>;
+  accessibleControl: (ref: string) => Promise<AccessibleNode>;
+};
+
+export function assertRedditReplyPlacement(
+  target: PromotionTarget,
+  current: URL,
+) {
+  const assigned = new URL(target.url);
+  if (
+    target.action !== "reply" ||
+    current.hostname !== "old.reddit.com" ||
+    !current.pathname.startsWith(assigned.pathname) ||
+    current.pathname.slice(assigned.pathname.length).split("/").filter(Boolean)
+      .length > 1
+  )
+    throw new Error("Reddit reply requires the assigned top-level thread");
+}
+
+export function assertPromotionScreenshot(bytes: Uint8Array) {
+  if (
+    ![137, 80, 78, 71, 13, 10, 26, 10].every(
+      (byte, index) => bytes[index] === byte,
+    )
+  )
+    throw new Error("Promotion screenshot response is not a PNG image");
+  if (bytes.length > 10 * 1024 * 1024)
+    throw new Error("Promotion screenshot exceeds size limit");
+}
+
+export function isRedditFlairDisclosure(
+  target: PromotionTarget,
+  url: URL,
+  nodes: AccessibleNode[],
+  ref: string,
+) {
+  if (
+    target.action !== "repost" ||
+    target.account !== "reddit" ||
+    url.hostname !== "old.reddit.com" ||
+    !/\/submit\/?$/.test(url.pathname)
+  )
+    return false;
+  const index = nodes.findIndex((node) => node.ref === ref);
+  const node = nodes[index];
+  const label = nodes[index - 2];
+  return (
+    node?.role === "button" &&
+    node.tag === "button" &&
+    node.name?.toLowerCase() === "select" &&
+    label?.role === "StaticText" &&
+    label.name === "Choose A Flair" &&
+    node.depth !== undefined &&
+    label.depth === node.depth - 1
+  );
+}
+
+export function listingDescriptionScript(field: {
+  name: string | null;
+  id: string | null;
+}) {
+  return `(() => {
+    const {name,id} = ${JSON.stringify(field)};
+    const matches = Array.from(document.querySelectorAll("textarea")).filter(
+      (item) => (name === null || item.name === name) && (id === null || item.id === id)
+    );
+    return matches.length === 1 ? matches[0].value : null;
+  })()`;
+}
+
+export function isPromotionEffectUrl(address: URL): boolean {
+  return /\b(?:bump|vote|delete|remove|logout|send|confirm)\b/i.test(
+    decodeURIComponent(`${address.pathname} ${address.search}`),
+  );
+}
+
+export function isPromotionEffectLink(
+  address: URL,
+  href: string,
+  label: string,
+): boolean {
+  return (
+    isPromotionEffectUrl(address) ||
+    /\b(?:bump|vote|delete|remove|save|logout|log out|sign out|purchase|join|accept)\b/i.test(
+      label,
+    ) ||
+    ((href === "" || href.startsWith("#")) &&
+      /\b(?:publish|post|reply|send|submit|comment)\b/i.test(label))
+  );
+}
+
+export async function followPromotionLink(input: {
+  browser: BrowserControls;
+  journal: PromotionTaskJournal;
+  body: Record<string, unknown> & { ref: string };
+  label: string;
+  approvedNews: boolean;
+  navigated: () => void;
+}): Promise<unknown> {
+  const { browser, journal, body } = input;
+  const href = await browser.attribute(body.ref, "href");
+  if (href === null) throw new Error("Navigation link has no URL");
+  const before = await browser.currentUrl();
+  const address = new URL(href, before);
+  const mutation = isPromotionEffectLink(address, href, input.label);
+  if (mutation && input.approvedNews)
+    throw new Error("News navigation cannot submit or modify content");
+  if (mutation) await journal.beforeMutation();
+  try {
+    const result = await browser.followLink(body, address.href);
+    if ((await browser.currentUrl()) !== before) input.navigated();
+    return result;
+  } catch (error: unknown) {
+    if (mutation) journal.mutationFailed();
+    throw error;
+  }
+}
+
+export async function isPromotionDisclosure(
+  browser: BrowserControls,
+  ref: string,
+) {
+  const node = await browser.accessibleControl(ref);
+  if (
+    !["button", "tab"].includes(node.role) ||
+    /\b(?:bump|vote|publish|post|reply|comment|send|submit|purchase|delete|remove|save|accept|join)\b/i.test(
+      node.name ?? "",
+    )
+  )
+    return false;
+  const type = await browser.attribute(ref, "type");
+  if (type === "submit" || type === "reset") return false;
+  if (node.role === "tab") return true;
+  const popup = await browser.attribute(ref, "aria-haspopup");
+  return (
+    ["true", "menu", "listbox", "tree", "grid", "dialog"].includes(
+      popup ?? "",
+    ) ||
+    ["true", "false"].includes(
+      (await browser.attribute(ref, "aria-expanded")) ?? "",
+    )
+  );
+}

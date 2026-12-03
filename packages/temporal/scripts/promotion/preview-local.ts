@@ -33,11 +33,23 @@ const { values, positionals } = parseArgs({
     inventory: { type: "string" },
     profile: { type: "string" },
     mailmate: { type: "boolean", default: false },
+    "hosted-builtbybit": { type: "boolean", default: false },
   },
   allowPositionals: true,
 });
 if (values.all === true && positionals.length > 0)
   throw new Error("Choose --all or explicit target IDs");
+const hostedBuiltByBit = values["hosted-builtbybit"];
+if (
+  hostedBuiltByBit &&
+  (!values.mailmate ||
+    values.all === true ||
+    values.profile !== undefined ||
+    values.inventory !== undefined ||
+    positionals.length !== 1 ||
+    positionals[0] !== "builtbybit")
+)
+  throw new Error("--hosted-builtbybit requires only --mailmate builtbybit");
 const extra =
   values.inventory === undefined
     ? []
@@ -84,22 +96,31 @@ if (Bun.env["OP_SERVICE_ACCOUNT_TOKEN"] !== undefined)
   throw new Error(
     "Start with env -u OP_SERVICE_ACCOUNT_TOKEN after credential injection",
   );
-const configPath =
-  Bun.env["PINCHTAB_CONFIG"] ??
-  path.join(homedir(), "Library/Application Support/pinchtab/config.json");
-const browser = z
-  .object({
-    server: z.object({
-      port: z.coerce.number().int().min(1).max(65_535),
-      token: z.string().min(1),
-    }),
-  })
-  .parse(await Bun.file(configPath).json());
 Bun.env["TEMPORAL_NAMESPACE"] = "dev";
 Bun.env["ENVIRONMENT"] = "development";
-Bun.env["PINCHTAB_BASE_URL"] =
-  `http://127.0.0.1:${String(browser.server.port)}`;
-Bun.env["PINCHTAB_TOKEN"] = browser.server.token;
+if (hostedBuiltByBit) {
+  Bun.env["PINCHTAB_BASE_URL"] = "https://pinchtab.tailnet-1a49.ts.net";
+  const token = Bun.env["STORM_PROMOTION_HOSTED_BROWSER_TOKEN"];
+  if (token === undefined || token.length === 0 || token.startsWith("op://"))
+    throw new Error("Inject the hosted PinchTab token through 1Password");
+  Bun.env["PINCHTAB_TOKEN"] = token;
+  delete Bun.env["STORM_PROMOTION_HOSTED_BROWSER_TOKEN"];
+} else {
+  const configPath =
+    Bun.env["PINCHTAB_CONFIG"] ??
+    path.join(homedir(), "Library/Application Support/pinchtab/config.json");
+  const browser = z
+    .object({
+      server: z.object({
+        port: z.coerce.number().int().min(1).max(65_535),
+        token: z.string().min(1),
+      }),
+    })
+    .parse(await Bun.file(configPath).json());
+  Bun.env["PINCHTAB_BASE_URL"] =
+    `http://127.0.0.1:${String(browser.server.port)}`;
+  Bun.env["PINCHTAB_TOKEN"] = browser.server.token;
+}
 delete Bun.env["AGENT_PROVIDER_UID"];
 const logins = PromotionLoginsSchema.parse(
   JSON.parse(z.string().min(1).parse(Bun.env["STORM_PROMOTION_LOGINS"])),
@@ -122,6 +143,7 @@ const results: unknown[] = [];
 print(
   JSON.stringify({
     mode: "local-preview",
+    browser: hostedBuiltByBit ? "hosted-builtbybit" : "local",
     output,
     temporalServer: false,
     publishing: false,

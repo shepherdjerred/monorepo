@@ -1,3 +1,12 @@
+import { z } from "zod/v4";
+
+export const CloudflareResultSchema = z.object({
+  solver: z.literal("cloudflare"),
+  solved: z.boolean(),
+  attempts: z.number().int().nonnegative(),
+  handoff: z.literal("paused_handoff").optional(),
+});
+
 /** Capture only Turnstile challenge arguments and keep the callback inside the page. */
 const cloudflareTitle =
   "just a moment|checking your browser|attention required|performing security verification";

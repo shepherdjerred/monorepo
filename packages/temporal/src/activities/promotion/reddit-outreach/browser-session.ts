@@ -128,12 +128,11 @@ export function createRedditOutreachBrowser(input: {
       );
     },
     readThread: async (post: RedditListingPost, owned = false) => {
-      const url = new URL(post.url);
-      url.hostname = "old.reddit.com";
+      const target = redditReplyTarget(post);
       return await read(
-        redditReplyTarget(post),
+        target,
         async (tab) => {
-          await tab.open(url.href);
+          await tab.open(target.url);
           const observation = await tab.readRedditThreadSnapshot({
             account: REDDIT_OUTREACH_ACCOUNT,
           });

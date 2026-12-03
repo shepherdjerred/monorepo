@@ -89,7 +89,7 @@ describe("promotion operator reports", () => {
       ).toBe(needsRestoration);
     },
   );
-  it("deduplicates an incident while allowing the same problem to alert in a later occurrence", () => {
+  it("deduplicates the same blocker across occurrences until the required action changes", () => {
     const state = {
       ...initialPromotionState("pmc", 900),
       blockedReason: "Login required",
@@ -98,8 +98,14 @@ describe("promotion operator reports", () => {
     expect(promotionAlertFingerprint(state)).toBe(
       promotionAlertFingerprint({ ...state }),
     );
-    expect(promotionAlertFingerprint(state)).not.toBe(
+    expect(promotionAlertFingerprint(state)).toBe(
       promotionAlertFingerprint({ ...state, lastOccurrenceId: "second" }),
+    );
+    expect(promotionAlertFingerprint(state)).not.toBe(
+      promotionAlertFingerprint({
+        ...state,
+        blockedReason: "Owner approval required",
+      }),
     );
   });
 });

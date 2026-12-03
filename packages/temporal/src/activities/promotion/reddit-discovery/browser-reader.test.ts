@@ -17,6 +17,10 @@ import {
   redditRulesScript,
   redditThreadScript,
 } from "./browser-scripts.ts";
+import {
+  RedditBrowserAccount,
+  reportRedditBrowserFailure,
+} from "#activities/promotion/access/reddit-account.ts";
 
 const community = "MinecraftServer";
 const feedUrl = `https://old.reddit.com/r/${community}/new/`;
@@ -394,7 +398,75 @@ describe("scoped browser Reddit feed ingestion", () => {
 
 describe("observed Reddit account blockers", () => {
   it.each([
+    { title: "Submit", composerChallenge: true },
+    { title: "Blocked by network security", composerChallenge: false },
+  ])(
+    "classifies a challenge on a page titled $title",
+    ({ title, composerChallenge }) => {
+      const widget = {
+        closest: (selector: string) =>
+          selector === "form#newlink" ? {} : null,
+      };
+      const result: unknown = runInNewContext(redditBrowserAccessScript, {
+        location: new URL(
+          "https://old.reddit.com/r/MinecraftServerFinder/submit",
+        ),
+        performance: { getEntriesByType: () => [] },
+        document: {
+          title,
+          body: { innerText: "Submit a new text post" },
+          querySelectorAll: () => [],
+          querySelector: (selector: string) => {
+            if (selector === "#header-bottom-right .user a")
+              return { textContent: "the_storm_mc" };
+            return selector.startsWith(".g-recaptcha") ? widget : null;
+          },
+        },
+      });
+      expect(result).toMatchObject({ challenge: true, composerChallenge });
+    },
+  );
+
+  it("halts a signed-in composer challenge locally and retains global enforcement for other challenges", async () => {
+    const scopedAccess = {
+      ...access,
+      challenge: true,
+      composerChallenge: true,
+    };
+    expect(() =>
+      assertRedditBrowserAccess(scopedAccess, "the_storm_mc"),
+    ).toThrow("verification to submit in this composer");
+    expect(() =>
+      assertRedditBrowserAccess(
+        { ...scopedAccess, loggedInUsername: null },
+        "the_storm_mc",
+      ),
+    ).toThrow("browser security challenge");
+    let failed = false;
+    const account = new RedditBrowserAccount({
+      signal: new AbortController().signal,
+      redditAccount: {
+        failure: () => {
+          failed = true;
+          return Promise.resolve();
+        },
+        success: () => Promise.resolve(),
+      },
+    });
+    await reportRedditBrowserFailure(
+      account.options,
+      new RedditBrowserReadError("composer-challenge", "Verification required"),
+    );
+    expect(() => account.assertRequest("/tabs/composer/action")).toThrow(
+      "Verification required",
+    );
+    expect(() => account.assertRequest("/tabs/composer/close")).not.toThrow();
+    expect(failed).toBe(false);
+  });
+
+  it.each([
     { change: { loggedInUsername: null }, kind: "identity" },
+    { change: { oldReddit: false, loggedInUsername: null }, kind: "page" },
     { change: { loggedInUsername: "different_user" }, kind: "identity" },
     { change: { challenge: true }, kind: "challenge" },
     { change: { rateLimited: true }, kind: "rate-limit" },

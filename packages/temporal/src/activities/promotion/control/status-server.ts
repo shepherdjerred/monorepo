@@ -15,6 +15,11 @@ import { readRedditSweepPostPage } from "#activities/promotion/reddit-outreach/s
 import { readProductionPromotionStatus } from "./status.ts";
 import { readPromotionPlanningObservation } from "./status-schedule.ts";
 import { readRedditOutreachOverview } from "./reddit-outreach-status.ts";
+import {
+  readStormNewsLedger,
+  reviewStormNews,
+} from "#activities/promotion/news/store.ts";
+import { StormNewsReviewSchema } from "#shared/promotion/news.ts";
 
 const Query = z.object({
   targetId: z.string().optional(),
@@ -85,18 +90,22 @@ export function promotionStatusFetch(
       actual = Buffer.from(authorization);
     if (expected.length !== actual.length || !timingSafeEqual(expected, actual))
       return new Response("Unauthorized", { status: 401 });
+    const url = new URL(request.url);
+    if (
+      request.method === "POST" &&
+      url.pathname === "/api/v1/promotion/news/review"
+    )
+      return await reviewNewsResponse(request);
     if (request.method !== "GET")
       return new Response("Read only", { status: 405 });
-    const url = new URL(request.url);
     const params = Object.fromEntries(url.searchParams);
     try {
-      if (url.pathname === "/api/v1/promotion/reddit-posts") {
-        const query = RedditPostsQuery.safeParse(params);
-        return query.success &&
-          url.searchParams.size === Object.keys(params).length
-          ? Response.json(await readPosts(query.data.runId, query.data.offset))
-          : Response.json({ error: "Invalid query" }, { status: 400 });
-      }
+      const draftId = /^\/api\/v1\/promotion\/news\/(\d{4}-\d{2}-\d{2})$/.exec(
+        url.pathname,
+      )?.[1];
+      if (draftId !== undefined) return await newsDraftResponse(draftId);
+      if (url.pathname === "/api/v1/promotion/reddit-posts")
+        return await redditPostResponse(url, params, readPosts);
       const query = Query.safeParse(params);
       if (!query.success)
         return Response.json({ error: "Invalid query" }, { status: 400 });
@@ -132,6 +141,55 @@ export function promotionStatusFetch(
       );
     }
   };
+}
+
+async function reviewNewsResponse(request: Request) {
+  const operator = request.headers.get("x-storm-news-operator")?.trim();
+  if (operator === undefined || operator === "")
+    return Response.json(
+      { error: "Authenticated operator required" },
+      { status: 403 },
+    );
+  const parsed = StormNewsReviewSchema.safeParse(
+    await request.json().catch(() => null),
+  );
+  if (!parsed.success)
+    return Response.json(
+      { error: "Invalid Storm news review request" },
+      { status: 400 },
+    );
+  try {
+    return Response.json(
+      await reviewStormNews(parsed.data, promotionStore(), operator),
+    );
+  } catch (error) {
+    return Response.json(
+      {
+        error:
+          error instanceof Error ? error.message : "Storm news review failed",
+      },
+      { status: 409 },
+    );
+  }
+}
+
+async function newsDraftResponse(draftId: string) {
+  const { drafts } = await readStormNewsLedger();
+  const draft = drafts.find(({ id }) => id === draftId);
+  return draft === undefined
+    ? Response.json({ error: "Storm news draft not found" }, { status: 404 })
+    : Response.json(draft);
+}
+
+async function redditPostResponse(
+  url: URL,
+  params: Record<string, string>,
+  readPosts: (runId: string, offset: number) => Promise<RedditOutreachPostPage>,
+) {
+  const query = RedditPostsQuery.safeParse(params);
+  return query.success && url.searchParams.size === Object.keys(params).length
+    ? Response.json(await readPosts(query.data.runId, query.data.offset))
+    : Response.json({ error: "Invalid query" }, { status: 400 });
 }
 
 function historyPage(

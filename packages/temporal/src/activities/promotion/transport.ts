@@ -1,9 +1,11 @@
 import type { z } from "zod/v4";
+import { BUILTBYBIT_TARGET_ID } from "@shepherdjerred/ops-model/promotion/bump-receipt-evidence.ts";
 import type {
   PromotionRunInput,
   PromotionState,
   PromotionTarget,
 } from "#shared/promotion/model.ts";
+import { promotionNeedsNews } from "#shared/promotion/model.ts";
 import type { PromotionStore } from "./store.ts";
 import {
   assertRedditPromotionAccountAvailable,
@@ -15,7 +17,12 @@ import { PromotionBrowser } from "./browser.ts";
 import { approvedDiscordCopy } from "./publication/approved-copy.ts";
 import { ensurePromotionDiscord } from "./discord-session.ts";
 import { savePromotionEvidence } from "./publication/evidence.ts";
+import {
+  BuiltByBitNativeBump,
+  type BuiltByBitNativeReceipt,
+} from "./publication/builtbybit-native-bump.ts";
 import { PromotionTaskJournal } from "./publication/task.ts";
+import { isPublicNewsPlacement } from "./publication/news-controls.ts";
 import { PromotionDiscordPreview } from "./discord-preview.ts";
 import {
   createPromotionToolHandler,
@@ -50,6 +57,8 @@ export function promotionTransport(input: {
   beforeMutation?: () => Promise<void>;
   beforeRedditNavigation?: (() => Promise<void>) | undefined;
   replyText?: string;
+  newsAssignmentId?: string;
+  approvedNews?: { body: string; title?: string };
   heartbeat: () => void;
   registerSecret?: (value: string) => void;
   readEmailCode?: PromotionEmailCodeReader;
@@ -102,6 +111,7 @@ export function promotionTransport(input: {
       : undefined;
   let discordTransport: PromotionDiscordPreview | undefined;
   let expectedReceipt: PromotionTaskResult["receipt"] = null;
+  let builtByBitReceipt: BuiltByBitNativeReceipt | undefined;
   const journal = new PromotionTaskJournal({
     ...input,
     enabled: async () => {
@@ -113,6 +123,7 @@ export function promotionTransport(input: {
     },
     now: Date.now,
     capture: async () => {
+      if (builtByBitReceipt !== undefined) return builtByBitReceipt;
       if (browser === undefined) {
         if (discordTransport === undefined)
           throw new Error("Discord transport unavailable");
@@ -133,6 +144,33 @@ export function promotionTransport(input: {
           expectedQuote: expectedReceipt.quote,
           beforeRedditNavigation: input.beforeRedditNavigation,
         });
+      }
+      if (promotionNeedsNews(input.target)) {
+        if (
+          expectedReceipt === null ||
+          !isPublicNewsPlacement(input.target, expectedReceipt.url)
+        )
+          throw new Error(
+            "News requires readback on the assigned public placement",
+          );
+        const publicBrowser = new PromotionBrowser(
+          input.target,
+          promotionRequiredEnv("PINCHTAB_BASE_URL"),
+          promotionRequiredEnv("PINCHTAB_TOKEN"),
+          { signal: input.signal, temporaryProfile: true },
+        );
+        try {
+          await publicBrowser.open(expectedReceipt.url);
+          const page = await publicBrowser.snapshot(
+            await browser.receiptScope(),
+          );
+          return {
+            ...page,
+            screenshotKey: await save(await publicBrowser.screenshot()),
+          };
+        } finally {
+          await publicBrowser.close();
+        }
       }
       const page = await browser.receiptSnapshot();
       const screenshotKey = await save(await browser.screenshot());
@@ -186,6 +224,12 @@ export function promotionTransport(input: {
   }
   if (browser === undefined)
     throw new Error("Browser transport was not initialized");
+  const builtByBitBump =
+    input.target.id === BUILTBYBIT_TARGET_ID &&
+    input.target.action === "bump" &&
+    input.mode === "run"
+      ? new BuiltByBitNativeBump({ browser, journal, saveEvidence })
+      : undefined;
   return {
     journal,
     handle: createPromotionToolHandler({
@@ -197,11 +241,19 @@ export function promotionTransport(input: {
       reconciliation: input.mode === "reconcile",
       preview: input.mode === "preview",
       maxToolCalls: input.maxSteps,
+      ...(builtByBitBump === undefined ? {} : { builtByBitBump }),
+      ...(input.approvedNews === undefined
+        ? {}
+        : {
+            news: { ...input.approvedNews, target: input.target },
+          }),
       solverKey: promotionRequiredEnv("ANTI_CAPTCHA_API_KEY"),
       solverAllowanceMicrousd: Math.floor(input.monthlySolverUsd * 1_000_000),
     }),
     contextFiles: (): Promise<Record<string, string>> => Promise.resolve({}),
     validateResult: (result: PromotionTaskResult): Promise<void> => {
+      builtByBitReceipt = builtByBitBump?.confirm(result);
+      if (promotionNeedsNews(input.target)) expectedReceipt = result.receipt;
       if (input.target.id.startsWith("reddit-") && result.receipt !== null) {
         result.receipt.url = publicRedditReceiptUrl(result.receipt.url);
         expectedReceipt = result.receipt;

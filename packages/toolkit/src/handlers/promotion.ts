@@ -1,6 +1,11 @@
 import { parseArgs } from "node:util";
 import { handlePromotionAbsence } from "./promotion-absence.ts";
 import { handlePromotionAiAllocationCommand } from "./promotion-ai-allocation.ts";
+import {
+  PROMOTION_NEWS_USAGE,
+  promotionNewsRequest,
+  requestPromotionNews,
+} from "./promotion-news.ts";
 
 const USAGE = `toolkit promotion <status|preview|run|pause|resume|reconcile> [target] [--json] [--dry-run]
 
@@ -10,10 +15,15 @@ All commands address the production Temporal namespace. Manual runs retain
 the same posting limits and buffered cooldown as scheduled runs.
 reconcile inspects an uncertain prior attempt and never submits a new post.
 resolve-absence TARGET --evidence-file FILE --evidence-sha256 SHA --resolution-id UUID
-  plans an independently reviewed absence resolution; --apply also requires
+  plans a reviewed absence resolution from native bump or Reddit composer evidence;
+  --apply also requires
   --expected-state-etag ETAG. Resolution records no-action and pauses the target.
+resolve-bump-receipt TARGET --evidence-file FILE --evidence-sha256 SHA --resolution-id UUID
+  verifies a reviewed MinecraftServer.Buzz or BuiltByBit bump and pauses the target.
+  --apply also requires --expected-state-etag ETAG.
 allocate-ai --file FILE plans conservative budget allocation for one closed
   execution with unknown exact AI usage. --apply uses the native reviewed plan.
+news list|show|revise|approve|reject|resume-scan reviews exact weekly news drafts.
 --dry-run prints the non-secret native invocation without starting a Workflow.`;
 
 export function promotionInvocation(
@@ -86,8 +96,26 @@ export async function handlePromotionCommand(
   args: string[],
   runtime: PromotionCommandRuntime = commandRuntime,
 ): Promise<void> {
-  if (subcommand === "resolve-absence") {
-    await handlePromotionAbsence(args);
+  if (subcommand === "news") {
+    if (args.length === 0 || args[0] === "--help" || args[0] === "-h") {
+      runtime.write(PROMOTION_NEWS_USAGE);
+      return;
+    }
+    const request = await promotionNewsRequest(args);
+    if (request.dryRun) {
+      runtime.write(
+        JSON.stringify({ url: request.url, input: request.input }, null, 2),
+      );
+      return;
+    }
+    runtime.write(await requestPromotionNews(request));
+    return;
+  }
+  if (
+    subcommand === "resolve-absence" ||
+    subcommand === "resolve-bump-receipt"
+  ) {
+    await handlePromotionAbsence(args, undefined, subcommand);
     return;
   }
   if (subcommand === "allocate-ai") {

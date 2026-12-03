@@ -4,6 +4,7 @@ import { parseTemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 import { promotionTarget } from "#activities/promotion/manifest.ts";
 import { promotionStore } from "#activities/promotion/store.ts";
 import { resolvePromotionAbsence } from "./absence-resolution.ts";
+import { readBuzzActivityWindow } from "./buzz-activity-window.ts";
 
 /** Control workers need storage and Temporal reads, never browser/provider credentials. */
 export async function resolvePromotionAbsenceActivity(raw: unknown) {
@@ -19,6 +20,10 @@ export async function resolvePromotionAbsenceActivity(raw: unknown) {
     target: promotionTarget(request.data.targetId),
     store: promotionStore(),
     now: Date.now,
+    readBuzzActivityWindow: async (workflowId, runId) =>
+      readBuzzActivityWindow(
+        await client.workflow.getHandle(workflowId, runId).fetchHistory(),
+      ),
     readOwner: async (workflowId, runId) => {
       const owner = await client.workflow
         .getHandle(workflowId, runId)

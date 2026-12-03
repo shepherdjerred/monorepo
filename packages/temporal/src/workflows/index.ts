@@ -1,19 +1,21 @@
 // Declare explicit workflow wrappers, deriving their contracts from delegates.
-import * as redditOutreach from "./promotion/reddit-outreach.ts";
 import * as promotion from "./promotion/index.ts";
-export const runStormRedditOutreach = redditOutreach.runStormRedditOutreach;
-export const reconcileStormRedditReply =
-  redditOutreach.reconcileStormRedditReply;
-export const runStormPromotion = promotion.runStormPromotion;
-export const dispatchStormPromotion = promotion.dispatchStormPromotion;
-export const manageStormPromotion = promotion.manageStormPromotion;
-export const restoreStormRedditAccount = promotion.restoreStormRedditAccount;
-export const resolveStormPromotionAbsence =
-  promotion.resolveStormPromotionAbsence;
-export const allocateStormPromotionAi = promotion.allocateStormPromotionAi;
-export const reportStormPromotion = promotion.reportStormPromotion;
-export const reportStormPromotionAcceptance =
-  promotion.reportStormPromotionAcceptance;
+import * as stormNews from "./promotion/news.ts";
+import * as redditOutreach from "./promotion/reddit-outreach.ts";
+export const {
+  runStormRedditOutreach,
+  reconcileStormRedditReply,
+  runStormPromotion,
+  dispatchStormPromotion,
+  manageStormPromotion,
+  restoreStormRedditAccount,
+  resolveStormPromotionAbsence,
+  allocateStormPromotionAi,
+  reportStormPromotion,
+  reportStormPromotionAcceptance,
+} = { ...promotion, ...redditOutreach };
+export const scanStormWeeklyNews = stormNews.scanStormWeeklyNews;
+export const publishStormWeeklyNews = stormNews.publishStormWeeklyNews;
 import * as canary from "./notification-canary.ts";
 export const runDailyNotificationCanary = canary.runDailyNotificationCanary;
 import * as stormForum from "./homelab/storm-forum.ts";
@@ -25,11 +27,9 @@ import * as ciMaintenance from "./ci/maintenance.ts";
 export const runCiMaintenanceTick = ciMaintenance.runCiMaintenanceTick;
 export const runCiMaintenanceCoordinator =
   ciMaintenance.runCiMaintenanceCoordinator;
-import { runCiExtendedVerifyWorkflow as _runCiExtendedVerifyWorkflow } from "./ci/extended-verify.ts";
-import type { CiExtendedVerifyResult } from "#shared/ci-extended-verify.ts";
-export async function runCiExtendedVerifyWorkflow(): Promise<CiExtendedVerifyResult> {
-  return _runCiExtendedVerifyWorkflow();
-}
+import * as ciExtended from "./ci/extended-verify.ts";
+export const runCiExtendedVerifyWorkflow =
+  ciExtended.runCiExtendedVerifyWorkflow;
 import { fetchSkillCappedManifest as _fetchSkillCappedManifest } from "./homelab/fetcher.ts";
 export const runWoodpeckerLogRetention = (
   input: Parameters<typeof _runWoodpeckerLogRetention>[0] = {},

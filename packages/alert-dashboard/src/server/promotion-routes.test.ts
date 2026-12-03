@@ -58,3 +58,48 @@ it("shows unavailable status when the producer has not been configured", async (
   const response = await app.request("/api/v1/promotion");
   expect(response.status).toBe(503);
 });
+
+it("gates private news review and sends the trusted caller identity upstream", async () => {
+  const requests: { operator: string | null; method: string }[] = [];
+  const upstream = Bun.serve({
+    port: 0,
+    fetch: (request) => {
+      requests.push({
+        operator: request.headers.get("x-storm-news-operator"),
+        method: request.method,
+      });
+      return Response.json({ ok: true });
+    },
+  });
+  servers.push(upstream);
+  const app = new Hono();
+  registerPromotionRoutes(
+    app,
+    upstream.url.href,
+    "fixture-token",
+    async (request) =>
+      request.headers.get("test-approved-ingress") === "true"
+        ? { login: "verified@example.test" }
+        : { status: 403, error: "Forbidden" },
+  );
+  const review = "/api/v1/promotion/news/review";
+  const body = JSON.stringify({ action: "list" });
+  const headers = {
+    "content-type": "application/json",
+    "x-storm-news-operator": "spoofed@example.test",
+  };
+  const spoofed = await app.request(review, { method: "POST", headers, body });
+  expect(spoofed.status).toBe(403);
+  const anonymous = await app.request("/api/v1/promotion/news/2026-11-24");
+  expect(anonymous.status).toBe(403);
+  const allowed = await app.request(review, {
+    method: "POST",
+    body,
+    headers: { ...headers, "test-approved-ingress": "true" },
+  });
+  expect(allowed.status).toBe(200);
+  expect(allowed.headers.get("cache-control")).toBe("no-store");
+  expect(requests).toEqual([
+    { method: "POST", operator: "verified@example.test" },
+  ]);
+});

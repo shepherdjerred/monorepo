@@ -6,6 +6,7 @@ import type { RedditRequestPost } from "#activities/promotion/reddit-discovery/m
 import {
   executeRedditOutreachReply,
   assertFreshRedditRequest,
+  redditReplyTarget,
 } from "./index.ts";
 import {
   claimRedditReply,
@@ -35,6 +36,12 @@ const post: RedditRequestPost = {
 };
 const reply =
   "hi! we're a small survival server with optional quests :) https://join.ts-mc.net/";
+
+it("assigns the Old Reddit thread for signed-in reply work", () => {
+  expect(redditReplyTarget(post).url).toBe(
+    "https://old.reddit.com/r/MinecraftServer/comments/abc123/",
+  );
+});
 
 function harness(uncertain = false) {
   const store = memoryPromotionStore();

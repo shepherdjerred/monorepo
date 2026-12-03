@@ -584,6 +584,7 @@ const WORKFLOW_MAX_SLEEP_MS: Record<string, number> = {
   // read-back after an ambiguous write, then 2m polls for the life of the
   // 90m verify-extended lane plus its Kueue admission wait.
   runCiExtendedVerifyWorkflow: 3 * ONE_HOUR,
+  scanStormWeeklyNews: 48 * ONE_HOUR,
 };
 
 // Escape hatch for a long-sleeping workflow that deliberately runs without a
@@ -595,6 +596,7 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runStormRedditOutreach",
   "dispatchStormPromotion",
   "reportStormPromotion",
+  "publishStormWeeklyNews",
   "deliveryDispatchWorkflow",
   "maintainStormForumWorkflow",
   "fetchSkillCappedManifest",

@@ -38,13 +38,14 @@ describe("promotion owner recovery", () => {
     expect(result.lock).toEqual(state.lock);
     expect(result.attempts[0]?.status).toBe("uncertain");
     expect(result.blockedReason).toContain("history is unavailable");
-    await expect(
-      reconcileClosedPromotionOwner({
-        store,
-        state,
-        ownerRunning: () => Promise.reject(new Error("Connection unavailable")),
-      }),
-    ).rejects.toThrow("Connection unavailable");
+    const unknown = await reconcileClosedPromotionOwner({
+      store,
+      state,
+      ownerRunning: () => Promise.reject(new Error("Connection unavailable")),
+    });
+    expect(unknown.lock).toEqual(state.lock);
+    expect(unknown.attempts[0]?.status).toBe("uncertain");
+    expect(unknown.blockedReason).toContain("recheck ownership");
   });
   it("leaves a quiet running owner alone and retains uncertain effects after closure", async () => {
     const store = memoryPromotionStore();

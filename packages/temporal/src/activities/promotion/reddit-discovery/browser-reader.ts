@@ -16,7 +16,13 @@ import {
 
 export class RedditBrowserReadError extends Error {
   constructor(
-    readonly kind: "identity" | "challenge" | "rate-limit" | "page" | "cursor",
+    readonly kind:
+      | "identity"
+      | "challenge"
+      | "composer-challenge"
+      | "rate-limit"
+      | "page"
+      | "cursor",
     message: string,
     readonly retryAt: string | null = null,
   ) {
@@ -26,8 +32,10 @@ export class RedditBrowserReadError extends Error {
 }
 
 const BrowserAccessSchema = z.object({
+  oldReddit: z.boolean().optional(),
   loggedInUsername: z.string().nullable(),
   challenge: z.boolean(),
+  composerChallenge: z.boolean().optional(),
   rateLimited: z.boolean(),
   retryAfterSeconds: z
     .number()
@@ -51,10 +59,24 @@ export function assertRedditBrowserAccess(
         ? null
         : new Date(now + access.retryAfterSeconds * 1000).toISOString(),
     );
-  if (access.challenge)
+  if (access.challenge) {
+    if (
+      access.composerChallenge === true &&
+      access.loggedInUsername?.toLowerCase() === account.toLowerCase()
+    )
+      throw new RedditBrowserReadError(
+        "composer-challenge",
+        "Reddit requires verification to submit in this composer",
+      );
     throw new RedditBrowserReadError(
       "challenge",
       "Reddit requires a browser security challenge",
+    );
+  }
+  if (access.oldReddit === false)
+    throw new RedditBrowserReadError(
+      "page",
+      "Use Old Reddit to verify the signed-in account",
     );
   if (access.loggedInUsername?.toLowerCase() !== account.toLowerCase())
     throw new RedditBrowserReadError(

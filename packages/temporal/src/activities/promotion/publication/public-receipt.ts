@@ -2,6 +2,12 @@ import type { PromotionTarget } from "#shared/promotion/model.ts";
 import { PromotionBrowser } from "#activities/promotion/browser.ts";
 import { promotionObservationText } from "./observation.ts";
 
+export function publicRedditRemoval(text: string) {
+  return /\[removed\]|removed by(?: Reddit| (?:the )?moderat)|awaiting moderator|pending (?:moderator )?approval/i.test(
+    text,
+  );
+}
+
 export function publicRedditReceiptUrl(address: string) {
   const url = new URL(address);
   if (
@@ -99,9 +105,7 @@ export async function capturePublicRedditReceipt(input: {
       if (
         (page.publishedAt !== null &&
           promotionObservationText(page.text).includes(input.expectedQuote)) ||
-        /\[removed\]|removed by|awaiting moderator|pending approval/i.test(
-          page.text,
-        )
+        publicRedditRemoval(promotionObservationText(page.text))
       ) {
         const screenshotKey = await input.saveEvidence(
           await browser.screenshot(),

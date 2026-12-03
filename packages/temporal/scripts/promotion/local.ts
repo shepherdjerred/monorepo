@@ -10,6 +10,7 @@ import {
   PromotionAttemptSchema,
   promotionStateSummary,
   promotionFailurePause,
+  resumePromotionState,
 } from "#shared/promotion/model.ts";
 import {
   readPromotionState,
@@ -125,25 +126,11 @@ try {
       const state =
         operation === "status"
           ? await readPromotionState(store, target.id)
-          : await updatePromotionState(store, target.id, (current) => ({
-              ...current,
-              paused: operation === "pause",
-              executionHealth:
-                operation === "resume"
-                  ? {
-                      consecutiveFailures: 0,
-                      lastOccurrenceId:
-                        current.executionHealth.lastOccurrenceId,
-                    }
-                  : current.executionHealth,
-              blockedReason:
-                operation === "resume" &&
-                !current.attempts.some(
-                  (attempt) => attempt.status === "uncertain",
-                )
-                  ? null
-                  : current.blockedReason,
-            }));
+          : await updatePromotionState(store, target.id, (current) =>
+              operation === "pause"
+                ? { ...current, paused: true }
+                : resumePromotionState(current, values.all !== true),
+            );
       results.push({
         ...promotionStateSummary(state),
         status:

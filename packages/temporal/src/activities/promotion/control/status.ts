@@ -17,6 +17,7 @@ import {
   initialPromotionState,
   promotionDispatchAt,
   promotionFailurePause,
+  promotionModerationHold,
   type PromotionState,
 } from "#shared/promotion/model.ts";
 import { promotionManifest } from "#activities/promotion/manifest.ts";
@@ -261,7 +262,10 @@ export async function readProductionPromotionStatus(
           ? "Needs reconciliation"
           : state.paused
             ? "Paused"
-            : (promotionFailurePause(state) ?? state.blockedReason ?? ""),
+            : (promotionModerationHold(state) ??
+              promotionFailurePause(state) ??
+              state.blockedReason ??
+              ""),
         nextAllowedAt: due === 0 ? null : new Date(due).toISOString(),
         timing: {
           ...promotionHistoryTiming({ targetId: target.id, batches, history }),

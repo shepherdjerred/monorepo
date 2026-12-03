@@ -21,10 +21,10 @@
       "rulesUrl": "https://minecraft-mp.com/",
       "account": "minecraft-mp",
       "hosts": ["minecraft-mp.com"],
-      "action": "pending",
+      "action": "edit",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "No native owner bump exists in the inspected dashboard. Omitted from visibility runs until the caller supplies an actual content update."
+      "notes": "Append the approved substantive update to the existing listing description when relevant. Preserve listing identity, prior copy, images and other fields."
     },
     {
       "id": "minecraft-server-list",
@@ -33,10 +33,10 @@
       "rulesUrl": "https://minecraft-server-list.com/",
       "account": "minecraft-server-list",
       "hosts": ["minecraft-server-list.com"],
-      "action": "pending",
+      "action": "edit",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "Two-hyphen domain. No native owner bump exists in the inspected dashboard. Omitted until an actual content update is assigned."
+      "notes": "Two-hyphen domain. Append the approved substantive update to the existing listing description when relevant. Preserve copy and other fields."
     },
     {
       "id": "minecraftservers",
@@ -45,10 +45,10 @@
       "rulesUrl": "https://minecraftservers.org/",
       "account": "minecraftservers",
       "hosts": ["minecraftservers.org"],
-      "action": "pending",
+      "action": "edit",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "RiotShielder's recovered listing is accessible. The owner dashboard exposes Edit/Delete but no native bump. Omitted until an actual content update is assigned; preserve listing history."
+      "notes": "Use Edit for the existing RiotShielder listing. Append the approved relevant update to the description and preserve listing history, copy and other fields."
     },
     {
       "id": "topg",
@@ -57,10 +57,10 @@
       "rulesUrl": "https://topg.org/",
       "account": "topg",
       "hosts": ["topg.org"],
-      "action": "pending",
+      "action": "news",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "No free native owner bump was found. Changelog updates require caller-supplied substantive news; no update is currently assigned."
+      "notes": "Add the approved substantive news as a changelog entry on the existing listing. Preserve the existing listing and changelog history."
     },
     {
       "id": "minecraft-buzz",
@@ -69,10 +69,10 @@
       "rulesUrl": "https://minecraft.buzz/",
       "account": "minecraft-buzz",
       "hosts": ["minecraft.buzz"],
-      "action": "pending",
+      "action": "edit",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "Internal listing 24920. Its dashboard offers Edit and Analytics, with no native owner bump. Omitted until an actual content update is assigned."
+      "notes": "Use Edit on listing 24920. Append the approved relevant update to the description and preserve the rest of the listing."
     },
     {
       "id": "minecraft-serverlist",
@@ -95,8 +95,8 @@
       "hosts": ["minecraftserver.buzz"],
       "action": "bump",
       "content": "directory",
-      "minimumIntervalSeconds": 0,
-      "notes": "Use Bump server on the existing approved listing and report its response."
+      "minimumIntervalSeconds": 86400,
+      "notes": "Use Bump server on the existing approved listing and report its response. Use a 24-hour operational minimum and honor any longer native cooldown."
     },
     {
       "id": "minebrowse",
@@ -105,10 +105,10 @@
       "rulesUrl": "https://minebrowse.com/",
       "account": "minebrowse",
       "hosts": ["minebrowse.com"],
-      "action": "inspect",
+      "action": "edit",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "Inspect existing account/listing access and edit controls. No native owner bump is available and no content edit is assigned. Preserve the existing listing."
+      "notes": "Confirm owner edit access to the existing listing. Append the approved relevant update to the description while preserving prior content and other fields."
     },
     {
       "id": "pmc-forum",
@@ -117,10 +117,10 @@
       "rulesUrl": "https://www.planetminecraft.com/rules/",
       "account": "pmc",
       "hosts": ["www.planetminecraft.com", "planetminecraft.com"],
-      "action": "pending",
+      "action": "news",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "No substantive news has been supplied by the caller. Omitted until a specific approved news update is assigned to the existing thread."
+      "notes": "Reply once with an approved substantive news update in this existing thread. Preserve the original post and thread; a routine bump-only reply is out of scope."
     },
     {
       "id": "reddit-mcservers",
@@ -192,7 +192,7 @@
       "action": "pending",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "No listing submitted; version compatibility and query mapping remain unconfirmed."
+      "notes": "Owner sign-in and Java 26.3 selection verified. The native crossplay connection check requires site-owner enablement of Java port 30000 and Bedrock port 30004 before a listing can be submitted."
     },
     {
       "id": "best-minecraft-servers",
@@ -204,7 +204,7 @@
       "action": "pending",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "No listing submitted; version compatibility unconfirmed."
+      "notes": "Owner sign-in verified. The Add Server form requires a version and lacks Java 26.3. It also requires a separate Query Port. Verify a supported connection check before submitting."
     },
     {
       "id": "findmcserver",
@@ -216,7 +216,7 @@
       "action": "pending",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "Deferred; server-age eligibility and disclosure requirements remain unconfirmed."
+      "notes": "Existing FindMCServer application huoNpiv5Zl is awaiting approval. Verify that exact listing is publicly visible before assigning maintenance."
     },
     {
       "id": "disboard-native-bump",
@@ -483,7 +483,7 @@
       "action": "repost",
       "content": "reddit-minecraftserver",
       "minimumIntervalSeconds": 604800,
-      "notes": "Use u/the_storm_mc and the approved copy. The caller owns the subreddit-specific 24-hour cadence, including filtered attempts; no account-wide daily lock applies. Report the actual submission outcome without claiming public visibility from an owner-only view."
+      "notes": "Use u/the_storm_mc and the approved copy. The caller owns the subreddit-specific seven-day cadence, including filtered attempts; no account-wide daily lock applies. Report the actual submission outcome without claiming public visibility from an owner-only view."
     },
     {
       "id": "builtbybit",
@@ -504,22 +504,22 @@
       "rulesUrl": "https://www.minecraftforum.net/forums/servers-java-edition/pc-servers/3232377-the-storm-is-back-survival-towns-quests-java",
       "account": "minecraft-forum",
       "hosts": ["www.minecraftforum.net"],
-      "action": "inspect",
+      "action": "news",
       "content": "directory",
       "minimumIntervalSeconds": 86400,
-      "notes": "Inspect the existing thread. Replies need substantive news or a real question; no routine bump reply."
+      "notes": "Reply once with the approved substantive news on the existing thread. Preserve the original post; a routine bump-only reply is out of scope."
     },
     {
       "id": "realm-explorer",
       "name": "Realm Explorer",
-      "url": "https://www.realmexplorer.xyz/",
+      "url": "https://www.realmexplorer.xyz/server/the-storm",
       "rulesUrl": "https://www.realmexplorer.xyz/",
       "account": "realm-explorer",
       "hosts": ["www.realmexplorer.xyz"],
-      "action": "pending",
+      "action": "inspect",
       "content": "directory",
       "minimumIntervalSeconds": 86400,
-      "notes": "Website onboarding is required. Prepare the listing and hand off new OAuth consent if requested."
+      "notes": "Inspect the verified public listing. Qualify owner editor access before assigning substantive updates."
     },
     {
       "id": "discord-level-ads",

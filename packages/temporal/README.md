@@ -1604,8 +1604,11 @@ writes. Uncertain submissions and filtered replies consume allowance and cannot
 be resent automatically. Existing Reddit promotions and outreach share the
 account lock and cooldown. A Reddit rate limit stops browser work for both.
 The worker honors an observed retry time or backs off from 30 minutes up to six
-hours. When Reddit requires login or presents a security challenge, restore
-the signed-in profile, then start `restoreStormRedditAccount` on
+hours. Signed-in reply work uses Old Reddit. After a login hold, scheduled sweeps
+can recheck the existing profile at most every 30 minutes. A successful
+signed-in feed read releases that hold. When Reddit needs a fresh login or
+presents a security challenge, restore the signed-in profile, then start
+`restoreStormRedditAccount` on
 `monorepo-workflows` in `prod` with `{ "reason": "..." }`. It verifies a
 signed-in read before clearing the hold.
 A crashed owner is retained for inspection, rather than
@@ -1708,6 +1711,34 @@ The overview carries each source's last 30 Pacific days of activity, bucketed
 from recorded attempts and the retained batches; `runDetailFrom` names the
 oldest day those batches still cover.
 
+### Weekly player news
+
+`the-storm-weekly-news` runs Tuesday at 09:00 Pacific. It pins the public
+monorepo main revision, checks the complete prior eight-day commit window,
+and uses the promotion model and spend ledger to identify player-facing
+changes. The private draft records the supporting commit IDs. Draft language
+describes work in progress when Git is the only release evidence. A successful
+scan with no qualifying change creates no draft. Failed scans retry against
+the same pinned cycle on subsequent days and use the three-day failure policy.
+
+Review drafts through the daily promotion report or the operator-authorized
+Hub API via Toolkit:
+
+```bash
+toolkit promotion news list
+toolkit promotion news show 2026-11-24
+toolkit promotion news revise 2026-11-24 --revision <digest> --target pmc-forum --copy-file <file>
+toolkit promotion news approve 2026-11-24 --revision <digest> --target pmc-forum
+toolkit promotion news reject 2026-11-24 --revision <digest>
+```
+
+The Hub requires its trusted Tailscale operator identity. The worker stores
+the selected destinations, exact copy revision and reviewing operator. Each
+destination must also be on the promotion allowlist. The independently
+scheduled publisher uses the existing source owner, cooldown, and evidence
+guards and settles each receipt separately. Resume a repaired scan with
+`toolkit promotion news resume-scan`.
+
 `the-storm-promotion-enabled` defaults off and settings default to an empty
 source allowlist. `dailySpendUsd` defaults to 5 and cannot exceed 5. Recorded
 AI charges and CAPTCHA reservations stop admission of additional paid tasks;
@@ -1770,14 +1801,20 @@ history. Reconciliation never sends a new promotion; a live prior process
 cannot be displaced. Discord reconciliation currently searches the latest
 30 channel messages and reports a blocker when the receipt is outside that window.
 
-A transient executor failure leaves the source retryable on the next selected
-run. Two consecutive failed executions automatically pause publishing; a verified
-success resets the streak. Previews, cooldown skips and unsuccessful read-only
-reconciliation do not increase it. Repeated delivery of the same outcome counts
-once. An uncertain publication still blocks another publication immediately
-until its remote outcome is established. Explicit pauses are independent of the
-failure streak; existing saved pauses are retained. `resume` clears the streak
-after repair without discarding receipts, cooldowns or uncertain attempts.
+A transient pre-submit failure leaves the source retryable in a later sweep
+after bounded backoff. Publishing auto-pauses only after at least three
+consecutive failed executions with a failure on each of three consecutive
+Pacific calendar days. A verified success resets both streaks. Previews,
+cooldown skips and unsuccessful read-only reconciliation do not count as failed
+executions. Repeated delivery of one outcome counts once. Older saved counts
+without dates cannot establish the daily streak.
+
+An uncertain publication blocks a new write immediately. The dispatcher permits
+two prompt read-only reconciliation checks and then at most one per day while the
+effect is unresolved. A filtered publication requires review of the removal.
+After that review, `resume <target>` acknowledges the affected occurrence.
+Resume clears the failure streak while retaining receipts, cooldowns and
+unresolved attempts. Explicit pauses remain independent of these checks.
 
 DISBOARD native `/bump` runs in The Storm's dedicated `#disboard` channel
 (`1572427947535507577`) rather than `#general`, retaining DISBOARD's confirmation
@@ -1848,13 +1885,26 @@ for deployed workers. Check the parser with
 `python3 packages/temporal/scripts/promotion/mailmate-code.test.py` and the
 native macOS boundary with
 `bun packages/temporal/scripts/promotion/verify-code-gate.ts` (synthetic mail only).
-Use `--all` instead of target IDs to inspect every assigned target; pending
-placements have no execution task and are excluded. `inspect` assignments are
-preview-only and can check existing account access without inventing news. An optional
+Use `--all` instead of target IDs to inspect every assigned target. Pass a
+pending directory's exact ID to check the original listing or its onboarding
+form. Pending and `inspect` assignments can qualify access in preview.
+An optional
 `--inventory /path/to/targets.json` adds schema-validated placements for local
 inspection without changing production targets or schedules. Duplicate IDs fail.
 `--profile <existing-profile>` can inspect an existing signed-in browser profile
 in preview only; it does not prove that the deployed per-account profile is ready.
+
+For BuiltByBit device verification, keep `builtbybit` off the production
+allowlist during qualification and verify that `storm-promotion/builtbybit`
+has no running owner. Run the local preview on the Mac with
+`--hosted-builtbybit --mailmate builtbybit` and inject
+`STORM_PROMOTION_HOSTED_BROWSER_TOKEN` from the existing homelab PinchTab
+1Password item through the service account. This selects the persistent
+`storm-promotion-builtbybit` profile on hosted PinchTab. MailMate lookup
+stays on the Mac, restricted to a new BuiltByBit message for the account.
+The preview performs no promotion action. Before enabling the destination,
+run a normal production preview and verify that it can reach the native bump
+control using the persisted session.
 The transport clicks native navigation links after validating their destination;
 this preserves account menus and client-side routing. Effect URLs and effect
 links remain guarded. On a headed profile, cleanup keeps its last tab on the
@@ -1914,17 +1964,25 @@ and recovery codes remain in 1Password.
 | `toolkit promotion resume [target]`        | Resume inspection; uncertain effects still require reconciliation |
 | `toolkit promotion reconcile <target>`     | Inspect a prior uncertain effect without creating another         |
 
-An operator can independently review an authoritative last-bump watermark and
-record absence for one original uncertain occurrence through
-`toolkit promotion resolve-absence`. Use matching toolkit and Temporal control-worker
-releases implementing this command. Its strict public-fact evidence schema is
-`@shepherdjerred/ops-model/promotion/absence-resolution.ts`.
-This separate control Workflow never invokes
-a provider or browser. It checks closed owners and binds the exact evidence
-digest to one reviewed-state CAS. It records `no-action`, preserves cooldowns,
-and pauses the target. A prepared audit is not a committed resolution; existing
-model receipt validation remains unchanged. The human wiki's “How to resolve an
-uncertain promotion bump” page covers evidence preparation and conflict readback.
+`toolkit promotion resolve-absence` records `no-action` for one uncertain
+occurrence after independent review. It accepts an authoritative last-bump
+watermark or a retained Reddit composer snapshot and native browser audit that
+prove the flair control failed before dispatch and later writes were rejected.
+The evidence schema is `@shepherdjerred/ops-model/promotion/absence-resolution.ts`.
+
+`toolkit promotion resolve-bump-receipt` verifies a reviewed MinecraftServer.Buzz
+or BuiltByBit bump. Buzz uses the official listing watermark. BuiltByBit uses
+the original archived browser evidence, which must capture the native Bump
+click and subsequent confirmation on the same thread. The control worker
+checks the confirmation against the original Activity’s start, effect
+checkpoint, and completion. The evidence schema is
+`@shepherdjerred/ops-model/promotion/bump-receipt-evidence.ts`.
+
+Both commands use matching toolkit and Temporal control-worker releases. They
+read closed owners, bind the exact evidence to the reviewed state ETag, write an
+immutable audit, and attempt one conditional state update. The resulting target
+is paused and its cooldowns are preserved. A repeat plan with the same resolution
+ID and evidence reports `already-applied` when the audit and state agree.
 
 `toolkit promotion allocate-ai --file FILE` performs a native read-only plan for
 one closed execution whose AI ledger entry has unknown exact usage. The strict

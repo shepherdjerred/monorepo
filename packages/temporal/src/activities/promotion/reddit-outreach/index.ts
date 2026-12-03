@@ -32,11 +32,13 @@ export type RedditReplyOutcome = {
 
 export function redditReplyTarget(post: RedditListingPost) {
   assertRedditPostIdentity(post);
+  const thread = new URL(post.url);
+  thread.hostname = "old.reddit.com";
   return PromotionTargetSchema.parse({
     id: `reddit-outreach-${post.id}`,
     name: `Reddit request ${post.id}`,
-    url: post.url,
-    rulesUrl: `https://www.reddit.com/r/${post.subreddit}/comments/${post.id}/`,
+    url: thread.href,
+    rulesUrl: thread.href,
     hosts: ["old.reddit.com", "www.reddit.com", "reddit.com"],
     account: "reddit",
     action: "reply",

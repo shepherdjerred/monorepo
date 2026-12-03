@@ -7,10 +7,10 @@ import {
 } from "./control/dispatch.ts";
 import { parseTemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 import { z } from "zod/v4";
-import { promotionConfig } from "#config/promotion.ts";
 import {
   PromotionRunInputSchema,
   promotionDispatchAt,
+  resumePromotionState,
   promotionRunBlocked,
   nextPromotionEligibleAt,
   promotionStateSummary,
@@ -38,13 +38,16 @@ import {
 } from "./report.ts";
 import { recordPromotionExecutionHealth } from "./control/execution-health.ts";
 import { PromotionBudgetStop, promotionSpendDay } from "./control/budget.ts";
-import { promotionWindow } from "#shared/promotion/cadence.ts";
+import { promotionExecutionPreflight } from "./control/execution-preflight.ts";
 import { trackPromotionExecution } from "./control/tracked-execution.ts";
 import { resetReconciliation } from "./control/reconciliation.ts";
 import { finishPromotionBatch } from "./control/batches.ts";
 import { resolvePromotionAbsenceActivity } from "./control/absence-resolution-activity.ts";
 import { allocatePromotionAi } from "./control/ai-allocation.ts";
 import { readPromotionSpend } from "./control/status.ts";
+import { preparePromotionNews } from "./publication/news-assignment.ts";
+import { assertPreviousRedditPostVisible } from "./publication/recheck-reddit.ts";
+import { includeStormNewsReport } from "./news/report.ts";
 import {
   assertPromotionOwnership,
   promotionStore,
@@ -133,77 +136,32 @@ function assertPublishingNamespace(mode: PromotionRunInput["mode"]): void {
     throw new Error("Promotion publishing requires the production namespace");
 }
 
-function scheduledWindowAllowed(
-  input: PromotionRunInput,
-  target: PromotionTarget,
-  state: PromotionState,
-) {
-  return (
-    input.mode === "reconcile" ||
-    input.scheduled !== true ||
-    promotionWindow(target, state, Date.now()).allowed
-  );
-}
-
 async function executePromotion(raw: PromotionRunInput) {
   return await trackPromotionExecution(raw, executePromotionTask);
 }
 
-function publishingDisabled(
-  input: PromotionRunInput,
-  target: PromotionTarget,
-  config: Awaited<ReturnType<typeof promotionConfig>>,
-) {
-  return (
-    input.mode === "run" &&
-    (!config.enabled || !config.enabledTargets.includes(target.id))
-  );
-}
-
-async function executePromotionTask(raw: PromotionRunInput) {
+async function executePromotionTask(raw: PromotionRunInput): Promise<{
+  targetId: string;
+  status: string;
+  summary: string;
+  receiptUrl?: string;
+}> {
   const input = PromotionRunInputSchema.parse(raw);
   assertPublishingNamespace(input.mode);
   const target = promotionTarget(input.targetId);
   const store = promotionStore();
-  const info = Context.current().info;
+  const { info, cancellationSignal } = Context.current();
   if (info.workflowExecution === undefined)
     throw new Error("Promotion requires a Workflow-owned Activity");
   if (info.workflowExecution.workflowId !== `storm-promotion/${target.id}`)
     throw new Error("Promotion Workflow ID must be storm-promotion/<targetId>");
   const occurrenceId = `${info.workflowExecution.workflowId}/${info.workflowExecution.runId}`;
   const before = await readPromotionState(store, target.id);
-  const config = await promotionConfig();
-  if (!scheduledWindowAllowed(input, target, before))
-    return {
-      targetId: target.id,
-      status: "deferred",
-      summary: "Outside preferred window or daily action limit reached",
-    };
-  if (publishingDisabled(input, target, config))
-    return {
-      targetId: target.id,
-      status: "deferred",
-      summary: "Target publishing is disabled",
-    };
-  if (target.action === "pending")
-    return { targetId: target.id, status: "blocked", summary: target.notes };
-  if (
-    input.mode !== "reconcile" &&
-    (before.lock !== null ||
-      (input.mode === "run" && promotionRunBlocked(before)))
-  )
-    return {
-      targetId: target.id,
-      status: "blocked",
-      summary: before.blockedReason ?? "Target is paused or already owned",
-    };
-  const dispatchAt = promotionDispatchAt(target, before);
-  if (input.mode === "run" && dispatchAt > Date.now())
-    return {
-      targetId: target.id,
-      status: "deferred",
-      summary: `Caller schedule defers this action until ${new Date(dispatchAt).toISOString()}`,
-    };
+  const news = await preparePromotionNews(input, target, before);
+  if (news.result !== undefined) return news.result;
+  const preflight = await promotionExecutionPreflight(input, target, before);
+  if (preflight.result !== undefined) return preflight.result;
+  const { config } = preflight;
   const state = await updatePromotionState(store, target.id, (current) => {
     if (
       input.mode !== "reconcile" &&
@@ -223,11 +181,22 @@ async function executePromotionTask(raw: PromotionRunInput) {
     };
   });
   try {
-    const execute = () =>
-      runBudgetedPromotion(
+    const execute = async () => {
+      if (input.mode === "run")
+        await assertPreviousRedditPostVisible({
+          target,
+          state,
+          store,
+          occurrenceId,
+          signal: cancellationSignal,
+        });
+      return await runBudgetedPromotion(
         {
           ...(input.batchId === undefined ? {} : { batchId: input.batchId }),
           ...(input.scheduled === true ? { scheduled: true } : {}),
+          ...(news.approvedNews === undefined
+            ? {}
+            : { approvedNews: news.approvedNews }),
           target,
           state,
           occurrenceId,
@@ -236,6 +205,7 @@ async function executePromotionTask(raw: PromotionRunInput) {
         },
         { model: config.model, dailySpendUsd: config.dailySpendUsd },
       );
+    };
     const outcome = await runWithPromotionAccount({
       target,
       store,
@@ -283,6 +253,9 @@ async function executePromotionTask(raw: PromotionRunInput) {
       targetId: target.id,
       status: settled.blockedReason === null ? result.status : "blocked",
       summary: settled.blockedReason ?? result.summary,
+      ...(result.receipt?.status === "verified"
+        ? { receiptUrl: result.receipt.url }
+        : {}),
     };
   } catch (error: unknown) {
     if (error instanceof RedditAccountBusy) {
@@ -378,22 +351,11 @@ async function managePromotion(raw: z.infer<typeof PromotionControlSchema>) {
   const paused = input.operation === "pause";
   const changed = await Promise.all(
     targets.map((target) =>
-      updatePromotionState(promotionStore(), target.id, (state) => ({
-        ...state,
-        paused,
-        executionHealth: paused
-          ? state.executionHealth
-          : {
-              consecutiveFailures: 0,
-              lastOccurrenceId: state.executionHealth.lastOccurrenceId,
-            },
-        blockedReason:
-          paused ||
-          state.attempts.some((attempt) => attempt.status === "uncertain")
-            ? state.blockedReason
-            : null,
-        lastAlertFingerprint: paused ? state.lastAlertFingerprint : null,
-      })),
+      updatePromotionState(promotionStore(), target.id, (state) =>
+        paused
+          ? { ...state, paused: true }
+          : resumePromotionState(state, input.targetId !== undefined),
+      ),
     ),
   );
   if (!paused)
@@ -438,7 +400,9 @@ async function collectPromotionDailyReport() {
   );
   const day = promotionSpendDay(new Date(Date.now() - 86_400_000));
   const sweeps = await readRedditSweepDay(promotionStore(), day);
-  return includeRedditOutreachReport(report, day, sweeps);
+  return await includeStormNewsReport(
+    includeRedditOutreachReport(report, day, sweeps),
+  );
 }
 
 export const promotionControlActivities = {

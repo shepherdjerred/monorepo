@@ -146,10 +146,14 @@ it("bounds read-only reconciliation by original effect and batch without alterin
     },
   ];
   await updatePromotionState(store, "pmc", () => state);
-  expect(await reserveReconciliation(store, state, "one")).toBe(true);
-  expect(await reserveReconciliation(store, state, "one")).toBe(true);
-  expect(await reserveReconciliation(store, state, "two")).toBe(true);
-  expect(await reserveReconciliation(store, state, "three")).toBe(false);
+  const now = Date.now();
+  expect(await reserveReconciliation(store, state, "one", now)).toBe(true);
+  expect(await reserveReconciliation(store, state, "one", now)).toBe(true);
+  expect(await reserveReconciliation(store, state, "two", now)).toBe(true);
+  expect(await reserveReconciliation(store, state, "early", now)).toBe(false);
+  expect(
+    await reserveReconciliation(store, state, "three", now + 86_400_000),
+  ).toBe(true);
   const before = await readPromotionState(store, "pmc");
   expect(before.attempts[0]?.status).toBe("uncertain");
   await resetReconciliation(store, state);

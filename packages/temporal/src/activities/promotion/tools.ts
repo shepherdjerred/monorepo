@@ -16,6 +16,14 @@ import {
 } from "./access/credential-input.ts";
 import { PromotionAuthentication } from "./access/authentication.ts";
 import { PromotionCaptchaSession } from "./access/captcha-session.ts";
+import { PromotionNewsControls } from "./publication/news-controls.ts";
+import type { BuiltByBitNativeBump } from "./publication/builtbybit-native-bump.ts";
+import type { PromotionTarget } from "#shared/promotion/model.ts";
+import {
+  isPromotionDisclosure,
+  followPromotionLink,
+  isPromotionEffectUrl,
+} from "./access/browser-controls.ts";
 
 const ActionSchema = z
   .strictObject({
@@ -110,12 +118,6 @@ function assertLoginHost(hosts: string[] | undefined, page: string): void {
     throw new Error("Stored credentials are not assigned to this login host");
 }
 
-function navigationMutation(address: URL): boolean {
-  return /\b(?:bump|vote|delete|remove|logout|send|confirm)\b/i.test(
-    decodeURIComponent(`${address.pathname} ${address.search}`),
-  );
-}
-
 const REPLY_FORM = ".commentarea > form.usertext";
 
 async function redditReplyAction(input: {
@@ -184,12 +186,22 @@ export function createPromotionToolHandler(input: {
   registerSecret?: (value: string) => void;
   readEmailCode?: PromotionEmailCodeReader;
   replyText?: string;
+  news?: { target: PromotionTarget; body: string; title?: string };
+  builtByBitBump?: BuiltByBitNativeBump;
 }) {
   const startedAt = Date.now();
   let queue: Promise<unknown> = Promise.resolve();
   let toolCalls = 0;
   const authentication = new PromotionAuthentication(input.browser);
   const captcha = new PromotionCaptchaSession();
+  const news =
+    input.news === undefined
+      ? undefined
+      : new PromotionNewsControls({
+          ...input.news,
+          browser: input.browser,
+          journal: input.journal,
+        });
   const reply =
     input.replyText === undefined
       ? undefined
@@ -282,9 +294,13 @@ export function createPromotionToolHandler(input: {
     if (["scroll", "hover"].includes(body.kind))
       return await input.browser.action(body);
     if (await isSearchAction(body)) return await input.browser.action(body);
+    if (await isFlairDisclosure(body)) return await input.browser.action(body);
+    if (news !== undefined && body.submit === true)
+      return await news.action(body);
     const click = await inspectionClick(body);
     if (click.handled) return click.result;
     if (await disclosureAction(body)) return await input.browser.action(body);
+    if (news !== undefined) return await news.action(body);
     const text = body.text ?? body.value;
     await input.journal.beforeMutation(
       text !== undefined && ["fill", "type"].includes(body.kind)
@@ -299,6 +315,18 @@ export function createPromotionToolHandler(input: {
     }
   }
 
+  async function isFlairDisclosure(body: z.infer<typeof ActionSchema>) {
+    return (
+      input.account === "reddit" &&
+      !input.reconciliation &&
+      body.kind === "click" &&
+      body.ref !== undefined &&
+      body.submit !== true &&
+      body.waitNav !== true &&
+      (await input.browser.isRedditFlairDisclosure(body.ref))
+    );
+  }
+
   async function inspectionClick(
     body: z.infer<typeof ActionSchema>,
   ): Promise<{ handled: boolean; result?: unknown }> {
@@ -306,29 +334,24 @@ export function createPromotionToolHandler(input: {
       return { handled: false };
     const node = await input.browser.accessibleControl(body.ref);
     if (node.role === "link") {
-      const href = await input.browser.attribute(body.ref, "href");
-      if (href === null) throw new Error("Navigation link has no URL");
-      const before = await input.browser.currentUrl();
-      const address = new URL(href, before);
-      const mutation =
-        navigationMutation(address) ||
-        /\b(?:bump|vote|delete|remove|save|logout|log out|sign out|purchase|join|accept)\b/i.test(
-          node.name ?? "",
-        ) ||
-        ((href === "" || href.startsWith("#")) &&
-          /\b(?:publish|post|reply|send|submit|comment)\b/i.test(
-            node.name ?? "",
-          ));
-      if (mutation) await input.journal.beforeMutation();
-      try {
-        const result = await input.browser.followLink(body, address.href);
-        if ((await input.browser.currentUrl()) !== before)
-          authentication.navigated();
-        return { handled: true, result };
-      } catch (error: unknown) {
-        if (mutation) input.journal.mutationFailed();
-        throw error;
-      }
+      const ref = body.ref;
+      const follow = () =>
+        followPromotionLink({
+          ...input,
+          body: { ...body, ref },
+          label: node.name ?? "",
+          approvedNews: news !== undefined,
+          navigated: () => {
+            authentication.navigated();
+          },
+        });
+      return {
+        handled: true,
+        result:
+          node.name === "Bump" && input.builtByBitBump !== undefined
+            ? await input.builtByBitBump.click(ref, follow)
+            : await follow(),
+      };
     }
     return authentication.allowsControl(node, await input.browser.currentUrl())
       ? {
@@ -341,37 +364,12 @@ export function createPromotionToolHandler(input: {
   async function disclosureAction(
     body: z.infer<typeof ActionSchema>,
   ): Promise<boolean> {
-    return !input.preview || body.kind !== "click" || body.ref === undefined
+    return body.ref === undefined ||
+      body.kind !== "click" ||
+      body.submit === true ||
+      (news === undefined && !input.preview)
       ? false
-      : await isDisclosure(
-          body.ref,
-          await input.browser.accessibleControl(body.ref),
-        );
-  }
-
-  async function isDisclosure(
-    ref: string,
-    node: { role: string; name?: string | undefined },
-  ): Promise<boolean> {
-    if (
-      !["button", "tab"].includes(node.role) ||
-      /\b(?:bump|vote|publish|post|reply|comment|send|submit|purchase|delete|remove|save|accept|join)\b/i.test(
-        node.name ?? "",
-      )
-    )
-      return false;
-    const type = await input.browser.attribute(ref, "type");
-    if (type === "submit" || type === "reset") return false;
-    if (node.role === "tab") return true;
-    const popup = await input.browser.attribute(ref, "aria-haspopup");
-    return (
-      ["true", "menu", "listbox", "tree", "grid", "dialog"].includes(
-        popup ?? "",
-      ) ||
-      ["true", "false"].includes(
-        (await input.browser.attribute(ref, "aria-expanded")) ?? "",
-      )
-    );
+      : await isPromotionDisclosure(input.browser, body.ref);
   }
 
   async function isSearchAction(
@@ -397,9 +395,11 @@ export function createPromotionToolHandler(input: {
 
   async function navigate(url: string) {
     const address = new URL(url);
-    const mutation = navigationMutation(address);
+    const mutation = isPromotionEffectUrl(address);
     if (reply !== undefined && mutation)
       throw new Error("Reddit reply navigation cannot mutate the site");
+    if (news !== undefined && mutation)
+      throw new Error("News navigation cannot submit or modify content");
     if (mutation) await input.journal.beforeMutation();
     authentication.navigated();
     try {

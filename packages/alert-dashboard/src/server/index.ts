@@ -29,7 +29,7 @@ import { PrometheusSeries } from "#infrastructure/prometheus-series";
 import { createApp } from "#server/app";
 import { ChangeBus } from "#server/change-bus";
 import { Metrics } from "#server/metrics";
-import { createServerModules } from "#server/modules";
+import { configuredHubOperator, createServerModules } from "#server/modules";
 import { closeModules } from "#server/platform/module";
 import { reconcileAndPublish } from "#server/reconciliation";
 import { serializedWorker } from "#server/serialized-worker";
@@ -202,9 +202,12 @@ const runHomeAssistantWorker = serializedWorker(async () => {
 });
 
 const requestPeers = new WeakMap<Request, string>();
+const peerAddress = (request: Request) => requestPeers.get(request) ?? null;
+const verifyHubOperator = configuredHubOperator(config, peerAddress);
 const serverModules = createServerModules(
   config,
-  (request) => requestPeers.get(request) ?? null,
+  peerAddress,
+  verifyHubOperator,
 );
 const app = createApp({
   service,
@@ -221,6 +224,7 @@ const app = createApp({
     clock: systemClock,
   },
   promotionStatusUrl: config.PROMOTION_STATUS_URL,
+  ...(verifyHubOperator === undefined ? {} : { verifyHubOperator }),
   onWebhookIngested: () => {
     void runHomeAssistantWorker();
   },
