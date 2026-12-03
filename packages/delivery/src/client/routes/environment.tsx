@@ -5,7 +5,7 @@ import type { EnvironmentPageDetail } from "#shared/hub/hub-contract.ts";
 import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { ToolLinks } from "#client/components/links.tsx";
-import { useNow } from "@shepherdjerred/console-ui";
+import { Section, useNow } from "@shepherdjerred/console-ui";
 import { RuntimePanel } from "#client/components/integrations.tsx";
 import { DeploymentTable } from "#client/components/deployment-table.tsx";
 import { EnvironmentState } from "#client/components/environment-state.tsx";
@@ -137,14 +137,14 @@ function EnvironmentContent({ detail }: { detail: EnvironmentPageDetail }) {
             planWaiting={planWaiting}
           />
         }
-        actions={<ToolLinks links={detail.links} />}
+        actions={<ToolLinks links={detail.links} look="button" />}
       />
       <EnvironmentNotice
         blocker={blocker}
         planWaiting={planWaiting}
         permitted={identity.data === undefined || permitted}
       />
-      <div className="detail-grid">
+      <div className="ui-columns">
         <EnvironmentState
           environment={environment}
           revisions={revisions}
@@ -187,19 +187,20 @@ function EnvironmentContent({ detail }: { detail: EnvironmentPageDetail }) {
         onDeployment={open}
       />
       {/* What happened here comes before the retained builds, which can be many. */}
-      <section className="panel" aria-labelledby="history-heading">
-        <div className="section-heading">
-          <h2 id="history-heading">Recent deployments</h2>
+      <Section
+        title="Recent deployments"
+        actions={
           <Link to="/deployments" search={{ environment: environment.id }}>
             All deployments
           </Link>
-        </div>
+        }
+      >
         <DeploymentTable
           deployments={detail.deployments}
           empty="No deployments to this environment yet."
           showEnvironment={false}
         />
-      </section>
+      </Section>
       {overview.data !== undefined && (
         <>
           <WorkerPoolPanel

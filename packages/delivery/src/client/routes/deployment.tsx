@@ -152,7 +152,7 @@ function DeploymentContent({ detail }: { detail: DeploymentDetailV2 }) {
             </span>
           </span>
         }
-        actions={<ToolLinks links={links(detail)} />}
+        actions={<ToolLinks links={links(detail)} look="button" />}
       />
       {outcome?.deploymentId === deployment.id && (
         <DecisionOutcome text={outcome.text} />
@@ -176,50 +176,52 @@ function DeploymentContent({ detail }: { detail: DeploymentDetailV2 }) {
             }}
           />
         ) : (
-          <Notice bleed="page">
+          <Notice>
             A human with approval access must review this deployment.
           </Notice>
         ))}
-      {principal !== undefined && canDeploy(principal) && (
-        <div className="button-row detail-actions">
-          {!isTerminal(deployment) && (
-            <ConfirmButton
-              label="Request cancellation"
-              title="Cancel this deployment?"
-              confirmLabel="Request cancellation"
-              danger
-              pending={action.isPending || deployment.cancelRequested}
-              onConfirm={() => {
-                action.mutate({ kind: "cancel" });
-              }}
-            >
-              <p>
-                A queued request stops now. A running one stops at its next safe
-                boundary; external work already started is not undone.
-              </p>
-            </ConfirmButton>
-          )}
-          {retryable && (
-            <ConfirmButton
-              label="Retry as a new deployment"
-              title="Retry this release?"
-              confirmLabel="Request retry"
-              disabled={
-                deployment.recoveryRequired || producerRestorationPending
-              }
-              pending={action.isPending}
-              onConfirm={() => {
-                action.mutate({ kind: "retry" });
-              }}
-            >
-              <p>
-                A new deployment requests the same version set, configuration
-                and pipeline. This one keeps its failed result.
-              </p>
-            </ConfirmButton>
-          )}
-        </div>
-      )}
+      {principal !== undefined &&
+        canDeploy(principal) &&
+        (!isTerminal(deployment) || retryable) && (
+          <div className="ui-toolbar action-bar">
+            {!isTerminal(deployment) && (
+              <ConfirmButton
+                label="Request cancellation"
+                title="Cancel this deployment?"
+                confirmLabel="Request cancellation"
+                danger
+                pending={action.isPending || deployment.cancelRequested}
+                onConfirm={() => {
+                  action.mutate({ kind: "cancel" });
+                }}
+              >
+                <p>
+                  A queued request stops now. A running one stops at its next
+                  safe boundary; external work already started is not undone.
+                </p>
+              </ConfirmButton>
+            )}
+            {retryable && (
+              <ConfirmButton
+                label="Retry as a new deployment"
+                title="Retry this release?"
+                confirmLabel="Request retry"
+                disabled={
+                  deployment.recoveryRequired || producerRestorationPending
+                }
+                pending={action.isPending}
+                onConfirm={() => {
+                  action.mutate({ kind: "retry" });
+                }}
+              >
+                <p>
+                  A new deployment requests the same version set, configuration
+                  and pipeline. This one keeps its failed result.
+                </p>
+              </ConfirmButton>
+            )}
+          </div>
+        )}
       {principal !== undefined && (
         <PlanApproval
           detail={detail}

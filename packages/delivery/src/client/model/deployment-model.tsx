@@ -8,7 +8,7 @@ import type {
 import { queries } from "#client/queries.ts";
 import { Status } from "#client/components/status.tsx";
 import { revisionLabel } from "#client/components/identifier.tsx";
-import { Chip, RelativeTime } from "@shepherdjerred/console-ui";
+import { Chip, RelativeTime, Section, State } from "@shepherdjerred/console-ui";
 import { specializedRecoveryShown } from "./view.ts";
 import {
   DeploymentLink,
@@ -22,10 +22,9 @@ import { Notice } from "#client/components/notices.tsx";
 function FrozenSelection({ detail }: { detail: DeploymentDetailV2 }) {
   const { deployment } = detail;
   return (
-    <section className="panel" aria-labelledby="selection-heading">
-      <h2 id="selection-heading">Selection</h2>
+    <Section title="Selection">
       {deployment.selection === null ? (
-        <p className="empty">This deployment froze no selection.</p>
+        <State kind="empty">This deployment froze no selection.</State>
       ) : (
         <SelectionFacts
           selection={deployment.selection}
@@ -33,17 +32,17 @@ function FrozenSelection({ detail }: { detail: DeploymentDetailV2 }) {
         />
       )}
       {deployment.restoredDeploymentId !== null && (
-        <p>
+        <p className="ui-section-body">
           Restores the selection accepted by{" "}
           <DeploymentLink id={deployment.restoredDeploymentId} />.
         </p>
       )}
       {deployment.monitorState !== null && (
-        <p>
+        <p className="ui-section-body">
           Monitor <Status value={deployment.monitorState} />
         </p>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -54,13 +53,12 @@ function PreviousSelection({ previousId }: { previousId: string | null }) {
   });
   if (previousId === null)
     return (
-      <section className="panel" aria-labelledby="previous-heading">
-        <h2 id="previous-heading">Previous accepted selection</h2>
-        <p className="empty">
+      <Section title="Previous accepted selection">
+        <State kind="empty">
           None: the environment had no accepted selection when this deployment
           was requested.
-        </p>
-      </section>
+        </State>
+      </Section>
     );
   return (
     <QueryPanel
@@ -71,14 +69,14 @@ function PreviousSelection({ previousId }: { previousId: string | null }) {
       {(detail) => (
         <>
           {detail.deployment.selection === null ? (
-            <p className="empty">That deployment froze no selection.</p>
+            <State kind="empty">That deployment froze no selection.</State>
           ) : (
             <SelectionFacts
               selection={detail.deployment.selection}
               revisions={deploymentRevisions(detail)}
             />
           )}
-          <p>
+          <p className="ui-section-body">
             Accepted by{" "}
             <DeploymentLink
               id={previousId}
@@ -96,12 +94,15 @@ function PreviousSelection({ previousId }: { previousId: string | null }) {
 /** The approval of the frozen selection (4.13), including expiry and override. */
 function ApprovalRecord({ approval }: { approval: ApprovalV2 }) {
   return (
-    <section className="panel" aria-labelledby="approval-heading">
-      <h2 id="approval-heading">Approval</h2>
-      <p className="detail-summary">
-        <Status value={approval.status} />
-        {approval.override && <Chip severity="info">Override</Chip>}
-      </p>
+    <Section
+      title="Approval"
+      actions={
+        <span className="detail-summary">
+          <Status value={approval.status} />
+          {approval.override && <Chip severity="info">Override</Chip>}
+        </span>
+      }
+    >
       <Facts>
         <Fact label="Approver">{approval.actor ?? "Not decided"}</Fact>
         <Fact label="Requested">
@@ -125,12 +126,12 @@ function ApprovalRecord({ approval }: { approval: ApprovalV2 }) {
         </Notice>
       )}
       {approval.override && (
-        <p className="muted">
+        <p className="ui-section-body ui-muted">
           The frozen set revision is not eligible for an ordinary deploy, so a
           decision is recorded as an override.
         </p>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -143,16 +144,15 @@ function RecoveryIntents({
 }) {
   if (!recoveryRequired && intents.length === 0) return null;
   return (
-    <section className="panel" aria-labelledby="intents-heading">
-      <h2 id="intents-heading">Recovery intents</h2>
+    <Section title="Recovery intents">
       {intents.length === 0 ? (
-        <p className="empty">
+        <State kind="empty">
           No inspection has been requested. An administrator creates a recovery
           intent; the deployment keeps its locks until an independent reader
           settles one.
-        </p>
+        </State>
       ) : (
-        <ol className="intents">
+        <ol className="intents intent-list">
           {intents
             .toSorted((left, right) => left.sequence - right.sequence)
             .map((intent) => (
@@ -167,7 +167,7 @@ function RecoveryIntents({
             ))}
         </ol>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -175,7 +175,7 @@ function RecoveryIntents({
 export function DeploymentModel({ detail }: { detail: DeploymentDetailV2 }) {
   return (
     <>
-      <div className="detail-grid">
+      <div className="ui-columns">
         <FrozenSelection detail={detail} />
         <PreviousSelection
           previousId={detail.deployment.previousAcceptedDeploymentId}

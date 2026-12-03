@@ -89,3 +89,42 @@ test("a rejection asks first, keeps its reason after a refusal and states its ou
     main.getByRole("status").filter({ hasText: "Release rejected." }),
   ).toBeFocused();
 });
+
+test("approve, reject and cancel each send the same request for this exact deployment", async ({
+  page,
+}) => {
+  const main = await requestScoutRelease(page);
+  const deploymentId = new URL(page.url()).pathname.split("/").at(-1) ?? "";
+  const decisions: unknown[] = [];
+  await page.route(refused, async (route) => {
+    const body: unknown = route.request().postDataJSON();
+    decisions.push({ path: new URL(route.request().url()).pathname, body });
+    await route.abort("failed");
+  });
+  await main
+    .getByRole("textbox", { name: "Reason (required)" })
+    .fill("  Checked the exact release  ");
+  await main.getByRole("button", { name: "Approve release" }).click();
+  await expect.poll(() => decisions.length).toBe(1);
+  await main.getByRole("button", { name: "Reject", exact: true }).click();
+  await confirm(page, "Reject release");
+  await expect.poll(() => decisions.length).toBe(2);
+  expect(decisions).toEqual(
+    (["approve", "reject"] as const).map((decision) => ({
+      path: `/api/v1/deployments/${deploymentId}/approval`,
+      body: { decision, reason: "Checked the exact release", override: false },
+    })),
+  );
+  // Cancellation goes through, so the environment is left as it was found.
+  const cancel = page.waitForRequest(
+    (request) =>
+      request.method() === "POST" &&
+      new URL(request.url()).pathname ===
+        `/api/v1/deployments/${deploymentId}/cancel`,
+  );
+  await main.getByRole("button", { name: "Request cancellation" }).click();
+  await confirm(page, "Request cancellation");
+  const cancelled = await cancel;
+  expect(cancelled.postDataJSON()).toEqual({});
+  await expect(main.getByText("canceled", { exact: true })).toBeVisible();
+});

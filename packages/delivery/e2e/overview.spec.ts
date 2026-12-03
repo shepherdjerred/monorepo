@@ -202,7 +202,9 @@ test("each attention item says what failed instead of the executor boilerplate",
   const items = page
     .getByRole("region", { name: "Needs attention" })
     .getByRole("listitem");
-  const details = await items.locator(".muted").allTextContents();
+  const details = await items
+    .locator('[data-part="summary"]')
+    .allTextContents();
   expect(details.length).toBeGreaterThan(1);
   // Each recovery says what failed, not the executor's shared boilerplate.
   for (const detail of details) {

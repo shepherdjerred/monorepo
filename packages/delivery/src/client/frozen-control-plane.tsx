@@ -1,3 +1,4 @@
+import { Fact, Facts } from "#client/components/facts.tsx";
 import type { ControlPlaneUpgradeSnapshot } from "#shared/contract.ts";
 import { Notice } from "#client/components/notices.tsx";
 
@@ -18,13 +19,13 @@ export function FrozenControlPlane({
   return (
     <section aria-label="Frozen control-plane upgrade">
       <h3>Independent control-plane upgrade</h3>
-      <Notice bleed="inline">
+      <Notice>
         Existing operations drain before controller replacement. New execution
         waits until this operation or its independent recovery settles.
       </Notice>
       <p className="mono">
         Original chart source {snapshot.source.id}
-        <small>{snapshot.source.sourceRevision}</small>
+        <small className="subline">{snapshot.source.sourceRevision}</small>
       </p>
       <p>
         {snapshot.priorSelectionManaged
@@ -33,22 +34,19 @@ export function FrozenControlPlane({
         Independent native verification must prove the frozen original selection
         before replacement.
       </p>
-      <dl className="component-list">
+      <Facts>
         {selections.map(({ role, artifact }) => (
-          <div key={role}>
-            <dt>{role}</dt>
-            <dd className="mono">
-              {artifact.id}
-              <small>{artifact.digest}</small>
-              <small>
-                Owner {artifact.serviceId} · build {artifact.buildId}
-              </small>
-              <small>{artifact.sourceRevision}</small>
-              <small>{artifact.uri}</small>
-            </dd>
-          </div>
+          <Fact key={role} label={role} mono>
+            {artifact.id}
+            <small className="subline">{artifact.digest}</small>
+            <small className="subline">
+              Owner {artifact.serviceId} · build {artifact.buildId}
+            </small>
+            <small className="subline">{artifact.sourceRevision}</small>
+            <small className="subline">{artifact.uri}</small>
+          </Fact>
         ))}
-      </dl>
+      </Facts>
     </section>
   );
 }

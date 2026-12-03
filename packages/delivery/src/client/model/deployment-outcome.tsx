@@ -12,12 +12,12 @@ import {
   type RecoveryReading,
 } from "#shared/evidence/recovery-reading.ts";
 import { interrupted } from "#client/deployment-steps.tsx";
-import { CopyableIdentifier } from "#client/components/copyable.tsx";
-import { Disclosure } from "#client/components/disclosure.tsx";
+import { CopyableFacts } from "#client/components/copyable.tsx";
 import { revisionLabel } from "#client/components/identifier.tsx";
 import { plainCause } from "#shared/evidence/plain-cause.ts";
 import { failurePointers, sayOnce, spoken, tracesOf } from "./failure-words.ts";
 import { retryable } from "./view.ts";
+import { Disclosure, Section } from "@shepherdjerred/console-ui";
 
 type Detail = Pick<
   DeploymentDetailV2,
@@ -470,7 +470,7 @@ export function SupersededNote({ detail }: { detail: Detail }) {
   )
     return null;
   return (
-    <Notice bleed="page">
+    <Notice>
       <VerdictStep
         verdict={verdict}
         environment={
@@ -530,7 +530,11 @@ function FailureCause({ story }: { story: Story }) {
   );
 }
 
-/** The top of a failed or locked deployment: why, and what the operator can do next. */
+/**
+ * The top of a failed or locked deployment: why, and what the operator can do
+ * next. The header's status says how it ended; the heading says whether it
+ * failed or recovered.
+ */
 export function WhyItFailed({ detail }: { detail: Detail }) {
   const story = failureStory(detail);
   if (story === null) return null;
@@ -539,42 +543,27 @@ export function WhyItFailed({ detail }: { detail: Detail }) {
   const settledByVerdict =
     story.verdict?.kind === "superseded" || story.verdict?.kind === "recovered";
   return (
-    <section
-      className={
-        story.verdict?.kind === "recovered" ? "panel" : "panel panel-failed"
-      }
-      aria-labelledby="failure-heading"
-    >
-      <h2 id="failure-heading">{story.heading}</h2>
-      <FailureCause story={story} />
-      <h3>What you can do</h3>
-      {!settledByVerdict && story.remedies.length > 0 && (
-        <ul className="failure-remedies">
-          {story.remedies.map((remedy) => (
-            <li key={remedy}>{remedy}</li>
-          ))}
-        </ul>
-      )}
-      {!settledByVerdict && story.pointers.length > 0 && (
-        <dl className="failure-pointers">
-          {story.pointers.map((pointer) => (
-            <div key={pointer.label}>
-              <dt>{pointer.label}</dt>
-              <dd>
-                <CopyableIdentifier
-                  label={pointer.label}
-                  value={pointer.value}
-                />
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      <NextStep
-        story={story}
-        environmentId={detail.environment.id}
-        revision={releaseName(detail)}
-      />
-    </section>
+    <Section title={story.heading}>
+      <div className="ui-section-body">
+        <FailureCause story={story} />
+      </div>
+      <Section title="What you can do" headingLevel={3}>
+        {!settledByVerdict && story.remedies.length > 0 && (
+          <ul className="failure-remedies">
+            {story.remedies.map((remedy) => (
+              <li key={remedy}>{remedy}</li>
+            ))}
+          </ul>
+        )}
+        {!settledByVerdict && <CopyableFacts items={story.pointers} />}
+        <div className="ui-section-body">
+          <NextStep
+            story={story}
+            environmentId={detail.environment.id}
+            revision={releaseName(detail)}
+          />
+        </div>
+      </Section>
+    </Section>
   );
 }

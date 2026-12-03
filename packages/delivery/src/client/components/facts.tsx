@@ -1,4 +1,4 @@
-import { Children, isValidElement, type ReactNode } from "react";
+import { Children, Fragment, isValidElement, type ReactNode } from "react";
 import {
   DescriptionList,
   type DescriptionItem,
@@ -22,26 +22,34 @@ export function Fact(_props: FactProps): null {
 }
 
 /**
- * Labelled values as console-ui's `DescriptionList`. Labels are unique within
- * a list. `bleed` says what the list sits in so its gutter lines up: `panel`
- * runs across a panel's padding, `inline` stays inside what holds it.
+ * Labelled values as console-ui's full-bleed `DescriptionList`. Labels are
+ * unique within a list.
  */
 export function Facts({
   children,
-  bleed = "panel",
   layout = "grid",
 }: {
   children: ReactNode;
-  bleed?: "panel" | "inline";
   /** `rail` stacks the facts in one column, for a narrow place. */
   layout?: "grid" | "rail";
 }) {
-  const items: DescriptionItem[] = Children.toArray(children).map((child) => {
-    if (!isValidElement<FactProps>(child) || child.type !== Fact)
-      throw new Error("Facts holds only Fact children, or nothing");
+  const items: DescriptionItem[] = facts(children).map((child) => {
     const { label, mono = false, wide = false, children: value } = child.props;
     return { label, value, mono, wide };
   });
-  const list = <DescriptionList items={items} layout={layout} />;
-  return bleed === "inline" ? list : <div className="bleed-panel">{list}</div>;
+  return <DescriptionList items={items} layout={layout} />;
+}
+
+/** The `Fact`s among `children`, a fragment's included, so a group can be left out with `&&`. */
+function facts(children: ReactNode): React.ReactElement<FactProps>[] {
+  return Children.toArray(children).flatMap((child) => {
+    if (
+      isValidElement<{ children?: ReactNode }>(child) &&
+      child.type === Fragment
+    )
+      return facts(child.props.children);
+    if (!isValidElement<FactProps>(child) || child.type !== Fact)
+      throw new Error("Facts holds only Fact children, or nothing");
+    return [child];
+  });
 }

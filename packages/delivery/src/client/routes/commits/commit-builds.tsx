@@ -37,7 +37,7 @@ export function BuildList({
               />
             </Link>
             {build.qualificationReason !== null && (
-              <span className="muted"> · {build.qualificationReason}</span>
+              <span className="ui-muted"> · {build.qualificationReason}</span>
             )}
             <CiRun build={build} />
             <IncludedIn
@@ -55,7 +55,7 @@ export function BuildList({
 function CiRun({ build }: { build: CommitBuild }) {
   const run = build.links.find((link) => link.kind === "woodpecker");
   return run === undefined ? (
-    <span className="muted"> · Delivery recorded no CI run for it</span>
+    <span className="ui-muted"> · Delivery recorded no CI run for it</span>
   ) : (
     <>
       {" · "}

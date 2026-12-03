@@ -1,7 +1,9 @@
+import { Fact, Facts } from "#client/components/facts.tsx";
 import type { DeploymentDetail } from "#shared/contract.ts";
 import { NativeIntentHeading } from "./native-intent-heading.tsx";
 import { Deadline } from "#client/components/moment.tsx";
 import { Notice } from "#client/components/notices.tsx";
+import { Disclosure, Section, State } from "@shepherdjerred/console-ui";
 
 type RecoveryDetail = {
   pipeline: Pick<DeploymentDetail["pipeline"], "definition">;
@@ -23,12 +25,9 @@ export function ContentRecovery({ detail }: { detail: RecoveryDetail }) {
   const target =
     policy.kind === "static-site" ? policy.bucket : policy.application;
   return (
-    <section aria-labelledby="content-recovery-heading">
-      <h3 id="content-recovery-heading">
-        Independent {forum ? "forum" : "site"} recovery
-      </h3>
+    <Section title={`Independent ${forum ? "forum" : "site"} recovery`}>
       {detail.deployment.recoveryRequired && (
-        <Notice bleed="inline">
+        <Notice>
           <p>
             An administrator can request native inspection and bounded repair of
             this frozen release. Ownership stays locked until the original
@@ -39,41 +38,38 @@ export function ContentRecovery({ detail }: { detail: RecoveryDetail }) {
             Recovery preserves the failed release and accepted version. It does
             not accept a deployment or reverse a database upgrade.
           </p>
-          <pre>{`toolkit deploy ${domain} recover ${detail.deployment.id} --machine --expected-generation ${String(detail.environment.generation)} --reason "Inspect and settle the exact frozen release under retained ownership"`}</pre>
+          <pre className="command">{`toolkit deploy ${domain} recover ${detail.deployment.id} --machine --expected-generation ${String(detail.environment.generation)} --reason "Inspect and settle the exact frozen release under retained ownership"`}</pre>
         </Notice>
       )}
-      <dl className="component-list">
-        <div>
-          <dt>Held target</dt>
-          <dd className="mono">{target}</dd>
-        </div>
-        <div>
-          <dt>Frozen version set</dt>
-          <dd className="mono">{detail.deployment.versionSetRevisionId}</dd>
-        </div>
-      </dl>
+      <Facts>
+        <Fact label="Held target" mono>
+          {target}
+        </Fact>
+        <Fact label="Frozen version set" mono>
+          {detail.deployment.versionSetRevisionId}
+        </Fact>
+      </Facts>
       {detail.contentRecoveries.length === 0 ? (
-        <p className="muted">No independent content recovery requested.</p>
+        <State kind="empty">No independent content recovery requested.</State>
       ) : (
-        <ul className="evidence">
+        <ul className="intent-list">
           {detail.contentRecoveries.map((intent) => (
             <li key={intent.id}>
               <NativeIntentHeading intent={intent} />
               {intent.dispatchBarrier !== null &&
                 intent.barrierRestoredAt === null && (
-                  <Notice tone="error" bleed="inline">
+                  <Notice tone="error">
                     Pending producer restoration. The original Activity host
                     must be restored through its exact native journal before
                     dispatch can resume.
                   </Notice>
                 )}
-              <small>
+              <small className="subline">
                 Requested by {intent.requestedBy} ·{" "}
                 <Deadline value={intent.createdAt} precision="second" />
               </small>
-              <details>
-                <summary>Frozen recovery operation and native receipts</summary>
-                <pre>
+              <Disclosure title="Frozen recovery operation and native receipts">
+                <pre className="receipt-json">
                   {JSON.stringify(
                     {
                       targetKind: intent.targetKind,
@@ -89,11 +85,11 @@ export function ContentRecovery({ detail }: { detail: RecoveryDetail }) {
                     2,
                   )}
                 </pre>
-              </details>
+              </Disclosure>
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </Section>
   );
 }

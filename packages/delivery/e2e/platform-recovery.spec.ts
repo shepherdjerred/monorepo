@@ -49,6 +49,49 @@ test("controller upgrade shows original cross-owner image and independent chart 
   await expectNoHorizontalOverflow(page);
 });
 
+// Runs before the approval below, which settles the discord plan on a phone.
+test("each recovery decision sends the exact plan fingerprint, the decision and the trimmed reason", async ({
+  page,
+}) => {
+  const selected = page.waitForResponse(
+    (response) =>
+      response.request().method() === "GET" &&
+      /\/api\/v1\/deployments\/[^/]+$/u.test(new URL(response.url()).pathname),
+  );
+  await openDeployment(page, "gitops/tofu:discord", { status: "failed" });
+  const response = await selected;
+  const detail = DeploymentDetailSchema.parse(await response.json());
+  const [intent] = detail.platformRecoveries;
+  if (intent?.planFingerprint === undefined || intent.planFingerprint === null)
+    throw new Error("A pending recovery plan is seeded for discord");
+  const sent: unknown[] = [];
+  await page.route("**/api/v1/platform-recovery/*/approve", async (route) => {
+    const body: unknown = route.request().postDataJSON();
+    sent.push({ path: new URL(route.request().url()).pathname, body });
+    await route.abort("failed");
+  });
+  const main = page.getByRole("main");
+  await main
+    .getByRole("textbox", { name: "Recovery approval reason" })
+    .fill("  Reviewed the exact recovery plan  ");
+  await main
+    .getByRole("button", { name: "Approve exact recovery plan" })
+    .click();
+  await expect.poll(() => sent.length).toBe(1);
+  await main.getByRole("button", { name: "Reject recovery plan" }).click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent).toEqual(
+    (["approved", "rejected"] as const).map((decision) => ({
+      path: `/api/v1/platform-recovery/${encodeURIComponent(intent.id)}/approve`,
+      body: {
+        planFingerprint: intent.planFingerprint,
+        decision,
+        reason: "Reviewed the exact recovery plan",
+      },
+    })),
+  );
+});
+
 test("human recovery approval binds the exact saved plan and leaves the original result failed", async ({
   page,
 }, info) => {

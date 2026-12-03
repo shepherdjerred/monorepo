@@ -5,11 +5,15 @@ import type { delivery } from "#client/api.ts";
 import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { Status } from "#client/components/status.tsx";
-import { RelativeTime } from "@shepherdjerred/console-ui";
+import {
+  RelativeTime,
+  Disclosure,
+  Section,
+  State,
+} from "@shepherdjerred/console-ui";
 import { DeploymentLink } from "#client/model/selection-facts.tsx";
 import { Route as rootRoute } from "./root.tsx";
 import { Fact, Facts } from "#client/components/facts.tsx";
-import { Disclosure } from "#client/components/disclosure.tsx";
 import { RecordedText } from "#client/components/receipt.tsx";
 
 /** One operator-authorised inspection of a `recovery-required` deployment (4.15). */
@@ -44,8 +48,7 @@ function RecoveryIntentContent({
           </span>
         }
       />
-      <section className="panel" aria-labelledby="intent-heading">
-        <h2 id="intent-heading">Inspection</h2>
+      <Section title="Inspection">
         <Facts>
           <Fact label="Deployment">
             <DeploymentLink id={intent.deploymentId} />
@@ -60,27 +63,28 @@ function RecoveryIntentContent({
             )}
           </Fact>
         </Facts>
-        <p>{intent.reason}</p>
-        <p className="muted">
-          Settlement reads the target with a credential the executor does not
-          hold, rechecks this fingerprint and generation, and keeps the
-          deployment&apos;s result and the accepted selection.
-        </p>
+        <div className="ui-section-body">
+          <p>{intent.reason}</p>
+          <p className="ui-muted">
+            Settlement reads the target with a credential the executor does not
+            hold, rechecks this fingerprint and generation, and keeps the
+            deployment&apos;s result and the accepted selection.
+          </p>
+        </div>
         <Disclosure title="Snapshot fingerprint">
           <p className="mono">{intent.fingerprint}</p>
         </Disclosure>
-      </section>
-      <section className="panel" aria-labelledby="intent-evidence-heading">
-        <h2 id="intent-evidence-heading">Inspection evidence</h2>
+      </Section>
+      <Section title="Inspection evidence">
         {intent.evidence.length === 0 ? (
-          <p className="empty">
+          <State kind="empty">
             The independent reader has recorded nothing yet.
-          </p>
+          </State>
         ) : (
-          <ul className="evidence">
+          <ul className="evidence intent-list">
             {intent.evidence.map((item) => (
               <li key={`${item.kind}:${item.summary}`}>
-                <span className="eyebrow">{item.kind}</span>
+                <span className="kind-label">{item.kind}</span>
                 <RecordedText text={item.summary} />
                 {item.url !== undefined && (
                   <a href={item.url}>
@@ -91,7 +95,7 @@ function RecoveryIntentContent({
             ))}
           </ul>
         )}
-      </section>
+      </Section>
     </>
   );
 }

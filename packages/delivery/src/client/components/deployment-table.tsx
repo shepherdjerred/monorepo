@@ -143,46 +143,36 @@ export function DeploymentTable({
   empty,
   showEnvironment = true,
   names,
-  bleed = "panel",
 }: {
   deployments: DeploymentListItem[];
   empty: string;
   showEnvironment?: boolean;
   /** The catalog's names, so an environment reads as the overview names it. */
   names?: CatalogNames;
-  /** What holds the table: a padded `panel` it runs across, or an `inline` section. */
-  bleed?: "panel" | "inline";
 }) {
-  if (deployments.length === 0)
-    return (
-      <div className={bleed === "inline" ? undefined : "bleed-panel"}>
-        <State kind="empty">{empty}</State>
-      </div>
-    );
+  if (deployments.length === 0) return <State kind="empty">{empty}</State>;
   return (
-    <div className={bleed === "inline" ? undefined : "bleed-panel"}>
-      <div className="ui-table-scroll">
-        <table className="ui-table" data-stack>
-          <thead>
-            <tr>
-              <th scope="col">{showEnvironment ? "Deployment" : "Kind"}</th>
-              <th scope="col">Status</th>
-              <th scope="col">Release</th>
-              <th scope="col">Requested</th>
-            </tr>
-          </thead>
-          <tbody>
-            {deployments.map((deployment) => (
-              <Row
-                key={deployment.id}
-                deployment={deployment}
-                showEnvironment={showEnvironment}
-                names={names}
-              />
-            ))}
-          </tbody>
-        </table>
-      </div>
+    <div className="ui-table-scroll">
+      <table className="ui-table" data-stack>
+        <thead>
+          <tr>
+            <th scope="col">{showEnvironment ? "Deployment" : "Kind"}</th>
+            <th scope="col">Status</th>
+            <th scope="col">Release</th>
+            <th scope="col">Requested</th>
+          </tr>
+        </thead>
+        <tbody>
+          {deployments.map((deployment) => (
+            <Row
+              key={deployment.id}
+              deployment={deployment}
+              showEnvironment={showEnvironment}
+              names={names}
+            />
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

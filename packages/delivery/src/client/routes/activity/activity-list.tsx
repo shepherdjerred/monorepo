@@ -4,11 +4,10 @@ import type {
 } from "#shared/hub/hub-contract.ts";
 import { CatalogReconcileRecordSchema } from "#shared/model/route-contract.ts";
 import { Link } from "@tanstack/react-router";
-import { Chip, State } from "@shepherdjerred/console-ui";
+import { Chip, State, Disclosure } from "@shepherdjerred/console-ui";
 import { ClockTime } from "#client/components/moment.tsx";
 import { ShortSha, TargetLink } from "#client/components/links.tsx";
 import { FilterSelect } from "#client/routes/list-page.tsx";
-import { Disclosure } from "#client/components/disclosure.tsx";
 import {
   Identifier,
   Revision,
@@ -145,7 +144,7 @@ function Action({ action, count }: { action: string; count?: number }) {
     <span title={action}>
       {isFailure(action) ? <Status value="failed" label={label} /> : label}
       {count !== undefined && count > 1 && (
-        <span data-part="count" className="muted">
+        <span data-part="count" className="ui-muted">
           {" "}
           ×{count}
         </span>
@@ -230,7 +229,7 @@ function Recorded({
   // that nothing recorded why, rather than leaving the reader to wonder.
   if (REASONED_ACTIONS.has(entry.action))
     return entry.reason == null ? (
-      <span data-part="reason" className="muted">
+      <span data-part="reason" className="ui-muted">
         No cause was recorded
       </span>
     ) : (
@@ -293,7 +292,7 @@ function When({ entries }: { entries: [ActivityEntry, ...ActivityEntry[]] }) {
     <span data-part="when">
       <ClockTime value={newest.occurredAt} />
       {spans && (
-        <small className="muted">
+        <small className="ui-muted">
           {" "}
           from <ClockTime value={oldest.occurredAt} />
         </small>
@@ -324,7 +323,7 @@ function StageRun({
         <Action action={newest.action} />
       </td>
       <td data-label="By" data-wrap>
-        <span data-part="actor" className="muted">
+        <span data-part="actor" className="ui-muted">
           {[...new Set(entries.map((entry) => entry.actor))].join(", ")}
         </span>
       </td>
@@ -337,7 +336,7 @@ function StageRun({
                 <span className="mono">{stage.stage}</span>
                 <Status value={stage.status} />
                 {stage.writes > 1 && (
-                  <small className="muted">{stage.writes} updates</small>
+                  <small className="ui-muted">{stage.writes} updates</small>
                 )}
               </li>
             ))}
@@ -372,7 +371,7 @@ function RepeatedRun({
         <Action action={newest.action} count={entries.length} />
       </td>
       <td data-label="By" data-wrap>
-        <span data-part="actor" className="muted">
+        <span data-part="actor" className="ui-muted">
           {newest.actor}
         </span>
       </td>
@@ -385,10 +384,7 @@ function RepeatedRun({
             </>
           ) : null}
           {entries.length > 1 && (
-            <Disclosure
-              bleed="inline"
-              title={repeatCount(newest.action, entries.length)}
-            >
+            <Disclosure title={repeatCount(newest.action, entries.length)}>
               <ul data-part="repeated" className="activity-repeated">
                 {entries.map((entry) => (
                   <li key={entry.id}>
@@ -520,7 +516,7 @@ export function ActivityList({
                   <Action action={entry.action} />
                 </td>
                 <td data-label="By" data-wrap>
-                  <span data-part="actor" className="muted">
+                  <span data-part="actor" className="ui-muted">
                     {entry.actor}
                   </span>
                 </td>

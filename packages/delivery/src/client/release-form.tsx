@@ -11,9 +11,16 @@ import { rebindChanges } from "#client/model/view.ts";
 import { delivery } from "./api.ts";
 import { queries } from "./queries.ts";
 import { ErrorNotice, Notice } from "#client/components/notices.tsx";
-import { Disclosure } from "#client/components/disclosure.tsx";
 import { revisionLabel } from "#client/components/identifier.tsx";
-import { useNow } from "@shepherdjerred/console-ui";
+import {
+  useNow,
+  Disclosure,
+  Button,
+  Checkbox,
+  Field,
+  Section,
+  State,
+} from "@shepherdjerred/console-ui";
 import {
   versionOptionLabel,
   type Blocker,
@@ -33,23 +40,22 @@ function ComponentDiff({ from, to }: { from: string | null; to: string }) {
     queryKey: ["diff", from, to],
     queryFn: () => delivery.diff(from, to),
   });
-  if (diff.isPending) return <p role="status">Loading comparison…</p>;
+  if (diff.isPending) return <State kind="loading">Loading comparison…</State>;
   if (diff.error !== null) return <ErrorNotice error={diff.error} />;
   return (
-    <div className="diff">
-      <h3>Component changes</h3>
+    <Section title="Component changes" headingLevel={3}>
       {diff.data.length === 0 ? (
-        <p>No artifact changes.</p>
+        <State kind="empty">No artifact changes.</State>
       ) : (
         <>
-          <ul>
+          <ul className="diff">
             {diff.data.map((change) => (
               <li key={change.component}>
                 <strong>{change.component}</strong>
                 <span className="mono">
                   {change.before?.version ?? "Absent"}{" "}
                   <span aria-hidden="true">→</span>
-                  <span className="visually-hidden"> to </span>{" "}
+                  <span className="ui-sr-only"> to </span>{" "}
                   {change.after?.version ?? "Removed"}
                 </span>
               </li>
@@ -69,7 +75,7 @@ function ComponentDiff({ from, to }: { from: string | null; to: string }) {
           </Disclosure>
         </>
       )}
-    </div>
+    </Section>
   );
 }
 
@@ -98,7 +104,7 @@ function MonitorHold({ environmentId }: { environmentId: string }) {
   const status = monitor.data;
   if (status?.state !== "alarmed") return null;
   return (
-    <Notice bleed="inline">
+    <Notice>
       An alarm fired on the accepted release
       {status.policy === "hold"
         ? " and the environment is held for an operator"
@@ -128,7 +134,7 @@ function VersionField({
   const now = useNow();
   if (detail.versionSets.length === 0)
     return (
-      <p className="input-readonly" id={emptyId}>
+      <p className="readonly-field" id={emptyId}>
         No version of {detail.service.title} has been published yet. One appears
         here once{" "}
         <Link
@@ -141,26 +147,29 @@ function VersionField({
       </p>
     );
   return (
-    <label>
-      Version set
-      <select
-        name="version"
-        value={value}
-        required
-        aria-invalid={invalid}
-        aria-describedby={invalid ? errorId : undefined}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-      >
-        <option value="">Choose a version set</option>
-        {detail.versionSets.map((version) => (
-          <option key={version.id} value={version.id}>
-            {versionOptionLabel(version, now)}
-          </option>
-        ))}
-      </select>
-    </label>
+    <Field label="Version set">
+      {(control) => (
+        <select
+          {...control}
+          name="version"
+          value={value}
+          required
+          // The server's refusal, shown under the form, is this field's error.
+          aria-invalid={invalid}
+          aria-describedby={invalid ? errorId : undefined}
+          onChange={(event) => {
+            onChange(event.target.value);
+          }}
+        >
+          <option value="">Choose a version set</option>
+          {detail.versionSets.map((version) => (
+            <option key={version.id} value={version.id}>
+              {versionOptionLabel(version, now)}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
   );
 }
 
@@ -262,23 +271,20 @@ function OverrideChoice({
 }) {
   const reason = useId();
   return (
-    <>
-      <label className="checkbox">
-        <input
-          type="checkbox"
-          name="override"
-          checked={checked}
-          aria-describedby={reason}
-          onChange={(event) => {
-            onChange(event.target.checked);
-          }}
-        />
-        Ask for an override approval
-      </label>
+    <div className="override">
+      <Checkbox
+        name="override"
+        label="Ask for an override approval"
+        checked={checked}
+        aria-describedby={reason}
+        onCheckedChange={(next) => {
+          onChange(next);
+        }}
+      />
       <p className="override-reason" id={reason}>
         {why} An override sends it to a human, who may admit it anyway.
       </p>
-    </>
+    </div>
   );
 }
 
@@ -305,21 +311,21 @@ function Footer({
   else if (environment.approvalPolicy === "required")
     note = "This request will wait for a human approval.";
   return (
-    <div className="form-footer">
-      <div className="release-notes">
-        <p>{note}</p>
-        <MonitorHold environmentId={environment.id} />
+    <>
+      <MonitorHold environmentId={environment.id} />
+      <div className="ui-form-actions">
+        <p className="ui-form-actions-status">{note}</p>
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={disabled}
+          aria-disabled={pending ? true : undefined}
+          aria-describedby={describedBy}
+        >
+          {pending ? "Submitting…" : "Request deployment"}
+        </Button>
       </div>
-      <button
-        type="submit"
-        className="primary-button"
-        disabled={disabled}
-        aria-disabled={pending ? true : undefined}
-        aria-describedby={describedBy}
-      >
-        {pending ? "Submitting…" : "Request deployment"}
-      </button>
-    </div>
+    </>
   );
 }
 
@@ -443,58 +449,61 @@ export function ReleaseForm({
   }
   const selectedId = deploying ? versionId : (promotable ?? "");
   return (
-    <section className="panel" aria-labelledby="release-heading">
-      <h2 id="release-heading">Request a release</h2>
-      <form onSubmit={submit}>
-        <div className="form-grid">
-          <label>
-            Action
-            <select
-              name="kind"
-              value={kind}
-              onChange={(event) => {
-                setKind(KindSchema.parse(event.target.value));
-                request.reset();
-              }}
-            >
-              <option value="deploy">{REALISING[realising].option}</option>
-              <option value="promote" disabled={promotable === null}>
-                Promote accepted release
-              </option>
-            </select>
-          </label>
-          {deploying || promotable === null ? (
-            <VersionField
-              detail={detail}
-              value={versionId}
-              invalid={
-                deploying &&
-                request.error instanceof DeliveryClientError &&
-                request.error.code === "INVALID"
-              }
-              errorId={ids.error}
-              emptyId={ids.empty}
-              onChange={(next) => {
-                setVersionId(next);
-                request.reset();
-              }}
+    <Section title="Request a release">
+      <form className="request-form" onSubmit={submit}>
+        <div className="form-fields">
+          <div className="form-grid">
+            <Field label="Action">
+              {(control) => (
+                <select
+                  {...control}
+                  name="kind"
+                  value={kind}
+                  onChange={(event) => {
+                    setKind(KindSchema.parse(event.target.value));
+                    request.reset();
+                  }}
+                >
+                  <option value="deploy">{REALISING[realising].option}</option>
+                  <option value="promote" disabled={promotable === null}>
+                    Promote accepted release
+                  </option>
+                </select>
+              )}
+            </Field>
+            {deploying || promotable === null ? (
+              <VersionField
+                detail={detail}
+                value={versionId}
+                invalid={
+                  deploying &&
+                  request.error instanceof DeliveryClientError &&
+                  request.error.code === "INVALID"
+                }
+                errorId={ids.error}
+                emptyId={ids.empty}
+                onChange={(next) => {
+                  setVersionId(next);
+                  request.reset();
+                }}
+              />
+            ) : (
+              <p className="readonly-field">
+                {label(promotable)} accepted in {sourceEnvironment?.id}
+              </p>
+            )}
+          </div>
+          {deploying && REALISING[realising].note !== null && (
+            <p className="ui-muted">{REALISING[realising].note}</p>
+          )}
+          {overrideWhy !== null && (
+            <OverrideChoice
+              why={overrideWhy}
+              checked={override}
+              onChange={setOverride}
             />
-          ) : (
-            <p className="input-readonly">
-              {label(promotable)} accepted in {sourceEnvironment?.id}
-            </p>
           )}
         </div>
-        {deploying && REALISING[realising].note !== null && (
-          <p className="muted">{REALISING[realising].note}</p>
-        )}
-        {overrideWhy !== null && (
-          <OverrideChoice
-            why={overrideWhy}
-            checked={override}
-            onChange={setOverride}
-          />
-        )}
         {selectedId !== "" && (
           <ComponentDiff
             from={environment.desiredVersionSetRevisionId}
@@ -526,11 +535,11 @@ export function ReleaseForm({
           })}
         />
         {reason !== null && (
-          <Notice bleed="inline" id={ids.reason} name="refusal">
+          <Notice id={ids.reason} name="refusal">
             {reason}
           </Notice>
         )}
       </form>
-    </section>
+    </Section>
   );
 }

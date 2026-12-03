@@ -9,15 +9,17 @@ import { TracePage } from "./trace-page.tsx";
 import { VersionSearchSchema, formSearch } from "./search-schemas.ts";
 import { Route as rootRoute } from "./root.tsx";
 import { revisionLabel } from "#client/components/identifier.tsx";
+import { Button, Field, Section, State } from "@shepherdjerred/console-ui";
 
 function Comparison({ from, to }: { from: string; to: string }) {
   const diff = useQuery({
     queryKey: ["diff", from, to],
     queryFn: () => delivery.diff(from, to),
   });
-  if (diff.isPending) return <p role="status">Comparing…</p>;
+  if (diff.isPending) return <State kind="loading">Comparing…</State>;
   if (diff.error !== null) return <ErrorNotice error={diff.error} />;
-  if (diff.data.length === 0) return <p>No artifact changes.</p>;
+  if (diff.data.length === 0)
+    return <State kind="empty">No artifact changes.</State>;
   return (
     <ul className="diff">
       {diff.data.map((change) => (
@@ -26,7 +28,7 @@ function Comparison({ from, to }: { from: string; to: string }) {
           <span className="mono">
             {change.before?.version ?? "Absent"}{" "}
             <span aria-hidden="true">→</span>
-            <span className="visually-hidden"> to </span>{" "}
+            <span className="ui-sr-only"> to </span>{" "}
             {change.after?.version ?? "Removed"}
           </span>
         </li>
@@ -57,10 +59,9 @@ function VersionContent({ data }: { data: ExecutionTrace }) {
         trace={data}
         title={`Version set ${revisionLabel(revision)}`}
       />
-      <section className="panel" aria-labelledby="compare-heading">
-        <h2 id="compare-heading">Compare</h2>
+      <Section title="Compare">
         <form
-          className="inline-form"
+          className="ui-toolbar"
           onSubmit={(event) => {
             event.preventDefault();
             void navigate({
@@ -70,22 +71,26 @@ function VersionContent({ data }: { data: ExecutionTrace }) {
             });
           }}
         >
-          <label>
-            Against version set
-            <select name="compare" defaultValue={compare ?? ""} required>
-              <option value="">Choose a revision</option>
-              {versions.data
-                ?.filter((version) => version.id !== versionSetId)
-                .map((version) => (
-                  <option key={version.id} value={version.id}>
-                    {revisionLabel(version.revision)}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <button type="submit" className="secondary-button">
-            Compare
-          </button>
+          <Field label="Against version set" layout="inline">
+            {(control) => (
+              <select
+                {...control}
+                name="compare"
+                defaultValue={compare ?? ""}
+                required
+              >
+                <option value="">Choose a revision</option>
+                {versions.data
+                  ?.filter((version) => version.id !== versionSetId)
+                  .map((version) => (
+                    <option key={version.id} value={version.id}>
+                      {revisionLabel(version.revision)}
+                    </option>
+                  ))}
+              </select>
+            )}
+          </Field>
+          <Button type="submit">Compare</Button>
           {compare !== undefined && (
             <Link to="/versions/$versionSetId" params={{ versionSetId }}>
               Clear
@@ -95,7 +100,7 @@ function VersionContent({ data }: { data: ExecutionTrace }) {
         {compare !== undefined && (
           <Comparison from={compare} to={versionSetId} />
         )}
-      </section>
+      </Section>
     </>
   );
 }

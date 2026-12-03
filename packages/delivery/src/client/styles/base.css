@@ -1,37 +1,33 @@
 /*
- * Delivery's base element rules (`main a`, `main h1`, form controls, and the
- * tables that are not yet `.ui-table`) live in console-ui's reserved `ui.app`
- * layer, which
- * console-ui orders between `ui.tokens` and `ui.components`: they style plain
- * content, and every console-ui component (`HeaderBar`, `NavTabs`, `Sidebar`,
- * `.ui-menu`) beats them. Delivery's class rules stay unlayered.
+ * Delivery's element defaults and its few utility classes, on console-ui's
+ * `--ui-*` tokens. Everything here sits in console-ui's reserved `ui.app`
+ * layer, which console-ui orders between `ui.tokens` and `ui.components`:
+ * it styles plain content, and every console-ui component (`HeaderBar`,
+ * `Section`, `Field`, `.ui-table`) beats it.
  */
 
 @layer ui.app {
-  main h1,
-  main h2,
-  main h3 {
-    line-height: var(--leading-tight);
-    font-weight: var(--weight-semibold);
-    color: var(--ui-ink);
+  main :is(h2, h3) {
     margin: 0;
-  }
-  main h1 {
-    font-size: var(--text-xl);
-    letter-spacing: -0.01em;
+    color: var(--ui-ink);
+    font-weight: var(--ui-weight-strong);
+    line-height: 1.3;
   }
   main h2 {
-    font-size: var(--text-lg);
+    font-size: var(--ui-text-lg);
   }
   main h3 {
-    font-size: var(--text-md);
+    font-size: var(--ui-text-base);
   }
   main p {
-    margin: 0 0 var(--space-2);
+    margin: 0;
     overflow-wrap: anywhere;
   }
+  main p + p {
+    margin-top: var(--ui-space-2);
+  }
   main small {
-    font-size: var(--text-xs);
+    font-size: var(--ui-text-sm);
   }
   main a {
     color: var(--ui-accent);
@@ -42,171 +38,79 @@
   main a:hover {
     text-decoration-color: currentcolor;
   }
-  main :is(input:not([type="checkbox"]), select, textarea) {
-    background: var(--ui-panel);
-    color: var(--ui-ink);
-    border: 1px solid var(--ui-btn-edge);
-    border-radius: var(--radius-small);
-    padding: 3px var(--control-pad-x);
-    min-height: var(--control-height);
-    max-width: 100%;
-    font-size: var(--text-sm);
-  }
-  main :is(input:not([type="checkbox"]), select, textarea)::placeholder {
-    color: var(--ui-faint);
-  }
-  main :is(input:not([type="checkbox"]), select, textarea):focus-visible {
-    border-color: var(--ui-accent);
-    outline: 2px solid var(--ui-accent);
-    outline-offset: 1px;
-  }
-  main textarea {
-    width: 100%;
-    min-height: 72px;
-    padding: 6px var(--control-pad-x);
-    resize: vertical;
-  }
-  main :is(input, select, textarea):user-invalid {
-    border-color: var(--ui-sev-error);
-  }
-  main label {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1);
-    color: var(--ui-muted);
-    font-weight: var(--weight-medium);
-    font-size: var(--text-sm);
-  }
-  .table-scroll table {
-    width: 100%;
-    border-collapse: collapse;
-    line-height: var(--leading-snug);
-    font-size: var(--text-md);
-    font-variant-numeric: tabular-nums;
-  }
-  .table-scroll :is(th, td) {
-    text-align: start;
-    vertical-align: top;
-    padding: var(--row-pad-y) var(--row-pad-x);
-    border-bottom: 1px solid var(--ui-line-soft);
-  }
-  .table-scroll :is(th, td):first-child {
-    padding-inline-start: var(--panel-pad-x);
-  }
-  .table-scroll :is(th, td):last-child {
-    padding-inline-end: var(--panel-pad-x);
-  }
-  .table-scroll tbody tr:hover > :is(th, td) {
-    background: var(--ui-hover);
-  }
-  .table-scroll tbody th {
-    font-weight: var(--weight-medium);
-    color: var(--ui-ink);
-  }
   main tbody th a {
     color: var(--ui-ink);
-    font-weight: var(--weight-semibold);
+    font-weight: var(--ui-weight-strong);
     text-decoration: none;
   }
   main tbody th a:hover {
     text-decoration: underline;
   }
-  /*
-   * Sentence-case labels across column headers, definition terms and eyebrows,
-   * matching console-ui's `.ui-table thead th` and `.ui-field-label`.
-   */
-  .table-scroll thead th {
-    font-size: var(--text-2xs);
-    line-height: var(--leading-snug);
-    font-weight: var(--weight-medium);
-    color: var(--ui-muted);
-  }
-  .table-scroll thead th {
-    height: 30px;
-    padding-block: 0;
-    vertical-align: middle;
-    background: var(--ui-head);
-    border-block: 1px solid var(--ui-line);
-  }
   main td small,
   main th small {
     display: block;
     color: var(--ui-muted);
-    font-weight: var(--weight-regular);
+    font-weight: var(--ui-weight-regular);
   }
   main pre {
-    font-family: var(--font-mono);
-    font-size: var(--text-mono);
-    line-height: var(--leading-snug);
+    margin: var(--ui-space-2) 0;
+    padding: var(--ui-space-2) var(--ui-space-3);
+    overflow-x: auto;
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius-md);
     background: var(--ui-head);
     color: var(--ui-ink);
-    border: 1px solid var(--ui-line);
-    border-radius: var(--radius-small);
-    padding: var(--space-2) var(--space-3);
-    margin: var(--space-2) 0;
-    overflow-x: auto;
+    font-family: var(--ui-font-mono);
+    font-size: var(--ui-text-sm);
+    line-height: 1.4;
   }
   code {
-    font-family: var(--font-mono);
-    font-size: var(--text-mono);
+    font-family: var(--ui-font-mono);
+    font-size: var(--ui-text-sm);
   }
-  /* A disclosure is a target: at least 24px (WCAG 2.5.8), 44px under touch. */
-  details > summary {
-    cursor: pointer;
-    min-height: var(--target-min);
-    line-height: var(--target-min);
+  time {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  abbr[title] {
+    text-decoration: none;
   }
   /* A link in a stacked row is a touch target of its own. */
   @media (pointer: coarse) {
     td[data-label] a {
       display: inline-flex;
       align-items: center;
-      min-height: var(--target-min);
+      min-height: var(--ui-hit);
     }
   }
-  abbr[title] {
-    text-decoration: none;
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+      scroll-behavior: auto !important;
+    }
   }
-}
 
-.eyebrow {
-  font-size: var(--text-2xs);
-  line-height: var(--leading-snug);
-  font-weight: var(--weight-medium);
-  color: var(--ui-muted);
-}
-.mono {
-  font-family: var(--font-mono);
-  font-size: var(--text-mono);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
-  overflow-wrap: anywhere;
-}
-main tbody th.mono {
-  overflow-wrap: break-word;
-}
-small.mono,
-small .mono,
-.mono small {
-  font-size: var(--text-xs);
-}
-.muted {
-  color: var(--ui-muted);
-}
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
+  /* An identifier, revision or digest: mono, and broken anywhere to fit. */
+  .mono {
+    font-family: var(--ui-font-mono);
+    font-size: var(--ui-text-sm);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+  }
+  /* A record's kind above its text: a muted label, sentence case. */
+  .kind-label {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-medium);
+  }
+  /* A second, muted line under a value: a digest, a source, a UID. */
+  .subline {
+    display: block;
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
   }
 }

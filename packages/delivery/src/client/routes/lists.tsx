@@ -106,7 +106,7 @@ function CatalogResults<Item>({
   if (problems.length > 0)
     return <FilterProblems problems={problems} clearTo={to} />;
   return (
-    <RouteData query={query} bleed="inline">
+    <RouteData query={query}>
       {({ items, nextCursor }) => (
         <>
           <ResultSummary
@@ -214,7 +214,6 @@ function DeploymentsPage() {
               deployments={items}
               empty="No deployments match these filters."
               names={catalogNames(services)}
-              bleed="inline"
             />
           )}
         </CatalogResults>
@@ -297,7 +296,7 @@ function ArtifactsPage() {
       <ListSection
         heading="Build qualification"
         aside={
-          <span className="muted">
+          <span className="ui-muted">
             CI verification determines release eligibility
           </span>
         }
@@ -418,7 +417,7 @@ function ActivityPage() {
         {filters.problems.length > 0 ? (
           <FilterProblems problems={filters.problems} clearTo="/activity" />
         ) : (
-          <RouteData query={query} bleed="inline">
+          <RouteData query={query}>
             {({ items, nextCursor }) => {
               // One row can fold multiple events. Show both counts.
               const rows = foldActivity(items).length;

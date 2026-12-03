@@ -76,9 +76,11 @@ test("on a phone the waiting count is in the top bar and every destination is in
     .getByRole("banner")
     .getByRole("link", { name: /^Approvals, 2 awaiting approval$/u });
   await expect(topbarApprovals).toBeInViewport({ ratio: 1 });
-  await expect(topbarApprovals.locator(".nav-count")).toBeInViewport({
-    ratio: 1,
-  });
+  await expect(topbarApprovals.locator("[data-approval-count]")).toBeInViewport(
+    {
+      ratio: 1,
+    },
+  );
 
   await page.getByRole("button", { name: "Open navigation" }).click();
   const drawer = page.getByRole("dialog", { name: "Navigation" });
@@ -99,7 +101,9 @@ test("on a phone the waiting count is in the top bar and every destination is in
     name: /^Approvals, 2 awaiting approval$/u,
   });
   await expect(approvals).toHaveAttribute("aria-current", "page");
-  await expect(approvals.locator(".nav-count")).toBeInViewport({ ratio: 1 });
+  await expect(approvals.locator("[data-approval-count]")).toBeInViewport({
+    ratio: 1,
+  });
   expect(
     await nav.evaluate((element) => element.scrollWidth <= element.clientWidth),
   ).toBe(true);

@@ -5,10 +5,9 @@ import {
   type ReceiptValue,
 } from "#client/evidence.ts";
 import { hasTrace, plainCause } from "#shared/evidence/plain-cause.ts";
-import { Disclosure } from "./disclosure.tsx";
 import { Fact, Facts } from "./facts.tsx";
 import { Identifier } from "./identifier.tsx";
-import { RelativeTime } from "@shepherdjerred/console-ui";
+import { RelativeTime, Disclosure } from "@shepherdjerred/console-ui";
 
 function Value({ value }: { value: ReceiptValue }) {
   switch (value.kind) {
@@ -34,7 +33,7 @@ function Value({ value }: { value: ReceiptValue }) {
 
 function FactList({ facts }: { facts: ReceiptFact[] }) {
   return (
-    <Facts bleed="inline">
+    <Facts>
       {facts.map((fact) => (
         <Fact key={fact.key} label={fact.label} wide={isWideValue(fact.value)}>
           <Value value={fact.value} />
@@ -61,7 +60,7 @@ export function RecordedText({
   return (
     <>
       {words !== "" && <p className={className}>{words}</p>}
-      <Disclosure bleed="inline" title="Full error text">
+      <Disclosure title="Full error text">
         <pre className="receipt-json">{text}</pre>
       </Disclosure>
     </>
@@ -86,14 +85,13 @@ export function Receipt({ parsed }: { parsed: ParsedSummary }) {
       {facts.length > 0 && <FactList facts={facts} />}
       {parsed.nested.length > 0 && (
         <Disclosure
-          bleed="inline"
           title={parsed.nested.map((entry) => entry.label).join(", ")}
         >
           {parsed.nested.map((entry) => (
             <figure key={entry.key} className="receipt-nested">
               {/* One nested value is already named by the summary above it. */}
               {parsed.nested.length > 1 && (
-                <figcaption className="eyebrow">{entry.label}</figcaption>
+                <figcaption className="kind-label">{entry.label}</figcaption>
               )}
               <pre className="receipt-json">
                 <code>{entry.json}</code>

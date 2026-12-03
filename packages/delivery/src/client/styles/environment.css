@@ -1,105 +1,55 @@
 /* The environment page: its summary line, rollback candidates and worker rows. */
 
-/* The in-flight deployment in the summary: a status that is also a link. */
-.environment-in-flight {
-  text-decoration: none;
-}
-
-.release-notes {
-  display: grid;
-  gap: var(--space-2);
-  flex: 1 1 20rem;
-  min-width: 0;
-}
-.override-reason {
-  margin: 0 0 var(--space-2);
-  color: var(--ui-muted);
-  font-size: var(--text-sm);
-}
-.diff-digests small {
-  overflow-wrap: anywhere;
-}
-
-.candidate-heading {
-  align-items: center;
-}
-.candidate-identity {
-  flex: 1 1 16rem;
-  min-width: 0;
-}
-.candidate-selection,
-.candidate-origin {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.candidate-origin {
-  color: var(--ui-muted);
-  font-size: var(--text-xs);
-}
-.candidate-deployments {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.worker-group {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-1);
-}
-
-.worker-table td {
-  vertical-align: middle;
-}
-.worker-table td:first-child {
-  inline-size: 100%;
-}
-.worker-table :is(th, td):not(:first-child) {
-  white-space: nowrap;
-}
-.worker-build {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--space-3);
-}
-.worker-build > .identifier {
-  color: var(--ui-muted);
-  font-size: var(--text-xs);
-}
-.worker-route {
-  display: block;
-}
-
-@media (width <= 720px) {
-  .worker-table,
-  .worker-table tbody {
-    display: block;
+@layer ui.app {
+  /* The in-flight deployment in the summary: a status that is also a link. */
+  .environment-in-flight {
+    text-decoration: none;
   }
-  .worker-table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .worker-table tr {
+
+  .candidate-heading {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-1) var(--space-3);
-    padding: var(--row-pad-y) var(--panel-pad-x);
-    border-bottom: 1px solid var(--ui-line-soft);
+    gap: var(--ui-space-2);
   }
-  .worker-table td,
-  .worker-table td:first-child,
-  .worker-table td:last-child {
+  .candidate-identity {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+  .candidate-selection,
+  .candidate-origin {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .candidate-origin {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+  }
+  .candidate-deployments {
+    margin: 0;
     padding: 0;
-    border: 0;
+    list-style: none;
   }
-  .worker-table td:first-child {
-    flex: 1 1 100%;
+
+  .worker-group {
+    display: grid;
+    gap: var(--ui-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .worker-build {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--ui-space-3);
+  }
+  .worker-build > .identifier {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+  }
+  .worker-route {
+    display: block;
   }
 }

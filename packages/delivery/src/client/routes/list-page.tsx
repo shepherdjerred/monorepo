@@ -174,14 +174,11 @@ export type FoldedRecords = {
 export function FilterProblems({
   problems,
   clearTo,
-  bleed = "inline",
 }: {
   problems: readonly string[];
   clearTo: FilterPath;
-  /** `page` runs the banner across a padded page; `inline` stays inside its list section. */
-  bleed?: "page" | "inline";
 }) {
-  const banner = (
+  return (
     <Banner
       severity="error"
       actions={
@@ -193,7 +190,6 @@ export function FilterProblems({
       <span role="status">{problems.join(" ")}</span>
     </Banner>
   );
-  return bleed === "page" ? <div className="bleed-page">{banner}</div> : banner;
 }
 
 /**
@@ -254,15 +250,13 @@ export function ListSection({
   children: ReactNode;
 }) {
   return (
-    <div className="page-sections">
-      <Section
-        id={LIST_SECTION}
-        title={heading}
-        {...(aside === undefined ? {} : { actions: aside })}
-      >
-        {children}
-      </Section>
-    </div>
+    <Section
+      id={LIST_SECTION}
+      title={heading}
+      {...(aside === undefined ? {} : { actions: aside })}
+    >
+      {children}
+    </Section>
   );
 }
 

@@ -277,8 +277,9 @@ An environment's observed revision is written when a deployment finishes and is
 not probed afterwards, so the page dates it by that deployment and gives it no
 fresh or stale state. The runtime panel is the live read.
 
-A notice is amber when it asks for a decision or flags a risk, red for a
-failure, neutral for plain information and green for a positive outcome.
+A notice is a warning when it asks for a decision or flags a risk, an error
+for a failure, info for plain information and ok for a positive outcome; its
+glyph and word say which.
 
 The client shares the ops console look (`@shepherdjerred/console-ui`): a `ConsoleShell`
 (`DeliveryShell`): a sticky sidebar with `AppSwitcher` over `CONSOLE_LINKS`,
@@ -289,11 +290,18 @@ document scrolls. Below `900px` the sidebar gives way to a sticky top bar,
 with the waiting-approvals link, and a modal navigation drawer. Every page
 opens with `PageHeader`, a thin adapter over console-ui's `HeaderBar`: the
 `h1` (`#main-heading`, focused after navigation), a back link or breadcrumb as
-its lead, route tabs (`NavTabs`) and actions, then a muted line below. Page stylesheets under `src/client/styles/` build on
-`console-ui`'s `--ui-*` colour and font tokens; `tokens.css` holds only layout,
-type-scale and density variables (28px controls, raised to 44px under a coarse
-pointer). List tables stack below `720px`, and the overview tightens further at
-`(width <= 600px)`, where its tiles pair up and healthy services fold.
+its lead, route tabs (`NavTabs`) and actions, then a muted line below.
+Below the header a page is full-bleed console-ui pieces divided by hairlines:
+`Banner`s, `Section`s (side by side in `.ui-columns`), `ui-table`s, `State`
+lines, and forms on `Field`, `Checkbox`, `Textarea` and the `ui-form-actions`
+row with console-ui's `Button`; prose inside a section sits in
+`.ui-section-body`. Page stylesheets under `src/client/styles/` use only
+console-ui's `--ui-*` tokens (Delivery has no token layer of its own) and keep
+all their rules in console-ui's `ui.app` cascade layer, so every shared piece
+wins over them; the conformance allowlist is empty. Tables stack on a phone
+(`data-stack`), and the overview tightens at `(width <= 600px)`, where healthy
+services fold. The step timeline, the diff, the pipeline graph and the
+environment matrix stay Delivery's own widgets on those tokens.
 
 Pages share these components from `src/client/components/`:
 
@@ -301,8 +309,9 @@ Pages share these components from `src/client/components/`:
 | ---------------------------------- | ---------------------------------------------------------------------------------- |
 | `Status`                           | A Delivery state as console-ui's `StatusGlyph`; `label` gives a page its own words |
 | `Facts`                            | Labelled values as console-ui's `DescriptionList`, one `Fact` each                 |
-| `Disclosure`                       | console-ui's `Disclosure`, run across a panel's padding where it sits in one       |
-| `Notice`                           | Page news as console-ui's `Banner`, with a tone, an id and a `bleed`               |
+| `Notice`                           | Page news as console-ui's `Banner`, with a tone, an id, a `name` and `actions`     |
+| `ConfirmButton`                    | A button that asks first in console-ui's `Dialog`; focus returns to it             |
+| `CopyableIdentifier`               | An identifier shown whole beside console-ui's `CopyButton`                         |
 | `Elapsed`, `Deadline`, `ClockTime` | Delivery's wording over console-ui's `Duration`, `ExactTime` and `RelativeTime`    |
 | `Identifier`                       | A UUID or digest in a short form, its full value in `title` and text               |
 | `Revision`                         | A set revision as its r-number (`r274`); `revisionLabel` gives the text            |

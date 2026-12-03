@@ -1,7 +1,9 @@
 import {
+  ButtonLink,
   ConsoleShell,
   SidebarGroup,
   SidebarItem,
+  StatusDot,
   type AppSwitcherEntry,
 } from "@shepherdjerred/console-ui";
 import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
@@ -89,9 +91,16 @@ function approvalsAriaLabel(waitingCount: number): string {
   return `Approvals, ${String(waitingCount)} awaiting approval`;
 }
 
-function ApprovalCountPill({ count }: { readonly count: number }) {
+/** The waiting count beside an approvals link; the link's name says it in words. */
+function ApprovalCount({
+  count,
+  className,
+}: {
+  readonly count: number;
+  readonly className: string;
+}) {
   return (
-    <span className="nav-count" aria-hidden="true">
+    <span className={className} data-approval-count aria-hidden="true">
       {count}
     </span>
   );
@@ -109,12 +118,7 @@ function FeedIndicator({ feed }: { readonly feed: ChangeFeed }) {
     live: "Live",
     reconnecting: "Reconnecting…",
   }[status];
-  return (
-    <p className={`feed feed-${status}`} role="status">
-      <span className="dot" aria-hidden="true" />
-      {label}
-    </p>
-  );
+  return <StatusDot state={status} label={label} />;
 }
 
 function Identity() {
@@ -165,7 +169,12 @@ function NavGroups({
                     <Icon className="ui-nav-icon" aria-hidden="true" />
                     <span className="ui-nav-text">{item.label}</span>
                     {showCount && " "}
-                    {showCount && <ApprovalCountPill count={waitingCount} />}
+                    {showCount && (
+                      <ApprovalCount
+                        count={waitingCount}
+                        className="ui-nav-count"
+                      />
+                    )}
                   </Link>
                 )}
               />
@@ -180,13 +189,12 @@ function NavGroups({
 function TopbarApprovalsLink({ count }: { readonly count: number }) {
   if (count <= 0) return null;
   return (
-    <Link
-      to="/approvals"
-      className="topbar-approvals"
+    <ButtonLink
+      render={<Link to="/approvals" />}
       aria-label={approvalsAriaLabel(count)}
     >
-      Approvals <ApprovalCountPill count={count} />
-    </Link>
+      Approvals <ApprovalCount count={count} className="ui-count" />
+    </ButtonLink>
   );
 }
 

@@ -1,6 +1,8 @@
+import { Fact, Facts } from "#client/components/facts.tsx";
 import type { PlatformReleaseSnapshot } from "#shared/contract.ts";
 import { Deadline } from "#client/components/moment.tsx";
 import { Notice } from "#client/components/notices.tsx";
+import { Disclosure } from "@shepherdjerred/console-ui";
 
 export function FrozenPlatform({
   snapshot,
@@ -16,95 +18,84 @@ export function FrozenPlatform({
             ? "Read-only OpenTofu plan"
             : "Exact saved OpenTofu plan"}
       </h3>
-      <Notice tone="info" bleed="inline">
+      <Notice tone="info">
         {snapshot.kind === "tofu-plan"
           ? "Planning changes no infrastructure and does not accept an application release."
           : "Infrastructure acceptance is recorded separately from application versions."}
       </Notice>
-      <dl className="component-list">
-        <div>
-          <dt>Original source build</dt>
-          <dd className="mono">
-            {snapshot.source.id}
-            <small>{snapshot.source.sourceRevision}</small>
-            <small>
-              Repository {snapshot.source.repositoryId} · pipeline{" "}
-              {snapshot.source.pipelineNumber}
-            </small>
-          </dd>
-        </div>
+      <Facts>
+        <Fact label="Original source build" mono>
+          {snapshot.source.id}
+          <small className="subline">{snapshot.source.sourceRevision}</small>
+          <small className="subline">
+            Repository {snapshot.source.repositoryId} · pipeline{" "}
+            {snapshot.source.pipelineNumber}
+          </small>
+        </Fact>
         {snapshot.kind !== "root-release" && (
-          <div>
-            <dt>State stack</dt>
-            <dd>{snapshot.stack}</dd>
-          </div>
+          <Fact label="State stack">{snapshot.stack}</Fact>
         )}
         {snapshot.kind === "tofu-apply" && (
           <>
-            <div>
-              <dt>Saved plan digest</dt>
-              <dd className="mono">
-                {snapshot.plan.planDigest}
-                <small>Plan deployment {snapshot.planDeploymentId}</small>
-              </dd>
-            </div>
-            <div>
-              <dt>State identity</dt>
-              <dd className="mono">
-                {snapshot.plan.state.lineage}
-                <small>Serial {snapshot.plan.state.serial}</small>
-              </dd>
-            </div>
-            <div>
-              <dt>Plan changes</dt>
-              <dd>
-                Create {snapshot.plan.changes.create} · update{" "}
-                {snapshot.plan.changes.update} · delete{" "}
-                {snapshot.plan.changes.delete} · replace{" "}
-                {snapshot.plan.changes.replace}
-              </dd>
-            </div>
-            <div>
-              <dt>Plan expiry</dt>
-              <dd>
-                <Deadline value={snapshot.plan.expiresAt} />
-              </dd>
-            </div>
-            <div>
-              <dt>Original plan Job</dt>
-              <dd className="mono">
-                {snapshot.plan.nativeJob.name}
-                <small>UID {snapshot.plan.nativeJob.uid}</small>
-                <small>
-                  Fingerprint {snapshot.plan.nativeJob.specFingerprint}
-                </small>
-              </dd>
-            </div>
+            <Fact label="Saved plan digest" mono>
+              {snapshot.plan.planDigest}
+              <small className="subline">
+                Plan deployment {snapshot.planDeploymentId}
+              </small>
+            </Fact>
+            <Fact label="State identity" mono>
+              {snapshot.plan.state.lineage}
+              <small className="subline">
+                Serial {snapshot.plan.state.serial}
+              </small>
+            </Fact>
+            <Fact label="Plan changes">
+              Create {snapshot.plan.changes.create} · update{" "}
+              {snapshot.plan.changes.update} · delete{" "}
+              {snapshot.plan.changes.delete} · replace{" "}
+              {snapshot.plan.changes.replace}
+            </Fact>
+            <Fact label="Plan expiry">
+              <Deadline value={snapshot.plan.expiresAt} />
+            </Fact>
+            <Fact label="Original plan Job" mono>
+              {snapshot.plan.nativeJob.name}
+              <small className="subline">
+                UID {snapshot.plan.nativeJob.uid}
+              </small>
+              <small className="subline">
+                Fingerprint {snapshot.plan.nativeJob.specFingerprint}
+              </small>
+            </Fact>
           </>
         )}
-      </dl>
+      </Facts>
       {snapshot.kind === "root-release" && (
-        <div className="table-scroll">
-          <table>
+        <div className="ui-table-scroll">
+          <table className="ui-table" data-stack>
             <thead>
               <tr>
-                <th>Chart</th>
-                <th>Original artifact</th>
-                <th>Exact bytes and source</th>
+                <th scope="col">Chart</th>
+                <th scope="col">Original artifact</th>
+                <th scope="col">Exact bytes and source</th>
               </tr>
             </thead>
             <tbody>
               {snapshot.charts.map(({ name, artifact }) => (
                 <tr key={name}>
-                  <td>{name}</td>
-                  <td className="mono">
+                  <td data-label="Chart">{name}</td>
+                  <td data-label="Original artifact" data-wrap className="mono">
                     {artifact.id}
-                    <small>Build {artifact.buildId}</small>
+                    <small className="subline">Build {artifact.buildId}</small>
                   </td>
-                  <td className="mono">
+                  <td
+                    data-label="Exact bytes and source"
+                    data-wrap
+                    className="mono"
+                  >
                     {artifact.digest}
-                    <small>{artifact.sourceRevision}</small>
-                    <small>{artifact.uri}</small>
+                    <small className="subline">{artifact.sourceRevision}</small>
+                    <small className="subline">{artifact.uri}</small>
                   </td>
                 </tr>
               ))}
@@ -113,9 +104,8 @@ export function FrozenPlatform({
         </div>
       )}
       {snapshot.prerequisites.length > 0 && (
-        <details>
-          <summary>Exact prerequisites</summary>
-          <ul>
+        <Disclosure title="Exact prerequisites">
+          <ul className="plain-list">
             {snapshot.prerequisites.map((entry, index) => (
               <li key={index} className="mono">
                 {entry.kind === "site"
@@ -126,7 +116,7 @@ export function FrozenPlatform({
               </li>
             ))}
           </ul>
-        </details>
+        </Disclosure>
       )}
     </section>
   );

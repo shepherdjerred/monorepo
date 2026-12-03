@@ -14,10 +14,10 @@ import {
 } from "./platform-recovery.tsx";
 import { FrozenForumBaseline } from "./forum-baseline.tsx";
 import { ContentRecovery } from "./content-recovery.tsx";
-import { Disclosure } from "#client/components/disclosure.tsx";
 import { DeploymentEvidence, StepTimeline } from "./deployment-steps.tsx";
 import { explainsFailure } from "./model/deployment-outcome.tsx";
 import { Notice } from "#client/components/notices.tsx";
+import { Disclosure, Section } from "@shepherdjerred/console-ui";
 
 export function sourceLabel(detail: Detail) {
   const deployment = detail.deployment;
@@ -38,7 +38,7 @@ function FrozenInputs({ detail }: { detail: Detail }) {
   const reviewing = deployment.status === "awaiting_approval";
   return (
     <>
-      <p className="muted">
+      <p className="ui-section-body ui-muted">
         Pipeline <span className="mono">{detail.pipeline.id}</span> ·
         configuration <span className="mono">{detail.configuration.id}</span>
       </p>
@@ -109,12 +109,10 @@ export function DeploymentRecord({
   return (
     <>
       {message !== null && (
-        <Notice tone={messageTone(deployment.status)} bleed="page">
-          {message}
-        </Notice>
+        <Notice tone={messageTone(deployment.status)}>{message}</Notice>
       )}
       {deployment.cancelRequested && !isTerminal(deployment) && (
-        <Notice bleed="page">
+        <Notice>
           Cancellation requested. Waiting for the next safe boundary.
         </Notice>
       )}
@@ -126,26 +124,17 @@ export function DeploymentRecord({
       />
       <ContentRecovery detail={detail} />
       <FrozenForumBaseline detail={detail} />
-      <div className="deployment-record">
-        <section
-          className="panel deployment-steps"
-          aria-labelledby="progress-heading"
-        >
-          <h2 id="progress-heading">Steps</h2>
+      <div className="ui-columns deployment-record">
+        <Section title="Steps">
           <StepTimeline detail={detail} />
-        </section>
-        <section
-          className="panel deployment-evidence"
-          aria-labelledby="evidence-heading"
-        >
-          <h2 id="evidence-heading">Evidence</h2>
+        </Section>
+        <Section title="Evidence">
           <DeploymentEvidence detail={detail} />
-        </section>
+        </Section>
       </div>
-      <section className="panel" aria-labelledby="inputs-heading">
-        <h2 id="inputs-heading">Frozen inputs</h2>
+      <Section title="Frozen inputs">
         <FrozenInputs detail={detail} />
-      </section>
+      </Section>
     </>
   );
 }

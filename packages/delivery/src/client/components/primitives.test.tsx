@@ -4,7 +4,6 @@ import * as fixtures from "#testing/model-fixtures.ts";
 import { renderWithRouter } from "#client/test-router.tsx";
 import { DeploymentTable } from "./deployment-table.tsx";
 import { catalogNames } from "./catalog-name.tsx";
-import { Disclosure } from "./disclosure.tsx";
 import { Fact, Facts } from "./facts.tsx";
 import {
   Identifier,
@@ -13,6 +12,7 @@ import {
   shortIdentifier,
 } from "./identifier.tsx";
 import { Status } from "./status.tsx";
+import { Disclosure } from "@shepherdjerred/console-ui";
 
 const UUID = "45cf1828-0f01-4bcd-8dab-592769df488f";
 const DIGEST = `sha256:${"0123456789abcdef".repeat(4)}`;
@@ -29,11 +29,28 @@ describe("Facts", () => {
         </Facts>,
       ),
     ).toBe(
-      '<div class="bleed-panel"><dl class="ui-dl" data-layout="grid">' +
+      '<dl class="ui-dl" data-layout="grid">' +
         '<div class="ui-dl-item"><dt>Sync</dt><dd>Synced</dd></div>' +
         '<div class="ui-dl-item"><dt>Revision</dt>' +
-        '<dd class="ui-mono">0.0.0-fixture</dd></div></dl></div>',
+        '<dd class="ui-mono">0.0.0-fixture</dd></div></dl>',
     );
+  });
+
+  it("reads the facts of a fragment, so a group can be left out as one", () => {
+    const html = renderToStaticMarkup(
+      <Facts>
+        <Fact label="Stack">cloudflare</Fact>
+        <>
+          <Fact label="Plan digest">sha256:1</Fact>
+          <Fact label="Expires">soon</Fact>
+        </>
+      </Facts>,
+    );
+    expect(html.match(/<dt>[^<]+<\/dt>/gu)).toEqual([
+      "<dt>Stack</dt>",
+      "<dt>Plan digest</dt>",
+      "<dt>Expires</dt>",
+    ]);
   });
 });
 
@@ -44,9 +61,7 @@ describe("Disclosure", () => {
         <p>Body</p>
       </Disclosure>,
     );
-    expect(html).toMatch(
-      /^<div class="bleed-panel"><details class="ui-disclosure">/u,
-    );
+    expect(html).toMatch(/^<details class="ui-disclosure">/u);
     expect(html).not.toContain("open=");
     expect(html).toContain(
       '<span class="ui-disclosure-title">Older candidates</span>' +
@@ -84,7 +99,7 @@ describe("Identifier", () => {
     expect(renderToStaticMarkup(<Identifier value={UUID} />)).toBe(
       `<abbr class="mono identifier" title="${UUID}">` +
         '<span aria-hidden="true">45cf1828</span>' +
-        `<span class="visually-hidden">${UUID}</span></abbr>`,
+        `<span class="ui-sr-only">${UUID}</span></abbr>`,
     );
   });
 
@@ -148,8 +163,8 @@ describe("DeploymentTable", () => {
     expect(
       renderWithRouter(<DeploymentTable deployments={[]} empty="None yet" />),
     ).toBe(
-      '<div class="bleed-panel"><div class="ui-state" data-kind="empty" role="status">' +
-        '<span class="ui-state-text">None yet</span></div></div>',
+      '<div class="ui-state" data-kind="empty" role="status">' +
+        '<span class="ui-state-text">None yet</span></div>',
     );
   });
 

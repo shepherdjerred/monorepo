@@ -44,7 +44,7 @@ import { Route as rootRoute } from "./root.tsx";
  * about the environments; the stages column does.
  */
 function CiRunCell({ build }: { build: BuildView | null }) {
-  if (build === null) return <span className="muted">No CI run</span>;
+  if (build === null) return <span className="ui-muted">No CI run</span>;
   return (
     <span className="execution-cell">
       <Status value={ciStatus(build)} />
@@ -58,7 +58,7 @@ function CiRunCell({ build }: { build: BuildView | null }) {
 }
 
 function SourceCell({ build }: { build: BuildView | null }) {
-  if (build === null) return <span className="muted">—</span>;
+  if (build === null) return <span className="ui-muted">—</span>;
   const commit = build.links.find((link) => link.kind === "github");
   return commit === undefined ? (
     <ShortSha sha={build.sourceRevision} />
@@ -132,7 +132,7 @@ function LastActivity({ pipeline }: { pipeline: HubService }) {
       <span>
         Last build{" "}
         {build === null ? (
-          <span className="muted">never</span>
+          <span className="ui-muted">never</span>
         ) : (
           <RelativeTime value={build.createdAt} />
         )}
@@ -140,7 +140,7 @@ function LastActivity({ pipeline }: { pipeline: HubService }) {
       <span>
         Last deployment{" "}
         {deployed === null ? (
-          <span className="muted">never</span>
+          <span className="ui-muted">never</span>
         ) : (
           <RelativeTime value={deployed} />
         )}
@@ -160,7 +160,7 @@ function PipelineRow({ pipeline }: { pipeline: HubService }) {
         >
           {pipeline.title}
         </Link>
-        <small className="muted">{pipeline.id}</small>
+        <small className="ui-muted">{pipeline.id}</small>
       </th>
       <td data-label="Latest CI run" data-wrap>
         <CiRunCell build={pipeline.latestBuild} />
@@ -211,9 +211,9 @@ function PipelinesContent({ data }: { data: HubOverview }) {
       <PageHeader
         title="Pipelines"
         description="Every pipeline from commit to runtime: its newest CI run, and where each environment stands."
-        actions={<ToolLinks links={data.tools} />}
+        actions={<ToolLinks links={data.tools} look="button" />}
       />
-      <div className="page-sections">
+      <>
         {/* What needs someone leads, as on the overview. */}
         <AttentionPanel
           items={data.attention}
@@ -283,7 +283,7 @@ function PipelinesContent({ data }: { data: HubOverview }) {
             </div>
           )}
         </Section>
-      </div>
+      </>
     </>
   );
 }

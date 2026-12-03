@@ -209,7 +209,7 @@ describe("the step timeline", () => {
 
   it("says so when no stage has started", () => {
     expect(render(<StepTimeline detail={{ ...detail, stages: [] }} />)).toBe(
-      '<p class="empty">No stages have started.</p>',
+      '<div class="ui-state" data-kind="empty" role="status"><span class="ui-state-text">No stages have started.</span></div>',
     );
   });
 });
@@ -218,12 +218,18 @@ describe("the evidence no listed step recorded", () => {
   const html = render(<DeploymentEvidence detail={detail} />);
 
   it("groups it under what recorded it", () => {
-    expect(html.match(/<h3>[^<]+<\/h3>/gu)).toEqual([
-      "<h3>Reported with the result</h3>",
-      "<h3>Monitor</h3>",
-      "<h3>Recovery</h3>",
-      "<h3>Steps not listed</h3>",
-      "<h3>Other evidence</h3>",
+    expect(
+      [
+        ...html.matchAll(
+          /<h3 class="ui-section-title" id="[^"]+">([^<]+)<\/h3>/gu,
+        ),
+      ].map((match) => match[1]),
+    ).toEqual([
+      "Reported with the result",
+      "Monitor",
+      "Recovery",
+      "Steps not listed",
+      "Other evidence",
     ]);
     expect(html).toContain("No later step started");
     expect(html).toContain("ScoutAlarm fired");
@@ -253,7 +259,7 @@ describe("the evidence no listed step recorded", () => {
         />,
       ),
     ).toBe(
-      '<p class="muted">Both pieces of evidence are shown under the steps that recorded them.</p>',
+      '<p class="ui-section-body ui-muted">Both pieces of evidence are shown under the steps that recorded them.</p>',
     );
   });
 
@@ -274,7 +280,9 @@ describe("the evidence no listed step recorded", () => {
   it("says so when nothing was recorded", () => {
     expect(
       render(<DeploymentEvidence detail={{ ...detail, evidence: [] }} />),
-    ).toBe('<p class="empty">No verification evidence recorded.</p>');
+    ).toBe(
+      '<div class="ui-state" data-kind="empty" role="status"><span class="ui-state-text">No verification evidence recorded.</span></div>',
+    );
   });
 });
 
@@ -288,27 +296,30 @@ describe("the deployment record", () => {
     />,
   );
 
+  /** Where the section labelled by an h2 with this title starts, or -1. */
+  function region(title: string) {
+    const heading = new RegExp(
+      String.raw`<section class="ui-section" aria-labelledby="([^"]+)"><div class="ui-section-head"><h2 class="ui-section-title" id="\1">${title}</h2>`,
+      "u",
+    );
+    return { match: heading.exec(html), index: html.search(heading) };
+  }
+
   it("keeps the Steps, Evidence and Frozen inputs regions", () => {
-    for (const [heading, title] of [
-      ["progress-heading", "Steps"],
-      ["evidence-heading", "Evidence"],
-      ["inputs-heading", "Frozen inputs"],
-    ]) {
-      expect(html).toContain(`aria-labelledby="${String(heading)}"`);
-      expect(html).toContain(
-        `<h2 id="${String(heading)}">${String(title)}</h2>`,
-      );
+    for (const title of ["Steps", "Evidence", "Frozen inputs"]) {
+      expect(region(title).match).not.toBeNull();
+      expect(region(title).index).toBeGreaterThanOrEqual(0);
     }
     const stepsRegion = html.slice(
-      html.indexOf('aria-labelledby="progress-heading"'),
-      html.indexOf('aria-labelledby="evidence-heading"'),
+      region("Steps").index,
+      region("Evidence").index,
     );
     expect(stepsRegion).toContain("step-plan");
     expect(stepsRegion).toContain("Application left Degraded");
   });
 
   it("folds the frozen inputs away, pinned JSON included", () => {
-    const inputs = html.slice(html.indexOf('aria-labelledby="inputs-heading"'));
+    const inputs = html.slice(region("Frozen inputs").index);
     expect(inputs).toContain(base.pipeline.id);
     expect(inputs).toContain("Selected artifacts");
     expect(inputs).toContain("Pinned pipeline and configuration");
@@ -436,7 +447,9 @@ describe("why a deployment failed", () => {
       next: "retry",
     });
     const html = render(<WhyItFailed detail={ended} />);
-    expect(html).toContain('<h2 id="failure-heading">Why it failed</h2>');
+    expect(html).toMatch(
+      /<h2 class="ui-section-title" id="[^"]+">Why it failed<\/h2>/u,
+    );
     expect(html).toContain(
       "was still running when the deployment ended, so its outcome is unknown",
     );
@@ -715,9 +728,12 @@ describe("what is true of a failed deployment beyond its status", () => {
       });
       expect(offersRetry(recovered)).toBe(false);
       const html = render(<WhyItFailed detail={recovered} />);
-      expect(html).toContain('<h2 id="failure-heading">How it recovered</h2>');
+      expect(html).toMatch(
+        /<h2 class="ui-section-title" id="[^"]+">How it recovered<\/h2>/u,
+      );
       expect(html).toContain("Nothing:");
-      expect(html).not.toContain("panel-failed");
+      // Nothing in it is drawn as a failure.
+      expect(html).not.toContain('data-sev="error"');
     }
   });
 

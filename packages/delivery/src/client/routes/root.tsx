@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import { State } from "@shepherdjerred/console-ui";
+import { Button, State } from "@shepherdjerred/console-ui";
 import { LoadingBlockDefaults } from "@shepherdjerred/loaded/react.tsx";
 import type { ChangeFeed } from "#client/change-feed.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
@@ -22,11 +22,7 @@ function RootLayout() {
     <DeliveryShell feed={feed}>
       <main id="main" tabIndex={-1}>
         <LoadingBlockDefaults
-          fallback={
-            <div className="bleed-page">
-              <State kind="loading">Loading…</State>
-            </div>
-          }
+          fallback={<State kind="loading">Loading…</State>}
           renderError={([failure]) => <RouteError error={failure.error} />}
         >
           <Outlet />
@@ -40,10 +36,9 @@ export function NotFound() {
   return (
     <>
       <PageHeader title="Not found" takeFocus />
-      <p>
-        Nothing lives at this address.{" "}
-        <Link to="/">Return to the overview</Link>.
-      </p>
+      <State kind="empty" action={<Link to="/">Return to the overview</Link>}>
+        Nothing lives at this address.
+      </State>
     </>
   );
 }
@@ -89,25 +84,27 @@ export function RouteError({
         title={final ? "This page cannot be shown" : "Something went wrong"}
         takeFocus
       />
-      <Notice tone="error" bleed="page" role="alert">
+      <Notice
+        tone="error"
+        role="alert"
+        actions={
+          final ? (
+            (recovery ?? <Link to="/">Return to the overview</Link>)
+          ) : (
+            <Button
+              type="button"
+              onClick={() => {
+                if (onRetry === undefined) void router.invalidate();
+                else onRetry();
+              }}
+            >
+              Try again
+            </Button>
+          )
+        }
+      >
         {errorText(error)}
       </Notice>
-      <p>
-        {final ? (
-          (recovery ?? <Link to="/">Return to the overview</Link>)
-        ) : (
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={() => {
-              if (onRetry === undefined) void router.invalidate();
-              else onRetry();
-            }}
-          >
-            Try again
-          </button>
-        )}
-      </p>
     </>
   );
 }

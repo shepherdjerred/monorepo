@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Section } from "@shepherdjerred/console-ui";
+import { Section, Disclosure } from "@shepherdjerred/console-ui";
 import type {
   CarriedFailure,
   CommitEnvironment,
@@ -8,7 +8,6 @@ import type {
   CommitVerdict,
 } from "#shared/hub/hub-contract.ts";
 import { Status } from "#client/components/status.tsx";
-import { Disclosure } from "#client/components/disclosure.tsx";
 import { ENVIRONMENT } from "./commit-labels.ts";
 import { environmentView, verdictView } from "./commit-model.ts";
 
@@ -90,7 +89,7 @@ export function EnvironmentGroup({ group }: { group: CommitEnvironmentGroup }) {
           value={group.verdict}
           pending={pending.map((member) => member.state)}
         />{" "}
-        <span className="muted">
+        <span className="ui-muted">
           {group.liveCount} of {group.total}{" "}
           {group.total === 1 ? "service" : "services"} live.
         </span>
@@ -109,7 +108,7 @@ export function EnvironmentGroup({ group }: { group: CommitEnvironmentGroup }) {
         </ul>
       )}
       {live.length > 0 && (
-        <Disclosure bleed="inline" title={<>{live.length} live</>}>
+        <Disclosure title={<>{live.length} live</>}>
           <ul className="environment-strip">
             {live.map((member) => (
               <li key={member.environmentId}>

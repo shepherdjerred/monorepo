@@ -14,6 +14,7 @@ import {
 } from "#client/model/environment-notices.tsx";
 import { TofuStackSchema } from "@shepherdjerred/ops-model/platform-policy.ts";
 import { Notice } from "#client/components/notices.tsx";
+import { Button, Field, Section } from "@shepherdjerred/console-ui";
 
 type Props = {
   environment: Environment;
@@ -28,13 +29,12 @@ type Props = {
 export function PlatformReleaseForm(props: Props) {
   if (props.environment.id === "gitops/root")
     return (
-      <section className="panel" aria-label="Platform release request">
-        <h2>Root release</h2>
-        <Notice tone="info" bleed="inline">
+      <Section title="Platform release request">
+        <Notice tone="info">
           The root release is retired. Each service&apos;s environment owns its
           Applications, and ordering is a prerequisite edge.
         </Notice>
-      </section>
+      </Section>
     );
   return <TofuReleaseForm {...props} />;
 }
@@ -87,12 +87,11 @@ function TofuReleaseForm({
     );
   }
   return (
-    <section className="panel" aria-label="Platform release request">
-      <h2>OpenTofu · {stack}</h2>
-      <p>
-        Request immutable source and original artifacts. Saved-plan application
-        uses the existing native state lock, exact state identity and plan
-        digest; it never replans.
+    <Section title="Platform release request">
+      <p className="ui-section-body">
+        OpenTofu stack <strong>{stack}</strong>. Request immutable source and
+        original artifacts. Saved-plan application uses the existing native
+        state lock, exact state identity and plan digest; it never replans.
       </p>
       {request.error !== null && (
         <RequestError
@@ -101,68 +100,80 @@ function TofuReleaseForm({
           planWaiting={planWaiting}
         />
       )}
-      <form onSubmit={submit}>
-        <label>
-          Operation
-          <select
-            value={action}
-            onChange={(event) => {
-              setAction(
-                event.target.value === "tofu-apply"
-                  ? "tofu-apply"
-                  : "tofu-plan",
-              );
-              setSelected("");
-            }}
+      <form className="request-form" onSubmit={submit}>
+        <div className="form-fields form-grid">
+          <Field label="Operation">
+            {(control) => (
+              <select
+                {...control}
+                value={action}
+                onChange={(event) => {
+                  setAction(
+                    event.target.value === "tofu-apply"
+                      ? "tofu-apply"
+                      : "tofu-plan",
+                  );
+                  setSelected("");
+                }}
+              >
+                <option value="tofu-plan">Prepare read-only plan</option>
+                <option value="tofu-apply">Apply exact successful plan</option>
+              </select>
+            )}
+          </Field>
+          <Field
+            label={
+              action === "tofu-apply"
+                ? "Successful plan deployment"
+                : "Qualified source build"
+            }
           >
-            <option value="tofu-plan">Prepare read-only plan</option>
-            <option value="tofu-apply">Apply exact successful plan</option>
-          </select>
-        </label>
-        <label>
-          {action === "tofu-apply"
-            ? "Successful plan deployment"
-            : "Qualified source build"}
-          <select
-            required
-            value={selected}
-            onChange={(event) => {
-              setSelected(event.target.value);
-            }}
-          >
-            <option value="">Choose exact input</option>
-            {action === "tofu-apply"
-              ? plans.map((plan) => (
-                  <option key={plan.id} value={plan.id}>
-                    {plan.id}
-                  </option>
-                ))
-              : sources.map((build) => (
-                  <option key={build.id} value={build.id}>
-                    {build.sourceRevision.slice(0, 12)} · {build.id}
-                  </option>
-                ))}
-          </select>
-        </label>
+            {(control) => (
+              <select
+                {...control}
+                required
+                value={selected}
+                onChange={(event) => {
+                  setSelected(event.target.value);
+                }}
+              >
+                <option value="">Choose exact input</option>
+                {action === "tofu-apply"
+                  ? plans.map((plan) => (
+                      <option key={plan.id} value={plan.id}>
+                        {plan.id}
+                      </option>
+                    ))
+                  : sources.map((build) => (
+                      <option key={build.id} value={build.id}>
+                        {build.sourceRevision.slice(0, 12)} · {build.id}
+                      </option>
+                    ))}
+              </select>
+            )}
+          </Field>
+        </div>
         {!principal.scopes.includes("deploy") && (
-          <Notice bleed="inline">
+          <Notice>
             Deployment access is required to request platform operations.
           </Notice>
         )}
-
-        <button
-          className="primary-button"
-          disabled={
-            request.isPending ||
-            selected === "" ||
-            blocker !== null ||
-            !principal.scopes.includes("deploy")
-          }
-          aria-describedby={blocker === null ? undefined : REFUSAL_ID}
-        >
-          Request exact operation
-        </button>
+        <div className="ui-form-actions">
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={
+              request.isPending ||
+              selected === "" ||
+              blocker !== null ||
+              !principal.scopes.includes("deploy")
+            }
+            aria-describedby={blocker === null ? undefined : REFUSAL_ID}
+          >
+            Request exact operation
+          </Button>
+        </div>
       </form>
-    </section>
+    </Section>
   );
 }

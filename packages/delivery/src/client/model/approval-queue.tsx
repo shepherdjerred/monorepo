@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Chip, Section, State } from "@shepherdjerred/console-ui";
+import { Chip, Section, State, Disclosure } from "@shepherdjerred/console-ui";
 import type { ApprovalQueueItem } from "#shared/model/contract.ts";
 import { Status } from "#client/components/status.tsx";
 import {
@@ -13,7 +13,6 @@ import {
   revisionLabel,
   shortIdentifier,
 } from "#client/components/identifier.tsx";
-import { Disclosure } from "#client/components/disclosure.tsx";
 import { awaitsDecision } from "./view.ts";
 
 /** The catalog names an approval row leads with: a service and its environments. */
@@ -248,7 +247,7 @@ export function ApprovalQueue({
       item.approval?.status === "rejected",
   );
   return (
-    <div className="page-sections">
+    <>
       <Section
         title="Waiting for a decision"
         {...(waiting.length > 0 ? { count: waiting.length } : {})}
@@ -286,11 +285,7 @@ export function ApprovalQueue({
             An approval expires when the environment&apos;s binding generation
             moves after the request; request the release again to decide it.
           </p>
-          <Disclosure
-            bleed="inline"
-            title="Expired approvals"
-            count={expired.length}
-          >
+          <Disclosure title="Expired approvals" count={expired.length}>
             <ApprovalTable
               items={expired}
               caption="Expired approvals"
@@ -299,6 +294,6 @@ export function ApprovalQueue({
           </Disclosure>
         </Section>
       )}
-    </div>
+    </>
   );
 }

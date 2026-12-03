@@ -24,7 +24,7 @@ export function PageHeader({
   takeFocus?: boolean;
 }) {
   return (
-    <div className="page-header" data-page-header>
+    <div data-page-header>
       <title>{`${title} · Delivery`}</title>
       <HeaderBar
         lead={lead}
