@@ -275,26 +275,22 @@ export async function runScoutDataDragonVersionCheck(
 ): Promise<DataDragonUpdateResult | undefined> {
   return _runScoutDataDragonUpdate("version-check", reportTaskQueue);
 }
-
 export async function runScoutDataDragonWeeklyRefresh(
   reportTaskQueue?: string,
 ): Promise<DataDragonUpdateResult | undefined> {
   return _runScoutDataDragonUpdate("weekly-refresh", reportTaskQueue);
 }
-
 export async function runScoutLanePriorsWeeklyRefresh(
   input: LanePriorWorkflowInput,
   reportTaskQueue?: string,
 ): Promise<LanePriorRefreshResult> {
   return _runScoutLanePriorsWeeklyRefresh(input, reportTaskQueue);
 }
-
 export async function runScoutChampionMetaRefresh(
   input: ChampionMetaWorkflowInput,
 ): Promise<ChampionMetaRefreshResult> {
   return _runScoutChampionMetaRefresh(input);
 }
-
 export async function runLlmCatalogRefresh(): Promise<LlmCatalogRefreshResult> {
   return _runLlmCatalogRefresh();
 }

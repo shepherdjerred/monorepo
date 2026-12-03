@@ -199,7 +199,9 @@ describe("Renovate exact bundle pins", () => {
       ),
     ).toBe(false);
   });
+});
 
+describe("Renovate exact bundle pin verification", () => {
   test("verifies the exact dependency keys without accepting a changed test gate", () => {
     const baseline = JSON.stringify(baseManifest);
     const expected = expectedPinFile(samplePath, baseline, [target()]);
