@@ -465,6 +465,15 @@ describe("bidirectional voice policy", () => {
     expect(
       prepareReceivedOpus({
         payload: opus,
+        daveProtocolVersion: 0,
+        daveReady: false,
+        davePassthrough: true,
+        decrypt: (payload) => new Uint8Array([...payload, 3]),
+      }),
+    ).toEqual(new Uint8Array([1, 2, 3]));
+    expect(
+      prepareReceivedOpus({
+        payload: opus,
         daveProtocolVersion: 1,
         daveReady: false,
         decrypt: () => new Uint8Array([9]),
