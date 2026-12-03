@@ -160,14 +160,16 @@ trap on_exit_write_status EXIT
 retry 5 3 sudo apt-get -yq update
 retry 5 3 sudo apt-get -yq install build-essential procps curl file git \
     libssl-dev zlib1g-dev libbz2-dev libreadline-dev libsqlite3-dev \
-    libffi-dev liblzma-dev libncursesw5-dev xz-utils tk-dev
+    libffi-dev liblzma-dev libncursesw5-dev libicu-dev libkrb5-3 xz-utils tk-dev
 
 # install linuxbrew
 # Create .dockerenv to trick Homebrew into CI mode (skips some interactive prompts)
 sudo touch /.dockerenv
+# Renovate tracks this source commit in both bootstrap scripts.
+HOMEBREW_INSTALL_COMMIT="fd85e9884c1263aa12486391775880304aedf65c"
 {
     tmpfile="$(mktemp)"
-    retry 5 3 curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh -o "$tmpfile"
+    retry 5 3 curl -fsSL "https://raw.githubusercontent.com/Homebrew/install/${HOMEBREW_INSTALL_COMMIT}/install.sh" -o "$tmpfile"
     /bin/bash "$tmpfile"
     rm -f "$tmpfile"
 } || log_warn "Homebrew install script encountered an error"
@@ -314,11 +316,26 @@ fi
 # git credential manager
 if ! command -v git-credential-manager >/dev/null 2>&1; then
     log_info "Installing Git Credential Manager"
+    # renovate: datasource=github-releases depName=git-ecosystem/git-credential-manager
+    GCM_VERSION="v3.0.2"
+    # Refresh both upstream release asset checksums when changing GCM_VERSION.
+    case "$(dpkg --print-architecture)" in
+        amd64) gcm_arch="x64"; gcm_sha256="5e8d0d368c1fd5ff57bc33ffe4440e79638427490ef4691fea6bb08c07ed03ef" ;;
+        arm64) gcm_arch="arm64"; gcm_sha256="ff118acac8550758c557be31730086e6eb356c91831daea0fd1d0af4aa75c8b1" ;;
+        *) gcm_arch=""; log_warn "GCM has no supported Debian package for this architecture" ;;
+    esac
     tmpfile="$(mktemp)"
-    if retry 3 5 curl -fsSL https://aka.ms/gcm/linux-install-source.sh -o "$tmpfile"; then
-        bash "$tmpfile" -y || log_warn "GCM install script failed"
-    else
-        log_warn "Failed to download GCM install script"
+    if [ -n "$gcm_arch" ]; then
+        gcm_url="https://github.com/git-ecosystem/git-credential-manager/releases/download/${GCM_VERSION}/gcm-linux-${gcm_arch}-${GCM_VERSION#v}.deb"
+        if retry 3 5 curl -fsSL "$gcm_url" -o "$tmpfile"; then
+            if printf '%s  %s\n' "$gcm_sha256" "$tmpfile" | sha256sum --check --status; then
+                sudo dpkg -i "$tmpfile" || log_warn "GCM package installation failed"
+            else
+                log_warn "GCM package checksum mismatch; skipping installation"
+            fi
+        else
+            log_warn "Failed to download GCM package"
+        fi
     fi
     rm -f "$tmpfile"
 fi

@@ -87,7 +87,9 @@ fi
 if ! command -v brew &>/dev/null; then
     log_info "Installing Homebrew"
     tmpfile="$(mktemp)"
-    retry 5 3 curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh -o "$tmpfile"
+    # Renovate tracks this source commit in both bootstrap scripts.
+    HOMEBREW_INSTALL_COMMIT="fd85e9884c1263aa12486391775880304aedf65c"
+    retry 5 3 curl -fsSL "https://raw.githubusercontent.com/Homebrew/install/${HOMEBREW_INSTALL_COMMIT}/install.sh" -o "$tmpfile"
     /bin/bash "$tmpfile"
     rm -f "$tmpfile"
     eval "$(/opt/homebrew/bin/brew shellenv)"
