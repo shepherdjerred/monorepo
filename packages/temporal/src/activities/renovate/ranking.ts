@@ -34,6 +34,10 @@ import {
   type LookupTarget,
 } from "./ranking-report.ts";
 import { bunInstalledVersionResolver } from "./ranking-versions.ts";
+import {
+  checkPlutoniumArtifact,
+  mergeArtifactCheck,
+} from "./plutonium-artifact.ts";
 
 const OWNER = "shepherdjerred";
 const REPOSITORY = "monorepo";
@@ -208,9 +212,10 @@ async function collectRenovateRanking(
     phase: "collect-evidence",
     targets: inventory.targets.length,
   });
-  const [advisories, releases] = await Promise.all([
+  const [advisories, releases, artifact] = await Promise.all([
     readRenovateAdvisories(inventory.targets, fetch, signal),
     readReleaseEvidence(inventory.targets, github, signal),
+    checkPlutoniumArtifact(repoDir, { signal }),
   ]);
   signal?.throwIfAborted();
   if (releases.failed.length > 0) {
@@ -223,7 +228,7 @@ async function collectRenovateRanking(
   const partialReleaseNotes = [...releases.evidence.values()].some(
     (item) => !item.complete,
   );
-  return RenovateRankingSnapshotSchema.parse({
+  const snapshot = RenovateRankingSnapshotSchema.parse({
     scannedAt: scannedAt.toISOString(),
     baseSha,
     renovateVersion,
@@ -242,6 +247,9 @@ async function collectRenovateRanking(
       releases: releases.evidence,
     }),
   });
+  return RenovateRankingSnapshotSchema.parse(
+    mergeArtifactCheck(snapshot, artifact),
+  );
 }
 
 export async function rankRenovateUpdates(

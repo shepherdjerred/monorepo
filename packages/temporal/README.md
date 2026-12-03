@@ -2122,6 +2122,11 @@ and advisories and records the ranked snapshot in `renovate-ranking/v1/latest.js
 Hub shows the scan revision, lookup coverage, the last attempt, and the last
 usable snapshot when a scan fails.
 
+The same scan hashes the unversioned Plutonium updater against the checked-out
+catalog. A changed digest or size appears as a manual reminder; an unavailable
+download marks coverage partial. This supplemental artifact check does not
+provide a Renovate release version or publish an update.
+
 `renovate-delta-enrichment` reads that queue every 30 minutes and fetches
 upstream evidence for exact version or digest ranges. Hub shows the resulting
 release-note summaries and marks partial or unavailable evidence. The
