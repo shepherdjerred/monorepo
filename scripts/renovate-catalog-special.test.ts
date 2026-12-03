@@ -39,8 +39,9 @@ test("tracks archive renderers from their upstream release feeds", async () => {
   expect(config.customDatasources.unmined.defaultRegistryUrlTemplate).toBe(
     "https://unmined.net/category/releases/releases-dev/feed/",
   );
-  const rule = config.packageRules.find((entry: { matchDepNames?: string[] }) =>
-    entry.matchDepNames?.includes("unmined/unmined-cli"),
+  const rule = config.packageRules.find(
+    (entry: { matchPackageNames?: string[] }) =>
+      entry.matchPackageNames?.includes("unmined/unmined-cli"),
   );
   expect(rule.minimumReleaseAge).toBe("0 days");
 });

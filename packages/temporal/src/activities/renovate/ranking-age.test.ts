@@ -76,6 +76,25 @@ describe("Renovate release-age policy", () => {
     });
   });
 
+  test.each([
+    ["xenforo", "custom.xenforo"],
+    ["the-storm/CoreProtect", "custom.storm-coreprotect"],
+    ["unmined/unmined-cli", "custom.unmined"],
+  ])(
+    "allows timestamp-free manual feed %s without changing other policies",
+    (lookupName, datasource) => {
+      expect(
+        bakeForUpdate({
+          config: repoConfig,
+          lookupName,
+          datasource,
+          update: { updateType: "patch" },
+          now,
+        }),
+      ).toMatchObject({ state: "ready", eligibleAt: null });
+    },
+  );
+
   test("still holds proposals when an age rule has an unsupported selector", () => {
     expect(
       bakeForUpdate({
