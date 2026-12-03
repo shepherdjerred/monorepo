@@ -12,7 +12,7 @@ import {
 } from "react";
 import { createLayerController } from "#src/components/overlays/hover-layer-controller.ts";
 import {
-  useTriggerAria,
+  useTriggerOpenMark,
   useTriggerListeners,
   type TriggerRules,
 } from "#src/components/overlays/rich-tooltip-external.ts";
@@ -248,7 +248,7 @@ function RichTooltipPopover(props: TooltipProps) {
   );
 
   useTriggerListeners(triggerElement, triggerRef, rules);
-  useTriggerAria(triggerElement, { open, contentId });
+  useTriggerOpenMark(triggerElement, open);
 
   return (
     <LayerContext.Provider value={layer}>

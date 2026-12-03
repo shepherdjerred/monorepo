@@ -181,16 +181,17 @@ test.describe("delegated", () => {
     await expect(layer(page, "Malignance")).toHaveCount(0);
     await page.clock.runFor(100);
     await expect(layer(page, "Malignance")).toBeVisible();
-    await expect(item).toHaveAttribute("aria-expanded", "true");
+    await expect(item).toHaveAttribute("data-open", "");
 
     // Moving to another marked element hands the one tooltip over.
     await champion.hover();
     await page.clock.runFor(OPEN_DELAY + 50);
     await expect(layer(page, "Ahri")).toBeVisible();
     await expect(layer(page, "Malignance")).toHaveCount(0);
-    // A link keeps its own semantics: it does not announce a dialog.
+    // The page's elements keep their own semantics: no popup ARIA is added.
     await expect(champion).not.toHaveAttribute("aria-haspopup", /.*/);
     await expect(champion).toHaveAttribute("data-open", "");
+    await expect(item).not.toHaveAttribute("data-open", /.*/);
 
     // Leaving closes it after the grace period.
     await page.mouse.move(5, 700);

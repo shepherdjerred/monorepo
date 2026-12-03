@@ -94,33 +94,20 @@ export function useTriggerListeners(
 }
 
 /**
- * Mirrors the popup state onto a page-rendered trigger's ARIA attributes. A
- * link is left without them: following it is what activating it does, so it
- * does not announce a dialog it would not open.
+ * Mirrors whether the layer is open onto a page-rendered trigger as
+ * `data-open`. These triggers carry no `aria-haspopup`, `aria-expanded` or
+ * `aria-controls`: the page rendered them as links, list items and icons, which
+ * do not take those states, and the attributes would come and go as the one
+ * delegated tooltip moves between elements.
  */
-export function useTriggerAria(
+export function useTriggerOpenMark(
   element: HTMLElement | undefined,
-  state: { open: boolean; contentId: string | undefined },
+  open: boolean,
 ): void {
-  const { open, contentId } = state;
   useEffect(() => {
-    if (element instanceof HTMLAnchorElement) {
-      element.toggleAttribute("data-open", open);
-    } else if (element !== undefined) {
-      element.setAttribute("aria-haspopup", "dialog");
-      element.setAttribute("aria-expanded", String(open));
-      element.toggleAttribute("data-open", open);
-      if (open && contentId !== undefined) {
-        element.setAttribute("aria-controls", contentId);
-      } else {
-        element.removeAttribute("aria-controls");
-      }
-    }
+    element?.toggleAttribute("data-open", open);
     return () => {
-      element?.removeAttribute("aria-haspopup");
-      element?.removeAttribute("aria-expanded");
       element?.toggleAttribute("data-open", false);
-      element?.removeAttribute("aria-controls");
     };
-  }, [element, open, contentId]);
+  }, [element, open]);
 }
