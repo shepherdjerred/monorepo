@@ -22,6 +22,10 @@ export function appRoutes(): AuditRoute[] {
   );
   const playerId = envValue("SCOUT_DESIGN_AUDIT_PLAYER_ID", "7001");
   const matchId = envValue("SCOUT_DESIGN_AUDIT_MATCH_ID", "NA1_9500000001");
+  const arenaMatchId = envValue(
+    "SCOUT_DESIGN_AUDIT_ARENA_MATCH_ID",
+    "NA1_9500000101",
+  );
   const competitionId = envValue("SCOUT_DESIGN_AUDIT_COMPETITION_ID", "1");
   const reportId = envValue("SCOUT_DESIGN_AUDIT_REPORT_ID", "1");
   const liveMatchId = envValue(
@@ -169,6 +173,14 @@ export function appRoutes(): AuditRoute[] {
       path: `/app/players/${playerId}/matches/${matchId}`,
       authenticated: true,
       golden: false,
+    },
+    // An Arena game: eight duos in placement order, the audit player's second.
+    {
+      name: "consumer-match-arena",
+      surface: "app",
+      path: `/app/players/${playerId}/matches/${arenaMatchId}`,
+      authenticated: true,
+      golden: true,
     },
     {
       name: "competitions",
