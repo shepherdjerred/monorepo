@@ -61,7 +61,7 @@ export async function scanStormWeeklyNews() {
 
 export async function publishStormWeeklyNews() {
   const due = await control.listDueStormNews();
-  await Promise.all(
+  const outcomes = await Promise.allSettled(
     due.map(async ({ targetId, news }) => {
       try {
         const result = await executeChild(runStormPromotion, {
@@ -77,4 +77,6 @@ export async function publishStormWeeklyNews() {
       }
     }),
   );
+  for (const outcome of outcomes)
+    if (outcome.status === "rejected") throw outcome.reason;
 }

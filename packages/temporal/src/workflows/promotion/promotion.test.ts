@@ -158,6 +158,58 @@ describe("promotion report delivery keys", () => {
 });
 
 describe("promotion Workflow effects", () => {
+  it("settles another approved news destination before reporting a child failure", async () => {
+    const environment = await TestWorkflowEnvironment.createTimeSkipping();
+    const settled: string[] = [];
+    const news = {
+      draftId: "2026-12-03",
+      revision: "a".repeat(64),
+      occurrenceId: "approved-news",
+    };
+    try {
+      await expect(
+        runWorkflowWithActivityWorker(environment, {
+          workflowPath: new URL("../index.ts", import.meta.url).pathname,
+          activityTaskQueue: TASK_QUEUES.PROMOTION_CONTROL,
+          activities: {
+            listDueStormNews: () => [
+              { targetId: "pmc-forum", news },
+              { targetId: "topg", news },
+            ],
+            settleStormNewsPublication: (input: { targetId: string }) => {
+              settled.push(input.targetId);
+            },
+          },
+          execute: async () => {
+            const writer = await Worker.create({
+              connection: environment.nativeConnection,
+              taskQueue: TASK_QUEUES.PROMOTION,
+              maxConcurrentActivityTaskExecutions: 2,
+              activities: {
+                executePromotion: async (input: { targetId: string }) => {
+                  if (input.targetId === "pmc-forum")
+                    throw new Error("First destination rejected the update");
+                  await new Promise((resolve) => setTimeout(resolve, 1000));
+                  return { status: "verified" };
+                },
+              },
+            });
+            return await writer.runUntil(() =>
+              environment.client.workflow.execute("publishStormWeeklyNews", {
+                workflowId: `promotion-news-fixture-${crypto.randomUUID()}`,
+                taskQueue: TASK_QUEUES.WORKFLOWS,
+                args: [],
+              }),
+            );
+          },
+        }),
+      ).rejects.toThrow("Workflow execution failed");
+      expect(settled).toEqual(["topg"]);
+    } finally {
+      await environment.teardown();
+    }
+  }, 60_000);
+
   it("waits durably for the evening deadline and closes the batch after its child settles", async () => {
     const environment = await TestWorkflowEnvironment.createTimeSkipping();
     const due = (await environment.currentTimeMs()) + 2 * 60 * 60 * 1000;
