@@ -138,7 +138,7 @@ describe("ReportsPage and deep-dive inspector rendering", () => {
     });
 
     expect(html).toContain("<title>Reports · Hub</title>");
-    expect(html).toContain('aria-label="Recurring report schedules"');
+    expect(html).toContain("Recurring report schedules</h2>");
     expect(html).toContain("Weekly link-rot scan");
     expect(html).toContain("The Storm promotion summary");
     expect(html).toContain("Auto-merge PR");

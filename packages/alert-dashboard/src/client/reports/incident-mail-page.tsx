@@ -1,4 +1,4 @@
-import { State } from "@shepherdjerred/console-ui";
+import { Section, State } from "@shepherdjerred/console-ui";
 import { AlertSeverity } from "#client/ledger-severity.tsx";
 import { SeveritySchema } from "#shared/schema";
 import { pillSeverity } from "#client/visuals/pill.ts";
@@ -110,14 +110,8 @@ export function IncidentMailBody({
         </span>
       </div>
 
-      <section
-        className="panel rep-section-panel"
-        aria-labelledby="incident-mail-meta-heading"
-      >
-        <h2 className="rep-panel-title" id="incident-mail-meta-heading">
-          Outbox &amp; delivery metadata
-        </h2>
-        <dl className="rep-meta-grid">
+      <Section title="Outbox &amp; delivery metadata">
+        <dl className="rep-meta-grid rep-section-body">
           <div>
             <dt>Outbox ID</dt>
             <dd className="mono">{detail.id}</dd>
@@ -177,16 +171,12 @@ export function IncidentMailBody({
             </div>
           )}
         </dl>
-      </section>
+      </Section>
 
-      <section
-        className="rep-feed-section"
-        aria-labelledby="incident-occurrences-heading"
+      <Section
+        title="Linked alert occurrences"
+        count={detail.occurrences.length}
       >
-        <h2 className="block-heading" id="incident-occurrences-heading">
-          Linked alert occurrences{" "}
-          <span className="eng-tab-count">{detail.occurrences.length}</span>
-        </h2>
         <DataTable
           caption="Alert occurrences linked to this incident email"
           hideCaption
@@ -197,7 +187,7 @@ export function IncidentMailBody({
           initialCap={25}
           emptyMessage="No retained alert occurrences are linked to this outbox item."
         />
-      </section>
+      </Section>
 
       <EmailPreviewPanel
         htmlBody={detail.htmlBody}

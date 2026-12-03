@@ -30,19 +30,13 @@
 }
 
 /* ---- Recurring Schedule Matrix ---- */
-.rep-matrix-panel {
-  display: grid;
-  gap: 0;
-  min-width: 0;
-}
-
 .rep-matrix-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
-  padding: 12px var(--ui-gutter);
+  padding: 0 var(--ui-gutter) 12px;
   border-bottom: 1px solid var(--ui-line-soft);
 }
 
@@ -304,6 +298,7 @@
   display: grid;
   gap: 0;
   min-width: 0;
+  border-bottom: 1px solid var(--ui-line);
 }
 
 .rep-filter-bar {
@@ -442,10 +437,10 @@
   }
 }
 
-.rep-section-panel {
+.rep-section-body {
   display: grid;
   gap: 12px;
-  padding: var(--ui-space-4) var(--ui-gutter);
+  padding: var(--ui-space-2) var(--ui-gutter) var(--ui-space-4);
   min-width: 0;
 }
 
@@ -468,7 +463,7 @@
    severity glyph and word, so no coloured edge is needed. */
 .rep-cards-list {
   display: grid;
-  margin: 0 calc(-1 * var(--ui-gutter));
+  margin: 0;
   padding: 0;
   border-top: 1px solid var(--ui-line);
   list-style: none;
@@ -581,7 +576,7 @@
   flex-wrap: wrap;
   gap: 8px;
   margin: 0;
-  padding: 0;
+  padding: var(--ui-space-4) var(--ui-gutter);
   list-style: none;
 }
 
@@ -610,19 +605,11 @@
 }
 
 /* ---- Rendered Email Preview ---- */
-.rep-email-panel {
+.rep-email-body {
   display: grid;
   gap: 12px;
-  padding: var(--ui-space-4) var(--ui-gutter);
+  padding: var(--ui-space-2) var(--ui-gutter) var(--ui-space-4);
   min-width: 0;
-}
-
-.rep-email-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
 }
 
 .rep-email-meta {

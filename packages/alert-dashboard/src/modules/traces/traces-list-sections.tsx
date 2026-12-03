@@ -305,10 +305,10 @@ export function TracesFilterToolbar(props: {
 }
 
 export function TracesResultsTable({
-  tableHeadingId,
+  label,
   items,
 }: {
-  readonly tableHeadingId: string;
+  readonly label: string;
   readonly items: readonly TraceListItem[];
 }): React.JSX.Element {
   const location = useLocation();
@@ -324,10 +324,10 @@ export function TracesResultsTable({
     <div
       tabIndex={0}
       role="region"
-      aria-labelledby={tableHeadingId}
+      aria-label={label}
       className="ui-table-scroll traces-table-wrap"
     >
-      <table className="ui-table traces-table" aria-labelledby={tableHeadingId}>
+      <table className="ui-table traces-table" aria-label={label}>
         <thead>
           <tr>
             <th scope="col">Trace</th>

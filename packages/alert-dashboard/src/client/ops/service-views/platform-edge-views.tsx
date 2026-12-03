@@ -217,7 +217,7 @@ export function NetworkingServiceView({
       <h2 className="block-heading">Cloudflare R2 free-tier budgets & edge</h2>
       <div className="platform-three-col">
         {r2Meters.map(([label, val, max, unit]) => (
-          <div key={label} className="panel platform-meter-card">
+          <div key={label} className="platform-meter-card">
             <BudgetMeter label={label} value={val} max={max} unit={unit} />
           </div>
         ))}
@@ -340,7 +340,7 @@ export function StorageServiceView({
     <div className="platform-section">
       <FacetStatus state={clusterState} label="Storage data" />
       <h2 className="block-heading">SeaweedFS, Backblaze B2, Velero & ZFS</h2>
-      <div className="panel platform-meter-card">
+      <div className="platform-meter-card">
         <BudgetMeter
           label="SeaweedFS volume slots"
           value={sw?.volumeCount ?? null}

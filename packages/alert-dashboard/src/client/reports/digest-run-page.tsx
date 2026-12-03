@@ -1,4 +1,4 @@
-import { State } from "@shepherdjerred/console-ui";
+import { Section, State } from "@shepherdjerred/console-ui";
 import { pillSeverity } from "#client/visuals/pill.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
@@ -118,70 +118,40 @@ export function DigestRunBody({
               <IncidentPanel incidents={report.incidents} />
             </div>
 
-            <div className="rep-two-col">
-              <section
-                className="panel list-panel"
-                aria-labelledby="digest-needs-me"
-              >
-                <header className="panel-heading">
-                  <h2 id="digest-needs-me">
-                    Needs your review{" "}
-                    <span className="ui-count">{report.needsMe.length}</span>
-                  </h2>
-                </header>
+            <div className="ui-columns">
+              <Section title="Needs your review" count={report.needsMe.length}>
                 <SignalList
                   signals={report.needsMe}
                   empty="Nothing waiting on your review."
                 />
-              </section>
+              </Section>
 
-              <section
-                className="panel list-panel"
-                aria-labelledby="digest-attention"
-              >
-                <header className="panel-heading">
-                  <h2 id="digest-attention">
-                    Attention{" "}
-                    <span className="ui-count">{report.attention.length}</span>
-                  </h2>
-                </header>
+              <Section title="Attention" count={report.attention.length}>
                 <SignalList
                   signals={report.attention}
                   empty="Zero attention signals."
                 />
-              </section>
+              </Section>
             </div>
 
-            <div className="rep-two-col">
-              <section
-                className="panel list-panel"
-                aria-labelledby="digest-new-since"
+            <div className="ui-columns">
+              <Section
+                title={
+                  report.kind === "daily"
+                    ? "New since the last digest"
+                    : "New this period"
+                }
+                count={report.newSinceLast.length}
               >
-                <header className="panel-heading">
-                  <h2 id="digest-new-since">
-                    {report.kind === "daily"
-                      ? "New since the last digest"
-                      : "New this period"}{" "}
-                    <span className="ui-count">
-                      {report.newSinceLast.length}
-                    </span>
-                  </h2>
-                </header>
                 <SignalList
                   signals={report.newSinceLast}
                   empty="Nothing new."
                 />
-              </section>
+              </Section>
 
-              <section
-                className="panel list-panel"
-                aria-labelledby="digest-changes"
-              >
-                <header className="panel-heading">
-                  <h2 id="digest-changes">Changes</h2>
-                </header>
+              <Section title="Changes">
                 <ChangeTimeline changes={report.changes} />
-              </section>
+              </Section>
             </div>
           </>
         )}

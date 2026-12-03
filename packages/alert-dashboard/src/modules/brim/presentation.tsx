@@ -1,5 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { useId, type ReactNode } from "react";
+import { Section } from "@shepherdjerred/console-ui";
+import { type ReactNode } from "react";
 import { NavLink } from "react-router";
 
 import { PageHeading } from "#client/ops/ops-ui.tsx";
@@ -90,15 +91,10 @@ export function BrimSection({
   readonly aside?: ReactNode;
   readonly children: ReactNode;
 }) {
-  const id = useId();
   return (
-    <section className="panel brim-panel" aria-labelledby={id}>
-      <header className="panel-heading">
-        <h2 id={id}>{title}</h2>
-        {aside}
-      </header>
+    <Section title={title} actions={aside}>
       {children}
-    </section>
+    </Section>
   );
 }
 

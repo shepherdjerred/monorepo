@@ -140,7 +140,7 @@ function NodeCard({ node }: { readonly node: ClusterNode }): React.JSX.Element {
   ];
   return (
     <article
-      className="panel platform-node-card"
+      className="platform-node-card"
       aria-labelledby={`node-${node.name}`}
     >
       <header className="platform-card-head">
@@ -186,7 +186,7 @@ function NvmeCard({
   const wear =
     drive.wearPercent === null ? "—" : `${String(drive.wearPercent)}% wear`;
   return (
-    <article className="panel platform-meter-card">
+    <article className="platform-meter-card">
       <div className="platform-card-head">
         <h3 className="mono">{title}</h3>
         <span className="mono muted">{`${wear} · ${formatValue(drive.tempCelsius, "celsius")}`}</span>

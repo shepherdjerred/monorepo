@@ -141,6 +141,12 @@
   }
 }
 
+/* A card on its own is a block under a hairline; in a grid the grid draws it. */
+.platform-node-card,
+.platform-meter-card {
+  border-bottom: 1px solid var(--ui-line);
+}
+
 /* Node Hardware & NVMe Side-by-Side Grids */
 /* Node Hardware & NVMe cards as blocks split by hairlines. */
 .platform-two-col,

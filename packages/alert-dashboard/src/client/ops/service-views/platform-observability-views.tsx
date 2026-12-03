@@ -164,7 +164,7 @@ function ObsPrometheusPanel({
 }): React.JSX.Element {
   return (
     <>
-      <div className="panel platform-meter-card">
+      <div className="platform-meter-card">
         <BudgetMeter
           label="Prometheus TSDB WAL + blocks (200 GiB cap)"
           value={obs?.prometheus.walPlusBlocksBytes ?? null}

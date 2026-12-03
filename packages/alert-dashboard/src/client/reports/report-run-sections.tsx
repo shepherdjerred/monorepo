@@ -1,4 +1,4 @@
-import { StatusGlyph } from "@shepherdjerred/console-ui";
+import { Section, StatusGlyph } from "@shepherdjerred/console-ui";
 import { pillSeverity } from "#client/visuals/pill.ts";
 import type {
   ReportCheckV1,
@@ -199,27 +199,23 @@ export function SynthesisPanel({
     return null;
   }
   return (
-    <section
-      className="panel rep-section-panel"
-      aria-labelledby="rep-synthesis-heading"
-    >
-      <h2 className="rep-panel-title" id="rep-synthesis-heading">
-        Synthesis &amp; coverage boundaries
-      </h2>
-      {report.synthesis === undefined ? null : (
-        <p className="rep-finding-detail">{report.synthesis}</p>
-      )}
-      {report.limitations.length === 0 ? null : (
-        <div>
-          <h3 className="rep-sub-heading">Not covered / limitations</h3>
-          <ul className="rep-remediation-list">
-            {report.limitations.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </section>
+    <Section title="Synthesis &amp; coverage boundaries">
+      <div className="rep-section-body">
+        {report.synthesis === undefined ? null : (
+          <p className="rep-finding-detail">{report.synthesis}</p>
+        )}
+        {report.limitations.length === 0 ? null : (
+          <div>
+            <h3 className="rep-sub-heading">Not covered / limitations</h3>
+            <ul className="rep-remediation-list">
+              {report.limitations.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </Section>
   );
 }
 
@@ -266,19 +262,11 @@ export function FindingsExplorer(p: {
   );
 
   return (
-    <section
-      className="panel rep-section-panel"
-      aria-labelledby="rep-findings-heading"
-    >
-      <div className="rep-section-header">
-        <h2 className="rep-panel-title" id="rep-findings-heading">
-          Findings{" "}
-          <span className="eng-tab-count">
-            {filtered.length} / {findings.length}
-          </span>
-        </h2>
-
-        {findings.length === 0 ? null : (
+    <Section
+      title="Findings"
+      count={`${String(filtered.length)} / ${String(findings.length)}`}
+      actions={
+        findings.length === 0 ? undefined : (
           <div className="rep-filter-pills">
             <div
               className="rep-filter-pills"
@@ -319,15 +307,17 @@ export function FindingsExplorer(p: {
               ))}
             </div>
           </div>
-        )}
-      </div>
-
+        )
+      }
+    >
       {findings.length === 0 ? (
-        <p className="rep-panel-sub">
+        <p className="rep-panel-sub rep-section-body">
           Zero findings recorded for this report run.
         </p>
       ) : filtered.length === 0 ? (
-        <p className="rep-panel-sub">No findings match the active filters.</p>
+        <p className="rep-panel-sub rep-section-body">
+          No findings match the active filters.
+        </p>
       ) : (
         <ul className="rep-cards-list">
           {filtered.map((finding, index) => {
@@ -363,7 +353,7 @@ export function FindingsExplorer(p: {
           })}
         </ul>
       )}
-    </section>
+    </Section>
   );
 }
 

@@ -1,3 +1,4 @@
+import { Section } from "@shepherdjerred/console-ui";
 import { pillSeverity } from "#client/visuals/pill.ts";
 import type { ReportEvidenceReceiptV1 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
 import { ExternalLinkIcon } from "lucide-react";
@@ -103,16 +104,11 @@ export function EvidenceReceiptsExplorer(p: {
 }): React.JSX.Element {
   const { evidence, highlightedReceiptId } = p;
   return (
-    <section
-      className="panel rep-section-panel"
-      aria-labelledby="rep-evidence-heading"
-    >
-      <h2 className="rep-panel-title" id="rep-evidence-heading">
-        Raw evidence receipts{" "}
-        <span className="eng-tab-count">{evidence.length}</span>
-      </h2>
+    <Section title="Raw evidence receipts" count={evidence.length}>
       {evidence.length === 0 ? (
-        <p className="rep-panel-sub">No evidence receipts attached.</p>
+        <p className="rep-panel-sub rep-section-body">
+          No evidence receipts attached.
+        </p>
       ) : (
         <ul className="rep-cards-list">
           {evidence.map((receipt) => (
@@ -124,7 +120,7 @@ export function EvidenceReceiptsExplorer(p: {
           ))}
         </ul>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -137,15 +133,9 @@ export function ProvenanceAndHistoryPanel({
   const delivery = deliveryStatusMeta(detail.deliveryStatus);
 
   return (
-    <div className="rep-two-col">
-      <section
-        className="panel rep-section-panel"
-        aria-labelledby="rep-provenance-heading"
-      >
-        <h2 className="rep-panel-title" id="rep-provenance-heading">
-          Delivery &amp; workflow provenance
-        </h2>
-        <dl className="rep-meta-grid">
+    <div className="ui-columns">
+      <Section title="Delivery &amp; workflow provenance">
+        <dl className="rep-meta-grid rep-section-body">
           <div>
             <dt>Report run ID</dt>
             <dd className="mono">{detail.id}</dd>
@@ -216,18 +206,11 @@ export function ProvenanceAndHistoryPanel({
             </dd>
           </div>
         </dl>
-      </section>
+      </Section>
 
-      <section
-        className="panel rep-section-panel"
-        aria-labelledby="rep-history-heading"
-      >
-        <h2 className="rep-panel-title" id="rep-history-heading">
-          Recent schedule runs{" "}
-          <span className="eng-tab-count">{detail.recentRuns.length}</span>
-        </h2>
+      <Section title="Recent schedule runs" count={detail.recentRuns.length}>
         {detail.recentRuns.length === 0 ? (
-          <p className="rep-panel-sub">
+          <p className="rep-panel-sub rep-section-body">
             Ad-hoc run with no recurring schedule siblings.
           </p>
         ) : (
@@ -267,7 +250,7 @@ export function ProvenanceAndHistoryPanel({
             })}
           </ol>
         )}
-      </section>
+      </Section>
     </div>
   );
 }

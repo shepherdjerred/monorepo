@@ -1,4 +1,4 @@
-import { Button, State } from "@shepherdjerred/console-ui";
+import { Button, Section, State } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type {
@@ -119,7 +119,6 @@ export function TracesListPage(): React.JSX.Element {
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
   const baseId = useId();
-  const tableHeadingId = `${baseId}-heading`;
 
   const { source, query } = useMemo(
     () => parseTracesUrlState(params),
@@ -241,24 +240,14 @@ export function TracesListPage(): React.JSX.Element {
                 onSelect={selectSourceTab}
               />
 
-              <section
-                className="panel traces-table-panel"
-                aria-labelledby={tableHeadingId}
-              >
-                <div className="traces-panel-head">
-                  <div>
-                    <h2 className="rep-panel-title" id={tableHeadingId}>
-                      {source === "tempo"
-                        ? "Live Tempo LLM traces"
-                        : "SeaweedFS archived LLM traces"}
-                    </h2>
-                    <p className="rep-panel-sub">
-                      {source === "tempo"
-                        ? "Full OTLP distributed traces enriched with indexed token & tool metadata."
-                        : "365-day SQLite span index backed by on-demand SeaweedFS gzipped envelopes."}
-                    </p>
-                  </div>
-                  {hasActiveFilters ? (
+              <Section
+                title={
+                  source === "tempo"
+                    ? "Live Tempo LLM traces"
+                    : "SeaweedFS archived LLM traces"
+                }
+                actions={
+                  hasActiveFilters ? (
                     <Button
                       type="button"
                       className="rep-reset-btn"
@@ -267,8 +256,14 @@ export function TracesListPage(): React.JSX.Element {
                       <XIcon aria-hidden="true" />
                       <span>Reset</span>
                     </Button>
-                  ) : null}
-                </div>
+                  ) : undefined
+                }
+              >
+                <p className="rep-panel-sub traces-sub">
+                  {source === "tempo"
+                    ? "Full OTLP distributed traces enriched with indexed token & tool metadata."
+                    : "365-day SQLite span index backed by on-demand SeaweedFS gzipped envelopes."}
+                </p>
 
                 <TracesFilterToolbar
                   baseId={baseId}
@@ -280,7 +275,11 @@ export function TracesListPage(): React.JSX.Element {
                 />
 
                 <TracesResultsTable
-                  tableHeadingId={tableHeadingId}
+                  label={
+                    source === "tempo"
+                      ? "Live Tempo LLM traces"
+                      : "SeaweedFS archived LLM traces"
+                  }
                   items={items}
                 />
 
@@ -299,7 +298,7 @@ export function TracesListPage(): React.JSX.Element {
                     </Button>
                   </div>
                 ) : null}
-              </section>
+              </Section>
             </>
           );
         }}
