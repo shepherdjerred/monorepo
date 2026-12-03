@@ -51,27 +51,33 @@ async function writeReservation(temporary: string, bytes: number) {
 }
 
 async function declared(path: string, temporary: boolean) {
-  if (!temporary)
-    return SnapshotSchema.parse(
-      await Bun.file(join(path, "manifest.json")).json(),
-    ).objectBytes;
   try {
-    return ReservationSchema.parse(
-      await Bun.file(join(path, RESERVATION)).json(),
-    ).bytes;
+    const json: unknown = await Bun.file(
+      join(path, temporary ? RESERVATION : "manifest.json"),
+    ).json();
+    return temporary
+      ? ReservationSchema.parse(json).bytes
+      : SnapshotSchema.parse(json).objectBytes;
   } catch (error) {
-    // Not declared yet, or withdrawn since the directory was listed. Either
-    // way the caller counts it at full size, which can only refuse more.
-    if (error instanceof Error && "code" in error && error.code === "ENOENT")
-      return;
-    throw error;
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT"))
+      throw error;
+    // A copy that has not declared yet or was withdrawn since the listing.
+    // Published snapshots gain their manifest before the rename, so one
+    // without it was cut short by an interrupted collection; the next
+    // collection removes it, and a hit on it still fails its manifest read.
+    if (!temporary)
+      console.warn(`Source cache snapshot without a manifest: ${path}`);
+    // Either way the caller counts it at full size, which can only refuse more.
+    return;
   }
 }
 
 /**
  * Sum every snapshot's declared object bytes: published manifests and the
  * reservations of copies in flight. A copy that has not declared yet (a
- * writer between `mkdir` and its reservation) counts as `undeclared`.
+ * writer between `mkdir` and its reservation) or a snapshot that lost its
+ * manifest counts as `undeclared`. A killed writer's reservation stays
+ * counted until the next collection removes its directory.
  */
 export async function surveySnapshots(parent: string, undeclared: number) {
   let total = 0;

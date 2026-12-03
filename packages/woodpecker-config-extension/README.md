@@ -121,9 +121,16 @@ therefore reserves its snapshot's size in the claim before fetching
 in-flight snapshot stays under a ceiling of the claim's `statfs` capacity:
 70% for proposals and 85% for main pushes and manual runs, so owner pull
 requests sharing `woodpecker-source-main` cannot take main's last headroom. A
-refused miss still checks out from its own fetch and closes the per-commit lock
-descriptor that `checkout.sh` hands it, so the commit's other workflows fetch
-alongside it instead of queueing.
+refused miss still checks out from its own fetch and unlocks the per-commit
+lock descriptor that `checkout.sh` hands it, so the commit's other workflows
+fetch alongside it instead of queueing. `statfs` reports the claim's ZFS
+`quota` (the OpenEBS volume's `quotaType`), 20 GiB for both source claims. A
+writer killed mid-copy leaves its reservation behind, still counted; the
+collector, which holds the GC lock exclusively and so never meets a live
+writer, removes every in-progress copy and any snapshot missing its manifest
+on each run. A pipeline emitted before the tier existed carries no
+`CI_SOURCE_CACHE_TIER`; for rollout compatibility its misses publish under the
+proposal ceiling.
 
 Registry access uses explicit per-lane grants. Image and toolchain publishers
 and Scout tag publication receive the scoped Docker Hub publisher identity.

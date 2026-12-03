@@ -1,6 +1,5 @@
 import { afterEach, expect, test } from "vitest";
-import { chmod, mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { chmod, mkdir, readdir } from "node:fs/promises";
 import path from "node:path";
 import { git } from "#src/checkout/git.ts";
 import {
@@ -10,44 +9,17 @@ import {
   surveySnapshots,
 } from "#src/checkout/admission.ts";
 import { checkoutSource } from "#src/checkout/snapshot.ts";
+import {
+  CLAIM,
+  commitId,
+  published,
+  removeScratch,
+  scratch,
+  SNAPSHOT,
+} from "./fixtures/snapshots.ts";
 const { join } = path;
 
-const GIB = 1024 ** 3;
-/** One monorepo snapshot on 2026-12-03: 1,247,308,780 declared bytes. */
-const SNAPSHOT = 1_247_308_780;
-const CLAIM = 20 * GIB;
-
-const roots: string[] = [];
-afterEach(async () => {
-  await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true })),
-  );
-});
-
-async function scratch() {
-  const root = await mkdtemp(join(tmpdir(), "ci-source-admission-test-"));
-  roots.push(root);
-  return root;
-}
-
-let sequence = 0;
-async function published(parent: string, bytes: number) {
-  sequence += 1;
-  const commit = sequence.toString(16).padStart(40, "0");
-  await mkdir(join(parent, commit), { recursive: true });
-  await Bun.write(
-    join(parent, commit, "manifest.json"),
-    JSON.stringify({
-      version: 1,
-      repository: "https://github.com/shepherdjerred/monorepo.git",
-      commit,
-      tree: "f".repeat(40),
-      objectBytes: bytes,
-    }),
-  );
-}
-
-const commit = (n: number) => n.toString(16).padStart(40, "a");
+afterEach(removeScratch);
 
 test("a 20 GiB claim admits proposals to 14 GiB and main to 17 GiB", () => {
   expect(SOURCE_CACHE_CEILING).toEqual({ main: 0.85, proposal: 0.7 });
@@ -71,7 +43,7 @@ test("a burst of distinct commits stops at the ceiling instead of the quota", as
     Array.from({ length: 20 }, (_, index) =>
       reserveSnapshot({
         parent,
-        commit: commit(index),
+        commit: commitId(index),
         bytes: SNAPSHOT,
         ceiling,
       }),
@@ -90,7 +62,7 @@ test("a burst of distinct commits stops at the ceiling instead of the quota", as
     sequential.push(
       await reserveSnapshot({
         parent,
-        commit: commit(index),
+        commit: commitId(index),
         bytes: SNAPSHOT,
         ceiling,
       }),
@@ -106,14 +78,14 @@ test("main keeps headroom a proposal burst cannot take", async () => {
   for (let index = 0; index < 12; index++) await published(parent, SNAPSHOT);
   const proposal = await reserveSnapshot({
     parent,
-    commit: commit(1),
+    commit: commitId(1),
     bytes: SNAPSHOT,
     ceiling: ceilingBytes("proposal", CLAIM),
   });
   expect(proposal).toBeUndefined();
   const main = await reserveSnapshot({
     parent,
-    commit: commit(2),
+    commit: commitId(2),
     bytes: SNAPSHOT,
     ceiling: ceilingBytes("main", CLAIM),
   });
@@ -122,7 +94,7 @@ test("main keeps headroom a proposal burst cannot take", async () => {
 
 test("a copy in flight that has not declared its size counts as a full snapshot", async () => {
   const parent = join(await scratch(), "v1", "a".repeat(64));
-  await mkdir(join(parent, `${commit(1)}.tmp-${crypto.randomUUID()}`), {
+  await mkdir(join(parent, `${commitId(1)}.tmp-${crypto.randomUUID()}`), {
     recursive: true,
   });
   expect(await surveySnapshots(parent, SNAPSHOT)).toEqual({
@@ -132,7 +104,7 @@ test("a copy in flight that has not declared its size counts as a full snapshot"
   await expect(
     reserveSnapshot({
       parent,
-      commit: commit(2),
+      commit: commitId(2),
       bytes: SNAPSHOT,
       ceiling: SNAPSHOT,
     }),
@@ -181,12 +153,19 @@ async function nextCommit(origin: string) {
   return git(origin, ["rev-parse", "HEAD"]);
 }
 
-function lockCounter() {
-  const lock = { released: 0, release: () => void 0 };
-  lock.release = () => {
-    lock.released += 1;
+/** Records each release and whether the workspace held the commit by then. */
+function lockRecorder(workspace: string, commit: string) {
+  const fetched: boolean[] = [];
+  return {
+    fetched,
+    release: () => {
+      const probe = Bun.spawnSync(
+        ["git", "-C", workspace, "cat-file", "-e", `${commit}^{commit}`],
+        { stdout: "ignore", stderr: "ignore" },
+      );
+      fetched.push(probe.exitCode === 0);
+    },
   };
-  return lock;
 }
 
 test("a miss over the ceiling checks out, frees its commit lock before fetching and publishes nothing", async () => {
@@ -195,7 +174,7 @@ test("a miss over the ceiling checks out, frees its commit lock before fetching 
   const cache = join(root, "cache");
   const publisher = join(root, "publisher");
   await mkdir(publisher);
-  const kept = lockCounter();
+  const kept = lockRecorder(publisher, first);
   expect(
     await checkoutSource({
       workspace: publisher,
@@ -206,7 +185,7 @@ test("a miss over the ceiling checks out, frees its commit lock before fetching 
       releaseCommitLock: kept.release,
     }),
   ).toMatchObject({ cache: "miss", published: true });
-  expect(kept.released).toBe(0);
+  expect(kept.fetched).toEqual([]);
   const [key] = await readdir(join(cache, "v1"));
   if (key === undefined) throw new Error("Missing repository directory");
   const parent = join(cache, "v1", key);
@@ -218,7 +197,7 @@ test("a miss over the ceiling checks out, frees its commit lock before fetching 
   const second = await nextCommit(origin);
   const refused = join(root, "refused");
   await mkdir(refused);
-  const freed = lockCounter();
+  const freed = lockRecorder(refused, second);
   const result = await checkoutSource({
     workspace: refused,
     repository: origin,
@@ -229,7 +208,8 @@ test("a miss over the ceiling checks out, frees its commit lock before fetching 
     releaseCommitLock: freed.release,
   });
   expect(result).toMatchObject({ cache: "miss", published: false });
-  expect(freed.released).toBe(1);
+  // Released once, before the commit's objects arrived.
+  expect(freed.fetched).toEqual([false]);
   expect(await git(refused, ["rev-parse", "HEAD"])).toBe(second);
   expect(await git(refused, ["status", "--porcelain"])).toBe("");
   await git(refused, ["fsck", "--full"]);
@@ -250,13 +230,15 @@ test("a miss over the ceiling checks out, frees its commit lock before fetching 
   ).toMatchObject({ cache: "hit", published: false });
 });
 
-test("an empty cache's first miss is still held to the ceiling once its size is known", async () => {
+test("a miss admitted on its estimate but over the ceiling once fetched frees its commit lock after the fetch", async () => {
   const root = await scratch();
   const { origin, commit: sha } = await repository(root);
   const cache = join(root, "cache");
   const workspace = join(root, "workspace");
   await mkdir(workspace);
-  const lock = lockCounter();
+  // An empty cache has no snapshot to size the reservation by, so it is
+  // admitted before the fetch and refused when restated at its real size.
+  const lock = lockRecorder(workspace, sha);
   expect(
     await checkoutSource({
       workspace,
@@ -268,7 +250,7 @@ test("an empty cache's first miss is still held to the ceiling once its size is 
       releaseCommitLock: lock.release,
     }),
   ).toMatchObject({ cache: "miss", published: false });
-  expect(lock.released).toBe(1);
+  expect(lock.fetched).toEqual([true]);
   expect(await git(workspace, ["rev-parse", "HEAD"])).toBe(sha);
   const [key] = await readdir(join(cache, "v1"));
   if (key === undefined) throw new Error("Missing repository directory");

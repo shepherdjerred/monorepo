@@ -31,26 +31,35 @@ async function versionExists(version: string): Promise<boolean> {
   }
 }
 
-export async function collectSourceCache(
-  root: string,
-  now = Date.now(),
-  targetBytes = TARGET_BYTES,
-) {
-  const version = join(root, "v1");
-  if (!(await versionExists(version))) return { removed: 0, retainedBytes: 0 };
-  const candidates: { path: string; touched: number; bytes: number }[] = [];
-  for (const repo of await readdir(version, { withFileTypes: true })) {
-    if (!repo.isDirectory() || !/^[a-f\d]{64}$/u.test(repo.name))
-      throw new Error("Unexpected source cache repository directory");
-    for (const entry of await readdir(join(version, repo.name), {
-      withFileTypes: true,
-    })) {
-      if (
-        !entry.isDirectory() ||
-        !/^[a-f\d]{40}(?:\.tmp-[a-f\d-]{36})?$/u.test(entry.name)
-      )
-        throw new Error("Unexpected source cache snapshot directory");
-      const path = join(version, repo.name, entry.name);
+type Candidate = { path: string; touched: number; bytes: number };
+
+/**
+ * List one repository's snapshots for collection, removing abandoned ones.
+ *
+ * Every checkout holds the GC lock shared for its whole run, and the caller
+ * holds it exclusively, so nothing is being written now. An in-progress copy
+ * belongs to a killed writer and a published snapshot without a manifest to an
+ * interrupted collection. Neither can be read, and a dead copy's reservation
+ * counts against the checkout's publication ceiling until removed, so both go
+ * whatever their age.
+ */
+async function scanRepository(directory: string) {
+  const candidates: Candidate[] = [];
+  let abandoned = 0;
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    if (
+      !entry.isDirectory() ||
+      !/^[a-f\d]{40}(?:\.tmp-[a-f\d-]{36})?$/u.test(entry.name)
+    )
+      throw new Error("Unexpected source cache snapshot directory");
+    const path = join(directory, entry.name);
+    if (
+      entry.name.includes(".tmp-") ||
+      !(await Bun.file(join(path, "manifest.json")).exists())
+    ) {
+      await rm(path, { recursive: true });
+      abandoned++;
+    } else {
       const info = await lstat(path);
       candidates.push({
         path,
@@ -58,6 +67,26 @@ export async function collectSourceCache(
         bytes: await directoryBytes(path),
       });
     }
+  }
+  return { candidates, abandoned };
+}
+
+export async function collectSourceCache(
+  root: string,
+  now = Date.now(),
+  targetBytes = TARGET_BYTES,
+) {
+  const version = join(root, "v1");
+  if (!(await versionExists(version)))
+    return { removed: 0, abandoned: 0, retainedBytes: 0 };
+  const candidates: Candidate[] = [];
+  let abandoned = 0;
+  for (const repo of await readdir(version, { withFileTypes: true })) {
+    if (!repo.isDirectory() || !/^[a-f\d]{64}$/u.test(repo.name))
+      throw new Error("Unexpected source cache repository directory");
+    const scanned = await scanRepository(join(version, repo.name));
+    candidates.push(...scanned.candidates);
+    abandoned += scanned.abandoned;
   }
   let retainedBytes = candidates.reduce(
     (total, entry) => total + entry.bytes,
@@ -71,7 +100,7 @@ export async function collectSourceCache(
     retainedBytes -= entry.bytes;
     removed++;
   }
-  return { removed, retainedBytes };
+  return { removed, abandoned, retainedBytes };
 }
 
 // The Temporal activity invokes this under the same exclusive GC lock that
