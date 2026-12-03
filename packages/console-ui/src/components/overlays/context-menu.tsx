@@ -146,11 +146,12 @@ export function ContextMenu({
   const pressed = useRef<{ target: Element | null; point: Point }>(undefined);
   const guard = useReleaseGuard();
   const press = (event: MouseEvent | PointerEvent): Element | null => {
+    const source = event.target;
     const excluded =
       exclude !== undefined &&
-      event.target instanceof Element &&
-      event.target.closest(exclude) !== null;
-    const target = excluded ? null : matchTarget(event.target, targets);
+      source instanceof Element &&
+      source.closest(exclude) !== null;
+    const target = excluded ? null : matchTarget(source, targets);
     pressed.current = { target, point: { x: event.clientX, y: event.clientY } };
     return target;
   };
