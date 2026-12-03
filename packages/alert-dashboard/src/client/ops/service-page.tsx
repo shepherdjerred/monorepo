@@ -1,15 +1,14 @@
-import { StatusGlyph } from "@shepherdjerred/console-ui";
+import { State, StatusGlyph } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { worstSeverity } from "@shepherdjerred/ops-model/severity.ts";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftIcon } from "lucide-react";
 import { Link, Navigate, useLocation, useParams } from "react-router";
 
 import { OpsApiError, serviceQuery } from "./ops-api.ts";
 import {
   ChangeTimeline,
-  ExternalLink,
+  ExternalLinkButton,
   PageHeading,
   RangePicker,
 } from "./ops-ui.tsx";
@@ -24,6 +23,7 @@ import {
 } from "./service-views/product-views.tsx";
 import { SignalList } from "./signal-list.tsx";
 import { useRange } from "#client/charts/use-range.ts";
+import { HubBackLink } from "#client/back-link.tsx";
 import { StaleNotice } from "#client/stale-notice.tsx";
 import { age } from "#client/time.ts";
 import type { ServiceDetail } from "#shared/ops-schema";
@@ -106,7 +106,10 @@ function ServiceBody({
     );
   return (
     <>
-      <PageHeading title={detail.service.title}>
+      <PageHeading
+        lead={<HubBackLink to="/services" label="Services" />}
+        title={detail.service.title}
+      >
         <div className="platform-heading-actions">
           <ServiceConsoleLink serviceId={detail.service.id} />
           <RangePicker value={range} onChange={setRange} />
@@ -117,9 +120,6 @@ function ServiceBody({
           />
         </div>
       </PageHeading>
-      <Link className="back-link" to="/services">
-        <ArrowLeftIcon aria-hidden="true" /> Services
-      </Link>
       <p className="lede">
         {detail.snapshotGeneratedAt === null
           ? "No snapshot has been ingested yet."
@@ -127,11 +127,7 @@ function ServiceBody({
       </p>
       <section className="drill-links" aria-label="Drill down">
         {detail.links.map((link) => (
-          <ExternalLink
-            className={`button drill-${link.kind}`}
-            key={link.url}
-            link={link}
-          />
+          <ExternalLinkButton key={link.url} link={link} />
         ))}
       </section>
       {serviceTelemetry}
@@ -184,17 +180,17 @@ export function ServicePage(): React.JSX.Element {
       <title>{`${id} · Hub`}</title>
       <LoadingBlock
         values={{ detail }}
-        fallback={<div className="loading-state">Loading service…</div>}
+        fallback={<State kind="loading">Loading service…</State>}
         renderError={(errors) => {
           const error = errors[0].error;
           return error instanceof OpsApiError &&
             error.code === "service_not_found" ? (
-            <div className="empty-state">
+            <State kind="empty">
               No service <code>{id}</code> in the catalog.{" "}
               <Link to="/services">All services</Link>
-            </div>
+            </State>
           ) : (
-            <div className="error-state">Service detail is unavailable.</div>
+            <State kind="error">Service detail is unavailable.</State>
           );
         }}
       >

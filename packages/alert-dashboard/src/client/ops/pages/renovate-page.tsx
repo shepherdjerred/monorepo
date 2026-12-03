@@ -1,3 +1,4 @@
+import { State } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { RenovateFacet } from "@shepherdjerred/ops-model/facets.ts";
@@ -189,18 +190,12 @@ export function RenovatePage(): React.JSX.Element {
       <PageHeading title="Renovate" meta="Dependency tracking" />
       <LoadingBlock
         values={{ facet }}
-        fallback={
-          <div className="loading-state">Loading dependency updates…</div>
-        }
+        fallback={<State kind="loading">Loading dependency updates…</State>}
         renderError={(errors) =>
           isSnapshotUnavailable(errors[0].error) ? (
-            <div className="empty-state">
-              No dependency snapshot is stored yet.
-            </div>
+            <State kind="empty">No dependency snapshot is stored yet.</State>
           ) : (
-            <div className="error-state">
-              Dependency tracking data is unavailable.
-            </div>
+            <State kind="error">Dependency tracking data is unavailable.</State>
           )
         }
       >
@@ -208,9 +203,7 @@ export function RenovatePage(): React.JSX.Element {
           <>
             <StaleNotice errors={meta.errors} />
             {envelope.data === null ? (
-              <div className="empty-state">
-                No dependency snapshot is stored yet.
-              </div>
+              <State kind="empty">No dependency snapshot is stored yet.</State>
             ) : (
               <RenovateBody
                 renovate={envelope.data}

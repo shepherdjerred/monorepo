@@ -1,8 +1,8 @@
-import { Button } from "@shepherdjerred/console-ui";
+import { Button, State } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded/index.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftIcon, SirenIcon, UsersRoundIcon } from "lucide-react";
+import { SirenIcon, UsersRoundIcon } from "lucide-react";
 import { useCallback, useId, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
@@ -33,12 +33,13 @@ import {
   systemLabel,
 } from "#client/format.ts";
 import { useNow } from "#client/live.ts";
-import { INCIDENTS_BASE_PATH, incidentPath } from "#client/paths.ts";
+import { incidentPath } from "#client/paths.ts";
 import {
   ActingAs,
   CommandState,
   errorMessage,
   formText,
+  IncidentsBackLink,
   IncidentsHeading,
   Notice,
   SeverityBadge,
@@ -441,35 +442,38 @@ export function DeclareIncidentPage(): React.JSX.Element {
   return (
     <main className="inc-page">
       <title>Declare incident · Hub</title>
-      <Link className="back-link" to={INCIDENTS_BASE_PATH}>
-        <ArrowLeftIcon aria-hidden="true" />
-        Incidents
-      </Link>
       <IncidentsHeading
         eyebrow="Incidents · new record"
         title="Declare incident"
+        lead={<IncidentsBackLink />}
       />
       <LoadingBlock
         values={{ viewer }}
-        fallback={<p className="loading-state">Verifying incident access…</p>}
+        fallback={
+          <div className="inc-body">
+            <State kind="loading">Verifying incident access…</State>
+          </div>
+        }
         renderError={(errors) => (
-          <IncidentLoadError
-            message={`Could not verify incident actions. ${Loaded.messageOf(errors[0].error)}`}
-            fetching={viewer.fetching}
-            retry={() => {
-              void query.refetch();
-            }}
-          />
+          <div className="inc-body">
+            <IncidentLoadError
+              message={`Could not verify incident actions. ${Loaded.messageOf(errors[0].error)}`}
+              fetching={viewer.fetching}
+              retry={() => {
+                void query.refetch();
+              }}
+            />
+          </div>
         )}
       >
         {({ viewer: currentViewer }, meta) => (
-          <>
+          <div className="inc-body">
             <IncidentRefreshWarning errors={meta.errors} />
             <DeclareIncidentForm
               key={currentViewer?.key ?? "anonymous"}
               viewer={currentViewer}
             />
-          </>
+          </div>
         )}
       </LoadingBlock>
     </main>

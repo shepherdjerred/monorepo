@@ -24,7 +24,6 @@
     "#architecture": "./architecture.config.ts",
     "#application/*": "./src/application/*.ts",
     "#client/*": "./src/client/*",
-    "#components/*": "./src/components/*.tsx",
     "#domain/*": "./src/domain/*.ts",
     "#generated/*": "./generated/*",
     "#infrastructure/*": "./src/infrastructure/*.ts",
@@ -35,7 +34,6 @@
     "#test-fixtures/*": "./src/test-fixtures/*.ts"
   },
   "dependencies": {
-    "@base-ui/react": "catalog:",
     "@hono/bun": "catalog:",
     "@js-temporal/polyfill": "catalog:",
     "@opentelemetry/api": "^1.9.1",

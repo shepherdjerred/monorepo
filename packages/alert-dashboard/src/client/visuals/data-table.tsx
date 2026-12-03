@@ -1,3 +1,4 @@
+import { Button } from "@shepherdjerred/console-ui";
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { useId, useMemo, useState, type ReactNode } from "react";
 
@@ -218,7 +219,8 @@ export function DataTable<T>({
                 const sortable = column.sortValue !== undefined;
                 const activeDir: SortDirection | "none" =
                   sort?.key === column.key ? sort.direction : "none";
-                const alignClass = column.align === "right" ? "num" : undefined;
+                const alignClass =
+                  column.align === "right" ? "ui-num" : undefined;
                 return (
                   <th
                     key={column.key}
@@ -230,7 +232,7 @@ export function DataTable<T>({
                     {sortable ? (
                       <button
                         type="button"
-                        className={`visual-sort-btn${alignClass === undefined ? "" : ` ${alignClass}`}`}
+                        className={`visual-sort-btn${alignClass === undefined ? "" : " num"}`}
                         onClick={() => {
                           handleSort(column);
                         }}
@@ -280,7 +282,7 @@ export function DataTable<T>({
         </table>
       </div>
       {isCapped ? (
-        <button
+        <Button
           type="button"
           className="list-toggle visual-table-cap-toggle"
           aria-expanded={showAll}
@@ -293,7 +295,7 @@ export function DataTable<T>({
             ? `Show top ${String(safeCap)}`
             : `Show all ${String(sortedRows.length)}`}
           <CapIcon aria-hidden="true" />
-        </button>
+        </Button>
       ) : null}
     </div>
   );

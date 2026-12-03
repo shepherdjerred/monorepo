@@ -228,7 +228,9 @@ describe("QuotaTable", () => {
     ]);
     const row = rowWith(html, "ai:quota:codex:broken");
     expect(row).toContain('class="invalid-row"');
-    expect(row).toContain('<td colSpan="4" role="cell"><p role="alert">');
+    expect(row).toContain(
+      '<td colSpan="4" role="cell" data-wrap="true"><p role="alert">',
+    );
     expect(row).toContain("<code>ai:quota:codex:broken</code>");
     expect(row).toContain("ai:quota:codex:broken title");
     expect(row).toContain("without its provider, window id, window kind");
@@ -243,7 +245,7 @@ describe("QuotaPanel", () => {
       <QuotaPanel signals={WINDOWS} generatedAt={GENERATED_AT} />,
     );
     expect(html).toContain(
-      '<h2 id="quota-heading">Subscription quota <span class="count">4</span></h2>',
+      '<h2 id="quota-heading">Subscription quota <span class="ui-count">4</span></h2>',
     );
     expect(html.match(/role="meter"/gu)).toHaveLength(4);
   });

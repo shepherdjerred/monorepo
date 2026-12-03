@@ -1,4 +1,4 @@
-import { FigureStrip, type Figure } from "@shepherdjerred/console-ui";
+import { FigureStrip, State, type Figure } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded/index.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
@@ -375,70 +375,72 @@ function ListPage({ preset }: { readonly preset: ListPreset }) {
           </Link>
         )}
       </IncidentsHeading>
-      {viewerValue !== undefined && (
-        <ActingAs viewer={viewerValue} actor={actingActor(viewerValue)} />
-      )}
-      {viewer.status === "error" && items !== null && (
-        <IncidentLoadError
-          message={`Could not verify incident actions. ${Loaded.messageOf(viewer.errors[0].error)}`}
-          fetching={viewer.fetching}
-          retry={() => {
-            void viewerQueryResult.refetch();
-          }}
-        />
-      )}
-      <ViewLinks current={preset} />
-      {items !== null && <FigureStrip figures={listFigures(items, nowMs)} />}
-      <section className="inc-panel">
-        <div className="ui-section-head">
-          <h2 className="ui-section-title" id={captionId}>
-            {title}
-          </h2>
-          {items !== null && <span className="ui-count">{items.length}</span>}
-        </div>
-        <FilterBar
-          filter={filter}
-          onChange={change}
-          onReset={
-            hasOverrides
-              ? () => {
-                  setParams(new URLSearchParams(), { replace: true });
-                }
-              : null
-          }
-          baseId={baseId}
-        />
-        <LoadingBlock
-          values={{ incidents }}
-          fallback={<p className="loading-state">Loading incidents…</p>}
-          renderError={(errors) => (
-            <IncidentLoadError
-              message={`Incidents are unavailable: ${Loaded.messageOf(errors[0].error)}`}
-              fetching={incidents.fetching}
-              retry={() => {
-                void listQuery.refetch();
-              }}
-            />
-          )}
-        >
-          {({ incidents: rows }, meta) => (
-            <>
-              <IncidentRefreshWarning
-                errors={
-                  meta.errors.length === 0 && viewer.status === "degraded"
-                    ? viewer.errors
-                    : meta.errors
-                }
+      <div className="inc-body">
+        {viewerValue !== undefined && (
+          <ActingAs viewer={viewerValue} actor={actingActor(viewerValue)} />
+        )}
+        {viewer.status === "error" && items !== null && (
+          <IncidentLoadError
+            message={`Could not verify incident actions. ${Loaded.messageOf(viewer.errors[0].error)}`}
+            fetching={viewer.fetching}
+            retry={() => {
+              void viewerQueryResult.refetch();
+            }}
+          />
+        )}
+        <ViewLinks current={preset} />
+        {items !== null && <FigureStrip figures={listFigures(items, nowMs)} />}
+        <section className="inc-panel">
+          <div className="ui-section-head">
+            <h2 className="ui-section-title" id={captionId}>
+              {title}
+            </h2>
+            {items !== null && <span className="ui-count">{items.length}</span>}
+          </div>
+          <FilterBar
+            filter={filter}
+            onChange={change}
+            onReset={
+              hasOverrides
+                ? () => {
+                    setParams(new URLSearchParams(), { replace: true });
+                  }
+                : null
+            }
+            baseId={baseId}
+          />
+          <LoadingBlock
+            values={{ incidents }}
+            fallback={<State kind="loading">Loading incidents…</State>}
+            renderError={(errors) => (
+              <IncidentLoadError
+                message={`Incidents are unavailable: ${Loaded.messageOf(errors[0].error)}`}
+                fetching={incidents.fetching}
+                retry={() => {
+                  void listQuery.refetch();
+                }}
               />
-              <IncidentTable
-                incidents={rows}
-                nowMs={nowMs}
-                captionId={captionId}
-              />
-            </>
-          )}
-        </LoadingBlock>
-      </section>
+            )}
+          >
+            {({ incidents: rows }, meta) => (
+              <>
+                <IncidentRefreshWarning
+                  errors={
+                    meta.errors.length === 0 && viewer.status === "degraded"
+                      ? viewer.errors
+                      : meta.errors
+                  }
+                />
+                <IncidentTable
+                  incidents={rows}
+                  nowMs={nowMs}
+                  captionId={captionId}
+                />
+              </>
+            )}
+          </LoadingBlock>
+        </section>
+      </div>
     </main>
   );
 }

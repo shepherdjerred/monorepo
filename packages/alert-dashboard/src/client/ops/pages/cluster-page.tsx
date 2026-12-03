@@ -1,3 +1,4 @@
+import { State } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type {
@@ -340,9 +341,9 @@ export function ClusterPage(): React.JSX.Element {
       <title>Cluster · Hub</title>
       <LoadingBlock
         values={{ clusterEnvelope }}
-        fallback={<div className="loading-state">Loading Cluster…</div>}
+        fallback={<State kind="loading">Loading Cluster…</State>}
         renderError={() => (
-          <div className="error-state">Cluster telemetry is unavailable.</div>
+          <State kind="error">Cluster telemetry is unavailable.</State>
         )}
       >
         {({ clusterEnvelope: envelope }, meta) => (
@@ -351,10 +352,10 @@ export function ClusterPage(): React.JSX.Element {
             {envelope.data === null ? (
               <>
                 <PageHeading title="Cluster" meta="Kubernetes & Talos" />
-                <div className="empty-state">
+                <State kind="empty">
                   No cluster facet has been ingested yet. The Temporal
                   ops-snapshot workflow posts one every five minutes.
-                </div>
+                </State>
               </>
             ) : (
               <ClusterExplorerBody

@@ -2,9 +2,15 @@
  * Small pieces every incident page shares. Colour always comes with a word
  * (`StatusGlyph` keeps its label), so severity and state never rely on hue.
  */
-import { Button, StatusGlyph } from "@shepherdjerred/console-ui";
+import {
+  BackLink,
+  Button,
+  HeaderBar,
+  StatusGlyph,
+} from "@shepherdjerred/console-ui";
 import { RadioIcon, type LucideIcon } from "lucide-react";
 import { useCallback, useId, useRef, useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import type {
   ActorInput,
   Command,
@@ -24,6 +30,7 @@ import {
   systemLabel,
 } from "#client/format.ts";
 import { describeFrame, type StreamSnapshot } from "#client/live.ts";
+import { INCIDENTS_BASE_PATH } from "#client/paths.ts";
 
 export function SeverityBadge({
   severity,
@@ -85,31 +92,39 @@ export function SystemList({
   );
 }
 
+/**
+ * The page's header bar: the title as its `<h1>`, the old eyebrow as muted
+ * meta at the right, an optional back link before the title, and actions.
+ */
 export function IncidentsHeading({
   eyebrow,
   title,
-  compact = false,
+  lead,
   children,
 }: {
   readonly eyebrow: string;
   readonly title: string;
-  /** A smaller title, for incident titles rather than page names. */
-  readonly compact?: boolean;
+  readonly lead?: ReactNode;
   readonly children?: ReactNode;
 }): React.JSX.Element {
   return (
-    <div
-      className="page-heading inc-heading"
-      data-compact={compact ? "" : undefined}
-    >
-      <div>
-        <p className="eyebrow">{eyebrow}</p>
-        <h1>{title}</h1>
-      </div>
-      {children === undefined ? null : (
-        <div className="heading-actions">{children}</div>
-      )}
-    </div>
+    <HeaderBar
+      title={title}
+      meta={eyebrow}
+      {...(lead === undefined ? {} : { lead })}
+      {...(children === undefined ? {} : { actions: children })}
+    />
+  );
+}
+
+/** The arrow back to the incident list, for a heading's `lead`. */
+export function IncidentsBackLink(): React.JSX.Element {
+  return (
+    <BackLink
+      href={INCIDENTS_BASE_PATH}
+      label="Incidents"
+      renderLink={({ href, ...props }) => <Link to={href} {...props} />}
+    />
   );
 }
 

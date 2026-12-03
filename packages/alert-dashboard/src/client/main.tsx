@@ -1,3 +1,4 @@
+import { State } from "@shepherdjerred/console-ui";
 import { LoadingBlockDefaults } from "@shepherdjerred/loaded/react.tsx";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
@@ -19,16 +20,8 @@ createRoot(root).render(
     <QueryClientProvider client={queryClient}>
       <TRPCProvider queryClient={queryClient} trpcClient={trpcClient}>
         <LoadingBlockDefaults
-          fallback={
-            <div className="loading-state" role="status">
-              Loading…
-            </div>
-          }
-          renderError={() => (
-            <div className="error-state" role="alert">
-              Something went wrong.
-            </div>
-          )}
+          fallback={<State kind="loading">Loading…</State>}
+          renderError={() => <State kind="error">Something went wrong.</State>}
         >
           <BrowserRouter>
             <App />

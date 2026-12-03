@@ -1,9 +1,15 @@
-import { StatusGlyph } from "@shepherdjerred/console-ui";
+import {
+  Button,
+  Field,
+  SearchField,
+  State,
+  StatusGlyph,
+} from "@shepherdjerred/console-ui";
 import { pillSeverity } from "#client/visuals/pill.ts";
 import type { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { ReportVerdictSchema } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
-import { ExternalLinkIcon, SearchIcon, XIcon } from "lucide-react";
+import { ExternalLinkIcon, XIcon } from "lucide-react";
 import { useId, useMemo, useRef } from "react";
 import { Link } from "react-router";
 
@@ -181,14 +187,14 @@ export function ReportsFeedSection(p: {
           Unified report &amp; mail history
         </h2>
         {hasActiveFilters ? (
-          <button
+          <Button
             type="button"
-            className="button rep-reset-btn"
+            className="rep-reset-btn"
             onClick={onResetFilters}
           >
             <XIcon aria-hidden="true" />
             <span>Reset filters</span>
-          </button>
+          </Button>
         ) : null}
       </div>
 
@@ -237,96 +243,91 @@ export function ReportsFeedSection(p: {
 
       <div className="panel rep-feed-controls">
         <div className="rep-filter-bar">
-          <div className="rep-filter-field rep-filter-search">
-            <label htmlFor={searchId}>Search</label>
-            <div className="search">
-              <SearchIcon aria-hidden="true" />
-              <input
-                id={searchId}
-                type="search"
-                className="input"
-                placeholder="Subject, headline, schedule, or mailbox…"
-                value={searchInput}
+          <div className="rep-filter-search">
+            <SearchField
+              id={searchId}
+              label="Search"
+              placeholder="Subject, headline, schedule, or mailbox…"
+              value={searchInput}
+              onChange={(event) => {
+                const next = event.currentTarget.value;
+                onUpdateQuery({ q: next.length === 0 ? undefined : next });
+              }}
+            />
+          </div>
+
+          <Field label="Mailbox" id={mailboxId}>
+            {(control) => (
+              <select
+                {...control}
+                value={query.mailbox ?? ""}
                 onChange={(event) => {
-                  const next = event.currentTarget.value;
-                  onUpdateQuery({ q: next.length === 0 ? undefined : next });
+                  const val = event.currentTarget.value;
+                  onUpdateQuery({ mailbox: val === "" ? undefined : val });
                 }}
-              />
-            </div>
-          </div>
+              >
+                <option value="">All mailboxes</option>
+                {SEMANTIC_MAILBOXES.map((mb) => (
+                  <option key={mb} value={mb}>
+                    {mb}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
 
-          <div className="rep-filter-field">
-            <label htmlFor={mailboxId}>Mailbox</label>
-            <select
-              id={mailboxId}
-              value={query.mailbox ?? ""}
-              onChange={(event) => {
-                const val = event.currentTarget.value;
-                onUpdateQuery({ mailbox: val === "" ? undefined : val });
-              }}
-            >
-              <option value="">All mailboxes</option>
-              {SEMANTIC_MAILBOXES.map((mb) => (
-                <option key={mb} value={mb}>
-                  {mb}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Field label="Outcome" id={verdictId}>
+            {(control) => (
+              <select
+                {...control}
+                value={query.verdict ?? ""}
+                onChange={(event) => {
+                  const parsed = ReportVerdictSchema.safeParse(
+                    event.currentTarget.value,
+                  );
+                  onUpdateQuery({
+                    verdict: parsed.success ? parsed.data : undefined,
+                  });
+                }}
+              >
+                <option value="">All outcomes</option>
+                {ReportVerdictSchema.options.map((v) => (
+                  <option key={v} value={v}>
+                    {verdictLabel(v)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
 
-          <div className="rep-filter-field">
-            <label htmlFor={verdictId}>Outcome</label>
-            <select
-              id={verdictId}
-              value={query.verdict ?? ""}
-              onChange={(event) => {
-                const parsed = ReportVerdictSchema.safeParse(
-                  event.currentTarget.value,
-                );
-                onUpdateQuery({
-                  verdict: parsed.success ? parsed.data : undefined,
-                });
-              }}
-            >
-              <option value="">All outcomes</option>
-              {ReportVerdictSchema.options.map((v) => (
-                <option key={v} value={v}>
-                  {verdictLabel(v)}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Field label="Delivery" id={deliveryId}>
+            {(control) => (
+              <select
+                {...control}
+                value={query.delivery ?? ""}
+                onChange={(event) => {
+                  const parsed = ReportFeedDeliveryStatusSchema.safeParse(
+                    event.currentTarget.value,
+                  );
+                  onUpdateQuery({
+                    delivery: parsed.success ? parsed.data : undefined,
+                  });
+                }}
+              >
+                <option value="">All delivery states</option>
+                {ReportFeedDeliveryStatusSchema.options.map((d) => (
+                  <option key={d} value={d}>
+                    {deliveryStatusMeta(d).label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
 
-          <div className="rep-filter-field">
-            <label htmlFor={deliveryId}>Delivery</label>
-            <select
-              id={deliveryId}
-              value={query.delivery ?? ""}
-              onChange={(event) => {
-                const parsed = ReportFeedDeliveryStatusSchema.safeParse(
-                  event.currentTarget.value,
-                );
-                onUpdateQuery({
-                  delivery: parsed.success ? parsed.data : undefined,
-                });
-              }}
-            >
-              <option value="">All delivery states</option>
-              {ReportFeedDeliveryStatusSchema.options.map((d) => (
-                <option key={d} value={d}>
-                  {deliveryStatusMeta(d).label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="rep-filter-field rep-filter-toggle-wrap">
-            <span className="rep-fake-field-label" aria-hidden="true">
-              Remediation
-            </span>
-            <button
+          <div className="rep-filter-toggle-wrap">
+            <Button
               type="button"
-              className={`button rep-has-pr-btn${query.hasPr === "1" ? " rep-filter-stream-btn-on" : ""}`}
+              className={`rep-has-pr-btn${query.hasPr === "1" ? " rep-filter-stream-btn-on" : ""}`}
               aria-pressed={query.hasPr === "1"}
               onClick={() => {
                 onUpdateQuery({
@@ -335,7 +336,7 @@ export function ReportsFeedSection(p: {
               }}
             >
               Has PR
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -345,16 +346,16 @@ export function ReportsFeedSection(p: {
               Filtered to stream:{" "}
               <code className="rep-mailbox-chip">{query.scheduleId}</code>
             </span>
-            <button
+            <Button
               type="button"
-              className="button rep-clear-chip-btn"
+              className="rep-clear-chip-btn"
               onClick={() => {
                 onUpdateQuery({ scheduleId: undefined });
               }}
             >
               <XIcon aria-hidden="true" />
               <span>Clear stream</span>
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -367,11 +368,11 @@ export function ReportsFeedSection(p: {
       >
         <LoadingBlock
           values={{ feed }}
-          fallback={<div className="loading-state">Loading matching runs…</div>}
+          fallback={<State kind="loading">Loading matching runs…</State>}
           renderError={() => (
-            <div className="error-state">
+            <State kind="error">
               Matching report and mail entries are unavailable.
-            </div>
+            </State>
           )}
         >
           {({ feed: feedData }, meta) => (

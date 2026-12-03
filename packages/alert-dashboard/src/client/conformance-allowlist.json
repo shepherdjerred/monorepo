@@ -1,200 +1,122 @@
 [
   {
     "rule": "bare-element-selector",
-    "file": "src/client/kit/kit.css",
-    "count": 2,
-    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
-  },
-  {
-    "rule": "inline-typography",
-    "file": "src/client/ops/pages/the-storm-page.tsx",
-    "count": 2,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
-  },
-  {
-    "rule": "inline-typography",
-    "file": "src/client/ops/service-views/product-analytics-views.tsx",
-    "count": 1,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
-  },
-  {
-    "rule": "bare-element-selector",
     "file": "src/client/promotion/promotion.css",
-    "count": 32,
-    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
+    "count": 3,
+    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3–H4."
   },
   {
     "rule": "shared-class-patch",
     "file": "src/client/promotion/promotion.css",
     "count": 15,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
+    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3–H4."
   },
   {
     "rule": "bare-element-selector",
     "file": "src/modules/traces/traces.css",
-    "count": 16,
-    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
-  },
-  {
-    "rule": "bare-element-selector",
-    "file": "src/styles/engineering.css",
-    "count": 15,
-    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
+    "count": 6,
+    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3–H4."
   },
   {
     "rule": "local-copy",
     "file": "src/styles/engineering.css",
     "count": 2,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
+    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3–H4."
   },
   {
-    "rule": "shared-class-patch",
-    "file": "src/styles/engineering.css",
+    "rule": "bare-element-selector",
+    "file": "src/styles/globals.css",
+    "count": 17,
+    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3–H4."
+  },
+  {
+    "rule": "local-copy",
+    "file": "src/styles/globals.css",
     "count": 1,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
-  },
-  {
-    "rule": "bare-element-selector",
-    "file": "src/styles/globals.css",
-    "count": 64,
-    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
-  },
-  {
-    "rule": "local-copy",
-    "file": "src/styles/globals.css",
-    "count": 18,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
+    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3–H4."
   },
   {
     "rule": "shared-class-patch",
     "file": "src/styles/globals.css",
-    "count": 2,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
+    "count": 1,
+    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3–H4."
   },
   {
     "rule": "bare-element-selector",
     "file": "src/styles/ledger.css",
-    "count": 27,
-    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
+    "count": 7,
+    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3–H4."
   },
   {
     "rule": "shared-class-patch",
     "file": "src/styles/ledger.css",
-    "count": 16,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
+    "count": 5,
+    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3–H4."
   },
   {
     "rule": "bare-element-selector",
     "file": "src/styles/platform.css",
-    "count": 4,
-    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
+    "count": 2,
+    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3–H4."
   },
   {
     "rule": "local-copy",
     "file": "src/styles/platform.css",
     "count": 2,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
+    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3–H4."
   },
   {
     "rule": "bare-element-selector",
-    "file": "src/styles/primitives.css",
+    "file": "src/styles/reports.css",
+    "count": 1,
+    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3–H4."
+  },
+  {
+    "rule": "colour-literal",
+    "file": "src/styles/reports.css",
+    "count": 2,
+    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3–H4."
+  },
+  {
+    "rule": "local-copy",
+    "file": "src/styles/reports.css",
+    "count": 2,
+    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3–H4."
+  },
+  {
+    "rule": "bare-element-selector",
+    "file": "src/styles/signals.css",
+    "count": 3,
+    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3–H4."
+  },
+  {
+    "rule": "shared-class-patch",
+    "file": "src/styles/signals.css",
+    "count": 3,
+    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3–H4."
+  },
+  {
+    "rule": "shared-class-patch",
+    "file": "src/styles/tables.css",
+    "count": 2,
+    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3–H4."
+  },
+  {
+    "rule": "bare-element-selector",
+    "file": "src/styles/visuals.css",
     "count": 8,
-    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
-  },
-  {
-    "rule": "local-copy",
-    "file": "src/styles/primitives.css",
-    "count": 3,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
-  },
-  {
-    "rule": "shared-class-patch",
-    "file": "src/styles/primitives.css",
-    "count": 15,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
-  },
-  {
-    "rule": "token-redefinition",
-    "file": "src/styles/primitives.css",
-    "count": 3,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
-  },
-  {
-    "rule": "bare-element-selector",
-    "file": "src/styles/product.css",
-    "count": 6,
-    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
-  },
-  {
-    "rule": "local-copy",
-    "file": "src/styles/product.css",
-    "count": 2,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
-  },
-  {
-    "rule": "bare-element-selector",
-    "file": "src/styles/reports.css",
-    "count": 9,
-    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
-  },
-  {
-    "rule": "colour-literal",
-    "file": "src/styles/reports.css",
-    "count": 2,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
-  },
-  {
-    "rule": "local-copy",
-    "file": "src/styles/reports.css",
-    "count": 2,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
-  },
-  {
-    "rule": "bare-element-selector",
-    "file": "src/styles/signals.css",
-    "count": 14,
-    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
-  },
-  {
-    "rule": "shared-class-patch",
-    "file": "src/styles/signals.css",
-    "count": 14,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
-  },
-  {
-    "rule": "bare-element-selector",
-    "file": "src/styles/tables.css",
-    "count": 6,
-    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
-  },
-  {
-    "rule": "shared-class-patch",
-    "file": "src/styles/tables.css",
-    "count": 11,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
-  },
-  {
-    "rule": "bare-element-selector",
-    "file": "src/styles/visuals.css",
-    "count": 18,
-    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
+    "reason": "Scoped rules on the cells and children of tables and grids; in @layer ui.app the shared table and Hub's own classes would win and change the layout. They go as those pieces get classes in H3–H4."
   },
   {
     "rule": "colour-literal",
     "file": "src/styles/visuals.css",
     "count": 1,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
+    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3–H4."
   },
   {
     "rule": "shared-class-patch",
     "file": "src/styles/visuals.css",
     "count": 3,
-    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H1–H4."
-  },
-  {
-    "rule": "deprecated-class",
-    "file": "src/client/ops/pages/renovate-ranking.tsx",
-    "count": 1,
-    "reason": "Native ui-select on the Renovate queue filter (#5272, after the CU1 baseline). The shared Select arrives in CU4; Hub moves onto it in H3/H4."
+    "reason": "Baseline at CU1. Hub moves onto the shared pieces in H3–H4."
   }
 ]

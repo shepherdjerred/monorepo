@@ -1,4 +1,4 @@
-import { StatusGlyph } from "@shepherdjerred/console-ui";
+import { ButtonLink, State, StatusGlyph } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { allSignals, rankSignals } from "@shepherdjerred/ops-model/assemble.ts";
@@ -26,7 +26,7 @@ import {
 } from "#client/ops/ops-api.ts";
 import {
   ChangeTimeline,
-  ExternalLink,
+  ExternalLinkButton,
   MetricStrip,
   PageHeading,
   RangePicker,
@@ -217,9 +217,7 @@ function StormAnalyticsPanel({
         <h2 id="storm-web-heading">ts-mc.net community traffic</h2>
         {analytics.dailySeries7d.length === 0 ? null : (
           <div className="product-trend-cell">
-            <span className="muted" style={{ fontSize: "0.75rem" }}>
-              7d pageviews
-            </span>
+            <span className="product-note">7d pageviews</span>
             <Sparkline
               values={analytics.dailySeries7d}
               width={96}
@@ -231,7 +229,7 @@ function StormAnalyticsPanel({
       </div>
       <MetricStrip metrics={metrics} />
       {primaryFunnel === undefined || finalStep === undefined ? null : (
-        <p style={{ margin: 0, fontSize: "0.84rem" }}>
+        <p className="product-note">
           <strong>{primaryFunnel.name}:</strong>{" "}
           {`${String(finalStep.count7d)} of ${String(entry)} 7d visitors reached "${finalStep.label}" (${entry > 0 ? String(Math.round((finalStep.count7d / entry) * 100)) : "0"}%).`}
         </p>
@@ -275,20 +273,17 @@ export function TheStormPageView({
         <StatusGlyph severity={overallSeverity} />
       </PageHeading>
       <nav className="storm-quick-links" aria-label="The Storm quick links">
-        <Link className="button" to="/promotion">
-          Promotion
-        </Link>
-        <Link className="button" to="/services/minecraft">
+        <ButtonLink render={<Link to="/promotion" />}>Promotion</ButtonLink>
+        <ButtonLink render={<Link to="/services/minecraft" />}>
           Minecraft service
-        </Link>
-        <Link className="button" to="/services/storm-brain">
+        </ButtonLink>
+        <ButtonLink render={<Link to="/services/storm-brain" />}>
           Storm Brain
-        </Link>
-        <Link className="button" to="/services/storm-forum">
+        </ButtonLink>
+        <ButtonLink render={<Link to="/services/storm-forum" />}>
           Storm Forum
-        </Link>
-        <ExternalLink
-          className="button"
+        </ButtonLink>
+        <ExternalLinkButton
           link={{
             kind: "native",
             label: "ts-mc.net",
@@ -342,7 +337,8 @@ export function TheStormPageView({
         >
           <header className="panel-heading">
             <h2 id="storm-signals-heading">
-              Storm signals <span className="count">{stormSignals.length}</span>
+              Storm signals{" "}
+              <span className="ui-count">{stormSignals.length}</span>
             </h2>
           </header>
           <SignalList
@@ -396,14 +392,14 @@ export function TheStormPage(): React.JSX.Element {
       <title>The Storm · Hub</title>
       {snapshotState.status === "error" && posthogState.status === "error" ? (
         isSnapshotUnavailable(snapshotState.errors[0].error) ? (
-          <div className="empty-state">
+          <State kind="empty">
             No ops snapshot has been ingested yet. The Temporal ops-snapshot
             workflow posts one every five minutes.
-          </div>
+          </State>
         ) : (
-          <div className="error-state" role="alert">
+          <State kind="error">
             The Storm overview is currently unavailable.
-          </div>
+          </State>
         )
       ) : (
         <>

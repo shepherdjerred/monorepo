@@ -1,3 +1,4 @@
+import { Button } from "@shepherdjerred/console-ui";
 import { pillSeverity } from "#client/visuals/pill.ts";
 import { ExternalLinkIcon, FilterIcon } from "lucide-react";
 import { useMemo } from "react";
@@ -138,9 +139,9 @@ function ScheduleMatrixRow(p: {
           </div>
         )}
 
-        <button
+        <Button
           type="button"
-          className={`button rep-filter-stream-btn${isFiltered ? " rep-filter-stream-btn-on" : ""}`}
+          className={`rep-filter-stream-btn${isFiltered ? " rep-filter-stream-btn-on" : ""}`}
           aria-pressed={isFiltered}
           aria-label={`Filter feed by ${schedule.title}`}
           onClick={() => {
@@ -149,7 +150,7 @@ function ScheduleMatrixRow(p: {
         >
           <FilterIcon aria-hidden="true" />
           <span>{isFiltered ? "Filtered" : "Filter"}</span>
-        </button>
+        </Button>
       </div>
     </li>
   );

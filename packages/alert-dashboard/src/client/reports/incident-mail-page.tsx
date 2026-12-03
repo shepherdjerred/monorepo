@@ -1,12 +1,13 @@
+import { State } from "@shepherdjerred/console-ui";
 import { AlertSeverity } from "#client/ledger-severity.tsx";
 import { SeveritySchema } from "#shared/schema";
 import { pillSeverity } from "#client/visuals/pill.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftIcon } from "lucide-react";
 import { Link, useParams } from "react-router";
 
+import { HubBackLink } from "#client/back-link.tsx";
 import { PageHeading } from "#client/ops/ops-ui.tsx";
 import { StaleNotice } from "#client/stale-notice.tsx";
 import { DataTable, type DataTableColumn } from "#client/visuals/index.ts";
@@ -87,9 +88,16 @@ export function IncidentMailBody({
 
   return (
     <>
-      <Link className="back-link" to="/reports?tab=incidents">
-        <ArrowLeftIcon aria-hidden="true" /> Reports · Incident mail
-      </Link>
+      <PageHeading
+        lead={
+          <HubBackLink
+            to="/reports?tab=incidents"
+            label="Reports · Incident mail"
+          />
+        }
+        meta="Incident alert email"
+        title={detail.subject}
+      />
 
       <div className="rep-heading-badges">
         <span className="visual-pill" data-sev={pillSeverity(statusMeta.tone)}>
@@ -101,8 +109,6 @@ export function IncidentMailBody({
           {detail.attemptCount === 1 ? "" : "s"}
         </span>
       </div>
-
-      <PageHeading meta="Incident alert email" title={detail.subject} />
 
       <section
         className="panel rep-section-panel"
@@ -212,12 +218,12 @@ function IncidentMailLoader({
       <title>Incident mail · Hub</title>
       <LoadingBlock
         values={{ detail }}
-        fallback={<div className="loading-state">Loading incident mail…</div>}
+        fallback={<State kind="loading">Loading incident mail…</State>}
         renderError={(errors) =>
           isReportsNotFound(errors[0].error) ? (
-            <div className="empty-state">Incident mail item not found.</div>
+            <State kind="empty">Incident mail item not found.</State>
           ) : (
-            <div className="error-state">Incident mail is unavailable.</div>
+            <State kind="error">Incident mail is unavailable.</State>
           )
         }
       >
@@ -240,7 +246,7 @@ export function IncidentMailPage(): React.JSX.Element {
     return (
       <main>
         <title>Incident mail not found · Hub</title>
-        <div className="empty-state">Incident mail item not found.</div>
+        <State kind="empty">Incident mail item not found.</State>
       </main>
     );
   }

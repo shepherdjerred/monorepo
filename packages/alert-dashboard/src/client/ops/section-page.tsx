@@ -42,7 +42,7 @@ function SectionSignals({
       <header className="panel-heading">
         <h3 id={headingId}>
           {section.title}{" "}
-          <span className="count">{section.signals.length}</span>
+          <span className="ui-count">{section.signals.length}</span>
         </h3>
       </header>
       <SignalList

@@ -47,26 +47,24 @@ export function PromotionContent() {
     <>
       <title>The Storm promotion · Hub</title>
       <main className="ledger p-main">
-        <div className="page-head">
-          <HeaderBar
-            title="Promotion"
-            meta={
-              <>
-                The Storm
-                {data && ` · Updated ${time(data.readAt)}`}
-              </>
-            }
-            actions={
-              <Button
-                onClick={() => {
-                  void overview.refetch();
-                }}
-              >
-                Refresh
-              </Button>
-            }
-          />
-        </div>
+        <HeaderBar
+          title="Promotion"
+          meta={
+            <>
+              The Storm
+              {data && ` · Updated ${time(data.readAt)}`}
+            </>
+          }
+          actions={
+            <Button
+              onClick={() => {
+                void overview.refetch();
+              }}
+            >
+              Refresh
+            </Button>
+          }
+        />
         {overview.isError && (
           <div role="alert" className="p-error">
             {overview.error.message}

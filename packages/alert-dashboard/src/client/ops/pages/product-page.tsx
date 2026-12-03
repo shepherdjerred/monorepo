@@ -1,4 +1,4 @@
-import { StatusGlyph } from "@shepherdjerred/console-ui";
+import { State, StatusGlyph } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { findSection } from "@shepherdjerred/ops-model/assemble.ts";
 import type { PostHogFacet } from "@shepherdjerred/ops-model/facets.ts";
@@ -170,9 +170,9 @@ export function ProductPageView({
         />
       </div>
       {posthog === null ? (
-        <div className="empty-state">
+        <State kind="empty">
           No PostHog analytics facet has been ingested yet.
-        </div>
+        </State>
       ) : (
         <ProductPostHogSections
           posthog={posthog}
@@ -189,7 +189,7 @@ export function ProductPageView({
           <header className="panel-heading">
             <h2 id="product-signals-heading">
               Product signals{" "}
-              <span className="count">{productSection.signals.length}</span>
+              <span className="ui-count">{productSection.signals.length}</span>
             </h2>
           </header>
           <SignalList
@@ -222,14 +222,14 @@ export function ProductPage(): React.JSX.Element {
       <StaleNotice errors={degradedErrors} />
       {snapshotState.status === "error" && posthogState.status === "error" ? (
         isSnapshotUnavailable(snapshotState.errors[0].error) ? (
-          <div className="empty-state">
+          <State kind="empty">
             No ops snapshot has been ingested yet. The Temporal ops-snapshot
             workflow posts one every five minutes.
-          </div>
+          </State>
         ) : (
-          <div className="error-state" role="alert">
+          <State kind="error">
             Product telemetry is currently unavailable.
-          </div>
+          </State>
         )
       ) : (
         <ProductPageView

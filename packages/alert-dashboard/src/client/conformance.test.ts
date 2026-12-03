@@ -5,7 +5,7 @@ import { conformanceProblems } from "@shepherdjerred/console-ui/testing";
 test("follows the console-ui vocabulary", async () => {
   expect(
     await conformanceProblems(import.meta.dirname, {
-      also: ["../styles", "../modules", "../components"],
+      also: ["../styles", "../modules"],
     }),
   ).toEqual([]);
 });

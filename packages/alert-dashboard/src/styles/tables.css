@@ -1,61 +1,12 @@
 /*
- * Hub's tables, meters and chart chrome on the console look. Tables take
- * console-ui's `ui-table` (30px head row on the head surface, 36px rows,
- * hairline separators); the rules here adapt it to Hub's content: wrapping
- * text cells, mono right-aligned numerals and row-header cells. Severity
- * colour comes only from `data-sev` and the `--ui-sev-*` tokens.
+ * Hub's table helpers, meters and chart chrome on the console look. Tables
+ * take console-ui's `ui-table` unchanged. Severity colour comes only from
+ * `data-sev` and the `--ui-sev-*` tokens.
  */
 
-/* ---- Tables ---- */
-/* Visually hidden text inside a scrolled table is absolutely positioned; the
-   scroller contains it, so it cannot widen the page past the viewport. */
-.ui-table-scroll {
-  position: relative;
-}
-.ui-table {
-  font-family: var(--ui-font-sans);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-.ui-table :is(tbody, tfoot) th {
-  height: 36px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--ui-line-soft);
-  background: transparent;
-  color: var(--ui-ink);
-  font-size: inherit;
-  font-weight: 500;
-}
-.ui-table :is(tbody, tfoot) :is(th, td) {
-  white-space: normal;
-}
-.ui-table :is(tbody, tfoot) th:first-child {
-  padding-left: 20px;
-}
-.ui-table :is(tbody, tfoot) th:last-child {
-  padding-right: 20px;
-}
-.ui-table tbody tr:hover th {
-  background: var(--ui-hover);
-}
-.ui-table :is(th, td).num {
-  font-family: var(--ui-font-mono);
-  font-size: 12px;
-  letter-spacing: 0;
-  text-align: right;
-  white-space: nowrap;
-}
-.ui-table thead th.num {
-  font-family: var(--ui-font-sans);
-}
-.ui-table tfoot :is(th, td) {
-  border-top: 1px solid var(--ui-line);
-  border-bottom: 0;
-  font-weight: 600;
-}
-.ui-table caption {
-  font-weight: 600;
-}
+/* ---- Tables ----
+   console-ui's `ui-table` draws every table: cells stay on one line unless a
+   cell opts in with `data-wrap`, and numerals use `ui-num`. */
 
 /* ---- AI quota, tool spend and review trend tables ---- */
 /* A provider's later rows start at the window, not at a first column. */
@@ -70,8 +21,10 @@
 .quota-table tbody tr:hover :is(th, td) {
   background: transparent;
 }
-.quota-table tbody:hover {
-  background: var(--ui-hover);
+@layer ui.app {
+  .quota-table tbody:hover {
+    background: var(--ui-hover);
+  }
 }
 .quota-used-heading,
 .quota-used {

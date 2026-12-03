@@ -3,23 +3,7 @@
 .traces-page,
 .traces-detail-page {
   display: grid;
-  gap: 16px;
   min-width: 0;
-}
-
-/* The page's grid gap spaces the header bar from what follows. */
-.traces-page .page-head,
-.traces-detail-page .page-head {
-  margin-bottom: 0;
-}
-
-.traces-detail-page .back-link {
-  margin-bottom: 0;
-}
-
-.traces-page .platform-tablist,
-.traces-detail-page .platform-tablist {
-  margin-bottom: 0;
 }
 
 .traces-kpi-grid {
@@ -53,24 +37,6 @@
   background: var(--ui-panel);
 }
 
-.traces-filter-field {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
-  min-width: 0;
-}
-
-.traces-filter-field label {
-  color: var(--ui-muted);
-  font-size: 0.71rem;
-  font-weight: 650;
-}
-
-.traces-filter-field select {
-  width: 100%;
-  min-width: 0;
-}
-
 .traces-table-wrap {
   overflow-x: auto;
   max-inline-size: 100%;
@@ -88,13 +54,15 @@
   font-size: 0.79rem;
 }
 
-.traces-table thead th {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 1;
-  background: var(--ui-head);
-  border-bottom: 1px solid var(--ui-line);
-  white-space: nowrap;
+@layer ui.app {
+  .traces-table thead th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    background: var(--ui-head);
+    border-bottom: 1px solid var(--ui-line);
+    white-space: nowrap;
+  }
 }
 
 .traces-row-link {
@@ -184,16 +152,18 @@
   margin-top: 0;
 }
 
-.traces-disclosure > summary {
-  color: var(--ui-ink);
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-}
+@layer ui.app {
+  .traces-disclosure > summary {
+    color: var(--ui-ink);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
 
-.traces-disclosure > summary:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--ui-accent) 35%, transparent);
-  outline-offset: 2px;
+  .traces-disclosure > summary:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--ui-accent) 35%, transparent);
+    outline-offset: 2px;
+  }
 }
 
 .traces-pre {
@@ -416,17 +386,19 @@
   font-size: 0.74rem;
 }
 
-.traces-attr-row dt {
-  color: var(--ui-muted);
-  font-family: var(--ui-font-mono);
-  overflow-wrap: anywhere;
-}
+@layer ui.app {
+  .traces-attr-row dt {
+    color: var(--ui-muted);
+    font-family: var(--ui-font-mono);
+    overflow-wrap: anywhere;
+  }
 
-.traces-attr-row dd {
-  margin: 0;
-  color: var(--ui-ink);
-  font-family: var(--ui-font-mono);
-  overflow-wrap: anywhere;
+  .traces-attr-row dd {
+    margin: 0;
+    color: var(--ui-ink);
+    font-family: var(--ui-font-mono);
+    overflow-wrap: anywhere;
+  }
 }
 
 @media (forced-colors: active) {
@@ -470,18 +442,22 @@
     display: block;
     width: 100%;
   }
-  .traces-table thead {
-    display: none;
+  @layer ui.app {
+    .traces-table thead {
+      display: none;
+    }
   }
   .traces-table tbody {
     display: grid;
     gap: 10px;
   }
-  .traces-table tbody tr {
-    padding: 8px 12px;
-    border: 1px solid var(--ui-line);
-    border-radius: 9px;
-    background: var(--ui-panel);
+  @layer ui.app {
+    .traces-table tbody tr {
+      padding: 8px 12px;
+      border: 1px solid var(--ui-line);
+      border-radius: 9px;
+      background: var(--ui-panel);
+    }
   }
   .traces-table td {
     display: grid;
@@ -495,10 +471,12 @@
   .traces-table td:last-child {
     border-bottom: 0;
   }
-  .traces-table td::before {
-    content: attr(data-label);
-    color: var(--ui-muted);
-    font: 500 12px var(--ui-font-sans);
+  @layer ui.app {
+    .traces-table td::before {
+      content: attr(data-label);
+      color: var(--ui-muted);
+      font: 500 12px var(--ui-font-sans);
+    }
   }
   .traces-tokens-cell {
     white-space: normal;

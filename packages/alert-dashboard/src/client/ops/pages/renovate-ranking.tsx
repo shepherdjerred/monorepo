@@ -8,7 +8,8 @@ import {
   type RenovateRankedQueue,
   type RenovateScanAttempt,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
-import { useId, useState } from "react";
+import { Field } from "@shepherdjerred/console-ui";
+import { useState } from "react";
 
 import { age, formatInstant } from "#client/time.ts";
 import { DataTable, type DataTableColumn } from "#client/visuals/index.ts";
@@ -232,26 +233,25 @@ function RankingFilter(props: {
   readonly value: string;
   readonly onChange: (value: string) => void;
 }): React.JSX.Element {
-  const id = useId();
   return (
-    <div>
-      <label htmlFor={id}>{props.label}</label>
-      <select
-        id={id}
-        className="ui-select"
-        value={props.value}
-        onChange={(event) => {
-          props.onChange(event.currentTarget.value);
-        }}
-      >
-        <option value="all">All</option>
-        {Object.entries(props.options).map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
-    </div>
+    <Field label={props.label}>
+      {(control) => (
+        <select
+          {...control}
+          value={props.value}
+          onChange={(event) => {
+            props.onChange(event.currentTarget.value);
+          }}
+        >
+          <option value="all">All</option>
+          {Object.entries(props.options).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
   );
 }
 

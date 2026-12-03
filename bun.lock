@@ -20,7 +20,6 @@
       "name": "@shepherdjerred/alert-dashboard",
       "version": "0.1.0",
       "dependencies": {
-        "@base-ui/react": "catalog:",
         "@hono/bun": "catalog:",
         "@js-temporal/polyfill": "catalog:",
         "@opentelemetry/api": "^1.9.1",

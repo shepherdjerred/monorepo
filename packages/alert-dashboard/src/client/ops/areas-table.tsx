@@ -77,7 +77,7 @@ function IssuesCell({
 }): React.JSX.Element {
   const percent = max === 0 ? 0 : (count / max) * 100;
   return (
-    <td className="num">
+    <td className="ui-num">
       <span
         className="ui-meter"
         data-sev={severity}
@@ -104,7 +104,7 @@ function IssuesCell({
 }
 
 function CountCell({ count }: { readonly count: number }): React.JSX.Element {
-  return <td className={count === 0 ? "num ui-zero" : "num"}>{count}</td>;
+  return <td className={count === 0 ? "ui-num ui-zero" : "ui-num"}>{count}</td>;
 }
 
 /**
@@ -147,13 +147,13 @@ export function AreasTable({
             <tr>
               <th scope="col">Area</th>
               <th scope="col">Status</th>
-              <th scope="col" className="num">
+              <th scope="col" className="ui-num">
                 Issues
               </th>
-              <th scope="col" className="num">
+              <th scope="col" className="ui-num">
                 Informational
               </th>
-              <th scope="col" className="num">
+              <th scope="col" className="ui-num">
                 Waiting on you
               </th>
               <th scope="col">Key metrics</th>
@@ -191,7 +191,7 @@ export function AreasTable({
                   />
                   <CountCell count={counts.informational} />
                   <CountCell count={counts.waiting} />
-                  <td className="area-metrics">
+                  <td className="area-metrics" data-wrap>
                     {section.metrics.map((metric) => (
                       <MetricChip key={metric.id} metric={metric} />
                     ))}

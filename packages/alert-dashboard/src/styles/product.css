@@ -4,11 +4,35 @@
   min-inline-size: 0;
 }
 
-.product-funnel-grid {
+/* Funnels, split panels, Storm services and Scout environments as blocks
+   split by hairlines, edge to edge. */
+.product-funnel-grid,
+.product-split-grid,
+.storm-service-grid,
+.product-scout-envs {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  gap: 14px;
-  margin-block-end: 18px;
+  margin: 0;
+  padding: 0;
+  overflow: clip;
+  border-bottom: 1px solid var(--ui-line);
+  list-style: none;
+}
+
+@layer ui.app {
+  :is(
+      .product-funnel-grid,
+      .product-split-grid,
+      .storm-service-grid,
+      .product-scout-envs
+    )
+    > * {
+    min-inline-size: 0;
+    border-bottom: 0;
+    box-shadow:
+      -1px 0 0 var(--ui-line),
+      0 -1px 0 var(--ui-line);
+  }
 }
 
 .product-funnel-card {
@@ -16,10 +40,7 @@
   align-content: start;
   gap: 12px;
   min-inline-size: 0;
-  padding: 16px 18px;
-  border: 1px solid var(--ui-line);
-  border-radius: 10px;
-  background: var(--ui-panel);
+  padding: var(--ui-space-4) var(--ui-gutter);
 }
 
 .product-funnel-head {
@@ -31,12 +52,14 @@
   min-inline-size: 0;
 }
 
-.product-funnel-head h3 {
-  margin: 0;
-  color: var(--ui-ink);
-  font-size: 0.95rem;
-  font-weight: 650;
-  letter-spacing: 0;
+@layer ui.app {
+  .product-funnel-head h3 {
+    margin: 0;
+    color: var(--ui-ink);
+    font-size: 0.95rem;
+    font-weight: 650;
+    letter-spacing: 0;
+  }
 }
 
 .product-funnel-steps {
@@ -81,9 +104,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-.product-funnel-step-stats strong {
-  color: var(--ui-ink);
-  font-weight: 650;
+@layer ui.app {
+  .product-funnel-step-stats strong {
+    color: var(--ui-ink);
+    font-weight: 650;
+  }
 }
 
 .product-funnel-bar {
@@ -146,11 +171,14 @@
 }
 
 .product-split-grid {
-  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  align-items: start;
-  margin-block-start: 18px;
+}
+
+/* A muted line of context beside or under a figure. */
+.product-note {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
 }
 
 .product-cell-stack {
@@ -188,36 +216,24 @@
   text-decoration: underline;
 }
 
-.product-url-link svg {
-  flex: none;
-  width: 0.78rem;
-  height: 0.78rem;
+@layer ui.app {
+  .product-url-link svg {
+    flex: none;
+    width: 0.78rem;
+    height: 0.78rem;
+  }
 }
 
 .storm-quick-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-block-end: 18px;
-}
-
-.storm-quick-links .button {
-  text-decoration: none;
-}
-
-.storm-quick-links .button svg {
-  flex: none;
-  width: 0.82rem;
-  height: 0.82rem;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-3) var(--ui-gutter);
+  border-bottom: 1px solid var(--ui-line);
 }
 
 .storm-service-grid {
-  display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-block-end: 18px;
-  padding: 0;
-  list-style: none;
 }
 
 .storm-analytics-panel,
@@ -225,11 +241,8 @@
   display: grid;
   gap: 12px;
   min-inline-size: 0;
-  padding: 16px 18px;
-  margin-block-end: 18px;
-  border: 1px solid var(--ui-line);
-  border-radius: 10px;
-  background: var(--ui-panel);
+  padding: var(--ui-space-4) var(--ui-gutter);
+  border-bottom: 1px solid var(--ui-line);
 }
 
 .storm-analytics-head {
@@ -241,45 +254,31 @@
   min-inline-size: 0;
 }
 
-.storm-analytics-head h2,
-.product-meter-card h3 {
-  margin: 0;
-  color: var(--ui-ink);
-  font-size: 0.96rem;
-  font-weight: 650;
-  letter-spacing: 0;
+@layer ui.app {
+  .storm-analytics-head h2,
+  .product-meter-card h3 {
+    margin: 0;
+    color: var(--ui-ink);
+    font-size: 0.96rem;
+    font-weight: 650;
+    letter-spacing: 0;
+  }
 }
 
 .product-service-stack {
   display: grid;
-  gap: 18px;
   min-inline-size: 0;
-  margin-block-end: 18px;
-}
-
-.product-service-stack > .block-heading {
-  margin-block: 6px 0;
-}
-
-.product-service-stack > .chart-grid,
-.product-service-stack > .product-meter-card {
-  margin-block: 0;
 }
 
 .product-scout-envs {
-  display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-  gap: 12px;
 }
 
 .product-scout-env-card {
   display: grid;
   gap: 8px;
   min-inline-size: 0;
-  padding: 14px 16px;
-  border: 1px solid var(--ui-line);
-  border-radius: 8px;
-  background: var(--ui-panel);
+  padding: var(--ui-space-3) var(--ui-gutter);
 }
 
 .product-inline-pills {
@@ -304,12 +303,6 @@
 }
 
 @media (max-width: 600px) {
-  .product-funnel-card,
-  .storm-analytics-panel,
-  .product-meter-card {
-    padding: 14px;
-  }
-
   .product-trend-cell,
   .product-cwv-cell {
     justify-content: flex-start;

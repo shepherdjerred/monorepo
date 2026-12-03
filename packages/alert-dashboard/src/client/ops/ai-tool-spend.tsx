@@ -66,7 +66,7 @@ function ToolSpendTable({
       <thead>
         <tr>
           <th scope="col">Tool</th>
-          <th scope="col" className="num">
+          <th scope="col" className="ui-num">
             API-equivalent this month
           </th>
         </tr>
@@ -74,7 +74,7 @@ function ToolSpendTable({
       <tbody>
         {spend.invalid.map((signal) => (
           <tr key={signal.id} className="invalid-row">
-            <td colSpan={2}>
+            <td colSpan={2} data-wrap>
               <p role="alert">
                 <code>{signal.id}</code> ({signal.title}): the collector sent
                 this tool&apos;s usage without its source or month-to-date
@@ -88,7 +88,7 @@ function ToolSpendTable({
             <th scope="row" title={row.source}>
               {row.label}
             </th>
-            <td className="num">{formatValue(row.monthToDateUsd, "usd")}</td>
+            <td className="ui-num">{formatValue(row.monthToDateUsd, "usd")}</td>
           </tr>
         ))}
       </tbody>
@@ -96,7 +96,7 @@ function ToolSpendTable({
         <tfoot>
           <tr>
             <th scope="row">Total</th>
-            <td className="num">{formatValue(spend.totalUsd, "usd")}</td>
+            <td className="ui-num">{formatValue(spend.totalUsd, "usd")}</td>
           </tr>
         </tfoot>
       )}

@@ -1,3 +1,4 @@
+import { Tabs } from "@shepherdjerred/console-ui";
 import { useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
@@ -109,33 +110,15 @@ export function EmailPreviewPanel(p: {
             Sandboxed HTML and plain-text projections stored with the run
           </p>
         </div>
-        <div
-          className="segmented"
-          role="radiogroup"
-          aria-label="Email body format"
-        >
-          <button
-            type="button"
-            role="radio"
-            aria-checked={activeFormat === "html"}
-            onClick={() => {
-              setFormat("html");
-            }}
-          >
-            HTML preview
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={activeFormat === "text"}
-            disabled={!hasPlain}
-            onClick={() => {
-              setFormat("text");
-            }}
-          >
-            Plain text
-          </button>
-        </div>
+        <Tabs
+          label="Email body format"
+          value={activeFormat}
+          onChange={setFormat}
+          options={[
+            { value: "html", label: "HTML preview" },
+            { value: "text", label: "Plain text", disabled: !hasPlain },
+          ]}
+        />
       </header>
 
       {metadata === undefined || metadata.length === 0 ? null : (

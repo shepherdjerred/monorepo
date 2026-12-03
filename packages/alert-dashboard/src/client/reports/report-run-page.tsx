@@ -1,13 +1,14 @@
-import { StatusGlyph } from "@shepherdjerred/console-ui";
+import { ButtonLink, State, StatusGlyph } from "@shepherdjerred/console-ui";
 import { pillSeverity } from "#client/visuals/pill.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { TOOL_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
+import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 
+import { HubBackLink } from "#client/back-link.tsx";
 import { PageHeading } from "#client/ops/ops-ui.tsx";
 import { StaleNotice } from "#client/stale-notice.tsx";
 import type { ReportRunDetail } from "#shared/reports-schema";
@@ -52,9 +53,11 @@ export function ReportRunBody({
 
   return (
     <>
-      <Link className="back-link" to="/reports">
-        <ArrowLeftIcon aria-hidden="true" /> Reports
-      </Link>
+      <PageHeading
+        lead={<HubBackLink to="/reports" label="Reports" />}
+        meta={detail.eyebrow}
+        title={detail.subject}
+      />
 
       <div className="rep-heading-badges">
         <StatusGlyph severity={verdictToSeverity(report.verdict)} />
@@ -65,47 +68,43 @@ export function ReportRunBody({
           {delivery.label}
         </span>
         <code className="rep-mailbox-chip">{detail.mailboxTo}</code>
-      </div>
-
-      <PageHeading meta={detail.eyebrow} title={detail.subject}>
-        <>
+        <span className="rep-heading-actions">
           {report.remediation?.prUrl === undefined ? null : (
-            <a
-              className="ui-btn"
+            <ButtonLink
               href={report.remediation.prUrl}
               target="_blank"
               rel="noreferrer"
             >
-              <span>Review pull request</span>
+              Review pull request
               <ExternalLinkIcon aria-hidden="true" />
-            </a>
+            </ButtonLink>
           )}
           {report.provenance.temporalUrl === undefined ? null : (
-            <a
-              className="ui-btn"
+            <ButtonLink
               href={report.provenance.temporalUrl}
               target="_blank"
               rel="noreferrer"
             >
-              <span>View workflow run</span>
+              View workflow run
               <ExternalLinkIcon aria-hidden="true" />
-            </a>
+            </ButtonLink>
           )}
           {report.provenance.repoSha === undefined ? null : (
-            <a
-              className="button mono"
+            <ButtonLink
               href={`${TOOL_HOSTS.github}/commit/${encodeURIComponent(report.provenance.repoSha)}`}
               target="_blank"
               rel="noreferrer"
             >
-              <span>Commit {report.provenance.repoSha.slice(0, 12)}</span>
+              <span className="mono">
+                Commit {report.provenance.repoSha.slice(0, 12)}
+              </span>
               <ExternalLinkIcon aria-hidden="true" />
-            </a>
+            </ButtonLink>
           )}
-        </>
-      </PageHeading>
+        </span>
+      </div>
 
-      <p className="rep-finding-detail">{report.headline}</p>
+      <p className="rep-headline">{report.headline}</p>
 
       <DetailViewTabs
         ariaLabel="Report detail view"
@@ -171,12 +170,12 @@ function ReportRunLoader({ id }: { readonly id: string }): React.JSX.Element {
       <title>Report run · Hub</title>
       <LoadingBlock
         values={{ detail }}
-        fallback={<div className="loading-state">Loading report run…</div>}
+        fallback={<State kind="loading">Loading report run…</State>}
         renderError={(errors) =>
           isReportsNotFound(errors[0].error) ? (
-            <div className="empty-state">Report run not found.</div>
+            <State kind="empty">Report run not found.</State>
           ) : (
-            <div className="error-state">Report run is unavailable.</div>
+            <State kind="error">Report run is unavailable.</State>
           )
         }
       >
@@ -199,7 +198,7 @@ export function ReportRunPage(): React.JSX.Element {
     return (
       <main>
         <title>Report run not found · Hub</title>
-        <div className="empty-state">Report run not found.</div>
+        <State kind="empty">Report run not found.</State>
       </main>
     );
   }

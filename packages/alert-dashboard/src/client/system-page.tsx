@@ -1,6 +1,6 @@
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import { StatusGlyph, type Severity } from "@shepherdjerred/console-ui";
+import { type Severity, State, StatusGlyph } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 
 import { StaleNotice } from "./stale-notice.tsx";
@@ -34,12 +34,12 @@ export function SystemPage(): React.JSX.Element {
       values={{ status }}
       fallback={
         <main>
-          <div className="loading-state">Loading system health…</div>
+          <State kind="loading">Loading system health…</State>
         </main>
       }
       renderError={() => (
         <main>
-          <div className="error-state">System status is unavailable.</div>
+          <State kind="error">System status is unavailable.</State>
         </main>
       )}
     >

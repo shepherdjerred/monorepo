@@ -1,3 +1,4 @@
+import { State } from "@shepherdjerred/console-ui";
 import { createElement } from "react";
 import {
   ActivityIcon,
@@ -41,7 +42,7 @@ const OpsHomeOverview = queryComponent(
     const module = await import("./ops/home-overview.tsx");
     return { default: module.OpsHomeOverview };
   },
-  () => createElement("div", { className: "loading-state" }, "Loading…"),
+  () => createElement(State, { kind: "loading", children: "Loading…" }),
 );
 const ClusterPage = queryComponent("hub:ClusterPage", async () => {
   const module = await import("./ops/pages/cluster-page.tsx");

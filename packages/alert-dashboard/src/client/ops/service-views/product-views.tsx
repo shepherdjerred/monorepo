@@ -1,3 +1,4 @@
+import { ButtonLink } from "@shepherdjerred/console-ui";
 import { Temporal } from "@js-temporal/polyfill";
 import type {
   FlagsFlagSummary,
@@ -326,10 +327,10 @@ export function ServiceConsoleLink({
     );
   }
   return (
-    <a className="button" href={link.url} target="_blank" rel="noreferrer">
+    <ButtonLink href={link.url} target="_blank" rel="noreferrer">
       Open in {link.label}
       <ExternalLinkIcon aria-hidden="true" />
-    </a>
+    </ButtonLink>
   );
 }
 

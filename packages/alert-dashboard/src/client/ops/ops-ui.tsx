@@ -8,8 +8,11 @@ import type {
   Section,
 } from "@shepherdjerred/ops-model/snapshot.ts";
 import {
+  Banner,
+  ButtonLink,
   FigureStrip,
   HeaderBar,
+  State,
   StatusGlyph,
   Tabs,
   useCapped,
@@ -42,16 +45,20 @@ export const services = new ServiceIndex();
 
 /**
  * The page's header: console-ui's 48px `HeaderBar` across the top of the
- * panel, with the page title as its `<h1>`, an optional muted meta line, and
- * the page's controls (range tabs, buttons, its verdict) at the far right.
+ * panel, with the page title as its `<h1>`, an optional back link before it,
+ * an optional muted meta line, and the page's controls (range tabs, buttons,
+ * its verdict) at the far right.
  */
 export function PageHeading({
   title,
+  lead,
   tabs,
   meta,
   children,
 }: {
-  readonly title: string;
+  readonly title: ReactNode;
+  /** A back link before the title. */
+  readonly lead?: ReactNode;
   /** View tabs right after the title, such as Home's attention filter. */
   readonly tabs?: ReactNode;
   readonly meta?: ReactNode;
@@ -59,14 +66,13 @@ export function PageHeading({
   readonly children?: ReactNode;
 }): React.JSX.Element {
   return (
-    <div className="page-head">
-      <HeaderBar
-        title={title}
-        {...(tabs === undefined ? {} : { tabs })}
-        {...(meta === undefined ? {} : { meta })}
-        {...(children === undefined ? {} : { actions: children })}
-      />
-    </div>
+    <HeaderBar
+      title={title}
+      {...(lead === undefined ? {} : { lead })}
+      {...(tabs === undefined ? {} : { tabs })}
+      {...(meta === undefined ? {} : { meta })}
+      {...(children === undefined ? {} : { actions: children })}
+    />
   );
 }
 
@@ -82,6 +88,20 @@ export function ExternalLink({
       {link.label}
       <ExternalLinkIcon aria-hidden="true" />
     </a>
+  );
+}
+
+/** An external link drawn as console-ui's 28px button. */
+export function ExternalLinkButton({
+  link,
+}: {
+  readonly link: OpsLink;
+}): React.JSX.Element {
+  return (
+    <ButtonLink href={link.url} target="_blank" rel="noreferrer">
+      {link.label}
+      <ExternalLinkIcon aria-hidden="true" />
+    </ButtonLink>
   );
 }
 
@@ -112,9 +132,9 @@ export function MetricTile({
   const flagged = metric.severity !== "ok" && metric.severity !== "info";
   return (
     <div className="metric" data-sev={metric.severity}>
-      <dt className="ui-strip-label">{metric.label}</dt>
-      <dd className="ui-strip-value">
-        <span className="ui-strip-figure">
+      <dt className="metric-label">{metric.label}</dt>
+      <dd className="metric-value">
+        <span className="metric-figure">
           {formatValue(metric.value, metric.unit)}
         </span>
         {flagged ? <StatusGlyph severity={metric.severity} /> : null}
@@ -157,7 +177,9 @@ export function SectionSummary({
       aria-labelledby={id}
     >
       <h2 id={id}>{section.title}</h2>
-      <StatusGlyph severity={section.severity} />
+      <span className="summary-verdict">
+        <StatusGlyph severity={section.severity} />
+      </span>
       <p>{section.summary}</p>
       {section.metrics.length === 0 ? null : (
         <MetricStrip metrics={section.metrics} />
@@ -167,10 +189,11 @@ export function SectionSummary({
 }
 
 /**
- * A verdict as one quiet row: the severity glyph and word, the one-line
- * summary, and a muted line of context after it.
+ * A verdict as console-ui's quiet full-bleed `Banner` in a named region: the
+ * severity glyph and word, the one-line summary, and a muted line of context
+ * after it.
  */
-export function StatusBanner({
+export function VerdictBanner({
   severity,
   summary,
   label,
@@ -184,12 +207,13 @@ export function StatusBanner({
   readonly children?: ReactNode;
 }): React.JSX.Element {
   return (
-    <section className="status-banner" data-sev={severity} aria-label={label}>
-      <StatusGlyph severity={severity} />
-      <p className="status-summary">{summary}</p>
-      {children === undefined ? null : (
-        <p className="status-meta">{children}</p>
-      )}
+    <section aria-label={label}>
+      <Banner severity={severity}>
+        <strong className="verdict-summary">{summary}</strong>
+        {children === undefined ? null : (
+          <span className="verdict-meta">{children}</span>
+        )}
+      </Banner>
     </section>
   );
 }
@@ -204,13 +228,13 @@ export function SnapshotStatusBanner({
   readonly snapshot: SnapshotResponse;
 }): React.JSX.Element {
   return (
-    <StatusBanner
+    <VerdictBanner
       severity={snapshot.severity}
       summary={snapshot.summary}
       label="Overall status"
     >
       {snapshot.stale ? "Stale: treat green as unknown" : undefined}
-    </StatusBanner>
+    </VerdictBanner>
   );
 }
 
@@ -258,7 +282,7 @@ export function ChangeTimeline({
           <tbody>
             {list.shown.map((change) => (
               <tr key={change.id} className="change" data-sev={change.severity}>
-                <td className="num change-when">
+                <td className="ui-num change-when">
                   <time dateTime={change.occurredAt}>
                     {age(change.occurredAt)}
                   </time>
@@ -266,7 +290,7 @@ export function ChangeTimeline({
                 <td>
                   <span className="change-kind">{change.kind}</span>
                 </td>
-                <th scope="row" className="change-title">
+                <th scope="row" className="change-title" data-wrap>
                   {change.url === undefined ? (
                     change.title
                   ) : (
@@ -326,15 +350,15 @@ export function SnapshotBlock({
   return (
     <LoadingBlock
       values={{ snapshot }}
-      fallback={<div className="loading-state">Loading {title}…</div>}
+      fallback={<State kind="loading">Loading {title}…</State>}
       renderError={(errors) =>
         isSnapshotUnavailable(errors[0].error) ? (
-          <div className="empty-state">
+          <State kind="empty">
             No ops snapshot has been ingested yet. The Temporal ops-snapshot
             workflow posts one every five minutes.
-          </div>
+          </State>
         ) : (
-          <div className="error-state">The ops snapshot is unavailable.</div>
+          <State kind="error">The ops snapshot is unavailable.</State>
         )
       }
     >
@@ -379,10 +403,12 @@ function TrendRow({ trend }: { readonly trend: Trend }): React.JSX.Element {
   return (
     <tr>
       <th scope="row">{trend.label}</th>
-      <td className="num">{formatValue(trend.current, trend.unit)}</td>
-      <td className="num muted">{formatValue(trend.previous, trend.unit)}</td>
+      <td className="ui-num">{formatValue(trend.current, trend.unit)}</td>
+      <td className="ui-num muted">
+        {formatValue(trend.previous, trend.unit)}
+      </td>
       <td
-        className={`num delta ${good === null ? "delta-flat" : good ? "delta-good" : "delta-bad"}`}
+        className={`ui-num delta ${good === null ? "delta-flat" : good ? "delta-good" : "delta-bad"}`}
       >
         <Icon aria-hidden="true" /> {formatDelta(delta, trend.unit)}
       </td>
@@ -408,13 +434,13 @@ export function TrendPanel({
           <thead>
             <tr>
               <th scope="col">Measure</th>
-              <th scope="col" className="num">
+              <th scope="col" className="ui-num">
                 This week
               </th>
-              <th scope="col" className="num">
+              <th scope="col" className="ui-num">
                 Previous
               </th>
-              <th scope="col" className="num">
+              <th scope="col" className="ui-num">
                 Change
               </th>
             </tr>

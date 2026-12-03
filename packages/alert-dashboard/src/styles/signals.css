@@ -4,31 +4,13 @@
  * severity, and the change timeline as a table.
  */
 
-/* ---- Sections on Home ---- */
+/* ---- Sections on Home: edge to edge, split by hairlines ---- */
 .home-section {
-  margin-top: 26px;
-}
-.home-section > .ui-section-head {
-  padding: 0 0 10px;
+  min-width: 0;
+  border-bottom: 1px solid var(--ui-line);
 }
 .home-section .section-action {
   margin-left: auto;
-}
-/* Home's tables reach the panel's edges, as the console draws them. */
-.home .home-section > .ui-table-scroll {
-  margin-inline: -24px;
-}
-.home .home-section .ui-table :is(th, td):first-child {
-  padding-left: 24px;
-}
-.home .home-section .ui-table :is(th, td):last-child {
-  padding-right: 24px;
-}
-.home .home-section > .list-empty {
-  padding-inline: 0;
-}
-.home .home-section > .list-toggle {
-  margin-top: 10px;
 }
 .attention-panel {
   scroll-margin-top: 16px;
@@ -39,27 +21,18 @@
     scroll-margin-top: calc(var(--ui-topbar) + 12px);
   }
 }
-@media (max-width: 600px) {
-  .home .home-section > .ui-table-scroll {
-    margin-inline: -14px;
-  }
-  .home .home-section .ui-table :is(th, td):first-child {
-    padding-left: 14px;
-  }
-  .home .home-section .ui-table :is(th, td):last-child {
-    padding-right: 14px;
-  }
-}
 
 /* ---- Areas ---- */
 .areas-table .area-name {
   font-weight: 600;
 }
-.areas-table .area-name a {
-  text-decoration: none;
-}
-.areas-table .area-name a:hover {
-  text-decoration: underline;
+@layer ui.app {
+  .areas-table .area-name a {
+    text-decoration: none;
+  }
+  .areas-table .area-name a:hover {
+    text-decoration: underline;
+  }
 }
 .area-note {
   display: block;
@@ -100,11 +73,13 @@
   font-weight: 500;
   overflow-wrap: break-word;
 }
-.signal-title a {
-  text-decoration: none;
-}
-.signal-title a:hover {
-  text-decoration: underline;
+@layer ui.app {
+  .signal-title a {
+    text-decoration: none;
+  }
+  .signal-title a:hover {
+    text-decoration: underline;
+  }
 }
 .signal-detail {
   display: block;
@@ -128,12 +103,6 @@
 }
 .signal-list .signal-since {
   color: var(--ui-muted);
-}
-.signal-list .ui-table-group th {
-  font-weight: 600;
-}
-.signal-list .ui-table-group .ui-count {
-  margin-left: 8px;
 }
 /* A same-kind group: its title is the disclosure button. */
 .signal-group-toggle {
@@ -164,10 +133,6 @@
   color: var(--ui-muted);
   font-weight: 400;
 }
-.signal-list .ui-table-child td,
-.signal-list .ui-table-child th {
-  background: var(--ui-head);
-}
 .signal-list .ui-table-child .signal-cell {
   padding-left: 44px;
 }
@@ -177,31 +142,10 @@
   }
 }
 
-/* "Show N more" under a capped list. */
+/* "Show N more" under a capped list, at the gutter. */
 .list-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 28px;
-  margin: 8px 0;
-  padding: 0 10px;
-  border: 1px solid var(--ui-btn-edge);
-  border-radius: 6px;
-  background: var(--ui-panel);
-  color: var(--ui-ink);
-  font-size: 12.5px;
-  font-weight: 500;
-  box-shadow: 0 2px 0 var(--ui-btn-edge);
-  cursor: pointer;
-}
-.list-toggle svg {
-  width: 13px;
-  height: 13px;
-  color: var(--ui-muted);
-}
-.list-panel > .list-toggle,
-.ui-table-child .list-toggle {
-  margin-left: 18px;
+  justify-self: start;
+  margin: var(--ui-space-2) var(--ui-gutter) var(--ui-space-3);
 }
 
 /* ---- Change timeline ---- */
@@ -229,11 +173,13 @@
   font-weight: 400;
   overflow-wrap: break-word;
 }
-.change-list .change-title a {
-  text-decoration: none;
-}
-.change-list .change-title a:hover {
-  text-decoration: underline;
+@layer ui.app {
+  .change-list .change-title a {
+    text-decoration: none;
+  }
+  .change-list .change-title a:hover {
+    text-decoration: underline;
+  }
 }
 .change-list .change-title .chip {
   margin-left: 8px;
@@ -243,6 +189,7 @@
 .launcher-groups {
   display: grid;
   gap: 14px;
+  padding: 0 var(--ui-gutter) var(--ui-space-4);
 }
 .launcher-group {
   display: grid;
@@ -283,11 +230,13 @@
 .launcher-card:hover {
   background: var(--ui-hover);
 }
-.launcher-card svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  color: var(--ui-muted);
+@layer ui.app {
+  .launcher-card svg {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    color: var(--ui-muted);
+  }
 }
 .launcher-card .launcher-external {
   width: 11px;

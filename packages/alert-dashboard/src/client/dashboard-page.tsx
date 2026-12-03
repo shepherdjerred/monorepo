@@ -1,7 +1,15 @@
-import { Button, FigureStrip, type Figure } from "@shepherdjerred/console-ui";
+import {
+  Button,
+  Field,
+  type FieldControlProps,
+  type Figure,
+  FigureStrip,
+  SearchField,
+  State,
+} from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { skipToken, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { RefreshCwIcon, SearchIcon } from "lucide-react";
+import { RefreshCwIcon } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "react-router";
 
@@ -10,7 +18,6 @@ import { PageHeading } from "./ops/ops-ui.tsx";
 import { StaleNotice } from "./stale-notice.tsx";
 import { age } from "./time.ts";
 import { useTRPC } from "./trpc.ts";
-import { Input } from "#components/input";
 import {
   AlertListInputSchema,
   LifecycleStateSchema,
@@ -119,35 +126,35 @@ export function SearchBox({
 }): React.JSX.Element {
   const [draft, setDraft] = useState<string | null>(null);
   return (
-    <label className="search">
-      <SearchIcon aria-hidden="true" />
-      <span className="sr-only">{srLabel}</span>
-      <Input
-        value={draft ?? initialValue}
-        onChange={(event) => {
-          setDraft(event.currentTarget.value);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            setDraft(null);
-            onCommit(event.currentTarget.value);
-          }
-        }}
-        placeholder={placeholder}
-      />
-    </label>
+    <SearchField
+      label={srLabel}
+      value={draft ?? initialValue}
+      onChange={(event) => {
+        setDraft(event.currentTarget.value);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          setDraft(null);
+          onCommit(event.currentTarget.value);
+        }
+      }}
+      placeholder={placeholder}
+    />
   );
 }
 
 export function SuppressionSelect({
+  control,
   params,
   update,
 }: {
+  readonly control: FieldControlProps;
   readonly params: URLSearchParams;
   readonly update: (key: string, value: string) => void;
 }): React.JSX.Element {
   return (
     <select
+      {...control}
       value={suppressionSelectValue(params.get("suppression"))}
       onChange={(event) => {
         update("suppression", event.currentTarget.value);
@@ -224,20 +231,29 @@ export function DashboardPage(): React.JSX.Element {
             }}
           />
           <ToolbarSelect label="Severity">
-            <select
-              value={params.get("severity") ?? ""}
-              onChange={(event) => {
-                update("severity", event.currentTarget.value);
-              }}
-            >
-              <option value="">All</option>
-              {SeveritySchema.options.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
+            {(control) => (
+              <select
+                {...control}
+                value={params.get("severity") ?? ""}
+                onChange={(event) => {
+                  update("severity", event.currentTarget.value);
+                }}
+              >
+                <option value="">All</option>
+                {SeveritySchema.options.map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            )}
           </ToolbarSelect>
           <ToolbarSelect label="Suppression">
-            <SuppressionSelect params={params} update={update} />
+            {(control) => (
+              <SuppressionSelect
+                control={control}
+                params={params}
+                update={update}
+              />
+            )}
           </ToolbarSelect>
         </>
       )}
@@ -300,22 +316,26 @@ export function figure(
 }
 
 /**
- * A toolbar filter in console-ui's inline field look: the muted label and
- * the control in one bordered box. The label wraps the control, so it names
- * it without an id.
+ * A toolbar filter: console-ui's inline `Field`, the muted label and the
+ * control in one bordered box. `children` renders the control from the
+ * props the field wires to its label.
  */
 export function ToolbarSelect({
   label,
   children,
 }: {
   readonly label: string;
-  readonly children: React.ReactNode;
+  readonly children: (control: FieldControlProps) => React.ReactNode;
 }): React.JSX.Element {
   return (
-    <label className="toolbar-field">
-      <span className="toolbar-field-label">{label}</span>
-      {children}
-    </label>
+    <Field label={label} layout="inline">
+      {(control) =>
+        children({
+          ...control,
+          className: `${control.className} toolbar-control`,
+        })
+      }
+    </Field>
   );
 }
 
@@ -369,9 +389,12 @@ export function ScopedAlertPage(
   if (page.status === "error") {
     return (
       <main className="ledger">
-        <div className="error-state">
-          {props.errorText} <Button onClick={refetchAll}>Retry</Button>
-        </div>
+        <State
+          kind="error"
+          action={<Button onClick={refetchAll}>Retry</Button>}
+        >
+          {props.errorText}
+        </State>
       </main>
     );
   }
@@ -400,22 +423,25 @@ export function ScopedAlertPage(
         <div className="ui-toolbar ledger-toolbar">
           {props.renderFilterPrefix(params, searchValue, update)}
           <ToolbarSelect label="State">
-            <select
-              value={params.get("state") ?? "open"}
-              onChange={(event) => {
-                update("state", event.currentTarget.value);
-              }}
-            >
-              {LifecycleStateSchema.options.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
+            {(control) => (
+              <select
+                {...control}
+                value={params.get("state") ?? "open"}
+                onChange={(event) => {
+                  update("state", event.currentTarget.value);
+                }}
+              >
+                {LifecycleStateSchema.options.map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            )}
           </ToolbarSelect>
           {props.renderFilterSuffix?.(params, items, update)}
         </div>
         {input.success ? (
           alertsValue.status === "loading" ? (
-            <div className="loading-state">{props.loadingText}</div>
+            <State kind="loading">{props.loadingText}</State>
           ) : (
             <>
               {props.renderTable(items, params)}
@@ -435,7 +461,7 @@ export function ScopedAlertPage(
             </>
           )
         ) : (
-          <div className="error-state">{invalidFiltersText}</div>
+          <State kind="error">{invalidFiltersText}</State>
         )}
       </section>
     </main>

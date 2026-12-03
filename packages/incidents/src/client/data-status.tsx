@@ -1,4 +1,4 @@
-import { Button } from "@shepherdjerred/console-ui";
+import { Button, State } from "@shepherdjerred/console-ui";
 import { Loaded, type LoadedMeta } from "@shepherdjerred/loaded/index.ts";
 
 export function IncidentLoadError({
@@ -11,12 +11,16 @@ export function IncidentLoadError({
   readonly retry: () => void;
 }) {
   return (
-    <div className="error-state">
-      <p role="alert">{message}</p>
-      <Button type="button" disabled={fetching} onClick={retry}>
-        Try again
-      </Button>
-    </div>
+    <State
+      kind="error"
+      action={
+        <Button type="button" disabled={fetching} onClick={retry}>
+          Try again
+        </Button>
+      }
+    >
+      {message}
+    </State>
   );
 }
 
