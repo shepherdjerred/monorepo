@@ -38,7 +38,7 @@ export const TextRefSchema = z
     end: z.number().int().positive(),
   })
   .refine((ref) => ref.end > ref.start, {
-    message: "a reference needs a non-empty span",
+    error: "a reference needs a non-empty span",
   });
 export type TextRef = z.infer<typeof TextRefSchema>;
 
