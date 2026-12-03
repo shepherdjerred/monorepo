@@ -15,6 +15,7 @@ import {
   splitClimb,
 } from "#src/lib/player/player-feed.ts";
 import { playerSummaryInput } from "#src/lib/player/player-page.ts";
+import { useOlderGames } from "#src/lib/player/use-older-games.ts";
 import { usePlayerPageUrlState } from "#src/lib/player/use-player-page-url-state.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { PROTECTED_QUERY_OPTIONS } from "#src/lib/query/protected-query-options.ts";
@@ -80,6 +81,12 @@ function ConsumerPlayerProfileContent() {
   const summary = Loaded.strict(Loaded.fromQuery(summaryQuery, ["summary"]));
   const history = Loaded.strict(Loaded.fromQuery(historyQuery, ["history"]));
   const ranks = Loaded.strict(Loaded.fromQuery(rankQuery, ["rankHistory"]));
+  // The loader warms the first page; the games behind it load on demand.
+  const games = useOlderGames(
+    playerId,
+    filters,
+    history.status === "done" ? history.data : undefined,
+  );
   if (summary.status === "error") {
     return (
       <FriendlyPageUnavailable
@@ -122,9 +129,8 @@ function ConsumerPlayerProfileContent() {
           action: next.queues === undefined ? "all" : "explicit_selection",
         });
       }}
-      feed={
-        history.status === "done" ? feedRows(history.data.entries, nowMs) : []
-      }
+      feed={feedRows(games.entries, nowMs)}
+      more={games.more}
       feedFailed={
         history.status === "error"
           ? {

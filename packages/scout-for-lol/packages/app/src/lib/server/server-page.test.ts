@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { tallyDots, TALLY_DOTS } from "#src/lib/format/tally-dots.ts";
 import { rank, serverFixture } from "#src/lib/server/server-fixtures.ts";
 import {
   awardLines,
@@ -11,8 +12,6 @@ import {
   heroLines,
   ordinal,
   rungRank,
-  tallyDots,
-  TALLY_DOTS,
 } from "#src/lib/server/server-page.ts";
 import { serverPath } from "#src/lib/server/server-path.ts";
 import { isServerGone } from "#src/lib/server/server-errors.ts";

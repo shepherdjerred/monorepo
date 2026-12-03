@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { TALLY_DOTS } from "#src/lib/format/tally-dots.ts";
 import {
   bestChampions,
   heroAbout,
@@ -44,7 +45,18 @@ describe("latelyLines", () => {
     expect(lines?.results).toHaveLength(20);
     // The fixture's three newest games are wins.
     expect(lines?.results.slice(-3)).toEqual(["win", "win", "win"]);
-    expect(lines?.results[0]).toBe("loss");
+    expect(lines?.results[2]).toBe("loss");
+  });
+
+  test("the fixture's result strip agrees with the record it states", () => {
+    const { lately } = playerSummary().highlights;
+    if (lately === null) throw new Error("fixture");
+    expect(lately.results).toHaveLength(lately.games);
+    expect(lately.results.filter((game) => game.win)).toHaveLength(lately.wins);
+    const lines = latelyLines(playerSummary());
+    expect(lines?.results.filter((result) => result === "win")).toHaveLength(
+      lately.wins,
+    );
   });
 
   test("drops the streak clause when there is no run, and the KDA without one", () => {
@@ -209,6 +221,28 @@ describe("playsWith", () => {
     expect(result?.lead).toBe("Mostly with RiverQuartz");
     expect(result?.friends[0]?.text).toBe("9 games together, won 6");
     expect(result?.friends[1]?.tally).toEqual(["win", "loss", "loss"]);
+  });
+
+  test("bounds the dots for a frequent teammate and keeps their win share", () => {
+    const result = playsWith({
+      ...playerSummary(),
+      playsWith: {
+        windowDays: 90,
+        friends: [
+          {
+            playerId: 2,
+            alias: "RiverQuartz",
+            games: 80,
+            wins: 20,
+            lastGameMs: 1,
+          },
+        ],
+      },
+    });
+    const friend = result?.friends[0];
+    expect(friend?.text).toBe("80 games together, won 20");
+    expect(friend?.tally).toHaveLength(TALLY_DOTS);
+    expect(friend?.tally.filter((dot) => dot === "win")).toHaveLength(3);
   });
 
   test("is absent without friends", () => {

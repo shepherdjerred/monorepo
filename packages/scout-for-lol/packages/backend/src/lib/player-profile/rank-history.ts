@@ -81,6 +81,7 @@ function matchObservations(
       queue,
       at,
       rank,
+      kind: "game",
       ...(rankBefore === undefined ? {} : { rankBefore }),
     });
     const key = `${row.puuid}:${queue}`;
@@ -112,6 +113,7 @@ function newerSnapshotObservations(
         queue,
         at: snapshot.fetchedAt,
         rank,
+        kind: "snapshot",
       });
     }
   }

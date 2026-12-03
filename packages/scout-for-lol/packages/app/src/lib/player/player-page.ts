@@ -6,6 +6,7 @@ import {
   type RiotMatchId,
 } from "@scout-for-lol/data";
 import type { GameResult } from "@scout-for-lol/design-system/domain/profile/result-strip";
+import { tallyDots } from "#src/lib/format/tally-dots.ts";
 import { wholePercent } from "#src/lib/format/percent.ts";
 import { streakPhrase, wonOfLast } from "#src/lib/player/form-text.ts";
 import type { PlayerProfileFilters } from "#src/lib/player/player-profile-filters.ts";
@@ -175,6 +176,15 @@ export type PlaysWithFriend = {
   tally: GameResult[];
 };
 
+/** The dots for a record: wins first, bounded the way the Server page's duos are. */
+function tallyResults(record: { games: number; wins: number }): GameResult[] {
+  const { wins, losses } = tallyDots(record);
+  return [
+    ...Array.from({ length: wins }, (): GameResult => "win"),
+    ...Array.from({ length: losses }, (): GameResult => "loss"),
+  ];
+}
+
 export type PlaysWith = { lead: string; friends: PlaysWithFriend[] };
 
 /** The friends this player queues with, the most games together first. */
@@ -188,13 +198,7 @@ export function playsWith(summary: PlayerSummary): PlaysWith | null {
       playerId: friend.playerId,
       alias: friend.alias,
       text: `${friend.games.toString()} games together, won ${friend.wins.toString()}`,
-      tally: [
-        ...Array.from({ length: friend.wins }, (): GameResult => "win"),
-        ...Array.from(
-          { length: friend.games - friend.wins },
-          (): GameResult => "loss",
-        ),
-      ],
+      tally: tallyResults(friend),
     })),
   };
 }

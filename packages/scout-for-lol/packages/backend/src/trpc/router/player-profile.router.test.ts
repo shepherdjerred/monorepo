@@ -360,6 +360,10 @@ describe("player.rankHistory", () => {
     expect(
       history.queues.solo.series[0]?.points.map((point) => point.rank.lp),
     ).toEqual([40, 80]);
+    // The newer current snapshot adds a point that no game is behind.
+    expect(
+      history.queues.solo.series[0]?.points.map((point) => point.kind),
+    ).toEqual(["game", "snapshot"]);
     expect(history.queues.solo.previous[0]).toMatchObject({
       splitId: "2026_SEASON_2",
       last: { tier: "gold", lp: 10 },

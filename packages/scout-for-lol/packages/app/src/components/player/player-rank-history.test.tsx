@@ -120,6 +120,7 @@ describe("player rank history", () => {
                     at: new Date("2026-08-10T12:00:00Z"),
                     leaguePoints: 2100,
                     rank: EMERALD,
+                    kind: "game",
                   },
                 ],
               },

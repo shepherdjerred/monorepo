@@ -118,8 +118,9 @@ export function playerSummary(
         wins: 12,
         results: Array.from({ length: 20 }, (_, index) => ({
           matchId: matchId(index),
-          // Newest first: three wins, then a loss, then alternating.
-          win: index < 3 || index % 2 === 0,
+          // Newest first: three wins, then a loss, then alternating; the
+          // oldest game is a win too, which makes the twelfth.
+          win: index < 3 || index % 2 === 0 || index === 19,
         })),
       },
       bestChampion: {
@@ -174,16 +175,27 @@ export function historyEntry(
   };
 }
 
+type RankPoint =
+  RankHistory["queues"]["solo"]["series"][number]["points"][number];
+
 export function rankPoint(
   tier: "platinum" | "emerald",
   division: 1 | 2 | 3 | 4,
   lp: number,
   at: string,
-) {
+): RankPoint {
   const rank = { tier, division, lp, wins: 0, losses: 0 };
   return {
     at,
     leaguePoints: rankToChartPoints(rank),
     rank,
-  } satisfies RankHistory["queues"]["solo"]["series"][number]["points"][number];
+    kind: "game",
+  };
+}
+
+/** A rank Riot reported after the last game: on the line, but not a game. */
+export function snapshotPoint(
+  ...args: Parameters<typeof rankPoint>
+): RankPoint {
+  return { ...rankPoint(...args), kind: "snapshot" };
 }

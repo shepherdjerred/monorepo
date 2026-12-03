@@ -7,6 +7,7 @@ import {
   ProfileView,
   type SplitSection,
 } from "#src/components/player-profile/profile-view.tsx";
+import type { MoreGames } from "#src/lib/player/use-older-games.ts";
 import { feedRows, splitClimb } from "#src/lib/player/player-feed.ts";
 import {
   historyEntry,
@@ -32,6 +33,7 @@ function view(
     feed?: ReturnType<typeof feedRows>;
     split?: SplitSection;
     feedFailed?: { onRetry: () => void };
+    more?: MoreGames;
     challenges?: ChallengeRun[];
   } = {},
 ): string {
@@ -43,6 +45,7 @@ function view(
       onFilters={NOOP}
       feed={options.feed ?? feedRows([historyEntry()], NOW_MS)}
       feedFailed={options.feedFailed}
+      more={options.more}
       split={options.split ?? { kind: "none" }}
       challenges={options.challenges ?? []}
       nowMs={NOW_MS}
@@ -110,6 +113,46 @@ describe("ProfileView", () => {
       feed: feedRows(entries.slice(0, 4), NOW_MS),
     });
     expect(few).not.toContain("See all games");
+  });
+
+  test("Show more waits behind See all games, and is absent at the last game", () => {
+    const entries = Array.from({ length: 9 }, (_, index) =>
+      historyEntry({ matchId: matchId(index + 10) }),
+    );
+    const more: MoreGames = { status: "idle", onShowMore: NOOP };
+    const folded = view(playerSummary(), {
+      feed: feedRows(entries, NOW_MS),
+      more,
+    });
+    expect(folded).toContain("See all games");
+    expect(folded).not.toContain("Show more");
+    // Every game is already showing, and there are more behind them.
+    const short = view(playerSummary(), {
+      feed: feedRows(entries.slice(0, 4), NOW_MS),
+      more,
+    });
+    expect(short).toContain("Show more");
+    expect(short).not.toContain("See all games");
+    expect(short).not.toContain("disabled");
+    expect(
+      view(playerSummary(), { feed: feedRows(entries, NOW_MS) }),
+    ).not.toContain("Show more");
+  });
+
+  test("Show more is busy while a page loads and offers a retry when it fails", () => {
+    const feed = feedRows([historyEntry()], NOW_MS);
+    const loading = view(playerSummary(), {
+      feed,
+      more: { status: "loading", onShowMore: NOOP },
+    });
+    expect(loading).toContain('aria-busy="true"');
+    expect(loading).toContain("disabled");
+    const failed = view(playerSummary(), {
+      feed,
+      more: { status: "failed", onShowMore: NOOP },
+    });
+    expect(failed).toContain("More games could not be loaded.");
+    expect(failed).toContain("Retry");
   });
 
   test("a failed feed keeps the controls and offers a retry", () => {
