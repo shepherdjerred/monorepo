@@ -202,7 +202,7 @@ describe("championHeroLines", () => {
     );
   });
 
-  test("leaves the count out when more rows exist than were read", () => {
+  test("leaves the count and the group claims out when more rows exist than were read", () => {
     const lines = championHeroLines({
       ...base,
       truncated: true,
@@ -213,7 +213,7 @@ describe("championHeroLines", () => {
       small: [],
     });
     expect(lines.lead).toBe("You have the best win rate in your servers.");
-    expect(lines.sub).toContain("from 12 games");
+    expect(lines.sub).toBe("75.0% from 12 games.");
   });
 
   test("speaks about the viewer's small sample, or the best friend, or the group", () => {

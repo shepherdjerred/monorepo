@@ -152,6 +152,14 @@ function viewerLines(input: ChampionHeroInput, index: number): PageLines {
   }
   const rank = index === 0 ? "best" : `${ordinal(index + 1)} best`;
   const of = input.truncated ? "" : ` of ${count.toString()}`;
+  if (input.truncated) {
+    // The leaderboard is only its first page, so neither the group average
+    // nor "the most games" can be said of the whole group.
+    return {
+      lead: `You have the ${rank} win rate${of} in your servers.`,
+      sub: `${percent(viewer.winRate)} from ${viewer.games.toString()} games.`,
+    };
+  }
   const most = input.qualified.every((row) => row.games <= viewer.games);
   const games = most
     ? `with the most games: ${viewer.games.toString()}`
