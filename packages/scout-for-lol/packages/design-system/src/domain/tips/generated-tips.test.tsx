@@ -241,7 +241,14 @@ describe("ComboRow and ComboRef", () => {
         (step) => step !== "attack" && step.kind === "summoner-spell",
       ),
     );
-    if (withAttack === undefined || withSpell === undefined) {
+    const spellStep = withSpell?.sequence.find(
+      (step) => step !== "attack" && step.kind === "summoner-spell",
+    );
+    if (
+      withAttack === undefined ||
+      withSpell === undefined ||
+      spellStep === undefined
+    ) {
       throw new Error("The fixtures lack an attack step or a spell step");
     }
     expect(html(createElement(ComboRow, { combo: withAttack }))).toContain(
@@ -250,7 +257,7 @@ describe("ComboRow and ComboRef", () => {
     // The spell's icon and name arrive with its fact, so the first render has
     // the placeholder name.
     expect(html(createElement(ComboRow, { combo: withSpell }))).toContain(
-      "Summoner spell 2202",
+      `Summoner spell ${spellStep.key}`,
     );
   });
 

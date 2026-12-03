@@ -81,7 +81,7 @@
           "name": "Flash Petrifying Gaze",
           "category": "trick",
           "sequence": [
-            { "kind": "summoner-spell", "key": "2202" },
+            { "kind": "summoner-spell", "key": "4" },
             { "kind": "ability", "key": "Cassiopeia-R" }
           ],
           "when": "When an enemy is just outside ultimate range, facing you, and a stun would let you or your team kill them.",

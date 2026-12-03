@@ -48,6 +48,13 @@ const CITES = [
   },
 ];
 
+describe("summoner spell keys", () => {
+  test("map every game mode's copy of a spell to its classic key", () => {
+    expect(index.classicSpell.get("2202")).toBe("4");
+    expect(index.classicSpell.get("4")).toBe("4");
+  });
+});
+
 describe("references in a tip's text", () => {
   test("cover a cited ability, a summoner spell and a champion, each with its span", () => {
     const refs = refsFor(TEXT, CITES, context);

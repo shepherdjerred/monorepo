@@ -88,6 +88,7 @@ const round2 = (value: number): number => Math.round(value * 100) / 100;
 function stepOf(
   step: Combo["sequence"][number],
   championKey: string,
+  index: FactIndex,
 ): OutputComboStep {
   if (step === "attack") {
     return "attack";
@@ -95,10 +96,12 @@ function stepOf(
   if (step.kind === "ability") {
     return { kind: "ability", key: abilityFactKey(championKey, step.slot) };
   }
-  return {
-    kind: step.kind === "spell" ? "summoner-spell" : "item",
-    key: step.id.toString(),
-  };
+  const key = step.id.toString();
+  // A summoner spell keeps one key across game modes, so a game fact resolves
+  // to the spell as Summoner's Rift plays it.
+  return step.kind === "spell"
+    ? { kind: "summoner-spell", key: index.classicSpell.get(key) ?? key }
+    : { kind: "item", key };
 }
 
 function convertTip(
@@ -134,7 +137,9 @@ function convertCombo(
   ]) {
     issues.push(`${combo.id}: ${issue.message}`);
   }
-  const sequence = combo.sequence.map((step) => stepOf(step, championKey));
+  const sequence = combo.sequence.map((step) =>
+    stepOf(step, championKey, context.index),
+  );
   for (const step of sequence) {
     if (step !== "attack") {
       for (const issue of validateKey(step.kind, step.key, context.index)) {
