@@ -17,10 +17,13 @@ import {
   zedIntoAhri,
 } from "#src/domain/tips/generated-tips.fixtures.ts";
 import { splitTipText } from "#src/domain/tips/tip-text-segments.ts";
-import { TipText } from "#src/domain/tips/tip-text.tsx";
+import { DelegatedTipTooltips, TipText } from "#src/domain/tips/tip-text.tsx";
 import { GameFactProvider } from "#src/domain/tooltips/game-fact.tsx";
 import type { GameFactKind } from "@scout-for-lol/data/game-facts/schema.ts";
-import type { TextRef } from "@scout-for-lol/data/tips/output/champion-tips.ts";
+import type {
+  OutputTip,
+  TextRef,
+} from "@scout-for-lol/data/tips/output/champion-tips.ts";
 
 const loader = generatedFactLoader();
 
@@ -135,6 +138,24 @@ describe("TipText", () => {
     expect(plain).toBe(tip.text);
   });
 
+  test("inside the delegated tooltips each reference is a marked element, with no provider and no popup attributes of its own", () => {
+    const tip = ahriMiddle.tips[1];
+    if (tip === undefined) throw new Error("Ahri has no second tip");
+    const markup = renderToStaticMarkup(
+      createElement(
+        DelegatedTipTooltips,
+        null,
+        createElement(TipText, { text: tip.text, refs: tip.refs }),
+      ),
+    );
+    expect(markup).not.toContain("aria-haspopup");
+    expect(markup).toContain(
+      'data-game-fact="ability/Ahri-E" data-game-fact-name="Charm"',
+    );
+    expect(markup.match(/data-game-fact="/g)).toHaveLength(tip.refs.length);
+    expect(markup).toContain("stops at the first enemy it hits");
+  });
+
   test("throws on a span that does not fit, in the page and not only in dev", () => {
     expect(() =>
       html(
@@ -172,6 +193,34 @@ describe("GeneratedTipList", () => {
     expect(rows[2]?.match(/scout-generated-tips__icon"/g)).toHaveLength(2);
     // The first names one ability.
     expect(rows[0]?.match(/scout-generated-tips__icon"/g)).toHaveLength(1);
+  });
+
+  test("side by side, each tip has the first ability it names, or the fallback when it names none", () => {
+    const withNone: OutputTip = {
+      id: "none",
+      text: "Push the wave first.",
+      refs: [],
+      pWrong: 0,
+    };
+    const markup = renderToStaticMarkup(
+      createElement(
+        DelegatedTipTooltips,
+        null,
+        createElement(GeneratedTipList, {
+          tips: [ahriMiddle.tips[2], withNone].flatMap((tip) =>
+            tip === undefined ? [] : [tip],
+          ),
+          layout: "columns",
+          fallbackIcon: createElement("span", { className: "lane-disc" }),
+        }),
+      ),
+    );
+    expect(markup).toContain('data-layout="columns"');
+    const rows = markup.split("<li ").slice(1);
+    // The first tip names three abilities; one leads it.
+    expect(rows[0]?.match(/scout-generated-tips__icon"/g)).toHaveLength(1);
+    expect(rows[1]).toContain("lane-disc");
+    expect(rows[1]).not.toContain(`scout-generated-tips__icon"`);
   });
 
   test("the other side is a closed disclosure showing its first tip", () => {

@@ -6,9 +6,13 @@ import ChampionMatchups from "#src/components/champions/ChampionMatchups.astro";
 import ChampionSetup from "#src/components/champions/ChampionSetup.astro";
 import { ChampionRecentChanges } from "#src/components/champions/champion-recent-changes.tsx";
 import ChampionsShell from "#src/components/champions/ChampionsShell.astro";
+import ChampionPlaying from "#src/components/champions/tips/ChampionPlaying.astro";
+import { championTipsModel } from "#src/components/champions/tips/model.ts";
+import { championTipsSource } from "#src/components/champions/tips/source.ts";
 import PublicTooltips from "#src/components/tooltips/public-tooltips.tsx";
 import {
   indexCards,
+  laneIconFor,
   sortCards,
 } from "#src/components/champions/index-model.ts";
 import { recentChangesModel } from "#src/components/champions/recent-changes.ts";
@@ -33,6 +37,12 @@ const recentChanges = recentChangesModel({
   slice,
   index: snapshot.index,
 });
+const tips = await championTipsModel({
+  source: championTipsSource,
+  championId: champion.id,
+  championName: champion.name,
+  role,
+});
 const more = sortCards(
   indexCards(snapshot.index, null).filter(
     (card) => card.main && card.id !== champion.id,
@@ -47,6 +57,7 @@ const more = sortCards(
 >
   <ChampionHero champion={champion} slice={slice} index={snapshot.index} />
   <ChampionSetup champion={champion} slice={slice} />
+  {tips !== null && <ChampionPlaying model={tips} lane={laneIconFor(role)} />}
   <ChampionLater slice={slice} />
   <ChampionMatchups champion={champion} role={role} />
   <ChampionRecentChanges championId={champion.id} {...recentChanges} />

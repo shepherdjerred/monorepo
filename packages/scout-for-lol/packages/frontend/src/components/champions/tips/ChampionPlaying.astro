@@ -1,0 +1,31 @@
+---
+import { ChampionTips } from "#src/components/champions/tips/champion-tips.tsx";
+import type { ChampionTipsModel } from "#src/components/champions/tips/model.ts";
+
+interface Props {
+  model: ChampionTipsModel;
+  /** The lane icon key that leads a tip that names no ability. */
+  lane: string;
+}
+
+const { model, lane } = Astro.props;
+---
+
+<section
+  class="scout-soft-panel scout-soft-panel--open champions-tips"
+  aria-labelledby="play-h"
+>
+  <div class="champions-head">
+    <h2 id="play-h">{model.heading}</h2>
+  </div>
+  <ChampionTips tips={model.shown} lane={lane} />
+  {model.allLabel !== null && (
+    <details class="champions-tips-more">
+      <summary class="champions-link">
+        <span class="champions-tips-more-open">{model.allLabel}</span>
+        <span class="champions-tips-more-close">Show fewer tips</span>
+      </summary>
+      <ChampionTips tips={model.more} lane={lane} stacked />
+    </details>
+  )}
+</section>

@@ -26,6 +26,9 @@ const championMetaIndexFile =
     ? resolve(dirname, env.CHAMPION_META_SNAPSHOT_FILE)
     : resolve(dirname, "src/data/generated/champion-meta/index.json");
 
+// The generated champion tips the champion and matchup pages read at build time.
+const championTipsDirectory = resolve(dirname, "../data/src/tips/generated");
+
 const beaufortBold = readFileSync(
   fileURLToPath(satoriFontUrl("BeaufortForLoL-TTF/BeaufortforLOL-Bold.ttf")),
 );
@@ -111,6 +114,7 @@ export default defineConfig({
   vite: {
     define: {
       CHAMPION_META_INDEX_FILE: JSON.stringify(championMetaIndexFile),
+      CHAMPION_TIPS_DIRECTORY: JSON.stringify(championTipsDirectory),
     },
     plugins: [tailwindcss(), scoutAssetsPlugin()],
     server: {

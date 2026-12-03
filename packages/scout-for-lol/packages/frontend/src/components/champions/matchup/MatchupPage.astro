@@ -6,6 +6,10 @@ import MatchupHero from "#src/components/champions/matchup/MatchupHero.astro";
 import MatchupLane from "#src/components/champions/matchup/MatchupLane.astro";
 import MatchupOthers from "#src/components/champions/matchup/MatchupOthers.astro";
 import { matchupPageModel } from "#src/components/champions/matchup/model.ts";
+import { MatchupTipsReverse } from "#src/components/champions/tips/champion-tips.tsx";
+import MatchupTips from "#src/components/champions/tips/MatchupTips.astro";
+import { matchupTipsModel } from "#src/components/champions/tips/model.ts";
+import { championTipsSource } from "#src/components/champions/tips/source.ts";
 import PublicTooltips from "#src/components/tooltips/public-tooltips.tsx";
 import { roleLabel, roleSlug } from "#src/lib/champion-meta/snapshot.ts";
 import type { MetaRole } from "@scout-for-lol/data/meta/meta-serving.ts";
@@ -31,14 +35,34 @@ const model = matchupPageModel({
   opponentChampion,
   index: snapshot.index,
 });
+const tips = await matchupTipsModel({
+  source: championTipsSource,
+  champion: matchup.champion,
+  opponent: matchup.opponent,
+  role,
+});
+const ownTips = tips?.tips ?? null;
+const reverseTips = tips?.reverse ?? null;
 ---
 
 <ChampionsShell title={model.title} description={model.description}>
   <MatchupHero matchup={matchup} model={model} />
-  {/* Scout's tips mount here, with the other side's tips in a native
-      <details> below them: the snapshot holds no tips yet, so neither renders. */}
-  {model.lane !== null && <MatchupLane lane={model.lane} />}
+  {ownTips !== null ? (
+    <div class="champions-mu-cols">
+      <MatchupTips tips={ownTips} />
+      {model.lane !== null && <MatchupLane lane={model.lane} />}
+    </div>
+  ) : (
+    model.lane !== null && <MatchupLane lane={model.lane} />
+  )}
   <MatchupFacts championName={champion.name} spellFact={model.spellFact} />
+  {reverseTips !== null && (
+    <MatchupTipsReverse
+      label={reverseTips.label}
+      championKey={reverseTips.championKey}
+      tips={reverseTips.tips}
+    />
+  )}
   <MatchupOthers
     championName={champion.name}
     home={{

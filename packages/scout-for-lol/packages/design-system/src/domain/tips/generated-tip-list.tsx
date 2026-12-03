@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ChampionPortrait, GameAssetImage } from "#src/assets/index.tsx";
 import { Fold } from "#src/components/surfaces/fold.tsx";
 import { cn } from "#src/lib/cn.ts";
@@ -19,6 +20,13 @@ export type GeneratedTipReverse = {
 export type GeneratedTipListProps = {
   /** One tip set's tips as generated, hidden ones included. */
   tips: readonly OutputTip[];
+  /**
+   * `rows` stacks the tips with a column of up to two ability icons. `columns`
+   * lays them out side by side, each with the first ability it names.
+   */
+  layout?: "rows" | "columns" | undefined;
+  /** Leads a tip that names no ability; `columns` only. */
+  fallbackIcon?: ReactNode;
   /** The same matchup from the other side, closed until opened. */
   reverse?: GeneratedTipReverse | undefined;
   tooltipExtras?: TipTooltipExtras | undefined;
@@ -39,15 +47,30 @@ export function tipAbilityKeys(tip: OutputTip): string[] {
 
 function TipRows(props: {
   tips: readonly OutputTip[];
+  layout: "rows" | "columns";
+  fallbackIcon?: ReactNode;
   tooltipExtras?: TipTooltipExtras | undefined;
 }) {
+  const columns = props.layout === "columns";
   return (
-    <ol className="scout-generated-tips__rows">
+    <ol className="scout-generated-tips__rows" data-layout={props.layout}>
       {props.tips.map((tip) => {
-        const abilities = tipAbilityKeys(tip);
+        const abilities = tipAbilityKeys(tip).slice(
+          0,
+          columns ? 1 : TIP_ICONS_MAX,
+        );
         return (
           <li key={tip.id} className="scout-generated-tips__tip">
-            {abilities.length === 0 ? null : (
+            {abilities.length === 0 ? (
+              columns && props.fallbackIcon !== undefined ? (
+                <span
+                  className="scout-generated-tips__icons"
+                  aria-hidden="true"
+                >
+                  {props.fallbackIcon}
+                </span>
+              ) : null
+            ) : (
               <span className="scout-generated-tips__icons" aria-hidden="true">
                 {abilities.map((key) => (
                   <span key={key} className="scout-generated-tips__icon">
@@ -73,17 +96,23 @@ function TipRows(props: {
  * A tip set, one sentence each, led by the icons of the abilities it names and
  * with every named entity a tooltip trigger. Hidden tips are left out. The
  * other side of the matchup sits in a native disclosure, closed, showing its
- * first tip. Must sit inside a `GameFactProvider`.
+ * first tip. Must sit inside a `GameFactProvider`, or inside
+ * `DelegatedTipTooltips` on a page that mounts the delegated tooltips.
  */
 export function GeneratedTipList(props: GeneratedTipListProps) {
-  const { reverse, tooltipExtras, className } = props;
+  const { reverse, tooltipExtras, className, layout = "rows" } = props;
   const tips = visibleTips(props.tips);
   const reverseTips = reverse === undefined ? [] : visibleTips(reverse.tips);
   const first = reverseTips[0];
   return (
     <div className={cn("scout-generated-tips", className)}>
       {tips.length === 0 ? null : (
-        <TipRows tips={tips} tooltipExtras={tooltipExtras} />
+        <TipRows
+          tips={tips}
+          layout={layout}
+          fallbackIcon={props.fallbackIcon}
+          tooltipExtras={tooltipExtras}
+        />
       )}
       {reverse === undefined || first === undefined ? null : (
         <Fold
@@ -102,7 +131,11 @@ export function GeneratedTipList(props: GeneratedTipListProps) {
             </span>
           }
         >
-          <TipRows tips={reverseTips} tooltipExtras={tooltipExtras} />
+          <TipRows
+            tips={reverseTips}
+            layout="rows"
+            tooltipExtras={tooltipExtras}
+          />
         </Fold>
       )}
     </div>

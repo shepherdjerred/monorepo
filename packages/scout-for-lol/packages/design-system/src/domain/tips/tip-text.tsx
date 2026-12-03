@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, createContext, useContext, type ReactNode } from "react";
 import { cn } from "#src/lib/cn.ts";
 import {
   GameFactTooltip,
@@ -6,6 +6,7 @@ import {
 } from "#src/domain/tooltips/entity-tooltip.tsx";
 import { splitTipText } from "#src/domain/tips/tip-text-segments.ts";
 import type { GameFactKind } from "@scout-for-lol/data/game-facts/schema.ts";
+import { gameFactAttributes } from "@scout-for-lol/data/game-facts/trigger.ts";
 import type { TextRef } from "@scout-for-lol/data/tips/output/champion-tips.ts";
 
 /**
@@ -27,6 +28,23 @@ export type TipTooltipExtras = (
   key: string,
 ) => TipTooltipOptions | undefined;
 
+const DelegatedTipsContext = createContext(false);
+
+/**
+ * Renders the tips inside it for a page that mounts
+ * `DelegatedGameFactTooltips`: each reference is an element marked with
+ * `data-game-fact`, so the page's one script opens its tooltip and the tips
+ * need no provider, no script of their own and no client render. Without the
+ * script nothing opens and nothing is missing.
+ */
+export function DelegatedTipTooltips(props: { children: ReactNode }) {
+  return (
+    <DelegatedTipsContext.Provider value={true}>
+      {props.children}
+    </DelegatedTipsContext.Provider>
+  );
+}
+
 export type TipTextProps = {
   text: string;
   /** The spans of `text` that name a game entity, as generated. */
@@ -41,16 +59,31 @@ export type TipTextProps = {
  * keyword. Later mentions of the same entity in the text are plain text. A
  * reference sits inside a sentence, which WCAG 2.5.8 exempts from the 24px
  * target size, so the design audit's small-target check skips it. Must sit
- * inside a `GameFactProvider`. A span that does not fit the text throws; see
+ * inside a `GameFactProvider`, unless it sits inside `DelegatedTipTooltips`,
+ * where it needs neither. A span that does not fit the text throws; see
  * `splitTipText`.
  */
 export function TipText(props: TipTextProps) {
   const { text, refs, tooltipExtras, className } = props;
+  const delegated = useContext(DelegatedTipsContext);
   return (
     <span className={cn("scout-tip-text", className)}>
       {splitTipText(text, refs).map((segment) =>
         segment.type === "text" || segment.repeat ? (
           <Fragment key={segment.start}>{segment.text}</Fragment>
+        ) : delegated ? (
+          <span
+            key={segment.start}
+            className="scout-tip-text__ref"
+            data-design-audit-allow-small-target=""
+            {...gameFactAttributes({
+              kind: segment.ref.kind,
+              key: segment.ref.key,
+              name: segment.text,
+            })}
+          >
+            {segment.text}
+          </span>
         ) : (
           <GameFactTooltip
             key={segment.start}
