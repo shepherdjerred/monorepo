@@ -16,6 +16,7 @@ import {
   type ChampionComparisonSort,
 } from "@scout-for-lol/data";
 import { fetchChampionIndex } from "#src/reports/duckdb/consumer/pages/champion-index-reads.ts";
+import { fetchChampionBuildInputs } from "#src/reports/duckdb/consumer/pages/champion-build-reads.ts";
 import { fetchChampionMatchupInputs } from "#src/reports/duckdb/consumer/pages/champion-matchup-reads.ts";
 import { fetchChampionComparisons } from "#src/reports/duckdb/consumer/profile-champion-comparison.ts";
 import {
@@ -27,6 +28,7 @@ import {
   buildChampionIndex,
   QUALIFYING_GAMES,
 } from "#src/trpc/router/consumer/consumer-champion-index.ts";
+import { buildChampionBuilds } from "#src/trpc/router/consumer/champion-builds/champion-builds.ts";
 import { buildChampionMatchups } from "#src/trpc/router/consumer/consumer-champion-matchups.ts";
 import { getChampionMatchup } from "#src/trpc/router/consumer/champion-matchup/get-champion-matchup.ts";
 import { LANE_DELTA_CHECKPOINT_MS } from "#src/reports/lanes/role-matchups.ts";
@@ -74,6 +76,11 @@ const MatchupInput = z.object({
   opponentChampionId: ChampionIdSchema,
   lane: LaneSchema,
   guildIds: GuildSelectionSchema.optional(),
+});
+
+const BuildsInput = PageScopeInput.extend({
+  championId: ChampionIdSchema,
+  lane: LaneSchema.optional(),
 });
 
 type ComparisonRow = {
@@ -203,6 +210,24 @@ export const consumerChampionRouter = router({
   matchup: protectedProcedure
     .input(MatchupInput)
     .query(async ({ ctx, input }) => await getChampionMatchup(ctx.user, input)),
+  builds: protectedProcedure
+    .input(BuildsInput)
+    .query(async ({ ctx, input }) => {
+      const { people } = await getChampionPagePeople(ctx.user, input.guildIds);
+      const inputs = await fetchChampionBuildInputs({
+        championId: input.championId,
+        lane: input.lane,
+        entries: pageEntries(people),
+        games: input.games,
+        queues: input.queues,
+      });
+      return buildChampionBuilds({
+        championId: input.championId,
+        lane: input.lane,
+        inputs,
+        people,
+      });
+    }),
   masteryLeaderboard: protectedProcedure
     .input(
       z.object({
