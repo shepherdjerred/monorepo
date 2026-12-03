@@ -1,4 +1,8 @@
 import { getBrowserChampionName } from "@scout-for-lol/data/browser-assets";
+import {
+  championTrigger,
+  gameFactAttributes,
+} from "@scout-for-lol/data/game-facts/trigger.ts";
 import { LaneIcon } from "#src/assets/index.tsx";
 import { cn } from "#src/lib/cn.ts";
 import { ChampionFace } from "#src/domain/profile/champion-face.tsx";
@@ -47,7 +51,11 @@ export function ChampionCard({
   className,
 }: ChampionCardProps) {
   return (
-    <a className={cn("scout-champion-card", className)} href={href}>
+    <a
+      className={cn("scout-champion-card", className)}
+      href={href}
+      {...gameFactAttributes(championTrigger(champion))}
+    >
       <ChampionFace champion={champion} size={72} alt="" />
       <b className="scout-champion-card__name">
         {getBrowserChampionName(champion)}

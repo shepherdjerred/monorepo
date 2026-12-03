@@ -2,7 +2,7 @@ import type { ChampionSlice } from "#src/lib/champion-meta/snapshot.ts";
 import {
   itemAsset,
   itemName,
-  type CatalogAsset,
+  type TooltipAsset,
 } from "#src/components/champions/catalog.ts";
 
 /**
@@ -17,7 +17,7 @@ export type LengthRow = {
   games: number;
 };
 
-export type LaterItem = { label: string; asset: CatalogAsset };
+export type LaterItem = { label: string; asset: TooltipAsset };
 
 export type BootsModel = LaterItem & { share: number; games: number };
 

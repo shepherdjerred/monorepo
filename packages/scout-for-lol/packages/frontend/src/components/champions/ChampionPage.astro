@@ -4,11 +4,14 @@ import ChampionHero from "#src/components/champions/ChampionHero.astro";
 import ChampionLater from "#src/components/champions/ChampionLater.astro";
 import ChampionMatchups from "#src/components/champions/ChampionMatchups.astro";
 import ChampionSetup from "#src/components/champions/ChampionSetup.astro";
+import { ChampionRecentChanges } from "#src/components/champions/champion-recent-changes.tsx";
 import ChampionsShell from "#src/components/champions/ChampionsShell.astro";
+import PublicTooltips from "#src/components/tooltips/public-tooltips.tsx";
 import {
   indexCards,
   sortCards,
 } from "#src/components/champions/index-model.ts";
+import { recentChangesModel } from "#src/components/champions/recent-changes.ts";
 import { championMetaSnapshot } from "#src/components/champions/snapshot.ts";
 import type { MetaRole } from "@scout-for-lol/data/meta/meta-serving.ts";
 import { roleLabel } from "#src/lib/champion-meta/snapshot.ts";
@@ -25,6 +28,11 @@ const slice = champion.slices.find((entry) => entry.context.role === role);
 if (slice === undefined) {
   throw new Error(`Champion ${slug} has no ${role} slice`);
 }
+const recentChanges = recentChangesModel({
+  championId: champion.id,
+  slice,
+  index: snapshot.index,
+});
 const more = sortCards(
   indexCards(snapshot.index, null).filter(
     (card) => card.main && card.id !== champion.id,
@@ -41,7 +49,7 @@ const more = sortCards(
   <ChampionSetup champion={champion} slice={slice} />
   <ChampionLater slice={slice} />
   <ChampionMatchups champion={champion} role={role} />
-  {/* Recent changes mount here: the block follows the matchups. */}
+  <ChampionRecentChanges championId={champion.id} {...recentChanges} />
   {more.length > 0 && (
     <section
       class="scout-soft-panel scout-soft-panel--open"
@@ -67,4 +75,5 @@ const more = sortCards(
       </ul>
     </section>
   )}
+  <PublicTooltips client:idle />
 </ChampionsShell>

@@ -5,6 +5,9 @@ const interactive =
 const threeLayers =
   "/iframe.html?viewMode=story&id=domain-entitytooltip--three-layers";
 
+const delegated =
+  "/iframe.html?viewMode=story&id=domain-entitytooltip--delegated";
+
 const OPEN_DELAY = 350;
 const CLOSE_DELAY = 150;
 
@@ -155,6 +158,54 @@ test.describe("keyboard", () => {
     await page.keyboard.press("Escape");
     await expect(ahri).toHaveCount(0);
     await expect(trigger).toBeFocused();
+  });
+});
+
+test.describe("delegated", () => {
+  test("one listener opens the tooltip of whichever marked element the pointer settles on", async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await page.goto(delegated);
+    const item = page.locator('[data-game-fact="item/3118"]');
+    const champion = page.locator('[data-game-fact="champion/Ahri"]');
+    // Marked elements become reachable by keyboard; others are left alone.
+    await expect(item).toHaveAttribute("tabindex", "0");
+    await expect(page.getByText("Not a trigger")).not.toHaveAttribute(
+      "tabindex",
+      /.*/,
+    );
+
+    await item.hover();
+    await page.clock.runFor(OPEN_DELAY - 50);
+    await expect(layer(page, "Malignance")).toHaveCount(0);
+    await page.clock.runFor(100);
+    await expect(layer(page, "Malignance")).toBeVisible();
+    await expect(item).toHaveAttribute("aria-expanded", "true");
+
+    // Moving to another marked element hands the one tooltip over.
+    await champion.hover();
+    await page.clock.runFor(OPEN_DELAY + 50);
+    await expect(layer(page, "Ahri")).toBeVisible();
+    await expect(layer(page, "Malignance")).toHaveCount(0);
+
+    // Leaving closes it after the grace period.
+    await page.mouse.move(5, 700);
+    await page.clock.runFor(CLOSE_DELAY + 100);
+    await expect(layer(page, "Ahri")).toHaveCount(0);
+  });
+
+  test("keyboard focus opens the layer at once and Escape closes it", async ({
+    page,
+  }) => {
+    await page.goto(delegated);
+    const item = page.locator('[data-game-fact="item/3118"]');
+    await expect(item).toHaveAttribute("tabindex", "0");
+    await page.keyboard.press("Tab");
+    await expect(item).toBeFocused();
+    await expect(layer(page, "Malignance")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(layer(page, "Malignance")).toHaveCount(0);
   });
 });
 

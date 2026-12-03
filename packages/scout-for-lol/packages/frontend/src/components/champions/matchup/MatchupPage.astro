@@ -6,6 +6,7 @@ import MatchupHero from "#src/components/champions/matchup/MatchupHero.astro";
 import MatchupLane from "#src/components/champions/matchup/MatchupLane.astro";
 import MatchupOthers from "#src/components/champions/matchup/MatchupOthers.astro";
 import { matchupPageModel } from "#src/components/champions/matchup/model.ts";
+import PublicTooltips from "#src/components/tooltips/public-tooltips.tsx";
 import { roleLabel, roleSlug } from "#src/lib/champion-meta/snapshot.ts";
 import type { MetaRole } from "@scout-for-lol/data/meta/meta-serving.ts";
 
@@ -46,4 +47,5 @@ const model = matchupPageModel({
     }}
     others={model.others}
   />
+  <PublicTooltips client:idle />
 </ChampionsShell>

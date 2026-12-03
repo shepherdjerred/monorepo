@@ -1,5 +1,5 @@
 ---
-import { AssetIcon } from "@scout-for-lol/design-system/domain/rows/asset-icon";
+import MatchupSpells from "#src/components/champions/matchup/MatchupSpells.astro";
 import { formatPercent } from "@scout-for-lol/design-system/domain/profile/win-rate-bar";
 import {
   gamesLabel,
@@ -23,19 +23,8 @@ const { championName, spellFact } = Astro.props;
     <ul class="champions-facts">
       <li>
         {championName} players who take{" "}
-        <span class="champions-in">
-          {spellFact.better.assets.map((asset) => (
-            <AssetIcon asset={asset} label="" />
-          ))}
-          {spellFact.better.label}
-        </span>{" "}
-        win this more often than those who take{" "}
-        <span class="champions-in">
-          {spellFact.worse.assets.map((asset) => (
-            <AssetIcon asset={asset} label="" />
-          ))}
-          {spellFact.worse.label}:
-        </span>{" "}
+        <MatchupSpells assets={spellFact.better.assets} /> win this more often
+        than those who take <MatchupSpells assets={spellFact.worse.assets} />:{" "}
         <b>{formatPercent(spellFact.better.winRate)}</b> from{" "}
         {gamesLabel(spellFact.better.games)} against{" "}
         <b>{formatPercent(spellFact.worse.winRate)}</b> from{" "}

@@ -192,6 +192,28 @@ describe("SetupRow", () => {
     expect(html).toContain("<ul");
   });
 
+  test("an item with a tooltip marks its element for the page's tooltip script", () => {
+    const html = renderToStaticMarkup(
+      <SetupRow
+        title="Core build"
+        items={[
+          {
+            label: "Malignance",
+            asset: {
+              kind: "item",
+              key: 3118,
+              tooltip: { kind: "item", key: "3118", name: "Malignance" },
+            },
+          },
+          { label: "Plain", asset: { kind: "item", key: 1056 } },
+        ]}
+      />,
+    );
+    expect(html).toContain('data-game-fact="item/3118"');
+    expect(html).toContain('data-game-fact-name="Malignance"');
+    expect(html.match(/data-game-fact=/g)).toHaveLength(1);
+  });
+
   test("shows a rate with a zero decimal as 52.0%", () => {
     const html = renderToStaticMarkup(
       <SetupRow
@@ -304,6 +326,14 @@ describe("ChampionCard", () => {
     expect(html).toContain("from 1,970");
     expect(html).toContain("S tier");
     expect(html).toContain("Bot");
+  });
+
+  test("the card is the champion's tooltip trigger", () => {
+    const html = renderToStaticMarkup(
+      <ChampionCard champion={62} href="#wukong" />,
+    );
+    expect(html).toContain('data-game-fact="champion/MonkeyKing"');
+    expect(html).toContain('data-game-fact-name="Wukong"');
   });
 
   test("shows a win rate and a lane win rate with one decimal", () => {

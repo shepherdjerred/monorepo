@@ -1,5 +1,6 @@
 import { useCallback, type ReactElement } from "react";
 import { RichTooltip } from "#src/components/overlays/rich-tooltip.tsx";
+import type { RichTooltipTrigger } from "#src/components/overlays/rich-tooltip-context.ts";
 import {
   EntityTooltipBody,
   type EntityTooltipBodyExtras,
@@ -91,24 +92,37 @@ export function GameFactTooltip(
     factKey: string;
     /** The entity's name, for assistive technology and the error line. */
     label: string;
-    /** The trigger element. */
-    children: ReactElement;
     defaultOpen?: boolean | undefined;
     presentation?: "auto" | "popover" | "sheet" | undefined;
-  },
+  } & RichTooltipTrigger,
 ) {
   const {
     kind,
     factKey,
     label,
-    children,
     defaultOpen,
     presentation,
-    ...extras
+    scout,
+    href,
+    linkLabel,
+    defaultOpenParts,
+    resolvePart,
   } = props;
+  const extras: EntityTooltipExtras = {
+    scout,
+    href,
+    linkLabel,
+    defaultOpenParts,
+    resolvePart,
+  };
   const onIntent = useGameFactIntent(kind, factKey);
+  const trigger: RichTooltipTrigger =
+    props.triggerElement === undefined
+      ? { children: props.children }
+      : { triggerElement: props.triggerElement };
   return (
     <RichTooltip
+      {...trigger}
       label={label}
       onIntent={onIntent}
       {...(defaultOpen === undefined ? {} : { defaultOpen })}
@@ -121,8 +135,6 @@ export function GameFactTooltip(
           {...extras}
         />
       }
-    >
-      {children}
-    </RichTooltip>
+    />
   );
 }

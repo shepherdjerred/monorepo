@@ -106,8 +106,8 @@ restoration, and native form validation semantics. They target specific
 stories by id, so renaming those stories or their exports breaks the specs —
 `Runtime/ThemeMenu` → `Default`, `Components/Overlays/Dialog` → `CreateReport`,
 and `Components/Forms/Field` → `SemanticFormStates` are load-bearing names.
-`e2e/rich-tooltip.spec.ts` drives `Domain/EntityTooltip` → `Interactive` and
-`ThreeLayers` the same way.
+`e2e/rich-tooltip.spec.ts` drives `Domain/EntityTooltip` → `Interactive`,
+`ThreeLayers` and `Delegated` the same way.
 
 The parts both Scout catalogs share — the story-index loader, the page-level
 axe exclusions, the mount assertions, and the CI reporter shape — live in
@@ -142,6 +142,16 @@ body through `useGameFact`, which loads through the `GameFactProvider`'s
 request when the layer closes. The facts' types come from
 `@scout-for-lol/data/game-facts/schema.ts`, and the stories load the generated
 fact JSON itself (`entity-tooltip.facts.ts`), never retyped values.
+
+A server-rendered page that has no React tree around its icons marks each one
+with `data-game-fact="<kind>/<key>"` and `data-game-fact-name` (the
+`gameFactAttributes` helper in `@scout-for-lol/data/game-facts/trigger.ts`) and
+mounts one `DelegatedGameFactTooltips` island inside a `GameFactProvider`. The
+island listens on the document for the pointer or focus reaching a marked
+element and gives it a `RichTooltip` through `triggerElement`, so the page pays
+for one island, not one per icon. It renders no Scout block. The public
+champion and matchup pages use it; `Domain/EntityTooltip` → `Delegated` is its
+story.
 
 ## Tokens
 

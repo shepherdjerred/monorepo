@@ -17,8 +17,13 @@ import {
   GameFactTooltip,
   type EntityTooltipExtras,
 } from "#src/domain/tooltips/entity-tooltip.tsx";
+import { DelegatedGameFactTooltips } from "#src/domain/tooltips/delegated-game-fact-tooltips.tsx";
 import { GameFactProvider } from "#src/domain/tooltips/game-fact.tsx";
 import type { GameFactLoader } from "#src/domain/tooltips/game-fact-store.ts";
+import {
+  championTrigger,
+  gameFactAttributes,
+} from "@scout-for-lol/data/game-facts/trigger.ts";
 import { PlayerTooltip } from "#src/domain/tooltips/player-tooltip.tsx";
 
 const meta = {
@@ -245,6 +250,32 @@ export const PhoneSheet: Story = {
       >
         <Chip variant="float">Ahri</Chip>
       </GameFactTooltip>
+    </Stage>
+  ),
+};
+
+/**
+ * Plain elements marked with `data-game-fact`, as a server-rendered page
+ * writes them, and one delegated listener that opens the tooltip of whichever
+ * the reader reaches.
+ */
+export const Delegated: Story = {
+  render: () => (
+    <Stage>
+      <ul style={{ display: "flex", gap: "1.5rem", alignSelf: "flex-start" }}>
+        <li
+          {...gameFactAttributes({
+            kind: "item",
+            key: "3118",
+            name: "Malignance",
+          })}
+        >
+          Malignance
+        </li>
+        <li {...gameFactAttributes(championTrigger("Ahri"))}>Ahri</li>
+        <li>Not a trigger</li>
+      </ul>
+      <DelegatedGameFactTooltips />
     </Stage>
   ),
 };

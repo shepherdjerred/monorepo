@@ -1,0 +1,21 @@
+---
+import { AssetIcon } from "@scout-for-lol/design-system/domain/rows/asset-icon";
+import { gameFactAttributes } from "@scout-for-lol/data/game-facts/trigger.ts";
+import type { TooltipAsset } from "#src/components/champions/catalog.ts";
+
+interface Props {
+  assets: TooltipAsset[];
+}
+
+const { assets } = Astro.props;
+---
+
+{assets.map((asset, index) => (
+  <Fragment>
+    {index > 0 && " and "}
+    <span class="champions-in" {...gameFactAttributes(asset.tooltip)}>
+      <AssetIcon asset={asset} label="" />
+      {asset.tooltip.name}
+    </span>
+  </Fragment>
+))}
