@@ -25,6 +25,13 @@ export type StackDefinition = {
   validationPassphraseVariable?: "state_passphrase";
   localProvider?: "asuswrt";
   operatorOnly?: true;
+  /**
+   * Credentials for `plan` alone when the caller holds the read-only
+   * `tofu-reader` 1Password service account token (OP_SERVICE_ACCOUNT_TOKEN)
+   * instead of OP_ACCOUNT desktop authentication. Apply always uses
+   * `credentials`.
+   */
+  readOnlyPlanCredentials?: readonly CredentialMapping[];
 };
 
 export const STATE_CREDENTIALS: readonly CredentialMapping[] = [
@@ -130,6 +137,19 @@ export const STACK_MANIFEST: Readonly<Record<TofuStack, StackDefinition>> = {
         target: "TF_VAR_tofu_state_encryption_passphrase",
       },
     ],
+    // backblaze-plan.env: a restricted list/read B2 key, not the master key.
+    readOnlyPlanCredentials: [
+      { source: "B2_APPLICATION_KEY_ID", target: "B2_APPLICATION_KEY_ID" },
+      { source: "B2_APPLICATION_KEY", target: "B2_APPLICATION_KEY" },
+      {
+        source: "OP_SERVICE_ACCOUNT_TOKEN",
+        target: "OP_SERVICE_ACCOUNT_TOKEN",
+      },
+      {
+        source: "TOFU_STATE_ENCRYPTION_PASSPHRASE",
+        target: "TF_VAR_tofu_state_encryption_passphrase",
+      },
+    ],
   },
   asuswrt: {
     externalFiles: [],
@@ -226,6 +246,19 @@ export const STACK_MANIFEST: Readonly<Record<TofuStack, StackDefinition>> = {
     credentials: [
       // Names the 1Password account whose desktop app authorizes the item writes.
       { source: "OP_ACCOUNT", target: "OP_ACCOUNT" },
+      {
+        source: "TOFU_STATE_ENCRYPTION_PASSPHRASE",
+        target: "TF_VAR_tofu_state_encryption_passphrase",
+      },
+    ],
+    // google-plan.env: the viewer-only tofu-plan-reader key, which the
+    // provider prefers over any Application Default Credentials under HOME.
+    readOnlyPlanCredentials: [
+      { source: "GOOGLE_CREDENTIALS", target: "GOOGLE_CREDENTIALS" },
+      {
+        source: "OP_SERVICE_ACCOUNT_TOKEN",
+        target: "OP_SERVICE_ACCOUNT_TOKEN",
+      },
       {
         source: "TOFU_STATE_ENCRYPTION_PASSPHRASE",
         target: "TF_VAR_tofu_state_encryption_passphrase",

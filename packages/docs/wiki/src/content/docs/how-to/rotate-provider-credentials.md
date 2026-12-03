@@ -97,6 +97,16 @@ the workload's own 1Password item, named by `onepassword_item_title`, as
    ```
 
 4. Restart the workload and confirm a Gemini call succeeds.
+5. When the apply created a new workload project, let the read-only plan
+   account see it:
+
+   ```bash
+   for role in roles/viewer roles/serviceusage.apiKeysViewer roles/cloudquotas.viewer; do
+     gcloud projects add-iam-policy-binding <project-id> \
+       --member=serviceAccount:tofu-plan-reader@sjerred-llm-admin.iam.gserviceaccount.com \
+       --role="$role" --condition=None
+   done
+   ```
 
 The apply prints `google_gemini_spend_caps`. Set each project's spend cap in
 Google AI Studio, under the project's billing settings, to

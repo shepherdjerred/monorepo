@@ -6,6 +6,30 @@ if (( $# == 0 )); then
   exit 2
 fi
 
+# ONEPASSWORD_SERVICE_ACCOUNT selects which enrolled Keychain token to use:
+# unset (or "homelab") is the homelab vault read/write account; "tofu-reader"
+# is the read-only account for OpenTofu plans of operator-only stacks.
+case "${ONEPASSWORD_SERVICE_ACCOUNT:-homelab}" in
+  homelab)
+    keychain_service=monorepo-homelab-1password-service-account
+    account_label=homelab
+    ;;
+  tofu-reader)
+    keychain_service=monorepo-homelab-tofu-reader-1password-service-account
+    account_label="OpenTofu read-only"
+    # An inherited token belongs to some other account; never let it stand in
+    # for the selected one.
+    if [[ -n "${OP_SERVICE_ACCOUNT_TOKEN:-}" ]]; then
+      echo "ONEPASSWORD_SERVICE_ACCOUNT=tofu-reader reads its own Keychain token; unset the inherited OP_SERVICE_ACCOUNT_TOKEN first." >&2
+      exit 1
+    fi
+    ;;
+  *)
+    echo "Unknown ONEPASSWORD_SERVICE_ACCOUNT: ${ONEPASSWORD_SERVICE_ACCOUNT}; expected homelab or tofu-reader." >&2
+    exit 2
+    ;;
+esac
+
 if [[ -z "${OP_SERVICE_ACCOUNT_TOKEN:-}" ]]; then
   if [[ "$(uname -s)" != "Darwin" ]]; then
     echo "OP_SERVICE_ACCOUNT_TOKEN is required outside macOS." >&2
@@ -14,7 +38,7 @@ if [[ -z "${OP_SERVICE_ACCOUNT_TOKEN:-}" ]]; then
 
   if ! service_token="$(security find-generic-password \
     -a "$(id -un)" \
-    -s monorepo-homelab-1password-service-account \
+    -s "$keychain_service" \
     -w)"; then
     # Direct SSH sessions (such as Tailscale SSH) and processes left behind by
     # ended SSH logins run in launchd's Background session and see only the
@@ -29,7 +53,7 @@ if [[ -z "${OP_SERVICE_ACCOUNT_TOKEN:-}" ]]; then
           --env WITH_SERVICE_ACCOUNT_GUI_DELEGATED=1 \
           /usr/bin/security find-generic-password \
           -a "$(id -un)" \
-          -s monorepo-homelab-1password-service-account \
+          -s "$keychain_service" \
           -w)" || service_token=""
       fi
       if [[ -z "${service_token:-}" ]]; then
@@ -38,7 +62,7 @@ if [[ -z "${OP_SERVICE_ACCOUNT_TOKEN:-}" ]]; then
         exit 1
       fi
     else
-      echo "No homelab 1Password service account token is available in Keychain." >&2
+      echo "No $account_label 1Password service account token is available in Keychain." >&2
       exit 1
     fi
   fi

@@ -19,6 +19,8 @@ async function runWrapper(options: {
   readonly keychainVisible: boolean;
   readonly herdrCoreState: "absent" | "stopped" | "running" | "background";
   readonly delegatedEnv?: string;
+  readonly serviceAccount?: string;
+  readonly inheritedToken?: string;
 }) {
   const directory = await mkdtemp(path.join(tmpdir(), "sa-wrapper-test-"));
   temporaryDirectories.push(directory);
@@ -84,6 +86,12 @@ exit 91
   if (options.delegatedEnv !== undefined) {
     env["WITH_SERVICE_ACCOUNT_GUI_DELEGATED"] = options.delegatedEnv;
   }
+  if (options.serviceAccount !== undefined) {
+    env["ONEPASSWORD_SERVICE_ACCOUNT"] = options.serviceAccount;
+  }
+  if (options.inheritedToken !== undefined) {
+    env["OP_SERVICE_ACCOUNT_TOKEN"] = options.inheritedToken;
+  }
 
   const result = Bun.spawnSync(
     ["/bin/bash", wrapperPath, path.join(directory, "probe")],
@@ -147,5 +155,58 @@ test("reports missing Keychain item when login.keychain is visible", async () =>
   expect(result.calls).toBe("");
   expect(result.stderr).toBe(
     "No homelab 1Password service account token is available in Keychain.\n",
+  );
+});
+
+test("reads the OpenTofu read-only token from its own Keychain service when selected", async () => {
+  const result = await runWrapper({
+    keychainVisible: false,
+    herdrCoreState: "running",
+    serviceAccount: "tofu-reader",
+  });
+  expect(result.exitCode).toBe(0);
+  expect(result.stdout).toBe(`token_len=${String(fakeToken.length)}\n`);
+  expect(result.calls).toContain(
+    "herdr-core exec --env WITH_SERVICE_ACCOUNT_GUI_DELEGATED=1 /usr/bin/security find-generic-password -a jerred -s monorepo-homelab-tofu-reader-1password-service-account -w\n",
+  );
+});
+
+test("names the selected account when its Keychain item is missing", async () => {
+  const result = await runWrapper({
+    keychainVisible: true,
+    herdrCoreState: "absent",
+    serviceAccount: "tofu-reader",
+  });
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toBe(
+    "No OpenTofu read-only 1Password service account token is available in Keychain.\n",
+  );
+});
+
+test("refuses an inherited token when the read-only account is selected", async () => {
+  const result = await runWrapper({
+    keychainVisible: true,
+    herdrCoreState: "running",
+    serviceAccount: "tofu-reader",
+    inheritedToken: fakeToken,
+  });
+  expect(result.exitCode).toBe(1);
+  expect(result.stdout).toBe("");
+  expect(result.calls).toBe("");
+  expect(result.stderr).toContain(
+    "unset the inherited OP_SERVICE_ACCOUNT_TOKEN",
+  );
+});
+
+test("rejects an unknown account selector", async () => {
+  const result = await runWrapper({
+    keychainVisible: true,
+    herdrCoreState: "running",
+    serviceAccount: "personal",
+  });
+  expect(result.exitCode).toBe(2);
+  expect(result.calls).toBe("");
+  expect(result.stderr).toContain(
+    "Unknown ONEPASSWORD_SERVICE_ACCOUNT: personal",
   );
 });

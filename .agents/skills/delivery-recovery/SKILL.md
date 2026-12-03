@@ -149,7 +149,9 @@ The operator-only OpenTofu stacks need their owners' credentials (Backblaze
 master key, `OP_ACCOUNT` desktop approval, stack passphrases, Google ADC,
 Docker login, router login): plan with
 `bun packages/homelab/scripts/tofu/tofu-stack.ts <stack> plan` and apply only
-after Jerred approves the plan.
+after Jerred approves the plan. Agents plan `backblaze` and `google` through
+the read-only `tofu-reader` account and `<stack>-plan.env`, as
+`packages/homelab/src/tofu/README.md` describes.
 
 ## Human-only
 

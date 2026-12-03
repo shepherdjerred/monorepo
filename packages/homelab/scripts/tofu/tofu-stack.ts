@@ -22,6 +22,7 @@ import {
   parseTofuStack,
   STACK_MANIFEST,
   STATE_CREDENTIALS,
+  type CredentialMapping,
   type StackDefinition,
 } from "./tofu-stack-manifest.ts";
 import { assertApplicationSecretAction } from "./application-secrets.ts";
@@ -68,17 +69,38 @@ function ambientEnvironment(): Record<string, string> {
   );
 }
 
+/**
+ * Chooses the credential set for a live action. An operator-only stack with
+ * read-only plan credentials uses them for `plan` when the caller holds a
+ * 1Password service account token and no OP_ACCOUNT, so an agent can plan
+ * through the `tofu-reader` account without desktop authentication or the
+ * stack's write credentials. Every other case keeps the stack's credentials.
+ */
+export function selectStackCredentials(
+  stack: TofuStack,
+  action: TofuAction,
+  present: (name: string) => boolean = (name) =>
+    (optionalEnv(name) ?? "") !== "",
+): readonly CredentialMapping[] {
+  const definition = STACK_MANIFEST[stack];
+  const readOnly =
+    action === "plan" &&
+    !present("OP_ACCOUNT") &&
+    present("OP_SERVICE_ACCOUNT_TOKEN");
+  return readOnly
+    ? (definition.readOnlyPlanCredentials ?? definition.credentials)
+    : definition.credentials;
+}
+
 export function buildTofuEnvironment(
   stack: TofuStack,
   read: (name: string) => string = requireEnv,
+  credentials: readonly CredentialMapping[] = STACK_MANIFEST[stack].credentials,
 ): Record<string, string> {
   const definition = STACK_MANIFEST[stack];
   const env = ambientEnvironment();
   delete env["TOFU_VALIDATION_PLUGIN_CACHE_DIR"];
-  for (const { source, target } of [
-    ...STATE_CREDENTIALS,
-    ...definition.credentials,
-  ]) {
+  for (const { source, target } of [...STATE_CREDENTIALS, ...credentials]) {
     env[target] = read(source);
   }
   if (stack === "dockerhub-tokens") {
@@ -252,6 +274,8 @@ function usage(): never {
       "                          argocd, asuswrt, backblaze, dockerhub-tokens, google, and",
       "                          application-secrets require desktop or operator credentials).",
       "    --expect-no-changes   Fail with a non-zero exit when tofu plan detects changes (exit 2).",
+      "  backblaze and google plan with read-only credentials when OP_SERVICE_ACCOUNT_TOKEN is",
+      "  set and OP_ACCOUNT is not (ONEPASSWORD_SERVICE_ACCOUNT=tofu-reader, <stack>-plan.env).",
       "Application adoption: application-secrets adopt EXPECTED_HEAD",
     ].join("\n"),
   );
@@ -405,7 +429,13 @@ async function main(): Promise<void> {
     return;
   }
   const definition = STACK_MANIFEST[stack];
-  const env = buildTofuEnvironment(stack);
+  const credentials = selectStackCredentials(stack, action);
+  if (credentials === definition.readOnlyPlanCredentials) {
+    console.log(
+      `--- ${stack}: planning with read-only credentials (OP_SERVICE_ACCOUNT_TOKEN, no OP_ACCOUNT)`,
+    );
+  }
+  const env = buildTofuEnvironment(stack, requireEnv, credentials);
   if (definition.platform !== undefined) {
     await addDesiredStateEnvironment(stackDir, definition.platform, env);
   }

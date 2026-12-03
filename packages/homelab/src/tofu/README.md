@@ -103,12 +103,12 @@ To add a stack, follow `packages/homelab-cdktn/README.md`.
   - `dockerhub` — `DOCKERHUB_USERNAME`, the repository-management PAT `DOCKERHUB_MANAGEMENT_TOKEN`, and `TOFU_STATE_ENCRYPTION_PASSPHRASE`
   - `arr` — Radarr/Sonarr/Prowlarr API credentials (see `packages/homelab-cdktn/src/stacks/arr.ts`)
   - `asuswrt` — `TF_VAR_asuswrt_username` / `TF_VAR_asuswrt_password`, the shared router/AP admin login
-  - `backblaze` — master `B2_APPLICATION_KEY_ID` / `B2_APPLICATION_KEY` for an account in `us-west-004`, `OP_ACCOUNT` for the 1Password provider's desktop-app auth, and `TOFU_STATE_ENCRYPTION_PASSPHRASE`
+  - `backblaze` — master `B2_APPLICATION_KEY_ID` / `B2_APPLICATION_KEY` for an account in `us-west-004`, `OP_ACCOUNT` for the 1Password provider's desktop-app auth, and `TOFU_STATE_ENCRYPTION_PASSPHRASE`. A plan alone can instead use `backblaze-plan.env`: a restricted list/read B2 key and the read-only `tofu-reader` service account token (see [Read-only plans of operator-only stacks](#read-only-plans-of-operator-only-stacks))
   - `discord` — one bot token per imported application plus `TOFU_STATE_ENCRYPTION_PASSPHRASE`
   - `openai` — `OPENAI_ADMIN_KEY`, `OPENAI_CERTIFICATE_VALUES_JSON`, and `TOFU_STATE_ENCRYPTION_PASSPHRASE`
   - `anthropic` — `ANTHROPIC_ADMIN_API_KEY` and `TOFU_STATE_ENCRYPTION_PASSPHRASE`
   - `anthropic-federation` — `ANTHROPIC_ADMIN_API_KEY`, an `org:admin` OAuth token as `ANTHROPIC_AUTH_TOKEN`, `OP_ACCOUNT` for the 1Password provider's desktop-app auth, and `TOFU_STATE_ENCRYPTION_PASSPHRASE`
-  - `google` — the operator's Application Default Credentials, `OP_ACCOUNT` for the 1Password provider's desktop-app auth, and `TOFU_STATE_ENCRYPTION_PASSPHRASE`
+  - `google` — the operator's Application Default Credentials, `OP_ACCOUNT` for the 1Password provider's desktop-app auth, and `TOFU_STATE_ENCRYPTION_PASSPHRASE`. A plan alone can instead use `google-plan.env`: the viewer-only `tofu-plan-reader` service account key as `GOOGLE_CREDENTIALS` and the read-only `tofu-reader` service account token
   - `cloudflare-tokens` — a bootstrap `CLOUDFLARE_API_TOKEN` and `TOFU_STATE_ENCRYPTION_PASSPHRASE`
   - `posthog` — a PostHog API key as `POSTHOG_CLI_API_KEY` and the stack's own `POSTHOG_TOFU_STATE_PASSPHRASE`
 
@@ -164,6 +164,54 @@ The service account's vault access and permissions are fixed at creation. Revoke
 and replace it if the token is exposed or the scope needs to change. The same
 wrapper works for the vault snapshot command; it does not change Kubernetes
 operator credentials or grant CI jobs write access.
+
+#### Read-only plans of operator-only stacks
+
+`backblaze` and `google` apply with credentials that can change their
+platforms, so agents plan them through a second, read-only path instead:
+
+- The `tofu-reader` 1Password service account has **Read Items** only on the
+  homelab vault and the "Homelab (Tofu read-only)" vault
+  (`5ednlgta4smvng3uxldo4liepu`). Its token lives in the login Keychain under
+  `monorepo-homelab-tofu-reader-1password-service-account`.
+- The read-only vault holds `backblaze-tofu-plan-reader`, a B2 key restricted
+  to listing and reading keys and buckets, and `google-tofu-plan-reader`, a key
+  for `tofu-plan-reader@sjerred-llm-admin.iam.gserviceaccount.com` with
+  `roles/viewer`, `roles/serviceusage.apiKeysViewer`, and
+  `roles/cloudquotas.viewer` on each workload project,
+  `roles/serviceusage.serviceUsageConsumer` on the quota project, and
+  `roles/billing.viewer` on the billing account.
+
+These are bootstrap credentials minted by hand, like the stacks' own write
+credentials; neither stack manages them. A new Google workload project needs the
+three project roles granted to the reader before its next read-only plan (see
+[Google](#google)).
+
+`tofu-stack.ts` selects the read-only credentials for `plan` when
+`OP_SERVICE_ACCOUNT_TOKEN` is set and `OP_ACCOUNT` is not. The 1Password
+provider then authenticates with the service account token, and the Google
+provider uses `GOOGLE_CREDENTIALS` in preference to any Application Default
+Credentials. `apply` always requires the operator credentials above.
+
+Enroll the token once, as for the homelab account, then plan:
+
+```bash
+ONEPASSWORD_SERVICE_ACCOUNT=tofu-reader swift scripts/onepassword/enroll-service-account.swift
+
+ONEPASSWORD_SERVICE_ACCOUNT=tofu-reader scripts/onepassword/with-service-account.sh \
+  op run --env-file packages/homelab/src/tofu/service-account.env \
+  --env-file packages/homelab/src/tofu/backblaze-plan.env -- \
+  bun packages/homelab/scripts/tofu/tofu-stack.ts backblaze plan
+
+ONEPASSWORD_SERVICE_ACCOUNT=tofu-reader scripts/onepassword/with-service-account.sh \
+  op run --env-file packages/homelab/src/tofu/service-account.env \
+  --env-file packages/homelab/src/tofu/google-plan.env -- \
+  bun packages/homelab/scripts/tofu/tofu-stack.ts google plan
+```
+
+The wrapper refuses an inherited `OP_SERVICE_ACCOUNT_TOKEN` when
+`tofu-reader` is selected, so a homelab token never stands in for it. The state
+passphrase still decrypts each stack's state, and a plan takes the state lock.
 
 ## Usage
 
@@ -441,6 +489,13 @@ output `google_gemini_spend_caps` lists the value to set by hand. Without a
 GCP organization only a user can create projects, so this stack runs with the
 operator's Application Default Credentials. `google_billing_account_id` and
 `google_quota_project_id` are unset until the billing account exists.
+
+Read-only plans use the `tofu-plan-reader` service account (see
+[Read-only plans of operator-only stacks](#read-only-plans-of-operator-only-stacks)).
+After the apply that creates a new workload project, grant it
+`roles/viewer`, `roles/serviceusage.apiKeysViewer`, and
+`roles/cloudquotas.viewer` on that project; otherwise the next read-only plan
+fails with a permission error on the new project.
 
 See [Rotate LLM provider credentials](https://github.com/shepherdjerred/monorepo/blob/main/packages/docs/wiki/src/content/docs/how-to/rotate-provider-credentials.md)
 for the operator steps, spend caps, and JWKS refresh.
