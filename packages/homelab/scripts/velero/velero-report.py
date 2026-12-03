@@ -509,7 +509,7 @@ def display_summary_table(df: pd.DataFrame):
 
     df_sorted = df.sort_values("timestamp", ascending=False)
 
-    for _, row in df_sorted.head(20).iterrows():
+    for row in df_sorted.head(20).to_dict("records"):
         # Status with color
         status_style = {
             "Completed": "[green]✓ Completed[/green]",
@@ -633,7 +633,7 @@ def generate_markdown_report(df: pd.DataFrame, failed_backups: list[tuple[Any, d
         f.write("|------|-------------|--------|------|--------|----------|----------|\n")
 
         df_sorted = df.sort_values("timestamp", ascending=False)
-        for _, row in df_sorted.head(15).iterrows():
+        for row in df_sorted.head(15).to_dict("records"):
             time_str = row["timestamp"].strftime("%m-%d %H:%M") if pd.notna(row["timestamp"]) else "N/A"
             vol_info = f"{row['vol_snapshots_completed']}/{row['vol_snapshots_attempted']}"
             status_emoji = {"Completed": "✓", "PartiallyFailed": "⚠", "Failed": "✗"}.get(row["phase"], "?")
@@ -761,7 +761,7 @@ def main():
     failed_df = df[df["phase"].isin(["Failed", "PartiallyFailed"])].sort_values("timestamp", ascending=False)
 
     failed_backups = []
-    for _, row in failed_df.head(10).iterrows():  # Get details for last 10 failures
+    for row in failed_df.head(10).to_dict("records"):  # Get details for last 10 failures
         details = get_backup_details(row["name"])
         if details["errors"] or details["warnings"] or details["failed_volumes"]:
             failed_backups.append((row["name"], details))
