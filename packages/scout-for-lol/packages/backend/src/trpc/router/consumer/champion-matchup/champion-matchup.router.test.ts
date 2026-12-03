@@ -259,6 +259,66 @@ describe("consumerChampion.matchup", () => {
   });
 });
 
+describe("consumerChampion.matchup standings", () => {
+  test("splits everyone's games by where they stood at 15:00, leaving out a game with no checkpoint", async () => {
+    profileFeature.enable(guildId);
+    await seedGroup();
+    await writeDerivedLobbies();
+
+    const result = await caller().consumerChampion.matchup(ahriIntoSyndra);
+    if (result.status !== "available") throw new Error("expected lane data");
+    // 1h win and ahead (main), 2h loss and behind (alt); 7h ended before 15:00.
+    expect(result.standings).toEqual({
+      ahead: { games: 1, wins: 1 },
+      even: { games: 0, wins: 0 },
+      behind: { games: 1, wins: 0 },
+    });
+  });
+
+  test("counts the friends' games as the viewer's are", async () => {
+    profileFeature.enable(guildId);
+    await seedGroup();
+    await writeDerivedLobbies();
+
+    const result = await caller().consumerChampion.matchup({
+      championId: AHRI.id,
+      opponentChampionId: YASUO.id,
+      lane: "middle",
+    });
+    if (result.status !== "available") throw new Error("expected lane data");
+    // 3h River wins and is ahead; 4h River loses with no timeline.
+    expect(result.standings).toEqual({
+      ahead: { games: 1, wins: 1 },
+      even: { games: 0, wins: 0 },
+      behind: { games: 0, wins: 0 },
+    });
+  });
+
+  test("a level lane is its own standing", async () => {
+    profileFeature.enable(guildId);
+    await seedGroup();
+    await writeDerivedLobbies([
+      lobby({
+        n: 20,
+        hoursAgo: 1,
+        winner: 100,
+        seats: [
+          mid(VIEWER_MAIN, 100, AHRI, 5000),
+          mid(null, 200, SYNDRA, 5000),
+        ],
+      }),
+    ]);
+
+    const result = await caller().consumerChampion.matchup(ahriIntoSyndra);
+    if (result.status !== "available") throw new Error("expected lane data");
+    expect(result.standings).toEqual({
+      ahead: { games: 0, wins: 0 },
+      even: { games: 1, wins: 1 },
+      behind: { games: 0, wins: 0 },
+    });
+  });
+});
+
 describe("consumerChampion.matchup gating and access", () => {
   test("is unavailable while the lake predates lane_results", async () => {
     profileFeature.enable(guildId);
@@ -328,5 +388,25 @@ describe("a friend's matchup record", () => {
       you: { games: 0 },
       friends: { games: 0 },
     });
+  });
+});
+
+describe("consumerChampion.publicMatchup", () => {
+  test("is unavailable, not an error, while the published build holds no meta", async () => {
+    profileFeature.enable(guildId);
+    await seedGroup();
+    await writeDerivedLobbies();
+    await expectLakeSlots(0, async () => {
+      expect(
+        await caller().consumerChampion.publicMatchup(ahriIntoSyndra),
+      ).toEqual({ status: "unavailable" });
+    });
+  });
+
+  test("is forbidden when no shared server has the feature", async () => {
+    await seedGroup();
+    await expect(
+      caller().consumerChampion.publicMatchup(ahriIntoSyndra),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });

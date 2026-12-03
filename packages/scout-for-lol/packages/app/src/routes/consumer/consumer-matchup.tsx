@@ -13,6 +13,7 @@ import {
   MatchupView,
 } from "#src/components/matchup/matchup-view.tsx";
 import { track } from "#src/lib/analytics.ts";
+import { publicHero } from "#src/lib/matchup/public-matchup.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { useConsumerMatchupParams } from "#src/lib/routes/route-params.ts";
 
@@ -26,6 +27,18 @@ export function ConsumerMatchup() {
     trpc.consumerChampion.matchup.queryOptions(
       { championId, opponentChampionId, lane },
       { enabled: champion !== undefined && opponent !== undefined },
+    ),
+  );
+  // The public win rate only adds to the hero, and only when the meta holds
+  // the pair, so a failed read is not worth a wait. It is read apart from the
+  // records so neither waits on the other.
+  const publicMatchup = useQuery(
+    trpc.consumerChampion.publicMatchup.queryOptions(
+      { championId, opponentChampionId, lane },
+      {
+        enabled: champion !== undefined && opponent !== undefined,
+        retry: false,
+      },
     ),
   );
   const [nowMs] = useState(() => Date.now());
@@ -59,6 +72,11 @@ export function ConsumerMatchup() {
       champion={{ championId, name: champion.name }}
       opponent={{ championId: opponentChampionId, name: opponent.name }}
       lane={lane}
+      hero={publicHero(
+        publicMatchup.data,
+        { champion: champion.name, opponent: opponent.name },
+        lane,
+      )}
       records={records}
       tips={
         <MatchupTipsSection

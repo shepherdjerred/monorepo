@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { testLaneResultRow } from "#src/testing/report-lake/test-lane-results.ts";
 import {
   attributeMatchupGames,
+  splitMatchupLane,
   tallyMatchupGames,
 } from "#src/trpc/router/consumer/champion-matchup/matchup-tally.ts";
 import type { ChampionPagePerson } from "#src/trpc/router/consumer/consumer-champion-people.ts";
@@ -50,6 +51,34 @@ describe("matchup tally", () => {
       wins: 3,
       // The game with no checkpoint is in the record, not the ahead figure.
       ahead15: { games: 3, ahead: 1 },
+    });
+  });
+
+  test("splits wins by the standing at 15:00 for everyone, leaving out games with no checkpoint", () => {
+    const games = attributeMatchupGames(
+      [
+        testLaneResultRow({ matchId: 1, puuid: main, goldDiff: 300 }),
+        testLaneResultRow({ matchId: 2, puuid: friend, goldDiff: 10 }),
+        testLaneResultRow({
+          matchId: 3,
+          puuid: main,
+          goldDiff: 0,
+          win: false,
+        }),
+        testLaneResultRow({
+          matchId: 4,
+          puuid: friend,
+          goldDiff: -80,
+          win: false,
+        }),
+        testLaneResultRow({ matchId: 5, puuid: main, goldDiff: null }),
+      ],
+      people,
+    );
+    expect(splitMatchupLane(games)).toEqual({
+      ahead: { games: 2, wins: 2 },
+      even: { games: 1, wins: 0 },
+      behind: { games: 1, wins: 0 },
     });
   });
 

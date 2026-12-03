@@ -8,6 +8,7 @@ import {
   compactPoints,
   formText,
   gamesText,
+  laneLeadersLine,
   matchupGroups,
   matchupLines,
   ordinal,
@@ -284,5 +285,65 @@ describe("matchups", () => {
     expect(activeLane(lanes, "support")).toBe("middle");
     expect(activeLane(lanes, undefined)).toBe("middle");
     expect(activeLane([], undefined)).toBeUndefined();
+  });
+});
+
+describe("laneLeadersLine", () => {
+  const river = row({
+    alias: "RiverQuartz",
+    ahead15: { games: 34, ahead: 21 },
+  });
+  const northstar = row({
+    alias: "Northstar",
+    viewerLinked: true,
+    ahead15: { games: 39, ahead: 23 },
+  });
+  const halcyon = row({ alias: "Halcyon", ahead15: { games: 18, ahead: 8 } });
+
+  test("names who is ahead at 15 most often and where the viewer stands", () => {
+    expect(laneLeadersLine([northstar, river, halcyon], false)).toBe(
+      "RiverQuartz is ahead at 15 minutes most often, in 61.8% of 34 games. You're next, with 59.0% of 39.",
+    );
+  });
+
+  test("says you when the viewer leads, and says nothing of anyone behind", () => {
+    const ahead = row({
+      alias: "Northstar",
+      viewerLinked: true,
+      ahead15: { games: 40, ahead: 30 },
+    });
+    expect(laneLeadersLine([river, ahead], false)).toBe(
+      "You are ahead at 15 minutes most often, in 75.0% of 40 games.",
+    );
+  });
+
+  test("places a viewer further down by their rank", () => {
+    const rows = [
+      river,
+      halcyon,
+      row({ alias: "Quillon", ahead15: { games: 20, ahead: 12 } }),
+      northstar,
+    ];
+    expect(laneLeadersLine(rows, false)).toContain(
+      "You're 3rd, with 59.0% of 39.",
+    );
+  });
+
+  test("leaves out anyone without enough lane games to compare", () => {
+    const small = row({ alias: "Tiny", ahead15: { games: 3, ahead: 3 } });
+    expect(laneLeadersLine([small, river, northstar], false)).toContain(
+      "RiverQuartz is ahead",
+    );
+    expect(laneLeadersLine([small, river], false)).toBeUndefined();
+  });
+
+  test("says nothing while the lake has no lane data, or when more people exist than were read", () => {
+    const none = [
+      row({ alias: "A", ahead15: null }),
+      row({ alias: "B", ahead15: null }),
+    ];
+    expect(laneLeadersLine(none, false)).toBeUndefined();
+    expect(laneLeadersLine([river, northstar], true)).toBeUndefined();
+    expect(laneLeadersLine([], false)).toBeUndefined();
   });
 });

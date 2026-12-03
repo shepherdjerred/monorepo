@@ -11,6 +11,8 @@ import {
 export function RankingPanel(props: {
   championName: string;
   rows: readonly ComparisonRow[];
+  /** Who is ahead at 15 minutes most often, when the lane data says. */
+  laneLine?: string | undefined;
   controls: ReactNode;
 }) {
   return (
@@ -30,6 +32,9 @@ export function RankingPanel(props: {
             </li>
           ))}
         </ol>
+        {props.laneLine === undefined ? null : (
+          <p className="mt-4 mb-0 text-lg">{props.laneLine}</p>
+        )}
       </section>
     </Panel>
   );

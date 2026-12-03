@@ -6,6 +6,10 @@ import {
   type MetaBracket,
   type MetaRole,
 } from "@scout-for-lol/data/meta/meta-serving.ts";
+import {
+  metaBracketLabel,
+  metaQueueLabel,
+} from "@scout-for-lol/data/meta/meta-labels.ts";
 
 /**
  * The committed champion-meta snapshot the static champion pages are built
@@ -141,30 +145,12 @@ export function championRoles(champion: ChampionEntry): ChampionSlice[] {
   );
 }
 
-const QUEUE_LABELS: Record<string, string> = {
-  ranked_solo: "Ranked Solo/Duo",
-  ranked_flex: "Ranked Flex",
-  normal_draft: "Normal Draft",
-};
-
-const BRACKET_LABELS: Record<MetaBracket, string> = {
-  all: "all ranks",
-  low: "Iron to Silver",
-  mid: "Gold to Platinum",
-  high: "Emerald to Diamond",
-  master_plus: "Master and above",
-};
-
 export function queueLabel(queue: string): string {
-  const label = QUEUE_LABELS[queue];
-  if (label === undefined) {
-    throw new Error(`Unknown meta queue label ${queue}`);
-  }
-  return label;
+  return metaQueueLabel(queue);
 }
 
 export function bracketLabel(bracket: MetaBracket): string {
-  return BRACKET_LABELS[bracket];
+  return metaBracketLabel(bracket);
 }
 
 /** "from 1,204 games · patch 16.3 · Ranked Solo/Duo · all ranks". */

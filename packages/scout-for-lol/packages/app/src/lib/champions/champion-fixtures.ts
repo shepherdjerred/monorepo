@@ -45,6 +45,7 @@ export function comparisonRow(
     wins: 22,
     losses: 12,
     winRate: 22 / 34,
+    ahead15: { games: 34, ahead: 21 },
     last10: [],
     kda: 3,
     csPerMinute: 7,

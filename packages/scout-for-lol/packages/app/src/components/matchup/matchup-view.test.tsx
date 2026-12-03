@@ -12,6 +12,7 @@ import {
   MatchupView,
 } from "#src/components/matchup/matchup-view.tsx";
 import { matchupFixture, NOW_MS } from "#src/lib/matchup/matchup-fixtures.ts";
+import type { PublicHero } from "#src/lib/matchup/public-matchup.ts";
 import type { MatchupOutput } from "#src/lib/matchup/matchup-page.ts";
 import { matchupTips } from "#src/lib/tips/tip-selection.ts";
 import { tipSide } from "#src/lib/tips/tips-fixtures.ts";
@@ -34,12 +35,21 @@ function records(matchup: MatchupOutput): string {
   );
 }
 
-function view(options?: { records?: ReactNode }): string {
+function standingsOf(ahead: number, behind: number) {
+  return {
+    ahead: { games: ahead, wins: ahead },
+    even: { games: 0, wins: 0 },
+    behind: { games: behind, wins: 0 },
+  };
+}
+
+function view(options?: { records?: ReactNode; hero?: PublicHero }): string {
   return render(
     <MatchupView
       champion={{ championId: 103, name: "Ahri" }}
       opponent={{ championId: 134, name: "Syndra" }}
       lane="middle"
+      hero={options?.hero}
       records={options?.records ?? null}
       tips={null}
     />,
@@ -63,10 +73,31 @@ describe("MatchupView", () => {
     expect(html).toContain('href="/champions/103"');
   });
 
-  test("names no Scout statistic the endpoint does not give it", () => {
+  test("names no public figure the meta does not hold for the pair", () => {
     const words = text(view());
     expect(words).not.toContain("wins");
     expect(words).not.toContain("patch");
+    expect(words).not.toContain("edge");
+  });
+
+  test("states the public win rate with its games, patch, queue and bracket when the meta holds the pair", () => {
+    const words = text(
+      view({
+        hero: {
+          lead: "Syndra has the edge.",
+          sub: "Ahri wins 47.8% of 1,050 games against Syndra.",
+          context:
+            "Mid lane, on patch 16.23, Ranked Solo/Duo, Emerald to Diamond.",
+        },
+      }),
+    );
+    expect(words).toContain("Syndra has the edge.");
+    expect(words).toContain("Ahri wins 47.8% of 1,050 games against Syndra.");
+    expect(words).toContain(
+      "Mid lane, on patch 16.23, Ranked Solo/Duo, Emerald to Diamond.",
+    );
+    // The plain lane line gives way to the one that states the window.
+    expect(words).not.toContain("Mid lane Ahri");
   });
 });
 
@@ -84,6 +115,98 @@ describe("MatchupRecords", () => {
     expect(words).toContain("Ahead at 15 minutes in 5 of 7.");
   });
 
+  test("shows the lane at 15 minutes over everyone's games, with the games it rests on", () => {
+    const html = records(matchupFixture());
+    const words = text(html);
+    expect(words).toContain("In lane");
+    // 5 of 12 is too few games to call the lane either way.
+    expect(words).toContain("Neither side usually gets ahead");
+    expect(words).toContain("Ahri is ahead at 15 minutes in your servers");
+    expect(words).toContain("41.7%");
+    expect(words).toContain("of 12 games");
+    expect(html).toContain("scout-win-rate");
+    expect(html).toContain("50%, even");
+  });
+
+  test("says what the lane says about the result, with each count", () => {
+    const words = text(records(matchupFixture()));
+    expect(words).toContain("What the numbers say");
+    expect(words).toContain(
+      "Ahri won 4 of 5 when ahead at 15 minutes and 1 of 6 when behind.",
+    );
+  });
+
+  test("names the side that usually gets ahead when the games say so", () => {
+    expect(
+      text(records(matchupFixture({ standings: standingsOf(20, 60) }))),
+    ).toContain("Syndra usually gets ahead");
+    expect(
+      text(records(matchupFixture({ standings: standingsOf(60, 20) }))),
+    ).toContain("Ahri usually gets ahead");
+  });
+
+  test("games that were even do not give the opponent the edge", () => {
+    const words = text(
+      records(
+        matchupFixture({
+          standings: {
+            ahead: { games: 0, wins: 0 },
+            even: { games: 4, wins: 2 },
+            behind: { games: 0, wins: 0 },
+          },
+        }),
+      ),
+    );
+    expect(words).toContain("Neither side usually gets ahead");
+    expect(words).not.toContain("Syndra usually gets ahead");
+  });
+
+  test("names no edge when the lane is too close to call", () => {
+    const words = text(
+      records(
+        matchupFixture({
+          standings: {
+            ahead: { games: 3, wins: 2 },
+            even: { games: 0, wins: 0 },
+            behind: { games: 3, wins: 1 },
+          },
+        }),
+      ),
+    );
+    expect(words).toContain("Neither side usually gets ahead");
+    expect(words).toContain("of 6 games");
+  });
+
+  test("a lane with no games ahead or behind states only what it has", () => {
+    const words = text(
+      records(
+        matchupFixture({
+          standings: {
+            ahead: { games: 2, wins: 2 },
+            even: { games: 0, wins: 0 },
+            behind: { games: 0, wins: 0 },
+          },
+        }),
+      ),
+    );
+    expect(words).toContain("Ahri won 2 of 2 when ahead at 15 minutes.");
+    expect(words).not.toContain("when behind");
+  });
+
+  test("with no game that has a checkpoint there is no lane panel and no numbers", () => {
+    const none = { games: 0, wins: 0 };
+    const words = text(
+      records(
+        matchupFixture({
+          standings: { ahead: none, even: none, behind: none },
+        }),
+      ),
+    );
+    expect(words).not.toContain("In lane");
+    expect(words).not.toContain("What the numbers say");
+    expect(words).toContain("Your games");
+  });
+
   test("each of the viewer's games opens on its Match page", () => {
     const html = records(matchupFixture());
     expect(html).toContain('href="/players/3/matches/NA1_5500000101"');
@@ -98,12 +221,25 @@ describe("MatchupRecords", () => {
   test("while the lake has no lane data there is nothing to show, and no error", () => {
     const html = records({ status: "unavailable", reason: "lane-data" });
     expect(html).toBe("");
+    expect(
+      view({
+        records: records({ status: "unavailable", reason: "lane-data" }),
+      }),
+    ).not.toMatch(/In lane|lane data|not available/);
   });
 
   test("a matchup nobody has played shows no panels", () => {
     const empty = { games: 0, wins: 0, ahead15: { games: 0, ahead: 0 } };
+    const none = { games: 0, wins: 0 };
     expect(
-      records(matchupFixture({ you: empty, friends: empty, recent: [] })),
+      records(
+        matchupFixture({
+          you: empty,
+          friends: empty,
+          recent: [],
+          standings: { ahead: none, even: none, behind: none },
+        }),
+      ),
     ).toBe("");
   });
 
