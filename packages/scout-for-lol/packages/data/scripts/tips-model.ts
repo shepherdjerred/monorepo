@@ -9,7 +9,7 @@
 //     env -u OP_SERVICE_ACCOUNT_TOKEN bun packages/scout-for-lol/packages/data/scripts/generate-tips.ts ...
 //
 // The Anthropic reference is packages/dotfiles/private_dot_config/private_fish/anthropic.env.example;
-// the OpenAI reference is the OPENAI_API_KEY line of packages/scout-for-lol/dev-web.env.tpl.
+// the OpenAI reference is the OpenAI line of packages/scout-for-lol/dev-web.env.tpl.
 
 import { getPricing, requireNativeRoute } from "@shepherdjerred/llm-models";
 import {
