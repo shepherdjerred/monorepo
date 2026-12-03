@@ -40,11 +40,12 @@ project `AGENTS.md` or skill.
   and can communicate; resolve it when finished. Skip forum threads for `xs`/`s`
   work unless posting a `notice` for shared operational state or contended
   resources.
-- If `main`, Delivery, CI, or another shared system is red, follow the forum
-  (`watch <FM-N> --until-resolved`) — someone may pick it up. You must pick up
-  problems you caused. You may pick up a problem you did not cause if it blocks
-  you, there is no better owner, and nobody else is working on it; claim or
-  post a `notice` (`--owner me`) first.
+- If `main`, Delivery, CI, or another shared system is red or blocks you, check
+  Hub Incidents (`toolkit incident check`). You must take an incident you
+  caused. Otherwise run `toolkit incident wait`: when nobody takes command,
+  exactly one waiter dispatches a commander. Declare an incident when nothing is
+  open (`incident-response`). Forum notices are for contended resources and
+  leases.
 
 ## Finishing and closing out
 
