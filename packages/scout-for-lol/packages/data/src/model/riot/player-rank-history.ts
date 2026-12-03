@@ -14,10 +14,18 @@ import {
   type Rank,
   type RankedQueueType,
 } from "#src/model/riot/rank.ts";
+/**
+ * Where a point came from: the rank after a ranked game, or the rank Riot
+ * reported at a later time with no game behind it. Only games are games.
+ */
+export const RankHistoryPointKindSchema = z.enum(["game", "snapshot"]);
+export type RankHistoryPointKind = z.infer<typeof RankHistoryPointKindSchema>;
+
 export const RankHistoryPointSchema = z.strictObject({
   at: z.date(),
   leaguePoints: z.number(),
   rank: RankSchema,
+  kind: RankHistoryPointKindSchema,
 });
 export const RankHistorySeriesSchema = z.strictObject({
   accountLabel: z.string().min(1),
@@ -65,6 +73,7 @@ export type RankHistoryObservation = {
   at: Date;
   rank: Rank;
   rankBefore?: Rank;
+  kind: RankHistoryPointKind;
 };
 
 export function buildPlayerRankHistory(input: {
@@ -106,6 +115,7 @@ export function buildPlayerRankHistory(input: {
         at: observation.at,
         leaguePoints: rankToChartPoints(observation.rank),
         rank: observation.rank,
+        kind: observation.kind,
       });
       continue;
     }

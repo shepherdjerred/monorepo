@@ -34,6 +34,7 @@ describe("buildPlayerRankHistory", () => {
       observations: [
         {
           puuid: MAIN,
+          kind: "game",
           queue: "solo",
           at: new Date("2026-05-01T12:00:00-07:00"),
           rank: rank("platinum", 4, 10),
@@ -41,12 +42,14 @@ describe("buildPlayerRankHistory", () => {
         },
         {
           puuid: MAIN,
+          kind: "game",
           queue: "solo",
           at: new Date("2026-08-10T12:00:00-07:00"),
           rank: rank("emerald", 2, 40),
         },
         {
           puuid: MAIN,
+          kind: "game",
           queue: "solo",
           at: new Date("2026-09-01T12:00:00-07:00"),
           rank: rank("emerald", 1, 12),
@@ -81,6 +84,7 @@ describe("buildPlayerRankHistory", () => {
       observations: [
         {
           puuid: MAIN,
+          kind: "game",
           queue: "flex",
           at: new Date("2027-01-07T08:00:00-08:00"),
           rank: rank("gold", 2, 5),
@@ -101,12 +105,14 @@ describe("buildPlayerRankHistory", () => {
       observations: [
         {
           puuid: MAIN,
+          kind: "game",
           queue: "solo",
           at: new Date("2026-08-10T12:00:00-07:00"),
           rank: rank("diamond", 4, 20),
         },
         {
           puuid: SMURF,
+          kind: "game",
           queue: "solo",
           at: new Date("2026-08-11T12:00:00-07:00"),
           rank: rank("silver", 1, 50),
@@ -125,12 +131,14 @@ describe("buildPlayerRankHistory", () => {
       observations: [
         {
           puuid: MAIN,
+          kind: "game",
           queue: "solo",
           at: new Date("2026-08-10T12:00:00-07:00"),
           rank: rank("gold", 1, 0),
         },
         {
           puuid: SMURF,
+          kind: "game",
           queue: "solo",
           at: new Date("2026-05-01T12:00:00-07:00"),
           rank: rank("iron", 4, 20),
@@ -148,6 +156,7 @@ describe("buildPlayerRankHistory", () => {
       observations: [
         {
           puuid: MAIN,
+          kind: "game",
           queue: "ranked 5s",
           at: new Date("2025-07-01T00:00:00-07:00"),
           rank: rank("bronze", 2, 30),
@@ -171,6 +180,7 @@ describe("buildPlayerRankHistory", () => {
       observations: [
         {
           puuid: MAIN,
+          kind: "game",
           queue: "solo",
           at: new Date("2026-05-01T12:00:00-07:00"),
           rank: rank("gold", 4, 0),
@@ -196,6 +206,7 @@ describe("buildPlayerRankHistory", () => {
         observations: [
           {
             puuid: SMURF,
+            kind: "game",
             queue: "solo",
             at: NOW,
             rank: rank("gold", 4, 0),
@@ -203,5 +214,33 @@ describe("buildPlayerRankHistory", () => {
         ],
       }),
     ).toThrow(/unrequested PUUID/);
+  });
+});
+
+describe("rank history point kinds", () => {
+  test("marks a point with no game behind it as a snapshot", () => {
+    const history = buildPlayerRankHistory({
+      now: NOW,
+      accounts: ACCOUNTS.slice(0, 1),
+      observations: [
+        {
+          puuid: MAIN,
+          kind: "game",
+          queue: "solo",
+          at: new Date("2026-09-01T12:00:00-07:00"),
+          rank: rank("emerald", 2, 40),
+        },
+        {
+          puuid: MAIN,
+          kind: "snapshot",
+          queue: "solo",
+          at: new Date("2026-09-10T12:00:00-07:00"),
+          rank: rank("emerald", 2, 52),
+        },
+      ],
+    });
+    expect(
+      history.queues.solo.series[0]?.points.map((point) => point.kind),
+    ).toEqual(["game", "snapshot"]);
   });
 });

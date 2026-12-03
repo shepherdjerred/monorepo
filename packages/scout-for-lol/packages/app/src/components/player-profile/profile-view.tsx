@@ -30,6 +30,7 @@ import {
   stickers,
   type PlayerSummary,
 } from "#src/lib/player/player-page.ts";
+import type { MoreGames } from "#src/lib/player/use-older-games.ts";
 import type { PlayerProfileFilters } from "#src/lib/player/player-profile-filters.ts";
 
 /** This split's climb: drawn, absent, or failed to load. */
@@ -83,6 +84,7 @@ export function ProfileView(props: {
   onFilters: (filters: PlayerProfileFilters, kind: FilterKind) => void;
   feed: readonly FeedRow[];
   feedFailed: { onRetry: () => void } | undefined;
+  more: MoreGames | undefined;
   split: SplitSection;
   challenges: readonly ChallengeRun[];
   nowMs: number;
@@ -102,6 +104,7 @@ export function ProfileView(props: {
             playerId={props.playerId}
             rows={props.feed}
             failed={props.feedFailed}
+            more={props.more}
             controls={
               <FeedControls
                 filters={props.filters}

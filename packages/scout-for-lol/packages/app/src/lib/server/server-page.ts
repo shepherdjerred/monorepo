@@ -20,8 +20,6 @@ export type ServerAwards = ServerPageData["awards"];
 export const LADDER_PREVIEW = 8;
 /** The hero names this many people; the ladder has the rest. */
 export const CROWD_LIMIT = 15;
-/** A duo's tally never draws more dots than this. */
-export const TALLY_DOTS = 12;
 
 const DIVISIONS_PER_TIER = 4;
 const APEX_TIERS: ReadonlySet<Rank["tier"]> = new Set([
@@ -229,16 +227,4 @@ export function duoLinkTarget(duo: ServerDuo): number {
   const target = duo.players.find((player) => !player.isYou) ?? duo.players[0];
   if (target === undefined) throw new Error("A duo with no players");
   return target.playerId;
-}
-
-/**
- * The dots under a duo: wins first, then losses. Past `TALLY_DOTS` games the
- * dots keep the win share, since the line beside them has the counts.
- */
-export function tallyDots(duo: ServerDuo): { wins: number; losses: number } {
-  if (duo.games <= TALLY_DOTS) {
-    return { wins: duo.wins, losses: duo.games - duo.wins };
-  }
-  const wins = Math.round((duo.wins / duo.games) * TALLY_DOTS);
-  return { wins, losses: TALLY_DOTS - wins };
 }

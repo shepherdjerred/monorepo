@@ -8,6 +8,7 @@ import {
 } from "#src/components/friendly-classes.ts";
 import { useSpaLink } from "#src/hooks/use-spa-link.ts";
 import { FEED_PREVIEW, type FeedRow } from "#src/lib/player/player-feed.ts";
+import type { MoreGames } from "#src/lib/player/use-older-games.ts";
 
 function GameLink(props: { playerId: number; row: FeedRow }) {
   const { row } = props;
@@ -36,6 +37,8 @@ export function RecentGames(props: {
   controls: ReactNode;
   /** The games could not be read; the controls stay. */
   failed: { onRetry: () => void } | undefined;
+  /** Games behind the ones read so far; absent when these are all of them. */
+  more: MoreGames | undefined;
 }) {
   const [all, setAll] = useState(false);
   const shown = all ? props.rows : props.rows.slice(0, FEED_PREVIEW);
@@ -53,6 +56,7 @@ export function RecentGames(props: {
           rows={props.rows}
           shown={shown}
           failed={props.failed}
+          more={props.more}
           expanded={all}
           onExpand={() => {
             setAll(true);
@@ -68,6 +72,7 @@ function RecentBody(props: {
   rows: readonly FeedRow[];
   shown: readonly FeedRow[];
   failed: { onRetry: () => void } | undefined;
+  more: MoreGames | undefined;
   expanded: boolean;
   onExpand: () => void;
 }) {
@@ -99,7 +104,9 @@ function RecentBody(props: {
           </li>
         ))}
       </ol>
-      {props.expanded || props.rows.length <= FEED_PREVIEW ? null : (
+      {props.expanded || props.rows.length <= FEED_PREVIEW ? (
+        <ShowMore more={props.more} />
+      ) : (
         <button
           type="button"
           className={`${TEXT_LINK} mt-3.5 inline-flex min-h-11 items-center`}
@@ -109,5 +116,27 @@ function RecentBody(props: {
         </button>
       )}
     </>
+  );
+}
+
+/** The control under the last game for the games behind it. */
+function ShowMore(props: { more: MoreGames | undefined }) {
+  const { more } = props;
+  if (more === undefined) return null;
+  return (
+    <div className="mt-3.5 flex flex-wrap items-center gap-3">
+      {more.status === "failed" ? (
+        <p className="m-0 text-scout-subtle">More games could not be loaded.</p>
+      ) : null}
+      <button
+        type="button"
+        className={`${TEXT_LINK} inline-flex min-h-11 items-center`}
+        disabled={more.status === "loading"}
+        aria-busy={more.status === "loading"}
+        onClick={more.onShowMore}
+      >
+        {more.status === "failed" ? "Retry" : "Show more"}
+      </button>
+    </div>
   );
 }

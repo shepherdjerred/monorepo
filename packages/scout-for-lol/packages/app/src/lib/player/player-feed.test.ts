@@ -12,6 +12,7 @@ import {
   NOW_MS,
   PLAYER_ID,
   rankPoint,
+  snapshotPoint,
 } from "#src/lib/player/player-fixtures.ts";
 
 describe("playerHistoryInput", () => {
@@ -161,6 +162,34 @@ describe("splitClimb", () => {
       ),
     );
     expect(climb?.points).toHaveLength(2);
+  });
+
+  test("counts the games in the climb, not a newer rank snapshot after them", () => {
+    const climb = splitClimb(
+      history([
+        rankPoint("platinum", 2, 30, "2026-09-02T00:00:00.000Z"),
+        rankPoint("platinum", 1, 90, "2026-09-03T00:00:00.000Z"),
+        rankPoint("emerald", 4, 10, "2026-09-04T00:00:00.000Z"),
+        snapshotPoint("emerald", 2, 64, "2026-09-05T00:00:00.000Z"),
+      ]),
+    );
+    expect(climb?.sentence).toBe(
+      "Climbed from Platinum II to Emerald II in 2 ranked games.",
+    );
+    // The line still ends at the snapshot's rank.
+    expect(climb?.points).toHaveLength(4);
+    expect(climb?.now.tier).toBe("emerald");
+  });
+
+  test("is absent when the only thing after the first point is a snapshot", () => {
+    expect(
+      splitClimb(
+        history([
+          rankPoint("platinum", 2, 30, "2026-09-02T00:00:00.000Z"),
+          snapshotPoint("platinum", 2, 40, "2026-09-03T00:00:00.000Z"),
+        ]),
+      ),
+    ).toBeNull();
   });
 
   test("is absent until there are two points to draw a line between", () => {

@@ -3,12 +3,12 @@ import { PersonInitial } from "@scout-for-lol/design-system/domain/profile/perso
 import { Fragment } from "react";
 import { SECTION_HEADING } from "#src/components/server/server-classes.ts";
 import { useSpaLink } from "#src/hooks/use-spa-link.ts";
+import { tallyDots } from "#src/lib/format/tally-dots.ts";
 import {
   duoLine,
   duoLinkTarget,
   duoName,
   personPath,
-  tallyDots,
   type ServerDuo,
 } from "#src/lib/server/server-page.ts";
 

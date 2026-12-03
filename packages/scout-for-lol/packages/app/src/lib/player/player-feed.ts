@@ -8,6 +8,7 @@ import {
 import { SCOUT_RANKS } from "@scout-for-lol/design-system/assets";
 import type { GameResult } from "@scout-for-lol/design-system/domain/profile/result-strip";
 import { relativeWhen } from "#src/lib/format/relative-time.ts";
+import type { HistoryCursor } from "#src/lib/player/older-games.ts";
 import { multiKillLabel } from "#src/lib/player/player-page.ts";
 import type { PlayerProfileFilters } from "#src/lib/player/player-profile-filters.ts";
 import { rankName, rankParts } from "#src/lib/player/rank-parts.ts";
@@ -34,7 +35,16 @@ export function playerHistoryInput(
   };
 }
 
-/** "Ranked Solo": the queue's name with each word capitalised. */
+/** What `matchHistory` reads behind the games a cursor has already passed. */
+export function olderGamesInput(
+  playerId: PlayerId,
+  filters: PlayerProfileFilters,
+  cursor: HistoryCursor,
+) {
+  return { ...playerHistoryInput(playerId, filters), cursor };
+}
+
+/** "Ranked Solo":the queue's name with each word capitalised. */
 export function queueLabel(queue: string | null): string | undefined {
   if (queue === null) return undefined;
   const parsed = QueueTypeSchema.safeParse(queue.toLowerCase());
@@ -109,7 +119,7 @@ function ladderMove(start: Rank, now: Rank, games: number): string {
 
 /**
  * This split's Solo/Duo climb, from the account with the most history. Null
- * until there are two points to draw a line between.
+ * until there are two points to draw a line between and a game among them.
  */
 export function splitClimb(history: RankHistory): SplitClimb | null {
   const series = history.queues.solo.series.toSorted(
@@ -124,6 +134,10 @@ export function splitClimb(history: RankHistory): SplitClimb | null {
   if (first === undefined || last === undefined || points.length < 2) {
     return null;
   }
+  // The first point is where the climb starts; a snapshot after the last game
+  // moves the line but is not a game.
+  const games = points.slice(1).filter((point) => point.kind === "game").length;
+  if (games === 0) return null;
   const nowTier = SCOUT_RANKS.indexOf(rankParts(last.rank).rank);
   const startTier = SCOUT_RANKS.indexOf(rankParts(first.rank).rank);
   const reachedAt =
@@ -136,7 +150,7 @@ export function splitClimb(history: RankHistory): SplitClimb | null {
     points: points.map((point) => point.leaguePoints),
     start: first.rank,
     now: last.rank,
-    sentence: ladderMove(first.rank, last.rank, points.length - 1),
+    sentence: ladderMove(first.rank, last.rank, games),
     reached:
       reachedAt > 0
         ? {
