@@ -30,6 +30,7 @@ import { IssuesInboxView } from "./issues-table.tsx";
 import { OverviewView } from "./overview-page.tsx";
 import { ProjectsView } from "./projects-page.tsx";
 import { ReleasesView } from "./releases-page.tsx";
+import { loadIssueSections } from "./palette-model.ts";
 import { ErrorsShell } from "./shell.tsx";
 
 const noop = (): void => {
@@ -606,6 +607,38 @@ describe("Typed API client & format helpers", () => {
     expect(tracker.trackerIssueIdentifier).toBe("AI-500");
 
     await expect(fetchOverview()).rejects.toThrow(ErrorsApiError);
+  });
+
+  test("the palette's issue search loads matching issues as a navigable section", async () => {
+    const urls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url;
+      urls.push(url);
+      return Promise.resolve(
+        Response.json({ items: [ATTENTION_ISSUE], nextCursor: null }),
+      );
+    });
+    const sections = await loadIssueSections(
+      " puuid ",
+      new AbortController().signal,
+    );
+    expect(urls[0]).toBe("/api/v1/issues?tab=all&q=puuid&limit=8");
+    expect(sections.map((section) => section.heading)).toEqual([
+      "Matching issues",
+    ]);
+    const navigated: string[] = [];
+    sections[0]?.items[0]?.run?.({
+      navigate: (to) => {
+        navigated.push(to);
+      },
+      theme: createTestTheme(),
+    });
+    expect(navigated).toEqual([`/issues/${ATTENTION_ISSUE.id}`]);
   });
 
   test("styles.css contains zero hardcoded hex colors", async () => {

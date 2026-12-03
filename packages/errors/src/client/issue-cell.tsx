@@ -75,6 +75,7 @@ function TrackerCell({
       value={identifier}
       severity="info"
       href={trackerIssueUrl(identifier)}
+      external
     />
   );
 }

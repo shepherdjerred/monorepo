@@ -3,11 +3,11 @@ import { PageRead } from "./page-read.tsx";
 import {
   Button,
   DataTable,
-  Field,
   FilterBar,
   formatCount,
   HeaderBar,
   RelativeTime,
+  Select,
   State,
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
@@ -87,24 +87,18 @@ export function ReleasesView({
       />
       <FilterBar
         filters={
-          <Field label="Project" layout="inline">
-            {(control) => (
-              <select
-                {...control}
-                value={projectFilter}
-                onChange={(event) => {
-                  onProjectFilterChange(event.currentTarget.value);
-                }}
-              >
-                <option value="">All projects</option>
-                {projects.map((project) => (
-                  <option key={project.id} value={project.slug}>
-                    {project.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
+          <Select
+            label="Project"
+            value={projectFilter}
+            onValueChange={onProjectFilterChange}
+            options={[
+              { value: "", label: "All projects" },
+              ...projects.map((project) => ({
+                value: project.slug,
+                label: project.name,
+              })),
+            ]}
+          />
         }
         count={{
           shown: releases.length,

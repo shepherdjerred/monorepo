@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ICONS } from "@shepherdjerred/console-ui/icons.ts";
 import type { Severity } from "@shepherdjerred/console-ui/tokens.ts";
 
 type ChipContent =
@@ -20,6 +21,8 @@ export type ChipProps = ChipContent & {
   readonly severity?: Severity;
   /** Makes the chip a link. */
   readonly href?: string;
+  /** With `href`: opens in a new tab and draws the external-link icon. */
+  readonly external?: boolean;
   readonly title?: string;
 };
 
@@ -27,8 +30,10 @@ export type ChipProps = ChipContent & {
  * A 22px bordered chip: a tag (`children`) or a label/value pair. Chips
  * carry no margin; put them in a `.ui-chips` row or any gap container.
  */
+const External = ICONS.external;
+
 export function Chip(props: ChipProps): React.JSX.Element {
-  const { severity, href, title } = props;
+  const { severity, href, title, external = false } = props;
   const content =
     props.children === undefined ? (
       <>
@@ -55,8 +60,10 @@ export function Chip(props: ChipProps): React.JSX.Element {
       data-sev={severity}
       title={title}
       href={href}
+      {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
     >
       {content}
+      {external ? <External aria-hidden="true" /> : null}
     </a>
   );
 }

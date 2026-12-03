@@ -6,10 +6,9 @@ import {
 } from "@shepherdjerred/console-ui";
 import { useNavigate } from "react-router";
 import type { ProjectSummary } from "#shared/contract.ts";
-import { fetchIssues } from "./api.ts";
 import {
   buildStaticSections,
-  issueToPaletteCommand,
+  loadIssueSections,
   type PaletteContext,
 } from "./palette-model.ts";
 import {
@@ -51,22 +50,7 @@ export function ErrorsPalette({
         minQueryLength={MIN_ISSUE_QUERY}
         searchingText="Searching issues…"
         errorText="Issue search unavailable."
-        loadSections={async (query, signal) => {
-          const result = await fetchIssues(
-            { q: query.trim(), tab: "all", limit: 8 },
-            signal,
-          );
-          return result.items.length === 0
-            ? []
-            : [
-                {
-                  heading: "Matching issues",
-                  items: result.items.map((issue) =>
-                    issueToPaletteCommand(issue),
-                  ),
-                },
-              ];
-        }}
+        loadSections={loadIssueSections}
       />
     </CommandPalette>
   );

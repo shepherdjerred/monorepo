@@ -5,10 +5,11 @@ import {
   Chip,
   CopyButton,
   DataTable,
-  Field,
   FilterBar,
   HeaderBar,
+  Select,
   Tabs,
+  type PickerOptions,
   type TabOption,
 } from "@shepherdjerred/console-ui";
 import { RefreshCwIcon, SettingsIcon } from "lucide-react";
@@ -163,6 +164,12 @@ export type IssuesInboxViewProps = {
   readonly onRefresh: () => void;
 };
 
+const SORT_OPTIONS: PickerOptions = [
+  { value: "last_seen", label: "Last seen" },
+  { value: "events", label: "Most events" },
+  { value: "first_seen", label: "First seen" },
+];
+
 const ISSUE_NOUN = { one: "issue", other: "issues" } as const;
 
 export function IssuesInboxView(
@@ -190,6 +197,16 @@ export function IssuesInboxView(
   const tabOptions = useMemo(
     () => buildTabOptions(projectSummary),
     [projectSummary],
+  );
+  const projectOptions: PickerOptions = useMemo(
+    () => [
+      { value: "", label: "All projects" },
+      ...projects.map((project) => ({
+        value: project.slug,
+        label: project.name,
+      })),
+    ],
+    [projects],
   );
   const columns = useMemo(
     () =>
@@ -235,42 +252,21 @@ export function IssuesInboxView(
         filters={
           <>
             {lockedProjectSlug === undefined ? (
-              <Field label="Project" layout="inline">
-                {(control) => (
-                  <select
-                    {...control}
-                    value={projectFilter}
-                    onChange={(event) => {
-                      props.onProjectFilterChange(event.currentTarget.value);
-                    }}
-                  >
-                    <option value="">All projects</option>
-                    {projects.map((project) => (
-                      <option key={project.id} value={project.slug}>
-                        {project.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </Field>
+              <Select
+                label="Project"
+                value={projectFilter}
+                onValueChange={props.onProjectFilterChange}
+                options={projectOptions}
+              />
             ) : null}
-            <Field label="Sort" layout="inline">
-              {(control) => (
-                <select
-                  {...control}
-                  value={sort}
-                  onChange={(event) => {
-                    props.onSortChange(
-                      parseSortParam(event.currentTarget.value),
-                    );
-                  }}
-                >
-                  <option value="last_seen">Last seen</option>
-                  <option value="events">Most events</option>
-                  <option value="first_seen">First seen</option>
-                </select>
-              )}
-            </Field>
+            <Select
+              label="Sort"
+              value={sort}
+              onValueChange={(next) => {
+                props.onSortChange(parseSortParam(next));
+              }}
+              options={SORT_OPTIONS}
+            />
           </>
         }
         count={{
@@ -289,6 +285,7 @@ export function IssuesInboxView(
         columns={columns}
         emptyMessage="No issues match the current filters."
         selectable
+        stack
         selectedKeys={[...selectedIds]}
         onSelectionChange={(keys) => {
           props.onSelectionChange(new Set(keys));
