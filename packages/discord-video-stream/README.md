@@ -36,6 +36,10 @@ file). The ISC text and original copyright are retained in [`LICENSE`](./LICENSE
    handler also bails when the close was locally initiated via `stop()` — upstream treated its own
    code-1000 close as resumable and spawned a phantom resume socket after every normal stop — and
    the websocket is created through a `protected createWebSocket()` seam so tests can inject a fake.
+5. **DAVE media readiness** (`src/client/voice/BaseMediaConnection.ts` and `WebRtcWrapper.ts`).
+   Preparing a transition installs Davey's receive keys. Transition zero also activates the outbound
+   key immediately. For other transitions, the gateway activates it on Discord's execute message.
+   Outgoing Opus and video wait for the outbound key when DAVE encryption is required.
 
 `prepareStream` / `playStream` keep their upstream public behavior; the rawvideo bots
 (`discord-plays-*`) use them unchanged.

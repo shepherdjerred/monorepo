@@ -86,12 +86,12 @@ const DAVE_CODEC = {
 
 export function prepareAssistantOpus(
   frame: Buffer,
-  daveReady: boolean,
+  daveRequired: boolean,
   encrypt?: (payload: Buffer) => Buffer,
 ): Buffer {
-  if (!daveReady) return frame;
+  if (!daveRequired) return frame;
   if (encrypt === undefined) {
-    throw new Error("DAVE audio is ready without an encryption session");
+    throw new Error("DAVE audio is required without an encryption session");
   }
   return encrypt(frame);
 }
@@ -260,7 +260,8 @@ export class WebRtcConnWrapper {
   /**
    * @returns whether the frame reached the transport. `false` means it was dropped on the floor:
    *   the peer connection is not connected yet, or no audio packetizer is installed (the join did
-   *   not ask for `receiveAudio`/`sendAudio`, see {@link ../Streamer.js VoiceJoinOptions}). Both
+   *   not ask for `receiveAudio`/`sendAudio`, see {@link ../Streamer.js VoiceJoinOptions}), or
+   *   DAVE is required and the sender key is pending. These
    *   are silent failures from the sender's point of view — the pacer keeps feeding frames at
    *   realtime and playback reports a clean end — so callers that own a whole track should treat a
    *   run of `false` as a failed segment rather than as playback.
@@ -271,9 +272,11 @@ export class WebRtcConnWrapper {
     const { rtpConfig } = this._audioPacketizer;
     const { clockRate } = rtpConfig;
     const daveSession = this.mediaConnection.daveSession;
+    const daveRequired = this.mediaConnection.daveRequired;
+    if (daveRequired && daveSession?.canEncrypt !== true) return false;
     frame = prepareAssistantOpus(
       frame,
-      Boolean(this.mediaConnection.daveReady),
+      daveRequired,
       daveSession === undefined
         ? undefined
         : (payload) => daveSession.encryptOpus(payload),
@@ -320,6 +323,12 @@ export class WebRtcConnWrapper {
     if (!this.ready) { this._reportVideoSubmission("not-ready"); return; }
     if (!this._videoPacketizer) { this._reportVideoSubmission("missing-packetizer"); return; }
     if (!this._videoTrack) { this._reportVideoSubmission("missing-track"); return; }
+    const daveSession = this.mediaConnection.daveSession;
+    const daveRequired = this.mediaConnection.daveRequired;
+    if (daveRequired && daveSession?.canEncrypt !== true) {
+      this._reportVideoSubmission("not-ready");
+      return;
+    }
     const { rtpConfig } = this._videoPacketizer;
     const { clockRate } = rtpConfig;
     if (this._videoCodec === "H264") {
@@ -334,8 +343,7 @@ export class WebRtcConnWrapper {
       if (spsRewritten)
         frame = Buffer.concat(nalus.flatMap((el) => [startCode3, el]));
     }
-    const daveSession = this.mediaConnection.daveSession;
-    if (this.mediaConnection.daveReady && daveSession) {
+    if (daveRequired && daveSession) {
       let daveCodec: number = DAVE_CODEC.UNKNOWN;
       switch (this._videoCodec) {
         case "H264":

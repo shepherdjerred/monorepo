@@ -118,9 +118,13 @@ export function prepareReceivedOpus(options: {
   payload: Uint8Array;
   daveProtocolVersion: number;
   daveReady: boolean;
+  davePassthrough?: boolean;
   decrypt?: (payload: Uint8Array) => Uint8Array;
 }): Uint8Array | null {
-  if (options.daveProtocolVersion === 0) return options.payload;
+  if (options.daveProtocolVersion === 0) {
+    if (options.davePassthrough) return options.decrypt?.(options.payload) ?? null;
+    return options.payload;
+  }
   if (!options.daveReady || options.decrypt === undefined) return null;
   return options.decrypt(options.payload);
 }
@@ -152,6 +156,7 @@ export abstract class BaseMediaConnection extends EventEmitter<MediaConnectionEv
   private _sequenceNumber = -1;
 
   private _daveSession: Davey.DaveSession | undefined;
+  private _earlyDaveExternalSender: Buffer | undefined;
   private _connectedUsers = new Set<string>();
   private _daveProtocolVersion = 0;
   private _davePendingTransitions = new Map<number, number>();
@@ -221,6 +226,7 @@ export abstract class BaseMediaConnection extends EventEmitter<MediaConnectionEv
 
   stop(): void {
     this._closed = true;
+    this._earlyDaveExternalSender = undefined;
     this.setReceiveReady(false);
     this._webRtcWrapper.close();
     this.ws?.close();
@@ -415,7 +421,9 @@ export abstract class BaseMediaConnection extends EventEmitter<MediaConnectionEv
   async handleProtocolAck(d: Message.SelectProtocolAck) {
     if (!("sdp" in d)) throw new Error("Only WebRTC connections are allowed");
     this._daveProtocolVersion = d.dave_protocol_version;
+    this._daveDowngraded = this._daveProtocolVersion === 0;
     this.initDave();
+    if (this.daveRequired) this._daveSession?.setPassthroughMode(false, 10);
     // Discord's SDP is absolute garbage...Generate one ourselves
     let ip = "",
       port = "",
@@ -500,11 +508,12 @@ a=ice-lite
     this.emit("select_protocol_ack");
   }
 
-  initDave() {
-    if (this._daveProtocolVersion) {
+  initDave(protocolVersion = this._daveProtocolVersion) {
+    this._davePendingTransitions.clear();
+    if (protocolVersion) {
       if (this._daveSession) {
         this._daveSession.reinit(
-          this._daveProtocolVersion,
+          protocolVersion,
           this.botId,
           this.daveChannelId,
         );
@@ -514,7 +523,7 @@ a=ice-lite
         });
       } else {
         this._daveSession = new Davey.DAVESession(
-          this._daveProtocolVersion,
+          protocolVersion,
           this.botId,
           this.daveChannelId,
         );
@@ -523,6 +532,13 @@ a=ice-lite
           channel_id: this.daveChannelId,
         });
       }
+      // A gateway may deliver its authenticated external sender before the ACK.
+      if (this._earlyDaveExternalSender !== undefined) {
+        const externalSender = this._earlyDaveExternalSender;
+        this._earlyDaveExternalSender = undefined;
+        this.handleDaveExternalSender(externalSender);
+      }
+      if (this._daveDowngraded) this._daveSession.setPassthroughMode(true);
       this.sendOpcodeBinary(
         VoiceOpCodesBinary.MLS_KEY_PACKAGE,
         this._daveSession.getSerializedKeyPackage(),
@@ -541,13 +557,21 @@ a=ice-lite
     this.sendOpcode(VoiceOpCodes.MLS_INVALID_COMMIT_WELCOME, {
       transition_id: transitionId,
     });
-    this.initDave();
+    this.initDave(this._daveSession?.protocolVersion);
   }
 
   executePendingTransition(transitionId: number) {
     const newVersion = this._davePendingTransitions.get(transitionId);
     if (newVersion === undefined) {
       this._loggerDave.error("Unrecognized transition ID", { transitionId });
+      return;
+    }
+    // The native prepare call already executes transition zero.
+    if (
+      transitionId !== 0 &&
+      this._daveSession?.executeTransition(transitionId) !== true
+    ) {
+      this._loggerDave.error("DAVE transition was not executed", { transitionId });
       return;
     }
     const oldVersion = this._daveProtocolVersion;
@@ -557,10 +581,12 @@ a=ice-lite
       // Downgraded
       this._daveDowngraded = true;
       this._loggerDave.debug("Downgraded to non-E2E voice call");
-    } else if (transitionId > 0 && this._daveDowngraded) {
-      this._daveDowngraded = false;
-      this._daveSession?.setPassthroughMode(true, 10);
-      this._loggerDave.debug("Upgraded to E2E voice call");
+    } else if (newVersion > 0) {
+      this._daveSession?.setPassthroughMode(false, 10);
+      if (this._daveDowngraded) {
+        this._daveDowngraded = false;
+        this._loggerDave.debug("Upgraded to E2E voice call");
+      }
     }
 
     this._davePendingTransitions.delete(transitionId);
@@ -570,8 +596,105 @@ a=ice-lite
     this.reportDaveState();
   }
 
+  private prepareDaveTransition(transitionId: number, version: number): void {
+    const session = this._daveSession;
+    if (session === undefined) {
+      // There are no native keys to prepare in an already transport-only session.
+      if (version === 0 && this._daveProtocolVersion === 0 && transitionId === 0) return;
+      throw new Error("Cannot prepare DAVE transition without a session");
+    }
+    session.prepareTransition(transitionId, version);
+    if (transitionId !== 0 && version === 0) {
+      session.setPassthroughMode(true, 120);
+    }
+    this._davePendingTransitions.set(transitionId, version);
+    if (transitionId === 0) {
+      this.executePendingTransition(transitionId);
+      return;
+    }
+    this.sendOpcode(VoiceOpCodes.DAVE_TRANSITION_READY, {
+      transition_id: transitionId,
+    });
+  }
+
+  private recognizedDaveUsers(): string[] {
+    return [...new Set([this.botId, ...this._connectedUsers])];
+  }
+
+  private handleDaveExternalSender(payload: Buffer): void {
+    if (payload.length === 0) {
+      this._loggerDave.warn("Ignored empty MLS external sender package");
+      return;
+    }
+    const session = this._daveSession;
+    if (session === undefined) {
+      this._earlyDaveExternalSender = Buffer.from(payload);
+      return;
+    }
+    try {
+      if (session.epoch === 0n) {
+        // Davey replaces a pending group before parsing the new credential.
+        const probe = new Davey.DAVESession(
+          session.protocolVersion,
+          this.botId,
+          this.daveChannelId,
+        );
+        probe.setExternalSender(payload);
+      }
+      session.setExternalSender(payload);
+      this._loggerDave.debug("Set MLS external sender");
+    } catch {
+      this._loggerDave.warn("Ignored invalid MLS external sender package");
+    }
+  }
+
+  private handleDaveProposals(msg: Buffer): void {
+    const session = this._daveSession;
+    // MLS proposals apply only after the external sender establishes a local group.
+    if (session === undefined || session.epoch === null) return;
+    try {
+      const { commit, welcome } = session.processProposals(
+        msg.readUint8(3),
+        msg.subarray(4),
+        this.recognizedDaveUsers(),
+      );
+      if (commit) {
+        this.sendOpcodeBinary(
+          VoiceOpCodesBinary.MLS_COMMIT_WELCOME,
+          welcome ? Buffer.concat([commit, welcome]) : commit,
+        );
+      }
+      this._loggerDave.debug("Processed MLS proposal");
+    } catch {
+      this._loggerDave.warn("Ignored invalid MLS proposals");
+    }
+  }
+
+  private processDaveGroupUpdate(
+    op: VoiceOpCodesBinary.MLS_ANNOUNCE_COMMIT_TRANSITION | VoiceOpCodesBinary.MLS_WELCOME,
+    transitionId: number,
+    payload: Buffer,
+  ): void {
+    const session = this._daveSession;
+    if (session === undefined) return;
+    try {
+      if (op === VoiceOpCodesBinary.MLS_WELCOME) {
+        session.processWelcome(payload, this.recognizedDaveUsers());
+      } else if (!session.processCommit(payload)) {
+        return;
+      }
+      this.prepareDaveTransition(transitionId, session.protocolVersion);
+      this._loggerDave.debug("MLS group update processed", { op, transitionId });
+    } catch {
+      this._loggerDave.debug("MLS group update errored", { op, transitionId });
+      this.processInvalidCommit(transitionId);
+    }
+  }
+
   setupEvents(): void {
-    this.ws?.addEventListener("message", async (e) => {
+    const socket = this.ws;
+    socket?.addEventListener("message", async (e) => {
+      if (this._closed || socket !== this.ws) return;
       if (e.data instanceof ArrayBuffer) {
         this.handleBinaryMessages(Buffer.from(e.data));
         return;
@@ -607,14 +730,12 @@ a=ice-lite
         this.handleClientDisconnect(d.user_id);
       } else if (op === VoiceOpCodes.DAVE_PREPARE_TRANSITION) {
         this._loggerDave.debug("Preparing for DAVE transition", d);
-        this._davePendingTransitions.set(d.transition_id, d.protocol_version);
-        if (d.transition_id === 0) {
-          this.executePendingTransition(d.transition_id);
-        } else {
-          if (d.protocol_version === 0)
-            this._daveSession?.setPassthroughMode(true, 120);
-          this.sendOpcode(VoiceOpCodes.DAVE_TRANSITION_READY, {
-            transition_id: d.transition_id,
+        try {
+          this.prepareDaveTransition(d.transition_id, d.protocol_version);
+        } catch (error) {
+          this._loggerDave.error("Failed to prepare DAVE transition", {
+            transitionId: d.transition_id,
+            error,
           });
         }
       } else if (op === VoiceOpCodes.DAVE_EXECUTE_TRANSITION) {
@@ -622,8 +743,8 @@ a=ice-lite
       } else if (op === VoiceOpCodes.DAVE_PREPARE_EPOCH) {
         this._loggerDave.debug("Preparing for DAVE epoch", d);
         if (d.epoch === 1) {
-          this._daveProtocolVersion = d.protocol_version;
-          this.initDave();
+          // Only execute selects a new send-side protocol version.
+          this.initDave(d.protocol_version);
         }
       } else {
         //console.log("unhandled voice event", {op, d});
@@ -632,69 +753,29 @@ a=ice-lite
   }
 
   handleBinaryMessages(msg: Buffer) {
+    if (msg.length < 3) {
+      this._loggerDave.warn("Ignored incomplete voice gateway binary message");
+      return;
+    }
     this._sequenceNumber = msg.readUint16BE(0);
     const op = msg.readUint8(2);
     this._logger.trace(`Handling binary message with op ${op}`, { op });
     switch (op) {
       case VoiceOpCodesBinary.MLS_EXTERNAL_SENDER: {
-        this._daveSession?.setExternalSender(msg.subarray(3));
-        this._loggerDave.debug("Set MLS external sender");
+        this.handleDaveExternalSender(msg.subarray(3));
         break;
       }
       case VoiceOpCodesBinary.MLS_PROPOSALS: {
-        const optype = msg.readUint8(3);
-        const { commit, welcome } = this._daveSession!.processProposals(
-          optype,
-          msg.subarray(4),
-          [...this._connectedUsers],
-        );
-        if (commit) {
-          this.sendOpcodeBinary(
-            VoiceOpCodesBinary.MLS_COMMIT_WELCOME,
-            welcome ? Buffer.concat([commit, welcome]) : commit,
-          );
-        }
-        this._loggerDave.debug("Processed MLS proposal");
+        this.handleDaveProposals(msg);
         break;
       }
-      case VoiceOpCodesBinary.MLS_ANNOUNCE_COMMIT_TRANSITION: {
-        const transitionId = msg.readUInt16BE(3);
-        try {
-          this._daveSession?.processCommit(msg.subarray(5));
-          if (transitionId) {
-            this._davePendingTransitions.set(
-              transitionId,
-              this._daveProtocolVersion,
-            );
-            this.sendOpcode(VoiceOpCodes.DAVE_TRANSITION_READY, {
-              transition_id: transitionId,
-            });
-          }
-          this._loggerDave.debug("MLS commit processed", { transitionId });
-        } catch (e) {
-          this._loggerDave.debug("MLS commit errored", e);
-          this.processInvalidCommit(transitionId);
-        }
-        break;
-      }
+      case VoiceOpCodesBinary.MLS_ANNOUNCE_COMMIT_TRANSITION:
       case VoiceOpCodesBinary.MLS_WELCOME: {
-        const transitionId = msg.readUInt16BE(3);
-        try {
-          this._daveSession?.processWelcome(msg.subarray(5));
-          if (transitionId) {
-            this._davePendingTransitions.set(
-              transitionId,
-              this._daveProtocolVersion,
-            );
-            this.sendOpcode(VoiceOpCodes.DAVE_TRANSITION_READY, {
-              transition_id: transitionId,
-            });
-          }
-          this._loggerDave.debug("MLS welcome processed", { transitionId });
-        } catch (e) {
-          this._loggerDave.debug("MLS welcome errored", e);
-          this.processInvalidCommit(transitionId);
+        if (msg.length < 5) {
+          this._loggerDave.warn("Ignored incomplete MLS group update", { op });
+          break;
         }
+        this.processDaveGroupUpdate(op, msg.readUInt16BE(3), msg.subarray(5));
         break;
       }
     }
@@ -702,7 +783,11 @@ a=ice-lite
   }
 
   public get daveReady(): boolean {
-    return this._daveProtocolVersion > 0 && this._daveSession?.ready === true;
+    return this.daveRequired && this._daveSession?.ready === true;
+  }
+
+  public get daveRequired(): boolean {
+    return this._daveProtocolVersion > 0;
   }
 
   public get daveSession() {
@@ -761,6 +846,11 @@ a=ice-lite
         payload: parsed.payload,
         daveProtocolVersion: this._daveProtocolVersion,
         daveReady: this.daveReady,
+        // A staged decryptor accepts early encrypted and transport-only frames during upgrades.
+        davePassthrough:
+          this._daveProtocolVersion === 0 &&
+          daveSession?.ready === true &&
+          daveSession.canPassthrough(userId),
         ...(daveSession === undefined
           ? {}
           : {
