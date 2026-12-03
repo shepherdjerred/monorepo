@@ -466,6 +466,7 @@ describe("observed Reddit account blockers", () => {
 
   it.each([
     { change: { loggedInUsername: null }, kind: "identity" },
+    { change: { oldReddit: false, loggedInUsername: null }, kind: "page" },
     { change: { loggedInUsername: "different_user" }, kind: "identity" },
     { change: { challenge: true }, kind: "challenge" },
     { change: { rateLimited: true }, kind: "rate-limit" },

@@ -32,6 +32,7 @@ export class RedditBrowserReadError extends Error {
 }
 
 const BrowserAccessSchema = z.object({
+  oldReddit: z.boolean().optional(),
   loggedInUsername: z.string().nullable(),
   challenge: z.boolean(),
   composerChallenge: z.boolean().optional(),
@@ -72,6 +73,11 @@ export function assertRedditBrowserAccess(
       "Reddit requires a browser security challenge",
     );
   }
+  if (access.oldReddit === false)
+    throw new RedditBrowserReadError(
+      "page",
+      "Use Old Reddit to verify the signed-in account",
+    );
   if (access.loggedInUsername?.toLowerCase() !== account.toLowerCase())
     throw new RedditBrowserReadError(
       "identity",

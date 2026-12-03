@@ -10,6 +10,7 @@ export const redditBrowserAccessScript = String.raw`(() => {
   const wait = /try again in\s+(\d+)\s+(second|minute|hour)s?/i.exec(error);
   const seconds = wait ? Number(wait[1]) * (wait[2].toLowerCase() === 'hour' ? 3600 : wait[2].toLowerCase() === 'minute' ? 60 : 1) : null;
   return {
+    oldReddit: location.hostname === 'old.reddit.com',
     loggedInUsername: header?.textContent?.trim() || null,
     challenge: siteChallenge || widget !== null,
     composerChallenge,

@@ -3,6 +3,7 @@ import { memoryPromotionStore } from "#activities/promotion/test-support.ts";
 import { RedditBrowserReadError } from "#activities/promotion/reddit-discovery/browser-reader.ts";
 import {
   readRedditPromotionAccount,
+  recheckLoggedOutRedditAccount,
   recordRedditAccountFailure,
   recordRedditAccountSuccess,
   restoreRedditPromotionAccount,
@@ -88,5 +89,62 @@ describe("shared Reddit account availability", () => {
     await expect(
       withRedditPromotionAccount(store, "outreach", async () => "ready"),
     ).resolves.toBe("ready");
+  });
+
+  it("lets a scheduled signed-in read clear a cooled-down login hold", async () => {
+    const store = memoryPromotionStore();
+    const at = Date.parse("2026-12-03T04:00:00Z");
+    await recordRedditAccountFailure(store, { kind: "logged-out" }, at);
+    const verify = vi.fn(() => Promise.resolve());
+    const recheck = (sinceFailure: number) =>
+      recheckLoggedOutRedditAccount({
+        store,
+        owner: "scheduled-sweep",
+        reason: "Verify the signed-in feed",
+        verify,
+        now: () => at + sinceFailure,
+      });
+    await recheck(5 * 60_000);
+    expect(verify).not.toHaveBeenCalled();
+    await recheck(30 * 60_000);
+    expect(verify).toHaveBeenCalledOnce();
+    expect(await readRedditPromotionAccount(store)).toMatchObject({
+      hold: null,
+      owner: null,
+    });
+  });
+
+  it("keeps a failed read on hold and accounts for the probe cooldown", async () => {
+    const store = memoryPromotionStore();
+    const at = Date.parse("2026-12-03T04:00:00Z");
+    const verify = vi.fn(() =>
+      Promise.reject(new Error("Browser unreachable")),
+    );
+    const recheck = (sinceFailure: number) =>
+      recheckLoggedOutRedditAccount({
+        store,
+        owner: "scheduled-sweep",
+        reason: "Verify the signed-in feed",
+        verify,
+        now: () => at + sinceFailure,
+      });
+    await recordRedditAccountFailure(store, { kind: "logged-out" }, at);
+    await expect(recheck(30 * 60_000)).rejects.toThrow("Browser unreachable");
+    await recheck(35 * 60_000);
+    expect(verify).toHaveBeenCalledOnce();
+    expect(await readRedditPromotionAccount(store)).toMatchObject({
+      hold: "logged-out",
+      owner: null,
+    });
+    await recordRedditAccountFailure(
+      store,
+      { kind: "challenge" },
+      at + 60 * 60_000,
+    );
+    await recheck(2 * 60 * 60_000);
+    expect(verify).toHaveBeenCalledOnce();
+    expect(await readRedditPromotionAccount(store)).toMatchObject({
+      hold: "challenge",
+    });
   });
 });

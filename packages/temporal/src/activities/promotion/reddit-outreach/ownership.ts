@@ -10,6 +10,9 @@ export const RedditAccountStateSchema = z.strictObject({
   lastFailureAt: z.iso.datetime().nullable().default(null),
 });
 const ACCOUNT_KEY = "reddit-outreach/account.json";
+const SESSION_RECHECK_KEY = "reddit-outreach/session-recheck-at.json";
+const SessionRecheckAtSchema = z.iso.datetime();
+const REDDIT_SESSION_RECHECK_MS = 30 * 60_000;
 type AccountState = z.infer<typeof RedditAccountStateSchema>;
 export type RedditAccountFailure = {
   kind: "rate-limit" | "challenge" | "logged-out";
@@ -182,14 +185,54 @@ async function releaseRedditPromotionAccount(
   });
 }
 
-/** Restore only after an operator repairs the session and a read verifies it. */
-export async function restoreRedditPromotionAccount(input: {
+type RedditAccountRestoration = {
   store: PromotionStore;
   owner: string;
   reason: string;
   verify: () => Promise<void>;
   now?: () => number;
-}) {
+};
+
+function mayRecheckLoggedOutAccount(state: AccountState, now: number) {
+  const lastFailure =
+    state.lastFailureAt === null ? 0 : Date.parse(state.lastFailureAt);
+  return (
+    state.hold === "logged-out" &&
+    now >= lastFailure + REDDIT_SESSION_RECHECK_MS
+  );
+}
+
+/** Keep security challenges operator-owned. Recheck only a prior lost session. */
+export async function recheckLoggedOutRedditAccount(
+  input: RedditAccountRestoration,
+) {
+  const now = input.now?.() ?? Date.now();
+  const state = await readRedditPromotionAccount(input.store);
+  if (!mayRecheckLoggedOutAccount(state, now)) return;
+  const prior = await input.store.read(
+    SESSION_RECHECK_KEY,
+    SessionRecheckAtSchema,
+  );
+  if (
+    prior !== undefined &&
+    now < Date.parse(prior.value) + REDDIT_SESSION_RECHECK_MS
+  )
+    return;
+  if (
+    !(await input.store.put(
+      SESSION_RECHECK_KEY,
+      new Date(now).toISOString(),
+      prior?.etag,
+    ))
+  )
+    return;
+  await restoreRedditPromotionAccount({ ...input, automatic: true });
+}
+
+/** Release a hold only after the existing account passes a signed-in read. */
+export async function restoreRedditPromotionAccount(
+  input: RedditAccountRestoration & { automatic?: true },
+) {
   const reason = z.string().trim().min(10).max(1000).parse(input.reason);
   const owner = z.string().min(1).parse(input.owner);
   const now = input.now ?? Date.now;
@@ -200,6 +243,10 @@ export async function restoreRedditPromotionAccount(input: {
       );
     if (state.retryAt !== null && Date.parse(state.retryAt) > now())
       throw new RedditAccountUnavailable("rate-limit", state.retryAt);
+    if (input.automatic && !mayRecheckLoggedOutAccount(state, now()))
+      throw new RedditAccountBusy(
+        "Reddit account changed before session verification",
+      );
     return { ...state, owner };
   });
   try {
@@ -225,6 +272,14 @@ export async function restoreRedditPromotionAccount(input: {
         throw new Error("Reddit restoration lost account ownership");
       if (state.retryAt !== null && Date.parse(state.retryAt) > now())
         throw new RedditAccountUnavailable("rate-limit", state.retryAt);
+      if (
+        input.automatic &&
+        (state.hold !== previous.hold ||
+          state.lastFailureAt !== previous.lastFailureAt)
+      )
+        throw new RedditAccountBusy(
+          "Reddit account changed during session verification",
+        );
       return { ...state, hold: null, retryAt: null, consecutiveRateLimits: 0 };
     });
   } catch (error) {

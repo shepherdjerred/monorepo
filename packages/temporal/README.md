@@ -1604,8 +1604,11 @@ writes. Uncertain submissions and filtered replies consume allowance and cannot
 be resent automatically. Existing Reddit promotions and outreach share the
 account lock and cooldown. A Reddit rate limit stops browser work for both.
 The worker honors an observed retry time or backs off from 30 minutes up to six
-hours. When Reddit requires login or presents a security challenge, restore
-the signed-in profile, then start `restoreStormRedditAccount` on
+hours. Signed-in reply work uses Old Reddit. After a login hold, scheduled sweeps
+can recheck the existing profile at most every 30 minutes. A successful
+signed-in feed read releases that hold. When Reddit needs a fresh login or
+presents a security challenge, restore the signed-in profile, then start
+`restoreStormRedditAccount` on
 `monorepo-workflows` in `prod` with `{ "reason": "..." }`. It verifies a
 signed-in read before clearing the hold.
 A crashed owner is retained for inspection, rather than
