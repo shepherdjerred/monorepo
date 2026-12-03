@@ -239,4 +239,83 @@ describe("muse variants", () => {
       documents.filter((document) => document.runtimeId === MUSE_SESSION_ID),
     ).toHaveLength(1);
   });
+
+  test("a zero-token model_completed without a model (muse-tui-echo) is skipped", async () => {
+    const echoEvent = {
+      schema_version: 1,
+      id: "00000000-0000-4000-8000-000000000999",
+      stream: { kind: "session", id: MUSE_SESSION_ID },
+      sequence: 999,
+      recorded_at: 1_794_000_005_000_000,
+      record_type: "event",
+      durability: "durable",
+      causation_id: null,
+      payload_type: "runtime.session",
+      payload_schema_version: 1,
+      payload: {
+        kind: "run",
+        run_id: "run-echo",
+        event: {
+          kind: "model_completed",
+          usage: {
+            input_tokens: 0,
+            output_tokens: 0,
+            cached_tokens: 0,
+            reasoning_tokens: 0,
+          },
+          duration_ms: 6,
+          estimated_prompt_tokens: 13,
+        },
+      },
+    };
+    const fixture = await writeMuseFixture(path.join(root, "muse-tui-echo"), [
+      ...museRootLog(),
+      echoEvent,
+    ]);
+    const documents = await scanDocuments(
+      "muse",
+      pathsFor({ museRoot: fixture.museRoot }),
+    );
+    const rootDoc = documents.find(
+      (document) => document.runtimeId === MUSE_SESSION_ID,
+    );
+    expect(rootDoc?.usageEvents).toHaveLength(1);
+    expect(rootDoc?.usageEvents[0]?.inputTokens).toBe(10_000);
+  });
+
+  test("a non-zero model_completed without a model still fails the scan", async () => {
+    const badEvent = {
+      schema_version: 1,
+      id: "00000000-0000-4000-8000-000000000998",
+      stream: { kind: "session", id: MUSE_SESSION_ID },
+      sequence: 998,
+      recorded_at: 1_794_000_005_000_000,
+      record_type: "event",
+      durability: "durable",
+      causation_id: null,
+      payload_type: "runtime.session",
+      payload_schema_version: 1,
+      payload: {
+        kind: "run",
+        run_id: "run-bad",
+        event: {
+          kind: "model_completed",
+          usage: {
+            input_tokens: 42,
+            output_tokens: 5,
+            cached_tokens: 0,
+            reasoning_tokens: 0,
+          },
+        },
+      },
+    };
+    const fixture = await writeMuseFixture(
+      path.join(root, "muse-missing-model-nonzero"),
+      [...museRootLog(), badEvent],
+    );
+    const result = await historySourceNamed("muse").scan(
+      pathsFor({ museRoot: fixture.museRoot }),
+    );
+    expect(result.error).toContain("Malformed Muse model_completed record");
+  });
 });

@@ -1,16 +1,22 @@
 import { useRef, type MouseEvent, type RefObject } from "react";
 import { CircleCheckIcon, CircleIcon, StarIcon } from "lucide-react";
-import { Button, Chip, Field, IconButton } from "@shepherdjerred/console-ui";
+import {
+  Button,
+  Chip,
+  IconButton,
+  Kbd,
+  RelativeTime,
+  SearchField,
+  Section,
+  State,
+} from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type {
   EntryListItem,
   EntryView,
 } from "@shepherdjerred/feeds/shared/contract.ts";
-import {
-  entryHostname,
-  formatIsoTimestamp,
-  formatRelativeTime,
-  type EntriesRoute,
-} from "./model.ts";
+import { entryHostname, type EntriesRoute } from "./model.ts";
 
 function isPlainLeftClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   return (
@@ -26,8 +32,6 @@ export type SearchToolbarProps = {
   readonly pathname: string;
   readonly route: EntriesRoute;
   readonly query: string;
-  readonly shownCount: number | undefined;
-  readonly totalMatching: number;
   readonly inputRef?: RefObject<HTMLInputElement | null> | undefined;
   readonly onQueryChange: (next: string) => void;
 };
@@ -36,8 +40,6 @@ export function EntriesSearchToolbar({
   pathname,
   route,
   query,
-  shownCount,
-  totalMatching,
   inputRef,
   onQueryChange,
 }: SearchToolbarProps): React.JSX.Element {
@@ -48,7 +50,7 @@ export function EntriesSearchToolbar({
       <form
         method="GET"
         action={pathname}
-        className="ui-toolbar fd-search-form"
+        className="ui-toolbar"
         onSubmit={(event) => {
           event.preventDefault();
           onQueryChange(query);
@@ -57,55 +59,41 @@ export function EntriesSearchToolbar({
         {route.category !== undefined && route.view === "all" ? (
           <input type="hidden" name="view" value="all" />
         ) : null}
-        <Field label="Search" layout="inline">
-          {(control) => (
-            <input
-              {...control}
-              ref={inputRef}
-              type="search"
-              name="q"
-              value={query}
-              placeholder="Filter headlines or body…"
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              onCompositionEnd={(event) => {
-                lastCompositionEndAt.current = event.nativeEvent.timeStamp;
-              }}
-              onChange={(event) => {
-                onQueryChange(event.target.value);
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter") return;
-                event.preventDefault();
-                if (event.nativeEvent.isComposing) return;
-                const endedAt = lastCompositionEndAt.current;
-                if (
-                  endedAt !== null &&
-                  Math.abs(event.nativeEvent.timeStamp - endedAt) < 50
-                ) {
-                  return;
-                }
-                onQueryChange(event.currentTarget.value);
-              }}
-            />
-          )}
-        </Field>
+        <SearchField
+          label="Search"
+          ref={inputRef}
+          name="q"
+          value={query}
+          placeholder="Filter headlines or body…"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          onCompositionEnd={(event) => {
+            lastCompositionEndAt.current = event.nativeEvent.timeStamp;
+          }}
+          onChange={(event) => {
+            onQueryChange(event.target.value);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            if (event.nativeEvent.isComposing) return;
+            const endedAt = lastCompositionEndAt.current;
+            if (
+              endedAt !== null &&
+              Math.abs(event.nativeEvent.timeStamp - endedAt) < 50
+            ) {
+              return;
+            }
+            onQueryChange(event.currentTarget.value);
+          }}
+        />
         <Button type="submit">Search</Button>
-        {shownCount === undefined ? null : (
-          <span className="ui-count" aria-live="polite">
-            {shownCount} of {totalMatching}
-          </span>
-        )}
         <span className="ui-muted fd-shortcuts-hint">
-          Shortcuts: <kbd className="ui-mono">j</kbd>/
-          <kbd className="ui-mono">k</kbd> move ·{" "}
-          <kbd className="ui-mono">o</kbd> open ·{" "}
-          <kbd className="ui-mono">m</kbd> read ·{" "}
-          <kbd className="ui-mono">s</kbd> star ·{" "}
-          <kbd className="ui-mono">/</kbd> search ·{" "}
-          <kbd className="ui-mono">r</kbd> refresh
+          Shortcuts: <Kbd>j</Kbd>/<Kbd>k</Kbd> move · <Kbd>o</Kbd> open ·{" "}
+          <Kbd>m</Kbd> read · <Kbd>s</Kbd> star · <Kbd>/</Kbd> search ·{" "}
+          <Kbd>r</Kbd> refresh
         </span>
       </form>
     </search>
@@ -149,34 +137,26 @@ export function EntryTable({
         tabIndex={0}
         role="region"
         aria-label="Feed entries"
-        className="ui-table-scroll fd-table-wrap"
+        className="ui-table-scroll"
       >
-        <table className="ui-table fd-entry-table">
+        <table className="ui-table" data-stack>
           <thead>
             <tr>
-              <th scope="col" className="fd-col-icon">
-                <span className="ui-sr-only">Star</span>
-              </th>
+              <th scope="col">Entry</th>
               <th scope="col" className="fd-col-feed">
                 Feed
               </th>
-              <th scope="col">Entry</th>
               <th scope="col" className="fd-col-meta">
                 Published
               </th>
-              <th scope="col" className="fd-col-icon">
-                <span className="ui-sr-only">Read status</span>
+              <th scope="col" className="fd-col-actions">
+                <span className="ui-sr-only">Star and read status</span>
               </th>
             </tr>
           </thead>
           <tbody>
             {entries.map((entry, index) => {
               const isActive = index === activeIndex;
-              const iso = formatIsoTimestamp(entry.publishedAt);
-              const relative = formatRelativeTime(
-                entry.publishedAt,
-                nowSeconds,
-              );
               const host = entryHostname(entry.url);
               const metaParts: string[] = [];
               if (entry.author.trim().length > 0) {
@@ -196,42 +176,7 @@ export function EntryTable({
                     onSelectIndex?.(index);
                   }}
                 >
-                  <td className="fd-cell-star">
-                    <IconButton
-                      icon={StarIcon}
-                      label={entry.isStarred ? "Remove star" : "Star entry"}
-                      aria-pressed={entry.isStarred}
-                      {...(entry.isStarred
-                        ? { className: "fd-star-active" }
-                        : {})}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onToggleStar(entry);
-                      }}
-                    />
-                  </td>
-                  <td className="fd-cell-feed">
-                    <a
-                      href={feedHref}
-                      className="fd-feed-chip-link"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        if (
-                          onNavigate !== undefined &&
-                          isPlainLeftClick(event)
-                        ) {
-                          event.preventDefault();
-                          onNavigate(feedHref);
-                        }
-                      }}
-                    >
-                      <Chip
-                        label={entry.feed.category}
-                        value={entry.feed.title}
-                      />
-                    </a>
-                  </td>
-                  <th scope="row" className="fd-cell-title">
+                  <th scope="row" className="fd-cell-title" data-wrap>
                     <div className="fd-entry-headline">
                       {entry.isRead ? null : (
                         <span className="fd-unread-dot" aria-hidden="true" />
@@ -255,38 +200,73 @@ export function EntryTable({
                       ) : null}
                     </div>
                   </th>
-                  <td className="fd-cell-meta">
+                  <td className="fd-cell-feed" data-label="Feed">
+                    <a
+                      href={feedHref}
+                      className="fd-feed-chip-link"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        if (
+                          onNavigate !== undefined &&
+                          isPlainLeftClick(event)
+                        ) {
+                          event.preventDefault();
+                          onNavigate(feedHref);
+                        }
+                      }}
+                    >
+                      <Chip
+                        label={entry.feed.category}
+                        value={entry.feed.title}
+                      />
+                    </a>
+                  </td>
+                  <td className="fd-cell-meta" data-label="Published">
                     <div className="fd-meta-stack">
                       {metaParts.length === 0 ? null : (
                         <span
-                          className="ui-muted fd-meta-source"
+                          className="ui-muted ui-truncate fd-meta-source"
                           title={metaParts.join(" · ")}
                         >
                           {metaParts.join(" · ")}
                         </span>
                       )}
-                      <time
-                        className="ui-mono fd-time"
-                        dateTime={iso}
-                        title={iso}
-                      >
-                        {relative}
-                      </time>
+                      <RelativeTime
+                        value={entry.publishedAt * 1000}
+                        {...(nowSeconds === undefined
+                          ? {}
+                          : { now: nowSeconds * 1000 })}
+                      />
                     </div>
                   </td>
-                  <td className="fd-cell-read">
-                    <IconButton
-                      icon={entry.isRead ? CircleIcon : CircleCheckIcon}
-                      label={entry.isRead ? "Mark unread" : "Mark read"}
-                      aria-pressed={!entry.isRead}
-                      {...(entry.isRead
-                        ? {}
-                        : { className: "fd-unread-active" })}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onToggleRead(entry);
-                      }}
-                    />
+                  <td className="fd-cell-actions" data-label="Actions">
+                    <div className="fd-row-actions">
+                      <IconButton
+                        icon={StarIcon}
+                        label={entry.isStarred ? "Remove star" : "Star entry"}
+                        aria-pressed={entry.isStarred}
+                        {...(entry.isStarred
+                          ? { className: "fd-star-active" }
+                          : {})}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onToggleStar(entry);
+                        }}
+                      />
+
+                      <IconButton
+                        icon={entry.isRead ? CircleIcon : CircleCheckIcon}
+                        label={entry.isRead ? "Mark unread" : "Mark read"}
+                        aria-pressed={!entry.isRead}
+                        {...(entry.isRead
+                          ? {}
+                          : { className: "fd-unread-active" })}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onToggleRead(entry);
+                        }}
+                      />
+                    </div>
                   </td>
                 </tr>
               );
@@ -320,12 +300,12 @@ export type EntriesSectionProps = {
   readonly pathname: string;
   readonly query: string;
   readonly searchInputRef: RefObject<HTMLInputElement | null>;
-  readonly entries: readonly EntryListItem[];
-  readonly hasLoaded: boolean;
-  readonly nextCursor: number | null;
-  readonly totalMatching: number;
-  readonly isPending: boolean;
-  readonly errorMessage: string | undefined;
+  readonly data: Loaded<{
+    readonly entries: readonly EntryListItem[];
+    readonly nextCursor: number | null;
+    readonly totalMatching: number;
+  }>;
+  readonly onRetry: () => void;
   readonly isFetchingNextPage: boolean;
   readonly activeIndex: number | undefined;
   readonly onQueryChange: (next: string) => void;
@@ -338,49 +318,65 @@ export type EntriesSectionProps = {
 
 export function EntriesSection(props: EntriesSectionProps): React.JSX.Element {
   const trimmed = props.query.trim();
+  const available = Loaded.getOrElse(props.data, undefined);
   return (
-    <section
-      className="fd-entries-section"
-      aria-label={`${props.title} entries`}
+    <Section
+      title="Entries"
+      count={
+        available === undefined
+          ? undefined
+          : `${String(available.entries.length)} of ${String(available.totalMatching)}`
+      }
     >
       <EntriesSearchToolbar
         pathname={props.pathname}
         route={props.route}
         query={props.query}
-        shownCount={props.hasLoaded ? props.entries.length : undefined}
-        totalMatching={props.totalMatching}
         inputRef={props.searchInputRef}
         onQueryChange={props.onQueryChange}
       />
-      {props.isPending ? (
-        <p className="fd-empty">Loading entries…</p>
-      ) : props.errorMessage === undefined ? (
-        props.entries.length === 0 ? (
-          <p className="fd-empty">
-            {trimmed.length > 0
-              ? `No entries match “${trimmed}”.`
-              : "No entries in this view."}
-          </p>
-        ) : (
-          <EntryTable
-            entries={props.entries}
-            view={props.route.view}
-            activeIndex={props.activeIndex}
-            nextCursor={props.nextCursor}
-            totalMatching={props.totalMatching}
-            isLoadingMore={props.isFetchingNextPage}
-            onSelectIndex={props.onSelectIndex}
-            onToggleRead={props.onToggleRead}
-            onToggleStar={props.onToggleStar}
-            onLoadMore={props.onLoadMore}
-            onNavigate={props.onNavigate}
-          />
-        )
-      ) : (
-        <p className="fd-empty" role="alert">
-          {props.errorMessage}
-        </p>
-      )}
-    </section>
+      <LoadingBlock
+        values={{ view: props.data }}
+        fallback={<State kind="loading">Loading entries…</State>}
+        renderError={([failure]) => (
+          <State
+            kind="error"
+            action={<Button onClick={props.onRetry}>Retry</Button>}
+          >
+            {Loaded.messageOf(failure.error)}
+          </State>
+        )}
+      >
+        {({ view }, { errors: [failure] }) => (
+          <>
+            {failure !== undefined && (
+              <p className="fd-banner-error" role="status">
+                Showing the last known entries. Update failed:{" "}
+                {Loaded.messageOf(failure.error)}
+              </p>
+            )}
+            {view.entries.length === 0 ? (
+              <State kind="empty">
+                {trimmed.length > 0
+                  ? `No entries match “${trimmed}”.`
+                  : "No entries in this view."}
+              </State>
+            ) : (
+              <EntryTable
+                {...view}
+                view={props.route.view}
+                activeIndex={props.activeIndex}
+                isLoadingMore={props.isFetchingNextPage}
+                onSelectIndex={props.onSelectIndex}
+                onToggleRead={props.onToggleRead}
+                onToggleStar={props.onToggleStar}
+                onLoadMore={props.onLoadMore}
+                onNavigate={props.onNavigate}
+              />
+            )}
+          </>
+        )}
+      </LoadingBlock>
+    </Section>
   );
 }

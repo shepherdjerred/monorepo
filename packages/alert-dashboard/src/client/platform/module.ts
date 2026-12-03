@@ -91,7 +91,7 @@ export type ModuleHomeCard = {
   readonly id: string;
   /**
    * Renders one self-contained block on Home, including its own loading and
-   * error states. May be lazy; Home gives each card its own Suspense boundary.
+   * error states, including independent loading and errors for its chunk.
    */
   readonly card: ComponentType;
 };

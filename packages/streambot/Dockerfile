@@ -80,6 +80,7 @@ COPY --exclude=packages/streambot/test/fixtures/voice-corpus \
   --exclude=packages/streambot/e2e/web-local.ts --parents \
   tsconfig.base.json \
   packages/streambot \
+  packages/loaded \
   packages/discord-stream-lifecycle \
   packages/discord-video-stream \
   packages/voice-assistant \

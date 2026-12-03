@@ -36,6 +36,7 @@ import {
 import { captureMoviePublicationV2 } from "./publication-intent.ts";
 import { prepareMoviePublicationContentV2 } from "./publication-content.ts";
 import { compensateMoviePublicationV2 } from "./publication-compensation.ts";
+import { admitUpgradePublication } from "#automation/files/upgrade-overlap/promotion.ts";
 import { MovieChoiceProtection } from "#infrastructure/movie-editions/errors.ts";
 import {
   matchesMovieDefinition,
@@ -89,14 +90,20 @@ export async function promoteMovieV4(
     throw new FileGuardError("movie_publication_scope_changed");
   const existing = await loadMoviePublicationV2(initial.db, attempt.id, budget);
   if (existing !== null && existing.outcome !== null) {
-    if (existing.outcome.kind !== "published")
+    if (existing.outcome.kind !== "published") {
+      await compensateMoviePublicationV2(invocation, plan, budget);
       throw new FileGuardError("movie_publication_compensated");
+    }
     // Literal completed retry acknowledges history only; it grants no new filesystem or Plex effect.
     return;
   }
   const access = requireMovieChoiceAccess(
     (await fileMovieAccess(invocation, [input.scope.mediaId])) ?? {},
   );
+  await admitUpgradePublication(invocation, plan.entries, attempt, {
+    input: { ...input, kind: "movie" },
+    budget,
+  });
   const context = await prepareMoviePublicationContentV2(
     invocation,
     plan,
@@ -130,6 +137,7 @@ export async function promoteMovieV4(
         ...(phase === undefined ? {} : { phase }),
         plan: plan.entries,
         rawFilePlanHash: hash(attempt.filePlan),
+        upgradeAttempt: { ...input, kind: "movie" },
         authorizePlan: async (tx) => {
           await context.checkpoint("publication-authorization");
           const authority = await authorizeMovieFilesV4(

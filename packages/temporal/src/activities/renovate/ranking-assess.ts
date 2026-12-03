@@ -1,23 +1,14 @@
 import type { GitHubReleaseNote } from "@shepherdjerred/ops-clients/github.ts";
-import type { DependencyDashboard } from "@shepherdjerred/ops-clients/renovate.ts";
-import type { RenovateVersionDelta } from "@shepherdjerred/ops-model/facets.ts";
 import {
   compareRankedRenovateUpdates,
   type RankedRenovateUpdate,
   type RenovateTarget,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 
-import {
-  isVersionInDeltaWindow,
-  normalizeVersionString,
-} from "#activities/ops/renovate-delta/semver-utils.ts";
+import { isVersionInDeltaWindow } from "#activities/ops/renovate-delta/semver-utils.ts";
 import type { AdvisoryImpact } from "./ranking-advisories.ts";
-import {
-  candidateId,
-  publicEvidenceUrl,
-  targetKey,
-  type LookupTarget,
-} from "./ranking-report.ts";
+import { publicEvidenceUrl } from "./ranking-diagnostics.ts";
+import { candidateId, targetKey, type LookupTarget } from "./ranking-report.ts";
 
 export type ReleaseEvidence = {
   readonly breaking: boolean;
@@ -26,10 +17,8 @@ export type ReleaseEvidence = {
 };
 
 type AssessmentEvidence = {
-  readonly dashboard?: DependencyDashboard | undefined;
   readonly advisories: ReadonlyMap<LookupTarget, AdvisoryImpact>;
   readonly releases: ReadonlyMap<LookupTarget, ReleaseEvidence>;
-  readonly deltas: Readonly<Record<string, RenovateVersionDelta>>;
 };
 
 export function githubReleaseSource(
@@ -140,24 +129,6 @@ function combinedBake(
       };
 }
 
-function sameTargetDelta(
-  entries: readonly LookupTarget[],
-  delta: RenovateVersionDelta | undefined,
-): RenovateVersionDelta | undefined {
-  if (delta === undefined) return undefined;
-  const deltaVersion = normalizeVersionString(delta.targetVersion);
-  const deltaBaseline = normalizeVersionString(delta.effectiveFromVersion);
-  const matches =
-    deltaVersion !== null &&
-    deltaBaseline !== null &&
-    entries.every(
-      ({ target }) =>
-        normalizeVersionString(target.targetVersion) === deltaVersion &&
-        normalizeVersionString(target.currentVersion) === deltaBaseline,
-    );
-  return matches ? delta : undefined;
-}
-
 function estimateEffort(input: {
   paths: number;
   packages: number;
@@ -227,9 +198,8 @@ function classifyGroup(input: {
   branch: string;
   entries: LookupTarget[];
   evidence: AssessmentEvidence;
-  dashboardRow: DependencyDashboard["updates"][number] | undefined;
 }): RankedRenovateUpdate {
-  const { branch, entries, evidence, dashboardRow } = input;
+  const { branch, entries, evidence } = input;
   const uniqueTargets = new Map(
     entries.map(({ target }) => [targetKey(target), target]),
   );
@@ -240,14 +210,12 @@ function classifyGroup(input: {
     ...new Set(targets.map((target) => target.packageName)),
   ].sort();
   const paths = new Set(targets.map((target) => target.filePath));
-  const untouched = dashboardRow?.state === "ignored";
   const fixed = new Set(
     entries.flatMap((entry) => evidence.advisories.get(entry)?.fixed ?? []),
   );
   const added = new Set(
     entries.flatMap((entry) => evidence.advisories.get(entry)?.added ?? []),
   );
-  const delta = sameTargetDelta(entries, evidence.deltas[branch]);
   const releaseNotes = entries.flatMap((entry) => {
     const impact = evidence.releases.get(entry);
     return impact === undefined ? [] : [impact];
@@ -262,9 +230,6 @@ function classifyGroup(input: {
           advisoryBlocker(evidence.advisories.get(entry)),
         ].filter((message) => message !== null);
       }),
-      ...(untouched
-        ? ["The Dependency Dashboard marks this proposal ignored."]
-        : []),
       ...(groupTargetsConflict(targets)
         ? [
             "Renovate returned conflicting exact targets for a declaration in this group.",
@@ -280,9 +245,7 @@ function classifyGroup(input: {
   const breaking = entries.some(
     (entry) => entry.breaking || entry.updateType === "major",
   );
-  const releaseNotesBreaking =
-    Boolean(delta?.breakingChanges.length) ||
-    releaseNotes.some((release) => release.breaking);
+  const releaseNotesBreaking = releaseNotes.some((release) => release.breaking);
   const releaseNotesPartial = releaseNotes.some((release) => !release.complete);
   const effort = estimateEffort({
     paths: paths.size,
@@ -299,8 +262,7 @@ function classifyGroup(input: {
     fixed.size === 0
       ? ""
       : `Fixes known advisories ${[...fixed].slice(0, 4).join(", ")}.`,
-    delta?.summary ??
-      changeSummary({ breaking, releaseNotesBreaking, releaseNotesPartial }),
+    changeSummary({ breaking, releaseNotesBreaking, releaseNotesPartial }),
     releaseNotesPartial ? "Upstream release-note coverage is incomplete." : "",
     `Renovate found ${String(paths.size)} affected declaration ${paths.size === 1 ? "file" : "files"}.`,
   ]
@@ -319,18 +281,12 @@ function classifyGroup(input: {
     targets,
     urgency,
     effort,
-    needed: !untouched,
+    needed: true,
     rationale,
     evidenceUrls: [
       ...new Set([
         ...[...fixed, ...added].map(
           (id) => `https://osv.dev/vulnerability/${encodeURIComponent(id)}`,
-        ),
-        ...[...(delta?.releaseUrls ?? []), delta?.compareUrl].flatMap(
-          (href) => {
-            const url = publicEvidenceUrl(href);
-            return url === undefined ? [] : [url];
-          },
         ),
         ...releaseNotes.flatMap((release) => release.urls),
         ...entries.flatMap((entry) => entry.evidenceUrls),
@@ -346,9 +302,6 @@ export function rankLookupTargets(
   evidence: AssessmentEvidence,
 ): RankedRenovateUpdate[] {
   const groups = new Map<string, LookupTarget[]>();
-  const dashboard = new Map(
-    evidence.dashboard?.updates.map((row) => [row.branch, row]),
-  );
   for (const target of targets) {
     const group = groups.get(target.branch) ?? [];
     group.push(target);
@@ -362,7 +315,6 @@ export function rankLookupTargets(
           targetKey(left.target).localeCompare(targetKey(right.target)),
         ),
         evidence,
-        dashboardRow: dashboard.get(branch),
       }),
     )
     .sort(compareRankedRenovateUpdates);

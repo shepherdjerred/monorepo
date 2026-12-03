@@ -16,6 +16,7 @@ const historical = new URL(
 async function runPreparation(
   mode: "prepared" | "blocked",
   workflowsPath = current,
+  overlap: "none" | "fresh" | "resumed" | "expired" | "uncertain" = "none",
 ) {
   const environment = await TestWorkflowEnvironment.createTimeSkipping();
   const mediaId = crypto.randomUUID();
@@ -26,18 +27,42 @@ async function runPreparation(
     scope: { rootMediaId: mediaId, mediaId, edition: "extended_cut" },
   };
   const calls: string[] = [];
+  let preparing = 0;
+  let retiring = 0;
+  let preflightPolling = 0;
   const files = await Worker.create({
     connection: environment.nativeConnection,
     taskQueue: TASK_QUEUES.MEDIA_FILES,
     activities: {
       inspectAndStageMovieV4: (raw: unknown) => {
-        expect(raw).toEqual(input);
+        expect(raw).toEqual(
+          workflowsPath === current
+            ? { ...input, verifyUpgradeBeforeReplaceV1: true }
+            : input,
+        );
         calls.push("inspect");
-        return Promise.resolve({ status: "staged" });
+        return Promise.resolve({
+          status: "staged",
+          ...(overlap === "none" ? {} : { upgradeOverlap: true }),
+        });
+      },
+      exposeMediaUpgradeV1: (raw: unknown) => {
+        expect(raw).toEqual({ ...input, kind: "movie", batchIndex: 0 });
+        calls.push("expose");
+        return Promise.resolve({ status: "exposed", nextBatchIndex: null });
+      },
+      abortMediaUpgradeV1: () => {
+        calls.push("abort");
+        return Promise.resolve({ status: "aborted", nextBatchIndex: null });
       },
       prepareMoviePublicationV4: (raw: unknown) => {
         expect(raw).toEqual(input);
         calls.push("prepare");
+        if (overlap === "expired" && ++preparing === 1)
+          return Promise.resolve({
+            status: "blocked",
+            reason: "upgrade_overlap_verification_expired",
+          });
         return Promise.resolve(
           mode === "prepared"
             ? { status: "prepared" }
@@ -52,6 +77,16 @@ async function runPreparation(
         calls.push("publish");
         return Promise.resolve({ status: "published" });
       },
+      retireMediaUpgradeAliasV1: (raw: unknown) => {
+        expect(raw).toEqual({ ...input, kind: "movie", batchIndex: 0 });
+        calls.push("retire alias");
+        if (overlap === "expired" && ++retiring === 1)
+          return Promise.resolve({
+            status: "protected",
+            reason: "upgrade_canonical_verification_expired",
+          });
+        return Promise.resolve({ status: "retired", nextBatchIndex: null });
+      },
     },
   });
   const network = await Worker.create({
@@ -59,7 +94,34 @@ async function runPreparation(
     taskQueue: TASK_QUEUES.MEDIA_NETWORK,
     activities: {
       observeMovieAcquisitionV4: () =>
-        Promise.resolve({ status: "ready", reason: null }),
+        Promise.resolve(
+          overlap === "resumed"
+            ? {
+                status: "ready",
+                reason: "resume_committed_publication",
+                upgradeOverlap: true,
+              }
+            : { status: "ready", reason: null },
+        ),
+      verifyMediaUpgradeInPlexV1: (raw: { phase?: "canonical" }) => {
+        const canonical = raw.phase === "canonical";
+        expect(raw).toEqual({
+          ...input,
+          kind: "movie",
+          ...(canonical ? { phase: "canonical" } : {}),
+        });
+        calls.push(canonical ? "verify canonical" : "verify overlap");
+        if (overlap === "uncertain")
+          return Promise.reject(
+            new Error("Fixture verification response lost"),
+          );
+        if (!canonical && overlap === "expired" && ++preflightPolling === 1)
+          return Promise.resolve({
+            status: "waiting",
+            reason: "metadata_changed",
+          });
+        return Promise.resolve({ status: "verified" });
+      },
       publishMovieWithRollbackV4: () => {
         calls.push("plex");
         return Promise.resolve({ status: "available", reason: null });
@@ -95,7 +157,14 @@ async function runPreparation(
         args: [{ ...input, submitted: true }],
       },
     );
-    const result: unknown = await workflow.runUntil(handle.result());
+    const completed = handle.result();
+    const result: unknown = await workflow.runUntil(
+      overlap === "uncertain"
+        ? expect(completed).rejects.toMatchObject({
+            cause: { cause: { message: "Fixture verification response lost" } },
+          })
+        : completed,
+    );
     const history = await handle.fetchHistory();
     assertScopedMovieActivityBudgets(history);
     await Worker.runReplayHistory({ workflowsPath: current }, history);
@@ -131,6 +200,58 @@ test("a protected preparation cannot publish files or claim Plex availability an
     "inspect",
     "prepare",
     "finish:reconciling:publication_preparation_protected",
+  ]);
+}, 60_000);
+
+test.each(["fresh", "resumed"] as const)(
+  "a %s named movie upgrade verifies the canonical path before alias retirement and replays",
+  async (mode) => {
+    const result = await runPreparation("prepared", current, mode);
+    expect(result.result).toEqual({ status: "completed" });
+    expect(result.calls).toEqual([
+      ...(mode === "fresh"
+        ? ["inspect", "expose", "verify overlap", "prepare", "publish"]
+        : []),
+      "verify canonical",
+      "retire alias",
+      "plex",
+      "finalize",
+      "finish:completed:null",
+    ]);
+  },
+  60_000,
+);
+
+test("expired overlap and canonical receipts refresh their proofs without restaging or re-exposing", async () => {
+  const result = await runPreparation("prepared", current, "expired");
+  expect(result.result).toEqual({ status: "completed" });
+  expect(result.calls).toEqual([
+    "inspect",
+    "expose",
+    "verify overlap",
+    "verify overlap",
+    "prepare",
+    "verify overlap",
+    "prepare",
+    "publish",
+    "verify canonical",
+    "retire alias",
+    "verify canonical",
+    "retire alias",
+    "plex",
+    "finalize",
+    "finish:completed:null",
+  ]);
+}, 60_000);
+
+test("an uncertain verification response leaves the exposed alias for reconciliation", async () => {
+  const result = await runPreparation("prepared", current, "uncertain");
+  expect(result.calls).toEqual([
+    "inspect",
+    "expose",
+    "verify overlap",
+    "verify overlap",
+    "finish:reconciling:movie_operation_failed",
   ]);
 }, 60_000);
 

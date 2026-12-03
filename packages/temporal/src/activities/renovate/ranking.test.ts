@@ -1,11 +1,14 @@
 import { describe, expect, test } from "vitest";
-import type { RenovateVersionDelta } from "@shepherdjerred/ops-model/facets.ts";
 import {
   compareRankedRenovateUpdates,
   isRenovateUpdateEligible,
+  RenovateRankingSnapshotSchema,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 
-import { readRenovateAdvisories } from "./ranking-advisories.ts";
+import {
+  readRenovateAdvisories,
+  renovateAdvisoryWarnings,
+} from "./ranking-advisories.ts";
 import { extractReleaseEvidence, rankLookupTargets } from "./ranking-assess.ts";
 import {
   parseRenovateLookupInventory,
@@ -76,12 +79,63 @@ function lookup(
 function rank(targets: readonly LookupTarget[]) {
   return rankLookupTargets(targets, {
     advisories: new Map(),
-    deltas: {},
     releases: new Map(),
   });
 }
 
 describe("Renovate lookup ranking", () => {
+  test("uses the configured public release source only for the matching datasource", () => {
+    const reportedSource = "https://github.com/acme/private-artifacts";
+    const publicSource = "https://github.com/acme/public-releases";
+    const inventory = lookup(
+      ["docker", "npm"].map((datasource) =>
+        dependency("acme/tool", {
+          datasource,
+          sourceUrl: reportedSource,
+          updates: [update("tool")],
+        }),
+      ),
+      {
+        config: {
+          ...policy,
+          packageRules: [
+            ...policy.packageRules,
+            {
+              matchPackageNames: ["acme/tool"],
+              matchDatasources: ["docker"],
+              sourceUrl: publicSource,
+            },
+            {
+              matchPackageNames: ["acme/tool"],
+              matchDatasources: ["docker"],
+              matchFileNames: ["other/package.json"],
+              sourceUrl: "https://github.com/acme/other-releases",
+            },
+          ],
+        },
+      },
+    );
+
+    expect(inventory.targets).toMatchObject([
+      { target: { sourceUrl: publicSource }, evidenceUrls: [publicSource] },
+      { target: { sourceUrl: reportedSource }, evidenceUrls: [reportedSource] },
+    ]);
+  });
+
+  test("distinguishes missing exact versions from failed OSV requests", () => {
+    expect(
+      renovateAdvisoryWarnings([
+        { state: "missing-version", fixed: [], added: [] },
+        { state: "missing-version", fixed: [], added: [] },
+        { state: "unavailable", fixed: [], added: [] },
+        { state: "assessed", fixed: [], added: [] },
+      ]),
+    ).toEqual([
+      "OSV advisory checks need exact installed and target versions for 2 targets.",
+      "OSV advisory lookups failed for 1 target.",
+    ]);
+  });
+
   test("preserves exact targets, group membership and candidate ID independently of lookup ordering", () => {
     const inventory = lookup(
       [dependency("react", { updates: [update("react-monorepo")] })],
@@ -277,34 +331,24 @@ describe("Renovate group evidence", () => {
     expect(rank(inventory.targets)[0]?.blockers).toEqual([]);
   });
 
-  test("reuses cached release deltas only when both versions match", () => {
+  test("uses upstream breaking notes only within the exact upgrade range", () => {
     const inventory = lookup([
       dependency("library", { updates: [update("library")] }),
     ]);
-    const delta: RenovateVersionDelta = {
-      cacheKey: "example",
-      generatedAt: now.toISOString(),
-      runningVersion: null,
-      pinnedVersion: "1.0.0",
-      targetVersion: "2.0.0",
-      effectiveFromVersion: "1.0.0",
-      versionsBehindCount: 2,
-      summary: "Cached comparison summary.",
-      impactLevel: "breaking",
-      breakingChanges: ["Example"],
-      highlights: [],
-      repoRelevance: "Example",
-      evidenceSource: "github-releases",
-      releaseUrls: [],
+    const [target] = inventory.targets;
+    if (target === undefined) throw new Error("expected lookup fixture");
+    const release = {
+      name: "Example",
+      body: "Breaking changes: changed the API.",
+      url: "https://github.com/example/library/releases",
+      prerelease: false,
+      publishedAt: null,
     };
-    const withBaseline = (effectiveFromVersion: string) =>
-      rankLookupTargets(inventory.targets, {
-        advisories: new Map(),
-        deltas: { "renovate/library": { ...delta, effectiveFromVersion } },
-        releases: new Map(),
-      })[0];
-    expect(withBaseline("1.0.0")?.rationale).not.toContain(delta.summary);
-    expect(withBaseline("v1.1.0")?.rationale).toContain(delta.summary);
+    const assess = (tagName: string) =>
+      extractReleaseEvidence(target, [{ ...release, tagName }], true);
+    expect(assess("v1.1.0").breaking).toBe(false);
+    expect(assess("v2.0.0").breaking).toBe(true);
+    expect(assess("v2.1.0").breaking).toBe(false);
   });
 
   test.each([
@@ -326,7 +370,6 @@ describe("Renovate group evidence", () => {
       if (target === undefined) throw new Error("expected lookup fixture");
       const [candidate] = rankLookupTargets(inventory.targets, {
         advisories: new Map(),
-        deltas: {},
         releases: new Map([
           [target, extractReleaseEvidence(target, [], false)],
         ]),
@@ -343,6 +386,93 @@ describe("Renovate group evidence", () => {
     expect(() =>
       parseRenovateLookupInventory({ repositories: {} }, policy, now),
     ).toThrow("did not return an inventory");
+    expect(() => lookup([])).toThrow("empty dependency inventory");
+  });
+
+  test("exposes lookup evidence, exclusions, and deprecations from the CLI and repo config", () => {
+    const inventory = lookup(
+      [
+        dependency("library", {
+          packageName: "@scope/library",
+          sourceUrl: "https://github.com/example/library?tracking=private",
+          changelogUrl: "https://github.com/example/library/releases",
+          deprecationMessage: "The upstream package moved.",
+          updates: [
+            update("library"),
+            update("library-replacement", {
+              updateType: "replacement",
+              newName: "@new/library",
+            }),
+          ],
+        }),
+        dependency("held", {
+          skipReason: "disabled",
+          updates: [update("held")],
+        }),
+        dependency("unavailable", { lookupFailed: true }),
+        dependency("private-repo", { skipReason: "github-token-required" }),
+      ],
+      {
+        config: {
+          ...policy,
+          packageRules: [
+            ...policy.packageRules,
+            {
+              matchPackageNames: ["held"],
+              enabled: false,
+              description: "Needs an operator migration.",
+            },
+          ],
+        },
+      },
+    );
+    expect(inventory.targets.map(({ target }) => target.packageName)).toEqual([
+      "library",
+      "library",
+    ]);
+    expect(inventory.targets[0]?.target).toMatchObject({
+      lookupName: "@scope/library",
+      installedVersion: "1.1.0",
+      updateType: "major",
+      sourceUrl: "https://github.com/example/library",
+      changelogUrl: "https://github.com/example/library/releases",
+    });
+    expect(inventory.deprecations).toEqual([
+      {
+        current: "library",
+        replacement: "@new/library",
+        notes: "The upstream package moved.",
+      },
+    ]);
+    expect(inventory.exclusions).toMatchObject([
+      {
+        packageName: "held",
+        reason: "Updates disabled · Needs an operator migration.",
+      },
+    ]);
+    expect(inventory.lookupWarnings).toEqual([
+      "Incomplete lookup for private-repo in package.json (github-token-required).",
+      "Incomplete lookup for unavailable in package.json.",
+    ]);
+    const snapshot = RenovateRankingSnapshotSchema.parse({
+      scannedAt: now.toISOString(),
+      baseSha: "a".repeat(40),
+      coverage: "partial",
+      warnings: inventory.warnings,
+      candidates: rank(inventory.targets),
+      renovateVersion: "44.263.6",
+      lookupWarnings: inventory.lookupWarnings,
+      exclusions: inventory.exclusions,
+      deprecations: inventory.deprecations,
+    });
+    expect(
+      snapshot.candidates.flatMap(({ targets }) => targets),
+    ).toContainEqual(
+      expect.objectContaining({
+        sourceUrl: "https://github.com/example/library",
+        changelogUrl: "https://github.com/example/library/releases",
+      }),
+    );
   });
 });
 
@@ -387,7 +517,6 @@ describe("Renovate advisory ranking", () => {
     );
     const [candidate] = rankLookupTargets(inventory.targets, {
       advisories,
-      deltas: {},
       releases: new Map(),
     });
     expect(candidate).toMatchObject({
@@ -429,7 +558,6 @@ describe("Renovate advisory ranking", () => {
       expect([...advisories.values()][0]?.state).toBe("missing-version");
       const [candidate] = rankLookupTargets(inventory.targets, {
         advisories,
-        deltas: {},
         releases: new Map(),
       });
       expect(candidate?.blockers).toContain(
@@ -466,7 +594,6 @@ describe("Renovate advisory ranking", () => {
     );
     const candidates = rankLookupTargets(inventory.targets, {
       advisories,
-      deltas: {},
       releases: new Map(),
     });
     const first = candidates.find(({ name }) => name === "lib-0");

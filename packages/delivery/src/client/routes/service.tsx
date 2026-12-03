@@ -1,6 +1,15 @@
-import { Link, Outlet, createRoute } from "@tanstack/react-router";
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { queries } from "#client/queries.ts";
+import {
+  Link,
+  Outlet,
+  createRoute,
+  useMatchRoute,
+} from "@tanstack/react-router";
+import { NavTabs } from "@shepherdjerred/console-ui";
+import { useQuery } from "@tanstack/react-query";
+import { createContext, useContext } from "react";
+import { RouteData } from "#client/routes/route-data.tsx";
+import type { hub } from "#client/api.ts";
+import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { Status } from "#client/components/status.tsx";
 import { RelativeTime } from "#client/components/time.tsx";
@@ -11,30 +20,88 @@ import { CursorSearchSchema } from "./search-schemas.ts";
 import { Route as rootRoute } from "./root.tsx";
 import { revisionLabel } from "#client/components/identifier.tsx";
 
+type ServicePipeline = Awaited<ReturnType<typeof hub.pipeline>>;
+const ServicePipelineContext = createContext<ServicePipeline | null>(null);
+
+function ServiceTabs({ serviceId }: { readonly serviceId: string }) {
+  const matchRoute = useMatchRoute();
+  const params = { serviceId };
+  const promotionHref = `/pipelines/${encodeURIComponent(serviceId)}`;
+  const executionsHref = `${promotionHref}/executions`;
+  return (
+    <NavTabs
+      label="Service views"
+      items={[
+        {
+          href: promotionHref,
+          label: "Promotion",
+          current:
+            matchRoute({
+              to: "/pipelines/$serviceId",
+              params,
+              fuzzy: false,
+            }) !== false,
+        },
+        {
+          href: executionsHref,
+          label: "Executions",
+          current:
+            matchRoute({
+              to: "/pipelines/$serviceId/executions",
+              params,
+              fuzzy: true,
+            }) !== false,
+        },
+      ]}
+      renderLink={({ href, className, "aria-current": current, children }) =>
+        href === executionsHref ? (
+          <Link
+            to="/pipelines/$serviceId/executions"
+            params={params}
+            className={className}
+            aria-current={current}
+          >
+            {children}
+          </Link>
+        ) : (
+          <Link
+            to="/pipelines/$serviceId"
+            params={params}
+            className={className}
+            aria-current={current}
+          >
+            {children}
+          </Link>
+        )
+      }
+    />
+  );
+}
+
 function ServiceLayout() {
   const { serviceId } = serviceRoute.useParams();
-  const { data } = useSuspenseQuery(queries.pipeline(serviceId));
+  const query = useQuery(queries.pipeline(serviceId));
+  return (
+    <RouteData query={query}>
+      {(data) => <ServiceContent data={data} />}
+    </RouteData>
+  );
+}
+
+function ServiceContent({ data }: { data: ServicePipeline }) {
+  const { serviceId } = serviceRoute.useParams();
   return (
     <>
       <PageHeader
-        eyebrow={<Link to="/pipelines">Pipelines</Link>}
+        lead={<Link to="/pipelines">Pipelines</Link>}
         title={data.service.title}
         description={`Promotion for ${data.service.id}: source to runtime.`}
+        tabs={<ServiceTabs serviceId={serviceId} />}
         actions={<ToolLinks links={data.service.links} />}
       />
-      <nav aria-label="Service views" className="tabs">
-        <Link
-          to="/pipelines/$serviceId"
-          params={{ serviceId }}
-          activeOptions={{ exact: true }}
-        >
-          Promotion
-        </Link>
-        <Link to="/pipelines/$serviceId/executions" params={{ serviceId }}>
-          Executions
-        </Link>
-      </nav>
-      <Outlet />
+      <ServicePipelineContext value={data}>
+        <Outlet />
+      </ServicePipelineContext>
     </>
   );
 }
@@ -42,17 +109,23 @@ function ServiceLayout() {
 const serviceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/pipelines/$serviceId",
-  loader: ({ context, params }) =>
-    context.queryClient.query({
-      ...queries.pipeline(params.serviceId),
-      staleTime: "static",
-    }),
+  loader: ({ context, params }) => {
+    void prefetchRouteQuery(
+      context.queryClient,
+      queries.pipeline(params.serviceId),
+    );
+  },
   component: ServiceLayout,
 });
 
+function useServicePipeline() {
+  const data = useContext(ServicePipelineContext);
+  if (data === null) throw new Error("Service route is missing its pipeline");
+  return data;
+}
+
 function PipelinePage() {
-  const { serviceId } = serviceRoute.useParams();
-  const { data } = useSuspenseQuery(queries.pipeline(serviceId));
+  const data = useServicePipeline();
   const buildId = data.latestBuild?.id;
   const ci = useQuery({
     ...queries.ci(buildId ?? ""),
@@ -85,7 +158,21 @@ const pipelineRoute = createRoute({
 function ExecutionsPage() {
   const { serviceId } = serviceRoute.useParams();
   const { cursor } = executionsRoute.useSearch();
-  const { data } = useSuspenseQuery(queries.executions(serviceId, cursor));
+  const query = useQuery(queries.executions(serviceId, cursor));
+  return (
+    <RouteData query={query}>
+      {(data) => <ExecutionsContent data={data} />}
+    </RouteData>
+  );
+}
+
+function ExecutionsContent({
+  data,
+}: {
+  data: Awaited<ReturnType<typeof hub.executions>>;
+}) {
+  const { serviceId } = serviceRoute.useParams();
+  const { cursor } = executionsRoute.useSearch();
   return (
     <section aria-labelledby="executions-heading">
       <h2 id="executions-heading">Executions</h2>
@@ -191,11 +278,12 @@ const executionsRoute = createRoute({
   path: "/executions",
   validateSearch: CursorSearchSchema,
   loaderDeps: ({ search }) => ({ cursor: search.cursor }),
-  loader: ({ context, params, deps }) =>
-    context.queryClient.query({
-      ...queries.executions(params.serviceId, deps.cursor),
-      staleTime: "static",
-    }),
+  loader: ({ context, params, deps }) => {
+    void prefetchRouteQuery(
+      context.queryClient,
+      queries.executions(params.serviceId, deps.cursor),
+    );
+  },
   component: ExecutionsPage,
 });
 

@@ -10,6 +10,7 @@ const Resource = z.object({
     name: z.string(),
     namespace: z.string(),
     annotations: z.record(z.string(), z.string()).optional(),
+    labels: z.record(z.string(), z.string()).optional(),
   }),
   spec: z.record(z.string(), z.unknown()).optional(),
   data: z.record(z.string(), z.string()).optional(),
@@ -100,5 +101,38 @@ describe("Arcade account handover", () => {
     );
     expect(edgeConfig?.data?.["Caddyfile"]).not.toContain("mariokart.sjer.red");
     expect(edgeConfig?.data?.["Caddyfile"]).not.toContain("pokebot.sjer.red");
+  });
+
+  test("mounts a dedicated recording claim excluded from backups", () => {
+    const manifests = resources();
+    expect(
+      manifests.find(
+        (resource) =>
+          resource.kind === "PersistentVolumeClaim" &&
+          resource.metadata.name === "arcade-recordings",
+      ),
+    ).toMatchObject({
+      metadata: { labels: { "velero.io/exclude-from-backup": "true" } },
+    });
+    expect(
+      manifests.find(
+        (resource) =>
+          resource.kind === "Deployment" && resource.metadata.name === "arcade",
+      ),
+    ).toMatchObject({
+      spec: {
+        template: {
+          spec: {
+            containers: expect.arrayContaining([
+              expect.objectContaining({
+                volumeMounts: expect.arrayContaining([
+                  expect.objectContaining({ mountPath: "/data/recordings" }),
+                ]),
+              }),
+            ]),
+          },
+        },
+      },
+    });
   });
 });

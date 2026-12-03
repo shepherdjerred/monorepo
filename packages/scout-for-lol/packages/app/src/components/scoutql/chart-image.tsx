@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Loaded } from "@shepherdjerred/loaded";
 
 /**
  * Renders a server-generated chart PNG fetched with the session cookie.
@@ -11,46 +13,47 @@ import { useEffect, useState } from "react";
  */
 export function ChartImage(props: { src: string; alt: string }) {
   const { src, alt } = props;
-  const [objectUrl, setObjectUrl] = useState<string | null>(null);
+  const query = useQuery({
+    queryKey: ["scout", "chart-image", src],
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const response = await fetch(src, { credentials: "include", signal });
+      if (
+        response.status === 401 ||
+        response.status === 403 ||
+        response.status === 404
+      ) {
+        return null;
+      }
+      if (!response.ok)
+        throw new Error(
+          `Could not load chart image (${response.status.toString()}).`,
+        );
+      return response.blob();
+    },
+  });
+  // The data table remains the primary presentation while the optional chart
+  // loads or is unavailable.
+  const blob = Loaded.getOrElse(Loaded.strict(Loaded.fromQuery(query)), null);
+  return blob === null ? null : <ChartBlobImage blob={blob} alt={alt} />;
+}
 
+function ChartBlobImage({ blob, alt }: { blob: Blob; alt: string }) {
+  const [image, setImage] = useState<{ blob: Blob; url: string } | null>(null);
   useEffect(() => {
-    let cancelled = false;
-    let created: string | null = null;
-
-    async function load(): Promise<void> {
-      try {
-        const response = await fetch(src, { credentials: "include" });
-        if (!response.ok) {
-          return;
-        }
-        const blob = await response.blob();
-        if (cancelled) {
-          return;
-        }
-        created = URL.createObjectURL(blob);
-        setObjectUrl(created);
-      } catch {
-        // Network failure — leave the chart unrendered rather than showing a
-        // broken image; the standings table above already conveys the data.
-        setObjectUrl(null);
-      }
-    }
-
-    void load();
+    const url = URL.createObjectURL(blob);
+    setImage({ blob, url });
     return () => {
-      cancelled = true;
-      if (created !== null) {
-        URL.revokeObjectURL(created);
-      }
+      URL.revokeObjectURL(url);
     };
-  }, [src]);
+  }, [blob]);
 
-  if (objectUrl === null) {
+  if (image?.blob !== blob) {
     return null;
   }
   return (
     <img
-      src={objectUrl}
+      src={image.url}
       alt={alt}
       className="w-full rounded-md border border-border"
     />

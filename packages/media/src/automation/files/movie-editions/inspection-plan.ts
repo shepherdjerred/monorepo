@@ -10,10 +10,8 @@ import { movieEditionDefinition } from "#shared/movie-editions/registry.ts";
 import { fileIdentityEvidence } from "#automation/files/acquisition-identity/evidence.ts";
 import { inspectMedia } from "#filesystem/media-tools.ts";
 import { sha256File } from "#filesystem/operations-io.ts";
-import {
-  safeDownloadPath,
-  probeAttributes,
-} from "#automation/files/inspection.ts";
+import { probeAttributes } from "#automation/files/inspection.ts";
+import { safeDownloadPath } from "#automation/files/paths/download.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
 import { movieEditionLibraryPath } from "#automation/files/editions/movie-path.ts";
 import { stageEmbedded } from "#automation/files/embedded.ts";
@@ -23,11 +21,16 @@ import { FileGuardError } from "#automation/files/types.ts";
 import { assertMovieCutV2 } from "#infrastructure/movie-editions/cut-v2.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { collectResolvedEvidence } from "#migration/runtime-evidence.ts";
-import { prepareResolvedMovieEvidenceV4 } from "#migration/movie-evidence/prepare.ts";
+import {
+  prepareResolvedMovieEvidenceV4,
+  prepareResolvedMovieEvidenceV5,
+} from "#migration/movie-evidence/prepare.ts";
 import { measureQuality } from "#automation/files/resolved-measurement.ts";
 import type { MovieFileAuthorityV4 } from "./authority.ts";
 import { assertMovieMeasuredUpgradeV4 } from "./authority.ts";
 import { MeasuredContentRejection } from "#automation/files/content-rejection.ts";
+import { isProgressiveQualityProfile } from "#domain/progressive-quality.ts";
+import { upgradeOverlapForStaging } from "#automation/files/paths/upgrade-overlap.ts";
 
 /** Probe/hash/regex work runs outside final PG locks; the caller rechecks this complete plan before staging. */
 export async function prepareMovieFilePlanV4(
@@ -35,6 +38,7 @@ export async function prepareMovieFilePlanV4(
   input: MovieAttemptOperationV4,
   authority: MovieFileAuthorityV4,
   callbacks: {
+    verifyUpgradeBeforeReplaceV1: boolean;
     beforeEmbedded: () => Promise<void>;
     rejectContent: (error: MeasuredContentRejection) => Promise<void>;
   },
@@ -90,7 +94,11 @@ export async function prepareMovieFilePlanV4(
   };
   const profile = authority.profile.resolved;
   if (profile !== undefined) {
-    const prepared = prepareResolvedMovieEvidenceV4(
+    const prepareEvidence =
+      authority.assessment.parserVersion === "movie-release-v5"
+        ? prepareResolvedMovieEvidenceV5
+        : prepareResolvedMovieEvidenceV4;
+    const prepared = prepareEvidence(
       profile,
       {
         id: measured.id,
@@ -112,7 +120,7 @@ export async function prepareMovieFilePlanV4(
       prepared,
     );
   }
-  const previous = await inspectMovieQuality(
+  const { previous, qualityFallbackReasons } = await inspectMovieQuality(
     context,
     authority,
     measured,
@@ -185,6 +193,14 @@ export async function prepareMovieFilePlanV4(
         libraryKind: "movies",
         downloadPath: source.relative,
         libraryPath,
+        ...upgradeOverlapForStaging({
+          libraryPath,
+          assetId,
+          sourceName: member.name,
+          hasPredecessor: previous !== null,
+          progressive: isProgressiveQualityProfile(authority.profile),
+          requested: callbacks.verifyUpgradeBeforeReplaceV1,
+        }),
         checksum,
         sizeBytes: String(member.size),
         operationId: crypto.randomUUID(),
@@ -195,6 +211,9 @@ export async function prepareMovieFilePlanV4(
         embeddedSubtitles: embedded.subtitles,
         properties: z.json().parse({
           ...measured,
+          ...(qualityFallbackReasons.length === 0
+            ? {}
+            : { qualityFallback: true, qualityFallbackReasons }),
           sourceQuality: authority.assessment.attributes.quality,
           releaseId: authority.release.id,
           movieAssessment: authority.identity.assessment,

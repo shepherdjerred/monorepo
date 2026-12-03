@@ -6,6 +6,8 @@ import {
   SearchField,
   Segmented,
 } from "@shepherdjerred/console-ui";
+import type { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { LinkItem } from "#shared/contract.ts";
 import {
   KIND_FILTER_OPTIONS,
@@ -13,6 +15,7 @@ import {
   type KindFilter,
 } from "./directory-sections.tsx";
 import { LinksTable } from "./links-table.tsx";
+import { errorMessage } from "./trpc.ts";
 
 /** The headline figures above the links card; dashes until the first load. */
 export function summaryItems(
@@ -32,10 +35,7 @@ export function summaryItems(
 }
 
 type DirectoryBodyProps = {
-  loadError: string | null;
-  isInitialLoading: boolean;
-  items: readonly LinkItem[];
-  totalCount: number;
+  directory: Loaded<{ items: readonly LinkItem[]; totalCount: number }>;
   writesEnabled: boolean;
   copiedShort: string | null;
   deletingShort: string | null;
@@ -46,49 +46,37 @@ type DirectoryBodyProps = {
   onDelete: (item: LinkItem) => void;
 };
 
-function DirectoryBody({
-  loadError,
-  isInitialLoading,
-  items,
-  totalCount,
-  writesEnabled,
-  copiedShort,
-  deletingShort,
-  onRetry,
-  onCopy,
-  onEdit,
-  onOverride,
-  onDelete,
-}: DirectoryBodyProps) {
-  if (loadError !== null) {
-    return (
-      <div className="ui-state golink-load-error" role="alert">
-        <p>{loadError}</p>
-        <Button size="page" onClick={onRetry}>
-          Retry
-        </Button>
-      </div>
-    );
-  }
-  if (isInitialLoading) {
-    return (
-      <p className="ui-state" role="status" aria-live="polite">
-        Loading shortlink directory…
-      </p>
-    );
-  }
+function DirectoryBody({ directory, onRetry, ...table }: DirectoryBodyProps) {
   return (
-    <LinksTable
-      items={items}
-      totalCount={totalCount}
-      writesEnabled={writesEnabled}
-      copiedShort={copiedShort}
-      deletingShort={deletingShort}
-      onCopy={onCopy}
-      onEdit={onEdit}
-      onOverride={onOverride}
-      onDelete={onDelete}
-    />
+    <LoadingBlock
+      values={{ directory }}
+      fallback={
+        <p className="ui-state" role="status">
+          Loading shortlink directory…
+        </p>
+      }
+      renderError={([failure]) => (
+        <div className="ui-state golink-load-error" role="alert">
+          <p>
+            {errorMessage(failure.error, "Unable to load shortlink directory.")}
+          </p>
+          <Button size="page" onClick={onRetry}>
+            Retry
+          </Button>
+        </div>
+      )}
+    >
+      {({ directory: data }, { errors }) => (
+        <>
+          {errors.length > 0 && (
+            <p className="ui-banner" data-sev="warning" role="status">
+              Showing the last known links. Refresh failed.
+            </p>
+          )}
+          <LinksTable {...table} {...data} />
+        </>
+      )}
+    </LoadingBlock>
   );
 }
 

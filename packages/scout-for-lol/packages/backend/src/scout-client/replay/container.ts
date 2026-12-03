@@ -90,6 +90,19 @@ const ReplayParticipantsSchema = z
   .array(ReplayParticipantSchema)
   .min(1)
   .max(20);
+const MAX_PARTICIPANT_DIAGNOSTIC_ISSUES = 8;
+
+type ReplayParticipantIssue = {
+  readonly field: string;
+  readonly code: z.core.$ZodIssue["code"];
+};
+
+type ReplayParticipantDiagnostic =
+  | { readonly stage: "stats-json" }
+  | {
+      readonly stage: "participant-schema";
+      readonly issues: readonly ReplayParticipantIssue[];
+    };
 
 export type ReplayParticipantFingerprint = {
   readonly puuid: LeaguePuuid;
@@ -121,6 +134,7 @@ export class ReplayContainerError extends Error {
   constructor(
     message: string,
     readonly status: 400 | 403,
+    readonly participantDiagnostic?: ReplayParticipantDiagnostic,
   ) {
     super(message);
   }
@@ -177,12 +191,41 @@ async function readExactly(
   return buffer;
 }
 
-function parseJson(input: string, message: string): unknown {
+function parseJson(
+  input: string,
+  message: string,
+  participantDiagnostic?: ReplayParticipantDiagnostic,
+): unknown {
   try {
     return JSON.parse(input);
   } catch {
-    throw new ReplayContainerError(message, 400);
+    throw new ReplayContainerError(message, 400, participantDiagnostic);
   }
+}
+
+function parseReplayParticipants(statsJson: string) {
+  const message = "Replay participant metadata is invalid";
+  const participants = ReplayParticipantsSchema.safeParse(
+    parseJson(statsJson, message, { stage: "stats-json" }),
+  );
+  if (participants.success) return participants.data;
+
+  // Zod issues can contain supplied values. Retain schema keys and codes only.
+  const issues = new Map<string, ReplayParticipantIssue>();
+  for (const { path, code } of participants.error.issues) {
+    const key = path[1];
+    const field =
+      typeof key === "string" &&
+      Object.hasOwn(ReplayParticipantSchema.shape, key)
+        ? key
+        : "participants";
+    issues.set(`${field}:${code}`, { field, code });
+    if (issues.size >= MAX_PARTICIPANT_DIAGNOSTIC_ISSUES) break;
+  }
+  throw new ReplayContainerError(message, 400, {
+    stage: "participant-schema",
+    issues: [...issues.values()],
+  });
 }
 
 /** Whether a replay of this game version tags each chunk body. */
@@ -377,19 +420,8 @@ export async function validateReplayContainer(
         403,
       );
     }
-    const participants = ReplayParticipantsSchema.safeParse(
-      parseJson(
-        metadata.data.statsJson,
-        "Replay participant metadata is invalid",
-      ),
-    );
-    if (!participants.success) {
-      throw new ReplayContainerError(
-        "Replay participant metadata is invalid",
-        400,
-      );
-    }
-    requireObservedParticipant(participants.data, provenance, observerIds);
+    const participants = parseReplayParticipants(metadata.data.statsJson);
+    requireObservedParticipant(participants, provenance, observerIds);
 
     const expectedChunks =
       metadata.data.lastGameChunkId + metadata.data.lastKeyFrameId;

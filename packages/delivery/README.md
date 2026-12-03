@@ -280,12 +280,16 @@ fresh or stale state. The runtime panel is the live read.
 A notice is amber when it asks for a decision or flags a risk, red for a
 failure, neutral for plain information and green for a positive outcome.
 
-The client shares the ops console look (`@shepherdjerred/console-ui`): a sticky
-sidebar (`DeliverySidebar` with `AppSwitcher` over `CONSOLE_LINKS`, grouped
-`Main` navigation, live feed status, viewer identity, and `ThemeRow` persisted
-under `delivery-theme`) beside an inset content panel whose document scrolls.
-Below `900px` the sidebar gives way to a sticky top bar and modal navigation
-drawer (`Topbar`). Page stylesheets under `src/client/styles/` build on
+The client shares the ops console look (`@shepherdjerred/console-ui`): a `ConsoleShell`
+(`DeliveryShell`): a sticky sidebar with `AppSwitcher` over `CONSOLE_LINKS`,
+grouped `Main` navigation, live feed status, viewer identity, and `ThemeRow`
+(preference under the shared `ops-theme` key; a choice stored under the old
+`delivery-theme` key moves over once) beside an inset content panel whose
+document scrolls. Below `900px` the sidebar gives way to a sticky top bar,
+with the waiting-approvals link, and a modal navigation drawer. Every page
+opens with `PageHeader`, a thin adapter over console-ui's `HeaderBar`: the
+`h1` (`#main-heading`, focused after navigation), a back link or breadcrumb as
+its lead, route tabs (`NavTabs`) and actions, then a muted line below. Page stylesheets under `src/client/styles/` build on
 `console-ui`'s `--ui-*` colour and font tokens; `tokens.css` holds only layout,
 type-scale and density variables (28px controls, raised to 44px under a coarse
 pointer). List tables stack below `720px`, and the overview tightens further at
@@ -366,7 +370,7 @@ ordered. A relative time keeps that exact moment in its title. Wherever a
 person reads a release, it is its set revision number (`r274`); a set revision
 the page has not loaded shows the short form of its id. A service or
 environment is named as the overview names it, with its id as the title; the
-environment page keeps the id as its heading and names it in the eyebrow.
+environment page keeps the id as its heading and names it in the header lead.
 
 ## Public contracts
 
@@ -622,7 +626,7 @@ panel only; no settlement reader uses it. The API holds no R2 credential.
 
 Recovery never reads ArgoCD through its server or with the executor's
 credential. The API's independent reader runs as the
-`delivery/delivery-application-reader` ServiceAccount and reads
+`delivery/delivery-forum-observer` ServiceAccount and reads
 `applications.argoproj.io` through the Kubernetes API with a projected token
 ([section 8](docs/model.md#8-position-on-argocd)). Recovery therefore works
 while ArgoCD is down or upgrading.
@@ -750,9 +754,10 @@ An ambiguous effect, an expired lease or an unsettled sub-step ends the
 deployment `recovery-required`, keeping its result and its locks
 ([4.15](docs/model.md#415-recovery-intent)). Each dispatch tick opens an intent itself for a recovery-required
 deployment that has no pending one, as the `delivery/auto-recovery` actor, and
-settles a pending `argo` intent once the API's own Application reader proves
-every operation finished; content targets are left to an operator. A failed
-intent, opened automatically or by an operator, is reopened as
+settles a pending `argo` intent once the API's own readers prove every operation
+finished or prove the guarded no-effect case below. Content targets are left
+to an operator. A failed intent, opened automatically or by an operator, is
+reopened as
 `auto-<DEPLOYMENT_ID>-<N>` at least five minutes after the last intent
 finished, up to five automatic intents per deployment, so a reader that met a
 Kubernetes API restart tries again and a refusal that persists still
@@ -779,9 +784,17 @@ never reached an operation (a pre-sync guard refused, AI-884) settles only when
 the Application is quiescent, its last operation carries an earlier request and
 finished before the sync stage started, and its `spec.source` is either the
 last synced history entry or exactly this deployment's selected chart; any
-other source keeps ownership. It
-rechecks the intent's binding generation and refuses an intent already
-settled. Every other kind is refused there and settled by its own reader.
+other source keeps ownership.
+
+The automatic reader also supports the declared first Artifacts release whose
+sync never reached ArgoCD. It verifies the frozen chart, the exact Application
+creation receipt, the absence of sync operations and history, and the chart's
+resource scope. It directly checks for the absence of the `artifacts` Namespace
+through the projected Kubernetes identity. That identity's Namespace grant
+allows only `get` for that name.
+
+The settlement transaction rechecks the intent's binding generation and
+refuses an intent already settled. Every other kind uses its own reader.
 Settlement records what it found and releases ownership without accepting the
 failed deployment or moving the accepted selection. `POST /recovery-intents/:id/abandon`
 (admin) closes a pending intent of any kind as `failed` when its deployment is

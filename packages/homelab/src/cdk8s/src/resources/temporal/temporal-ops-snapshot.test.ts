@@ -78,6 +78,13 @@ describe("Temporal ops snapshot collector", () => {
       value: "http://golink.golink.svc.cluster.local:7352",
     });
     expect(env).toContainEqual({
+      name: "EXPERIMENTS_INTERNAL_URL",
+      value: "http://experiments.experiments.svc.cluster.local:7408",
+    });
+    expect(env.map((entry) => entry.name)).not.toContain(
+      "EXPERIMENTS_HUB_TOKEN",
+    );
+    expect(env).toContainEqual({
       name: "LOKI_URL",
       value: "http://loki.loki.svc.cluster.local:3100",
     });
@@ -98,10 +105,11 @@ describe("Temporal ops snapshot collector", () => {
       for (const key of OPS_SECRETS) {
         expect(names).not.toContain(key);
       }
+      expect(names).not.toContain("EXPERIMENTS_INTERNAL_URL");
     }
   });
 
-  test("lets the infra worker reach Grafana, Alertmanager, Loki, Tempo, golink, and Talos", () => {
+  test("lets the infra worker reach its Ops Snapshot sources and Talos", () => {
     const policy = findTemporalResource(
       resources(),
       "NetworkPolicy",
@@ -147,6 +155,7 @@ describe("Temporal ops snapshot collector", () => {
     expect(byPort.get(3200)).toBe("tempo");
     expect(byPort.get(7351)).toBe("tracker");
     expect(byPort.get(7352)).toBe("golink");
+    expect(byPort.get(7408)).toBe("experiments");
     expect(byPort.get("grafana")).toBe("prometheus");
     // talosctl dials only the node endpoint its talosconfig names.
     expect(byPort.get(TALOS_API_PORT)).toBe(`${PROD_NODE_INTERNAL_IP}/32`);

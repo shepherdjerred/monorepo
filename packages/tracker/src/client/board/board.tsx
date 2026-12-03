@@ -38,8 +38,8 @@ import { useSelection } from "#client/controls/selection.ts";
 import { pickDue } from "#client/controls/issue-actions.ts";
 import { RowDue } from "#client/due/due-chip.tsx";
 import { SubIssueBadge } from "#client/hierarchy/progress.tsx";
-import { PriorityGlyph, StateIcon } from "#client/ui/icons.tsx";
-import { Avatar, Swatch } from "#client/ui/ui.tsx";
+import { StateIcon } from "#client/ui/icons.tsx";
+import { Avatar, Priority, Swatch } from "#client/ui/ui.tsx";
 import { feedback } from "#client/feedback/index.ts";
 import { useMotionDisabled } from "#client/feedback/motion.ts";
 import { useShell } from "#client/shell/shell-context.ts";
@@ -236,9 +236,7 @@ function LiftedCard({
         </div>
       )}
       <div className="card-bottom">
-        <span className={`priority priority-${String(issue.priority)}`}>
-          <PriorityGlyph value={issue.priority} />
-        </span>
+        <Priority value={issue.priority} compact />
         {!hidden.has("effort") && issue.effort !== null && (
           <span className="effort-pill">{effortLabels[issue.effort]}</span>
         )}

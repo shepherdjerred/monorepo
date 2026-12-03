@@ -714,6 +714,29 @@ or `take` for its suspect) as `incident` in JSON and an `Incident:` line in
 text. A failing lookup prints a warning line instead and never changes the CI
 exit code.
 
+## Agent messaging
+
+`toolkit agent` messages the agent owning a Tracker issue or Forum thread. It
+resolves the target through Tracker's actor registry (assignee ?? forum owner
+?? creator), probes the live Herdr terminal with `hc`, and delivers with
+`hc send`. Targets may also be an actor key (`muse:<session>`) or a direct
+`hc` address (`t91`, `karpathy/t5d`).
+
+```bash
+toolkit agent reach AI-42 --json
+toolkit agent send AI-42 "the failing test is in reach.test.ts"
+toolkit agent send FM-12 --body-file /tmp/note.md
+toolkit agent reach codex:<session> --json
+```
+
+`reach` reports the actor, machine-qualified address, live status, Herdr
+space/tab, and the exact `hc send` and `agent.focus` commands, exiting nonzero
+when the target is unreachable. `send` never forces a `blocked` terminal
+unless `--force` is passed; a dead or blocked target instead preserves the
+message as a Tracker comment or Forum reply and exits nonzero (`--no-fallback`
+disables that write). Every Tracker mutation also stamps the actor's
+`hcAddress` and Herdr space/tab into its metadata on a best-effort basis.
+
 ## Platform commands
 
 Platform commands delegate to native CLIs. Explicit flags and environment
@@ -1769,6 +1792,11 @@ starts the least-used provider:
 brim [--provider <id>] [--exclude <id>] [--min-5h <pct>] [--dry-run] [-- <agent args...>]
 brim --json [--exclude <id>]
 ```
+
+Workstations configured for shared Brim read quotas from the cluster.
+`brim --json` also works on Windows for Herdr’s picker. Use
+`brim metadata list` to inspect live Herdr marks. The shared quota account
+and credential settings are in the [Brim service enrollment guide](../brim-service/README.md#workstation-enrollment).
 
 Each provider maps to one agent wrapper in `~/.local/share/agent-bin`:
 `claude`, `codex`, `agy`, `cursor-agent`, `grok`, `kimi`, and `muse`. The

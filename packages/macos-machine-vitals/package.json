@@ -1,0 +1,12 @@
+{
+  "name": "@shepherdjerred/macos-machine-vitals",
+  "version": "0.2.0",
+  "private": true,
+  "scripts": {
+    "format:check": "swift format lint --strict --recursive Package.swift Sources Tests",
+    "test:macos": "swift test -Xswiftc -warnings-as-errors",
+    "bundle:macos": "/bin/bash scripts/bundle.sh",
+    "verify:macos": "bun run format:check && bun run test:macos && bun run bundle:macos",
+    "install:macos": "/bin/bash scripts/bundle.sh --install"
+  }
+}

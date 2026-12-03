@@ -1,11 +1,9 @@
 import type { Fetch } from "@shepherdjerred/ops-clients/http.ts";
 import { z } from "zod";
-import { extractGithubOwnerRepoFromText } from "./pr-body-parser.ts";
 import { sanitizeHttpsUrl } from "./semver-utils.ts";
 import type { ResolvedRenovateCandidate } from "./version-resolver.ts";
 
 const NpmRegistryMetadataSchema = z.object({
-  description: z.string().optional(),
   homepage: z.string().optional(),
   repository: z
     .union([
@@ -19,7 +17,6 @@ const NpmRegistryMetadataSchema = z.object({
 
 const CratesIoMetadataSchema = z.object({
   crate: z.object({
-    description: z.string().nullable().optional(),
     repository: z.string().nullable().optional(),
     homepage: z.string().nullable().optional(),
   }),
@@ -27,7 +24,6 @@ const CratesIoMetadataSchema = z.object({
 
 const PypiMetadataSchema = z.object({
   info: z.object({
-    summary: z.string().nullable().optional(),
     home_page: z.string().nullable().optional(),
     project_urls: z.record(z.string(), z.string()).nullable().optional(),
   }),
@@ -40,17 +36,8 @@ export type UpstreamRepoIdentity = {
 
 export type ResolvedRegistryInfo = {
   readonly githubRepo: UpstreamRepoIdentity | undefined;
-  readonly metadataSummary: string | undefined;
   readonly homepageUrl: string | undefined;
 };
-
-function nonEmptyTrimmed(value: string | null | undefined): string | undefined {
-  if (value === undefined || value === null) {
-    return undefined;
-  }
-  const trimmed = value.trim();
-  return trimmed === "" ? undefined : trimmed;
-}
 
 export function splitOwnerRepo(
   slug: string | undefined,
@@ -80,7 +67,7 @@ export function splitOwnerRepo(
     : undefined;
 }
 
-function parseRepoUrlToOwnerRepo(
+export function parseRepoUrlToOwnerRepo(
   rawUrl: string | undefined,
 ): UpstreamRepoIdentity | undefined {
   if (rawUrl === undefined || rawUrl === "") {
@@ -92,7 +79,19 @@ function parseRepoUrlToOwnerRepo(
     .replace(/^git:\/\/github\.com\//iu, "https://github.com/")
     .replace(/^ssh:\/\/git@github\.com\//iu, "https://github.com/")
     .replace(/^git@github\.com:/iu, "https://github.com/");
-  return splitOwnerRepo(extractGithubOwnerRepoFromText(normalized, ""));
+  try {
+    const url = new URL(normalized);
+    if (
+      url.hostname === "github.com" &&
+      url.username === "" &&
+      url.password === ""
+    ) {
+      return splitOwnerRepo(url.pathname.split("/").slice(1, 3).join("/"));
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
 }
 
 async function fetchJsonSafely<T extends z.ZodType>(
@@ -134,7 +133,6 @@ async function lookupNpmMetadata(
   return {
     githubRepo:
       parseRepoUrlToOwnerRepo(repoRaw) ?? parseRepoUrlToOwnerRepo(doc.homepage),
-    metadataSummary: nonEmptyTrimmed(doc.description),
     homepageUrl: sanitizeHttpsUrl(doc.homepage),
   };
 }
@@ -158,7 +156,6 @@ async function lookupCratesMetadata(
     githubRepo:
       parseRepoUrlToOwnerRepo(doc.crate.repository ?? undefined) ??
       parseRepoUrlToOwnerRepo(doc.crate.homepage ?? undefined),
-    metadataSummary: nonEmptyTrimmed(doc.crate.description),
     homepageUrl: sanitizeHttpsUrl(doc.crate.homepage ?? undefined),
   };
 }
@@ -185,7 +182,6 @@ async function lookupPypiMetadata(
   }
   return {
     githubRepo,
-    metadataSummary: nonEmptyTrimmed(doc.info.summary),
     homepageUrl: sanitizeHttpsUrl(doc.info.home_page ?? undefined),
   };
 }
@@ -193,12 +189,10 @@ async function lookupPypiMetadata(
 function resolveDirectGithubRepo(
   candidate: ResolvedRenovateCandidate,
 ): UpstreamRepoIdentity | undefined {
-  const prRepo = candidate.parsedPrBody?.changes.find(
-    (c) => c.upstreamGithubRepo !== undefined,
-  )?.upstreamGithubRepo;
-  const explicitRepo = splitOwnerRepo(
-    prRepo ?? candidate.repoPin?.upstreamGithubRepo,
-  );
+  const explicitRepo =
+    parseRepoUrlToOwnerRepo(candidate.sourceUrl) ??
+    parseRepoUrlToOwnerRepo(candidate.changelogUrl) ??
+    splitOwnerRepo(candidate.repoPin?.upstreamGithubRepo);
   if (explicitRepo !== undefined) {
     return explicitRepo;
   }
@@ -207,7 +201,9 @@ function resolveDirectGithubRepo(
     candidate.ecosystem === "terraform" ||
     candidate.ecosystem === "terraform-provider"
   ) {
-    const tfParts = splitOwnerRepo(candidate.packageName);
+    const tfParts = splitOwnerRepo(
+      candidate.lookupName ?? candidate.packageName,
+    );
     if (tfParts !== undefined) {
       const repoName = tfParts.name.startsWith("terraform-provider-")
         ? tfParts.name
@@ -216,17 +212,10 @@ function resolveDirectGithubRepo(
     }
   }
 
-  const direct = splitOwnerRepo(candidate.packageName);
-  if (direct !== undefined) {
-    return direct;
-  }
-  for (const alias of candidate.repoPin?.aliases ?? []) {
-    const aliasRepo = splitOwnerRepo(alias);
-    if (aliasRepo !== undefined) {
-      return aliasRepo;
-    }
-  }
-  return undefined;
+  return candidate.ecosystem === "github-tags" ||
+    candidate.ecosystem === "github-releases"
+    ? splitOwnerRepo(candidate.lookupName ?? candidate.packageName)
+    : undefined;
 }
 
 async function lookupByEcosystem(
@@ -235,14 +224,15 @@ async function lookupByEcosystem(
   fetchImpl: Fetch,
 ): Promise<ResolvedRegistryInfo | undefined> {
   const lower = ecosystem.toLowerCase();
-  if (lower === "rust" || lower === "cargo") {
+  if (lower === "rust" || lower === "cargo" || lower === "crate") {
     return await lookupCratesMetadata(packageName, fetchImpl);
   }
-  return lower === "python" || lower === "pypi" || lower === "pip"
-    ? await lookupPypiMetadata(packageName, fetchImpl)
-    : ((await lookupNpmMetadata(packageName, fetchImpl)) ??
-        (await lookupCratesMetadata(packageName, fetchImpl)) ??
-        (await lookupPypiMetadata(packageName, fetchImpl)));
+  if (lower === "python" || lower === "pypi" || lower === "pip_requirements") {
+    return await lookupPypiMetadata(packageName, fetchImpl);
+  }
+  return lower === "npm" || lower === "bun"
+    ? await lookupNpmMetadata(packageName, fetchImpl)
+    : undefined;
 }
 
 export async function resolveUpstreamRegistryInfo(input: {
@@ -253,12 +243,15 @@ export async function resolveUpstreamRegistryInfo(input: {
   const directRepo = resolveDirectGithubRepo(candidate);
   const fallback: ResolvedRegistryInfo = {
     githubRepo: directRepo,
-    metadataSummary: candidate.repoPin?.overrideNotes,
-    homepageUrl: candidate.repoPin?.overrideUrl,
+    homepageUrl: sanitizeHttpsUrl(
+      candidate.changelogUrl ??
+        candidate.sourceUrl ??
+        candidate.repoPin?.overrideUrl,
+    ),
   };
   return directRepo === undefined
     ? ((await lookupByEcosystem(
-        candidate.packageName,
+        candidate.lookupName ?? candidate.packageName,
         candidate.ecosystem,
         input.fetchImpl ?? fetch,
       )) ?? fallback)

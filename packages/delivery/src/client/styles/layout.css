@@ -1,31 +1,9 @@
-.skip-link {
-  position: fixed;
-  left: 8px;
-  top: 8px;
-  z-index: 60;
-  padding: 6px 12px;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--radius-small);
-  background: var(--ui-panel);
-  color: var(--ui-ink);
-  font-weight: var(--weight-semibold);
-  text-decoration: none;
-  transform: translateY(-200%);
-}
-.skip-link:focus {
-  transform: none;
-}
-
 /* The skip link's target takes focus so the next Tab starts inside the page; the landmark is not a control, so it draws no ring. */
 #main:focus {
   outline: none;
 }
 
 /* Sidebar footer: live feed indicator + viewer principal above ThemeRow. */
-.side-footer {
-  display: grid;
-  gap: 6px;
-}
 .side-meta {
   display: grid;
   gap: 2px;
@@ -34,8 +12,7 @@
   color: var(--ui-muted);
   font-size: 12px;
 }
-.side-meta p,
-.drawer-meta p {
+.side-meta p {
   margin: 0;
 }
 .identity {
@@ -44,12 +21,16 @@
   overflow-wrap: anywhere;
 }
 .feed {
+  margin: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   color: var(--ui-muted);
   font-size: 12px;
   white-space: nowrap;
+}
+.ui-topbar .feed {
+  padding-inline: 4px;
 }
 .dot {
   width: 7px;
@@ -86,50 +67,7 @@
   color: var(--ui-sev-warning-text);
 }
 
-/* Phone top bar and modal navigation drawer below 900px, matching Hub. */
-.brand {
-  font-weight: var(--weight-semibold);
-  font-size: 14px;
-  color: var(--ui-ink);
-  text-decoration: none;
-}
-.icon-button {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
-  color: var(--ui-ink-2);
-  cursor: pointer;
-}
-.icon-button svg {
-  width: 16px;
-  height: 16px;
-}
-.icon-button:hover {
-  background: var(--ui-side-hover);
-}
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: none;
-  align-items: center;
-  gap: 4px;
-  min-height: var(--topbar-height);
-  padding: 0 6px;
-  border-bottom: 1px solid var(--ui-line);
-  background: color-mix(in srgb, var(--ui-bg) 92%, transparent);
-  backdrop-filter: blur(12px);
-}
-.topbar .ui-workspace {
-  flex: 0 1 auto;
-  margin-right: auto;
-}
-.topbar .feed {
-  padding-inline: 4px;
-}
+/* Waiting-approvals link in the phone top bar. */
 .topbar-approvals {
   display: inline-flex;
   align-items: center;
@@ -148,78 +86,10 @@
 .topbar-approvals:hover {
   background: var(--ui-hover);
 }
-.nav-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  background: var(--backdrop);
-}
-.nav-drawer {
-  position: fixed;
-  inset: 0 auto 0 0;
-  z-index: 41;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: min(300px, calc(100vw - 56px));
-  padding: 4px 8px 12px;
-  overflow-y: auto;
-  border-right: 1px solid var(--ui-line);
-  background: var(--ui-bg);
-  box-shadow: 0 24px 60px rgb(0 0 0 / 0.28);
-}
-.nav-drawer:focus-visible {
-  outline: none;
-}
-.nav-drawer-head {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  height: 44px;
-  padding-left: 8px;
-  margin-right: -4px;
-}
-.nav-drawer .ui-nav {
-  flex: none;
-}
-.nav-drawer .ui-nav-item {
-  height: 38px;
-}
-.drawer-meta {
-  display: grid;
-  gap: 4px;
-  margin-top: auto;
-  padding: 10px 8px 0;
-  border-top: 1px solid var(--ui-line);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .nav-drawer {
-    animation: drawer-slide-in 160ms ease-out;
-  }
-  .nav-backdrop {
-    animation: backdrop-fade-in 160ms ease-out;
-  }
-}
-@keyframes drawer-slide-in {
-  from {
-    transform: translateX(-100%);
-  }
-}
-@keyframes backdrop-fade-in {
-  from {
-    opacity: 0;
-  }
-}
 @media (forced-colors: active) {
   .ui-nav-item[aria-current="page"] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
-  }
-}
-@media (max-width: 900px) {
-  .topbar {
-    display: flex;
   }
 }
 
@@ -239,44 +109,15 @@ main > :empty {
   display: none;
 }
 
-/* Page header: console-ui's HeaderBar proportion across the top of the panel. */
+/* Page header: console-ui's HeaderBar, full-bleed across the top of the padded main. */
 .page-header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-  min-height: 48px;
+  display: grid;
   margin-inline: calc(-1 * var(--page-pad-x));
-  padding: 10px var(--page-pad-x);
-  border-bottom: 1px solid var(--ui-line);
-  background: var(--ui-panel);
 }
-.page-header h1:focus {
-  outline: none;
-}
-.page-header h1:focus-visible {
-  outline: 2px solid var(--ui-accent);
-  outline-offset: 2px;
-}
-.eyebrow {
-  margin-bottom: var(--space-0);
-}
-.page-header .eyebrow {
-  margin-bottom: 2px;
-}
-.subtitle {
-  color: var(--ui-muted);
-  font-size: var(--text-sm);
-  margin: 2px 0 0;
-}
-.header-actions {
-  max-width: 100%;
-}
-.header-actions .tool-links {
+.page-header .ui-header-actions .tool-links {
   gap: 6px;
 }
-.header-actions .tool-link {
+.page-header .ui-header-actions .tool-link {
   display: inline-flex;
   align-items: center;
   min-height: 26px;
@@ -289,9 +130,15 @@ main > :empty {
   font-weight: var(--weight-medium);
   text-decoration: none;
 }
-.header-actions .tool-link:hover {
+.page-header .ui-header-actions .tool-link:hover {
   background: var(--ui-hover);
   text-decoration: none;
+}
+.page-lede {
+  margin: 0;
+  padding: var(--space-2) var(--page-pad-x) 0;
+  color: var(--ui-muted);
+  font-size: var(--text-sm);
 }
 
 .section-heading {
@@ -349,41 +196,6 @@ main > :empty {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
   gap: var(--page-gap);
   align-items: stretch;
-}
-
-/* Underlined view tabs matching console-ui's `.ui-tabs` and Hub's `.scope-switch`. */
-.tabs {
-  display: flex;
-  gap: 18px;
-  margin-inline: calc(-1 * var(--page-pad-x));
-  padding: 0 var(--page-pad-x);
-  border-bottom: 1px solid var(--ui-line);
-}
-.page-header + .tabs {
-  margin-top: calc(-1 * var(--page-gap));
-}
-.tabs a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 38px;
-  padding: 0 2px;
-  text-decoration: none;
-  color: var(--ui-muted);
-  font-weight: var(--weight-medium);
-  box-shadow: inset 0 -2px 0 transparent;
-}
-.tabs a:hover {
-  color: var(--ui-ink);
-}
-.tabs a[aria-current="page"] {
-  color: var(--ui-ink);
-  font-weight: var(--weight-semibold);
-  box-shadow: inset 0 -2px 0 var(--ui-accent);
-}
-@media (forced-colors: active) {
-  .tabs a[aria-current="page"] {
-    border-bottom: 2px solid Highlight;
-  }
 }
 
 .table-scroll {

@@ -85,8 +85,10 @@ layer cached. A cache miss must still rebuild the same bytes. Bun's isolated
 linker can skip bin links between dependency-cycle members on a cold install,
 so
 [`complete-bin-links.ts`](https://github.com/shepherdjerred/monorepo/blob/53d083600b88a245fd1230fb8e5d49063ae20735/ci/scripts/images/complete-bin-links.ts)
-completes them. [Pushes](https://github.com/shepherdjerred/monorepo/blob/53d083600b88a245fd1230fb8e5d49063ae20735/docker-bake.hcl)
-clamp layer file times to a fixed `SOURCE_DATE_EPOCH`. Steps that write logs
+completes them. The image producer renders the TypeScript Bake configuration
+as JSON for Buildx. The committed `docker-bake.json` is generated from the same
+source with local defaults, so developers can invoke Bake directly.
+Publish builds clamp layer file times to a fixed `SOURCE_DATE_EPOCH`. Steps that write logs
 or tool state remove it in the same layer. Image files therefore share one
 modification time, so
 [game servers](https://github.com/shepherdjerred/monorepo/blob/53d083600b88a245fd1230fb8e5d49063ae20735/packages/discord-plays-core/src/webserver/image-file-options.ts)

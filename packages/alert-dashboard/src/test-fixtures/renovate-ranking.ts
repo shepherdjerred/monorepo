@@ -1,3 +1,4 @@
+import type { RenovateFacet } from "@shepherdjerred/ops-model/facets.ts";
 import type {
   RankedRenovateUpdate,
   RenovateRankedQueue,
@@ -50,6 +51,23 @@ export const FIXTURE_RENOVATE_RANKING: RenovateRankedQueue = {
     baseSha: "725a3c4fa49d58fd0b448d7b8b6726af37bfa610",
     coverage: "partial",
     warnings: ["Registry lookup failed for one Docker package."],
+    renovateVersion: "44.263.6",
+    lookupWarnings: ["Docker Hub rate limited a lookup for library/postgres."],
+    exclusions: [
+      {
+        manager: "mise",
+        datasource: "java-version",
+        packageName: "java",
+        filePath: ".mise.toml",
+        reason: "The Corretto rule owns this pin.",
+      },
+    ],
+    deprecations: [
+      {
+        current: "@opentelemetry/sdk-metrics@1.30.0",
+        replacement: "@opentelemetry/sdk-metrics@2.x",
+      },
+    ],
     candidates: [
       candidate({
         name: "Prisma",
@@ -117,6 +135,12 @@ export const FIXTURE_RENOVATE_RANKING: RenovateRankedQueue = {
       }),
     ],
   },
+  latestAttempt: {
+    status: "failed",
+    startedAt: "2026-11-28T11:15:00Z",
+    finishedAt: "2026-11-28T11:20:00Z",
+    reason: "The CLI lookup timed out.",
+  },
   dispositions: {
     Prisma: {
       status: "blocked",
@@ -137,4 +161,50 @@ export const FIXTURE_RENOVATE_RANKING: RenovateRankedQueue = {
       prUrl: "https://github.com/shepherdjerred/monorepo/pull/5007",
     },
   },
+};
+
+export const FIXTURE_RENOVATE_ENRICHMENT: NonNullable<
+  RenovateFacet["enrichmentByCandidate"]
+> = {
+  Hono: [
+    {
+      packageName: "hono",
+      state: "complete",
+      currentVersion: "4.12.18",
+      targetVersion: "4.13.0",
+      delta: {
+        cacheKey: "npm:hono:4.12.18->4.13.0",
+        generatedAt: SCANNED_AT,
+        runningVersion: "4.12.15",
+        pinnedVersion: "4.12.18",
+        targetVersion: "4.13.0",
+        effectiveFromVersion: "4.12.18",
+        versionsBehindCount: 2,
+        summary: "Updates streaming responses and request cancellation.",
+        impactLevel: "medium",
+        breakingChanges: [
+          "Custom streaming adapters must pass an abort signal.",
+        ],
+        highlights: ["The streaming helper propagates disconnects."],
+        repoRelevance: "Check golink’s request cancellation tests.",
+        evidenceSource: "github-releases",
+        compareUrl: "https://github.com/honojs/hono/compare/v4.12.18...v4.13.0",
+        releaseUrls: ["https://github.com/honojs/hono/releases/tag/v4.13.0"],
+      },
+    },
+  ],
+  Prisma: [
+    {
+      packageName: "@prisma/client",
+      state: "partial",
+      currentVersion: "7.10.1",
+      targetVersion: "8.0.0",
+    },
+    {
+      packageName: "prisma",
+      state: "unavailable",
+      currentVersion: "7.10.1",
+      targetVersion: "8.0.0",
+    },
+  ],
 };

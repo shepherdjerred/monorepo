@@ -1,26 +1,26 @@
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from "react";
-import {
-  Field,
+  Banner,
+  Button,
   FigureStrip,
   Meter,
-  ShellFrame,
+  SearchField,
+  State,
+  describeCount,
+  formatBytes,
+  useSearchShortcut,
   type Figure,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import { useQuery } from "@tanstack/react-query";
 import { fetchCatalogSummary } from "./api.ts";
 import { ChartsTable } from "./charts-table.tsx";
 import {
   buildSearchSuffix,
   computeCatalogCounts,
   filterCharts,
-  formatBytes,
-  isEditableElement,
   latestBuildSummary,
   parseUrlState,
   quotaMeterState,
@@ -29,7 +29,7 @@ import {
   type CatalogSummary,
   type ChartSummaryItem,
 } from "./model.ts";
-import { ChartsHeader, ChartsSidebar, MobileBar } from "./shell.tsx";
+import { ChartsHeader, ChartsShell } from "./shell.tsx";
 
 function buildFigures(
   summary: CatalogSummary | null,
@@ -71,55 +71,32 @@ function buildFigures(
 }
 
 function CatalogBody({
-  loadError,
-  isInitialLoading,
   totalCount,
   shown,
   query,
   expandedNames,
   onToggleExpand,
-  onRetry,
 }: {
-  readonly loadError: string | null;
-  readonly isInitialLoading: boolean;
   readonly totalCount: number;
   readonly shown: readonly ChartSummaryItem[];
   readonly query: string;
   readonly expandedNames: ReadonlySet<string>;
   readonly onToggleExpand: (name: string) => void;
-  readonly onRetry: () => void;
 }): React.JSX.Element {
-  if (loadError !== null) {
-    return (
-      <div className="ch-banner" data-sev="error" role="alert">
-        <span>Unable to load chart catalog: {loadError}</span>
-        <button type="button" className="ui-btn" onClick={onRetry}>
-          Retry
-        </button>
-      </div>
-    );
-  }
-  if (isInitialLoading) {
-    return (
-      <p className="ch-empty ui-muted" role="status" aria-live="polite">
-        Loading Helm chart catalog…
-      </p>
-    );
-  }
   if (totalCount === 0) {
     return (
-      <p className="ch-empty ui-muted">
+      <State kind="empty">
         No Helm charts have been published to this repository yet.
-      </p>
+      </State>
     );
   }
   if (shown.length === 0) {
     const trimmed = query.trim();
     return (
-      <p className="ch-empty ui-muted">
+      <State kind="empty">
         No charts match the active filter
         {trimmed === "" ? "." : ` “${trimmed}”.`}
-      </p>
+      </State>
     );
   }
   return (
@@ -131,10 +108,29 @@ function CatalogBody({
   );
 }
 
+function CatalogNotice({
+  error,
+  stale = false,
+  onRetry,
+}: {
+  error: unknown;
+  stale?: boolean;
+  onRetry: () => void;
+}) {
+  const retry = <Button onClick={onRetry}>Retry</Button>;
+  return stale ? (
+    <Banner severity="warning" role="status" actions={retry}>
+      Showing the last known catalog. Refresh failed: {Loaded.messageOf(error)}
+    </Banner>
+  ) : (
+    <State kind="error" action={retry}>
+      Unable to load chart catalog: {Loaded.messageOf(error)}
+    </State>
+  );
+}
+
 export function CatalogWorkspace({
-  summary,
-  loadError,
-  isInitialLoading,
+  catalog,
   query,
   filter,
   expandedNames,
@@ -145,9 +141,7 @@ export function CatalogWorkspace({
   onToggleExpand,
   onRetry,
 }: {
-  readonly summary: CatalogSummary | null;
-  readonly loadError: string | null;
-  readonly isInitialLoading: boolean;
+  readonly catalog: Loaded<CatalogSummary>;
   readonly query: string;
   readonly filter: CatalogFilter;
   readonly expandedNames: ReadonlySet<string>;
@@ -158,6 +152,7 @@ export function CatalogWorkspace({
   readonly onToggleExpand: (name: string) => void;
   readonly onRetry: () => void;
 }): React.JSX.Element {
+  const summary = Loaded.getOrElse(catalog, null);
   const charts = useMemo(() => summary?.charts ?? [], [summary]);
   const counts = useMemo(() => computeCatalogCounts(charts), [charts]);
   const shown = useMemo(
@@ -174,68 +169,44 @@ export function CatalogWorkspace({
       : quotaMeterState(summary.totalBytes, summary.quotaBytes);
 
   return (
-    <ShellFrame
-      sidebar={
-        <ChartsSidebar
-          counts={counts}
-          filter={filter}
-          theme={theme}
-          onFilterChange={onFilterChange}
-        />
-      }
+    <ChartsShell
+      counts={counts}
+      filter={filter}
+      theme={theme}
+      onFilterChange={onFilterChange}
     >
-      <MobileBar
-        filter={filter}
-        counts={counts}
-        theme={theme}
-        onFilterChange={onFilterChange}
-      />
+      <main id="main">
+        <ChartsHeader catalogRevision={summary?.catalogRevision ?? null} />
+        <FigureStrip figures={figures} label="Catalog summary" />
 
-      <ChartsHeader catalogRevision={summary?.catalogRevision ?? null} />
-
-      <main className="ch-main">
-        <FigureStrip figures={figures} />
-
-        <div className="ui-toolbar ch-toolbar">
-          <search aria-label="Filter charts" className="ch-search">
-            <form
-              action="/"
-              method="get"
-              onSubmit={(event) => {
-                event.preventDefault();
-              }}
-            >
-              <Field label="Search" layout="inline">
-                {(control) => (
-                  <input
-                    {...control}
-                    ref={searchInputRef}
-                    name="q"
-                    type="search"
-                    value={query}
-                    placeholder="Chart, version or digest (/)"
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    enterKeyHint="search"
-                    onChange={(event) => {
-                      onQueryChange(event.target.value);
-                    }}
-                  />
-                )}
-              </Field>
-            </form>
-          </search>
+        <div className="ui-toolbar ui-filterbar">
+          <SearchField
+            ref={searchInputRef}
+            label="Filter charts"
+            name="q"
+            value={query}
+            placeholder="Chart, version or digest (/)"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            enterKeyHint="search"
+            onChange={(event) => {
+              onQueryChange(event.target.value);
+            }}
+          />
 
           {summary === null ? null : (
-            <span className="ui-count" aria-live="polite">
-              {String(shown.length)} of {String(charts.length)} charts
+            <span className="ui-filterbar-count" role="status">
+              {describeCount(shown.length, charts.length, {
+                one: "chart",
+                other: "charts",
+              })}
             </span>
           )}
 
           {summary === null || quota === null ? null : (
-            <div className="ch-quota-meter">
+            <div className="ui-toolbar-end ch-quota">
               <span className="ui-muted">Quota</span>
               <Meter
                 value={summary.totalBytes}
@@ -248,18 +219,30 @@ export function CatalogWorkspace({
           )}
         </div>
 
-        <CatalogBody
-          loadError={loadError}
-          isInitialLoading={isInitialLoading}
-          totalCount={charts.length}
-          shown={shown}
-          query={query}
-          expandedNames={expandedNames}
-          onToggleExpand={onToggleExpand}
-          onRetry={onRetry}
-        />
+        <LoadingBlock
+          values={{ catalog }}
+          fallback={<State kind="loading">Loading Helm chart catalog…</State>}
+          renderError={([failure]) => (
+            <CatalogNotice error={failure.error} onRetry={onRetry} />
+          )}
+        >
+          {({ catalog: data }, { errors: [failure] }) => (
+            <>
+              {failure !== undefined && (
+                <CatalogNotice error={failure.error} stale onRetry={onRetry} />
+              )}
+              <CatalogBody
+                totalCount={data.charts.length}
+                shown={shown}
+                query={query}
+                expandedNames={expandedNames}
+                onToggleExpand={onToggleExpand}
+              />
+            </>
+          )}
+        </LoadingBlock>
       </main>
-    </ShellFrame>
+    </ChartsShell>
   );
 }
 
@@ -273,9 +256,13 @@ export function App({
     [],
   );
 
-  const [summary, setSummary] = useState<CatalogSummary | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const catalog = useQuery({
+    queryKey: ["chart-catalog", initialUrl.fixture],
+    queryFn: ({ signal }) => fetchCatalogSummary(initialUrl.fixture, signal),
+    retry: false,
+    networkMode: initialUrl.fixture === null ? "online" : "always",
+    staleTime: initialUrl.fixture === null ? 30_000 : Infinity,
+  });
 
   const [query, setQuery] = useState(initialUrl.query);
   const [filter, setFilter] = useState<CatalogFilter>(initialUrl.filter);
@@ -284,6 +271,7 @@ export function App({
   );
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  useSearchShortcut(searchInputRef);
 
   const syncUrl = useCallback(
     (nextQuery: string, nextFilter: CatalogFilter) => {
@@ -300,54 +288,6 @@ export function App({
     },
     [initialUrl.fixture],
   );
-
-  const loadCatalog = useCallback(
-    async (signal?: AbortSignal) => {
-      setLoadError(null);
-      try {
-        const result = await fetchCatalogSummary(initialUrl.fixture, signal);
-        setSummary(result);
-        setIsLoading(false);
-      } catch (error) {
-        if (signal?.aborted === true) {
-          return;
-        }
-        setLoadError(error instanceof Error ? error.message : "Request failed");
-        setIsLoading(false);
-      }
-    },
-    [initialUrl.fixture],
-  );
-
-  const rootRef = useCallback(
-    (node: HTMLDivElement | null) => {
-      if (node === null) {
-        return;
-      }
-      const controller = new AbortController();
-      void loadCatalog(controller.signal);
-      return () => {
-        controller.abort();
-      };
-    },
-    [loadCatalog],
-  );
-
-  const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
-    const ignore =
-      event.key !== "/" ||
-      event.nativeEvent.isComposing ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.altKey ||
-      isEditableElement(event.target);
-    if (ignore) {
-      return;
-    }
-    event.preventDefault();
-    searchInputRef.current?.focus();
-    searchInputRef.current?.select();
-  };
 
   const handleQueryChange = (next: string): void => {
     setQuery(next);
@@ -372,24 +312,19 @@ export function App({
   };
 
   return (
-    <div ref={rootRef} onKeyDownCapture={handleKeyDown}>
-      <CatalogWorkspace
-        summary={summary}
-        loadError={loadError}
-        isInitialLoading={isLoading && summary === null}
-        query={query}
-        filter={filter}
-        expandedNames={expandedNames}
-        theme={theme}
-        searchInputRef={searchInputRef}
-        onQueryChange={handleQueryChange}
-        onFilterChange={handleFilterChange}
-        onToggleExpand={handleToggleExpand}
-        onRetry={() => {
-          setIsLoading(true);
-          void loadCatalog();
-        }}
-      />
-    </div>
+    <CatalogWorkspace
+      catalog={Loaded.fromQuery(catalog)}
+      query={query}
+      filter={filter}
+      expandedNames={expandedNames}
+      theme={theme}
+      searchInputRef={searchInputRef}
+      onQueryChange={handleQueryChange}
+      onFilterChange={handleFilterChange}
+      onToggleExpand={handleToggleExpand}
+      onRetry={() => {
+        void catalog.refetch();
+      }}
+    />
   );
 }

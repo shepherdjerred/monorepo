@@ -10,17 +10,16 @@ import {
   preserveImportPredecessor,
 } from "./operations/import.ts";
 import {
-  orderedMovePaths,
-  assertSameMoveIdentity,
+  moveLibraryFile,
   validateRollbackFile,
   type RollbackFile,
-  type ScopedMoveFile,
 } from "./operations/move.ts";
 import { recordedContentIO } from "./publication-proof/recorder.ts";
 import type { FileOperationOptions } from "./operations/options.ts";
 import nodePath from "node:path";
 import { OperationLocks, type ContentPath } from "./operation-locks.ts";
 import { type VerifiedFile, type VerifiedFileProof } from "./verification.ts";
+import { updateStagedImportExposure } from "./operations/upgrade-overlap.ts";
 import {
   IdSchema,
   DigestSchema,
@@ -102,6 +101,48 @@ export class FileOperations {
     authority: { authorize: () => Promise<void>; beforeEffect: () => void },
   ) {
     return this.staging.commit(input, authority);
+  }
+
+  exposeStagedImport(input: ImportFile, aliasPath: string): Promise<void> {
+    return this.updateStagedExposure(input, aliasPath, "expose");
+  }
+
+  abortStagedImportExposure(
+    input: ImportFile,
+    aliasPath: string,
+  ): Promise<void> {
+    return this.updateStagedExposure(input, aliasPath, "abort");
+  }
+
+  retireStagedImportExposure(
+    input: ImportFile,
+    aliasPath: string,
+  ): Promise<void> {
+    return this.updateStagedExposure(input, aliasPath, "retire");
+  }
+
+  private async updateStagedExposure(
+    input: ImportFile,
+    aliasPath: string,
+    action: "expose" | "abort" | "retire",
+  ) {
+    const proof = this.options.contentProof;
+    if (proof === undefined || this.options.effectRecorder !== undefined)
+      throw new FileOperationConflict(
+        "Plex overlap requires a separate verified content scope",
+      );
+    await updateStagedImportExposure(
+      {
+        roots: this.roots,
+        locks: this.locks,
+        proof,
+        assertActive: this.content.assertActive,
+        authorize: (manifest) => this.authorize(manifest),
+      },
+      input,
+      aliasPath,
+      action,
+    );
   }
 
   /** Return an in-process proof before taking PG locks; never acquire PG inside this callback. */
@@ -265,17 +306,8 @@ export class FileOperations {
     );
   }
 
-  async quarantine(input: MoveFile): Promise<FileOperationManifest> {
-    IdSchema.parse(input.quarantineId);
-    const source = await safePath(this.roots.library, input.libraryPath, true);
-    const target = await this.controlPath(`quarantine/${input.quarantineId}`);
-    return await this.move({
-      operationId: input.operationId,
-      kind: "quarantine",
-      source,
-      target,
-      sha256: input.sha256,
-    });
+  quarantine(input: MoveFile): Promise<FileOperationManifest> {
+    return this.move(input, "quarantine");
   }
 
   /** Restore the exact previous version while retaining the failed publication for review. */
@@ -354,17 +386,8 @@ export class FileOperations {
     );
   }
 
-  async restore(input: MoveFile): Promise<FileOperationManifest> {
-    IdSchema.parse(input.quarantineId);
-    const source = await this.controlPath(`quarantine/${input.quarantineId}`);
-    const target = await safePath(this.roots.library, input.libraryPath, true);
-    return await this.move({
-      operationId: input.operationId,
-      kind: "restore",
-      source,
-      target,
-      sha256: input.sha256,
-    });
+  restore(input: MoveFile): Promise<FileOperationManifest> {
+    return this.move(input, "restore");
   }
 
   /** Caller must commit a fresh retention/generation check before invoking this operation. */
@@ -418,65 +441,19 @@ export class FileOperations {
     return await this.journal.read(operationId);
   }
 
-  private async move(input: ScopedMoveFile): Promise<FileOperationManifest> {
-    const { operationId, kind, source, target, sha256 } = input;
-    IdSchema.parse(operationId);
-    DigestSchema.parse(sha256);
-    // Both names are locked in a stable order, so quarantine/purge/restore cannot overlap.
-    const { first, second } = orderedMovePaths(source, target);
-    return await this.locks.withLock(
-      `operation:${operationId}`,
-      async () =>
-        await this.locks.withLock(
-          first,
-          async () =>
-            await this.locks.withLock(second, async () => {
-              const manifest = await this.journal.prepare({
-                version: 1,
-                operationId,
-                kind,
-                source,
-                target,
-                sha256,
-                previousSha256: null,
-                phase: "prepared",
-              });
-              if (manifest.phase === "complete") {
-                await this.requireDigest(target, sha256);
-                if (await exists(source))
-                  throw new FileOperationConflict(
-                    "Completed move source was recreated",
-                  );
-                return manifest;
-              }
-              await this.authorize(manifest);
-              if (await exists(target)) {
-                await this.requireDigest(target, sha256);
-                if (await exists(source))
-                  await assertSameMoveIdentity(source, target);
-              } else {
-                await this.requireDigest(source, sha256);
-                await this.authorize(manifest);
-                await this.content.link(source, target, {
-                  manifest,
-                  step: "move_link",
-                });
-                await syncDirectory(nodePath.dirname(target));
-              }
-              await this.checkpoint("move-linked");
-              if (await exists(source)) {
-                await this.requireDigest(source, sha256);
-                await this.authorize(manifest);
-                await this.content.unlink(source, {
-                  manifest,
-                  step: "move_unlink",
-                });
-                await syncDirectory(nodePath.dirname(source));
-              }
-              await this.checkpoint("move-unlinked");
-              return await this.journal.complete(manifest);
-            }),
-        ),
+  private move(input: MoveFile, kind: "quarantine" | "restore") {
+    return moveLibraryFile(
+      {
+        roots: this.roots,
+        locks: this.locks,
+        journal: this.journal,
+        content: this.content,
+        controlPath: (relative) => this.controlPath(relative),
+        authorize: (manifest) => this.authorize(manifest),
+        checkpoint: (phase) => this.checkpoint(phase),
+      },
+      input,
+      kind,
     );
   }
 

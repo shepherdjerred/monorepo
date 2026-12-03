@@ -1,4 +1,8 @@
-import type { MediaIntent, Prisma } from "#generated/prisma/client.ts";
+import type {
+  LibraryAsset,
+  MediaIntent,
+  Prisma,
+} from "#generated/prisma/client.ts";
 import type { MediaActor } from "#application/auth.ts";
 import { MediaError } from "#application/errors.ts";
 import {
@@ -9,7 +13,10 @@ import {
   movieEditionDisplayLabel,
   type MovieEditionScope,
 } from "#shared/movie-editions/registry.ts";
-import { movieChoiceSubject } from "#infrastructure/movie-editions/access.ts";
+import {
+  movieChoiceSubject,
+  type MovieChoiceAccess,
+} from "#infrastructure/movie-editions/access.ts";
 import { lockMovieCommand } from "#infrastructure/movie-editions/locks.ts";
 import { canReadMovie } from "#infrastructure/movie-editions/view.ts";
 import { runtimeAuthority } from "#infrastructure/handoff/authority.ts";
@@ -25,6 +32,7 @@ import { movieOperationalAdmissionV4 } from "./public/public-inventory.ts";
 import { readMovieTargetProgressV4 } from "./public/public-progress.ts";
 import { movieCaptionStatus } from "#infrastructure/quality-guide/movie-caption-status.ts";
 import { memberMovieTarget } from "#infrastructure/visibility/member-detail.ts";
+import { readCurrentPlexBinding } from "#infrastructure/plex-binding/read.ts";
 
 export async function readMovieTargetContextV4(
   tx: Prisma.TransactionClient,
@@ -32,6 +40,7 @@ export async function readMovieTargetContextV4(
   input: {
     scope: MovieEditionScope;
     includeDiscovery?: boolean;
+    includePresentation?: boolean;
   } & MovieProtectionViewAccessV4,
   budget = new PublicationAuthorityReadBudget(),
 ): Promise<MovieTargetContextV4> {
@@ -87,6 +96,7 @@ export async function readMovieTargetContextV4(
     budget,
   );
   const asset = await currentMovieAssetV4(tx, scope);
+  const includePresentation = input.includePresentation === true;
   const confirmation =
     owner && asset?.state === "published"
       ? movieOwnerRemovalConfirmationV1(
@@ -105,6 +115,18 @@ export async function readMovieTargetContextV4(
     canSelect: admission.canSelect,
     personalDemand: admission.personalDemand,
   });
+  const playback = await readMovieTargetPlaybackV4(
+    tx,
+    {
+      includePresentation,
+      asset,
+      availability: target.availability,
+      scope,
+      access,
+      reserved: admission.reserved,
+    },
+    budget,
+  );
   const progress = await readMovieTargetProgressV4(
     tx,
     {
@@ -154,11 +176,48 @@ export async function readMovieTargetContextV4(
         },
         budget,
       ),
+      includePresentation,
     ),
     progress,
+    ...(playback === undefined ? {} : { playback }),
   });
   // A requester follows their edition's transfer, not how it was acquired.
   return owner ? context : memberMovieTarget(context);
+}
+
+async function readMovieTargetPlaybackV4(
+  tx: Prisma.TransactionClient,
+  input: {
+    includePresentation: boolean;
+    asset: Pick<LibraryAsset, "id" | "state"> | undefined;
+    availability: MediaIntent["availability"];
+    scope: MovieEditionScope;
+    access: MovieChoiceAccess;
+    reserved: boolean;
+  },
+  budget: PublicationAuthorityReadBudget,
+) {
+  if (!input.includePresentation) return;
+  if (
+    input.asset?.state !== "published" ||
+    ["importing", "quarantined", "removed"].includes(input.availability)
+  )
+    return { playable: false, upgradeInProgress: false };
+  const binding = await readCurrentPlexBinding(
+    tx,
+    {
+      scope: { mediaId: input.scope.mediaId, edition: input.scope.edition },
+      assetId: input.asset.id,
+      access: {
+        serverMachineId: input.access.serverMachineId,
+        sectionId: input.access.movieSectionId,
+        sectionType: "movie",
+      },
+    },
+    budget,
+  );
+  const playable = binding.status === "current";
+  return { playable, upgradeInProgress: playable && input.reserved };
 }
 
 function targetAllowsDiscovery(

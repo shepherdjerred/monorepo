@@ -81,6 +81,12 @@ vi.mock("#src/temporal/notification/notification-message.ts", () => ({
 vi.mock("#src/discord/utils/channel.ts", () => ({
   fetchChannelForDelivery: stubs.fetchChannelForDelivery,
 }));
+vi.mock("#src/temporal/notification/prematch-notification.ts", () => ({
+  renderPrematchNotification: async () => ({
+    artifact: "none",
+    reason: "unsupported-queue",
+  }),
+}));
 vi.mock("#src/discord/client.ts", () => ({ client: {} }));
 vi.mock("#src/league/discord/channel.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof ChannelModule>()),
@@ -103,6 +109,8 @@ const {
 const { DiscordUpstreamError } = await import("#src/lib/discord-rest.ts");
 const { beginNotificationSend, recordNotificationOutcome } =
   await import("#src/temporal/notification-lane/notification-transitions.ts");
+const { renderNotificationArtifact } =
+  await import("#src/temporal/notification-lane/notification-render.ts");
 const { deliverNotification } =
   await import("#src/temporal/notification-lane/notification-delivery.ts");
 const { scoutDurableNotificationIntentsRetired } =
@@ -422,11 +430,26 @@ describe("beginNotificationSend and a deleted audience", () => {
     expect(await retiredCount("subscription-deleted")).toBe(0);
   });
 
-  test("a deleted channel retires even while its subscriptions stand", async () => {
+  test("a prematch render on a deleted channel reaches retirement while its subscription stands", async () => {
     await seedLiveAudience();
-    const key = await readyIntent("deleted-channel");
+    const key = await seedChannelIntent(prisma, {
+      name: "deleted-channel",
+      matchId: MATCH,
+      channelId: CHANNEL,
+      state: "ready",
+      kind: "prematch",
+    });
+    stubs.fetchChannelForDelivery.mockRejectedValue({
+      code: 10_003,
+      message: "Unknown Channel",
+    });
     stubs.readChannel.mockResolvedValue(null);
 
+    const rendered = await renderNotificationArtifact({
+      stage: "dev",
+      intentKey: key,
+    });
+    expect(rendered).toEqual({ outcome: "rendered" });
     const begun = await beginNotificationSend(attempt(key, NONCE_A));
 
     expect(begun.state).toEqual({
@@ -434,6 +457,11 @@ describe("beginNotificationSend and a deleted audience", () => {
       reason: "channel-deleted",
     });
     expect(await retiredCount("channel-deleted")).toBe(1);
+    expect(begun.attemptCount).toBe(0);
+    const persisted = await stored(key);
+    expect(persisted.state).toEqual(begun.state);
+    expect(await oldestReadyNotificationIntentAt(prisma)).toBeNull();
+    expect(stubs.send).not.toHaveBeenCalled();
   });
 
   test("a guild Scout left retires", async () => {

@@ -1,7 +1,11 @@
 import { createRoute, useNavigate } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
-import { GridEnvironmentStatusSchema } from "#shared/hub/hub-contract.ts";
-import { queries } from "#client/queries.ts";
+import { useQuery } from "@tanstack/react-query";
+import { RouteData } from "#client/routes/route-data.tsx";
+import {
+  GridEnvironmentStatusSchema,
+  type HubGrid,
+} from "#shared/hub/hub-contract.ts";
+import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import {
   ATTENTION_COLLAPSE_AFTER,
   AttentionPanel,
@@ -21,9 +25,17 @@ import { PipelineSearchSchema, formSearch } from "./search-schemas.ts";
 import { Route as rootRoute } from "./root.tsx";
 
 function OverviewPage() {
+  const query = useQuery(queries.grid());
+  return (
+    <RouteData query={query}>
+      {(data) => <OverviewContent data={data} />}
+    </RouteData>
+  );
+}
+
+function OverviewContent({ data }: { data: HubGrid }) {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  const { data } = useSuspenseQuery(queries.grid());
   const total = data.groups.reduce(
     (sum, group) => sum + group.services.length,
     0,
@@ -51,7 +63,6 @@ function OverviewPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Homelab CI/CD"
         title="Overview"
         description="Every active service and where it runs, as Delivery last recorded it. This is the deployment record, not live runtime health."
       />
@@ -118,7 +129,8 @@ export const Route = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
   validateSearch: PipelineSearchSchema,
-  loader: ({ context }) =>
-    context.queryClient.query({ ...queries.grid(), staleTime: "static" }),
+  loader: ({ context }) => {
+    void prefetchRouteQuery(context.queryClient, queries.grid());
+  },
   component: OverviewPage,
 });

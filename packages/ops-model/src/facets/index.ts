@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { RenovateRankedQueueSchema } from "@shepherdjerred/ops-model/renovate-ranking.ts";
+import {
+  RenovateRankedQueueSchema,
+  RenovateScanAttemptSchema,
+} from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import {
   clusterFacetShape,
   monorepoCodeReviewProviderShape,
@@ -105,6 +108,19 @@ export const RenovateVersionDeltaSchema = z.object({
 });
 export type RenovateVersionDelta = z.infer<typeof RenovateVersionDeltaSchema>;
 
+export const RenovateCandidateEnrichmentSchema = z.object({
+  packageName: z.string().min(1),
+  state: z.enum(["pending", "complete", "partial", "unavailable"]),
+  currentVersion: z.string().nullish(),
+  targetVersion: z.string().nullish(),
+  currentDigest: z.string().nullish(),
+  targetDigest: z.string().nullish(),
+  delta: RenovateVersionDeltaSchema.optional(),
+});
+export type RenovateCandidateEnrichment = z.infer<
+  typeof RenovateCandidateEnrichmentSchema
+>;
+
 export const RenovateItemSchema = z.object({
   id: z.string(),
   branch: z.string(),
@@ -132,6 +148,10 @@ export type RenovateItemInput = z.input<typeof RenovateItemSchema>;
 
 export const RenovateFacetSchema = z.object({
   ranking: RenovateRankedQueueSchema.optional(),
+  latestAttempt: RenovateScanAttemptSchema.optional(),
+  enrichmentByCandidate: z
+    .record(z.string(), z.array(RenovateCandidateEnrichmentSchema))
+    .optional(),
   issueNumber: z.number().nullable(),
   issueUrl: z.string().optional(),
   truncated: z.boolean(),

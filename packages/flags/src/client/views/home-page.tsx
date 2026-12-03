@@ -5,6 +5,9 @@ import {
   SummaryGrid,
   type SummaryItem,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import type { FlagsDiffResponse } from "@shepherdjerred/feature-flags/flags-wire.ts";
 import { GitCompareArrowsIcon, RadarIcon } from "lucide-react";
 import { Link } from "react-router";
 import { useDeployments } from "@shepherdjerred/flags/client/api.ts";
@@ -15,6 +18,10 @@ import {
   stageLabel,
 } from "@shepherdjerred/flags/client/model.ts";
 import { deploymentIcon } from "@shepherdjerred/flags/client/nav.ts";
+import {
+  FlagsReadFailure,
+  FlagsRefreshNotice,
+} from "@shepherdjerred/flags/client/query-state.tsx";
 import { comparePath, pairedStage } from "./compare-model.ts";
 import {
   deploymentCounts,
@@ -94,11 +101,13 @@ function CatalogCard({
   );
 }
 
-/** The landing page: totals, then one card per catalog with its stages. */
-export function HomePage(): React.JSX.Element {
-  const deployments = useDeployments();
-  const drift = useDrift();
-  const list = deployments.data ?? [];
+function Catalogs({
+  list,
+  drift,
+}: {
+  readonly list: readonly Summary[];
+  readonly drift: FlagsDiffResponse | undefined;
+}) {
   const ids = list.map((deployment) => deployment.id);
   const flagTotal = list.reduce((sum, entry) => sum + entry.flagCount, 0);
   const byCatalog = new Map<string, Summary[]>();
@@ -107,26 +116,50 @@ export function HomePage(): React.JSX.Element {
     byCatalog.set(catalog, [...(byCatalog.get(catalog) ?? []), deployment]);
   }
   const driftById =
-    drift.data === undefined
+    drift === undefined
       ? undefined
-      : new Map(drift.data.deployments.map((entry) => [entry.id, entry]));
+      : new Map(drift.deployments.map((entry) => [entry.id, entry]));
   const drifted =
-    drift.data?.deployments.filter(
+    drift?.deployments.filter(
       (entry) => itemCount(deploymentCounts(entry)) > 0,
     ) ?? [];
   const totals: SummaryItem[] = [
     { label: "Deployments", value: list.length },
     { label: "Flags", value: flagTotal },
-    drift.data === undefined
+    drift === undefined
       ? { label: "Drifted deployments", value: "—" }
       : {
           label: "Drifted deployments",
           value: drifted.length,
-          severity: driftSeverity(totalCounts(drift.data.deployments)),
+          severity: driftSeverity(totalCounts(drift.deployments)),
         },
   ];
   return (
-    <PageBody>
+    <>
+      <SummaryGrid label="Totals" items={totals} />
+      <h2 className="ui-block-head">Catalogs</h2>
+      <ul className="fl-cards">
+        {[...byCatalog.entries()].map(([catalog, entries]) => (
+          <CatalogCard
+            key={catalog}
+            catalog={catalog}
+            deployments={entries}
+            ids={ids}
+            drift={driftById}
+          />
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** The landing page: totals, then one card per catalog with its stages. */
+export function HomePage(): React.JSX.Element {
+  const deployments = useDeployments();
+  const drift = useDrift();
+  const driftValue = Loaded.fromQuery(drift);
+  return (
+    <PageBody className="fl-view">
       <PageHeading
         eyebrow="Flags"
         title="Deployments"
@@ -144,31 +177,44 @@ export function HomePage(): React.JSX.Element {
           </>
         }
       />
-      {deployments.isPending ? (
-        <p className="ui-state" role="status">
-          Loading deployments…
-        </p>
-      ) : deployments.isError ? (
-        <p className="ui-state" role="alert">
-          {deployments.error.message}
-        </p>
-      ) : (
-        <>
-          <SummaryGrid label="Totals" items={totals} />
-          <h2 className="ui-block-head">Catalogs</h2>
-          <ul className="fl-cards">
-            {[...byCatalog.entries()].map(([catalog, entries]) => (
-              <CatalogCard
-                key={catalog}
-                catalog={catalog}
-                deployments={entries}
-                ids={ids}
-                drift={driftById}
+      <LoadingBlock
+        values={{ deployments: Loaded.fromQuery(deployments) }}
+        fallback={
+          <p className="ui-state" role="status">
+            Loading deployments…
+          </p>
+        }
+        renderError={(errors) => (
+          <FlagsReadFailure
+            label="Deployments failed to load."
+            errors={errors}
+            onRetry={() => {
+              void deployments.refetch();
+            }}
+          />
+        )}
+      >
+        {({ deployments: list }, meta) => (
+          <>
+            {(meta.errors.length > 0 || driftValue.status === "degraded") && (
+              <FlagsRefreshNotice />
+            )}
+            {driftValue.status === "error" && (
+              <FlagsReadFailure
+                label="Drift totals failed to load."
+                errors={driftValue.errors}
+                onRetry={() => {
+                  void drift.refetch();
+                }}
               />
-            ))}
-          </ul>
-        </>
-      )}
+            )}
+            <Catalogs
+              list={list}
+              drift={Loaded.getOrElse(driftValue, undefined)}
+            />
+          </>
+        )}
+      </LoadingBlock>
     </PageBody>
   );
 }

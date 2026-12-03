@@ -1,12 +1,17 @@
 import { Button, HeaderBar, Section } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded/index.ts";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import { useQuery } from "@tanstack/react-query";
 import type { SubmitEvent } from "react";
 import { Link, useNavigate } from "react-router";
 
 import type { Experiment } from "@shepherdjerred/experiments/contract";
-import { useExperimentMutation } from "./api.ts";
+import { experimentListQuery, useExperimentMutation } from "./api.ts";
 import { PlanFields, TextInput, fieldText, readPlan } from "./fields.tsx";
 import {
   EXPERIMENTS_PATH,
+  ExperimentLoadError,
+  ExperimentRefreshWarning,
   FormError,
   experimentPath,
 } from "./presentation.tsx";
@@ -122,17 +127,47 @@ export function DraftForm({
 }
 
 export function NewExperimentPage({ api }: { readonly api: string }) {
+  const listQuery = useQuery(experimentListQuery(api, "all", ""));
+  const access = Loaded.fromQueryOutcome(listQuery);
+
+  function retry(): void {
+    void listQuery.refetch();
+  }
+
   return (
     <main id="main" className="experiments-page">
       <HeaderBar title="New experiment" focusOnMount />
       <Section title="Draft experiment">
-        <div className="ui-section-body">
-          <p>
-            Write down the change you want to try and how you’ll decide whether
-            it worked.
-          </p>
-          <DraftForm api={api} />
-        </div>
+        <LoadingBlock
+          values={{ access }}
+          fallback={
+            <p className="experiments-empty" role="status">
+              Verifying access…
+            </p>
+          }
+          renderError={(errors) => (
+            <ExperimentLoadError
+              errors={errors}
+              fetching={access.fetching}
+              retry={retry}
+            />
+          )}
+        >
+          {(_, meta) => (
+            <div className="ui-section-body">
+              <ExperimentRefreshWarning
+                errors={meta.errors}
+                fetching={meta.fetching}
+                retry={retry}
+              />
+              <p>
+                Write down the change you want to try and how you’ll decide
+                whether it worked.
+              </p>
+              <DraftForm api={api} />
+            </div>
+          )}
+        </LoadingBlock>
       </Section>
     </main>
   );

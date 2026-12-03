@@ -66,6 +66,12 @@
     "reason": "Refreshable Codex credentials are seeded from 1Password and must stay outside backup archives"
   },
   {
+    "namespace": "arcade",
+    "name": "arcade-recordings",
+    "backup": "disabled",
+    "reason": "Short-lived private game troubleshooting recordings"
+  },
+  {
     "namespace": "storm-brain",
     "name": "storm-brain-budget",
     "backup": "enabled",
@@ -118,6 +124,24 @@
     "name": "alert-dashboard-data",
     "backup": "enabled",
     "reason": "Alert dashboard SQLite ledger and lifecycle history"
+  },
+  {
+    "namespace": "brim-service",
+    "name": "brim-service-data",
+    "backup": "enabled",
+    "reason": "Brim quota history, billing snapshots and shared Herdr priorities"
+  },
+  {
+    "namespace": "brim-service",
+    "name": "brim-service-archive",
+    "backup": "disabled",
+    "reason": "Rebuildable decrypted mirror and indexes of the encrypted SeaweedFS archive"
+  },
+  {
+    "namespace": "bugsink",
+    "name": "pgdata-bugsink-postgresql-0",
+    "backup": "enabled",
+    "reason": "Bugsink PostgreSQL database"
   },
   {
     "namespace": "woodpecker",
@@ -616,5 +640,11 @@
     "name": "pgdata-incidents-postgresql-0",
     "backup": "enabled",
     "reason": "Hub Incidents PostgreSQL database"
+  },
+  {
+    "namespace": "artifacts",
+    "name": "pgdata-artifacts-postgresql-0",
+    "backup": "enabled",
+    "reason": "Artifacts PostgreSQL database: boards, versions, threads and comments. The blobs live in the artifacts-blobs bucket, which SeaweedFS replicates to Backblaze."
   }
 ]

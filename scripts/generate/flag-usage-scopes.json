@@ -1,6 +1,7 @@
 {
   "alert-dashboard": ["packages/alert-dashboard", "packages/incidents"],
   "arcade": ["packages/arcade"],
+  "artifacts": ["packages/artifacts"],
   "birmel": ["packages/birmel"],
   "delivery": ["packages/delivery"],
   "errors": ["packages/errors"],

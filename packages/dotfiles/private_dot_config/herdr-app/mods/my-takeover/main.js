@@ -615,10 +615,18 @@ export default class Takeover extends View {
     const seq = ++this.machineLoadSeq;
     cx.spawn(async (cx) => {
       try {
-        const env = await this.resolveTargetEnv(machine);
-        if (seq !== this.machineLoadSeq) return;
-        this.windowsTarget = env.windowsTarget;
-        this.userHome = env.userHome;
+        // Resolve local targets synchronously so `loadAgents` starts its host
+        // `exec("brim", ...)` inside `init`'s call scope instead of queueing a
+        // QuickJS microtask that a closing menu overlay can drain and cancel.
+        if (!machine) {
+          this.windowsTarget = window()?.platform === "windows";
+          this.userHome = home();
+        } else {
+          const env = await this.resolveTargetEnv(machine);
+          if (seq !== this.machineLoadSeq) return;
+          this.windowsTarget = env.windowsTarget;
+          this.userHome = env.userHome;
+        }
         await this.loadAgents(cx, seq);
         if (seq !== this.machineLoadSeq) return;
         this.loadCatalog(this.provider(), cx);
@@ -779,6 +787,11 @@ export default class Takeover extends View {
         const seen = new Set();
         const others = [];
         const current = [];
+        const quotaResult = await exec("brim", ["--json"], {
+          on: this.targetMachine,
+        }).catch(() => null);
+        const quotas =
+          quotaResult?.code === 0 ? JSON.parse(quotaResult.stdout) : null;
         for (const a of await knownAgents({ on: this.targetMachine ?? null })) {
           const provider = PROVIDER[a.key];
           if (!a.installed || !provider || seen.has(provider)) continue;
@@ -799,16 +812,27 @@ export default class Takeover extends View {
             });
           else others.push(entry);
         }
+        const available = new Set(others.map((entry) => entry.provider));
+        const ranked =
+          quotas?.ranked.filter((entry) => available.has(entry.provider)) ?? [];
+        const other =
+          quotas?.other.filter((entry) => available.has(entry.provider)) ?? [];
+        const ordered = [...ranked, ...other];
+        const used = new Set(ordered.map((entry) => entry.provider));
         nextAgents = {
-          choices: [...others, ...current],
-          ranked: 0,
-          other: 0,
+          choices: [
+            ...ordered,
+            ...others.filter((entry) => !used.has(entry.provider)),
+            ...current,
+          ],
+          ranked: ranked.length,
+          other: other.length,
           unavailable: current.length,
-          unranked: true,
+          unranked: ordered.length === 0,
         };
       } else {
         const r = await exec("brim", ["--json"], {
-          on: window()?.platform === "windows" ? this.targetMachine : null,
+          on: this.targetMachine,
         });
         if (r.code !== 0)
           throw new Error(r.stderr.trim() || `brim --json exited ${r.code}.`);

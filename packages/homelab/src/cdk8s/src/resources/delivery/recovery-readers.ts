@@ -1,11 +1,14 @@
 import { ApiObject, Chart, JsonPatch } from "cdk8s";
 import type { Deployment } from "cdk8s-plus-31";
 import {
+  KubeClusterRole,
+  KubeClusterRoleBinding,
   KubeRole,
   KubeRoleBinding,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import {
   DELIVERY_API_SERVICE_ACCOUNT as api,
+  DELIVERY_FIRST_RELEASE_NAMESPACE_READER,
   DELIVERY_KUBERNETES_READERS,
 } from "@shepherdjerred/ops-model/delivery-readers.ts";
 
@@ -27,7 +30,7 @@ function projection(name: string, directory: string, sources: unknown[]) {
 
 /**
  * Delivery's independent settlement readers (model D5, I2, section 8). Each
- * reader's Role grants get, list and watch on exactly what it reads, bound to
+ * Role grants read access to exactly what its reader needs, bound to
  * the API's ServiceAccount; the API container alone receives a short-lived
  * token per reader. Kubernetes projects only the pod's own account, so every
  * reader token carries the account's whole authority; the directories
@@ -75,5 +78,26 @@ export function attachDeliveryRecoveryReaders(deployment: Deployment): void {
       ]),
     );
   }
+  const firstRelease = DELIVERY_FIRST_RELEASE_NAMESPACE_READER;
+  new KubeClusterRole(chart, firstRelease.name, {
+    metadata: { name: firstRelease.name },
+    rules: [
+      {
+        apiGroups: [""],
+        resources: ["namespaces"],
+        verbs: ["get"],
+        resourceNames: [...firstRelease.resourceNames],
+      },
+    ],
+  });
+  new KubeClusterRoleBinding(chart, `${firstRelease.name}-binding`, {
+    metadata: { name: firstRelease.name },
+    roleRef: {
+      apiGroup: "rbac.authorization.k8s.io",
+      kind: "ClusterRole",
+      name: firstRelease.name,
+    },
+    subjects: [{ kind: "ServiceAccount", ...api }],
+  });
   ApiObject.of(deployment).addJsonPatch(...patches);
 }

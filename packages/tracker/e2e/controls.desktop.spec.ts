@@ -14,6 +14,85 @@ const link = (page: Page, identifier: string) =>
 const picker = (page: Page, name: string, identifier: string) =>
   page.locator(`[data-picker="${name}"][data-issue="${identifier}"]`);
 
+test("issue columns align across filled and empty rows, and hidden columns reclaim space", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1500, height: 850 });
+  const tag = uniqueTag();
+  const parent = await createIssue(page.request, {
+    teamKey: "AI",
+    title: `${tag} A long parent issue title with multiple labels and several optional properties`,
+    priority: 1,
+    labels: ["feature", "bug"],
+    dueDate: "2030-10-25",
+    effort: "m",
+    projectSlug: "developer-experience",
+  });
+  const child = await createIssue(page.request, {
+    teamKey: "AI",
+    title: `${tag} Child with a parent reference and empty metadata`,
+    parentIdentifier: parent,
+  });
+  const listUrl = `/issues?team=AI&q=${tag}&group=none`;
+  try {
+    await page.goto(listUrl);
+    const parentRow = page.locator(`li[data-row-issue="${parent}"]`);
+    const childRow = page.locator(`li[data-row-issue="${child}"]`);
+    for (const selector of [
+      '[data-picker="priority"]',
+      ".issue-row-title",
+      ".row-labels",
+      ".row-date",
+      ".row-assignee",
+    ]) {
+      const parentColumn = parentRow.locator(selector);
+      const childColumn = childRow.locator(selector);
+      await expect(parentColumn).toBeVisible();
+      await expect(childColumn).toBeVisible();
+      const start = await parentColumn.evaluate(
+        (node) => node.getBoundingClientRect().left,
+      );
+      expect(
+        await childColumn.evaluate((node) => node.getBoundingClientRect().left),
+      ).toBe(start);
+    }
+    await expect(parentRow.locator(".priority-code:visible")).toHaveAttribute(
+      "data-code",
+      "P0",
+    );
+    await expect(childRow.locator(".priority-code:visible")).toHaveAttribute(
+      "data-code",
+      "—",
+    );
+    const before = await link(page, parent).evaluate(
+      (node) => node.clientWidth,
+    );
+    await page.goto(`${listUrl}&hide=labels`);
+    await expect(parentRow.locator(".row-labels")).toHaveCount(0);
+    expect(
+      await link(page, parent).evaluate((node) => node.clientWidth),
+    ).toBeGreaterThan(before);
+    await page.setViewportSize({ width: 390, height: 850 });
+    await expect(parentRow.locator(".priority-code:visible")).toHaveAttribute(
+      "data-code",
+      "P0",
+    );
+    await expect(parentRow.locator(".row-project")).toBeHidden();
+    await expect(parentRow.locator('[data-picker="effort"]')).toBeHidden();
+    expect(
+      await page.locator("html").evaluate((node) => node.scrollWidth),
+    ).toBeLessThanOrEqual(390);
+    await link(page, parent).focus();
+    await page.keyboard.press("Shift+D");
+    await expect(
+      page.getByRole("textbox", { name: `Due date of ${parent}` }),
+    ).toBeFocused();
+  } finally {
+    await removeIssue(page.request, child);
+    await removeIssue(page.request, parent);
+  }
+});
+
 async function scratchIssues(page: Page, count: number) {
   const tag = uniqueTag();
   const identifiers: string[] = [];
@@ -133,8 +212,8 @@ test("x, Shift+J, ⌘ A and Esc select rows, and one Undo reverts a bulk edit", 
   await expect(selected).toHaveCount(4);
   // P opens the bulk priority picker while issues are selected.
   await page.keyboard.press("p");
-  await page.getByRole("option", { name: "High" }).click();
-  await expect(toastSaying(page, "Set 4 issues to High")).toBeVisible();
+  await page.getByRole("option", { name: "P1 · High" }).click();
+  await expect(toastSaying(page, "Set 4 issues to P1 · High")).toBeVisible();
   for (const identifier of identifiers) {
     await expect(picker(page, "priority", identifier)).toHaveValue("2");
   }

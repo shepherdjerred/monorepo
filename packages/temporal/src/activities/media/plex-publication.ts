@@ -46,6 +46,27 @@ export function createPlexPublicationActivities(
   };
 }
 
+type VerifyUpgrade = MediaNetworkActivities["verifyMediaUpgradeInPlexV1"];
+type UpgradeRuntime = {
+  plexBinding: {
+    verifyMediaUpgradeInPlexV1: (
+      input: Parameters<VerifyUpgrade>[0],
+      execution: PlexBindingExecution,
+    ) => ReturnType<VerifyUpgrade>;
+  };
+};
+
+export function createPlexUpgradeVerificationActivity(
+  load: () => Promise<UpgradeRuntime>,
+): VerifyUpgrade {
+  return (input) =>
+    plexBindingCall(async (execution) => {
+      const runtime = await load();
+      execution.assertActive();
+      return runtime.plexBinding.verifyMediaUpgradeInPlexV1(input, execution);
+    });
+}
+
 type Compensated =
   NativeCompensationNetworkActivities["publishCompensatedMedia"];
 type CompensatedRuntime = {

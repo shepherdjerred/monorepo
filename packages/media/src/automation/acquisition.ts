@@ -7,11 +7,13 @@ import type { MediaAutomationContext } from "./context.ts";
 import { PublicReleaseAttributesSchema } from "#shared/api.ts";
 import type {
   MediaNetworkActivities,
-  MediaOperation,
+  MediaReconcileOperation,
 } from "#shared/automation.ts";
 import { chooseUpgrade } from "#domain/quality.ts";
+import { isProgressiveQualityProfile } from "#domain/progressive-quality.ts";
 import { previewDefaultEdition } from "#infrastructure/editions/acquisition.ts";
 import { operationCoverage } from "#infrastructure/acquisition-identity/acquisition.ts";
+import { readSeriesPackSelectionV1 } from "#infrastructure/acquisition-identity/series-pack/selection.ts";
 import { requireActiveRuntime } from "./runtime.ts";
 import {
   loadProfile,
@@ -26,8 +28,16 @@ import { validAttempt, submit } from "./acquisition-submission.ts";
 import { acquisitionInvocation } from "./acquisition-management/invocation.ts";
 import { acknowledgeManagedAcquisition } from "./acquisition-management/acknowledgement.ts";
 import { selectSeriesPackV1 } from "./acquisition-management/series-pack/select.ts";
+import {
+  previewRankedPack,
+  RankedCandidateUnavailable,
+} from "./acquisition-management/series-pack/ranked-selection.ts";
 import { seriesPackIdentityV1 } from "#shared/acquisition/library-management.ts";
 import { assertNoExternalLibrary } from "#infrastructure/external-library/protection.ts";
+import { EpisodeSearchDeferred } from "./provider-search/episode-search.ts";
+import { FilePlanSchema } from "./files/types.ts";
+import { hasUpgradeOverlap } from "./files/paths/upgrade-overlap.ts";
+import type { AcquisitionAttempt } from "#generated/prisma/client.ts";
 import {
   PLEX_EXCLUSION_PROOF_REQUIRED,
   hasLibraryPlexExclusionDatabaseProof,
@@ -92,7 +102,7 @@ async function inactiveRuntimeHold(
 }
 async function reconcile(
   context: MediaAutomationContext,
-  input: MediaOperation,
+  input: MediaReconcileOperation,
 ): ReturnType<AcquisitionActivities["reconcileMediaIntent"]> {
   const intent = await context.db.mediaIntent.findUniqueOrThrow({
     where: targetWhere(defaultScope(input.mediaId)),
@@ -151,28 +161,63 @@ async function reconcile(
     };
   const adopted = await adoptReservation(context, input, profile);
   if (adopted !== null) return adopted;
+  return reconcileSelection(context, input, {
+    profile,
+    epoch: runtime.epoch,
+    media: intent.media,
+  });
+}
+
+async function reconcileSelection(
+  context: MediaAutomationContext,
+  input: MediaReconcileOperation,
+  {
+    profile,
+    epoch,
+    media,
+  }: {
+    profile: QualityProfile;
+    epoch: number;
+    media: { kind: string; availability: string };
+  },
+): ReturnType<AcquisitionActivities["reconcileMediaIntent"]> {
   const operation = await context.db.operation.findUniqueOrThrow({
     where: { id: input.operationId },
   });
   const selection = z
     .object({
       releaseId: z.string().optional(),
+      feedSourceId: z.uuid().optional(),
       identityDecision: z.unknown().optional(),
     })
     .parse(operation.payload);
-  const selected = selection.releaseId;
+  const rankedEpisode =
+    selection.releaseId === undefined &&
+    selection.identityDecision === undefined &&
+    media.kind === "episode" &&
+    isProgressiveQualityProfile(profile);
+  // Older coordinators may already have durably selected a pack. Its
+  // interpretation cannot be replaced after the fact.
+  const pinnedPack = rankedEpisode
+    ? readSeriesPackSelectionV1(operation)
+    : null;
+  const selected = selection.releaseId ?? pinnedPack?.releaseId;
   const candidates =
     selected === undefined
-      ? await searchCandidates(context, input.mediaId, profile)
+      ? await searchCandidates(context, input.mediaId, profile, {
+          operation: input,
+          feedSourceId: selection.feedSourceId,
+        })
       : [selected];
   const releaseId = candidates[0];
-  if (releaseId === undefined)
-    return {
-      status:
-        intent.media.availability === "available" ? "available" : "waiting",
-      attemptId: null,
-      reason: "no_acceptable_release",
-    };
+  if (releaseId === undefined) return noReleaseResult(media.availability);
+  if (rankedEpisode && pinnedPack === null)
+    return reserveRankedEpisode(context, input, {
+      candidates,
+      profile,
+      epoch,
+      availability: media.availability,
+    });
   const blocker = await selectionBlocker(context, {
     releaseId,
     profile,
@@ -180,20 +225,65 @@ async function reconcile(
     reviewed: selection.identityDecision !== undefined,
     operationId: input.operationId,
     generation: input.generation,
-    mediaKind: intent.media.kind,
+    mediaKind: media.kind,
   });
   if (blocker !== null)
     return { status: "blocked", attemptId: null, reason: blocker };
-  const attemptId = await reserveCandidate(context, input, {
-    releaseId,
-    profile,
-    epoch: runtime.epoch,
-  });
+  return reservationResult(
+    await reserveCandidate(context, input, {
+      releaseId,
+      profile,
+      epoch,
+    }),
+  );
+}
+
+function noReleaseResult(availability: string) {
   return {
-    status: attemptId === null ? "waiting" : "acquire",
+    status:
+      availability === "available"
+        ? ("available" as const)
+        : ("waiting" as const),
+    attemptId: null,
+    reason: "no_acceptable_release",
+  };
+}
+
+function reservationResult(attemptId: string | null) {
+  return {
+    status: attemptId === null ? ("waiting" as const) : ("acquire" as const),
     attemptId,
     reason: null,
   };
+}
+
+async function reserveRankedEpisode(
+  context: MediaAutomationContext,
+  input: MediaReconcileOperation,
+  options: {
+    candidates: string[];
+    profile: QualityProfile;
+    epoch: number;
+    availability: string;
+  },
+) {
+  const { candidates, profile, epoch } = options;
+  for (const releaseId of candidates) {
+    try {
+      const rankedPack = await previewRankedPack(context, input, releaseId);
+      return reservationResult(
+        await reserveCandidate(context, input, {
+          releaseId,
+          profile,
+          epoch,
+          rankedPack,
+        }),
+      );
+    } catch (error) {
+      if (!(error instanceof RankedCandidateUnavailable)) throw error;
+    }
+  }
+  return noReleaseResult(options.availability);
 }
 
 export function createAcquisitionActivities(
@@ -205,6 +295,17 @@ export function createAcquisitionActivities(
         const context = await acquisitionInvocation(initialContext, input);
         return await reconcile(context, input);
       } catch (error) {
+        if (error instanceof EpisodeSearchDeferred)
+          return {
+            status: "waiting",
+            attemptId: null,
+            reason: "provider_deferred",
+            retryAfterSeconds: Math.max(
+              1,
+              Math.ceil((error.retryAt - Date.now()) / 1000),
+            ),
+            providerSearchProgress: error.progress,
+          };
         if (error instanceof MediaError)
           return { status: "blocked", attemptId: null, reason: error.code };
         throw error;
@@ -228,11 +329,10 @@ export function createAcquisitionActivities(
           include: { torrent: true },
         });
         if (await acknowledgeManagedAcquisition(context, input, attempt))
-          return { status: "ready", reason: "resume_committed_publication" };
+          return committedAcquisition(attempt);
         if (!(await validAttempt(context, attempt.id)))
           return { status: "obsolete", reason: "intent_changed" };
-        if (attempt.state === "imported")
-          return { status: "ready", reason: "resume_committed_publication" };
+        if (attempt.state === "imported") return committedAcquisition(attempt);
         if (attempt.torrent === null)
           return { status: "blocked", reason: "torrent_missing" };
         await context.qbittorrent.login();
@@ -267,6 +367,25 @@ export function createAcquisitionActivities(
         throw error;
       }
     },
+  };
+}
+
+function committedAcquisition(attempt: AcquisitionAttempt) {
+  const upgradeOverlap =
+    attempt.state === "imported" &&
+    attempt.filePlan !== null &&
+    hasUpgradeOverlap(FilePlanSchema.parse(attempt.filePlan));
+  return {
+    status: "ready" as const,
+    reason: "resume_committed_publication",
+    ...(upgradeOverlap
+      ? {
+          upgradeOverlap: true as const,
+          ...(seriesPackIdentityV1(attempt.identityEvidence) === null
+            ? {}
+            : { boundedSeriesPack: true as const }),
+        }
+      : {}),
   };
 }
 

@@ -4,7 +4,7 @@ import { FileGuardError } from "#automation/files/types.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { canonicalJson } from "#migration/profile-import.ts";
-import { importDescriptor } from "#automation/files/inspection.ts";
+import { importDescriptor } from "#automation/files/paths/import-descriptor.ts";
 import { publicationAuthorityGuard } from "#automation/publication-proof/authority.ts";
 import {
   preparePublicationStores,
@@ -35,6 +35,10 @@ import {
 } from "./current.ts";
 import { prepareSeriesPackPublicationProofV1 } from "./proof.ts";
 import { reserveSeriesPackPublicationSqlV1 } from "./sql-budget.ts";
+import {
+  assertUpgradeAliasStillPlayable,
+  requireUpgradeOverlapProof,
+} from "#automation/files/upgrade-overlap/promotion.ts";
 
 /** Forward batches write only actual files/WAL; all DB publication remains atomic at the whole seal. */
 export async function publishSeriesPackMembersV1(
@@ -166,6 +170,21 @@ export async function publishSeriesPackMembersV1(
         invocation.plan,
         operations,
         async () => {
+          await requireUpgradeOverlapProof(
+            tx,
+            invocation.plan,
+            authority.attempt,
+            {
+              input: {
+                kind: "series-pack",
+                operationId: input.operationId,
+                attemptId: input.attemptId,
+              },
+              phase: "publish",
+              context,
+              budget,
+            },
+          );
           await recording.assertCurrent();
           for (const entry of selected) {
             const operationsForKind = operations.find(
@@ -179,6 +198,7 @@ export async function publishSeriesPackMembersV1(
               authority.attempt,
               entry,
             );
+            await assertUpgradeAliasStillPlayable(context, entry);
             for (const sidecar of entry.previousSidecars)
               await operationsForKind.files.quarantine({
                 operationId: sidecar.operationId,

@@ -29,9 +29,9 @@ import type { BootstrapData } from "#client/data/api.ts";
 import {
   effortLabels,
   impactLabels,
-  priorities,
   urgencyLabels,
 } from "#client/data/issue-changes.ts";
+import { priorities, priorityCode } from "#client/data/priority-display.ts";
 import {
   EffortGlyph,
   ImpactGlyph,
@@ -73,6 +73,11 @@ export const priorityOptions: EnumOption[] = priorityOrder.map((value) => ({
   icon: (
     <span className={`priority priority-${String(value)}`}>
       <PriorityGlyph value={value} />
+      <span
+        className="priority-code"
+        aria-hidden="true"
+        data-code={priorityCode(value)}
+      />
     </span>
   ),
 }));

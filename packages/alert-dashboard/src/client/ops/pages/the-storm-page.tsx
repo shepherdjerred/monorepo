@@ -1,5 +1,6 @@
 import { StatusGlyph } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { allSignals, rankSignals } from "@shepherdjerred/ops-model/assemble.ts";
 import type {
   PostHogFacet,
@@ -33,6 +34,7 @@ import {
 } from "#client/ops/ops-ui.tsx";
 import { SignalList } from "#client/ops/signal-list.tsx";
 import { StaleNotice } from "#client/stale-notice.tsx";
+import { FacetStatus } from "#client/ops/service-views/platform-facet.tsx";
 import { Sparkline } from "#client/visuals/index.ts";
 import {
   ChangeListResponseSchema,
@@ -249,7 +251,7 @@ export function TheStormPageView({
   readonly onRangeChange: (next: SeriesRange) => void;
   readonly snapshot: SnapshotResponse | null;
   readonly posthog: PostHogFacet | null;
-  readonly changes: readonly ChangeView[];
+  readonly changes: Loaded<readonly ChangeView[]>;
 }): React.JSX.Element {
   const stormSignals =
     snapshot === null
@@ -266,10 +268,6 @@ export function TheStormPageView({
       ? "unknown"
       : worstSeverity(stormSignals.map((signal) => signal.severity));
   const analytics = selectStormAnalytics(posthog);
-  const stormChanges = changes.filter(
-    (change) =>
-      change.service === undefined || STORM_SERVICE_SET.has(change.service),
-  );
 
   return (
     <>
@@ -361,7 +359,26 @@ export function TheStormPageView({
           <header className="panel-heading">
             <h2 id="storm-changes-heading">Recent changes</h2>
           </header>
-          <ChangeTimeline changes={stormChanges} />
+          <LoadingBlock
+            values={{ changes }}
+            fallback={<p role="status">Loading recent changes…</p>}
+            renderError={() => (
+              <p role="alert">Recent changes are unavailable.</p>
+            )}
+          >
+            {({ changes: history }, meta) => (
+              <>
+                <StaleNotice errors={meta.errors} />
+                <ChangeTimeline
+                  changes={history.filter(
+                    (change) =>
+                      change.service === undefined ||
+                      STORM_SERVICE_SET.has(change.service),
+                  )}
+                />
+              </>
+            )}
+          </LoadingBlock>
         </section>
       </div>
     </>
@@ -374,18 +391,9 @@ export function TheStormPage(): React.JSX.Element {
   const posthogState = Loaded.fromQuery(useQuery(facetQuery("posthog")));
   const changesState = Loaded.fromQuery(useQuery(stormChangesQuery()));
 
-  const snapshot = Loaded.getOrElse(snapshotState, null);
-  const posthogEnvelope = Loaded.getOrElse(posthogState, null);
-  const changes = Loaded.getOrElse(changesState, []);
-  const degradedErrors = [
-    ...(snapshotState.status === "degraded" ? snapshotState.errors : []),
-    ...(posthogState.status === "degraded" ? posthogState.errors : []),
-  ];
-
   return (
     <main className="product-scope">
       <title>The Storm · Hub</title>
-      <StaleNotice errors={degradedErrors} />
       {snapshotState.status === "error" && posthogState.status === "error" ? (
         isSnapshotUnavailable(snapshotState.errors[0].error) ? (
           <div className="empty-state">
@@ -398,13 +406,17 @@ export function TheStormPage(): React.JSX.Element {
           </div>
         )
       ) : (
-        <TheStormPageView
-          range={range}
-          onRangeChange={setRange}
-          snapshot={snapshot}
-          posthog={posthogEnvelope?.data ?? null}
-          changes={changes}
-        />
+        <>
+          <FacetStatus state={snapshotState} label="Ops snapshot" />
+          <FacetStatus state={posthogState} label="Analytics" />
+          <TheStormPageView
+            range={range}
+            onRangeChange={setRange}
+            snapshot={Loaded.getOrElse(snapshotState, null)}
+            posthog={Loaded.getOrElse(posthogState, null)?.data ?? null}
+            changes={changesState}
+          />
+        </>
       )}
     </main>
   );

@@ -7,6 +7,7 @@ import { z } from "zod";
 import {
   DRIVER_FEED_PATH,
   DriverFeedInitSchema,
+  type DriverFeedReport,
 } from "#src/driver-feed/protocol.ts";
 import {
   DriverFeedService,
@@ -43,7 +44,9 @@ type Harness = {
 
 const started: Harness[] = [];
 
-async function startHarness(): Promise<Harness> {
+async function startHarness(
+  onPlaybackReport?: (report: DriverFeedReport) => void,
+): Promise<Harness> {
   const server = createServer();
   // The production Socket.IO setup, so its upgrade policy is what is tested.
   const { io } = createGameSocket({
@@ -72,6 +75,7 @@ async function startHarness(): Promise<Harness> {
     audio: { sampleRate: 26_800, channels: 2 },
     displayAspect: 4 / 3,
     logger: silentLogger,
+    ...(onPlaybackReport === undefined ? {} : { onPlaybackReport }),
   });
   service.setAdmission(admitActiveDriver);
   service.attach(server);
@@ -152,6 +156,25 @@ function clientConnected(client: Socket): Promise<void> {
 }
 
 describe("driver feed HTTP attachment", () => {
+  it("receives playback totals after an admitted browser is ready", async () => {
+    const received = Promise.withResolvers<DriverFeedReport>();
+    const { port } = await startHarness(received.resolve);
+    const feed = openFeed(port);
+    const report: DriverFeedReport = {
+      kind: "playback",
+      painted: 140,
+      skipped: 10,
+      resets: 1,
+    };
+    try {
+      await acknowledgeReady(feed);
+      feed.send(JSON.stringify(report));
+      await expect(received.promise).resolves.toEqual(report);
+    } finally {
+      feed.close();
+    }
+  });
+
   it("keeps a feed client connected past engine.io's upgrade timeout", async () => {
     // engine.io ends any upgrade it does not own after `destroyUpgradeTimeout`
     // (1 s) unless the socket reports bytes written. Under Bun the upgraded

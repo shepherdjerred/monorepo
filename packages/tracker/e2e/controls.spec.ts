@@ -148,8 +148,8 @@ test("three selected issues change priority in one atomic request and one Undo r
     calls.filter((call) =>
       (call.split("?")[0] ?? "").split(",").includes(procedure),
     );
-  await bar.locator("#bulk-priority").selectOption("Urgent");
-  await expect(toastSaying(page, "Set 3 issues to Urgent")).toBeVisible();
+  await bar.locator("#bulk-priority").selectOption("P0 · Urgent");
+  await expect(toastSaying(page, "Set 3 issues to P0 · Urgent")).toBeVisible();
   for (const identifier of identifiers) {
     await expect(picker(page, "priority", identifier)).toHaveValue("1");
   }
@@ -237,10 +237,10 @@ test("grouping by priority shows headers, and a collapsed group stays collapsed 
   });
   await page.goto(`/issues?team=${scratchTeam}&q=${urgent.tag}&group=priority`);
   const highGroup = page.locator(".group-row .group-toggle", {
-    hasText: "High",
+    hasText: "P1 · High",
   });
   await expect(
-    page.locator(".group-row .group-toggle", { hasText: "Urgent" }),
+    page.locator(".group-row .group-toggle", { hasText: "P0 · Urgent" }),
   ).toBeVisible();
   await expect(highGroup).toHaveAttribute("aria-expanded", "true");
   await expect(row(page, high)).toBeVisible();

@@ -23,6 +23,8 @@ import {
   PROMETHEUS_GATEWAY_PORT,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/monitoring-auth-gateways.ts";
 import {
+  ARTIFACTS_ENDPOINT,
+  BRIM_ENDPOINT,
   ERRORS_ADMIN_ENDPOINT,
   FEEDS_ENDPOINT,
   GOLINK_ENDPOINT,
@@ -30,6 +32,7 @@ import {
   TRACKER_ENDPOINT,
   EXPERIMENTS_INTERNAL_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import { BRIM_SERVICE_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/brim-service/index.ts";
 import { experimentsHubConfig } from "@shepherdjerred/homelab/cdk8s/src/resources/experiments/index.ts";
 
 /**
@@ -132,7 +135,10 @@ function createTemporalWorkersSeaweedfsEgressPolicy(chart: Chart): void {
   });
 }
 
-export function createTemporalWorkerNetworkPolicies(chart: Chart): void {
+export function createTemporalWorkerNetworkPolicies(
+  chart: Chart,
+  brimEnabled = BRIM_SERVICE_ACTIVE,
+): void {
   createTemporalWorkersFlagsEgressPolicy(chart);
   createTemporalWorkersSeaweedfsEgressPolicy(chart);
 
@@ -256,6 +262,9 @@ export function createTemporalWorkerNetworkPolicies(chart: Chart): void {
             ]
           : []),
         { to: [GOLINK_ENDPOINT.peer()], ports: [GOLINK_ENDPOINT.tcp()] },
+        ...(brimEnabled
+          ? [{ to: [BRIM_ENDPOINT.peer()], ports: [BRIM_ENDPOINT.tcp()] }]
+          : []),
         {
           to: [ERRORS_ADMIN_ENDPOINT.peer()],
           ports: [ERRORS_ADMIN_ENDPOINT.tcp()],
@@ -294,6 +303,23 @@ export function createTemporalWorkerNetworkPolicies(chart: Chart): void {
       podSelector: { matchLabels: { component: "repo-worker" } },
       policyTypes: ["Egress"],
       egress: [{ to: [FEEDS_ENDPOINT.peer()], ports: [FEEDS_ENDPOINT.tcp()] }],
+    },
+  });
+
+  // The hourly artifacts-cleanup Activity runs on the infra queue and calls
+  // the Service's internal host class. The matching ingress rule is in
+  // `resources/artifacts`.
+  new KubeNetworkPolicy(chart, "temporal-worker-artifacts-netpol", {
+    metadata: { name: "temporal-worker-artifacts-netpol" },
+    spec: {
+      podSelector: { matchLabels: { component: "infra-worker" } },
+      policyTypes: ["Egress"],
+      egress: [
+        {
+          to: [ARTIFACTS_ENDPOINT.peer()],
+          ports: [ARTIFACTS_ENDPOINT.tcp()],
+        },
+      ],
     },
   });
 

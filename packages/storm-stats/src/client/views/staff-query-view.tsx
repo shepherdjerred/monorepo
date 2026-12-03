@@ -71,7 +71,7 @@ export function StaffQueryView({
   readonly filters: StaffQueryFilters;
 }) {
   const apiUrl = buildStaffQueryApiUrl(filters);
-  const query = useApiQuery(apiUrl, StaffQueryResponseSchema);
+  const query = useApiQuery(apiUrl, StaffQueryResponseSchema, "staff");
 
   return (
     <div className="stack-lg">

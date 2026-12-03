@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Loaded } from "@shepherdjerred/loaded";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { Inbox, Plus, RotateCcw } from "lucide-react";
@@ -333,9 +334,11 @@ export function Forum() {
     enabled: queryActive,
   });
 
+  const postsState = Loaded.fromQuery(posts);
+  const feed = Loaded.getOrElse(postsState, undefined);
   const items = useMemo(
-    () => posts.data?.pages.flatMap((page) => page.items) ?? [],
-    [posts.data],
+    () => feed?.pages.flatMap((page) => page.items) ?? [],
+    [feed],
   );
   const showNoticesStrip =
     filters.query.trim() === "" &&
@@ -427,22 +430,39 @@ export function Forum() {
           setParams(new URLSearchParams(), { replace: true });
         }}
       />
-      {posts.error !== null && <ErrorNotice error={posts.error} />}
-      <ForumFeedResults
-        isPending={posts.isPending}
-        items={items}
-        activeNotices={activeNotices}
-        threadItems={threadItems}
-        total={posts.data?.pages[0]?.total ?? 0}
-        writable={bootstrap.writesEnabled}
-        focused={focused}
-        setFocused={setFocused}
-        hasNextPage={posts.hasNextPage}
-        isFetchingNextPage={posts.isFetchingNextPage}
-        fetchNextPage={() => {
-          void posts.fetchNextPage();
-        }}
-      />
+      {postsState.status === "degraded" && (
+        <p role="status" className="muted">
+          Showing the last available posts. The refresh failed.
+        </p>
+      )}
+      {postsState.status === "error" ? (
+        <>
+          <ErrorNotice error={postsState.errors[0].error} />
+          <Button
+            onClick={() => {
+              void posts.refetch();
+            }}
+          >
+            Retry
+          </Button>
+        </>
+      ) : (
+        <ForumFeedResults
+          isPending={postsState.status === "loading"}
+          items={items}
+          activeNotices={activeNotices}
+          threadItems={threadItems}
+          total={feed?.pages[0]?.total ?? 0}
+          writable={bootstrap.writesEnabled}
+          focused={focused}
+          setFocused={setFocused}
+          hasNextPage={posts.hasNextPage}
+          isFetchingNextPage={posts.isFetchingNextPage}
+          fetchNextPage={() => {
+            void posts.fetchNextPage();
+          }}
+        />
+      )}
       <Modal
         title="New post"
         open={composerOpen}

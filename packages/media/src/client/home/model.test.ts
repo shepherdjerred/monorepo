@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
-import { RemovalListSchema, RequestListSchema } from "#shared/api.ts";
+import {
+  DOWNLOAD_PROGRESS_MAX_AGE_MS,
+  RemovalListSchema,
+  RequestListSchema,
+} from "#shared/api.ts";
 import type { Availability, MediaItem } from "#shared/contract.ts";
 import {
   CalendarEventSchema,
@@ -34,6 +38,7 @@ type Asked = {
   season?: number;
   episode?: number;
   name?: string;
+  download?: Request["download"];
 };
 
 /** One row of `GET /requests`, for the film or series itself or a part. */
@@ -64,6 +69,7 @@ function request(asked: Asked): Request {
       rootMediaId: asked.root.id,
       rootTitle: asked.root.title,
       artwork: { posterPath: "/abcdefgh.jpg", backdropPath: null },
+      download: asked.download,
     },
   ]);
   if (row === undefined) throw new Error("No request was built");
@@ -316,6 +322,117 @@ test("a series counts its episodes, and the furthest of them says how far it is"
       [],
     ),
   ).toEqual([]);
+});
+
+const DOWNLOAD_TIME = Date.parse("2026-11-28T00:00:00.000Z");
+const SAMPLE = {
+  progress: 0.62,
+  etaSeconds: 480,
+  observedAt: new Date(DOWNLOAD_TIME).toISOString(),
+  transferGroup: 1,
+} satisfies NonNullable<Request["download"]>;
+
+test("Home uses only recent progress from the stage shown on the badge", () => {
+  const arrival = title("Arrival");
+  const film = request({
+    root: arrival,
+    kind: "movie",
+    availability: "downloading",
+    download: SAMPLE,
+  });
+  expect(onTheWay([film], me, [], DOWNLOAD_TIME)[0]?.download).toEqual({
+    text: "62% complete · About 8 min left",
+    expiresAt: DOWNLOAD_TIME + DOWNLOAD_PROGRESS_MAX_AGE_MS,
+  });
+  expect(
+    onTheWay([film], me, [], DOWNLOAD_TIME + DOWNLOAD_PROGRESS_MAX_AGE_MS)[0]
+      ?.download,
+  ).toBeNull();
+  expect(onTheWay([film], me, [], DOWNLOAD_TIME - 1)[0]?.download).toBeNull();
+  expect(
+    onTheWay(
+      [{ ...film, media: { ...film.media, availability: "importing" } }],
+      me,
+      [],
+      DOWNLOAD_TIME,
+    )[0]?.download,
+  ).toBeNull();
+  expect(
+    onTheWay(
+      [{ ...film, download: { ...SAMPLE, progress: 0.999, etaSeconds: null } }],
+      me,
+      [],
+      DOWNLOAD_TIME,
+    )[0]?.download?.text,
+  ).toBe("99% complete · ETA unavailable");
+});
+
+test("Home distinguishes an episode, a shared pack, and separate downloads", () => {
+  const severance = title("Severance");
+  const first = request({
+    root: severance,
+    kind: "episode",
+    availability: "downloading",
+    season: 2,
+    episode: 1,
+    download: SAMPLE,
+  });
+  const second = request({
+    root: severance,
+    kind: "episode",
+    availability: "downloading",
+    season: 2,
+    episode: 2,
+    download: SAMPLE,
+  });
+  expect(onTheWay([first], me, [], DOWNLOAD_TIME)[0]?.download?.text).toBe(
+    "Season 2, episode 1 download · 62% complete · About 8 min left",
+  );
+  expect(
+    onTheWay([first, second], me, [], DOWNLOAD_TIME)[0]?.download?.text,
+  ).toBe("Shared pack download · 62% complete · About 8 min left");
+  expect(
+    onTheWay(
+      [first, { ...second, download: { ...SAMPLE, transferGroup: 2 } }],
+      me,
+      [],
+      DOWNLOAD_TIME,
+    )[0]?.download?.text,
+  ).toBe("2 episodes downloading");
+  expect(
+    onTheWay(
+      [first, { ...second, download: undefined }],
+      me,
+      [],
+      DOWNLOAD_TIME,
+    )[0]?.download?.text,
+  ).toBe("2 episodes downloading");
+});
+
+test("Home counts only movie editions with distinct verified transfers", () => {
+  const arrival = title("Arrival");
+  const first = request({
+    root: arrival,
+    kind: "movie",
+    availability: "downloading",
+    download: SAMPLE,
+  });
+  const second = request({
+    root: arrival,
+    kind: "movie",
+    availability: "downloading",
+  });
+  expect(
+    onTheWay([first, second], me, [], DOWNLOAD_TIME)[0]?.download?.text,
+  ).toBe("62% complete · About 8 min left");
+  expect(
+    onTheWay(
+      [first, { ...second, download: { ...SAMPLE, transferGroup: 2 } }],
+      me,
+      [],
+      DOWNLOAD_TIME,
+    )[0]?.download?.text,
+  ).toBe("2 editions downloading");
 });
 
 test("a request for one season or episode says which", () => {

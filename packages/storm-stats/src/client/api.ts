@@ -1,5 +1,12 @@
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
+import { createContext, useContext } from "react";
+import {
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { z } from "zod";
+import type { ViewerRole } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   buildPlayersSearchParams,
   buildStaffQuerySearch,
@@ -10,359 +17,151 @@ import {
 export function buildPlayersApiUrl(query: PlayersRouteQuery): string {
   return `/api/v1/players?${buildPlayersSearchParams(query, false).toString()}`;
 }
-
 export function buildStaffQueryApiUrl(filters: StaffQueryFilters): string {
   return `/api/staff/query${buildStaffQuerySearch(filters)}`;
 }
-
 export function buildPlayerApiUrl(id: string): string {
   return `/api/v1/players/${encodeURIComponent(id)}`;
 }
-
 export function buildStaffPlayerApiUrl(id: string): string {
   return `/api/staff/players/${encodeURIComponent(id)}`;
 }
-
 export function buildStaffPlayerRawUrl(id: string): string {
   return `/api/staff/players/${encodeURIComponent(id)}/raw`;
 }
-
-export type ApiQueryState<T> =
-  | {
-      readonly status: "idle";
-      readonly data: undefined;
-      readonly error: undefined;
-    }
-  | {
-      readonly status: "pending";
-      readonly data: undefined;
-      readonly error: undefined;
-    }
-  | { readonly status: "success"; readonly data: T; readonly error: undefined }
-  | {
-      readonly status: "error";
-      readonly data: undefined;
-      readonly error: string;
-      readonly httpStatus?: number;
-    };
 
 export const QUERY_STALE_TIME_MS = 30_000;
 export const QUERY_ERROR_RETRY_MS = 30_000;
 export const QUERY_POLL_INTERVAL_MS = 60_000;
 
-const IDLE_STATE: ApiQueryState<never> = {
-  status: "idle",
-  data: undefined,
-  error: undefined,
-};
+const ErrorEnvelopeSchema = z.object({ error: z.string() });
 
-const PENDING_STATE: ApiQueryState<never> = {
-  status: "pending",
-  data: undefined,
-  error: undefined,
-};
+export const ViewerRoleContext = createContext<ViewerRole | undefined>(
+  undefined,
+);
 
-type CacheEntry = {
-  state: ApiQueryState<unknown>;
-  settledAt: number;
-  inFlight: Promise<void> | null;
-  listeners: Set<() => void>;
-  latestSchema: z.ZodType | null;
-  stopLiveRefresh: (() => void) | null;
-};
-
-const queryCache = new Map<string, CacheEntry>();
-
-export function resetQueryCacheForTests(): void {
-  for (const entry of queryCache.values()) {
-    entry.stopLiveRefresh?.();
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly httpStatus: number,
+  ) {
+    super(message);
   }
-  queryCache.clear();
 }
 
-const ErrorEnvelopeSchema = z.object({
-  error: z.string(),
-});
-
-function extractErrorMessage(body: unknown, status: number): string {
-  const parsed = ErrorEnvelopeSchema.safeParse(body);
-  if (parsed.success && parsed.data.error.length > 0) {
-    return parsed.data.error;
-  }
-  if (status === 404) {
-    return "Requested record was not found.";
-  }
-  return status === 403 || status === 401
-    ? "Access denied for this analytics endpoint."
-    : `Request failed (HTTP ${String(status)})`;
+export type ApiAccess = "viewer" | "staff" | "public";
+export function projectApiQuery<T>(
+  query: {
+    readonly data: QueryOutcome<T> | undefined;
+    readonly error: unknown;
+    readonly isFetching: boolean;
+  },
+  access: ApiAccess,
+) {
+  const state = Loaded.fromQueryOutcome(query);
+  return access === "public" ? state : Loaded.strict(state);
 }
 
-async function parseResponseBody(response: Response): Promise<unknown> {
+export async function fetchApi<T>(
+  url: string,
+  schema: z.ZodType<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  const response = await fetch(url, {
+    headers: { accept: "application/json" },
+    ...(signal === undefined ? {} : { signal }),
+  });
   const text = await response.text();
-  if (text.trim().length === 0) {
-    return undefined;
-  }
+  let body: unknown;
   try {
-    return JSON.parse(text) as unknown;
+    body = text.trim().length === 0 ? undefined : (JSON.parse(text) as unknown);
   } catch {
-    return undefined;
+    body = undefined;
   }
+  if (!response.ok) {
+    const parsed = ErrorEnvelopeSchema.safeParse(body);
+    const message =
+      parsed.success && parsed.data.error.length > 0
+        ? parsed.data.error
+        : response.status === 404
+          ? "Requested record was not found."
+          : response.status === 401 || response.status === 403
+            ? "Access denied for this analytics endpoint."
+            : `Request failed (HTTP ${String(response.status)})`;
+    throw new ApiError(message, response.status);
+  }
+  const validated = schema.safeParse(body);
+  if (!validated.success)
+    throw new Error(
+      `Response validation failed: ${validated.error.issues[0]?.message ?? "invalid payload"}`,
+    );
+  return validated.data;
 }
 
-function getOrCreateEntry(url: string): CacheEntry {
-  const existing = queryCache.get(url);
-  if (existing !== undefined) {
-    return existing;
-  }
-  const created: CacheEntry = {
-    state: PENDING_STATE,
-    settledAt: 0,
-    inFlight: null,
-    listeners: new Set(),
-    latestSchema: null,
-    stopLiveRefresh: null,
-  };
-  queryCache.set(url, created);
-  return created;
-}
-
-function notifyEntry(entry: CacheEntry): void {
-  for (const listener of entry.listeners) {
-    listener();
-  }
-}
-
-function isEntryStale(entry: CacheEntry): boolean {
-  switch (entry.state.status) {
-    case "success":
-      return Date.now() - entry.settledAt >= QUERY_STALE_TIME_MS;
-    case "error":
-      return Date.now() - entry.settledAt >= QUERY_ERROR_RETRY_MS;
-    case "idle":
-    case "pending":
-      return true;
-  }
-}
-
-function attachEntryLiveRefresh(url: string, entry: CacheEntry): void {
-  if (entry.stopLiveRefresh !== null) {
-    return;
-  }
-  const revalidateIfVisible = (): void => {
-    if (
-      typeof document !== "undefined" &&
-      document.visibilityState === "hidden"
-    ) {
-      return;
-    }
-    if (
-      entry.latestSchema !== null &&
-      entry.inFlight === null &&
-      isEntryStale(entry)
-    ) {
-      startFetch(url, entry.latestSchema, false);
-    }
-  };
-  const timer = globalThis.setInterval(
-    revalidateIfVisible,
-    QUERY_POLL_INTERVAL_MS,
-  );
-  const hasDocument =
-    typeof document !== "undefined" &&
-    typeof document.addEventListener === "function";
-  if (hasDocument) {
-    document.addEventListener("visibilitychange", revalidateIfVisible);
-  }
-  entry.stopLiveRefresh = () => {
-    globalThis.clearInterval(timer);
-    if (hasDocument) {
-      document.removeEventListener("visibilitychange", revalidateIfVisible);
-    }
-    entry.stopLiveRefresh = null;
-  };
-}
-
-function startFetch<T>(
-  url: string,
-  schema: z.ZodType<T>,
-  forceRefetch: boolean,
-): void {
-  if (typeof globalThis.fetch !== "function") {
-    return;
-  }
-  const entry = getOrCreateEntry(url);
-  entry.latestSchema = schema;
-  if (entry.inFlight !== null) {
-    return;
-  }
-  if (!forceRefetch && !isEntryStale(entry)) {
-    return;
-  }
-
-  if (entry.state.status !== "success" && entry.state.status !== "pending") {
-    entry.state = PENDING_STATE;
-    notifyEntry(entry);
-  }
-
-  entry.inFlight = (async () => {
-    try {
-      const response = await globalThis.fetch(url, {
-        headers: { accept: "application/json" },
-      });
-      const rawBody = await parseResponseBody(response);
-      if (!response.ok) {
-        entry.settledAt = Date.now();
-        entry.state = {
-          status: "error",
-          data: undefined,
-          error: extractErrorMessage(rawBody, response.status),
-          httpStatus: response.status,
-        };
-        return;
-      }
-      const validated = schema.safeParse(rawBody);
-      if (!validated.success) {
-        entry.settledAt = Date.now();
-        entry.state = {
-          status: "error",
-          data: undefined,
-          error: `Response validation failed: ${validated.error.issues[0]?.message ?? "invalid payload"}`,
-        };
-        return;
-      }
-      entry.settledAt = Date.now();
-      entry.state = {
-        status: "success",
-        data: validated.data,
-        error: undefined,
-      };
-    } catch (error_: unknown) {
-      const parsedErr = z.object({ message: z.string() }).safeParse(error_);
-      entry.settledAt = Date.now();
-      entry.state = {
-        status: "error",
-        data: undefined,
-        error: parsedErr.success ? parsedErr.data.message : "Network error",
-      };
-    } finally {
-      entry.inFlight = null;
-      notifyEntry(entry);
-    }
-  })();
-}
-
-export function refetchApiUrl<T>(url: string, schema: z.ZodType<T>): void {
-  startFetch(url, schema, true);
-}
-
-export function revalidateApiUrlIfStale<T>(
-  url: string,
-  schema: z.ZodType<T>,
-): void {
-  startFetch(url, schema, false);
-}
-
-export function subscribeToApiQuery<T>(
+export function apiQueryOptions<T>(
+  client: QueryClient,
   url: string | null,
   schema: z.ZodType<T>,
-  listener: () => void,
-): () => void {
-  if (url === null) {
-    return () => {
-      // Disabled query requires no subscription
-    };
-  }
-  const entry = getOrCreateEntry(url);
-  entry.latestSchema = schema;
-  entry.listeners.add(listener);
-  attachEntryLiveRefresh(url, entry);
-  if (entry.inFlight === null && isEntryStale(entry)) {
-    startFetch(url, schema, false);
-  }
-  return () => {
-    entry.listeners.delete(listener);
-    if (entry.listeners.size === 0) {
-      entry.stopLiveRefresh?.();
-    }
+  role?: ViewerRole,
+) {
+  const lastError =
+    client.getQueryState(["storm-stats", role, url])?.errorUpdatedAt ?? 0;
+  return {
+    queryKey: ["storm-stats", role, url],
+    queryFn: async ({
+      signal,
+    }: {
+      signal: AbortSignal;
+    }): Promise<QueryOutcome<T>> => {
+      if (url === null) throw new Error("Disabled query executed");
+      try {
+        return { kind: "data", value: await fetchApi(url, schema, signal) };
+      } catch (error) {
+        // Cache definitive outcomes so a transient retry failure cannot restore
+        // the previous record or bypass a public pause.
+        if (
+          error instanceof ApiError &&
+          (error.httpStatus === 401 ||
+            error.httpStatus === 403 ||
+            (error.httpStatus === 503 &&
+              error.message === "Public stats temporarily unavailable") ||
+            (error.httpStatus === 404 &&
+              error.message === "Player not found" &&
+              /^\/api\/v1\/players\/[^/?]+$/.test(url)))
+        ) {
+          return { kind: "unavailable", error };
+        }
+        throw error;
+      }
+    },
+    enabled: url !== null,
+    staleTime: QUERY_STALE_TIME_MS,
+    retry: false,
+    retryOnMount:
+      lastError === 0 || Date.now() - lastError >= QUERY_ERROR_RETRY_MS,
+    refetchInterval: QUERY_POLL_INTERVAL_MS,
+    refetchOnMount: true as const,
+    refetchOnWindowFocus: true as const,
   };
 }
 
 export function useApiQuery<T>(
   url: string | null,
   schema: z.ZodType<T>,
-): {
-  readonly state: ApiQueryState<T>;
-  readonly refetch: () => void;
-} {
-  const subscribe = useCallback(
-    (listener: () => void) => subscribeToApiQuery(url, schema, listener),
-    [url, schema],
-  );
-
-  const getSnapshot = useCallback(() => {
-    if (url === null) {
-      return IDLE_STATE;
-    }
-    const entry = getOrCreateEntry(url);
-    if (entry.state.status === "pending" && entry.inFlight === null) {
-      startFetch(url, schema, false);
-    }
-    return entry.state;
-  }, [url, schema]);
-
-  const getServerSnapshot = useCallback(
-    () => (url === null ? IDLE_STATE : PENDING_STATE),
-    [url],
-  );
-
-  const rawState = useSyncExternalStore(
-    subscribe,
-    getSnapshot,
-    getServerSnapshot,
-  );
-
-  const narrowedState = useMemo(
-    () => narrowQueryState(rawState, schema),
-    [rawState, schema],
-  );
-
-  const refetch = useCallback(() => {
-    if (url !== null) {
-      startFetch(url, schema, true);
-    }
-  }, [url, schema]);
-
+  access: ApiAccess = "public",
+  viewerRole?: ViewerRole,
+) {
+  const client = useQueryClient();
+  const contextRole = useContext(ViewerRoleContext);
+  const role = viewerRole ?? contextRole;
+  const query = useQuery({
+    ...apiQueryOptions(client, url, schema, role),
+    ...(access === "staff" ? { gcTime: 0 } : {}),
+  });
   return {
-    state: narrowedState,
-    refetch,
+    state: projectApiQuery(query, access),
+    refetch: () => {
+      void query.refetch();
+    },
   };
-}
-
-function narrowQueryState<T>(
-  rawState: ApiQueryState<unknown>,
-  schema: z.ZodType<T>,
-): ApiQueryState<T> {
-  switch (rawState.status) {
-    case "idle":
-      return IDLE_STATE;
-    case "pending":
-      return PENDING_STATE;
-    case "error":
-      return rawState;
-    case "success": {
-      const checked = schema.safeParse(rawState.data);
-      if (!checked.success) {
-        return {
-          status: "error",
-          data: undefined,
-          error: "Cached payload did not match schema",
-        };
-      }
-      return {
-        status: "success",
-        data: checked.data,
-        error: undefined,
-      };
-    }
-  }
 }

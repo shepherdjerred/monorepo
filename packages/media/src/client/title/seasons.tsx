@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { ChevronRightIcon } from "lucide-react";
 import { Link } from "react-router";
-import { MediaDetailSchema } from "#shared/api.ts";
+import { MediaDetailSchema, type MediaDetail } from "#shared/api.ts";
 import type { MediaItem } from "#shared/contract.ts";
-import { readApi } from "#client/api.ts";
+import { ApiError, readApi } from "#client/api.ts";
+import { Notice } from "#client/components.tsx";
 import { AVAILABILITY_COPY } from "#client/presentation/availability.ts";
 import { classNames } from "#client/ui/class-names.ts";
 import { StatePill } from "#client/ui/poster-card.tsx";
@@ -19,9 +22,20 @@ export function mediaPath(id: string): string {
   return `/media/${encodeURIComponent(id)}`;
 }
 
-/** How a title page reads a library item; seasons share its cache. */
+/** How a title page reads a library item. */
 export function readMedia(id: string) {
   return readApi(mediaPath(id), MediaDetailSchema);
+}
+
+async function readSeason(id: string): Promise<QueryOutcome<MediaDetail>> {
+  try {
+    return { kind: "data", value: await readMedia(id) };
+  } catch (error) {
+    if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+      return { kind: "unavailable", error };
+    }
+    throw error;
+  }
 }
 
 /**
@@ -71,11 +85,12 @@ export function EpisodeList({
 function Season({ season }: { season: MediaItem }) {
   // The episodes are read the first time the season is opened.
   const [opened, setOpened] = useState(false);
-  const detail = useQuery({
-    queryKey: ["media", season.id],
+  const query = useQuery({
+    queryKey: ["media", season.id, "season"],
     enabled: opened,
-    queryFn: () => readMedia(season.id),
+    queryFn: () => readSeason(season.id),
   });
+  const detail = Loaded.fromQueryOutcome(query);
   return (
     <li>
       <details
@@ -93,24 +108,41 @@ function Season({ season }: { season: MediaItem }) {
           <StatePill state={AVAILABILITY_COPY[season.availability]} />
         </summary>
         <div className={cx("seasonBody")}>
-          {detail.error !== null && (
-            <ErrorState
-              error={detail.error}
-              what={season.title}
-              onRetry={() => {
-                void detail.refetch();
-              }}
-            />
-          )}
-          {detail.error === null && detail.data === undefined && (
-            <RowsSkeleton label={`Loading ${season.title}`} count={3} />
-          )}
-          {detail.data !== undefined && (
-            <EpisodeList
-              label={`${season.title} episodes`}
-              episodes={detail.data.children}
-            />
-          )}
+          <LoadingBlock
+            values={{ detail }}
+            fallback={
+              <RowsSkeleton label={`Loading ${season.title}`} count={3} />
+            }
+            delayMs={0}
+            minDurationMs={0}
+            renderError={([{ error }]) => (
+              <ErrorState
+                error={
+                  error instanceof Error
+                    ? error
+                    : new Error(Loaded.messageOf(error))
+                }
+                what={season.title}
+                onRetry={() => {
+                  void query.refetch();
+                }}
+              />
+            )}
+          >
+            {({ detail: media }, meta) => (
+              <>
+                {meta.errors.length > 0 && (
+                  <Notice>
+                    The last refresh failed. Showing the last known episodes.
+                  </Notice>
+                )}
+                <EpisodeList
+                  label={`${season.title} episodes`}
+                  episodes={media.children}
+                />
+              </>
+            )}
+          </LoadingBlock>
           <p className={cx("seasonLink")}>
             <Link to={mediaPath(season.id)}>Open {season.title}</Link> to ask
             for it on its own.

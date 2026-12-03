@@ -192,7 +192,7 @@ describe("issue changes", () => {
     ).toEqual({ urgency: "low", priority: 4, priorityManual: true });
     expect(
       changeSummary({ kind: "priorityAuto" }, workspaceFixture, overridden),
-    ).toBe("priority set to auto (Urgent)");
+    ).toBe("priority set to auto (P0 · Urgent)");
     expect(
       changePatch(overridden, { kind: "priorityAuto" }, workspaceFixture),
     ).toEqual({ priority: 1, priorityManual: false });

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
 import { grantTestLease } from "#testing/authority.ts";
+import { createTestDefaultTarget } from "#testing/editions.ts";
 import { commandFixture } from "#infrastructure/editions/command-test-support.ts";
 import { chooseTestMovieEdition } from "#infrastructure/movie-editions/test-support.ts";
 import { MovieLifecycleCommands } from "#infrastructure/movie-editions/lifecycle/commands.ts";
@@ -14,6 +15,8 @@ import { CancelMovieRequestV4Schema } from "#shared/movie-editions/lifecycle/lif
 import { MovieEditionKeySchema } from "#shared/movie-editions/registry.ts";
 
 let cluster: Awaited<ReturnType<typeof startMediaTestPostgres>>;
+let filmProfileId: string;
+let movieDefaultId: string;
 const access = { serverMachineId: "command-server", movieSectionId: "1" };
 beforeAll(async () => {
   cluster = await startMediaTestPostgres();
@@ -41,6 +44,15 @@ beforeAll(async () => {
       versions: { create: { version: 0, rules } },
     },
   });
+  movieDefaultId = profile.id;
+  const assigned = await db.qualityProfile.create({
+    data: {
+      name: "Assigned film activation profile",
+      rules,
+      versions: { create: { version: 0, rules } },
+    },
+  });
+  filmProfileId = assigned.id;
   await db.qualityProfileDefault.create({
     data: { kind: "movie", profileId: profile.id },
   });
@@ -53,6 +65,10 @@ for (const edition of MovieEditionKeySchema.options) {
   test(`actual ${edition} v3 choice activates once through v4 without changing its consent birth`, async () => {
     const db = cluster.database;
     const f = await commandFixture(db);
+    if (edition !== "default")
+      await createTestDefaultTarget(db, f.media.id, {
+        profile: { connect: { id: filmProfileId } },
+      });
     const previous = await chooseTestMovieEdition(db, {
       actor: f.actor,
       mediaId: f.media.id,
@@ -60,6 +76,11 @@ for (const edition of MovieEditionKeySchema.options) {
       access,
     });
     const scope = { rootMediaId: f.media.id, mediaId: f.media.id, edition };
+    if (edition === "directors_cut")
+      await db.mediaIntent.update({
+        where: { mediaId_edition: { mediaId: f.media.id, edition } },
+        data: { profileId: movieDefaultId },
+      });
     const request = await db.mediaRequest.findUniqueOrThrow({
       where: { id: previous.result.requestId },
     });
@@ -147,6 +168,11 @@ for (const edition of MovieEditionKeySchema.options) {
     const currentTarget = await db.mediaIntent.findUniqueOrThrow({
       where: { mediaId_edition: { mediaId: scope.mediaId, edition } },
     });
+    expect(currentTarget.profileId).toBe(
+      edition === "default" || edition === "directors_cut"
+        ? movieDefaultId
+        : filmProfileId,
+    );
     const operations = await db.operation.count({
       where: { targetId: scope.mediaId },
     });

@@ -62,6 +62,12 @@ export function isMissingChannelError(error: unknown): boolean {
   );
 }
 
+/** Discord positively identified the channel as unknown during a channel lookup. */
+export function isUnknownChannelError(error: unknown): boolean {
+  const result = DiscordAPIErrorSchema.safeParse(error);
+  return result.success && result.data.code === 10_003;
+}
+
 /**
  * Check if an error confirms the bot is definitively not a member of a guild
  * (as opposed to a transient fetch failure). Used to gate destructive

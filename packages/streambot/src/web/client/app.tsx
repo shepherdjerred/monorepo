@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { MeSchema } from "@shepherdjerred/streambot/web/shared/contracts.ts";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { FailureNotice } from "./failure-notice.tsx";
 import { Header, Legend } from "./header.tsx";
 import { Home } from "./pages/home.tsx";
@@ -15,7 +17,7 @@ import { Rail } from "./room/rail.tsx";
 import { RemoteProvider, type Me } from "./remote.tsx";
 import { Results } from "./search/results.tsx";
 import { useQuery } from "./search/search-box.tsx";
-import { useLoad } from "./use-load.ts";
+import { requestFailure, useLoad } from "./use-load.ts";
 import { useTelemetry } from "./telemetry/track.ts";
 import { useRoom } from "./room/use-room.ts";
 import "./styles/shell.css";
@@ -82,7 +84,7 @@ function Remote(props: { me: Me }) {
   return (
     <RemoteProvider
       me={props.me}
-      view={room.view}
+      view={Loaded.getOrElse(room.state, null)}
       connection={room.connection}
       chooseGuild={setGuildHint}
       reconnect={room.reconnect}
@@ -124,33 +126,45 @@ function Remote(props: { me: Me }) {
 /** Sign-in gate, then the remote: header, the current page, and the now-playing rail. */
 export function App() {
   const me = useLoad("/api/me", MeSchema);
-  useTelemetry(me.state);
-  if (me.state.status === "loading")
-    return (
-      <main className="welcome" aria-busy="true">
-        <p className="muted">Connecting to Streambot…</p>
-      </main>
-    );
-  if (me.state.status === "failed")
-    return me.state.failure.status === 401 ? (
-      <SignIn />
-    ) : (
-      <main className="welcome">
-        <h1 className="page-heading">Streambot</h1>
-        <p className="status">
-          <FailureNotice failure={me.state.failure} onRetry={me.retry} />
-        </p>
-      </main>
-    );
-  if (me.state.data.guilds.length === 0)
-    return (
-      <main className="welcome">
-        <h1 className="page-heading">No shared servers</h1>
-        <p>
-          Streambot needs to be in a Discord server you belong to. Sign in again
-          after it joins one.
-        </p>
-      </main>
-    );
-  return <Remote me={me.state.data} />;
+  const session = Loaded.strict(me.state);
+  useTelemetry(session);
+  return (
+    <LoadingBlock
+      values={{ session }}
+      delayMs={0}
+      minDurationMs={0}
+      fallback={
+        <main className="welcome" aria-busy="true">
+          <p className="muted">Connecting to Streambot…</p>
+        </main>
+      }
+      renderError={(errors) => {
+        const failure = requestFailure(errors);
+        return failure.status === 401 ? (
+          <SignIn />
+        ) : (
+          <main className="welcome">
+            <h1 className="page-heading">Streambot</h1>
+            <p className="status">
+              <FailureNotice failure={failure} onRetry={me.retry} />
+            </p>
+          </main>
+        );
+      }}
+    >
+      {({ session: data }) =>
+        data.guilds.length === 0 ? (
+          <main className="welcome">
+            <h1 className="page-heading">No shared servers</h1>
+            <p>
+              Streambot needs to be in a Discord server you belong to. Sign in
+              again after it joins one.
+            </p>
+          </main>
+        ) : (
+          <Remote key={data.user.userId} me={data} />
+        )
+      }
+    </LoadingBlock>
+  );
 }

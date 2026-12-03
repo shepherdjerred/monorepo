@@ -11,6 +11,7 @@ import {
   type MaintenanceCandidate,
   type MaintenanceRequest,
 } from "#shared/ci-maintenance.ts";
+import { sourceTreeEntries } from "./ci-maintenance-source-tree.ts";
 
 const StatusSchema = z.enum([
   "created",
@@ -262,6 +263,11 @@ export function goldenMaintenanceFingerprint(
     createHash("sha256").update(`${now.toISOString().slice(0, 10)}\0`),
   );
 }
+// Every path either fingerprint reads. Main's whole recursive tree exceeds
+// GitHub's response limit, so candidates read only these entries: five
+// `getTree` requests (the root, `ci`, `ci/ci-image` and `ci/ci-playwright`
+// listings, and the recursive `patches` subtree).
+const SOURCE_TREE_INPUTS = [...new Set([...IMAGE_INPUTS, ...GOLDEN_INPUTS])];
 async function frozenBranch(github: Octokit, branch: string) {
   const prs = await github.rest.pulls.list({
     ...REPO,
@@ -279,12 +285,11 @@ export async function maintenanceCandidates(
   source: string,
 ): Promise<MaintenanceCandidate[]> {
   const [tree, releaseFrozen, baseFrozen, browserFrozen] = await Promise.all([
-    github.rest.git.getTree({ ...REPO, tree_sha: source, recursive: "1" }),
+    sourceTreeEntries(github, REPO, source, SOURCE_TREE_INPUTS),
     frozenBranch(github, "release-please--branches--main"),
     frozenBranch(github, "chore/ci-base-pin-pending"),
     frozenBranch(github, "chore/ci-playwright-pin-pending"),
   ]);
-  if (tree.data.truncated) throw new Error("GitHub source tree was truncated");
   return [
     {
       kind: "release-notes",
@@ -295,7 +300,7 @@ export async function maintenanceCandidates(
     {
       kind: "ci-images",
       source,
-      fingerprint: imageMaintenanceFingerprint(tree.data.tree),
+      fingerprint: imageMaintenanceFingerprint(tree),
       frozen: baseFrozen || browserFrozen,
     },
     ...((await ciWorkspaceSeedRefreshEnabled())
@@ -313,10 +318,7 @@ export async function maintenanceCandidates(
           {
             kind: "workspace-golden" as const,
             source,
-            fingerprint: goldenMaintenanceFingerprint(
-              tree.data.tree,
-              new Date(),
-            ),
+            fingerprint: goldenMaintenanceFingerprint(tree, new Date()),
             frozen: false,
           },
         ]

@@ -128,11 +128,11 @@ test("deployments and the environment page name an environment as the overview d
     .locator(`span[title="scout-for-lol/prod"]`);
   await expect(name).toHaveText(`${scout.title} prod`);
   await page.goto("/environments/scout-for-lol/prod");
-  // The heading keeps the slug; the eyebrow says what the overview calls it.
+  // The heading keeps the slug; the header's lead says what the overview calls it.
   await expect(
     page.getByRole("heading", { level: 1, name: "scout-for-lol/prod" }),
   ).toBeVisible();
-  await expect(page.locator(".page-header .eyebrow")).toContainText(
+  await expect(page.locator("[data-page-header]")).toContainText(
     `${scout.title} · prod`,
   );
   // Argo's own revision is labelled as Argo's, apart from Delivery's r-numbers.

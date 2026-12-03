@@ -84,6 +84,18 @@
             "minimum": 0,
             "maximum": 32
           },
+          "activeFighterKind": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 33
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "damage": {
             "type": "integer",
             "minimum": 0,

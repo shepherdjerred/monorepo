@@ -216,9 +216,9 @@ test("a failed refresh keeps the alerts on screen behind a stale notice", async 
   await page.getByRole("button", { name: "Refresh alerts" }).click();
 
   await expect(
-    page.getByText(
-      "Showing the last known data — the most recent refresh failed.",
-    ),
+    page.getByRole("status").filter({
+      hasText: "Showing the last known data. The most recent refresh failed.",
+    }),
   ).toBeVisible();
   // The point of `degraded`: the data is still there.
   await expect(page.getByRole("link", { name: /DiskFull/u })).toBeVisible();

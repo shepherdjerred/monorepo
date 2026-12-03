@@ -17,6 +17,13 @@ import {
   recoverableMovieOperationV4 as recoverable,
 } from "./lifecycle.ts";
 import { rollbackFailedMoviePublicationV4 } from "./rollback.ts";
+import {
+  publishWithFreshUpgradeProof,
+  upgradeProofPending,
+  upgradeOverlapStagingOption,
+  verifyBeforeReplacement,
+  verifyCanonicalAndRetireAlias,
+} from "#workflows/media/acquisition/overlap.ts";
 
 type Coordinator = Parameters<
   MovieNetworkActivitiesV4["reconcileMovieIntentV4"]
@@ -151,7 +158,7 @@ async function awaitDownload(input: Attempt): Promise<MediaWorkflowResult> {
       );
     if (observed.status === "ready")
       return observed.reason === "resume_committed_publication"
-        ? publishPlex(input)
+        ? publishPlex(input, observed.upgradeOverlap === true)
         : publishFiles(input);
     if (observed.status !== "downloading")
       return finish(input.operationId, {
@@ -167,30 +174,79 @@ async function awaitDownload(input: Attempt): Promise<MediaWorkflowResult> {
 }
 
 async function publishFiles(input: Attempt): Promise<MediaWorkflowResult> {
-  const staged = await files.inspectAndStageMovieV4(input);
+  const stagingOption = upgradeOverlapStagingOption();
+  const staged = await files.inspectAndStageMovieV4({
+    ...input,
+    ...stagingOption,
+  });
   if (staged.status !== "staged")
     return finish(input.operationId, {
       status: "blocked",
       reason: staged.reason ?? "movie_staging_protected",
     });
+  const upgrade =
+    staged.upgradeOverlap === true
+      ? { ...input, kind: "movie" as const }
+      : undefined;
+  if (upgrade !== undefined) {
+    if (stagingOption.verifyUpgradeBeforeReplaceV1 !== true)
+      throw new Error(
+        "Staged movie upgrade requires its overlap workflow protocol",
+      );
+    const verification = await verifyBeforeReplacement(upgrade);
+    if (verification.status !== "verified")
+      return finishOrAwaitUpgradeProof(input, verification);
+  }
   if (patched("movie-publication-preparation-v1")) {
-    const prepared = await files.prepareMoviePublicationV4(input);
+    const prepared = await publishWithFreshUpgradeProof(upgrade, () =>
+      files.prepareMoviePublicationV4(input),
+    );
     if (prepared.status !== "prepared")
-      return finish(input.operationId, {
+      return finishOrAwaitUpgradeProof(input, {
         status: "blocked",
         reason: prepared.reason ?? "movie_publication_preparation_protected",
       });
   }
-  const published = await files.promoteMovieFilesV4(input);
+  const published = await publishWithFreshUpgradeProof(upgrade, () =>
+    files.promoteMovieFilesV4(input),
+  );
   if (published.status !== "published")
-    return finish(input.operationId, {
+    return finishOrAwaitUpgradeProof(input, {
       status: "blocked",
       reason: published.reason ?? "movie_publication_protected",
     });
-  return publishPlex(input);
+  return publishPlex(input, staged.upgradeOverlap === true);
 }
 
-async function publishPlex(input: Attempt): Promise<MediaWorkflowResult> {
+async function continueAfterProofWait(input: Attempt) {
+  await sleep("1 minute");
+  return continueAsNew<typeof acquireMovieEditionV4Workflow>({
+    ...input,
+    submitted: true,
+  });
+}
+
+function finishOrAwaitUpgradeProof(
+  input: Attempt,
+  result: MediaWorkflowResult,
+) {
+  return upgradeProofPending(result.reason)
+    ? continueAfterProofWait(input)
+    : finish(input.operationId, result);
+}
+
+async function publishPlex(
+  input: Attempt,
+  upgradeOverlap: boolean,
+): Promise<MediaWorkflowResult> {
+  if (upgradeOverlap) {
+    const canonical = await verifyCanonicalAndRetireAlias({
+      ...input,
+      kind: "movie",
+    });
+    if (canonical.status === "blocked")
+      return finishOrAwaitUpgradeProof(input, canonical);
+  }
   const rollback = patched("movie-publication-rollback-v1");
   for (let poll = 0; poll < 30; poll++) {
     const published = rollback

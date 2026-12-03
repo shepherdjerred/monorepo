@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { Loaded } from "@shepherdjerred/loaded";
+import { useQuery as useDataQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { SuggestResponseSchema } from "@shepherdjerred/streambot/web/shared/search-contracts.ts";
 import {
@@ -6,6 +8,7 @@ import {
   apiUrl,
 } from "@shepherdjerred/streambot/web/client/api.ts";
 import { useRemote } from "@shepherdjerred/streambot/web/client/remote.tsx";
+import { RequestFailure } from "@shepherdjerred/streambot/web/client/use-load.ts";
 import "@shepherdjerred/streambot/web/client/styles/search.css";
 
 const SUGGEST_DEBOUNCE_MS = 150;
@@ -46,7 +49,7 @@ export function SearchBox() {
   const remote = useRemote();
   const [query, setQuery] = useQuery();
   const [text, setText] = useState(query);
-  const [suggestions, setSuggestions] = useState<readonly string[]>([]);
+  const [settledText, setSettledText] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const input = useRef<HTMLInputElement>(null);
@@ -78,32 +81,51 @@ export function SearchBox() {
 
   useEffect(() => {
     const trimmed = text.trim();
-    if (!catalog || trimmed === "" || /^https?:\/\//iu.test(trimmed)) {
-      setSuggestions([]);
-      return;
-    }
-    const controller = new AbortController();
-    const load = async () => {
-      const result = await apiRequest(
-        apiUrl("/api/search/v2/suggest", {
-          q: trimmed,
-          guildId: remote.guildId,
-        }),
-        SuggestResponseSchema,
-        { signal: controller.signal },
-      );
-      // Typeahead is a convenience: a failed suggestion request leaves the list empty.
-      if (!controller.signal.aborted)
-        setSuggestions(result.ok ? result.data.suggestions : []);
-    };
+    if (!catalog || trimmed === "" || /^https?:\/\//iu.test(trimmed)) return;
     const timer = setTimeout(() => {
-      void load();
+      setSettledText(trimmed);
     }, SUGGEST_DEBOUNCE_MS);
     return () => {
       clearTimeout(timer);
-      controller.abort();
     };
   }, [text, catalog, remote.guildId]);
+
+  const trimmed = text.trim();
+  const enabled =
+    catalog &&
+    trimmed !== "" &&
+    !/^https?:\/\//iu.test(trimmed) &&
+    trimmed === settledText &&
+    remote.guildId !== "";
+  const suggestionQuery = useDataQuery({
+    queryKey: [
+      "streambot-suggestions",
+      remote.guildId,
+      catalog,
+      settledText,
+      trimmed,
+    ],
+    enabled,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }) => {
+      const result = await apiRequest(
+        apiUrl("/api/search/v2/suggest", {
+          q: settledText,
+          guildId: remote.guildId,
+        }),
+        SuggestResponseSchema,
+        { signal },
+      );
+      if (!result.ok) throw new RequestFailure(result.failure);
+      return result.data.suggestions;
+    },
+  });
+  // Suggestions are optional; errors leave the list empty.
+  const suggestions = enabled
+    ? Loaded.getOrElse(Loaded.strict(Loaded.fromQuery(suggestionQuery)), [])
+    : [];
 
   const shown = open ? suggestions.filter((value) => value !== text) : [];
   const choose = (value: string) => {

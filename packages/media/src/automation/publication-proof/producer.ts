@@ -15,7 +15,7 @@ import { snapshotPublicationAsset } from "#infrastructure/publication-proof/snap
 import { snapshotHash } from "#migration/profile-import.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
 import { FileOperations } from "#filesystem/operations.ts";
-import { importDescriptor } from "#automation/files/inspection.ts";
+import { importDescriptor } from "#automation/files/paths/import-descriptor.ts";
 import { capturePublicationIntent } from "./intent.ts";
 import {
   assertPublicationActive,
@@ -28,6 +28,11 @@ import {
   withPublicationPaths,
 } from "./recording.ts";
 import { observePublicationParticipants } from "./participants.ts";
+import type { MediaUpgradeAttemptV1 } from "#shared/acquisition/upgrade-overlap.ts";
+import {
+  assertUpgradeAliasStillPlayable,
+  requireUpgradeOverlapProof,
+} from "#automation/files/upgrade-overlap/promotion.ts";
 import type { PublicationIOIntentRef } from "#shared/publication-proof/io.ts";
 import type { PublicationParticipant } from "#shared/publication-proof/intent.ts";
 import type {
@@ -45,6 +50,7 @@ export type PublicationProducer = {
   attempt: AcquisitionAttempt;
   plan: readonly FilePlanEntry[];
   rawFilePlanHash: string;
+  upgradeAttempt?: MediaUpgradeAttemptV1;
   /** Explicit preparation phase; absence retains the original two-transaction invocation. */
   phase?: "prepare" | "publish";
   authorizePlan: (
@@ -252,6 +258,14 @@ export async function producePublicationWithProtocol<
               plan,
               operations,
               async () => {
+                await requireUpgradeOverlapProof(tx, plan, current, {
+                  input: input.upgradeAttempt,
+                  context,
+                  phase: "prepare",
+                  budget:
+                    context.libraryManagement?.budget ??
+                    context.movieManagement?.budget,
+                });
                 const result = await protocol.capture(
                   tx,
                   current,
@@ -289,6 +303,14 @@ export async function producePublicationWithProtocol<
         input.authorizeEntry(tx, current, entry),
       );
       await withPublicationPaths(context, plan, operations, async () => {
+        await requireUpgradeOverlapProof(tx, plan, current, {
+          input: input.upgradeAttempt,
+          context,
+          phase: "publish",
+          budget:
+            context.libraryManagement?.budget ??
+            context.movieManagement?.budget,
+        });
         await recording.assertCurrent();
         for (const entry of plan) {
           const operationsForKind = operations.find(
@@ -297,6 +319,7 @@ export async function producePublicationWithProtocol<
           if (operationsForKind === undefined)
             throw new Error("Publication root executor missing");
           await input.authorizeEntry(tx, current, entry);
+          await assertUpgradeAliasStillPlayable(context, entry);
           for (const sidecar of entry.previousSidecars)
             await operationsForKind.files.quarantine({
               operationId: sidecar.operationId,

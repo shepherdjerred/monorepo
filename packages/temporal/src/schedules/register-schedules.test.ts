@@ -19,7 +19,7 @@ import {
   isOrphanSchedule,
   isOwnedScoutReportSchedule,
   isReconcilableDynamicAgentTaskSchedule,
-} from "./orphan-detection.ts";
+} from "./reconciliation/orphan-detection.ts";
 import { buildScheduleState } from "./schedule-state.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {
@@ -364,26 +364,27 @@ test("billed LLM cost reconciles hourly on the shared Workflow queue", () => {
   });
 });
 
-test.each(["ci-maintenance-dispatch", "the-storm-rwf-recording-archive"])(
-  "%s starts paused until its new Workflow is deployed",
-  (scheduleId) => {
-    const schedule = findScheduleById(scheduleId);
-    expect(schedule.initialPauseNote).toContain("100% candidate traffic");
-    expect(buildScheduleState(schedule, {})).toEqual({
-      paused: true,
-      note: schedule.initialPauseNote,
-    });
-    expect(
-      buildScheduleState(
-        schedule,
-        {},
-        { paused: false, note: "Canary accepted" },
-      ),
-    ).toEqual({
-      paused: false,
-    });
-  },
-);
+test.each([
+  "ci-maintenance-dispatch",
+  "the-storm-rwf-recording-archive",
+  "artifacts-cleanup",
+])("%s starts paused until its new Workflow is deployed", (scheduleId) => {
+  const schedule = findScheduleById(scheduleId);
+  expect(schedule.initialPauseNote).toContain("100% candidate traffic");
+  expect(buildScheduleState(schedule, {})).toEqual({
+    paused: true,
+    note: schedule.initialPauseNote,
+  });
+  expect(
+    buildScheduleState(
+      schedule,
+      {},
+      { paused: false, note: "Canary accepted" },
+    ),
+  ).toEqual({
+    paused: false,
+  });
+});
 
 test("billed LLM cost remains paused until the candidate receives all Workflow traffic", () => {
   // Stable workers do not register this Workflow, so its schedule must remain
@@ -617,6 +618,7 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   // Loops up to five bounded syncLlmArchiveIndex Activities on the infra queue
   // and continues as new if more objects remain; no workflow-level sleeps.
   "runLlmArchiveIndex",
+  "runBrimArchiveRefresh",
   // These workflows await one direct maintenance activity; the activity
   // timeout and retry policy are the relevant execution budget.
   "runBunCacheGcWorkflow",
@@ -631,6 +633,9 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runTrackerAttachmentCleanup",
   // Chunked sweep Activities on the infra queue; no Workflow-level sleeps.
   "runSeaweedfsLifecycleEnforcer",
+  // One bounded cleanup Activity per pass on the infra queue, at most ten
+  // passes. No workflow-level sleeps.
+  "runArtifactsCleanup",
   // Awaits one scan activity (clone + trivy fs) then report delivery and the
   // Alertmanager publish. No workflow-level sleeps; each activity carries its
   // own startToCloseTimeout + retry budget.

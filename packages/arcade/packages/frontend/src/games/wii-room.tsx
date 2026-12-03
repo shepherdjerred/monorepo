@@ -8,6 +8,7 @@ import {
   RoomNotice,
 } from "#src/room.tsx";
 import { WiiPage } from "./racing.tsx";
+import { WiiDrivingGuide } from "./play-guides.tsx";
 import "./wii-room.css";
 
 export function WiiRoom({ model }: { readonly model: GameRoomModel }) {
@@ -55,6 +56,7 @@ export function WiiRoom({ model }: { readonly model: GameRoomModel }) {
           <h2>Choose your driver</h2>
           <p>A controller for everyone. A little friendly competition.</p>
           <GameControls model={model} />
+          <WiiDrivingGuide model={model} />
         </section>
         <div id="wii-records">
           <GameRecords model={model} />

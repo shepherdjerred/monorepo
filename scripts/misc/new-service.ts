@@ -23,6 +23,7 @@ import { $ } from "bun";
 import prettier from "prettier";
 import {
   formatChecklist,
+  loadImageTargets,
   loadRegistrationInputs,
   registrationFindings,
 } from "../checks/service-registration.ts";
@@ -37,6 +38,11 @@ import {
   type ServiceOptions,
 } from "./new-service-options.ts";
 import { registrationEdits } from "./new-service-registrations.ts";
+import {
+  DEFAULT_BAKE_PATH,
+  renderBakeConfig,
+  serializeBakeConfig,
+} from "../../ci/scripts/images/bake/config.ts";
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "..", "..");
 export const DOCKERHUB_SYNTH_OUTPUT =
@@ -50,7 +56,7 @@ const FORMATTED = /\.(?:tsx?|json|html)$/u;
  * file is written under.
  */
 async function formatted(file: string, text: string): Promise<string> {
-  if (!FORMATTED.test(file)) return text;
+  if (file === DEFAULT_BAKE_PATH || !FORMATTED.test(file)) return text;
   const configured = path.join(REPOSITORY_ROOT, file);
   return prettier.format(text, {
     ...(await prettier.resolveConfig(configured)),
@@ -101,6 +107,11 @@ export async function scaffoldService(
         : next,
     );
   }
+
+  const { IMAGE_TARGET_REGISTRY } = await loadImageTargets(root);
+  edited[DEFAULT_BAKE_PATH] = serializeBakeConfig(
+    renderBakeConfig({}, [...Object.keys(IMAGE_TARGET_REGISTRY), name]),
+  );
 
   await writePackageScaffold(directory, name);
   // The base scaffold's test imports the entrypoint, which here starts a server.

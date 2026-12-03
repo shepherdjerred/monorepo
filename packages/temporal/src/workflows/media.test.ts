@@ -13,6 +13,57 @@ import { compensationExecution } from "#activities/media/compensation-execution.
 
 const workflowsPath = new URL("media/core.ts", import.meta.url).pathname;
 
+test("episode provider deferral resumes the same discovery checkpoint after a durable timer", async () => {
+  const args = {
+    operationId: "episode-operation",
+    mediaId: "episode-target",
+    generation: 2,
+  };
+  const progress = {
+    criteriaDigest: "a".repeat(64),
+    completedProviderIds: [],
+  };
+  let searches = 0;
+  const result = await runScenario({
+    workflow: "reconcileMediaWorkflow",
+    args,
+    files: {},
+    network: {
+      reconcileMediaIntent: async (input) => {
+        searches++;
+        if (searches === 1) {
+          expect(input).toEqual(args);
+          return {
+            status: "waiting",
+            attemptId: null,
+            reason: "provider_deferred",
+            retryAfterSeconds: 60,
+            providerSearchProgress: progress,
+          };
+        }
+        expect(input).toEqual({ ...args, providerSearchProgress: progress });
+        return {
+          status: "waiting",
+          attemptId: null,
+          reason: "no_acceptable_release",
+        };
+      },
+      finishMediaOperation: async (input) => {
+        expect(input).toEqual({
+          operationId: args.operationId,
+          status: "completed",
+          reason: "no_acceptable_release",
+        });
+      },
+    },
+  });
+  expect(searches).toBe(2);
+  expect(result).toEqual({
+    status: "waiting",
+    reason: "no_acceptable_release",
+  });
+}, 60_000);
+
 test("real scheduled Network and Files Activities satisfy the production SDK deadline adapters", async () => {
   const observed: string[] = [];
   const networkBudget = (phase: string) => {
@@ -490,6 +541,226 @@ test("acquisition waits for download and Plex before finalizing", async () => {
   expect(scans).toBe(2);
   expect(submissions).toBe(2);
 }, 60_000);
+
+test("an ordinary upgrade verifies before promotion, then retires the alias after canonical proof", async () => {
+  const input = { operationId: "operation", attemptId: "attempt" };
+  const scoped = { ...input, kind: "ordinary" };
+  const calls: string[] = [];
+  let checks = 0;
+  const result = await runScenario({
+    workflow: "acquireMediaReleaseWorkflow",
+    args: { ...input, submitted: true },
+    network: {
+      observeMediaAcquisition: async () => ({ status: "ready", reason: null }),
+      verifyMediaUpgradeInPlexV1: async (raw) => {
+        if (raw.phase === "canonical") {
+          expect(raw).toEqual({ ...scoped, phase: "canonical" });
+          calls.push("verify-canonical");
+          return { status: "verified" };
+        }
+        expect(raw).toEqual(scoped);
+        calls.push("verify");
+        return ++checks === 1
+          ? { status: "waiting", reason: "plex_scan_pending" }
+          : { status: "verified" };
+      },
+      publishMediaToPlex: async () => {
+        calls.push("bind");
+        return { status: "available", reason: null };
+      },
+      finalizeMediaAcquisition: async () => {
+        calls.push("finalize");
+      },
+      finishMediaOperation: async (raw) => {
+        expect(raw.status).toBe("completed");
+      },
+    },
+    files: {
+      inspectAndStageMedia: async (raw) => {
+        expect(raw.verifyUpgradeBeforeReplaceV1).toBe(true);
+        calls.push("stage");
+        return { status: "staged", upgradeOverlap: true };
+      },
+      exposeMediaUpgradeV1: async (raw) => {
+        expect(raw).toEqual({ ...scoped, batchIndex: 0 });
+        calls.push("expose");
+        return { status: "exposed", nextBatchIndex: null };
+      },
+      promoteMediaFiles: async () => {
+        calls.push("promote");
+        return { status: "published" };
+      },
+      retireMediaUpgradeAliasV1: async (raw) => {
+        expect(raw).toEqual({ ...scoped, batchIndex: 0 });
+        calls.push("retire");
+        return { status: "retired", nextBatchIndex: null };
+      },
+    },
+  });
+  expect(result).toEqual({ status: "completed" });
+  expect(calls).toEqual([
+    "stage",
+    "expose",
+    "verify",
+    "verify",
+    "promote",
+    "verify-canonical",
+    "retire",
+    "bind",
+    "finalize",
+  ]);
+}, 60_000);
+
+test.each(["verified", "protected"] as const)(
+  "a committed pack resumes at canonical proof (%s) without restaging or aborting",
+  async (mode) => {
+    const input = { operationId: "operation", attemptId: "attempt" };
+    const scoped = { ...input, kind: "series-pack" };
+    const calls: string[] = [];
+    const result = await runScenario({
+      workflow: "acquireMediaReleaseWorkflow",
+      args: { ...input, submitted: true },
+      network: {
+        observeMediaAcquisition: async () => ({
+          status: "ready",
+          reason: "resume_committed_publication",
+          upgradeOverlap: true,
+          boundedSeriesPack: true,
+        }),
+        verifyMediaUpgradeInPlexV1: async (raw) => {
+          expect(raw).toEqual({ ...scoped, phase: "canonical" });
+          calls.push("verify-canonical");
+          return mode === "verified"
+            ? { status: "verified" }
+            : { status: "protected", reason: "canonical_plex_unverified" };
+        },
+        publishMediaToPlex: async () => {
+          calls.push("bind");
+          return { status: "available", reason: null };
+        },
+        finalizeMediaAcquisition: async () => {
+          calls.push("finalize");
+        },
+        finishMediaOperation: async (raw) => {
+          calls.push(`finish:${raw.status}`);
+        },
+      },
+      files: {
+        retireMediaUpgradeAliasV1: async ({ batchIndex, ...raw }) => {
+          expect(raw).toEqual(scoped);
+          calls.push(`retire:${String(batchIndex)}`);
+          return {
+            status: "retired",
+            nextBatchIndex: batchIndex === 0 ? 1 : null,
+          };
+        },
+      },
+    });
+    expect(result).toEqual(
+      mode === "verified"
+        ? { status: "completed" }
+        : { status: "blocked", reason: "canonical_plex_unverified" },
+    );
+    expect(calls).toEqual(
+      mode === "verified"
+        ? [
+            "verify-canonical",
+            "retire:0",
+            "retire:1",
+            "bind",
+            "finalize",
+            "finish:completed",
+          ]
+        : ["verify-canonical", "finish:reconciling"],
+    );
+  },
+  60_000,
+);
+
+test.each(["protected", "cancelled"] as const)(
+  "a %s pack aborts only its bounded exposed successor batches",
+  async (mode) => {
+    const input = { operationId: "operation", attemptId: "attempt" };
+    const scoped = { ...input, kind: "series-pack" };
+    const calls: string[] = [];
+    const result = await runScenario({
+      workflow: "acquireMediaReleaseWorkflow",
+      args: { ...input, submitted: true },
+      expectFailure: mode === "cancelled",
+      cancelOnTimer: mode === "cancelled",
+      network: {
+        observeMediaAcquisition: async () => ({
+          status: "ready",
+          reason: "series_pack_publication_v1",
+        }),
+        verifyMediaUpgradeInPlexV1: async (raw) => {
+          expect(raw).toEqual(scoped);
+          calls.push("verify");
+          return mode === "cancelled"
+            ? { status: "waiting", reason: "plex_scan_pending" }
+            : { status: "protected", reason: "plex_identity_ambiguous" };
+        },
+        finishMediaOperation: async (raw) => {
+          expect(raw.status).toBe("reconciling");
+          expect(raw.reason).toBe(
+            mode === "cancelled"
+              ? "acquisition_cancelled"
+              : "plex_identity_ambiguous",
+          );
+        },
+      },
+      files: {
+        stageSeriesPackMembersV1: async (raw) => {
+          expect(raw).toEqual({
+            ...input,
+            verifyUpgradeBeforeReplaceV1: true,
+            batchIndex: 0,
+          });
+          return {
+            status: "staged",
+            receiptId: "receipt",
+            nextBatchIndex: null,
+          };
+        },
+        sealSeriesPackStagingV1: async (raw) => {
+          expect(raw).toEqual(input);
+          calls.push("seal");
+          return { status: "staged", upgradeOverlap: true };
+        },
+        exposeMediaUpgradeV1: async ({ batchIndex, ...raw }) => {
+          expect(raw).toEqual(scoped);
+          calls.push(`expose:${String(batchIndex)}`);
+          return {
+            status: "exposed",
+            nextBatchIndex: batchIndex === 0 ? 1 : null,
+          };
+        },
+        abortMediaUpgradeV1: async ({ batchIndex, ...raw }) => {
+          expect(raw).toEqual(scoped);
+          calls.push(`abort:${String(batchIndex)}`);
+          return {
+            status: "aborted",
+            nextBatchIndex: batchIndex === 0 ? 1 : null,
+          };
+        },
+      },
+    });
+    expect(result).toEqual({
+      ...(mode === "cancelled"
+        ? { failed: true }
+        : { status: "blocked", reason: "plex_identity_ambiguous" }),
+    });
+    expect(calls).toEqual([
+      "seal",
+      "expose:0",
+      "expose:1",
+      "verify",
+      "abort:0",
+      "abort:1",
+    ]);
+  },
+  60_000,
+);
 
 test("seeding survives incomplete downloads, live source dependencies, and a final guard deferral", async () => {
   let evaluations = 0;

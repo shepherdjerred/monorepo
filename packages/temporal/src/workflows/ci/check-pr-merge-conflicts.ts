@@ -20,8 +20,8 @@ const { runCheckPrMergeConflicts } =
   });
 
 /**
- * Walks open PRs and posts a `ci/merge-conflict` commit status per PR computed
- * from a local `git merge-tree` (never GitHub's lazy `mergeable` field).
+ * Computes `ci/merge-conflict` from a local `git merge-tree` for open PRs and
+ * publishes missing or changed commit statuses.
  * Triggered by the GitHub webhook on push-to-main (`kind: all-prs`) and on
  * per-PR events (`kind: single-pr`).
  */

@@ -99,6 +99,56 @@
   .itemState {
     margin: var(--space-2) 0 0;
   }
+  .downloadBadge {
+    position: relative;
+    margin-top: var(--space-2);
+    pointer-events: none;
+  }
+  .downloadTrigger {
+    /* The badge and its details sit above the card's stretched title link. */
+    position: relative;
+    z-index: 1;
+    min-block-size: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--progress);
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .downloadTrigger > span {
+    padding-inline-end: var(--space-6);
+  }
+  .downloadTrigger svg {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: var(--space-2);
+    width: 14px;
+    height: 14px;
+    transform: translateY(-50%);
+  }
+  .downloadTrigger:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .downloadTip {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-start: 0;
+    z-index: 2;
+    inline-size: max-content;
+    max-inline-size: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-raised);
+    color: var(--text);
+    font-size: var(--text-sm);
+    line-height: 1.4;
+    pointer-events: auto;
+  }
   /* Under the text, clear of the poster's column. */
   .itemAction {
     padding-inline-start: calc(56px + var(--space-4));

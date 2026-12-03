@@ -180,11 +180,11 @@ test("the page leads with what runs here and what is in flight, then the release
   await openEnvironment(page);
   const main = page.getByRole("main");
   // The summary ends with the deployment in flight, named with its state.
-  await expect(main.locator(".page-header")).toContainText(
+  await expect(main.locator("[data-page-header]")).toContainText(
     /Accepted r3 · Approval required · generation 6 · In flight: deploy r4 awaiting approval/u,
   );
   await expect(
-    main.locator(".page-header .environment-in-flight svg.status-glyph"),
+    main.locator("[data-page-header] .environment-in-flight svg.status-glyph"),
   ).toBeVisible();
   await expect(main.locator(".environment-notice")).toContainText(
     /^In flight: deployment \S+ is awaiting approval\. Requests, rebinds and rollbacks are refused until it finishes or is canceled\.$/u,

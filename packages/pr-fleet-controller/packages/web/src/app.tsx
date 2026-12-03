@@ -1,4 +1,5 @@
 import { useState, type ReactElement } from "react";
+import { Loaded } from "@shepherdjerred/loaded";
 import type { PrState } from "@shepherdjerred/pr-fleet-controller/src/domain/schemas.ts";
 import { Header } from "./components/header.tsx";
 import { PrList, type PrEntry } from "./components/pr-list.tsx";
@@ -10,7 +11,10 @@ export function App(): ReactElement {
   // useRunStream re-renders on every store version bump, and the view is cheap
   // to project, so derive the PR list inline rather than memoize on a mutable ref.
   const { view, connected, error } = useRunStream();
-  const meta = useMeta();
+  const metaState = Loaded.fromQuery(useMeta());
+  const meta = Loaded.getOrElse(metaState, null);
+  const interactive =
+    Loaded.getOrElse(Loaded.strict(metaState), null)?.interactive ?? false;
   const [selected, setSelected] = useState<number | "fleet">("fleet");
 
   const stateByNumber = new Map<number, PrState>(
@@ -31,14 +35,21 @@ export function App(): ReactElement {
   return (
     <div className="app">
       <Header
-        manifest={meta.data?.manifest ?? null}
-        summary={meta.data?.summary ?? null}
+        manifest={meta?.manifest ?? null}
+        summary={meta?.summary ?? null}
         fleet={view.fleet}
         progress={view.progress}
         runStatus={view.runStatus}
         connected={connected}
         error={error}
       />
+      {(metaState.status === "error" || metaState.status === "degraded") && (
+        <p role="status">
+          {metaState.status === "degraded"
+            ? "Showing the last available run summary."
+            : "Run summary is unavailable."}
+        </p>
+      )}
       <div className="app-body">
         <PrList entries={entries} selected={selected} onSelect={setSelected} />
         <main className="app-main">
@@ -50,7 +61,7 @@ export function App(): ReactElement {
               state={stateByNumber.get(selected) ?? null}
               items={view.prs.get(selected)?.timeline ?? []}
               progress={view.progress.prs.get(selected) ?? null}
-              interactive={meta.data?.interactive ?? false}
+              interactive={interactive}
             />
           )}
         </main>

@@ -1,4 +1,5 @@
 import type { Client } from "discord.js-selfbot-v13";
+import type { Readable } from "node:stream";
 import {
   prepareStream,
   Encoders,
@@ -62,6 +63,7 @@ export type GameStreamerOptions = {
   // Jitter-buffer ceiling advertised to viewers (playout-delay RTP extension).
   videoPlayoutDelayMaxMs: number;
   onEncoderStarted: () => void;
+  recordMux?: (output: Readable) => Readable;
   onSessionEnded?: () => void | Promise<void>;
 };
 
@@ -278,7 +280,12 @@ export class GameStreamer extends GameStreamerBase {
     })();
     logger.info("Go-Live stream started");
     this.options.onEncoderStarted();
-    return { sink: bgra, output, playing: promise, stop };
+    return {
+      sink: bgra,
+      output: this.options.recordMux?.(output) ?? output,
+      playing: promise,
+      stop,
+    };
   }
 
   protected override async afterLeaveVoice(): Promise<void> {

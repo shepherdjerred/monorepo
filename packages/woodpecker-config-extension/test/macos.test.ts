@@ -8,10 +8,11 @@ import { TEST_IDENTITY, testPipelineSteps } from "./identity.ts";
 describe("macOS native lanes", () => {
   const steps = macosSteps();
 
-  test("cover the three native surfaces", () => {
+  test("cover the native surfaces", () => {
     expect(steps.map((s) => s.key)).toEqual([
       "quotabar-macos",
       "hkctl-native",
+      "machine-vitals-native",
       "tasknotes-native",
     ]);
   });

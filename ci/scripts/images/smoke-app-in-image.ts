@@ -6,28 +6,15 @@
  * This deliberately has no Docker client dependency: every command executes
  * in the image filesystem that will be pushed. Package-local Docker wrappers
  * continue to provide the same checks for developers, while CI invokes this
- * file from each Dockerfile's `smoke` target.
+ * file from each Dockerfile's `smoke` target. Keep it standalone so stages
+ * can copy just this entrypoint.
  */
-
-/**
- * Environment the Streambot smoke uses to boot the production rootfs.
- *
- * The image has no PostHog project. Usage capture defaults on and refuses to
- * start without a destination, so the smoke turns it off the same way it
- * disables Flags: the sandbox cannot reach that service. The probe still
- * requires the process to reach Discord authentication.
- */
-export const streambotImageSmokeEnv = {
-  BOT_TOKEN: "smoke-test-dummy",
-  USER_TOKENS: "smoke-test-dummy",
-  ADMIN_IDS: "000000000000000000",
-  VIDEOS_DIR: "/tmp/videos",
-  STATE_DIR: "/tmp/state",
-  FEATURE_FLAGS_MODE: "disabled",
-  USAGE_ANALYTICS_ENABLED: "false",
-} as const;
 
 type SmokeResult = { readonly exitCode: number; readonly output: string };
+type SmokeCommand = {
+  readonly command: string;
+  readonly env: Record<string, string>;
+};
 
 async function runShell(
   command: string,
@@ -96,10 +83,7 @@ function healthProbeSmoke(packageDir: string, port: number): string {
   return backgroundProbeSmoke(packageDir, "src/index.ts", probe);
 }
 
-const commands: Record<
-  string,
-  { readonly command: string; readonly env: Record<string, string> }
-> = {
+const commands: Record<string, SmokeCommand> = {
   delivery: {
     command: spaProbeSmoke("delivery", 17_353),
     env: {
@@ -305,7 +289,16 @@ const commands: Record<
         discordAuthPattern +
         '"',
     ].join("\n"),
-    env: { ...streambotImageSmokeEnv },
+    env: {
+      BOT_TOKEN: "smoke-test-dummy",
+      USER_TOKENS: "smoke-test-dummy",
+      ADMIN_IDS: "000000000000000000",
+      VIDEOS_DIR: "/tmp/videos",
+      STATE_DIR: "/tmp/state",
+      FEATURE_FLAGS_MODE: "disabled",
+      // Smoke has no PostHog destination and still reaches Discord auth.
+      USAGE_ANALYTICS_ENABLED: "false",
+    },
   },
   "tasknotes-server": {
     command: [
@@ -519,6 +512,10 @@ const commands: Record<
       FEATURE_FLAGS_MODE: "disabled",
     },
   },
+  "brim-service": {
+    command: "cd /app/packages/brim-service && bun dist/smoke.js",
+    env: {},
+  },
   artifacts: {
     command: healthProbeSmoke("artifacts", 17_440),
     // Both image smokes boot without backing services. The probe uses the
@@ -544,10 +541,7 @@ const commands: Record<
 };
 
 /** The command and environment the in-image runner executes for `target`. */
-export function imageSmokeCommand(target: string): {
-  readonly command: string;
-  readonly env: Record<string, string>;
-} {
+export function imageSmokeCommand(target: string): SmokeCommand {
   const command = commands[target];
   if (command === undefined) {
     throw new Error(`no in-image smoke command exists for ${target}`);
@@ -562,10 +556,12 @@ if (import.meta.main) {
   }
   if (target === "scout-for-lol") {
     const expectedContractHash = Bun.env["EXPECTED_CONTRACT_HASH"];
-    const actualContractHash = Bun.env["CONTRACT_HASH"];
-    if (expectedContractHash && actualContractHash !== expectedContractHash) {
+    if (
+      expectedContractHash !== undefined &&
+      Bun.env["CONTRACT_HASH"] !== expectedContractHash
+    ) {
       throw new Error(
-        `Scout contract hash mismatch: expected ${expectedContractHash}, found ${String(actualContractHash)}`,
+        `Scout contract hash mismatch: expected ${expectedContractHash}, found ${String(Bun.env["CONTRACT_HASH"])}`,
       );
     }
   }

@@ -55,6 +55,7 @@
     "@shepherdjerred/eslint-config": "workspace:*",
     "@shepherdjerred/ops-model": "workspace:*",
     "@shepherdjerred/test-postgres": "workspace:*",
+    "@shepherdjerred/loaded": "workspace:*",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
     "@trpc/client": "catalog:",

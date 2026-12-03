@@ -4,6 +4,7 @@ import type { BootstrapData, Issue } from "./api.ts";
 import type { CachedIssue, IssuePatch } from "./cache.ts";
 import { localToday } from "#client/due/dates.ts";
 import { dueLabel } from "#client/due/due-display.ts";
+import { priorities } from "./priority-display.ts";
 
 /** One user-level edit to an issue: the unit that is queued, sent and undone. */
 export type IssueChange =
@@ -56,7 +57,6 @@ export type Catalog = Pick<
   issue?: (identifier: string) => Pick<Issue, "id" | "title"> | undefined;
 };
 
-export const priorities = ["No priority", "Urgent", "High", "Medium", "Low"];
 const levelLabels = { high: "High", medium: "Medium", low: "Low" } as const;
 export const urgencyLabels: Record<Urgency, string> = levelLabels;
 export const impactLabels: Record<Impact, string> = levelLabels;

@@ -1,6 +1,8 @@
 import { createRoute } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
-import { queries } from "#client/queries.ts";
+import { useQuery } from "@tanstack/react-query";
+import { RouteData } from "#client/routes/route-data.tsx";
+import type { delivery } from "#client/api.ts";
+import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { Status } from "#client/components/status.tsx";
 import { RelativeTime } from "#client/components/time.tsx";
@@ -13,11 +15,23 @@ import { RecordedText } from "#client/components/receipt.tsx";
 /** One operator-authorised inspection of a `recovery-required` deployment (4.15). */
 function RecoveryIntentPage() {
   const { _splat: intentId = "" } = Route.useParams();
-  const { data: intent } = useSuspenseQuery(queries.recoveryIntent(intentId));
+  const query = useQuery(queries.recoveryIntent(intentId));
+  return (
+    <RouteData query={query}>
+      {(intent) => <RecoveryIntentContent intent={intent} />}
+    </RouteData>
+  );
+}
+
+function RecoveryIntentContent({
+  intent,
+}: {
+  intent: Awaited<ReturnType<typeof delivery.recoveryIntent>>;
+}) {
   return (
     <>
       <PageHeader
-        eyebrow={<DeploymentLink id={intent.deploymentId} />}
+        lead={<DeploymentLink id={intent.deploymentId} />}
         title={`Recovery intent ${String(intent.sequence)}`}
         description={
           <span role="status" className="detail-summary">
@@ -85,10 +99,11 @@ function RecoveryIntentPage() {
 export const Route = createRoute({
   getParentRoute: () => rootRoute,
   path: "/recovery-intents/$",
-  loader: ({ context, params }) =>
-    context.queryClient.query({
-      ...queries.recoveryIntent(params._splat ?? ""),
-      staleTime: "static",
-    }),
+  loader: ({ context, params }) => {
+    void prefetchRouteQuery(
+      context.queryClient,
+      queries.recoveryIntent(params._splat ?? ""),
+    );
+  },
   component: RecoveryIntentPage,
 });

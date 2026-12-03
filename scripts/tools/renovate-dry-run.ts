@@ -274,7 +274,9 @@ export async function runRenovateDryRun(
   }
 }
 
-if (import.meta.main) {
+if (import.meta.main && Bun.argv.length === 3 && Bun.argv[2] === "--version") {
+  console.log(RENOVATE_CLI_VERSION);
+} else if (import.meta.main) {
   const cancellation = new AbortController();
   const cancel = () => {
     cancellation.abort();

@@ -29,11 +29,26 @@ export class ContentProof {
         this.parents.set(parent, { dev: info.dev, ino: info.ino });
     }
     await this.assertParents(path);
-    this.files.set(
-      path,
-      (await exists(path)) ? await hashStableFile(path, checkpoint) : null,
-    );
+    this.files.set(path, await this.captureFile(path, checkpoint));
     await this.assertParents(path);
+  }
+
+  private async captureFile(path: string, checkpoint: () => Promise<void>) {
+    if (!(await exists(path))) return null;
+    const identity = await lstat(path, { bigint: true });
+    const existing = [...this.files.values()].find(
+      (file) =>
+        file !== null && file.dev === identity.dev && file.ino === identity.ino,
+    );
+    if (existing === undefined || existing === null)
+      return await hashStableFile(path, checkpoint);
+    const alias = Object.freeze({
+      ...existing,
+      target: path,
+      libraryPath: path,
+    });
+    await requireFileIdentity(path, alias);
+    return alias;
   }
 
   seal(): void {

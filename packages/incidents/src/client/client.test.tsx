@@ -1,3 +1,5 @@
+import { Loaded } from "@shepherdjerred/loaded/index.ts";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -5,8 +7,12 @@ import type { ReactNode } from "react";
 import type { Command } from "#shared/contract.ts";
 import {
   BROWSER_ACTOR,
+  incidentDetailQuery,
+  incidentListQuery,
   IncidentsApiError,
   mutateIncident,
+  runIncidentMutation,
+  viewerQuery,
 } from "#client/api.ts";
 import { CommandPanel, type RunCommand } from "#client/detail-command.tsx";
 import { declareInput, DuplicateNotice } from "#client/declare-page.tsx";
@@ -46,6 +52,101 @@ function trpcResponse(status: number, body: unknown): Response {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+function trpcValue(data: unknown): Response {
+  return trpcResponse(200, { result: { data } });
+}
+
+function trpcError(code: string, status: number): Response {
+  return trpcResponse(status, { error: { message: code, data: { code } } });
+}
+
+describe("incident query outcomes", () => {
+  it("keeps a valid anonymous viewer distinct from a pending viewer", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(trpcValue(null)));
+    const viewer = new QueryObserver(new QueryClient(), viewerQuery());
+    expect(Loaded.fromQueryOutcome(viewer.getCurrentResult()).status).toBe(
+      "loading",
+    );
+    expect(Loaded.fromQueryOutcome(await viewer.refetch())).toMatchObject({
+      status: "done",
+      data: null,
+    });
+  });
+
+  it("preserves stale data on a refresh failure until a typed read denial", async () => {
+    const client = new QueryClient();
+    const record = detail();
+    const list = incidentListQuery({ state: "open" });
+    const detailOptions = incidentDetailQuery(record.identifier);
+    const lateDetail = Promise.withResolvers<Response>();
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(trpcValue([summary()]))
+      .mockResolvedValueOnce(trpcValue(record))
+      .mockResolvedValueOnce(trpcValue(null))
+      .mockResolvedValueOnce(trpcError("INTERNAL_SERVER_ERROR", 500))
+      .mockImplementationOnce(() => lateDetail.promise)
+      .mockResolvedValueOnce(trpcError("FORBIDDEN", 403))
+      .mockResolvedValueOnce(trpcError("INTERNAL_SERVER_ERROR", 500))
+      .mockResolvedValueOnce(trpcValue(record));
+    vi.stubGlobal("fetch", fetch);
+
+    const listObserver = new QueryObserver(client, list);
+    const detailObserver = new QueryObserver(client, detailOptions);
+    await listObserver.refetch();
+    await detailObserver.refetch();
+    await client.query(viewerQuery());
+    expect(Loaded.fromQueryOutcome(await listObserver.refetch())).toMatchObject(
+      {
+        status: "degraded",
+        data: [summary()],
+      },
+    );
+    const refresh = detailObserver.refetch();
+    const signal = fetch.mock.calls[4]?.[1]?.signal;
+
+    expect(Loaded.fromQueryOutcome(await listObserver.refetch()).status).toBe(
+      "error",
+    );
+    expect(signal?.aborted).toBe(true);
+    lateDetail.resolve(trpcValue(record));
+    await refresh;
+    expect(client.getQueryData(viewerQuery().queryKey)).toMatchObject({
+      kind: "unavailable",
+    });
+    expect(
+      Loaded.fromQueryOutcome(await detailObserver.refetch()),
+    ).toMatchObject({
+      status: "error",
+      errors: [{ error: { code: "FORBIDDEN" } }, { error: { status: 500 } }],
+    });
+    expect(
+      Loaded.fromQueryOutcome(await detailObserver.refetch()),
+    ).toMatchObject({ status: "done", data: record });
+  });
+
+  it("keeps a refused domain command separate from read access", async () => {
+    const client = new QueryClient();
+    const list = incidentListQuery({ state: "open" });
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(trpcValue([summary()]))
+        .mockResolvedValueOnce(trpcError("FORBIDDEN", 403)),
+    );
+    await client.query(list);
+
+    await expect(
+      runIncidentMutation(client, "join", {
+        actor: BROWSER_ACTOR,
+        ref: "INC-4",
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(client.getQueryData(list.queryKey)).toMatchObject({ kind: "data" });
+  });
 });
 
 function unownedFigure(command: Command) {

@@ -236,12 +236,14 @@ test("a list that continues says it shows the newest rows, not a total", async (
   await expect(main.getByRole("status")).toHaveText(
     `Showing the ${String(builds)} newest builds. Older ones are on the next page.`,
   );
-  // The last page can say it shows everything that exists.
-  await page.goto("/deployments");
+  // Birmel has three seeded deployments and no spec changes them.
+  // Other services gain deployments that stay in the shared history.
+  await page.goto("/deployments?environment=birmel%2Fprod");
+  const deploymentRows = main.locator("table tbody tr");
+  await expect(deploymentRows).toHaveCount(3);
   await expect(main.getByRole("link", { name: "Older" })).toHaveCount(0);
-  const deployments = await main.locator("table tbody tr").count();
   await expect(main.getByRole("status")).toHaveText(
-    `Showing all ${String(deployments)} deployments.`,
+    "Showing all 3 deployments that match these filters.",
   );
 });
 
@@ -305,7 +307,7 @@ for (const path of [
     await expectNoHorizontalOverflow(page);
   });
 
-test("every list page shares the section eyebrow and a filter panel", async ({
+test("every list page has a plain header without an eyebrow and a filter panel", async ({
   page,
 }) => {
   for (const [path, title] of [
@@ -315,8 +317,8 @@ test("every list page shares the section eyebrow and a filter panel", async ({
     ["/activity", "Activity"],
   ] as const) {
     await page.goto(path);
-    const header = page.locator(".page-header");
-    await expect(header.locator(".eyebrow")).toHaveText("Homelab CI/CD");
+    const header = page.locator("[data-page-header]");
+    await expect(header).not.toContainText("Homelab CI/CD");
     await expect(header.getByRole("heading", { level: 1 })).toHaveText(title);
     if (path !== "/approvals")
       await expect(page.locator(".panel").getByRole("search")).toBeVisible();
@@ -418,7 +420,8 @@ test("activity counts the rows it renders, names its time zone and says why a de
     ),
   );
   const zone = /Times are (UTC(?:[+-]\d{1,2}(?::\d{2})?)?)\./u.exec(
-    (await page.locator(".page-header .subtitle").textContent()) ?? "",
+    (await page.locator("[data-page-header] [data-page-lede]").textContent()) ??
+      "",
   )?.[1];
   if (zone === undefined) throw new Error("the header names the time zone");
   await expect(entries.first().locator("time").first()).toHaveAttribute(

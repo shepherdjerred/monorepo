@@ -18,6 +18,7 @@
     "test:ci": "bun ../../../../scripts/ci/run-ci-test.ts"
   },
   "dependencies": {
+    "@shepherdjerred/loaded": "workspace:*",
     "@discord-plays-mario-kart/common": "workspace:*",
     "@tanstack/react-query": "^5.70.0",
     "react": "19.3.1",

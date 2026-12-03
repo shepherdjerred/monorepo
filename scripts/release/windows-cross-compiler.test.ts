@@ -101,6 +101,7 @@ describe("credential helper & port-forward helpers", () => {
     const config = ConfigSchema.parse(JSON.parse(dockerCredentialConfigJson()));
     expect(config.auths).toBeUndefined();
     expect(config.credHelpers).toEqual({
+      "https://index.docker.io/v1/": "windows-cross-publisher",
       "docker.io": "windows-cross-publisher",
       "index.docker.io": "windows-cross-publisher",
       "registry-1.docker.io": "windows-cross-publisher",
@@ -230,6 +231,10 @@ describe("releaseWindowsCrossCompiler", () => {
     const commands: string[][] = [];
     const seenDockerConfigs = new Set<string>();
     let portForwardClosed = false;
+    const home = path.join(root, "home");
+    const callerPlugins = path.join(home, ".docker", "cli-plugins");
+    await mkdir(callerPlugins, { recursive: true });
+    await Bun.write(path.join(callerPlugins, "docker-buildx"), "#!/bin/sh\n");
 
     const result = await releaseWindowsCrossCompiler(
       { releaseNumber: 99_999 },
@@ -238,6 +243,7 @@ describe("releaseWindowsCrossCompiler", () => {
         pid: 4242,
         env: {
           PATH: "/usr/bin:/bin",
+          HOME: home,
           OP_SERVICE_ACCOUNT_TOKEN: "should-strip",
         },
         resolveHeadCommit: async () => SOURCE_COMMIT,
@@ -255,6 +261,11 @@ describe("releaseWindowsCrossCompiler", () => {
           seenDockerConfigs.add(dockerCfg);
           expect(
             await Bun.file(path.join(dockerCfg, "config.json")).exists(),
+          ).toBe(true);
+          expect(
+            await Bun.file(
+              path.join(dockerCfg, "cli-plugins", "docker-buildx"),
+            ).exists(),
           ).toBe(true);
 
           if (command[1] === "ci/scripts/images/build-ci-image.ts") {

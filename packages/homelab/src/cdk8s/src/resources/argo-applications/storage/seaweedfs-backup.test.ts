@@ -153,6 +153,7 @@ describe("SeaweedFS backup to Backblaze", () => {
 
   test("buckets that must survive a SeaweedFS loss are backed up", () => {
     for (const bucket of [
+      "artifacts-blobs",
       "delivery-artifacts",
       "glitter-discord-corpus",
       "homelab-tofu-state",
@@ -186,10 +187,14 @@ describe("SeaweedFS backup to Backblaze", () => {
       ?.replace("-filerExcludePaths=", "")
       .split(",");
     expect(excluded?.toSorted()).toEqual(
-      Object.keys(SEAWEEDFS_BACKUP_EXCLUDED_BUCKETS)
-        .map((bucket) => `/buckets/${bucket}`)
-        .toSorted(),
+      [
+        ...Object.keys(SEAWEEDFS_BACKUP_EXCLUDED_BUCKETS).map(
+          (bucket) => `/buckets/${bucket}`,
+        ),
+        "/buckets/brim-sessions/captures/v1",
+      ].toSorted(),
     );
+    expect(excluded).not.toContain("/buckets/brim-sessions");
 
     const item = resources.find(
       (resource) => resource.kind === "OnePasswordItem",

@@ -3,6 +3,7 @@ import { actorContext, detectActor } from "./actor.ts";
 import { claudeModel } from "./model.ts";
 import { trackerClient, trackerUrl } from "./client.ts";
 import { loadToolkitConfig, type ToolkitConfig } from "#lib/toolkit-config.ts";
+import { enrichActorWithHerdr } from "#lib/agent/stamp.ts";
 
 export type IdentityOptions = {
   url?: string | undefined;
@@ -48,6 +49,7 @@ export async function trackerContext(options: IdentityOptions) {
   return {
     url,
     client: trackerClient(url),
-    actor: async () => sessionActor(options, config),
+    actor: async () =>
+      enrichActorWithHerdr(await sessionActor(options, config), Bun.env),
   };
 }

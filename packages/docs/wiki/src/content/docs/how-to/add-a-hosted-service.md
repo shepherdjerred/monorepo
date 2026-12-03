@@ -38,7 +38,8 @@ and clears `pendingPrivateImages`.
    | `--console` | Web only. Writes the console stack in place of the bare health server |
 
    The command writes the package, the chart, the Argo Application and every
-   registration. It then installs, synthesizes `@homelab/cdktn` (updating
+   registration, including the regenerated `docker-bake.json`. It then
+   installs, synthesizes `@homelab/cdktn` (updating
    `packages/homelab/src/tofu/dockerhub/main.tf.json`), runs `generate:catalog`
    and runs the completeness check. It prints each file it wrote.
 

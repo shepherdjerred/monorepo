@@ -4,6 +4,7 @@ import { createThemeStore } from "@shepherdjerred/console-ui";
 import type { LinkItem } from "#shared/contract.ts";
 import { DeleteConfirmDialog } from "./link-dialogs.tsx";
 import { LinksCard, summaryItems } from "./links-card.tsx";
+import { Loaded } from "@shepherdjerred/loaded";
 import { LinksTable } from "./links-table.tsx";
 import { GolinkSidebar } from "./shell.tsx";
 
@@ -171,10 +172,7 @@ describe("LinksCard", () => {
       counts={COUNTS}
       onQueryChange={noop}
       onKindFilterChange={noop}
-      loadError={null}
-      isInitialLoading={false}
-      items={LINKS}
-      totalCount={LINKS.length}
+      directory={Loaded.done({ items: LINKS, totalCount: LINKS.length })}
       writesEnabled
       copiedShort={null}
       deletingShort={null}
@@ -221,10 +219,9 @@ describe("LinksCard", () => {
         counts={COUNTS}
         onQueryChange={noop}
         onKindFilterChange={noop}
-        loadError="Unable to load shortlink directory."
-        isInitialLoading={false}
-        items={[]}
-        totalCount={0}
+        directory={Loaded.failed(
+          new Error("Unable to load shortlink directory."),
+        )}
         writesEnabled
         copiedShort={null}
         deletingShort={null}

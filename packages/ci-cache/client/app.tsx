@@ -1,11 +1,14 @@
+import { useMemo, useRef, useState } from "react";
 import {
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from "react";
-import { ShellFrame, type ThemeStore } from "@shepherdjerred/console-ui";
+  Banner,
+  Button,
+  State,
+  useSearchShortcut,
+  type ThemeStore,
+} from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import { useQuery } from "@tanstack/react-query";
 import {
   DEMO_SUMMARY,
   computeNamespaceGroupCounts,
@@ -13,9 +16,9 @@ import {
   filterNamespaces,
 } from "./fixture.ts";
 import {
+  CacheFilterBar,
   CacheHeader,
-  MobileBar,
-  NamespacesSidebar,
+  CacheShell,
   parseNamespaceFilter,
 } from "./shell.tsx";
 import { CacheHeadline, EntriesSection, NamespacesTable } from "./tables.tsx";
@@ -25,19 +28,6 @@ import {
   type NamespaceFilter,
   type SummaryResponse,
 } from "./types.ts";
-
-function isEditableElement(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
-    return false;
-  }
-  const tag = target.tagName;
-  return (
-    target.isContentEditable ||
-    tag === "INPUT" ||
-    tag === "TEXTAREA" ||
-    tag === "SELECT"
-  );
-}
 
 function readInitialSearchState(): {
   isDemo: boolean;
@@ -74,17 +64,37 @@ function syncUrlState(selected: NamespaceFilter, query: string): void {
   globalThis.history.replaceState(null, "", `${url.pathname}${url.search}`);
 }
 
-async function fetchSummary(signal?: AbortSignal): Promise<SummaryResponse> {
-  const init: RequestInit = { headers: { Accept: "application/json" } };
-  if (signal !== undefined) {
-    init.signal = signal;
-  }
-  const response = await fetch("/api/summary", init);
+async function fetchSummary(signal: AbortSignal): Promise<SummaryResponse> {
+  const response = await fetch("/api/summary", {
+    headers: { Accept: "application/json" },
+    signal,
+  });
   if (!response.ok) {
     throw new Error(`Summary request failed (${String(response.status)})`);
   }
   const payload: unknown = await response.json();
   return SummaryResponseSchema.parse(payload);
+}
+
+function SummaryNotice({
+  error,
+  stale = false,
+  onRetry,
+}: {
+  error: unknown;
+  stale?: boolean;
+  onRetry: () => void;
+}) {
+  return (
+    <Banner
+      severity={stale ? "warning" : "error"}
+      role={stale ? "status" : "alert"}
+      actions={<Button onClick={onRetry}>Retry</Button>}
+    >
+      {stale && "Showing the last known cache telemetry. Refresh failed: "}
+      {Loaded.messageOf(error)}
+    </Banner>
+  );
 }
 
 export function App({
@@ -95,59 +105,26 @@ export function App({
   initialSummary?: SummaryResponse;
 }) {
   const initial = useMemo(() => readInitialSearchState(), []);
-  const seeded = initialSummary ?? (initial.isDemo ? DEMO_SUMMARY : null);
-
-  const [summary, setSummary] = useState<SummaryResponse | null>(seeded);
-  const [isLoading, setIsLoading] = useState(seeded === null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const seeded = initialSummary ?? (initial.isDemo ? DEMO_SUMMARY : undefined);
+  const queryResult = useQuery({
+    queryKey: ["ci-cache-summary", seeded === undefined ? "live" : "fixture"],
+    queryFn: ({ signal }) => fetchSummary(signal),
+    initialData: seeded,
+    enabled: seeded === undefined,
+    retry: false,
+    refetchInterval: seeded === undefined ? 15_000 : false,
+    refetchIntervalInBackground: true,
+  });
+  const telemetry = Loaded.fromQuery(queryResult);
+  function retry() {
+    void queryResult.refetch();
+  }
   const [selected, setSelected] = useState<NamespaceFilter>(initial.selected);
   const [query, setQuery] = useState(initial.query);
   const [entryTab, setEntryTab] = useState<EntryViewTab>("largest");
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-
-  const reload = useCallback(
-    async (signal?: AbortSignal) => {
-      if (initialSummary !== undefined || initial.isDemo) {
-        return;
-      }
-      setLoadError(null);
-      try {
-        const next = await fetchSummary(signal);
-        setSummary(next);
-        setIsLoading(false);
-      } catch (error) {
-        if (signal?.aborted === true) {
-          return;
-        }
-        setLoadError(
-          error instanceof Error
-            ? error.message
-            : "Unable to load CI cache summary.",
-        );
-        setIsLoading(false);
-      }
-    },
-    [initial.isDemo, initialSummary],
-  );
-
-  const shellRef = useCallback(
-    (node: HTMLDivElement | null) => {
-      if (node === null || initialSummary !== undefined || initial.isDemo) {
-        return;
-      }
-      const controller = new AbortController();
-      void reload(controller.signal);
-      const timer = globalThis.setInterval(() => {
-        void reload(controller.signal);
-      }, 15_000);
-      return () => {
-        controller.abort();
-        globalThis.clearInterval(timer);
-      };
-    },
-    [initial.isDemo, initialSummary, reload],
-  );
+  useSearchShortcut(searchInputRef);
 
   const handleSelectNamespace = (next: NamespaceFilter): void => {
     setSelected(next);
@@ -159,24 +136,7 @@ export function App({
     syncUrlState(selected, next);
   };
 
-  const handleKeyDownCapture = (
-    event: ReactKeyboardEvent<HTMLDivElement>,
-  ): void => {
-    if (
-      event.key !== "/" ||
-      event.nativeEvent.isComposing ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.altKey ||
-      isEditableElement(event.target)
-    ) {
-      return;
-    }
-    event.preventDefault();
-    searchInputRef.current?.focus();
-    searchInputRef.current?.select();
-  };
-
+  const summary = Loaded.getOrElse(telemetry, null);
   const counts = useMemo(
     () => computeNamespaceGroupCounts(summary?.namespaces ?? []),
     [summary],
@@ -196,74 +156,48 @@ export function App({
   }, [entryTab, query, selected, summary]);
 
   return (
-    <div ref={shellRef} onKeyDownCapture={handleKeyDownCapture}>
-      <ShellFrame
-        sidebar={
-          <NamespacesSidebar
-            counts={counts}
-            selected={selected}
-            theme={theme}
-            onSelect={handleSelectNamespace}
-          />
-        }
-      >
-        <MobileBar
-          counts={counts}
-          selected={selected}
-          theme={theme}
-          onSelect={handleSelectNamespace}
-        />
-        <CacheHeader
-          selected={selected}
+    <CacheShell
+      counts={counts}
+      selected={selected}
+      theme={theme}
+      onSelect={handleSelectNamespace}
+    >
+      <main id="main">
+        <CacheHeader selected={selected} />
+        {summary === null ? null : <CacheHeadline summary={summary} />}
+        <CacheFilterBar
           query={query}
           searchInputRef={searchInputRef}
           onQueryChange={handleQueryChange}
         />
-        <main>
-          {loadError !== null && (
-            <div className="ci-cache-banner" data-sev="error" role="alert">
-              <span>{loadError}</span>
-              <button
-                type="button"
-                className="ui-btn"
-                onClick={() => {
-                  setIsLoading(true);
-                  void reload();
-                }}
-              >
-                Retry
-              </button>
-            </div>
-          )}
 
-          {isLoading && summary === null ? (
-            <p
-              className="ci-cache-loading ui-muted"
-              role="status"
-              aria-live="polite"
-            >
-              Loading cache telemetry…
-            </p>
-          ) : (
-            summary !== null && (
-              <>
-                <CacheHeadline summary={summary} />
-                <NamespacesTable
-                  namespaces={visibleNamespaces}
-                  highWatermarkBytes={summary.highWatermarkBytes}
-                  generatedAt={summary.generatedAt}
-                />
-                <EntriesSection
-                  tab={entryTab}
-                  entries={visibleEntries}
-                  generatedAt={summary.generatedAt}
-                  onTabChange={setEntryTab}
-                />
-              </>
-            )
+        <LoadingBlock
+          values={{ telemetry }}
+          fallback={<State kind="loading">Loading cache telemetry…</State>}
+          renderError={([failure]) => (
+            <SummaryNotice error={failure.error} onRetry={retry} />
           )}
-        </main>
-      </ShellFrame>
-    </div>
+        >
+          {({ telemetry: data }, { errors: [failure] }) => (
+            <>
+              {failure !== undefined && (
+                <SummaryNotice error={failure.error} stale onRetry={retry} />
+              )}
+              <NamespacesTable
+                namespaces={visibleNamespaces}
+                highWatermarkBytes={data.highWatermarkBytes}
+                generatedAt={data.generatedAt}
+              />
+              <EntriesSection
+                tab={entryTab}
+                entries={visibleEntries}
+                generatedAt={data.generatedAt}
+                onTabChange={setEntryTab}
+              />
+            </>
+          )}
+        </LoadingBlock>
+      </main>
+    </CacheShell>
   );
 }

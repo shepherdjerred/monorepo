@@ -2,7 +2,7 @@
 #
 # The Storm's Minecraft server image: itzg/minecraft-server with Paper
 # pre-patched, every plugin jar baked in and verified, and the repository's
-# config bundle. Build context: packages/the-storm (docker-bake.hcl target
+# config bundle. Build context: packages/the-storm (Bake target
 # `the-storm-server`). See server/README.md for the jar set and how each config
 # file reaches /data.
 
@@ -17,7 +17,7 @@ WORKDIR /src
 COPY plugin/ plugin/
 COPY public-status.json public-status.json
 # The world module verifies its managed rollout key during compilation.
-# `managed-flags` is a BuildKit named context supplied by docker-bake.hcl.
+# `managed-flags` is a BuildKit named context supplied by Bake.
 # hadolint ignore=DL3022
 COPY --from=managed-flags managed-flag-inventory.json /feature-flags/src/managed-flag-inventory.json
 # The companions and safety modules bundle their shared brain contracts from
@@ -97,7 +97,7 @@ ENV TYPE=PAPER \
   VERSION=26.3 \
   CFG_PROXY_PROTOCOL=false \
   CFG_COREPROTECT_DONATION_KEY="" \
-  PAPER_CUSTOM_JAR=/opt/paper/paper-26.3-251.jar \
+  PAPER_CUSTOM_JAR=/opt/paper/paper-26.3-252.jar \
   JVM_DD_OPTS=bundlerRepoDir:/opt/paper \
   JVM_OPTS="-Dpaper.maxChatCommandInputSize=4096 -Dchunky.maxWorkingCount=4 -Dchunky.awaitTicketRemoval=true" \
   PAPER_CONFIG_DEFAULTS_REPO=/opt/paper-defaults \

@@ -6,23 +6,16 @@ type ImageTargetRegistration = {
 export const IMAGE_TARGET_REGISTRY: Readonly<
   Record<string, ImageTargetRegistration>
 > = {
-  arcade: { owner: "@arcade/backend" },
-  delivery: { owner: "@shepherdjerred/delivery" },
-  golink: { owner: "@shepherdjerred/golink" },
-  tracker: {
-    owner: "@shepherdjerred/tracker",
-  },
-  media: { owner: "@shepherdjerred/media" },
   "alert-dashboard": {
     owner: "@shepherdjerred/alert-dashboard",
   },
+  tracker: {
+    owner: "@shepherdjerred/tracker",
+  },
+  delivery: { owner: "@shepherdjerred/delivery" },
+  golink: { owner: "@shepherdjerred/golink" },
+  media: { owner: "@shepherdjerred/media" },
   birmel: { owner: "@shepherdjerred/birmel" },
-  "storm-brain": {
-    owner: "@shepherdjerred/storm-brain",
-  },
-  "storm-forum": {
-    owner: "@shepherdjerred/storm-forum",
-  },
   "tasknotes-server": { owner: "tasknotes-server" },
   "starlight-karma-bot": {
     owner: "starlight-karma-bot",
@@ -37,6 +30,13 @@ export const IMAGE_TARGET_REGISTRY: Readonly<
   "scout-for-lol": {
     owner: "@scout-for-lol/backend",
   },
+  arcade: { owner: "@arcade/backend" },
+  "storm-brain": {
+    owner: "@shepherdjerred/storm-brain",
+  },
+  "storm-forum": {
+    owner: "@shepherdjerred/storm-forum",
+  },
   "woodpecker-config-extension": {
     owner: "@shepherdjerred/woodpecker-config-extension",
   },
@@ -47,6 +47,7 @@ export const IMAGE_TARGET_REGISTRY: Readonly<
   charts: { owner: "@shepherdjerred/charts" },
   "ci-cache": { owner: "@shepherdjerred/ci-cache" },
   errors: { owner: "@shepherdjerred/errors" },
+  "brim-service": { owner: "@shepherdjerred/brim-service" },
   artifacts: { owner: "@shepherdjerred/artifacts" },
   experiments: { owner: "@shepherdjerred/experiments" },
 } as const satisfies Readonly<Record<string, ImageTargetRegistration>>;

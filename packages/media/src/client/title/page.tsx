@@ -1,11 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
+import {
+  Loaded,
+  type LoadedError,
+  type QueryOutcome,
+} from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { Navigate, useParams } from "react-router";
 import { CatalogDetailSchema } from "#shared/api.ts";
 import type { MediaUser } from "#shared/contract.ts";
 import type { DefaultTargetView } from "#shared/editions/target-view.ts";
-import { readApi } from "#client/api.ts";
-import { PageTitle } from "#client/components.tsx";
-import { useTarget } from "#client/target-controls/api.ts";
+import { ApiError, readApi } from "#client/api.ts";
+import { Notice, PageTitle } from "#client/components.tsx";
+import { readTarget } from "#client/target-controls/api.ts";
 import { ProtectionControls } from "#client/target-controls/protection.tsx";
 import { BackLink } from "./back.tsx";
 import { CatalogTitle } from "./catalog-title.tsx";
@@ -39,34 +45,87 @@ function RequestOnly({
   );
 }
 
+async function titleOutcome<T>(
+  read: () => Promise<T>,
+): Promise<QueryOutcome<T>> {
+  try {
+    return { kind: "data", value: await read() };
+  } catch (error) {
+    if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+      return { kind: "unavailable", error };
+    }
+    throw error;
+  }
+}
+
+function titleLoading(onRetry: () => void) {
+  return {
+    fallback: <TitleSkeleton />,
+    delayMs: 0,
+    minDurationMs: 0,
+    renderError: ([{ error }]: readonly [LoadedError, ...LoadedError[]]) => (
+      <TitleFailure
+        error={
+          error instanceof Error ? error : new Error(Loaded.messageOf(error))
+        }
+        onRetry={onRetry}
+      />
+    ),
+  };
+}
+
+function TitleRefreshNotice() {
+  return (
+    <Notice>
+      The last refresh failed. Showing the last known title details.
+    </Notice>
+  );
+}
+
 function LibraryTitlePage({ user, id }: { user: MediaUser; id: string }) {
-  const target = useTarget(id);
+  // The batched target and seasons queries cache their raw payloads under the
+  // base keys. These title-only observers retain a refusal in their own cache.
+  const target = useQuery({
+    queryKey: ["target", id, "title"],
+    queryFn: () => titleOutcome(() => readTarget(id)),
+    refetchInterval: 15_000,
+  });
   const item = useQuery({
-    queryKey: ["media", id],
-    queryFn: () => readMedia(id),
+    queryKey: ["media", id, "title"],
+    queryFn: () => titleOutcome(() => readMedia(id)),
     refetchInterval: 15_000,
   });
   const refresh = () => {
     void Promise.all([item.refetch(), target.refetch()]);
   };
-  if (target.error !== null) {
-    return <TitleFailure error={target.error} onRetry={refresh} />;
-  }
-  if (target.data === undefined) return <TitleSkeleton />;
-  if (target.data.access === "protection_only") {
-    return <RequestOnly user={user} context={target.data} />;
-  }
-  if (item.error !== null) {
-    return <TitleFailure error={item.error} onRetry={refresh} />;
-  }
-  if (item.data === undefined) return <TitleSkeleton />;
   return (
-    <LibraryTitle
-      user={user}
-      media={item.data}
-      context={target.data}
-      onRefresh={refresh}
-    />
+    <LoadingBlock
+      values={{ access: Loaded.strict(Loaded.fromQueryOutcome(target)) }}
+      {...titleLoading(refresh)}
+    >
+      {({ access }) =>
+        access.access === "protection_only" ? (
+          <RequestOnly user={user} context={access} />
+        ) : (
+          <LoadingBlock
+            values={{ media: Loaded.fromQueryOutcome(item) }}
+            {...titleLoading(refresh)}
+          >
+            {({ media }, meta) => (
+              <>
+                {meta.errors.length > 0 && <TitleRefreshNotice />}
+                <LibraryTitle
+                  user={user}
+                  media={media}
+                  context={access}
+                  onRefresh={refresh}
+                />
+              </>
+            )}
+          </LoadingBlock>
+        )
+      }
+    </LoadingBlock>
   );
 }
 
@@ -98,25 +157,29 @@ export function CatalogTitlePage({ user }: { user: MediaUser }) {
   const detail = useQuery({
     queryKey: ["catalog-detail", kind, id],
     enabled: valid,
-    queryFn: async () =>
-      readApi(`/catalog/${String(kind)}/${String(id)}`, CatalogDetailSchema),
+    queryFn: () =>
+      titleOutcome(() =>
+        readApi(`/catalog/${String(kind)}/${String(id)}`, CatalogDetailSchema),
+      ),
   });
   if (!valid) return <TitleNotFound />;
-  if (detail.error !== null) {
-    return (
-      <TitleFailure
-        error={detail.error}
-        onRetry={() => {
-          void detail.refetch();
-        }}
-      />
-    );
-  }
-  if (detail.data === undefined) return <TitleSkeleton />;
-  const { library } = detail.data;
-  return library === null ? (
-    <CatalogTitle key={`${kind}:${id}`} user={user} item={detail.data} />
-  ) : (
-    <Navigate to={mediaPath(library.mediaId)} replace />
+  return (
+    <LoadingBlock
+      values={{ detail: Loaded.fromQueryOutcome(detail) }}
+      {...titleLoading(() => {
+        void detail.refetch();
+      })}
+    >
+      {({ detail: item }, meta) => (
+        <>
+          {meta.errors.length > 0 && <TitleRefreshNotice />}
+          {item.library === null ? (
+            <CatalogTitle key={`${kind}:${id}`} user={user} item={item} />
+          ) : (
+            <Navigate to={mediaPath(item.library.mediaId)} replace />
+          )}
+        </>
+      )}
+    </LoadingBlock>
   );
 }

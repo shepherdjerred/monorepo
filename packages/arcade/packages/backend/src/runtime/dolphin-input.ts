@@ -20,8 +20,10 @@ const buttons: Readonly<Partial<Record<Button, string>>> = {
 };
 export function dolphinInput(state: ControllerState): string {
   const held = new Set(state.buttons);
-  if (state.triggerL >= 0.95) held.add("l");
-  if (state.triggerR >= 0.95) held.add("r");
+  if (state.independentTriggers !== true) {
+    if (state.triggerL >= 0.95) held.add("l");
+    if (state.triggerR >= 0.95) held.add("r");
+  }
   const lines = Object.entries(buttons).map(
     ([name, token]) =>
       `${new Set<string>(held).has(name) ? "PRESS" : "RELEASE"} ${token}`,

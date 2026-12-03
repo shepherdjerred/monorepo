@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import nodePath from "node:path";
 import { BootstrapSchema as ArtifactsBootstrapSchema } from "../../../packages/artifacts/src/infrastructure/config.ts";
 import { imageSmokeCommand } from "./smoke-app-in-image.ts";
+import { renderBakeConfig } from "./bake/config.ts";
 
 const repoRoot = new URL("../../..", import.meta.url).pathname;
 
@@ -9,20 +13,24 @@ async function read(path: string): Promise<string> {
 }
 
 describe("application image inputs", () => {
-  test("exports final-image registry cache while keeping cache imports", async () => {
-    const bake = await read("docker-bake.hcl");
-    expect(bake).toContain(
-      'equal(PUSH_CACHE, "true") ? ["type=registry,ref=${REGISTRY}/${name}:buildcache,mode=min,image-manifest=true"] : []',
-    );
-    expect(bake).toContain(
-      'result = ["type=registry,ref=${REGISTRY}/${name}:buildcache"]',
-    );
-    expect(bake).not.toContain("mode=max");
+  test("exports final-image registry cache while keeping cache imports", () => {
+    const cache =
+      "type=registry,ref=docker.io/shepherdjerred/birmel:buildcache";
+    const local = renderBakeConfig().target["birmel"];
+    const exporting = renderBakeConfig({ PUSH_CACHE: "true" }).target["birmel"];
+    expect(local?.["cache-from"]).toEqual([cache]);
+    expect(exporting?.["cache-from"]).toEqual([cache]);
+    expect(local?.["cache-to"]).toEqual([]);
+    expect(exporting?.["cache-to"]).toEqual([
+      `${cache},mode=min,image-manifest=true`,
+    ]);
   });
-  test("publishes immutable candidate tags without mutable latest aliases", async () => {
-    const bake = await read("docker-bake.hcl");
-    expect(bake).toContain('"${REGISTRY}/${name}:candidate-${GIT_SHA}"');
-    expect(bake).not.toContain('"${REGISTRY}/${name}:latest"');
+  test("publishes immutable candidate tags without mutable latest aliases", () => {
+    expect(renderBakeConfig().target["birmel"]?.tags).toEqual(["birmel:dev"]);
+    const bake = renderBakeConfig({ PUSH_IMAGES: "true", GIT_SHA: "commit" });
+    expect(bake.target["birmel"]?.tags).toEqual([
+      "docker.io/shepherdjerred/birmel:candidate-commit",
+    ]);
   });
 
   test("pins and verifies yt-dlp release assets for both architectures", async () => {
@@ -62,29 +70,37 @@ describe("application image inputs", () => {
     expect(dockerfile).not.toContain("--no-cache-dir uv \\");
   });
 
-  test("rejects a Scout candidate whose baked contract hash is stale", async () => {
-    const child = Bun.spawn(
-      ["bun", "ci/scripts/images/smoke-app-in-image.ts"],
-      {
-        cwd: repoRoot,
+  test("loads from its one copied file and rejects a stale Scout contract", async () => {
+    const directory = await mkdtemp(nodePath.join(tmpdir(), "in-image-smoke-"));
+    try {
+      // Dedicated Dockerfiles copy the entrypoint alone into the smoke stage.
+      const entry = nodePath.join(directory, "smoke-app-in-image.ts");
+      await Bun.write(
+        entry,
+        await read("ci/scripts/images/smoke-app-in-image.ts"),
+      );
+      const child = Bun.spawn(["bun", entry], {
+        cwd: directory,
         env: {
           ...Bun.env,
           CI_IMAGE_SMOKE_TARGET: "scout-for-lol",
           CONTRACT_HASH: "candidate-contract",
           EXPECTED_CONTRACT_HASH: "current-contract",
         },
-        stdout: "pipe",
+        stdout: "ignore",
         stderr: "pipe",
-      },
-    );
-    const [stderr, exitCode] = await Promise.all([
-      new Response(child.stderr).text(),
-      child.exited,
-    ]);
-    expect(exitCode).not.toBe(0);
-    expect(stderr).toContain(
-      "Scout contract hash mismatch: expected current-contract, found candidate-contract",
-    );
+      });
+      const [stderr, exitCode] = await Promise.all([
+        new Response(child.stderr).text(),
+        child.exited,
+      ]);
+      expect(exitCode).not.toBe(0);
+      expect(stderr).toContain(
+        "Scout contract hash mismatch: expected current-contract, found candidate-contract",
+      );
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   test("only copies ci/ files that exist into image build contexts", async () => {

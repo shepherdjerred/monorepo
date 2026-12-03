@@ -41,6 +41,7 @@ import { snapshotHash } from "#migration/profile-import.ts";
 import { nativeJson } from "#infrastructure/native-recovery/snapshots.ts";
 import { assertPlanEdition } from "./editions/acquisition.ts";
 import { libraryFileInvocation } from "#automation/acquisition-management/files.ts";
+import { admitUpgradePublication } from "#automation/files/upgrade-overlap/promotion.ts";
 import {
   assertMeasuredUpgrade,
   assertProfile,
@@ -88,6 +89,16 @@ export async function promote(
   const rawFilePlanHash = snapshotHash(nativeJson(attempt.filePlan));
   const movieAccess = await fileMovieAccess(initialContext, attempt.mediaIds);
   const plan = FilePlanSchema.parse(attempt.filePlan);
+  const upgradeAttempt = {
+    kind:
+      phase === undefined ? ("ordinary" as const) : ("series-pack" as const),
+    attemptId,
+    operationId: attempt.coordinatorOperationId ?? attempt.operationId,
+  };
+  await admitUpgradePublication(initialContext, plan, attempt, {
+    input: upgradeAttempt,
+    budget,
+  });
   const context = await prepareRecordedPublicationProof(
     await libraryFileInvocation(
       publicationInvocation(
@@ -106,6 +117,7 @@ export async function promote(
       attempt,
       plan,
       rawFilePlanHash,
+      upgradeAttempt,
       ...(phase === undefined ? {} : { phase }),
       authorizePlan: async (tx, current) => {
         await context.checkpoint("publication-authorization");

@@ -6,10 +6,6 @@ import {
   type GitHubReleaseHistory,
 } from "@shepherdjerred/ops-clients/github.ts";
 import {
-  DEPENDENCY_DASHBOARD_TITLE,
-  parseDependencyDashboard,
-} from "@shepherdjerred/ops-clients/renovate.ts";
-import {
   RenovateRankingSnapshotSchema,
   type RenovateRankingSnapshot,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
@@ -21,10 +17,12 @@ import {
 } from "#activities/agent/agent-task-runtime.ts";
 import { rootInstallWithoutHooks } from "#activities/bot-clone.ts";
 import { captureCommand } from "#activities/command-runner.ts";
-import { readLatestRenovateDeltas } from "#activities/ops/facets/renovate-facet.ts";
 import { mapWithBoundedConcurrency } from "#activities/ops/renovate-delta/changelog-fetcher.ts";
 import { createGitHubAppInstallationToken } from "#lib/github-app-token.ts";
-import { readRenovateAdvisories } from "./ranking-advisories.ts";
+import {
+  readRenovateAdvisories,
+  renovateAdvisoryWarnings,
+} from "./ranking-advisories.ts";
 import {
   extractReleaseEvidence,
   githubReleaseSource,
@@ -35,10 +33,12 @@ import {
   parseRenovateLookupInventory,
   type LookupTarget,
 } from "./ranking-report.ts";
+import { bunInstalledVersionResolver } from "./ranking-versions.ts";
 
 const OWNER = "shepherdjerred";
 const REPOSITORY = "monorepo";
 const REPO_URL = `https://github.com/${OWNER}/${REPOSITORY}.git`;
+const RENOVATE_SCRIPT = "scripts/tools/renovate-dry-run.ts";
 
 async function optionalEvidence<T>(
   read: () => Promise<T>,
@@ -58,11 +58,11 @@ async function readReleaseEvidence(
   signal?: AbortSignal,
 ): Promise<{
   evidence: ReadonlyMap<LookupTarget, ReleaseEvidence>;
-  failed: number;
+  failed: string[];
 }> {
   const lookups = new Map<string, Promise<GitHubReleaseHistory | null>>();
   const evidence = new Map<LookupTarget, ReleaseEvidence>();
-  let failed = 0;
+  const failed: string[] = [];
   await mapWithBoundedConcurrency(targets, 4, async (entry) => {
     signal?.throwIfAborted();
     const source = githubReleaseSource(entry);
@@ -71,9 +71,15 @@ async function readReleaseEvidence(
     const request =
       lookups.get(key) ??
       optionalEvidence(
-        () => github.releasesBetweenWithCoverage({ ...source, maxPages: 3 }),
+        () =>
+          github.releasesBetweenWithCoverage({
+            ...source,
+            // Repositories with large release notes can time out at 100 per page.
+            maxPages: 15,
+            pageSize: 20,
+          }),
         () => {
-          failed += 1;
+          failed.push(key);
         },
       );
     lookups.set(key, request);
@@ -87,7 +93,7 @@ async function readReleaseEvidence(
       ),
     );
   });
-  return { evidence, failed };
+  return { evidence, failed: failed.sort() };
 }
 
 function createLookupCommandRunner(
@@ -130,6 +136,7 @@ function createLookupCommandRunner(
 async function collectRenovateRanking(
   temp: string,
   signal: AbortSignal | undefined,
+  scannedAt: Date,
 ): Promise<RenovateRankingSnapshot> {
   const repoDir = path.join(temp, "repo");
   const run = createLookupCommandRunner(temp, signal);
@@ -150,9 +157,8 @@ async function collectRenovateRanking(
     { cwd: temp },
   );
   const baseSha = await run(["git", "rev-parse", "HEAD"], { cwd: repoDir });
-  const scannedAt = new Date();
   const { token } = await createGitHubAppInstallationToken({
-    permissions: { contents: "read", issues: "read" },
+    permissions: { contents: "read" },
   });
   const github = new GitHubClient({
     owner: OWNER,
@@ -163,6 +169,9 @@ async function collectRenovateRanking(
   safeHeartbeat({ phase: "install" });
   await rootInstallWithoutHooks(repoDir, run);
   safeHeartbeat({ phase: "renovate-lookup" });
+  const renovateVersion = await run(["bun", RENOVATE_SCRIPT, "--version"], {
+    cwd: repoDir,
+  });
   const reportPath = path.join(temp, "renovate.json");
   const config: unknown = await Bun.file(
     path.join(repoDir, "renovate.json"),
@@ -170,7 +179,7 @@ async function collectRenovateRanking(
   await run(
     [
       "bun",
-      "scripts/tools/renovate-dry-run.ts",
+      RENOVATE_SCRIPT,
       "lookup",
       "--report-path",
       reportPath,
@@ -190,79 +199,61 @@ async function collectRenovateRanking(
     await Bun.file(reportPath).json(),
     config,
     scannedAt,
+    bunInstalledVersionResolver(
+      await Bun.file(path.join(repoDir, "bun.lock")).text(),
+    ),
   );
   const warnings = [...inventory.warnings];
-  const warn = (message: string) => () => {
-    warnings.push(message);
-  };
   safeHeartbeat({
     phase: "collect-evidence",
     targets: inventory.targets.length,
   });
-  const [dashboard, deltas, advisories, releases] = await Promise.all([
-    optionalEvidence(async () => {
-      const issue = await github.openIssueByTitle(DEPENDENCY_DASHBOARD_TITLE);
-      return parseDependencyDashboard(issue.body);
-    }, warn("Could not read Dependency Dashboard tracking status.")),
-    optionalEvidence(
-      () => readLatestRenovateDeltas(),
-      warn("Cached Renovate version deltas were unavailable."),
-    ),
+  const [advisories, releases] = await Promise.all([
     readRenovateAdvisories(inventory.targets, fetch, signal),
     readReleaseEvidence(inventory.targets, github, signal),
   ]);
   signal?.throwIfAborted();
-  if (dashboard?.truncated === true) {
+  if (releases.failed.length > 0) {
     warnings.push(
-      "Dependency Dashboard tracking status is truncated. Candidate discovery uses the full lookup report.",
+      `Release notes could not be read for ${releases.failed.join(", ")}.`,
     );
   }
-  if ((dashboard?.lookupWarnings.length ?? 0) > 0) {
-    warnings.push(
-      "The Dependency Dashboard reported additional lookup warnings.",
-    );
-  }
-  if (releases.failed > 0) {
-    warnings.push(
-      `Release notes could not be read for ${String(releases.failed)} upstream repositories.`,
-    );
-  }
-  const advisoryGaps = [...advisories.values()].filter(
-    (item) => item.state !== "assessed",
-  ).length;
-  if (advisoryGaps > 0) {
-    warnings.push(
-      `OSV advisory assessment did not complete for ${String(advisoryGaps)} targets.`,
-    );
-  }
+  const advisoryWarnings = renovateAdvisoryWarnings(advisories.values());
+  warnings.push(...advisoryWarnings);
   const partialReleaseNotes = [...releases.evidence.values()].some(
     (item) => !item.complete,
   );
   return RenovateRankingSnapshotSchema.parse({
     scannedAt: scannedAt.toISOString(),
     baseSha,
+    renovateVersion,
+    lookupWarnings: inventory.lookupWarnings,
+    exclusions: inventory.exclusions,
+    deprecations: inventory.deprecations,
     coverage:
-      partialReleaseNotes || inventory.incompleteLookups > 0 || advisoryGaps > 0
+      partialReleaseNotes ||
+      inventory.incompleteLookups > 0 ||
+      advisoryWarnings.length > 0
         ? "partial"
         : "complete",
     warnings: warnings.sort(),
     candidates: rankLookupTargets(inventory.targets, {
-      dashboard: dashboard ?? undefined,
-      deltas: deltas ?? {},
       advisories,
       releases: releases.evidence,
     }),
   });
 }
 
-export async function rankRenovateUpdates(): Promise<RenovateRankingSnapshot> {
+export async function rankRenovateUpdates(
+  scannedAt: Date,
+): Promise<RenovateRankingSnapshot> {
   const temp = await mkdtemp(path.join(tmpdir(), "renovate-ranking-"));
   const signal = activityCancellationSignalOrUndefined();
   const heartbeat = setInterval(() => {
     safeHeartbeat({ phase: "ranking" });
   }, 15_000);
   try {
-    return await collectRenovateRanking(temp, signal);
+    return await collectRenovateRanking(temp, signal, scannedAt);
   } finally {
     clearInterval(heartbeat);
     await rm(temp, { recursive: true, force: true });

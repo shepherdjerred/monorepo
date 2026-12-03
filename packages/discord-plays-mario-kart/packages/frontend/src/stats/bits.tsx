@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import IconWarning from "~icons/ph/warning-circle-fill";
 import { Button } from "#src/ui/button.tsx";
 import { cx } from "#src/ui/cx.ts";
@@ -109,7 +111,7 @@ export function PanelError({
   error,
   onRetry,
 }: {
-  error: Error;
+  error: unknown;
   onRetry: () => void;
 }) {
   return (
@@ -117,7 +119,7 @@ export function PanelError({
       icon={<IconWarning className="text-amber-300" />}
       title="Couldn't load this"
     >
-      <p>{error.message}</p>
+      <p>{Loaded.messageOf(error)}</p>
       <Button size="sm" className="mt-3" onClick={onRetry}>
         Try again
       </Button>
@@ -125,11 +127,11 @@ export function PanelError({
   );
 }
 
-export function PanelQueryError({
+function PanelQueryError({
   error,
   refetch,
 }: {
-  error: Error;
+  error: unknown;
   refetch: () => Promise<unknown>;
 }) {
   return (
@@ -139,5 +141,38 @@ export function PanelQueryError({
         void refetch();
       }}
     />
+  );
+}
+
+export function StatsPanelRead<T>({
+  state,
+  refetch,
+  children,
+}: {
+  state: Loaded<T>;
+  refetch: () => Promise<unknown>;
+  children: (value: T) => ReactNode;
+}) {
+  return (
+    <LoadingBlock
+      values={{ stats: state }}
+      fallback={<PanelLoading />}
+      delayMs={0}
+      minDurationMs={0}
+      renderError={(errors) => (
+        <PanelQueryError error={errors[0].error} refetch={refetch} />
+      )}
+    >
+      {({ stats }, meta) => (
+        <>
+          {meta.errors.length > 0 && (
+            <p role="status" className="text-ink-muted">
+              Showing the last available results. The refresh failed.
+            </p>
+          )}
+          {children(stats)}
+        </>
+      )}
+    </LoadingBlock>
   );
 }

@@ -1,4 +1,4 @@
-import { createContext, use } from "react";
+import { createContext, useContext } from "react";
 import ReactMarkdown, { type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { issueLinks } from "#shared/markdown-links.ts";
@@ -26,7 +26,7 @@ function TaskCheckbox({ checked }: { checked: boolean }) {
       type="checkbox"
       checked={checked}
       disabled
-      aria-label={use(TaskText)}
+      aria-label={useContext(TaskText)}
     />
   );
 }

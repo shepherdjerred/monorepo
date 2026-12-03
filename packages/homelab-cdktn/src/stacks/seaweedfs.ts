@@ -279,6 +279,16 @@ export class SeaweedfsStack extends HomelabStack {
       { protected: true },
     );
 
+    // Private. Agent artifact blobs, written by the artifacts service. No
+    // lifecycle rule: its hourly Temporal cleanup decides what expires (boards
+    // archived or idle past their grace, unreferenced blobs) so the database
+    // and the objects never disagree, and boards marked keep never expire.
+    // Backed up to Backblaze like every bucket not listed as excluded.
+    this.consumed(
+      { env: "S3_BUCKET", namespace: "artifacts" },
+      { protected: true },
+    );
+
     // Private, loss-intolerant raw Discord corpus. Immutable response pages,
     // manifests, and projections are mirrored to R2 before a snapshot pointer
     // is advanced. No expiry: Discord history and captured deletions are not
@@ -405,10 +415,14 @@ export class SeaweedfsStack extends HomelabStack {
     // Encrypted Claude Code and Codex transcript archive written by
     // `brim sync push` on each workstation
     // (packages/toolkit/src/lib/brim/sync). Objects are age-encrypted
-    // client-side; keys are opaque. No age-based lifecycle: the archive is
-    // the permanent backup of every machine's agent history. Access is the
-    // scoped `brim-sync` gateway identity only.
-    this.bucket("brim-sessions", { protected: true });
+    // client-side with opaque keys. Transcript history is permanent.
+    const brimSessions = this.bucket("brim-sessions", { protected: true });
+    this.expiry("brim_capture_lifecycle", {
+      bucket: brimSessions,
+      rules: [
+        { days: 30, rule: "expire-brim-captures", prefix: "captures/v1/" },
+      ],
+    });
 
     this.expiry("llm_archive_lifecycle", {
       bucket: llmArchive,

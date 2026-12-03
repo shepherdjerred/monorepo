@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import type { ThemeStore } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
 import { CatalogWorkspace } from "./app.tsx";
 import { DEMO_CATALOG_SUMMARY, EMPTY_CATALOG_SUMMARY } from "./fixtures.ts";
 import { SWITCHER_APPS } from "./shell.tsx";
@@ -22,9 +23,7 @@ describe("Charts console-ui rendering", () => {
   test("renders populated catalog with sidebar counts, figure strip, quota meter, and rows", () => {
     const html = renderToStaticMarkup(
       <CatalogWorkspace
-        summary={DEMO_CATALOG_SUMMARY}
-        loadError={null}
-        isInitialLoading={false}
+        catalog={Loaded.done(DEMO_CATALOG_SUMMARY)}
         query=""
         filter="all"
         expandedNames={new Set()}
@@ -70,9 +69,7 @@ describe("Charts console-ui rendering", () => {
   test("renders expanded chart row with all retained child versions", () => {
     const html = renderToStaticMarkup(
       <CatalogWorkspace
-        summary={DEMO_CATALOG_SUMMARY}
-        loadError={null}
-        isInitialLoading={false}
+        catalog={Loaded.done(DEMO_CATALOG_SUMMARY)}
         query=""
         filter="first-party"
         expandedNames={new Set(["delivery"])}
@@ -95,9 +92,7 @@ describe("Charts console-ui rendering", () => {
   test("renders empty catalog and zero-match search states cleanly", () => {
     const emptyHtml = renderToStaticMarkup(
       <CatalogWorkspace
-        summary={EMPTY_CATALOG_SUMMARY}
-        loadError={null}
-        isInitialLoading={false}
+        catalog={Loaded.done(EMPTY_CATALOG_SUMMARY)}
         query=""
         filter="all"
         expandedNames={new Set()}
@@ -114,9 +109,7 @@ describe("Charts console-ui rendering", () => {
 
     const noMatchHtml = renderToStaticMarkup(
       <CatalogWorkspace
-        summary={DEMO_CATALOG_SUMMARY}
-        loadError={null}
-        isInitialLoading={false}
+        catalog={Loaded.done(DEMO_CATALOG_SUMMARY)}
         query="nonexistent-chart-xyz"
         filter="all"
         expandedNames={new Set()}
@@ -128,5 +121,25 @@ describe("Charts console-ui rendering", () => {
       />,
     );
     expect(noMatchHtml).toContain("“nonexistent-chart-xyz”");
+  });
+
+  test("keeps catalog rows available when a refresh fails", () => {
+    const html = renderToStaticMarkup(
+      <CatalogWorkspace
+        catalog={Loaded.degraded(DEMO_CATALOG_SUMMARY, [
+          { path: [], error: new Error("HTTP 503") },
+        ])}
+        query=""
+        filter="all"
+        expandedNames={new Set()}
+        theme={theme}
+        onQueryChange={noop}
+        onFilterChange={noop}
+        onToggleExpand={noop}
+        onRetry={noop}
+      />,
+    );
+    expect(html).toContain("Showing the last known catalog. Refresh failed: ");
+    expect(html).toContain('href="/charts/delivery-2.0.0-101844.tgz"');
   });
 });

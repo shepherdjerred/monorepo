@@ -1,14 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import {
+  apiQueryOptions,
+  fetchApi,
   QUERY_ERROR_RETRY_MS,
   QUERY_STALE_TIME_MS,
-  refetchApiUrl,
-  resetQueryCacheForTests,
-  revalidateApiUrlIfStale,
-  subscribeToApiQuery,
-  useApiQuery,
 } from "./api.ts";
 import { App } from "./app.tsx";
 import { ResponsiveTable, SortableTh } from "./components/sortable-table.tsx";
@@ -133,112 +131,86 @@ describe("accessible table sorting and shell landmarks", () => {
     expect(staticHtml).not.toContain("table-mobile-sort");
   });
 
-  test("expires cached API responses after QUERY_STALE_TIME_MS", async () => {
-    resetQueryCacheForTests();
+  test("caches valid responses and refreshes stale data", async () => {
     vi.useFakeTimers();
     let calls = 0;
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
-      .mockImplementation(async () => {
-        calls += 1;
-        return Response.json({ count: calls });
-      });
-
-    const schema = z.object({ count: z.number() });
-    function Probe() {
-      const { state } = useApiQuery("/api/v1/test-live", schema);
-      return (
-        <span>{state.status === "success" ? state.data.count : "loading"}</span>
-      );
-    }
-
+      .mockImplementation(async () => Response.json({ count: ++calls }));
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const options = {
+      queryKey: ["storm-stats", "/api/v1/test-live"],
+      queryFn: () =>
+        fetchApi("/api/v1/test-live", z.object({ count: z.number() })),
+      staleTime: QUERY_STALE_TIME_MS,
+    };
     try {
-      vi.setSystemTime(new Date("2026-11-22T20:00:00Z"));
-      revalidateApiUrlIfStale("/api/v1/test-live", schema);
-      await vi.advanceTimersByTimeAsync(10);
-      expect(calls).toBe(1);
-      expect(renderToStaticMarkup(<Probe />)).toContain("loading");
-
-      // Within QUERY_STALE_TIME_MS, non-forced revalidation reuses cached success
-      vi.setSystemTime(
-        new Date(
-          Date.parse("2026-11-22T20:00:00Z") + QUERY_STALE_TIME_MS - 1000,
-        ),
-      );
-      revalidateApiUrlIfStale("/api/v1/test-live", schema);
-      await vi.advanceTimersByTimeAsync(10);
-      expect(calls).toBe(1);
-
-      // Past QUERY_STALE_TIME_MS, non-forced revalidation refreshes automatically
-      vi.setSystemTime(
-        new Date(
-          Date.parse("2026-11-22T20:00:00Z") + QUERY_STALE_TIME_MS + 1000,
-        ),
-      );
-      revalidateApiUrlIfStale("/api/v1/test-live", schema);
-      await vi.advanceTimersByTimeAsync(10);
-      expect(calls).toBe(2);
+      expect(await client.query(options)).toEqual({ count: 1 });
+      expect(await client.query(options)).toEqual({ count: 1 });
+      vi.setSystemTime(Date.now() + QUERY_STALE_TIME_MS + 1);
+      expect(await client.query(options)).toEqual({ count: 2 });
     } finally {
+      client.clear();
       fetchSpy.mockRestore();
-      resetQueryCacheForTests();
       vi.useRealTimers();
     }
   });
 
-  test("throttles failed query retries across resubscriptions until cooldown or manual refetch", async () => {
-    resetQueryCacheForTests();
-    vi.useFakeTimers();
-    let calls = 0;
+  test("reports API errors and rejects invalid responses", async () => {
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
-      .mockImplementation(async () => {
-        calls += 1;
-        return Response.json({ error: "Player not found" }, { status: 404 });
-      });
-
-    const schema = z.object({ name: z.string() });
+      .mockResolvedValueOnce(
+        Response.json({ error: "Player not found" }, { status: 404 }),
+      )
+      .mockResolvedValueOnce(Response.json({ count: "bad" }));
     try {
-      vi.setSystemTime(new Date("2026-11-22T20:00:00Z"));
-      const unsubFirst = subscribeToApiQuery(
-        "/api/v1/players/unknown",
-        schema,
-        () => {
-          // Listener registered
-        },
-      );
-      await vi.advanceTimersByTimeAsync(10);
-      expect(calls).toBe(1);
-      unsubFirst();
-
-      // Immediate resubscription must not loop-fetch a 404 within QUERY_ERROR_RETRY_MS
-      const unsubSecond = subscribeToApiQuery(
-        "/api/v1/players/unknown",
-        schema,
-        () => {
-          // Resubscribed within error retry window
-        },
-      );
-      await vi.advanceTimersByTimeAsync(10);
-      expect(calls).toBe(1);
-
-      // Explicit manual refetch bypasses error cooldown immediately
-      refetchApiUrl("/api/v1/players/unknown", schema);
-      await vi.advanceTimersByTimeAsync(10);
-      expect(calls).toBe(2);
-
-      // Past QUERY_ERROR_RETRY_MS, background revalidation retries cleanly
-      vi.setSystemTime(
-        new Date(
-          Date.parse("2026-11-22T20:00:00Z") + QUERY_ERROR_RETRY_MS + 1000,
-        ),
-      );
-      revalidateApiUrlIfStale("/api/v1/players/unknown", schema);
-      await vi.advanceTimersByTimeAsync(10);
-      expect(calls).toBe(3);
-      unsubSecond();
+      await expect(
+        fetchApi("/api/v1/players/unknown", z.object({ count: z.number() })),
+      ).rejects.toThrow("Player not found");
+      await expect(
+        fetchApi("/api/v1/test-live", z.object({ count: z.number() })),
+      ).rejects.toThrow("Response validation failed");
     } finally {
       fetchSpy.mockRestore();
-      resetQueryCacheForTests();
+    }
+  });
+
+  test("throttles error retries on remount while allowing manual retry", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-22T20:00:00Z"));
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        Response.json({ error: "Player not found" }, { status: 404 }),
+      );
+    const client = new QueryClient();
+    const schema = z.object({ name: z.string() });
+    const options = () =>
+      apiQueryOptions(client, "/api/v1/players/unknown", schema);
+    try {
+      const first = new QueryObserver(client, options());
+      const stopFirst = first.subscribe(vi.fn());
+      await vi.advanceTimersByTimeAsync(10);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      stopFirst();
+      const second = new QueryObserver(client, options());
+      const stopSecond = second.subscribe(vi.fn());
+      await vi.advanceTimersByTimeAsync(10);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      await second.refetch();
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      stopSecond();
+      vi.setSystemTime(Date.now() + QUERY_ERROR_RETRY_MS + 1);
+      const third = new QueryObserver(client, options());
+      const stopThird = third.subscribe(vi.fn());
+      await vi.advanceTimersByTimeAsync(10);
+      expect(fetchSpy).toHaveBeenCalledTimes(3);
+      stopThird();
+    } finally {
+      client.clear();
+      fetchSpy.mockRestore();
       vi.useRealTimers();
     }
   });

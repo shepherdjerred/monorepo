@@ -1,6 +1,5 @@
 import { Loaded } from "@shepherdjerred/loaded";
 import { useDelayedLoading } from "@shepherdjerred/loaded/react.tsx";
-import { Suspense } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -8,7 +7,6 @@ import {
   LoadingState,
 } from "@scout-for-lol/design-system/domain/states";
 import { useTRPC } from "#src/lib/query/trpc.ts";
-import { SectionSkeleton } from "#src/components/chrome/section-skeleton.tsx";
 import {
   resolveSessionGuardState,
   SESSION_QUERY_OPTIONS,
@@ -74,9 +72,5 @@ export function RequireSession() {
     return null;
   }
 
-  return (
-    <Suspense fallback={<SectionSkeleton />}>
-      <Outlet />
-    </Suspense>
-  );
+  return <Outlet />;
 }

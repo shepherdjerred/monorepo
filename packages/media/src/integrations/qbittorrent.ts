@@ -20,6 +20,12 @@ import {
 } from "./qbittorrent-policy.ts";
 
 const HashSchema = z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u);
+// qBittorrent's MAX_ETA stands for an unavailable estimate.
+const UnknownEtaSeconds = 8_640_000;
+const DownloadEtaSchema = z
+  .int()
+  .nonnegative()
+  .refine((seconds) => seconds !== UnknownEtaSeconds);
 function submissionTags(input: {
   operationId: string;
   attemptId: string;
@@ -70,12 +76,35 @@ export const TorrentObservationSchema = TorrentPolicySchema.extend({
   category: z.string(),
   tags: z.string(),
   progress: z.number().min(0).max(1),
+  eta: z
+    .unknown()
+    .transform((value) => DownloadEtaSchema.safeParse(value).data)
+    .optional(),
   ratio: TorrentRatioSchema,
   seeding_time: z.number().int().nonnegative(),
   size: z.number().int().nonnegative(),
   save_path: z.string(),
   content_path: z.string(),
 });
+
+export function downloadEtaSeconds(
+  observation: Pick<TorrentObservation, "progress" | "state" | "eta">,
+): number | null {
+  return observation.progress < 1 &&
+    (observation.state === "downloading" || observation.state === "forcedDL")
+    ? (observation.eta ?? null)
+    : null;
+}
+
+// Completed observations are compared with previously issued staging proofs.
+// Their stored shape excludes ETA, which qBittorrent can use for seeding limits.
+const QbittorrentInventorySchema = z.array(
+  TorrentObservationSchema.transform((observation) => {
+    const eta = downloadEtaSeconds(observation);
+    const { eta: _eta, ...torrent } = observation;
+    return eta === null ? torrent : { ...torrent, eta };
+  }),
+);
 /** Persisted observations already contain the normalized ratio, unlike the qBit wire payload. */
 export const StoredTorrentObservationSchema = TorrentObservationSchema.extend({
   ratio: z.discriminatedUnion("kind", [
@@ -164,22 +193,19 @@ export class QbittorrentClient {
       { category: this.config.category },
       signal,
     );
-    return z
-      .array(TorrentObservationSchema)
-      .parse(await json(response, "qbittorrent"));
+    return QbittorrentInventorySchema.parse(
+      await json(response, "qbittorrent"),
+    );
   }
 
   /** Inventory every category before proving that source paths are not shared. */
   async listAll(signal?: AbortSignal): Promise<TorrentObservation[]> {
-    return z
-      .array(TorrentObservationSchema)
-      .max(50_000)
-      .parse(
-        await json(
-          await this.call("torrents/info", "GET", {}, signal),
-          "qbittorrent",
-        ),
-      );
+    return QbittorrentInventorySchema.max(50_000).parse(
+      await json(
+        await this.call("torrents/info", "GET", {}, signal),
+        "qbittorrent",
+      ),
+    );
   }
 
   validateOwnership(

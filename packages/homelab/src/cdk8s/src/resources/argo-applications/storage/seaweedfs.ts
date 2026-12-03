@@ -67,7 +67,7 @@ export function createSeaweedfsResources(chart: Chart): void {
   // changes, while SeaweedFS continues mounting the same datasets.
   for (const [name, storage] of [
     ["data-filer-seaweedfs-filer-0", "4Gi"],
-    ["data-seaweedfs-volume-0", "2048Gi"],
+    ["data-seaweedfs-volume-0", "3072Gi"],
   ] as const) {
     new KubePersistentVolumeClaim(chart, `${name}-capacity`, {
       metadata: {
@@ -264,21 +264,28 @@ export function createSeaweedfsApp(chart: Chart) {
         {
           name: "data",
           type: "persistentVolumeClaim",
-          // Keep the immutable template at its existing size while the explicit
-          // root-owned claim above expands. A separate reviewed GitOps release
-          // reconciles templates after verifying the unchanged PVC bindings.
-          size: Size.gibibytes(512).asString(),
+          // Aligned with the root-owned claim above (3072Gi) after the 3 TiB
+          // expansion was verified live with unchanged claim bindings. The
+          // one-time Force/Replace sync options that replaced the immutable
+          // template were removed once the recreated StatefulSet was
+          // accepted on the original claims. Rendered as 3Ti, the quantity's
+          // canonical form as stored live: rendering 3072Gi (the same
+          // quantity) made the apply-safety preflight report an immutable
+          // volumeClaimTemplates change and refuse the removal sync.
+          size: Size.tebibytes(3).asString(),
           storageClass: NVME_STORAGE_CLASS,
-          // Volume-slot cap. With master.volumeSizeLimitMB at 30 GiB, 88 GiB of
-          // data packs into a few dozen volumes, so this is generous headroom, not
-          // a disk-coupled limit — the real governor is bytes on the data
-          // PVC, and disk fill is caught by the PVCStorageHigh alert (>90%). The
-          // pre-existing ~360 one-GiB volumes stay allocated but become writable
-          // up to 30 GiB, so they absorb new data instead of spawning fresh slots;
-          // the count stops climbing and slowly consolidates. Slot exhaustion (the
-          // failure mode that reded CI twice) is now alerted via the seaweedfs
-          // PrometheusRule (SeaweedFSVolumeCreationFailing).
-          maxVolumes: 500,
+          // Volume-slot cap. With master.volumeSizeLimitMB at 30 GiB, a full
+          // volume holds 30 GiB, so the 3 TiB data PVC needs only ~100 full
+          // volumes; this cap is headroom, not a disk-coupled limit — the real
+          // governor is bytes on the data PVC, and disk fill is caught by the
+          // PVCStorageHigh alert (>90%). The count still climbs (~34/week,
+          // measured 2026-11-29 at 498/500) because legacy one-GiB-era volumes
+          // and per-collection writable sets each hold a slot while carrying
+          // little data, so the cap was raised from 500 to 1000 rather than
+          // coupling it to disk size. Slot exhaustion (the failure mode that
+          // reded CI twice) is alerted via the seaweedfs PrometheusRule
+          // (SeaweedFSVolumeCreationFailing).
+          maxVolumes: 1000,
         },
       ],
       // Configure the PVC for volume data
@@ -309,9 +316,9 @@ export function createSeaweedfsApp(chart: Chart) {
       },
       data: {
         type: "persistentVolumeClaim",
-        // The root-owned existing claim expands first; template reconciliation
-        // belongs to the subsequent data-preserving GitOps release.
-        size: Size.gibibytes(1).asString(),
+        // Aligned with the root-owned claim above (4Gi) after its expansion
+        // was verified live with unchanged claim bindings.
+        size: Size.gibibytes(4).asString(),
         storageClass: NVME_STORAGE_CLASS,
       },
       logs: {

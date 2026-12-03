@@ -304,6 +304,10 @@
         "scripts/checks/console-stack-rules.ts"
       ]
     },
+    "//#check-react-suspense": {
+      "cache": false,
+      "passThroughEnv": ["CI_CHANGED_BASE"]
+    },
     // Dependency specs must be lockfile-pinnable: a dist-tag re-resolves on
     // every install, so the registry moving `latest` breaks --frozen-lockfile
     // on main with no commit to blame.

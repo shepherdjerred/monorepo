@@ -13,7 +13,7 @@ export type BudgetMeterProps = {
   readonly detail?: string | undefined;
 };
 
-export type StackedMeterSegment = {
+type StackedMeterSegment = {
   readonly key: string;
   readonly label: string;
   readonly value: number;

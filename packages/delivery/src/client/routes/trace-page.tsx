@@ -63,7 +63,7 @@ export function TracePage({
   return (
     <>
       <PageHeader
-        eyebrow={
+        lead={
           <Link
             to="/pipelines/$serviceId"
             params={{ serviceId: trace.service.id }}

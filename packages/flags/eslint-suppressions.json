@@ -21,7 +21,7 @@
   },
   "src/client/views/archive-page.tsx": {
     "@typescript-eslint/no-deprecated": {
-      "count": 6
+      "count": 4
     }
   },
   "src/client/views/compare-page.tsx": {

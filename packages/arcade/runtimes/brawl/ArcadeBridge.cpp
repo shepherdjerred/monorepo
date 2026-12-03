@@ -13,6 +13,7 @@
 #include <cstring>
 #include <deque>
 #include <mutex>
+#include <string>
 #include <thread>
 #include <vector>
 #include <arpa/inet.h>
@@ -66,8 +67,21 @@ public:
   void Push(uint32_t kind, std::vector<uint8_t> bytes) {
     std::lock_guard lock(mutex);
     if (kind == ArcadeWire::Kind_video) {
-      if (videos.size() >= 2) videos.pop_front();
+      if (videos.size() >= 2) {
+        videos.pop_front();
+        ++video_evictions;
+      }
       videos.push_back(Make(kind, std::move(bytes)));
+      peak_video_bytes = std::max(peak_video_bytes, videos.size() * videos.back().bytes.size());
+      if (++video_attempts >= 30 && control.size() < 31) {
+        const auto json = "{\"bridgeEvicted\":" + std::to_string(video_evictions) +
+                          ",\"peakBacklogBytes\":" + std::to_string(peak_video_bytes) + "}";
+        control.push_back(Make(ArcadeWire::Kind_mediaDiagnostics,
+                               std::vector<uint8_t>(json.begin(), json.end())));
+        video_attempts = 0;
+        video_evictions = 0;
+        peak_video_bytes = 0;
+      }
     } else {
       if (kind == ArcadeWire::Kind_audio) {
         audio_bytes += bytes.size();
@@ -145,6 +159,9 @@ private:
   const Clock::time_point epoch = Clock::now();
   uint32_t sequence = 0;
   size_t audio_bytes = 0;
+  size_t video_attempts = 0;
+  size_t video_evictions = 0;
+  size_t peak_video_bytes = 0;
   std::mutex mutex;
   std::condition_variable cv;
   std::deque<Packet> control, videos;

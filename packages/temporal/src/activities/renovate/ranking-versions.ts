@@ -1,0 +1,137 @@
+import { z } from "zod";
+
+const DependencyTypeSchema = z.enum([
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+  "peerDependencies",
+]);
+const DependencySpecsSchema = z.record(z.string(), z.string());
+const BunLockSchema = z.object({
+  lockfileVersion: z.union([z.literal(1), z.literal(2)]),
+  workspaces: z.record(
+    z.string(),
+    z.object({
+      name: z.string().min(1).optional(),
+      dependencies: DependencySpecsSchema.optional(),
+      devDependencies: DependencySpecsSchema.optional(),
+      optionalDependencies: DependencySpecsSchema.optional(),
+      peerDependencies: DependencySpecsSchema.optional(),
+    }),
+  ),
+  catalog: DependencySpecsSchema.optional(),
+  catalogs: z.record(z.string(), DependencySpecsSchema).optional(),
+  packages: z.record(z.string(), z.tuple([z.string()], z.unknown())),
+});
+
+type BunLock = z.infer<typeof BunLockSchema>;
+
+type Occurrence = {
+  readonly filePath: string;
+  readonly packageName: string;
+  readonly lookupName: string;
+  readonly depType?: string | undefined;
+  readonly currentValue?: string | null | undefined;
+};
+
+const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/u;
+
+function declaredRange(
+  lock: BunLock,
+  input: Occurrence,
+  declaration: string,
+): string | undefined {
+  const catalogName = declaration.slice("catalog:".length);
+  const catalog =
+    catalogName === "" ? lock.catalog : lock.catalogs?.[catalogName];
+  const effective = declaration.startsWith("catalog:")
+    ? catalog?.[input.packageName]
+    : declaration;
+  if (effective === undefined) return undefined;
+
+  const prefix = `npm:${input.lookupName}@`;
+  const range = effective.startsWith("npm:")
+    ? effective.startsWith(prefix)
+      ? effective.slice(prefix.length)
+      : undefined
+    : input.lookupName === input.packageName
+      ? effective
+      : undefined;
+  return input.currentValue === declaration ||
+    input.currentValue === effective ||
+    input.currentValue === range
+    ? range
+    : undefined;
+}
+
+export function bunInstalledVersionResolver(
+  lockText: string,
+): (input: Occurrence) => string | null {
+  const lock = BunLockSchema.parse(Bun.JSONC.parse(lockText));
+  return (input) => {
+    const depType = DependencyTypeSchema.safeParse(input.depType);
+    if (!depType.success) return null;
+    const workspacePath = input.filePath.replace(/(?:^|\/)package\.json$/u, "");
+    if (workspacePath === input.filePath) return null;
+    const workspace = lock.workspaces[workspacePath];
+    const specs = workspace?.[depType.data];
+    const declaration = specs?.[input.packageName];
+    if (typeof declaration !== "string") return null;
+    const range = declaredRange(lock, input, declaration);
+    if (range === undefined) return null;
+
+    // Bun stores a workspace-local override under workspace-name/dependency
+    // and uses the root package slot when the workspace shares a resolution.
+    const workspaceName = workspace?.name;
+    if (workspacePath !== "" && workspaceName === undefined) return null;
+    const workspaceSlot =
+      workspacePath === "" || workspaceName === undefined
+        ? undefined
+        : lock.packages[`${workspaceName}/${input.packageName}`];
+    const resolution = (workspaceSlot ?? lock.packages[input.packageName])?.[0];
+    const prefix = `${input.lookupName}@`;
+    if (typeof resolution !== "string" || !resolution.startsWith(prefix))
+      return null;
+    const version = resolution.slice(prefix.length);
+    return EXACT_VERSION.test(version) && Bun.semver.satisfies(version, range)
+      ? version
+      : null;
+  };
+}
+
+export type BunInstalledVersionResolver = ReturnType<
+  typeof bunInstalledVersionResolver
+>;
+
+export function installedVersionFor(input: {
+  readonly datasource?: string | undefined;
+  readonly currentValue?: string | null | undefined;
+  readonly currentVersion: string | null;
+  readonly lockedVersion?: string | null | undefined;
+  readonly fixedVersion?: string | null | undefined;
+  readonly bunVersion: string | null | undefined;
+}): string | null {
+  const { currentVersion, currentValue, datasource, bunVersion } = input;
+  const resolved = input.lockedVersion ?? input.fixedVersion;
+  if (resolved != null) return resolved;
+  if (bunVersion !== undefined) return bunVersion;
+  if (currentVersion === null || currentValue == null) return null;
+  const value = currentValue.trim();
+  // Bare Cargo and NuGet declarations can resolve to a newer version.
+  if (datasource === "crate" && !value.startsWith("=")) return null;
+  if (datasource === "nuget" && !/^\[[^,]+\]$/u.test(value)) return null;
+  const declared = (
+    value.startsWith("npm:") ? value.slice(value.lastIndexOf("@") + 1) : value
+  )
+    .replace(/^={1,2}\s*/u, "")
+    .replace(/^\[([^,]+)\]$/u, "$1");
+  const exact =
+    datasource === "npm"
+      ? /^v?\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/u.test(declared)
+      : /^v?\d+(?:\.\d+)*(?:[-+][\w.+-]+)?$/u.test(declared);
+  return exact &&
+    declared.replace(/^v(?=\d)/u, "") ===
+      currentVersion.replace(/^v(?=\d)/u, "")
+    ? currentVersion
+    : null;
+}

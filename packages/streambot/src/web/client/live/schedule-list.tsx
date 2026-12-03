@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { z } from "zod";
 import { CommandResultSchema } from "@shepherdjerred/streambot/web/shared/contracts.ts";
 import { ScheduleResultsSchema } from "@shepherdjerred/streambot/sports/schedule-types.ts";
@@ -11,7 +12,10 @@ import { ControlStatus } from "@shepherdjerred/streambot/web/client/control-stat
 import { FailureNotice } from "@shepherdjerred/streambot/web/client/failure-notice.tsx";
 import { useRemote } from "@shepherdjerred/streambot/web/client/remote.tsx";
 import { useControl } from "@shepherdjerred/streambot/web/client/use-control.ts";
-import { useLoad } from "@shepherdjerred/streambot/web/client/use-load.ts";
+import {
+  requestFailure,
+  useLoad,
+} from "@shepherdjerred/streambot/web/client/use-load.ts";
 import "@shepherdjerred/streambot/web/client/styles/row.css";
 
 type Scheduled = z.infer<typeof ScheduleResultsSchema>[number];
@@ -135,34 +139,54 @@ export function ScheduleList(props: { guildId: string }) {
       <p className="status status-ok" role="status">
         {note}
       </p>
-      {load.state.status === "loading" && (
-        <p className="empty-note" aria-busy="true">
-          Loading your schedules…
-        </p>
-      )}
-      {load.state.status === "failed" && (
-        <p className="status">
-          <FailureNotice failure={load.state.failure} onRetry={load.retry} />
-        </p>
-      )}
-      {load.state.status === "done" && load.state.data.length === 0 && (
-        <p className="empty-note">No series scheduled yet.</p>
-      )}
-      {load.state.status === "done" && load.state.data.length > 0 && (
-        <ul className="rows">
-          {load.state.data.map((item) => (
-            <ScheduledRow
-              key={item.id}
-              item={item}
-              guildId={props.guildId}
-              onCancelled={(message) => {
-                setNote(message);
-                load.retry();
-              }}
+      <LoadingBlock
+        values={{ schedules: load.state }}
+        delayMs={0}
+        minDurationMs={0}
+        fallback={
+          <p className="empty-note" aria-busy="true">
+            Loading your schedules…
+          </p>
+        }
+        renderError={(errors) => (
+          <p className="status">
+            <FailureNotice
+              failure={requestFailure(errors)}
+              onRetry={load.retry}
             />
-          ))}
-        </ul>
-      )}
+          </p>
+        )}
+      >
+        {({ schedules }, meta) => (
+          <>
+            {meta.errors.length > 0 && (
+              <p className="status">
+                <FailureNotice
+                  failure={requestFailure(meta.errors)}
+                  onRetry={load.retry}
+                />
+              </p>
+            )}
+            {schedules.length === 0 ? (
+              <p className="empty-note">No series scheduled yet.</p>
+            ) : (
+              <ul className="rows">
+                {schedules.map((item) => (
+                  <ScheduledRow
+                    key={item.id}
+                    item={item}
+                    guildId={props.guildId}
+                    onCancelled={(message) => {
+                      setNote(message);
+                      load.retry();
+                    }}
+                  />
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </LoadingBlock>
     </section>
   );
 }

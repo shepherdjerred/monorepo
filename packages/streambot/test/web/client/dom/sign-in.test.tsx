@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest";
 import { MemoryRouter } from "react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "@shepherdjerred/streambot/web/client/app.tsx";
 import { mount, perform, stubFetch } from "./harness.ts";
 
@@ -14,13 +15,18 @@ const PLAYLIST = "0b6f4b1e-0000-4000-8000-000000000000";
 async function signInHref(entry: string): Promise<URL> {
   const calls = stubFetch();
   const view = await mount(
-    <MemoryRouter initialEntries={[entry]}>
-      <App />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[entry]}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
   const me = calls.find((call) => call.url === "/api/me");
   await perform(() => {
     me?.answer(401, { code: "unauthorized", message: "Sign in." });
+  });
+  await vi.waitFor(() => {
+    expect(view.container.querySelector("a.btn-watch")).not.toBeNull();
   });
   const link = view.container.querySelector("a.btn-watch");
   const href = new URL(

@@ -152,6 +152,7 @@ import {
 } from "./worker-deployment-canary.ts";
 import { runLlmBilledCostReconciliation as _runLlmBilledCostReconciliation } from "./llm-billed-cost.ts";
 import * as opsSnapshot from "./ops-snapshot.ts";
+import * as brim from "./ops/brim-archive.ts";
 import * as opsCiDashboard from "./ops/ci-dashboard.ts";
 import {
   runLlmArchiveIndex as _runLlmArchiveIndex,
@@ -199,6 +200,7 @@ export const runCiWorkspaceReaperWorkflow =
   maintenanceWorkflows.runCiWorkspaceReaperWorkflow;
 export const runTrackerAttachmentCleanup = maintenanceWorkflows.trackerCleanup;
 export const runSeaweedfsLifecycleEnforcer = maintenanceWorkflows.seaweedfs;
+export const runArtifactsCleanup = maintenanceWorkflows.artifactsCleanup;
 export const runLinkRotScanWorkflow = linkRotScan.runLinkRotScanWorkflow;
 export const runScheduleRehearsalWorkflow =
   (): Promise<ScheduleRehearsalResult> =>
@@ -397,6 +399,7 @@ export const runGlitterCorpusDaily = () =>
 export const runLlmBilledCostReconciliation = () =>
   _runLlmBilledCostReconciliation();
 export const runOpsSnapshot = opsSnapshot.runOpsSnapshot;
+export const runBrimArchiveRefresh = () => brim.runBrimArchiveRefresh();
 export const runOpsCiDashboard = opsCiDashboard.runOpsCiDashboard;
 export const runOpsCiDashboardTimings = opsCiDashboard.runOpsCiDashboardTimings;
 export const runRenovateDeltaEnrichment = () => _runRenovateDeltaEnrichment();

@@ -29,6 +29,11 @@
   color: var(--ui-muted);
 }
 
+.fl-deployment,
+.fl-view {
+  inline-size: 100%;
+}
+
 /* The list and the editor, as two cards side by side. */
 .fl-body {
   display: grid;

@@ -53,12 +53,18 @@ describe("Melee game transitions", () => {
     const reader = new MeleeTelemetry();
     const state = probe();
     state.players[0]!.port = 3;
+    state.players[0]!.characterId = 18;
+    state.players[0]!.activeFighterKind = 19;
     state.players[3]!.port = 0;
-    reader.observe(state);
+    expect(reader.observe(state).fighters[0]).toMatchObject({
+      seat: 3,
+      characterId: 18,
+      activeCharacterId: 18,
+    });
     state.scene = 3;
     state.matchKind = 1;
     state.stageId = 31;
-    state.players[0]!.characterId = 18;
+    state.players[0]!.activeFighterKind = 7;
     state.players[0]!.port = 0;
     state.players[0]!.stocks = 1;
     expect(reader.observe(state)).toMatchObject({
@@ -67,7 +73,7 @@ describe("Melee game transitions", () => {
       stageId: 32,
       remainingMs: 0,
       fighters: [
-        { seat: 3, characterId: 0, stocks: 1 },
+        { seat: 3, characterId: 18, activeCharacterId: 19, stocks: 1 },
         { seat: 1 },
         { seat: 2 },
         { seat: 0 },
@@ -84,7 +90,14 @@ describe("Melee game transitions", () => {
     expect(reader.observe(state)).toMatchObject({
       phase: "results",
       fighters: [
-        { seat: 3, characterId: 0, winner: true, score: -1, selfDestructs: 1 },
+        {
+          seat: 3,
+          characterId: 18,
+          activeCharacterId: null,
+          winner: true,
+          score: -1,
+          selfDestructs: 1,
+        },
         { winner: false },
         { winner: false },
         { winner: false },

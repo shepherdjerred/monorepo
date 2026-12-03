@@ -27,7 +27,11 @@ import { PublicReleaseAttributesSchema } from "#shared/api.ts";
 import { MovieReleaseAssessmentSchema } from "#shared/movie-editions/release-assessment.ts";
 import type { MovieEditionScope } from "#shared/movie-editions/registry.ts";
 import { collectResolvedEvidence } from "#migration/runtime-evidence.ts";
-import { prepareResolvedMovieEvidenceV4 } from "#migration/movie-evidence/prepare.ts";
+import {
+  prepareResolvedMovieEvidenceV4,
+  prepareResolvedMovieEvidenceV5,
+} from "#migration/movie-evidence/prepare.ts";
+import { isProgressiveQualityProfile } from "#domain/progressive-quality.ts";
 import { MediaError } from "#application/errors.ts";
 
 export class ObservedMovieSourceChanged extends MediaError {
@@ -112,10 +116,16 @@ export async function prepareMovieAssessment(
   ).attributes;
   if (referenceConflict(current.media, source.references ?? []))
     attributes.identityConfidence = "mismatch";
+  const progressive =
+    current.rules.resolved !== undefined &&
+    isProgressiveQualityProfile(current.rules);
   if (current.rules.resolved !== undefined) {
+    const prepareEvidence = progressive
+      ? prepareResolvedMovieEvidenceV5
+      : prepareResolvedMovieEvidenceV4;
     attributes.resolvedEvidence = await collectResolvedEvidence(
       current.rules.resolved,
-      prepareResolvedMovieEvidenceV4(
+      prepareEvidence(
         current.rules.resolved,
         {
           id: release.id,
@@ -136,7 +146,7 @@ export async function prepareMovieAssessment(
   }
   return MovieReleaseAssessmentSchema.parse({
     schemaVersion: 1,
-    parserVersion: "movie-release-v4",
+    parserVersion: progressive ? "movie-release-v5" : "movie-release-v4",
     releaseId: release.id,
     scope: current.scope,
     sourceHash: candidateDigest(release),

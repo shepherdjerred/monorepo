@@ -517,6 +517,98 @@ test("series claims cover episodes, omit specials, and monitor future episodes b
   expect(claims.some((claim) => claim.mediaId === special.id)).toBe(false);
 });
 
+test("direct TV requests and projected episodes inherit the closest profile and preserve prior assignments", async () => {
+  const { actor } = await fixture();
+  const db = cluster.database;
+  const [seriesProfile, seasonProfile] = await Promise.all([
+    db.qualityProfile.create({ data: { name: "Series profile", rules: {} } }),
+    db.qualityProfile.create({ data: { name: "Season profile", rules: {} } }),
+  ]);
+  const series = await db.mediaItem.create({
+    data: { kind: "series", title: "Series with its own quality profile" },
+  });
+  const season = await db.mediaItem.create({
+    data: {
+      kind: "season",
+      title: "Season one",
+      parentId: series.id,
+      seasonNumber: 1,
+    },
+  });
+  const createEpisode = (parentId: string, episodeNumber: number) =>
+    db.mediaItem.create({
+      data: {
+        kind: "episode",
+        parentId,
+        title: `Episode ${String(episodeNumber)}`,
+        seasonNumber: 1,
+        episodeNumber,
+      },
+    });
+  const [assignedEpisode, requestedEpisode, projectedEpisode, seriesEpisode] =
+    await Promise.all([
+      createEpisode(season.id, 1),
+      createEpisode(season.id, 2),
+      createEpisode(season.id, 3),
+      createEpisode(series.id, 4),
+    ]);
+  await createTestDefaultTarget(db, series.id, {
+    profile: { connect: { id: seriesProfile.id } },
+  });
+  const request = (mediaId: string) =>
+    app.createRequest(actor, crypto.randomUUID(), {
+      mediaId,
+      subtitleLanguages: [],
+      includeSpecials: false,
+    });
+  const expectProfile = async (mediaId: string, profileId: string) => {
+    expect(
+      await db.mediaIntent.findUniqueOrThrow({
+        where: { mediaId_edition: defaultScope(mediaId) },
+      }),
+    ).toMatchObject({ profileId });
+  };
+  await request(season.id);
+  await expectProfile(season.id, seriesProfile.id);
+  await request(assignedEpisode.id);
+  await expectProfile(assignedEpisode.id, seriesProfile.id);
+  await db.mediaIntent.update({
+    where: { mediaId_edition: defaultScope(season.id) },
+    data: { profileId: seasonProfile.id },
+  });
+  // A direct request cannot replace a non-null child's existing assignment.
+  await request(assignedEpisode.id);
+  await expectProfile(assignedEpisode.id, seriesProfile.id);
+  await request(requestedEpisode.id);
+  await expectProfile(requestedEpisode.id, seasonProfile.id);
+  const result = await request(series.id);
+  if (result.requestId === undefined || result.operationId === undefined)
+    throw new Error("Missing coverage operation");
+  const activities = createCoverageActivities({ db });
+  const expansion = {
+    operationId: result.operationId,
+    requestId: result.requestId,
+    requestVersion: 0,
+    cursor: null,
+  };
+  await activities.expandMediaRequest(expansion);
+  await expectProfile(assignedEpisode.id, seriesProfile.id);
+  await expectProfile(projectedEpisode.id, seasonProfile.id);
+  await expectProfile(seriesEpisode.id, seriesProfile.id);
+
+  await db.qualityProfile.update({
+    where: { id: seasonProfile.id },
+    data: { replacedByProfileId: seriesProfile.id },
+  });
+  const futureEpisode = await createEpisode(season.id, 5);
+  await activities.expandMediaRequest({
+    ...expansion,
+    operationId: crypto.randomUUID(),
+  });
+  await expectProfile(futureEpisode.id, seriesProfile.id);
+  await expectProfile(projectedEpisode.id, seasonProfile.id);
+});
+
 test("new requester cancels a pending cleanup and restores desired presence", async () => {
   const { actor, media } = await fixture();
   await createTestDefaultTarget(cluster.database, media.id, {

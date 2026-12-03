@@ -14,6 +14,9 @@ import {
   shouldQueryScopedPermissions,
 } from "#src/lib/player/permission-query-state.ts";
 
+const EMPTY_PERMISSIONS: Permission[] = [];
+const EMPTY_PERMISSION_SET = createPermissionSet(EMPTY_PERMISSIONS);
+
 export type GuildPermissions = {
   /**
    * The caller's permission set — the same `can(resource, action)` the API
@@ -36,6 +39,8 @@ export type GuildPermissions = {
   access: Loaded<PermissionSet>;
   /** True once loaded if the caller holds any permission in this guild. */
   hasAccess: boolean;
+  /** Retry whichever authorization source is active for this scope. */
+  retry: () => void;
 };
 
 /**
@@ -62,22 +67,24 @@ export function usePermissions(
     retry: false,
   });
 
-  const permissions: Permission[] = entry?.permissions ?? myQuery.data ?? [];
+  const permissions =
+    entry?.permissions ??
+    (fallbackEnabled ? myQuery.data : undefined) ??
+    EMPTY_PERMISSIONS;
   const perms = useMemo(() => createPermissionSet(permissions), [permissions]);
 
   const resolvingFallback =
     entry === undefined && fallbackEnabled && myQuery.isLoading;
   const isLoading = listQuery.isLoading || resolvingFallback;
-  const fallbackSucceeded = entry === undefined && myQuery.isSuccess;
+  const fallbackSucceeded =
+    entry === undefined && fallbackEnabled && myQuery.isSuccess;
   const error = resolvePermissionQueryError({
     hasListEntry: entry !== undefined,
     fallbackSucceeded,
     listError: listQuery.error,
-    fallbackError: myQuery.error,
+    fallbackError: fallbackEnabled ? myQuery.error : null,
   });
   const resolved = entry !== undefined || fallbackSucceeded;
-  const hasAccess =
-    !isLoading && error === null && resolved && permissions.length > 0;
   const access = permissionAccess({
     perms,
     error,
@@ -85,17 +92,23 @@ export function usePermissions(
     staleError: entry === undefined ? null : listQuery.error,
   });
 
-  return { perms, access, hasAccess };
+  return {
+    perms: access.status === "done" ? perms : EMPTY_PERMISSION_SET,
+    access,
+    hasAccess: !isLoading && access.status === "done" && permissions.length > 0,
+    retry: () => {
+      if (entry === undefined && fallbackEnabled) {
+        void myQuery.refetch();
+      } else {
+        void listQuery.refetch();
+      }
+    },
+  };
 }
 
 /**
- * Projects the bootstrap onto renderability.
- *
- * `staleError` is only ever non-null when a cached `listManageable` entry is
- * already in hand, which is exactly the `degraded` case: the answer on screen
- * is still valid, the attempt to refresh it failed. `resolvePermissionQueryError`
- * keeps owning the fatal-versus-tolerable policy; this only re-expresses its
- * verdict as a state.
+ * A failed refresh of a cached permission entry also closes the workspace.
+ * Only a fresh authorization result can make it available again.
  */
 function permissionAccess(args: {
   perms: PermissionSet;

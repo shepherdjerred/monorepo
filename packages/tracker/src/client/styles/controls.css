@@ -41,8 +41,7 @@
   color: inherit;
   font: inherit;
 }
-.picker-button selectedcontent,
-.picker-button > span {
+.picker-button > :is(selectedcontent, span) {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -139,6 +138,32 @@ select.picker-icon::picker-icon {
 }
 .picker-icon .option-icon {
   width: 16px;
+}
+.priority-code {
+  display: none;
+}
+.priority-code::before {
+  content: attr(data-code);
+}
+[data-picker="priority"].picker-icon {
+  min-inline-size: 30px;
+}
+[data-picker="priority"].picker-icon selectedcontent .option-icon,
+[data-picker="priority"].picker-icon > .option-icon {
+  width: auto;
+}
+[data-picker="priority"].picker-icon selectedcontent .priority,
+[data-picker="priority"].picker-icon > .option-icon .priority {
+  width: auto;
+  min-inline-size: 21px;
+}
+[data-picker="priority"].picker-icon selectedcontent .priority-code,
+[data-picker="priority"].picker-icon > .option-icon .priority-code {
+  display: inline;
+}
+[data-picker="priority"].picker-icon selectedcontent .priority svg,
+[data-picker="priority"].picker-icon > .option-icon .priority svg {
+  display: none;
 }
 /* Effort shows on rows and cards as a compact T-shirt chip (XS..XL). */
 [data-picker="effort"].picker-icon,

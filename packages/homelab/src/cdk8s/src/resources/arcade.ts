@@ -95,11 +95,21 @@ function arcadeContainer(
   const goalAuth = new ZfsNvmeVolume(chart, "arcade-goal-auth", {
     storage: Size.gibibytes(1),
   });
+  const recordings = new ZfsNvmeVolume(chart, "arcade-recordings", {
+    storage: Size.gibibytes(5),
+  });
   // The running controller binds its own claims. A second read-only consumer
   // cannot mount these ZFS datasets alongside its writable save/database mounts.
   if (!controllerActive) {
     // Bind storage before deployment startup or asset/save migration.
     // The Sync hook shares the claims' wave so WaitForFirstConsumer can schedule it.
+    const storageMounts = [
+      { path: "/storage/assets", claim: assets.claim },
+      { path: "/storage/saves", claim: saves.claim },
+      { path: "/storage/database", claim: database.claim },
+      { path: "/storage/goal-auth", claim: goalAuth.claim },
+      { path: "/storage/recordings", claim: recordings.claim },
+    ];
     const storagePreparation = new Job(chart, "arcade-storage-prepare", {
       metadata: {
         name: "arcade-storage-prepare",
@@ -117,9 +127,7 @@ function arcadeContainer(
       withCommonProps({
         image: `busybox:${versions["library/busybox"]}`,
         command: ["/bin/sh", "-ec"],
-        args: [
-          "test -d /storage/assets && test -d /storage/saves && test -d /storage/database && test -d /storage/goal-auth",
-        ],
+        args: [storageMounts.map(({ path }) => `test -d ${path}`).join(" && ")],
         securityContext: {
           user: 1000,
           group: 1000,
@@ -131,12 +139,7 @@ function arcadeContainer(
           cpu: { request: Cpu.millis(10), limit: Cpu.millis(100) },
           memory: { request: Size.mebibytes(16), limit: Size.mebibytes(64) },
         },
-        volumeMounts: [
-          { path: "/storage/assets", claim: assets.claim },
-          { path: "/storage/saves", claim: saves.claim },
-          { path: "/storage/database", claim: database.claim },
-          { path: "/storage/goal-auth", claim: goalAuth.claim },
-        ].map(({ path, claim }) => ({
+        volumeMounts: storageMounts.map(({ path, claim }) => ({
           path,
           volume: Volume.fromPersistentVolumeClaim(
             chart,
@@ -164,6 +167,7 @@ maxHeavySessions = 1
 goalGuildIds = ["208425771172102144", "1337623164146155593"]
 stateRoot = "/data/saves"
 databasePath = "/data/db/arcade.db"
+recordingsRoot = "/data/recordings"
 webAssets = "${APP_ROOT}/packages/frontend/dist"
 
 [streamVideo]
@@ -273,6 +277,14 @@ model = "gpt-6.1-sol"
           chart,
           "arcade-goal-auth-mount",
           goalAuth.claim,
+        ),
+      },
+      {
+        path: "/data/recordings",
+        volume: Volume.fromPersistentVolumeClaim(
+          chart,
+          "arcade-recordings-mount",
+          recordings.claim,
         ),
       },
       {

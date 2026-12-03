@@ -14,6 +14,8 @@ import { FileGuardError } from "#automation/files/types.ts";
 import type { MovieRollbackPhysicalV1 } from "#shared/movie-editions/rollback/physical.ts";
 import type { FileOperations } from "#filesystem/operations.ts";
 import type { PublicationEffectState } from "#automation/publication-proof/effect-state.ts";
+import { readMediaUpgradeAliasRetirementV1 } from "#automation/publication/upgrade-overlap/retirement.ts";
+import { applyMovieRollbackAliasRetirement } from "./alias-retirement.ts";
 
 type Evidence = Pick<
   MovieRollbackPhysicalV1,
@@ -72,8 +74,45 @@ export async function prepareMovieRollbackEffectsV1(
     continuationId: intent.id,
     plan: [entry],
   });
+  const retired =
+    entry.upgradeOverlap === undefined
+      ? null
+      : await readMediaUpgradeAliasRetirementV1(
+          context.db,
+          {
+            operationId: parent.intent.operationId,
+            attemptId: parent.intent.attemptId,
+            filePlanHash: parent.intent.filePlanHash,
+            recoveryEpoch: parent.intent.birthEpoch,
+          },
+          0,
+          context.movieManagement?.budget,
+        );
+  const published = intent.source.outcome.entries[0].participants.find(
+    (item) =>
+      item.assetId === entry.assetId &&
+      item.subtitleId === null &&
+      item.libraryKind === "movies" &&
+      item.role === "video" &&
+      item.physical.root === "library" &&
+      item.physical.path === entry.libraryPath,
+  );
   const recording = publicationRecording(context, parent, stores, {
-    inverse: { continuationId: intent.id },
+    inverse: {
+      continuationId: intent.id,
+      ...(retired === null
+        ? {}
+        : {
+            prepareBaseline: (state) => {
+              applyMovieRollbackAliasRetirement(
+                state,
+                entry,
+                published?.physical,
+                retired.retirement.entries,
+              );
+            },
+          }),
+    },
     acknowledged: records.map(({ record }) => record),
     ...(captions === undefined
       ? {}

@@ -9,7 +9,7 @@
  * chart and asserts each of the other places agrees:
  *
  * - image: `image-registry.json`, a build target in
- *   `ci/scripts/images/image-targets.ts`, a `docker-bake.hcl` target, and a
+ *   `ci/scripts/images/image-targets.ts`, a generated Bake target, and a
  *   smoke stage (plus an in-image smoke command for application images);
  * - chart: `packages/homelab/src/cdk8s/helm/<chart>/Chart.yaml` and a Delivery
  *   recipe that deploys it;
@@ -50,13 +50,14 @@ import {
   resolveImmutableRevisionBase as computeImmutableRevisionBase,
 } from "../lib/delivery/immutable-revisions.ts";
 import { privateImageProvisioningFindings } from "./service-registration-private-images.ts";
+import { DEFAULT_BAKE_PATH } from "../../ci/scripts/images/bake/config.ts";
 
 const REPOSITORY_ROOT = path.resolve(import.meta.dirname, "..", "..");
 
 const CATALOG = "packages/ops-model/catalog-document.json";
 const IMAGE_REGISTRY = "packages/version-catalog/src/image-registry.json";
 const IMAGE_TARGETS = "ci/scripts/images/image-targets.ts";
-const BAKE_FILE = "docker-bake.hcl";
+const BAKE_FILE = DEFAULT_BAKE_PATH;
 const SMOKE_COMMANDS = "ci/scripts/images/smoke-app-in-image.ts";
 const HELM_ROOT = "packages/homelab/src/cdk8s/helm";
 const RECIPE_ROOT = "packages/delivery/registrations/v2";
@@ -71,8 +72,18 @@ const ExemptionsSchema = z.strictObject({
 });
 
 const ImageTargetsSchema = z.looseObject({
-  IMAGE_TARGET_REGISTRY: z.record(z.string(), z.unknown()),
+  IMAGE_TARGET_REGISTRY: z.record(z.string(), z.object({ owner: z.string() })),
   INFRASTRUCTURE_IMAGE_TARGETS: z.array(z.string()),
+});
+
+const BakeTargetsSchema = z.object({
+  target: z.record(
+    z.string(),
+    z.object({
+      context: z.string().optional(),
+      dockerfile: z.string().optional(),
+    }),
+  ),
 });
 
 const CatalogSchema = z.looseObject({
@@ -348,20 +359,20 @@ export function formatChecklist(findings: readonly Finding[]): string {
     .join("\n\n");
 }
 
-/** The `target "<name>" { ... }` blocks of a bake file, skipping `_` templates. */
+/** The published image targets in the generated Bake definition. */
 export function parseBakeTargets(
   bake: string,
 ): Map<string, { dockerfile: string }> {
+  const { target } = BakeTargetsSchema.parse(JSON.parse(bake));
   const targets = new Map<string, { dockerfile: string }>();
-  for (const [, name, body] of bake.matchAll(
-    /^target "([^"]+)" \{\n(.*?)^\}/gmsu,
-  )) {
-    if (name === undefined || body === undefined || name.startsWith("_"))
-      continue;
-    const ctx = /^\s*context\s*=\s*"([^"]+)"/mu.exec(body)?.[1] ?? ".";
-    const df =
-      /^\s*dockerfile\s*=\s*"([^"]+)"/mu.exec(body)?.[1] ?? "Dockerfile";
-    targets.set(name, { dockerfile: path.join(ctx, df) });
+  for (const [name, recipe] of Object.entries(target)) {
+    if (name.startsWith("_")) continue;
+    targets.set(name, {
+      dockerfile: path.join(
+        recipe.context ?? ".",
+        recipe.dockerfile ?? "Dockerfile",
+      ),
+    });
   }
   return targets;
 }
@@ -407,6 +418,13 @@ const readText = (root: string, file: string) =>
 const readJson = async (root: string, file: string): Promise<unknown> =>
   JSON.parse(await readText(root, file));
 
+export async function loadImageTargets(root: string = REPOSITORY_ROOT) {
+  const module: unknown = await import(
+    `${pathToFileURL(path.join(root, IMAGE_TARGETS)).href}?t=${String(Bun.nanoseconds())}`
+  );
+  return ImageTargetsSchema.parse(module);
+}
+
 export async function loadRegistrationInputs(
   root: string = REPOSITORY_ROOT,
 ): Promise<RegistrationInputs> {
@@ -423,9 +441,7 @@ export async function loadRegistrationInputs(
     readJson(root, IMAGE_REGISTRY),
     readJson(root, "package.json"),
     readJson(root, EXEMPTIONS),
-    import(
-      `${pathToFileURL(path.join(root, IMAGE_TARGETS)).href}?t=${String(Bun.nanoseconds())}`
-    ).then((mod: unknown) => ImageTargetsSchema.parse(mod)),
+    loadImageTargets(root),
     readText(root, BAKE_FILE),
     readText(root, SMOKE_COMMANDS),
   ]);

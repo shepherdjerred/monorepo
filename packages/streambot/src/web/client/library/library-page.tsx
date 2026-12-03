@@ -1,4 +1,6 @@
 import { Link } from "react-router";
+import { Loaded } from "@shepherdjerred/loaded";
+import { FailureNotice } from "@shepherdjerred/streambot/web/client/failure-notice.tsx";
 import {
   LibraryBrowsePageSchema,
   type LibraryPageSchema,
@@ -8,7 +10,10 @@ import {
   libraryEntry,
   libraryItem,
 } from "@shepherdjerred/streambot/web/client/media/media-items.ts";
-import { useLoad } from "@shepherdjerred/streambot/web/client/use-load.ts";
+import {
+  requestFailure,
+  useLoad,
+} from "@shepherdjerred/streambot/web/client/use-load.ts";
 import { useBrowseGuild, useParamState } from "./browse-state.ts";
 import { FilterBar, SelectFilter, TextFilter } from "./filters.tsx";
 import {
@@ -33,7 +38,7 @@ function Seasons(props: { items: Entries; onRetry: () => void }) {
     <ItemSection
       key={String(group.season)}
       title={seasonTitle(group.season)}
-      load={{ status: "done", data: group.items }}
+      load={Loaded.done(group.items)}
       onRetry={props.onRetry}
       items={(items) => items.map((item) => libraryEntry(item))}
       empty=""
@@ -50,7 +55,7 @@ export function LibraryPage() {
     guildId === "" ? null : libraryUrl(guildId, filters),
     LibraryBrowsePageSchema,
   );
-  const page = load.state.status === "done" ? load.state.data : null;
+  const page = Loaded.getOrElse(load.state, null);
   const noun = inSeries ? "episodes" : "titles";
   return (
     <div className="page">
@@ -102,7 +107,17 @@ export function LibraryPage() {
         </p>
       )}
       {inSeries && page !== null && !("view" in page) ? (
-        <Seasons items={page.items} onRetry={load.retry} />
+        <>
+          {load.state.status === "degraded" && (
+            <p className="status">
+              <FailureNotice
+                failure={requestFailure(load.state.errors)}
+                onRetry={load.retry}
+              />
+            </p>
+          )}
+          <Seasons items={page.items} onRetry={load.retry} />
+        </>
       ) : (
         <ItemSection
           title={inSeries ? "Episodes" : "Titles"}

@@ -2,6 +2,7 @@ import path from "node:path";
 import type { RuntimeConfig as Config } from "@discord-plays-mario-kart/backend/config/schema.ts";
 import type { Logger } from "@shepherdjerred/discord-plays-core/logger.ts";
 import type { MediaFeeds } from "#src/media/feeds.ts";
+import type { GameplayRecordings } from "#src/media/recordings.ts";
 import type { StatsStore } from "#src/stats/store.ts";
 import type { GameId } from "@arcade/common/catalog.ts";
 import { browserRuntimeHost } from "#src/runtime/browser-host.ts";
@@ -20,6 +21,7 @@ export function newerModules(options: {
   port: number;
   startupTimeoutMs: number;
   feeds: MediaFeeds;
+  recordings?: GameplayRecordings;
   stats: StatsStore;
   statsChanged: (guildId: string, gameId: GameId) => void;
   logger: Logger;

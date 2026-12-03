@@ -1,5 +1,9 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { expect, test } from "vitest";
+import { z } from "zod";
 import {
   bareTerminal,
   isCrossMachine,
@@ -1089,4 +1093,95 @@ test("my-takeover/agents.js matches my-worktree/agents.js", async () => {
     Bun.file(path.join(modsRoot, "my-takeover/agents.js")).text(),
   ]);
   expect(takeoverAgents).toBe(worktreeAgents);
+});
+
+test("my-takeover init starts local brim --json synchronously before microtask drain", async () => {
+  const modsRoot = path.join(
+    import.meta.dirname,
+    "../private_dot_config/herdr-app/mods/my-takeover",
+  );
+  const tempDir = await mkdtemp(path.join(os.tmpdir(), "takeover-mod-test-"));
+  try {
+    const agentsSource = await Bun.file(
+      path.join(modsRoot, "agents.js"),
+    ).text();
+    const rawMain = await Bun.file(path.join(modsRoot, "main.js")).text();
+    await Bun.write(path.join(tempDir, "agents.js"), agentsSource);
+    await Bun.write(
+      path.join(tempDir, "gpui-kit.js"),
+      "export class View {} export const div = () => ({}); export const svg = () => ({});\n",
+    );
+    await Bun.write(
+      path.join(tempDir, "gpui-base.js"),
+      [
+        "export const v_flex = () => ({});",
+        "export const h_flex = () => ({});",
+        "export const Scrollbar = { vertical: () => ({}) };",
+        "export const Textarea = { new: () => ({}) };",
+        "export const TextareaState = {",
+        "  new: () => ({ set_auto_grow() {}, on() {}, focus() {}, value: () => '' }),",
+        "};",
+      ].join("\n"),
+    );
+    await Bun.write(
+      path.join(tempDir, "herdr.js"),
+      [
+        "export const execCalls = [];",
+        "export const checking = () => false;",
+        "export const props = () => ({ terminal: 't91', pane: 'p1', tab: 'tb1', space: 'sp1' });",
+        "export const closeOverlay = () => null;",
+        "export const theme = () => ({});",
+        "export const spaces = () => [{ id: 'sp1', name: 'herdr comms', folder: '/repo', machine: null, active: true, tabs: [{ id: 'tb1', index: 1, name: '1', named: false, active: true, panes: 1 }] }];",
+        "export const machines = () => [{ name: null, layout: 'ready' }];",
+        "export const panes = () => [{ pane: 'p1', terminal: 't91', tab: 'tb1', title: 'issue-session-routing', cwd: '/repo', app: 'muse', status: 'blocked', focused: true, program: { key: 'muse', name: 'Muse', agent: true } }];",
+        "export const agents = () => [];",
+        "export const terminals = () => [{ address: 't91', state: 'live' }];",
+        "export const focused = () => null;",
+        "export const exec = (command, args = [], options) => { execCalls.push({ command, args, options }); return new Promise(() => {}); };",
+        "export const hc = () => new Promise(() => {});",
+        "export const readTextFile = () => Promise.resolve(null);",
+        "export const home = () => '/Users/jerred';",
+        "export const knownAgents = () => Promise.resolve([]);",
+        "export const window = () => ({ platform: 'macos' });",
+      ].join("\n"),
+    );
+    const mainSource = rawMain
+      .replace('from "gpui-kit"', 'from "./gpui-kit.js"')
+      .replace('from "gpui-base"', 'from "./gpui-base.js"')
+      .replace('from "herdr"', 'from "./herdr.js"');
+    await Bun.write(path.join(tempDir, "main.js"), mainSource);
+    const runnerPath = path.join(tempDir, "runner.js");
+    await Bun.write(
+      runnerPath,
+      [
+        "import Takeover from './main.js';",
+        "import { execCalls } from './herdr.js';",
+        "const view = new Takeover();",
+        "const cx = { focus_handle: () => ({ focus() {} }), timer: { after() {} }, notify() {}, spawn(fn) { void fn(cx); } };",
+        "view.init({}, cx);",
+        "export const initialExecCalls = [...execCalls];",
+      ].join("\n"),
+    );
+
+    const mod: unknown = await import(pathToFileURL(runnerPath).href);
+    const parsed = z
+      .object({
+        initialExecCalls: z.array(
+          z.object({
+            command: z.string(),
+            args: z.array(z.string()),
+            options: z.unknown(),
+          }),
+        ),
+      })
+      .parse(mod);
+
+    expect(parsed.initialExecCalls).toContainEqual({
+      command: "brim",
+      args: ["--json"],
+      options: { on: null },
+    });
+  } finally {
+    await rm(tempDir, { recursive: true, force: true });
+  }
 });

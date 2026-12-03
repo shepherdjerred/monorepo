@@ -7,7 +7,10 @@ import {
   parseDependencyDashboard,
 } from "@shepherdjerred/ops-clients/renovate.ts";
 import { METRIC_IDS } from "@shepherdjerred/ops-model/metric-ids.ts";
+import type { RenovateFacet } from "@shepherdjerred/ops-model/facets.ts";
+import { RENOVATE_MAX_SCAN_AGE_MS } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import type { SignalInput } from "@shepherdjerred/ops-model/snapshot.ts";
+import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { metric, truncate, type OpsCollection } from "./ops-types.ts";
 
 export type RenovateGaugeState =
@@ -16,6 +19,127 @@ export type RenovateGaugeState =
 export type RenovateCollection = OpsCollection & {
   counts: Record<RenovateGaugeState, number>;
 };
+
+function scanCoverageTitle(
+  facet: RenovateFacet,
+  now: Date,
+): string | undefined {
+  if (facet.latestAttempt?.status === "failed") return "Dependency scan failed";
+  const snapshot = facet.ranking?.snapshot;
+  if (snapshot === undefined) return;
+  if (now.getTime() - Date.parse(snapshot.scannedAt) > RENOVATE_MAX_SCAN_AGE_MS)
+    return "Dependency scan is stale";
+  return snapshot.coverage === "partial"
+    ? "Dependency scan has partial coverage"
+    : undefined;
+}
+
+function pendingUpdates(facet: RenovateFacet): number {
+  const { ranking } = facet;
+  if (ranking === undefined) return 0;
+  const terminal = new Set(["merged", "landed", "closed"]);
+  return ranking.snapshot.candidates.filter(({ id, needed }) => {
+    const status = ranking.dispositions[id]?.status;
+    return needed && (status === undefined || !terminal.has(status));
+  }).length;
+}
+
+export function mapRenovateQueue(
+  facet: RenovateFacet,
+  now: Date,
+): OpsCollection {
+  const { ranking, latestAttempt } = facet;
+  const snapshot = ranking?.snapshot;
+  const links = [
+    {
+      kind: "hub" as const,
+      label: "Dependency updates",
+      url: `${APP_HOSTS.hub}/renovate`,
+    },
+  ];
+  const signals: SignalInput[] = [];
+  const title = scanCoverageTitle(facet, now);
+  if (title !== undefined) {
+    signals.push({
+      id: "renovate:scan-coverage",
+      source: "renovate",
+      section: "delivery",
+      kind: "renovate-lookup",
+      severity: "warning",
+      needsMe: false,
+      title,
+      detail: truncate(
+        latestAttempt?.reason ?? snapshot?.warnings.join("; ") ?? "",
+        500,
+      ),
+      links,
+    });
+  }
+  const approvals = facet.items.filter(
+    (item) =>
+      item.state === "awaiting-approval" && item.exactHeadApproved === false,
+  );
+  if (approvals.length > 0) {
+    signals.push({
+      id: "renovate:awaiting-approval",
+      source: "renovate",
+      section: "delivery",
+      kind: "renovate-approval",
+      severity: "info",
+      needsMe: true,
+      title: `${String(approvals.length)} dependency PR${approvals.length === 1 ? "" : "s"} awaiting approval`,
+      attributes: { count: approvals.length },
+      links,
+    });
+  }
+  for (const item of facet.items) {
+    if (
+      item.prNumber === undefined ||
+      item.prUrl === undefined ||
+      (item.state !== "errored" && item.state !== "edited-blocked")
+    )
+      continue;
+    signals.push({
+      id: `renovate:pr:${String(item.prNumber)}`,
+      source: "renovate",
+      section: "delivery",
+      kind: "renovate-pr",
+      severity: "warning",
+      needsMe: false,
+      title: truncate(`#${String(item.prNumber)} ${item.title}`, 200),
+      links: [
+        {
+          kind: "github",
+          label: `PR #${String(item.prNumber)}`,
+          url: item.prUrl,
+        },
+      ],
+    });
+  }
+  return {
+    signals,
+    metrics: [
+      metric({
+        section: "delivery",
+        source: "renovate",
+        id: METRIC_IDS.renovatePending,
+        label: "Pending updates",
+        value: pendingUpdates(facet),
+        unit: "count",
+      }),
+      metric({
+        section: "delivery",
+        source: "renovate",
+        id: METRIC_IDS.renovateAwaitingApproval,
+        label: "Awaiting approval",
+        value: approvals.length,
+        unit: "count",
+        severity: approvals.length > 0 ? "info" : "ok",
+      }),
+    ],
+    changes: [],
+  };
+}
 
 export function mapRenovate(
   dashboard: IssueBody,

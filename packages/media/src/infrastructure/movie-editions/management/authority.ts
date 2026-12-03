@@ -19,6 +19,7 @@ import type { MovieEditionScope } from "#shared/movie-editions/registry.ts";
 import { readCurrentPlexBinding } from "#infrastructure/plex-binding/read.ts";
 import { PlexMovieAssociationV2Schema } from "#shared/plex-binding/contract.ts";
 import { parsePlexRecord } from "#infrastructure/plex-binding/records.ts";
+import { readLibraryAuthorityProfile } from "#infrastructure/quality-profiles/library-authority.ts";
 
 import type { MovieManagementInvocation } from "./invocation.ts";
 type ManagementInput = {
@@ -89,9 +90,16 @@ export async function readLibraryMovieManagement(
   });
   invocation.budget.consume(1);
   if (owner.role !== "owner" || owner.restricted) protectedManagement();
-  const profile = await tx.qualityProfile.findUniqueOrThrow({
-    where: { id: policy.profileId },
-  });
+  const profile = await readLibraryAuthorityProfile(
+    tx,
+    {
+      approvedProfileId: policy.profileId,
+      targets: [target],
+      kind: "movie",
+    },
+    invocation.budget,
+    protectedManagement,
+  );
   const binding = await managementBinding(tx, input, invocation);
   const proof = LibraryMovieManagementAuthoritySchema.parse({
     schemaVersion: 2,
@@ -165,7 +173,6 @@ function managementPolicy(
     target.intentionallyRemovedAt !== null ||
     target.automationEpoch !== input.epoch ||
     target.editionRootId !== input.scope.rootMediaId ||
-    target.profileId !== policy.profileId ||
     sections.length !== 1 ||
     sections[0]?.sectionId !== input.access.movieSectionId ||
     !selection.scope.files.some(

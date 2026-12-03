@@ -39,6 +39,7 @@ function buckets(runtime: string, first: number) {
 
 test("dashboard curves preserve runtime identity and exclude old aggregate series", async () => {
   await runPromtoolFixture({
+    fuzzy_compare: true,
     evaluation_interval: "10s",
     tests: [
       {
@@ -65,8 +66,31 @@ test("dashboard curves preserve runtime identity and exclude old aggregate serie
           },
           ...buckets("mk64", 10),
           ...buckets("emerald", 0),
+          {
+            series:
+              'arcade_media_frames_total{namespace="arcade",game="melee",stage="captured"}',
+            values: "0+290x36",
+          },
+          {
+            series:
+              'arcade_media_frames_total{namespace="arcade",game="melee",stage="repeated"}',
+            values: "0+10x36",
+          },
+          {
+            series:
+              'arcade_media_frames_total{namespace="test",game="melee",stage="captured"}',
+            values: "0+990x36",
+          },
         ],
         promql_expr_test: [
+          {
+            expr: expression("Frames captured, repeated and shown"),
+            eval_time: "5m",
+            exp_samples: [
+              { labels: '{game="melee",stage="captured"}', value: 29 },
+              { labels: '{game="melee",stage="repeated"}', value: 1 },
+            ],
+          },
           {
             expr: expression("Goal active"),
             eval_time: "5m",

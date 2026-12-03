@@ -28,6 +28,7 @@ import { publicationAuthorityGuard } from "./authority.ts";
 import { executePublicationInverse } from "./inverse.ts";
 import { observePublicationParticipants } from "./participants.ts";
 import { PublicationOutcomeSchema } from "#shared/publication-proof/outcome.ts";
+import { retireCompensatedUpgradeAliases } from "./compensated-alias.ts";
 
 /** Same birth epoch only. Cross-restore authority is exclusively the owner-reviewed native continuation. */
 export async function compensateRecordedPublication(
@@ -44,11 +45,37 @@ export async function compensateRecordedPublication(
   const settled = await context.db.mediaPublicationTransition.findUniqueOrThrow(
     { where: { id: intent.transitionId } },
   );
+  const retireAliases = async (raw: unknown) => {
+    const outcome = PublicationOutcomeSchema.parse(raw);
+    if (outcome.kind !== "compensated")
+      throw new FileGuardError("publication_compensation_committed");
+    await retireCompensatedUpgradeAliases(context, intent, outcome.entries, {
+      authorize: async (tx, measured) => {
+        await lockAcquisitionMedia(tx, intent.intent.mediaIds);
+        await assertRuntime(tx, intent.intent.birthEpoch);
+        await lockPublicationRows(tx, intent.intent);
+        const current = await tx.mediaPublicationTransition.findUniqueOrThrow({
+          where: { id: intent.transitionId },
+        });
+        if (
+          snapshotHash(nativeJson(current.outcome)) !==
+          snapshotHash(nativeJson(outcome))
+        )
+          throw new FileGuardError("publication_compensation_obsolete");
+        const first = intent.intent.entries[0];
+        if (first === undefined)
+          throw new Error("Compensation has no plan entries");
+        return publicationAuthorityGuard(tx, measured, {
+          libraryKind: first.entry.libraryKind,
+          recoveryEpoch: intent.intent.birthEpoch,
+        });
+      },
+    });
+    return true;
+  };
   if (settled.outcome !== null) {
     // loadPublicationIntent already checked the immutable raw outcome hash and parent.
-    if (PublicationOutcomeSchema.parse(settled.outcome).kind !== "compensated")
-      throw new FileGuardError("publication_compensation_committed");
-    return true;
+    return retireAliases(settled.outcome);
   }
   const stores = await preparePublicationStores(context, {
     transitionId: intent.transitionId,
@@ -57,7 +84,7 @@ export async function compensateRecordedPublication(
   const recording = publicationRecording(context, intent, stores, {
     inverse: { continuationId: null },
   });
-  await context.db.$transaction(
+  const committedOutcome = await context.db.$transaction(
     async (tx) => {
       await lockAcquisitionMedia(tx, intent.intent.mediaIds);
       await assertRuntime(tx, intent.intent.birthEpoch);
@@ -91,7 +118,7 @@ export async function compensateRecordedPublication(
           }),
         );
       const operations = recording.operations(authorize);
-      await withPublicationPaths(context, plan, operations, async () => {
+      return withPublicationPaths(context, plan, operations, async () => {
         await recording.assertCurrent();
         for (const entry of plan) await authorize(entry);
         for (const action of recording.actions) {
@@ -136,21 +163,22 @@ export async function compensateRecordedPublication(
               )
               .map(([, value]) => value),
           });
+        const outcome = PublicationOutcomeSchema.parse({
+          schemaVersion: 1,
+          kind: "compensated",
+          transitionId: intent.transitionId,
+          intentHash: intent.intentHash,
+          filePlanHash: intent.intent.filePlanHash,
+          birthEpoch: intent.intent.birthEpoch,
+          effects: recording.state.refs,
+          entries,
+          completedAt: new Date().toISOString(),
+        });
         await commitPublicationOutcome(
           tx,
           {
             intent,
-            outcome: {
-              schemaVersion: 1,
-              kind: "compensated",
-              transitionId: intent.transitionId,
-              intentHash: intent.intentHash,
-              filePlanHash: intent.intent.filePlanHash,
-              birthEpoch: intent.intent.birthEpoch,
-              effects: recording.state.refs,
-              entries,
-              completedAt: new Date().toISOString(),
-            },
+            outcome,
           },
           context.libraryManagement?.budget,
         );
@@ -164,11 +192,12 @@ export async function compensateRecordedPublication(
         await tx.acquisitionReservation.deleteMany({ where: { attemptId } });
         await context.checkpoint("publication-compensation-before-commit");
         for (const store of stores) store.assertActive();
+        return outcome;
       });
     },
     { timeout: 30_000, maxWait: 30_000 },
   );
-  return true;
+  return retireAliases(committedOutcome);
 }
 
 async function assertUncommitted(

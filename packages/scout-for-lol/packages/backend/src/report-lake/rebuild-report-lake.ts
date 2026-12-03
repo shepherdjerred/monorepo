@@ -42,7 +42,10 @@ import {
 import { withMaintenanceDuckDBConnection } from "#src/reports/duckdb/instance.ts";
 import { writeAccountsParquet } from "#src/report-lake/compact-accounts.ts";
 import { rebuildTimelineParquet } from "#src/report-lake/timeline-compaction.ts";
-import type { CompactionOptions } from "#src/report-lake/compaction-types.ts";
+import type {
+  CompactionOptions,
+  ReportLakeProgress,
+} from "#src/report-lake/compaction-types.ts";
 import { foldCrawlInbox } from "#src/report-lake/crawl/crawl-fold.ts";
 import { removeCrawlInboxSegments } from "#src/report-lake/crawl/crawl-inbox.ts";
 import { rollUpMeta } from "#src/meta/meta-rollup.ts";
@@ -60,7 +63,7 @@ import { createS3RawErasureObjects } from "#src/report-lake/crawl/crawl-raw-eras
 
 const logger = createLogger("report-lake-rebuild");
 const GC_KEEP_BUILDS = 2;
-const COMPACTION_TIMEOUT_MS = 30 * 60 * 1000;
+const REBUILD_TIMEOUT_MINUTES = 45;
 
 export async function rebuildReportLake(
   prisma: ExtendedPrismaClient,
@@ -68,7 +71,15 @@ export async function rebuildReportLake(
   startedAt: number,
   options: Pick<CompactionOptions, "onProgress" | "abortSignal"> = {},
 ): Promise<CompactionSummary> {
-  const { onProgress, abortSignal } = options;
+  const { abortSignal } = options;
+  let phase = "reading-s3";
+  function onProgress(progress: ReportLakeProgress): void {
+    phase =
+      progress.table === undefined
+        ? progress.phase
+        : `${progress.phase}/${progress.table}`;
+    options.onProgress?.(progress);
+  }
   const currentDir = await readCurrentBuildDir(lakeDir);
   if (
     currentDir !== undefined &&
@@ -78,9 +89,11 @@ export async function rebuildReportLake(
       "Published report lake has an unknown schema; refusing to rebuild before its physical layout is established",
     );
   }
-  const deadlineAt = Date.now() + COMPACTION_TIMEOUT_MS;
+  const timeoutMs = REBUILD_TIMEOUT_MINUTES * 60 * 1000;
+  const deadlineAt = Date.now() + timeoutMs;
+  const budget = AbortSignal.timeout(timeoutMs);
   const deadline = AbortSignal.any([
-    AbortSignal.timeout(COMPACTION_TIMEOUT_MS),
+    budget,
     ...(abortSignal === undefined ? [] : [abortSignal]),
   ]);
   deadline.throwIfAborted();
@@ -133,7 +146,7 @@ export async function rebuildReportLake(
       foldedSources: rebuiltSources,
       abortSignal: deadline,
       onProgress: (progress) => {
-        onProgress?.({ phase: "reading-s3", table: "matches", ...progress });
+        onProgress({ phase: "reading-s3", table: "matches", ...progress });
       },
     });
     deadline.throwIfAborted();
@@ -146,7 +159,7 @@ export async function rebuildReportLake(
       foldedSources: rebuiltSources,
       abortSignal: deadline,
       onProgress: (progress) => {
-        onProgress?.({ phase: "reading-s3", table: "prematch", ...progress });
+        onProgress({ phase: "reading-s3", table: "prematch", ...progress });
       },
     });
     deadline.throwIfAborted();
@@ -159,7 +172,7 @@ export async function rebuildReportLake(
       abortSignal: deadline,
       timeoutMs: remainingTimeoutMs(),
       onProgress: (progress) => {
-        onProgress?.({
+        onProgress({
           phase: "reading-s3",
           table: "timeline_coverage",
           ...progress,
@@ -172,7 +185,7 @@ export async function rebuildReportLake(
     await matchTeamBanWriter.close();
     await prematchWriter.close();
     await rawWriter.close();
-    onProgress?.({
+    onProgress({
       phase: "writing-parquet",
       files: foldedMatchIds.size + foldedPrematchIds.size,
       rows: matchWriter.rows + prematchWriter.rows,
@@ -182,43 +195,24 @@ export async function rebuildReportLake(
     try {
       await withMaintenanceDuckDBConnection(
         async (session) => {
-          if (rawWriter.rows > 0) {
+          const tables = [
+            ["raw_documents", rawWriter, RAW_DOCUMENT_LAKE_COLUMNS],
+            ["matches", matchWriter, MATCH_LAKE_COLUMNS],
+            ["match_teams", matchTeamWriter, MATCH_TEAM_LAKE_COLUMNS],
+            [
+              "match_team_bans",
+              matchTeamBanWriter,
+              MATCH_TEAM_BAN_LAKE_COLUMNS,
+            ],
+            ["prematch", prematchWriter, PREMATCH_LAKE_COLUMNS],
+          ] as const;
+          for (const [table, writer, columns] of tables) {
+            if (writer.rows === 0) continue;
+            onProgress({ phase: "writing-parquet", table, rows: writer.rows });
             await copyNdjsonToParquet(session, {
-              sourcePath: rawTmp,
-              outputDirectory: path.join(buildDir, "raw_documents"),
-              columns: RAW_DOCUMENT_LAKE_COLUMNS,
-              partitionByMonth: true,
-            });
-          }
-          if (matchWriter.rows > 0) {
-            await copyNdjsonToParquet(session, {
-              sourcePath: matchesTmp,
-              outputDirectory: path.join(buildDir, "matches"),
-              columns: MATCH_LAKE_COLUMNS,
-              partitionByMonth: true,
-            });
-          }
-          if (matchTeamWriter.rows > 0) {
-            await copyNdjsonToParquet(session, {
-              sourcePath: matchTeamsTmp,
-              outputDirectory: path.join(buildDir, "match_teams"),
-              columns: MATCH_TEAM_LAKE_COLUMNS,
-              partitionByMonth: true,
-            });
-          }
-          if (matchTeamBanWriter.rows > 0) {
-            await copyNdjsonToParquet(session, {
-              sourcePath: matchTeamBansTmp,
-              outputDirectory: path.join(buildDir, "match_team_bans"),
-              columns: MATCH_TEAM_BAN_LAKE_COLUMNS,
-              partitionByMonth: true,
-            });
-          }
-          if (prematchWriter.rows > 0) {
-            await copyNdjsonToParquet(session, {
-              sourcePath: prematchTmp,
-              outputDirectory: path.join(buildDir, "prematch"),
-              columns: PREMATCH_LAKE_COLUMNS,
+              sourcePath: writer.filePath,
+              outputDirectory: path.join(buildDir, table),
+              columns,
               partitionByMonth: true,
             });
           }
@@ -234,8 +228,10 @@ export async function rebuildReportLake(
     }
 
     deadline.throwIfAborted();
+    onProgress({ phase: "writing-accounts" });
     const accountRows = await writeAccountsParquet(prisma, buildDir, deadline);
-    onProgress?.({ phase: "writing-accounts", rows: accountRows });
+    onProgress({ phase: "writing-accounts", rows: accountRows });
+    onProgress({ phase: "writing-rank-history" });
     deadline.throwIfAborted();
     const rankHistory = await writeCompetitionRankHistoryParquet({
       buildDir,
@@ -244,15 +240,15 @@ export async function rebuildReportLake(
       abortSignal: deadline,
       timeoutMs: remainingTimeoutMs(),
     });
-    onProgress?.({
-      phase: "publishing",
+    onProgress({
+      phase: "writing-rank-history",
       table: "competition_rank_history",
       files: foldedRankHistoryIds.size,
       rows: rankHistory.rows,
       skipped: rankHistory.skipped,
     });
     deadline.throwIfAborted();
-    onProgress?.({ phase: "maintaining-crawl" });
+    onProgress({ phase: "maintaining-crawl" });
     const erased = await loadErasedPuuidHashes(prisma);
     const crawlMaintenance = await maintainCrawlTables({
       previousDir: currentDir,
@@ -275,7 +271,7 @@ export async function rebuildReportLake(
       loadErased: () => Promise.resolve(erased),
       abortSignal: deadline,
     });
-    onProgress?.({ phase: "erasing-crawl" });
+    onProgress({ phase: "erasing-crawl" });
     const crawlErasure = await runCrawlErasureStep({
       prisma,
       buildDir,
@@ -286,7 +282,7 @@ export async function rebuildReportLake(
       rollUp: false,
       abortSignal: deadline,
     });
-    onProgress?.({ phase: "rolling-up-meta" });
+    onProgress({ phase: "rolling-up-meta" });
     const metaRollup = await rollUpMeta({
       buildDir,
       buildId,
@@ -326,6 +322,7 @@ export async function rebuildReportLake(
         rows: sumCrawlRowCounts(crawlMaintenance.rows, crawlFold.summary.rows),
       },
     };
+    onProgress({ phase: "publishing" });
     await writeCompactionManifest(buildDir, summary);
     await publishBuild(lakeDir, buildId, deadline);
     published = true;
@@ -357,6 +354,16 @@ export async function rebuildReportLake(
       `Rebuild (s3) published build ${buildId} (${matchWriter.rows.toString()} match rows, ${prematchWriter.rows.toString()} prematch rows, ${skippedMatches.toString()} skipped) in ${durationMs.toString()}ms`,
     );
     return { ...summary, durationMs };
+  } catch (error) {
+    if (published) throw error;
+    if (budget.aborted && deadline.reason === budget.reason) {
+      throw new Error(
+        `Report lake rebuild exceeded its ${REBUILD_TIMEOUT_MINUTES.toString()}-minute deadline during ${phase} (elapsed ${(Date.now() - startedAt).toString()} ms)`,
+        { cause: error },
+      );
+    }
+    abortSignal?.throwIfAborted();
+    throw error;
   } finally {
     if (!published) {
       await Promise.all(writers.map(async (writer) => writer.abort()));

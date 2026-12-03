@@ -19,11 +19,7 @@ import {
   readDefaultTarget,
   targetWhere,
 } from "#infrastructure/editions/targets.ts";
-import type {
-  Prisma,
-  MediaRequest,
-  ReleaseCandidate,
-} from "#generated/prisma/client.ts";
+import type { Prisma, ReleaseCandidate } from "#generated/prisma/client.ts";
 import { z } from "zod";
 import type { MediaAutomationContext } from "./context.ts";
 import { PublicReleaseAttributesSchema } from "#shared/api.ts";
@@ -45,7 +41,13 @@ import { assertAttemptIdentity } from "#infrastructure/acquisition-identity/auth
 import { captureSponsorAuthority } from "#infrastructure/acquisition-identity/sponsor.ts";
 import { candidateDigest } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { effectiveCandidate } from "#domain/acquisition-identity/effective.ts";
-import { sponsorClaim } from "#infrastructure/action-guards.ts";
+import { claimCoverage } from "./acquisition-management/reservation-coverage.ts";
+import {
+  assertRankedPackCoverage,
+  recordRankedPackSelection,
+  RankedCandidateUnavailable,
+  type RankedPack,
+} from "./acquisition-management/series-pack/ranked-selection.ts";
 import {
   lockRuntimeAuthority,
   recordsAuthorized,
@@ -54,18 +56,25 @@ const GenerationsSchema = z.record(z.string(), z.number().int().nonnegative());
 export async function reserveCandidate(
   context: MediaAutomationContext,
   input: MediaOperation,
-  options: { releaseId: string; profile: QualityProfile; epoch: number },
+  options: {
+    releaseId: string;
+    profile: QualityProfile;
+    epoch: number;
+    rankedPack?: RankedPack;
+  },
 ): Promise<string | null> {
-  const { releaseId, profile, epoch } = options;
+  const { releaseId, profile, epoch, rankedPack } = options;
   const proposed = await context.db.releaseCandidate.findUniqueOrThrow({
     where: { id: releaseId },
   });
-  const proposedIds = await operationCoverage(
-    context.db,
-    input.operationId,
-    proposed,
-    context.libraryManagement,
-  );
+  const proposedIds =
+    rankedPack?.attributes.mediaIds ??
+    (await operationCoverage(
+      context.db,
+      input.operationId,
+      proposed,
+      context.libraryManagement,
+    ));
   const movieAccess = await networkMovieAccess(context, proposedIds);
   return serializable(context.db, async (tx) => {
     await lockCanonicalMedia(tx, proposedIds);
@@ -96,6 +105,7 @@ export async function reserveCandidate(
       proposedIds,
       newTargetIds,
       movieAccess,
+      rankedPack,
     });
     if (result === null) await removeUnclaimedTargets(tx, newTargetIds);
     return result;
@@ -136,6 +146,7 @@ async function reserveLockedCandidate(
     proposedIds: string[];
     newTargetIds: ReadonlySet<string>;
     movieAccess: MovieChoiceAccess | undefined;
+    rankedPack: RankedPack;
   },
 ): Promise<string | null> {
   const {
@@ -146,6 +157,7 @@ async function reserveLockedCandidate(
     proposed,
     proposedIds,
     newTargetIds,
+    rankedPack,
   } = options;
   await lockEffectiveRequests(tx, proposedIds);
   await assertNoPublicationCompensationFence(tx, { mediaIds: proposedIds });
@@ -169,6 +181,12 @@ async function reserveLockedCandidate(
     where: targetWhere(defaultScope(input.mediaId)),
   });
   if (existing !== null) return null;
+  await assertRankedPackCoverage(tx, rankedPack, {
+    mediaIds: proposedIds,
+    profileId: profile.id,
+    epoch,
+    newTargetIds,
+  });
   const authority = await reservationAuthority(tx, context, {
     mediaId: input.mediaId,
     mediaIds: proposedIds,
@@ -178,6 +196,7 @@ async function reserveLockedCandidate(
   if (authority === null) return null;
   if (authority.kind === "library")
     await bindPlexTransactionDeadline(tx, authority.freshness);
+  await recordRankedPackSelection(tx, context, input, rankedPack);
   const sponsor = authority.sponsor;
   const identity = await reservationIdentity(tx, context, proposed, {
     operationId: input.operationId,
@@ -195,7 +214,7 @@ async function reserveLockedCandidate(
     identity !== null &&
     candidateDigest(release) !== identity.source.candidateDigest
   )
-    return null;
+    return declineRankedCandidate(rankedPack, "Candidate source changed");
   const mediaIds = [...new Set(identity?.coverage ?? release.mediaIds)].sort();
   if (
     !(await reserveProviderUpgradeAllowed(
@@ -210,7 +229,10 @@ async function reserveLockedCandidate(
       tx,
     ))
   )
-    return null;
+    return declineRankedCandidate(
+      rankedPack,
+      "Candidate is no longer eligible",
+    );
   if (!mediaIds.includes(input.mediaId))
     throw new Error("Candidate coverage omitted requested media");
   const generations = await claimCoverage(tx, {
@@ -221,7 +243,11 @@ async function reserveLockedCandidate(
     epoch,
     newTargetIds,
   });
-  if (generations === null) return null;
+  if (generations === null)
+    return declineRankedCandidate(
+      rankedPack,
+      "Candidate coverage cannot be claimed",
+    );
   const choice = await reservationMovieChoice(
     tx,
     authority,
@@ -263,6 +289,13 @@ async function reserveLockedCandidate(
   await mirrorDefaultAvailability(tx, [input.mediaId], "searching");
   if (authority.kind === "library") authority.freshness.assertActive();
   return attempt.id;
+}
+
+function declineRankedCandidate(rankedPack: RankedPack, reason: string) {
+  // Throw inside the transaction so both the selection and any new target
+  // rows are rolled back before the coordinator considers another source.
+  if (rankedPack !== undefined) throw new RankedCandidateUnavailable(reason);
+  return null;
 }
 
 function reservationTargetCurrent(
@@ -437,63 +470,4 @@ export async function adoptReservation(
       reason: "resume_existing_acquisition",
     };
   });
-}
-
-async function claimCoverage(
-  tx: Prisma.TransactionClient,
-  input: {
-    mediaIds: string[];
-    primaryId: string;
-    sponsor: MediaRequest | null;
-    profileId: string;
-    epoch: number;
-    newTargetIds: ReadonlySet<string>;
-  },
-) {
-  const reservations = await tx.acquisitionReservation.count({
-    where: { mediaId: { in: input.mediaIds }, edition: "default" },
-  });
-  const intents = await tx.mediaIntent.findMany({
-    where: { edition: "default", mediaId: { in: input.mediaIds } },
-  });
-  if (
-    reservations > 0 ||
-    intents.some(
-      (intent) =>
-        (!input.newTargetIds.has(intent.mediaId) &&
-          intent.automationEpoch !== input.epoch) ||
-        intent.intentionallyRemovedAt !== null ||
-        (intent.profileId !== null && intent.profileId !== input.profileId),
-    )
-  )
-    return null;
-  const generations: Record<string, number> = {};
-  for (const mediaId of input.mediaIds) {
-    await tx.mediaItem.update({
-      where: { id: mediaId },
-      data: { version: { increment: 1 } },
-    });
-    const claimed = await tx.mediaIntent.update({
-      where: targetWhere(defaultScope(mediaId)),
-      data: {
-        desiredPresence: true,
-        profileId: input.profileId,
-        ...(input.newTargetIds.has(mediaId)
-          ? {
-              generation: 1,
-              version: 0,
-              automationEpoch: input.epoch,
-              monitoring: true,
-            }
-          : {}),
-      },
-    });
-    generations[mediaId] = claimed.generation;
-    if (mediaId !== input.primaryId && input.sponsor !== null)
-      await sponsorClaim(tx, input.sponsor.userId, input.sponsor.id, {
-        mediaId,
-        subtitleLanguages: input.sponsor.subtitleLanguages,
-      });
-  }
-  return generations;
 }

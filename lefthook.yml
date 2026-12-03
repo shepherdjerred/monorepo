@@ -48,7 +48,7 @@ pre-commit:
                   run: bun scripts/checks/check-suppressions.ts
 
                 - name: service-registration
-                  glob: "{packages/delivery/registrations/v2/**/{recipe,configuration}.json,packages/ops-model/catalog-document.json,packages/version-catalog/src/image-registry.json,ci/scripts/images/image-targets.ts,scripts/checks/service-registration-exemptions.json}"
+                  glob: "{packages/delivery/registrations/v2/**/{recipe,configuration}.json,packages/ops-model/catalog-document.json,packages/version-catalog/src/image-registry.json,ci/scripts/images/image-targets.ts,docker-bake.json,scripts/checks/service-registration-exemptions.json}"
                   run: bun scripts/checks/service-registration.ts
 
                 - name: check-version-catalog-compat

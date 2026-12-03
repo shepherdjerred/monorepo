@@ -2,7 +2,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { CheckIcon, CornerDownLeftIcon, type LucideIcon } from "lucide-react";
 import {
   createContext,
-  use,
+  useContext,
   useId,
   useRef,
   useState,
@@ -249,7 +249,7 @@ export function CommandPaletteSearch<Item extends CommandPaletteItem>({
   const setSelected = (index: number): void => {
     setHighlight({ key: listKey, index });
   };
-  const back = use(PaletteBackContext);
+  const back = useContext(PaletteBackContext);
   const items = sections.flatMap((section) => section.items);
   const active = Math.min(selected, items.length - 1);
 

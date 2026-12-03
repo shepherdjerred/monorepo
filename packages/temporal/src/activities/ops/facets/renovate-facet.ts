@@ -23,11 +23,16 @@ import {
 } from "@shepherdjerred/ops-clients/renovate-helpers.ts";
 import {
   RenovateVersionDeltaSchema,
+  type RenovateCandidateEnrichment,
   type RenovateFacet,
   type RenovateItem,
   type RenovateUpdateState,
   type RenovateVersionDelta,
 } from "@shepherdjerred/ops-model/facets.ts";
+import type {
+  RenovateRankedQueue,
+  RenovateScanAttempt,
+} from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { daysBefore } from "#activities/ops/ops-types.ts";
 import { normalizeVersionString } from "#activities/ops/renovate-delta/semver-utils.ts";
 
@@ -37,10 +42,6 @@ const RawDeltaIndexSchema = z.object({
   updatedAt: z.iso.datetime().optional(),
   deltasByBranch: z.record(z.string(), RenovateVersionDeltaSchema),
 });
-
-export type RenovateDeltaReader = () => Promise<
-  Readonly<Record<string, RenovateVersionDelta>>
->;
 
 export type S3DeltaClient = {
   readonly send: (
@@ -143,6 +144,9 @@ function openPrState(pr: OpenPullRequest): RenovateUpdateState {
   }
   if (pr.checks === "FAILURE" || pr.checks === "ERROR") {
     return "errored";
+  }
+  if (!pr.exactHeadApproved) {
+    return "awaiting-approval";
   }
   return pr.checks === "PENDING" || pr.checks === "EXPECTED"
     ? "pending-checks"
@@ -276,62 +280,178 @@ export function buildRenovateFacet(input: {
   openPullRequests: readonly OpenPullRequest[];
   merged30d: readonly MergedPullRequest[];
   deltasByBranch?: Readonly<Record<string, RenovateVersionDelta>>;
+  ranking?: RenovateRankedQueue | undefined;
+  latestAttempt?: RenovateScanAttempt | undefined;
+  enrichmentByCandidate?:
+    Record<string, RenovateCandidateEnrichment[]> | undefined;
   now: Date;
 }): RenovateFacet {
   const parsed = parseDependencyDashboard(input.dashboard?.body ?? "");
-  const deltas = input.deltasByBranch ?? {};
-  const renovatePrs = input.openPullRequests.filter((pr) =>
-    isRenovatePullRequest({ branch: pr.branch, authorLogin: pr.author?.login }),
+  const snapshot = input.ranking?.snapshot;
+  const bundleUrls = new Set(
+    Object.values(input.ranking?.dispositions ?? {}).flatMap(({ prUrl }) =>
+      prUrl === undefined ? [] : [prUrl],
+    ),
   );
-  const prByBranch = new Map(renovatePrs.map((pr) => [pr.branch, pr]));
-  const coveredBranches = new Set<string>();
+  const renovatePrs = input.openPullRequests.filter(
+    (pr) =>
+      bundleUrls.has(pr.url) ||
+      isRenovatePullRequest({
+        branch: pr.branch,
+        authorLogin: pr.author?.login,
+      }),
+  );
+  const items = dashboardItems(
+    parsed.updates,
+    renovatePrs,
+    input.deltasByBranch ?? {},
+  );
+  const totals = updateTotals(
+    items,
+    parsed.counts,
+    input.ranking,
+    input.enrichmentByCandidate ?? {},
+  );
+  return {
+    ...(input.ranking === undefined ? {} : { ranking: input.ranking }),
+    ...(input.latestAttempt === undefined
+      ? {}
+      : { latestAttempt: input.latestAttempt }),
+    ...(input.enrichmentByCandidate === undefined
+      ? {}
+      : { enrichmentByCandidate: input.enrichmentByCandidate }),
+    issueNumber: input.dashboard?.number ?? null,
+    ...(input.dashboard === null ? {} : { issueUrl: input.dashboard.url }),
+    truncated: parsed.truncated,
+    lookupWarnings: snapshot?.lookupWarnings ?? parsed.lookupWarnings,
+    deprecations:
+      snapshot?.deprecations ??
+      parsed.deprecations.map((dep) => mapDeprecation(dep)),
+    counts: parsed.counts,
+    openPrCount: renovatePrs.length,
+    prConcurrentLimit: 3,
+    ...totals,
+    items,
+    ...mergeHistory(input.merged30d, bundleUrls, input.now),
+  };
+}
 
-  const items: RenovateItem[] = parsed.updates.map((update) => {
-    coveredBranches.add(update.branch);
-    return buildDashboardItem(
-      update,
-      prByBranch.get(update.branch),
-      deltas[update.branch],
-    );
-  });
+function dashboardItems(
+  updates: readonly RenovateUpdate[],
+  prs: readonly OpenPullRequest[],
+  deltas: Readonly<Record<string, RenovateVersionDelta>>,
+): RenovateItem[] {
+  const prByBranch = new Map(prs.map((pr) => [pr.branch, pr]));
+  const covered = new Set(updates.map(({ branch }) => branch));
+  return [
+    ...updates.map((update) =>
+      buildDashboardItem(
+        update,
+        prByBranch.get(update.branch),
+        deltas[update.branch],
+      ),
+    ),
+    ...prs
+      .filter(({ branch }) => !covered.has(branch))
+      .map((pr) => buildStandalonePrItem(pr, deltas[pr.branch])),
+  ];
+}
 
-  for (const pr of renovatePrs) {
-    if (!coveredBranches.has(pr.branch)) {
-      items.push(buildStandalonePrItem(pr, deltas[pr.branch]));
-    }
+function isBreaking(delta: RenovateVersionDelta): boolean {
+  return delta.impactLevel === "breaking" || delta.breakingChanges.length > 0;
+}
+
+function countRankedStates(
+  ranking: RenovateRankedQueue,
+  items: readonly RenovateItem[],
+  counts: RenovateFacet["counts"],
+) {
+  for (const item of items) {
+    if (item.exactHeadApproved === true && item.state === "awaiting-approval")
+      continue;
+    counts[item.state] += 1;
   }
+  for (const candidate of ranking.snapshot.candidates) {
+    if (ranking.dispositions[candidate.id]?.prUrl !== undefined) continue;
+    if (candidate.blockers.length > 0) counts["edited-blocked"] += 1;
+    else if (candidate.bake.state !== "ready") counts["pending-checks"] += 1;
+  }
+}
 
+function updateTotals(
+  items: readonly RenovateItem[],
+  counts: RenovateFacet["counts"],
+  ranking: RenovateRankedQueue | undefined,
+  enrichments: Readonly<Record<string, RenovateCandidateEnrichment[]>>,
+) {
   const ecosystemCounts: Record<string, number> = {};
   const updateTypeCounts: Record<string, number> = {};
   let llmEnrichedCount = 0;
   let llmBreakingCount = 0;
-
   for (const item of items) {
     ecosystemCounts[item.ecosystem] =
       (ecosystemCounts[item.ecosystem] ?? 0) + 1;
     updateTypeCounts[item.updateType] =
       (updateTypeCounts[item.updateType] ?? 0) + 1;
-    if (item.delta !== undefined) {
-      llmEnrichedCount += 1;
+    if (item.delta === undefined) continue;
+    llmEnrichedCount += 1;
+    if (isBreaking(item.delta)) llmBreakingCount += 1;
+  }
+  if (ranking !== undefined) {
+    countRankedStates(ranking, items, counts);
+    for (const candidate of ranking.snapshot.candidates) {
+      const { [candidate.id]: summaries = [] } = enrichments;
+      if (summaries.some(({ delta }) => delta !== undefined))
+        llmEnrichedCount += 1;
       if (
-        item.delta.impactLevel === "breaking" ||
-        item.delta.breakingChanges.length > 0
-      ) {
+        summaries.some(({ delta }) => delta !== undefined && isBreaking(delta))
+      )
         llmBreakingCount += 1;
-      }
+    }
+    countUnpublishedGroups(ranking, ecosystemCounts, updateTypeCounts);
+  }
+  return {
+    ecosystemCounts,
+    updateTypeCounts,
+    llmEnrichedCount,
+    llmBreakingCount,
+  };
+}
+
+function countUnpublishedGroups(
+  ranking: RenovateRankedQueue,
+  ecosystems: Record<string, number>,
+  updateTypes: Record<string, number>,
+) {
+  for (const candidate of ranking.snapshot.candidates) {
+    if (ranking.dispositions[candidate.id]?.prUrl !== undefined) continue;
+    ecosystems[candidate.ecosystem] =
+      (ecosystems[candidate.ecosystem] ?? 0) + 1;
+    for (const type of new Set(
+      candidate.targets.map(({ updateType = "unknown" }) => updateType),
+    )) {
+      updateTypes[type] = (updateTypes[type] ?? 0) + 1;
     }
   }
+}
 
-  const mergedRenovate30d = input.merged30d
-    .filter((pr) =>
-      isRenovatePullRequest({
-        branch: pr.branch ?? "",
-        authorLogin: pr.author?.login,
-      }),
+function mergeHistory(
+  merged: readonly MergedPullRequest[],
+  bundleUrls: ReadonlySet<string>,
+  now: Date,
+) {
+  const mergedRenovate30d = merged
+    .filter(
+      (pr) =>
+        bundleUrls.has(pr.url) ||
+        isRenovatePullRequest({
+          branch: pr.branch ?? "",
+          authorLogin: pr.author?.login,
+        }),
     )
     .sort((a, b) => Date.parse(b.mergedAt) - Date.parse(a.mergedAt));
 
-  const weekAgoMs = daysBefore(input.now, 7).getTime();
+  const weekAgoMs = daysBefore(now, 7).getTime();
   const merged7dCount = mergedRenovate30d.filter(
     (pr) => Date.parse(pr.mergedAt) >= weekAgoMs,
   ).length;
@@ -342,22 +462,9 @@ export function buildRenovateFacet(input: {
     .filter((hours) => Number.isFinite(hours) && hours >= 0);
 
   return {
-    issueNumber: input.dashboard?.number ?? null,
-    ...(input.dashboard === null ? {} : { issueUrl: input.dashboard.url }),
-    truncated: parsed.truncated,
-    lookupWarnings: parsed.lookupWarnings,
-    deprecations: parsed.deprecations.map((dep) => mapDeprecation(dep)),
-    counts: parsed.counts,
-    openPrCount: renovatePrs.length,
-    prConcurrentLimit: 3,
     merged7dCount,
     merged30dCount: mergedRenovate30d.length,
     medianMergeHours: median(mergeDurationsHours),
-    llmEnrichedCount,
-    llmBreakingCount,
-    ecosystemCounts,
-    updateTypeCounts,
-    items,
     recentMerged: mergedRenovate30d.slice(0, 20).map((pr) => ({
       number: pr.number,
       title: pr.title,

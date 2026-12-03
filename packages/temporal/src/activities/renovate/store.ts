@@ -7,14 +7,17 @@ import {
   RankedRenovateUpdateSchema,
   RenovateDispositionSchema,
   RenovateRankingSnapshotSchema,
+  RenovateScanAttemptSchema,
   type RenovateRankedQueue,
   type RenovateRankingSnapshot,
+  type RenovateScanAttempt,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { z } from "zod/v4";
 import { createSeaweedS3Client } from "#activities/ops/renovate-delta/s3-cache.ts";
 
 const ROOT = "renovate-ranking/v1";
 const RANKING_KEY = `${ROOT}/latest.json`;
+const SCAN_ATTEMPT_KEY = `${ROOT}/attempt.json`;
 const DISPATCH_KEY = `${ROOT}/dispatch.json`;
 const RECENT_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -88,22 +91,55 @@ export function createRenovateStore() {
     return result.ETag;
   }
 
+  async function writeLatest<T>(
+    key: string,
+    schema: z.ZodType<T>,
+    value: T,
+    order: (record: T) => string,
+  ): Promise<void> {
+    for (let attempt = 1; ; attempt++) {
+      const previous = await read(key, schema);
+      if (previous !== undefined && order(previous.value) >= order(value))
+        return;
+      try {
+        await write(key, schema.parse(value), previous?.etag);
+        return;
+      } catch (error: unknown) {
+        if (
+          attempt === 3 ||
+          !(error instanceof S3ServiceException) ||
+          (error.$metadata.httpStatusCode !== 412 &&
+            error.$metadata.httpStatusCode !== 409)
+        ) {
+          throw error;
+        }
+      }
+    }
+  }
+
   return {
     async readRanking(): Promise<RenovateRankingSnapshot | undefined> {
       const result = await read(RANKING_KEY, RenovateRankingSnapshotSchema);
       return result?.value;
     },
     async writeRanking(snapshot: RenovateRankingSnapshot): Promise<void> {
-      const previous = await read(RANKING_KEY, RenovateRankingSnapshotSchema);
-      if (
-        previous !== undefined &&
-        previous.value.scannedAt >= snapshot.scannedAt
-      )
-        return;
-      await write(
+      await writeLatest(
         RANKING_KEY,
-        RenovateRankingSnapshotSchema.parse(snapshot),
-        previous?.etag,
+        RenovateRankingSnapshotSchema,
+        snapshot,
+        (record) => record.scannedAt,
+      );
+    },
+    async readScanAttempt(): Promise<RenovateScanAttempt | undefined> {
+      const result = await read(SCAN_ATTEMPT_KEY, RenovateScanAttemptSchema);
+      return result?.value;
+    },
+    async writeScanAttempt(attempt: RenovateScanAttempt): Promise<void> {
+      await writeLatest(
+        SCAN_ATTEMPT_KEY,
+        RenovateScanAttemptSchema,
+        attempt,
+        (record) => record.startedAt,
       );
     },
     async readDispatch(): Promise<DispatchRecord> {
@@ -126,14 +162,22 @@ export function createRenovateStore() {
   };
 }
 
+export async function readLatestRenovateAttempt(): Promise<
+  RenovateScanAttempt | undefined
+> {
+  if (Bun.env["S3_ENDPOINT"] === undefined) return;
+  return await createRenovateStore().readScanAttempt();
+}
+
 export async function readLatestRenovateQueue(): Promise<
   RenovateRankedQueue | undefined
 > {
   if (Bun.env["S3_ENDPOINT"] === undefined) return;
   const store = createRenovateStore();
-  const [snapshot, dispatch] = await Promise.all([
+  const [snapshot, dispatch, latestAttempt] = await Promise.all([
     store.readRanking(),
     store.readDispatch(),
+    store.readScanAttempt(),
   ]);
   if (snapshot === undefined) return;
   const cutoff = Date.now() - RECENT_MS;
@@ -156,5 +200,6 @@ export async function readLatestRenovateQueue(): Promise<
   return {
     snapshot: { ...snapshot, candidates: [...candidates.values()] },
     dispositions: dispatch.value.dispositions,
+    ...(latestAttempt === undefined ? {} : { latestAttempt }),
   };
 }

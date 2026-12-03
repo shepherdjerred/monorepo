@@ -29,6 +29,7 @@ import { readMediaDetail } from "./visibility/media-detail.ts";
 import { rootReference } from "./library/views/artwork.ts";
 import { readRemovalList } from "./library/views/removal-list.ts";
 import { projectExternalRequests } from "./external-library/availability.ts";
+import { readRequestDownloads } from "./visibility/request-downloads.ts";
 import { readNotificationList } from "./notifications/list.ts";
 import {
   readDefaultCommandContext,
@@ -120,6 +121,7 @@ export class PrismaMediaApplication
     actor: MediaActor,
     scope: MovieEditionScope,
     includeDiscovery = false,
+    includePresentation = false,
   ) {
     const budget = new PublicationAuthorityReadBudget();
     const access = await captureMovieActionAccessV4(
@@ -136,6 +138,7 @@ export class PrismaMediaApplication
           access: access.choice,
           protection: access.protection,
           includeDiscovery,
+          includePresentation,
         },
         budget,
       ),
@@ -238,11 +241,27 @@ export class PrismaMediaApplication
         access,
         serverMachineId: this.settings.serverMachineId,
       });
+      const downloads = await readRequestDownloads(
+        tx,
+        actor.id,
+        projected
+          .filter(
+            (request) =>
+              request.userId === actor.id &&
+              request.active &&
+              request.media.availability === "downloading",
+          )
+          .map((request) => request.id),
+      );
       return RequestListSchema.parse(
-        projected.map((request) => ({
-          ...request,
-          ...rootReference(request.media),
-        })),
+        projected.map((request) => {
+          const download = downloads.get(request.id);
+          return {
+            ...request,
+            ...rootReference(request.media),
+            ...(download === undefined ? {} : { download }),
+          };
+        }),
       );
     });
   }

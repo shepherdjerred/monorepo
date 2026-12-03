@@ -5,6 +5,7 @@ import type { FileOperationManifest } from "#filesystem/operations-types.ts";
 import { lockAcquisitionMedia } from "#infrastructure/acquisition-identity/locks.ts";
 import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
 import { assertAcquisition } from "#automation/files/guards.ts";
+import { importDescriptor } from "#automation/files/paths/import-descriptor.ts";
 import { assertPlanEdition } from "./acquisition.ts";
 import { assertProfile } from "#automation/files/quality-guide/guard.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
@@ -131,15 +132,7 @@ export async function stageAuthorizedPlan(
         ? {}
         : { verifyPlexExclusion: context.verifyPlexExclusion }),
     });
-    const prepared = await operations.prepareImport({
-      operationId: entry.operationId,
-      downloadPath: entry.downloadPath,
-      libraryPath: entry.libraryPath,
-      sha256: entry.checksum,
-      ...(entry.previousChecksum === null
-        ? {}
-        : { previousSha256: entry.previousChecksum }),
-    });
+    const prepared = await operations.prepareImport(importDescriptor(entry));
     preparations.push({ entry, operations, prepared });
     await context.checkpoint("staging-prepared");
   }

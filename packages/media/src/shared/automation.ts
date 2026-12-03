@@ -1,13 +1,22 @@
 import type { MatchFeedSourceV1 } from "./feeds/contract.ts";
 import type { SubtitleUpgradeV1 } from "./subtitle-maintenance/score.ts";
 import type { OrdinaryStagingBatch } from "./acquisition/ordinary-staging.ts";
+import type { EpisodeProviderSearchProgress } from "./acquisition/provider-search.ts";
+import type {
+  MediaUpgradeBatchResultV1,
+  MediaUpgradeBatchV1,
+  MediaUpgradeVerificationInputV1,
+  MediaUpgradeVerificationV1,
+} from "./acquisition/upgrade-overlap.ts";
 export type MediaStagingInput = {
   operationId: string;
   attemptId: string;
   stagingBatch?: OrdinaryStagingBatch;
+  verifyUpgradeBeforeReplaceV1?: true;
 };
 export type MediaStagingResult =
-  | { status: "staged" | "blocked"; reason?: string }
+  | { status: "staged"; reason?: string; upgradeOverlap?: true }
+  | { status: "blocked"; reason?: string }
   | {
       status: "staging";
       nextBatchIndex: number;
@@ -29,6 +38,9 @@ export type MediaOperation = {
   operationId: string;
   mediaId: string;
   generation: number;
+};
+export type MediaReconcileOperation = MediaOperation & {
+  providerSearchProgress?: EpisodeProviderSearchProgress;
 };
 export type MediaAttemptOperation = { operationId: string; attemptId: string };
 export type MediaHandoffOperation = { operationId: string; planId: string };
@@ -135,10 +147,12 @@ export type MediaNetworkActivities = PlexBindingActivities & {
     kind: "downloads" | "watch" | "feeds" | "due" | "inventory";
     cursor: string | null;
   }) => Promise<{ processed: number; nextCursor: string | null }>;
-  reconcileMediaIntent: (input: MediaOperation) => Promise<{
+  reconcileMediaIntent: (input: MediaReconcileOperation) => Promise<{
     status: "available" | "waiting" | "blocked" | "obsolete" | "acquire";
     attemptId: string | null;
     reason: string | null;
+    retryAfterSeconds?: number;
+    providerSearchProgress?: EpisodeProviderSearchProgress;
   }>;
   submitMediaTorrent: (input: MediaAttemptOperation) => Promise<{
     status: "submitted" | "waiting" | "blocked" | "obsolete";
@@ -147,7 +161,12 @@ export type MediaNetworkActivities = PlexBindingActivities & {
   observeMediaAcquisition: (input: MediaAttemptOperation) => Promise<{
     status: "downloading" | "ready" | "blocked" | "obsolete";
     reason: string | null;
+    upgradeOverlap?: true;
+    boundedSeriesPack?: true;
   }>;
+  verifyMediaUpgradeInPlexV1: (
+    input: MediaUpgradeVerificationInputV1,
+  ) => Promise<MediaUpgradeVerificationV1>;
   publishMediaToPlex: (input: MediaAttemptOperation) => Promise<{
     status: "available" | "waiting" | "blocked";
     reason: string | null;
@@ -213,6 +232,15 @@ export type MediaNetworkActivities = PlexBindingActivities & {
 };
 
 export type MediaFileActivities = {
+  exposeMediaUpgradeV1: (
+    input: MediaUpgradeBatchV1,
+  ) => Promise<MediaUpgradeBatchResultV1<"exposed">>;
+  abortMediaUpgradeV1: (
+    input: MediaUpgradeBatchV1,
+  ) => Promise<MediaUpgradeBatchResultV1<"aborted">>;
+  retireMediaUpgradeAliasV1: (
+    input: MediaUpgradeBatchV1,
+  ) => Promise<MediaUpgradeBatchResultV1<"retired">>;
   prepareSubtitleSpeechV1: (input: {
     subtitleId: string;
     operationId: string;

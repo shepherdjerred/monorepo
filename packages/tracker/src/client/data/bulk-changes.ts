@@ -2,12 +2,12 @@ import type { Effort, Impact, Urgency } from "#shared/schema.ts";
 import type { CachedIssue } from "./cache.ts";
 import { localToday } from "#client/due/dates.ts";
 import { dueLabel } from "#client/due/due-display.ts";
+import { priorities } from "./priority-display.ts";
 import {
   effortLabels,
   impactLabels,
   inverseChange,
   updateInput,
-  priorities,
   urgencyLabels,
   type Catalog,
   type IssueChange,

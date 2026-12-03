@@ -2,13 +2,16 @@ import { Fragment } from "react";
 import {
   ChevronDownIcon,
   ChevronRightIcon,
-  CircleCheckIcon,
   DownloadIcon,
   GlobeIcon,
 } from "lucide-react";
 import {
+  Button,
+  ExactTime,
+  StatusGlyph,
   formatBytes,
-  formatUtcTimestamp,
+} from "@shepherdjerred/console-ui";
+import {
   shortDigest,
   shortFingerprint,
   type ChartKind,
@@ -16,19 +19,10 @@ import {
 } from "./model.ts";
 
 function KindGlyph({ kind }: { readonly kind: ChartKind }): React.JSX.Element {
-  if (kind === "first-party") {
-    return (
-      <span className="ui-glyph" data-sev="ok">
-        <CircleCheckIcon className="ui-glyph-icon" aria-hidden="true" />
-        <span>First-party</span>
-      </span>
-    );
-  }
-  return (
-    <span className="ui-glyph" data-sev="info">
-      <GlobeIcon className="ui-glyph-icon" aria-hidden="true" />
-      <span>Upstream mirror</span>
-    </span>
+  return kind === "first-party" ? (
+    <StatusGlyph severity="ok" label="First-party" />
+  ) : (
+    <StatusGlyph severity="info" label="Upstream mirror" icon={GlobeIcon} />
   );
 }
 
@@ -75,7 +69,7 @@ export function ChartsTable({
       role="region"
       aria-label="Helm charts catalog"
     >
-      <table className="ui-table ch-table">
+      <table className="ui-table" data-stack>
         <thead>
           <tr>
             <th scope="col">Chart</th>
@@ -87,7 +81,7 @@ export function ChartsTable({
             <th scope="col" className="ui-num">
               Total size
             </th>
-            <th scope="col">Digest / Fingerprint</th>
+            <th scope="col">Digest / fingerprint</th>
             <th scope="col">Published</th>
             <th scope="col" className="ui-num">
               Archive
@@ -124,42 +118,43 @@ export function ChartsTable({
                       </div>
                     </div>
                   </th>
-                  <td className="ui-mono">
-                    <span>{chart.latestVersion}</span>
-                    {chart.latestAppVersion === "" ||
-                    chart.latestAppVersion === chart.latestVersion ? null : (
-                      <span className="ui-muted ch-sub">
-                        app {chart.latestAppVersion}
-                      </span>
-                    )}
+                  <td data-label="Latest version" className="ui-mono">
+                    <div className="ch-identity">
+                      <span>{chart.latestVersion}</span>
+                      {chart.latestAppVersion === "" ||
+                      chart.latestAppVersion === chart.latestVersion ? null : (
+                        <span className="ui-muted ch-sub">
+                          app {chart.latestAppVersion}
+                        </span>
+                      )}
+                    </div>
                   </td>
-                  <td>
+                  <td data-label="Kind">
                     <KindGlyph kind={chart.kind} />
                   </td>
-                  <td className="ui-num ui-mono">
+                  <td data-label="Releases" className="ui-num ui-mono">
                     {String(chart.releaseCount)}
                   </td>
-                  <td className="ui-num ui-mono">
+                  <td data-label="Total size" className="ui-num ui-mono">
                     {formatBytes(chart.totalBytes)}
                   </td>
-                  <td>
+                  <td data-label="Digest / fingerprint">
                     <DigestCell
                       digest={chart.latestDigest}
                       contentFingerprint={chart.latestContentFingerprint}
                     />
                   </td>
-                  <td className="ui-mono ui-muted">
-                    {formatUtcTimestamp(chart.latestCreated)}
+                  <td data-label="Published" className="ui-mono ui-muted">
+                    <ExactTime value={chart.latestCreated} year />
                   </td>
-                  <td className="ui-num">
-                    <a
-                      className="ui-btn ch-dl-btn"
-                      href={`/${chart.latestUrl}`}
-                      download
+                  <td data-label="Archive" className="ui-num">
+                    <Button
+                      nativeButton={false}
+                      render={<a href={`/${chart.latestUrl}`} download />}
                     >
                       <DownloadIcon aria-hidden="true" />
                       .tgz
-                    </a>
+                    </Button>
                   </td>
                 </tr>
                 {expanded
@@ -178,38 +173,48 @@ export function ChartsTable({
                               {index === 0 ? "Latest release" : "Retained"}
                             </span>
                           </td>
-                          <td className="ui-mono">
+                          <td data-label="Latest version" className="ui-mono">
                             <a className="ch-meta-link" href={metaUrl}>
                               {release.version}
                             </a>
                           </td>
-                          <td className="ui-muted ui-mono">
+                          <td
+                            data-label="Version info"
+                            className="ui-muted ui-mono"
+                          >
                             {release.appVersion === ""
                               ? `api ${release.apiVersion}`
                               : `app ${release.appVersion}`}
                           </td>
-                          <td className="ui-num ui-muted">1</td>
-                          <td className="ui-num ui-mono">
+                          <td data-label="Releases" className="ui-num ui-muted">
+                            1
+                          </td>
+                          <td
+                            data-label="Total size"
+                            className="ui-num ui-mono"
+                          >
                             {formatBytes(release.sizeBytes)}
                           </td>
-                          <td>
+                          <td data-label="Digest / fingerprint">
                             <DigestCell
                               digest={release.digest}
                               contentFingerprint={release.contentFingerprint}
                             />
                           </td>
-                          <td className="ui-mono ui-muted">
-                            {formatUtcTimestamp(release.created)}
+                          <td
+                            data-label="Published"
+                            className="ui-mono ui-muted"
+                          >
+                            <ExactTime value={release.created} year />
                           </td>
-                          <td className="ui-num">
-                            <a
-                              className="ui-btn ch-dl-btn"
-                              href={`/${archiveUrl}`}
-                              download
+                          <td data-label="Archive" className="ui-num">
+                            <Button
+                              nativeButton={false}
+                              render={<a href={`/${archiveUrl}`} download />}
                             >
                               <DownloadIcon aria-hidden="true" />
                               .tgz
-                            </a>
+                            </Button>
                           </td>
                         </tr>
                       );

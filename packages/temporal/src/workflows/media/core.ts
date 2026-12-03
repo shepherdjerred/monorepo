@@ -1,7 +1,6 @@
 import {
   continueAsNew,
   executeChild,
-  proxyActivities,
   sleep,
   CancellationScope,
   ContinueAsNew,
@@ -11,80 +10,36 @@ import {
 } from "@temporalio/workflow";
 import type {
   MediaAttemptOperation,
-  MediaFileActivities,
   MediaNetworkActivities,
   MediaOperation,
   MediaWorkflowResult,
 } from "@shepherdjerred/media/automation";
-import { TASK_QUEUES } from "#shared/task-queues.ts";
-import { HISTORICAL_MEDIA_SCHEDULE_TO_CLOSE_MS } from "#shared/media-activity-budget.ts";
+import {
+  files,
+  finish,
+  finishOrAwaitUpgradeProof,
+  network,
+  reason,
+  writes,
+} from "./acquisition/activities.ts";
 import * as cleanup from "./cleanup.ts";
 import * as notifications from "./notifications.ts";
 import * as retention from "./retention.ts";
-import { stageSeriesPackMembers } from "./series-pack/staging.ts";
-import { stageOrdinaryMedia } from "./ordinary-staging.ts";
+import { stageAcquisition } from "./acquisition/staging.ts";
 import { publishAcquisitionFiles } from "./series-pack/publication-flow.ts";
 import { rollbackPublishedSeriesPack } from "./series-pack/bounded-publication.ts";
+import { waitForEpisodeProviders } from "./provider-search.ts";
+import { verifyCanonicalAndRetireAlias } from "./acquisition/overlap.ts";
 import {
   prepareAndInstallSubtitle,
   type SubtitleInput,
 } from "./subtitle-speech.ts";
-
-const network = proxyActivities<MediaNetworkActivities>({
-  taskQueue: TASK_QUEUES.MEDIA_NETWORK,
-  startToCloseTimeout: "5 minutes",
-  scheduleToCloseTimeout: HISTORICAL_MEDIA_SCHEDULE_TO_CLOSE_MS,
-  retry: {
-    initialInterval: "5 seconds",
-    maximumInterval: "1 minute",
-    maximumAttempts: 3,
-  },
-});
-const files = proxyActivities<MediaFileActivities>({
-  taskQueue: TASK_QUEUES.MEDIA_FILES,
-  startToCloseTimeout: "12 hours",
-  scheduleToCloseTimeout: HISTORICAL_MEDIA_SCHEDULE_TO_CLOSE_MS,
-  heartbeatTimeout: "1 minute",
-  retry: {
-    initialInterval: "10 seconds",
-    maximumInterval: "1 minute",
-    maximumAttempts: 3,
-  },
-});
-const writes = proxyActivities<
-  Pick<
-    MediaNetworkActivities,
-    "submitMediaTorrent" | "removeMediaTorrent" | "deliverMediaNotification"
-  >
->({
-  taskQueue: TASK_QUEUES.MEDIA_NETWORK,
-  startToCloseTimeout: "5 minutes",
-  scheduleToCloseTimeout: HISTORICAL_MEDIA_SCHEDULE_TO_CLOSE_MS,
-  retry: { maximumAttempts: 1 },
-});
-
-async function finish(
-  operationId: string,
-  result: MediaWorkflowResult,
-): Promise<MediaWorkflowResult> {
-  await network.finishMediaOperation({
-    operationId,
-    status: result.status === "blocked" ? "reconciling" : "completed",
-    reason: result.reason ?? null,
-  });
-  return result;
-}
-
-function reason(value: string | null | undefined): { reason?: string } {
-  return value == null ? {} : { reason: value };
-}
 
 export async function reconcileMediaWorkflow(
   input: MediaOperation,
 ): Promise<MediaWorkflowResult> {
   return withRecoveryCheckpoint(input.operationId, () => reconcile(input));
 }
-
 async function reconcile(input: MediaOperation): Promise<MediaWorkflowResult> {
   const result = await network.reconcileMediaIntent(input);
   if (result.status === "acquire") {
@@ -95,10 +50,13 @@ async function reconcile(input: MediaOperation): Promise<MediaWorkflowResult> {
       args: [{ operationId: input.operationId, attemptId: result.attemptId }],
     });
   }
-  return finish(input.operationId, {
-    status: result.status === "available" ? "completed" : result.status,
-    ...(result.reason === null ? {} : { reason: result.reason }),
-  });
+  return (
+    waitForEpisodeProviders(input, result) ??
+    finish(input.operationId, {
+      status: result.status === "available" ? "completed" : result.status,
+      ...(result.reason === null ? {} : { reason: result.reason }),
+    })
+  );
 }
 
 export async function acquireMediaReleaseWorkflow(
@@ -157,11 +115,22 @@ async function awaitDownload(
         status: observation.status,
         ...(observation.reason === null ? {} : { reason: observation.reason }),
       });
-    if (observation.status === "ready")
+    if (observation.status === "ready") {
+      if (
+        observation.upgradeOverlap === true &&
+        observation.reason === "resume_committed_publication"
+      ) {
+        const boundedSeriesPack = observation.boundedSeriesPack === true;
+        return publishAcquisitionToPlex(input, {
+          boundedPublication: boundedSeriesPack,
+          upgradeOverlap: true,
+        });
+      }
       return publishAcquisition(
         input,
         observation.reason === "series_pack_publication_v1",
       );
+    }
     await sleep("1 minute");
   }
   return continueAsNew<typeof acquireMediaReleaseWorkflow>({
@@ -185,46 +154,63 @@ async function publishAcquisition(
   input: MediaAttemptOperation,
   seriesPack = false,
 ): Promise<MediaWorkflowResult> {
-  const boundedSeriesPack = seriesPack && patched("series-pack-staging-v1");
-  const staged = boundedSeriesPack
-    ? await stageSeriesPackMembers(input)
-    : seriesPack || !patched("ordinary-media-staging-batches-v1")
-      ? await files.inspectAndStageMedia(input)
-      : await stageOrdinaryMedia(input, files.inspectAndStageMedia);
-  if (staged.status !== "staged")
-    return finish(input.operationId, {
-      status: "blocked",
-      ...(staged.reason === undefined ? {} : { reason: staged.reason }),
-    });
+  const staged = await stageAcquisition(
+    input,
+    seriesPack,
+    files.inspectAndStageMedia,
+  );
+  if (!staged.ready) return finishOrAwaitUpgradeProof(input, staged.failure);
   const published = await publishAcquisitionFiles(
     input,
     seriesPack,
-    boundedSeriesPack,
+    staged.boundedSeriesPack,
+    staged.upgradeOverlap,
   );
   if (published.status !== "published")
-    return finish(input.operationId, {
+    return finishOrAwaitUpgradeProof(input, {
       status: published.status,
-      ...(published.reason === undefined ? {} : { reason: published.reason }),
+      ...reason(published.reason),
     });
+  return publishAcquisitionToPlex(input, {
+    boundedPublication: published.boundedPublication,
+    upgradeOverlap: staged.upgradeOverlap,
+  });
+}
+
+async function publishAcquisitionToPlex(
+  input: MediaAttemptOperation,
+  publication: { boundedPublication: boolean; upgradeOverlap: boolean },
+): Promise<MediaWorkflowResult> {
+  if (publication.upgradeOverlap) {
+    const canonical = await verifyCanonicalAndRetireAlias({
+      operationId: input.operationId,
+      attemptId: input.attemptId,
+      kind: publication.boundedPublication ? "series-pack" : "ordinary",
+    });
+    if (canonical.status === "blocked")
+      return finishOrAwaitUpgradeProof(input, canonical);
+  }
   for (let poll = 0; poll < 30; poll++) {
     const plex = await network.publishMediaToPlex(input);
-    if (plex.status === "available") {
-      await network.finalizeMediaAcquisition(input);
-      return finish(input.operationId, { status: "completed" });
-    }
-    if (plex.status === "blocked") {
-      return rollbackAcquisition(
-        input,
-        plex.reason ?? "plex_publication_rejected",
-        published.boundedPublication,
-      );
+    switch (plex.status) {
+      case "available":
+        await network.finalizeMediaAcquisition(input);
+        return finish(input.operationId, { status: "completed" });
+      case "blocked":
+        return rollbackAcquisition(
+          input,
+          plex.reason ?? "plex_publication_rejected",
+          publication.boundedPublication,
+        );
+      case "waiting":
+        break;
     }
     await sleep("1 minute");
   }
   return rollbackAcquisition(
     input,
     "plex_publication_unconfirmed",
-    published.boundedPublication,
+    publication.boundedPublication,
   );
 }
 

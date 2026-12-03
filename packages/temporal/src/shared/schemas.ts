@@ -25,10 +25,9 @@ export const CancelCiPipelinesInputSchema = z.object({
  * Input for `checkPrMergeConflictsWorkflow`. Two shapes:
  *
  * - `kind: "all-prs"` — fired by the `push to main` webhook. Walks every open
- *   PR whose base is `main` and posts a `ci/merge-conflict` status per PR
- *   computed from a local `git merge-tree`. `mainSha` is the post-push HEAD;
- *   used only for the workflow's `target_url` so reviewers can correlate the
- *   status with the main commit that triggered it.
+ *   PR whose base is `main`, computes its result with a local `git merge-tree`,
+ *   and publishes missing or changed `ci/merge-conflict` statuses. `mainSha`
+ *   is the post-push HEAD that triggered the workflow.
  * - `kind: "single-pr"` — fired by the per-PR `pull_request` events
  *   (`opened` / `synchronize` / `reopened` / `edited`). Same logic but
  *   scoped to one PR so a fresh head SHA isn't left status-less until the

@@ -1,5 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import type { ThemeStore } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
 import { useQuery } from "@tanstack/react-query";
 import { CornerDownLeftIcon, SearchIcon } from "lucide-react";
 import { useMemo, useState, useSyncExternalStore } from "react";
@@ -224,6 +225,8 @@ function PaletteBody({
     enabled: term.length >= 2,
     retry: false,
   });
+  const issueSearchState = Loaded.fromQuery(issueSearch);
+  const issueMatches = Loaded.getOrElse(issueSearchState, undefined);
 
   const sections = useMemo(() => {
     const baseSections = buildStaticSections(projects, store, preference)
@@ -237,7 +240,7 @@ function PaletteBody({
 
     const matchingIssues =
       term.length >= 2
-        ? (issueSearch.data ?? []).map((issue) => issueToPaletteItem(issue))
+        ? (issueMatches ?? []).map((issue) => issueToPaletteItem(issue))
         : [];
     if (matchingIssues.length === 0) {
       return baseSections;
@@ -246,7 +249,7 @@ function PaletteBody({
       { heading: "Matching issues", items: matchingIssues },
       ...baseSections,
     ];
-  }, [issueSearch.data, normalizedTerm, preference, projects, store, term]);
+  }, [issueMatches, normalizedTerm, preference, projects, store, term]);
 
   const indexedGroups = useMemo(
     () => indexPaletteSections(sections),
@@ -303,11 +306,15 @@ function PaletteBody({
   };
 
   const statusText =
-    term.length >= 2 && issueSearch.isFetching
+    term.length >= 2 && issueSearchState.fetching
       ? "Searching issues…"
-      : items.length === 0
-        ? "No matching pages, projects, or issues."
-        : "";
+      : term.length >= 2 && issueSearchState.status === "error"
+        ? "Issue search unavailable."
+        : term.length >= 2 && issueSearchState.status === "degraded"
+          ? "Showing the last known issue matches. Refresh failed."
+          : items.length === 0
+            ? "No matching pages, projects, or issues."
+            : "";
 
   return (
     <>

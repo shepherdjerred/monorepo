@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { GameId } from "@arcade/common/catalog.ts";
 import {
   characterName,
@@ -12,6 +14,7 @@ import type {
   Stats,
 } from "@arcade/common/stats.ts";
 import { useStats } from "./session.ts";
+import { LoadError } from "./ui/load-status.tsx";
 import { Metric, Panel, duration } from "./ui/panels.tsx";
 
 type Tab = "leaderboard" | "mine" | "history" | "records";
@@ -32,6 +35,7 @@ export function Statistics({
     gameId,
     tab === "mine" ? viewerId : undefined,
   );
+  const statistics = Loaded.fromQuery(query);
   if (gameId === "emerald") return null;
   const racing = gameId === "mk64" || gameId === "mkwii";
   const tabs: { id: Tab; title: string }[] = [
@@ -59,20 +63,36 @@ export function Statistics({
           </button>
         ))}
       </div>
-      {query.error !== null && (
-        <p role="alert" className="notice">
-          Could not load statistics. Try again shortly.
-        </p>
-      )}
-      {query.isPending && <p className="empty">Opening the record book…</p>}
-      {query.data !== undefined && (
-        <StatisticsContent
-          tab={tab}
-          stats={query.data}
-          gameId={gameId}
-          viewerId={viewerId}
-        />
-      )}
+      <LoadingBlock
+        values={{ statistics }}
+        fallback={<p className="empty">Opening the record book…</p>}
+        renderError={([{ error }]) => (
+          <LoadError
+            message={Loaded.messageOf(error)}
+            fetching={statistics.fetching}
+            retry={() => {
+              void query.refetch();
+            }}
+          />
+        )}
+      >
+        {({ statistics: stats }, meta) => (
+          <>
+            {meta.errors.length > 0 && (
+              <p role="status" className="notice">
+                Could not refresh statistics. Showing the last available
+                records.
+              </p>
+            )}
+            <StatisticsContent
+              tab={tab}
+              stats={stats}
+              gameId={gameId}
+              viewerId={viewerId}
+            />
+          </>
+        )}
+      </LoadingBlock>
     </Panel>
   );
 }

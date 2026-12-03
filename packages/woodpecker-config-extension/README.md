@@ -57,12 +57,12 @@ predate the partition also run the full selection in `playwright-e2e`.
 When the typed `woodpecker-ram-scratch-enabled` flag is on, the ordinary
 `verify` and `playwright-e2e` execution pods carry their lane's profile from
 `src/pipeline/ram-scratch.ts`. Verify mounts an 8Gi tmpfs TMPDIR and a 4Gi
-private Gradle home; the browser lane mounts a 4Gi TMPDIR. Each profile
-reserves its whole tmpfs allowance above the lane's own tier: verify requests
-30Gi with a 36Gi limit, and browser requests 10Gi with a 16Gi limit.
-Kueue admits on those requests. The 70Gi compute quota therefore runs at most
-two scratch verify pods and one scratch browser pod at once, and the node
-cannot be oversubscribed. Homelab admission adds memory-backed volumes only to
+private Gradle home; the browser lane mounts a 4Gi TMPDIR. Each profile adds
+its whole tmpfs allowance to the lane's limit, while the request stays the
+lane's measured tier (tmpfs pages included): verify requests 20Gi with a 36Gi
+limit, and browser requests 4Gi with a 16Gi limit. Kueue admits on those
+requests, so the 64Gi compute quota runs at most three verify pods at once,
+and every queue stays within the node's allocatable memory. Homelab admission adds memory-backed volumes only to
 a profiled lane's single execution container, preserving clone, service,
 checkout, and report storage. The production inventory enables the flag, while
 the runtime fallback stays off. Owner manual benchmarks on `ci-canary/`
@@ -462,8 +462,8 @@ Deploy the ready-event compatibility path and server status-context template
 before enabling draft preflight. The server change requires a drained rollout;
 observe a real ready transition through full CI before changing draft coverage.
 
-`routing.ts` assigns Kubernetes workflows to PR, main, maintenance, or
-completion agents. A PR targeting the default branch still uses the PR pool;
+`routing.ts` assigns Kubernetes workflows to PR, PR-light, main, maintenance,
+or completion agents. A PR targeting the default branch still uses the PR pool;
 only a push or manual run on that branch uses main capacity. Benchmark and
 extended-tier runs on the default branch are background work in the PR pool
 at draft priority, below every ready PR, and leave main's reservation intact.
@@ -472,6 +472,21 @@ Temporal maintenance (`CI_MAINTENANCE_KIND`) uses its own one-slot
 at main's priority. It is rare, capped at one workflow, and Kueue never
 preempts, so it only passes waiting work. Native workflows keep their host
 labels.
+
+A PR workflow with no services whose every container is in the light, scanner
+or contained tier (`isPrLightWorkflow`) uses the `pr-light` agent instead of
+`pr`: today the scanners, `trmnl-validate` and the draft preflight. Its pods
+join the reserved `ci-light` queue, which the admission-budget check proves
+holds every `pr-light` slot's largest pod (the checkout or the step) at once,
+so a light check never waits behind verify for a slot or for quota. Verify,
+browser, medium, Gradle, Cargo, dry-run and service workflows stay in `pr`.
+Main pushes keep these workflows in the main pool, and background work stays
+in `pr`. `docker-e2e` shares the fixed `docker-e2e` concurrency group (limit 3) across every PR and main push, which bounds the Tempo and MinIO services it
+holds while its step waits for compute quota.
+
+The step dump (`dump-steps.ts`) records a `checkout` tier on every workflow
+that clones, so the admission check can size a reserve that holds a whole
+workflow, not only its step.
 
 The checkout-free `ci-complete` workflow uses its reserved `completion` pool
 with the trusted `CI_GATE_IMAGE` policy image and no checkout or services. It
@@ -582,7 +597,7 @@ The runner reads databases and recordings from the same `TheStorm` folder named
 by `STORM_E2E_STORM_DATA_DIR`. These paths are part of the service contract; an
 empty plugin directory or unreadable shared file is a fixture failure.
 
-The config extension is an application image in `docker-bake.hcl` and
+The config extension is an application image in `docker-bake.json` and
 `ci/scripts/images/image-targets.ts`. A main image release builds and smokes its
 candidate and registers its immutable artifact. Delivery independently qualifies
 the producing pipeline and selects the version in PostgreSQL. Changed extension
@@ -657,12 +672,34 @@ changed-path inputs so the infrastructure release also publishes its content.
 
 ## Pipeline cancellation
 
-Repository auto-cancellation includes `pull_request` only. Main push pipelines
-must finish even when another merge arrives: canceling them discards completed
-verification and leaves main without a completed verdict during busy periods.
-Release admission still supersedes stale deployment work. Woodpecker stores
-this repository setting in its database as `cancel_previous_pipeline_events`;
-read it back after changing it through the repository API.
+Repository auto-cancellation in Woodpecker includes `pull_request` only; native
+`push` auto-cancellation stays off because canceling every older `main` push
+unconditionally would discard completed verification and abort active release
+publication. Woodpecker stores that repository setting in its database as
+`cancel_previous_pipeline_events`; read it back after changing it through the
+repository API.
+
+Instead, when the typed `woodpecker-supersede-main-enabled` flag resolves `true`
+on `woodpecker/prod` (with fail-safe `false` if the Flags snapshot is stale or
+unavailable), `src/supersede/superseded-main.ts` coalesces queued and
+pre-publication `push` pipelines on the default branch during `/ciconfig`:
+
+- A candidate `main` push pipeline is classified as **publishing** once any
+  post-`verify` default-branch publication workflow derived from
+  `buildPipelineSteps` (`images`, `helm-push`, `delivery-publish`,
+  `ci-images-register`, site/Tofu/npm/TRMNL archive producers, or release lanes)
+  has started; root verification lanes such as `playwright-e2e` remain
+  pre-publication. Publishing pipelines are never canceled.
+- When zero active `main` push pipelines have started publication, the oldest
+  `running` pipeline is kept so `main` finishes a verification and release cycle
+  without resetting its timer during continuous merge bursts.
+- Every remaining older pre-publication candidate is canceled only after GitHub
+  `compare/<old>...<current>` confirms `status === "ahead"` (preventing
+  out-of-order webhook reverse-cancellation) and an immediate re-read of the
+  Woodpecker pipeline confirms no publication workflow started in the meantime.
+- Each run logs a structured `superseded-main` JSON summary (`currentPipeline`,
+  `canceledPipelines`, `keptPipelines`); cleanup errors log a warning and never
+  fail pipeline generation.
 
 ## Maintenance lanes
 

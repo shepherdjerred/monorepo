@@ -1021,6 +1021,15 @@ original Activity inputs. Protected Files exceptions retain their existing
 failure type and retry semantics while exposing only finite diagnostic codes,
 allowlisted reasons or filesystem errno names, never private error text.
 
+The `media-verify-upgrade-before-replace-v1` patch enables progressive
+upgrade verification for a new immutable FilePlan. Files can expose up to four
+temporary Plex aliases per Activity. Network verifies the replacement and its
+current predecessor for every file before Files promotes the replacement. After
+promotion and any pack outcome seal, Network verifies the permanent paths
+before Files retires the aliases and the ordinary Plex binding completes.
+Committed retries resume at permanent-path verification. Existing FilePlans
+and histories without the patch retain their original publication commands.
+
 `reverifyPlexBindingWorkflow` runs cold verification on `media-network` through
 the existing inventory outbox. Its arguments contain operation/epoch/asset IDs;
 complete expected coverage and immutable evidence remain in Media PostgreSQL.
@@ -1401,16 +1410,18 @@ recovered failures from failures without proven recovery. A long-running Workflo
 needs a stale pending task or repeated Workflow-task failures to become a stall;
 quiet waits and recent Activity heartbeats remain informational.
 
-Ops schedule-health collection scans completed scheduled executions once per
-namespace over the previous 24 hours, groups them by schedule, and deduplicates
-execution descriptions within that namespace. Production and beta share eight
-concurrent read slots and a 45-second deadline inside the collector's 60-second
-Activity budget. Visibility requests fetch up to 1,000 executions per page to
-reduce repeated RPCs across that window. Direct audit callers use the same
-bounded SDK scope.
+Ops snapshots describe recent and running executions once per namespace and
+execution chain. For a schedule with zero reported actions, an empty recent
+history, and no running execution, the snapshot looks for one completion for
+that schedule in the previous 24 hours before classifying it as never run.
+The homelab audit reads all completions in that window to establish recovery.
+The audit fetches up to 1,000 executions per visibility page. Production and
+beta share eight concurrent read slots and a 45-second deadline inside the
+snapshot collector's 60-second Activity budget. Direct audit callers use the
+same bounded SDK scope.
 Cancellation reaches the Temporal RPCs and queued reads. An incomplete
 collection fails the source and preserves the last complete metric
-observation; it cannot publish a fresh healthy inventory.
+observation.
 
 Ops digest Activity results retain the dashboard's `periodKey`, `status`
 (`sent` or `skipped`), and `duplicate` outcome in Workflow history and results.
@@ -2041,10 +2052,17 @@ source capabilities do not establish production deployment or live acceptance.
 ### Daily dependency upgrades
 
 `renovate-ranking-daily` ranks the repository's dependency updates at 03:15
-Pacific. The repo worker runs a read-only Renovate lookup on a pinned `main`
-checkout, checks release age and advisories, and records the ranked snapshot in
-`renovate-ranking/v1/latest.json` in the report receipt bucket. Hub's Renovate
-page shows the ranking, lookup coverage, bake status, and linked bundle PRs.
+Pacific. The repo worker runs a read-only Renovate CLI lookup on an exact
+`main` revision using the package rules in `renovate.json`. It checks release age
+and advisories and records the ranked snapshot in `renovate-ranking/v1/latest.json`.
+Hub shows the scan revision, lookup coverage, the last attempt, and the last
+usable snapshot when a scan fails.
+
+`renovate-delta-enrichment` reads that queue every 30 minutes and fetches
+upstream evidence for exact version or digest ranges. Hub shows the resulting
+release-note summaries and marks partial or unavailable evidence. The
+Dependency Dashboard issue is no longer a tracking input. To exclude an
+update, add a scoped rule and a reason to `renovate.json`.
 
 `renovate-bundle-dispatch` drains the same backlog as Woodpecker has room.
 Needed, aged updates estimated at XS, S, or M qualify. An isolated Codex turn
@@ -2059,15 +2077,17 @@ offline. A dependency that requires an uncached source build stays blocked.
 .NET verification requires the SDK and a populated NuGet cache so MSBuild
 runs offline.
 
-Both schedules register paused for worker cutover. Once the new workflow and
-repo workers are active, trigger `renovate-ranking-daily` and read the resulting
-snapshot in Hub. Start `runRenovateBundleDispatch` on `monorepo-workflows` with
+For worker cutover, trigger `renovate-ranking-daily` on the active workers and
+verify the resulting snapshot in Hub. Trigger `renovate-delta-enrichment` and
+verify a release-note summary against its linked evidence. Start
+`runRenovateBundleDispatch` on `monorepo-workflows` with
 `{"preview":true}` to validate a bundle without publishing it. Check that
 `temporal-renovate-publishing-enabled` resolves to `true` in the production
 Flags deployment and the credentialless exact-head approval policy in the
 deployed Woodpecker config extension before triggering the first live dispatch.
 Verify the PR and exact Woodpecker head, then trigger again to confirm the first
-head is unchanged.
+head is unchanged. If publication needs to stop, pause `renovate-bundle-dispatch`
+and disable `temporal-renovate-publishing-enabled` in production.
 Unpause the schedules after those checks. Set the publishing flag to `false` to
 pause submissions while keeping ranking and PR status readback active.
 

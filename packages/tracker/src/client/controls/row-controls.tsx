@@ -1,6 +1,7 @@
 import { Tag } from "lucide-react";
 import type { Issue } from "#client/data/api.ts";
 import { effortLabels } from "#client/data/issue-changes.ts";
+import { priorities } from "#client/data/priority-display.ts";
 import { Avatar, Swatch } from "#client/ui/ui.tsx";
 import { EnumPicker, type EnumOption } from "./enum-picker.tsx";
 import { applyChange, pickProperty } from "./issue-actions.ts";
@@ -50,7 +51,7 @@ export function RowPriority({
   return (
     <EnumPicker
       variant="icon"
-      label={`Priority of ${issue.identifier}`}
+      label={`Priority of ${issue.identifier}: ${priorities[issue.priority] ?? "No priority"}`}
       value={String(issue.priority)}
       options={options}
       disabled={disabled}
@@ -152,7 +153,7 @@ export function RowLabels({
       {shown.map((label) => (
         <span className="label" key={label.id}>
           <Swatch color={label.color} />
-          {label.name}{" "}
+          <span className="row-label-name">{label.name} </span>
         </span>
       ))}
       {more > 0 && <span className="label">+{more}</span>}

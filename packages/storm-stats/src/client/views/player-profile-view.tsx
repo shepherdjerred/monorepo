@@ -61,13 +61,14 @@ export function PlayerProfileView({
     PlayerProfileResponseSchema,
   );
 
-  if (query.state.status === "success") {
+  if (query.state.status === "done" || query.state.status === "degraded") {
     setPageDocumentTitle(`${query.state.data.player.name} · Player Profile`);
   }
 
   return (
     <div className="stack-lg">
-      {query.state.status === "success" ? null : (
+      {query.state.status === "done" ||
+      query.state.status === "degraded" ? null : (
         <div className="page-header">
           <div>
             <h1 id="page-heading" tabIndex={-1}>

@@ -60,7 +60,11 @@ export function PlayersView({
   readonly viewerRole: ViewerRole;
 }) {
   const apiUrl = buildPlayersApiUrl(queryParams);
-  const query = useApiQuery(apiUrl, PlayersDirectoryResponseSchema);
+  const query = useApiQuery(
+    apiUrl,
+    PlayersDirectoryResponseSchema,
+    viewerRole === "staff" ? "staff" : "public",
+  );
   const announce = useAnnounce();
 
   function handleServerSort(field: PlayerSortField, label: string): void {
@@ -81,7 +85,9 @@ export function PlayersView({
     const spokenDirection: SortDirection =
       nextDir === "asc" ? "ascending" : "descending";
     const rowCount =
-      query.state.status === "success" ? query.state.data.items.length : 0;
+      query.state.status === "done" || query.state.status === "degraded"
+        ? query.state.data.items.length
+        : 0;
     announce(formatSortAnnouncement(label, spokenDirection, rowCount));
   }
 
@@ -106,7 +112,7 @@ export function PlayersView({
             Storm.
           </p>
         </div>
-        {query.state.status === "success" ? (
+        {query.state.status === "done" || query.state.status === "degraded" ? (
           <div className="page-meta">
             {formatInt(query.state.data.total)} matched players
           </div>

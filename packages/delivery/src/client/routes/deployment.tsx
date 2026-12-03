@@ -1,19 +1,16 @@
 import { useState } from "react";
 import { Link, createRoute, useNavigate } from "@tanstack/react-router";
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-  useSuspenseQuery,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { RouteData } from "#client/routes/route-data.tsx";
 import {
   argocdApplicationLink,
   temporalWorkflowLink,
 } from "@shepherdjerred/ops-model/tool-links.ts";
 import { deliveryWorkflowId } from "#shared/contract.ts";
 import type { Deployment, DeploymentDetail } from "#shared/contract.ts";
+import type { DeploymentDetailV2 } from "#shared/model/contract.ts";
 import { delivery } from "#client/api.ts";
-import { queries } from "#client/queries.ts";
+import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { Status } from "#client/components/status.tsx";
 import { RelativeTime } from "#client/components/time.tsx";
@@ -83,7 +80,16 @@ function links(detail: DeploymentDetail) {
 
 function DeploymentPage() {
   const { deploymentId } = Route.useParams();
-  const { data: detail } = useSuspenseQuery(queries.deployment(deploymentId));
+  const query = useQuery(queries.deployment(deploymentId));
+  return (
+    <RouteData query={query}>
+      {(detail) => <DeploymentContent detail={detail} />}
+    </RouteData>
+  );
+}
+
+function DeploymentContent({ detail }: { detail: DeploymentDetailV2 }) {
+  const { deploymentId } = Route.useParams();
   const identity = useQuery(queries.identity());
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -119,7 +125,7 @@ function DeploymentPage() {
   return (
     <>
       <PageHeader
-        eyebrow={
+        lead={
           <Link to="/environments/$" params={{ _splat: environment.id }}>
             {environment.id}
           </Link>
@@ -239,10 +245,11 @@ function DeploymentPage() {
 export const Route = createRoute({
   getParentRoute: () => rootRoute,
   path: "/deployments/$deploymentId",
-  loader: ({ context, params }) =>
-    context.queryClient.query({
-      ...queries.deployment(params.deploymentId),
-      staleTime: "static",
-    }),
+  loader: ({ context, params }) => {
+    void prefetchRouteQuery(
+      context.queryClient,
+      queries.deployment(params.deploymentId),
+    );
+  },
   component: DeploymentPage,
 });

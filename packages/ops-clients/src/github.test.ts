@@ -351,7 +351,7 @@ describe("GitHubClient rate limits and release deltas", () => {
       published_at: null,
       created_at: "2026-09-20T00:00:00Z",
     };
-    const fullPage = Array.from({ length: 100 }, () => release);
+    const fullPage = Array.from({ length: 20 }, () => release);
     const lookup = (maxPages: number) => {
       const fake = fakeFetch((_request, index) =>
         index === 0
@@ -360,19 +360,30 @@ describe("GitHubClient rate limits and release deltas", () => {
             })
           : Response.json(fullPage),
       );
-      return new GitHubClient({
+      const result = new GitHubClient({
         owner: "acme",
         name: "foo",
         token: () => Promise.resolve("test"),
         fetch: fake.fetch,
-      }).releasesBetweenWithCoverage({ owner: "acme", name: "foo", maxPages });
+      }).releasesBetweenWithCoverage({
+        owner: "acme",
+        name: "foo",
+        maxPages,
+        pageSize: 20,
+      });
+      return { result, requests: fake.requests };
     };
-    const limited = await lookup(1);
+    const limited = await lookup(1).result;
     expect(limited.complete).toBe(false);
     expect(limited.releases).toHaveLength(1);
-    const all = await lookup(2);
+    const { result, requests } = lookup(2);
+    const all = await result;
     expect(all.complete).toBe(true);
-    expect(all.releases).toHaveLength(101);
+    expect(all.releases).toHaveLength(21);
+    expect(requests.map(({ url }) => new URL(url).search)).toEqual([
+      "?per_page=20&page=1",
+      "?per_page=20&page=2",
+    ]);
   });
 
   test("fetches pull request body, release notes, and commit comparisons", async () => {

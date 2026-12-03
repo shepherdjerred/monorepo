@@ -24,7 +24,8 @@
     "saved": 6,
     "input": 7,
     "flush": 8,
-    "stop": 9
+    "stop": 9,
+    "mediaDiagnostics": 10
   },
   "limits": {
     "hello": 65536,
@@ -35,7 +36,8 @@
     "saved": 4096,
     "input": 4096,
     "flush": 4096,
-    "stop": 4096
+    "stop": 4096,
+    "mediaDiagnostics": 4096
   },
   "padButtons": {
     "left": 1,

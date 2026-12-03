@@ -214,6 +214,33 @@ function countOpenPrsByService(
   return map;
 }
 
+function countUpdatesByPackage(renovate: RenovateFacet | undefined) {
+  const renovateByPkg = new Map<string, number>();
+  if (renovate === undefined) return renovateByPkg;
+  const ranking = renovate.ranking;
+  const rankedPrUrls = new Set<string>();
+  const terminal = new Set(["merged", "landed", "closed"]);
+  for (const candidate of ranking?.snapshot.candidates ?? []) {
+    const disposition = ranking?.dispositions[candidate.id];
+    if (!candidate.needed || terminal.has(disposition?.status ?? "")) continue;
+    if (disposition?.prUrl !== undefined) rankedPrUrls.add(disposition.prUrl);
+    for (const packageName of new Set(
+      candidate.targets.map((target) => target.packageName),
+    )) {
+      renovateByPkg.set(packageName, (renovateByPkg.get(packageName) ?? 0) + 1);
+    }
+  }
+  for (const item of renovate.items) {
+    if (item.state !== "ignored" && !rankedPrUrls.has(item.prUrl ?? "")) {
+      renovateByPkg.set(
+        item.packageName,
+        (renovateByPkg.get(item.packageName) ?? 0) + 1,
+      );
+    }
+  }
+  return renovateByPkg;
+}
+
 function buildCrossPackageCounts(input: {
   services: ServiceIndex;
   github?: GitHubFacet | undefined;
@@ -242,21 +269,34 @@ function buildCrossPackageCounts(input: {
     }
   }
 
-  const renovateByPkg = new Map<string, number>();
-  for (const item of input.renovate?.items ?? []) {
-    if (item.state !== "ignored") {
-      renovateByPkg.set(
-        item.packageName,
-        (renovateByPkg.get(item.packageName) ?? 0) + 1,
-      );
-    }
-  }
-
   return {
     prByService: countOpenPrsByService(input.services, input.github),
     bugsinkByService,
     flagsByService,
-    renovateByPkg,
+    renovateByPkg: countUpdatesByPackage(input.renovate),
+  };
+}
+
+function dependencyAudit(
+  renovate: RenovateFacet,
+  nowIso: string,
+): MonorepoAudit {
+  const warnCount =
+    renovate.lookupWarnings.length + renovate.deprecations.length;
+  const attempt = renovate.latestAttempt;
+  const detail =
+    attempt?.status === "failed"
+      ? "Latest dependency scan failed"
+      : warnCount > 0
+        ? `${String(warnCount)} warning(s)`
+        : undefined;
+  return {
+    id: "renovate-hygiene",
+    label: "Renovate lookup & deprecation check",
+    status: detail === undefined ? "ok" : "warning",
+    lastRunAt:
+      attempt?.finishedAt ?? renovate.ranking?.snapshot.scannedAt ?? nowIso,
+    ...(detail === undefined ? {} : { detail }),
   };
 }
 
@@ -288,15 +328,7 @@ function buildAudits(input: {
     });
   }
   if (input.renovate !== undefined) {
-    const warnCount =
-      input.renovate.lookupWarnings.length + input.renovate.deprecations.length;
-    audits.push({
-      id: "renovate-hygiene",
-      label: "Renovate lookup & deprecation check",
-      status: warnCount > 0 ? "warning" : "ok",
-      lastRunAt: input.nowIso,
-      ...(warnCount > 0 ? { detail: `${String(warnCount)} warning(s)` } : {}),
-    });
+    audits.push(dependencyAudit(input.renovate, input.nowIso));
   }
   return audits;
 }

@@ -14,6 +14,12 @@ import {
   SeverityBadge,
   SummaryGrid,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import {
+  FlagsReadFailure,
+  FlagsRefreshNotice,
+} from "@shepherdjerred/flags/client/query-state.tsx";
 import { RefreshCwIcon } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import {
@@ -211,10 +217,78 @@ function useHashScroll(): (element: HTMLElement | null) => void {
 /** Every live document compared with the repository's flag inventory. */
 export function DriftPage(): React.JSX.Element {
   const drift = useDrift();
+  const state = Loaded.fromQuery(drift);
   const scrollToHash = useHashScroll();
-  const deployments = drift.data?.deployments ?? [];
+  const totals = Loaded.getOrElse(
+    Loaded.map(state, (report) => totalCounts(report.deployments)),
+    undefined,
+  );
+  function refresh() {
+    void drift.refetch();
+  }
+  return (
+    <PageBody className="fl-view">
+      <PageHeading
+        eyebrow="Inventory"
+        title="Drift"
+        description="Live Flags documents compared with managed-flag-inventory.json."
+        actions={
+          <>
+            {totals === undefined ? null : (
+              <SeverityBadge
+                size="large"
+                severity={driftSeverity(totals)}
+                label={
+                  itemCount(totals) === 0
+                    ? "In sync"
+                    : `${String(itemCount(totals))} drifted`
+                }
+              />
+            )}
+            <Button size="page" disabled={state.fetching} onClick={refresh}>
+              <RefreshCwIcon aria-hidden="true" />
+              Refresh
+            </Button>
+          </>
+        }
+      />
+      <LoadingBlock
+        values={{ report: state }}
+        fallback={
+          <p className="ui-state" role="status">
+            Comparing deployments with the inventory…
+          </p>
+        }
+        renderError={(errors) => (
+          <FlagsReadFailure
+            label="The drift report failed:"
+            errors={errors}
+            onRetry={refresh}
+          />
+        )}
+      >
+        {({ report: { deployments } }, meta) => (
+          <>
+            {meta.errors.length > 0 && <FlagsRefreshNotice />}
+            <DriftSections
+              deployments={deployments}
+              scrollToHash={scrollToHash}
+            />
+          </>
+        )}
+      </LoadingBlock>
+    </PageBody>
+  );
+}
+
+function DriftSections({
+  deployments,
+  scrollToHash,
+}: {
+  readonly deployments: readonly DeploymentDrift[];
+  readonly scrollToHash: (element: HTMLElement | null) => void;
+}) {
   const totals = totalCounts(deployments);
-  const total = itemCount(totals);
   const dirty = worstFirst(
     deployments.filter((entry) => itemCount(deploymentCounts(entry)) > 0),
   );
@@ -222,87 +296,48 @@ export function DriftPage(): React.JSX.Element {
     (entry) => itemCount(deploymentCounts(entry)) === 0,
   );
   return (
-    <PageBody>
-      <PageHeading
-        eyebrow="Inventory"
-        title="Drift"
-        description="Live Flags documents compared with managed-flag-inventory.json."
-        actions={
-          <>
-            {drift.data === undefined ? null : (
-              <SeverityBadge
-                size="large"
-                severity={driftSeverity(totals)}
-                label={total === 0 ? "In sync" : `${String(total)} drifted`}
-              />
-            )}
-            <Button
-              size="page"
-              disabled={drift.isFetching}
-              onClick={() => {
-                void drift.refetch();
-              }}
-            >
-              <RefreshCwIcon aria-hidden="true" />
-              Refresh
-            </Button>
-          </>
-        }
+    <>
+      <SummaryGrid
+        label="Drift totals"
+        items={DRIFT_CATEGORIES.map((category) => ({
+          label: DRIFT_LABEL[category],
+          value: totals[category],
+          severity: totals[category] === 0 ? "ok" : DRIFT_SEVERITY[category],
+        }))}
       />
-      {drift.isPending ? (
-        <p className="ui-state" role="status">
-          Comparing deployments with the inventory…
-        </p>
-      ) : drift.isError ? (
-        <p className="ui-state" role="alert">
-          The drift report failed: {drift.error.message}
-        </p>
-      ) : (
-        <>
-          <SummaryGrid
-            label="Drift totals"
-            items={DRIFT_CATEGORIES.map((category) => ({
-              label: DRIFT_LABEL[category],
-              value: totals[category],
-              severity:
-                totals[category] === 0 ? "ok" : DRIFT_SEVERITY[category],
-            }))}
-          />
-          <p className="fl-cli">
-            The same report from a terminal:{" "}
-            <code className="ui-mono">toolkit flags diff</code> (exits 1 while
-            anything drifts). The flag-inventory-sync schedule reconciles
-            missing and retired keys every two minutes.
-          </p>
-          <div className="fl-drift-sections" ref={scrollToHash}>
-            {dirty.map((entry) => (
-              <DeploymentSection key={entry.id} entry={entry} />
-            ))}
-            {clean.length === 0 ? null : (
-              <Card className="fl-drift-section" label="In sync deployments">
-                <div className="fl-drift-body">
-                  <div className="fl-drift-head">
-                    <h2 className="fl-drift-title">In sync</h2>
-                    <SeverityBadge severity="ok" label={String(clean.length)} />
-                  </div>
-                  <ul className="fl-clean">
-                    {clean.map((entry) => {
-                      const { catalog, stage } = splitDeploymentId(entry.id);
-                      return (
-                        <li key={entry.id} id={entry.id}>
-                          <Link to={deploymentPath(catalog, stage)}>
-                            {entry.id}
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              </Card>
-            )}
-          </div>
-        </>
-      )}
-    </PageBody>
+      <p className="fl-cli">
+        The same report from a terminal:{" "}
+        <code className="ui-mono">toolkit flags diff</code> (exits 1 while
+        anything drifts). The flag-inventory-sync schedule reconciles missing
+        and retired keys every two minutes.
+      </p>
+      <div className="fl-drift-sections" ref={scrollToHash}>
+        {dirty.map((entry) => (
+          <DeploymentSection key={entry.id} entry={entry} />
+        ))}
+        {clean.length === 0 ? null : (
+          <Card className="fl-drift-section" label="In sync deployments">
+            <div className="fl-drift-body">
+              <div className="fl-drift-head">
+                <h2 className="fl-drift-title">In sync</h2>
+                <SeverityBadge severity="ok" label={String(clean.length)} />
+              </div>
+              <ul className="fl-clean">
+                {clean.map((entry) => {
+                  const { catalog, stage } = splitDeploymentId(entry.id);
+                  return (
+                    <li key={entry.id} id={entry.id}>
+                      <Link to={deploymentPath(catalog, stage)}>
+                        {entry.id}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </Card>
+        )}
+      </div>
+    </>
   );
 }

@@ -9,6 +9,7 @@ import {
   type ScheduleHealthReader,
   type ScheduleExecutionObservation,
 } from "./temporal-schedules-client.ts";
+import { scheduleOutcome } from "./temporal-schedules.ts";
 
 const now = new Date("2026-10-01T12:00:00Z");
 const recent = {
@@ -233,6 +234,93 @@ describe("Temporal Schedule SDK boundary", () => {
       ["other", 0],
     ]);
     expect(reads).toEqual(["recent:first-recent", "older:first-older"]);
+  });
+});
+
+describe("Temporal schedule completion evidence", () => {
+  test("snapshots check visibility only for schedules with no observed actions", async () => {
+    const { client } = reader("COMPLETED");
+    client.list = async function* () {
+      for (const scheduleId of ["backup", "recreated", "new"])
+        yield { scheduleId };
+    };
+    const describeSchedule = client.describeSchedule;
+    client.describeSchedule = async (id) => {
+      const description = await describeSchedule(id);
+      if (id === "backup") return description;
+      return {
+        ...description,
+        info: {
+          ...description.info,
+          numActionsTaken: 0,
+          recentActions: [],
+          runningActions: [],
+        },
+      };
+    };
+    const previousRun = {
+      scheduleId: "recreated",
+      workflowId: "old-run",
+      scheduledAt: now.toISOString(),
+    };
+    const scan = vi.fn<ScheduleHealthReader["listCompletedActions"]>(
+      (_since, id) => Promise.resolve(id === "new" ? [] : [previousRun]),
+    );
+    client.listCompletedActions = scan;
+    const results = await inspectScheduleHealth(client, "prod", now, {
+      purpose: "snapshot",
+    });
+    expect(scan.mock.calls).toHaveLength(2);
+    expect(scan.mock.calls.map(([, id]) => id)).toEqual(
+      expect.arrayContaining(["recreated", "new"]),
+    );
+    const outcomes = results.map((entry) => [
+      entry.scheduleId,
+      scheduleOutcome(entry, now).unknown,
+    ]);
+    expect(outcomes).toEqual([
+      ["backup", false],
+      ["recreated", true],
+      ["new", false],
+    ]);
+    const audit = await inspectScheduleHealth(client, "prod", now);
+    expect(
+      audit.map((entry) => [
+        entry.scheduleId,
+        scheduleOutcome(entry, now).unknown,
+      ]),
+    ).toEqual(outcomes);
+  });
+  test("a single-schedule visibility probe consumes at most one row", async () => {
+    const list = vi.fn(() =>
+      (async function* () {
+        yield {
+          workflowId: "previous-incarnation",
+          typedSearchAttributes: new TypedSearchAttributes([
+            {
+              key: defineSearchAttributeKey("TemporalScheduledById", "KEYWORD"),
+              value: "backup",
+            },
+            {
+              key: defineSearchAttributeKey(
+                "TemporalScheduledStartTime",
+                "DATETIME",
+              ),
+              value: now,
+            },
+          ]),
+        };
+        throw new Error("unneeded second page");
+      })(),
+    );
+    expect(
+      await listCompletedScheduleActions(list, now, "backup"),
+    ).toHaveLength(1);
+    expect(list).toHaveBeenCalledWith({
+      query:
+        'TemporalScheduledById = "backup" AND TemporalScheduledStartTime > "2026-10-01T12:00:00.000Z" AND ExecutionStatus = "Completed"',
+      pageSize: 1,
+    });
   });
   test("namespace scans consume every page and reject missing schedule attributes", async () => {
     const list = vi.fn(() =>

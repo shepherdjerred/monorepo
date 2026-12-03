@@ -44,6 +44,7 @@ import { feedsActivities } from "./maintenance/feeds/feeds.ts";
 import { flagInventoryActivities } from "./flag-inventory-sync.ts";
 import { llmBilledCostActivities } from "./agent/llm-billed-cost.ts";
 import { opsActivities } from "./ops/ops-activities.ts";
+import { refreshBrimArchive } from "./ops/brim/refresh.ts";
 import { opsCiDashboardActivities } from "./ops/ci-dashboard/activities.ts";
 import { llmArchiveIndexActivities } from "./ops/llm-archive/llm-archive-index.ts";
 import { renovateDeltaActivities } from "./ops/renovate-delta/renovate-delta.ts";
@@ -63,6 +64,7 @@ import { woodpeckerRetentionActivities } from "./maintenance/woodpecker-retentio
 import { seaweedfsLifecycleActivities } from "./maintenance/seaweedfs-lifecycle/activities.ts";
 import { ciMaintenanceActivities } from "./maintenance/ci-maintenance.ts";
 import { ciExtendedVerifyActivities } from "./maintenance/ci-extended-verify.ts";
+import { artifactsCleanupActivities } from "./maintenance/artifacts/artifacts-cleanup.ts";
 import { trackerAttachmentActivities } from "./maintenance/tracker-attachments.ts";
 import { codeReviewActivities } from "./ci/code-review.ts";
 import { bugsinkHousekeepingActivities } from "./bugsink.ts";
@@ -90,6 +92,7 @@ export const infraActivities = {
   ...bugsinkHousekeepingActivities,
   ...ddnsActivities,
   ...trackerAttachmentActivities,
+  ...artifactsCleanupActivities,
   ...stormCompanionActivities,
   ...woodpeckerRetentionActivities,
   ...seaweedfsLifecycleActivities,
@@ -103,6 +106,7 @@ export const infraActivities = {
   ...ciWorkspaceReaperActivities,
   ...ciWorkspaceGoldenActivities,
   ...opsActivities,
+  refreshBrimArchive,
   ...llmArchiveIndexActivities,
   ...renovateDeltaActivities,
 };

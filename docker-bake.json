@@ -1,0 +1,495 @@
+{
+  "group": {
+    "default": {
+      "targets": [
+        "app",
+        "infra"
+      ]
+    },
+    "app": {
+      "targets": [
+        "alert-dashboard",
+        "tracker",
+        "delivery",
+        "golink",
+        "media",
+        "birmel",
+        "tasknotes-server",
+        "starlight-karma-bot",
+        "streambot",
+        "temporal-worker",
+        "trmnl-dashboard",
+        "scout-for-lol",
+        "arcade",
+        "storm-brain",
+        "storm-forum",
+        "woodpecker-config-extension",
+        "flags",
+        "storm-stats",
+        "mail",
+        "feeds",
+        "charts",
+        "ci-cache",
+        "errors",
+        "brim-service",
+        "artifacts",
+        "experiments"
+      ]
+    },
+    "infra": {
+      "targets": [
+        "caddy-s3proxy",
+        "glitter-boys-launcher",
+        "redlib",
+        "the-storm-server",
+        "velero-plugin",
+        "zfs-driver"
+      ]
+    }
+  },
+  "target": {
+    "_app": {
+      "context": ".",
+      "target": "image",
+      "args": {
+        "VERSION": "dev",
+        "GIT_SHA": "unknown",
+        "SOURCE_DATE_EPOCH": "1767225600"
+      },
+      "output": []
+    },
+    "_arcade-spaghetti": {
+      "context": ".",
+      "dockerfile": "packages/discord-plays-mario-kart/Dockerfile",
+      "target": "spaghetti-builder"
+    },
+    "_arcade-emerald-abi": {
+      "context": ".",
+      "dockerfile": "packages/discord-plays-pokemon/Dockerfile",
+      "target": "wasm-abi-test"
+    },
+    "_arcade-dolphin": {
+      "context": ".",
+      "dockerfile": "packages/arcade/runtimes/brawl/Dockerfile",
+      "target": "dolphin"
+    },
+    "alert-dashboard": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/alert-dashboard/Dockerfile",
+      "tags": [
+        "alert-dashboard:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/alert-dashboard:buildcache"
+      ],
+      "cache-to": []
+    },
+    "tracker": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/tracker/Dockerfile",
+      "tags": [
+        "tracker:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/tracker:buildcache"
+      ],
+      "cache-to": []
+    },
+    "delivery": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/delivery/Dockerfile",
+      "tags": [
+        "delivery:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/delivery:buildcache"
+      ],
+      "cache-to": []
+    },
+    "golink": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/golink/Dockerfile",
+      "tags": [
+        "golink:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/golink:buildcache"
+      ],
+      "cache-to": []
+    },
+    "media": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/media/Dockerfile",
+      "tags": [
+        "media:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/media:buildcache"
+      ],
+      "cache-to": []
+    },
+    "birmel": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/birmel/Dockerfile",
+      "tags": [
+        "birmel:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/birmel:buildcache"
+      ],
+      "cache-to": []
+    },
+    "tasknotes-server": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/tasknotes-server/Dockerfile",
+      "tags": [
+        "tasknotes-server:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/tasknotes-server:buildcache"
+      ],
+      "cache-to": []
+    },
+    "starlight-karma-bot": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/starlight-karma-bot/Dockerfile",
+      "tags": [
+        "starlight-karma-bot:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/starlight-karma-bot:buildcache"
+      ],
+      "cache-to": []
+    },
+    "streambot": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/streambot/Dockerfile",
+      "tags": [
+        "streambot:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/streambot:buildcache"
+      ],
+      "cache-to": []
+    },
+    "temporal-worker": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/temporal/Dockerfile",
+      "tags": [
+        "temporal-worker:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/temporal-worker:buildcache"
+      ],
+      "cache-to": []
+    },
+    "trmnl-dashboard": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/trmnl-dashboard/Dockerfile",
+      "tags": [
+        "trmnl-dashboard:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/trmnl-dashboard:buildcache"
+      ],
+      "cache-to": []
+    },
+    "scout-for-lol": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/scout-for-lol/packages/backend/Dockerfile",
+      "tags": [
+        "scout-for-lol:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/scout-for-lol:buildcache"
+      ],
+      "cache-to": [],
+      "args": {
+        "CONTRACT_HASH": "dev"
+      }
+    },
+    "arcade": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/arcade/Dockerfile",
+      "contexts": {
+        "arcade-spaghetti": "target:_arcade-spaghetti",
+        "arcade-dolphin": "target:_arcade-dolphin",
+        "arcade-emerald-abi": "target:_arcade-emerald-abi"
+      },
+      "tags": [
+        "arcade:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/arcade:buildcache"
+      ],
+      "cache-to": []
+    },
+    "storm-brain": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/storm-brain/Dockerfile",
+      "tags": [
+        "storm-brain:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/storm-brain:buildcache"
+      ],
+      "cache-to": []
+    },
+    "storm-forum": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/storm-forum/Dockerfile",
+      "tags": [
+        "storm-forum:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/storm-forum:buildcache"
+      ],
+      "cache-to": []
+    },
+    "woodpecker-config-extension": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/woodpecker-config-extension/Dockerfile",
+      "tags": [
+        "woodpecker-config-extension:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/woodpecker-config-extension:buildcache"
+      ],
+      "cache-to": []
+    },
+    "flags": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/flags/Dockerfile",
+      "tags": [
+        "flags:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/flags:buildcache"
+      ],
+      "cache-to": []
+    },
+    "storm-stats": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/storm-stats/Dockerfile",
+      "tags": [
+        "storm-stats:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/storm-stats:buildcache"
+      ],
+      "cache-to": []
+    },
+    "mail": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/mail/Dockerfile",
+      "tags": [
+        "mail:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/mail:buildcache"
+      ],
+      "cache-to": []
+    },
+    "feeds": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/feeds/Dockerfile",
+      "tags": [
+        "feeds:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/feeds:buildcache"
+      ],
+      "cache-to": []
+    },
+    "charts": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/charts/Dockerfile",
+      "tags": [
+        "charts:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/charts:buildcache"
+      ],
+      "cache-to": []
+    },
+    "ci-cache": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/ci-cache/Dockerfile",
+      "tags": [
+        "ci-cache:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/ci-cache:buildcache"
+      ],
+      "cache-to": []
+    },
+    "errors": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/errors/Dockerfile",
+      "tags": [
+        "errors:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/errors:buildcache"
+      ],
+      "cache-to": []
+    },
+    "brim-service": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/brim-service/Dockerfile",
+      "tags": [
+        "brim-service:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/brim-service:buildcache"
+      ],
+      "cache-to": []
+    },
+    "artifacts": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/artifacts/Dockerfile",
+      "tags": [
+        "artifacts:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/artifacts:buildcache"
+      ],
+      "cache-to": []
+    },
+    "experiments": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/experiments/Dockerfile",
+      "tags": [
+        "experiments:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/experiments:buildcache"
+      ],
+      "cache-to": []
+    },
+    "caddy-s3proxy": {
+      "context": "packages/homelab/images/caddy-s3proxy",
+      "target": "image",
+      "tags": [
+        "caddy-s3proxy:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/caddy-s3proxy:buildcache"
+      ],
+      "cache-to": []
+    },
+    "glitter-boys-launcher": {
+      "context": "packages/glitter-boys-launcher",
+      "target": "image",
+      "tags": [
+        "glitter-boys-launcher:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/glitter-boys-launcher:buildcache"
+      ],
+      "cache-to": []
+    },
+    "redlib": {
+      "context": "packages/homelab/images/redlib",
+      "target": "image",
+      "tags": [
+        "redlib:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/redlib:buildcache"
+      ],
+      "cache-to": []
+    },
+    "the-storm-server": {
+      "context": "packages/the-storm",
+      "target": "image",
+      "dockerfile": "server/Dockerfile",
+      "contexts": {
+        "managed-flags": "packages/feature-flags/src",
+        "storm-brain-contracts": "packages/storm-brain/contracts",
+        "mc-harness-contracts": "packages/mc-harness/src/protocol"
+      },
+      "tags": [
+        "the-storm-server:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/the-storm-server:buildcache"
+      ],
+      "cache-to": []
+    },
+    "velero-plugin": {
+      "context": "packages/homelab/images/velero-plugin",
+      "target": "image",
+      "tags": [
+        "velero-plugin:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/velero-plugin:buildcache"
+      ],
+      "cache-to": []
+    },
+    "zfs-driver": {
+      "context": "packages/homelab/images/zfs-driver",
+      "target": "image",
+      "tags": [
+        "zfs-driver:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/zfs-driver:buildcache"
+      ],
+      "cache-to": []
+    }
+  }
+}

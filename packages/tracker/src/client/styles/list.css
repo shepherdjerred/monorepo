@@ -178,19 +178,107 @@
   padding: 0;
   list-style: none;
 }
-/* Rows are windowed: each is placed by the virtualizer's transform. */
+.issue-list-frame {
+  container: issue-list / inline-size;
+}
+
+/* Each windowed row uses the same tracks, including for properties it lacks. */
 .issue-row {
   position: absolute;
   top: 0;
   left: 0;
   width: 100%;
-  display: flex;
+  display: grid;
+  grid-template-columns:
+    [select] var(--row-select, 24px) [priority] 36px [status] 30px
+    [main] minmax(0, 1fr) [children] var(--row-children, 48px)
+    [labels] var(--row-labels, 154px) [effort] var(--row-effort, 52px)
+    [project] var(--row-project, 120px) [votes] var(--row-votes, 44px)
+    [due] var(--row-due, 90px) [date] var(--row-date, 64px)
+    [assignee] var(--row-assignee, 32px);
   align-items: center;
-  gap: 8px;
   padding: 0 20px 0 14px;
   /* 36px with the separator. */
   min-height: 35px;
   border-bottom: 1px solid var(--ui-line-soft);
+}
+.issue-row
+  > :is(
+    .row-check,
+    .row-priority,
+    [data-picker="priority"],
+    .row-status,
+    [data-picker="state"],
+    .sub-issue-badge,
+    .row-labels,
+    [data-picker="effort"],
+    .row-project,
+    .row-votes,
+    .row-due,
+    .row-date
+  ) {
+  justify-self: start;
+}
+.issue-row > .row-check {
+  grid-column: select;
+}
+.issue-row > :is(.row-priority, [data-picker="priority"]) {
+  grid-column: priority;
+}
+.issue-row > :is(.row-status, [data-picker="state"]) {
+  grid-column: status;
+}
+.issue-row > .issue-row-main {
+  grid-column: main;
+  justify-self: stretch;
+}
+.issue-row > .sub-issue-badge {
+  grid-column: children;
+}
+.issue-row > .row-labels {
+  grid-column: labels;
+}
+.issue-row > [data-picker="effort"] {
+  grid-column: effort;
+}
+.issue-row > .row-project {
+  grid-column: project;
+}
+.issue-row > .row-votes {
+  grid-column: votes;
+}
+.issue-row > .row-due {
+  grid-column: due;
+}
+.issue-row > .row-date {
+  grid-column: date;
+}
+.issue-row > .row-assignee {
+  grid-column: assignee;
+  justify-self: end;
+}
+
+.issue-list[data-hidden~="labels"] {
+  --row-labels: 0px;
+}
+.issue-list[data-hidden~="effort"] {
+  --row-effort: 0px;
+}
+.issue-list[data-hidden~="project"] {
+  --row-project: 0px;
+}
+.issue-list[data-hidden~="due"] {
+  --row-due: 0px;
+}
+.issue-list[data-hidden~="date"] {
+  --row-date: 0px;
+}
+.issue-list[data-hidden~="assignee"] {
+  --row-assignee: 0px;
+}
+.issue-list[data-hidden~="date"] .row-date,
+.issue-list[data-hidden~="assignee"] .row-assignee {
+  display: none;
 }
 .issue-row:has([aria-current="true"]),
 .issue-row:hover {
@@ -206,15 +294,14 @@
   box-shadow: inset 0 0 0 1px var(--ui-line);
 }
 .issue-row-main {
-  justify-content: flex-start;
-  flex: 1;
   min-width: 0;
   min-height: 35px;
-  display: flex;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: min(14ch, 38%) minmax(0, 1fr);
+  gap: 8px;
+  padding-inline-end: 8px;
   align-items: center;
   text-align: left;
-  padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -240,9 +327,17 @@
 .issue-results-body[data-placeholder="true"] {
   opacity: 0.6;
 }
-.issue-row-main .identifier {
-  width: 56px;
+.issue-row-main .row-id {
+  min-width: 0;
+  white-space: nowrap;
   font-size: 12px;
+}
+.issue-row-main .row-parent,
+.row-project-name,
+.issue-row .row-label-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .issue-row-title {
   font-size: 13px;
@@ -254,8 +349,14 @@
 .issue-row .row-labels {
   display: flex;
   gap: 4px;
-  max-width: 260px;
-  overflow: hidden;
+  max-width: calc(100% - 6px);
+  min-width: 0;
+}
+.issue-row .row-labels .label {
+  min-width: 0;
+}
+.issue-row .row-labels .label:last-child:not(:has(.row-label-name)) {
+  flex: none;
 }
 /* Labels on a row are console chips: 22px, 5px radius, the panel line. */
 .issue-row .label,
@@ -274,16 +375,16 @@
   gap: 6px;
   color: var(--ui-muted);
   font-size: 12px;
-  width: 112px;
+  max-width: calc(100% - 6px);
+  min-width: 0;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .row-project:hover {
   color: var(--ui-ink);
 }
 .row-date {
-  width: 64px;
+  justify-self: stretch;
+  padding-inline-end: 6px;
   color: var(--ui-muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -342,17 +443,64 @@
 }
 
 @media (max-width: 1150px) {
-  .issue-row .row-labels {
-    display: none;
-  }
   .filters {
     gap: 6px;
   }
   .filter-search {
     width: 160px;
   }
-  .row-project {
-    width: 90px;
+}
+
+@container issue-list (width < 960px) {
+  .issue-list {
+    --row-labels: 0px;
+    --row-project: 0px;
+    --row-votes: 0px;
+  }
+  .issue-row > :is(.row-labels, .row-project, .row-votes) {
+    display: none;
+  }
+}
+
+@container issue-list (width < 640px) {
+  .issue-list {
+    --row-select: 0px;
+    --row-children: 0px;
+    --row-effort: 0px;
+    --row-due: 0px;
+    --row-date: 0px;
+  }
+  .issue-list-frame[data-selecting="true"] .issue-list {
+    --row-select: 24px;
+  }
+  .issue-row {
+    padding: 0 16px 0 10px;
+    min-height: 56px;
+  }
+  .issue-row
+    > :is(
+      .row-check,
+      .sub-issue-badge,
+      [data-picker="effort"].picker-icon,
+      .row-due,
+      .row-date
+    ) {
+    display: none;
+  }
+  .issue-list-frame[data-selecting="true"] .row-check {
+    display: block;
+  }
+  .issue-row-main {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+    padding: 9px 4px;
+  }
+  .issue-row-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 @media (max-width: 767px) {
@@ -395,39 +543,6 @@
     min-height: 38px;
   }
   .filters .spacer {
-    display: none;
-  }
-  .issue-row {
-    padding: 0 16px 0 10px;
-    min-height: 56px;
-    gap: 2px;
-  }
-  .row-check {
-    display: none;
-  }
-  .issue-list-frame[data-selecting="true"] .row-check {
-    display: block;
-    margin: 0 6px;
-  }
-  .issue-row-main {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 2px;
-    padding: 9px 0 9px 4px;
-  }
-  .issue-row-title {
-    white-space: normal;
-    font-size: 13px;
-    font-weight: 500;
-  }
-  .issue-row .row-labels {
-    display: none;
-  }
-  .row-project,
-  .row-date,
-  .row-votes {
     display: none;
   }
   .issue-row .avatar {

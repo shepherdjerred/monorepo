@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { Loaded } from "@shepherdjerred/loaded";
 import { useRoom } from "@shepherdjerred/streambot/web/client/room/use-room.ts";
 import { roomWith } from "./fixtures.tsx";
 import {
@@ -29,7 +30,7 @@ function snapshot(guild: string, at: number) {
 }
 
 function shown() {
-  const room = hook().view?.room;
+  const room = Loaded.getOrElse(hook().state, null)?.room;
   return room === undefined
     ? null
     : { guild: room.browseGuildId, at: room.serverTime };
@@ -93,6 +94,7 @@ describe("useRoom", () => {
     const refetch = await reconnectAndRefetch(first);
 
     await view.rerender(<Probe guild="11" />);
+    expect(shown()).toBeNull();
     const second = FakeEventSource.latest();
     expect(second).not.toBe(first);
     expect(second.url).toBe("/api/room/events?guildId=11");
@@ -107,7 +109,10 @@ describe("useRoom", () => {
   });
 
   test("switching servers after a refusal connects again", async () => {
+    await FakeEventSource.latest().message("room", snapshot("10", 1000));
     await FakeEventSource.latest().message("error", { code: "guild_denied" });
+    expect(hook().state.status).toBe("error");
+    expect(shown()).toBeNull();
     expect(hook().connection).toEqual({
       status: "stopped",
       reason: "guild_denied",

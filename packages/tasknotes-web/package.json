@@ -20,6 +20,8 @@
   },
   "dependencies": {
     "@shepherdjerred/facet-protocol": "workspace:*",
+    "@shepherdjerred/loaded": "workspace:*",
+    "@tanstack/react-query": "catalog:",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "^10.1.0",

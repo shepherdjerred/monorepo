@@ -175,7 +175,7 @@ export function ChangePanel({
       id={id}
       description={
         movie
-          ? "The quality profile applies to the whole film. Retry, keep and remove are per edition, below."
+          ? "This profile applies to the unmarked edition and is the default for new named editions."
           : undefined
       }
     >
@@ -203,6 +203,7 @@ export function ChangePanel({
         key={media.version}
         user={user}
         mediaId={media.id}
+        kind={movie ? "movie" : "series"}
         version={media.version}
         currentId={media.intent?.profileId ?? null}
         saved={saved}

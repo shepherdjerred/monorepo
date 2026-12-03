@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DOWNLOAD_PROGRESS_MAX_AGE_MS } from "#shared/api.ts";
 import type { Torrent } from "#generated/prisma/client.ts";
 import { StoredTorrentObservationSchema } from "#integrations/qbittorrent.ts";
 import { hasApplicationSeedingPolicy } from "#integrations/qbittorrent-policy.ts";
@@ -21,7 +22,9 @@ export function observationFreshness(
   if (ownershipEpoch !== epoch) return "old_epoch";
   if (observedAt === null) return "missing";
   if (observedAt > now) return "future";
-  return now.getTime() - observedAt.getTime() > 300_000 ? "stale" : "fresh";
+  return now.getTime() - observedAt.getTime() > DOWNLOAD_PROGRESS_MAX_AGE_MS
+    ? "stale"
+    : "fresh";
 }
 
 function recordedPolicy(raw: Torrent["seedingPolicy"]) {

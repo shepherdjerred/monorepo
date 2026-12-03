@@ -11,14 +11,18 @@ import type { LoadedError } from "@shepherdjerred/loaded";
  */
 export function StaleNotice({
   errors,
+  label,
 }: {
   readonly errors: readonly LoadedError[];
+  readonly label?: string;
 }): React.JSX.Element | undefined {
   if (errors.length === 0) return undefined;
   return (
     <div className="stale-state" role="status" data-sev="warning">
-      <StatusGlyph severity="warning" /> Showing the last known data — the most
-      recent refresh failed.
+      <StatusGlyph severity="warning" />{" "}
+      {label === undefined
+        ? "Showing the last known data. The most recent refresh failed."
+        : `${label} could not be refreshed. Showing the last known data.`}
     </div>
   );
 }

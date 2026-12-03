@@ -31,6 +31,7 @@
     "@prisma/client-runtime-utils": "7.10.1",
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
+    "@shepherdjerred/loaded": "workspace:*",
     "@tanstack/react-query": "^5.101.2",
     "@trpc/server": "^11.18.0",
     "hono": "^4.12.18",

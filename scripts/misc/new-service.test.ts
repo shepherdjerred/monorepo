@@ -22,6 +22,7 @@ import {
   type ServiceOptions,
 } from "./new-service-options.ts";
 import { registrationEdits } from "./new-service-registrations.ts";
+import { DEFAULT_BAKE_PATH } from "../../ci/scripts/images/bake/config.ts";
 
 /**
  * The scaffolder's contract is the registration-completeness check: a service
@@ -78,9 +79,10 @@ async function fixtureTree(): Promise<string> {
   const root = await mkdtemp(path.join(tmpdir(), "new-service-"));
   temporaryDirectories.push(root);
   const bake = await Bun.file(
-    path.join(REPOSITORY_ROOT, "docker-bake.hcl"),
+    path.join(REPOSITORY_ROOT, DEFAULT_BAKE_PATH),
   ).text();
   const files = new Set([
+    DEFAULT_BAKE_PATH,
     ...registrationEdits(WEB).map((edit) => edit.file),
     ...[...parseBakeTargets(bake).values()].map((target) => target.dockerfile),
     ...(await glob("*/Chart.yaml", HELM_ROOT)),
@@ -170,6 +172,15 @@ describe("scaffoldService", () => {
     const root = await fixtureTree();
     await scaffoldService(root, WEB);
     await scaffoldService(root, WORKER);
+    const targets = parseBakeTargets(
+      await Bun.file(path.join(root, DEFAULT_BAKE_PATH)).text(),
+    );
+    expect(targets.get(WEB.name)?.dockerfile).toBe(
+      "packages/fixture-notes/Dockerfile",
+    );
+    expect(targets.get(WORKER.name)?.dockerfile).toBe(
+      "packages/fixture-worker/Dockerfile",
+    );
     const source = "packages/homelab/src/cdk8s/src";
     const read = async (file: string) =>
       Bun.file(path.join(root, source, file)).text();
@@ -234,9 +245,9 @@ describe("scaffoldService", () => {
     ],
     [
       "bake target",
-      "docker-bake.hcl",
-      (text) => text.replace('target "fixture-notes"', 'target "_fixture"'),
-      /\[ \] image:fixture-notes: add target "fixture-notes" to docker-bake\.hcl/u,
+      DEFAULT_BAKE_PATH,
+      (text) => text.replace('"fixture-notes":', '"_fixture":'),
+      /\[ \] image:fixture-notes: add target "fixture-notes" to docker-bake\.json/u,
     ],
     [
       "smoke stage",
@@ -286,7 +297,7 @@ describe("scaffoldService", () => {
 });
 
 describe("scaffoldService collisions and pre-provisioned images", () => {
-  test("reuses a pre-provisioned private image and refuses existing services", async () => {
+  test("refuses existing services and images already registered elsewhere", async () => {
     const root = await fixtureTree();
     await scaffoldService(root, WEB);
     const catalog = path.join(root, "packages/ops-model/catalog-document.json");
@@ -295,6 +306,25 @@ describe("scaffoldService collisions and pre-provisioned images", () => {
       "packages/fixture-notes/package.json already exists",
     );
 
+    // An image the registry already names for another service or as public is refused.
+    await expect(
+      scaffoldService(root, {
+        ...WORKER,
+        name: "windows-cross-compiler-winui",
+      }),
+    ).rejects.toThrow(
+      "image-registry.json already declares windows-cross-compiler-winui",
+    );
+    await expect(
+      scaffoldService(root, { ...WORKER, name: "ci-base" }),
+    ).rejects.toThrow("already declares image:ci-base");
+    expect(await Bun.file(catalog).text()).toBe(before);
+    expect(
+      await Bun.file(path.join(root, "packages/ci-base/package.json")).exists(),
+    ).toBe(false);
+  });
+
+  test("reuses a pre-provisioned private image", async () => {
     const RegistryDoc = z.looseObject({
       images: z.array(
         z.looseObject({ name: z.string(), visibility: z.string() }),
@@ -335,23 +365,6 @@ describe("scaffoldService collisions and pre-provisioned images", () => {
       ).json(),
     );
     expect(updatedExemptions.pendingPrivateImages[WEB.name]).toBeUndefined();
-
-    // An image the registry already names for another service or as public is refused.
-    await expect(
-      scaffoldService(root, {
-        ...WORKER,
-        name: "windows-cross-compiler-winui",
-      }),
-    ).rejects.toThrow(
-      "image-registry.json already declares windows-cross-compiler-winui",
-    );
-    await expect(
-      scaffoldService(root, { ...WORKER, name: "ci-base" }),
-    ).rejects.toThrow("already declares image:ci-base");
-    expect(await Bun.file(catalog).text()).toBe(before);
-    expect(
-      await Bun.file(path.join(root, "packages/ci-base/package.json")).exists(),
-    ).toBe(false);
   });
 });
 

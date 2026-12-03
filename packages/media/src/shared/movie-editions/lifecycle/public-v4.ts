@@ -6,7 +6,10 @@ import {
 } from "#shared/movie-editions/view.ts";
 import { MovieEditionScopeSchema } from "#shared/movie-editions/registry.ts";
 import { MovieEditionReasonSchema } from "#shared/movie-editions/fulfillment.ts";
-import { MediaVisibilitySchema } from "#shared/visibility/detail.ts";
+import {
+  MediaVisibilitySchema,
+  PublicAssetPropertiesSchema,
+} from "#shared/visibility/detail.ts";
 import { SubtitlePolicySatisfactionSchema } from "#shared/subtitle-policy.ts";
 import {
   MovieTargetExpectedV4Schema,
@@ -91,13 +94,7 @@ export const MovieTargetAssetV4Schema = z.strictObject({
   id: z.uuid(),
   version: VersionSchema,
   state: z.string().min(1),
-  properties: z.strictObject({
-    quality: z.string().optional(),
-    codec: z.string().optional(),
-    sizeBytes: z.number().nonnegative().optional(),
-    audioLanguages: z.array(z.string()).optional(),
-    hdr: z.boolean().optional(),
-  }),
+  properties: z.strictObject(PublicAssetPropertiesSchema.shape),
   captions: z
     .array(
       z.strictObject({
@@ -170,6 +167,9 @@ export const MovieTargetContextV4Schema = z.discriminatedUnion("access", [
     removalConfirmation: MovieRemovalConfirmationV4Schema.nullable(),
     currentAsset: MovieTargetAssetV4Schema.nullable(),
     progress: MovieTargetProgressV4Schema.nullable(),
+    playback: z
+      .strictObject({ playable: z.boolean(), upgradeInProgress: z.boolean() })
+      .optional(),
   }),
   z.strictObject({ ...CommonTarget, access: z.literal("protection_only") }),
 ]);

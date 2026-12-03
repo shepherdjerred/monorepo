@@ -3,6 +3,7 @@ import {
   ShellFrame,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
 import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
 import { Link, Route, Routes } from "react-router";
@@ -49,9 +50,13 @@ export function App({
     queryFn: ({ signal }) => fetchProjects(signal),
   });
 
-  const projects = projectsQuery.data ?? overviewQuery.data?.projects ?? [];
-  const totalUnresolved = overviewQuery.data?.totalUnresolved;
-  const totalRegressed = overviewQuery.data?.totalRegressed;
+  const overview = Loaded.getOrElse(Loaded.fromQuery(overviewQuery), undefined);
+  const projects = Loaded.getOrElse(
+    Loaded.fromQuery(projectsQuery),
+    overview?.projects ?? [],
+  );
+  const totalUnresolved = overview?.totalUnresolved;
+  const totalRegressed = overview?.totalRegressed;
 
   return (
     <>

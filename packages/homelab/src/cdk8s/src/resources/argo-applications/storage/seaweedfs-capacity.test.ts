@@ -76,7 +76,7 @@ describe("SeaweedFS data-preserving capacity migration", () => {
       expect(spec.resources.requests.storage).toBe(
         claim.metadata.name === "data-filer-seaweedfs-filer-0"
           ? "4Gi"
-          : "2048Gi",
+          : "3072Gi",
       );
       expect(claim.spec).not.toHaveProperty("volumeName");
       expect(claim.spec).not.toHaveProperty("selector");
@@ -93,13 +93,20 @@ describe("SeaweedFS data-preserving capacity migration", () => {
     );
   });
 
-  test("leaves immutable templates and replacement intent unchanged until expansion is verified", () => {
+  test("aligns immutable templates with the expanded claims without replacement intent", () => {
     const valuesObject = applicationValuesObject();
     expect(valuesObject).toMatchObject({
-      filer: { data: { size: "1Gi" } },
-      volume: { dataDirs: [{ size: "512Gi" }], idx: { size: "50Gi" } },
+      filer: { data: { size: "4Gi" } },
+      volume: {
+        dataDirs: [{ size: "3Ti", maxVolumes: 1000 }],
+        idx: { size: "50Gi" },
+      },
       master: { data: { size: "1Gi" }, volumeSizeLimitMB: 30_000 },
     });
+    // The one-time Force/Replace annotations that replaced the immutable
+    // templates were removed after the recreated StatefulSets were
+    // accepted on the original claims (expand-a-zfs-workload-volume
+    // how-to, final step).
     expect(valuesObject["filer"]).not.toHaveProperty("annotations");
     expect(valuesObject["volume"]).not.toHaveProperty("annotations");
   });

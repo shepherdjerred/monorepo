@@ -13,9 +13,9 @@ const sourceUrl =
 // Digest-pinned: the images are published by digest only. Sync with
 // packages/windows-cross-compiler/images/<image>/DIGEST.
 const image =
-  "docker.io/shepherdjerred/windows-cross-compiler@sha256:dd2cfece09ecb2eafffbf7c4d0dde4839b6345f0058403165cbcb4d947d331bd";
+  "docker.io/shepherdjerred/windows-cross-compiler@sha256:75af1042c5c3ac74bd381f5a781aae1285442b76c8d0a3f0d3355254cfbdf2a3";
 const winuiImage =
-  "docker.io/shepherdjerred/windows-cross-compiler-winui@sha256:24139a5765e3ffe757a1ce793c98c953c0a3b5997d52cbf536e088a362826350";
+  "docker.io/shepherdjerred/windows-cross-compiler-winui@sha256:006a92bda67d79eb0258354ffa7cc305546c9dee4afec8ef07269cfdb48d49e3";
 const run = `docker run --rm -v "$PWD:/workspace" \\\n  ${image} \\\n`;
 const winuiRun = `docker run --rm -v "$PWD:/workspace" \\\n  ${winuiImage} \\\n`;
 
@@ -125,7 +125,7 @@ const toolchains = [
 const images = [
   {
     name: "windows-cross-compiler",
-    digest: "sha256:dd2cfece09ec…",
+    digest: "sha256:75af1042c5c3…",
     digestUrl:
       "https://github.com/shepherdjerred/monorepo/blob/main/packages/windows-cross-compiler/images/windows-cross-compiler/DIGEST",
     contents:
@@ -134,7 +134,7 @@ const images = [
   },
   {
     name: "windows-cross-compiler-winui",
-    digest: "sha256:24139a5765e3…",
+    digest: "sha256:006a92bda67d…",
     digestUrl:
       "https://github.com/shepherdjerred/monorepo/blob/main/packages/windows-cross-compiler/images/windows-cross-compiler-winui/DIGEST",
     contents:

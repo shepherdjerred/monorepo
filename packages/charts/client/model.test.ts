@@ -4,7 +4,6 @@ import {
   buildSearchSuffix,
   computeCatalogCounts,
   filterCharts,
-  formatBytes,
   isFirstPartyVersion,
   latestBuildSummary,
   parseCatalogSummary,
@@ -64,12 +63,7 @@ describe("charts client model", () => {
     expect(byFingerprint.map((c) => c.name)).toEqual(["golink"]);
   });
 
-  test("formats byte units, quota severity, and URL query state", () => {
-    expect(formatBytes(0)).toBe("0 B");
-    expect(formatBytes(512)).toBe("512 B");
-    expect(formatBytes(18_940)).toBe("18.5 KiB");
-    expect(formatBytes(8_589_934_592)).toBe("8.00 GiB");
-
+  test("formats quota severity, and URL query state", () => {
     expect(quotaMeterState(500_000, 8_589_934_592)).toEqual({
       severity: "ok",
       percentText: "<1%",

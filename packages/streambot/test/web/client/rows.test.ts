@@ -16,7 +16,7 @@ import {
 import { WEB_API_ERROR_CODES } from "@shepherdjerred/streambot/web/shared/error-codes.ts";
 import { shortReference } from "@shepherdjerred/streambot/web/client/api.ts";
 import {
-  groupState,
+  groupData,
   isLinkQuery,
   searchedGroups,
 } from "@shepherdjerred/streambot/web/client/search/use-search.ts";
@@ -215,7 +215,7 @@ describe("search groups", () => {
   test("a group fails as a whole and keeps a typo correction", () => {
     const row: Row = { id: "a", kind: "album", title: "A", actions: [] };
     expect(
-      groupState([
+      groupData([
         {
           ok: true,
           data: { kind: "albums", items: [row], correctedQuery: "x" },
@@ -224,12 +224,11 @@ describe("search groups", () => {
         { ok: true, data: { kind: "artists", items: [] }, reference: null },
       ]),
     ).toMatchObject({
-      status: "done",
       correctedQuery: "x",
       items: [{ title: "A" }],
     });
-    expect(
-      groupState([
+    expect(() =>
+      groupData([
         { ok: true, data: { kind: "albums", items: [row] }, reference: null },
         {
           ok: false,
@@ -241,7 +240,35 @@ describe("search groups", () => {
           },
         },
       ]),
-    ).toMatchObject({ status: "failed" });
+    ).toThrow();
+  });
+
+  test("a denied provider takes priority over an earlier transient failure", () => {
+    try {
+      groupData([
+        {
+          ok: false,
+          failure: {
+            status: 503,
+            code: "unavailable",
+            message: "",
+            reference: null,
+          },
+        },
+        {
+          ok: false,
+          failure: {
+            status: 403,
+            code: "forbidden",
+            message: "",
+            reference: null,
+          },
+        },
+      ]);
+      throw new Error("expected a failure");
+    } catch (error) {
+      expect(error).toMatchObject({ failure: { status: 403 } });
+    }
   });
 });
 

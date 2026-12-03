@@ -43,6 +43,8 @@ import { publishRollback } from "./reconciliation/rollback-publication.ts";
 import { queuePublicationNotifications } from "./notifications/events.ts";
 import { queueSharedPublication } from "./notifications/shared.ts";
 import { nativeRestorePublication } from "#infrastructure/native-quarantine/publication.ts";
+import { FilePlanSchema } from "./files/types.ts";
+import { hasUpgradeOverlap } from "./files/paths/upgrade-overlap.ts";
 import {
   publicationCoverageInclude,
   publicationLineageResolved,
@@ -169,6 +171,10 @@ export function createPublicationActivities(
         epoch: attempt.recoveryEpoch,
         acquisitionCompletion: input,
         notificationAttemptId: attempt.id,
+        ...(attempt.filePlan !== null &&
+        hasUpgradeOverlap(FilePlanSchema.parse(attempt.filePlan))
+          ? { upgradeOverlap: true as const }
+          : {}),
         binding: {
           execution: invocation,
           budget,
@@ -213,6 +219,7 @@ type PublicationProof = {
   requiredGenerations?: Readonly<Record<string, number>>;
   releaseAttemptId?: string;
   acquisitionCompletion?: AcquisitionPlexPublicationInput;
+  upgradeOverlap?: true;
 };
 
 export async function publishCoverage(
@@ -224,6 +231,16 @@ export async function publishCoverage(
   try {
     return await publishCoverageChecked(context, mediaIds, operationId, proof);
   } catch (error) {
+    if (
+      proof.upgradeOverlap === true &&
+      error instanceof PlexBindingProtection &&
+      [
+        "unsupported_media_parts",
+        "ambiguous_item",
+        "metadata_changed",
+      ].includes(error.reason)
+    )
+      return { status: "waiting", reason: "upgrade_alias_scan_pending" };
     if (
       error instanceof NativeCompensationProtection ||
       error instanceof PlexBindingProtection

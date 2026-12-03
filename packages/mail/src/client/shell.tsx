@@ -1,13 +1,8 @@
-import { Dialog } from "@base-ui/react/dialog";
 import {
-  AppSwitcher,
-  IconButton,
-  nextThemePreference,
-  ShellFrame,
-  Sidebar,
+  ConsoleShell,
+  ICONS,
   SidebarGroup,
   SidebarItem,
-  ThemeRow,
   type AppSwitcherEntry,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
@@ -21,25 +16,13 @@ import {
   ClockIcon,
   FilmIcon,
   InboxIcon,
-  MenuIcon,
   MessageSquareIcon,
-  MonitorIcon,
-  MoonIcon,
-  SearchIcon,
   SendIcon,
-  SunIcon,
   TvIcon,
   WorkflowIcon,
-  XIcon,
   type LucideIcon,
 } from "lucide-react";
-import {
-  useCallback,
-  useMemo,
-  useRef,
-  type ComponentProps,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from "react";
+import { useCallback, useMemo, type ComponentProps } from "react";
 import {
   Link,
   Outlet,
@@ -49,18 +32,14 @@ import {
 } from "react-router";
 
 import { useAdminOverview } from "./api.ts";
+import { Loaded } from "@shepherdjerred/loaded";
 import {
   formatSenderCount,
   parseOutboxFilter,
   type OutboxFilter,
   type StatusFilter,
 } from "./format.ts";
-import {
-  focusSearchOrQueue,
-  isSlashSearchShortcut,
-  setNavDrawerOpen,
-  useNavDrawerOpen,
-} from "./nav-state.ts";
+import { focusSearchOrQueue, isSlashSearchShortcut } from "./nav-state.ts";
 import { themeStore } from "./theme.ts";
 
 export const CURRENT_APP = { label: "Mail", mark: "M" } as const;
@@ -81,11 +60,7 @@ export const SWITCHER_APPS: readonly AppSwitcherEntry[] = CONSOLE_LINKS.map(
 const PRIMARY_NAV_LABEL = "Primary";
 const SEARCH_LABEL = "Search outbox";
 
-const THEME_ICON = {
-  system: MonitorIcon,
-  light: SunIcon,
-  dark: MoonIcon,
-} as const;
+const SearchIcon = ICONS.search;
 
 type OutboxNavSpec = {
   readonly label: string;
@@ -202,29 +177,6 @@ export function isSenderItemCurrent(
   );
 }
 
-function TopbarThemeToggle({
-  store,
-}: {
-  readonly store: ThemeStore;
-}): React.JSX.Element {
-  const preference = store.useThemePreference();
-  const next = nextThemePreference(preference);
-  const Icon = THEME_ICON[preference];
-  return (
-    <button
-      className="icon-button"
-      type="button"
-      aria-label={`Theme: ${preference}. Switch to ${next}.`}
-      title={`Theme: ${preference}`}
-      onClick={() => {
-        store.setThemePreference(next);
-      }}
-    >
-      <Icon aria-hidden="true" />
-    </button>
-  );
-}
-
 function MailNavGroups({
   pathname,
   filter,
@@ -303,181 +255,86 @@ function MailNavGroups({
   );
 }
 
-export function MailSidebar({
-  pathname,
-  filter,
-  overview,
-  theme = themeStore,
-  onSearch,
-}: {
-  readonly pathname: string;
-  readonly filter: OutboxFilter;
-  readonly overview: AdminOverviewResponse | undefined;
-  readonly theme?: ThemeStore;
-  readonly onSearch: () => void;
-}): React.JSX.Element {
-  return (
-    <Sidebar
-      label="Mail"
-      navLabel={PRIMARY_NAV_LABEL}
-      top={
-        <>
-          <AppSwitcher current={CURRENT_APP} apps={SWITCHER_APPS} />
-          <IconButton
-            icon={SearchIcon}
-            label={SEARCH_LABEL}
-            title="Search (/)"
-            aria-keyshortcuts="/"
-            onClick={onSearch}
-          />
-        </>
-      }
-      footer={<ThemeRow store={theme} />}
-    >
-      <MailNavGroups pathname={pathname} filter={filter} overview={overview} />
-    </Sidebar>
-  );
-}
-
-export function MailTopbar({
-  pathname,
-  filter,
-  overview,
-  theme = themeStore,
-  onSearch,
-}: {
-  readonly pathname: string;
-  readonly filter: OutboxFilter;
-  readonly overview: AdminOverviewResponse | undefined;
-  readonly theme?: ThemeStore;
-  readonly onSearch: () => void;
-}): React.JSX.Element {
-  const open = useNavDrawerOpen();
-  return (
-    <Dialog.Root open={open} onOpenChange={setNavDrawerOpen}>
-      <header className="topbar">
-        <Dialog.Trigger className="icon-button" aria-label="Open menu">
-          <MenuIcon aria-hidden="true" />
-        </Dialog.Trigger>
-        <AppSwitcher current={CURRENT_APP} apps={SWITCHER_APPS} />
-        <button
-          className="icon-button"
-          type="button"
-          aria-label={SEARCH_LABEL}
-          title="Search (/)"
-          aria-keyshortcuts="/"
-          onClick={onSearch}
-        >
-          <SearchIcon aria-hidden="true" />
-        </button>
-        <TopbarThemeToggle store={theme} />
-      </header>
-      {open ? (
-        <Dialog.Portal>
-          <Dialog.Backdrop className="nav-backdrop" />
-          <Dialog.Popup className="nav-drawer">
-            <div className="nav-drawer-head">
-              <Dialog.Title className="ui-sr-only">Mail menu</Dialog.Title>
-              <span className="brand">Mail</span>
-              <Dialog.Close className="icon-button" aria-label="Close menu">
-                <XIcon aria-hidden="true" />
-              </Dialog.Close>
-            </div>
-            <nav className="ui-nav" aria-label={PRIMARY_NAV_LABEL}>
-              <MailNavGroups
-                pathname={pathname}
-                filter={filter}
-                overview={overview}
-                onNavigate={() => {
-                  setNavDrawerOpen(false);
-                }}
-              />
-            </nav>
-          </Dialog.Popup>
-        </Dialog.Portal>
-      ) : null}
-    </Dialog.Root>
-  );
-}
-
 export function MailShell({
   theme = themeStore,
 }: {
   readonly theme?: ThemeStore;
 }): React.JSX.Element {
-  const contentRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const filter = useMemo(() => parseOutboxFilter(searchParams), [searchParams]);
-  const overviewQuery = useAdminOverview();
+  const overview = Loaded.getOrElse(
+    Loaded.fromQueryOutcome(useAdminOverview()),
+    undefined,
+  );
 
-  const triggerSearch = (): void => {
-    setNavDrawerOpen(false);
+  const triggerSearch = useCallback((): void => {
     const focused = focusSearchOrQueue();
     if (!focused && location.pathname !== "/") {
       void navigate("/");
     }
-  };
+  }, [location.pathname, navigate]);
 
-  const handleShellKeyDown = (
-    event: ReactKeyboardEvent<HTMLDivElement>,
-  ): void => {
-    if (
-      !isSlashSearchShortcut({
-        key: event.key,
-        metaKey: event.metaKey,
-        ctrlKey: event.ctrlKey,
-        altKey: event.altKey,
-        isComposing: event.nativeEvent.isComposing,
-        target: event.target,
-      })
-    ) {
-      return;
-    }
-    event.preventDefault();
-    triggerSearch();
-  };
+  // A ref callback owns the listener's lifetime without an effect; it
+  // re-attaches when `triggerSearch` changes.
+  const listenForSlash = useCallback(
+    (root: HTMLDivElement | null) => {
+      if (root === null) return;
+      const onKeyDown = (event: KeyboardEvent): void => {
+        if (
+          !isSlashSearchShortcut({
+            key: event.key,
+            metaKey: event.metaKey,
+            ctrlKey: event.ctrlKey,
+            altKey: event.altKey,
+            isComposing: event.isComposing,
+            target: event.target,
+          })
+        ) {
+          return;
+        }
+        event.preventDefault();
+        triggerSearch();
+      };
+      root.addEventListener("keydown", onKeyDown, true);
+      return () => {
+        root.removeEventListener("keydown", onKeyDown, true);
+      };
+    },
+    [triggerSearch],
+  );
 
   return (
-    <div className="mail-root" onKeyDownCapture={handleShellKeyDown}>
-      <a
-        className="skip-link"
-        href="#content"
-        onClick={(event) => {
-          event.preventDefault();
-          contentRef.current?.focus();
-        }}
-      >
-        Skip to content
-      </a>
-      <MailTopbar
-        pathname={location.pathname}
-        filter={filter}
-        overview={overviewQuery.data}
+    <div className="mail-keys" ref={listenForSlash}>
+      <ConsoleShell
+        app={CURRENT_APP}
+        apps={SWITCHER_APPS}
         theme={theme}
-        onSearch={triggerSearch}
-      />
-      <ShellFrame
-        sidebar={
-          <MailSidebar
+        navLabel={PRIMARY_NAV_LABEL}
+        topBarActions={
+          <button
+            type="button"
+            className="ui-topbar-btn"
+            aria-label={SEARCH_LABEL}
+            title="Search (/)"
+            aria-keyshortcuts="/"
+            onClick={triggerSearch}
+          >
+            <SearchIcon aria-hidden="true" />
+          </button>
+        }
+        nav={(close) => (
+          <MailNavGroups
             pathname={location.pathname}
             filter={filter}
-            overview={overviewQuery.data}
-            theme={theme}
-            onSearch={triggerSearch}
+            overview={overview}
+            {...(close === undefined ? {} : { onNavigate: close })}
           />
-        }
+        )}
       >
-        <div
-          className="app-content"
-          id="content"
-          ref={contentRef}
-          tabIndex={-1}
-        >
-          <Outlet />
-        </div>
-      </ShellFrame>
+        <Outlet />
+      </ConsoleShell>
     </div>
   );
 }

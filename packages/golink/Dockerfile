@@ -29,7 +29,7 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/golink'
 FROM deps AS build
 # console-ui, console-client and ops-model export TypeScript source the client
 # build bundles; they are devDependencies, so the runtime image never needs them.
-COPY --parents tsconfig.base.json packages/golink packages/console-ui packages/console-client packages/console-server packages/ops-model packages/config packages/feature-flags packages/bugsink-config packages/eslint-config packages/homelab/src/platform-model.json ./
+COPY --parents tsconfig.base.json packages/golink packages/console-ui packages/console-client packages/console-server packages/ops-model packages/config packages/feature-flags packages/bugsink-config packages/eslint-config packages/loaded packages/homelab/src/platform-model.json ./
 RUN cd packages/golink && bun run generate && bun run build
 
 FROM base AS prod-deps

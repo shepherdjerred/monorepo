@@ -1,4 +1,5 @@
-import { Suspense, lazy, useCallback, useRef, useState } from "react";
+import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
+import { useCallback, useRef, useState } from "react";
 import { NavLink, useParams, useSearchParams } from "react-router";
 import { LayoutGrid, List, Plus, Search } from "lucide-react";
 import type { BootstrapData } from "#client/data/api.ts";
@@ -22,10 +23,14 @@ import { SaveView } from "#client/saved-views/save-view.tsx";
 import { ViewIcon } from "#client/saved-views/view-icons.tsx";
 import { savedViewParam } from "#client/saved-views/view-params.ts";
 
-const Board = lazy(async () => {
-  const module = await import("#client/board/board.tsx");
-  return { default: module.Board };
-});
+const Board = queryComponent(
+  "tracker:board",
+  async () => {
+    const module = await import("#client/board/board.tsx");
+    return { default: module.Board };
+  },
+  () => <BoardSkeleton />,
+);
 
 /**
  * The view's title and list/board switch. It needs no data beyond its count,
@@ -96,10 +101,14 @@ export function ViewHeading({
 
 function ResultsSkeleton({ board }: { board: boolean }) {
   const [params] = useSearchParams();
+  const display = readDisplay(params);
   return board ? (
     <BoardSkeleton />
   ) : (
-    <ListSkeleton grouped={readDisplay(params).groupBy !== "none"} />
+    <ListSkeleton
+      grouped={display.groupBy !== "none"}
+      hidden={display.hidden}
+    />
   );
 }
 
@@ -154,14 +163,12 @@ export function IssueView() {
           {list.loading ? (
             <ResultsSkeleton board={view === "board"} />
           ) : view === "board" ? (
-            <Suspense fallback={<BoardSkeleton />}>
-              <Board
-                items={list.items}
-                states={bootstrap.states.filter(
-                  ({ teamId }) => teamId === team?.id,
-                )}
-              />
-            </Suspense>
+            <Board
+              items={list.items}
+              states={bootstrap.states.filter(
+                ({ teamId }) => teamId === team?.id,
+              )}
+            />
           ) : list.items.length === 0 ? (
             <State
               kind="empty"

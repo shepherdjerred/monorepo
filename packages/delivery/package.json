@@ -39,6 +39,7 @@
     "@prisma/client-runtime-utils": "7.10.1",
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
+    "@shepherdjerred/loaded": "workspace:*",
     "@shepherdjerred/ops-clients": "workspace:*",
     "@shepherdjerred/ops-model": "workspace:*",
     "@shepherdjerred/version-catalog": "workspace:*",
@@ -54,7 +55,6 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "catalog:",
-    "@base-ui/react": "catalog:",
     "@playwright/test": "1.64.0",
     "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/eslint-config": "workspace:*",

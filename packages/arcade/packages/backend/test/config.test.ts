@@ -26,7 +26,7 @@ describe("Arcade configuration", () => {
     try {
       await Bun.write(
         file,
-        'controllerActive = true\nmk64OutputFps = 60\nstateRoot = "/fixtures/saves"\nport = 18081\n',
+        'controllerActive = true\nmk64OutputFps = 60\nstateRoot = "/fixtures/saves"\nrecordingsRoot = "/fixtures/recordings"\nport = 18081\n',
       );
       const config = await loadConfig(file, "beta");
       expect(await config.get("controllerActive")).toEqual({
@@ -35,6 +35,7 @@ describe("Arcade configuration", () => {
       });
       expect(await config.value("mk64OutputFps")).toBe(60);
       expect(await config.value("stateRoot")).toBe("/fixtures/saves");
+      expect(await config.value("recordingsRoot")).toBe("/fixtures/recordings");
       expect(await config.value("port")).toBe(18_081);
     } finally {
       await rm(root, { recursive: true, force: true });
@@ -74,11 +75,15 @@ describe("Arcade configuration", () => {
     const config = defineConfig({
       definition: configDefinition,
       sources: {
-        flag: source("flag", { enabled: false }),
+        flag: source("flag", { enabled: false, recordingsEnabled: false }),
         file: source("file", { enabled: true, maxHeavySessions: 0 }),
       },
     });
     await expect(config.get("enabled")).resolves.toEqual({
+      value: false,
+      source: "flag",
+    });
+    await expect(config.get("recordingsEnabled")).resolves.toEqual({
       value: false,
       source: "flag",
     });

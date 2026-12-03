@@ -1,3 +1,5 @@
+import { Loaded } from "@shepherdjerred/loaded";
+import { PageRead } from "./page-read.tsx";
 import {
   Button,
   Chip,
@@ -307,44 +309,24 @@ export function OverviewPage(): React.JSX.Element {
     queryFn: ({ signal }) => fetchOverview(signal),
   });
 
-  if (overviewQuery.isPending) {
-    return (
-      <main>
-        <title>Errors</title>
-        <HeaderBar title="Errors" />
-        <p className="er-state" role="status">
-          Loading error overview…
-        </p>
-      </main>
-    );
-  }
-
-  if (overviewQuery.isError) {
-    return (
-      <main>
-        <title>Errors</title>
-        <HeaderBar title="Errors" />
-        <div className="er-banner" data-sev="error" role="alert">
-          <span>{overviewQuery.error.message}</span>
-          <Button
-            onClick={() => {
-              void overviewQuery.refetch();
-            }}
-          >
-            Retry
-          </Button>
-        </div>
-      </main>
-    );
-  }
-
   return (
-    <OverviewView
-      overview={overviewQuery.data}
-      isRefreshing={overviewQuery.isFetching}
-      onRefresh={() => {
+    <PageRead
+      state={Loaded.fromQuery(overviewQuery)}
+      title={"Errors"}
+      loading="Loading error overview…"
+      retry={() => {
         void overviewQuery.refetch();
       }}
-    />
+    >
+      {(data) => (
+        <OverviewView
+          overview={data}
+          isRefreshing={overviewQuery.isFetching}
+          onRefresh={() => {
+            void overviewQuery.refetch();
+          }}
+        />
+      )}
+    </PageRead>
   );
 }

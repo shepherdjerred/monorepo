@@ -15,6 +15,7 @@ const input = {
   mediaId: "00000000-0000-4000-8000-000000000003",
   generation: 1,
   batchIndex: 0,
+  kind: "ordinary" as const,
 };
 const networkMethods = [
   "reconcileMediaIntent",
@@ -22,6 +23,9 @@ const networkMethods = [
   "observeMediaAcquisition",
 ] as const;
 const fileMethods = [
+  "exposeMediaUpgradeV1",
+  "abortMediaUpgradeV1",
+  "retireMediaUpgradeAliasV1",
   "inspectAndStageMedia",
   "promoteMediaFiles",
   "cleanupSupersededMediaFile",
@@ -85,6 +89,30 @@ function networkRuntime(check: (execution: PlexBindingExecution) => void) {
 function fileRuntime(check: (execution: FileExecution) => void) {
   return {
     acquisition: {
+      exposeMediaUpgradeV1: (_input: unknown, execution: FileExecution) => {
+        check(execution);
+        return Promise.resolve({
+          status: "exposed" as const,
+          nextBatchIndex: null,
+        });
+      },
+      abortMediaUpgradeV1: (_input: unknown, execution: FileExecution) => {
+        check(execution);
+        return Promise.resolve({
+          status: "aborted" as const,
+          nextBatchIndex: null,
+        });
+      },
+      retireMediaUpgradeAliasV1: (
+        _input: unknown,
+        execution: FileExecution,
+      ) => {
+        check(execution);
+        return Promise.resolve({
+          status: "retired" as const,
+          nextBatchIndex: null,
+        });
+      },
       rollbackPublishedSeriesPackV1: (
         _input: unknown,
         execution: FileExecution,
@@ -262,9 +290,15 @@ test("cancellation cannot invoke acquisition or file facets during a cold runtim
   expect(effect).not.toHaveBeenCalled();
 });
 
-test.each(["inspectAndStageMedia", "promoteMediaFiles"] as const)(
+test.each([
+  ["inspectAndStageMedia", "blocked"],
+  ["promoteMediaFiles", "blocked"],
+  ["exposeMediaUpgradeV1", "protected"],
+  ["abortMediaUpgradeV1", "protected"],
+  ["retireMediaUpgradeAliasV1", "protected"],
+] as const)(
   "%s retries only exact local publication invocation expiry",
-  async (method) => {
+  async (method, status) => {
     const at = Date.now();
     for (const reason of [
       "publication_authority_expired",
@@ -272,7 +306,7 @@ test.each(["inspectAndStageMedia", "promoteMediaFiles"] as const)(
       "plex_library_access_required",
       "intent_obsolete",
     ]) {
-      const result = { status: "blocked" as const, reason };
+      const result = { status, reason };
       const activity = createAcquisitionFileWorkerActivities(() =>
         Promise.resolve({
           acquisition: {

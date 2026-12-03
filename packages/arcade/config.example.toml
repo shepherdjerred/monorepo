@@ -11,6 +11,9 @@ maxHeavySessions = 1
 port = 8081
 stateRoot = "/data/saves"
 databasePath = "/data/db/arcade.db"
+# Set recordingsRoot to a dedicated writable operator-only directory to store native gameplay.
+# recordingsRoot = "/data/recordings"
+recordingsEnabled = true
 runtimeAssets = "/data/assets"
 webAssets = "/app/packages/arcade/packages/frontend/dist"
 chromium = "/usr/bin/chromium"

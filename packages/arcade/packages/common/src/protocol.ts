@@ -37,6 +37,7 @@ export const ControllerSchema = z.strictObject({
   cStickY: z.number().min(-1).max(1),
   triggerL: z.number().min(0).max(1),
   triggerR: z.number().min(0).max(1),
+  independentTriggers: z.boolean().optional(),
 });
 export type ControllerState = z.infer<typeof ControllerSchema>;
 export const neutralController: ControllerState = {

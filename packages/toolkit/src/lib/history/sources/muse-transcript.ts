@@ -49,12 +49,10 @@ function museUsageCounts(
     "input_tokens",
     location,
   );
-  const cacheRead = optionalUsageNumber(
-    SOURCE,
-    usage,
-    "cache_read_tokens",
-    location,
-  );
+  const cacheRead =
+    usage["cache_read_tokens"] === undefined
+      ? optionalUsageNumber(SOURCE, usage, "cached_tokens", location)
+      : optionalUsageNumber(SOURCE, usage, "cache_read_tokens", location);
   const cacheWrite = optionalUsageNumber(
     SOURCE,
     usage,
@@ -86,14 +84,22 @@ function museUsageCounts(
   };
 }
 
+function isZeroUsage(counts: UsageCounts): boolean {
+  return (
+    counts.inputTokens === 0 &&
+    counts.outputTokens === 0 &&
+    counts.cachedInputTokens === 0 &&
+    counts.reasoningTokens === 0
+  );
+}
+
 function museUsageEvent(
   event: Record<string, unknown>,
   occurredAt: string | null,
   location: UsageFieldLocation,
-): UsageEventEntry {
+): UsageEventEntry | null {
   const usage = parseRecord(event["usage"]);
-  const model = stringValue(event["model"]);
-  if (usage === null || model === null) {
+  if (usage === null) {
     throw new Error(
       `Malformed Muse model_completed record on line ${String(location.lineNumber)} in ${location.filePath}`,
     );
@@ -104,6 +110,17 @@ function museUsageEvent(
     );
   }
   const counts = museUsageCounts(usage, location);
+  const model = stringValue(event["model"]);
+  if (model === null) {
+    // Synthetic TUI echo runs (`response_id: "muse-tui-echo"`) emit a zero-token
+    // `model_completed` without `model`; any real token usage still requires one.
+    if (isZeroUsage(counts)) {
+      return null;
+    }
+    throw new Error(
+      `Malformed Muse model_completed record on line ${String(location.lineNumber)} in ${location.filePath}`,
+    );
+  }
   return usageEventEntry(
     occurredAt,
     model,
@@ -333,6 +350,32 @@ function museEvent(
   return { payloadType, payload, createdAt };
 }
 
+function consumeRuntimeSessionPayload(
+  line: MuseEvent,
+  location: UsageFieldLocation,
+  maxCharacters: number,
+  sink: {
+    readonly messages: HistoryMessage[];
+    readonly usageEvents: UsageEventEntry[];
+  },
+): void {
+  const { payload, createdAt } = line;
+  const event = parseRecord(payload["event"]);
+  if (event === null || stringValue(payload["kind"]) !== "run") {
+    return;
+  }
+  if (stringValue(event["kind"]) === "model_completed") {
+    const usageEvent = museUsageEvent(event, createdAt, location);
+    if (usageEvent !== null) {
+      sink.usageEvents.push(usageEvent);
+    }
+    return;
+  }
+  sink.messages.push(
+    ...museRunMessages(event, createdAt, location, maxCharacters),
+  );
+}
+
 export async function readMuseTranscript(
   filePath: string,
   maxCharacters = Number.POSITIVE_INFINITY,
@@ -366,17 +409,10 @@ export async function readMuseTranscript(
         break;
       }
       case "runtime.session": {
-        const event = parseRecord(payload["event"]);
-        if (event === null || stringValue(payload["kind"]) !== "run") {
-          break;
-        }
-        if (stringValue(event["kind"]) === "model_completed") {
-          usageEvents.push(museUsageEvent(event, createdAt, location));
-        } else {
-          messages.push(
-            ...museRunMessages(event, createdAt, location, maxCharacters),
-          );
-        }
+        consumeRuntimeSessionPayload(line, location, maxCharacters, {
+          messages,
+          usageEvents,
+        });
         break;
       }
       default: {

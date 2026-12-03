@@ -74,7 +74,7 @@ describe("registrationFindings", () => {
     [
       "bake target",
       { bakeTargets: new Map() },
-      /^notes: image:notes: add target "notes" to docker-bake\.hcl$/u,
+      /^notes: image:notes: add target "notes" to docker-bake\.json$/u,
     ],
     [
       "smoke stage",
@@ -269,29 +269,18 @@ describe("formatChecklist", () => {
 });
 
 describe("parseBakeTargets", () => {
-  const bake = [
-    'target "_app" {',
-    '  context = "."',
-    "}",
-    "",
-    'target "notes" {',
-    '  inherits   = ["_app"]',
-    '  dockerfile = "packages/notes/Dockerfile"',
-    "}",
-    "",
-    'target "driver" {',
-    '  context = "packages/homelab/images/driver"',
-    "}",
-    "",
-    'target "server" {',
-    '  context    = "packages/storm"',
-    "  contexts = {",
-    '    flags = "packages/flags/src"',
-    "  }",
-    '  dockerfile = "server/Dockerfile"',
-    "}",
-    "",
-  ].join("\n");
+  const bake = JSON.stringify({
+    target: {
+      _app: { context: "." },
+      notes: { inherits: ["_app"], dockerfile: "packages/notes/Dockerfile" },
+      driver: { context: "packages/homelab/images/driver" },
+      server: {
+        context: "packages/storm",
+        contexts: { flags: "packages/flags/src" },
+        dockerfile: "server/Dockerfile",
+      },
+    },
+  });
 
   test("resolves each target's Dockerfile and skips templates", () => {
     expect(Object.fromEntries(parseBakeTargets(bake))).toEqual({
