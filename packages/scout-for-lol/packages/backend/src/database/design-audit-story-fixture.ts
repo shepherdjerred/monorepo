@@ -1,4 +1,4 @@
-import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
+import { auditMatchId } from "#src/database/design-audit-match-ids.ts";
 import {
   LeaguePuuidSchema,
   type DiscordAccountId,
@@ -14,8 +14,7 @@ import { STORY_SEATS } from "#src/testing/report-lake/story-match-seats.ts";
  * The Match page's audit game: a ranked Summoner's Rift win with a 28-minute
  * timeline, played by the audit player with two tracked friends on the team.
  */
-export const DESIGN_AUDIT_STORY_MATCH_ID =
-  RiotMatchIdSchema.parse("NA1_9500000001");
+export const DESIGN_AUDIT_STORY_MATCH_ID = auditMatchId("story", 1);
 
 const CREATED_AT = new Date("2026-01-01T09:00:00.000Z");
 /** The story's blue bot and support seats are tracked friends. */

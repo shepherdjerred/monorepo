@@ -1,4 +1,4 @@
-import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
+import { auditMatchId } from "#src/database/design-audit-match-ids.ts";
 import type { DiscordGuildId } from "@scout-for-lol/data";
 import type { PrismaClient } from "#generated/prisma/client/index.js";
 import type { TestLakeMatchFact } from "#src/testing/report-lake/rows.ts";
@@ -18,7 +18,7 @@ function rank(tier: string, division: number, lp: number) {
 }
 
 function matchId(n: number) {
-  return RiotMatchIdSchema.parse(`NA1_${(9_460_000_000 + n).toString()}`);
+  return auditMatchId("server", n);
 }
 
 export async function seedDesignAuditServerWeek(input: {

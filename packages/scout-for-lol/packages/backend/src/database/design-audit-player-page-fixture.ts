@@ -6,10 +6,8 @@ import {
   type LeaguePuuid,
   type Rank,
 } from "@scout-for-lol/data";
-import {
-  RiotMatchIdSchema,
-  type RiotMatchId,
-} from "@scout-for-lol/domain/identity/brands.ts";
+import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
+import { auditMatchId } from "#src/database/design-audit-match-ids.ts";
 import type { PrismaClient } from "#generated/prisma/client/index.js";
 import type { TestLakeMatchFact } from "#src/testing/report-lake/rows.ts";
 
@@ -168,9 +166,7 @@ async function seedRankClimb(input: {
   const earlier: ClimbGame[] = Array.from(
     { length: EARLIER_GAMES },
     (_, index) => ({
-      matchId: RiotMatchIdSchema.parse(
-        `NA1_${(9_470_000_000 + index).toString()}`,
-      ),
+      matchId: auditMatchId("playerPage", index),
       win: EARLIER_PATTERN[index % EARLIER_PATTERN.length] ?? false,
       endedAt: new Date(splitStart.getTime() + (index + 1) * HOUR_MS),
     }),

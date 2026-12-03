@@ -1,8 +1,6 @@
 import { LeaguePuuidSchema } from "@scout-for-lol/domain/identity/league-account.ts";
-import {
-  RiotMatchIdSchema,
-  type RiotMatchId,
-} from "@scout-for-lol/domain/identity/brands.ts";
+import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
+import { auditMatchId } from "#src/database/design-audit-match-ids.ts";
 import {
   TimelineEventLakeRowSchema,
   TimelineParticipantFrameLakeRowSchema,
@@ -21,9 +19,7 @@ export function designAuditHistoryFixtures(
 ): TestLakeMatchFact[] {
   return Array.from({ length: 21 }, (_, index) => ({
     ...player,
-    matchId: RiotMatchIdSchema.parse(
-      `NA1_${(9_300_000_000 + index).toString()}`,
-    ),
+    matchId: auditMatchId("history", index),
     queue: "solo",
     win: index % 2 === 0,
     surrendered: false,
@@ -120,9 +116,7 @@ export function designAuditMatchFixtures(playerId: number) {
   const timelineCoverage: TimelineCoverageLakeRow[] = [];
   const timelineEventParticipants: TimelineEventParticipantLakeRow[] = [];
   for (let game = 1; game <= 4; game++) {
-    const matchId = RiotMatchIdSchema.parse(
-      `NA1_${(9_200_000_000 + game).toString()}`,
-    );
+    const matchId = auditMatchId("timeline", game);
     extra.push(...extraPlayers(game, matchId));
     if (game > 2) continue;
     const minutes = game === 2 ? 10 : 30;
