@@ -40,8 +40,7 @@ for (const list of LISTS) {
       name: list.control,
       includeHidden: true,
     });
-    await expect(controls.first()).toBeAttached();
-    expect(await controls.count()).toBeGreaterThan(4);
+    await expect.poll(() => controls.count()).toBeGreaterThan(4);
     await expect(page.getByText(/Loading (?:request )?controls…/u)).toHaveCount(
       0,
     );

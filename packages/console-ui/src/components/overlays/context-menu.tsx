@@ -39,6 +39,8 @@ export type ContextMenuProps = {
    * browser's menu), and `onOpenChange` names the row it opened on.
    */
   readonly targets?: string;
+  /** Descendants that own their pointer gesture and must not open this menu. */
+  readonly exclude?: string;
   readonly disabled?: boolean;
 };
 
@@ -138,12 +140,17 @@ export function ContextMenu({
   open,
   onOpenChange,
   targets,
+  exclude,
   disabled = false,
 }: ContextMenuProps): React.JSX.Element {
   const pressed = useRef<{ target: Element | null; point: Point }>(undefined);
   const guard = useReleaseGuard();
   const press = (event: MouseEvent | PointerEvent): Element | null => {
-    const target = matchTarget(event.target, targets);
+    const excluded =
+      exclude !== undefined &&
+      event.target instanceof Element &&
+      event.target.closest(exclude) !== null;
+    const target = excluded ? null : matchTarget(event.target, targets);
     pressed.current = { target, point: { x: event.clientX, y: event.clientY } };
     return target;
   };
