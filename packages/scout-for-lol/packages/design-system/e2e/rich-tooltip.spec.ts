@@ -188,6 +188,9 @@ test.describe("delegated", () => {
     await page.clock.runFor(OPEN_DELAY + 50);
     await expect(layer(page, "Ahri")).toBeVisible();
     await expect(layer(page, "Malignance")).toHaveCount(0);
+    // A link keeps its own semantics: it does not announce a dialog.
+    await expect(champion).not.toHaveAttribute("aria-haspopup", /.*/);
+    await expect(champion).toHaveAttribute("data-open", "");
 
     // Leaving closes it after the grace period.
     await page.mouse.move(5, 700);

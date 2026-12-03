@@ -93,14 +93,20 @@ export function useTriggerListeners(
   }, [element, triggerRef, rules]);
 }
 
-/** Mirrors the popup state onto a page-rendered trigger's ARIA attributes. */
+/**
+ * Mirrors the popup state onto a page-rendered trigger's ARIA attributes. A
+ * link is left without them: following it is what activating it does, so it
+ * does not announce a dialog it would not open.
+ */
 export function useTriggerAria(
   element: HTMLElement | undefined,
   state: { open: boolean; contentId: string | undefined },
 ): void {
   const { open, contentId } = state;
   useEffect(() => {
-    if (element !== undefined) {
+    if (element instanceof HTMLAnchorElement) {
+      element.toggleAttribute("data-open", open);
+    } else if (element !== undefined) {
       element.setAttribute("aria-haspopup", "dialog");
       element.setAttribute("aria-expanded", String(open));
       element.toggleAttribute("data-open", open);

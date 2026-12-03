@@ -272,7 +272,11 @@ export const Delegated: Story = {
         >
           Malignance
         </li>
-        <li {...gameFactAttributes(championTrigger("Ahri"))}>Ahri</li>
+        <li>
+          <a href="#ahri" {...gameFactAttributes(championTrigger("Ahri"))}>
+            Ahri
+          </a>
+        </li>
         <li>Not a trigger</li>
       </ul>
       <DelegatedGameFactTooltips />
