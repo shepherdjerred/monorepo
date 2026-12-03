@@ -15,7 +15,7 @@ import {
 
 /**
  * A champion in the viewer's servers: the hero, who is best on it, who is still
- * warming up and, in the slots the route fills, the matchups and mastery.
+ * warming up and, in the slots the route fills, the matchups, mastery and tips.
  */
 export function ChampionView(props: {
   championId: number;
@@ -28,6 +28,12 @@ export function ChampionView(props: {
   servers: ReactNode;
   matchups: ReactNode;
   mastery: ReactNode;
+  /**
+   * What Scout says about playing the champion. It arrives after the page and
+   * may be nothing, so it only ever adds to the end of a column and never
+   * decides the layout.
+   */
+  tips: ReactNode;
 }) {
   if (props.qualified.length === 0 && props.small.length === 0) {
     return (
@@ -91,11 +97,13 @@ export function ChampionView(props: {
             />
           )}
           {props.matchups}
+          {hasSide ? null : props.tips}
         </div>
         {hasSide ? (
           <div className="grid min-w-0 gap-7">
             {props.small.length === 0 ? null : <WarmingUp rows={props.small} />}
             {props.mastery}
+            {props.tips}
           </div>
         ) : null}
       </div>

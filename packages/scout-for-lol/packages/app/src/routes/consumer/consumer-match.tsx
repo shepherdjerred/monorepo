@@ -10,6 +10,7 @@ import {
   PageLoading,
   PageState,
 } from "@scout-for-lol/design-system/domain/profile/page-states";
+import { MatchTips } from "#src/components/match-story/match-tips.tsx";
 import {
   MatchPage,
   type StoryState,
@@ -114,6 +115,7 @@ export function ConsumerMatch() {
       story={storyState}
       profilePath={profilePath}
       now={now}
+      tips={<MatchTips match={detailValue.data.match} />}
     />
   );
 }

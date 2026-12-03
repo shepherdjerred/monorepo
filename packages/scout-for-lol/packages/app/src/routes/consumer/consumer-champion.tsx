@@ -5,6 +5,7 @@ import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/c
 import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { MatchupsPanel } from "#src/components/champions/champion-matchups.tsx";
+import { ChampionPlayingSection } from "#src/components/champions/champion-playing.tsx";
 import { MasteryPanel } from "#src/components/champions/champion-side.tsx";
 import { ChampionView } from "#src/components/champions/champion-view.tsx";
 import {
@@ -97,7 +98,8 @@ export function ConsumerChampion() {
   );
   const masteryResult = Loaded.strict(Loaded.fromQuery(mastery, ["mastery"]));
   // The page appears once, whole: matchups and mastery would otherwise pop in
-  // below it and push the page around after the reader has started on it.
+  // below it and push the page around after the reader has started on it. The
+  // tips are optional and read on their own, so they never hold it back.
   if (
     masteryResult.status === "loading" ||
     (lane !== undefined && matchupsResult.status === "loading")
@@ -142,6 +144,13 @@ export function ConsumerChampion() {
         masteryResult.data.rows.length > 0 ? (
           <MasteryPanel rows={masteryResult.data.rows} />
         ) : null
+      }
+      tips={
+        <ChampionPlayingSection
+          championId={championId}
+          name={page.data.qualified.champion.name}
+          lane={lane}
+        />
       }
     />
   );

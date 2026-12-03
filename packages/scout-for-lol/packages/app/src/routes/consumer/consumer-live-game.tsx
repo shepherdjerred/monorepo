@@ -2,6 +2,7 @@ import { Loaded } from "@shepherdjerred/loaded";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { LiveGameView } from "#src/components/live/live-game-view.tsx";
+import { LiveMatchup } from "#src/components/live/live-matchup.tsx";
 import {
   LiveGameGone,
   LiveLoading,
@@ -51,5 +52,11 @@ export function ConsumerLiveGame() {
       />
     );
   }
-  return <LiveGameView game={loaded.data} now={game.dataUpdatedAt} />;
+  return (
+    <LiveGameView
+      game={loaded.data}
+      now={game.dataUpdatedAt}
+      matchup={<LiveMatchup game={loaded.data} />}
+    />
+  );
 }

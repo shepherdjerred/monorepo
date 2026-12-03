@@ -420,6 +420,16 @@ to the game facts and the size to a budget (512 KiB a file, 24 MiB in all).
 `committedChampionTips` / `createChampionTipsReader` (`champion-reader.ts`) read
 one champion at a time and hide a hidden tip, and a set left under the minimum.
 
+The shared asset emission (`copyScoutAssets` in `design-system/src/build`) serves
+the index and the champion files as static JSON at
+`/content/v1/tips/index.json` and `/content/v1/tips/champions/<Key>.json`, in
+the build output and in the dev and preview servers. Pages read them with
+`loadChampionTips` (`client.ts`): it caches per session, aborts with the
+caller's signal, validates with `ChampionTipsFileSchema`, answers `undefined`
+for a champion with no file (404), throws `ChampionTipsLoadError` for a failed
+download, and throws a plain error for a file that holds another champion. No
+page bundles a tips file into JavaScript.
+
 Every entity a tip or combo mentions is a reference in the game-fact key format
 (`src/game-facts/`) with the character span it covers, so a page can make that
 phrase the tooltip trigger: `{kind: "ability", key: "Ahri-E", start, end}`, an

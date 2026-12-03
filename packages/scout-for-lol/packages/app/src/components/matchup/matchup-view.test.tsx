@@ -2,11 +2,7 @@ import type { ReactElement, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, test, vi } from "vitest";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  MatchupTipsPanel,
-  MatchupTipsSection,
-} from "#src/components/matchup/matchup-tips-panel.tsx";
+import { MatchupTipsPanel } from "#src/components/matchup/matchup-tips-panel.tsx";
 import {
   MatchupGone,
   MatchupUnavailable,
@@ -17,11 +13,8 @@ import {
 } from "#src/components/matchup/matchup-view.tsx";
 import { matchupFixture, NOW_MS } from "#src/lib/matchup/matchup-fixtures.ts";
 import type { MatchupOutput } from "#src/lib/matchup/matchup-page.ts";
-import {
-  loadChampionTips,
-  matchupTips,
-  TipsContractError,
-} from "#src/lib/matchup/matchup-tips.ts";
+import { matchupTips } from "#src/lib/tips/tip-selection.ts";
+import { tipSide } from "#src/lib/tips/tips-fixtures.ts";
 
 const retry = vi.fn();
 
@@ -157,16 +150,8 @@ describe("states", () => {
 describe("MatchupTipsPanel", () => {
   test("lists the tips and closes the other side's under them", async () => {
     const tips = matchupTips({
-      champion: {
-        key: "Ahri",
-        name: "Ahri",
-        file: await loadChampionTips("Ahri"),
-      },
-      opponent: {
-        key: "Zed",
-        name: "Zed",
-        file: await loadChampionTips("Zed"),
-      },
+      champion: await tipSide("Ahri"),
+      opponent: await tipSide("Zed"),
       lane: "middle",
     });
     if (tips === undefined) throw new Error("Ahri into Zed has tips");
@@ -175,47 +160,5 @@ describe("MatchupTipsPanel", () => {
     expect(text(html)).toContain("Playing Zed into Ahri");
     expect(html).toContain("<details");
     expect(html).not.toContain("<details open");
-  });
-});
-
-function NOOP(): void {
-  // A rejected query is the state under test, not a failure of it.
-}
-
-describe("MatchupTipsSection", () => {
-  const sides = {
-    champion: { key: "Ahri", name: "Ahri" },
-    opponent: { key: "Zed", name: "Zed" },
-    lane: "middle",
-  } as const;
-
-  /** The section as the page renders it once its tips query has settled with `failure`. */
-  async function renderAfter(failure: Error): Promise<string> {
-    // The server render must read the failure already settled, not refetch it.
-    const client = new QueryClient({
-      defaultOptions: { queries: { retryOnMount: false } },
-    });
-    await client
-      .query({
-        queryKey: ["matchup-tips", "Ahri", "Zed", "middle"],
-        queryFn: () => Promise.reject(failure),
-        retry: false,
-      })
-      .catch(NOOP);
-    return render(
-      <QueryClientProvider client={client}>
-        <MatchupTipsSection {...sides} />
-      </QueryClientProvider>,
-    );
-  }
-
-  test("a tips file that declares another champion fails the page loudly", async () => {
-    await expect(
-      renderAfter(new TipsContractError("Tips file Ahri.json holds Zed")),
-    ).rejects.toThrow("Tips file Ahri.json holds Zed");
-  });
-
-  test("a download that did not finish leaves the page without tips", async () => {
-    expect(await renderAfter(new TypeError("Failed to fetch"))).toBe("");
   });
 });

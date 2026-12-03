@@ -4,6 +4,11 @@ import { describe, expect, test, vi } from "vitest";
 import { LiveGameView } from "#src/components/live/live-game-view.tsx";
 import { LiveListView } from "#src/components/live/live-list-view.tsx";
 import {
+  LiveMatchupBody,
+  LiveMatchupPanel,
+} from "#src/components/live/live-matchup.tsx";
+import { matchupFixture } from "#src/lib/matchup/matchup-fixtures.ts";
+import {
   LiveGameGone,
   LiveUnavailable,
 } from "#src/components/live/live-shell.tsx";
@@ -14,6 +19,8 @@ import {
   twoFriendsFixture,
 } from "#src/lib/live/live-fixtures.ts";
 import type { LiveGameData } from "#src/lib/live/live-game.ts";
+import { liveMatchupOf, liveMatchupTip } from "#src/lib/live/live-matchup.ts";
+import { tipsFileFor } from "#src/lib/tips/tips-fixtures.ts";
 
 function render(element: React.ReactElement): string {
   return renderToStaticMarkup(<MemoryRouter>{element}</MemoryRouter>);
@@ -28,7 +35,11 @@ function text(html: string): string {
 
 function game(overrides?: Partial<LiveGameData>): string {
   return render(
-    <LiveGameView game={liveGameFixture(overrides)} now={LIVE_NOW} />,
+    <LiveGameView
+      game={liveGameFixture(overrides)}
+      now={LIVE_NOW}
+      matchup={null}
+    />,
   );
 }
 
@@ -85,6 +96,7 @@ describe("LiveGameView", () => {
       render(
         <LiveGameView
           now={LIVE_NOW}
+          matchup={null}
           game={{
             ...quiet,
             participants: quiet.participants.map((participant) => ({
@@ -114,7 +126,7 @@ describe("LiveGameView", () => {
 
   test("two friends share a panel of rows", () => {
     const html = render(
-      <LiveGameView game={twoFriendsFixture()} now={LIVE_NOW} />,
+      <LiveGameView game={twoFriendsFixture()} now={LIVE_NOW} matchup={null} />,
     );
     const words = text(html);
     expect(words).toContain("Friends in this game");
@@ -133,6 +145,135 @@ describe("LiveGameView", () => {
     ]) {
       expect(words).not.toContain(narration);
     }
+  });
+});
+
+describe("LiveMatchupPanel", () => {
+  const matchup = liveMatchupOf(liveGameFixture());
+  if (matchup === undefined) throw new Error("The fixture has a matchup");
+
+  test("shows the lane, one tip and the way to the Matchup page", async () => {
+    const tip = liveMatchupTip(matchup, await tipsFileFor("Ahri"));
+    const html = render(
+      <LiveMatchupPanel
+        matchup={matchup}
+        line={{
+          lead: "You've won 1 of 5",
+          sub: "Ahead at 15 minutes in 1 of 5.",
+        }}
+        tip={tip}
+      />,
+    );
+    const words = text(html);
+    expect(words).toContain("The matchup");
+    expect(words).toContain("You've won 1 of 5");
+    expect(words).toContain("Ahead at 15 minutes in 1 of 5.");
+    expect(words).toContain("How to play Ahri into Syndra");
+    expect(html).toContain('href="/champions/103/middle/vs/134"');
+    expect(html.match(/scout-generated-tips__tip/g)).toHaveLength(1);
+    expect(words).toContain(tip?.text.slice(0, 20));
+  });
+
+  test("without the lane results it shows the tip alone", async () => {
+    const tip = liveMatchupTip(matchup, await tipsFileFor("Ahri"));
+    const html = render(
+      <LiveMatchupPanel matchup={matchup} line={undefined} tip={tip} />,
+    );
+    expect(text(html)).toContain("The matchup");
+    expect(html).toContain("scout-generated-tips__tip");
+    expect(html).not.toContain("won ");
+  });
+
+  test("without a tip it shows the lane alone", () => {
+    const html = render(
+      <LiveMatchupPanel
+        matchup={matchup}
+        line={{ lead: "You've won 1 of 5" }}
+        tip={undefined}
+      />,
+    );
+    expect(text(html)).toContain("You've won 1 of 5");
+    expect(html).not.toContain("scout-generated-tips");
+  });
+
+  test("sits in the lobby page's wide column", async () => {
+    const tip = liveMatchupTip(matchup, await tipsFileFor("Ahri"));
+    const html = render(
+      <LiveGameView
+        game={liveGameFixture()}
+        now={LIVE_NOW}
+        matchup={
+          <LiveMatchupPanel matchup={matchup} line={undefined} tip={tip} />
+        }
+      />,
+    );
+    expect(html.indexOf("The matchup")).toBeLessThan(
+      html.indexOf("Who to watch"),
+    );
+  });
+});
+
+describe("a lobby whose tips did not arrive", () => {
+  const matchup = liveMatchupOf(liveGameFixture());
+  if (matchup === undefined) throw new Error("The fixture has a matchup");
+  // What useChampionTips answers once the download failed (see its tests).
+  const failed = { pending: false, files: [undefined] };
+
+  function lobby(body: React.ReactElement): string {
+    return render(
+      <LiveGameView game={liveGameFixture()} now={LIVE_NOW} matchup={body} />,
+    );
+  }
+
+  test("still shows the lane's record in the panel", () => {
+    const html = lobby(
+      <LiveMatchupBody
+        matchup={matchup}
+        tips={failed}
+        record={{ pending: false, data: matchupFixture() }}
+      />,
+    );
+    const words = text(html);
+    expect(words).toContain("The matchup");
+    expect(words).toContain("You've won 1 of 5");
+    expect(words).toContain("How to play Ahri into Syndra");
+    expect(html).not.toContain("scout-generated-tips");
+    expect(words).toContain("Both teams");
+  });
+
+  test("with no record either it shows no panel and the lobby is whole", () => {
+    const html = lobby(
+      <LiveMatchupBody
+        matchup={matchup}
+        tips={failed}
+        record={{ pending: false, data: undefined }}
+      />,
+    );
+    expect(text(html)).not.toContain("The matchup");
+    expect(text(html)).toContain("Playing Ahri in mid against Syndra");
+    expect(text(html)).toContain("Both teams");
+  });
+
+  test("while the reads are pending it shows no panel", () => {
+    const record = { pending: false, data: matchupFixture() };
+    expect(
+      lobby(
+        <LiveMatchupBody
+          matchup={matchup}
+          tips={{ pending: true, files: [undefined] }}
+          record={record}
+        />,
+      ),
+    ).not.toContain("The matchup");
+    expect(
+      lobby(
+        <LiveMatchupBody
+          matchup={matchup}
+          tips={failed}
+          record={{ pending: true, data: undefined }}
+        />,
+      ),
+    ).not.toContain("The matchup");
   });
 });
 

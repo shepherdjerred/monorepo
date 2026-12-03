@@ -7,6 +7,12 @@ import {
   GameFactSchema,
   gameFactPath,
 } from "@scout-for-lol/data/game-facts/schema.ts";
+import {
+  ChampionTipsFileSchema,
+  ChampionTipsIndexSchema,
+  championTipsPath,
+} from "@scout-for-lol/data/tips/output/champion-tips.ts";
+import { TIPS_CONTENT_ROOT } from "@scout-for-lol/data/tips/output/client.ts";
 import type { Connect, Plugin } from "vite";
 import { SCOUT_THEME_BOOTSTRAP_SCRIPT } from "#src/runtime/bootstrap.ts";
 
@@ -16,6 +22,7 @@ const packageRoot = resolve(
 );
 const dataAssetsRoot = resolve(packageRoot, "../data/src/data-dragon/assets");
 const ownedAssetsRoot = resolve(packageRoot, "assets");
+const generatedTipsRoot = resolve(packageRoot, "../data/src/tips/generated");
 
 function mimeType(path: string): string {
   const extension = extname(path);
@@ -49,7 +56,24 @@ export function resolveScoutAssetSource(
   return source;
 }
 
+/**
+ * The generated tips the app and the site fetch: the index and one file per
+ * champion. The generated directory holds more (the glossary, the per-lane
+ * files the backend reads); only these are content.
+ */
+function sourceForContentUrl(url: string): string | undefined {
+  const prefix = `${TIPS_CONTENT_ROOT}/`;
+  if (!url.startsWith(prefix)) return undefined;
+  const relativePath = url.slice(prefix.length);
+  if (relativePath !== "index.json" && !relativePath.startsWith("champions/")) {
+    return undefined;
+  }
+  return resolveScoutAssetSource(generatedTipsRoot, relativePath);
+}
+
 function sourceForUrl(url: string): string | undefined {
+  const contentSource = sourceForContentUrl(url);
+  if (contentSource !== undefined) return contentSource;
   const gamePrefix = `/assets/scout/game/${gameAssetManifest.sourceVersion}/`;
   if (url.startsWith(gamePrefix)) {
     return resolveScoutAssetSource(
@@ -121,9 +145,7 @@ function serveScoutAssetFile(
   });
   const isResponseClosed = (): boolean =>
     closed || response.destroyed || response.writableEnded;
-  const runStat = hooks.statFile
-    ? hooks.statFile(source, stat)
-    : stat(source);
+  const runStat = hooks.statFile ? hooks.statFile(source, stat) : stat(source);
 
   void runStat
     .then(() => {
@@ -213,10 +235,18 @@ export function scoutAssetsPlugin(
       outputRoot = resolve(config.root, config.build.outDir);
     },
     configureServer(server) {
-      configureAssetServer(server.middlewares, server.config.base, options.hooks);
+      configureAssetServer(
+        server.middlewares,
+        server.config.base,
+        options.hooks,
+      );
     },
     configurePreviewServer(server) {
-      configureAssetServer(server.middlewares, server.config.base, options.hooks);
+      configureAssetServer(
+        server.middlewares,
+        server.config.base,
+        options.hooks,
+      );
     },
     async closeBundle() {
       if (options.emit === true) {
@@ -258,6 +288,23 @@ export async function copyScoutAssets(outputRoot: string): Promise<void> {
     resolve(root, "brand/theme-bootstrap.js"),
     SCOUT_THEME_BOOTSTRAP_SCRIPT,
   );
+  await copyScoutContent(outputRoot);
+}
+
+/**
+ * The generated tips as static JSON at `/content/v1/tips/`: the index and one
+ * file per champion, read by the app from the site origin instead of bundled
+ * into its JavaScript.
+ */
+async function copyScoutContent(outputRoot: string): Promise<void> {
+  const root = resolve(outputRoot, TIPS_CONTENT_ROOT.slice(1));
+  await mkdir(root, { recursive: true });
+  await Promise.all([
+    cp(resolve(generatedTipsRoot, "index.json"), resolve(root, "index.json")),
+    cp(resolve(generatedTipsRoot, "champions"), resolve(root, "champions"), {
+      recursive: true,
+    }),
+  ]);
 }
 
 export async function verifyScoutAssetBucket(
@@ -282,6 +329,7 @@ export async function verifyScoutAssetBucket(
     }
   }
   await verifyGameFactFiles(outputRoot);
+  await verifyTipsFiles(outputRoot);
   for (const path of [
     "assets/scout/brand/emblem.svg",
     "assets/scout/brand/theme-bootstrap.js",
@@ -312,6 +360,24 @@ async function verifyGameFactFiles(outputRoot: string): Promise<void> {
     const fact = GameFactSchema.parse(await Bun.file(path).json());
     if (fact.kind !== kind || fact.key !== key) {
       throw new Error(`Built game fact ${path} holds ${fact.kind}/${fact.key}`);
+    }
+  }
+}
+
+/**
+ * The emitted tips must be the whole generated set: the index parses, and every
+ * champion it lists exists and parses as that champion.
+ */
+async function verifyTipsFiles(outputRoot: string): Promise<void> {
+  const root = resolve(outputRoot, TIPS_CONTENT_ROOT.slice(1));
+  const index = ChampionTipsIndexSchema.parse(
+    await Bun.file(resolve(root, "index.json")).json(),
+  );
+  for (const entry of index.champions) {
+    const path = resolve(root, championTipsPath(entry.key));
+    const file = ChampionTipsFileSchema.parse(await Bun.file(path).json());
+    if (file.champion !== entry.key) {
+      throw new Error(`Built tips file ${path} holds ${file.champion}`);
     }
   }
 }
