@@ -609,6 +609,12 @@
         "file": "packages/scout-for-lol/packages/backend/src/trpc/router/challenge.router.ts",
         "kind": "call-argument",
         "count": 3
+      },
+      {
+        "package": "@scout-for-lol/backend",
+        "file": "packages/scout-for-lol/packages/backend/src/trpc/router/consumer/home/home-challenge.ts",
+        "kind": "call-argument",
+        "count": 1
       }
     ],
     "ci-extended-verify-dispatch-enabled": [
