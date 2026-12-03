@@ -1,4 +1,4 @@
-import { State, StatusGlyph } from "@shepherdjerred/console-ui";
+import { Section, State, StatusGlyph } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { worstSeverity } from "@shepherdjerred/ops-model/severity.ts";
@@ -63,27 +63,28 @@ function Facts({
     ["Deploy variants", service.deploy.map((variant) => variant.name)],
   ];
   return (
-    <section className="panel metadata" aria-labelledby="catalog-heading">
-      <h2 id="catalog-heading">Catalog</h2>
-      <dl>
-        <div>
-          <dt>Kind</dt>
-          <dd>{service.kind}</dd>
-        </div>
-        <div>
-          <dt>Package</dt>
-          <dd className="mono">{service.package ?? "—"}</dd>
-        </div>
-        {rows.map(([label, values]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd className="mono">
-              {values.length === 0 ? "—" : values.join(", ")}
-            </dd>
+    <Section title="Catalog">
+      <div className="metadata">
+        <dl>
+          <div>
+            <dt>Kind</dt>
+            <dd>{service.kind}</dd>
           </div>
-        ))}
-      </dl>
-    </section>
+          <div>
+            <dt>Package</dt>
+            <dd className="mono">{service.package ?? "—"}</dd>
+          </div>
+          {rows.map(([label, values]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd className="mono">
+                {values.length === 0 ? "—" : values.join(", ")}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </Section>
   );
 }
 
@@ -131,30 +132,21 @@ function ServiceBody({
         ))}
       </section>
       {serviceTelemetry}
-      <div className="service-layout">
+      <div className="ui-columns">
         <div className="stack">
-          <section
-            className="panel list-panel"
-            aria-labelledby="signals-heading"
-          >
-            <header className="panel-heading">
-              <h2 id="signals-heading">Signals</h2>
-            </header>
+          <Section title="Signals">
             <SignalList
               signals={detail.signals}
               empty="No signals for this service."
               label="Signals"
               showService={false}
             />
-          </section>
+          </Section>
           <Facts detail={detail} />
         </div>
-        <section className="panel list-panel" aria-labelledby="changes-heading">
-          <header className="panel-heading">
-            <h2 id="changes-heading">What changed</h2>
-          </header>
+        <Section title="What changed">
           <ChangeTimeline changes={detail.changes} showService={false} />
-        </section>
+        </Section>
       </div>
     </>
   );

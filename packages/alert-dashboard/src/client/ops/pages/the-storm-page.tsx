@@ -1,4 +1,9 @@
-import { ButtonLink, State, StatusGlyph } from "@shepherdjerred/console-ui";
+import {
+  ButtonLink,
+  Section,
+  State,
+  StatusGlyph,
+} from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { allSignals, rankSignals } from "@shepherdjerred/ops-model/assemble.ts";
@@ -330,31 +335,16 @@ export function TheStormPageView({
           syncKey="storm"
         />
       </div>
-      <div className="service-layout">
-        <section
-          className="panel list-panel"
-          aria-labelledby="storm-signals-heading"
-        >
-          <header className="panel-heading">
-            <h2 id="storm-signals-heading">
-              Storm signals{" "}
-              <span className="ui-count">{stormSignals.length}</span>
-            </h2>
-          </header>
+      <div className="ui-columns">
+        <Section title="Storm signals" count={stormSignals.length}>
           <SignalList
             signals={stormSignals}
             empty="No active signals across Minecraft, Storm Brain, or Storm Forum."
             label="Storm signals"
             newIds={new Set(snapshot?.newSignalIds)}
           />
-        </section>
-        <section
-          className="panel list-panel"
-          aria-labelledby="storm-changes-heading"
-        >
-          <header className="panel-heading">
-            <h2 id="storm-changes-heading">Recent changes</h2>
-          </header>
+        </Section>
+        <Section title="Recent changes">
           <LoadingBlock
             values={{ changes }}
             fallback={<p role="status">Loading recent changes…</p>}
@@ -375,7 +365,7 @@ export function TheStormPageView({
               </>
             )}
           </LoadingBlock>
-        </section>
+        </Section>
       </div>
     </>
   );

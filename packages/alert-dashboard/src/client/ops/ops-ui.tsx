@@ -12,6 +12,7 @@ import {
   ButtonLink,
   FigureStrip,
   HeaderBar,
+  Section as SectionBlock,
   State,
   StatusGlyph,
   Tabs,
@@ -419,16 +420,11 @@ function TrendRow({ trend }: { readonly trend: Trend }): React.JSX.Element {
 /** Trends compare whole weeks, so only the weekly report carries them. */
 export function TrendPanel({
   trends,
-  headingId = "trends-heading",
 }: {
   readonly trends: readonly Trend[];
-  readonly headingId?: string;
 }): React.JSX.Element {
   return (
-    <section className="panel" aria-labelledby={headingId}>
-      <header className="panel-heading">
-        <h2 id={headingId}>Compared with the previous week</h2>
-      </header>
+    <SectionBlock title="Compared with the previous week">
       <div className="table-scroll">
         <table className="trend-table ui-table">
           <thead>
@@ -452,22 +448,17 @@ export function TrendPanel({
           </tbody>
         </table>
       </div>
-    </section>
+    </SectionBlock>
   );
 }
 
 export function IncidentPanel({
   incidents,
-  headingId = "incident-heading",
 }: {
   readonly incidents: DigestReport["incidents"];
-  readonly headingId?: string;
 }): React.JSX.Element {
   return (
-    <section className="panel incident-panel" aria-labelledby={headingId}>
-      <header className="panel-heading">
-        <h2 id={headingId}>Incidents</h2>
-      </header>
+    <SectionBlock title="Incidents">
       <FigureStrip
         figures={[
           { label: "Opened", value: incidents.opened },
@@ -481,6 +472,6 @@ export function IncidentPanel({
           },
         ]}
       />
-    </section>
+    </SectionBlock>
   );
 }

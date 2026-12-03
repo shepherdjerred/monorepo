@@ -1,4 +1,8 @@
-import { ButtonLink, StatusGlyph } from "@shepherdjerred/console-ui";
+import {
+  ButtonLink,
+  Section as SectionBlock,
+  StatusGlyph,
+} from "@shepherdjerred/console-ui";
 import { findMetric, findSection } from "@shepherdjerred/ops-model/assemble.ts";
 import { METRIC_IDS } from "@shepherdjerred/ops-model/metric-ids.ts";
 import { OPS_POLICY } from "@shepherdjerred/ops-model/policy.ts";
@@ -38,11 +42,10 @@ function SpendPanel({
   const severity: Severity =
     spent === null ? "unknown" : overBudget ? "warning" : "ok";
   return (
-    <section className="panel spend-panel" aria-labelledby="spend-heading">
-      <header className="panel-heading">
-        <h2 id="spend-heading">API spend this month</h2>
-        <StatusGlyph severity={severity} />
-      </header>
+    <SectionBlock
+      title="API spend this month"
+      actions={<StatusGlyph severity={severity} />}
+    >
       <p className="hero-figure">
         {formatValue(spent, "usd")}
         <span> of {formatValue(budget, "usd")} budget</span>
@@ -72,12 +75,12 @@ function SpendPanel({
           />
         )}
       </div>
-      <p className="panel-summary">
+      <p className="spend-summary">
         Projected month end {formatValue(projected, "usd")}
         {overBudget ? ", over budget" : ", within budget"}. Cluster LLM spend
         for the UTC month, priced from the catalog; subscriptions are fixed.
       </p>
-    </section>
+    </SectionBlock>
   );
 }
 
@@ -150,22 +153,14 @@ function AiBody({
         />
       </div>
       {other.length === 0 ? null : (
-        <section
-          className="panel list-panel"
-          aria-labelledby="ai-signals-heading"
-        >
-          <header className="panel-heading">
-            <h2 id="ai-signals-heading">
-              Other signals <span className="ui-count">{other.length}</span>
-            </h2>
-          </header>
+        <SectionBlock title="Other signals" count={other.length}>
           <SignalList
             signals={other}
             empty=""
             label="Other signals"
             newIds={new Set(snapshot.newSignalIds)}
           />
-        </section>
+        </SectionBlock>
       )}
     </>
   );

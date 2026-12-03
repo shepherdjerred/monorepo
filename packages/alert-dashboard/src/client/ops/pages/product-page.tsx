@@ -1,4 +1,4 @@
-import { State, StatusGlyph } from "@shepherdjerred/console-ui";
+import { Section, State, StatusGlyph } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { findSection } from "@shepherdjerred/ops-model/assemble.ts";
 import type { PostHogFacet } from "@shepherdjerred/ops-model/facets.ts";
@@ -181,24 +181,14 @@ export function ProductPageView({
         />
       )}
       {productSection === null || productSection.signals.length === 0 ? null : (
-        <section
-          className="panel list-panel"
-          aria-labelledby="product-signals-heading"
-          style={{ marginTop: "18px" }}
-        >
-          <header className="panel-heading">
-            <h2 id="product-signals-heading">
-              Product signals{" "}
-              <span className="ui-count">{productSection.signals.length}</span>
-            </h2>
-          </header>
+        <Section title="Product signals" count={productSection.signals.length}>
           <SignalList
             signals={productSection.signals}
             empty="No product signals."
             label="Product signals"
             newIds={new Set(snapshot?.newSignalIds)}
           />
-        </section>
+        </Section>
       )}
     </>
   );

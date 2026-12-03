@@ -1,4 +1,5 @@
 import { findSection } from "@shepherdjerred/ops-model/assemble.ts";
+import { Section as SectionBlock } from "@shepherdjerred/console-ui";
 import type {
   Section,
   SectionId,
@@ -36,22 +37,19 @@ function SectionSignals({
   readonly section: Section;
   readonly newIds: ReadonlySet<string>;
 }): React.JSX.Element {
-  const headingId = `signals-${section.id}`;
   return (
-    <section className="panel list-panel" aria-labelledby={headingId}>
-      <header className="panel-heading">
-        <h3 id={headingId}>
-          {section.title}{" "}
-          <span className="ui-count">{section.signals.length}</span>
-        </h3>
-      </header>
+    <SectionBlock
+      title={section.title}
+      count={section.signals.length}
+      headingLevel={3}
+    >
       <SignalList
         signals={section.signals}
         empty="No signals."
         label={section.title}
         newIds={newIds}
       />
-    </section>
+    </SectionBlock>
   );
 }
 
@@ -77,7 +75,7 @@ function SignalColumns({
   );
   const columns = [sections.slice(0, split), sections.slice(split)];
   return (
-    <div className="signal-columns">
+    <div className="ui-columns">
       {columns.map((column) =>
         column[0] === undefined ? null : (
           <div className="stack" key={column[0].id}>

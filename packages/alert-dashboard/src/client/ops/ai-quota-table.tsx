@@ -1,5 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { StatusGlyph } from "@shepherdjerred/console-ui";
+import { Section, StatusGlyph } from "@shepherdjerred/console-ui";
 import type { Signal } from "@shepherdjerred/ops-model/snapshot.ts";
 
 import {
@@ -163,19 +163,15 @@ function InvalidRows({
 export function QuotaTable({
   model,
   now,
-  labelledBy,
+  label,
 }: {
   readonly model: QuotaTableModel;
   readonly now: Temporal.Instant;
-  readonly labelledBy: string;
+  readonly label: string;
 }): React.JSX.Element {
   return (
     <div className="table-scroll">
-      <table
-        className="quota-table ui-table"
-        role="table"
-        aria-labelledby={labelledBy}
-      >
+      <table className="quota-table ui-table" role="table" aria-label={label}>
         <thead role="rowgroup">
           <tr role="row">
             <th scope="col" role="columnheader">
@@ -213,21 +209,16 @@ export function QuotaPanel({
 }): React.JSX.Element {
   const model = quotaTable(signals, generatedAt);
   return (
-    <section className="panel quota-panel" aria-labelledby="quota-heading">
-      <header className="panel-heading">
-        <h2 id="quota-heading">
-          Subscription quota <span className="ui-count">{signals.length}</span>
-        </h2>
-      </header>
+    <Section title="Subscription quota" count={signals.length}>
       {signals.length === 0 ? (
         <p className="list-empty">No quota windows reported.</p>
       ) : (
         <QuotaTable
           model={model}
           now={Temporal.Now.instant()}
-          labelledBy="quota-heading"
+          label="Subscription quota"
         />
       )}
-    </section>
+    </Section>
   );
 }
