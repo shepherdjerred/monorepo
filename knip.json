@@ -190,11 +190,17 @@
     },
     "packages/eslint-config": {
       "project": ["src/**/*.ts"],
-      "ignoreDependencies": ["eslint-import-resolver-node"]
+      // The import resolvers are referenced by module path in configs/imports.ts.
+      "ignoreDependencies": [
+        "eslint-import-resolver-node",
+        "eslint-import-resolver-typescript-bun"
+      ]
     },
     "packages/astro-opengraph-images": {
       "entry": ["src/presets/render-examples.ts"],
-      "project": ["src/**/*.{ts,tsx,astro}"]
+      "project": ["src/**/*.{ts,tsx,astro}"],
+      // Fonts are read by node_modules path when rendering examples.
+      "ignoreDependencies": ["@fontsource/roboto"]
     },
     "packages/better-skill-capped": {
       "entry": ["src/main.tsx", "src/**/*.test.ts", "vite.config.ts"],
@@ -204,11 +210,15 @@
     "packages/sjer.red": {
       "entry": ["playwright.config.ts", "src/**/*.astro"],
       "project": ["src/**/*.{ts,tsx,astro,css,mdx,sass,scss}"],
-      // Twoslash type-checks imports in article code fences during the Astro build.
+      // Twoslash type-checks imports in article code fences during the Astro
+      // build. astro-icon loads mdi by name, and astro.config.ts names resvg as
+      // an SSR external by string.
       "ignoreDependencies": [
         "@eslint/js",
         "@typescript-eslint/utils",
-        "typescript-eslint"
+        "typescript-eslint",
+        "@iconify-json/mdi",
+        "@resvg/resvg-js"
       ]
     },
     "packages/docs/wiki": {
@@ -279,7 +289,9 @@
     "packages/homelab/src/cdk8s": {
       "entry": ["src/**/*.ts", "scripts/**/*.ts"],
       "project": ["src/**/*.ts", "scripts/**/*.ts"],
-      "ignoreDependencies": ["cdk8s-cli"],
+      // The Grafana SDK is imported by subpath (/dashboard, /common, ...), which
+      // Knip does not attribute to the package.
+      "ignoreDependencies": ["cdk8s-cli", "@grafana/grafana-foundation-sdk"],
       // Prometheus's rule evaluator is pinned in the root mise toolchain.
       "ignoreBinaries": ["promtool"]
     },
@@ -369,7 +381,13 @@
         "src/lib/bugsink.ts",
         "src/*-stub.ts"
       ],
-      "project": ["src/**/*.{ts,tsx,astro,css,mdx}"]
+      "project": ["src/**/*.{ts,tsx,astro,css,mdx}"],
+      // astro-icon loads the icon sets by name; astro.config.mjs aliases resvg to a browser stub.
+      "ignoreDependencies": [
+        "@iconify-json/heroicons",
+        "@iconify-json/simple-icons",
+        "@resvg/resvg-js"
+      ]
     },
     "packages/scout-for-lol/packages/docs-site": {
       "entry": ["src/**/*.astro", "src/**/*.tsx", "public/**/*.js"],
@@ -406,11 +424,15 @@
     },
     "packages/cooklang-rich-preview": {
       "entry": ["src/**/*.astro"],
-      "project": ["src/**/*.{ts,tsx,astro,css}", "*.ts"]
+      "project": ["src/**/*.{ts,tsx,astro,css}"],
+      // astro-icon loads this icon set by name from the Astro config.
+      "ignoreDependencies": ["@iconify-json/heroicons"]
     },
     "packages/cross-compilers-site": {
       "entry": ["src/**/*.astro"],
-      "project": ["src/**/*.{ts,tsx,astro,css}", "*.ts"]
+      "project": ["src/**/*.{ts,tsx,astro,css}"],
+      // astro-icon loads this icon set by name.
+      "ignoreDependencies": ["@iconify-json/heroicons"]
     },
     "packages/monarch": {
       "entry": ["src/**/*.test.ts", "scripts/**/*.ts"],
@@ -530,8 +552,42 @@
       "entry": ["src/**/*.ts"],
       "project": ["src/**/*.ts"]
     },
+    "packages/discord-plays-web": {
+      // @svgr/core loads this plugin by name from its plugins option.
+      "ignoreDependencies": ["@svgr/plugin-jsx"]
+    },
     "packages/code-review": {
       "project": ["src/**/*.ts"]
+    },
+    // chezmoi installs bin/ as live executables. The herdr mods under
+    // private_dot_config/herdr-app are loaded by the herdr app, which provides
+    // their gpui-kit, gpui-base and herdr modules, so Knip cannot resolve them.
+    "packages/dotfiles": {
+      "entry": [
+        "bin/*.ts",
+        "scripts/*.ts",
+        "dot_agents/skills/security-audit/validate-findings.cjs"
+      ],
+      "project": ["bin/*.ts", "scripts/*.ts", "dot_agents/skills/**/*.cjs"]
+    },
+    "packages/cooklang-for-obsidian": {
+      // The root Vitest config preloads test/setup.ts; convert-to-cooklang.ts
+      // is a manual one-off run by path.
+      "entry": ["test/setup.ts", "scripts/convert-to-cooklang.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts"]
+    },
+    "packages/resume": {
+      // The LaTeX toolchain (xelatex) is installed by the resume CI image.
+      "ignoreBinaries": ["xelatex"]
+    },
+    "packages/tasks-for-obsidian": {
+      "entry": ["scripts/*.ts"],
+      "project": ["scripts/**/*.ts"],
+      // CocoaPods is a macOS developer tool used by clean-ios.ts.
+      "ignoreBinaries": ["pod"],
+      // The iOS archive script runs ../tasknotes-macos/scripts/store-release.ts
+      // by path; the workspace dependency orders turbo's graph.
+      "ignoreDependencies": ["tasknotes-macos"]
     }
   },
   "ignoreExportsUsedInFile": true,
@@ -553,33 +609,16 @@
     "binaries": "error"
   },
   "ignore": [
-    "**/eslint.config.ts",
     "**/generated/**",
     "packages/tasknotes-server/src/protocol/generated.ts",
     "sandbox/archive/**",
     "sandbox/practice/**",
-    "packages/resume/**",
-    "packages/dotfiles/**",
-    "packages/cooklang-for-obsidian/**",
-    "packages/tasks-for-obsidian/**",
     "sandbox/poc/**",
     "scripts/observability/local-stack/**"
   ],
-  "ignoreDependencies": [
-    "@fontsource/roboto",
-    "@grafana/grafana-foundation-sdk",
-    "@iconify-json/heroicons",
-    "@iconify-json/mdi",
-    "@iconify-json/simple-icons",
-    "@prisma/client",
-    "@prisma/client-runtime-utils",
-    "@resvg/resvg-js",
-    "@shepherdjerred/eslint-config",
-    "@svgr/plugin-jsx",
-    "@types/react",
-    "eslint-import-resolver-typescript-bun",
-    "jiti"
-  ],
+  // The generated Prisma clients under generated/ import these packages, and
+  // Knip ignores generated output.
+  "ignoreDependencies": ["@prisma/client", "@prisma/client-runtime-utils"],
   "ignoreBinaries": [
     "cmake",
     "ffmpeg",

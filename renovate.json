@@ -315,6 +315,17 @@
       "enabled": false
     },
     {
+      "description": "Hold effect on v3. @prisma/config, which the Prisma CLI loads, depends on effect v3, and the root package.json override pins one effect version for the whole workspace, so a v4 bump would force Prisma onto an API it does not support. Lift the hold when @prisma/config supports effect v4.",
+      "matchPackageNames": ["effect"],
+      "allowedVersions": "<4"
+    },
+    {
+      "description": "Hold paper-api on 26.3 at build 252 (MockBukkit#1684: MockBukkit 4.126 fails against paper-api 26.3 builds 253 and later). Only paper-api builds past 252 on the 26.3 line are blocked, so newer lines and MockBukkit updates that fix the failure still arrive; lift the hold once the pinned MockBukkit passes on a newer build.",
+      "matchManagers": ["gradle"],
+      "matchPackageNames": ["io.papermc.paper:paper-api"],
+      "allowedVersions": "!/^26\\.3\\.build\\.(2(5[3-9]|[6-9][0-9])|[3-9][0-9]{2}|[0-9]{4,})-stable$/"
+    },
+    {
       "description": "Group @types/node with Node.js major updates",
       "groupName": "Node.js",
       "matchPackageNames": ["@types/node", "node"],
@@ -368,9 +379,9 @@
       "allowedVersions": "<1.13.2 || >=1.13.5"
     },
     {
-      "description": "velero-plugin-for-aws 1.14.1-1.14.2 send an empty x-amz-tagging header on every PutObject, which Cloudflare R2 rejects with 501 NotImplemented, failing all Velero backup-metadata uploads (PR #1307 deployed it 2026-06-21 \u2192 every backup Failed since, plus orphaned ZFS/R2 data: incidents #5860 and #5849). The upstream guard (velero-io/velero-plugin-for-aws#299) landed in v1.14.3, confirmed by source inspection (buildPutObjectInput only sets Tagging when configured); v1.14.2 does not have it. allowedVersions skips only the broken window; verify against R2 before bumping past the current v1.14.0 pin.",
+      "description": "velero-plugin-for-aws 1.14.1-1.14.2 send an empty x-amz-tagging header on every PutObject, which Cloudflare R2 rejects with 501 NotImplemented, failing all Velero backup-metadata uploads (PR #1307 deployed it 2026-06-21 \u2192 every backup Failed since, plus orphaned ZFS/R2 data: incidents #5860 and #5849). The upstream guard (velero-io/velero-plugin-for-aws#299) landed in v1.14.3, confirmed by source inspection (buildPutObjectInput only sets Tagging when configured); v1.14.2 does not have it. allowedVersions skips only the broken window; verify against R2 before bumping past the current v1.14.0 pin. The plugin must also match the Velero server, which the vmware-tanzu velero chart sets through its appVersion (chart 12.2.5 ships Velero 1.18.2; plugin 1.15 requires Velero 1.19), and the repository declares no separate velero/velero image. Hold below 1.15 and lift the hold when the velero chart ships Velero 1.19.",
       "matchPackageNames": ["velero/velero-plugin-for-aws"],
-      "allowedVersions": "<1.14.1 || >=1.14.3"
+      "allowedVersions": "<1.14.1 || >=1.14.3 <1.15"
     },
     {
       "description": "Renovate's gradle manager extracts the jacoco and pmd Gradle tool versions as deps whose `version` variable resolves to the plugin's own version in gradle.properties, proposing nonsense bumps such as jacoco 0.8.16 that would rewrite it. The real pins live in libs.versions.toml, tracked through the jacoco-agent and pmd-java catalog libraries.",
@@ -477,6 +488,11 @@
       "description": "Local, CI and image PostgreSQL binaries stay in lockstep across .mise.toml and the Temporal and Media images.",
       "groupName": "postgresql-binaries",
       "matchPackageNames": ["theseus-rs/postgresql-binaries"]
+    },
+    {
+      "description": "Hold PostgreSQL binaries below 19 (Tracker AI-1040): production runs PostgreSQL 18 and the Zalando postgres-operator CRD caps the major at 18, so local, CI and image binaries must not move past it. Lift the hold when the operator and production move to 19.",
+      "matchPackageNames": ["theseus-rs/postgresql-binaries"],
+      "allowedVersions": "<19"
     },
     {
       "description": "Keep the uv binary pin equal across the CI and application images.",
