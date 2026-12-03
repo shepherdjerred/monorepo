@@ -18,6 +18,20 @@ export function maintenanceKind(pipeline: WoodpeckerPipeline) {
   return name === "maintenance-superseded" ? "superseded" : null;
 }
 
+/**
+ * The commit a maintenance run built. Woodpecker records main's tip; the config
+ * extension checks out the request's declared verified source in its place,
+ * unless it superseded the request, which then runs no work at the tip.
+ */
+export function maintenanceSource(
+  pipeline: WoodpeckerPipeline,
+  kind: NonNullable<ReturnType<typeof maintenanceKind>>,
+) {
+  return kind === "superseded"
+    ? pipeline.commit
+    : (pipeline.variables?.["CI_MAINTENANCE_SOURCE"] ?? pipeline.commit);
+}
+
 export async function ciMaintenance(config: WoodpeckerConfig) {
   const listed = await listPipelines(config, {
     event: "manual",
@@ -43,7 +57,8 @@ export async function ciMaintenance(config: WoodpeckerConfig) {
             {
               kind,
               pipeline: pipeline.number,
-              source: pipeline.commit,
+              source: maintenanceSource(pipeline, kind),
+              woodpeckerCommit: pipeline.commit,
               status: pipeline.status,
               started: pipeline.started ?? null,
               finished: pipeline.finished ?? null,

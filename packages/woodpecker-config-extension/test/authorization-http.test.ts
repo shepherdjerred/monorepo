@@ -4,6 +4,7 @@ import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { parse } from "yaml";
 import { createApp } from "#src/app.ts";
+import { assertDeclaredCheckout } from "#src/checkout/declared.ts";
 import {
   DISABLED_PERFORMANCE,
   type PerformanceOptions,
@@ -321,6 +322,48 @@ describe("signed maintenance routing", () => {
     expect(body.configs[0]?.data).toContain(verified);
     expect(body.configs[0]?.data).not.toContain(fixture.pipeline.commit);
     expect(changedBase).toHaveBeenCalledOnce();
+  });
+  test("a pinned image refresh reports the commit it checks out, which only the declared source admits (#21090)", async () => {
+    const { app, changedBase } = harness(false, gate, true, {
+      maintenance: true,
+    });
+    changedBase.mockResolvedValue(verified);
+    const response = await app.request(
+      await request({
+        ...behindTip,
+        variables: { ...behindTip.variables, CI_MAINTENANCE_KIND: "ci-images" },
+      }),
+    );
+    const body = ConfigResponseSchema.parse(await response.json());
+    const Container = z.object({
+      name: z.string(),
+      commands: z.array(z.string()),
+      environment: z.record(z.string(), z.string()).optional(),
+    });
+    const workflow = z
+      .object({ clone: z.array(Container), steps: z.array(Container) })
+      .parse(parse(body.configs[0]?.data ?? ""));
+    const clone = workflow.clone.find(
+      (container) => container.name === "clone",
+    );
+    const checkout = clone?.commands.at(-1)?.split(" ").at(-1) ?? "";
+    expect(checkout).toBe(verified);
+    // The clone keeps Woodpecker's CI_COMMIT_SHA (the tip it started), so its
+    // check admits the pinned commit only through the declared source.
+    for (const container of workflow.clone)
+      expect(container.environment?.["CI_COMMIT_SHA"]).toBeUndefined();
+    const started = { CI_COMMIT_SHA: fixture.pipeline.commit };
+    expect(() =>
+      assertDeclaredCheckout(checkout, {
+        ...started,
+        CI_MAINTENANCE_SOURCE: verified,
+      }),
+    ).not.toThrow();
+    expect(() => assertDeclaredCheckout(checkout, started)).toThrow("neither");
+    // Every command reports the checked-out commit, not the tip.
+    expect(
+      workflow.steps.map((step) => step.environment?.["CI_COMMIT_SHA"]),
+    ).toEqual(workflow.steps.map(() => verified));
   });
   test("without the source cache a verified source behind the tip is superseded", async () => {
     const { app, changedBase } = harness(false, gate, false, {

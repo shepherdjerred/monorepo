@@ -39,6 +39,8 @@ export const WoodpeckerSummarySchema = z.object({
   finished: z.number().optional(),
 });
 export const WoodpeckerPipelineSchema = WoodpeckerSummarySchema.extend({
+  /** Manual-pipeline variables; Woodpecker omits an empty set. */
+  variables: z.record(z.string(), z.string()).optional(),
   workflows: z.array(WorkflowSchema).default([]),
   errors: z.array(z.unknown()).nullish(),
 });

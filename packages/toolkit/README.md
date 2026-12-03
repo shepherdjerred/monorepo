@@ -834,6 +834,9 @@ toolkit credentials references --json # effective op:// locators; no secret read
 `toolkit ci maintenance --json` reports recent explicit maintenance runs and
 the durable Temporal coordinator's memo key. It distinguishes release notes, CI
 image refreshes, and superseded source requests from normal main recovery.
+Each run's `source` is the commit it built: the request's declared
+`CI_MAINTENANCE_SOURCE`, which the extension checks out in place of the main tip
+Woodpecker records as `woodpeckerCommit`.
 Maintenance success is never merge-readiness evidence. Inspect a failed or
 ambiguous submission and its coordinator state before retrying it.
 

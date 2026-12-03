@@ -14,6 +14,7 @@ import {
 import { GITHUB_DOWNLOAD } from "#src/pipeline/lanes/tofu.ts";
 import { MEDIUM_TIER } from "#src/pipeline/tiers.ts";
 import { shellQuote } from "#src/pipeline/emit.ts";
+import { MAINTENANCE_SOURCE_VARIABLE } from "#src/checkout/declared.ts";
 
 export const MaintenanceKindSchema = z.enum([
   "release-notes",
@@ -68,7 +69,7 @@ export function requestedMaintenanceSteps(
   kind: MaintenanceKind,
   pipeline: Pipeline,
 ) {
-  const expectedSource = pipeline.variables["CI_MAINTENANCE_SOURCE"];
+  const expectedSource = pipeline.variables[MAINTENANCE_SOURCE_VARIABLE];
   return expectedSource === undefined || expectedSource === pipeline.commit
     ? maintenanceSteps(images, kind)
     : [
@@ -106,7 +107,7 @@ export function maintenanceSourcePipeline(
 ): Pipeline {
   return requestedSourcePipeline(
     pipeline,
-    "CI_MAINTENANCE_SOURCE",
+    MAINTENANCE_SOURCE_VARIABLE,
     verifiedMain,
   );
 }
@@ -120,7 +121,7 @@ export async function eligibleMaintenanceSteps(
 ) {
   // A request whose source was not adopted is superseded, never failed: the
   // coordinator selects the newly verified source on its next tick.
-  const expectedSource = pipeline.variables["CI_MAINTENANCE_SOURCE"];
+  const expectedSource = pipeline.variables[MAINTENANCE_SOURCE_VARIABLE];
   if (expectedSource !== undefined && expectedSource !== pipeline.commit)
     return requestedMaintenanceSteps(images, kind, pipeline);
   if (

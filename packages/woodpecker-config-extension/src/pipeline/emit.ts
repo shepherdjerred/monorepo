@@ -123,6 +123,11 @@ function seedVolumes(cache: SourceCache) {
 
 /** Identity of the pipeline being generated, stamped onto every step pod. */
 export type PipelineIdentity = {
+  /**
+   * The commit every workflow checks out. A pinned maintenance or extended
+   * request checks out its declared source instead of the tip Woodpecker
+   * started, so command containers receive this as `CI_COMMIT_SHA`.
+   */
   readonly commit: string;
   readonly branch: string;
   /** Forge URL for the commit this pipeline is building. */
@@ -295,6 +300,11 @@ function emitCommand(
     environment: {
       ...step.environment,
       ...sharedCacheEnvironment(step.volumes),
+      // Woodpecker sets `CI_COMMIT_SHA` to the commit it started, which for a
+      // pinned manual request is main's tip rather than the checkout. Step
+      // environment overrides it, so every build, pin and diagnostic reports
+      // the commit the workflow actually checked out.
+      CI_COMMIT_SHA: identity.commit,
     },
     ...(step.volumes === undefined || step.volumes.length === 0
       ? {}

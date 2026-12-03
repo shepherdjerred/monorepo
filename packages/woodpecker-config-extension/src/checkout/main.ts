@@ -1,10 +1,12 @@
 import { z } from "zod";
 import path from "node:path";
+import { assertDeclaredCheckout } from "./declared.ts";
 import { checkoutSource } from "./snapshot.ts";
 
 const [cache, commit] = z
   .tuple([z.string().min(1), z.string()])
   .parse(Bun.argv.slice(2));
+assertDeclaredCheckout(commit, Bun.env);
 const result = await checkoutSource({
   cache:
     Bun.env["CI_SOURCE_CACHE_COLD"] === "true"

@@ -350,6 +350,39 @@ test("records the largest emitted clone pod as the workflow checkout tier", () =
   }
 });
 
+test("every command reports the emitted checkout commit and no clone overrides Woodpecker's", () => {
+  const image = `docker.io/shepherdjerred/woodpecker-config-extension@sha256:${"a".repeat(64)}`;
+  const steps = testPipelineSteps();
+  const cached = cacheSourceSteps(
+    steps.filter((step) => step.skipClone !== true && step.backend !== "local"),
+    { enabled: true, credentialless: false, trustDomain: "trusted", image },
+  );
+  const Container = z.object({
+    name: z.string(),
+    environment: z.record(z.string(), z.string()).optional(),
+  });
+  const Workflow = z.object({
+    steps: z.array(Container),
+    clone: z.array(Container).optional(),
+  });
+  for (const step of [...steps, ...cached]) {
+    const workflow = Workflow.parse(
+      parse(substitute(emitWorkflow(step, TEST_IDENTITY))),
+    );
+    for (const container of workflow.steps)
+      expect(
+        container.environment?.["CI_COMMIT_SHA"],
+        `${step.key} ${container.name}`,
+      ).toBe(TEST_IDENTITY.commit);
+    // The clone's declared-source check compares against Woodpecker's value.
+    for (const container of workflow.clone ?? [])
+      expect(
+        container.environment?.["CI_COMMIT_SHA"],
+        `${step.key} ${container.name}`,
+      ).toBeUndefined();
+  }
+});
+
 describe("pod shape", () => {
   /**
    * Services are separate pods. Without their own requests Kueue and the
