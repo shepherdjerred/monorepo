@@ -1,6 +1,7 @@
 import type { PublicationContext } from "#automation/publication-proof/invocation.ts";
 import { publicationReferences } from "#automation/publication-proof/participants.ts";
 import { prepareContentProof } from "#automation/files/content-proof.ts";
+import { movieContentMeasurementsForInvocation } from "#automation/publication-proof/movie-content-measurements.ts";
 import { prepareEmbeddedContent } from "#automation/publication-proof/embedded.ts";
 import {
   prepareSubtitleLineage,
@@ -45,11 +46,15 @@ export async function prepareMoviePublicationContentV2(
     existing === null
       ? undefined
       : recordedSubtitleDependencies(existing.intent);
-  const prepared = await prepareContentProof(context, [
-    ...publicationReferences(plan.entries),
-    ...[...lineages.values()].flatMap((item) => item.references),
-    ...(dependencies?.references ?? []),
-  ]);
+  const prepared = await prepareContentProof(
+    context,
+    [
+      ...publicationReferences(plan.entries),
+      ...[...lineages.values()].flatMap((item) => item.references),
+      ...(dependencies?.references ?? []),
+    ],
+    movieContentMeasurementsForInvocation(context, entry.operationId),
+  );
   const proof = prepared.contentProof;
   if (proof === undefined)
     throw new Error("Movie publication content proof missing");

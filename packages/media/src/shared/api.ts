@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MediaVisibilitySchema } from "./visibility/detail.ts";
+import { MovieImportProgressSchema } from "./visibility/import-progress.ts";
 import {
   SubtitlePolicySchema,
   SubtitlePolicySatisfactionSchema,
@@ -59,6 +60,7 @@ export const RequestListSchema = z.array(
     rootMediaId: z.string(),
     rootTitle: z.string(),
     artwork: ArtworkSchema,
+    importProgress: MovieImportProgressSchema.optional(),
     download: z
       .strictObject({
         progress: z.number().min(0).lt(1),
@@ -164,6 +166,7 @@ export const MediaDetailSchema = MediaItemSchema.extend({
     .array(z.object({ displayName: z.string(), me: z.boolean() }))
     .nullable(),
   visibility: MediaVisibilitySchema,
+  importProgress: MovieImportProgressSchema.optional(),
   subtitlePolicies: z
     .array(
       z.object({

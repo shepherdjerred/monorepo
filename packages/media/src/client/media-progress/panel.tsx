@@ -1,6 +1,11 @@
 import type { ReactNode } from "react";
 import type { MediaVisibility } from "#shared/visibility/detail.ts";
+import type { MovieImportProgress } from "#shared/visibility/import-progress.ts";
 import { dateLabel } from "#client/components.tsx";
+import {
+  IMPORT_BLOCK_REASON,
+  IMPORT_PROGRESS_COPY,
+} from "#client/presentation/progress.ts";
 import { classNames } from "#client/ui/class-names.ts";
 import { Badge, Callout } from "#client/ui/feedback.tsx";
 import { FactList } from "#client/ui/record.tsx";
@@ -31,18 +36,27 @@ type Visibility = MediaVisibility;
  */
 export function MediaProgress({
   visibility,
+  importProgress,
   heading = "What is happening now",
   description,
   id,
 }: {
   visibility: Visibility;
+  importProgress?: MovieImportProgress | undefined;
   heading?: string;
   /** What the panel is about, when that is more than the title says. */
   description?: ReactNode;
   id?: string;
 }) {
   const latest = visibility.attempts[0];
-  const { playback } = visibility;
+  const blocked = importProgress?.state === "blocked";
+  const playback = blocked
+    ? { ...visibility.playback, upgradeInProgress: false }
+    : visibility.playback;
+  const importing =
+    importProgress === undefined
+      ? undefined
+      : IMPORT_PROGRESS_COPY[importProgress.state];
   return (
     <Panel
       title={heading}
@@ -55,9 +69,19 @@ export function MediaProgress({
       >
         {playbackMessage(playback)}
       </Callout>
-      {(latest !== undefined || playback.upgradeInProgress) && (
+      {(latest !== undefined ||
+        importing !== undefined ||
+        playback.upgradeInProgress) && (
         <div className={cx("latest")}>
-          {latest !== undefined && (
+          {importing !== undefined && (
+            <Badge tone={importing.tone}>{importing.label}</Badge>
+          )}
+          {blocked && (
+            <span className={cx("muted")}>
+              {IMPORT_BLOCK_REASON[importProgress.reason]}
+            </span>
+          )}
+          {importing === undefined && latest !== undefined && (
             <p className={cx("latestRecord")}>
               <span className={cx("muted")}>Latest acquisition record</span>
               <strong>{attemptLabel(latest.state)}</strong>

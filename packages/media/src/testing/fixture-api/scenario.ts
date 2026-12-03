@@ -22,6 +22,8 @@ import { z } from "zod";
  *   held and every household review has been applied.
  * - `recovery-unavailable`: the recovery read answers 500 while every other
  *   read keeps working.
+ * - `movie-import-blocked`: the owner's Dune: Part Two upgrade is blocked,
+ *   while the current copy is still playable.
  */
 export const FixtureScenarioSchema = z.enum([
   "default",
@@ -33,6 +35,7 @@ export const FixtureScenarioSchema = z.enum([
   "recovery-long",
   "recovery-all-clear",
   "recovery-unavailable",
+  "movie-import-blocked",
 ]);
 export type FixtureScenario = z.infer<typeof FixtureScenarioSchema>;
 

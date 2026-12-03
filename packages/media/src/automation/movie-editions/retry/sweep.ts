@@ -21,7 +21,11 @@ import {
   plexBindingFreshness,
 } from "#infrastructure/plex-binding/freshness.ts";
 import type { PublicationAuthorityReadBudget } from "#infrastructure/publication-proof/read-budget.ts";
-import { movieRetryTerminalV1 } from "./terminal.ts";
+import {
+  movieRetryTerminalV1,
+  readClosedMovieRetryWorkflow,
+} from "./terminal.ts";
+import { readChoiceRejectedPreparedMovieRetry } from "./choice-revalidation.ts";
 import { refreshMovieAttemptRequesterAccessV4 } from "#automation/movie-editions/requester-access.ts";
 import {
   PLEX_EXCLUSION_PROOF_REQUIRED,
@@ -135,6 +139,20 @@ export async function queueTerminalMovieRetryV4(
       execution,
     );
     if (terminal === null) return;
+    const baseKey = `movie-retry-recover-v4:${source.attempt.id}:${source.operation.id}:${terminal.root.runId}:${terminal.child?.runId ?? "unstarted"}`;
+    const choiceRejectedId = await readChoiceRejectedPreparedMovieRetry(
+      context.db,
+      { baseKey, scope: input.scope, selection: selected },
+      budget,
+    );
+    const choiceRejectedRoot =
+      choiceRejectedId === null
+        ? null
+        : await readClosedMovieRetryWorkflow(
+            context,
+            `media-operation-${choiceRejectedId}`,
+            execution,
+          );
     if (source.attempt.state !== "completed")
       await refreshMovieAttemptRequesterAccessV4(
         context,
@@ -203,12 +221,20 @@ export async function queueTerminalMovieRetryV4(
           "Movie retry configured library changed",
           409,
         );
-      const baseKey = `movie-retry-recover-v4:${source.attempt.id}:${source.operation.id}:${terminal.root.runId}:${terminal.child?.runId ?? "unstarted"}`;
+      const key = await movieRetrySweepKey(
+        tx,
+        {
+          baseKey,
+          scope: input.scope,
+          selection: currentSelection,
+          priorExclusionBlocks: blocked.count,
+          closedChoiceRejectedId:
+            choiceRejectedRoot === null ? null : choiceRejectedId,
+        },
+        budget,
+      );
       const queuedOperationId = await queueOperation(tx, {
-        key:
-          blocked.count === 0
-            ? baseKey
-            : `${baseKey}:blocked:${String(blocked.count)}`,
+        key,
         kind: "reconcile_movie_edition_v4",
         targetId: input.scope.mediaId,
         createdAt: new Date(),
@@ -238,4 +264,22 @@ export async function queueTerminalMovieRetryV4(
     )
       throw error;
   }
+}
+
+async function movieRetrySweepKey(
+  tx: Prisma.TransactionClient,
+  input: Parameters<typeof readChoiceRejectedPreparedMovieRetry>[1] & {
+    priorExclusionBlocks: number;
+    closedChoiceRejectedId: string | null;
+  },
+  budget: PublicationAuthorityReadBudget,
+) {
+  const { baseKey, priorExclusionBlocks, closedChoiceRejectedId } = input;
+  if (priorExclusionBlocks > 0)
+    return `${baseKey}:blocked:${String(priorExclusionBlocks)}`;
+  if (closedChoiceRejectedId === null) return baseKey;
+  const current = await readChoiceRejectedPreparedMovieRetry(tx, input, budget);
+  return current === closedChoiceRejectedId
+    ? `${baseKey}:choice-revalidated`
+    : baseKey;
 }

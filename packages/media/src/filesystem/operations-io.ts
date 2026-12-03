@@ -62,12 +62,20 @@ export async function saveManifest(
   manifest: FileOperationManifest,
   hooks?: ManifestSaveHooks,
 ): Promise<void> {
+  await saveOperationJson(path, manifest, hooks);
+}
+
+export async function saveOperationJson(
+  path: string,
+  record: object,
+  hooks?: ManifestSaveHooks,
+): Promise<void> {
   const temporary = `${path}.tmp`;
   if (await exists(temporary)) await unlinkRegular(temporary);
   const handle = await open(temporary, "wx", 0o600);
   let installed: ManifestInstallation | undefined;
   try {
-    await handle.writeFile(JSON.stringify(manifest));
+    await handle.writeFile(JSON.stringify(record));
     await handle.sync();
     if (hooks?.acknowledge !== undefined) {
       const info = await handle.stat({ bigint: true });

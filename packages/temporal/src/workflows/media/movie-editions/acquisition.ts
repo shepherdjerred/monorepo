@@ -19,6 +19,7 @@ import {
 import { rollbackFailedMoviePublicationV4 } from "./rollback.ts";
 import {
   publishWithFreshUpgradeProof,
+  movieFileCheckpoint,
   upgradeProofPending,
   upgradeOverlapStagingOption,
   verifyBeforeReplacement,
@@ -179,11 +180,14 @@ async function publishFiles(input: Attempt): Promise<MediaWorkflowResult> {
     ...input,
     ...stagingOption,
   });
-  if (staged.status !== "staged")
+  if (staged.status !== "staged") {
+    if (movieFileCheckpoint(staged.reason))
+      return continueAfterFileCheckpoint(input);
     return finish(input.operationId, {
       status: "blocked",
       reason: staged.reason ?? "movie_staging_protected",
     });
+  }
   const upgrade =
     staged.upgradeOverlap === true
       ? { ...input, kind: "movie" as const }
@@ -218,18 +222,24 @@ async function publishFiles(input: Attempt): Promise<MediaWorkflowResult> {
   return publishPlex(input, staged.upgradeOverlap === true);
 }
 
-async function continueAfterProofWait(input: Attempt) {
-  await sleep("1 minute");
+function continueAfterFileCheckpoint(input: Attempt) {
   return continueAsNew<typeof acquireMovieEditionV4Workflow>({
     ...input,
     submitted: true,
   });
 }
 
+async function continueAfterProofWait(input: Attempt) {
+  await sleep("1 minute");
+  return continueAfterFileCheckpoint(input);
+}
+
 function finishOrAwaitUpgradeProof(
   input: Attempt,
   result: MediaWorkflowResult,
 ) {
+  if (movieFileCheckpoint(result.reason))
+    return continueAfterFileCheckpoint(input);
   return upgradeProofPending(result.reason)
     ? continueAfterProofWait(input)
     : finish(input.operationId, result);

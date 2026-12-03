@@ -42,6 +42,7 @@ export function ManageTitle({
       <MediaProgress
         id="now"
         visibility={media.visibility}
+        importProgress={media.importProgress}
         heading="What is happening now"
         description={
           movie

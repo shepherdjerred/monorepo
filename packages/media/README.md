@@ -508,8 +508,14 @@ version-2 plan. Inspection rejects conflicting or missing named-cut labels
 before probing. Staging accepts only the operation-owned copy after rechecking
 current consent, profile, source identity and physical authority. The original
 invocation observation, SDK expiry and sixty-second publication bound cover
-copy preparation and final acceptance. Embedded English and Simplified Chinese
-text tracks follow requests and applicable policy for that exact edition.
+each window of work. Movie staging records completed copy ranges and independent
+SHA-256 verification in the private control directory. A new Workflow run
+continues the same acquisition from a durable checkpoint, with fresh checks
+before accepting staging or publishing files. Physical verification for
+publication can also resume across windows. The final staged journal retains
+its literal version-1 shape, and the previous Plex copy stays available through
+upgrade verification. Embedded English and Simplified Chinese text tracks
+follow requests and applicable policy for that exact edition.
 
 Movie publication uses a distinct version-2 intent/outcome containing the exact
 movie scope and literal file-plan hash. It shares the existing filesystem
@@ -1902,6 +1908,10 @@ separate facts. A playable previous version can remain available while an upgrad
 downloads. Reads use persisted observations and never contact qBittorrent or
 grant effect authority. Collection summaries count visible and playable leaves;
 they do not invent one current file version for a series or season.
+
+Home and Manage display checking, import, or a protected reason for the current
+movie edition once its transfer finishes. A blocked upgrade still shows any
+verified playable copy. Older transfers remain in download history.
 
 Freshness is computed by the server. Missing, future, stale and old-epoch
 observations are distinct from a current observation; displaying a newer cleanup

@@ -106,6 +106,28 @@ export const MEDIA_ENDPOINTS: readonly FixtureEndpoint[] = [
         return null;
       }
       const detail = mediaDetail(resolved, request.persona);
+      if (
+        request.scenario === "movie-import-blocked" &&
+        request.persona === "owner" &&
+        resolved.item.id === FEATURED.movie.id
+      ) {
+        detail.importProgress = {
+          state: "blocked",
+          reason: "staging_conflict",
+        };
+        detail.visibility.playback.upgradeInProgress = false;
+        const [attempt] = detail.visibility.attempts;
+        const transfer = detail.visibility.torrents.find(
+          (torrent) => torrent.id === attempt?.torrentId,
+        );
+        if (attempt === undefined || transfer === undefined)
+          throw new Error("Blocked movie fixture has no upgrade transfer");
+        attempt.state = "validating";
+        transfer.state = "seeding";
+        transfer.progress = 1;
+        if (transfer.diagnostics !== null)
+          transfer.diagnostics.obligation = null;
+      }
       // Anyone but the owner reads the server's own member projection.
       return request.persona === "owner"
         ? detail

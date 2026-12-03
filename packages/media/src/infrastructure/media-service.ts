@@ -30,6 +30,10 @@ import { rootReference } from "./library/views/artwork.ts";
 import { readRemovalList } from "./library/views/removal-list.ts";
 import { projectExternalRequests } from "./external-library/availability.ts";
 import { readRequestDownloads } from "./visibility/request-downloads.ts";
+import {
+  importProgressKey,
+  readMovieImportProgress,
+} from "./visibility/import-progress.ts";
 import { readNotificationList } from "./notifications/list.ts";
 import {
   readDefaultCommandContext,
@@ -253,13 +257,35 @@ export class PrismaMediaApplication
           )
           .map((request) => request.id),
       );
+      const movieScopes = new Map(
+        projected
+          .filter(
+            (request) =>
+              request.userId === actor.id &&
+              request.active &&
+              request.direct &&
+              !request.excluded &&
+              request.interestState === "following" &&
+              request.media.kind === "movie",
+          )
+          .map(({ id, mediaId, edition }) => [id, { mediaId, edition }]),
+      );
+      const movieImports = await readMovieImportProgress(tx, [
+        ...movieScopes.values(),
+      ]);
       return RequestListSchema.parse(
         projected.map((request) => {
           const download = downloads.get(request.id);
+          const movieScope = movieScopes.get(request.id);
+          const importProgress =
+            movieScope === undefined
+              ? undefined
+              : movieImports.get(importProgressKey(movieScope));
           return {
             ...request,
             ...rootReference(request.media),
             ...(download === undefined ? {} : { download }),
+            ...(importProgress === undefined ? {} : { importProgress }),
           };
         }),
       );

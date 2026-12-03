@@ -9,7 +9,9 @@ import {
 import { movieEditionDefinition } from "#shared/movie-editions/registry.ts";
 import { fileIdentityEvidence } from "#automation/files/acquisition-identity/evidence.ts";
 import { inspectMedia } from "#filesystem/media-tools.ts";
-import { sha256File } from "#filesystem/operations-io.ts";
+import { MOVIE_DIGEST_WINDOW_BYTES } from "#filesystem/movie-staging-digest.ts";
+import { hashStableFile } from "#filesystem/verification.ts";
+import { movieContentMeasurementsForInvocation } from "#automation/publication-proof/movie-content-measurements.ts";
 import { probeAttributes } from "#automation/files/inspection.ts";
 import { safeDownloadPath } from "#automation/files/paths/download.ts";
 import { workerFilePath } from "#automation/files/paths/locations.ts";
@@ -126,9 +128,12 @@ export async function prepareMovieFilePlanV4(
     measured,
     callbacks.rejectContent,
   );
-  const checksum = await sha256File(source.absolute, async () => {
-    await context.checkpoint("hashing");
-  });
+  const checksum = await measureMovieSource(
+    context,
+    input.attemptId,
+    source,
+    member.size,
+  );
   const media = await context.db.mediaItem.findUniqueOrThrow({
     where: { id: input.scope.mediaId },
     include: { parent: { include: { parent: true } } },
@@ -211,9 +216,7 @@ export async function prepareMovieFilePlanV4(
         embeddedSubtitles: embedded.subtitles,
         properties: z.json().parse({
           ...measured,
-          ...(qualityFallbackReasons.length === 0
-            ? {}
-            : { qualityFallback: true, qualityFallbackReasons }),
+          ...qualityFallback(qualityFallbackReasons),
           sourceQuality: authority.assessment.attributes.quality,
           releaseId: authority.release.id,
           movieAssessment: authority.identity.assessment,
@@ -233,6 +236,38 @@ export async function prepareMovieFilePlanV4(
       },
     ],
   });
+}
+
+async function measureMovieSource(
+  context: PublicationContext,
+  attemptId: string,
+  source: Awaited<ReturnType<typeof safeDownloadPath>>,
+  size: number,
+) {
+  // Sources that fit within one window need no private storage for a checkpoint.
+  let observed;
+  if (size <= MOVIE_DIGEST_WINDOW_BYTES) {
+    observed = await hashStableFile(source.absolute, () =>
+      context.checkpoint("hashing"),
+    );
+  } else {
+    const measure = movieContentMeasurementsForInvocation(context, attemptId);
+    const measured = await measure("downloads", source.relative);
+    observed = measured?.proof;
+  }
+  if (observed?.sizeBytes !== String(size))
+    throw new FileGuardError("file_size_changed");
+  return observed.sha256;
+}
+
+function qualityFallback(
+  reasons: Awaited<
+    ReturnType<typeof inspectMovieQuality>
+  >["qualityFallbackReasons"],
+) {
+  return reasons.length === 0
+    ? {}
+    : { qualityFallback: true, qualityFallbackReasons: reasons };
 }
 
 async function inspectMovieQuality(

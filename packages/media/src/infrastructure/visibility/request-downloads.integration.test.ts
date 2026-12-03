@@ -162,3 +162,91 @@ test("malformed stored observations fail the request read", async () => {
   await f.observe(f.torrent.id, { progress: 2 });
   await expect(f.read()).rejects.toThrow(/progress/u);
 });
+
+test("post-download status follows the current edition, attempt and coordinator", async () => {
+  const f = await activeDownload();
+  const { db, member, owner, scope, target } = f;
+  const ownRow = async () => {
+    const rows = await f.app.listRequests(member);
+    return rows.find((row) => row.id === f.request.id);
+  };
+  expect(await ownRow()).not.toHaveProperty("importProgress");
+  await f.observe(
+    f.torrent.id,
+    { progress: 1 },
+    new Date(Date.now() - DOWNLOAD_PROGRESS_MAX_AGE_MS - 1),
+  );
+  await db.torrent.update({
+    where: { id: f.torrent.id },
+    data: { state: "seeding" },
+  });
+  expect(await ownRow()).toMatchObject({
+    importProgress: { state: "checking" },
+  });
+  expect(await ownRow()).not.toHaveProperty("download");
+
+  const previousResult = { reason: "movie_file_operation_conflict" };
+  await db.operation.update({
+    where: { id: f.operation.id },
+    data: { status: "reconciling", result: previousResult },
+  });
+  const coordinator = await db.operation.create({
+    data: {
+      userId: member.id,
+      kind: "reconcile_movie_edition_v4",
+      targetId: scope.mediaId,
+      payload: {},
+      status: "running",
+    },
+  });
+  await db.acquisitionAttempt.update({
+    where: { id: f.attempt.id },
+    data: { state: "imported", coordinatorOperationId: coordinator.id },
+  });
+  expect(await ownRow()).toMatchObject({
+    importProgress: { state: "importing" },
+  });
+  await db.operation.update({
+    where: { id: coordinator.id },
+    data: {
+      status: "reconciling",
+      result: { reason: "movie_staging_checkpoint" },
+    },
+  });
+  expect(await ownRow()).toMatchObject({
+    importProgress: { state: "importing" },
+  });
+
+  const blocked = { state: "blocked", reason: "staging_conflict" };
+  await db.operation.update({
+    where: { id: coordinator.id },
+    data: { status: "reconciling", result: previousResult },
+  });
+  expect(await ownRow()).toMatchObject({ importProgress: blocked });
+  expect(await f.app.getMedia(member, scope.mediaId)).toMatchObject({
+    importProgress: blocked,
+  });
+  const named = await chooseTestMovieEdition(db, {
+    actor: member,
+    mediaId: scope.mediaId,
+    edition: "directors_cut",
+    access,
+  });
+  const memberRows = await f.app.listRequests(member);
+  const namedRow = memberRows.find((row) => row.id === named.result.requestId);
+  expect(namedRow).toBeDefined();
+  expect(namedRow).not.toHaveProperty("importProgress");
+  const ownerRows = await f.app.listRequests(owner);
+  const ownerRow = ownerRows.find((row) => row.id === f.request.id);
+  expect(ownerRow).toBeDefined();
+  expect(ownerRow).not.toHaveProperty("importProgress");
+
+  await db.acquisitionAttempt.update({
+    where: { id: f.attempt.id },
+    data: { generations: { [scope.mediaId]: target.generation + 1 } },
+  });
+  expect(await ownRow()).not.toHaveProperty("importProgress");
+  expect(await f.app.getMedia(member, scope.mediaId)).not.toHaveProperty(
+    "importProgress",
+  );
+});

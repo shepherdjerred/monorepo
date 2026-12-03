@@ -54,7 +54,7 @@ export async function stageMoviePlanV4(
       ? {}
       : { verifyPlexExclusion: context.verifyPlexExclusion }),
   });
-  const prepared = await operations.prepareImport(importDescriptor(entry));
+  const prepared = await operations.prepareMovieImport(importDescriptor(entry));
   await context.checkpoint("staging-prepared");
   await context.db.$transaction(
     async (tx) => {

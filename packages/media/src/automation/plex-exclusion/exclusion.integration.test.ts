@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { z } from "zod";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
 import type { MediaActor } from "#application/auth.ts";
+import { MediaError } from "#application/errors.ts";
 import { PrismaPlexExclusionAdministration } from "#infrastructure/plex-exclusion-service.ts";
 import { PlexMaintenanceClient } from "#integrations/plex-maintenance.ts";
 import { runMediaTool } from "#filesystem/media-tools.ts";
@@ -1002,6 +1003,19 @@ async function acquireBlockedDefaultMovie(f: WorkflowFixture) {
   return { ownerActor, attemptId, harness };
 }
 
+async function finishBlockedMovieRetryPredecessor(
+  f: Awaited<ReturnType<typeof createMovieWorkflowFixture>>,
+  reason: string,
+) {
+  const acquisition = await acquireBlockedDefaultMovie(f);
+  await f.finishMediaOperation({
+    operationId: f.input.operationId,
+    status: "reconciling",
+    reason,
+  });
+  return acquisition;
+}
+
 test("pre-renewal movie retry blocked by revoked exclusion proof recovers via a fresh sweep retry once proof is restored", async () => {
   const f = await createMovieWorkflowFixture("default", {
     bytes: await videoOnlyMovieBytes(),
@@ -1009,12 +1023,10 @@ test("pre-renewal movie retry blocked by revoked exclusion proof recovers via a 
   try {
     const { db } = f.source;
     const { ownerActor, attemptId, harness } =
-      await acquireBlockedDefaultMovie(f);
-    await f.finishMediaOperation({
-      operationId: f.input.operationId,
-      status: "reconciling",
-      reason: PLEX_EXCLUSION_PROOF_REQUIRED,
-    });
+      await finishBlockedMovieRetryPredecessor(
+        f,
+        PLEX_EXCLUSION_PROOF_REQUIRED,
+      );
 
     const sweepContext = {
       ...f.source.context,
@@ -1110,6 +1122,102 @@ test("pre-renewal movie retry blocked by revoked exclusion proof recovers via a 
       reason: PLEX_EXCLUSION_PROOF_REQUIRED,
       supersededByOperationId: recoveredOperationId,
     });
+  } finally {
+    await f.close();
+  }
+}, 60_000);
+
+test("an exact prepared retry rejected before renewal can be revalidated once", async () => {
+  const f = await createMovieWorkflowFixture("default", {
+    bytes: await videoOnlyMovieBytes(),
+  });
+  try {
+    const { db } = f.source;
+    const { ownerActor, attemptId, harness } =
+      await finishBlockedMovieRetryPredecessor(
+        f,
+        "movie_file_operation_conflict",
+      );
+    await activateMoviesAfterExclusionProof(f, ownerActor, harness);
+
+    let openWorkflowId: string | null = null;
+    let rejectRequesterRefresh = false;
+    const sweepContext = {
+      ...f.source.context,
+      refreshRequesterAccess: async (
+        ...args: Parameters<typeof f.source.context.refreshRequesterAccess>
+      ) => {
+        if (rejectRequesterRefresh)
+          throw new MediaError(
+            "requests_restricted",
+            "Fixture access refused",
+            403,
+          );
+        await f.source.context.refreshRequesterAccess(...args);
+      },
+      describeWorkflow: (id: string) =>
+        Promise.resolve({
+          status:
+            id === openWorkflowId
+              ? ("RUNNING" as const)
+              : ("COMPLETED" as const),
+          runId: `fixture-run:${id}`,
+        }),
+    };
+    const retryWhere = {
+      idempotencyKey: { startsWith: `movie-retry-recover-v4:${attemptId}:` },
+    };
+    await runDownloadsSweepForRetry(sweepContext, "queue-choice-retry");
+    const first = await db.operation.findFirstOrThrow({ where: retryWhere });
+    const refusal = "movie_retry_choice_changed";
+    await f.finishMediaOperation({
+      operationId: first.id,
+      status: "reconciling",
+      reason: refusal,
+    });
+
+    openWorkflowId = `media-operation-${first.id}`;
+    await runDownloadsSweepForRetry(sweepContext, "choice-retry-root-open");
+    expect(await db.operation.count({ where: retryWhere })).toBe(1);
+    openWorkflowId = null;
+    rejectRequesterRefresh = true;
+    await runDownloadsSweepForRetry(
+      sweepContext,
+      "choice-retry-not-authorized",
+    );
+    expect(await db.operation.count({ where: retryWhere })).toBe(1);
+    rejectRequesterRefresh = false;
+
+    await runDownloadsSweepForRetry(sweepContext, "choice-retry-revalidated");
+    const baseKey = z.string().parse(first.idempotencyKey);
+    const successor = await db.operation.findUniqueOrThrow({
+      where: { idempotencyKey: `${baseKey}:choice-revalidated` },
+      include: { outbox: true },
+    });
+    expect(successor).toMatchObject({
+      status: "queued",
+      outbox: { dispatchedAt: null },
+      payload: {
+        ...z.record(z.string(), z.json()).parse(first.payload),
+        operationId: successor.id,
+      },
+    });
+    expect(
+      await db.operation.findUniqueOrThrow({ where: { id: first.id } }),
+    ).toMatchObject({ status: "reconciling", result: { reason: refusal } });
+    expect(
+      await db.acquisitionAttempt.findUniqueOrThrow({
+        where: { id: attemptId },
+      }),
+    ).toMatchObject({ coordinatorOperationId: f.input.operationId });
+
+    await f.finishMediaOperation({
+      operationId: successor.id,
+      status: "reconciling",
+      reason: refusal,
+    });
+    await runDownloadsSweepForRetry(sweepContext, "choice-retry-no-chaining");
+    expect(await db.operation.count({ where: retryWhere })).toBe(2);
   } finally {
     await f.close();
   }

@@ -54,6 +54,7 @@ type Verification = Awaited<
 type PublicationResult = { status: string; reason?: string };
 
 const OVERLAP_PATCH = "media-verify-upgrade-before-replace-v1";
+const MOVIE_CHECKPOINT_PATCH = "movie-staging-checkpoint-v1";
 const SCAN_PENDING = "upgrade_plex_unverified";
 export const UPGRADE_PUBLICATION_PENDING =
   "upgrade_publication_reconciliation_pending";
@@ -64,6 +65,12 @@ export function upgradeProofPending(reason: string | undefined) {
     reason === UPGRADE_PUBLICATION_PENDING ||
     reason === "upgrade_overlap_verification_expired" ||
     reason === "upgrade_canonical_verification_expired"
+  );
+}
+
+export function movieFileCheckpoint(reason: string | undefined) {
+  return (
+    reason === "movie_staging_checkpoint" && patched(MOVIE_CHECKPOINT_PATCH)
   );
 }
 
@@ -92,7 +99,7 @@ async function runBatches(
         : { ...input, batchIndex },
     );
     if (result.status === "protected" || result.status === "obsolete")
-      return result;
+      return batchProtection(input, result);
     if (result.status !== settledStatus) throw invalidBatch();
     if (result.nextBatchIndex === null) return { status: "settled" as const };
     if (
@@ -103,6 +110,21 @@ async function runBatches(
       throw invalidBatch();
   }
   throw invalidBatch();
+}
+
+function batchProtection(
+  input: UpgradeIdentity,
+  result: {
+    status: "protected" | "obsolete";
+    reason: string;
+    checkpointed?: true;
+  },
+) {
+  return input.kind === "movie" &&
+    result.checkpointed === true &&
+    patched(MOVIE_CHECKPOINT_PATCH)
+    ? { ...result, reason: "movie_staging_checkpoint" }
+    : result;
 }
 
 async function awaitOverlapVerification(
@@ -160,7 +182,10 @@ export async function verifyBeforeReplacement(input: UpgradeIdentity) {
     throw error;
   }
   if (verification.status === "verified") return verification;
-  if (upgradeProofPending(verification.reason))
+  if (
+    upgradeProofPending(verification.reason) ||
+    (input.kind === "movie" && movieFileCheckpoint(verification.reason))
+  )
     return { status: "blocked" as const, reason: verification.reason };
   const aborted = await abortExposure(input);
   const failure = aborted.status === "settled" ? verification : aborted;

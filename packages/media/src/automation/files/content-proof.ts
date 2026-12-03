@@ -1,5 +1,6 @@
 import { ContentProof } from "#filesystem/content-proof.ts";
 import { safePath, verifyControlExclusion } from "#filesystem/operations-io.ts";
+import type { movieContentMeasurements } from "#filesystem/operations/movie-content.ts";
 import type { FileContext, FilePlanEntry, RemovalEntry } from "./types.ts";
 
 export type ContentReference = {
@@ -12,15 +13,20 @@ export type ContentReference = {
 export async function prepareContentProof(
   context: FileContext,
   references: readonly ContentReference[],
+  movieMeasurement?: ReturnType<typeof movieContentMeasurements>,
 ): Promise<FileContext> {
   const contentProof = new ContentProof();
   for (const reference of references) {
     const roots = context.roots[reference.libraryKind];
     await verifyControlExclusion(roots, context.verifyPlexExclusion);
     const path = await safePath(roots[reference.root], reference.path, true);
-    await contentProof.capture(path, async () => {
-      await context.checkpoint("content-proof-hashing");
-    });
+    await contentProof.capture(
+      path,
+      () => context.checkpoint("content-proof-hashing"),
+      movieMeasurement === undefined || reference.libraryKind !== "movies"
+        ? undefined
+        : () => movieMeasurement(reference.root, reference.path),
+    );
   }
   contentProof.seal();
   await context.checkpoint("content-proof-ready");

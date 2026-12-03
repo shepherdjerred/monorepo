@@ -39,6 +39,7 @@ type Asked = {
   episode?: number;
   name?: string;
   download?: Request["download"];
+  importProgress?: Request["importProgress"];
 };
 
 /** One row of `GET /requests`, for the film or series itself or a part. */
@@ -70,6 +71,7 @@ function request(asked: Asked): Request {
       rootTitle: asked.root.title,
       artwork: { posterPath: "/abcdefgh.jpg", backdropPath: null },
       download: asked.download,
+      importProgress: asked.importProgress,
     },
   ]);
   if (row === undefined) throw new Error("No request was built");
@@ -559,6 +561,39 @@ test("a request with no interest of its own is still on the way", () => {
   expect(onTheWay([film], me, []).map((entry) => entry.name)).toEqual([
     "Anora",
   ]);
+});
+
+test("post-download work replaces transfer progress and a blocked upgrade stays visible", () => {
+  const film = title("Arrival");
+  const cases = [
+    { importProgress: { state: "checking" }, label: "Checking the download" },
+    {
+      importProgress: { state: "importing" },
+      label: "Adding it to the library",
+    },
+    {
+      importProgress: { state: "blocked", reason: "staging_conflict" },
+      label: "Import blocked",
+    },
+  ] as const;
+  for (const { importProgress, label } of cases) {
+    const row = request({
+      root: film,
+      kind: "movie",
+      availability:
+        importProgress.state === "blocked" ? "available" : "downloading",
+      importProgress,
+      download: {
+        progress: 0.61,
+        etaSeconds: 480,
+        observedAt: "2026-11-01T00:00:00.000Z",
+        transferGroup: 0,
+      },
+    });
+    expect(
+      onTheWay([row], me, [], Date.parse("2026-11-01T00:00:00.000Z")),
+    ).toMatchObject([{ name: "Arrival", stage: { label }, download: null }]);
+  }
 });
 
 test("a series the reader let go of takes the episodes it covers with it", () => {
