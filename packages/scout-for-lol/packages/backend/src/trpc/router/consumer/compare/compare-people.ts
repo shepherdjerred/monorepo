@@ -6,14 +6,15 @@ import type {
 } from "@scout-for-lol/data";
 import { prisma } from "#src/database/index.ts";
 import { notFound } from "#src/lib/player-admin/shared.ts";
-import { groupPeople } from "#src/lib/player-profile/roster.ts";
+import { groupPeople, personOfPlayer } from "#src/lib/player-profile/people.ts";
 import type { CommunityPlayer } from "#src/trpc/router/consumer/community-insights.ts";
 
 /**
  * One side of the comparison: the person the requested player row belongs to.
  * A person tracked in several servers is several player rows, and one with
  * several Riot accounts is one row with several; every account is counted
- * once, under the requested row's id.
+ * once, under the requested row's id. The Match page opens a game on any of
+ * them through that id, since it resolves the same person.
  */
 export type ComparedPerson = CommunityPlayer & {
   isYou: boolean;
@@ -51,9 +52,7 @@ export async function resolveComparedPeople(input: {
   });
   const people = groupPeople(players);
   const groupOf = (playerId: number) => {
-    const members = people.find((group) =>
-      group.some((member) => member.id === playerId),
-    );
+    const members = personOfPlayer(people, playerId);
     const requested = members?.find((member) => member.id === playerId);
     if (members === undefined || requested === undefined) {
       throw notFound("Player was not found");

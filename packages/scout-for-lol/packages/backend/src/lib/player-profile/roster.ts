@@ -9,6 +9,7 @@ import {
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import { prisma } from "#src/database/index.ts";
 import type { PlayerStreak } from "#src/lib/player-profile/behavior.ts";
+import { groupPeople } from "#src/lib/player-profile/people.ts";
 import {
   latestRanksByPuuid,
   type PuuidRanks,
@@ -40,41 +41,6 @@ export type RosterPlayerRow = {
 };
 
 export type RosterGuild = { id: DiscordGuildId; name: string };
-
-/**
- * One person for each connected set of Player rows. A person tracked in two
- * servers is two Player rows, and one with two Riot accounts is one row with
- * two accounts; both collapse here, joined by a shared Discord link or a
- * shared PUUID.
- */
-export function groupPeople<Player extends RosterPlayerRow>(
-  players: Player[],
-): Player[][] {
-  const parent = players.map((_, index) => index);
-  const find = (index: number): number => {
-    let root = index;
-    while (parent[root] !== root) root = parent[root] ?? root;
-    return root;
-  };
-  const owner = new Map<string, number>();
-  for (const [index, player] of players.entries()) {
-    const keys = [
-      ...(player.discordId === null ? [] : [`discord:${player.discordId}`]),
-      ...player.accounts.map((account) => `puuid:${account.puuid}`),
-    ];
-    for (const key of keys) {
-      const first = owner.get(key);
-      if (first === undefined) owner.set(key, index);
-      else parent[find(index)] = find(first);
-    }
-  }
-  const people = new Map<number, Player[]>();
-  for (const [index, player] of players.entries()) {
-    const root = find(index);
-    people.set(root, [...(people.get(root) ?? []), player]);
-  }
-  return [...people.values()];
-}
 
 export function groupGamesByPuuid(
   games: readonly RosterGameRow[],

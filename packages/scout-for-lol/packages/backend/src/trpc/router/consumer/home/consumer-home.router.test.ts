@@ -457,15 +457,19 @@ describe("consumerHome.overview: the week", () => {
   });
 });
 
+async function joinBothGuilds(): Promise<void> {
+  await clearState();
+  profileFeature.enable(guildId, otherGuildId);
+  trpc.setMembership([
+    { guildId, asAdmin: false },
+    { guildId: otherGuildId, asAdmin: false },
+  ]);
+  await seedGroup();
+}
+
 describe("consumerHome.overview: one person, however many rows", () => {
   test("a friend in two servers with two accounts is one person", async () => {
-    await clearState();
-    profileFeature.enable(guildId, otherGuildId);
-    trpc.setMembership([
-      { guildId, asAdmin: false },
-      { guildId: otherGuildId, asAdmin: false },
-    ]);
-    await seedGroup();
+    await joinBothGuilds();
     // Oakheart: one account tracked in both servers, plus a second account.
     const first = await seedPlayer({
       serverId: guildId,
@@ -513,6 +517,48 @@ describe("consumerHome.overview: one person, however many rows", () => {
     expect(home.climbers).toEqual([
       { playerId: first.id, alias: "Oakheart", isYou: false, lpDelta: 35 },
     ]);
+  });
+
+  test("a feed game on another row's account opens on the Match page through the feed's id", async () => {
+    await joinBothGuilds();
+    // Oakheart's second account is tracked only on their other server's row.
+    const first = await seedPlayer({
+      serverId: guildId,
+      alias: "Oakheart",
+      puuids: [OAK],
+    });
+    const second = await seedPlayer({
+      serverId: otherGuildId,
+      alias: "Oakheart",
+      puuids: [OAK, OAK_ALT],
+    });
+    await writeFacts(
+      [
+        fact({ n: 1, hoursAgo: 3, puuid: OAK }),
+        fact({ n: 2, hoursAgo: 4, puuid: OAK_ALT }),
+      ],
+      true,
+    );
+    const home = await caller().consumerHome.overview();
+    const games = home.feed.flatMap((item) =>
+      item.alias === "Oakheart" && item.kind === "game"
+        ? [{ playerId: item.playerId, matchId: item.matchId }]
+        : [],
+    );
+    expect(games.map((game) => game.playerId)).toEqual([first.id, first.id]);
+    const opened = await Promise.all(
+      games.map(async (game) => {
+        const detail = await caller().consumerMatch.detail(game);
+        return detail.match.teams
+          .flatMap((team) => team.participants)
+          .filter((participant) => participant.selectedPlayer)
+          .flatMap((participant) =>
+            participant.scoutAliases.map((alias) => alias.playerId),
+          )
+          .toSorted((left, right) => left - right);
+      }),
+    );
+    expect(opened).toEqual([[first.id, second.id], [second.id]]);
   });
 
   test("a server outside the viewer's scope is not read", async () => {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { PlayerIdSchema } from "@scout-for-lol/data";
+import { DiscordAccountIdSchema, PlayerIdSchema } from "@scout-for-lol/data";
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import {
   createChampionPageTestEnv,
@@ -7,6 +7,7 @@ import {
 } from "#src/testing/consumer-champion-test-env.ts";
 import { expectOneLakeSlot } from "#src/testing/consumer-profile-feature-test.ts";
 import { writeTestLake } from "#src/testing/report-lake/test-report-lake.ts";
+import { testPuuid } from "#src/testing/test-ids.ts";
 import {
   AHRI,
   HOURS,
@@ -46,6 +47,8 @@ const {
 const { prisma } = trpc;
 
 const DAY = 24 * HOURS;
+// A second account of River's, tracked only on their row in the other server.
+const RIVER_ALT = testPuuid("tooltip-river-alt");
 
 beforeEach(async () => {
   await prisma.currentRankSnapshot.deleteMany();
@@ -458,5 +461,90 @@ describe("consumerTooltip.facts: player", () => {
       latestGame: { championName: "Ahri" },
       together: null,
     });
+  });
+});
+
+describe("consumerTooltip.facts: who a player is", () => {
+  test("a friend tracked in two servers, linked to Discord in one, is one identity on every page", async () => {
+    enableBoth();
+    const { river } = await seedGroup();
+    // River's row in the other server carries the Discord link and a second
+    // account; the shared account joins it to the unlinked row in this one.
+    const riverElsewhere = await seedPlayer({
+      serverId: otherGuildId,
+      alias: "RiverQuartz Elsewhere",
+      discordId: DiscordAccountIdSchema.parse("300000000000000052"),
+      puuids: [RIVER, RIVER_ALT],
+    });
+    await writeLobbies(groupGames(), [
+      soloGame({ n: 90, hoursAgo: 0.5, puuid: RIVER_ALT, champion: JINX }),
+    ]);
+    await prisma.currentRankSnapshot.create({
+      data: {
+        puuid: RIVER_ALT,
+        soloRank: JSON.stringify({
+          tier: "gold",
+          division: 3,
+          lp: 41,
+          wins: 20,
+          losses: 18,
+        }),
+        flexRank: null,
+        fetchedAt: new Date(NOW - DAY),
+      },
+    });
+
+    const facts = await playerFacts(river.id);
+    expect(facts).toMatchObject({
+      player: {
+        playerId: river.id,
+        alias: "RiverQuartz",
+        isViewer: false,
+        guilds: [
+          { guildId, name: "test-guild" },
+          { guildId: otherGuildId, name: expect.any(String) },
+        ],
+      },
+      rank: { queue: "solo", tier: "gold", division: 3, leaguePoints: 41 },
+      latestGame: { championName: "Jinx" },
+    });
+    expect(await playerFacts(riverElsewhere.id)).toEqual(facts);
+
+    // The roster names the same person by the same id.
+    const roster = await caller().consumerPlayer.roster();
+    const rosterRiver = roster.players.filter((person) =>
+      person.memberships.some(
+        (membership) => membership.playerId === riverElsewhere.id,
+      ),
+    );
+    expect(rosterRiver.map((person) => person.playerId)).toEqual([river.id]);
+    expect(
+      rosterRiver[0]?.memberships
+        .map((membership) => membership.playerId)
+        .toSorted((left, right) => left - right),
+    ).toEqual([river.id, riverElsewhere.id]);
+
+    // The champion hover counts River once: River and Tidal, three Ahri games.
+    expect(await ahriFacts()).toMatchObject({
+      friends: { players: 2, games: 3, wins: 2 },
+    });
+  });
+
+  test("a row sharing the viewer's account is the viewer, never a friend they played with", async () => {
+    enableBoth();
+    const { viewer } = await seedGroup();
+    // An unlinked row in the other server tracks the viewer's main account.
+    const shared = await seedPlayer({
+      serverId: otherGuildId,
+      alias: "Northstar Shared",
+      puuids: [VIEWER_MAIN],
+    });
+    await writeLobbies([...groupGames(), ...sharedGames()]);
+    const facts = await playerFacts(shared.id);
+    expect(facts).toMatchObject({
+      player: { playerId: viewer.id, alias: "Northstar", isViewer: true },
+      together: null,
+    });
+    expect(await playerFacts(viewer.id)).toEqual(facts);
   });
 });
