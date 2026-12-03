@@ -1,9 +1,16 @@
-import { Dialog } from "@base-ui/react/dialog";
-import { Button, Field } from "@shepherdjerred/console-ui";
+import {
+  Banner,
+  Button,
+  ButtonLink,
+  Dialog,
+  DialogClose,
+  Field,
+  State,
+} from "@shepherdjerred/console-ui";
 import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
 import { PageRead } from "./page-read.tsx";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type SyntheticEvent } from "react";
+import { useState, type SyntheticEvent } from "react";
 import { Link, useParams } from "react-router";
 import {
   TrackerTriageEffortSchema,
@@ -23,6 +30,8 @@ import {
   updateIssueState,
 } from "./api.ts";
 import { IssueDetailView } from "./issue-detail-view.tsx";
+
+const FORM_ID = "create-tracker-issue-form";
 
 function CreateTrackerIssueDialog({
   open,
@@ -58,113 +67,110 @@ function CreateTrackerIssueDialog({
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="er-dialog-backdrop" />
-        <Dialog.Popup className="er-dialog">
-          <div>
-            <Dialog.Title className="er-dialog-title">
-              Create Tracker AI Issue
-            </Dialog.Title>
-            <Dialog.Description className="er-dialog-desc">
-              Files a linked issue in Tracker team AI with stacktrace context.
-            </Dialog.Description>
-          </div>
-          {errorMessage === null ? null : (
-            <div className="er-banner" data-sev="error" role="alert">
-              <span>{errorMessage}</span>
-            </div>
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Create Tracker AI Issue"
+      description="Files a linked issue in Tracker team AI with stacktrace context."
+      actions={
+        <>
+          <DialogClose render={<Button type="button" />}>Cancel</DialogClose>
+          <Button
+            type="submit"
+            form={FORM_ID}
+            variant="primary"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? "Creating…" : "Create AI Issue"}
+          </Button>
+        </>
+      }
+    >
+      {errorMessage === null ? null : (
+        <Banner severity="error" role="alert">
+          {errorMessage}
+        </Banner>
+      )}
+      <form id={FORM_ID} className="er-form" onSubmit={handleSubmit}>
+        <Field label="Title">
+          {(control) => (
+            <input
+              {...control}
+              type="text"
+              value={title}
+              maxLength={300}
+              onChange={(event) => {
+                setTitle(event.currentTarget.value);
+              }}
+            />
           )}
-          <form className="er-dialog-form" onSubmit={handleSubmit}>
-            <Field label="Title">
-              {(control) => (
-                <input
-                  {...control}
-                  type="text"
-                  value={title}
-                  maxLength={300}
-                  onChange={(event) => {
-                    setTitle(event.currentTarget.value);
-                  }}
-                />
-              )}
-            </Field>
-            <div className="er-dialog-row">
-              <Field label="Urgency">
-                {(control) => (
-                  <select
-                    {...control}
-                    value={urgency}
-                    onChange={(event) => {
-                      const parsed = TrackerTriageUrgencySchema.safeParse(
-                        event.currentTarget.value,
-                      );
-                      if (parsed.success) {
-                        setUrgency(parsed.data);
-                      }
-                    }}
-                  >
-                    <option value="high">High</option>
-                    <option value="medium">Medium</option>
-                    <option value="low">Low</option>
-                  </select>
-                )}
-              </Field>
-              <Field label="Impact">
-                {(control) => (
-                  <select
-                    {...control}
-                    value={impact}
-                    onChange={(event) => {
-                      const parsed = TrackerTriageImpactSchema.safeParse(
-                        event.currentTarget.value,
-                      );
-                      if (parsed.success) {
-                        setImpact(parsed.data);
-                      }
-                    }}
-                  >
-                    <option value="high">High</option>
-                    <option value="medium">Medium</option>
-                    <option value="low">Low</option>
-                  </select>
-                )}
-              </Field>
-              <Field label="Effort">
-                {(control) => (
-                  <select
-                    {...control}
-                    value={effort}
-                    onChange={(event) => {
-                      const parsed = TrackerTriageEffortSchema.safeParse(
-                        event.currentTarget.value,
-                      );
-                      if (parsed.success) {
-                        setEffort(parsed.data);
-                      }
-                    }}
-                  >
-                    <option value="xs">XS</option>
-                    <option value="s">S</option>
-                    <option value="m">M</option>
-                    <option value="l">L</option>
-                    <option value="xl">XL</option>
-                  </select>
-                )}
-              </Field>
-            </div>
-            <div className="er-dialog-actions">
-              <Dialog.Close className="ui-btn" data-variant="default">
-                Cancel
-              </Dialog.Close>
-              <Button type="submit" variant="primary" disabled={isSubmitting}>
-                {isSubmitting ? "Creating…" : "Create AI Issue"}
-              </Button>
-            </div>
-          </form>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </Field>
+        <div className="er-form-row">
+          <Field label="Urgency">
+            {(control) => (
+              <select
+                {...control}
+                value={urgency}
+                onChange={(event) => {
+                  const parsed = TrackerTriageUrgencySchema.safeParse(
+                    event.currentTarget.value,
+                  );
+                  if (parsed.success) {
+                    setUrgency(parsed.data);
+                  }
+                }}
+              >
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+            )}
+          </Field>
+          <Field label="Impact">
+            {(control) => (
+              <select
+                {...control}
+                value={impact}
+                onChange={(event) => {
+                  const parsed = TrackerTriageImpactSchema.safeParse(
+                    event.currentTarget.value,
+                  );
+                  if (parsed.success) {
+                    setImpact(parsed.data);
+                  }
+                }}
+              >
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+            )}
+          </Field>
+          <Field label="Effort">
+            {(control) => (
+              <select
+                {...control}
+                value={effort}
+                onChange={(event) => {
+                  const parsed = TrackerTriageEffortSchema.safeParse(
+                    event.currentTarget.value,
+                  );
+                  if (parsed.success) {
+                    setEffort(parsed.data);
+                  }
+                }}
+              >
+                <option value="xs">XS</option>
+                <option value="s">S</option>
+                <option value="m">M</option>
+                <option value="l">L</option>
+                <option value="xl">XL</option>
+              </select>
+            )}
+          </Field>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 
@@ -175,10 +181,6 @@ export function IssueDetailPage(): React.JSX.Element {
   const queryClient = useQueryClient();
 
   const [trackerDialogOpen, setTrackerDialogOpen] = useState(false);
-  const [copiedMd, setCopiedMd] = useState(false);
-  const copyTimerRef = useRef<
-    ReturnType<typeof globalThis.setTimeout> | undefined
-  >(undefined);
 
   const issueQuery = useQuery({
     queryKey: queryKeys.issue(issueId),
@@ -254,9 +256,7 @@ export function IssueDetailPage(): React.JSX.Element {
       }}
       recover={(error) =>
         error instanceof ErrorsApiError && error.status === 404 ? (
-          <Link className="ui-btn" data-variant="default" to="/issues">
-            Back to issues
-          </Link>
+          <ButtonLink render={<Link to="/issues" />}>Back to issues</ButtonLink>
         ) : undefined
       }
     >
@@ -268,48 +268,23 @@ export function IssueDetailPage(): React.JSX.Element {
         const defaultTrackerTitle =
           issue.value.length > 0 ? `${issue.type}: ${issue.value}` : issue.type;
 
-        const handleCopyMarkdown = (): void => {
-          if (activeEvent === null || activeEvent.stacktraceMd.length === 0) {
-            return;
-          }
-          void (async () => {
-            try {
-              await globalThis.navigator.clipboard.writeText(
-                activeEvent.stacktraceMd,
-              );
-              setCopiedMd(true);
-              if (copyTimerRef.current !== undefined) {
-                globalThis.clearTimeout(copyTimerRef.current);
-              }
-              copyTimerRef.current = globalThis.setTimeout(() => {
-                setCopiedMd(false);
-              }, 1800);
-            } catch {
-              // Ignore clipboard errors cleanly.
-            }
-          })();
-        };
-
         return (
           <>
             {selectedEventId !== undefined &&
               selectedEvent.status === "loading" && (
-                <p className="er-state" role="status">
-                  Loading selected event…
-                </p>
+                <State kind="loading">Loading selected event…</State>
               )}
             {selectedEventId !== undefined &&
               selectedEvent.status === "error" && (
-                <p className="er-banner" data-sev="error" role="alert">
+                <Banner severity="error" role="alert">
                   {Loaded.messageOf(selectedEvent.errors[0].error)}
-                </p>
+                </Banner>
               )}
             <IssueDetailView
               issue={issue}
               activeEvent={activeEvent}
               events={Loaded.getOrElse(events, null)?.items ?? []}
               isMutating={stateMutation.isPending || trackerMutation.isPending}
-              copiedMarkdown={copiedMd}
               actionError={
                 stateMutation.isError ? stateMutation.error.message : null
               }
@@ -322,7 +297,6 @@ export function IssueDetailPage(): React.JSX.Element {
               onOpenCreateTrackerDialog={() => {
                 setTrackerDialogOpen(true);
               }}
-              onCopyMarkdown={handleCopyMarkdown}
             />
             <CreateTrackerIssueDialog
               key={`${issue.id}-${String(trackerDialogOpen)}`}

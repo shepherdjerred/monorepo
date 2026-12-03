@@ -1,12 +1,58 @@
 import { Loaded } from "@shepherdjerred/loaded";
 import { PageRead } from "./page-read.tsx";
-import { Button, Field, HeaderBar } from "@shepherdjerred/console-ui";
+import {
+  Button,
+  DataTable,
+  Field,
+  FilterBar,
+  formatCount,
+  HeaderBar,
+  RelativeTime,
+  State,
+  type DataTableColumn,
+} from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCwIcon } from "lucide-react";
+import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router";
 import type { ProjectSummary, ReleaseItem } from "#shared/contract.ts";
 import { fetchProjects, fetchReleases, queryKeys } from "./api.ts";
-import { formatAge, formatCount, formatTimestamp } from "./format.ts";
+import { ProjectLink } from "./issue-cell.tsx";
+
+function releaseColumns(
+  nowMs: number | undefined,
+): readonly DataTableColumn<ReleaseItem>[] {
+  return [
+    {
+      key: "project",
+      header: "Project",
+      render: (release) => <ProjectLink slug={release.projectSlug} />,
+    },
+    {
+      key: "version",
+      header: "Version",
+      render: (release) => (
+        <Link
+          className="er-link ui-mono"
+          to={`/issues?project=${encodeURIComponent(release.projectSlug)}&release=${encodeURIComponent(release.version)}&tab=all`}
+        >
+          {release.version}
+        </Link>
+      ),
+    },
+    {
+      key: "released",
+      header: "Released",
+      align: "right",
+      render: (release) => (
+        <RelativeTime
+          value={release.releasedAt}
+          {...(nowMs === undefined ? {} : { now: nowMs })}
+        />
+      ),
+    },
+  ];
+}
 
 export function ReleasesView({
   releases,
@@ -25,8 +71,9 @@ export function ReleasesView({
   readonly onProjectFilterChange: (next: string) => void;
   readonly onRefresh: () => void;
 }): React.JSX.Element {
+  const columns = useMemo(() => releaseColumns(nowMs), [nowMs]);
   return (
-    <main>
+    <main id="main">
       <title>Releases · Errors</title>
       <HeaderBar
         title="Releases"
@@ -38,81 +85,44 @@ export function ReleasesView({
           </Button>
         }
       />
-      <div className="ui-toolbar">
-        <Field label="Project" layout="inline">
-          {(control) => (
-            <select
-              {...control}
-              value={projectFilter}
-              onChange={(event) => {
-                onProjectFilterChange(event.currentTarget.value);
-              }}
-            >
-              <option value="">All projects</option>
-              {projects.map((project) => (
-                <option key={project.id} value={project.slug}>
-                  {project.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <span className="ui-count" aria-live="polite">
-          {`${formatCount(releases.length)} shown`}
-        </span>
-      </div>
+      <FilterBar
+        filters={
+          <Field label="Project" layout="inline">
+            {(control) => (
+              <select
+                {...control}
+                value={projectFilter}
+                onChange={(event) => {
+                  onProjectFilterChange(event.currentTarget.value);
+                }}
+              >
+                <option value="">All projects</option>
+                {projects.map((project) => (
+                  <option key={project.id} value={project.slug}>
+                    {project.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        }
+        count={{
+          shown: releases.length,
+          total: releases.length,
+          noun: { one: "release", other: "releases" },
+        }}
+      />
 
       {releases.length === 0 ? (
-        <p className="er-state">No releases recorded yet.</p>
+        <State kind="empty">No releases recorded yet.</State>
       ) : (
-        <div
-          className="ui-table-scroll"
-          tabIndex={0}
-          role="region"
-          aria-label="Releases"
-        >
-          <table className="ui-table er-table">
-            <thead>
-              <tr>
-                <th scope="col">Project</th>
-                <th scope="col">Version</th>
-                <th scope="col" className="ui-num">
-                  Released at
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {releases.map((release) => (
-                <tr key={release.id}>
-                  <td>
-                    <Link
-                      className="er-subtle-link ui-mono"
-                      to={`/projects/${encodeURIComponent(release.projectSlug)}`}
-                    >
-                      {release.projectSlug}
-                    </Link>
-                  </td>
-                  <td className="ui-mono">
-                    <Link
-                      className="er-issue-link"
-                      to={`/issues?project=${encodeURIComponent(release.projectSlug)}&release=${encodeURIComponent(release.version)}&tab=all`}
-                    >
-                      {release.version}
-                    </Link>
-                  </td>
-                  <td className="ui-num ui-mono ui-muted">
-                    <time
-                      dateTime={release.releasedAt}
-                      title={formatTimestamp(release.releasedAt)}
-                    >
-                      {`${formatTimestamp(release.releasedAt)} (${formatAge(release.releasedAt, nowMs)})`}
-                    </time>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          caption="Releases"
+          hideCaption
+          rows={releases}
+          rowKey={(release) => release.id}
+          columns={columns}
+        />
       )}
     </main>
   );

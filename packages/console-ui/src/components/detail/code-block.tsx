@@ -3,7 +3,9 @@ export type CodeBlockProps = {
   /** Accessible name of the scrollable region, e.g. "Alert rule YAML". */
   readonly label: string;
   readonly lineNumbers?: boolean;
-  /** 1-based line to highlight, e.g. the failing line. */
+  /** The number of the first line, for an excerpt of a longer file (1). */
+  readonly firstLine?: number;
+  /** 1-based line of `code` to highlight, e.g. the failing line. */
   readonly activeLine?: number;
   /** Wrap long lines instead of scrolling sideways. */
   readonly wrap?: boolean;
@@ -17,6 +19,7 @@ export function CodeBlock({
   code,
   label,
   lineNumbers = false,
+  firstLine = 1,
   activeLine,
   wrap = false,
 }: CodeBlockProps): React.JSX.Element {
@@ -30,7 +33,13 @@ export function CodeBlock({
       data-wrap={wrap ? "" : undefined}
       data-numbers={lineNumbers ? "" : undefined}
     >
-      <pre>
+      <pre
+        style={
+          firstLine === 1
+            ? undefined
+            : { counterReset: `ui-line ${String(firstLine - 1)}` }
+        }
+      >
         <code>
           {lines.map((line, index) => (
             <span

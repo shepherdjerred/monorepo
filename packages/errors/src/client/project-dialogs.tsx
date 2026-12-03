@@ -1,10 +1,19 @@
-import { Dialog } from "@base-ui/react/dialog";
-import { Button, Field } from "@shepherdjerred/console-ui";
+import {
+  Banner,
+  Button,
+  Checkbox,
+  Dialog,
+  DialogClose,
+  Field,
+  Fieldset,
+} from "@shepherdjerred/console-ui";
 import { useState, type SyntheticEvent } from "react";
 import {
   ProjectSlugSchema,
   type CreateProjectInput,
 } from "#shared/contract.ts";
+
+const FORM_ID = "new-project-form";
 
 export function NewProjectDialog({
   open,
@@ -64,108 +73,93 @@ export function NewProjectDialog({
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="er-dialog-backdrop" />
-        <Dialog.Popup className="er-dialog">
-          <div>
-            <Dialog.Title className="er-dialog-title">New project</Dialog.Title>
-            <Dialog.Description className="er-dialog-desc">
-              Generates a Sentry-compatible public DSN on logging.sjer.red.
-            </Dialog.Description>
-          </div>
-          {errorMessage === null ? null : (
-            <div className="er-banner" data-sev="error" role="alert">
-              <span>{errorMessage}</span>
-            </div>
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="New project"
+      description="Generates a Sentry-compatible public DSN on logging.sjer.red."
+      actions={
+        <>
+          <DialogClose render={<Button type="button" />}>Cancel</DialogClose>
+          <Button
+            type="submit"
+            form={FORM_ID}
+            variant="primary"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? "Creating…" : "Create project"}
+          </Button>
+        </>
+      }
+    >
+      {errorMessage === null ? null : (
+        <Banner severity="error" role="alert">
+          {errorMessage}
+        </Banner>
+      )}
+      <form id={FORM_ID} className="er-form" onSubmit={handleSubmit}>
+        <Field
+          label="Project name"
+          {...(validationError === undefined ? {} : { error: validationError })}
+        >
+          {(control) => (
+            <input
+              {...control}
+              type="text"
+              value={name}
+              placeholder="Scout Web"
+              maxLength={255}
+              onChange={(event) => {
+                setName(event.currentTarget.value);
+              }}
+            />
           )}
-          <form className="er-dialog-form" onSubmit={handleSubmit}>
-            <Field
-              label="Project name"
-              {...(validationError === undefined
-                ? {}
-                : { error: validationError })}
-            >
-              {(control) => (
-                <input
-                  {...control}
-                  type="text"
-                  value={name}
-                  placeholder="Scout Web"
-                  maxLength={255}
-                  onChange={(event) => {
-                    setName(event.currentTarget.value);
-                  }}
-                />
-              )}
-            </Field>
-            <Field
-              label="Slug (optional)"
-              hint="Lowercase letters, digits, hyphens, underscores"
-            >
-              {(control) => (
-                <input
-                  {...control}
-                  type="text"
-                  className={`${control.className} ui-mono`}
-                  value={slug}
-                  placeholder="scout-web"
-                  maxLength={50}
-                  onChange={(event) => {
-                    setSlug(event.currentTarget.value);
-                  }}
-                />
-              )}
-            </Field>
-            <Field label="Max retained events per issue">
-              {(control) => (
-                <input
-                  {...control}
-                  type="number"
-                  min={1}
-                  max={1000}
-                  value={retention}
-                  onChange={(event) => {
-                    setRetention(event.currentTarget.value);
-                  }}
-                />
-              )}
-            </Field>
-            <div className="er-policy-group">
-              <label className="er-toggle-label">
-                <input
-                  type="checkbox"
-                  className="er-checkbox"
-                  checked={alertOnNewIssue}
-                  onChange={(event) => {
-                    setAlertOnNewIssue(event.currentTarget.checked);
-                  }}
-                />
-                Alert on new issue
-              </label>
-              <label className="er-toggle-label">
-                <input
-                  type="checkbox"
-                  className="er-checkbox"
-                  checked={alertOnRegression}
-                  onChange={(event) => {
-                    setAlertOnRegression(event.currentTarget.checked);
-                  }}
-                />
-                Alert on regression
-              </label>
-            </div>
-            <div className="er-dialog-actions">
-              <Dialog.Close className="ui-btn" data-variant="default">
-                Cancel
-              </Dialog.Close>
-              <Button type="submit" variant="primary" disabled={isSubmitting}>
-                {isSubmitting ? "Creating…" : "Create project"}
-              </Button>
-            </div>
-          </form>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </Field>
+        <Field
+          label="Slug (optional)"
+          hint="Lowercase letters, digits, hyphens, underscores"
+        >
+          {(control) => (
+            <input
+              {...control}
+              type="text"
+              className={`${control.className} ui-mono`}
+              value={slug}
+              placeholder="scout-web"
+              maxLength={50}
+              onChange={(event) => {
+                setSlug(event.currentTarget.value);
+              }}
+            />
+          )}
+        </Field>
+        <Field label="Max retained events per issue">
+          {(control) => (
+            <input
+              {...control}
+              type="number"
+              min={1}
+              max={1000}
+              value={retention}
+              onChange={(event) => {
+                setRetention(event.currentTarget.value);
+              }}
+            />
+          )}
+        </Field>
+        <Fieldset legend="Alerts">
+          <Checkbox
+            label="Alert on new issue"
+            checked={alertOnNewIssue}
+            onCheckedChange={setAlertOnNewIssue}
+          />
+          <Checkbox
+            label="Alert on regression"
+            checked={alertOnRegression}
+            onCheckedChange={setAlertOnRegression}
+          />
+        </Fieldset>
+      </form>
+    </Dialog>
   );
 }
