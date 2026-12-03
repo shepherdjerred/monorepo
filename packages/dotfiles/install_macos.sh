@@ -155,7 +155,7 @@ if command -v brew &>/dev/null; then
     # Woodpecker publishes no Homebrew formula, so its CLI is a pinned release
     # binary. `toolkit woodpecker` shells out to it. Assistant hosts run no
     # toolkit.
-    woodpecker_cli_version="3.18.1"
+    woodpecker_cli_version="3.21.0"
     if [ "${DOTFILES_PROFILE}" != "assistant-host" ] && [ ! -x "${HOME}/.local/bin/woodpecker-cli" ]; then
         log_info "Installing woodpecker-cli ${woodpecker_cli_version}"
         mkdir -p "${HOME}/.local/bin"

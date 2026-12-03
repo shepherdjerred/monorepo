@@ -203,7 +203,7 @@ ARG ARGOCD_CLI_VERSION=v3.6.3
 # renovate: datasource=github-releases depName=vmware-tanzu/velero
 ARG VELERO_CLI_VERSION=v1.18.4
 # renovate: datasource=github-releases depName=woodpecker-ci/woodpecker
-ARG WOODPECKER_CLI_VERSION=3.20.1
+ARG WOODPECKER_CLI_VERSION=3.21.0
 # renovate: datasource=github-tags depName=temporalio/cli
 ARG TEMPORAL_CLI_VERSION=1.10.1
 # renovate: datasource=github-releases depName=grafana/gcx
