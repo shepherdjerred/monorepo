@@ -460,7 +460,17 @@
   "packageRules": [
     {
       "description": "These custom release feeds lack timestamps, so strict release-age filtering otherwise prevents dashboard updates indefinitely.",
-      "matchDatasources": ["custom.xenforo", "/^custom[.]storm-/"],
+      "matchDatasources": [
+        "custom.xenforo",
+        "custom.storm-citizens",
+        "custom.storm-coreprotect",
+        "custom.storm-floodgate",
+        "custom.storm-floodgate-lines",
+        "custom.storm-geyser",
+        "custom.storm-geyser-lines",
+        "custom.storm-paper",
+        "custom.storm-paper-lines"
+      ],
       "minimumReleaseAge": "0 days"
     },
     {
@@ -473,7 +483,7 @@
       ]
     },
     {
-      "matchDepNames": ["unmined/unmined-cli"],
+      "matchPackageNames": ["unmined/unmined-cli"],
       "minimumReleaseAge": "0 days",
       "prBodyNotes": [
         "Release announcements can be platform-specific. Confirm the macOS ARM64 CLI exists, then refresh its archive URL and SHA-256 and verify the renderer before use."
