@@ -6,7 +6,7 @@ import { TransientError } from "../transient-error.ts";
 
 const ARCHIVE_SUFFIXES = [".json", ".tar", ".tgz", ".tar.gz"] as const;
 const AWS_TRANSIENT_READBACK =
-  /^(?:fatal error: Could not connect to the endpoint URL:|download failed: .* AWS_ERROR_S3_INTERNAL_ERROR:)/mu;
+  /^(?:fatal error: Could not connect to the endpoint URL:|download failed: .* (?:AWS_ERROR_S3_INTERNAL_ERROR|AWS_IO_DNS_[A-Z_]+):)/mu;
 
 /**
  * The delivery-artifacts key of an immutable archive URI. The key ends in the
