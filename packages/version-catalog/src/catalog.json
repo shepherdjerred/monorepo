@@ -167,7 +167,7 @@
         "registryUrl": "https://intel.github.io/helm-charts/",
         "versioning": "semver"
       },
-      "value": "0.37.2",
+      "value": "0.37.3",
       "component": true
     },
     {
@@ -180,7 +180,7 @@
         "registryUrl": "https://intel.github.io/helm-charts/",
         "versioning": "semver"
       },
-      "value": "0.37.2",
+      "value": "0.37.3",
       "component": true
     },
     {
