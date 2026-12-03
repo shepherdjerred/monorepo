@@ -3,26 +3,27 @@ import {
   HubGridSchema,
   ServicePipelineSchema,
 } from "#shared/hub/hub-contract.ts";
-import { api, expectNoHorizontalOverflow } from "./helpers.ts";
+import { activityRows, api, expectNoHorizontalOverflow } from "./helpers.ts";
 
 test("activity rows show a clock reading, plain actions and where each entity belongs", async ({
   page,
 }) => {
   await page.goto("/activity?action=deployment.");
-  const entries = page.locator("ol.activity > li");
+  const entries = activityRows(page);
   await expect(entries.first()).toBeVisible();
   // Every row says when to the second in sight, not only in a title.
-  await expect(entries.first().locator(".activity-when .clock")).toHaveText(
-    /\d{2}:\d{2}:\d{2}/u,
-  );
+  await expect(
+    entries.first().locator('[data-part="when"] time').first(),
+  ).toHaveText(/\d{2}:\d{2}:\d{2}/u);
   // A deployment entry names its environment by the overview's name and its release.
-  const named = entries.filter({ has: page.locator(".activity-where") });
+  const named = entries.filter({ has: page.locator('[data-part="where"]') });
   await expect(named.first()).toBeVisible();
-  await expect(named.first().locator(".activity-where")).toContainText(/r\d+/u);
-  await expect(page.locator(".activity-action").first()).toHaveAttribute(
-    "title",
-    /^deployment\./u,
+  await expect(named.first().locator('[data-part="where"]')).toContainText(
+    /r\d+/u,
   );
+  await expect(
+    page.locator('td[data-label="Action"] > span').first(),
+  ).toHaveAttribute("title", /^deployment\./u);
   await expectNoHorizontalOverflow(page);
 });
 
@@ -36,7 +37,7 @@ test("activity filters to problems and a time range through the URL", async ({
   await form.getByRole("button", { name: "Filter" }).click();
   await expect(page).toHaveURL(/[?&]problems=only/u);
   await expect(page).toHaveURL(/[?&]within=day/u);
-  const entries = page.locator("ol.activity > li");
+  const entries = activityRows(page);
   await expect(entries.first()).toBeVisible();
   // The unfiltered rows stay until the filtered page arrives, so wait for it.
   const problem =
@@ -44,7 +45,7 @@ test("activity filters to problems and a time range through the URL", async ({
   await expect
     .poll(async () => {
       const titles = await entries
-        .locator(".activity-action")
+        .locator('td[data-label="Action"] > span')
         .evaluateAll((nodes) =>
           nodes.map((node) => node.getAttribute("title") ?? ""),
         );
@@ -61,16 +62,16 @@ test("a burst of commit records folds into one counted row", async ({
   page,
 }) => {
   await page.goto("/activity?action=build.source_recorded");
-  const folded = page
-    .locator("ol.activity > li")
-    .filter({ has: page.locator(".activity-count") });
+  const folded = activityRows(page).filter({
+    has: page.locator('[data-part="count"]'),
+  });
   await expect(folded.first()).toBeVisible();
-  await expect(folded.first().locator(".activity-action")).toContainText(
+  await expect(folded.first().locator('td[data-label="Action"]')).toContainText(
     /Commit recorded ×\d+/u,
   );
   await folded.first().locator("summary").click();
   await expect(
-    folded.first().locator(".activity-repeated > li").first(),
+    folded.first().locator('[data-part="repeated"] > li').first(),
   ).toBeVisible();
 });
 

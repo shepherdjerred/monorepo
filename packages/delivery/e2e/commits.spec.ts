@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectNoHorizontalOverflow } from "./helpers.ts";
+import { expectNoHorizontalOverflow, statusIn } from "./helpers.ts";
 import {
   ACCEPTED_POSITION,
   CARRIED_FAILURE_POSITION,
@@ -47,9 +47,7 @@ test("a commit says deploying only once a deployment that carries it is claimed,
   // released", since a release of it exists.
   const unreleased = await openCommit(page, UNRELEASED_POSITION);
   const header = unreleased.locator("[data-page-header]");
-  await expect(header.locator(".status").first()).toHaveText(
-    /Needs manual release/u,
-  );
+  await expect(statusIn(header).first()).toHaveText(/Needs manual release/u);
   await expect(header).not.toContainText("Not released");
   await expect(header).not.toContainText("Deploying");
   await expect(header).toContainText(
@@ -86,7 +84,7 @@ test("the list row names the environment that is blocking it", async ({
   page,
 }) => {
   const unreleased = await findRow(page, UNRELEASED_POSITION);
-  await expect(unreleased.locator(".status").first()).toHaveText(
+  await expect(statusIn(unreleased).first()).toHaveText(
     /Needs manual release/u,
   );
   await expect(unreleased).toContainText("Birmel / prod: needs manual release");
@@ -147,9 +145,7 @@ test("a commit whose whole pipeline failed stands where the next passing commit'
   const header = main.locator("[data-page-header]");
   // Its change ships in the carrier's Birmel release, which waits on a
   // manual release: never "not released" while that release carries it.
-  await expect(header.locator(".status").first()).toHaveText(
-    /Needs manual release/u,
-  );
+  await expect(statusIn(header).first()).toHaveText(/Needs manual release/u);
   await expect(header).toContainText(
     `The changed service needs a manual release: Birmel prod. Not built on its own; included in ${carrier} (whose build of CI (Woodpecker) passed).`,
   );
@@ -176,9 +172,7 @@ test("a commit whose whole pipeline failed stands where the next passing commit'
 
   // The list row says the same thing in the same words.
   const row = await findRow(page, PIPELINE_FAILURE_POSITION);
-  await expect(row.locator(".status").first()).toHaveText(
-    /Needs manual release/u,
-  );
+  await expect(statusIn(row).first()).toHaveText(/Needs manual release/u);
   await expect(row).toContainText(
     `Not built on its own; included in ${carrier} (whose build of CI (Woodpecker) passed)`,
   );
@@ -190,8 +184,8 @@ test("a commit whose whole pipeline failed stands where the next passing commit'
 async function findRow(page: Page, position: number) {
   await page.goto("/commits");
   const recent = page.getByRole("region", { name: "Recent commits" });
-  await expect(recent.getByRole("listitem").first()).toBeVisible();
-  const row = recent.getByRole("listitem").filter({
+  await expect(recent.locator("tbody tr").first()).toBeVisible();
+  const row = recent.locator("tbody tr").filter({
     has: page.getByRole("link", {
       name: new RegExp(`^${historySha(position).slice(0, 7)}`, "u"),
     }),
@@ -199,7 +193,7 @@ async function findRow(page: Page, position: number) {
   const older = recent
     .getByRole("navigation", { name: "Pages" })
     .getByRole("link", { name: "Older" });
-  const first = recent.getByRole("listitem").first();
+  const first = recent.locator("tbody tr").first();
   while ((await row.count()) === 0 && (await older.count()) > 0) {
     const url = page.url();
     const shown = await first.textContent();
@@ -266,7 +260,7 @@ test("a commit whose failed CI a newer passing commit includes says where its ch
   // later release, the accepted one, is what carries the change to prod.
   const release = historySha(ACCEPTED_POSITION).slice(0, 7);
   const row = await findRow(page, FAILED_POSITION);
-  await expect(row.locator(".status").first()).toHaveText(/Deployed/u);
+  await expect(statusIn(row).first()).toHaveText(/Deployed/u);
   await expect(row).toContainText(
     `Not built on its own; included in ${carrier} (whose build of Birmel passed)`,
   );
@@ -305,9 +299,7 @@ test("a carried CI failure does not outrank what actually blocks the commit", as
   const carrier = historySha(CARRIER_POSITION).slice(0, 7);
   const main = await openCommit(page, CARRIED_FAILURE_POSITION);
   const header = main.locator("[data-page-header]");
-  await expect(header.locator(".status").first()).toHaveText(
-    /Needs manual release/u,
-  );
+  await expect(statusIn(header).first()).toHaveText(/Needs manual release/u);
   // The real blocker leads; the carried failure follows.
   await expect(header).toContainText(
     `The changed service needs a manual release: Birmel prod. Built on its own for 2 services (1 changed); 1 service (Golink) was built by a later commit: included in ${carrier} (whose build of Golink passed).`,
@@ -325,9 +317,7 @@ test("a carried CI failure does not outrank what actually blocks the commit", as
   const service = page.getByRole("region", { name: /^By service/u });
   await expect(service).not.toContainText("Golink");
   const row = await findRow(page, CARRIED_FAILURE_POSITION);
-  await expect(row.locator(".status").first()).toHaveText(
-    /Needs manual release/u,
-  );
+  await expect(statusIn(row).first()).toHaveText(/Needs manual release/u);
   await expect(row).toContainText("Birmel / prod: needs manual release");
   // Only Golink went through the carrier; the row says what the commit built itself.
   await expect(row).toContainText(
@@ -341,24 +331,19 @@ test("the commit list lines its columns up and explains each environment tally",
 }) => {
   await page.goto("/commits");
   const recent = page.getByRole("region", { name: "Recent commits" });
-  await expect(recent.getByRole("listitem").first()).toBeVisible();
-  const lefts = (selector: string) =>
+  await expect(recent.locator("tbody tr").first()).toBeVisible();
+  const lefts = (column: number) =>
     recent
-      .locator(`.commit-row > ${selector}`)
+      .locator(`tbody tr > :nth-child(${String(column)})`)
       .evaluateAll((nodes) =>
         nodes.map((node) => Math.round(node.getBoundingClientRect().left)),
       );
   const rights = await recent
-    .locator(".commit-row > .commit-meta")
+    .locator("tbody tr > :nth-child(4)")
     .evaluateAll((nodes) =>
       nodes.map((node) => Math.round(node.getBoundingClientRect().right)),
     );
-  for (const column of [
-    await lefts(".status"),
-    await lefts(".commit-subject"),
-    await lefts(".commit-detail"),
-    rights,
-  ])
+  for (const column of [await lefts(1), await lefts(2), await lefts(3), rights])
     expect(new Set(column).size).toBe(1);
 
   const accepted = await findRow(page, ACCEPTED_POSITION);

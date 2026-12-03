@@ -4,7 +4,13 @@ import {
   DeploymentPageSchema,
   EnvironmentDetailSchema,
 } from "#shared/hub/hub-contract.ts";
-import { api, expectNoHorizontalOverflow, openOverview } from "./helpers.ts";
+import {
+  activityRows,
+  api,
+  expectNoHorizontalOverflow,
+  openOverview,
+  statusIn,
+} from "./helpers.ts";
 import {
   APPLIED_REQUEST,
   HELD_PROD,
@@ -119,7 +125,7 @@ test("the environment names the desired image recovery applied, and its newest f
     "image:streambot runs desired r4's digest, which Delivery has not accepted",
   );
   await expect(runtime).toContainText("not accepted");
-  await expect(runtime.locator(".status-failed")).toHaveCount(0);
+  await expect(statusIn(runtime, "error")).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
 });
 
@@ -190,11 +196,7 @@ test("every page leads a deployment that ended mid-step with that step, not with
   await expect(canary).not.toContainText("Recovery intent 1 read");
 
   await page.goto("/activity?action=deployment.failed");
-  const row = page
-    .getByRole("main")
-    .locator("ol.activity > li")
-    .filter({ hasText: "Golink canary" })
-    .first();
+  const row = activityRows(page).filter({ hasText: "Golink canary" }).first();
   await expect(row).toContainText(INTERRUPTED_CAUSE);
   await expect(row).not.toContainText("ended in phase");
 });
@@ -233,9 +235,7 @@ test("a failure recorded as a runtime error shows its sentence, and the raw text
   for (const stray of [".;", "found;", "; -"])
     await expect(main).not.toContainText(stray, { useInnerText: true });
   // The raw text is in a disclosure that starts collapsed.
-  const raw = main
-    .locator("details.disclosure")
-    .filter({ hasText: "Full error text" });
+  const raw = main.locator("details").filter({ hasText: "Full error text" });
   await expect(raw.first()).not.toHaveAttribute("open", "");
   await expect(raw.first().locator("pre").first()).toBeHidden();
   await expect(raw.first().locator("pre").first()).toHaveText(

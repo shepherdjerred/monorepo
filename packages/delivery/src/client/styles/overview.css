@@ -159,20 +159,6 @@
 .overview-chip .env-name {
   font-weight: var(--weight-semibold);
 }
-.overview-chip .status {
-  max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  position: relative;
-}
-.overview-chip-succeeded > .status-succeeded .status-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 .overview-chip time {
   color: var(--ui-muted);
 }
@@ -183,10 +169,6 @@
   gap: 0 var(--space-1);
   min-width: 0;
   max-width: 100%;
-}
-.badge-queued {
-  background: var(--ui-sev-warning-soft);
-  color: var(--ui-sev-warning-text);
 }
 
 @media (width <= 600px) {
@@ -202,8 +184,5 @@
   }
   .overview-chip {
     padding-inline: var(--space-1);
-  }
-  .overview-kind .disclosure {
-    margin-top: var(--space-1);
   }
 }

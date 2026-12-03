@@ -1,6 +1,6 @@
 import type { MonitorStatus } from "#shared/model/contract.ts";
 import { Status } from "#client/components/status.tsx";
-import { RelativeTime } from "#client/components/time.tsx";
+import { Chip, RelativeTime } from "@shepherdjerred/console-ui";
 import { DeploymentLink } from "./selection-facts.tsx";
 import { formatEvidence } from "./environment-status.ts";
 import {
@@ -10,6 +10,7 @@ import {
   type EvidenceRow,
 } from "./view.ts";
 import { Fact, Facts } from "#client/components/facts.tsx";
+import { Notice } from "#client/components/notices.tsx";
 
 function EvidenceTable({ rows }: { rows: EvidenceRow[] }) {
   return (
@@ -62,7 +63,7 @@ function AlarmList({ alarms }: { alarms: FiringAlarm[] }) {
       {alarms.map((alarm) => (
         <li key={`${alarm.alertname}:${JSON.stringify(alarm.labels)}`}>
           <strong>{alarm.alertname}</strong>{" "}
-          <span className="badge">{alarm.severity}</span> · firing since{" "}
+          <Chip severity="error">{alarm.severity}</Chip> · firing since{" "}
           <RelativeTime value={alarm.activeAt} />
           <br />
           <small className="mono">
@@ -101,19 +102,19 @@ function Alarms({ status }: { status: MonitorStatus }) {
 function Outcome({ status }: { status: MonitorStatus }) {
   if (status.state === "alarmed" && status.alarmedAt !== null)
     return (
-      <p className="notice error">
+      <Notice tone="error">
         An alarm fired <RelativeTime value={status.alarmedAt} />.{" "}
         {status.policy === "automatic"
           ? "Delivery requests a rollback to the last settled selection when a candidate is eligible, and holds the environment otherwise."
           : "The environment is held for an operator."}
-      </p>
+      </Notice>
     );
   if (status.state === "settled" && status.settledAt !== null)
     return (
-      <p className="notice success">
+      <Notice tone="success">
         Settled <RelativeTime value={status.settledAt} />: every evidence count
         met its threshold with no alarm.
-      </p>
+      </Notice>
     );
   return null;
 }

@@ -3,6 +3,7 @@ import {
   expectNoHorizontalOverflow,
   expectStackedTable,
   isPhone,
+  statusIn,
 } from "./helpers.ts";
 
 // Served by e2e/model-server.ts, whose Arcade prod override and Cloudflare
@@ -13,9 +14,9 @@ test("approvals put the waiting decisions first, named by service, environment a
 }) => {
   await page.goto("/approvals");
   const waiting = page.getByRole("region", {
-    name: /^Waiting for a decision \(2\)$/u,
+    name: /^Waiting for a decision$/u,
   });
-  await expect(waiting).toHaveClass(/panel-waiting/u);
+  await expect(waiting.locator("tbody tr")).toHaveCount(2);
   const row = waiting.locator("tbody tr").filter({ hasText: "Override" });
   await expect(
     row.getByRole("link", {
@@ -39,7 +40,7 @@ test("an undecided approval reads awaiting approval and its release wraps with t
   });
   // Both the override waiting on its approval and the saved plan waiting on its
   // decision are "awaiting approval", as the other pages say.
-  const states = waiting.locator("td[data-label='Approval'] .status");
+  const states = statusIn(waiting.locator("td[data-label='Approval']"));
   await expect(states).toHaveCount(2);
   for (const state of await states.all())
     await expect(state).toHaveText(/awaiting approval$/u);

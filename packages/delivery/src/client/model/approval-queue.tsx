@@ -1,11 +1,12 @@
 import { Link } from "@tanstack/react-router";
+import { Chip, Section, State } from "@shepherdjerred/console-ui";
 import type { ApprovalQueueItem } from "#shared/model/contract.ts";
 import { Status } from "#client/components/status.tsx";
 import {
   RelativeTime,
-  relativeTime,
+  formatRelative,
   useNow,
-} from "#client/components/time.tsx";
+} from "@shepherdjerred/console-ui";
 import {
   Identifier,
   Revision,
@@ -103,10 +104,10 @@ function ApprovalState({ item }: { item: ApprovalQueueItem }) {
     <span className="detail-summary">
       <Status value={approvalWords(item)} />
       {item.approval?.override === true && (
-        <span className="badge badge-override">Override</span>
+        <Chip severity="info">Override</Chip>
       )}
       {item.awaitingPlanDecision && (
-        <span className="badge">Saved plan awaits decision</span>
+        <Chip severity="warning">Saved plan awaits decision</Chip>
       )}
     </span>
   );
@@ -161,12 +162,12 @@ function ApprovalRow({
   const release = number === undefined ? "" : ` ${revisionLabel(number)}`;
   return (
     <tr>
-      <th scope="row">
+      <th scope="row" data-wrap>
         <Link
           to="/deployments/$deploymentId"
           params={{ deploymentId: item.id }}
           title={`${item.serviceId} · ${item.environmentId}`}
-          aria-label={`Deployment to ${names.service(item)} · ${names.environment(item)} (${item.environmentId}), ${item.kind}${release}, requested ${relativeTime(item.createdAt, at)}`}
+          aria-label={`Deployment to ${names.service(item)} · ${names.environment(item)} (${item.environmentId}), ${item.kind}${release}, requested ${formatRelative(item.createdAt, at)}`}
         >
           {names.service(item)} · {names.environment(item)}
         </Link>
@@ -178,12 +179,16 @@ function ApprovalRow({
       <td data-label="Approval">
         <ApprovalState item={item} />
       </td>
-      <td data-label="Release">
-        <Release item={item} number={number} />
+      <td data-label="Release" data-wrap>
+        <div>
+          <Release item={item} number={number} />
+        </div>
       </td>
-      <td data-label="Requested">
-        <RelativeTime value={item.createdAt} />
-        <small>{item.requestedBy}</small>
+      <td data-label="Requested" data-wrap>
+        <div>
+          <RelativeTime value={item.createdAt} />
+          <small>{item.requestedBy}</small>
+        </div>
       </td>
     </tr>
   );
@@ -199,9 +204,9 @@ function ApprovalTable({
   names: Names;
 }) {
   return (
-    <div className="table-scroll stack-table">
-      <table>
-        <caption className="visually-hidden">{caption}</caption>
+    <div className="ui-table-scroll">
+      <table className="ui-table" data-stack>
+        <caption className="ui-sr-only">{caption}</caption>
         <thead>
           <tr>
             <th scope="col">Deployment</th>
@@ -243,23 +248,17 @@ export function ApprovalQueue({
       item.approval?.status === "rejected",
   );
   return (
-    <>
-      <section
-        className={waiting.length === 0 ? "panel" : "panel panel-waiting"}
-        aria-labelledby="waiting-heading"
+    <div className="page-sections">
+      <Section
+        title="Waiting for a decision"
+        {...(waiting.length > 0 ? { count: waiting.length } : {})}
       >
-        <h2 id="waiting-heading">
-          Waiting for a decision
-          {waiting.length > 0 && (
-            <span className="muted"> ({waiting.length})</span>
-          )}
-        </h2>
         {waiting.length === 0 ? (
-          <p className="empty">Nothing is waiting for approval.</p>
+          <State kind="empty">Nothing is waiting for approval.</State>
         ) : (
           <>
             {waiting.some((item) => item.approval?.override === true) && (
-              <p className="muted">
+              <p className="ui-section-body ui-muted">
                 An override approval admits a set revision that is not eligible
                 for an ordinary deploy.
               </p>
@@ -271,33 +270,35 @@ export function ApprovalQueue({
             />
           </>
         )}
-      </section>
+      </Section>
       {decided.length > 0 && (
-        <section className="panel" aria-labelledby="decided-heading">
-          <h2 id="decided-heading">Recently decided</h2>
+        <Section title="Recently decided">
           <ApprovalTable
             items={decided}
             caption="Recently decided approvals"
             names={names}
           />
-        </section>
+        </Section>
       )}
       {expired.length > 0 && (
-        <section className="panel" aria-labelledby="expired-heading">
-          <h2 id="expired-heading">Expired</h2>
-          <p className="muted">
+        <Section title="Expired">
+          <p className="ui-section-body ui-muted">
             An approval expires when the environment&apos;s binding generation
             moves after the request; request the release again to decide it.
           </p>
-          <Disclosure summary="Expired approvals" count={expired.length}>
+          <Disclosure
+            bleed="inline"
+            title="Expired approvals"
+            count={expired.length}
+          >
             <ApprovalTable
               items={expired}
               caption="Expired approvals"
               names={names}
             />
           </Disclosure>
-        </section>
+        </Section>
       )}
-    </>
+    </div>
   );
 }

@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { Section } from "@shepherdjerred/console-ui";
 import type { CarriedFailure, CommitBuild } from "#shared/hub/hub-contract.ts";
 import { ShortSha } from "#client/components/links.tsx";
 import { CatalogName } from "#client/components/catalog-name.tsx";
@@ -24,9 +25,8 @@ export function BuildList({
 }) {
   if (builds.length === 0) return null;
   return (
-    <section className="panel" aria-label={title}>
-      <h2>{title}</h2>
-      <p>{intro}</p>
+    <Section title={title} count={builds.length}>
+      <p className="ui-section-body">{intro}</p>
       <ul className="commit-builds">
         {builds.map((build) => (
           <li key={build.id}>
@@ -47,7 +47,7 @@ export function BuildList({
           </li>
         ))}
       </ul>
-    </section>
+    </Section>
   );
 }
 

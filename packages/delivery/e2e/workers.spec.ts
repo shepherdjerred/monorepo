@@ -199,7 +199,7 @@ test("retained artifacts with no desired host are collapsed behind their count",
   await expect(
     pool.getByRole("button", { name: "Request retirement", exact: true }),
   ).toHaveCount(1);
-  await expect(page.locator("dialog")).toHaveCount(1);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expectNoHorizontalOverflow(page);
 });
 
@@ -238,8 +238,10 @@ test("an open question closes without acting when its build leaves the pool", as
   await page.locator("html").dispatchEvent("visibilitychange");
   await expect(retire).toHaveCount(0);
   await expect(page.getByRole("dialog")).toBeHidden();
-  await expect(page.locator("dialog")).toHaveJSProperty("open", false);
-  await expect(page.locator("dialog h2")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: /^Retire build 1/u }),
+  ).toHaveCount(0);
   expect(retirements).toEqual([]);
   await expect(pool).toContainText("1 · selected");
 });

@@ -7,8 +7,8 @@ import type {
 import { delivery } from "#client/api.ts";
 import { canApprove } from "#client/presentation.ts";
 import { ConfirmButton } from "#client/components/confirm-dialog.tsx";
-import { ErrorNotice } from "#client/components/notices.tsx";
-import { ExactTime } from "#client/components/time.tsx";
+import { ErrorNotice, Notice } from "#client/components/notices.tsx";
+import { Deadline } from "#client/components/moment.tsx";
 import { ReasonField, useReason } from "#client/forms/decision.tsx";
 import { SelectionFacts, deploymentRevisions } from "./selection-facts.tsx";
 import { waitingPlan } from "./view.ts";
@@ -31,7 +31,7 @@ function PlanFacts({ plan }: { plan: SavedPlan }) {
         {changes.delete} · replace {changes.replace}
       </Fact>
       <Fact label="Expires">
-        <ExactTime value={plan.expiresAt} />
+        <Deadline value={plan.expiresAt} />
       </Fact>
     </Facts>
   );
@@ -153,9 +153,9 @@ export function PlanApproval({
           </div>
         </>
       ) : (
-        <p className="notice">
+        <Notice>
           A human with approval access must approve or reject this plan.
-        </p>
+        </Notice>
       )}
     </section>
   );

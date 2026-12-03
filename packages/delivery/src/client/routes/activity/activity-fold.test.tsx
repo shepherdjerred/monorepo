@@ -232,11 +232,14 @@ function render(entries: ActivityEntry[]) {
   );
 }
 
-/** Each top-level row of the rendered list. */
+/** Each row of the rendered table, as the markup between its `<tr>` tags. */
 function rows(html: string) {
-  const list = html.slice(html.indexOf('<ol class="activity">'));
-  return list.split(/<li>(?=<span class="activity-when">)/u).slice(1);
+  const body = html.slice(html.indexOf("<tbody>"));
+  return body.split("<tr>").slice(1);
 }
+
+/** What a failed status renders: the error severity, in the glyph's own span. */
+const FAILED = 'class="ui-glyph" data-sev="error"';
 
 describe("the activity list", () => {
   it("names each stage and what it became, one row per run", () => {
@@ -245,19 +248,19 @@ describe("the activity list", () => {
       stage(FIRST, "step-render", "succeeded"),
       entry("deployment.claimed", FIRST),
     ]);
-    // Labelled columns, then one list item per row.
+    // Labelled columns, then one table row per entry.
     expect(html).toMatch(
-      /^<div class="activity-table"><div class="activity-columns" aria-hidden="true"><span>When<\/span><span>Action<\/span><span>By<\/span><span>About<\/span><\/div><ol class="activity"><li>/u,
+      /^<div class="ui-table-scroll"><table class="ui-table" data-stack="true" aria-label="Activity"><thead><tr><th scope="col">When<\/th><th scope="col">Action<\/th><th scope="col">By<\/th><th scope="col">About<\/th><\/tr><\/thead><tbody><tr>/u,
     );
     const [run = "", claimed = ""] = rows(html);
     expect(rows(html)).toHaveLength(2);
-    expect(run).toContain('<ol class="activity-stages">');
+    expect(run).toContain('<ol data-part="stages" class="activity-stages">');
     expect(run.match(/<span class="mono">step-[a-z]+<\/span>/gu)).toEqual([
       '<span class="mono">step-sync</span>',
       '<span class="mono">step-render</span>',
     ]);
-    expect(run).toContain("status-failed");
-    expect(run).toContain("status-succeeded");
+    expect(run).toContain('data-sev="error"');
+    expect(run).toContain('data-sev="ok"');
     expect(run).toContain(`href="/deployments/${FIRST}"`);
     // The deployment is named once, by its short id with the full id kept.
     expect(run.split(`title="${FIRST}"`)).toHaveLength(2);
@@ -300,11 +303,11 @@ describe("the activity list", () => {
       requested = "",
       published = "",
     ] = rows(html);
-    expect(failed).toContain("status-failed");
-    expect(approved).toContain("status-granted");
+    expect(failed).toContain(FAILED);
+    expect(approved).toContain('<span class="ui-glyph-label">granted</span>');
     expect(approved).toContain("Override");
     expect(approved).toContain("at the saved plan");
-    expect(rejected).toContain("status-rejected");
+    expect(rejected).toContain('<span class="ui-glyph-label">rejected</span>');
     expect(rejected).not.toContain("Override");
     expect(rejected).not.toContain("at the saved plan");
     expect(requested).toContain('href="/environments/arcade/prod"');
@@ -323,7 +326,7 @@ describe("the activity list", () => {
       entry("deployment.requested", FIRST, { environmentId: "arcade/prod" }),
     ]);
     const [approved = "", requested = ""] = rows(html);
-    expect(approved).toContain("status-granted");
+    expect(approved).toContain('<span class="ui-glyph-label">granted</span>');
     expect(approved).not.toContain("Override");
     expect(requested).toContain("arcade/prod");
     expect(requested).not.toContain("version set");
@@ -334,7 +337,7 @@ describe("the activity list", () => {
       render([entry("deployment.claimed", FIRST, {}, "operator@example.com")]),
     );
     expect(row).toMatch(
-      /^<span class="activity-when">.*<\/span><span class="activity-action" title="deployment\.claimed">Deployment started<\/span><span class="activity-actor">operator@example\.com<\/span><span class="activity-subject">/u,
+      /^<td data-label="When" data-wrap="true"><span data-part="when">.*<\/span><\/td><td data-label="Action" data-wrap="true"><span title="deployment\.claimed">Deployment started<\/span><\/td><td data-label="By" data-wrap="true"><span data-part="actor" class="muted">operator@example\.com<\/span><\/td><td data-label="About" data-wrap="true">/u,
     );
     expect(row).toContain(`aria-label="Deployment ${FIRST}"`);
   });
@@ -342,7 +345,7 @@ describe("the activity list", () => {
   it("shows each row's clock reading beside its age, so rows order by eye", () => {
     const [row = ""] = rows(render([entry("deployment.claimed", FIRST)]));
     expect(row).toMatch(
-      /<span class="activity-when"><time dateTime="[^"]+" title="[^"]+"><span class="clock">[^<]*\d{2}:\d{2}:\d{2}<span aria-hidden="true"> · <\/span><\/span>/u,
+      /<span data-part="when"><time class="ui-time ui-mono" dateTime="[^"]+">[^<]*\d{2}:\d{2}:\d{2} PT<\/time><span aria-hidden="true"> · <\/span><time class="ui-time"/u,
     );
   });
 
@@ -383,16 +386,16 @@ describe("the activity list", () => {
     ).replaceAll("<!-- -->", "");
     const [claimed = "", composed = "", renewed = ""] = rows(html);
     expect(claimed).toContain(
-      '<span class="activity-where"><span title="prometheus/prod">Prometheus stack prod</span> · <span class="revision">r274</span></span>',
+      '<span data-part="where"><span title="prometheus/prod">Prometheus stack prod</span> · <span class="revision">r274</span></span>',
     );
     expect(composed).toContain(
       `href="/versions/${FIRST}"><span class="revision">r8</span></a>`,
     );
     expect(composed).toContain(
-      '<span class="activity-where"><span title="prometheus">Prometheus stack</span></span>',
+      '<span data-part="where"><span title="prometheus">Prometheus stack</span></span>',
     );
     expect(renewed).toContain("Executor checked in");
-    expect(renewed).not.toContain("activity-where");
+    expect(renewed).not.toContain('data-part="where"');
   });
 
   it("folds a burst of verified builds into one counted row that lists each", () => {
@@ -405,9 +408,11 @@ describe("the activity list", () => {
     const [builds = "", claimed = ""] = rows(html);
     expect(rows(html)).toHaveLength(2);
     expect(builds).toContain(
-      'Build passed CI<span class="activity-count"> ×3</span>',
+      'Build passed CI<span data-part="count" class="muted"> ×3</span>',
     );
-    expect(builds).toContain('<span class="disclosure-label">3 builds</span>');
+    expect(builds).toContain(
+      '<span class="ui-disclosure-title">3 builds</span>',
+    );
     for (const id of ["build-1", "build-2", "build-3"])
       expect(builds).toContain(`<span class="mono">${id}</span>`);
     expect(claimed).toContain("Deployment started");
@@ -420,20 +425,22 @@ describe("the activity list", () => {
       "deployment.recovery_required",
     ]) {
       const [row = ""] = rows(render([entry(action, FIRST)]));
-      expect(row.split("status-failed")).toHaveLength(2);
+      expect(row.split(FAILED)).toHaveLength(2);
       expect(row).toContain(
-        `<span class="status-label">${actionLabel(action)}</span>`,
+        `<span class="ui-glyph-label">${actionLabel(action)}</span>`,
       );
       expect(row).toContain(`title="${action}"`);
     }
     const [plain = ""] = rows(render([entry("deployment.claimed", FIRST)]));
-    expect(plain).not.toContain("status-failed");
+    expect(plain).not.toContain(FAILED);
     expect(isFailure("build.published")).toBe(false);
     expect(isFailure("platform.recovery_failed")).toBe(true);
   });
 
   it("says so when there is no activity", () => {
-    expect(render([])).toBe('<p class="empty">No activity yet.</p>');
+    expect(render([])).toBe(
+      '<div class="ui-state" data-kind="empty" role="status"><span class="ui-state-text">No activity yet.</span></div>',
+    );
   });
 });
 
@@ -448,7 +455,7 @@ describe("what an activity row says", () => {
     );
     expect(run.match(/>step-apply-safety</gu)).toHaveLength(1);
     expect(run).toMatch(
-      /step-apply-safety<\/span><span class="status status-succeeded" data-sev="ok">.*2 updates/u,
+      /step-apply-safety<\/span><span class="ui-glyph" data-sev="ok">.*2 updates/u,
     );
     expect(run).toContain(">step-sync<");
   });
@@ -463,13 +470,13 @@ describe("what an activity row says", () => {
       ]),
     );
     expect(failed).toContain(
-      '<span class="activity-reason">Job delivery-worker-jobs/delivery-1 failed</span>',
+      '<span data-part="reason">Job delivery-worker-jobs/delivery-1 failed</span>',
     );
     const [silent = ""] = rows(
       render([{ ...entry("deployment.failed", FIRST), reason: null }]),
     );
     expect(silent).toContain(
-      '<span class="activity-reason muted">No cause was recorded</span>',
+      '<span data-part="reason" class="muted">No cause was recorded</span>',
     );
   });
 
@@ -490,12 +497,12 @@ describe("what an activity row says", () => {
         ]),
       );
     expect(reasoned).toContain(
-      '<span class="activity-reason">Required checks did not pass</span>',
+      '<span data-part="reason">Required checks did not pass</span>',
     );
     expect(reasoned).toContain("Build failed CI");
     expect(unreasoned).toContain("No cause was recorded");
     expect(incompatible).toContain("component server is not in the catalog");
-    expect(other).not.toContain("activity-reason");
+    expect(other).not.toContain('data-part="reason"');
   });
 
   it("shows a worker recovery's recorded reason, or that no cause was recorded", () => {
@@ -510,10 +517,10 @@ describe("what an activity row says", () => {
     );
     expect(reasoned).toContain("Worker recovery failed");
     expect(reasoned).toContain(
-      '<span class="activity-reason">The pool read back a different build</span>',
+      '<span data-part="reason">The pool read back a different build</span>',
     );
     expect(silent).toContain(
-      '<span class="activity-reason muted">No cause was recorded</span>',
+      '<span data-part="reason" class="muted">No cause was recorded</span>',
     );
   });
 

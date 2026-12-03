@@ -203,11 +203,6 @@ main > :empty {
   overflow-x: auto;
   max-width: 100%;
 }
-.pager {
-  display: flex;
-  gap: var(--space-4);
-}
-
 /* Inline bordered filter toolbars matching console-ui's `.ui-field[data-layout="inline"]`. */
 main .filters {
   display: flex;
@@ -260,119 +255,8 @@ main .filters > label > :is(input, select):focus-visible {
   gap: var(--space-2) var(--space-3);
   align-items: end;
 }
-.panel > .filters {
-  margin-bottom: var(--space-3);
-}
-.result-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-  margin-bottom: var(--space-2);
-  font-size: var(--text-sm);
-}
-.result-summary p {
-  margin: 0;
-}
-.list-panel .pager:not(:empty) {
-  border-top: 1px solid var(--ui-line);
-  padding-top: var(--space-2);
-  margin-top: var(--space-2);
-}
-.list-panel h2:focus {
-  outline: none;
-}
-.list-panel h2:focus-visible {
-  outline: 2px solid var(--ui-accent);
-}
-
-/*
- * A table of records that, narrower than 600px, reads as one stacked block per
- * row: the row header, then each cell under its `data-label`.
- */
-.stack-table {
-  container-type: inline-size;
-}
-@container (width < 600px) {
-  .stack-table thead {
-    display: none;
-  }
-  .stack-table :is(table, tbody, tr, th, td) {
-    display: block;
-  }
-  .stack-table tr {
-    padding: var(--space-2) var(--panel-pad-x);
-    border-bottom: 1px solid var(--ui-line-soft);
-  }
-  .stack-table :is(th, td) {
-    border: 0;
-    padding: var(--space-1) 0;
-  }
-  .stack-table :is(th, td):first-child,
-  .stack-table :is(th, td):last-child {
-    padding-inline: 0;
-  }
-  .stack-table td {
-    display: grid;
-    grid-template-columns: 6rem minmax(0, 1fr);
-    gap: var(--space-2);
-    align-items: baseline;
-  }
-  .stack-table td > * {
-    grid-column: 2;
-    min-width: 0;
-    max-width: 100%;
-    overflow-wrap: anywhere;
-  }
-  .stack-table td::before {
-    content: attr(data-label);
-    font-size: var(--text-xs);
-    color: var(--ui-muted);
-  }
-}
-
-@media (width <= 720px) {
-  .build-catalog thead,
-  .pipeline-table thead {
-    display: none;
-  }
-  .build-catalog tr,
-  .pipeline-table tr {
-    display: block;
-    padding: var(--space-2) var(--panel-pad-x);
-    border-bottom: 1px solid var(--ui-line-soft);
-  }
-  .build-catalog :is(th, td):first-child,
-  .build-catalog :is(th, td):last-child,
-  .pipeline-table :is(th, td):first-child,
-  .pipeline-table :is(th, td):last-child {
-    padding-inline: 0;
-  }
-  .build-catalog td,
-  .pipeline-table td {
-    display: grid;
-    grid-template-columns: 7.5rem minmax(0, 1fr);
-    gap: var(--space-2);
-    align-items: baseline;
-    border: 0;
-    padding: var(--space-1) 0;
-  }
-  .build-catalog th {
-    display: block;
-    border: 0;
-    padding: 0 0 var(--space-1);
-  }
-  .build-catalog td::before,
-  .pipeline-table td::before {
-    content: attr(data-label);
-    font-size: var(--text-xs);
-    color: var(--ui-muted);
-  }
-}
-
 @media (pointer: coarse) {
   main button,
-  dialog button,
   details > summary {
     min-height: var(--control-height);
   }

@@ -10,6 +10,7 @@ import {
   overviewTile as tile,
   requestArcadeDeployment,
   showAllAttention,
+  statusIn,
 } from "./helpers.ts";
 
 const NAVIGATION = [
@@ -176,9 +177,9 @@ test("a chip shows the accepted release apart from a newer request, each with it
   );
   await expect(chip).not.toContainText(`${accepted} queued`);
   // Every chip carries a status glyph and words, a newer request or not.
-  await expect(chip.locator(".status")).toHaveCount(2);
+  await expect(statusIn(chip)).toHaveCount(2);
   for (const each of await page.locator("a.overview-chip").all())
-    await expect(each.locator(".status-glyph").first()).toHaveCount(1);
+    await expect(statusIn(each).first()).toHaveCount(1);
 
   // A deployment queued past the threshold with no stage started needs someone.
   const attention = page.getByRole("region", { name: "Needs attention" });

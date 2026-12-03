@@ -1,51 +1,3 @@
-/* Status: console-ui severity glyph + words, so no channel carries it alone. */
-.status {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: var(--text-xs);
-  line-height: var(--leading-snug);
-  font-weight: var(--weight-medium);
-  color: var(--ui-sev-ink, var(--ui-muted));
-  white-space: nowrap;
-  vertical-align: middle;
-}
-.status-glyph {
-  width: 13.5px;
-  height: 13.5px;
-  flex: none;
-  color: var(--ui-sev, var(--ui-muted));
-}
-.status-not_started,
-.status-unmonitored,
-.status-canceled,
-.status-expired {
-  color: var(--ui-muted);
-}
-.status-not_started .status-glyph,
-.status-unmonitored .status-glyph,
-.status-canceled .status-glyph,
-.status-expired .status-glyph {
-  color: var(--ui-muted);
-}
-.status-running .status-glyph {
-  animation: spin 1.4s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-/* Where the pill shows its glyph only, a screen reader still reads its words. */
-.env-pill .status-label,
-.action .status-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 @media (forced-colors: active) {
   .stage-card {
     border-top-width: 4px;
@@ -104,9 +56,7 @@
   border-color: var(--ui-sev-error);
 }
 main button:disabled,
-main button[aria-disabled="true"],
-dialog button:disabled,
-dialog button[aria-disabled="true"] {
+main button[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -138,26 +88,6 @@ dialog button[aria-disabled="true"] {
   justify-content: flex-start;
 }
 
-/* Notices: console-ui banner look (head surface + 3px severity accent bar). */
-.notice {
-  border: 1px solid var(--ui-line);
-  border-inline-start: 3px solid var(--ui-sev-warning);
-  background: var(--ui-head);
-  color: var(--ui-ink);
-  padding: 8px 12px;
-  border-radius: var(--radius-small);
-  overflow-wrap: anywhere;
-}
-.notice.error {
-  border-inline-start-color: var(--ui-sev-error);
-}
-.notice.info {
-  border-inline-start-color: var(--ui-sev-info);
-}
-.notice.success {
-  border-inline-start-color: var(--ui-sev-ok);
-}
-
 .empty {
   color: var(--ui-muted);
 }
@@ -179,13 +109,6 @@ dialog button[aria-disabled="true"] {
   min-height: var(--target-min);
   white-space: nowrap;
 }
-.pipeline-table .tool-links {
-  gap: 0 var(--space-2);
-  font-size: var(--text-xs);
-}
-.pipeline-table .tool-link {
-  padding-inline: var(--space-0);
-}
 time {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -195,9 +118,6 @@ time {
   font-size: var(--text-mono);
   white-space: nowrap;
 }
-.pipeline-table td {
-  vertical-align: middle;
-}
 .last-activity {
   display: inline-flex;
   flex-direction: column;
@@ -205,6 +125,7 @@ time {
   white-space: nowrap;
 }
 .execution-cell {
+  white-space: nowrap;
   display: inline-flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -218,41 +139,13 @@ time {
   flex-wrap: wrap;
   gap: var(--space-1);
 }
-/* An environment as a link: its state as a glyph, then its name. */
-.env-pill {
-  display: inline-flex;
-  gap: 5px;
-  align-items: center;
-  min-height: var(--target-min);
-  border: 1px solid var(--ui-line);
-  border-radius: var(--radius-chip);
-  background: var(--ui-panel);
-  padding: 1px 7px 1px 5px;
-  text-decoration: none;
-  color: var(--ui-ink);
-  font-size: var(--text-xs);
-  line-height: var(--leading-snug);
-}
-.env-pill:hover {
-  background: var(--ui-hover);
-  text-decoration: none;
-}
-.env-pill .status {
-  position: relative;
-}
-.env-pill.env-pill-spelled .status-label {
-  position: static;
-  width: auto;
-  height: auto;
-  overflow: visible;
-  clip-path: none;
-  white-space: normal;
-}
+
 .env-name {
   overflow-wrap: anywhere;
 }
 .attention ul,
-.activity,
+.activity-stages,
+.activity-repeated,
 .evidence,
 .workflows,
 .steps,
@@ -262,26 +155,22 @@ time {
 .alarms,
 .candidates,
 .intents,
-.diff ul,
-.commit-list {
+.diff ul {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 /* One row treatment for every list of records. */
 .attention li,
-.activity li,
 .evidence li,
 .alarms li,
 .candidates > li,
-.intents li,
-.commit-row {
+.intents li {
   padding: var(--row-pad-y) 0;
   border-bottom: 1px solid var(--ui-line-soft);
   line-height: var(--leading-snug);
 }
 .attention li:last-child,
-.activity li:last-child,
 .alarms li:last-child,
 .candidates > li:last-child,
 .intents li:last-child {
@@ -298,7 +187,7 @@ time {
   gap: var(--space-1) var(--space-3);
   align-items: baseline;
 }
-.attention li > .badge {
+.attention-kind {
   justify-self: start;
 }
 .attention-lead a {
@@ -338,125 +227,6 @@ time {
   }
 }
 
-/* Badges: sentence case mono tags matching Hub's `.change-kind`. */
-.badge {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  line-height: var(--leading-snug);
-  font-weight: var(--weight-semibold);
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--ui-sev-error-soft);
-  color: var(--ui-sev-error-text);
-}
-.badge-approval {
-  background: var(--ui-sev-warning-soft);
-  color: var(--ui-sev-warning-text);
-}
-.badge-override {
-  background: var(--ui-sev-info-soft);
-  color: var(--ui-sev-info-text);
-}
-.badge-current {
-  background: var(--ui-sev-ok-soft);
-  color: var(--ui-sev-ok-text);
-  margin-inline-start: var(--space-2);
-}
-
-/* Activity: when, what, who, then what it was about, under one row of labels. */
-.activity-columns,
-.activity li {
-  display: grid;
-  grid-template-columns: 7.5rem minmax(0, 14rem) minmax(0, 8rem) minmax(0, 1fr);
-  gap: var(--space-1) var(--space-3);
-  align-items: baseline;
-}
-.activity li {
-  font-size: var(--text-sm);
-}
-.activity-columns {
-  padding: 6px 0;
-  border-block: 1px solid var(--ui-line);
-}
-.activity-when time {
-  white-space: normal;
-}
-.activity-action {
-  font-weight: var(--weight-medium);
-  overflow-wrap: anywhere;
-}
-.activity-actor {
-  color: var(--ui-muted);
-  overflow-wrap: anywhere;
-}
-.activity-entity {
-  overflow-wrap: anywhere;
-}
-/* Facts: labelled values in one definition list (components/facts.tsx). */
-.facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: var(--space-2) var(--space-4);
-  margin: 0 0 var(--space-3);
-  line-height: var(--leading-snug);
-}
-.facts > div {
-  min-width: 0;
-}
-.facts dt {
-  margin-bottom: var(--space-0);
-}
-.facts dd {
-  margin: 0;
-  font-weight: var(--weight-medium);
-  color: var(--ui-ink);
-  overflow-wrap: anywhere;
-}
-.catalog-result .facts,
-.facts:last-child {
-  margin-bottom: 0;
-}
-/* Disclosure: a native details with an optional count (components/disclosure.tsx). */
-.disclosure > summary {
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  list-style: none;
-  font-weight: var(--weight-medium);
-  color: var(--ui-ink);
-}
-.disclosure > summary::-webkit-details-marker {
-  display: none;
-}
-.disclosure > summary::before {
-  content: "";
-  flex: none;
-  margin-inline: var(--space-1);
-  border-block: 4px solid transparent;
-  border-inline-start: 6px solid var(--ui-muted);
-}
-.disclosure[open] > summary::before {
-  transform: rotate(90deg);
-}
-.disclosure-label {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.disclosure-count {
-  padding: 0 6px;
-  border-radius: var(--radius-pill);
-  background: var(--ui-track);
-  color: var(--ui-muted);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-snug);
-  font-variant-numeric: tabular-nums;
-}
-.disclosure-body {
-  padding: var(--space-2) 0 var(--space-1) var(--space-4);
-}
 /* Identifier: a short id that keeps its full value (components/identifier.tsx). */
 .identifier {
   position: relative;
@@ -562,8 +332,11 @@ time {
   margin: 0;
 }
 .dialog-body {
-  margin-bottom: var(--space-4);
-  color: var(--ui-muted);
+  display: grid;
+  gap: var(--space-2);
+}
+.dialog-body > p {
+  margin: 0;
 }
 .digest abbr {
   white-space: nowrap;
@@ -618,132 +391,105 @@ label.checkbox input {
   accent-color: var(--ui-accent);
 }
 
-/* Commits subgrid table. */
-.commit-table {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 2fr) minmax(0, 1.5fr) max-content;
-  column-gap: var(--space-3);
-}
-.commit-columns,
-.commit-list,
-.commit-row {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: subgrid;
-}
-.commit-columns,
-.commit-row {
-  align-items: baseline;
-}
-.commit-columns {
-  color: var(--ui-muted);
-  font-size: var(--text-2xs);
-  font-weight: var(--weight-medium);
-  padding: 6px 0;
-  border-block: 1px solid var(--ui-line);
-}
-.commit-columns > :last-child {
-  text-align: end;
-}
-.commit-row > .status {
-  justify-self: start;
-}
-.commit-subject {
-  color: var(--ui-ink);
-  text-decoration: none;
-}
-.commit-subject:hover {
-  text-decoration: underline;
-}
-.commit-subject,
-.commit-title,
-.commit-author,
-.commit-note {
+.commit-statement,
+.commit-builds {
   overflow-wrap: anywhere;
 }
-.commit-headline {
-  margin-inline-start: var(--space-1);
-  font-weight: var(--weight-medium);
+.env-group-summary {
+  margin: 0 0 var(--space-2);
 }
-.commit-detail {
-  display: grid;
+.release-parts {
+  overflow-wrap: anywhere;
+}
+
+/* The audit trail's nested lists: a deployment's stages and a folded run's entries. */
+.activity-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+.activity-stages > li {
+  display: inline-flex;
+  flex-wrap: wrap;
   gap: var(--space-1);
+  align-items: baseline;
+}
+.activity-repeated > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0) var(--space-3);
+  align-items: baseline;
+  padding: var(--space-0) 0;
+}
+[data-part="where"] {
+  margin-inline-start: var(--space-2);
+  color: var(--ui-muted);
 }
 .tallies {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: var(--space-1) var(--space-3);
   align-items: center;
-}
-.commit-meta {
-  color: var(--ui-muted);
-  font-size: var(--text-xs);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-2);
-  justify-content: flex-end;
 }
 .commit-title {
   color: var(--ui-ink);
   display: block;
   font-weight: var(--weight-semibold);
 }
-.commit-row .commit-note {
-  font-size: var(--text-xs);
+
+/* A full-bleed piece (banner, description list, disclosure, table) inside a padded page or panel. */
+.bleed-page {
+  margin-inline: calc(-1 * var(--page-pad-x));
 }
-.commit-row:last-child {
-  border-bottom: 0;
+.bleed-panel {
+  margin-inline: calc(-1 * var(--panel-pad-x));
 }
-.commit-find-hint {
-  flex-basis: 100%;
-  margin: 0;
+/* A page of sections: console-ui's full-bleed sections right under the header bar. */
+.page-sections {
+  margin-inline: calc(-1 * var(--page-pad-x));
+  margin-block-start: calc(-1 * var(--page-gap));
+}
+.result-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  padding: 0 var(--ui-gutter) var(--space-2);
   color: var(--ui-muted);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
 }
-.commit-find-error {
-  color: var(--ui-sev-error-text);
-  font-weight: var(--weight-medium);
+.result-line p {
+  margin: 0;
 }
-.commit-statement,
-.commit-builds {
-  overflow-wrap: anywhere;
+
+/* A running status turns; the reduced-motion rule in base.css stops it. */
+.glyph-running {
+  animation: spin 1.4s linear infinite;
 }
-.commit-table + .pager:not(:empty) {
-  border-top: 1px solid var(--ui-line);
-  padding-top: var(--space-2);
-}
-.env-group {
-  margin-top: var(--space-2);
-}
-.panel .env-group > h3 {
-  margin-top: 0;
-  margin-bottom: var(--space-1);
-}
-.env-group-summary {
-  margin: 0 0 var(--space-2);
-}
-@media (width <= 720px) {
-  .activity-columns {
-    display: none;
-  }
-  .activity li {
-    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
-    gap: 0 var(--space-2);
-  }
-  .activity-subject {
-    grid-column: 1 / -1;
-  }
-  .commit-columns {
-    display: none;
-  }
-  .commit-table {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .commit-meta {
-    justify-content: flex-start;
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 
-.release-parts {
-  overflow-wrap: anywhere;
+/* A summary line: its parts sit apart whether or not the markup puts a space between them. */
+.detail-summary {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+/* What an audit row is about: its parts sit apart whether or not the markup puts a space between them. */
+.activity-subject {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-0) var(--space-3);
+  align-items: baseline;
+  min-width: 0;
+}
+
+/* A pipeline's name breaks between words, never inside one. */
+.pipeline-name {
+  overflow-wrap: normal;
 }

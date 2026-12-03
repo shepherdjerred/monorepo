@@ -14,7 +14,6 @@ import { catalogNames } from "#client/components/catalog-name.tsx";
 import { OlderLink } from "#client/components/pager.tsx";
 import { BuildTable } from "#client/artifacts.tsx";
 import { ApprovalQueue } from "#client/model/approval-queue.tsx";
-import { useNow, zoneLabel } from "#client/components/time.tsx";
 import { ActivityList, ActivityScope } from "./activity/activity-list.tsx";
 import { foldActivity } from "./activity/activity-fold.ts";
 import { catalogServices } from "./catalog-filter.ts";
@@ -33,8 +32,10 @@ import {
   CatalogOptions,
   ENVIRONMENT_OPTIONS,
   FilterForm,
+  FilterInput,
+  FilterSelect,
   FilterProblems,
-  ListPanel,
+  ListSection,
   ResultSummary,
   submitted,
   SERVICE_OPTIONS,
@@ -105,7 +106,7 @@ function CatalogResults<Item>({
   if (problems.length > 0)
     return <FilterProblems problems={problems} clearTo={to} />;
   return (
-    <RouteData query={query}>
+    <RouteData query={query} bleed="inline">
       {({ items, nextCursor }) => (
         <>
           <ResultSummary
@@ -159,7 +160,7 @@ function DeploymentsPage() {
         title="Deployments"
         description="Every deployment request, newest first."
       />
-      <ListPanel heading="Deployment history">
+      <ListSection heading="Deployment history">
         <FilterForm
           label="Filter deployments"
           onSearch={(form) => {
@@ -173,35 +174,32 @@ function DeploymentsPage() {
           }}
         >
           <CatalogOptions services={services} environments />
-          <label>
-            Service
-            <input
-              name="service"
-              list={SERVICE_OPTIONS}
-              autoComplete="off"
-              defaultValue={search.service ?? ""}
-            />
-          </label>
-          <label>
-            Environment
-            <input
-              name="environment"
-              list={ENVIRONMENT_OPTIONS}
-              autoComplete="off"
-              defaultValue={search.environment ?? ""}
-            />
-          </label>
-          <label>
-            Status
-            <select name="status" defaultValue={search.status ?? ""}>
-              <option value="">Any status</option>
-              {STATUSES.map((status) => (
-                <option key={status.value} value={status.value}>
-                  {status.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <FilterInput
+            label="Service"
+            name="service"
+            list={SERVICE_OPTIONS}
+            autoComplete="off"
+            defaultValue={search.service ?? ""}
+          />
+          <FilterInput
+            label="Environment"
+            name="environment"
+            list={ENVIRONMENT_OPTIONS}
+            autoComplete="off"
+            defaultValue={search.environment ?? ""}
+          />
+          <FilterSelect
+            label="Status"
+            name="status"
+            defaultValue={search.status ?? ""}
+          >
+            <option value="">Any status</option>
+            {STATUSES.map((status) => (
+              <option key={status.value} value={status.value}>
+                {status.label}
+              </option>
+            ))}
+          </FilterSelect>
         </FilterForm>
         <CatalogResults
           to="/deployments"
@@ -216,10 +214,11 @@ function DeploymentsPage() {
               deployments={items}
               empty="No deployments match these filters."
               names={catalogNames(services)}
+              bleed="inline"
             />
           )}
         </CatalogResults>
-      </ListPanel>
+      </ListSection>
     </>
   );
 }
@@ -295,7 +294,7 @@ function ArtifactsPage() {
         title="Artifacts"
         description="Builds, their qualification, and the immutable artifacts they published."
       />
-      <ListPanel
+      <ListSection
         heading="Build qualification"
         aside={
           <span className="muted">
@@ -314,26 +313,25 @@ function ArtifactsPage() {
           }}
         >
           <CatalogOptions services={services} />
-          <label>
-            Service
-            <input
-              name="service"
-              list={SERVICE_OPTIONS}
-              autoComplete="off"
-              defaultValue={search.service ?? ""}
-            />
-          </label>
-          <label>
-            Qualification
-            <select name="status" defaultValue={search.status ?? ""}>
-              <option value="">Any</option>
-              {QUALIFICATIONS.map((qualification) => (
-                <option key={qualification.value} value={qualification.value}>
-                  {qualification.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <FilterInput
+            label="Service"
+            name="service"
+            list={SERVICE_OPTIONS}
+            autoComplete="off"
+            defaultValue={search.service ?? ""}
+          />
+          <FilterSelect
+            label="Qualification"
+            name="status"
+            defaultValue={search.status ?? ""}
+          >
+            <option value="">Any</option>
+            {QUALIFICATIONS.map((qualification) => (
+              <option key={qualification.value} value={qualification.value}>
+                {qualification.label}
+              </option>
+            ))}
+          </FilterSelect>
         </FilterForm>
         <CatalogResults
           to="/artifacts"
@@ -347,7 +345,7 @@ function ArtifactsPage() {
             <BuildTable builds={items} names={catalogNames(services)} />
           )}
         </CatalogResults>
-      </ListPanel>
+      </ListSection>
     </>
   );
 }
@@ -379,16 +377,15 @@ function ActivityPage() {
     ...queries.activity(filters.query),
     enabled: filters.problems.length === 0,
   });
-  const now = useNow();
   if (filters.problems.length === 0 && query.isLoadingError)
     return <ListError to="/activity" query={query} />;
   return (
     <>
       <PageHeader
         title="Activity"
-        description={`The audit trail of every Delivery decision and result. Times are ${zoneLabel(now)}.`}
+        description="The audit trail of every Delivery decision and result. Times are Pacific time."
       />
-      <ListPanel heading="Audit trail">
+      <ListSection heading="Audit trail">
         <FilterForm
           label="Filter activity"
           onSearch={(form) => {
@@ -398,36 +395,30 @@ function ActivityPage() {
           }}
         >
           <ActivityScope search={search} />
-          <label>
-            Action prefix
-            <input
-              name="action"
-              maxLength={ACTION_MAX}
-              defaultValue={search.action ?? ""}
-              placeholder="deployment."
-            />
-          </label>
-          <label>
-            Actor
-            <input
-              name="actor"
-              maxLength={ACTOR_MAX}
-              defaultValue={search.actor ?? ""}
-            />
-          </label>
-          <label>
-            Entity
-            <input
-              name="entity"
-              maxLength={ENTITY_MAX}
-              defaultValue={search.entity ?? ""}
-            />
-          </label>
+          <FilterInput
+            label="Action prefix"
+            name="action"
+            maxLength={ACTION_MAX}
+            defaultValue={search.action ?? ""}
+            placeholder="deployment."
+          />
+          <FilterInput
+            label="Actor"
+            name="actor"
+            maxLength={ACTOR_MAX}
+            defaultValue={search.actor ?? ""}
+          />
+          <FilterInput
+            label="Entity"
+            name="entity"
+            maxLength={ENTITY_MAX}
+            defaultValue={search.entity ?? ""}
+          />
         </FilterForm>
         {filters.problems.length > 0 ? (
           <FilterProblems problems={filters.problems} clearTo="/activity" />
         ) : (
-          <RouteData query={query}>
+          <RouteData query={query} bleed="inline">
             {({ items, nextCursor }) => {
               // One row can fold multiple events. Show both counts.
               const rows = foldActivity(items).length;
@@ -464,7 +455,7 @@ function ActivityPage() {
             }}
           </RouteData>
         )}
-      </ListPanel>
+      </ListSection>
     </>
   );
 }

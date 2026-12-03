@@ -78,7 +78,7 @@ test("select an immutable release, inspect queued execution, and cancel safely",
   await expect(main.locator("[data-page-header]")).toContainText(
     "Nothing accepted yet · Deploys automatically · generation 0 · Nothing in flight",
   );
-  await expect(main.locator(".environment-notice")).toHaveCount(0);
+  await expect(main.locator('[data-notice="environment"]')).toHaveCount(0);
   await expect(main.getByRole("region").first()).toHaveAccessibleName(
     "Release state",
   );
@@ -96,6 +96,10 @@ test("select an immutable release, inspect queued execution, and cancel safely",
     .click();
   await expect(main.getByText("queued", { exact: true })).toBeVisible();
   await expect(main).toContainText("No verification evidence recorded");
+  // The summary line keeps a space between its status, kind, release and requester.
+  await expect(main.locator("[data-page-header]")).toContainText(
+    /queued deploy .+ requested by \S+/u,
+  );
   await main.getByRole("button", { name: "Request cancellation" }).click();
   await confirm(page, "Request cancellation");
   await expect(main.getByText("canceled", { exact: true })).toBeVisible();

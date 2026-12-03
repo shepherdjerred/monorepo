@@ -5,7 +5,7 @@ import { DeliveryClientError } from "#shared/client.ts";
 import type { Deployment } from "#shared/contract.ts";
 import { queries } from "#client/queries.ts";
 import { Status } from "#client/components/status.tsx";
-import { errorMessage } from "#client/components/notices.tsx";
+import { Notice, errorMessage } from "#client/components/notices.tsx";
 import {
   DeploymentLink,
   SetRevision,
@@ -132,15 +132,15 @@ export function EnvironmentNotice({
   if (!requestsRefused({ permitted, blocker })) return null;
   if (blocker === null)
     return (
-      <p className="notice info environment-notice" id={REFUSAL_ID}>
+      <Notice tone="info" id={REFUSAL_ID} name="environment">
         {READ_ONLY} Requesting a release, rebinding and rolling back are
         refused.
-      </p>
+      </Notice>
     );
   const link = <DeploymentLink id={blockingDeploymentId(blocker)} short />;
   if (blocker.kind === "locked")
     return (
-      <div className="notice error environment-notice" id={REFUSAL_ID}>
+      <Notice tone="error" id={REFUSAL_ID} name="environment">
         <p>
           <strong>Recovery required:</strong> deployment {link} failed and this
           environment is locked.
@@ -151,17 +151,17 @@ export function EnvironmentNotice({
           are refused.
           {permitted ? "" : ` ${READ_ONLY}`}
         </p>
-      </div>
+      </Notice>
     );
   return (
-    <p className="notice info environment-notice" id={REFUSAL_ID}>
+    <Notice tone="info" id={REFUSAL_ID} name="environment">
       <strong>In flight:</strong> deployment {link}{" "}
       {blocker.kind === "held"
         ? "holds this environment."
         : `is ${inFlightWords(blocker.deployment.status, planWaiting)}${blocker.behind > 0 ? ` and ${String(blocker.behind)} more wait behind it` : ""}.`}{" "}
       Requests, rebinds and rollbacks are refused until it finishes or is
       canceled.{permitted ? "" : ` ${READ_ONLY}`}
-    </p>
+    </Notice>
   );
 }
 
@@ -293,7 +293,7 @@ export function RequestError({
   const conflict =
     error instanceof DeliveryClientError && error.code === "CONFLICT";
   return (
-    <div className="notice error" role="alert" id={id}>
+    <Notice tone="error" role="alert" {...(id === undefined ? {} : { id })}>
       {errorMessage(error)}
       {conflict && blocker !== null && (
         <>
@@ -301,6 +301,6 @@ export function RequestError({
           <BlockedReason blocker={blocker} planWaiting={planWaiting} />
         </>
       )}
-    </div>
+    </Notice>
   );
 }

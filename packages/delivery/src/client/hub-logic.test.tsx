@@ -15,12 +15,7 @@ import {
 } from "./components/pipeline/pipeline-view-model.ts";
 import { traceStages } from "./components/pipeline/trace-view-model.ts";
 import { Status } from "./components/status.tsx";
-import {
-  ConfirmButton,
-  ConfirmDialogProvider,
-  ConfirmQuestion,
-} from "./components/confirm-dialog.tsx";
-import { duration, relativeTime } from "./components/time.tsx";
+import { ConfirmButton } from "./components/confirm-dialog.tsx";
 import {
   ActivitySearchSchema,
   DeploymentSearchSchema,
@@ -363,20 +358,6 @@ function confirmButton(label: string, describedBy?: string) {
   );
 }
 
-/** The dialog's question as static markup. */
-function question(danger: boolean) {
-  return renderToStaticMarkup(
-    <ConfirmQuestion
-      heading="question"
-      title="Cancel this?"
-      confirmLabel="Cancel it"
-      danger={danger}
-    >
-      <p>Body</p>
-    </ConfirmQuestion>,
-  );
-}
-
 describe("presentation", () => {
   it("shows status as glyph and words", () => {
     const html = renderToStaticMarkup(<Status value="awaiting_approval" />);
@@ -384,70 +365,31 @@ describe("presentation", () => {
     expect(html).toContain("awaiting approval");
   });
 
-  it("confirms through one native dialog however many buttons ask", () => {
+  it("renders a closed confirm button as the button alone, whatever its state", () => {
     const html = renderToStaticMarkup(
-      <ConfirmDialogProvider>
+      <>
         {confirmButton("Cancel", "row-1")}
         {confirmButton("Retire")}
         {confirmButton("Rebind")}
-      </ConfirmDialogProvider>,
+      </>,
     );
-    expect(html.match(/<dialog/gu)).toHaveLength(1);
-    // The closed dialog holds only its form; the button that opens it
-    // renders its question there.
-    expect(html).toMatch(/<dialog><form method="dialog"><\/form><\/dialog>$/u);
+    // A closed question renders nothing: no dialog, no heading, no answers.
+    expect(html).not.toContain("dialog");
     expect(html).not.toContain("Keep as is");
-    expect(html).toContain(
-      '<button type="button" class="secondary-button" aria-describedby="row-1">Cancel</button>',
+    expect(html).toMatch(
+      /<button[^>]*aria-describedby="row-1"[^>]*>Cancel<\/button>/u,
     );
-    expect(html).toContain(
-      '<button type="button" class="secondary-button danger" disabled="">Retire</button>',
+    expect(html).toMatch(
+      /<button[^>]*disabled=""[^>]*data-variant="danger"[^>]*>Retire<\/button>/u,
     );
     // A waiting button reads as disabled without being disabled, so it can
     // keep the focus the closing dialog returned to it.
-    expect(html).toContain(
-      '<button type="button" class="secondary-button" aria-disabled="true">Rebind</button>',
-    );
-  });
-
-  it("a confirm button outside the dialog's provider fails loudly", () => {
-    expect(() =>
-      renderToStaticMarkup(
-        <ConfirmButton
-          label="Cancel"
-          title="Cancel this?"
-          confirmLabel="Cancel it"
-          onConfirm={() => {
-            // Static render only.
-          }}
-        >
-          <p>Body</p>
-        </ConfirmButton>,
-      ),
-    ).toThrow("ConfirmDialogProvider");
-  });
-
-  it("the dialog's question defaults to keeping state", () => {
-    const html = question(false);
-    expect(html).toContain('<h2 id="question">Cancel this?</h2>');
-    expect(html).toContain('<div class="dialog-body"><p>Body</p></div>');
-    expect(html).toMatch(/autofocus[^>]*>Keep as is/iu);
-    // "Keep as is" comes first, so it is also the first control in tab order.
     expect(html).toMatch(
-      /<button value="cancel"[^>]*>Keep as is<\/button><button value="confirm" class="primary-button">Cancel it<\/button>/u,
+      /<button[^>]*aria-disabled="true"[^>]*>Rebind<\/button>/u,
     );
-    expect(question(true)).toContain(
-      '<button value="confirm" class="primary-button danger">Cancel it</button>',
+    expect(html).not.toMatch(
+      /<button[^>]*[^-]disabled=""[^>]*>Rebind<\/button>/u,
     );
-  });
-
-  it("formats relative times and durations", () => {
-    const now = Date.parse("2026-10-18T12:00:00.000Z");
-    expect(relativeTime("2026-10-18T11:58:00.000Z", now)).toBe("2 minutes ago");
-    expect(
-      duration("2026-10-18T11:00:00.000Z", "2026-10-18T12:05:00.000Z", now),
-    ).toBe("1h 5m");
-    expect(duration("2026-10-18T11:59:30.000Z", null, now)).toBe("30s");
   });
 });
 

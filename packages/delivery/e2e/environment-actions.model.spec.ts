@@ -54,8 +54,8 @@ test("a locked environment says recovery is required and refuses every request",
   const header = main.locator("[data-page-header]");
   await expect(header).toContainText("Recovery required");
   await expect(header).not.toContainText("In flight");
-  const notice = main.locator(".environment-notice");
-  await expect(notice).toHaveClass(/notice error/u);
+  const notice = main.locator('[data-notice="environment"]');
+  await expect(notice.locator('[data-sev="error"]').first()).toBeVisible();
   await expect(notice).toContainText("failed and this environment is locked.");
   await expect(notice).toContainText(
     "A change may still be running outside Delivery.",
@@ -94,16 +94,20 @@ test("a deployment awaiting approval disables every request with a reason that l
     /is awaiting approval\. Requests, rebinds and rollbacks are refused until it finishes or is canceled\./u,
   );
   // The page says it once, and links the deployment in the way there.
-  await expect(main.locator(".notice", { hasText: "refused" })).toHaveCount(1);
   await expect(
-    main.locator(".environment-notice").getByRole("link", { name: waiting }),
+    main.locator("[data-notice]", { hasText: "refused" }),
+  ).toHaveCount(1);
+  await expect(
+    main
+      .locator('[data-notice="environment"]')
+      .getByRole("link", { name: waiting }),
   ).toHaveAttribute("href", `/deployments/${waiting}`);
   const rollback = main.getByRole("region", { name: "Rollback candidates" });
   for (const button of await rollback
     .getByRole("button", { name: ROLLBACK_BUTTONS })
     .all())
     await expect(button).toBeDisabled();
-  await expect(rollback.locator(".notice")).toHaveCount(0);
+  await expect(rollback.locator("[data-notice]")).toHaveCount(0);
   await expect(
     main
       .getByRole("region", { name: "Selection", exact: true })
@@ -173,7 +177,7 @@ test("a saved plan waiting for its decision reads as awaiting plan approval", as
   const header = main.locator("[data-page-header]");
   await expect(header).toContainText(/In flight: \S.* awaiting plan approval/u);
   await expect(header).not.toContainText("running");
-  await expect(main.locator(".environment-notice")).toContainText(
+  await expect(main.locator('[data-notice="environment"]')).toContainText(
     "is awaiting plan approval.",
   );
 });

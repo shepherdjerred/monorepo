@@ -8,7 +8,7 @@ import type {
 import { queries } from "#client/queries.ts";
 import { Status } from "#client/components/status.tsx";
 import { revisionLabel } from "#client/components/identifier.tsx";
-import { RelativeTime } from "#client/components/time.tsx";
+import { Chip, RelativeTime } from "@shepherdjerred/console-ui";
 import { specializedRecoveryShown } from "./view.ts";
 import {
   DeploymentLink,
@@ -17,6 +17,7 @@ import {
   deploymentRevisions,
 } from "./selection-facts.tsx";
 import { Fact, Facts } from "#client/components/facts.tsx";
+import { Notice } from "#client/components/notices.tsx";
 
 function FrozenSelection({ detail }: { detail: DeploymentDetailV2 }) {
   const { deployment } = detail;
@@ -99,9 +100,7 @@ function ApprovalRecord({ approval }: { approval: ApprovalV2 }) {
       <h2 id="approval-heading">Approval</h2>
       <p className="detail-summary">
         <Status value={approval.status} />
-        {approval.override && (
-          <span className="badge badge-override">Override</span>
-        )}
+        {approval.override && <Chip severity="info">Override</Chip>}
       </p>
       <Facts>
         <Fact label="Approver">{approval.actor ?? "Not decided"}</Fact>
@@ -120,10 +119,10 @@ function ApprovalRecord({ approval }: { approval: ApprovalV2 }) {
         )}
       </Facts>
       {approval.status === "expired" && (
-        <p className="notice">
+        <Notice>
           This approval expired: the environment&apos;s binding generation moved
           after the request, so it no longer binds the frozen selection.
-        </p>
+        </Notice>
       )}
       {approval.override && (
         <p className="muted">

@@ -126,17 +126,6 @@
   color: var(--ui-muted);
   margin: 0;
 }
-.stage-card .disclosure > summary {
-  font-size: var(--text-sm);
-  line-height: var(--leading-snug);
-  padding-block: var(--space-1);
-}
-.stage-card .disclosure > summary::before {
-  margin-inline-start: 0;
-}
-.stage-card .disclosure-body {
-  padding: var(--space-1) 0 0;
-}
 .actions {
   list-style: none;
   padding: 0;
@@ -145,6 +134,7 @@
   gap: 6px;
 }
 .action {
+  align-items: start;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-2);
@@ -154,11 +144,6 @@
   background: var(--ui-head);
   font-size: var(--text-sm);
   line-height: var(--leading-snug);
-}
-.action > .status {
-  align-self: start;
-  position: relative;
-  margin-top: 2px;
 }
 .action-body {
   display: flex;

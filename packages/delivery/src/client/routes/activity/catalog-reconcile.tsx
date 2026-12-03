@@ -31,17 +31,9 @@ export function CatalogReconcile({
           The record already matched the catalog document.
         </p>
       ) : (
-        <Facts>
+        <Facts bleed="inline">
           {changed.map(([label, ids]) => (
-            <Fact
-              key={label}
-              label={
-                <>
-                  {label} ({ids.length})
-                </>
-              }
-              mono
-            >
+            <Fact key={label} label={`${label} (${String(ids.length)})`} mono>
               {ids.join(", ")}
             </Fact>
           ))}

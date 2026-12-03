@@ -164,7 +164,8 @@ describe("FilterProblems", () => {
         clearTo="/deployments"
       />,
     );
-    expect(html).toContain('role="status" class="notice error"');
+    expect(html).toContain('class="ui-banner" data-sev="error"');
+    expect(html).toContain('<span role="status">“bogus” is not a status.');
     expect(html).toContain("Choose one of queued, running.");
     expect(html).toContain('href="/deployments"');
     expect(html).toContain("Clear filters");

@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
+import { Banner, Button, Field, Section } from "@shepherdjerred/console-ui";
 import type { CatalogService } from "./catalog-filter.ts";
 import { formSearch } from "./search-schemas.ts";
 
@@ -58,7 +59,7 @@ export function FilterForm({
 }) {
   return (
     <form
-      className="filters"
+      className="ui-toolbar"
       role="search"
       aria-label={label}
       data-search-form
@@ -68,10 +69,32 @@ export function FilterForm({
       }}
     >
       {children}
-      <button type="submit" className="secondary-button">
-        Filter
-      </button>
+      <Button type="submit">Filter</Button>
     </form>
+  );
+}
+
+/** A text filter in the toolbar: console-ui's inline `Field` around a plain input the form reads by `name`. */
+export function FilterInput({
+  label,
+  ...input
+}: { label: string } & ComponentProps<"input">) {
+  return (
+    <Field label={label} layout="inline">
+      {(control) => <input {...control} {...input} />}
+    </Field>
+  );
+}
+
+/** A choice filter in the toolbar: an inline `Field` around a select the form reads by `name`. */
+export function FilterSelect({
+  label,
+  ...select
+}: { label: string } & ComponentProps<"select">) {
+  return (
+    <Field label={label} layout="inline">
+      {(control) => <select {...control} {...select} />}
+    </Field>
   );
 }
 
@@ -145,20 +168,26 @@ export type FoldedRecords = {
 export function FilterProblems({
   problems,
   clearTo,
+  bleed = "inline",
 }: {
   problems: readonly string[];
   clearTo: FilterPath;
+  /** `page` runs the banner across a padded page; `inline` stays inside its list section. */
+  bleed?: "page" | "inline";
 }) {
-  return (
-    <div className="result-summary">
-      <p role="status" className="notice error">
-        {problems.join(" ")}
-      </p>
-      <Link to={clearTo} search={{}}>
-        Clear filters
-      </Link>
-    </div>
+  const banner = (
+    <Banner
+      severity="error"
+      actions={
+        <Link to={clearTo} search={{}}>
+          Clear filters
+        </Link>
+      }
+    >
+      <span role="status">{problems.join(" ")}</span>
+    </Banner>
   );
+  return bleed === "page" ? <div className="bleed-page">{banner}</div> : banner;
 }
 
 /**
@@ -189,8 +218,8 @@ export function ResultSummary({
   if (problems.length > 0)
     return <FilterProblems problems={problems} clearTo={clearTo} />;
   return (
-    <div className="result-summary">
-      <p role="status" className={count === 0 ? "empty" : "muted"}>
+    <div className="result-line">
+      <p role="status">
         {pageSummary({ count, noun, filtered, older, more, entries })}
       </p>
       {filtered && count === 0 && (
@@ -202,11 +231,14 @@ export function ResultSummary({
   );
 }
 
+/** The id of a list page's section; the router focuses its heading on a new page of the list. */
+export const LIST_SECTION = "list-section";
+
 /**
- * A list page's one panel: its heading, the filters, the result line, the
+ * A list page's one section: its heading, the filters, the result line, the
  * rows and the pager. Paging moves focus to the heading, the top of the list.
  */
-export function ListPanel({
+export function ListSection({
   heading,
   aside,
   children,
@@ -216,15 +248,15 @@ export function ListPanel({
   children: ReactNode;
 }) {
   return (
-    <section className="panel list-panel" aria-labelledby="list-heading">
-      <div className="section-heading">
-        <h2 id="list-heading" tabIndex={-1}>
-          {heading}
-        </h2>
-        {aside}
-      </div>
-      {children}
-    </section>
+    <div className="page-sections">
+      <Section
+        id={LIST_SECTION}
+        title={heading}
+        {...(aside === undefined ? {} : { actions: aside })}
+      >
+        {children}
+      </Section>
+    </div>
   );
 }
 

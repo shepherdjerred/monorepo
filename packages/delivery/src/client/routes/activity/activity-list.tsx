@@ -4,8 +4,10 @@ import type {
 } from "#shared/hub/hub-contract.ts";
 import { CatalogReconcileRecordSchema } from "#shared/model/route-contract.ts";
 import { Link } from "@tanstack/react-router";
-import { RelativeTime } from "#client/components/time.tsx";
+import { Chip, State } from "@shepherdjerred/console-ui";
+import { ClockTime } from "#client/components/moment.tsx";
 import { ShortSha, TargetLink } from "#client/components/links.tsx";
+import { FilterSelect } from "#client/routes/list-page.tsx";
 import { Disclosure } from "#client/components/disclosure.tsx";
 import {
   Identifier,
@@ -60,7 +62,7 @@ function Subject({
   release: boolean;
 }) {
   return (
-    <span className="activity-where">
+    <span data-part="where">
       {subject.environmentId === null ? (
         <CatalogName
           name={names.service(subject.serviceId)}
@@ -109,7 +111,7 @@ function Entity({
       <Revision revision={release} />
     );
   return (
-    <span className="activity-entity">
+    <span>
       {entry.target === null ? (
         text
       ) : (
@@ -140,10 +142,13 @@ export function isFailure(action: string) {
 function Action({ action, count }: { action: string; count?: number }) {
   const label = actionLabel(action);
   return (
-    <span className="activity-action" title={action}>
+    <span title={action}>
       {isFailure(action) ? <Status value="failed" label={label} /> : label}
       {count !== undefined && count > 1 && (
-        <span className="activity-count"> ×{count}</span>
+        <span data-part="count" className="muted">
+          {" "}
+          ×{count}
+        </span>
       )}
     </span>
   );
@@ -196,8 +201,7 @@ function Requested({
       )}
       {requested.override !== undefined && (
         <span>
-          <span className="badge badge-override">Override</span>{" "}
-          {requested.override.join("; ")}
+          <Chip severity="info">Override</Chip> {requested.override.join("; ")}
         </span>
       )}
     </>
@@ -226,9 +230,11 @@ function Recorded({
   // that nothing recorded why, rather than leaving the reader to wonder.
   if (REASONED_ACTIONS.has(entry.action))
     return entry.reason == null ? (
-      <span className="activity-reason muted">No cause was recorded</span>
+      <span data-part="reason" className="muted">
+        No cause was recorded
+      </span>
     ) : (
-      <span className="activity-reason">{entry.reason}</span>
+      <span data-part="reason">{entry.reason}</span>
     );
   if (outcome !== null) return <Status value={outcome} />;
   switch (entry.action) {
@@ -245,9 +251,7 @@ function Recorded({
               entry.action === "deployment.approve" ? "granted" : "rejected"
             }
           />
-          {decision.override === true && (
-            <span className="badge badge-override">Override</span>
-          )}
+          {decision.override === true && <Chip severity="info">Override</Chip>}
           {decision.decidedAtPlan === true && <span>at the saved plan</span>}
         </>
       );
@@ -286,12 +290,12 @@ function When({ entries }: { entries: [ActivityEntry, ...ActivityEntry[]] }) {
   const spans =
     Date.parse(newest.occurredAt) - Date.parse(oldest.occurredAt) >= SPAN_MS;
   return (
-    <span className="activity-when">
-      <RelativeTime value={newest.occurredAt} clock />
+    <span data-part="when">
+      <ClockTime value={newest.occurredAt} />
       {spans && (
         <small className="muted">
           {" "}
-          from <RelativeTime value={oldest.occurredAt} clock />
+          from <ClockTime value={oldest.occurredAt} />
         </small>
       )}
     </span>
@@ -312,27 +316,35 @@ function StageRun({
 }) {
   const [newest] = entries;
   return (
-    <li>
-      <When entries={entries} />
-      <Action action={newest.action} />
-      <span className="activity-actor">
-        {[...new Set(entries.map((entry) => entry.actor))].join(", ")}
-      </span>
-      <span className="activity-subject">
-        <Entity entry={newest} names={names} />
-        <ol className="activity-stages">
-          {latestStages(entries).map((stage) => (
-            <li key={stage.entry.id}>
-              <span className="mono">{stage.stage}</span>
-              <Status value={stage.status} />
-              {stage.writes > 1 && (
-                <small className="muted">{stage.writes} updates</small>
-              )}
-            </li>
-          ))}
-        </ol>
-      </span>
-    </li>
+    <tr>
+      <td data-label="When" data-wrap>
+        <When entries={entries} />
+      </td>
+      <td data-label="Action" data-wrap>
+        <Action action={newest.action} />
+      </td>
+      <td data-label="By" data-wrap>
+        <span data-part="actor" className="muted">
+          {[...new Set(entries.map((entry) => entry.actor))].join(", ")}
+        </span>
+      </td>
+      <td data-label="About" data-wrap>
+        <div className="activity-subject">
+          <Entity entry={newest} names={names} />
+          <ol data-part="stages" className="activity-stages">
+            {latestStages(entries).map((stage) => (
+              <li key={stage.entry.id}>
+                <span className="mono">{stage.stage}</span>
+                <Status value={stage.status} />
+                {stage.writes > 1 && (
+                  <small className="muted">{stage.writes} updates</small>
+                )}
+              </li>
+            ))}
+          </ol>
+        </div>
+      </td>
+    </tr>
   );
 }
 
@@ -352,37 +364,50 @@ function RepeatedRun({
   const [newest] = entries;
   const ofOneThing = !REPEATED_ACTIONS.has(newest.action);
   return (
-    <li>
-      <When entries={entries} />
-      <Action action={newest.action} count={entries.length} />
-      <span className="activity-actor">{newest.actor}</span>
-      <span className="activity-subject">
-        {ofOneThing || entries.length === 1 ? (
-          <>
-            <Entity entry={newest} names={names} />
-            <Recorded entry={newest} names={names} />
-          </>
-        ) : null}
-        {entries.length > 1 && (
-          <Disclosure summary={repeatCount(newest.action, entries.length)}>
-            <ul className="activity-repeated">
-              {entries.map((entry) => (
-                <li key={entry.id}>
-                  {ofOneThing ? (
-                    <RelativeTime value={entry.occurredAt} clock />
-                  ) : (
-                    <>
-                      <Entity entry={entry} names={names} />
-                      <Recorded entry={entry} names={names} />
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </Disclosure>
-        )}
-      </span>
-    </li>
+    <tr>
+      <td data-label="When" data-wrap>
+        <When entries={entries} />
+      </td>
+      <td data-label="Action" data-wrap>
+        <Action action={newest.action} count={entries.length} />
+      </td>
+      <td data-label="By" data-wrap>
+        <span data-part="actor" className="muted">
+          {newest.actor}
+        </span>
+      </td>
+      <td data-label="About" data-wrap>
+        <div className="activity-subject">
+          {ofOneThing || entries.length === 1 ? (
+            <>
+              <Entity entry={newest} names={names} />
+              <Recorded entry={newest} names={names} />
+            </>
+          ) : null}
+          {entries.length > 1 && (
+            <Disclosure
+              bleed="inline"
+              title={repeatCount(newest.action, entries.length)}
+            >
+              <ul data-part="repeated" className="activity-repeated">
+                {entries.map((entry) => (
+                  <li key={entry.id}>
+                    {ofOneThing ? (
+                      <ClockTime value={entry.occurredAt} />
+                    ) : (
+                      <>
+                        <Entity entry={entry} names={names} />
+                        <Recorded entry={entry} names={names} />
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Disclosure>
+          )}
+        </div>
+      </td>
+    </tr>
   );
 }
 
@@ -409,28 +434,30 @@ export function ActivityScope({
 }) {
   return (
     <>
-      <label>
-        Show
-        <select name="problems" defaultValue={search.problems ?? ""}>
-          <option value="">Everything</option>
-          {PROBLEM_CHOICES.map((choice) => (
-            <option key={choice.value} value={choice.value}>
-              {choice.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Time range
-        <select name="within" defaultValue={search.within ?? ""}>
-          {WITHIN_CHOICES.map((choice) => (
-            <option key={choice.value} value={choice.value}>
-              {choice.label}
-            </option>
-          ))}
-          <option value="">Any time</option>
-        </select>
-      </label>
+      <FilterSelect
+        label="Show"
+        name="problems"
+        defaultValue={search.problems ?? ""}
+      >
+        <option value="">Everything</option>
+        {PROBLEM_CHOICES.map((choice) => (
+          <option key={choice.value} value={choice.value}>
+            {choice.label}
+          </option>
+        ))}
+      </FilterSelect>
+      <FilterSelect
+        label="Time range"
+        name="within"
+        defaultValue={search.within ?? ""}
+      >
+        {WITHIN_CHOICES.map((choice) => (
+          <option key={choice.value} value={choice.value}>
+            {choice.label}
+          </option>
+        ))}
+        <option value="">Any time</option>
+      </FilterSelect>
     </>
   );
 }
@@ -447,58 +474,72 @@ export function ActivityList({
   entries: ActivityEntry[];
   services?: readonly CatalogService[];
 }) {
-  if (entries.length === 0) return <p className="empty">No activity yet.</p>;
+  if (entries.length === 0) return <State kind="empty">No activity yet.</State>;
   const names = catalogNames(services);
   const rows = foldActivity(entries);
   return (
-    <div className="activity-table">
-      <div className="activity-columns" aria-hidden="true">
-        <span>When</span>
-        <span>Action</span>
-        <span>By</span>
-        <span>About</span>
-      </div>
-      <ol className="activity">
-        {rows.map((row) => {
-          if (row.kind === "stages")
-            return (
-              <StageRun
-                key={row.entries[0].id}
-                entries={row.entries}
-                names={names}
-              />
-            );
-          if (row.kind === "repeated")
-            return (
-              <RepeatedRun
-                key={row.entries[0].id}
-                entries={row.entries}
-                names={names}
-              />
-            );
-          const { entry } = row;
-          const catalog =
-            entry.action === "catalog.reconciled"
-              ? CatalogReconcileRecordSchema.parse(entry.metadata)
-              : null;
-          return (
-            <li key={entry.id}>
-              <When entries={[entry]} />
-              <Action action={entry.action} />
-              <span className="activity-actor">{entry.actor}</span>
-              <span className="activity-subject">
-                <Entity
-                  entry={entry}
+    <div className="ui-table-scroll">
+      <table className="ui-table" data-stack aria-label="Activity">
+        <thead>
+          <tr>
+            <th scope="col">When</th>
+            <th scope="col">Action</th>
+            <th scope="col">By</th>
+            <th scope="col">About</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            if (row.kind === "stages")
+              return (
+                <StageRun
+                  key={row.entries[0].id}
+                  entries={row.entries}
                   names={names}
-                  where={entry.action !== "deployment.requested"}
                 />
-                <Recorded entry={entry} names={names} />
-              </span>
-              {catalog !== null && <CatalogReconcile result={catalog} />}
-            </li>
-          );
-        })}
-      </ol>
+              );
+            if (row.kind === "repeated")
+              return (
+                <RepeatedRun
+                  key={row.entries[0].id}
+                  entries={row.entries}
+                  names={names}
+                />
+              );
+            const { entry } = row;
+            const catalog =
+              entry.action === "catalog.reconciled"
+                ? CatalogReconcileRecordSchema.parse(entry.metadata)
+                : null;
+            return (
+              <tr key={entry.id}>
+                <td data-label="When" data-wrap>
+                  <When entries={[entry]} />
+                </td>
+                <td data-label="Action" data-wrap>
+                  <Action action={entry.action} />
+                </td>
+                <td data-label="By" data-wrap>
+                  <span data-part="actor" className="muted">
+                    {entry.actor}
+                  </span>
+                </td>
+                <td data-label="About" data-wrap>
+                  <div className="activity-subject">
+                    <Entity
+                      entry={entry}
+                      names={names}
+                      where={entry.action !== "deployment.requested"}
+                    />
+                    <Recorded entry={entry} names={names} />
+                    {catalog !== null && <CatalogReconcile result={catalog} />}
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

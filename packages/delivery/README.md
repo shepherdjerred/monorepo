@@ -216,14 +216,14 @@ beside a "Clear filters" link. Every list page keeps one live result line, and
 "Older" and "Newest" move focus to the top of the list. A route that fails to
 load, or names nothing, renders inside the app's layout and takes focus; a
 request the server refused offers a way out instead of "Try again".
-Every confirmation asks through one native `<dialog>` that the root layout
-mounts (`ConfirmDialogProvider`): a `ConfirmButton` renders its own question
-into that dialog while it is open, so a page with forty confirm buttons has one
-dialog element. The dialog returns focus to its button. While the confirmed
+Every confirmation asks in console-ui's modal `Dialog`: a `ConfirmButton` owns
+its question and renders it only while it is open, so a page with forty confirm
+buttons holds no dialog until one asks. "Keep as is" takes focus first, Escape
+cancels, and the dialog returns focus to its button. While the confirmed
 action is in flight the button is `aria-disabled` rather than disabled, because
 a disabled element cannot hold focus; a focused button that leaves the page
-hands its focus to the page heading. The server returns `index.html` for every
-non-API path.
+hands its focus to the page heading, and an open question leaves with it. The
+server returns `index.html` for every non-API path.
 
 The environment page leads with its state, then the actions: a summary line
 (the accepted revision, the approval policy and the deployment in flight),
@@ -297,14 +297,16 @@ pointer). List tables stack below `720px`, and the overview tightens further at
 
 Pages share these components from `src/client/components/`:
 
-| Component    | Renders                                                                 |
-| ------------ | ----------------------------------------------------------------------- |
-| `Status`     | A state as glyph, words and color; `label` gives a page its own words   |
-| `Facts`      | A definition list of labelled values, one `Fact` each                   |
-| `Disclosure` | A native `<details>` with an optional count                             |
-| `Identifier` | A UUID or digest in a short form, its full value in `title` and text    |
-| `Revision`   | A set revision as its r-number (`r274`); `revisionLabel` gives the text |
-| `Receipt`    | An evidence summary or step message: prose, or a JSON receipt as facts  |
+| Component                          | Renders                                                                            |
+| ---------------------------------- | ---------------------------------------------------------------------------------- |
+| `Status`                           | A Delivery state as console-ui's `StatusGlyph`; `label` gives a page its own words |
+| `Facts`                            | Labelled values as console-ui's `DescriptionList`, one `Fact` each                 |
+| `Disclosure`                       | console-ui's `Disclosure`, run across a panel's padding where it sits in one       |
+| `Notice`                           | Page news as console-ui's `Banner`, with a tone, an id and a `bleed`               |
+| `Elapsed`, `Deadline`, `ClockTime` | Delivery's wording over console-ui's `Duration`, `ExactTime` and `RelativeTime`    |
+| `Identifier`                       | A UUID or digest in a short form, its full value in `title` and text               |
+| `Revision`                         | A set revision as its r-number (`r274`); `revisionLabel` gives the text            |
+| `Receipt`                          | An evidence summary or step message: prose, or a JSON receipt as facts             |
 
 `GET /api/v1/deployments` returns each deployment with `versionSetRevision`,
 the number of the set revision it deploys, read for the whole page in one
@@ -363,10 +365,10 @@ actor folds into one counted entry. Folding is presentational and per fetched
 page: the route still pages by audit row, so a run that crosses a page
 boundary reads as one entry on each page.
 
-Every moment the app states in absolute terms uses one format
-(`exactTime` in `src/client/components/time.tsx`): the reader's local date and
-a 24-hour clock, to the minute, or to the second where nearby moments are
-ordered. A relative time keeps that exact moment in its title. Wherever a
+Every moment the app states uses console-ui's one format: a relative time
+("3m ago") keeps its exact moment in its title, and an absolute time reads in
+Pacific time on a 24-hour clock ("Nov 26, 14:02 PT"), to the minute or to the
+second where nearby moments are ordered. Wherever a
 person reads a release, it is its set revision number (`r274`); a set revision
 the page has not loaded shows the short form of its id. A service or
 environment is named as the overview names it, with its id as the title; the

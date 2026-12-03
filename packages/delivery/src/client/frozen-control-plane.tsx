@@ -1,4 +1,5 @@
 import type { ControlPlaneUpgradeSnapshot } from "#shared/contract.ts";
+import { Notice } from "#client/components/notices.tsx";
 
 export function FrozenControlPlane({
   snapshot,
@@ -17,10 +18,10 @@ export function FrozenControlPlane({
   return (
     <section aria-label="Frozen control-plane upgrade">
       <h3>Independent control-plane upgrade</h3>
-      <p className="notice">
+      <Notice bleed="inline">
         Existing operations drain before controller replacement. New execution
         waits until this operation or its independent recovery settles.
-      </p>
+      </Notice>
       <p className="mono">
         Original chart source {snapshot.source.id}
         <small>{snapshot.source.sourceRevision}</small>

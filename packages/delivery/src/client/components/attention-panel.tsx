@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import type { Attention } from "#shared/hub/hub-contract.ts";
 import { TargetLink } from "./links.tsx";
-import { RelativeTime } from "./time.tsx";
+import { Chip, RelativeTime } from "@shepherdjerred/console-ui";
 
 const ATTENTION: Record<Attention["kind"], string> = {
   approval: "Approval",
@@ -56,8 +56,10 @@ export function AttentionPanel({
       <ul id={list}>
         {shown.map((item) => (
           <li key={`${item.kind}:${item.target.id}`}>
-            <span className={`badge badge-${item.kind}`}>
-              {ATTENTION[item.kind]}
+            <span className="attention-kind">
+              <Chip severity={WAITS.has(item.kind) ? "warning" : "error"}>
+                {ATTENTION[item.kind]}
+              </Chip>
             </span>
             <span className="attention-lead">
               <TargetLink target={item.target}>{item.title}</TargetLink>

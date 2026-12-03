@@ -1,3 +1,4 @@
+import { Notice } from "#client/components/notices.tsx";
 import type {
   Environment,
   ForumBaselineIntent,
@@ -27,7 +28,7 @@ export function ForumBaselinePanel({
       </p>
       {!history.some((intent) => intent.status === "succeeded") &&
         environment.acceptedVersionSetRevisionId === null && (
-          <div className="notice">
+          <Notice bleed="inline">
             <p>
               Publish the private bundle descriptor, wait for independent
               qualification, then request an admin baseline with exact original
@@ -39,7 +40,7 @@ export function ForumBaselinePanel({
               <strong>{environment.generation}</strong>. The baseline request
               uses this generation and a reason.
             </p>
-          </div>
+          </Notice>
         )}
       {history.length === 0 ? (
         <p className="muted">No original baseline requested.</p>

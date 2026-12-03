@@ -1,3 +1,4 @@
+import { Notice } from "#client/components/notices.tsx";
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import type { DeploymentDetailV2 } from "#shared/model/contract.ts";
@@ -469,7 +470,7 @@ export function SupersededNote({ detail }: { detail: Detail }) {
   )
     return null;
   return (
-    <div className="notice">
+    <Notice bleed="page">
       <VerdictStep
         verdict={verdict}
         environment={
@@ -479,7 +480,7 @@ export function SupersededNote({ detail }: { detail: Detail }) {
         }
         revision={releaseName(detail)}
       />
-    </div>
+    </Notice>
   );
 }
 
@@ -515,9 +516,8 @@ function FailureCause({ story }: { story: Story }) {
       )}
       {story.traces.length > 0 && (
         <Disclosure
-          summary="Full error text"
-          // A count of one says nothing the one text beneath does not.
-          {...(story.traces.length > 1 ? { count: story.traces.length } : {})}
+          title="Full error text"
+          count={story.traces.length > 1 ? story.traces.length : undefined}
         >
           {story.traces.map((trace) => (
             <pre key={trace} className="receipt-json">

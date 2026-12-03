@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectNoHorizontalOverflow } from "./helpers.ts";
+import { activityRows, expectNoHorizontalOverflow } from "./helpers.ts";
 
 /** The instant `minutes` before nine o'clock on the fixture day. */
 const at = (minutes: number) =>
@@ -53,9 +53,9 @@ test("one deployment's steps read as one activity row, each step once, however o
     route.fulfill({ json: { items, nextCursor: null } }),
   );
   await page.goto("/activity");
-  const rows = page.locator("ol.activity > li");
+  const rows = activityRows(page);
   await expect(rows).toHaveCount(2);
-  const steps = rows.first().locator("ol.activity-stages > li");
+  const steps = rows.first().locator('[data-part="stages"] > li');
   await expect(steps).toHaveCount(1);
   await expect(steps.first()).toContainText("worker-image-provenance");
   await expect(steps.first()).toContainText("succeeded");
@@ -130,7 +130,7 @@ test("repeated check-ins and worker retirements fold into counted rows that name
     route.fulfill({ json: { items, nextCursor: null } }),
   );
   await page.goto("/activity");
-  const rows = page.locator("ol.activity > li");
+  const rows = activityRows(page);
   await expect(rows).toHaveCount(5);
 
   // The proof recorded for one retirement deployment is one row too.
@@ -156,7 +156,9 @@ test("repeated check-ins and worker retirements fold into counted rows that name
   await expect(retirements).toContainText("r338");
   await expect(retirements).toContainText("from ");
   await retirements.getByText("3 requests").click();
-  await expect(retirements.locator(".activity-repeated > li")).toHaveCount(3);
+  await expect(retirements.locator('[data-part="repeated"] > li')).toHaveCount(
+    3,
+  );
 
   const failed = rows.filter({ hasText: "Worker recovery failed" });
   await expect(failed.first()).toContainText(

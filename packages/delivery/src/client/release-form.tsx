@@ -10,10 +10,10 @@ import type { EnvironmentSelection } from "#shared/model/contract.ts";
 import { rebindChanges } from "#client/model/view.ts";
 import { delivery } from "./api.ts";
 import { queries } from "./queries.ts";
-import { ErrorNotice } from "#client/components/notices.tsx";
+import { ErrorNotice, Notice } from "#client/components/notices.tsx";
 import { Disclosure } from "#client/components/disclosure.tsx";
 import { revisionLabel } from "#client/components/identifier.tsx";
-import { useNow } from "#client/components/time.tsx";
+import { useNow } from "@shepherdjerred/console-ui";
 import {
   versionOptionLabel,
   type Blocker,
@@ -55,7 +55,7 @@ function ComponentDiff({ from, to }: { from: string | null; to: string }) {
               </li>
             ))}
           </ul>
-          <Disclosure summary="Digests" count={diff.data.length}>
+          <Disclosure title="Digests" count={diff.data.length}>
             <ul className="diff-digests">
               {diff.data.map((change) => (
                 <li key={change.component}>
@@ -98,14 +98,14 @@ function MonitorHold({ environmentId }: { environmentId: string }) {
   const status = monitor.data;
   if (status?.state !== "alarmed") return null;
   return (
-    <p className="notice">
+    <Notice bleed="inline">
       An alarm fired on the accepted release
       {status.policy === "hold"
         ? " and the environment is held for an operator"
         : ""}
       . Check the <a href="#monitor-heading">Monitor</a> before requesting
       another release.
-    </p>
+    </Notice>
   );
 }
 
@@ -526,9 +526,9 @@ export function ReleaseForm({
           })}
         />
         {reason !== null && (
-          <p className="notice" id={ids.reason}>
+          <Notice bleed="inline" id={ids.reason} name="refusal">
             {reason}
-          </p>
+          </Notice>
         )}
       </form>
     </section>

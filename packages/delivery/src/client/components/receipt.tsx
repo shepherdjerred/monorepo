@@ -8,7 +8,7 @@ import { hasTrace, plainCause } from "#shared/evidence/plain-cause.ts";
 import { Disclosure } from "./disclosure.tsx";
 import { Fact, Facts } from "./facts.tsx";
 import { Identifier } from "./identifier.tsx";
-import { RelativeTime } from "./time.tsx";
+import { RelativeTime } from "@shepherdjerred/console-ui";
 
 function Value({ value }: { value: ReceiptValue }) {
   switch (value.kind) {
@@ -34,9 +34,9 @@ function Value({ value }: { value: ReceiptValue }) {
 
 function FactList({ facts }: { facts: ReceiptFact[] }) {
   return (
-    <Facts>
+    <Facts bleed="inline">
       {facts.map((fact) => (
-        <Fact key={fact.key} label={fact.label}>
+        <Fact key={fact.key} label={fact.label} wide={isWideValue(fact.value)}>
           <Value value={fact.value} />
         </Fact>
       ))}
@@ -61,7 +61,7 @@ export function RecordedText({
   return (
     <>
       {words !== "" && <p className={className}>{words}</p>}
-      <Disclosure summary="Full error text">
+      <Disclosure bleed="inline" title="Full error text">
         <pre className="receipt-json">{text}</pre>
       </Disclosure>
     </>
@@ -76,19 +76,18 @@ export function RecordedText({
 export function Receipt({ parsed }: { parsed: ParsedSummary }) {
   if (parsed.kind === "text")
     return <RecordedText text={parsed.text} className="receipt-text" />;
-  const short = parsed.facts.filter((fact) => !isWideValue(fact.value));
-  const wide = parsed.facts.filter((fact) => isWideValue(fact.value));
+  // Short values lead, in the grid's columns; a wide one takes a row of its own.
+  const facts = [
+    ...parsed.facts.filter((fact) => !isWideValue(fact.value)),
+    ...parsed.facts.filter((fact) => isWideValue(fact.value)),
+  ];
   return (
     <div className="receipt">
-      {short.length > 0 && <FactList facts={short} />}
-      {wide.length > 0 && (
-        <div className="receipt-wide">
-          <FactList facts={wide} />
-        </div>
-      )}
+      {facts.length > 0 && <FactList facts={facts} />}
       {parsed.nested.length > 0 && (
         <Disclosure
-          summary={parsed.nested.map((entry) => entry.label).join(", ")}
+          bleed="inline"
+          title={parsed.nested.map((entry) => entry.label).join(", ")}
         >
           {parsed.nested.map((entry) => (
             <figure key={entry.key} className="receipt-nested">
