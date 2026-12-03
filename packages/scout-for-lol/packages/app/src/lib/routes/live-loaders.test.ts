@@ -1,32 +1,15 @@
-import {
-  matchRoutes,
-  RouterContextProvider,
-  type LoaderFunctionArgs,
-} from "react-router";
+import { matchRoutes } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { queryClient } from "#src/lib/query/query-client.ts";
 import {
   consumerLiveGameLoader,
   consumerLiveLoader,
 } from "#src/lib/routes/route-loaders.ts";
+import {
+  loaderArgs,
+  prefetchedKeys,
+} from "#src/lib/routes/loader-test-helpers.ts";
 import { routes } from "#src/router.tsx";
-
-function loaderArgs(
-  url: string,
-  params: Record<string, string>,
-): LoaderFunctionArgs {
-  return {
-    request: new Request(url),
-    url: new URL(url),
-    pattern: "/live",
-    params,
-    context: new RouterContextProvider(),
-  };
-}
-
-function prefetchedKeys(spy: { mock: { calls: unknown[][] } }): string[] {
-  return spy.mock.calls.map((call) => JSON.stringify(call[0]));
-}
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -45,9 +28,13 @@ describe("live loaders", () => {
   test("the game loader warms the one game the URL names", () => {
     const query = vi.spyOn(queryClient, "query").mockResolvedValue(undefined);
     const result = consumerLiveGameLoader(
-      loaderArgs("http://localhost/app/live/NA1_5500000777", {
-        riotMatchId: "NA1_5500000777",
-      }),
+      loaderArgs(
+        "/live/:riotMatchId",
+        "http://localhost/app/live/NA1_5500000777",
+        {
+          riotMatchId: "NA1_5500000777",
+        },
+      ),
     );
     expect(result).toBeNull();
     const keys = prefetchedKeys(query);
@@ -60,7 +47,9 @@ describe("live loaders", () => {
     const query = vi.spyOn(queryClient, "query").mockResolvedValue(undefined);
     expect(
       consumerLiveGameLoader(
-        loaderArgs("http://localhost/app/live/nope", { riotMatchId: "nope" }),
+        loaderArgs("/live/:riotMatchId", "http://localhost/app/live/nope", {
+          riotMatchId: "nope",
+        }),
       ),
     ).toBeNull();
     expect(query).not.toHaveBeenCalled();
