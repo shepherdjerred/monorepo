@@ -783,6 +783,11 @@
       "reason": "Fast isolated boundary controls reject wrong versions, tool crashes, skipped rules and unknown-rule acceptance without building containers or launching apps."
     },
     {
+      "source": "ci/scripts/swiftlint/verify-runtime-libraries.test.sh",
+      "disposition": "retain",
+      "reason": "Fast isolated controls with a synthetic readelf prove the producer rejects a linked-but-unshipped Swift toolchain library, directly or transitively, without building containers."
+    },
+    {
       "source": "ci/scripts/swiftlint/extract-source.test.sh",
       "disposition": "retain",
       "reason": "Exercises pinned upstream link preservation and rejects absolute/escaping/chained links, cycles, link ancestors, hardlinks and duplicate source entries before any extraction."

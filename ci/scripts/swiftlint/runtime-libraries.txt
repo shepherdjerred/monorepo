@@ -12,6 +12,7 @@
 /usr/lib/swift/host/compiler/lib_CompilerSwiftSyntaxBuilder.so
 /usr/lib/swift/host/compiler/lib_CompilerSwiftSyntaxMacroExpansion.so
 /usr/lib/swift/host/compiler/lib_CompilerSwiftSyntaxMacros.so
+/usr/lib/swift/host/compiler/lib_CompilerSwiftWarningControl.so
 /usr/lib/swift/linux/libBlocksRuntime.so
 /usr/lib/swift/linux/libFoundation.so
 /usr/lib/swift/linux/libFoundationEssentials.so
@@ -23,6 +24,7 @@
 /usr/lib/swift/linux/libswiftCore.so
 /usr/lib/swift/linux/libswiftDispatch.so
 /usr/lib/swift/linux/libswiftGlibc.so
+/usr/lib/swift/linux/libswiftObservation.so
 /usr/lib/swift/linux/libswiftSynchronization.so
 /usr/lib/swift/linux/libswift_Builtin_float.so
 /usr/lib/swift/linux/libswift_Concurrency.so
