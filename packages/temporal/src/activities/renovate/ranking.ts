@@ -41,6 +41,10 @@ import {
   retainXenforoSecurityNotices,
   XENFORO_SECURITY_UNAVAILABLE,
 } from "./xenforo-security.ts";
+import {
+  checkPlutoniumArtifact,
+  mergeArtifactCheck,
+} from "./plutonium-artifact.ts";
 
 const OWNER = "shepherdjerred";
 const REPOSITORY = "monorepo";
@@ -251,10 +255,11 @@ async function collectRenovateRanking(
     phase: "collect-evidence",
     targets: inventory.targets.length,
   });
-  const [advisories, releases, xenforoSecurity] = await Promise.all([
+  const [advisories, releases, xenforoSecurity, artifact] = await Promise.all([
     readRenovateAdvisories(inventory.targets, fetch, signal),
     readReleaseEvidence(inventory.targets, github, signal),
     readXenforoSecurity(repoDir, signal === undefined ? {} : { signal }),
+    checkPlutoniumArtifact(repoDir, { signal }),
   ]);
   signal?.throwIfAborted();
   if (releases.failed.length > 0) {
@@ -292,11 +297,11 @@ async function collectRenovateRanking(
       ...(xenforoSecurity.candidates ?? []),
     ].sort(compareRankedRenovateUpdates),
   });
-  return retainXenforoSecurityNotices(
+  return RenovateRankingSnapshotSchema.parse(mergeArtifactCheck(retainXenforoSecurityNotices(
     ranking,
     previous,
     xenforoSecurity.reviewedThrough,
-  );
+  ), artifact));
 }
 
 export async function rankRenovateUpdates(
