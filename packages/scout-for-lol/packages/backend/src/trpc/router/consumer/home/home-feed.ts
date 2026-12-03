@@ -71,15 +71,25 @@ function sameSide(left: RosterGameRow, right: RosterGameRow): boolean {
     : left.team_id === right.team_id;
 }
 
+type GameLineContext = {
+  viewerGames: ReadonlyMap<RiotMatchId, RosterGameRow>;
+  folded: ReadonlySet<RiotMatchId> | undefined;
+};
+
+/**
+ * `folded` holds the matches of the person's win streak. Their plain win lines
+ * are folded into the one streak line; a win with the viewer stays, because
+ * that line is social.
+ */
 function gameLines(
   person: HomePerson,
   who: Who,
   sinceMs: number,
-  viewerGames: ReadonlyMap<RiotMatchId, RosterGameRow>,
+  { viewerGames, folded }: GameLineContext,
 ): HomeFeedItem[] {
   return person.games
     .filter((game) => game.game_creation_ms >= sinceMs)
-    .map((game): HomeFeedItem => {
+    .flatMap((game): HomeFeedItem[] => {
       const common = {
         ...who,
         at: game.game_creation_ms,
@@ -88,41 +98,57 @@ function gameLines(
         championName: game.champion_name,
       };
       if (game.largest_multi_kill >= PENTAKILL) {
-        return { kind: "pentakill", ...common };
+        return [{ kind: "pentakill", ...common }];
       }
       const viewerGame = viewerGames.get(game.match_id);
-      return {
-        kind: "game",
-        ...common,
-        win: game.win,
-        queueId: game.queue_id,
-        kills: game.kills,
-        deaths: game.deaths,
-        assists: game.assists,
-        withYou: viewerGame !== undefined && sameSide(game, viewerGame),
-      };
+      const withYou = viewerGame !== undefined && sameSide(game, viewerGame);
+      const streakWin = game.win && folded?.has(game.match_id) === true;
+      if (streakWin && !withYou) return [];
+      return [
+        {
+          kind: "game",
+          ...common,
+          win: game.win,
+          queueId: game.queue_id,
+          kills: game.kills,
+          deaths: game.deaths,
+          assists: game.assists,
+          withYou,
+        },
+      ];
     });
 }
 
-function streakLine(
+type WinStreak = {
+  line: HomeFeedItem;
+  /** The matches the streak is made of, which its line stands in for. */
+  matchIds: ReadonlySet<RiotMatchId>;
+};
+
+function winStreak(
   person: HomePerson,
   who: Who,
   sinceMs: number,
-): HomeFeedItem[] {
+): WinStreak | null {
   const newest = person.games[0];
-  if (newest === undefined || newest.game_creation_ms < sinceMs) return [];
-  const streak = runOfSameResult(person.games.slice(0, ROSTER_FORM_GAMES));
-  return streak?.result === "win" && streak.games >= HOME_STREAK_MIN_GAMES
-    ? [
-        {
-          kind: "streak",
-          ...who,
-          at: newest.game_creation_ms,
-          games: streak.games,
-          atLeast: streak.atLeast,
-        },
-      ]
-    : [];
+  if (newest === undefined || newest.game_creation_ms < sinceMs) return null;
+  const recent = person.games.slice(0, ROSTER_FORM_GAMES);
+  const streak = runOfSameResult(recent);
+  if (streak?.result !== "win" || streak.games < HOME_STREAK_MIN_GAMES) {
+    return null;
+  }
+  return {
+    line: {
+      kind: "streak",
+      ...who,
+      at: newest.game_creation_ms,
+      games: streak.games,
+      atLeast: streak.atLeast,
+    },
+    matchIds: new Set(
+      recent.slice(0, streak.games).map((game) => game.match_id),
+    ),
+  };
 }
 
 function rankUpLines(
@@ -151,7 +177,8 @@ function matchOf(item: HomeFeedItem): string {
 
 /**
  * What the viewer's friends did in the last seven days, newest first and at
- * most fifty lines. The viewer's own games are not in it; they have the You
+ * most fifty lines. A win streak is one line, not one line per win. The
+ * viewer's own games are not in it; they have the You
  * panel. Derived per request from the games already read for the page.
  */
 export function buildHomeFeed(input: {
@@ -173,9 +200,13 @@ export function buildHomeFeed(input: {
         alias: person.alias,
         guildIds: person.guildIds,
       };
+      const streak = winStreak(person, who, sinceMs);
       return [
-        ...gameLines(person, who, sinceMs, viewerGames),
-        ...streakLine(person, who, sinceMs),
+        ...gameLines(person, who, sinceMs, {
+          viewerGames,
+          folded: streak?.matchIds,
+        }),
+        ...(streak === null ? [] : [streak.line]),
         ...rankUpLines(person, who, moves),
       ];
     })

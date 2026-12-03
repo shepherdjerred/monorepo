@@ -1,7 +1,5 @@
-import {
-  RiotMatchIdSchema,
-  type RiotMatchId,
-} from "@scout-for-lol/domain/identity/brands.ts";
+import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
+import { auditMatchId } from "#src/database/design-audit/match-ids.ts";
 import {
   LeaguePuuidSchema,
   type DiscordGuildId,
@@ -28,7 +26,7 @@ const MEETINGS = [
 ] as const;
 
 function matchId(index: number): RiotMatchId {
-  return RiotMatchIdSchema.parse(`NA1_${(9_460_000_000 + index).toString()}`);
+  return auditMatchId("compare", index);
 }
 
 export async function seedDesignAuditCompare(input: {

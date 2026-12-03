@@ -1,4 +1,4 @@
-import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
+import { auditMatchId } from "#src/database/design-audit/match-ids.ts";
 import {
   LeaguePuuidSchema,
   type DiscordAccountId,
@@ -269,9 +269,7 @@ export function designAuditChampionGames(input: {
     const nth = gamesBy.get(who) ?? 0;
     gamesBy.set(who, nth + 1);
     const lobby = championLobby({
-      matchId: RiotMatchIdSchema.parse(
-        `NA1_${(9_400_000_000 + index).toString()}`,
-      ),
+      matchId: auditMatchId("champion", index),
       // Just before the audit's newest game, so they fill a 20-game window.
       createdAt: new Date(Date.UTC(2026, 0, 1, 11) - index * 3_600_000),
       winningTeam: won ? 100 : 200,

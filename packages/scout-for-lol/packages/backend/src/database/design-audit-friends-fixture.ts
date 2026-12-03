@@ -1,7 +1,5 @@
-import {
-  RiotMatchIdSchema,
-  type RiotMatchId,
-} from "@scout-for-lol/domain/identity/brands.ts";
+import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
+import { auditMatchId } from "#src/database/design-audit/match-ids.ts";
 import {
   LeaguePuuidSchema,
   type DiscordAccountId,
@@ -100,7 +98,7 @@ export const FRIENDS: Friend[] = [
 ];
 
 function matchId(index: number): RiotMatchId {
-  return RiotMatchIdSchema.parse(`NA1_${(9_450_000_000 + index).toString()}`);
+  return auditMatchId("friends", index);
 }
 
 type Seeded = Map<string, number>;

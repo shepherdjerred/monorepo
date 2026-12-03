@@ -366,11 +366,6 @@ describe("consumerHome.overview: the week", () => {
       "game:TidalWren",
       "game:RiverQuartz",
       "streak:Oakheart",
-      "game:Oakheart",
-      "game:Oakheart",
-      "game:Oakheart",
-      "game:Oakheart",
-      "game:Oakheart",
       "rankUp:Halcyon",
       "pentakill:Quillon",
     ]);
@@ -398,13 +393,13 @@ describe("consumerHome.overview: the week", () => {
       games: 5,
       atLeast: false,
     });
-    expect(home.feed[9]).toMatchObject({
+    expect(home.feed[4]).toMatchObject({
       kind: "rankUp",
       playerId: halcyon.id,
       queue: "solo",
       rank: { tier: "platinum", division: 1, lp: 31 },
     });
-    expect(home.feed[10]).toMatchObject({
+    expect(home.feed[5]).toMatchObject({
       kind: "pentakill",
       playerId: quillon.id,
       championName: "Ahri",
@@ -586,7 +581,12 @@ describe("consumerHome.overview: limits", () => {
     });
     await writeFacts(
       Array.from({ length: 60 }, (_, index) =>
-        fact({ n: 100 + index, hoursAgo: 1 + index * 2.5, puuid: RIVER }),
+        fact({
+          n: 100 + index,
+          hoursAgo: 1 + index * 2.5,
+          puuid: RIVER,
+          win: index % 2 === 0,
+        }),
       ),
     );
     const home = await caller().consumerHome.overview();

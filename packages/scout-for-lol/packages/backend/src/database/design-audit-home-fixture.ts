@@ -1,7 +1,5 @@
-import {
-  RiotMatchIdSchema,
-  type RiotMatchId,
-} from "@scout-for-lol/domain/identity/brands.ts";
+import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
+import { auditMatchId } from "#src/database/design-audit/match-ids.ts";
 import {
   CHALLENGE_CONTRACT_VERSION,
   CHALLENGE_EVALUATOR_VERSION,
@@ -26,8 +24,7 @@ import type { TestLakeMatchFact } from "#src/testing/report-lake/rows.ts";
 
 const HOUR_MS = 3_600_000;
 const MINUTE_MS = 60_000;
-const HOME_MATCH_BASE = 9_460_000_000;
-const LIVE_MATCH_ID = RiotMatchIdSchema.parse("NA1_9460009999");
+const LIVE_MATCH_ID = auditMatchId("home", 9999);
 const CHALLENGE_TEMPLATE_ID = "6f1e2d3c-4b5a-4c6d-8e7f-0a1b2c3d4e5f";
 const CHALLENGE_RUN_ID = "7a2f3e4d-5c6b-4d7e-9f80-1b2c3d4e5f60";
 
@@ -38,7 +35,7 @@ function friend(alias: string) {
 }
 
 function homeMatchId(index: number): RiotMatchId {
-  return RiotMatchIdSchema.parse(`NA1_${(HOME_MATCH_BASE + index).toString()}`);
+  return auditMatchId("home", index);
 }
 
 function rank(tier: string, division: number, lp: number) {
