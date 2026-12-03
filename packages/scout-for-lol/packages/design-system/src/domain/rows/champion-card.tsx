@@ -35,6 +35,12 @@ export type ChampionCardProps = {
   /** A short fact under the figures: "Wins lane, loses the game". */
   note?: string;
   className?: string;
+  /**
+   * Marks the card as the champion's tooltip trigger. Set it on a page that
+   * mounts the delegated tooltips; without that script the attributes would
+   * promise a tooltip that never opens.
+   */
+  tooltip?: boolean;
 };
 
 /** A champion on the index: face, name, lane, win rate and the games behind it. */
@@ -49,12 +55,13 @@ export function ChampionCard({
   tier,
   note,
   className,
+  tooltip = false,
 }: ChampionCardProps) {
   return (
     <a
       className={cn("scout-champion-card", className)}
       href={href}
-      {...gameFactAttributes(championTrigger(champion))}
+      {...(tooltip ? gameFactAttributes(championTrigger(champion)) : {})}
     >
       <ChampionFace champion={champion} size={72} alt="" />
       <b className="scout-champion-card__name">

@@ -328,12 +328,15 @@ describe("ChampionCard", () => {
     expect(html).toContain("Bot");
   });
 
-  test("the card is the champion's tooltip trigger", () => {
+  test("the card is the champion's tooltip trigger only when asked", () => {
     const html = renderToStaticMarkup(
-      <ChampionCard champion={62} href="#wukong" />,
+      <ChampionCard champion={62} href="#wukong" tooltip />,
     );
     expect(html).toContain('data-game-fact="champion/MonkeyKing"');
     expect(html).toContain('data-game-fact-name="Wukong"');
+    expect(
+      renderToStaticMarkup(<ChampionCard champion={62} href="#wukong" />),
+    ).not.toContain("data-game-fact");
   });
 
   test("shows a win rate and a lane win rate with one decimal", () => {
