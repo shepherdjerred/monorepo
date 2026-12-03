@@ -139,6 +139,13 @@ describe("matchupPageModel on the fixture snapshot", () => {
       index: snapshot.index,
     });
     expect(alone.otherSide).toBeNull();
+    const unlisted = matchupPageModel({
+      matchup,
+      champion: await snapshot.champion("ahri"),
+      opponentChampion: null,
+      index: snapshot.index,
+    });
+    expect(unlisted.otherSide).toBeNull();
   });
 
   test("lists other matchups of the same role, each with a page", async () => {

@@ -19,7 +19,11 @@ const { slug, role, opponent } = Astro.props;
 const snapshot = await championMetaSnapshot;
 const matchup = await snapshot.matchup(slug, role, opponent);
 const champion = await snapshot.champion(slug);
-const opponentChampion = await snapshot.champion(opponent);
+const opponentChampion = snapshot.index.champions.some(
+  (entry) => entry.slug === opponent,
+)
+  ? await snapshot.champion(opponent)
+  : null;
 const model = matchupPageModel({
   matchup,
   champion,

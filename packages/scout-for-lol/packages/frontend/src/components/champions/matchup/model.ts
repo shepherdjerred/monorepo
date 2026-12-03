@@ -151,8 +151,12 @@ export function matchupPageModel(input: {
   matchup: SnapshotMatchup;
   /** The champion file the page is written from. */
   champion: SnapshotChampion;
-  /** The opponent's champion file, to find the page from their side. */
-  opponentChampion: SnapshotChampion;
+  /**
+   * The opponent's champion file, to find the page from their side. Null when
+   * the opponent has no champion file of their own: a matchup can meet the
+   * sample floor for a champion whose own slice does not.
+   */
+  opponentChampion: SnapshotChampion | null;
   index: SnapshotIndex;
 }): MatchupPageModel {
   const { matchup, champion, opponentChampion, index } = input;
@@ -171,16 +175,18 @@ export function matchupPageModel(input: {
       ...matchupRow(entry),
       href: matchupHref(champion.slug, role, entry.slug),
     }));
-  const hasOtherSide = pageOpponents(opponentChampion, role).has(champion.slug);
+  const otherSide =
+    opponentChampion !== null &&
+    pageOpponents(opponentChampion, role).has(champion.slug)
+      ? { href: matchupHref(opponentChampion.slug, role, champion.slug) }
+      : null;
   return {
     title: `${names.champion} vs ${names.opponent} ${roleLabel(role)} matchup · Scout for LoL`,
     description: `${names.champion} against ${names.opponent}: win rate and lane results from ${gamesLabel(record.games)}, with the patch, queue, rank bracket and dates behind them.`,
     lead: leadOf(edge, names.champion, names.opponent),
     sub: `${names.champion} wins ${percentText(record.winRate.value * 100)} of ${gamesLabel(record.games)} against ${names.opponent}.`,
     context: matchupContextLine(role, record.games, index, lane !== null),
-    otherSide: hasOtherSide
-      ? { href: matchupHref(opponentChampion.slug, role, champion.slug) }
-      : null,
+    otherSide,
     lane,
     spellFact: spellFactOf(record.spells),
     others,
