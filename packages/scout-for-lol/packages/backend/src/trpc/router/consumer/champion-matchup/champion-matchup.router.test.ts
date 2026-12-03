@@ -64,7 +64,7 @@ describe("consumerChampion.matchup", () => {
   test("lists the viewer's newest games with their scoreline, standing at 15 and LP", async () => {
     profileFeature.enable(guildId);
     const { prisma } = trpc;
-    await seedGroup();
+    const { viewer } = await seedGroup();
     await prisma.matchRankHistory.create({
       data: {
         matchId: matchId(1),
@@ -94,6 +94,7 @@ describe("consumerChampion.matchup", () => {
     expect(result.recent).toEqual([
       {
         matchId: matchId(1),
+        playerId: viewer.id,
         win: true,
         playedAtMs: NOW - HOURS,
         kills: 5,
@@ -104,6 +105,7 @@ describe("consumerChampion.matchup", () => {
       },
       {
         matchId: matchId(2),
+        playerId: viewer.id,
         win: false,
         playedAtMs: NOW - 2 * HOURS,
         kills: 5,
@@ -114,6 +116,7 @@ describe("consumerChampion.matchup", () => {
       },
       {
         matchId: matchId(7),
+        playerId: viewer.id,
         win: true,
         playedAtMs: NOW - 7 * HOURS,
         kills: 5,
@@ -199,7 +202,7 @@ describe("consumerChampion.matchup", () => {
       { guildId, asAdmin: false },
       { guildId: otherGuildId, asAdmin: false },
     ]);
-    await seedGroup();
+    const { viewer, viewerElsewhere } = await seedGroup();
     await writeDerivedLobbies();
 
     const bothServers = await caller().consumerChampion.matchup(ahriIntoSyndra);
@@ -211,6 +214,18 @@ describe("consumerChampion.matchup", () => {
     // account on the second server adds the 8h game, once.
     expect(bothServers).toMatchObject({ you: { games: 4 } });
     expect(scoped).toMatchObject({ you: { games: 3 } });
+    // Each game names the player row that owns the account it was played on,
+    // since the Match page opens only for a player who was in the match.
+    if (bothServers.status !== "available")
+      throw new Error("expected lane data");
+    expect(
+      bothServers.recent.map((game) => [game.matchId, game.playerId]),
+    ).toEqual([
+      [matchId(1), viewer.id],
+      [matchId(2), viewer.id],
+      [matchId(7), viewer.id],
+      [matchId(8), viewerElsewhere.id],
+    ]);
     expect(await caller().consumerChampion.matchup(ahriIntoSyndra)).toEqual(
       bothServers,
     );

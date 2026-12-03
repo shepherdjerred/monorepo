@@ -23,6 +23,7 @@ function person(
     isViewer,
     guilds: [{ guildId: testGuildId("1"), name: "Server" }],
     puuids,
+    playerIdByPuuid: new Map(puuids.map((puuid) => [puuid, playerId])),
   };
 }
 
@@ -74,6 +75,26 @@ describe("matchup tally", () => {
         attributeMatchupGames([row], shared).map((game) => game.isViewer),
       ).toEqual([true]);
     }
+  });
+
+  test("names the player row that owns the account each game was played on", () => {
+    const viewer = {
+      ...person(1, true, [main]),
+      playerIds: [1, 4],
+      puuids: [main, alt],
+      playerIdByPuuid: new Map([
+        [main, 1],
+        [alt, 4],
+      ]),
+    };
+    const games = attributeMatchupGames(
+      [
+        testLaneResultRow({ matchId: 1, puuid: main, goldDiff: 100 }),
+        testLaneResultRow({ matchId: 2, puuid: alt, goldDiff: 100 }),
+      ],
+      [viewer],
+    );
+    expect(games.map((game) => game.playerId)).toEqual([1, 4]);
   });
 
   test("rejects a row for an account nobody on the page owns", () => {

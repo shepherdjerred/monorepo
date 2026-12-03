@@ -126,6 +126,7 @@ export function ConsumerChampion() {
         lane === undefined
           ? null
           : matchupsSection({
+              championId,
               result: matchupsResult,
               lanes: lanes.map((entry) => entry.lane),
               lane,
@@ -147,6 +148,7 @@ export function ConsumerChampion() {
 }
 
 function matchupsSection(options: {
+  championId: number;
   result: Loaded<RouterOutputs["consumerChampion"]["matchups"]>;
   lanes: Lane[];
   lane: Lane;
@@ -176,6 +178,7 @@ function matchupsSection(options: {
   }
   return (
     <MatchupsPanel
+      championId={options.championId}
       matchups={result.data.matchups}
       lanes={options.lanes}
       lane={options.lane}

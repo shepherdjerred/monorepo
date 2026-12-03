@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, test } from "vitest";
 import { HomeView } from "#src/components/home/home-view.tsx";
-import { HOME_NOW, homeFixture } from "#src/lib/home/home-fixtures.ts";
+import { HOME_NOW, homeFixture, RIFT } from "#src/lib/home/home-fixtures.ts";
 import type { HomeData } from "#src/lib/home/home-page.ts";
 
 function render(element: ReactElement): string {
@@ -81,6 +81,12 @@ describe("HomeView", () => {
     );
   });
 
+  test("the climbers link to the first server's ladder", () => {
+    const html = home();
+    expect(html).toContain(`href="/servers/${RIFT}"`);
+    expect(text(html)).toContain("See the ladder");
+  });
+
   test("leaves a card out rather than drawing it empty", () => {
     const words = text(
       home({ live: null, you: null, climbers: [], challenge: null }),
@@ -89,6 +95,7 @@ describe("HomeView", () => {
     expect(words).not.toContain("Watch the lobby");
     expect(words).not.toContain("See your profile");
     expect(words).not.toContain("Climbing this week");
+    expect(words).not.toContain("See the ladder");
     expect(words).not.toContain("Challenges");
   });
 

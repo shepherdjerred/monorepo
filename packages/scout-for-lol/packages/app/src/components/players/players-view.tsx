@@ -7,6 +7,7 @@ import { HeroWords } from "#src/components/champions/hero-words.tsx";
 import { FriendlyPage } from "#src/components/friendly-page.tsx";
 import { TWO_COLUMNS } from "#src/components/friendly-classes.ts";
 import { HeroSearch } from "#src/components/hero-search.tsx";
+import { ComparePanel } from "#src/components/players/compare-panel.tsx";
 import { PlayersPanel } from "#src/components/players/friends-panel.tsx";
 import { YouPanel } from "#src/components/players/you-panel.tsx";
 import {
@@ -85,6 +86,8 @@ export function PlayersView(props: {
   const visible = playersIn(roster, props.guildIds);
   const you = youIn(roster.players);
   const friends = visible.filter((player) => !player.isYou);
+  // Whoever leads the list is who the viewer is most likely to measure against.
+  const [friend] = friends;
   return (
     <FriendlyPage>
       <HeroPanel
@@ -96,6 +99,9 @@ export function PlayersView(props: {
           title="Players"
           lead={hero.lead}
           sub={hero.sub}
+          {...(hero.watchTo === undefined
+            ? {}
+            : { subLink: { to: hero.watchTo, label: "Watch the lobby" } })}
         >
           <HeroSearch
             id="find-player"
@@ -127,7 +133,14 @@ export function PlayersView(props: {
         ) : (
           <SearchResults state={props.search} nowMs={props.nowMs} />
         )}
-        {you === undefined ? null : <YouPanel player={you} />}
+        {you === undefined ? null : (
+          <div className="grid gap-7">
+            <YouPanel player={you} />
+            {friend === undefined ? null : (
+              <ComparePanel you={you} friend={friend} />
+            )}
+          </div>
+        )}
       </div>
     </FriendlyPage>
   );

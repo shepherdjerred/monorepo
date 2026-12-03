@@ -1,4 +1,8 @@
-import { DiscordGuildIdSchema, PlayerIdSchema } from "@scout-for-lol/data";
+import {
+  DiscordGuildIdSchema,
+  PlayerIdSchema,
+  RiotMatchIdSchema,
+} from "@scout-for-lol/data";
 import {
   matchId,
   NOW_MS,
@@ -53,6 +57,7 @@ export function rosterPlayer(
 
 /** Someone in a Ranked Solo game as Ahri, detected five minutes before `NOW_MS`. */
 export const LIVE_GAME: NonNullable<RosterPlayer["live"]> = {
+  riotMatchId: RiotMatchIdSchema.parse("NA1_5000"),
   gameId: "5000",
   queueId: 420,
   championId: 103,

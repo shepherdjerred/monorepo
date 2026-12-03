@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router";
+import { TEXT_LINK } from "#src/components/friendly-classes.ts";
 
 /**
  * The words in a champion page's hero: the name, one plain statement and the
@@ -9,6 +11,8 @@ export function HeroWords(props: {
   title: string;
   lead: string;
   sub?: string | undefined;
+  /** An action that ends the fact, on the same line when it fits. */
+  subLink?: { to: string; label: string };
   children?: ReactNode;
 }) {
   return (
@@ -25,6 +29,17 @@ export function HeroWords(props: {
       {props.sub === undefined ? null : (
         <p className="mt-3 mb-0 max-w-[46ch] text-lg text-pretty text-scout-subtle">
           {props.sub}
+          {props.subLink === undefined ? null : (
+            <>
+              {" "}
+              <Link
+                to={props.subLink.to}
+                className={`${TEXT_LINK} whitespace-nowrap`}
+              >
+                {props.subLink.label}
+              </Link>
+            </>
+          )}
         </p>
       )}
       {props.children}

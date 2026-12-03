@@ -73,6 +73,30 @@ describe("PlayersView", () => {
     expect(html).toContain("Find a player");
   });
 
+  test("the hero links a game under way to its lobby", () => {
+    const html = view(roster);
+    expect(html).toMatch(/href="\/live\/NA1_5000"[^>]*>Watch the lobby</);
+    expect(
+      view({ guilds: GUILDS, players: [rosterPlayer(1, "A")] }),
+    ).not.toContain("Watch the lobby");
+  });
+
+  test("the viewer can compare with the friend at the top of the list", () => {
+    const html = view(roster);
+    expect(html).toContain("Side by side");
+    expect(html).toContain("Compare with RiverQuartz");
+    expect(html).toContain('href="/compare/3/1"');
+  });
+
+  test("with no one to compare with, or no viewer, there is no Compare entry", () => {
+    expect(
+      view({ guilds: GUILDS, players: [PEOPLE[2] ?? rosterPlayer(3, "Me")] }),
+    ).not.toContain("Compare with");
+    expect(
+      view({ guilds: GUILDS, players: [rosterPlayer(1, "A")] }),
+    ).not.toContain("Compare with");
+  });
+
   test("friends are rows with the latest game and rank, the live one marked", () => {
     const html = view(roster);
     expect(html).toContain("Your friends");

@@ -165,6 +165,7 @@ describe("rosterHero", () => {
     expect(hero.lead).toBe("RiverQuartz is playing right now.");
     expect(hero.sub).toBe("As Ahri in Ranked Solo.");
     expect(hero.art).toBe(103);
+    expect(hero.watchTo).toBe("/live/NA1_5000");
   });
 
   test("counts several players in games", () => {
@@ -180,5 +181,6 @@ describe("rosterHero", () => {
     expect(hero.lead).toBe("1 of 2 played this week.");
     expect(hero.sub).toBeUndefined();
     expect(hero.art).toBe(412);
+    expect(hero.watchTo).toBeUndefined();
   });
 });

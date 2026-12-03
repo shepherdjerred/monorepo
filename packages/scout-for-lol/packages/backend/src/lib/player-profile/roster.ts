@@ -177,6 +177,7 @@ export function buildRoster(input: {
         liveGame === undefined || liveParticipant === undefined
           ? null
           : {
+              riotMatchId: liveGame.riotMatchId,
               gameId: liveGame.gameId,
               queueId: liveGame.queueId,
               championId: liveParticipant.championId,

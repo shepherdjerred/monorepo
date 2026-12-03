@@ -15,6 +15,7 @@ function game(
     matchId: RiotMatchIdSchema.parse(
       `NA1_${(5_500_000_100 + index).toString()}`,
     ),
+    playerId: 3,
     win: true,
     playedAtMs: NOW_MS - 2 * DAY_MS,
     kills: 8,

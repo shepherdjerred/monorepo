@@ -69,7 +69,26 @@ export type ChampionPagePerson = {
   isViewer: boolean;
   guilds: { guildId: DiscordGuildId; name: string }[];
   puuids: LeaguePuuid[];
+  /**
+   * The player row that tracks each account, lowest id first. A page that
+   * links one of the person's games needs the row that owns the game's
+   * account: the Match page only opens for a player that was in the match.
+   */
+  playerIdByPuuid: Map<string, number>;
 };
+
+/** The lowest-id row that tracks each account of a person. */
+function playerIdByPuuid(
+  members: readonly ScopedChampionPlayer[],
+): Map<string, number> {
+  const owners = new Map<string, number>();
+  for (const member of members) {
+    for (const account of member.accounts) {
+      if (!owners.has(account.puuid)) owners.set(account.puuid, member.id);
+    }
+  }
+  return owners;
+}
 
 /**
  * One entry per real person, as the roster groups them (`groupPeople`: a
@@ -107,6 +126,8 @@ export function groupChampionPagePeople(options: {
           .map(([guildId, name]) => ({ guildId, name }))
           .toSorted((left, right) => left.name.localeCompare(right.name)),
         puuids: personPuuids(members),
+        // Members are in id order, so the first row to track an account owns it.
+        playerIdByPuuid: playerIdByPuuid(members),
       };
     })
     .filter((person) => person.puuids.length > 0);
