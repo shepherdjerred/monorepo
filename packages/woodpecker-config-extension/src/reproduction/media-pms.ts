@@ -120,7 +120,7 @@ export function renderPmsReproduction(
     })),
     componentAcceptanceOnly: true,
     policy: {
-      backendVersion: "3.20.1",
+      backendVersion: "3.21.0",
       namespace: "woodpecker-ci",
       node: "liskov",
       queue: "default",
