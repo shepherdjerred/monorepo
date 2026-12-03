@@ -10,6 +10,7 @@ import {
 } from "@scout-for-lol/data";
 import { championScopeInput } from "#src/lib/champions/champion-pages.ts";
 import { parsePlayerProfileFilters } from "#src/lib/player/player-profile-filters.ts";
+import { ConsumerMatchupParamsSchema } from "#src/lib/routes/route-params.ts";
 import { queryClient } from "#src/lib/query/query-client.ts";
 import { trpcOptions } from "#src/lib/query/trpc-options.ts";
 import { STALE_TIME_SLOW_LIST } from "#src/lib/query/stale-times.ts";
@@ -152,6 +153,17 @@ export function consumerLiveGameLoader({ params }: LoaderFunctionArgs): null {
       trpcOptions.consumerLive.game.queryOptions({
         riotMatchId: parsed.data,
       }),
+    ),
+  );
+  return null;
+}
+
+export function consumerMatchupLoader({ params }: LoaderFunctionArgs): null {
+  const parsed = ConsumerMatchupParamsSchema.safeParse(params);
+  if (!parsed.success) return null;
+  void preloadQuery(
+    queryClient.query(
+      trpcOptions.consumerChampion.matchup.queryOptions(parsed.data),
     ),
   );
   return null;

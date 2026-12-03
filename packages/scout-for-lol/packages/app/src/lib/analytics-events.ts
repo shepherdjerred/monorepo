@@ -53,6 +53,7 @@ const SCOUT_ANALYTICS_EVENTS = [
   "server_page_opened",
   "champions_index_opened",
   "champions_filter_changed",
+  "matchup_page_opened",
   "match_detail_opened",
   "match_timeline_viewed",
   // Competitions

@@ -5,7 +5,6 @@ import {
   analyticsMeta,
   analyticsPrivacySettings,
   identifyUser,
-  normalizePath,
   resetIdentity,
   setAnalyticsForTesting,
   analyticsContextRoute,
@@ -22,6 +21,7 @@ import {
   trackPageview,
   type AnalyticsConfig,
 } from "#src/lib/analytics.ts";
+import { normalizePath } from "#src/lib/analytics-path.ts";
 
 type CapturedEvent = {
   event: string;
@@ -178,6 +178,9 @@ describe("normalizePath", () => {
     expect(normalizePath("/champions")).toBe("/champions");
     expect(normalizePath("/champions/22")).toBe("/champions/:championId");
     expect(normalizePath("/compare/3/7")).toBe("/compare/:left/:right");
+    expect(normalizePath("/champions/103/middle/vs/134")).toBe(
+      "/champions/:championId/:lane/vs/:opponentChampionId",
+    );
     expect(normalizePath("/live")).toBe("/live");
     expect(normalizePath("/live/NA1_5500000777")).toBe("/live/:riotMatchId");
     expect(normalizePath("/servers/123")).toBe("/servers/:guildId");

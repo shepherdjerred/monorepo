@@ -33,6 +33,7 @@ import { ConsumerPlayerSearch } from "#src/routes/consumer/consumer-player-searc
 import { ConsumerPlayerProfile } from "#src/routes/consumer/consumer-player-profile.tsx";
 import { ConsumerChampion } from "#src/routes/consumer/consumer-champion.tsx";
 import { ConsumerCompare } from "#src/routes/consumer/consumer-compare.tsx";
+import { ConsumerMatchup } from "#src/routes/consumer/consumer-matchup.tsx";
 import { ConsumerLive } from "#src/routes/consumer/consumer-live.tsx";
 import { ConsumerLiveGame } from "#src/routes/consumer/consumer-live-game.tsx";
 import { ConsumerServer } from "#src/routes/consumer/consumer-server.tsx";
@@ -82,6 +83,7 @@ import {
   consumerMatchLoader,
   consumerChampionLoader,
   consumerChampionsLoader,
+  consumerMatchupLoader,
   consumerPlayerLoader,
   consumerServerLoader,
   consumerPlayersLoader,
@@ -309,6 +311,12 @@ export const routes: RouteObject[] = [
                 path: "champions",
                 element: <ConsumerChampions />,
                 loader: consumerChampionsLoader,
+                errorElement: <RouteErrorPanel />,
+              },
+              {
+                path: "champions/:championId/:lane/vs/:opponentChampionId",
+                element: <ConsumerMatchup />,
+                loader: consumerMatchupLoader,
                 errorElement: <RouteErrorPanel />,
               },
               {

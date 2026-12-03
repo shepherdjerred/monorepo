@@ -4,6 +4,7 @@ import {
   CompetitionIdSchema,
   ChampionIdSchema,
   ExploreConversationIdSchema,
+  LaneSchema,
   RiotMatchIdSchema,
   PlayerIdSchema,
   ReportIdSchema,
@@ -37,6 +38,12 @@ export const ConsumerCompareParamsSchema = z.object({
 
 export const ConsumerChampionParamsSchema = z.object({
   championId: z.coerce.number().pipe(ChampionIdSchema),
+});
+
+export const ConsumerMatchupParamsSchema = z.object({
+  championId: z.coerce.number().pipe(ChampionIdSchema),
+  lane: LaneSchema,
+  opponentChampionId: z.coerce.number().pipe(ChampionIdSchema),
 });
 
 export const ConsumerLiveGameParamsSchema = z.object({
@@ -132,6 +139,12 @@ export function useConsumerChampionParams(): z.infer<
   typeof ConsumerChampionParamsSchema
 > {
   return parseRouteParams(ConsumerChampionParamsSchema, useParams());
+}
+
+export function useConsumerMatchupParams(): z.infer<
+  typeof ConsumerMatchupParamsSchema
+> {
+  return parseRouteParams(ConsumerMatchupParamsSchema, useParams());
 }
 
 export function useConsumerLiveGameParams(): z.infer<

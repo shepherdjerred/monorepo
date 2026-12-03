@@ -283,5 +283,24 @@ export function appRoutes(): AuditRoute[] {
       authenticated: true,
       golden: true,
     },
+    // The seeded Ahri against Syndra in mid (backend design-audit champion
+    // fixture): the viewer's five games and the friends' four, with Ahri's
+    // generated tips for the pair.
+    {
+      name: "matchup-app",
+      surface: "app",
+      path: "/app/champions/103/middle/vs/134",
+      authenticated: true,
+      golden: true,
+    },
+    // Ahri against Zed: nobody played it, and both sides have generated tips,
+    // so the other side's closed row shows under them.
+    {
+      name: "matchup-app-tips",
+      surface: "app",
+      path: "/app/champions/103/middle/vs/238",
+      authenticated: true,
+      golden: false,
+    },
   ];
 }

@@ -11,13 +11,13 @@ import {
 } from "#src/components/chrome/version-info.tsx";
 import {
   analyticsContextRoute,
-  normalizePath,
   resolvedAnalyticsContextRoute,
   startAnalyticsCapture,
   stopAnalyticsCapture,
   subscribeAnalyticsContext,
   trackPageview,
 } from "#src/lib/analytics.ts";
+import { normalizePath } from "#src/lib/analytics-path.ts";
 import { useAnalyticsIdentity } from "#src/hooks/use-analytics-identity.ts";
 import { FeedbackPrompt } from "#src/components/dialogs/feedback-prompt.tsx";
 import { UserMenu } from "#src/components/chrome/user-menu.tsx";

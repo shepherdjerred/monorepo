@@ -28,6 +28,7 @@ const KNOWN_URLS = [
   "/players/42/matches/NA1_5000000001",
   "/champions",
   "/champions/103",
+  "/champions/103/middle/vs/134",
   "/halls",
   "/halls/1",
   "/challenges",
