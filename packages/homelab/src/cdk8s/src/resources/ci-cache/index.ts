@@ -23,7 +23,7 @@ import {
   ciNodeTaintedNode,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
-import { CI_GRADLE_BUILD_CACHE_ITEM } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
+import { CI_GRADLE_BUILD_CACHE_ITEM } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/ci-credential-items.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
 /**
