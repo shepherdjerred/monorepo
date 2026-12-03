@@ -1,144 +1,120 @@
-import { CommandIcon, LinkIcon, SearchIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { CommandIcon } from "lucide-react";
 import {
-  AppSwitcher,
-  IconButton,
-  Sidebar,
+  ConsoleShell,
   SidebarGroup,
   SidebarItem,
-  ThemeRow,
-  TopBar,
   type SidebarLinkProps,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
 import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
+import {
+  KIND_FILTER_OPTIONS,
+  type KindCounts,
+  type KindFilter,
+} from "./directory-sections.tsx";
 
-const SWITCHER_CURRENT = { label: "Go links", mark: "G" } as const;
-const SWITCHER_APPS = CONSOLE_LINKS.map(({ label, url, group }) => ({
+const CURRENT_APP = { label: "Go links", mark: "G" } as const;
+const APPS = CONSOLE_LINKS.map(({ label, url, group }) => ({
   label,
   url,
   group,
 }));
-const NAV_LABEL = "Go links";
-const SEARCH_LABEL = "Search links";
-
-function Switcher() {
-  return <AppSwitcher current={SWITCHER_CURRENT} apps={SWITCHER_APPS} />;
-}
 
 type DirectoryNavProps = {
-  linkCount: number;
-  shortcutCount: number;
+  readonly counts: KindCounts;
+  readonly shortcutCount: number;
+  readonly kindFilter: KindFilter;
+  readonly onKindFilterChange: (next: KindFilter) => void;
 };
 
-/** The page's sections, as in-page links. */
+/** An in-page link that runs `action` and, on a phone, shuts the drawer. */
+function actionLink(action: () => void, close: (() => void) | undefined) {
+  return function renderLink({
+    href,
+    className,
+    "aria-current": ariaCurrent,
+    children,
+  }: SidebarLinkProps) {
+    return (
+      <a
+        href={href}
+        className={className}
+        aria-current={ariaCurrent}
+        onClick={(event) => {
+          event.preventDefault();
+          action();
+          close?.();
+        }}
+      >
+        {children}
+      </a>
+    );
+  };
+}
+
+/** The sources as a filter, then the shortcut reference. */
 function DirectoryNav({
-  linkCount,
+  counts,
   shortcutCount,
-  onNavigate,
-}: DirectoryNavProps & { onNavigate?: () => void }) {
-  const renderLink =
-    onNavigate === undefined
-      ? undefined
-      : ({
-          href,
-          className,
-          "aria-current": ariaCurrent,
-          children,
-        }: SidebarLinkProps) => (
-          <a
-            href={href}
-            className={className}
-            aria-current={ariaCurrent}
-            onClick={onNavigate}
-          >
-            {children}
-          </a>
-        );
+  kindFilter,
+  onKindFilterChange,
+  close,
+}: DirectoryNavProps & { readonly close: (() => void) | undefined }) {
   return (
-    <SidebarGroup label="Directory">
-      <SidebarItem
-        href="#links"
-        label="Links"
-        icon={LinkIcon}
-        count={linkCount}
-        current
-        {...(renderLink === undefined ? {} : { renderLink })}
-      />
-      {shortcutCount > 0 && (
-        <SidebarItem
-          href="#shortcuts"
-          label="Shortcuts"
-          icon={CommandIcon}
-          count={shortcutCount}
-          {...(renderLink === undefined ? {} : { renderLink })}
-        />
-      )}
-    </SidebarGroup>
-  );
-}
-
-/** The navigation above phone width: switcher and search, sections, theme. */
-export function GolinkSidebar({
-  linkCount,
-  shortcutCount,
-  theme,
-  onSearch,
-}: DirectoryNavProps & { theme: ThemeStore; onSearch: () => void }) {
-  return (
-    <Sidebar
-      label="Go links"
-      navLabel={NAV_LABEL}
-      top={
-        <>
-          <Switcher />
-          <IconButton
-            icon={SearchIcon}
-            label={SEARCH_LABEL}
-            aria-keyshortcuts="/"
-            title="Search (/)"
-            onClick={onSearch}
+    <>
+      <SidebarGroup label="Sources">
+        {KIND_FILTER_OPTIONS.map((option) => (
+          <SidebarItem
+            key={option.value}
+            href="#links"
+            label={option.label}
+            icon={option.icon}
+            count={counts[option.value]}
+            current={kindFilter === option.value}
+            renderLink={actionLink(() => {
+              onKindFilterChange(option.value);
+            }, close)}
           />
-        </>
-      }
-      footer={<ThemeRow store={theme} />}
-    >
-      <DirectoryNav linkCount={linkCount} shortcutCount={shortcutCount} />
-    </Sidebar>
+        ))}
+      </SidebarGroup>
+      {shortcutCount > 0 && (
+        <SidebarGroup label="Reference">
+          <SidebarItem
+            href="#shortcuts"
+            label="Shortcuts"
+            icon={CommandIcon}
+            count={shortcutCount}
+            renderLink={({ href, className, children }: SidebarLinkProps) => (
+              <a href={href} className={className} onClick={close}>
+                {children}
+              </a>
+            )}
+          />
+        </SidebarGroup>
+      )}
+    </>
   );
 }
 
-/** The navigation at phone width: the shared top bar and drawer. */
-export function GolinkTopBar({
-  linkCount,
-  shortcutCount,
+/** The app frame: sidebar and phone drawer share the one declared nav. */
+export function GolinkShell({
   theme,
-  onSearch,
-}: DirectoryNavProps & { theme: ThemeStore; onSearch: () => void }) {
+  children,
+  ...nav
+}: DirectoryNavProps & {
+  readonly theme: ThemeStore;
+  readonly children: ReactNode;
+}) {
   return (
-    <TopBar
-      switcher={<Switcher />}
-      brand="Go links"
-      navLabel={NAV_LABEL}
+    <ConsoleShell
+      app={CURRENT_APP}
+      apps={APPS}
       theme={theme}
-      actions={
-        <button
-          className="ui-topbar-btn"
-          type="button"
-          aria-label={SEARCH_LABEL}
-          aria-keyshortcuts="/"
-          onClick={onSearch}
-        >
-          <SearchIcon aria-hidden="true" />
-        </button>
-      }
+      navLabel="Go links"
+      nav={(close) => <DirectoryNav {...nav} close={close} />}
     >
-      {(close) => (
-        <DirectoryNav
-          linkCount={linkCount}
-          shortcutCount={shortcutCount}
-          onNavigate={close}
-        />
-      )}
-    </TopBar>
+      {children}
+    </ConsoleShell>
   );
 }
