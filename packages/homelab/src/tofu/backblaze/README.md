@@ -9,6 +9,10 @@ Scoped keys are written into 1Password items in the homelab vault. The
 1Password provider uses the desktop app for the account named by `OP_ACCOUNT`.
 State and plans are encrypted with `TOFU_STATE_ENCRYPTION_PASSPHRASE`.
 
+A plan can run without the master key or desktop authentication through the
+read-only `tofu-reader` service account and `backblaze-plan.env`; see
+[Read-only plans of operator-only stacks](../README.md#read-only-plans-of-operator-only-stacks).
+
 Velero writes its backups and ZFS streams to `sjerred-velero` with the
 `backblaze-velero` item. That item's `cloud` field is the AWS credentials file
 Velero mounts. Backups taken before the move were not copied; the R2 `homelab`

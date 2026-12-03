@@ -2,12 +2,24 @@ import Darwin
 import Foundation
 import Security
 
-private let service = "monorepo-homelab-1password-service-account"
-
 private func fail(_ message: String) -> Never {
   fputs("\(message)\n", stderr)
   exit(1)
 }
+
+/// The same ONEPASSWORD_SERVICE_ACCOUNT selector that
+/// with-service-account.sh reads: unset or "homelab" enrolls the homelab vault
+/// account, "tofu-reader" the read-only OpenTofu plan account.
+private let service: String = {
+  switch ProcessInfo.processInfo.environment["ONEPASSWORD_SERVICE_ACCOUNT"] ?? "homelab" {
+  case "homelab":
+    return "monorepo-homelab-1password-service-account"
+  case "tofu-reader":
+    return "monorepo-homelab-tofu-reader-1password-service-account"
+  case let other:
+    fail("Unknown ONEPASSWORD_SERVICE_ACCOUNT: \(other); expected homelab or tofu-reader.")
+  }
+}()
 
 private func validateWithOnePassword(_ token: String) {
   let process = Process()
@@ -91,6 +103,7 @@ private func main() {
     fail("Run this installer in an interactive terminal; do not pipe the token.")
   }
   requireLoginKeychain()
+  fputs("Enrolling Keychain service \(service).\n", stderr)
 
   var original = termios()
   guard tcgetattr(STDIN_FILENO, &original) == 0 else {
@@ -113,7 +126,7 @@ private func main() {
 
   validateWithOnePassword(token)
   storeInKeychain(token)
-  fputs("Service account validated and saved in Keychain.\n", stderr)
+  fputs("Service account validated and saved in Keychain as \(service).\n", stderr)
 }
 
 main()

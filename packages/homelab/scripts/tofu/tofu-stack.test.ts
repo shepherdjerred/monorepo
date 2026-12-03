@@ -8,6 +8,7 @@ import {
   desiredStateVariableValue,
   interpretPlanExit,
   parseTofuStackFlags,
+  selectStackCredentials,
   validationEnvironment,
   validationInitArguments,
 } from "./tofu-stack.ts";
@@ -1211,6 +1212,94 @@ describe("plan exit handling and CLI flags (AI-548)", () => {
       );
     } finally {
       await rm(fixture, { recursive: true, force: true });
+    }
+  });
+});
+
+function readerSession(name: string): boolean {
+  return name === "OP_SERVICE_ACCOUNT_TOKEN";
+}
+
+function operatorSession(name: string): boolean {
+  return name === "OP_ACCOUNT" || name === "OP_SERVICE_ACCOUNT_TOKEN";
+}
+
+function requestedFor(stack: TofuStack, has: (name: string) => boolean) {
+  const requested: string[] = [];
+  const environment = buildTofuEnvironment(
+    stack,
+    (name) => {
+      requested.push(name);
+      return `${name}-value`;
+    },
+    selectStackCredentials(stack, "plan", has),
+  );
+  return { requested: requested.toSorted(), environment };
+}
+
+describe("read-only plan credentials", () => {
+  test("backblaze plans with the reader token and restricted B2 key instead of OP_ACCOUNT", () => {
+    const { requested, environment } = requestedFor("backblaze", readerSession);
+    expect(requested).toEqual(
+      [
+        ...STATE_SOURCES,
+        "B2_APPLICATION_KEY_ID",
+        "B2_APPLICATION_KEY",
+        "OP_SERVICE_ACCOUNT_TOKEN",
+        "TOFU_STATE_ENCRYPTION_PASSPHRASE",
+      ].toSorted(),
+    );
+    expect(environment["OP_SERVICE_ACCOUNT_TOKEN"]).toBe(
+      "OP_SERVICE_ACCOUNT_TOKEN-value",
+    );
+    expect(environment["OP_ACCOUNT"]).toBeUndefined();
+  });
+
+  test("google plans with the reader token and GOOGLE_CREDENTIALS instead of OP_ACCOUNT", () => {
+    const { requested, environment } = requestedFor("google", readerSession);
+    expect(requested).toEqual(
+      [
+        ...STATE_SOURCES,
+        "GOOGLE_CREDENTIALS",
+        "OP_SERVICE_ACCOUNT_TOKEN",
+        "TOFU_STATE_ENCRYPTION_PASSPHRASE",
+      ].toSorted(),
+    );
+    expect(environment["GOOGLE_CREDENTIALS"]).toBe("GOOGLE_CREDENTIALS-value");
+    expect(environment["OP_ACCOUNT"]).toBeUndefined();
+  });
+
+  test.each(["backblaze", "google"] as const)(
+    "%s keeps operator credentials whenever OP_ACCOUNT is present",
+    (stack) => {
+      const { requested, environment } = requestedFor(stack, operatorSession);
+      expect(requested).toContain("OP_ACCOUNT");
+      expect(requested).not.toContain("OP_SERVICE_ACCOUNT_TOKEN");
+      expect(requested).not.toContain("GOOGLE_CREDENTIALS");
+      expect(environment["OP_SERVICE_ACCOUNT_TOKEN"]).toBeUndefined();
+    },
+  );
+
+  test.each(["backblaze", "google"] as const)(
+    "%s apply never uses the read-only credentials",
+    (stack) => {
+      expect(selectStackCredentials(stack, "apply", readerSession)).toBe(
+        STACK_MANIFEST[stack].credentials,
+      );
+    },
+  );
+
+  test("only backblaze and google declare read-only plan credentials", () => {
+    expect(
+      STACKS.filter(
+        (stack) => STACK_MANIFEST[stack].readOnlyPlanCredentials !== undefined,
+      ),
+    ).toEqual(["backblaze", "google"]);
+    for (const stack of STACKS) {
+      expect(selectStackCredentials(stack, "plan", readerSession)).toBe(
+        STACK_MANIFEST[stack].readOnlyPlanCredentials ??
+          STACK_MANIFEST[stack].credentials,
+      );
     }
   });
 });
