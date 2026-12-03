@@ -1,3 +1,4 @@
+import { formatExact } from "@shepherdjerred/console-ui";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
 import type { FlagsActorWire } from "@shepherdjerred/feature-flags/flags-wire.ts";
 import type {
@@ -38,10 +39,9 @@ export const ACTION_LABEL: Readonly<Record<HistoryEntry["action"], string>> = {
   retire: "Retired",
 };
 
-/** An audit instant in UTC to the minute, e.g. `2026-11-20 14:03 UTC`. */
+/** An audit instant in Pacific time to the minute, e.g. `Nov 20, 2026, 06:03 PT`. */
 export function formatInstant(iso: string): string {
-  const instant = new Date(iso).toISOString();
-  return `${instant.slice(0, 10)} ${instant.slice(11, 16)} UTC`;
+  return formatExact(iso, { year: true });
 }
 
 /** A calendar date, e.g. `2026-09-01`; legacy dates are git commit days. */
@@ -49,62 +49,26 @@ export function formatDay(iso: string): string {
   return new Date(iso).toISOString().slice(0, 10);
 }
 
-const RELATIVE = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-
-const UNITS: readonly (readonly [Intl.RelativeTimeFormatUnit, number])[] = [
-  ["year", 365 * 24 * 3600],
-  ["month", 30 * 24 * 3600],
-  ["day", 24 * 3600],
-  ["hour", 3600],
-  ["minute", 60],
-];
-
-/**
- * How long ago `iso` was, from `now`: "just now", "3 hours ago", "yesterday".
- * A time after `now` (a write since the page measured it) is "just now".
- */
-export function relativeTime(iso: string, now: number): string {
-  const seconds = Math.max(
-    0,
-    Math.round((now - new Date(iso).getTime()) / 1000),
-  );
-  for (const [unit, size] of UNITS) {
-    if (seconds >= size)
-      return RELATIVE.format(-Math.trunc(seconds / size), unit);
-  }
-  return "just now";
-}
-
 /**
  * When the key was added, worded by how the date is known: a recorded
  * `create` is exact; a legacy date is the day the inventory first declared it
  * (or a bound, for keys in the inventory's first commit); without either it
- * predates the audit trail.
+ * predates the audit trail. It reads as the value of an "Added" fact.
  */
 export function addedText(meta: FlagMetadata, auditStartedAt: string): string {
   if (meta.createdAt === null || meta.createdAtBasis === "unknown")
-    return `Added before audit (${formatInstant(auditStartedAt)})`;
+    return `Before audit (${formatInstant(auditStartedAt)})`;
   switch (meta.createdAtBasis) {
     case "recorded": {
-      return `Added ${formatInstant(meta.createdAt)}`;
+      return formatInstant(meta.createdAt);
     }
     case "first-declared": {
-      return `Added: first declared ${formatDay(meta.createdAt)}`;
+      return `First declared ${formatDay(meta.createdAt)}`;
     }
     case "on-or-before": {
-      return `Added on or before ${formatDay(meta.createdAt)}`;
+      return `On or before ${formatDay(meta.createdAt)}`;
     }
   }
-}
-
-/** "Last changed 3 hours ago by toolkit", when a change is recorded. */
-export function lastChangedText(
-  meta: FlagMetadata,
-  now: number,
-): string | undefined {
-  return meta.lastChangedAt === null || meta.lastChangedBy === null
-    ? undefined
-    : `Last changed ${relativeTime(meta.lastChangedAt, now)} by ${actorLabel(meta.lastChangedBy)}`;
 }
 
 /**

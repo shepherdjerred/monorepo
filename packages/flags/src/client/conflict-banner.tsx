@@ -1,5 +1,4 @@
-import { TriangleAlertIcon } from "lucide-react";
-import { Button } from "@shepherdjerred/console-ui";
+import { Banner, Button } from "@shepherdjerred/console-ui";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
 import { DiffView } from "./code.tsx";
 import { reviewText } from "./model.ts";
@@ -21,23 +20,25 @@ export function ConflictBanner({
   onLoadTheirs,
 }: ConflictBannerProps): React.JSX.Element {
   return (
-    <section
-      className="fl-conflict"
-      role="alert"
-      aria-labelledby="conflict-title"
-    >
-      <h3 id="conflict-title" className="fl-conflict-title">
-        <TriangleAlertIcon aria-hidden="true" />
-        Revision conflict
-      </h3>
-      <p>
+    <>
+      <Banner
+        severity="warning"
+        label="Revision conflict"
+        role="alert"
+        actions={
+          theirs === undefined ? undefined : (
+            <Button type="button" onClick={onLoadTheirs}>
+              Load their version
+            </Button>
+          )
+        }
+      >
         Another write landed at revision {revision}. This save was not applied.
-      </p>
-      {theirs === undefined ? (
-        <p>This flag is gone from their document.</p>
-      ) : (
-        <>
-          <p className="fl-conflict-legend ui-muted">
+        {theirs === undefined ? " This flag is gone from their document." : ""}
+      </Banner>
+      {theirs === undefined ? null : (
+        <div className="fl-conflict-diff">
+          <p className="ui-muted">
             Their flag (before) against your draft (after).
           </p>
           <DiffView
@@ -45,11 +46,8 @@ export function ConflictBanner({
             modified={reviewText(draft)}
             labels={{ original: "Their flag", modified: "Your draft" }}
           />
-          <Button type="button" onClick={onLoadTheirs}>
-            Load their version
-          </Button>
-        </>
+        </div>
       )}
-    </section>
+    </>
   );
 }

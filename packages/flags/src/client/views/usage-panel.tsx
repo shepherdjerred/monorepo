@@ -1,12 +1,17 @@
-import { useId } from "react";
-import { FileCodeIcon } from "lucide-react";
-import { Chip } from "@shepherdjerred/console-ui";
+import { Fragment } from "react";
+import {
+  Chip,
+  ExactTime,
+  RelativeTime,
+  Section,
+  State,
+} from "@shepherdjerred/console-ui";
 import type { FlagsUsageResponse as FlagsUsage } from "@shepherdjerred/feature-flags/flags-wire.ts";
 import {
   useUsage,
   type ReadSite,
 } from "@shepherdjerred/flags/client/management-api.ts";
-import { formatInstant, relativeTime } from "./history-model.ts";
+import { formatInstant } from "./history-model.ts";
 
 const REPOSITORY_BLOB = "https://github.com/shepherdjerred/monorepo/blob/main/";
 
@@ -51,44 +56,50 @@ export function groupReadSites(
 
 /**
  * A deployment's consumer liveness: when a consumer last fetched its snapshot
- * on the evaluation port, or since when none has (the server's start; its
+ * on the evaluation port, or null when none has since the server started (its
  * counters reset on every restart). Undefined for a deployment not stored.
  */
-export function livenessText(
+export function livenessOf(
   usage: FlagsUsage,
   deployment: string,
-  now: number,
-): { readonly text: string; readonly title: string } | undefined {
+):
+  | { readonly lastFetchedAt: string | null; readonly counts: string }
+  | undefined {
   const entry = usage.deployments.find(
     (candidate) => candidate.id === deployment,
   );
   if (entry === undefined) return undefined;
-  const counts = `${String(entry.fetches200)} full, ${String(entry.fetches304)} not modified since ${formatInstant(usage.since)}`;
-  return entry.lastFetchedAt === null
-    ? {
-        text: `No consumer fetch since ${formatInstant(usage.since)}`,
-        title: "Counters reset when the Flags server restarts",
-      }
-    : {
-        text: `Last fetched ${relativeTime(entry.lastFetchedAt, now)}`,
-        title: `${formatInstant(entry.lastFetchedAt)} · ${counts}`,
-      };
+  return {
+    lastFetchedAt: entry.lastFetchedAt,
+    counts: `${String(entry.fetches200)} full, ${String(entry.fetches304)} not modified since ${formatInstant(usage.since)}`,
+  };
 }
 
 /** The liveness line for one deployment; nothing while usage loads or fails. */
 export function FetchLiveness({
   deployment,
-  className = "fl-liveness",
+  compact = false,
 }: {
   readonly deployment: string;
-  readonly className?: string;
+  /** Under a "Last fetched" column heading: just the time, without the words. */
+  readonly compact?: boolean;
 }): React.JSX.Element | null {
   const usage = useUsage();
   if (usage.data === undefined) return null;
-  const liveness = livenessText(usage.data, deployment, usage.dataUpdatedAt);
-  return liveness === undefined ? null : (
-    <span className={className} title={liveness.title}>
-      {liveness.text}
+  const liveness = livenessOf(usage.data, deployment);
+  if (liveness === undefined) return null;
+  return liveness.lastFetchedAt === null ? (
+    <span
+      className="fl-liveness"
+      title="Counters reset when the Flags server restarts"
+    >
+      {compact ? "None since" : "No consumer fetch since"}{" "}
+      <ExactTime value={usage.data.since} year />
+    </span>
+  ) : (
+    <span className="fl-liveness" title={liveness.counts}>
+      {compact ? null : "Last fetched "}
+      <RelativeTime value={liveness.lastFetchedAt} />
     </span>
   );
 }
@@ -97,26 +108,26 @@ function JavaEvaluation({
   usage,
   deployment,
   flagKey,
-  now,
 }: {
   readonly usage: FlagsUsage;
   readonly deployment: string;
   readonly flagKey: string;
-  readonly now: number;
 }): React.JSX.Element {
   const entry = usage.evaluations.find(
     (candidate) =>
       candidate.deployment === deployment && candidate.key === flagKey,
   );
   return (
-    <p className="ui-muted fl-usage-eval">
+    <p className="ui-section-body ui-muted" data-java-evaluation="">
       {entry === undefined ? (
-        `No Java client evaluation since ${formatInstant(usage.since)}`
+        <>
+          No Java client evaluation since <ExactTime value={usage.since} year />
+        </>
       ) : (
-        <span title={formatInstant(entry.lastEvaluatedAt)}>
+        <>
           Last evaluated by the Java client{" "}
-          {relativeTime(entry.lastEvaluatedAt, now)}
-        </span>
+          <RelativeTime value={entry.lastEvaluatedAt} />
+        </>
       )}
     </p>
   );
@@ -137,56 +148,70 @@ export function UsagePanel({
   readonly stage: string;
   readonly flagKey: string;
 }): React.JSX.Element {
-  const headingId = useId();
   const usage = useUsage();
   const sites = usage.data?.static.flags[flagKey] ?? [];
   return (
-    <section className="fl-usage" aria-labelledby={headingId}>
-      <h3 id={headingId} className="fl-history-title">
-        <FileCodeIcon aria-hidden="true" />
-        Read by
-      </h3>
+    <Section title="Read by" headingLevel={3}>
       {usage.isPending ? (
-        <p className="ui-muted" role="status">
-          Loading read sites…
-        </p>
+        <State kind="loading">Loading read sites…</State>
       ) : usage.isError ? (
-        <p className="ui-field-error" role="alert">
+        <State kind="error">
           Read sites failed to load: {usage.error.message}
-        </p>
+        </State>
       ) : sites.length === 0 ? (
-        <p className="ui-muted fl-usage-none">No static reference found</p>
+        <State kind="empty">No static reference found</State>
       ) : (
-        <ul className="fl-usage-packages">
-          {groupReadSites(sites).map((group) => (
-            <li key={group.name}>
-              <span className="ui-mono fl-usage-package">{group.name}</span>
-              <ul className="fl-usage-files">
-                {group.files.map((entry) => (
-                  <li key={entry.file} className="fl-usage-file">
-                    <a
-                      className="ui-mono"
-                      href={sourceUrl(entry.file)}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      {entry.file}
-                    </a>
-                    {entry.sites.map((site) => (
-                      <Chip key={site.kind}>
-                        <span className="ui-mono fl-usage-kind">
-                          {site.count > 1
-                            ? `${site.kind} ×${String(site.count)}`
-                            : site.kind}
+        <div
+          className="ui-table-scroll"
+          role="region"
+          tabIndex={0}
+          aria-label="Read sites"
+        >
+          <table className="ui-table">
+            <thead>
+              <tr>
+                <th scope="col">File</th>
+                <th scope="col">Reads</th>
+              </tr>
+            </thead>
+            <tbody>
+              {groupReadSites(sites).map((group) => (
+                <Fragment key={group.name}>
+                  <tr className="ui-table-group">
+                    <th scope="colgroup" colSpan={2} className="ui-mono">
+                      {group.name}
+                    </th>
+                  </tr>
+                  {group.files.map((entry) => (
+                    <tr key={entry.file}>
+                      <td data-wrap="">
+                        <a
+                          className="ui-mono"
+                          href={sourceUrl(entry.file)}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {entry.file}
+                        </a>
+                      </td>
+                      <td>
+                        <span className="ui-chips">
+                          {entry.sites.map((site) => (
+                            <Chip key={site.kind}>
+                              {site.count > 1
+                                ? `${site.kind} ×${String(site.count)}`
+                                : site.kind}
+                            </Chip>
+                          ))}
                         </span>
-                      </Chip>
-                    ))}
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
+                      </td>
+                    </tr>
+                  ))}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {usage.data !== undefined &&
       sites.some((site) => site.kind === "java") ? (
@@ -194,9 +219,8 @@ export function UsagePanel({
           usage={usage.data}
           deployment={`${catalog}/${stage}`}
           flagKey={flagKey}
-          now={usage.dataUpdatedAt}
         />
       ) : null}
-    </section>
+    </Section>
   );
 }

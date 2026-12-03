@@ -20,6 +20,16 @@ export type SelectProps = {
   readonly disabled?: boolean;
   /** Shown while `value` matches no option. */
   readonly placeholder?: string;
+  /** Id of the element describing the picker (a hint, a notice, problems). */
+  readonly "aria-describedby"?: string | undefined;
+  /** Marks the picker invalid: `aria-invalid` and the error border. */
+  readonly invalid?: boolean;
+  /**
+   * Called once the list has finished opening or closing (after its exit
+   * animation). Move focus on from here after a choice: Base UI returns
+   * focus to the trigger as the list closes.
+   */
+  readonly onOpenChangeComplete?: (open: boolean) => void;
 };
 
 /**
@@ -36,6 +46,9 @@ export function Select({
   name,
   disabled = false,
   placeholder = "Choose…",
+  "aria-describedby": describedBy,
+  invalid = false,
+  onOpenChangeComplete,
 }: SelectProps): React.JSX.Element {
   const selected = flattenOptions(options).find(
     (option) => option.value === value,
@@ -45,6 +58,7 @@ export function Select({
       value={value}
       disabled={disabled}
       modal={false}
+      {...(onOpenChangeComplete === undefined ? {} : { onOpenChangeComplete })}
       {...(name === undefined ? {} : { name })}
       onValueChange={(next) => {
         if (typeof next === "string") onValueChange(next);
@@ -53,6 +67,8 @@ export function Select({
       <SelectPrimitive.Trigger
         className="ui-picker"
         aria-label={label}
+        aria-describedby={describedBy}
+        aria-invalid={invalid ? true : undefined}
         {...(id === undefined ? {} : { id })}
       >
         <span className="ui-picker-value">

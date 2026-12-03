@@ -1,4 +1,4 @@
-import { SeverityBadge } from "@shepherdjerred/console-ui";
+import { StatusGlyph } from "@shepherdjerred/console-ui";
 import { Link } from "react-router";
 import {
   deploymentCounts,
@@ -8,7 +8,7 @@ import {
   type DeploymentDrift,
 } from "./drift-model.ts";
 
-/** A deployment's drift as a badge linking to its section of the drift page. */
+/** A deployment's drift as a status glyph linking to its section of the drift page. */
 export function DriftChip({
   entry,
 }: {
@@ -27,7 +27,7 @@ export function DriftChip({
           : `${entry.id} has ${String(total)} drifted ${total === 1 ? "item" : "items"}`
       }
     >
-      <SeverityBadge
+      <StatusGlyph
         severity={driftSeverity(counts)}
         label={total === 0 ? "In sync" : `${String(total)} drift`}
       />

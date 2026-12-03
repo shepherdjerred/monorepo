@@ -1,13 +1,15 @@
 import {
   Button,
-  Card,
-  CardToolbar,
-  PageBody,
-  PageHeading,
-  SearchField,
-  Segmented,
-  SeverityBadge,
-  SummaryGrid,
+  ButtonLink,
+  DescriptionList,
+  FigureStrip,
+  FilterBar,
+  HeaderBar,
+  Section,
+  Select,
+  State,
+  StatusGlyph,
+  Tabs,
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
@@ -18,7 +20,6 @@ import {
   type DeploymentDocument,
 } from "@shepherdjerred/flags/client/api.ts";
 import { FlagStateCell } from "@shepherdjerred/flags/client/flag-table.tsx";
-import { LinkButton } from "@shepherdjerred/flags/client/link-button.tsx";
 import {
   FlagsReadFailure,
   FlagsRefreshNotice,
@@ -70,22 +71,17 @@ function DeploymentSelect({
   readonly onChange: (id: string) => void;
 }): React.JSX.Element {
   return (
-    <label className="fl-select">
-      <span>{label}</span>
-      <select
-        className="ui-select"
+    <>
+      <span className="ui-muted" aria-hidden="true">
+        {label}
+      </span>
+      <Select
+        label={`${label} deployment`}
         value={value}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-      >
-        {ids.map((id) => (
-          <option key={id} value={id}>
-            {id}
-          </option>
-        ))}
-      </select>
-    </label>
+        onValueChange={onChange}
+        options={ids.map((id) => ({ value: id, label: id }))}
+      />
+    </>
   );
 }
 
@@ -112,10 +108,10 @@ function OpenLink({
 }): React.JSX.Element {
   const { catalog, stage } = splitDeploymentId(id);
   return (
-    <LinkButton to={flagPath(catalog, stage, flagKey)}>
+    <ButtonLink render={<Link to={flagPath(catalog, stage, flagKey)} />}>
       <ExternalLinkIcon aria-hidden="true" />
       Edit in {id}
-    </LinkButton>
+    </ButtonLink>
   );
 }
 
@@ -134,48 +130,56 @@ function CompareDetail({
 }): React.JSX.Element {
   if (flagKey === undefined) {
     return (
-      <Card className="fl-cmp-detail fl-cmp-placeholder">
-        <p className="ui-state">Select a flag to compare.</p>
-      </Card>
+      <div className="fl-cmp-detail fl-cmp-placeholder">
+        <State kind="empty">Select a flag to compare.</State>
+      </div>
     );
   }
   if (row === undefined) {
     return (
-      <Card className="fl-cmp-detail">
-        <p className="ui-state" role="alert">
+      <div className="fl-cmp-detail">
+        <State kind="error">
           Neither {left} nor {right} has a flag {flagKey}.
-        </p>
-      </Card>
+        </State>
+      </div>
     );
   }
   return (
-    <Card className="fl-cmp-detail" label={`${row.key} compared`}>
-      <div className="fl-cmp-detail-body">
-        <div className="fl-cmp-detail-head">
-          <h2 className="fl-detail-title ui-mono" id="compare-flag-heading">
-            {row.key}
-          </h2>
-          <SeverityBadge
-            severity={COMPARE_STATUS_SEVERITY[row.status]}
-            label={statusLabel(row.status, names.left, names.right)}
-          />
-        </div>
-        <FlagDiff
-          left={row.left === undefined ? "" : flagText(row.left)}
-          right={row.right === undefined ? "" : flagText(row.right)}
-          leftLabel={left}
-          rightLabel={right}
+    <div className="fl-cmp-detail">
+      <Section title={<span className="ui-mono">{row.key}</span>}>
+        <DescriptionList
+          label="Comparison"
+          layout="rail"
+          items={[
+            {
+              label: "Status",
+              value: (
+                <StatusGlyph
+                  severity={COMPARE_STATUS_SEVERITY[row.status]}
+                  label={statusLabel(row.status, names.left, names.right)}
+                />
+              ),
+            },
+          ]}
         />
-        <div className="fl-actions">
-          {row.left === undefined ? null : (
-            <OpenLink id={left} flagKey={row.key} />
-          )}
-          {row.right === undefined ? null : (
-            <OpenLink id={right} flagKey={row.key} />
-          )}
+        <div className="fl-cmp-detail-body">
+          <FlagDiff
+            left={row.left === undefined ? "" : flagText(row.left)}
+            right={row.right === undefined ? "" : flagText(row.right)}
+            leftLabel={left}
+            rightLabel={right}
+          />
+          <div className="fl-actions">
+            {row.left === undefined ? null : (
+              <OpenLink id={left} flagKey={row.key} />
+            )}
+            {row.right === undefined ? null : (
+              <OpenLink id={right} flagKey={row.key} />
+            )}
+          </div>
         </div>
-      </div>
-    </Card>
+      </Section>
+    </div>
   );
 }
 
@@ -196,12 +200,12 @@ function CompareTable({
 }): React.JSX.Element {
   return (
     <div
-      className="ui-data-scroll"
+      className="ui-table-scroll"
       tabIndex={0}
       role="region"
       aria-label={`${pair.left} against ${pair.right}`}
     >
-      <table className="ui-data fl-table">
+      <table className="ui-table fl-table" data-stack="">
         <thead>
           <tr>
             <th scope="col">Flag</th>
@@ -217,7 +221,7 @@ function CompareTable({
               <tr key={row.key} data-current={current ? "" : undefined}>
                 <th scope="row" data-label="Flag">
                   <Link
-                    className="fl-key"
+                    className="ui-row-link"
                     to={linkTo(row.key)}
                     aria-current={current ? "page" : undefined}
                   >
@@ -231,7 +235,7 @@ function CompareTable({
                   <StateCell flag={row.right} />
                 </td>
                 <td data-label="Status">
-                  <SeverityBadge
+                  <StatusGlyph
                     severity={COMPARE_STATUS_SEVERITY[row.status]}
                     label={statusLabel(row.status, names.left, names.right)}
                   />
@@ -272,9 +276,9 @@ function CompareResults({
   };
   return (
     <>
-      <SummaryGrid
+      <FigureStrip
         label="Comparison summary"
-        items={[
+        figures={[
           {
             label: "Differ",
             value: counts.differs,
@@ -297,48 +301,50 @@ function CompareResults({
         className="fl-cmp-body"
         data-flag={flagKey === undefined ? undefined : ""}
       >
-        <Card label="Compared flags">
-          <CardToolbar>
-            <SearchField
-              label="Search"
-              value={query}
-              placeholder="Filter flags by key"
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(event) => {
-                setParams((current) => withQuery(current, event.target.value), {
+        <Section title="Compared flags">
+          <FilterBar
+            search={{
+              label: "Search",
+              value: query,
+              placeholder: "Filter flags by key",
+              onChange: (next) => {
+                setParams((current) => withQuery(current, next), {
                   replace: true,
                 });
-              }}
-            />
-            <Segmented
-              label="Show"
-              value={showSame ? "all" : "differences"}
-              options={[
-                {
-                  value: "differences",
-                  label: "Differences",
-                  count: rows.length - counts.same,
-                },
-                { value: "all", label: "All", count: rows.length },
-              ]}
-              onChange={(next) => {
-                const updated = new URLSearchParams(params);
-                if (next === "all") updated.set("same", "1");
-                else updated.delete("same");
-                setParams(updated, { replace: true });
-              }}
-            />
-            <span className="ui-count" aria-live="polite">
-              {shown.length} of {rows.length}
-            </span>
-          </CardToolbar>
+              },
+            }}
+            filters={
+              <Tabs
+                label="Show"
+                value={showSame ? "all" : "differences"}
+                options={[
+                  {
+                    value: "differences",
+                    label: "Differences",
+                    count: rows.length - counts.same,
+                  },
+                  { value: "all", label: "All", count: rows.length },
+                ]}
+                onChange={(next) => {
+                  const updated = new URLSearchParams(params);
+                  if (next === "all") updated.set("same", "1");
+                  else updated.delete("same");
+                  setParams(updated, { replace: true });
+                }}
+              />
+            }
+            count={{
+              shown: shown.length,
+              total: rows.length,
+              noun: { one: "flag", other: "flags" },
+            }}
+          />
           {shown.length === 0 ? (
-            <p className="ui-state">
+            <State kind="empty">
               {query.trim().length > 0
                 ? `No flags match “${query.trim()}”.`
                 : "Every flag is identical."}
-            </p>
+            </State>
           ) : (
             <CompareTable
               rows={shown}
@@ -348,7 +354,7 @@ function CompareResults({
               linkTo={linkTo}
             />
           )}
-        </Card>
+        </Section>
         <CompareDetail
           row={rows.find((row) => row.key === flagKey)}
           flagKey={flagKey}
@@ -370,11 +376,7 @@ function CompareDocuments({ pair }: { readonly pair: Pair }) {
   return (
     <LoadingBlock
       values={{ left: Loaded.fromQuery(left), right: Loaded.fromQuery(right) }}
-      fallback={
-        <p className="ui-state" role="status">
-          Loading flags…
-        </p>
-      }
+      fallback={<State kind="loading">Loading flags…</State>}
       renderError={(errors) => (
         <FlagsReadFailure
           label="Comparison failed to load."
@@ -419,19 +421,17 @@ export function ComparePage(): React.JSX.Element {
   }
 
   return (
-    <PageBody className="fl-view">
-      <PageHeading
-        eyebrow="Flags"
+    <main id="main">
+      <HeaderBar
         title="Compare"
-        description={
+        meta={
           pair === undefined
-            ? "Two deployments side by side."
-            : `${pair.left} against ${pair.right}.`
+            ? "Two deployments side by side"
+            : `${pair.left} against ${pair.right}`
         }
         actions={
           pair === undefined ? undefined : (
             <Button
-              size="page"
               onClick={() => {
                 choose({ left: pair.right, right: pair.left });
               }}
@@ -444,11 +444,7 @@ export function ComparePage(): React.JSX.Element {
       />
       <LoadingBlock
         values={{ selection }}
-        fallback={
-          <p className="ui-state" role="status">
-            Loading deployments…
-          </p>
-        }
+        fallback={<State kind="loading">Loading deployments…</State>}
         renderError={(errors) => (
           <FlagsReadFailure
             label="Deployments failed to load."
@@ -461,13 +457,13 @@ export function ComparePage(): React.JSX.Element {
       >
         {({ selection: { ids, pair: chosen } }, meta) =>
           chosen === undefined ? (
-            <p className="ui-state">
+            <State kind="empty">
               Comparing needs at least two deployments.
-            </p>
+            </State>
           ) : (
             <>
               {meta.errors.length > 0 && <FlagsRefreshNotice />}
-              <div className="fl-cmp-pick">
+              <div className="ui-toolbar">
                 <DeploymentSelect
                   label="Left"
                   ids={ids}
@@ -493,6 +489,6 @@ export function ComparePage(): React.JSX.Element {
           )
         }
       </LoadingBlock>
-    </PageBody>
+    </main>
   );
 }

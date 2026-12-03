@@ -70,6 +70,31 @@ describe("Select", () => {
     expect(html).not.toContain("Finished and verified");
   });
 
+  test("passes aria-describedby and invalid through to the trigger", () => {
+    const html = renderToStaticMarkup(
+      <Select
+        label="Status"
+        value="done"
+        aria-describedby="status-help"
+        invalid
+        onValueChange={noop}
+        options={STATUSES}
+      />,
+    );
+    expect(html).toContain('aria-describedby="status-help"');
+    expect(html).toContain('aria-invalid="true"');
+    const plain = renderToStaticMarkup(
+      <Select
+        label="Status"
+        value="done"
+        onValueChange={noop}
+        options={STATUSES}
+      />,
+    );
+    expect(plain).not.toContain("aria-invalid");
+    expect(plain).not.toContain("aria-describedby");
+  });
+
   test("an unknown value shows the placeholder", () => {
     const html = renderToStaticMarkup(
       <Select

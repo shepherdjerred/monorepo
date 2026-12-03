@@ -5,7 +5,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Link } from "react-router";
-import { SeverityBadge, type Severity } from "@shepherdjerred/console-ui";
+import { StatusGlyph, type Severity } from "@shepherdjerred/console-ui";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
 import { flagPath, flagState, searchSuffix, type FlagState } from "./model.ts";
 
@@ -26,7 +26,7 @@ const BADGES: Readonly<
   targeted: { severity: "info", icon: CrosshairIcon },
 };
 
-/** A boolean's state as Hub's severity badge; a variant's value as mono text. */
+/** A boolean's state as a status glyph and word; a variant's value as mono text. */
 export function FlagStateCell({
   flag,
 }: {
@@ -35,14 +35,14 @@ export function FlagStateCell({
   const state = flagState(flag);
   if (state.kind === "variant") {
     return (
-      <span className="fl-value" title={state.label}>
+      <span className="ui-mono ui-truncate fl-value" title={state.label}>
         {state.label}
       </span>
     );
   }
   const badge = BADGES[state.kind];
   return (
-    <SeverityBadge
+    <StatusGlyph
       severity={badge.severity}
       label={state.label}
       icon={badge.icon}
@@ -72,12 +72,12 @@ export function FlagTable({
 }: FlagTableProps): React.JSX.Element {
   return (
     <div
-      className="ui-data-scroll"
+      className="ui-table-scroll"
       tabIndex={0}
       role="region"
       aria-label={`${catalog}/${stage} flags`}
     >
-      <table className="ui-data fl-table">
+      <table className="ui-table fl-table" data-stack="">
         <thead>
           <tr>
             <th scope="col">Flag</th>
@@ -93,7 +93,7 @@ export function FlagTable({
               <tr key={flag.key} data-current={selected ? "" : undefined}>
                 <th scope="row" data-label="Flag">
                   <Link
-                    className="fl-key"
+                    className="ui-row-link fl-key"
                     to={`${flagPath(catalog, stage, flag.key)}${searchSuffix(query)}`}
                     aria-current={selected ? "page" : undefined}
                   >

@@ -8,11 +8,12 @@ import {
 } from "@shepherdjerred/flags/client/model.ts";
 import {
   Button,
-  Card,
-  PageBody,
-  PageHeading,
-  SeverityBadge,
-  SummaryGrid,
+  CodeBlock,
+  FigureStrip,
+  HeaderBar,
+  Section,
+  State,
+  StatusGlyph,
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
@@ -70,10 +71,14 @@ function Items({
         <ul className="fl-drift-items">
           {entry.invalid.map((item) => (
             <li key={item.key} className="fl-drift-item">
-              <FlagLink id={entry.id} flagKey={item.key} />
-              <span className="ui-mono fl-drift-value">
-                {JSON.stringify(item.value)}
-              </span>
+              <div className="fl-pad">
+                <FlagLink id={entry.id} flagKey={item.key} />
+              </div>
+              <CodeBlock
+                code={JSON.stringify(item.value)}
+                label={`${item.key} value`}
+                wrap
+              />
               <ul className="fl-drift-issues">
                 {item.issues.map((issue) => (
                   <li key={`${issue.path}:${issue.message}`}>
@@ -94,13 +99,17 @@ function Items({
         <ul className="fl-drift-items">
           {entry.drift.map((item) => (
             <li key={item.key} className="fl-drift-item">
-              <FlagLink id={entry.id} flagKey={item.key} />
-              <FlagDiff
-                left={flagText(item.declared)}
-                right={flagText(item.live)}
-                leftLabel="Declared (inventory)"
-                rightLabel="Live (Flags)"
-              />
+              <div className="fl-pad">
+                <FlagLink id={entry.id} flagKey={item.key} />
+              </div>
+              <div className="fl-pad">
+                <FlagDiff
+                  left={flagText(item.declared)}
+                  right={flagText(item.live)}
+                  leftLabel="Declared (inventory)"
+                  rightLabel="Live (Flags)"
+                />
+              </div>
             </li>
           ))}
         </ul>
@@ -110,7 +119,7 @@ function Items({
       return (
         <ul className="fl-drift-items">
           {entry.missing.map((flag) => (
-            <li key={flag.key} className="fl-drift-item fl-drift-row">
+            <li key={flag.key} className="fl-drift-item fl-drift-row fl-pad">
               <span className="ui-mono fl-drift-key">{flag.key}</span>
               <span className="ui-muted">
                 declared {flag.type} · {listState(flag)}
@@ -124,7 +133,7 @@ function Items({
       return (
         <ul className="fl-drift-items">
           {entry.extra.map((key) => (
-            <li key={key} className="fl-drift-item fl-drift-row">
+            <li key={key} className="fl-drift-item fl-drift-row fl-pad">
               <FlagLink id={entry.id} flagKey={key} />
             </li>
           ))}
@@ -144,9 +153,12 @@ function Remedy({
   const fix = remedy(category, entry, globalThis.location.origin);
   return (
     <div className="fl-remedy">
-      <p>{fix.summary}</p>
+      <p className="ui-muted fl-pad">{fix.summary}</p>
       {fix.commands.length === 0 ? null : (
-        <pre className="fl-command">{fix.commands.join("\n")}</pre>
+        <CodeBlock
+          code={fix.commands.join("\n")}
+          label={`Fix for ${DRIFT_LABEL[category]}`}
+        />
       )}
     </div>
   );
@@ -159,41 +171,36 @@ function DeploymentSection({
 }): React.JSX.Element {
   const counts = deploymentCounts(entry);
   const { catalog, stage } = splitDeploymentId(entry.id);
-  const headingId = `drift-${entry.id}`;
   return (
-    <Card
-      className="fl-drift-section"
+    <Section
       id={entry.id}
-      label={`${entry.id} drift`}
-    >
-      <div className="fl-drift-body">
-        <div className="fl-drift-head">
-          <h2 className="fl-drift-title" id={headingId}>
-            <Link to={deploymentPath(catalog, stage)}>{entry.id}</Link>
-          </h2>
+      title={<Link to={deploymentPath(catalog, stage)}>{entry.id}</Link>}
+      actions={
+        <>
           <span className="ui-muted">Revision {entry.revision}</span>
-          <SeverityBadge
+          <StatusGlyph
             severity={driftSeverity(counts)}
             label={`${String(itemCount(counts))} drift`}
           />
-        </div>
-        {DRIFT_CATEGORIES.filter((category) => counts[category] > 0).map(
-          (category) => (
-            <div key={category} className="fl-drift-category">
-              <h3 className="fl-drift-category-title">
-                <SeverityBadge
-                  severity={DRIFT_SEVERITY[category]}
-                  label={`${DRIFT_LABEL[category]} ${String(counts[category])}`}
-                />
-                <span className="ui-muted">{DRIFT_HINT[category]}</span>
-              </h3>
-              <Items category={category} entry={entry} />
-              <Remedy category={category} entry={entry} />
-            </div>
-          ),
-        )}
-      </div>
-    </Card>
+        </>
+      }
+    >
+      {DRIFT_CATEGORIES.filter((category) => counts[category] > 0).map(
+        (category) => (
+          <div key={category} className="fl-drift-category">
+            <h3 className="fl-drift-category-title fl-pad">
+              <StatusGlyph
+                severity={DRIFT_SEVERITY[category]}
+                label={`${DRIFT_LABEL[category]} ${String(counts[category])}`}
+              />
+              <span className="ui-muted">{DRIFT_HINT[category]}</span>
+            </h3>
+            <Items category={category} entry={entry} />
+            <Remedy category={category} entry={entry} />
+          </div>
+        ),
+      )}
+    </Section>
   );
 }
 
@@ -227,16 +234,14 @@ export function DriftPage(): React.JSX.Element {
     void drift.refetch();
   }
   return (
-    <PageBody className="fl-view">
-      <PageHeading
-        eyebrow="Inventory"
+    <main id="main">
+      <HeaderBar
         title="Drift"
-        description="Live Flags documents compared with managed-flag-inventory.json."
+        meta="Live Flags documents compared with managed-flag-inventory.json"
         actions={
           <>
             {totals === undefined ? null : (
-              <SeverityBadge
-                size="large"
+              <StatusGlyph
                 severity={driftSeverity(totals)}
                 label={
                   itemCount(totals) === 0
@@ -245,7 +250,7 @@ export function DriftPage(): React.JSX.Element {
                 }
               />
             )}
-            <Button size="page" disabled={state.fetching} onClick={refresh}>
+            <Button disabled={state.fetching} onClick={refresh}>
               <RefreshCwIcon aria-hidden="true" />
               Refresh
             </Button>
@@ -255,9 +260,9 @@ export function DriftPage(): React.JSX.Element {
       <LoadingBlock
         values={{ report: state }}
         fallback={
-          <p className="ui-state" role="status">
+          <State kind="loading">
             Comparing deployments with the inventory…
-          </p>
+          </State>
         }
         renderError={(errors) => (
           <FlagsReadFailure
@@ -277,7 +282,7 @@ export function DriftPage(): React.JSX.Element {
           </>
         )}
       </LoadingBlock>
-    </PageBody>
+    </main>
   );
 }
 
@@ -297,45 +302,40 @@ function DriftSections({
   );
   return (
     <>
-      <SummaryGrid
+      <FigureStrip
         label="Drift totals"
-        items={DRIFT_CATEGORIES.map((category) => ({
+        figures={DRIFT_CATEGORIES.map((category) => ({
           label: DRIFT_LABEL[category],
           value: totals[category],
           severity: totals[category] === 0 ? "ok" : DRIFT_SEVERITY[category],
         }))}
       />
-      <p className="fl-cli">
+      <p className="ui-muted fl-cli fl-pad">
         The same report from a terminal:{" "}
         <code className="ui-mono">toolkit flags diff</code> (exits 1 while
         anything drifts). The flag-inventory-sync schedule reconciles missing
         and retired keys every two minutes.
       </p>
-      <div className="fl-drift-sections" ref={scrollToHash}>
+      <div ref={scrollToHash}>
         {dirty.map((entry) => (
           <DeploymentSection key={entry.id} entry={entry} />
         ))}
         {clean.length === 0 ? null : (
-          <Card className="fl-drift-section" label="In sync deployments">
-            <div className="fl-drift-body">
-              <div className="fl-drift-head">
-                <h2 className="fl-drift-title">In sync</h2>
-                <SeverityBadge severity="ok" label={String(clean.length)} />
-              </div>
-              <ul className="fl-clean">
-                {clean.map((entry) => {
-                  const { catalog, stage } = splitDeploymentId(entry.id);
-                  return (
-                    <li key={entry.id} id={entry.id}>
-                      <Link to={deploymentPath(catalog, stage)}>
-                        {entry.id}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          </Card>
+          <Section
+            title="In sync"
+            actions={<StatusGlyph severity="ok" label={String(clean.length)} />}
+          >
+            <ul className="fl-clean fl-pad">
+              {clean.map((entry) => {
+                const { catalog, stage } = splitDeploymentId(entry.id);
+                return (
+                  <li key={entry.id} id={entry.id}>
+                    <Link to={deploymentPath(catalog, stage)}>{entry.id}</Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </Section>
         )}
       </div>
     </>

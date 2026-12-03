@@ -1,6 +1,9 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
-import { createThemeStore } from "@shepherdjerred/console-ui";
+import {
+  createThemeStore,
+  migrateLegacyThemeInBrowser,
+} from "@shepherdjerred/console-ui";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { createQueryClient } from "./api.ts";
@@ -10,7 +13,9 @@ import "./styles.css";
 
 const queryClient = createQueryClient();
 
-const theme = createThemeStore("flags-theme");
+// Flags kept the preference under its own key before the shared one.
+migrateLegacyThemeInBrowser("flags-theme");
+const theme = createThemeStore();
 
 const root = document.querySelector("#root");
 if (root === null) throw new Error("flags page is missing #root");

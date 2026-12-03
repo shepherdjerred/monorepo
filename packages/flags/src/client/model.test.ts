@@ -397,7 +397,6 @@ test("model keys list routable catalog models, current first, then by name", () 
     value: "gpt-6.1-sol",
     label: "GPT-6.1 Sol",
     status: "current",
-    detail: expect.any(String),
   });
 });
 

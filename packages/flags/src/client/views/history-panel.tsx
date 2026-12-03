@@ -1,6 +1,12 @@
-import { useId, useState } from "react";
-import { ChevronDownIcon, ChevronRightIcon, HistoryIcon } from "lucide-react";
-import { Button, Tag } from "@shepherdjerred/console-ui";
+import { Fragment, useId, useState } from "react";
+import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import {
+  Button,
+  Chip,
+  ExactTime,
+  Section,
+  State,
+} from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
@@ -40,7 +46,7 @@ function RestoreAction({
   const [restored, setRestored] = useState(false);
   const check = restoreCheck(entry, restore.stored);
   return (
-    <div className="fl-history-restore">
+    <div className="fl-history-restore" data-restore="">
       <Button
         type="button"
         disabled={!check.ok}
@@ -69,6 +75,7 @@ function RestoreAction({
   );
 }
 
+/** One recorded change: its row, and below it the diff while it is open. */
 function Entry({
   entry,
   restore,
@@ -80,40 +87,49 @@ function Entry({
   const bodyId = useId();
   const Chevron = open ? ChevronDownIcon : ChevronRightIcon;
   return (
-    <li className="fl-history-entry" data-action={entry.action}>
-      <button
-        type="button"
-        className="fl-history-toggle"
-        aria-expanded={open}
-        aria-controls={bodyId}
-        onClick={() => {
-          setOpen(!open);
-        }}
-      >
-        <Chevron aria-hidden="true" />
-        <Tag className="fl-history-action">{ACTION_LABEL[entry.action]}</Tag>
-        <span className="ui-mono" title={actorTitle(entry.actor)}>
+    <Fragment>
+      <tr data-action={entry.action}>
+        <th scope="row">
+          <button
+            type="button"
+            className="ui-twist"
+            aria-expanded={open}
+            aria-controls={open ? bodyId : undefined}
+            aria-label={`${ACTION_LABEL[entry.action]} at revision ${String(entry.revisionAfter)}: ${open ? "hide" : "show"} changes`}
+            onClick={() => {
+              setOpen(!open);
+            }}
+          >
+            <Chevron aria-hidden="true" />
+          </button>
+          <Chip {...(entry.action === "retire" ? { severity: "error" } : {})}>
+            {ACTION_LABEL[entry.action]}
+          </Chip>
+        </th>
+        <td className="ui-mono" title={actorTitle(entry.actor)}>
           {actorLabel(entry.actor)}
-        </span>
-        <time className="ui-muted" dateTime={entry.at} title={entry.at}>
-          {formatInstant(entry.at)}
-        </time>
-        <span className="ui-muted fl-revision">rev {entry.revisionAfter}</span>
-      </button>
+        </td>
+        <td>
+          <ExactTime value={entry.at} year />
+        </td>
+        <td className="ui-num">rev {entry.revisionAfter}</td>
+      </tr>
       {open ? (
-        <div id={bodyId} className="fl-history-body">
-          <FlagDiff
-            left={bodyText(entry.before)}
-            right={bodyText(entry.after)}
-            leftLabel="Before"
-            rightLabel="After"
-          />
-          {restore === undefined || entry.action === "retire" ? null : (
-            <RestoreAction entry={entry} restore={restore} />
-          )}
-        </div>
+        <tr id={bodyId} className="ui-table-child">
+          <td colSpan={4} className="fl-history-body" data-wrap="">
+            <FlagDiff
+              left={bodyText(entry.before)}
+              right={bodyText(entry.after)}
+              leftLabel="Before"
+              rightLabel="After"
+            />
+            {restore === undefined || entry.action === "retire" ? null : (
+              <RestoreAction entry={entry} restore={restore} />
+            )}
+          </td>
+        </tr>
       ) : null}
-    </li>
+    </Fragment>
   );
 }
 
@@ -133,21 +149,12 @@ export function HistoryPanel({
   readonly flagKey: string;
   readonly restore?: RestoreTarget | undefined;
 }): React.JSX.Element {
-  const headingId = useId();
   const history = useFlagHistory(catalog, stage, flagKey);
   return (
-    <section className="fl-history" aria-labelledby={headingId}>
-      <h3 id={headingId} className="fl-history-title">
-        <HistoryIcon aria-hidden="true" />
-        History
-      </h3>
+    <Section title="History" headingLevel={3}>
       <LoadingBlock
         values={{ history: Loaded.fromQuery(history) }}
-        fallback={
-          <p className="ui-muted" role="status">
-            Loading history…
-          </p>
-        }
+        fallback={<State kind="loading">Loading history…</State>}
         renderError={(errors) => (
           <FlagsReadFailure
             label="History failed to load."
@@ -165,20 +172,39 @@ export function HistoryPanel({
             <>
               {meta.errors.length > 0 && <FlagsRefreshNotice />}
               {entries.length === 0 ? (
-                <p className="ui-muted">
+                <State kind="empty">
                   {startedAt === undefined
                     ? "No recorded changes."
                     : `No recorded changes since ${formatInstant(startedAt)}.`}
-                </p>
+                </State>
               ) : (
-                <ol className="fl-history-list">
-                  {entries.map((entry) => (
-                    <Entry key={entry.id} entry={entry} restore={restore} />
-                  ))}
-                </ol>
+                <div
+                  className="ui-table-scroll"
+                  role="region"
+                  tabIndex={0}
+                  aria-label="History"
+                >
+                  <table className="ui-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Change</th>
+                        <th scope="col">By</th>
+                        <th scope="col">When</th>
+                        <th scope="col" className="ui-num">
+                          Revision
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {entries.map((entry) => (
+                        <Entry key={entry.id} entry={entry} restore={restore} />
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
               {history.hasNextPage ? (
-                <div>
+                <div className="ui-section-foot">
                   <Button
                     type="button"
                     disabled={history.isFetchingNextPage}
@@ -194,6 +220,6 @@ export function HistoryPanel({
           );
         }}
       </LoadingBlock>
-    </section>
+    </Section>
   );
 }
