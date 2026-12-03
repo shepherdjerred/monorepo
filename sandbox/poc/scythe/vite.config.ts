@@ -8,6 +8,7 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 7451,
     strictPort: true,
+    allowedHosts: true,
     proxy: {
       "/healthz": "http://127.0.0.1:7450",
       "/trpc": "http://127.0.0.1:7450",
