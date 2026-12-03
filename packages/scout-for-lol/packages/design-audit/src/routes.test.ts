@@ -34,17 +34,17 @@ describe("Scout design audit matrix", () => {
       9,
     );
     expect(routes.filter((route) => route.surface === "docs")).toHaveLength(29);
-    expect(routes.filter((route) => route.surface === "app")).toHaveLength(33);
-    expect(routes.filter((route) => route.golden)).toHaveLength(25);
+    expect(routes.filter((route) => route.surface === "app")).toHaveLength(35);
+    expect(routes.filter((route) => route.golden)).toHaveLength(26);
   });
 
-  test("runs exactly the intentional 818 browser cases", () => {
+  test("runs exactly the intentional 844 browser cases", () => {
     const cases = auditCases();
     const keys = cases.map(
       ({ project, route, theme }) =>
         `${project.name}/${route.name}/${theme.name}`,
     );
-    expect(cases).toHaveLength(818);
+    expect(cases).toHaveLength(844);
     expect(new Set(keys).size).toBe(cases.length);
 
     for (const project of auditProjects) {
