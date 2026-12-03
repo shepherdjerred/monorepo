@@ -330,6 +330,7 @@ export function matchDetailFixture(
                 role: "middle",
                 blueParticipantId: blueId,
                 redParticipantId: redId,
+                checkpoint: "complete",
                 at15: {
                   timestampMs: 900_303,
                   goldDelta: blueDelta,
