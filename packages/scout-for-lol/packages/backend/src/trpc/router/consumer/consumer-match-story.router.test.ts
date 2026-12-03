@@ -46,6 +46,9 @@ function trackedPlayer(options: {
   return seedConsumerPlayer(trpc.prisma, actor, {
     serverId: options.guildId,
     alias: options.alias,
+    ...(options.discordId === undefined
+      ? {}
+      : { discordId: options.discordId }),
     puuids: [options.puuid],
     createdAt: created,
     lastMatchTime: null,

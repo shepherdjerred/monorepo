@@ -58,7 +58,7 @@ export function designAuditStoryGame(viewer: {
 }
 
 /** The ranked snapshots that give the story game its LP change. */
-export async function seedDesignAuditStoryRank(input: {
+async function seedDesignAuditStoryRank(input: {
   prisma: PrismaClient;
   puuid: LeaguePuuid;
   now: Date;
@@ -87,4 +87,39 @@ export async function seedDesignAuditStoryRank(input: {
       capturedAt: input.now,
     },
   });
+}
+
+/** Seed the story game's rank change and return its lake rows. */
+export async function seedDesignAuditStory(input: {
+  prisma: PrismaClient;
+  playerId: number;
+  alias: string;
+  puuid: LeaguePuuid;
+  discordId: DiscordAccountId;
+  now: Date;
+}) {
+  await seedDesignAuditStoryRank(input);
+  return designAuditStoryGame(input);
+}
+
+type StoryTimelines = Pick<
+  ReturnType<typeof designAuditStoryGame>,
+  | "timelineFrames"
+  | "timelineEvents"
+  | "timelineCoverage"
+  | "timelineEventParticipants"
+>;
+
+/** The timeline rows of several fixtures, concatenated in order. */
+export function concatTimelines(
+  parts: readonly Partial<StoryTimelines>[],
+): StoryTimelines {
+  return {
+    timelineFrames: parts.flatMap((part) => part.timelineFrames ?? []),
+    timelineEvents: parts.flatMap((part) => part.timelineEvents ?? []),
+    timelineCoverage: parts.flatMap((part) => part.timelineCoverage ?? []),
+    timelineEventParticipants: parts.flatMap(
+      (part) => part.timelineEventParticipants ?? [],
+    ),
+  };
 }

@@ -17,13 +17,14 @@ import {
   designAuditChampionGames,
   seedDesignAuditChampionFriends,
 } from "#src/database/design-audit-champion-fixture.ts";
+import { seedDesignAuditCompetition } from "#src/database/design-audit-competition-fixture.ts";
 import { seedDesignAuditClashHistory } from "#src/database/design-audit-clash-fixture.ts";
 import { seedDesignAuditFriends } from "#src/database/design-audit-friends-fixture.ts";
 import { seedDesignAuditLiveGame } from "#src/testing/design-audit/live-roster.ts";
 import { seedDesignAuditPageWeeks } from "#src/database/design-audit-page-weeks.ts";
 import {
-  designAuditStoryGame,
-  seedDesignAuditStoryRank,
+  concatTimelines,
+  seedDesignAuditStory,
 } from "#src/database/design-audit-story-fixture.ts";
 import { seedDesignAuditPlayerProfile } from "#src/database/design-audit-player-fixture.ts";
 import { deriveTestLaneResults } from "#src/testing/report-lake/test-lane-results.ts";
@@ -256,7 +257,14 @@ export async function seedDesignAuditDatabase(
       now,
     });
     await seedDesignAuditClashHistory({ prisma, puuid, region });
-    await seedDesignAuditStoryRank({ prisma, puuid, now });
+    const story = await seedDesignAuditStory({
+      prisma,
+      playerId: player.id,
+      alias: playerAlias,
+      puuid,
+      discordId,
+      now,
+    });
     const friends = await seedDesignAuditChampionFriends({
       prisma,
       guildId,
@@ -283,51 +291,14 @@ export async function seedDesignAuditDatabase(
       main: { playerId: player.id, playerAlias, puuid },
     });
 
-    await prisma.subscription.create({
-      data: {
-        playerId: player.id,
-        channelId,
-        serverId: guildId,
-        creatorDiscordId: discordId,
-        isMuted: false,
-        createdTime: now,
-        updatedTime: now,
-      },
-    });
-
-    const competitionData = {
-      serverId: guildId,
-      ownerId: discordId,
-      title: "Design Audit Competition",
-      description: "A stable read-only competition fixture.",
+    await seedDesignAuditCompetition({
+      prisma,
+      playerId: player.id,
+      guildId,
       channelId,
-      isCancelled: false,
-      visibility: "OPEN" as const,
-      criteriaType: "MOST_GAMES_PLAYED" as const,
-      criteriaConfig: JSON.stringify({ queues: ["solo"] }),
-      maxParticipants: 50,
-      analysisTimezone: "UTC",
-      startDate: now,
-      endDate: new Date("2099-01-01T00:00:00.000Z"),
-      creatorDiscordId: discordId,
-      updatedTime: now,
-    };
-    await prisma.competition.upsert({
-      where: { id: competitionId },
-      update: competitionData,
-      create: { ...competitionData, id: competitionId, createdTime: now },
-    });
-
-    await prisma.competitionParticipant.deleteMany({
-      where: { competitionId },
-    });
-    await prisma.competitionParticipant.create({
-      data: {
-        competitionId,
-        playerId: player.id,
-        status: "JOINED",
-        joinedAt: now,
-      },
+      discordId,
+      competitionId,
+      now,
     });
 
     const reportData = {
@@ -351,25 +322,13 @@ export async function seedDesignAuditDatabase(
 
     await resetTestLake(lakeDir);
     const review = designAuditMatchFixtures(player.id);
-    const story = designAuditStoryGame({
-      playerId: player.id,
-      alias: playerAlias,
-      puuid,
-      discordId,
-    });
     await writeTestLake(lakeDir, {
       serverId: guildId,
-      timelineFrames: [
-        ...review.timelineFrames,
-        ...champions.timelineFrames,
-        ...story.timelineFrames,
-      ],
-      timelineEvents: [...review.timelineEvents, ...story.timelineEvents],
-      timelineCoverage: [...review.timelineCoverage, ...story.timelineCoverage],
-      timelineEventParticipants: [
-        ...review.timelineEventParticipants,
-        ...story.timelineEventParticipants,
-      ],
+      ...concatTimelines([
+        review,
+        { timelineFrames: champions.timelineFrames },
+        story,
+      ]),
       matchFacts: [
         ...champions.tracked,
         ...playerFriends.matchFacts,
