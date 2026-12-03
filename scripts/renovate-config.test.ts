@@ -137,6 +137,53 @@ test("tracks the XenForo policy pin and filters announcements for stable release
   ).toBe(false);
 });
 
+test("tracks CoreProtect patron releases, excluding previews", async () => {
+  const config = z
+    .object({
+      customManagers: z.array(
+        z.object({
+          depNameTemplate: z.string().optional(),
+          matchStrings: z.array(z.string()),
+        }),
+      ),
+      customDatasources: z.object({
+        "storm-coreprotect": z.object({
+          transformTemplates: z.array(z.string()),
+        }),
+      }),
+    })
+    .parse(await Bun.file(`${root}/renovate.json`).json());
+  const manager = config.customManagers.find(
+    (entry) => entry.depNameTemplate === "the-storm/coreprotect",
+  );
+  const pattern = manager?.matchStrings[0];
+  if (pattern === undefined) throw new Error("CoreProtect manager missing");
+  const plugins = await Bun.file(
+    `${root}/packages/the-storm/server/plugins.json`,
+  ).text();
+  const matches = [...plugins.matchAll(new RegExp(pattern, "g"))];
+  expect(matches).toHaveLength(1);
+  expect(matches[0]?.groups?.["currentValue"]).toMatch(/^\d+\.\d+$/u);
+  const transform =
+    config.customDatasources["storm-coreprotect"].transformTemplates[0];
+  const expression =
+    transform === undefined
+      ? undefined
+      : /\$match\(version, \/(.*?)\/\)/u.exec(transform)?.[1];
+  if (expression === undefined)
+    throw new Error("CoreProtect transform missing");
+  const release = new RegExp(expression);
+  expect(release.exec(">CoreProtect v25.2 [1.16.5 - 26.3+]</a>")?.[1]).toBe(
+    "25.2",
+  );
+  expect(
+    release.test(">CoreProtect v25.3 Release Candidate 1 [1.16.5 - 26.3+]</a>"),
+  ).toBe(false);
+  expect(
+    release.test(">CoreProtect Community Edition v25.3 [1.16.5 - 26.3+]</a>"),
+  ).toBe(false);
+});
+
 test("extracts every managed structured version-catalog field", async () => {
   const config = RenovateConfigSchema.parse(
     await Bun.file(`${root}/renovate.json`).json(),

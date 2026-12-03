@@ -137,6 +137,17 @@
     },
     {
       "customType": "regex",
+      "description": "CoreProtect patron releases are a manual reminder: acquire the licensed plugin and refresh its private mirror, filename and checksum together.",
+      "managerFilePatterns": ["packages/the-storm/server/plugins.json"],
+      "matchStrings": [
+        "\\\"name\\\":\\s*\\\"CoreProtect\\\",\\s*\\\"version\\\":\\s*\\\"(?<currentValue>[0-9]+[.][0-9]+)\\\""
+      ],
+      "depNameTemplate": "the-storm/coreprotect",
+      "datasourceTemplate": "custom.storm-coreprotect",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)$"
+    },
+    {
+      "customType": "regex",
       "description": "XenForo releases are a dashboard reminder only: acquire the licensed release, rebuild the private bundle and styles, and implement the explicit migration before upgrading.",
       "managerFilePatterns": [
         "packages/ops-model/src/forum-bundle-policy.json"
@@ -186,7 +197,9 @@
         "ci/scripts/toolchain.sh",
         "packages/tasks-for-obsidian/ios/ci_scripts/**",
         "packages/dotfiles/dot_local/bin/executable_cf",
+        "packages/dotfiles/install.sh",
         "packages/dotfiles/install_macos.sh",
+        "packages/dotfiles/run_once_after_install-sublime-package-control.sh.tmpl",
         "packages/fonts/patch-berkeley-mono.py",
         "packages/toolkit/src/lib/brim/capture/engine.ts",
         "scripts/**/*.ts",
@@ -249,6 +262,21 @@
       "datasourceTemplate": "git-refs",
       "depNameTemplate": "redlib-source",
       "packageNameTemplate": "https://github.com/redlib-org/redlib",
+      "currentValueTemplate": "main"
+    },
+    {
+      "customType": "regex",
+      "description": "Track the Homebrew installer commit in both workstation bootstraps.",
+      "managerFilePatterns": [
+        "packages/dotfiles/install.sh",
+        "packages/dotfiles/install_macos.sh"
+      ],
+      "matchStrings": [
+        "HOMEBREW_INSTALL_COMMIT=\"(?<currentDigest>[a-f0-9]{40})\""
+      ],
+      "datasourceTemplate": "git-refs",
+      "depNameTemplate": "Homebrew/install",
+      "packageNameTemplate": "https://github.com/Homebrew/install",
       "currentValueTemplate": "main"
     },
     {
@@ -442,6 +470,13 @@
         "{\"releases\": [$[channel = \"STABLE\"].{\"version\": \"26.3-\" & $string(id)}]}"
       ]
     },
+    "storm-coreprotect": {
+      "defaultRegistryUrlTemplate": "https://www.patreon.com/coreprotect/sitemap",
+      "format": "plain",
+      "transformTemplates": [
+        "{\"releases\": [releases.($match(version, />CoreProtect v([0-9]+[.][0-9]+) \\[/).groups[0]).{\"version\": $}]}"
+      ]
+    },
     "xenforo": {
       "defaultRegistryUrlTemplate": "https://xenforo.com/community/forums/announcements/index.rss",
       "format": "plain",
@@ -458,6 +493,15 @@
     }
   },
   "packageRules": [
+    {
+      "matchDepNames": [
+        "git-ecosystem/git-credential-manager",
+        "sublimehq/package_control"
+      ],
+      "prBodyNotes": [
+        "Manual update required: refresh the upstream release asset checksums and verify both installer paths."
+      ]
+    },
     {
       "description": "These custom release feeds lack timestamps, so strict release-age filtering otherwise prevents dashboard updates indefinitely.",
       "matchDatasources": [

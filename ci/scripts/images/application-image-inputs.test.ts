@@ -191,7 +191,9 @@ describe("application image inputs", () => {
     }
     expect(new Set(versions)).toEqual(new Set(["0.20.1"]));
   });
+});
 
+describe("application image runtime inputs", () => {
   test("keeps Storm Forum PHP-FPM in the foreground with stderr logging", async () => {
     const dockerfile = await read("packages/storm-forum/Dockerfile");
     const fpmConfig = await read("packages/storm-forum/runtime/fpm.conf");
