@@ -55,6 +55,10 @@ export function DelegatedGameFactTooltips() {
   const [active, setActive] = useState<Activation | null>(null);
   const nextId = useRef(0);
   const current = useRef<HTMLElement | null>(null);
+  /** The element whose tooltip has mounted and is listening to it. */
+  const ready = useRef<HTMLElement | null>(null);
+  /** An element tapped before its tooltip was listening; its click is replayed. */
+  const pendingClick = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     for (const element of document.querySelectorAll<HTMLElement>(
@@ -95,6 +99,26 @@ export function DelegatedGameFactTooltips() {
       },
       { signal: abort.signal },
     );
+    // On a phone the tap that reaches an element is also the one that should
+    // open it, and its click lands before the tooltip has mounted. Hold that
+    // click back, mount the tooltip, and send the click to it.
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (!event.isTrusted) return;
+        const element = triggerElementOf(event.target);
+        if (element === null || element === ready.current) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        pendingClick.current = element;
+        activate(
+          element,
+          "pointer",
+          event instanceof PointerEvent ? event.pointerType : "mouse",
+        );
+      },
+      { capture: true, signal: abort.signal },
+    );
     // Tabbing away dismisses the tooltip at once, unless focus is moving into
     // its layer or the pointer is still on the element; the grace period is
     // for a pointer travelling from the element into the layer.
@@ -108,6 +132,7 @@ export function DelegatedGameFactTooltips() {
           return;
         if (element.matches(":hover")) return;
         current.current = null;
+        ready.current = null;
         setActive(null);
       },
       { signal: abort.signal },
@@ -127,6 +152,14 @@ export function DelegatedGameFactTooltips() {
     }
     if (origin === "focus" && document.activeElement === element) {
       element.dispatchEvent(new FocusEvent("focus"));
+    }
+    if (pointerType === "touch") {
+      element.dispatchEvent(new PointerEvent("pointerdown", { pointerType }));
+    }
+    ready.current = element;
+    if (pendingClick.current === element) {
+      pendingClick.current = null;
+      element.click();
     }
   }, [active]);
 

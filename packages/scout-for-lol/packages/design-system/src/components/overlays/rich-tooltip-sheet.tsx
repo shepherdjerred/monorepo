@@ -6,7 +6,7 @@ import {
   BottomSheetContent,
 } from "#src/components/overlays/bottom-sheet.tsx";
 import {
-  useTriggerOpenMark,
+  useTriggerAria,
   useTriggerListeners,
   type TriggerRules,
 } from "#src/components/overlays/rich-tooltip-external.ts";
@@ -64,7 +64,7 @@ export function RichTooltipSheet(props: RichTooltipProps) {
     [],
   );
   useTriggerListeners(triggerElement, triggerRef, rules);
-  useTriggerOpenMark(triggerElement, open);
+  useTriggerAria(triggerElement, { open, contentId: undefined });
 
   const sheet = useMemo(
     () => ({

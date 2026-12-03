@@ -181,17 +181,18 @@ test.describe("delegated", () => {
     await expect(layer(page, "Malignance")).toHaveCount(0);
     await page.clock.runFor(100);
     await expect(layer(page, "Malignance")).toBeVisible();
-    await expect(item).toHaveAttribute("data-open", "");
+    await expect(item).toHaveAttribute("aria-haspopup", "dialog");
+    await expect(item).toHaveAttribute("aria-expanded", "true");
 
     // Moving to another marked element hands the one tooltip over.
     await champion.hover();
     await page.clock.runFor(OPEN_DELAY + 50);
     await expect(layer(page, "Ahri")).toBeVisible();
     await expect(layer(page, "Malignance")).toHaveCount(0);
-    // The page's elements keep their own semantics: no popup ARIA is added.
-    await expect(champion).not.toHaveAttribute("aria-haspopup", /.*/);
-    await expect(champion).toHaveAttribute("data-open", "");
-    await expect(item).not.toHaveAttribute("data-open", /.*/);
+    // The element that held the tooltip lets go of its popup state.
+    await expect(item).not.toHaveAttribute("aria-haspopup", /.*/);
+    await expect(champion).toHaveAttribute("aria-haspopup", "dialog");
+    await expect(champion).toHaveAttribute("aria-expanded", "true");
 
     // Leaving closes it after the grace period.
     await page.mouse.move(5, 700);
@@ -230,6 +231,29 @@ test.describe("delegated", () => {
 
 test.describe("phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("the first tap on a page-rendered trigger opens it, a link on the second tap follows", async ({
+    page,
+  }) => {
+    await page.goto(delegated);
+    await page.waitForFunction(
+      () => document.querySelector("astro-island[ssr]") === null,
+    );
+    // Not a link: the first tap opens the bottom sheet.
+    await page.locator('[data-game-fact="item/3118"]').tap();
+    const sheet = page.getByRole("dialog", { name: "Malignance", exact: true });
+    await expect(sheet).toBeVisible();
+    await page.getByRole("button", { name: "Close" }).tap();
+    await expect(sheet).toHaveCount(0);
+
+    // A link: the first tap shows the layer and stays on the page.
+    const link = page.locator('[data-game-fact="champion/Ahri"]');
+    await link.tap();
+    await expect(
+      page.getByRole("dialog", { name: "Ahri", exact: true }),
+    ).toBeVisible();
+    expect(page.url()).not.toContain("#ahri");
+  });
 
   test("a tap opens a bottom sheet, a tapped part replaces its content, back returns", async ({
     page,
