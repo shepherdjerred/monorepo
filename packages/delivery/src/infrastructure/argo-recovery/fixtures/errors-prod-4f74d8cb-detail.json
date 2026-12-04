@@ -1,0 +1,368 @@
+{
+  "forumRecoveredRuntime": null,
+  "deployment": {
+    "repairOfDeploymentId": null,
+    "id": "4f74d8cb-5f62-4c5f-9487-21d54403dc65",
+    "requestId": "automatic/errors/prod/42f80a7f-8d9d-4b11-8d60-29137826f5ad/59fd1ee1-7747-48a5-94f2-5ba6832cb419",
+    "environmentId": "errors/prod",
+    "serviceId": "errors",
+    "versionSetRevisionId": "42f80a7f-8d9d-4b11-8d60-29137826f5ad",
+    "pipelineRevisionId": "errors/prod/3",
+    "configurationId": "errors/prod/1",
+    "workerSnapshot": null,
+    "platformSnapshot": null,
+    "controlPlaneSnapshot": null,
+    "forumBaselineSnapshot": null,
+    "previousAcceptedVersionSetRevisionId": "41c9a1a8-8118-49d1-ba0f-7b0c44e639ad",
+    "previousAcceptedDeploymentId": "821f898b-015c-4b49-937e-fb418f3ccd7f",
+    "restoredDeploymentId": null,
+    "sourceEnvironmentId": null,
+    "admissionSnapshot": {
+      "prerequisites": [
+        {
+          "environmentId": "1password/prod",
+          "rule": "any-accepted",
+          "deploymentId": "46de164f-4366-4c74-aa74-2195d3fadf74",
+          "versionSetRevisionId": "ae498868-4bf1-42d2-839d-fab9db36b99b",
+          "orderKey": "0000017880.0000041624"
+        },
+        {
+          "environmentId": "argocd/prod",
+          "rule": "any-accepted",
+          "deploymentId": "dcf97ded-32db-4bc2-9264-163ecdcedc85",
+          "versionSetRevisionId": "0a90073e-6759-4ad1-9dd1-6395234a7f8d",
+          "orderKey": "0000021060.0000071617"
+        },
+        {
+          "environmentId": "cloudflare-operator/prod",
+          "rule": "any-accepted",
+          "deploymentId": "ffb1c331-3eaa-467b-a2dd-6b9b57f4f00b",
+          "versionSetRevisionId": "8aface63-a828-4c97-8542-0f084f803db5",
+          "orderKey": "0000019523.0000059479"
+        },
+        {
+          "environmentId": "cluster-admission/prod",
+          "rule": "any-accepted",
+          "deploymentId": "26dddea1-932e-484b-9395-4c6c9b2e21d9",
+          "versionSetRevisionId": "1d39e7b1-842f-4815-b511-50bd5d8d5dfb",
+          "orderKey": "0000019894.0000061770"
+        },
+        {
+          "environmentId": "cluster-platform/prod",
+          "rule": "any-accepted",
+          "deploymentId": "b6ef561e-74cf-4e13-8b0f-7b1fa6d097de",
+          "versionSetRevisionId": "5c264a55-ba76-48d5-bda1-bd4bc8ee6071",
+          "orderKey": "0000019523.0000059486"
+        },
+        {
+          "environmentId": "openebs/prod",
+          "rule": "any-accepted",
+          "deploymentId": "dd83d38c-755e-4e60-acad-870a414252e1",
+          "versionSetRevisionId": "95f9e76c-95aa-444a-982a-6a6695b095af",
+          "orderKey": "0000017919.0000042297"
+        },
+        {
+          "environmentId": "postgres-operator/prod",
+          "rule": "any-accepted",
+          "deploymentId": "12d572e2-a873-45e8-ad07-d9633d1b807c",
+          "versionSetRevisionId": "8a506742-0760-4f65-934c-6a62ebc0c97f",
+          "orderKey": "0000014087.0000000799"
+        },
+        {
+          "environmentId": "prometheus/prod",
+          "rule": "any-accepted",
+          "deploymentId": "5947cc18-f3b5-4753-9c56-ba0384d7c26f",
+          "versionSetRevisionId": "be1e2f78-3097-439e-b7a2-89344a82b387",
+          "orderKey": "0000019523.0000059499"
+        }
+      ],
+      "runners": [
+        {
+          "service": "ci",
+          "component": "image:ci-base",
+          "artifact": {
+            "id": "ci/1/21211/image/ci-base",
+            "component": "image:ci-base",
+            "kind": "image",
+            "uri": "docker.io/shepherdjerred/ci-base",
+            "digest": "sha256:060e27b45010d1fbf90ae15ea3d1c43bbc9f9298db26046985d325edcdd30476",
+            "runtimeDigests": [
+              "sha256:34e82b25ea1f177a946853a938595e1b814f3c17d393190f6412d62815211c56"
+            ],
+            "requires": {},
+            "version": "2.0.0-1021199",
+            "origin": {
+              "kind": "first-party"
+            },
+            "serviceId": "ci",
+            "buildId": "54f617c0-15a2-4cd1-8861-5ee690130c42",
+            "sourceRevision": "9a815acd760bb795b173250b0566167facd9e091",
+            "createdAt": "2026-12-03T10:10:11.701Z"
+          }
+        }
+      ]
+    },
+    "catalogRevision": "sha256:742f334d35d7efabb0991e4d3ee1872ff81af319be9b8a131af1549c1643c799",
+    "expectedGeneration": 51,
+    "kind": "deploy",
+    "status": "failed",
+    "automatic": true,
+    "requestedBy": "delivery/executor",
+    "message": "External operation may still be active; inspect its recorded identity before releasing ownership",
+    "cancelRequested": false,
+    "recoveryRequired": true,
+    "workflowId": "delivery/4f74d8cb-5f62-4c5f-9487-21d54403dc65",
+    "workflowRunId": "9d88c77a-b0d1-47a5-90d5-9d36e9f62373",
+    "leaseExpiresAt": "2026-12-03T17:27:32.029Z",
+    "handoffAt": null,
+    "monitorState": null,
+    "monitorSettledAt": null,
+    "monitorAlarmedAt": null,
+    "createdAt": "2026-12-03T11:21:13.052Z",
+    "startedAt": "2026-12-03T17:11:58.821Z",
+    "finishedAt": "2026-12-03T17:12:37.382Z",
+    "selection": {
+      "versionSetRevisionId": "42f80a7f-8d9d-4b11-8d60-29137826f5ad",
+      "recipeRevisionId": "errors/prod/3",
+      "configurationRevisionId": "errors/prod/1"
+    }
+  },
+  "selfHosted": false,
+  "environment": {
+    "id": "errors/prod",
+    "serviceId": "errors",
+    "name": "prod",
+    "application": "errors",
+    "pipelineRevisionId": "errors/prod/3",
+    "declaredConfigurationId": "errors/prod/1",
+    "automatic": true,
+    "automaticSuppressedThroughRevision": 49,
+    "promotionSourceEnvironmentId": null,
+    "role": "durable",
+    "lifecycle": "active",
+    "approvalPolicy": "none",
+    "durableParentId": null,
+    "generation": 51,
+    "desiredVersionSetRevisionId": "42f80a7f-8d9d-4b11-8d60-29137826f5ad",
+    "observedVersionSetRevisionId": "41c9a1a8-8118-49d1-ba0f-7b0c44e639ad",
+    "acceptedVersionSetRevisionId": "41c9a1a8-8118-49d1-ba0f-7b0c44e639ad",
+    "acceptedDeploymentId": "821f898b-015c-4b49-937e-fb418f3ccd7f",
+    "observedAt": "2026-12-01T04:11:08.211Z",
+    "activeDeploymentId": "4f74d8cb-5f62-4c5f-9487-21d54403dc65",
+    "createdAt": "2026-11-25T20:50:30.957Z"
+  },
+  "versionSet": {
+    "id": "42f80a7f-8d9d-4b11-8d60-29137826f5ad",
+    "serviceId": "errors",
+    "revision": 84,
+    "baseRevisionId": "4df1c6bb-c6ac-4959-a815-9746d17c5bb6",
+    "lineage": "00ee56b6751d73807f93d6fd2af8d65c290f83b27cd1b782028d649e7812a916",
+    "orderKey": "0000021227.0000072541",
+    "components": {
+      "chart:errors": {
+        "id": "ci/1/20261/chart/errors",
+        "component": "chart:errors",
+        "kind": "chart",
+        "uri": "https://charts.tailnet-1a49.ts.net/charts/errors-2.0.0-1020261.tgz",
+        "digest": "sha256:32406e3616a22629b2724f1d7dc90e29d08e1bd3a64f5901e4d163991007f202",
+        "runtimeDigests": [],
+        "requires": {},
+        "version": "2.0.0-1020261",
+        "origin": {
+          "kind": "first-party"
+        },
+        "contentFingerprint": "sha256:84e125a7b1b66ef3e21d4dea36ecbee4a6b85d3a23ae5c66875a094b53413cf1",
+        "serviceId": "errors",
+        "buildId": "6369f8f2-cbc6-4afb-bfcd-5feea80698f1",
+        "sourceRevision": "df4f87ad708534ffd1b62700ff905c5bafd0cd86",
+        "createdAt": "2026-11-28T04:11:33.260Z"
+      },
+      "image:errors": {
+        "id": "ci/1/21227/image/errors",
+        "component": "image:errors",
+        "kind": "image",
+        "uri": "docker.io/shepherdjerred/errors",
+        "digest": "sha256:71eaac3973d86d92343b66b663ebca893a9e1af76205baac2b139e457f17908e",
+        "runtimeDigests": [
+          "sha256:d2eb3807fa93dd9c870a638c4fa955b0c94a609599953772962b52f7bba8895d"
+        ],
+        "requires": {},
+        "version": "2.0.0-1021227",
+        "origin": {
+          "kind": "first-party"
+        },
+        "serviceId": "errors",
+        "buildId": "0ffa5b20-b364-4d38-a471-75418422c75d",
+        "sourceRevision": "b710d78201bcdee6df2ee790c0126f4839097f86",
+        "createdAt": "2026-12-03T11:20:02.488Z"
+      }
+    },
+    "createdAt": "2026-12-03T11:20:13.377Z"
+  },
+  "previousAcceptedVersionSet": {
+    "id": "41c9a1a8-8118-49d1-ba0f-7b0c44e639ad",
+    "serviceId": "errors",
+    "revision": 77,
+    "baseRevisionId": "1e8aba74-b180-4fba-84ef-91845351a36b",
+    "lineage": "00ee56b6751d73807f93d6fd2af8d65c290f83b27cd1b782028d649e7812a916",
+    "orderKey": "0000020921.0000070854",
+    "components": {
+      "chart:errors": {
+        "id": "ci/1/20261/chart/errors",
+        "component": "chart:errors",
+        "kind": "chart",
+        "uri": "https://charts.tailnet-1a49.ts.net/charts/errors-2.0.0-1020261.tgz",
+        "digest": "sha256:32406e3616a22629b2724f1d7dc90e29d08e1bd3a64f5901e4d163991007f202",
+        "runtimeDigests": [],
+        "requires": {},
+        "version": "2.0.0-1020261",
+        "origin": {
+          "kind": "first-party"
+        },
+        "contentFingerprint": "sha256:84e125a7b1b66ef3e21d4dea36ecbee4a6b85d3a23ae5c66875a094b53413cf1",
+        "serviceId": "errors",
+        "buildId": "6369f8f2-cbc6-4afb-bfcd-5feea80698f1",
+        "sourceRevision": "df4f87ad708534ffd1b62700ff905c5bafd0cd86",
+        "createdAt": "2026-11-28T04:11:33.260Z"
+      },
+      "image:errors": {
+        "id": "ci/1/20921/image/errors",
+        "component": "image:errors",
+        "kind": "image",
+        "uri": "docker.io/shepherdjerred/errors",
+        "digest": "sha256:92e4f8de1c1f6e6516adeaf568ebe2fb5d169ef8fa1c7c324a634d3abbd87135",
+        "runtimeDigests": [
+          "sha256:1af0bd6bb4be92fe2a3f62527f0d4a413bc2e419e5630d5680fbc8672ecb2178"
+        ],
+        "requires": {},
+        "version": "2.0.0-1020921",
+        "origin": {
+          "kind": "first-party"
+        },
+        "serviceId": "errors",
+        "buildId": "a90c90e4-8d9f-4ba8-aac4-daf238a0686e",
+        "sourceRevision": "31fec348f0ccd8e9f86650ad6e31dcbbb2711dd7",
+        "createdAt": "2026-12-01T03:17:09.220Z"
+      }
+    },
+    "createdAt": "2026-12-01T03:18:03.264Z"
+  },
+  "pipeline": {
+    "id": "errors/prod/3",
+    "definition": {
+      "kind": "kubernetes-application",
+      "application": {
+        "name": "errors",
+        "metadata": {
+          "labels": {
+            "ci.sjer.red/managed-application": "true"
+          },
+          "annotations": {
+            "argocd.argoproj.io/sync-options": "Prune=false",
+            "ci.sjer.red/application-lifecycle": "retain"
+          },
+          "finalizers": []
+        },
+        "project": "workloads",
+        "destination": {
+          "server": "https://kubernetes.default.svc",
+          "namespace": "errors"
+        },
+        "source": {
+          "repoURL": "https://charts.tailnet-1a49.ts.net",
+          "chart": "errors"
+        },
+        "syncOptions": ["CreateNamespace=true"],
+        "ignoreDifferences": [],
+        "revisionHistoryLimit": 5,
+        "lifecycle": "retain"
+      },
+      "chartComponent": "chart:errors",
+      "artifactParameters": {
+        "delivery.images.errors": {
+          "component": "image:errors",
+          "format": "reference"
+        }
+      },
+      "runner": {
+        "service": "ci",
+        "component": "image:ci-base"
+      },
+      "steps": [
+        {
+          "kind": "apply-safety",
+          "instance": "application:errors",
+          "pointOfNoReturn": false
+        },
+        {
+          "kind": "sync",
+          "instance": "application:errors",
+          "pointOfNoReturn": false
+        }
+      ],
+      "oracle": {
+        "probes": [
+          {
+            "url": "https://errors.tailnet-1a49.ts.net/readyz",
+            "expectedStatus": 200
+          }
+        ],
+        "tests": []
+      }
+    },
+    "createdAt": "2026-11-26T17:01:53.158Z"
+  },
+  "configuration": {
+    "id": "errors/prod/1",
+    "content": {},
+    "forwardOnly": []
+  },
+  "previousAcceptedConfiguration": {
+    "id": "errors/prod/1",
+    "content": {},
+    "forwardOnly": []
+  },
+  "evidence": [],
+  "approval": null,
+  "stages": [
+    {
+      "key": "step-apply-safety",
+      "status": "running",
+      "operationId": "b7dd6ff9-8c7e-494d-8f15-764e5a3de164",
+      "message": "step-apply-safety: running",
+      "id": "fb37acb6-a978-4b6d-8408-de80ba137f8e",
+      "deploymentId": "4f74d8cb-5f62-4c5f-9487-21d54403dc65",
+      "startedAt": "2026-12-03T17:12:32.028Z",
+      "updatedAt": "2026-12-03T17:12:32.028Z"
+    }
+  ],
+  "selfHeals": true,
+  "minecraftRecoveries": [],
+  "platformRecoveries": [],
+  "contentRecoveries": [],
+  "recoveryIntents": [
+    {
+      "id": "argo/auto-4f74d8cb-5f62-4c5f-9487-21d54403dc65",
+      "kind": "argo",
+      "deploymentId": "4f74d8cb-5f62-4c5f-9487-21d54403dc65",
+      "sequence": 1,
+      "step": null,
+      "requestedBy": "delivery/auto-recovery",
+      "reason": "Opened automatically: the deployment ended recovery-required and its independent reader decides",
+      "expectedGeneration": 51,
+      "fingerprint": "sha256:e84d8ed7b5298257b5cd418910247734d6a6c2e9d248b8a4e9b00663efca6c5b",
+      "evidence": [],
+      "producerBarrierHeld": false,
+      "outcome": "pending",
+      "createdAt": "2026-12-03T17:13:03.379Z",
+      "settledAt": null
+    }
+  ],
+  "savedPlan": null,
+  "acceptedRelease": {
+    "deploymentId": "821f898b-015c-4b49-937e-fb418f3ccd7f",
+    "revision": 77,
+    "requestedAt": "2026-12-01T03:18:03.592Z"
+  },
+  "newerRequest": null
+}
