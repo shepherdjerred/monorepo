@@ -480,6 +480,13 @@ talosctl --endpoints torvalds.tailnet-1a49.ts.net \
 kubectl -n kube-system get ds kube-proxy \
   -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
 
+# upgrade-k8s also force-applies Talos's default CoreDNS Corefile, which drops
+# the tailnet zone. cluster-platform's self-heal restores the repository
+# Corefile (src/talos/README.md, "dns.yaml and the CoreDNS Corefile"). Confirm
+# that the tailnet block is back; if it is not, sync cluster-platform.
+kubectl -n kube-system get configmap coredns \
+  -o jsonpath='{.data.Corefile}' | grep -c '^tailnet-1a49.ts.net:53 {'
+
 # Then update each kubelet through its hostname-authenticated Talos API.
 talosctl --namespace system --endpoints liskov --nodes liskov image pull \
   ghcr.io/siderolabs/kubelet:v$VERSION

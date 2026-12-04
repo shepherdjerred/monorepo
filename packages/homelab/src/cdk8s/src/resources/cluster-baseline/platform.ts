@@ -17,6 +17,7 @@ import { createAlloyNamespace } from "@shepherdjerred/homelab/cdk8s/src/resource
 import { createAlloyGatewayNamespace } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/alloy-gateway.ts";
 import { createPyroscopeNamespace } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/pyroscope.ts";
 import { createMcRouterNamespace } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/networking/mc-router.ts";
+import { createCoreDnsCorefile } from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/coredns.ts";
 
 /** Pod-Security-labelled namespaces the root declares directly. */
 export function createBaselineNamespaces(chart: Chart): void {
@@ -65,7 +66,7 @@ export function createCpuPowerCapGuard(chart: Chart): void {
 /**
  * Cluster-scoped platform baseline: storage and priority classes, the cluster
  * CA, Tailscale proxy classes, every namespace the root declares ahead of its
- * Application, and the node power cap. Kueue's queues deploy with Kueue
+ * Application, the node power cap, and the CoreDNS Corefile. Kueue's queues deploy with Kueue
  * (`kueue-queues`). The namespace pull-secret mirrors are added by
  * `prepareDockerHubPullSecrets`.
  */
@@ -88,4 +89,5 @@ export function createClusterPlatform(chart: Chart): void {
   createVeleroNamespaces(chart);
   createPostgresOperatorNamespace(chart);
   createSeaweedfsNamespace(chart);
+  createCoreDnsCorefile(chart);
 }
