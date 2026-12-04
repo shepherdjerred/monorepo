@@ -153,6 +153,7 @@ export const CLUSTER_SCOPED_KINDS: ReadonlySet<string> = new Set([
   "storage.k8s.io/StorageClass",
   "storage.k8s.io/VolumeAttachment",
   "tailscale.com/ProxyClass",
+  "trust.cert-manager.io/Bundle",
 ]);
 
 export type ClusterResource = { group: string; kind: string };
