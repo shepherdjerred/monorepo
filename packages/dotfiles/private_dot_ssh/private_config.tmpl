@@ -17,4 +17,8 @@ Host desktop
 {{- end }}
 
 Host *
+  # macOS's /etc/ssh/crypto.conf prepends classical ecdh-sha2-nistp256 to the
+  # KEX list. This file is parsed first and ssh keeps the first value, so
+  # prefer the post-quantum hybrids; servers without them negotiate as before.
+  KexAlgorithms ^mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com
   IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
