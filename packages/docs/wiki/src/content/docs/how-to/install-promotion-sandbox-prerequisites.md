@@ -163,6 +163,11 @@ Repeat the workload acceptance in step 4, including the native sandbox matrix an
 Retire a profile only after no desired or running pod references it.
 Remove its provenance entry and patch in a later delivery.
 The operator installs profiles and never removes one, so a retired profile stays on the node as unowned configuration until a separately reviewed node change deletes it.
+After the retirement merges, run the plan from step 2 again.
+Its `beforeSemanticSha256` must equal its `afterSemanticSha256`: a retirement changes no node configuration.
+
+`torvalds` currently carries two retired profiles as unowned configuration: `promotion-codex-01621-containerd-236-v1.json` and `promotion-codex-01621-containerd-237-v1.json`.
+A comparison of live configuration against the source-generated configuration shows them as expected leftovers, not drift.
 
 ## Related
 
