@@ -184,7 +184,11 @@ export function formatRelativeTime(iso: string, nowMs = Date.now()): string {
 
 export function formatPlatform(platform: Platform, version?: string): string {
   const base = platform === "java" ? "Java" : "Bedrock";
-  return version === undefined || version.trim().length === 0
+  // TheStorm reports Bedrock clients whose version Geyser cannot resolve as
+  // the literal "bedrock" (ProtocolVersions.clientVersion).
+  return version === undefined ||
+    version === platform ||
+    version.trim().length === 0
     ? base
     : `${base} ${version}`;
 }

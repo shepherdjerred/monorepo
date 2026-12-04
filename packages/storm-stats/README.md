@@ -50,8 +50,21 @@ Operational behavior is resolved via `@shepherdjerred/config` and `@shepherdjerr
 - `GET /api/staff/players/:id` — `StaffPlayerOverlayResponse`
 - `GET /api/staff/players/:id/raw` — raw player audit JSON
 
+## Interface
+
+The SPA is the `stats` surface of the shared Storm theme (`@shepherdjerred/storm-theme`), with the same masthead, tab navigation, footer appearance picker and mobile drawer as the forum and docs. `index.html` holds that static chrome; its theme options and initial logo come from the theme catalog at build time (`vite.config.ts`). React renders the section links into the header's sub-nav bar and the active page into `main.stormSiteMain`. The stylesheets in `src/client/styles/` alias the stats tokens to the theme's `--storm-*` palette. `public/storm` links to the theme's assets.
+
+Appearance preferences sync with the forum only on `stats.ts-mc.net`. Other hosts keep them in a local cookie because the forum's CORS policy admits only the production origin.
+
 ## Local Development
 
 ```bash
 bunx turbo run build typecheck test lint --filter=@shepherdjerred/storm-stats
+
+# Serve the built SPA with deterministic demo data: public on :7420, staff on :7421
+bun run build
+STORM_STATS_SEED_DEMO=1 STORM_STATS_ADMIN_PORT=7421 FEATURE_FLAGS_MODE=disabled bun src/index.ts
+
+# In another shell, hot-reload the UI on :7423 (API proxied to the staff listener)
+bun run dev
 ```

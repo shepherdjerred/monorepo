@@ -39,7 +39,8 @@ import {
   ResponsiveTable,
   SortableTh,
 } from "@shepherdjerred/storm-stats/client/components/sortable-table.tsx";
-import { SpaLink } from "@shepherdjerred/storm-stats/client/components/spa-link.tsx";
+import { PlayersPagination } from "@shepherdjerred/storm-stats/client/views/players-pagination.tsx";
+import "@shepherdjerred/storm-stats/client/styles/players.css";
 
 function computeNextSortDir(
   currentSort: PlayerSortField,
@@ -101,40 +102,63 @@ export function PlayersView({
   const formKey = `${queryParams.q}|${queryParams.group}|${queryParams.platform}|${String(queryParams.pageSize)}`;
 
   return (
-    <div className="stack-lg">
+    <div className="stack-lg players-page">
       <div className="page-header">
         <div>
           <h1 id="page-heading" tabIndex={-1}>
-            Players Directory
+            Players
           </h1>
           <p className="page-subtitle">
-            Search, filter, and sort every Java and Bedrock player across The
-            Storm.
+            Every Java and Bedrock player who has joined The Storm.
           </p>
         </div>
         {query.state.status === "done" || query.state.status === "degraded" ? (
-          <div className="page-meta">
-            {formatInt(query.state.data.total)} matched players
-          </div>
+          <p className="page-meta">
+            {formatInt(query.state.data.total)} matched
+          </p>
         ) : null}
       </div>
 
       <PlayersFilterBar key={formKey} initial={queryParams} />
 
-      {renderQueryGate(query, "Loading player directory…", (data) => {
+      {renderQueryGate(query, "Loading players…", (data) => {
         const totalPages = Math.max(1, Math.ceil(data.total / data.pageSize));
         const startIdx =
           data.total === 0 ? 0 : (data.page - 1) * data.pageSize + 1;
         const endIdx = Math.min(data.total, data.page * data.pageSize);
+        const noun = data.total === 1 ? "player" : "players";
 
         return (
-          <div>
-            {data.items.length === 0 ? (
-              <div className="panel">
-                <p className="panel-subtitle">
-                  No players matched the active search and filter criteria.
-                </p>
+          <section
+            className="panel players-results"
+            aria-labelledby="players-results-heading"
+          >
+            <div className="panel-header">
+              <h2 id="players-results-heading">
+                {formatInt(data.total)} {noun}
+              </h2>
+              {data.items.length > 0 ? (
+                <span className="panel-subtitle">
+                  Showing {formatInt(startIdx)}–{formatInt(endIdx)}
+                </span>
+              ) : null}
+            </div>
+
+            {totalPages > 1 ? (
+              <div className="players-results-bar players-results-bar-top">
+                <PlayersPagination
+                  label="Pagination, top"
+                  page={data.page}
+                  totalPages={totalPages}
+                  queryParams={queryParams}
+                />
               </div>
+            ) : null}
+
+            {data.items.length === 0 ? (
+              <p className="players-empty">
+                No players matched the active search and filter criteria.
+              </p>
             ) : (
               <PlayersDirectoryTable
                 rows={data.items}
@@ -145,39 +169,22 @@ export function PlayersView({
               />
             )}
 
-            <div className="pagination-bar">
-              <span>
-                Showing <strong>{formatInt(startIdx)}</strong>–
-                <strong>{formatInt(endIdx)}</strong> of{" "}
-                <strong>{formatInt(data.total)}</strong> players (Page{" "}
-                {formatInt(data.page)} of {formatInt(totalPages)})
-              </span>
-              <div className="form-actions">
-                {data.page > 1 ? (
-                  <SpaLink
-                    className="btn"
-                    href={buildRouteHref({
-                      kind: "players",
-                      query: { ...queryParams, page: data.page - 1 },
-                    })}
-                  >
-                    ← Previous
-                  </SpaLink>
-                ) : null}
-                {data.page < totalPages ? (
-                  <SpaLink
-                    className="btn"
-                    href={buildRouteHref({
-                      kind: "players",
-                      query: { ...queryParams, page: data.page + 1 },
-                    })}
-                  >
-                    Next →
-                  </SpaLink>
-                ) : null}
+            {data.total > 0 ? (
+              <div className="players-results-bar players-results-bar-bottom">
+                <p className="players-range">
+                  Showing <strong>{formatInt(startIdx)}</strong>–
+                  <strong>{formatInt(endIdx)}</strong> of{" "}
+                  <strong>{formatInt(data.total)}</strong> {noun}
+                </p>
+                <PlayersPagination
+                  label="Pagination"
+                  page={data.page}
+                  totalPages={totalPages}
+                  queryParams={queryParams}
+                />
               </div>
-            </div>
-          </div>
+            ) : null}
+          </section>
         );
       })}
     </div>
@@ -221,14 +228,14 @@ function PlayersFilterBar({
   }
 
   return (
-    <search>
+    <search aria-label="Filter players" className="players-toolbar">
       <form
         method="GET"
         action="/players"
-        className="filter-form"
+        className="filter-form players-filter"
         onSubmit={handleSubmit}
       >
-        <div className="field" style={{ flex: "2 1 16rem" }}>
+        <div className="field players-field-search">
           <label htmlFor="players-search-q">Player Name or UUID</label>
           <input
             id="players-search-q"
@@ -245,7 +252,7 @@ function PlayersFilterBar({
           />
         </div>
 
-        <div className="field">
+        <div className="field players-field-select">
           <label htmlFor="players-filter-group">Activity Group</label>
           <select
             id="players-filter-group"
@@ -264,7 +271,7 @@ function PlayersFilterBar({
           </select>
         </div>
 
-        <div className="field">
+        <div className="field players-field-select">
           <label htmlFor="players-filter-platform">Platform</label>
           <select
             id="players-filter-platform"
@@ -281,10 +288,7 @@ function PlayersFilterBar({
           </select>
         </div>
 
-        <div
-          className="field"
-          style={{ flex: "0 1 8.5rem", minInlineSize: "8rem" }}
-        >
+        <div className="field players-field-size">
           <label htmlFor="players-filter-size">Per Page</label>
           <select
             id="players-filter-size"
@@ -300,7 +304,7 @@ function PlayersFilterBar({
           </select>
         </div>
 
-        <div className="form-actions">
+        <div className="form-actions players-filter-actions">
           <button type="submit" className="btn btn-primary">
             <Search size={16} aria-hidden="true" />
             <span>Search</span>
@@ -314,6 +318,54 @@ function PlayersFilterBar({
     </search>
   );
 }
+
+function TownCell({ row }: { readonly row: PlayerDirectoryRow }) {
+  if (row.townName === null) {
+    return <span className="players-muted">—</span>;
+  }
+  return (
+    <span>
+      {row.townName}
+      {row.townKind === "camp" ? (
+        <>
+          {" "}
+          <span className="players-muted">(Camp)</span>
+        </>
+      ) : null}
+    </span>
+  );
+}
+
+function PvpCell({ row }: { readonly row: PlayerDirectoryRow }) {
+  return (
+    <span className="players-kd">
+      <span className="players-kd-ratio">
+        {formatKdr(row.pvpKills, row.pvpDeaths)}
+      </span>{" "}
+      <span className="players-kd-split">
+        {formatInt(row.pvpKills)}/{formatInt(row.pvpDeaths)}
+      </span>
+    </span>
+  );
+}
+
+const DIRECTORY_COLUMNS: readonly {
+  readonly label: string;
+  readonly sort?: PlayerSortField;
+  readonly numeric?: boolean;
+}[] = [
+  { label: "Player", sort: "name" },
+  { label: "Activity", sort: "activityIndex" },
+  { label: "Active Playtime", sort: "activePlaytime", numeric: true },
+  { label: "Connected", sort: "connectedPlaytime", numeric: true },
+  { label: "Sessions", sort: "sessions", numeric: true },
+  { label: "Town" },
+  { label: "Crystals", sort: "crystals", numeric: true },
+  { label: "Skill Power", sort: "powerLevel", numeric: true },
+  { label: "PvP K/D", sort: "pvpKills", numeric: true },
+  { label: "Platform" },
+  { label: "Last Seen", sort: "lastSeen" },
+];
 
 export function PlayersDirectoryTable({
   rows,
@@ -332,77 +384,23 @@ export function PlayersDirectoryTable({
     <ResponsiveTable caption={caption}>
       <thead>
         <tr>
-          <SortableTh
-            label="Player"
-            direction={directionFor("name")}
-            onActivate={() => {
-              onSort("name", "Player");
-            }}
-          />
-          <SortableTh
-            label="Activity"
-            direction={directionFor("activityIndex")}
-            onActivate={() => {
-              onSort("activityIndex", "Activity");
-            }}
-          />
-          <SortableTh
-            label="Active Playtime"
-            numeric
-            direction={directionFor("activePlaytime")}
-            onActivate={() => {
-              onSort("activePlaytime", "Active Playtime");
-            }}
-          />
-          <SortableTh
-            label="Connected"
-            numeric
-            direction={directionFor("connectedPlaytime")}
-            onActivate={() => {
-              onSort("connectedPlaytime", "Connected");
-            }}
-          />
-          <SortableTh
-            label="Sessions"
-            numeric
-            direction={directionFor("sessions")}
-            onActivate={() => {
-              onSort("sessions", "Sessions");
-            }}
-          />
-          <th scope="col">Town</th>
-          <SortableTh
-            label="Crystals"
-            numeric
-            direction={directionFor("crystals")}
-            onActivate={() => {
-              onSort("crystals", "Crystals");
-            }}
-          />
-          <SortableTh
-            label="Skill Power"
-            numeric
-            direction={directionFor("powerLevel")}
-            onActivate={() => {
-              onSort("powerLevel", "Skill Power");
-            }}
-          />
-          <SortableTh
-            label="PvP K/D"
-            numeric
-            direction={directionFor("pvpKills")}
-            onActivate={() => {
-              onSort("pvpKills", "PvP K/D");
-            }}
-          />
-          <th scope="col">Platform</th>
-          <SortableTh
-            label="Last Seen"
-            direction={directionFor("lastSeen")}
-            onActivate={() => {
-              onSort("lastSeen", "Last Seen");
-            }}
-          />
+          {DIRECTORY_COLUMNS.map(({ label, sort, numeric }) =>
+            sort === undefined ? (
+              <th key={label} scope="col">
+                {label}
+              </th>
+            ) : (
+              <SortableTh
+                key={label}
+                label={label}
+                numeric={numeric}
+                direction={directionFor(sort)}
+                onActivate={() => {
+                  onSort(sort, label);
+                }}
+              />
+            ),
+          )}
           {isStaff ? (
             <>
               <th scope="col">Country</th>
@@ -422,7 +420,6 @@ export function PlayersDirectoryTable({
                 uuid={row.uuid}
                 name={row.name}
                 nickname={row.nickname}
-                online={row.online}
               />
             </th>
             <td data-label="Activity">
@@ -441,11 +438,7 @@ export function PlayersDirectoryTable({
               {formatInt(row.sessionsCount)}
             </td>
             <td data-label="Town">
-              {row.townName === null
-                ? "—"
-                : row.townKind === "camp"
-                  ? `${row.townName} (Camp)`
-                  : row.townName}
+              <TownCell row={row} />
             </td>
             <td data-label="Crystals" className="num-col">
               <span className="pill pill-gold">{formatInt(row.crystals)}</span>
@@ -453,9 +446,8 @@ export function PlayersDirectoryTable({
             <td data-label="Skill Power" className="num-col">
               {formatInt(row.powerLevel)}
             </td>
-            <td data-label="PvP K/D" className="num-col mono">
-              {formatInt(row.pvpKills)}/{formatInt(row.pvpDeaths)} (
-              {formatKdr(row.pvpKills, row.pvpDeaths)})
+            <td data-label="PvP K/D" className="num-col">
+              <PvpCell row={row} />
             </td>
             <td data-label="Platform">
               <PlatformBadge

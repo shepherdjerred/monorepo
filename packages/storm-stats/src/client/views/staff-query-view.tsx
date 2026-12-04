@@ -86,7 +86,7 @@ export function StaffQueryView({
             history.
           </p>
         </div>
-        <span className="staff-banner-badge">
+        <span className="staff-badge">
           <Filter size={14} aria-hidden="true" />
           <span>STAFF · TAILNET</span>
         </span>

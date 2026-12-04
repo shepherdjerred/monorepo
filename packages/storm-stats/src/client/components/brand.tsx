@@ -15,31 +15,6 @@ import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { SpaLink } from "./spa-link.tsx";
 
-export function StormLogoMark({ size = 34 }: { readonly size?: number }) {
-  return (
-    <svg
-      aria-hidden="true"
-      width={size}
-      height={size}
-      viewBox="0 0 64 64"
-      fill="none"
-    >
-      <rect width="64" height="64" rx="14" fill="#132229" />
-      <path
-        d="M47.5 23.5a10.5 10.5 0 0 0-8.8-8.2A13.5 13.5 0 0 0 13 21.5c0 .7.05 1.4.16 2.08A9.5 9.5 0 0 0 17.5 41.5h29a9 9 0 0 0 1-18Z"
-        fill="#ecf4f6"
-      />
-      <polygon
-        points="35,14 21,34 30,34 25,51 43,29 33.5,29"
-        fill="#00d0c6"
-        stroke="#0d181d"
-        strokeWidth="2.5"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 export function PlayerAvatar({
   seed,
   large = false,

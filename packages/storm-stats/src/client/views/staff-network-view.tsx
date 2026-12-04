@@ -71,7 +71,7 @@ export function StaffNetworkView() {
             join hostnames (<code>ts-mc.net</code>, <code>mc.ts-mc.net</code>).
           </p>
         </div>
-        <span className="staff-banner-badge">
+        <span className="staff-badge">
           <Globe size={14} aria-hidden="true" />
           <span>STAFF · TAILNET</span>
         </span>
