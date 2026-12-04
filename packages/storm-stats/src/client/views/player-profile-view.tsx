@@ -9,10 +9,12 @@ import {
 } from "@shepherdjerred/storm-stats/shared/player-contract.ts";
 import {
   buildPlayerApiUrl,
+  isNotFoundError,
   useApiQuery,
 } from "@shepherdjerred/storm-stats/client/api.ts";
 import {
   formatActiveRatio,
+  formatCount,
   formatDateTime,
   formatDurationMs,
   formatHours,
@@ -24,7 +26,12 @@ import {
   formatTitleIdentifier,
   formatWorldLabel,
 } from "@shepherdjerred/storm-stats/client/format.ts";
-import { setPageDocumentTitle } from "@shepherdjerred/storm-stats/client/router.ts";
+import {
+  buildRouteHref,
+  DEFAULT_PLAYERS_QUERY,
+  setPageDocumentTitle,
+} from "@shepherdjerred/storm-stats/client/router.ts";
+import { SpaLink } from "@shepherdjerred/storm-stats/client/components/spa-link.tsx";
 import {
   ActivityGroupBadge,
   PlatformBadge,
@@ -65,6 +72,13 @@ export function PlayerProfileView({
     setPageDocumentTitle(`${query.state.data.player.name} · Player Profile`);
   }
 
+  if (
+    query.state.status === "error" &&
+    query.state.errors.some((entry) => isNotFoundError(entry.error))
+  ) {
+    return <PlayerNotFoundNotice playerId={playerId} />;
+  }
+
   return (
     <div className="stack-lg">
       {query.state.status === "done" ||
@@ -93,16 +107,44 @@ export function PlayerProfileView({
   );
 }
 
+/** The API answers 404 "Player not found" for an unknown name or UUID. */
+function PlayerNotFoundNotice({ playerId }: { readonly playerId: string }) {
+  setPageDocumentTitle("Player Not Found");
+  return (
+    <div className="page-header">
+      <div>
+        <h1 id="page-heading" tabIndex={-1}>
+          No player named {playerId}
+        </h1>
+        <p className="page-subtitle">
+          Nobody with that exact name or UUID has joined The Storm. The player
+          directory also finds partial names.
+        </p>
+        <p className="form-actions notice-actions">
+          <SpaLink
+            href={buildRouteHref({
+              kind: "players",
+              query: { ...DEFAULT_PLAYERS_QUERY, q: playerId },
+            })}
+            className="btn btn-primary"
+          >
+            Search players for “{playerId}”
+          </SpaLink>
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function formatOnlineStatusText(player: PlayerProfileIdentity): string {
   const base = player.afk ? "Online (AFK)" : "Online Now";
-  const worldSuffix =
-    player.currentWorld === null
-      ? ""
-      : ` · ${formatWorldLabel(player.currentWorld)}`;
+  const worldLabel =
+    player.currentWorld === null ? null : formatWorldLabel(player.currentWorld);
+  const modeLabel =
+    player.currentMode === null ? null : formatModeLabel(player.currentMode);
+  const worldSuffix = worldLabel === null ? "" : ` · ${worldLabel}`;
   const modeSuffix =
-    player.currentMode === null
-      ? ""
-      : ` (${formatModeLabel(player.currentMode)})`;
+    modeLabel === null || modeLabel === worldLabel ? "" : ` (${modeLabel})`;
   return `${base}${worldSuffix}${modeSuffix}`;
 }
 
@@ -199,7 +241,7 @@ function PlayerIdentityHeader({
         </div>
 
         <div style={{ textAlign: "end", fontSize: "0.82rem" }}>
-          <div className="mono panel-subtitle">{player.uuid}</div>
+          <div className="mono-code panel-subtitle">{player.uuid}</div>
           <div style={{ marginBlockStart: "0.25rem" }}>
             First seen: <strong>{formatDateTime(player.firstSeenAt)}</strong>
           </div>
@@ -368,7 +410,7 @@ function PlayerProfileLoaded({
             <div className="panel-header">
               <h2>Recent Sessions</h2>
               <span className="panel-subtitle">
-                Latest {formatInt(data.recentSessions.length)} sessions for{" "}
+                Latest {formatCount(data.recentSessions.length, "session")} for{" "}
                 {player.name}
               </span>
             </div>

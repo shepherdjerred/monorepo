@@ -48,6 +48,16 @@ export function formatInt(value: number): string {
   return INT_FORMAT.format(Math.round(value));
 }
 
+/** A whole count with its noun, pluralised: "1 player", "3 players". */
+export function formatCount(
+  value: number,
+  singular: string,
+  plural = `${singular}s`,
+): string {
+  const rounded = Math.round(value);
+  return `${INT_FORMAT.format(rounded)} ${rounded === 1 ? singular : plural}`;
+}
+
 export function formatCompact(value: number): string {
   return COMPACT_FORMAT.format(value);
 }
@@ -184,7 +194,11 @@ export function formatRelativeTime(iso: string, nowMs = Date.now()): string {
 
 export function formatPlatform(platform: Platform, version?: string): string {
   const base = platform === "java" ? "Java" : "Bedrock";
-  return version === undefined || version.trim().length === 0
+  // TheStorm reports Bedrock clients whose version Geyser cannot resolve as
+  // the literal "bedrock" (ProtocolVersions.clientVersion).
+  return version === undefined ||
+    version === platform ||
+    version.trim().length === 0
     ? base
     : `${base} ${version}`;
 }
@@ -203,6 +217,16 @@ export function formatWorldLabel(world: WorldBucket): string {
 
 export function formatModeLabel(mode: GameMode): string {
   return MODE_LABELS[mode];
+}
+
+/**
+ * "World · Mode", collapsed to one label where the world is named after its
+ * mode (Mob Arena, Search and Destroy, Creative).
+ */
+export function formatWorldMode(world: WorldBucket, mode: GameMode): string {
+  const worldLabel = WORLD_LABELS[world];
+  const modeLabel = MODE_LABELS[mode];
+  return worldLabel === modeLabel ? worldLabel : `${worldLabel} · ${modeLabel}`;
 }
 
 export function formatCrystals(value: number): string {
@@ -273,16 +297,34 @@ export function activityGroupLabel(group: ActivityGroup): string {
   }
 }
 
+/**
+ * Plain-language thresholds for the server's computeActivityIndex groups
+ * (src/server/time.ts). The weekly hours are the steady weekly active playtime
+ * that lands exactly on each threshold.
+ */
+export function activityGroupDescription(group: ActivityGroup): string {
+  switch (group) {
+    case "regular":
+      return "Activity Index 3.5 or higher: about 15 or more active hours a week";
+    case "active":
+      return "Activity Index 1.75 to 3.49: about 3½ to 15 active hours a week";
+    case "irregular":
+      return "Activity Index 0.5 to 1.74: about 45 minutes to 3½ active hours a week";
+    case "inactive":
+      return "Activity Index below 0.5: little or no play in the last three weeks";
+  }
+}
+
 export function activityGroupPillClass(group: ActivityGroup): string {
   switch (group) {
     case "regular":
-      return "pill pill-regular";
+      return "pill pill-group pill-regular";
     case "active":
-      return "pill pill-active";
+      return "pill pill-group pill-active";
     case "irregular":
-      return "pill pill-irregular";
+      return "pill pill-group pill-irregular";
     case "inactive":
-      return "pill pill-inactive";
+      return "pill pill-group pill-inactive";
   }
 }
 

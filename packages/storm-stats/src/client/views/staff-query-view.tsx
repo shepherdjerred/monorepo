@@ -3,8 +3,6 @@ import { Filter, RotateCcw, Search, Users } from "lucide-react";
 import {
   ACTIVITY_GROUPS,
   type ActivityGroup,
-  type PlayerDirectoryRow,
-  type PlayerSortField,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   StaffQueryResponseSchema,
@@ -16,6 +14,7 @@ import {
 } from "@shepherdjerred/storm-stats/client/api.ts";
 import {
   activityGroupLabel,
+  formatCount,
   formatHours,
   formatInt,
 } from "@shepherdjerred/storm-stats/client/format.ts";
@@ -26,44 +25,13 @@ import {
   navigate,
   type StaffQueryFilters,
 } from "@shepherdjerred/storm-stats/client/router.ts";
-import type { ColumnAccessor } from "@shepherdjerred/storm-stats/client/sort.ts";
 import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 import { useClientTableSort } from "@shepherdjerred/storm-stats/client/components/sortable-table.tsx";
-import { PlayersDirectoryTable } from "./players-view.tsx";
-
-const QUERY_ROW_ACCESSORS: Readonly<
-  Record<PlayerSortField, ColumnAccessor<PlayerDirectoryRow>>
-> = {
-  name: { kind: "text", getValue: (row) => row.name },
-  activityIndex: { kind: "number", getValue: (row) => row.activityIndex },
-  activePlaytime: { kind: "number", getValue: (row) => row.activeMs },
-  connectedPlaytime: { kind: "number", getValue: (row) => row.connectedMs },
-  sessions: { kind: "number", getValue: (row) => row.sessionsCount },
-  crystals: { kind: "number", getValue: (row) => row.crystals },
-  powerLevel: { kind: "number", getValue: (row) => row.powerLevel },
-  pvpKills: { kind: "number", getValue: (row) => row.pvpKills },
-  lastSeen: {
-    kind: "number",
-    getValue: (row) => Date.parse(row.lastSeenAt) || 0,
-  },
-  firstSeen: {
-    kind: "number",
-    getValue: (row) => Date.parse(row.firstSeenAt) || 0,
-  },
-};
-
-const QUERY_ROW_LABELS: Readonly<Record<PlayerSortField, string>> = {
-  name: "Player",
-  activityIndex: "Activity",
-  activePlaytime: "Active Playtime",
-  connectedPlaytime: "Connected",
-  sessions: "Sessions",
-  crystals: "Crystals",
-  powerLevel: "Skill Power",
-  pvpKills: "PvP K/D",
-  lastSeen: "Last Seen",
-  firstSeen: "First Seen",
-};
+import {
+  DIRECTORY_ROW_ACCESSORS,
+  DIRECTORY_ROW_LABELS,
+  PlayersDirectoryTable,
+} from "./players-directory-table.tsx";
 
 export function StaffQueryView({
   filters,
@@ -71,7 +39,9 @@ export function StaffQueryView({
   readonly filters: StaffQueryFilters;
 }) {
   const apiUrl = buildStaffQueryApiUrl(filters);
-  const query = useApiQuery(apiUrl, StaffQueryResponseSchema, "staff");
+  const query = useApiQuery(apiUrl, StaffQueryResponseSchema, "staff", {
+    keepPreviousData: true,
+  });
 
   return (
     <div className="stack-lg">
@@ -86,16 +56,16 @@ export function StaffQueryView({
             history.
           </p>
         </div>
-        <span className="staff-banner-badge">
+        <span className="staff-badge">
           <Filter size={14} aria-hidden="true" />
-          <span>STAFF · TAILNET</span>
+          <span>Staff · Tailnet</span>
         </span>
       </div>
 
       <QueryBuilderForm key={apiUrl} initial={filters} />
 
-      {renderQueryGate(query, "Running staff cohort query…", (data) => (
-        <StaffQueryResults data={data} />
+      {renderQueryGate(query, "Running staff cohort query…", (data, view) => (
+        <StaffQueryResults data={data} stale={view.stale} />
       ))}
     </div>
   );
@@ -397,17 +367,26 @@ function QueryBuilderForm({
   );
 }
 
-function StaffQueryResults({ data }: { readonly data: StaffQueryResponse }) {
+function StaffQueryResults({
+  data,
+  stale,
+}: {
+  readonly data: StaffQueryResponse;
+  readonly stale: boolean;
+}) {
   const { summary } = data;
   const { sortedRows, toggleColumn, directionFor } = useClientTableSort({
     rows: data.players,
     initial: { column: "activePlaytime", direction: "descending" },
-    accessors: QUERY_ROW_ACCESSORS,
-    labels: QUERY_ROW_LABELS,
+    accessors: DIRECTORY_ROW_ACCESSORS,
+    labels: DIRECTORY_ROW_LABELS,
   });
 
   return (
-    <div className="stack-lg">
+    <div
+      className={stale ? "stack-lg query-results-stale" : "stack-lg"}
+      aria-busy={stale}
+    >
       <section aria-label="Matched cohort summary" className="kpi-grid">
         <div className="kpi-card">
           <div className="kpi-label">
@@ -416,7 +395,7 @@ function StaffQueryResults({ data }: { readonly data: StaffQueryResponse }) {
           </div>
           <div className="kpi-value">{formatInt(summary.matchedPlayers)}</div>
           <div className="kpi-detail">
-            {formatInt(summary.totalSessions)} total sessions
+            {formatCount(summary.totalSessions, "total session")}
           </div>
         </div>
 
@@ -445,39 +424,46 @@ function StaffQueryResults({ data }: { readonly data: StaffQueryResponse }) {
               marginBlockStart: "0.2rem",
             }}
           >
-            <span className="pill pill-regular">
+            <span className="pill pill-group pill-regular">
               Reg {formatInt(summary.regularCount)}
             </span>
-            <span className="pill pill-active">
+            <span className="pill pill-group pill-active">
               Act {formatInt(summary.activeCount)}
             </span>
-            <span className="pill pill-irregular">
+            <span className="pill pill-group pill-irregular">
               Irr {formatInt(summary.irregularCount)}
             </span>
-            <span className="pill pill-inactive">
+            <span className="pill pill-group pill-inactive">
               Inact {formatInt(summary.inactiveCount)}
             </span>
           </div>
         </div>
       </section>
 
-      {sortedRows.length === 0 ? (
-        <div className="panel">
-          <p className="panel-subtitle">
-            Zero players matched the current query builder filters.
-          </p>
+      <section className="panel" aria-labelledby="staff-query-cohort-heading">
+        <div className="panel-header">
+          <h2 id="staff-query-cohort-heading">Matched Query Cohort</h2>
+          <span className="panel-subtitle">
+            {formatCount(summary.matchedPlayers, "player")}
+          </span>
         </div>
-      ) : (
-        <PlayersDirectoryTable
-          rows={sortedRows}
-          caption={`Matched query cohort (${formatInt(summary.matchedPlayers)} players)`}
-          isStaff
-          directionFor={directionFor}
-          onSort={(field) => {
-            toggleColumn(field);
-          }}
-        />
-      )}
+        {sortedRows.length === 0 ? (
+          <p className="panel-subtitle">
+            No players match the current query builder filters.
+          </p>
+        ) : (
+          <PlayersDirectoryTable
+            rows={sortedRows}
+            caption={`Matched query cohort (${formatCount(summary.matchedPlayers, "player")})`}
+            isStaff
+            cohort
+            directionFor={directionFor}
+            onSort={(field) => {
+              toggleColumn(field);
+            }}
+          />
+        )}
+      </section>
     </div>
   );
 }

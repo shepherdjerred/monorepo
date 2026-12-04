@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
@@ -75,15 +76,26 @@ describe("accessible table sorting and shell landmarks", () => {
   });
 
   test("renders accessible global shell landmarks and omits staff navigation for public viewers", () => {
-    const html = renderToStaticMarkup(<App />);
-    expect(html).toContain('href="#page-heading"');
-    expect(html).toContain("Skip to main content");
-    expect(html).toContain('aria-label="Primary"');
-    expect(html).not.toContain('aria-label="Primary navigation"');
+    const html = renderToStaticMarkup(<App placeSectionNav={(nav) => nav} />);
+    expect(html).toContain('aria-label="Stats sections"');
+    expect(html).not.toContain('aria-label="Primary"');
+    expect(html).toContain('href="/players"');
     expect(html).toContain('id="page-heading"');
     expect(html).toContain('role="status"');
     expect(html).not.toContain("/staff/network");
-    expect(html).not.toContain("STAFF · TAILNET");
+    expect(html).not.toContain("staff-badge");
+  });
+
+  test("starts the page with a skip link to the route heading", async () => {
+    const indexHtml = await readFile(
+      new URL("../../index.html", import.meta.url),
+      "utf8",
+    );
+    const body = indexHtml.slice(indexHtml.indexOf("<body>") + "<body>".length);
+    expect(body.trimStart()).toMatch(
+      /^<a href="#page-heading" class="skip-link visually-hidden">\s*Skip to content\s*<\/a>/u,
+    );
+    expect(indexHtml).toContain('<div id="root"></div>');
   });
 
   test("renders mobile sort controls for sortable tables and omits them for static tables", () => {
@@ -110,7 +122,12 @@ describe("accessible table sorting and shell landmarks", () => {
     );
     expect(sortableHtml).toContain("table-mobile-sort");
     expect(sortableHtml).toContain('aria-label="Sort Top warriors"');
-    expect(sortableHtml).toContain("Toggle Warrior sort direction");
+    // WCAG 2.5.3: the accessible name starts with the visible "Asc" text.
+    expect(sortableHtml).toContain(
+      'aria-label="Asc — toggle Warrior sort direction"',
+    );
+    // Only an overflowing table region becomes a tab stop, measured on mount.
+    expect(sortableHtml).not.toContain('tabindex="0"');
 
     const staticHtml = renderToStaticMarkup(
       <ResponsiveTable caption="Recent feed">

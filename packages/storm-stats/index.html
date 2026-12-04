@@ -1,22 +1,278 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-storm-surface="stats" data-storm-theme="__STORM_THEME__">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
-    <script>
-      try {
-        const saved = localStorage.getItem("storm-stats-color-scheme");
-        if (saved === "light" || saved === "dark") {
-          document.querySelector('meta[name="color-scheme"]').content = saved;
-        }
-      } catch {}
-    </script>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Server Overview · The Storm Analytics</title>
+    <link rel="icon" type="image/svg+xml" href="/storm/brand/favicon.svg" />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="48x48"
+      href="/storm/brand/favicon-48.png"
+    />
+    <link
+      rel="alternate icon"
+      sizes="16x16 32x32"
+      href="/storm/brand/favicon.ico"
+    />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="/storm/brand/icon-180.png"
+    />
+    <title>Server Overview · The Storm Stats</title>
+    <!-- storm:initial-palette -->
   </head>
   <body>
-    <div id="root"></div>
+    <a href="#page-heading" class="skip-link visually-hidden">
+      Skip to content
+    </a>
+    <div class="stormSitePage">
+      <header class="stormSitePageHeader">
+        <div
+          class="stormSiteHeader"
+          id="storm-theme-root"
+          data-storm-surface="stats"
+          data-storm-base="/storm/"
+          data-storm-api="https://ts-mc.net/storm-theme/"
+          data-storm-sync="forum"
+        >
+          <div class="stormSiteTop stormSiteInner">
+            <a href="https://ts-mc.net" aria-label="The Storm community">
+              <img
+                class="stormSiteLogo"
+                data-storm-logo
+                src="/storm/__STORM_LOGO__"
+                width="270"
+                height="83"
+                alt="The Storm"
+              />
+            </a>
+            <div class="stormSiteServer">
+              <p>
+                <span class="stormSiteTagline">
+                  A place to build, explore, and catch up.
+                </span>
+                <br />
+                <strong>Server IP: ts-mc.net</strong>
+                <br />
+                Minecraft Java + Bedrock
+              </p>
+            </div>
+          </div>
+          <div class="stormSiteNavigation">
+            <div class="stormSiteNavInner stormSiteInner">
+              <button
+                class="stormSiteMenuToggle"
+                type="button"
+                aria-label="Open navigation"
+                aria-expanded="false"
+                aria-controls="storm-site-navigation"
+              >
+                <svg
+                  width="23"
+                  height="23"
+                  viewBox="0 0 23 23"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M1 4h21M1 11.5h21M1 19h21"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  />
+                </svg>
+              </button>
+              <a
+                class="stormSiteSmallLogo"
+                href="https://ts-mc.net"
+                tabindex="-1"
+                aria-label="The Storm community"
+              >
+                <img
+                  data-storm-logo
+                  src="/storm/__STORM_LOGO__"
+                  width="100"
+                  height="31"
+                  alt="The Storm"
+                />
+              </a>
+              <nav class="stormSiteNav" aria-label="The Storm">
+                <a href="https://ts-mc.net">Home</a>
+                <a href="https://bluemap.ts-mc.net">LiveMap</a>
+                <a href="https://docs.ts-mc.net">Docs</a>
+                <a href="/" aria-current="page">Stats</a>
+                <details>
+                  <summary>Forums</summary>
+                  <div class="stormNavMenu">
+                    <a href="https://ts-mc.net/forums/">Forum list</a>
+                    <a href="https://ts-mc.net/whats-new/posts/">New posts</a>
+                  </div>
+                </details>
+                <details class="stormSiteSecondary">
+                  <summary>What's new</summary>
+                  <div class="stormNavMenu">
+                    <a href="https://ts-mc.net/whats-new/">What's new</a>
+                    <a href="https://ts-mc.net/whats-new/posts/">New posts</a>
+                  </div>
+                </details>
+                <details class="stormSiteSecondary">
+                  <summary>Members</summary>
+                  <div class="stormNavMenu">
+                    <a href="https://ts-mc.net/members/">Members</a>
+                    <a href="https://ts-mc.net/online/">Current visitors</a>
+                  </div>
+                </details>
+                <details class="stormSiteMore">
+                  <summary>More</summary>
+                  <div class="stormNavMenu">
+                    <a href="https://ts-mc.net/whats-new/">What's new</a>
+                    <a href="https://ts-mc.net/members/">Members</a>
+                    <a href="https://ts-mc.net/online/">Current visitors</a>
+                  </div>
+                </details>
+              </nav>
+              <div class="stormSiteActions">
+                <div data-storm-account>
+                  <a href="https://ts-mc.net/login/">Log in</a>
+                  <a href="https://ts-mc.net/register/">Register</a>
+                </div>
+                <a
+                  class="stormSiteQuickNew"
+                  href="https://ts-mc.net/whats-new/"
+                  aria-label="What's new"
+                >
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 20 20"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M11 1 3 11h6l-1 8 9-11h-6z"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    />
+                  </svg>
+                </a>
+              </div>
+            </div>
+          </div>
+          <div class="stormSiteSubNav"></div>
+          <dialog
+            class="stormSiteDrawer"
+            id="storm-site-navigation"
+            aria-labelledby="storm-site-menu-title"
+          >
+            <div class="stormSiteDrawerHeader">
+              <span id="storm-site-menu-title">Menu</span>
+              <button
+                type="button"
+                aria-label="Close navigation"
+                data-storm-menu-close
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 14 14"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="m2 2 10 10M12 2 2 12"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  />
+                </svg>
+              </button>
+            </div>
+            <div class="stormSiteDrawerAccount" data-storm-drawer-account></div>
+            <nav class="stormSiteDrawerNav" aria-label="The Storm community">
+              <a href="https://ts-mc.net">Home</a>
+              <a href="https://bluemap.ts-mc.net">LiveMap</a>
+              <a href="https://docs.ts-mc.net">Docs</a>
+              <a href="/" aria-current="page">Stats</a>
+              <details>
+                <summary>Forums</summary>
+                <a href="https://ts-mc.net/forums/">Forum list</a>
+                <a href="https://ts-mc.net/whats-new/posts/">New posts</a>
+              </details>
+              <details>
+                <summary>What's new</summary>
+                <a href="https://ts-mc.net/whats-new/">What's new</a>
+                <a href="https://ts-mc.net/whats-new/posts/">New posts</a>
+              </details>
+              <details>
+                <summary>Members</summary>
+                <a href="https://ts-mc.net/members/">Members</a>
+                <a href="https://ts-mc.net/online/">Current visitors</a>
+              </details>
+            </nav>
+            <div data-storm-drawer-sidebar></div>
+          </dialog>
+        </div>
+      </header>
+      <div class="stormSiteGarland" aria-hidden="true"></div>
+      <div class="stormSiteBody stormSiteInner">
+        <main id="storm-content" class="stormSiteMain" tabindex="-1">
+          <div id="root"></div>
+        </main>
+      </div>
+      <footer class="stormSiteFooter">
+        <div class="stormSiteInner">
+          <div class="stormSiteFooterLinks">
+            <details class="stormThemeControl">
+              <summary>Appearance</summary>
+              <form data-storm-preferences>
+                <label>
+                  Appearance
+                  <select name="storm_mode">
+                    <option value="system">System</option>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                  </select>
+                </label>
+                <label>
+                  Theme
+                  <select name="storm_theme">
+                    <option value="auto">Follow calendar</option>
+                    <!-- storm:theme-options -->
+                  </select>
+                </label>
+                <label>
+                  <input type="checkbox" name="storm_effects" checked /> Show
+                  holiday effects
+                </label>
+                <p>Effects respect reduced motion.</p>
+                <button type="submit">Save appearance</button>
+                <p role="status" data-storm-status></p>
+              </form>
+            </details>
+            <nav aria-label="Community links">
+              <a href="https://ts-mc.net/misc/contact/">Contact us</a>
+              <a href="https://ts-mc.net/help/terms/">Terms and rules</a>
+              <a href="https://ts-mc.net/help/privacy-policy/"
+                >Privacy policy</a
+              >
+              <a href="https://ts-mc.net/help/">Help</a>
+              <a href="https://ts-mc.net">Home</a>
+            </nav>
+          </div>
+          <p>The Storm player statistics</p>
+          <p>An Audentio Design design creation. · Adapted for The Storm</p>
+        </div>
+      </footer>
+    </div>
+    <script>
+      // The forum's CORS policy admits only the production origin; local and
+      // tailnet hosts keep appearance preferences in a local cookie.
+      if (location.hostname !== "stats.ts-mc.net") {
+        const stormRoot = document.getElementById("storm-theme-root");
+        stormRoot.dataset.stormSync = "local";
+        delete stormRoot.dataset.stormApi;
+      }
+    </script>
     <script type="module" src="/src/client/main.tsx"></script>
   </body>
 </html>

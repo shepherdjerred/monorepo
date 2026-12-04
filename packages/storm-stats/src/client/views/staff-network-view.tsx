@@ -5,6 +5,7 @@ import {
 } from "@shepherdjerred/storm-stats/shared/staff-contract.ts";
 import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
 import {
+  formatCount,
   formatDateTime,
   formatInt,
   formatPercent,
@@ -71,9 +72,9 @@ export function StaffNetworkView() {
             join hostnames (<code>ts-mc.net</code>, <code>mc.ts-mc.net</code>).
           </p>
         </div>
-        <span className="staff-banner-badge">
+        <span className="staff-badge">
           <Globe size={14} aria-hidden="true" />
-          <span>STAFF · TAILNET</span>
+          <span>Staff · Tailnet</span>
         </span>
       </div>
 
@@ -86,7 +87,7 @@ export function StaffNetworkView() {
               key: country.countryCode,
               label: `${country.countryName} (${country.countryCode})`,
               sharePercent: country.sharePercent,
-              detail: `${formatInt(country.players)} players · ${formatPing(country.pingAvgMs)}`,
+              detail: `${formatCount(country.players, "player")} · ${formatPing(country.pingAvgMs)}`,
             }))}
           />
 
@@ -247,7 +248,7 @@ function JoinAddressesTable({
           <tbody>
             {sortedRows.map((row) => (
               <tr key={row.joinAddress}>
-                <th scope="row" className="mono">
+                <th scope="row" className="mono-code">
                   {row.joinAddress}
                 </th>
                 <td data-label="Unique Players" className="num-col">
