@@ -22,7 +22,9 @@ const NVME_SNAPSHOT = "ci-workspace-golden-cccccccccccc-11111111";
 const RAM_SNAPSHOT = "ci-workspace-golden-ram-cccccccccccc-22222222";
 const POOL_A = "1234567890123456789";
 const POOL_B = "9876543210987654321";
-// The coordinator's earlier patch, which the frozen fixture records too.
+// The coordinator's earlier patches, which the frozen fixture records too:
+// inspection tracking first, ahead of the inspection, then bounded stalls.
+const INSPECTION_TRACKING_PATCH = "ci-maintenance-inspection-tracking-v1";
 const BOUNDED_STALLS_PATCH = "ci-maintenance-bounded-stalls-v1";
 const nvmeCandidate: MaintenanceCandidate = {
   kind: "workspace-golden",
@@ -156,7 +158,10 @@ test("an execution recorded before the RAM kind replays, then seeds the RAM gold
     );
     expect(calls).toEqual(["publish nvme"]);
     const recorded = await handle.fetchHistory();
-    expect(patchIds(recorded)).toEqual([BOUNDED_STALLS_PATCH]);
+    expect(patchIds(recorded)).toEqual([
+      INSPECTION_TRACKING_PATCH,
+      BOUNDED_STALLS_PATCH,
+    ]);
     // Every recorded tick reached candidate selection with the NVMe candidate
     // present, where the new code would read the RAM candidate unpatched.
     await Worker.runReplayHistory({ workflowsPath: WORKFLOWS }, recorded);
@@ -212,7 +217,9 @@ test("an execution recorded before the RAM kind replays, then seeds the RAM gold
         expect(submitted[2]?.fingerprint).toBe(`${NVME_SNAPSHOT}@${POOL_B}`);
 
         const history = await handle.fetchHistory();
+        // The RAM kind's marker follows #5489's, which the takeover replays.
         expect(patchIds(history)).toEqual([
+          INSPECTION_TRACKING_PATCH,
           BOUNDED_STALLS_PATCH,
           GOLDEN_RAM_PATCH,
         ]);

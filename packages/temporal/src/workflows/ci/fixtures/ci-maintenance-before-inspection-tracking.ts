@@ -35,12 +35,14 @@ type Activities = {
   ) => Promise<QueueOutcome>;
 };
 
-const CI_MAINTENANCE_KINDS = [
+// The deployed rotation, before the RAM golden kind; typed as the shared kind
+// so the frozen logic still compiles against today's state type.
+const CI_MAINTENANCE_KINDS: readonly CiMaintenanceKind[] = [
   "release-notes",
   "ci-images",
   "workspace-seeds",
   "workspace-golden",
-] as const;
+];
 /**
  * Automatic retries for a stream whose pipelines end before any command
  * starts (a config-extension or forge blip). Each retry spans two schedule

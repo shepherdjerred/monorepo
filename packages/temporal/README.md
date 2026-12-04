@@ -731,8 +731,8 @@ dispatch flag and unpause this exact schedule. Reconciliation preserves the
 operator's subsequent pause state.
 
 Describe the workflow and read its `ciMaintenance` memo for the pending request ID, pipeline receipt,
-queue and start times, any age-out, completed fingerprints, pre-work retry and
-age-out counts, the last successful inspection (`inspectedAt`), when
+queue and start times, any age-out, completed fingerprints, pre-work retry,
+RAM seed retry and age-out counts, the last successful inspection (`inspectedAt`), when
 inspection tracking began (`inspectionTrackedSince`), and blocked streams. The coordinator allows one submission at a time, coalesces repeated ticks, and retains fingerprints
 across worker replacement and continue-as-new. The memo is refreshed after
 each tick; Workflow history records in-flight writes before that snapshot.
@@ -781,7 +781,11 @@ Writes have one activity attempt. After a lost response, subsequent ticks
 search for the recorded request ID; they never repeat the POST blindly.
 Read failures preserve state. A pipeline that fails after a command started
 blocks that stream until an operator inspects it and sends `maintenanceRetry`
-with its exact `kind` and `requestId`. A pipeline that ends before any command
+with its exact `kind` and `requestId`. The disposable `workspace-golden-ram`
+stream is the exception: its expected failures pass (a reboot mid-seed, the
+RAM pool filling beside verifies, an older snapshot held inside the claim's
+quota), so it is resubmitted up to six consecutive times (`workRetries` in the
+memo) before it blocks the same way. A pipeline that ends before any command
 starts (a config-extension or forge error) is resubmitted automatically up to
 six consecutive times per stream; the seventh such ending blocks the stream
 with a reason that says so. The other streams may continue. An absent

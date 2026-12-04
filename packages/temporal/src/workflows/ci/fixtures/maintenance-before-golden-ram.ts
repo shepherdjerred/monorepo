@@ -1,4 +1,5 @@
-// Frozen coordinator ticks from before the RAM golden kind: inspect, take the
+// Frozen coordinator ticks from before the RAM golden kind, as on main after
+// inspection tracking (#5489): record when tracking began, inspect, take the
 // bounded-stalls policy from its patch marker, record, age out a stuck queued
 // request, publish a pending NVMe golden snapshot, then submit at most one
 // request. Operator signals are omitted; they schedule no commands.
@@ -98,6 +99,13 @@ export async function runCiMaintenanceCoordinator(
   for (;;) {
     await condition(() => requested);
     requested = false;
+    if (
+      patched("ci-maintenance-inspection-tracking-v1") &&
+      state.inspectionTrackedSince === undefined
+    ) {
+      state.inspectionTrackedSince = new Date().toISOString();
+      upsertMemo({ ciMaintenance: state });
+    }
     try {
       const seen = await repo.inspectCiMaintenance(state.pending);
       const policy: MaintenancePolicy = {

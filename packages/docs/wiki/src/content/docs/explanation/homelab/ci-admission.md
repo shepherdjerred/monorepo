@@ -443,8 +443,14 @@ Routing to NVMe because the pool is `full` is expected, not an incident: at
 the measured mix about 15% of claims find the pool full (12% to 36% across the
 sizing model's range). So the two kinds of degradation are watched
 differently. `CIRamWorkspaceUnavailable` fires when claims go to NVMe for 15
-minutes because the pool is `absent`, still `seeding`, or no route was
-published: an outage or a reseed that is not finishing. The `full` share is
+minutes because the pool is `absent` or no route was published, or because it
+is `seeding` with no seed under way. Every reboot starts with a seed: the
+coordinator recreates the RAM golden claim on the new pool, copies the NVMe
+golden into it and snapshots it, which takes longer than 15 minutes. So a
+`seeding` claim counts only when that claim is older than liskov's boot. A seed
+that has started but then stalls or fails is reported by the coordinator's own
+stream alerts, and its expected failures (a reboot mid-seed, a pool briefly
+full) retry automatically, up to six times, before the stream blocks. The `full` share is
 recorded as `ci_workspace:ram_route_share:ratio6h` and drawn beside the CI pool
 writer budgets; `CIRamPoolUndersized` records a capacity finding in the Alerts
 ledger, without email, only when more than 36% of at least 20 claims in 6
