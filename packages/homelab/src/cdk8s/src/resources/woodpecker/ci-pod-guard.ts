@@ -157,12 +157,13 @@ export function createWoodpeckerCiPodGuard(chart: Chart): void {
         },
         {
           // Woodpecker's own pods are batch work: `ci-step`, the lowest class,
-          // which only the RAM workspace pool may preempt. `batch-low` is
-          // accepted while the agents move to it, since this policy and the
-          // agents sync as separate applications. The maintenance worker is a
-          // long-running service and keeps the default priority.
+          // which only the RAM workspace pool may preempt. `batch-low` stays
+          // accepted for the Media PMS reproduction runner, which runs its own
+          // agent at it (reproduction/pms-runner); either way no CI pod ranks
+          // above batch work. The maintenance worker is a long-running service
+          // and keeps the default priority.
           expression: `!has(object.metadata.labels) || !('${WOODPECKER_TASK_LABEL}' in object.metadata.labels) || (has(object.spec.priorityClassName) && object.spec.priorityClassName in ['${CI_STEP_PRIORITY}', '${BATCH_PRIORITY}'])`,
-          message: `Woodpecker CI pods must run at priority class ${CI_STEP_PRIORITY} (or ${BATCH_PRIORITY} while the agents move)`,
+          message: `Woodpecker CI pods must run at priority class ${CI_STEP_PRIORITY} (or ${BATCH_PRIORITY}, for the reproduction runner)`,
           reason: "Forbidden",
         },
         {

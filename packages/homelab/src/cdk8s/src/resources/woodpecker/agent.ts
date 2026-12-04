@@ -32,7 +32,7 @@ import {
   CI_NODE_TOLERATION,
   ciNodeTaintedNode,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
-import { BATCH_PRIORITY } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
+import { CI_STEP_PRIORITY } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
 import {
   CI_RAM_WORKSPACE_STORAGE_CLASS,
   CI_RAM_WORKSPACE_VOLUME_SIZE,
@@ -318,7 +318,7 @@ function createAgentDeployment(
         ),
         // CI is the first thing to give way under node pressure.
         WOODPECKER_BACKEND_K8S_PRIORITY_CLASS:
-          EnvValue.fromValue(BATCH_PRIORITY),
+          EnvValue.fromValue(CI_STEP_PRIORITY),
 
         // Per-workflow workspace claims land on the CI node's NVMe and are
         // destroyed with the workflow. A RAM workspace pool's claims ask for

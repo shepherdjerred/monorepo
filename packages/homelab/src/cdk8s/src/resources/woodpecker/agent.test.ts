@@ -228,9 +228,8 @@ describe("dedicated CI agent pools", () => {
         "woodpecker-agent",
       );
       expect(env.get("WOODPECKER_BACKEND_K8S_NAMESPACE")).toBe("woodpecker-ci");
-      expect(env.get("WOODPECKER_BACKEND_K8S_PRIORITY_CLASS")).toBe(
-        "batch-low",
-      );
+      // The lowest class: only the RAM workspace pool may preempt it.
+      expect(env.get("WOODPECKER_BACKEND_K8S_PRIORITY_CLASS")).toBe("ci-step");
       expect(env.get("WOODPECKER_BACKEND_K8S_ALLOW_NATIVE_SECRETS")).toBe(
         "true",
       );

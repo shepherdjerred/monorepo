@@ -187,8 +187,9 @@ export function createKueueConfig(
     CI_GATE_CLUSTER_QUEUE,
   );
 
-  // These priorities order admission only. All CI pods retain the existing
-  // batch-low Kubernetes priority and preemption remains disabled.
+  // These priorities order admission only. All CI pods run at the ci-step
+  // Kubernetes priority, which only the RAM workspace pool may preempt, and
+  // Kueue preemption remains disabled.
   for (const [name, value] of Object.entries(CI_ADMISSION_BUDGET.priorities)) {
     new WorkloadPriorityClassV1Beta2(chart, `kueue-priority-${name}`, {
       metadata: { name: `ci-${name}`, annotations: SYNC_WAVE },
