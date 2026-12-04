@@ -3,7 +3,7 @@
 # moby/buildkit v0.35.1 is commit 412cc86ad3c4252b82e929f9b1b1ad167376ded8.
 # The release tag, this commit, the version string and the FROM digest below
 # move together (buildkitd.test.ts checks them against the version catalog).
-FROM golang:1.27.4@sha256:205c7636d74e0ffbe3d007162df7d74f859f5a8c8322dfb9f907977686c126cf AS builder
+FROM golang:1.27.4@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5 AS builder
 WORKDIR /src
 RUN git init . && git remote add origin https://github.com/moby/buildkit.git \
   && git fetch --depth 1 origin 412cc86ad3c4252b82e929f9b1b1ad167376ded8 \

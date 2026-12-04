@@ -12,7 +12,7 @@
 # Gradle and Corretto majors match .mise.toml's gradle and java pins
 # (minecraft-tsmc.test.ts enforces the Gradle version). Renovate's Dockerfile
 # manager updates every FROM pin in this file.
-FROM gradle:9.9.3-jdk25-corretto@sha256:7d810e7b28be344f5a11d6b0f26731d038f9abefb55e2b91082b5872f673bde7 AS plugin
+FROM gradle:9.9.3-jdk25-corretto@sha256:8f879ee19c2dd5152fe3d96915ddc7c5afa7100e4baecfe7637322aa7100fa37 AS plugin
 WORKDIR /src
 COPY plugin/ plugin/
 COPY public-status.json public-status.json
