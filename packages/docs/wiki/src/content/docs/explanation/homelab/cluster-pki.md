@@ -85,9 +85,9 @@ copy of `ca.crt` from some leaf secret. That keeps its trust independent of
 any one certificate, and it never mounts a private key.
 
 During the move to this model the bundle also carries the two CAs from
-before it: the ten-year `homelab-cluster-ca`, which still backs
-`homelab-ca-issuer`, and Temporal PostgreSQL's namespace CA. Both leave the
-bundle once nothing they signed is still in use.
+before it: the ten-year `homelab-cluster-ca` and Temporal PostgreSQL's
+namespace CA. Neither signs anything new. Both leave the bundle once every
+leaf they signed has been reissued.
 
 ## Related
 
