@@ -4,7 +4,13 @@ import type {
   RenovateRankingSnapshot,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import type * as githubAppToken from "#lib/github-app-token.ts";
-import { dispatchRenovateBundle } from "./dispatch.ts";
+import { verificationHash } from "#lib/renovate-verification/contract.ts";
+import {
+  dispatchRenovateBundle,
+  finishIsolatedRenovateDispatch,
+  prepareIsolatedRenovateDispatch,
+  type IsolatedRenovateDispatchAttempt,
+} from "./dispatch.ts";
 import {
   createRenovateGitHub,
   woodpeckerHasRoom,
@@ -137,6 +143,7 @@ function fixture(candidates: RankedRenovateUpdate[]) {
       enabled: vi.fn(async () => true),
       hasRoom: vi.fn(async () => true),
       hasReceipt: vi.fn(async () => false),
+      readEnrichment: vi.fn(() => Promise.resolve({})),
       now: () => now,
       openPr: published,
       withPublicationCheckout,
@@ -187,6 +194,38 @@ type WithPublicationCheckout = NonNullable<
   DispatchDependencies["withPublicationCheckout"]
 >;
 const PATCH = "fixture patch\n";
+
+function isolatedAttempt(
+  candidates: RankedRenovateUpdate[],
+): IsolatedRenovateDispatchAttempt & {
+  verified: NonNullable<IsolatedRenovateDispatchAttempt["verified"]>;
+} {
+  const candidateIds = candidates.map(({ id }) => id);
+  const diffSha256 = verificationHash(PATCH);
+  return {
+    result: {
+      candidateIds,
+      attemptedCandidateIds: candidateIds,
+      dispositions: [],
+    },
+    verified: {
+      baseSha: MAIN,
+      patch: PATCH,
+      diffSha256,
+      changedFiles: candidates.flatMap(({ targets }) =>
+        targets.map(({ filePath }) => filePath),
+      ),
+      pins: "Untrusted demo text",
+      receipt: {
+        version: 1,
+        baseSha: MAIN,
+        diffSha256,
+        verificationSha256: "d".repeat(64),
+      },
+    },
+  };
+}
+
 function executor(): ReturnType<typeof vi.fn<Execute>> {
   return vi.fn<Execute>(async (input, publish) => {
     const chosen = input.candidates[0];
@@ -409,6 +448,169 @@ describe("Renovate dispatch", () => {
     );
     expect(state().dispositions["alpha"]?.status).toBe("published");
     expect(deps.openPr).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Isolated Renovate dispatch", () => {
+  test("keeps preview read-only and omits the patch from its result", async () => {
+    const update = candidate("alpha");
+    const { deps } = fixture([update]);
+    const request = { preview: true };
+    const attempt = isolatedAttempt([update]);
+    await expect(
+      prepareIsolatedRenovateDispatch(request, deps),
+    ).resolves.toMatchObject({
+      outcome: "ready",
+      input: { candidates: [update], rankedBaseSha: MAIN, reservedPaths: [] },
+    });
+    await expect(
+      finishIsolatedRenovateDispatch(request, attempt, deps),
+    ).resolves.toEqual({
+      outcome: "preview",
+      result: {
+        ...attempt.result,
+        publication: {
+          status: "queued",
+          reason: "Preview verified the bundle in an isolated Kubernetes Job.",
+        },
+      },
+    });
+    expect(deps.github).not.toHaveBeenCalled();
+    expect(deps.store.writeDispatch).not.toHaveBeenCalled();
+    expect(deps.withPublicationCheckout).not.toHaveBeenCalled();
+  });
+
+  test("publishes fresh authoritative targets in original proposal order", async () => {
+    const alpha = candidate("alpha");
+    const beta = candidate("beta");
+    const { deps, state } = fixture([alpha, beta]);
+    const signal = new AbortController().signal;
+    const attempt = isolatedAttempt([beta, alpha]);
+    await expect(
+      finishIsolatedRenovateDispatch({}, attempt, deps, signal),
+    ).resolves.toEqual({
+      outcome: "processed",
+      result: {
+        ...attempt.result,
+        publication: {
+          status: "published",
+          prUrl: PR.url,
+          prNumber: PR.number,
+          headSha: HEAD,
+        },
+      },
+    });
+    expect(deps.withPublicationCheckout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        patch: PATCH,
+        diffSha256: attempt.verified.diffSha256,
+        signal,
+      }),
+      expect.any(Function),
+    );
+    const submitted = deps.openPr.mock.calls[0]?.[0];
+    expect(submitted?.title).toBe("chore(deps): update beta, alpha");
+    expect(submitted?.body).toContain(
+      attempt.verified.receipt.verificationSha256,
+    );
+    expect(submitted?.body).not.toContain(attempt.verified.pins);
+    expect(Object.values(state().publications)[0]?.candidates).toEqual([
+      beta,
+      alpha,
+    ]);
+    await expect(
+      finishIsolatedRenovateDispatch({}, attempt, deps, signal),
+    ).resolves.toMatchObject({ outcome: "idle" });
+    expect(deps.openPr).toHaveBeenCalledTimes(1);
+    expect(Object.values(state().publications)[0]?.headSha).toBe(HEAD);
+  });
+
+  test("checks the publishing flag again after isolated verification", async () => {
+    const update = candidate("alpha");
+    const { deps } = fixture([update]);
+    await expect(
+      prepareIsolatedRenovateDispatch({}, deps),
+    ).resolves.toMatchObject({
+      outcome: "ready",
+    });
+    deps.enabled.mockResolvedValue(false);
+    await expect(
+      finishIsolatedRenovateDispatch({}, isolatedAttempt([update]), deps),
+    ).resolves.toEqual({
+      outcome: "queued",
+      reason: "Publishing is paused by the Temporal flag.",
+    });
+    expect(deps.openPr).not.toHaveBeenCalled();
+  });
+
+  test("holds publication when the selected candidate leaves the fresh ranking", async () => {
+    const update = candidate("alpha");
+    const updates = [update, candidate("beta")];
+    const { deps } = fixture(updates);
+    await expect(
+      prepareIsolatedRenovateDispatch({}, deps),
+    ).resolves.toMatchObject({
+      outcome: "ready",
+    });
+    updates.shift();
+    await expect(
+      finishIsolatedRenovateDispatch({}, isolatedAttempt([update]), deps),
+    ).resolves.toMatchObject({
+      outcome: "queued",
+      reason: expect.stringContaining("ranked candidates changed"),
+    });
+    expect(deps.openPr).not.toHaveBeenCalled();
+  });
+
+  test("rechecks open paths before publishing an isolated bundle", async () => {
+    const update = candidate("alpha");
+    const { deps, github } = fixture([update]);
+    const openWork = vi.spyOn(github, "openWorkPaths");
+    await prepareIsolatedRenovateDispatch({}, deps);
+    openWork.mockResolvedValue(new Set(["packages/alpha/package.json"]));
+    await expect(
+      finishIsolatedRenovateDispatch({}, isolatedAttempt([update]), deps),
+    ).resolves.toMatchObject({
+      outcome: "processed",
+      result: {
+        publication: {
+          status: "queued",
+          reason: "Open work overlaps the verified bundle.",
+        },
+      },
+    });
+    expect(deps.withPublicationCheckout).not.toHaveBeenCalled();
+  });
+
+  test("rejects absent, malformed, or mismatched verification evidence before publication", async () => {
+    const update = candidate("alpha");
+    const { deps } = fixture([update]);
+    const { result, verified } = isolatedAttempt([update]);
+    await expect(
+      finishIsolatedRenovateDispatch({}, { result }, deps),
+    ).rejects.toThrow("no native verification receipt");
+    for (const receipt of [
+      { ...verified.receipt, verificationSha256: "invalid" },
+      { ...verified.receipt, baseSha: SKEWED },
+      { ...verified.receipt, diffSha256: "e".repeat(64) },
+    ]) {
+      await expect(
+        finishIsolatedRenovateDispatch(
+          {},
+          { result, verified: { ...verified, receipt } },
+          deps,
+        ),
+      ).rejects.toThrow();
+    }
+    await expect(
+      finishIsolatedRenovateDispatch(
+        {},
+        { result, verified: { ...verified, patch: "tampered" } },
+        deps,
+      ),
+    ).rejects.toThrow("does not match the proposed bundle");
+    expect(deps.github).not.toHaveBeenCalled();
+    expect(deps.store.writeDispatch).not.toHaveBeenCalled();
   });
 });
 

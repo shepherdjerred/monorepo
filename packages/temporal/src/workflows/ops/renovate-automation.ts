@@ -1,5 +1,15 @@
-import { ApplicationFailure, proxyActivities } from "@temporalio/workflow";
+import {
+  ActivityFailure,
+  ApplicationFailure,
+  isCancellation,
+  patched,
+  proxyActivities,
+} from "@temporalio/workflow";
 import type { renovateAutomationActivities } from "#activities/renovate/index.ts";
+import type {
+  RenovateBundleInput,
+  RenovateBundleResult,
+} from "#activities/renovate/bundle.ts";
 import type { RenovateDispatchInput } from "#activities/renovate/dispatch.ts";
 import type { renovateProposalActivities } from "#activities/renovate/proposal.ts";
 import type { renovateVerificationActivities } from "#activities/renovate/native-verification/activity.ts";
@@ -28,6 +38,19 @@ const { loadRenovateProposalCanary } = proxyActivities<
   startToCloseTimeout: "1 minute",
   retry: { maximumAttempts: 2 },
 });
+const { prepareIsolatedRenovateDispatch, finishIsolatedRenovateDispatch } =
+  proxyActivities<
+    Pick<
+      typeof renovateAutomationActivities,
+      "prepareIsolatedRenovateDispatch" | "finishIsolatedRenovateDispatch"
+    >
+  >({
+    taskQueue: TASK_QUEUES.REPO_AUTOMATION,
+    scheduleToCloseTimeout: "6 minutes",
+    startToCloseTimeout: "5 minutes",
+    heartbeatTimeout: "1 minute",
+    retry: { maximumAttempts: 1 },
+  });
 const { proposeRenovateBundle } = proxyActivities<
   typeof renovateProposalActivities
 >({
@@ -54,7 +77,122 @@ export async function runDailyRenovateRanking() {
 export async function runRenovateBundleDispatch(
   input: RenovateDispatchInput = {},
 ) {
-  return await dispatchRenovateBundle(input);
+  if (!patched("renovate-isolated-dispatch-v1"))
+    return await dispatchRenovateBundle(input);
+  const admission = await prepareIsolatedRenovateDispatch(input);
+  if (admission.outcome !== "ready") return admission;
+
+  const first = await makeVerifiedAttempt(admission.input);
+  const firstId = first.result.candidateIds[0];
+  if (firstId === undefined || first.outcome !== "verification-failed")
+    return await finishIsolatedRenovateDispatch(input, {
+      result: first.result,
+      ...(first.outcome === "verified" ? { verified: first.verified } : {}),
+    });
+
+  const retry = await makeVerifiedAttempt({
+    ...admission.input,
+    candidates: admission.input.candidates.filter(({ id }) => id === firstId),
+  });
+  return await finishIsolatedRenovateDispatch(input, {
+    result: combineAttempts(first.result, retry.result),
+    ...(retry.outcome === "verified" ? { verified: retry.verified } : {}),
+  });
+}
+
+type ProposedBundle = Extract<
+  Awaited<ReturnType<typeof proposeRenovateBundle>>,
+  { outcome: "prepared" }
+>;
+
+function verificationInput(
+  input: RenovateBundleInput,
+  { baseSha, diffSha256, changedFiles, result }: Omit<ProposedBundle, "patch">,
+  patch: ProposedBundle["patch"],
+) {
+  if (patch === undefined)
+    throw ApplicationFailure.nonRetryable(
+      "The native verifier requires the exact proposal patch.",
+    );
+  const candidateIds = result.candidateIds;
+  const byId = new Map(
+    input.candidates.map((candidate) => [candidate.id, candidate]),
+  );
+  const candidates = candidateIds.map((id) => {
+    const candidate = byId.get(id);
+    if (candidate === undefined)
+      throw ApplicationFailure.nonRetryable(
+        "Renovate proposed a candidate outside the admitted set.",
+      );
+    return candidate;
+  });
+  return { baseSha, patch, diffSha256, changedFiles, candidateIds, candidates };
+}
+
+async function makeVerifiedAttempt(input: RenovateBundleInput) {
+  const proposal = await proposeRenovateBundle({
+    ...input,
+    includePatch: true,
+  });
+  if (proposal.outcome === "no-proposal")
+    return { outcome: "no-proposal" as const, result: proposal.result };
+
+  const request = verificationInput(input, proposal, proposal.patch);
+  try {
+    const receipt = await verifyRenovateProposal(request);
+    return {
+      outcome: "verified" as const,
+      result: proposal.result,
+      verified: {
+        baseSha: request.baseSha,
+        diffSha256: request.diffSha256,
+        patch: request.patch,
+        changedFiles: request.changedFiles,
+        pins: proposal.pins,
+        receipt,
+      },
+    };
+  } catch (error: unknown) {
+    if (isCancellation(error) || !(error instanceof ActivityFailure))
+      throw error;
+    if (request.candidateIds.length > 1)
+      return {
+        outcome: "verification-failed" as const,
+        result: proposal.result,
+      };
+    return {
+      outcome: "no-proposal" as const,
+      result: {
+        ...proposal.result,
+        candidateIds: [],
+        dispositions: [
+          ...proposal.result.dispositions,
+          ...request.candidateIds.map((id) => ({
+            id,
+            status: "failed" as const,
+            reason:
+              "Native verification failed. Inspect the Renovate verification Activity.",
+          })),
+        ],
+      },
+    };
+  }
+}
+
+function combineAttempts(
+  first: RenovateBundleResult,
+  retry: RenovateBundleResult,
+): RenovateBundleResult {
+  return {
+    ...retry,
+    attemptedCandidateIds: [
+      ...new Set([
+        ...first.attemptedCandidateIds,
+        ...retry.attemptedCandidateIds,
+      ]),
+    ],
+    dispositions: [...first.dispositions, ...retry.dispositions],
+  };
 }
 
 export async function runRenovateProposalCanary(
@@ -68,18 +206,8 @@ export async function runRenovateProposalCanary(
   if (proposal.outcome === "no-proposal") return proposal;
   const { patch, ...prepared } = proposal;
   if (options.verify !== true) return prepared;
-  if (patch === undefined)
-    throw ApplicationFailure.nonRetryable(
-      "The native verifier requires the exact proposal patch.",
-    );
-  const candidateIds = prepared.result.candidateIds;
-  const verification = await verifyRenovateProposal({
-    baseSha: prepared.baseSha,
-    patch,
-    diffSha256: prepared.diffSha256,
-    changedFiles: prepared.changedFiles,
-    candidateIds,
-    candidates: input.candidates.filter(({ id }) => candidateIds.includes(id)),
-  });
+  const verification = await verifyRenovateProposal(
+    verificationInput(input, prepared, patch),
+  );
   return { ...prepared, outcome: "verified" as const, verification };
 }
