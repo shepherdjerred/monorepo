@@ -10,7 +10,11 @@ export type ConsoleClientOptions = {
   readonly endpoint?: string;
   /** @default 30_000 */
   readonly timeoutMs?: number;
-  readonly fetch?: typeof fetch;
+  /** Any fetch-shaped function (a test can route to `app.request`). */
+  readonly fetch?: (
+    input: string | URL | Request,
+    init?: RequestInit,
+  ) => Promise<Response>;
 };
 
 /**
@@ -36,10 +40,17 @@ export function createConsoleClient<TRouter extends AnyTRPCRouter>(
             : { authorization: `Bearer ${options.token}` },
         // tRPC's `ResponseEsque` is narrower than Bun's `Response`, so hand
         // it only what `httpBatchLink` reads (as toolkit's Tracker client does).
-        fetch: async (url: string | URL, init) => {
+        // `Request` is in the input type so this also checks under the DOM
+        // lib, where tRPC's `FetchEsque` takes any `RequestInfo`.
+        fetch: async (url: string | URL | Request, init) => {
+          // The caller's own `signal` (a procedure call's) still applies.
+          const deadline = AbortSignal.timeout(timeoutMs);
           const response = await send(url, {
             ...init,
-            signal: AbortSignal.timeout(timeoutMs),
+            signal:
+              init?.signal === undefined || init.signal === null
+                ? deadline
+                : AbortSignal.any([init.signal, deadline]),
           });
           return {
             status: response.status,

@@ -10,17 +10,62 @@ const config = {
   },
 };
 
+/** The mail API's tRPC answer to one batched `messages.receipt` call. */
+function trpcResult(data: unknown): Response {
+  return Response.json([{ result: { data } }]);
+}
+
+function trpcError(code: string, httpStatus: number, message: string) {
+  return Response.json(
+    [
+      {
+        error: {
+          message,
+          code: -32_004,
+          data: { code, httpStatus, path: "messages.receipt" },
+        },
+      },
+    ],
+    { status: httpStatus },
+  );
+}
+
+test("Mail receipt failures keep Media's read failure kinds", async () => {
+  const input = {
+    channel: "email" as const,
+    receipt: "msg_42",
+    idempotencyKey: "attempt",
+  };
+  await expect(
+    createNotificationReceiptReader(config, async () =>
+      trpcError("UNAUTHORIZED", 401, "Unauthorized"),
+    )(input),
+  ).rejects.toMatchObject({
+    service: "mail",
+    kind: "authentication",
+    status: 401,
+  });
+  await expect(
+    createNotificationReceiptReader(config, async () => {
+      throw new TypeError("connection refused");
+    })(input),
+  ).rejects.toMatchObject({ service: "mail", kind: "unavailable" });
+});
+
 test("Mail reads exact receipt status and validates the original attempt tag and single recipient", async () => {
   let tag: string | null = "media-attempt";
   let status: "queued" | "sending" | "retrying" | "sent" | "failed" = "sent";
   let recipients = ["fixture@example.test"];
   const read = createNotificationReceiptReader(config, async (url, init) => {
-    expect(url.pathname).toBe("/v1/messages/msg_42");
+    expect(url.pathname).toBe("/trpc/messages.receipt");
+    expect(JSON.parse(url.searchParams.get("input") ?? "null")).toEqual({
+      0: { id: "msg_42" },
+    });
     expect(init.method).toBe("GET");
     expect(new Headers(init.headers).get("Authorization")).toBe(
       "Bearer fixture",
     );
-    return Response.json({
+    return trpcResult({
       id: "msg_42",
       rfcMessageId: "<msg-42@example.test>",
       status,
@@ -62,7 +107,7 @@ test("missing or legacy provider receipts remain unknown and missing credentials
   let requests = 0;
   const read = createNotificationReceiptReader(config, async () => {
     requests += 1;
-    return Response.json({ error: "Message not found" }, { status: 404 });
+    return trpcError("NOT_FOUND", 404, "Message not found");
   });
   expect(
     await read({

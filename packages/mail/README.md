@@ -6,11 +6,66 @@ First-party outbound transactional mail broker and operator console for the home
 
 ## Architecture & Listeners
 
-| Port    | Protocol           | Surface & Purpose                                                                                                                                               |
-| ------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `:7370` | HTTP               | Operator web console SPA (`/`, `/messages/:id`), admin JSON API (`/api/admin/*`), liveness/readiness probes (`/healthz`, `/readyz`), and Prometheus `/metrics`. |
-| `:7371` | HTTP (`Bearer`)    | Authenticated in-cluster submission API (`POST /v1/messages`) and delivery receipt lookup (`GET /v1/messages/:id`) using per-caller tokens.                     |
-| `:25`   | ESMTP (`STARTTLS`) | In-cluster SMTP submission listener for third-party workloads (`alertmanager`, `storm-forum-prod`, `bugsink`, `seerr`) authenticating with caller credentials.  |
+| Port    | Protocol           | Surface & Purpose                                                                                                                                                                                    |
+| ------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `:7370` | HTTP               | Operator web console SPA (`/`, `/messages/:id`), the admin tRPC router (`/trpc`), the admin REST API (`/api/admin/*`), liveness/readiness probes (`/healthz`, `/readyz`), and Prometheus `/metrics`. |
+| `:7371` | HTTP (`Bearer`)    | Authenticated in-cluster submission API using per-caller tokens: the submission tRPC router (`/trpc`) and REST `POST /v1/messages` and `GET /v1/messages/:id`, served side by side.                  |
+| `:25`   | ESMTP (`STARTTLS`) | In-cluster SMTP submission listener for third-party workloads (`alertmanager`, `storm-forum-prod`, `bugsink`, `seerr`) authenticating with caller credentials.                                       |
+
+Both HTTP listeners start through the shared server kit
+(`@shepherdjerred/console-server`): health, request logs, tracing, error
+handling and per-route request metrics are the kit's. The console listener is
+`mail_http_request_duration_seconds`; the submission listener is
+`mail_api_http_request_duration_seconds`, registered into the same registry so
+`:7370/metrics` scrapes both. SMTP is untouched.
+
+### Submission API
+
+Callers send through the typed client, `@shepherdjerred/mail/sender`:
+
+```ts
+import { createMailSender, MailCallError } from "@shepherdjerred/mail/sender";
+
+const mail = createMailSender({ baseUrl: env.MAIL_API_URL, token });
+const { id, deduplicated } = await mail.send({
+  to: ["ops@sjer.red"],
+  from: "Media <media@sjer.red>",
+  subject: "Your request is ready",
+  plainBody: "…",
+  idempotencyKey: attemptId,
+});
+const receipt = await mail.receipt(id);
+```
+
+It calls the `messages.send` and `messages.receipt` procedures (types from the
+server's router; the server validates input and output with
+`src/shared/contract.ts`). A failure is a `MailCallError` whose `kind` is
+`invalid` (400), `unauthorized` (401), `forbidden` (403), `not-found` (404),
+`rate-limited` (429), `failed`, or `unreachable` (no answer: a send's outcome
+is unknown). A send through the client stores exactly what the same REST
+request stores (`src/server/send-parity.test.ts`).
+
+The caller's bearer token and sender-domain allowlist are the same for both
+surfaces. Each authenticated call increments
+`mail_api_requests_total{surface="rest"|"trpc",operation="send"|"receipt",client_id}`.
+
+### REST callers left
+
+Serve both, move callers, then delete. Every REST route stays until its
+request count has stayed at zero across a full release of every caller.
+
+| Route                                | First-party callers left                                                                                                                                                                |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /v1/messages`                  | Hub (`alert-dashboard`), Errors and Temporal. Media sends through the client. The alert-mail callers move in a follow-up, once a live Media send through tRPC is verified by the metric |
+| `GET /v1/messages/:id`               | None once Media is on this version (Media read receipts through it)                                                                                                                     |
+| `GET /api/admin/overview`            | None; the console reads `overview`                                                                                                                                                      |
+| `GET /api/admin/messages`            | None; the console reads `messages.list`. The plan's live email checks read stored messages by hand                                                                                      |
+| `GET /api/admin/messages/:id`        | None; the console reads `messages.get`. The plan's live email checks read stored messages by hand                                                                                       |
+| `POST /api/admin/messages/:id/retry` | None; the console calls `messages.retry`                                                                                                                                                |
+
+The deletion gate is `mail_api_requests_total{surface="rest",client_id="…"}`
+per caller, and `mail_http_request_duration_seconds_count{route="…"}` /
+`mail_api_http_request_duration_seconds_count{route="…"}` per route.
 
 ### Outbox & Fastmail Relay State Machine
 
@@ -60,12 +115,20 @@ The `:7370` SPA (`src/client/`) shares the `@shepherdjerred/console-ui` design s
 - **Outbox (`/`)**: Headline `FigureStrip` (`Queued / retrying`, `Sent (24h)`, `Failed (24h)`, `Stored`), Fastmail relay & SMTP TLS certificate expiry status in `HeaderBar`, sidebar filters by delivery state and caller (`Hub`, `Media`, `Temporal`, `Alertmanager`, `Storm Forum`, `Bugsink`, `Seerr`), `/` keyboard search shortcut, and accessible `America/Los_Angeles` message table.
 - **Message Detail (`/messages/:id`)**: Structured envelope/header metadata, one-click `Retry delivery` for `failed` and `retrying` messages, plain-text body view, strictly sandboxed HTML preview (`<iframe sandbox="" referrerPolicy="no-referrer" srcDoc={...} />`), and SMTP delivery attempt + header tables.
 
+The console is routed by TanStack Router (`src/client/router.tsx`, code-based
+routes; `?status=`, `?client=` and `?q=` validated with Zod, an invalid value
+dropped) and reads through the admin tRPC router with TanStack Query
+(`@shepherdjerred/console-client`). After a navigation, focus moves to the new
+page's title. The admin procedures (`overview`, `messages.list`,
+`messages.get`, `messages.retry`) keep the REST admin API's trust rule: the
+console port is reached only through the Tailscale ingress.
+
 ## Development
 
 Run commands from `packages/mail` (or via root `bunx turbo run ... --filter=@shepherdjerred/mail`):
 
 ```bash
-bun run dev         # Start Vite dev server on 127.0.0.1:7373 (proxies /api, /metrics, /healthz, /readyz to 127.0.0.1:7370)
+bun run dev         # Start Vite dev server on 127.0.0.1:7373 (proxies /api, /trpc, /metrics, /healthz, /readyz to 127.0.0.1:7370)
 bun run start       # Run the Bun mail broker entrypoint (src/index.ts)
 bun run build       # Build production client assets into dist/client
 bun run typecheck   # Run native TypeScript strict typecheck

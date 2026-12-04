@@ -65,31 +65,24 @@ const ATTEMPT_OUTCOME_SEVERITIES: Readonly<Record<AttemptOutcome, Severity>> = {
   permanent_error: "error",
 };
 
-export function parseOutboxFilter(params: URLSearchParams): OutboxFilter {
-  const statusParsed = StatusFilterSchema.safeParse(params.get("status"));
-  const clientRaw = params.get("client")?.trim();
-  const queryRaw = params.get("q")?.trim();
+/** The outbox route's search, as the router validated it. */
+export type OutboxSearch = {
+  readonly status?: StatusFilter | undefined;
+  readonly client?: string | undefined;
+  readonly q?: string | undefined;
+};
+
+/** The filter the outbox reads: blank client and query mean no filter. */
+export function parseOutboxFilter(search: OutboxSearch): OutboxFilter {
+  const clientRaw = search.client?.trim();
+  const queryRaw = search.q?.trim();
   return {
-    ...(statusParsed.success ? { status: statusParsed.data } : {}),
+    ...(search.status === undefined ? {} : { status: search.status }),
     ...(clientRaw !== undefined && clientRaw.length > 0
       ? { client: clientRaw }
       : {}),
     ...(queryRaw !== undefined && queryRaw.length > 0 ? { q: queryRaw } : {}),
   };
-}
-
-export function buildOutboxSearchParams(filter: OutboxFilter): URLSearchParams {
-  const params = new URLSearchParams();
-  if (filter.status !== undefined) {
-    params.set("status", filter.status);
-  }
-  if (filter.client !== undefined && filter.client.length > 0) {
-    params.set("client", filter.client);
-  }
-  if (filter.q !== undefined && filter.q.trim().length > 0) {
-    params.set("q", filter.q.trim());
-  }
-  return params;
 }
 
 export function hasActiveOutboxFilter(filter: OutboxFilter): boolean {

@@ -1,4 +1,8 @@
+import { DEFAULT_MAIL_SETTINGS } from "@shepherdjerred/mail/server/config.ts";
+import { createApiServer } from "@shepherdjerred/mail/server/http-api.ts";
+import { MailStore } from "@shepherdjerred/mail/server/store.ts";
 import { expect, test } from "vitest";
+import type { FetchTransport } from "./http.ts";
 import { createNotificationTransport } from "./notification-transport.ts";
 
 const message = {
@@ -9,54 +13,104 @@ const message = {
   idempotencyKey: "notification1",
 } satisfies Parameters<ReturnType<typeof createNotificationTransport>>[0];
 
-test("Mail acceptance sends Bearer auth without Host override and returns message id", async () => {
-  const config = {
-    mail: {
-      baseUrl: "https://mail.example.com",
-      token: "fixture-secret",
-      from: "media@example.com",
+const config = {
+  mail: {
+    baseUrl: "https://mail.example.com",
+    token: "fixture-secret",
+    from: "media@example.com",
+  },
+};
+
+/** The real mail submission API, in memory, as Media's HTTP transport. */
+function mailApi(): {
+  readonly store: MailStore;
+  readonly transport: FetchTransport;
+  readonly requests: { url: URL; init: RequestInit }[];
+} {
+  const store = MailStore.open(":memory:");
+  const server = createApiServer({
+    store,
+    clients: {
+      media: { token: "fixture-secret", allowedFromDomains: ["example.com"] },
+    },
+    getSettings: async () => DEFAULT_MAIL_SETTINGS,
+    onMessageQueued: () => {
+      // No relay runs in this test.
+    },
+  });
+  const requests: { url: URL; init: RequestInit }[] = [];
+  return {
+    store,
+    requests,
+    transport: async (url, init) => {
+      requests.push({ url, init });
+      return server.app.request(url, init);
     },
   };
-  const send = createNotificationTransport(config, async (url, init) => {
-    expect(url.pathname).toBe("/v1/messages");
-    const headers = new Headers(init.headers);
-    expect(headers.get("Authorization")).toBe("Bearer fixture-secret");
-    expect(headers.get("host")).toBeNull();
-    if (typeof init.body !== "string")
-      throw new TypeError("Expected JSON body");
-    expect(JSON.parse(init.body)).toEqual({
-      to: ["fixture@example.com"],
-      from: "media@example.com",
-      subject: "Fixture",
-      plainBody: "Fixture body",
-      tag: "media-notification1",
-      idempotencyKey: "notification1",
-    });
-    return Response.json(
-      {
-        id: "msg_42",
-        rfcMessageId: "<msg-42@example.com>",
-        status: "queued",
-        deduplicated: false,
-      },
-      { status: 202 },
-    );
-  });
-  await expect(send(message)).resolves.toEqual({ receipt: "msg_42" });
+}
 
-  const rejected = createNotificationTransport(config, async () =>
-    Response.json({ error: "Invalid message request" }, { status: 400 }),
+test("Mail acceptance sends through the typed client with Bearer auth and returns the message id", async () => {
+  const api = mailApi();
+  const send = createNotificationTransport(config, api.transport);
+  const { receipt } = await send(message);
+
+  expect(api.requests).toHaveLength(1);
+  const [request] = api.requests;
+  expect(request?.url.origin).toBe("https://mail.example.com");
+  expect(request?.url.pathname).toBe("/trpc/messages.send");
+  expect(request?.init.redirect).toBe("manual");
+  const headers = new Headers(request?.init.headers);
+  expect(headers.get("authorization")).toBe("Bearer fixture-secret");
+  expect(headers.get("host")).toBeNull();
+
+  const stored = api.store.getMessageDetail(receipt);
+  expect(stored).toMatchObject({
+    clientId: "media",
+    recipients: ["fixture@example.com"],
+    mailFrom: "media@example.com",
+    subject: "Fixture",
+    plainBody: "Fixture body",
+    tag: "media-notification1",
+    idempotencyKey: "notification1",
+  });
+
+  // A replay of the same attempt is the same message.
+  await expect(send(message)).resolves.toEqual({ receipt });
+});
+
+test("Mail refusals and ambiguous answers keep Media's failure kinds", async () => {
+  const refused = createNotificationTransport(
+    { mail: { ...config.mail, from: "not a mailbox" } },
+    mailApi().transport,
   );
-  await expect(rejected(message)).rejects.toMatchObject({
+  await expect(refused(message)).rejects.toMatchObject({
     service: "mail",
     kind: "interaction-required",
     status: 400,
+  });
+
+  const unauthorized = createNotificationTransport(
+    { mail: { ...config.mail, token: "wrong" } },
+    mailApi().transport,
+  );
+  await expect(unauthorized(message)).rejects.toMatchObject({
+    service: "mail",
+    kind: "authentication",
+    status: 401,
   });
 
   const ambiguous = createNotificationTransport(config, async () =>
     Response.json({ id: "" }, { status: 200 }),
   );
   await expect(ambiguous(message)).rejects.toMatchObject({
+    service: "mail",
+    kind: "outcome-unknown",
+  });
+
+  const unreachable = createNotificationTransport(config, async () => {
+    throw new TypeError("connection refused");
+  });
+  await expect(unreachable(message)).rejects.toMatchObject({
     service: "mail",
     kind: "outcome-unknown",
   });

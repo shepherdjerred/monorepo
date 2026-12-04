@@ -13,6 +13,7 @@ export default defineConfig({
       "/readyz": "http://127.0.0.1:7370",
       "/metrics": "http://127.0.0.1:7370",
       "/api": "http://127.0.0.1:7370",
+      "/trpc": "http://127.0.0.1:7370",
     },
   },
 });

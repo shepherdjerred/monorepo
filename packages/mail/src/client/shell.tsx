@@ -22,14 +22,13 @@ import {
   WorkflowIcon,
   type LucideIcon,
 } from "lucide-react";
-import { useCallback, useMemo, type ComponentProps } from "react";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
-  Link,
-  Outlet,
-  useLocation,
-  useNavigate,
-  useSearchParams,
-} from "react-router";
+  useCallback,
+  useMemo,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 
 import { useAdminOverview } from "./api.ts";
 import { Loaded } from "@shepherdjerred/loaded";
@@ -40,6 +39,8 @@ import {
   type StatusFilter,
 } from "./format.ts";
 import { focusSearchOrQueue, isSlashSearchShortcut } from "./nav-state.ts";
+import { MailLink } from "./router-link.tsx";
+import { useOutboxSearch } from "./outbox-search.ts";
 import { themeStore } from "./theme.ts";
 
 export const CURRENT_APP = { label: "Mail", mark: "M" } as const;
@@ -202,14 +203,14 @@ function MailNavGroups({
     NonNullable<ComponentProps<typeof SidebarItem>["renderLink"]>
   >(
     ({ href, className, "aria-current": ariaCurrent, children }) => (
-      <Link
-        to={href}
+      <MailLink
+        href={href}
         className={className}
         aria-current={ariaCurrent}
-        {...(onNavigate === undefined ? {} : { onClick: onNavigate })}
+        onClick={onNavigate}
       >
         {children}
-      </Link>
+      </MailLink>
     ),
     [onNavigate],
   );
@@ -257,22 +258,23 @@ function MailNavGroups({
 
 export function MailShell({
   theme = themeStore,
+  children,
 }: {
   readonly theme?: ThemeStore;
+  readonly children: ReactNode;
 }): React.JSX.Element {
   const location = useLocation();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const filter = useMemo(() => parseOutboxFilter(searchParams), [searchParams]);
+  const filter = parseOutboxFilter(useOutboxSearch());
   const overview = Loaded.getOrElse(
-    Loaded.fromQueryOutcome(useAdminOverview()),
+    Loaded.fromQuery(useAdminOverview()),
     undefined,
   );
 
   const triggerSearch = useCallback((): void => {
     const focused = focusSearchOrQueue();
     if (!focused && location.pathname !== "/") {
-      void navigate("/");
+      void navigate({ to: "/" });
     }
   }, [location.pathname, navigate]);
 
@@ -333,7 +335,7 @@ export function MailShell({
           />
         )}
       >
-        <Outlet />
+        {children}
       </ConsoleShell>
     </div>
   );
