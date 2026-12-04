@@ -15,9 +15,14 @@ import {
 } from "@tanstack/react-query";
 import { RefreshCwIcon, XIcon } from "lucide-react";
 import { useCallback, useId, useMemo } from "react";
-import { useSearchParams } from "react-router";
+import {
+  useRouteSearch,
+  useSearchUpdate,
+  type SearchPatch,
+} from "@shepherdjerred/console-client";
 
 import { PageHeading } from "#client/ops/ops-ui.tsx";
+import { tracesSearch } from "#client/routes/search.ts";
 import { UrlTabBar } from "#client/ops/pages/cluster-page.tsx";
 import { EngKpiStrip } from "#client/reports/reports-page.tsx";
 import { StaleNotice } from "#client/stale-notice.tsx";
@@ -116,13 +121,14 @@ function buildTracesKpis(input: {
 }
 
 export function TracesListPage(): React.JSX.Element {
-  const [params, setParams] = useSearchParams();
+  const urlSearch = useRouteSearch(tracesSearch);
+  const update = useSearchUpdate();
   const queryClient = useQueryClient();
   const baseId = useId();
 
   const { source, query } = useMemo(
-    () => parseTracesUrlState(params),
-    [params],
+    () => parseTracesUrlState(urlSearch),
+    [urlSearch],
   );
   const facetsLoaded = Loaded.fromQuery(
     useQuery(tracesFacetsQuery(query.range)),
@@ -131,39 +137,46 @@ export function TracesListPage(): React.JSX.Element {
   const searchLoaded = Loaded.fromQuery(searchQuery);
 
   const setParamPatch = useCallback(
-    (patch: Record<string, string | undefined>) => {
-      const next = new URLSearchParams(params);
-      for (const [key, value] of Object.entries(patch)) {
-        if (value === undefined || value === "") {
-          next.delete(key);
-        } else {
-          next.set(key, value);
-        }
-      }
-      setParams(next, { replace: true });
+    (patch: SearchPatch) => {
+      update(
+        Object.fromEntries(
+          Object.entries(patch).map(([key, value]) => [
+            key,
+            value === "" ? undefined : value,
+          ]),
+        ),
+        { replace: true },
+      );
     },
-    [params, setParams],
+    [update],
   );
 
   const selectSourceTab = useCallback(
     (nextSource: TraceSource) => {
-      const next = new URLSearchParams(params);
+      const curRange = urlSearch.range;
       if (nextSource === "archive") {
-        next.set("source", "archive");
-        const curRange = next.get("range");
-        if (curRange === null || curRange === "1h" || curRange === "6h") {
-          next.set("range", "365d");
-        }
+        update(
+          {
+            source: "archive",
+            ...(curRange === undefined || curRange === "1h" || curRange === "6h"
+              ? { range: "365d" }
+              : {}),
+          },
+          { replace: true },
+        );
       } else {
-        next.delete("source");
-        const curRange = next.get("range");
-        if (curRange === "90d" || curRange === "365d") {
-          next.set("range", "24h");
-        }
+        update(
+          {
+            source: undefined,
+            ...(curRange === "90d" || curRange === "365d"
+              ? { range: "24h" }
+              : {}),
+          },
+          { replace: true },
+        );
       }
-      setParams(next, { replace: true });
     },
-    [params, setParams],
+    [urlSearch.range, update],
   );
 
   const hasActiveFilters =
@@ -174,14 +187,18 @@ export function TracesListPage(): React.JSX.Element {
     query.status !== "all" ||
     query.q !== undefined;
 
+  // Every filter goes; the archive stays on the archive, over its full year.
   const resetFilters = useCallback(() => {
-    const next = new URLSearchParams();
-    if (source === "archive") {
-      next.set("source", "archive");
-      next.set("range", "365d");
-    }
-    setParams(next, { replace: true });
-  }, [source, setParams]);
+    update(
+      {
+        ...Object.fromEntries(
+          Object.keys(urlSearch).map((key) => [key, undefined]),
+        ),
+        ...(source === "archive" ? { source: "archive", range: "365d" } : {}),
+      },
+      { replace: true },
+    );
+  }, [source, urlSearch, update]);
 
   const rangeOptions = source === "archive" ? ARCHIVE_RANGES : TEMPO_RANGES;
 
@@ -266,7 +283,7 @@ export function TracesListPage(): React.JSX.Element {
 
                 <TracesFilterToolbar
                   baseId={baseId}
-                  searchText={params.get("q") ?? ""}
+                  searchText={urlSearch.q ?? ""}
                   query={query}
                   rangeOptions={rangeOptions}
                   facets={facets}

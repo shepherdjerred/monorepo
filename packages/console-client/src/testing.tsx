@@ -17,6 +17,26 @@ export type RenderWithRouterOptions = {
 };
 
 /**
+ * A memory-history router around `children`, at `url` (default `/`), for a
+ * test that renders router links or reads the URL's search outside a route.
+ */
+export function TestRouter({
+  url = "/",
+  children,
+}: {
+  readonly url?: string;
+  readonly children?: ReactNode;
+}): React.JSX.Element {
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: [url] }),
+  });
+  return (
+    <RouterContextProvider router={router}>{children}</RouterContextProvider>
+  );
+}
+
+/**
  * Static markup of a component that renders router links (and, with
  * `queryClient`, reads queries). Lifted from Delivery's `test-router.tsx`.
  */
@@ -24,13 +44,7 @@ export function renderWithRouter(
   node: ReactNode,
   options: RenderWithRouterOptions = {},
 ): string {
-  const router = createRouter({
-    routeTree: createRootRoute(),
-    history: createMemoryHistory({ initialEntries: [options.url ?? "/"] }),
-  });
-  const routed = (
-    <RouterContextProvider router={router}>{node}</RouterContextProvider>
-  );
+  const routed = <TestRouter url={options.url ?? "/"}>{node}</TestRouter>;
   return renderToStaticMarkup(
     options.queryClient === undefined ? (
       routed

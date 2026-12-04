@@ -3,7 +3,6 @@ import { Loaded, type LoadedMeta } from "@shepherdjerred/loaded/index.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
-import { useParams } from "react-router";
 import type { ActorInput, IncidentDetail } from "#shared/contract.ts";
 import {
   actingActor,
@@ -141,8 +140,12 @@ function IncidentDetailContent({
   );
 }
 
-export function IncidentDetailPage(): React.JSX.Element {
-  const { ref = "" } = useParams();
+export function IncidentDetailPage({
+  incidentRef: ref,
+}: {
+  /** The `INC-N` path segment. */
+  readonly incidentRef: string;
+}): React.JSX.Element {
   const detailQuery = useQuery(incidentDetailQuery(ref));
   const viewerQueryResult = useQuery(viewerQuery());
   const detail = Loaded.fromQueryOutcome(detailQuery);

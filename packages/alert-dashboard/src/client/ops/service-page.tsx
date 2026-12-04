@@ -3,7 +3,7 @@ import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { worstSeverity } from "@shepherdjerred/ops-model/severity.ts";
 import { useQuery } from "@tanstack/react-query";
-import { Link, Navigate, useLocation, useParams } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 
 import { OpsApiError, serviceQuery } from "./ops-api.ts";
 import {
@@ -27,27 +27,6 @@ import { HubBackLink } from "#client/back-link.tsx";
 import { StaleNotice } from "#client/stale-notice.tsx";
 import { age } from "#client/time.ts";
 import type { ServiceDetail } from "#shared/ops-schema";
-
-const SERVICE_ALIASES: Readonly<Record<string, string>> = {
-  woodpecker: "ci",
-  turbo: "ci",
-  cloudflare: "networking",
-  tailscale: "networking",
-  seaweedfs: "storage",
-  zfs: "storage",
-  prometheus: "observability",
-  loki: "observability",
-  tempo: "observability",
-  grafana: "observability",
-  pyroscope: "observability",
-  alloy: "observability",
-  argocd: "gitops",
-  scout: "scout-for-lol",
-  media: "streambot",
-  postal: "outbound-mail",
-  mail: "outbound-mail",
-  bugsink: "errors",
-};
 
 function Facts({
   detail,
@@ -152,21 +131,12 @@ function ServiceBody({
   );
 }
 
-export function ServicePage(): React.JSX.Element {
-  const { id = "" } = useParams();
-  const { search, hash } = useLocation();
-  const aliasTarget = SERVICE_ALIASES[id];
-  const detail = Loaded.fromQuery(
-    useQuery({ ...serviceQuery(id), enabled: aliasTarget === undefined }),
-  );
-  if (aliasTarget !== undefined) {
-    return (
-      <Navigate
-        to={{ pathname: `/services/${aliasTarget}`, search, hash }}
-        replace
-      />
-    );
-  }
+export function ServicePage({
+  id,
+}: {
+  readonly id: string;
+}): React.JSX.Element {
+  const detail = Loaded.fromQuery(useQuery(serviceQuery(id)));
   return (
     <main>
       <title>{`${id} · Hub`}</title>
@@ -179,7 +149,7 @@ export function ServicePage(): React.JSX.Element {
             error.code === "service_not_found" ? (
             <State kind="empty">
               No service <code>{id}</code> in the catalog.{" "}
-              <Link to="/services">All services</Link>
+              <RouterLink href="/services">All services</RouterLink>
             </State>
           ) : (
             <State kind="error">Service detail is unavailable.</State>

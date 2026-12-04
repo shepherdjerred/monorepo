@@ -11,7 +11,6 @@ import { TOOL_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
-import { useParams } from "react-router";
 
 import { HubBackLink } from "#client/back-link.tsx";
 import { PageHeading } from "#client/ops/ops-ui.tsx";
@@ -194,10 +193,13 @@ function ReportRunLoader({ id }: { readonly id: string }): React.JSX.Element {
   );
 }
 
-export function ReportRunPage(): React.JSX.Element {
-  const params = useParams();
-  const id = params["id"]?.trim();
-  if (id === undefined || id.length === 0) {
+export function ReportRunPage({
+  id: rawId,
+}: {
+  readonly id: string;
+}): React.JSX.Element {
+  const id = rawId.trim();
+  if (id.length === 0) {
     return (
       <main>
         <title>Report run not found · Hub</title>

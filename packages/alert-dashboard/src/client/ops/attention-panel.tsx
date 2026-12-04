@@ -6,10 +6,8 @@ import type {
   SnapshotResponse,
 } from "@shepherdjerred/ops-model/snapshot.ts";
 
-import {
-  useAttentionFilter,
-  type AttentionFilter,
-} from "./attention-filter.ts";
+import { useAttentionFilter } from "./attention-filter.ts";
+import type { AttentionFilter } from "#client/routes/search.ts";
 import { SignalList } from "./signal-list.tsx";
 
 const PANEL_ID = "needs-attention";

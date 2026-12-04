@@ -27,7 +27,7 @@ import {
   MinusIcon,
 } from "lucide-react";
 import { useId, type ReactNode } from "react";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 
 import { severeFigure } from "./figures.tsx";
 import { ListToggle } from "./capped-list.tsx";
@@ -71,6 +71,8 @@ export function PageHeading({
   return (
     <HeaderBar
       title={title}
+      // The router moves focus here after each navigation.
+      titleId="main-heading"
       {...(lead === undefined ? {} : { lead })}
       {...(tabs === undefined ? {} : { tabs })}
       {...(meta === undefined ? {} : { meta })}
@@ -121,9 +123,9 @@ export function ServiceLink({
 }): React.JSX.Element {
   const service = services.byId(id);
   return (
-    <Link className="ui-chip" data-kind="tag" to={`/services/${id}`}>
+    <RouterLink className="ui-chip" data-kind="tag" href={`/services/${id}`}>
       {service?.title ?? id}
-    </Link>
+    </RouterLink>
   );
 }
 

@@ -4,7 +4,7 @@ import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeftIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { Link, useParams } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 
 import type {
   Experiment,
@@ -169,10 +169,11 @@ function ExperimentDetail({
   return (
     <>
       <HeaderBar
+        titleId="main-heading"
         lead={
-          <Link to={EXPERIMENTS_PATH} className="experiments-back">
+          <RouterLink href={EXPERIMENTS_PATH} className="experiments-back">
             <ArrowLeftIcon aria-hidden="true" /> Experiments
-          </Link>
+          </RouterLink>
         }
         title={experiment.title}
         focusOnMount
@@ -261,16 +262,25 @@ function ExperimentDetailPlaceholder({
   return (
     <>
       <HeaderBar
+        titleId="main-heading"
         title="Experiment"
-        lead={<Link to={EXPERIMENTS_PATH}>Back to experiments</Link>}
+        lead={
+          <RouterLink href={EXPERIMENTS_PATH}>Back to experiments</RouterLink>
+        }
       />
       {children}
     </>
   );
 }
 
-export function ExperimentDetailPage({ api }: { readonly api: string }) {
-  const { id = "" } = useParams<"id">();
+export function ExperimentDetailPage({
+  api,
+  id,
+}: {
+  readonly api: string;
+  /** The experiment id from the page's path. */
+  readonly id: string;
+}) {
   const detailQuery = useQuery(experimentDetailQuery(api, id));
   const detail = Loaded.fromQueryOutcome(detailQuery);
 

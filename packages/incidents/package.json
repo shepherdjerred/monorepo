@@ -8,7 +8,8 @@
     "./alert-rules": "./src/shared/alert-rules.ts",
     "./router": "./src/router.ts",
     "./hub-server": "./src/server/hub-server.ts",
-    "./hub-client": "./src/client/hub-client.tsx"
+    "./hub-client": "./src/client/hub-client.tsx",
+    "./hub-search": "./src/client/list-search.ts"
   },
   "imports": {
     "#generated/*": "./generated/*",
@@ -30,16 +31,17 @@
     "@prisma/client": "^7.10.1",
     "@prisma/client-runtime-utils": "7.10.1",
     "@shepherdjerred/config": "workspace:*",
+    "@shepherdjerred/console-client": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
     "@tanstack/react-query": "^5.101.2",
+    "@tanstack/react-router": "catalog:",
     "@trpc/server": "^11.18.0",
     "hono": "^4.12.18",
     "lucide-react": "^1.14.0",
     "prisma": "^7.10.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-router": "8.5.3",
     "zod": "^4.4.3"
   },
   "devDependencies": {

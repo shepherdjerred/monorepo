@@ -14,13 +14,15 @@ import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { PlusIcon } from "lucide-react";
 import { useMemo } from "react";
-import { Link, useSearchParams } from "react-router";
+import {
+  RouterLink,
+  routerHrefLink,
+  useRouteSearch,
+  useSearchUpdate,
+} from "@shepherdjerred/console-client";
 import {
   INCIDENT_SYSTEMS,
-  IncidentKindSchema,
-  IncidentSystemSchema,
   isOpenStatus,
-  ListIncidentsInputSchema,
   type IncidentSummary,
   type ListIncidentsInput,
 } from "#shared/contract.ts";
@@ -36,6 +38,7 @@ import {
   sortIncidents,
   systemLabel,
 } from "#client/format.ts";
+import { ALL_KINDS, incidentListSearch } from "#client/list-search.ts";
 import { useIncidentStream, useNow } from "#client/live.ts";
 import { INCIDENTS_BASE_PATH, incidentPath } from "#client/paths.ts";
 import {
@@ -63,36 +66,21 @@ const PRESETS: Readonly<
   history: { title: "Incident history", filter: { state: "resolved" } },
 };
 
-const StateParamSchema = ListIncidentsInputSchema.shape.state.unwrap();
-
-/**
- * The `kind` search param for "All kinds". It is explicit rather than an
- * absent param, so it can clear a preset's kind (Maintenance) as well.
- */
-export const ALL_KINDS = "all";
-
 /** The preset's filter with any valid `kind`, `state`, `system` search params on top. */
 export function listFilter(
   preset: ListPreset,
-  params: URLSearchParams,
+  search: Record<string, unknown>,
 ): ListIncidentsInput {
   const { kind: presetKind, ...base } = PRESETS[preset].filter;
-  const kindParam = params.get("kind");
-  const parsedKind = IncidentKindSchema.safeParse(kindParam);
+  const params = incidentListSearch(search);
   const kind =
-    kindParam === ALL_KINDS
-      ? undefined
-      : parsedKind.success
-        ? parsedKind.data
-        : presetKind;
-  const state = StateParamSchema.safeParse(params.get("state"));
-  const system = IncidentSystemSchema.safeParse(params.get("system"));
+    params.kind === ALL_KINDS ? undefined : (params.kind ?? presetKind);
   return {
     ...base,
     limit: 200,
     ...(kind === undefined ? {} : { kind }),
-    ...(state.success ? { state: state.data } : {}),
-    ...(system.success ? { system: system.data } : {}),
+    ...(params.state === undefined ? {} : { state: params.state }),
+    ...(params.system === undefined ? {} : { system: params.system }),
   };
 }
 
@@ -162,7 +150,7 @@ export function ViewTabs({
         label: view.label,
         current: view.preset === current,
       }))}
-      renderLink={({ href, ...props }) => <Link to={href} {...props} />}
+      renderLink={routerHrefLink}
     />
   );
 }
@@ -200,7 +188,10 @@ export function IncidentTable({
         {incidents.map((incident) => (
           <tr key={incident.id} data-open={isOpenStatus(incident.status)}>
             <th scope="row" data-wrap>
-              <Link className="ui-row-link" to={incidentPath(incident.number)}>
+              <RouterLink
+                className="ui-row-link"
+                href={incidentPath(incident.number)}
+              >
                 <span className="ui-mono ui-muted">{incident.identifier}</span>{" "}
                 <span
                   className={
@@ -209,7 +200,7 @@ export function IncidentTable({
                 >
                   {incident.title}
                 </span>
-              </Link>
+              </RouterLink>
               {incident.kind === "maintenance" ? (
                 <>
                   {" "}
@@ -311,7 +302,8 @@ function ListFilters({
 }
 
 function ListPage({ preset }: { readonly preset: ListPreset }) {
-  const [params, setParams] = useSearchParams();
+  const params = useRouteSearch(incidentListSearch);
+  const update = useSearchUpdate();
   const filter = useMemo(() => listFilter(preset, params), [preset, params]);
   const listQuery = useQuery(incidentListQuery(filter));
   const incidents = Loaded.map(
@@ -322,15 +314,13 @@ function ListPage({ preset }: { readonly preset: ListPreset }) {
   const viewer = Loaded.fromQueryOutcome(viewerQueryResult);
   const nowMs = useNow();
   const { title } = PRESETS[preset];
-  const hasOverrides = ["kind", "state", "system"].some((key) =>
-    params.has(key),
-  );
+  const hasOverrides =
+    params.kind !== undefined ||
+    params.state !== undefined ||
+    params.system !== undefined;
 
   const change = (key: FilterKey, value: string) => {
-    const next = new URLSearchParams(params);
-    if (value === "") next.delete(key);
-    else next.set(key, value);
-    setParams(next, { replace: true });
+    update({ [key]: value === "" ? undefined : value }, { replace: true });
   };
 
   const items = Loaded.getOrElse(incidents, null);
@@ -348,7 +338,7 @@ function ListPage({ preset }: { readonly preset: ListPreset }) {
         {viewerValue !== undefined && (
           <ButtonLink
             variant="primary"
-            render={<Link to={`${INCIDENTS_BASE_PATH}/new`} />}
+            render={<RouterLink href={`${INCIDENTS_BASE_PATH}/new`} />}
           >
             <PlusIcon aria-hidden="true" />
             Declare incident
@@ -372,7 +362,10 @@ function ListPage({ preset }: { readonly preset: ListPreset }) {
           onReset={
             hasOverrides
               ? () => {
-                  setParams(new URLSearchParams(), { replace: true });
+                  update(
+                    { kind: undefined, state: undefined, system: undefined },
+                    { replace: true },
+                  );
                 }
               : null
           }

@@ -14,7 +14,7 @@ import {
   useSearchShortcut,
 } from "@shepherdjerred/console-ui";
 import { Fragment, useRef, useState } from "react";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 
 import { KitDetailForms } from "./kit-detail-forms.tsx";
 import { KitControls } from "./kit-controls.tsx";
@@ -46,9 +46,9 @@ function AlertRow({
   return (
     <tr data-current={current ? "" : undefined}>
       <th scope="row" className="ui-lead">
-        <Link className="ui-row-link" to="/kit/detail">
+        <RouterLink className="ui-row-link" href="/kit/detail">
           {alert.name}
-        </Link>
+        </RouterLink>
       </th>
       <td data-label="Status">
         <StatusGlyph severity={alert.severity} label={alert.status} />
@@ -239,6 +239,7 @@ export function KitPage(): React.JSX.Element {
   return (
     <main className="kit-page">
       <HeaderBar
+        titleId="main-heading"
         title="Console kit"
         tabs={<KitTabs />}
         meta="Built only from @shepherdjerred/console-ui"

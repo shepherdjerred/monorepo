@@ -1,5 +1,5 @@
 import { ConsoleShell } from "@shepherdjerred/console-ui";
-import { Outlet } from "react-router";
+import { Outlet } from "@tanstack/react-router";
 
 import { Changes } from "./changes.tsx";
 import type { ResolvedNavGroup } from "./platform/module.ts";

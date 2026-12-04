@@ -2,7 +2,7 @@ import { Button, Chip, Section, Tabs } from "@shepherdjerred/console-ui";
 import { toneProps } from "#client/visuals/pill.ts";
 import { ExternalLinkIcon, FilterIcon } from "lucide-react";
 import { useMemo } from "react";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 
 import { age } from "#client/time.ts";
 import type { ScheduleOverviewItem } from "#shared/reports-schema";
@@ -94,9 +94,9 @@ function ScheduleMatrixRow(p: {
           <span className="rep-schedule-empty">No runs recorded yet</span>
         ) : (
           <div className="rep-latest-stack">
-            <Link className="rep-latest-link" to={latest.runHref}>
+            <RouterLink className="rep-latest-link" href={latest.runHref}>
               {latest.subject}
-            </Link>
+            </RouterLink>
             <div className="eng-pill-row rep-latest-meta">
               <time
                 className="mono"

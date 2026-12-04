@@ -2,7 +2,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { SnapshotResponse } from "@shepherdjerred/ops-model/snapshot.ts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router";
+import { TestRouter } from "@shepherdjerred/console-client/testing";
 import { describe, expect, it, vi } from "vitest";
 
 import { opsKeys } from "#client/ops/ops-api.ts";
@@ -112,15 +112,17 @@ describe("TheStormPage", () => {
 
     const html = renderToStaticMarkup(
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={["/the-storm"]}>
+        <TestRouter url={"/the-storm"}>
           <TheStormPage />
-        </MemoryRouter>
+        </TestRouter>
       </QueryClientProvider>,
     );
 
     expect(html).toContain("<title>The Storm · Hub</title>");
     expect(html).toContain("Minecraft &amp; community");
-    expect(html).toContain('<h1 class="ui-header-title">The Storm</h1>');
+    expect(html).toContain(
+      '<h1 class="ui-header-title" id="main-heading" tabindex="-1">The Storm</h1>',
+    );
 
     // Required quick links
     expect(html).toContain('href="/promotion"');
@@ -168,7 +170,7 @@ describe("TheStormPage", () => {
       expect(view).not.toBeNull();
       const html = renderToStaticMarkup(
         <QueryClientProvider client={queryClient}>
-          <MemoryRouter>{view}</MemoryRouter>
+          <TestRouter>{view}</TestRouter>
         </QueryClientProvider>,
       );
       expect(html).toContain(`data-target="${expectedTarget}"`);

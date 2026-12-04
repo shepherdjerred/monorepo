@@ -11,7 +11,8 @@ import type {
   TracesFacetsResponse,
   TracesSearchQuery,
 } from "@shepherdjerred/llm-observability/llm-traces";
-import { Link, useLocation } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
+import { useLocation } from "@tanstack/react-router";
 
 import { ServiceLink, services } from "#client/ops/ops-ui.tsx";
 import { formatValue } from "#shared/ops-format";
@@ -63,15 +64,15 @@ function TraceRow({
     <tr>
       <td data-label="Trace">
         <div className="traces-cell-stack">
-          <Link
+          <RouterLink
             className="traces-row-link"
-            to={`/traces/${item.traceId}`}
+            href={`/traces/${item.traceId}`}
             state={
               fromSearch === "" ? undefined : { fromTracesSearch: fromSearch }
             }
           >
             {primaryLabel}
-          </Link>
+          </RouterLink>
           <div className="traces-pill-wrap">
             <code className="mono traces-short-id">
               {item.traceId.slice(0, 12)}
@@ -306,7 +307,9 @@ export function TracesResultsTable({
   readonly label: string;
   readonly items: readonly TraceListItem[];
 }): React.JSX.Element {
-  const location = useLocation();
+  const fromSearch = useLocation({
+    select: (location) => location.searchStr,
+  });
   if (items.length === 0) {
     return (
       <State kind="empty">
@@ -337,11 +340,7 @@ export function TracesResultsTable({
         </thead>
         <tbody>
           {items.map((item) => (
-            <TraceRow
-              key={item.traceId}
-              item={item}
-              fromSearch={location.search}
-            />
+            <TraceRow key={item.traceId} item={item} fromSearch={fromSearch} />
           ))}
         </tbody>
       </table>

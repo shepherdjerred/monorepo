@@ -29,7 +29,8 @@ export function createClientRegistry(experimentsEnabled: boolean) {
   );
 }
 
-const experimentsEnabled =
+/** Whether the Experiments service is configured; Hub serves its pages only then. */
+export const experimentsEnabled =
   typeof document !== "undefined" &&
   document.querySelector('meta[name="hub-experiments"][content="enabled"]') !==
     null;

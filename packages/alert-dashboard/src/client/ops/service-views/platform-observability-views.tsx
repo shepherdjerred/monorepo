@@ -7,9 +7,10 @@ import {
 import { Loaded } from "@shepherdjerred/loaded";
 import type { ObservabilityFacet } from "@shepherdjerred/ops-model/facets.ts";
 import { ExternalLinkIcon } from "lucide-react";
-import { useSearchParams } from "react-router";
-import { z } from "zod";
-
+import {
+  useRouteSearch,
+  useSearchUpdate,
+} from "@shepherdjerred/console-client";
 import { FacetStatus, useOptionalFacet } from "./platform-facet.tsx";
 import { SeriesChart } from "#client/charts/series-chart.tsx";
 import {
@@ -27,10 +28,9 @@ import { kpiFigure } from "#client/ops/figures.tsx";
 import { formatValue, unitFormatter } from "#shared/ops-format";
 import type { SeriesRange } from "#shared/ops-schema";
 
+import { OBS_TABS, serviceSearch, type ObsTab } from "#client/routes/search.ts";
+
 const PROM_TSDB_CAP_BYTES = 200 * 1024 * 1024 * 1024;
-const OBS_TABS = ["prometheus", "loki", "tempo", "grafana", "alloy"] as const;
-const ObsTabSchema = z.enum(OBS_TABS);
-type ObsTab = z.infer<typeof ObsTabSchema>;
 
 const OBS_TAB_LABELS: Record<ObsTab, string> = {
   prometheus: "Prometheus",
@@ -258,11 +258,11 @@ export function ObservabilityServiceView({
 }: {
   readonly range: SeriesRange;
 }): React.JSX.Element {
-  const [params, setParams] = useSearchParams();
+  const search = useRouteSearch(serviceSearch);
+  const update = useSearchUpdate();
   const obsState = useOptionalFacet("observability");
   const obs = Loaded.getOrElse(obsState, null);
-  const parsed = ObsTabSchema.safeParse(params.get("tab"));
-  const activeTab: ObsTab = parsed.success ? parsed.data : "prometheus";
+  const activeTab: ObsTab = search.tab ?? "prometheus";
 
   return (
     <div className="platform-section">
@@ -273,9 +273,7 @@ export function ObservabilityServiceView({
         labels={OBS_TAB_LABELS}
         active={activeTab}
         onSelect={(next) => {
-          const updated = new URLSearchParams(params);
-          updated.set("tab", next);
-          setParams(updated, { replace: true });
+          update({ tab: next }, { replace: true });
         }}
       />
       <div

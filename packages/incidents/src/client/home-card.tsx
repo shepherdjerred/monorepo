@@ -2,7 +2,7 @@ import { Section, State } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 import { Loaded } from "@shepherdjerred/loaded/index.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 import type { IncidentSummary } from "#shared/contract.ts";
 import { incidentListQuery } from "#client/api.ts";
 import {
@@ -28,10 +28,13 @@ function HomeRow({
   return (
     <tr>
       <th scope="row" data-wrap>
-        <Link className="ui-row-link" to={incidentPath(incident.number)}>
+        <RouterLink
+          className="ui-row-link"
+          href={incidentPath(incident.number)}
+        >
           <span className="ui-mono ui-muted">{incident.identifier}</span>{" "}
           {incident.title}
-        </Link>
+        </RouterLink>
       </th>
       <IncidentStateCells incident={incident} nowMs={nowMs} />
       <td data-label="When" className="ui-muted">
@@ -125,7 +128,9 @@ export function IncidentsHomeCard(): React.JSX.Element {
   useIncidentStream(null, Loaded.getOrElse(incidents, null) !== null);
   const nowMs = useNow();
   return (
-    <Section title={<Link to={INCIDENTS_BASE_PATH}>Incidents</Link>}>
+    <Section
+      title={<RouterLink href={INCIDENTS_BASE_PATH}>Incidents</RouterLink>}
+    >
       <LoadingBlock
         values={{ incidents }}
         fallback={<State kind="loading">Loading incidents…</State>}

@@ -28,7 +28,7 @@ import {
   UsersIcon,
 } from "lucide-react";
 import { useCallback, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate } from "@tanstack/react-router";
 
 type KitContext = { readonly navigate: (to: string) => void };
 
@@ -125,7 +125,7 @@ function KitPalette(): React.JSX.Element {
           placeholder="Type a command or search alerts…"
           context={{
             navigate: (to: string) => {
-              void navigate(to);
+              void navigate({ href: to });
             },
           }}
           recent={recent}
@@ -259,7 +259,7 @@ function KitKeys(): React.JSX.Element {
           group: "Navigation",
           scope: "kit",
           run: () => {
-            void navigate("/kit/detail");
+            void navigate({ href: "/kit/detail" });
           },
         },
         {

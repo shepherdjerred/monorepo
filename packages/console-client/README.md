@@ -47,18 +47,32 @@ const trpcClient = createConsoleTRPCClient<AppRouter>(); // "/trpc"
   `aria-current="page"` (no `active` class). `exact` and `includeSearch`
   narrow what counts as active. The props are console-ui's `RenderLinkProps`,
   declared structurally.
+- `RouterLink` is a client-side link to an href built as a string, query
+  string and fragment included (`/alerts?q=disk`). Only a link to exactly the
+  current page is marked `aria-current="page"`; a link that stays on the
+  current path keeps the scroll position. `state` sets the destination's
+  history state. `routerHrefLink` is the same link as a console-ui
+  `renderLink` (back links, route tabs, button links).
 - `focusOnNavigate(router, targets?)`, called once where the router is
   created, moves focus to `#main-heading` (or the first of `targets` the page
   has) after every navigation that changed the path, never on first load, and
   retries a frame later if the element was replaced (Delivery's behaviour).
-  Pass a function to choose targets per navigation. It is not a hook because
-  the repository's lint forbids `useEffect`.
+  When the heading is not there yet (a lazily loaded page, a title drawn once
+  its query answers), it is focused when it mounts, unless the reader moved
+  focus first. Pass a function to choose targets per navigation. It is not a
+  hook because the repository's lint forbids `useEffect`.
 - `zodSearch({ key: schema, … })` is a route's `validateSearch`: every key is
   optional, a value that fails its schema is dropped and the rest kept, unknown
   keys are stripped. Every key of the shape is present in the result
   (`undefined` when absent or invalid), because the router spreads a route's
   validated search over the raw one and would otherwise let an invalid raw
   value through to `useSearch()`. `lenient(schema)` is the per-field form.
+- `useRouteSearch(validate)` reads the current URL's search through the
+  validator its route declares (a `zodSearch`), typed, without registering the
+  route tree globally; a hook deep in a page (a chart range, a tab) validates
+  just its own keys the same way. `useSearchUpdate()` writes a patch of keys
+  (`undefined` removes one) on the current page, keeping the other keys, the
+  path and the scroll position; `{ replace: true }` replaces the history entry.
 - `searchText` is the schema for free text in a search parameter: the
   router's decoder turns `?q=1234` into a number, and `searchText` gives back
   the string `"1234"`. Charts and CI cache also set
@@ -69,6 +83,8 @@ const trpcClient = createConsoleTRPCClient<AppRouter>(); // "/trpc"
 
 `@shepherdjerred/console-client/testing`:
 
+- `TestRouter` (`url`, default `/`) wraps children in a memory-history router,
+  for a test that composes its own providers.
 - `renderWithRouter(node, { url?, queryClient? })` renders static markup inside
   a memory-history router (and a `QueryClientProvider`), so components with
   router links or queries render in Vitest without a browser.

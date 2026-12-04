@@ -13,7 +13,7 @@ import type {
   Section,
   SnapshotResponse,
 } from "@shepherdjerred/ops-model/snapshot.ts";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 
 import { QuotaPanel } from "./ai-quota-table.tsx";
 import { ToolSpendPanel } from "./ai-tool-spend.tsx";
@@ -111,8 +111,8 @@ function AiBody({
   return (
     <>
       <PageHeading title="AI usage & spend">
-        <ButtonLink render={<Link to="/brim" />}>Open Brim</ButtonLink>
-        <ButtonLink render={<Link to="/traces" />}>
+        <ButtonLink render={<RouterLink href="/brim" />}>Open Brim</ButtonLink>
+        <ButtonLink render={<RouterLink href="/traces" />}>
           Explore LLM traces
         </ButtonLink>
         <div className="page-status">

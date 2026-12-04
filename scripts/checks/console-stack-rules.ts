@@ -308,9 +308,7 @@ function entries(
  * without changing this file in review.
  */
 export const ALLOWLIST: readonly AllowlistEntry[] = [
-  // Hub: React Router 8 and Prisma on SQLite; tRPC and Hono are already in.
-  ...entries("hub", "banned", ["react-router"], "react-router until Hub-R"),
-  ...entries("hub", "missing", ["@tanstack/react-router"], ROUTER),
+  // Hub: Prisma on SQLite; TanStack Router, tRPC and Hono are already in.
   ...entries(
     "hub",
     "banned",

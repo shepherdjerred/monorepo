@@ -69,9 +69,9 @@ export type FocusTargets =
  * and for Enter on a link alike, and in a tab that runs no animation frames.
  * A frame later it only repeats the move when the element it focused has
  * since been replaced, so a reader who has tabbed on is never pulled back.
- * (Lifted from Delivery's router.)
+ * Returns whether one was there. (Lifted from Delivery's router.)
  */
-export function moveFocus(targets: readonly string[]): void {
+export function moveFocus(targets: readonly string[]): boolean {
   for (const target of targets) {
     const element = document.querySelector<HTMLElement>(target);
     if (element === null) continue;
@@ -79,23 +79,29 @@ export function moveFocus(targets: readonly string[]): void {
     requestAnimationFrame(() => {
       if (!element.isConnected) moveFocus(targets);
     });
-    return;
+    return true;
   }
+  return false;
 }
 
 /**
  * After every navigation but the first load, move focus to the new page's
  * heading so screen readers announce it. An array applies when the path
  * changed; a function decides for every resolved navigation (Delivery also
- * focuses its list heading when only the page of a list changed). Call it
- * once where the router is created; it returns the unsubscribe.
+ * focuses its list heading when only the page of a list changed). A page
+ * whose heading arrives after the router resolved (a lazily loaded chunk, a
+ * heading drawn once its query answers) is focused when the heading mounts,
+ * unless the reader has moved focus by then or navigated on. Call it once
+ * where the router is created; it returns the unsubscribe.
  */
 export function focusOnNavigate(
   router: AnyRouter,
   targets: FocusTargets = ["#main-heading"],
 ): () => void {
   let initial = true;
-  return router.subscribe("onResolved", (event) => {
+  let stopWaiting: (() => void) | undefined;
+  const unsubscribe = router.subscribe("onResolved", (event) => {
+    stopWaiting?.();
     if (initial) {
       initial = false;
       return;
@@ -106,8 +112,24 @@ export function focusOnNavigate(
         : event.pathChanged
           ? targets
           : [];
-    if (selected.length > 0) moveFocus(selected);
+    if (selected.length === 0 || moveFocus(selected)) return;
+    // Wait for the heading, until it mounts or the reader moves focus.
+    const observer = new MutationObserver(() => {
+      if (moveFocus(selected)) stop();
+    });
+    const stop = (): void => {
+      observer.disconnect();
+      document.removeEventListener("focusin", stop);
+      stopWaiting = undefined;
+    };
+    observer.observe(document, { childList: true, subtree: true });
+    document.addEventListener("focusin", stop);
+    stopWaiting = stop;
   });
+  return () => {
+    stopWaiting?.();
+    unsubscribe();
+  };
 }
 
 /**

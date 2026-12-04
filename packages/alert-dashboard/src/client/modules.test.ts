@@ -3,14 +3,11 @@ import { describe, expect, it } from "vitest";
 
 import { createClientRegistry } from "./modules.ts";
 import {
+  checkNavTargets,
   CORE_MODULE_ID,
   resolveModules,
   type ClientModule,
 } from "./platform/module.ts";
-
-function Page(): null {
-  return null;
-}
 
 function module(overrides: Partial<ClientModule>): ClientModule {
   return {
@@ -18,7 +15,6 @@ function module(overrides: Partial<ClientModule>): ClientModule {
     title: "Notes",
     icon: GaugeIcon,
     basePath: "/notes",
-    routes: [{ path: "", page: Page }],
     nav: [{ label: "Notes", icon: GaugeIcon, path: "" }],
     ...overrides,
   };
@@ -28,62 +24,12 @@ const core = module({ id: CORE_MODULE_ID, basePath: "" });
 const registry = createClientRegistry(true);
 
 describe("the composed module registry", () => {
-  it("omits the Experiments navigation and routes until the service is configured", () => {
+  it("omits the Experiments navigation until the service is configured", () => {
     const prepared = createClientRegistry(false);
     expect(prepared.modules.map((entry) => entry.id)).not.toContain(
       "experiments",
     );
-    expect(prepared.routes.map((route) => route.path)).not.toContain(
-      "/experiments",
-    );
-  });
-  it("serves Home at the root and Flow at /flow, keeps /overview and /delivery for their redirects, and registers Hub 2.0 facet pages", () => {
-    expect(
-      registry.routes.map((route) => `${route.chrome} ${route.path}`),
-    ).toEqual([
-      "shell /the-storm",
-      "shell /promotion",
-      "shell /",
-      "shell /overview",
-      "shell /cluster",
-      "shell /services",
-      "shell /services/:id",
-      "shell /monorepo",
-      "shell /flow",
-      "shell /delivery",
-      "shell /renovate",
-      "shell /product",
-      "shell /ai",
-      "shell /maintenance",
-      "shell /review",
-      "shell /reports",
-      "shell /reports/runs/:id",
-      "shell /reports/digests/:kind/:periodKey",
-      "shell /reports/mail/:id",
-      "shell /alerts",
-      "shell /alerts/:id",
-      "shell /house",
-      "shell /history",
-      "shell /system",
-      "shell /kit",
-      "shell /kit/detail",
-      "shell /incidents",
-      "shell /incidents/maintenance",
-      "shell /incidents/history",
-      "shell /incidents/new",
-      "shell /incidents/:ref",
-      "shell /traces",
-      "shell /traces/:traceId",
-      "shell /brim",
-      "shell /brim/usage",
-      "shell /brim/sessions",
-      "shell /brim/sessions/:sessionId",
-      "shell /brim/sessions/:sessionId/requests/:captureId",
-      "shell /brim/priorities",
-      "shell /experiments",
-      "shell /experiments/new",
-      "shell /experiments/:id",
-    ]);
+    expect(prepared.nav.map((item) => item.to)).not.toContain("/experiments");
   });
 
   it("groups the primary navigation under Ops, Alerts, and The Storm", () => {
@@ -155,35 +101,17 @@ describe("the composed module registry", () => {
     ]);
   });
 
-  it("has unique module ids and route paths", () => {
+  it("has unique module ids and nav targets", () => {
     const ids = registry.modules.map((entry) => entry.id);
     expect(new Set(ids).size).toBe(ids.length);
-    const paths = registry.routes.map((route) => route.path);
-    expect(new Set(paths).size).toBe(paths.length);
-  });
-
-  it("points every nav entry at a declared route", () => {
-    const paths = new Set(registry.routes.map((route) => route.path));
-    for (const item of registry.nav) expect(paths).toContain(item.to);
+    const targets = registry.nav.map((item) => item.to);
+    expect(new Set(targets).size).toBe(targets.length);
   });
 });
 
 describe("module validation", () => {
-  it("prefixes a module's routes and nav with its basePath", () => {
-    const resolved = resolveModules([
-      core,
-      module({
-        routes: [
-          { path: "", page: Page },
-          { path: "entries/:id", page: Page },
-        ],
-      }),
-    ]);
-    expect(resolved.routes.map((route) => route.path)).toEqual([
-      "/",
-      "/notes",
-      "/notes/entries/:id",
-    ]);
+  it("prefixes a module's nav with its basePath", () => {
+    const resolved = resolveModules([core, module({})]);
     expect(resolved.nav.map((item) => item.to)).toEqual(["/", "/notes"]);
   });
 
@@ -191,11 +119,6 @@ describe("module validation", () => {
     const resolved = resolveModules([
       core,
       module({
-        routes: [
-          { path: "", page: Page },
-          { path: "archive", page: Page },
-          { path: "tags", page: Page },
-        ],
         nav: [
           { label: "Notes", icon: GaugeIcon, path: "" },
           { label: "Tags", group: "Library", icon: GaugeIcon, path: "tags" },
@@ -259,23 +182,24 @@ describe("module validation", () => {
   });
 
   it("rejects a nav entry that points at no declared route", () => {
-    expect(() =>
-      resolveModules([
-        module({
-          nav: [{ label: "Archive", icon: GaugeIcon, path: "archive" }],
-        }),
-      ]),
-    ).toThrow(
+    const archive = resolveModules([
+      module({
+        nav: [{ label: "Archive", icon: GaugeIcon, path: "archive" }],
+      }),
+    ]);
+    expect(() => {
+      checkNavTargets(archive, new Set(["/notes"]));
+    }).toThrow(
       'Nav entry "/notes/archive" of "notes" points at no declared route',
     );
-    expect(() =>
-      resolveModules([
-        module({
-          routes: [{ path: "entries/:id", page: Page }],
-          nav: [{ label: "Entry", icon: GaugeIcon, path: "entries" }],
-        }),
-      ]),
-    ).toThrow("points at no declared route");
+    const entry = resolveModules([
+      module({
+        nav: [{ label: "Entry", icon: GaugeIcon, path: "entries" }],
+      }),
+    ]);
+    expect(() => {
+      checkNavTargets(entry, new Set(["/notes/entries/$id"]));
+    }).toThrow("points at no declared route");
   });
 
   it("rejects duplicate module ids", () => {
@@ -295,37 +219,8 @@ describe("module validation", () => {
 
   it("rejects two modules claiming the same basePath", () => {
     expect(() =>
-      resolveModules([
-        module({ routes: [], nav: [] }),
-        module({ id: "journal", routes: [], nav: [] }),
-      ]),
+      resolveModules([module({ nav: [] }), module({ id: "journal", nav: [] })]),
     ).toThrow('basePath "/notes" is claimed by both "notes" and "journal"');
-  });
-
-  it("rejects a core route under another module's basePath", () => {
-    expect(() =>
-      resolveModules([
-        module({
-          id: CORE_MODULE_ID,
-          basePath: "",
-          routes: [{ path: "notes/archive", page: Page }],
-        }),
-        module({}),
-      ]),
-    ).toThrow('sits under the basePath of "notes"');
-  });
-
-  it("rejects the same route declared twice", () => {
-    expect(() =>
-      resolveModules([
-        module({
-          routes: [
-            { path: "", page: Page },
-            { path: "", page: Page },
-          ],
-        }),
-      ]),
-    ).toThrow('Route "/notes" is declared by both');
   });
 
   it("rejects a basePath the server answers itself", () => {
@@ -334,12 +229,16 @@ describe("module validation", () => {
     );
   });
 
-  it("rejects absolute and wildcard route paths", () => {
+  it("rejects absolute and wildcard nav paths", () => {
     expect(() =>
-      resolveModules([module({ routes: [{ path: "/entries", page: Page }] })]),
+      resolveModules([
+        module({ nav: [{ label: "E", icon: GaugeIcon, path: "/entries" }] }),
+      ]),
     ).toThrow("must be relative");
     expect(() =>
-      resolveModules([module({ routes: [{ path: "*", page: Page }] })]),
+      resolveModules([
+        module({ nav: [{ label: "E", icon: GaugeIcon, path: "*" }] }),
+      ]),
     ).toThrow("must be relative");
   });
 });

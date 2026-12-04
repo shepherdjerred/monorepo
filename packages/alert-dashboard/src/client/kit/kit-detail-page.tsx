@@ -9,7 +9,7 @@ import {
   State,
   StatusGlyph,
 } from "@shepherdjerred/console-ui";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 
 import { KitTabs } from "./kit-parts.tsx";
 import "./kit.css";
@@ -39,11 +39,12 @@ export function KitDetailPage(): React.JSX.Element {
   return (
     <main className="kit-page">
       <HeaderBar
+        titleId="main-heading"
         lead={
-          <Link to="/kit">
+          <RouterLink href="/kit">
             <Back aria-hidden="true" />
             Console kit
-          </Link>
+          </RouterLink>
         }
         title="KubePodCrashLooping"
         tabs={<KitTabs />}

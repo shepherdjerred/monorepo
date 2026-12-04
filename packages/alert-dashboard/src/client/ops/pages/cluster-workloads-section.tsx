@@ -10,10 +10,12 @@ import type {
   ClusterWorkload,
 } from "@shepherdjerred/ops-model/facets.ts";
 import { useMemo, type ReactNode } from "react";
-import { useSearchParams } from "react-router";
-import { z } from "zod";
-
+import {
+  useRouteSearch,
+  useSearchUpdate,
+} from "@shepherdjerred/console-client";
 import { useRange } from "#client/charts/use-range.ts";
+import { clusterSearch, type ExplorerTab } from "#client/routes/search.ts";
 import { PageHeading, RangePicker } from "#client/ops/ops-ui.tsx";
 import { age } from "#client/time.ts";
 import { unitFormatter } from "#shared/ops-format";
@@ -25,14 +27,6 @@ import {
   ClusterStorageSection,
 } from "./cluster-storage-section.tsx";
 import { toneProps } from "#client/visuals/pill.ts";
-
-const ExplorerTabSchema = z.enum([
-  "nodes",
-  "workloads",
-  "databases",
-  "storage",
-]);
-type ExplorerTab = z.infer<typeof ExplorerTabSchema>;
 
 function dbPill(
   tone: "ok" | "warning" | "error" | "info",
@@ -237,10 +231,10 @@ export function ClusterExplorerBody(props: {
   ) => ReactNode;
 }): React.JSX.Element {
   const [range, setRange] = useRange("7d");
-  const [params, setParams] = useSearchParams();
-  const parsed = ExplorerTabSchema.safeParse(params.get("tab"));
-  const activeTab: ExplorerTab = parsed.success ? parsed.data : "nodes";
-  const includeRetained = params.get("retained") === "1";
+  const search = useRouteSearch(clusterSearch);
+  const update = useSearchUpdate();
+  const activeTab: ExplorerTab = search.tab ?? "nodes";
+  const includeRetained = search.retained === "1";
 
   return (
     <>
@@ -254,9 +248,7 @@ export function ClusterExplorerBody(props: {
       )}
       <ClusterOverviewStrip cluster={props.cluster} />
       {props.renderTabBar(activeTab, (next) => {
-        const updated = new URLSearchParams(params);
-        updated.set("tab", next);
-        setParams(updated, { replace: true });
+        update({ tab: next }, { replace: true });
       })}
       <div
         role="group"
@@ -269,13 +261,10 @@ export function ClusterExplorerBody(props: {
           range={range}
           includeRetained={includeRetained}
           onToggleRetained={() => {
-            const updated = new URLSearchParams(params);
-            if (includeRetained) {
-              updated.delete("retained");
-            } else {
-              updated.set("retained", "1");
-            }
-            setParams(updated, { replace: true });
+            update(
+              { retained: includeRetained ? undefined : "1" },
+              { replace: true },
+            );
           }}
           workloadColumns={props.workloadColumns}
           zpoolColumns={props.zpoolColumns}

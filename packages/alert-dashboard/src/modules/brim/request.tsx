@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 
 import { brimQuery } from "./api.ts";
 import {
@@ -96,7 +96,9 @@ function RequestView({
   return (
     <BrimPage title="Captured request">
       <div className="brim-back">
-        <Link to={`/brim/sessions/${sessionId}`}>Back to session</Link>
+        <RouterLink href={`/brim/sessions/${sessionId}`}>
+          Back to session
+        </RouterLink>
       </div>
       {data === undefined ? (
         <BrimQueryState label="captured request" error={query.error} />
@@ -115,11 +117,11 @@ function RequestView({
             title="What changed"
             aside={
               previous == null ? null : (
-                <Link
-                  to={`/brim/sessions/${sessionId}/requests/${String(previous)}`}
+                <RouterLink
+                  href={`/brim/sessions/${sessionId}/requests/${String(previous)}`}
                 >
                   Previous request
-                </Link>
+                </RouterLink>
               )
             }
           >
@@ -153,14 +155,14 @@ function RequestView({
   );
 }
 
-export function BrimRequestPage() {
-  const { sessionId, captureId } = useParams();
-  if (
-    sessionId === undefined ||
-    captureId === undefined ||
-    !/^[1-9]\d*$/u.test(sessionId) ||
-    !/^[1-9]\d*$/u.test(captureId)
-  ) {
+export function BrimRequestPage({
+  sessionId,
+  captureId,
+}: {
+  readonly sessionId: string;
+  readonly captureId: string;
+}) {
+  if (!/^[1-9]\d*$/u.test(sessionId) || !/^[1-9]\d*$/u.test(captureId)) {
     return (
       <BrimPage title="Captured request">
         <p className="brim-message">Invalid request identifier.</p>

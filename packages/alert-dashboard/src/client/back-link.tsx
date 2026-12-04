@@ -1,5 +1,5 @@
 import { BackLink } from "@shepherdjerred/console-ui";
-import { Link } from "react-router";
+import { routerHrefLink } from "@shepherdjerred/console-client";
 
 /**
  * console-ui's arrow back link for a `HeaderBar`'s `lead`, routed in the
@@ -13,11 +13,5 @@ export function HubBackLink({
   readonly to: string;
   readonly label: string;
 }): React.JSX.Element {
-  return (
-    <BackLink
-      href={to}
-      label={label}
-      renderLink={({ href, ...props }) => <Link to={href} {...props} />}
-    />
-  );
+  return <BackLink href={to} label={label} renderLink={routerHrefLink} />;
 }

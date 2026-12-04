@@ -1,7 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { QueryClient } from "@tanstack/react-query";
+import { renderWithRouter as renderAtUrl } from "@shepherdjerred/console-client/testing";
+import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 
 import { digestPeriodKey } from "#domain/ops-period";
@@ -18,10 +18,10 @@ import {
   automationModeMeta,
   dayCellLabel,
   formatDuration,
-  parseDetailViewMode,
   parseReportsFeedParams,
 } from "./reports-format.ts";
 import { buildReportsKpis, ReportsPage } from "./reports-page.tsx";
+import { reportDetailSearch } from "#client/routes/search.ts";
 
 const NOW = "2026-11-22T18:00:00Z";
 
@@ -47,30 +47,37 @@ function renderWithRouter(
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
   setupCache(queryClient);
-  return renderToStaticMarkup(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[initialEntry]}>
-        <Routes>
-          <Route path="/reports" element={<ReportsPage />} />
-          <Route path="/reports/runs/:id" element={<ReportRunPage />} />
-          <Route
-            path="/reports/digests/:kind/:periodKey"
-            element={<DigestRunPage />}
-          />
-          <Route path="/reports/mail/:id" element={<IncidentMailPage />} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
+  return renderAtUrl(reportsPageAt(initialEntry), {
+    url: initialEntry,
+    queryClient,
+  });
+}
+
+/** The page the route tree serves at `url`, with its path parameters. */
+function reportsPageAt(url: string): ReactNode {
+  const [, ...segments] = new URL(url, "http://hub.test").pathname
+    .split("/")
+    .map((segment) => decodeURIComponent(segment));
+  const [, kind = "", id = "", periodKey = ""] = segments;
+  if (kind === "runs") return <ReportRunPage id={id} />;
+  if (kind === "digests")
+    return <DigestRunPage kind={id} periodKey={periodKey} />;
+  if (kind === "mail") return <IncidentMailPage id={id} />;
+  return <ReportsPage />;
 }
 
 describe("Reports URL parsing and formatting helpers", () => {
   it("parses feed query params and view modes safely", () => {
-    const parsed = parseReportsFeedParams(
-      new URLSearchParams(
-        "tab=reports&scheduleId=link-rot-scan-weekly&mailbox=reports@sjer.red&verdict=changed&delivery=sent&hasPr=1&q=redirect",
-      ),
-    );
+    // As the router decodes it: `hasPr=1` arrives as a number.
+    const parsed = parseReportsFeedParams({
+      tab: "reports",
+      scheduleId: "link-rot-scan-weekly",
+      mailbox: "reports@sjer.red",
+      verdict: "changed",
+      delivery: "sent",
+      hasPr: 1,
+      q: "redirect",
+    });
     expect(parsed).toEqual({
       tab: "reports",
       scheduleId: "link-rot-scan-weekly",
@@ -81,12 +88,12 @@ describe("Reports URL parsing and formatting helpers", () => {
       q: "redirect",
     });
 
-    expect(parseReportsFeedParams(new URLSearchParams("tab=invalid"))).toEqual({
+    expect(parseReportsFeedParams({ tab: "invalid" })).toEqual({
       tab: "all",
     });
-    expect(parseDetailViewMode("email")).toBe("email");
-    expect(parseDetailViewMode("inspector")).toBe("inspector");
-    expect(parseDetailViewMode(null)).toBe("inspector");
+    expect(reportDetailSearch({ view: "email" }).view).toBe("email");
+    expect(reportDetailSearch({ view: "inspector" }).view).toBe("inspector");
+    expect(reportDetailSearch({}).view).toBeUndefined();
   });
 
   it("maps automation modes, day cell labels, and durations cleanly", () => {

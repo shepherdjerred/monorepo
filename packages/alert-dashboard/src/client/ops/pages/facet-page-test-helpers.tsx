@@ -1,8 +1,7 @@
 import type { FacetByKey, FacetKey } from "@shepherdjerred/ops-model/facets.ts";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router";
+import { renderWithRouter } from "@shepherdjerred/console-client/testing";
 
 import { opsKeys } from "#client/ops/ops-api.ts";
 import type { OpsFacetResponse } from "#shared/ops-schema";
@@ -41,11 +40,5 @@ export function renderSeededFacetRoute<K extends FacetKey>(options: {
   };
   queryClient.setQueryData(opsKeys.facet(options.key), envelope);
 
-  return renderToStaticMarkup(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[options.url]}>
-        {options.children}
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
+  return renderWithRouter(options.children, { url: options.url, queryClient });
 }

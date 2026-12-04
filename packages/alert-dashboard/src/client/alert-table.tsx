@@ -2,7 +2,7 @@ import { State } from "@shepherdjerred/console-ui";
 import { Temporal } from "@js-temporal/polyfill";
 import { ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 
 import { age, formatInstant } from "./time.ts";
 import type { AlertView } from "#shared/schema";
@@ -127,10 +127,10 @@ function AlertRow({
       >
         <span className="alert-line">
           <AlertSeverity severity={alert.severity} hideLabel />
-          <Link className="alert-link" to={`/alerts/${alert.id}`}>
+          <RouterLink className="alert-link" href={`/alerts/${alert.id}`}>
             <strong>{alert.alertname}</strong>
             <span>{alert.summary}</span>
-          </Link>
+          </RouterLink>
         </span>
       </th>
       <td className="mono" data-label="Namespace">

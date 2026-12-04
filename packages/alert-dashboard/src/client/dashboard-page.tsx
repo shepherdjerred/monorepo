@@ -10,11 +10,15 @@ import {
 import { Loaded } from "@shepherdjerred/loaded";
 import { skipToken, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { RefreshCwIcon } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
-import { useSearchParams } from "react-router";
+import {
+  useRouteSearch,
+  useSearchUpdate,
+} from "@shepherdjerred/console-client";
+import { useState } from "react";
 
 import { AlertTable } from "./alert-table.tsx";
 import { PageHeading } from "./ops/ops-ui.tsx";
+import { alertsSearch, type AlertsSearch } from "./routes/search.ts";
 import { StaleNotice } from "./stale-notice.tsx";
 import { age } from "./time.ts";
 import { useTRPC } from "./trpc.ts";
@@ -30,19 +34,19 @@ import {
 
 const WATCHDOG_ALERTNAME = "Watchdog";
 
-export function isWatchdogForcedByFilters(params: URLSearchParams): boolean {
-  if (params.get("severity") === "unknown") return true;
-  const search = (params.get("q") ?? "").trim().toLowerCase();
+export function isWatchdogForcedByFilters(params: AlertsSearch): boolean {
+  if (params.severity === "unknown") return true;
+  const search = (params.q ?? "").trim().toLowerCase();
   return search.includes("watchdog");
 }
 
-export function shouldShowWatchdog(params: URLSearchParams): boolean {
-  return params.get("watchdog") === "1" || isWatchdogForcedByFilters(params);
+export function shouldShowWatchdog(params: AlertsSearch): boolean {
+  return params.watchdog === "1" || isWatchdogForcedByFilters(params);
 }
 
 export function filterWatchdogAlerts(
   alerts: readonly AlertView[],
-  params: URLSearchParams,
+  params: AlertsSearch,
 ): {
   visibleAlerts: readonly AlertView[];
   watchdogCount: number;
@@ -66,51 +70,25 @@ export function watchdogToggleLabel(
   return showWatchdog ? `Hide Watchdog${suffix}` : `Show Watchdog${suffix}`;
 }
 
-function suppressionFromParam(raw: string | null): string | undefined {
-  if (raw === null || raw === "") return "none";
+function suppressionFromParam(raw: string | undefined): string | undefined {
+  if (raw === undefined || raw === "") return "none";
   return raw === "all" ? undefined : raw;
 }
 
-function suppressionSelectValue(raw: string | null): string {
-  return raw === null || raw === "none" ? "" : raw;
+function suppressionSelectValue(raw: string | undefined): string {
+  return raw === undefined || raw === "none" ? "" : raw;
 }
 
-function scopedAlertInput(params: URLSearchParams, scope: AlertScope) {
-  const search = params.get("q");
+function scopedAlertInput(params: AlertsSearch, scope: AlertScope) {
+  const search = params.q;
   return AlertListInputSchema.safeParse({
     limit: 100,
     scope,
-    severity: params.get("severity") ?? undefined,
-    suppressionState: suppressionFromParam(params.get("suppression")),
-    lifecycleState: params.get("state") ?? "open",
-    search: search === null || search === "" ? undefined : search,
+    severity: params.severity,
+    suppressionState: suppressionFromParam(params.suppression),
+    lifecycleState: params.state ?? "open",
+    search: search === undefined || search === "" ? undefined : search,
   });
-}
-
-function withUpdatedParam(
-  params: URLSearchParams,
-  key: string,
-  value: string,
-): URLSearchParams {
-  const next = new URLSearchParams(params);
-  if (value === "") next.delete(key);
-  else next.set(key, value);
-  return next;
-}
-
-function subscribeToBrowserHistory(onChange: () => void): () => void {
-  globalThis.addEventListener("popstate", onChange);
-  return () => {
-    globalThis.removeEventListener("popstate", onChange);
-  };
-}
-
-function browserSearch(): string {
-  return globalThis.location.search;
-}
-
-function emptySearch(): string {
-  return "";
 }
 
 export function SearchBox({
@@ -133,8 +111,9 @@ export function SearchBox({
         setDraft(event.currentTarget.value);
       }}
       onKeyDown={(event) => {
+        // The draft stays until the URL catches up: the caller keys the box by
+        // the committed value, so a new value (or Back) starts it afresh.
         if (event.key === "Enter") {
-          setDraft(null);
           onCommit(event.currentTarget.value);
         }
       }}
@@ -149,13 +128,13 @@ export function SuppressionSelect({
   update,
 }: {
   readonly control: FieldControlProps;
-  readonly params: URLSearchParams;
-  readonly update: (key: string, value: string) => void;
+  readonly params: AlertsSearch;
+  readonly update: (key: keyof AlertsSearch, value: string) => void;
 }): React.JSX.Element {
   return (
     <select
       {...control}
-      value={suppressionSelectValue(params.get("suppression"))}
+      value={suppressionSelectValue(params.suppression)}
       onChange={(event) => {
         update("suppression", event.currentTarget.value);
       }}
@@ -185,14 +164,14 @@ export type ScopedAlertPageProps = {
   readonly summaryAriaLabel: string;
   readonly summaryCards: (summary: Summary | undefined) => readonly Figure[];
   readonly renderFilterPrefix: (
-    params: URLSearchParams,
+    params: AlertsSearch,
     searchValue: string,
-    update: (key: string, value: string) => void,
+    update: (key: keyof AlertsSearch, value: string) => void,
   ) => React.JSX.Element;
   readonly renderFilterSuffix?: (
-    params: URLSearchParams,
+    params: AlertsSearch,
     items: readonly AlertView[],
-    update: (key: string, value: string) => void,
+    update: (key: keyof AlertsSearch, value: string) => void,
   ) => React.ReactNode;
   readonly loadingText: string;
   readonly loadMoreText: string;
@@ -200,7 +179,7 @@ export type ScopedAlertPageProps = {
   readonly invalidFiltersText: string;
   readonly renderTable: (
     items: readonly AlertView[],
-    params: URLSearchParams,
+    params: AlertsSearch,
   ) => React.JSX.Element;
 };
 
@@ -223,6 +202,7 @@ export function DashboardPage(): React.JSX.Element {
       renderFilterPrefix={(params, searchValue, update) => (
         <>
           <SearchBox
+            key={searchValue}
             initialValue={searchValue}
             srLabel="Search alerts"
             placeholder="Search name, summary, fingerprint…"
@@ -234,7 +214,7 @@ export function DashboardPage(): React.JSX.Element {
             {(control) => (
               <select
                 {...control}
-                value={params.get("severity") ?? ""}
+                value={params.severity ?? ""}
                 onChange={(event) => {
                   update("severity", event.currentTarget.value);
                 }}
@@ -267,9 +247,9 @@ export function DashboardPage(): React.JSX.Element {
           <Button
             aria-pressed={showWatchdog}
             className="filter-action"
-            disabled={forcedByFilter && params.get("watchdog") !== "1"}
+            disabled={forcedByFilter && params.watchdog !== "1"}
             onClick={() => {
-              update("watchdog", params.get("watchdog") === "1" ? "" : "1");
+              update("watchdog", params.watchdog === "1" ? "" : "1");
             }}
             type="button"
           >
@@ -344,13 +324,9 @@ export function ScopedAlertPage(
 ): React.JSX.Element {
   const { invalidFiltersText, loadMoreText, loadingMoreText } = props;
   const trpc = useTRPC();
-  const [params, setParams] = useSearchParams();
-  const locationSearch = useSyncExternalStore(
-    subscribeToBrowserHistory,
-    browserSearch,
-    emptySearch,
-  );
-  const searchValue = new URLSearchParams(locationSearch).get("q") ?? "";
+  const params = useRouteSearch(alertsSearch);
+  const updateSearch = useSearchUpdate();
+  const searchValue = params.q ?? "";
   const input = scopedAlertInput(params, props.scope);
   const summary = useQuery(
     trpc.summary.get.queryOptions({ scope: props.scope }),
@@ -377,11 +353,8 @@ export function ScopedAlertPage(
     ),
     [],
   );
-  const update = (key: string, value: string): void => {
-    setParams(withUpdatedParam(params, key, value), {
-      flushSync: true,
-      replace: false,
-    });
+  const update = (key: keyof AlertsSearch, value: string): void => {
+    updateSearch({ [key]: value === "" ? undefined : value });
   };
   const refetchAll = (): void => {
     void Promise.all([summary.refetch(), alerts.refetch()]);
@@ -426,7 +399,7 @@ export function ScopedAlertPage(
             {(control) => (
               <select
                 {...control}
-                value={params.get("state") ?? "open"}
+                value={params.state ?? "open"}
                 onChange={(event) => {
                   update("state", event.currentTarget.value);
                 }}

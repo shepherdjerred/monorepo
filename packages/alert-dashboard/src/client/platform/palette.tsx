@@ -5,7 +5,7 @@ import {
 } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate } from "@tanstack/react-router";
 
 import { paletteSections, searchableModules } from "./palette-items.ts";
 import { useRegistry } from "./registry.tsx";
@@ -77,7 +77,8 @@ function PaletteBody(): React.JSX.Element {
       onSelect={(item) => {
         void item.run({
           navigate: (to) => {
-            void navigate(to);
+            // An href: a command or search result may carry a query string.
+            void navigate({ href: to });
           },
         });
       }}

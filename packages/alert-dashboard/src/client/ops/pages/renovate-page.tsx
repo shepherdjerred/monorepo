@@ -8,10 +8,11 @@ import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { RenovateFacet } from "@shepherdjerred/ops-model/facets.ts";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router";
+import { useRouteSearch } from "@shepherdjerred/console-client";
 
 import { SeriesChart } from "#client/charts/series-chart.tsx";
 import { useRange } from "#client/charts/use-range.ts";
+import { renovateSearch } from "#client/routes/search.ts";
 import { facetQuery, isSnapshotUnavailable } from "#client/ops/ops-api.ts";
 import { PageHeading, RangePicker } from "#client/ops/ops-ui.tsx";
 import { StaleNotice } from "#client/stale-notice.tsx";
@@ -159,14 +160,14 @@ function RenovateBody(props: {
   readonly onRangeChange: (next: SeriesRange) => void;
 }): React.JSX.Element {
   const { renovate, range, onRangeChange } = props;
-  const [params] = useSearchParams();
+  const search = useRouteSearch(renovateSearch);
   return (
     <>
       <RenovateRanking
         ranking={renovate.ranking}
         latestAttempt={renovate.latestAttempt}
         enrichment={renovate.enrichmentByCandidate}
-        expandedIds={(params.get("expand") ?? "").split(",").filter(Boolean)}
+        expandedIds={(search.expand ?? "").split(",").filter(Boolean)}
       />
       {renovate.ranking === undefined && renovate.items.length > 0 ? (
         <DataTable
@@ -182,7 +183,7 @@ function RenovateBody(props: {
         renovate={renovate}
         range={range}
         onRangeChange={onRangeChange}
-        openMerges={params.get("tab") === "merged"}
+        openMerges={search.tab === "merged"}
       />
     </>
   );

@@ -2,7 +2,7 @@ import { Section, Chip } from "@shepherdjerred/console-ui";
 import { toneProps } from "#client/visuals/pill.ts";
 import type { ReportEvidenceReceiptV1 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
 import { ExternalLinkIcon } from "lucide-react";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 
 import type { ReportRunDetail } from "#shared/reports-schema";
 
@@ -214,8 +214,8 @@ export function ProvenanceAndHistoryPanel({
                     : "ok";
               return (
                 <li key={sibling.id}>
-                  <Link
-                    to={sibling.runHref}
+                  <RouterLink
+                    href={sibling.runHref}
                     className="rep-sibling-link"
                     aria-current={current ? "page" : undefined}
                   >
@@ -230,7 +230,7 @@ export function ProvenanceAndHistoryPanel({
                         {deliveryStatusMeta(sibling.deliveryStatus).label}
                       </span>
                     </span>
-                  </Link>
+                  </RouterLink>
                 </li>
               );
             })}

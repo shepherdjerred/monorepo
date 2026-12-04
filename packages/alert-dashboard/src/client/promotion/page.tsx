@@ -41,13 +41,16 @@ export function PromotionContent() {
     setShowHistory(true);
     const url = new URL(location.href);
     url.searchParams.set("source", id);
-    globalThis.history.replaceState(null, "", url);
+    // Outside any router (the standalone launcher shares this): keep the
+    // entry's state, which Hub's router keys its history by.
+    globalThis.history.replaceState(globalThis.history.state, "", url);
   };
   return (
     <>
       <title>The Storm promotion · Hub</title>
       <main className="ledger p-main">
         <HeaderBar
+          titleId="main-heading"
           title="Promotion"
           meta={
             <>

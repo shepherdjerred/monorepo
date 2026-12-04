@@ -546,21 +546,32 @@ URLs. Every other module is a self-contained area with its own URL prefix.
 
 | Half   | Contract                        | Composition root        | Where it is served                                            |
 | ------ | ------------------------------- | ----------------------- | ------------------------------------------------------------- |
-| Client | `src/client/platform/module.ts` | `src/client/modules.ts` | Routes and nav under the module's `basePath`                  |
+| Client | `src/client/platform/module.ts` | `src/client/modules.ts` | Nav, commands and search under the module's `basePath`        |
 | Server | `src/server/platform/module.ts` | `src/server/modules.ts` | `/api/<id>/*`, `/api/<id>/trpc`, and readiness `/readyz/<id>` |
 
-A client module declares `id`, `title`, `icon`, `basePath`, `routes`, and
-`nav`, plus optional `commands`, `search`, and `homeCards`. Home renders
+A client module declares `id`, `title`, `icon`, `basePath` and `nav`, plus
+optional `commands`, `search`, and `homeCards`. Its pages are routes in the
+static route tree, `src/client/router.tsx`: TanStack Router with code-based
+routes, every one under the shell. A route that reads search parameters
+declares them as a `zodSearch` from `src/client/routes/search.ts` (or the
+module package's own, such as `@shepherdjerred/incidents/hub-search`), and
+the page reads them through the same validator with console-client's
+`useRouteSearch`; a value that does not parse is dropped and the page falls
+back to its default. Path parameters are parsed with Zod too. Retired URLs
+(`/overview`, `/delivery`, renamed service ids) redirect with their query
+string and fragment. The router restores scroll on Back and moves focus to the
+new page's title (`#main-heading`) after each navigation. Home renders
 every module's `homeCards` in module order, then its launcher of other apps
 and tools. The core module's one card is the whole ops overview
 (`src/client/ops/home-overview.tsx`), so another module's cards sit between it
 and the launcher. The ⌘K command palette
 (`src/client/platform/palette.tsx`) lists every module's nav entries and
 `commands` and calls each `search` with the debounced query; the core module
-searches catalog services and recent alerts. The router and the
-shell navigation are generated from the composition root. Only `core` may use
-an empty `basePath`; the registry refuses duplicate ids, duplicate routes, and
-a `basePath` that collides with another module or a server path, at startup.
+searches catalog services and recent alerts. The shell navigation is
+generated from the composition root. Only `core` may use an empty `basePath`;
+the registry refuses duplicate ids and a `basePath` that collides with another
+module or a server path, and the router refuses a nav entry that opens no
+route, at startup.
 
 The shell (`src/client/shell.tsx`) is the shared console shell from
 [`@shepherdjerred/console-ui`](../console-ui/README.md): a quiet sidebar beside

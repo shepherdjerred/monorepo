@@ -1,14 +1,11 @@
-import {
-  NavTabs,
-  Tabs,
-  type RenderLinkProps,
-} from "@shepherdjerred/console-ui";
+import { NavTabs, Tabs } from "@shepherdjerred/console-ui";
 import { useState } from "react";
-import { Link, useLocation } from "react-router";
+import { routerHrefLink } from "@shepherdjerred/console-client";
+import { useLocation } from "@tanstack/react-router";
 
 /** The gallery's two pages, as route tabs. */
 export function KitTabs(): React.JSX.Element {
-  const { pathname } = useLocation();
+  const pathname = useLocation({ select: (location) => location.pathname });
   return (
     <NavTabs
       label="Gallery pages"
@@ -20,9 +17,7 @@ export function KitTabs(): React.JSX.Element {
           current: pathname === "/kit/detail",
         },
       ]}
-      renderLink={({ href, ...props }: RenderLinkProps) => (
-        <Link to={href} {...props} />
-      )}
+      renderLink={routerHrefLink}
     />
   );
 }
