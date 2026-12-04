@@ -1,141 +1,110 @@
 /*
- * The deployment page's steps and evidence, and the activity trail's stage
- * runs, using console-ui surfaces and severity tokens.
+ * The deployment page's step timeline and evidence receipts: Delivery's own
+ * widgets, on console-ui tokens. A step's state is its glyph and word; the
+ * marker on the rail repeats it in the severity colour.
  */
 
-.deployment-record {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--page-gap);
-  align-items: flex-start;
-}
-.deployment-steps {
-  flex: 2 1 32rem;
-}
-.deployment-evidence {
-  flex: 1 1 20rem;
-}
+@layer ui.app {
+  .step-timeline {
+    margin: 0 var(--ui-gutter) var(--ui-space-4);
+    padding: 0;
+    border-inline-start: 1.5px solid var(--ui-line);
+    list-style: none;
+  }
+  .step-timeline > .step {
+    position: relative;
+    padding: 7px 0 7px var(--ui-space-3);
+    line-height: 1.4;
+  }
+  .step-timeline > .step::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: -5.5px;
+    top: 12px;
+    width: 9px;
+    height: 9px;
+    border-radius: var(--ui-radius-round);
+    background: var(--ui-sev-unknown);
+  }
+  .step-timeline > .step-succeeded::before {
+    background: var(--ui-sev-ok);
+  }
+  .step-timeline > .step-failed::before {
+    background: var(--ui-sev-error);
+  }
+  .step-timeline > .step-running::before {
+    background: var(--ui-sev-info);
+  }
+  .step-timeline > .step-interrupted::before {
+    border: 2px solid var(--ui-sev-unknown);
+    background: var(--ui-panel);
+  }
+  .step-head,
+  .evidence-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px var(--ui-space-2);
+  }
+  .step-key {
+    overflow-wrap: anywhere;
+  }
+  .step-meta,
+  .evidence-meta {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+  }
+  .evidence-meta {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0 var(--ui-space-2);
+  }
+  .step-message,
+  .receipt-text {
+    margin: 2px 0 0;
+    overflow-wrap: anywhere;
+  }
+  .step-record {
+    margin-bottom: var(--ui-space-2);
+  }
+  .step .evidence > li:last-child {
+    border-bottom: 0;
+  }
+  .evidence-adapter {
+    font-family: var(--ui-font-mono);
+    font-size: var(--ui-text-sm);
+    overflow-wrap: anywhere;
+  }
+  .receipt-nested {
+    margin: 0;
+  }
+  .receipt-json {
+    overflow: visible;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .receipt-nested:last-child > .receipt-json {
+    margin-bottom: 0;
+  }
 
-.step-timeline {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-inline-start: 1.5px solid var(--ui-line);
-}
-.step-timeline > .step {
-  position: relative;
-  padding: var(--row-pad-y) 0 var(--row-pad-y) var(--space-3);
-  line-height: var(--leading-snug);
-}
-.step-timeline > .step::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: -5.5px;
-  top: 12px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--ui-sev-unknown);
-}
-.step-timeline > .step-succeeded::before {
-  background: var(--ui-sev-ok);
-}
-.step-timeline > .step-failed::before {
-  background: var(--ui-sev-error);
-}
-.step-timeline > .step-running::before {
-  background: var(--ui-sev-info);
-}
-.step-timeline > .step-interrupted::before {
-  background: var(--ui-panel);
-  border: 2px solid var(--ui-sev-unknown);
-}
-
-.panel-failed {
-  border-color: var(--ui-sev-error);
-}
-.failure-message {
-  font-weight: var(--weight-semibold);
-  overflow-wrap: anywhere;
-}
-.failure-remedies {
-  margin: 0 0 var(--space-2);
-  padding-left: var(--space-4);
-}
-.failure-pointers {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0 0 var(--space-2);
-}
-.failure-pointers > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-0) var(--space-2);
-  align-items: baseline;
-  min-width: 0;
-}
-.failure-pointers dt {
-  font-weight: var(--weight-semibold);
-}
-.failure-pointers dd {
-  margin: 0;
-  min-width: 0;
-}
-.copyable {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--space-0) var(--space-2);
-  align-items: baseline;
-  min-width: 0;
-}
-.copyable-value {
-  overflow-wrap: anywhere;
-}
-.step-head,
-.evidence-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-0) var(--space-2);
-  align-items: center;
-}
-.step-key {
-  overflow-wrap: anywhere;
-}
-.step-meta,
-.evidence-meta {
-  color: var(--ui-muted);
-  font-size: var(--text-xs);
-}
-.evidence-meta {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-2);
-}
-.step-message,
-.receipt-text {
-  margin: var(--space-0) 0 0;
-  overflow-wrap: anywhere;
-}
-.step-record {
-  margin-bottom: var(--space-2);
-}
-.step .evidence > li:last-child {
-  border-bottom: 0;
-}
-
-.evidence-adapter {
-  font-family: var(--font-mono);
-  font-size: var(--text-mono);
-  overflow-wrap: anywhere;
-}
-.receipt-nested {
-  margin: 0;
-}
-.receipt-json {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  overflow: visible;
-}
-.receipt-nested:last-child > .receipt-json {
-  margin-bottom: 0;
+  /* Why it failed: the step's failure and the operator's next moves. */
+  .failure-message {
+    font-weight: var(--ui-weight-strong);
+    overflow-wrap: anywhere;
+  }
+  .failure-remedies {
+    margin: 0;
+    padding: 0 var(--ui-gutter) var(--ui-space-3)
+      calc(var(--ui-gutter) + var(--ui-space-4));
+  }
+  .copyable {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px var(--ui-space-2);
+    min-width: 0;
+  }
+  .copyable-value {
+    overflow-wrap: anywhere;
+  }
 }

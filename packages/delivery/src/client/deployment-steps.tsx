@@ -2,12 +2,16 @@ import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import type { DeploymentDetail as Detail } from "#shared/contract.ts";
 import type { DeploymentDetailV2 } from "#shared/model/contract.ts";
-import { Disclosure } from "#client/components/disclosure.tsx";
 import { Identifier } from "#client/components/identifier.tsx";
 import { Receipt } from "#client/components/receipt.tsx";
 import { Status } from "#client/components/status.tsx";
 import { Elapsed } from "#client/components/moment.tsx";
-import { RelativeTime } from "@shepherdjerred/console-ui";
+import {
+  Disclosure,
+  RelativeTime,
+  Section,
+  State,
+} from "@shepherdjerred/console-ui";
 import {
   readbackApplications,
   readbackPhase,
@@ -44,7 +48,7 @@ function EvidenceEntry({
   return (
     <li>
       <div className="evidence-head">
-        <span className="eyebrow">{item.kind}</span>
+        <span className="kind-label">{item.kind}</span>
         {parsed.kind === "record" && parsed.adapter !== null && (
           <strong className="evidence-adapter">{parsed.adapter}</strong>
         )}
@@ -87,7 +91,7 @@ function EvidenceList({
     <>
       <ul className="evidence">{visible.map((item) => entry(item))}</ul>
       {rest.length > 0 && (
-        <Disclosure bleed="inline" title="More" count={rest.length}>
+        <Disclosure title="More" count={rest.length}>
           <ul className="evidence">{rest.map((item) => entry(item))}</ul>
         </Disclosure>
       )}
@@ -204,7 +208,7 @@ export function StepTimeline({
   const { deployment } = detail;
   const reading = recoveryReading(detail.recoveryIntents);
   if (detail.stages.length === 0)
-    return <p className="empty">{noStepsMessage(deployment)}</p>;
+    return <State kind="empty">{noStepsMessage(deployment)}</State>;
   const groups = grouped(detail);
   const stages = detail.stages.toSorted((left, right) =>
     (left.startedAt ?? left.updatedAt).localeCompare(
@@ -212,7 +216,7 @@ export function StepTimeline({
     ),
   );
   return (
-    <ol className="step-timeline">
+    <ol className="step-timeline ui-inset">
       {stages.map((stage) => {
         const items = groups.steps.get(stage.key) ?? [];
         const text = stepMessage(stage);
@@ -248,7 +252,6 @@ export function StepTimeline({
             )}
             {(items.length > 0 || record !== null) && (
               <Disclosure
-                bleed="inline"
                 title={items.length > 0 ? "Evidence" : "Step message"}
                 {...(items.length > 0 ? { count: items.length } : {})}
                 defaultOpen={stage.status !== "succeeded"}
@@ -256,7 +259,7 @@ export function StepTimeline({
                 {record !== null && (
                   <div className="step-record">
                     {items.length > 0 && (
-                      <span className="eyebrow">Step message </span>
+                      <span className="kind-label">Step message </span>
                     )}
                     {record.adapter !== null && (
                       <strong className="evidence-adapter">
@@ -278,10 +281,9 @@ export function StepTimeline({
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <>
-      <h3>{title}</h3>
-      {children}
-    </>
+    <Section title={title} headingLevel={3}>
+      <div className="ui-section-body">{children}</div>
+    </Section>
   );
 }
 
@@ -373,14 +375,16 @@ function underStepsNote(underSteps: number, outside: number) {
  */
 export function DeploymentEvidence({ detail }: { detail: Detail }) {
   if (detail.evidence.length === 0)
-    return <p className="empty">No verification evidence recorded.</p>;
+    return <State kind="empty">No verification evidence recorded.</State>;
   const groups = grouped(detail);
   const outside = deploymentEvidenceCount(groups);
   const underSteps = detail.evidence.length - outside;
   return (
     <>
       {underSteps > 0 && (
-        <p className="muted">{underStepsNote(underSteps, outside)}</p>
+        <p className="ui-section-body ui-muted">
+          {underStepsNote(underSteps, outside)}
+        </p>
       )}
       <OutsideSteps groups={groups} />
     </>

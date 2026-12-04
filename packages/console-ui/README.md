@@ -170,7 +170,10 @@ Plain markup with classes: `ui-table` (with `ui-table-scroll`,
 `ui-row-link` for a whole-row link (in the row's first, lead cell), `ui-twist` for expand buttons,
 `data-sticky` for a sticky head, and `data-stack` for label/value lines on a
 phone using each cell's `data-label`), `ui-toolbar` and `ui-toolbar-end`,
-`ui-section-body` (padded prose inside a section), `ui-columns`, `ui-chips`,
+`ui-section-body` (padded prose inside a section), `ui-inset` (marks padded
+content: a `DescriptionList`, `Banner` or `Disclosure` inside it, inside a
+`ui-section-body` or inside a disclosure's body drops its side gutter and lines
+up with the text around it), `ui-columns`, `ui-chips`,
 `ui-count`, `ui-zero`, `ui-mono`, `ui-muted`, `ui-strong`, `ui-truncate`,
 `ui-skip-link` and `ui-sr-only`.
 
@@ -378,6 +381,9 @@ components draw; the pairs are listed in the
   (a bare `button` or `svg` rule overrides `.ui-btn`); `ui.app` sits below
   `ui.components`, and because `index.css` fixes the order, this holds
   whatever order the stylesheets load in, with no app-side `layers.css`.
+- A button that cannot be pressed (`.ui-btn:disabled` or `[data-disabled]`)
+  drops its fill, edge, shadow and variant colour for muted words on the head
+  fill at full opacity, so it never reads as live and its words keep 4.5:1.
 - Table cells are `nowrap` by default; add `data-wrap` to a `td` or `th`
   to let a headline or error text wrap.
 - Every class starts with `ui-`; every colour, size, weight and radius is a

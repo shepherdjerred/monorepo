@@ -1,4 +1,4 @@
-import { clsx } from "clsx";
+import { fieldControlClass } from "@shepherdjerred/console-ui/components/forms/control-class.ts";
 
 export type TextareaProps = React.ComponentProps<"textarea">;
 
@@ -12,10 +12,6 @@ export function Textarea({
   ...props
 }: TextareaProps): React.JSX.Element {
   return (
-    <textarea
-      {...props}
-      rows={rows}
-      className={clsx("ui-field-control", className)}
-    />
+    <textarea {...props} rows={rows} className={fieldControlClass(className)} />
   );
 }

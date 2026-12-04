@@ -7,9 +7,12 @@ import type {
 } from "#shared/hub/hub-contract.ts";
 import { Status } from "#client/components/status.tsx";
 import { Elapsed } from "#client/components/moment.tsx";
-import { ButtonLink, RelativeTime } from "@shepherdjerred/console-ui";
+import {
+  ButtonLink,
+  RelativeTime,
+  Disclosure,
+} from "@shepherdjerred/console-ui";
 import { ShortSha, TargetLink, ToolLinks } from "#client/components/links.tsx";
-import { Disclosure } from "#client/components/disclosure.tsx";
 import {
   actionDetail,
   stageActionList,
@@ -212,11 +215,7 @@ export function StageCard({
         <ActionList label={`${stage.title} actions`} actions={inline} />
       )}
       {collapsed !== null && (
-        <Disclosure
-          bleed="inline"
-          title={collapsed.summary}
-          defaultOpen={collapsed.open}
-        >
+        <Disclosure title={collapsed.summary} defaultOpen={collapsed.open}>
           <ActionList
             label={`${stage.title} ${collapsed.label}`}
             actions={collapsed.actions}

@@ -39,7 +39,7 @@ export function Deadline(props: ExactTimeProps) {
     <>
       <ExactTime {...props} />
       {ahead && (
-        <span className="muted">
+        <span className="ui-muted">
           {" "}
           (<RelativeTime value={props.value} />)
         </span>

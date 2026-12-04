@@ -12,10 +12,10 @@ export function NativeIntentHeading({
 }) {
   return (
     <>
-      <div className="section-heading">
+      <p className="intent-head">
         <strong className="mono">{intent.id}</strong>
         <Status value={intent.status} />
-      </div>
+      </p>
       <p>{intent.reason}</p>
       {intent.message !== null && <p>{intent.message}</p>}
     </>

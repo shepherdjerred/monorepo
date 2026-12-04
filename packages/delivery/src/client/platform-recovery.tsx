@@ -1,3 +1,4 @@
+import { Fact, Facts } from "#client/components/facts.tsx";
 import { useState } from "react";
 import { tofuStackPolicy } from "@shepherdjerred/ops-model/platform-policy.ts";
 import type {
@@ -9,6 +10,13 @@ import { Status } from "#client/components/status.tsx";
 import { Deadline } from "#client/components/moment.tsx";
 import { canApprove } from "./presentation.ts";
 import { Notice } from "#client/components/notices.tsx";
+import {
+  Button,
+  Disclosure,
+  Field,
+  Section,
+  State,
+} from "@shepherdjerred/console-ui";
 
 export type RecoveryDecision = {
   intentId: string;
@@ -33,68 +41,60 @@ function RecoveryPlan({
   const reviewed = tofuStackPolicy(plan.stack).mode === "reviewed-plan";
   return (
     <>
-      <dl className="component-list">
-        <div>
-          <dt>Recovery plan digest</dt>
-          <dd className="mono">
-            {plan.planDigest}
-            <small>Fingerprint {intent.planFingerprint}</small>
-          </dd>
-        </div>
-        <div>
-          <dt>State identity</dt>
-          <dd className="mono">
-            {plan.state.lineage}
-            <small>Serial {plan.state.serial}</small>
-          </dd>
-        </div>
-        <div>
-          <dt>Plan changes</dt>
-          <dd>
-            Create {plan.changes.create} · update {plan.changes.update} · delete{" "}
-            {plan.changes.delete} · replace {plan.changes.replace}
-          </dd>
-        </div>
-        <div>
-          <dt>Original recovery plan Job</dt>
-          <dd className="mono">
-            {plan.nativeJob.name}
-            <small>UID {plan.nativeJob.uid}</small>
-            <small>{plan.nativeJob.specFingerprint}</small>
-          </dd>
-        </div>
-        <div>
-          <dt>Expiration</dt>
-          <dd>
-            <Deadline value={plan.expiresAt} />
-          </dd>
-        </div>
-      </dl>
+      <Facts>
+        <Fact label="Recovery plan digest" mono>
+          {plan.planDigest}
+          <small className="subline">
+            Fingerprint {intent.planFingerprint}
+          </small>
+        </Fact>
+        <Fact label="State identity" mono>
+          {plan.state.lineage}
+          <small className="subline">Serial {plan.state.serial}</small>
+        </Fact>
+        <Fact label="Plan changes">
+          Create {plan.changes.create} · update {plan.changes.update} · delete{" "}
+          {plan.changes.delete} · replace {plan.changes.replace}
+        </Fact>
+        <Fact label="Original recovery plan Job" mono>
+          {plan.nativeJob.name}
+          <small className="subline">UID {plan.nativeJob.uid}</small>
+          <small className="subline">{plan.nativeJob.specFingerprint}</small>
+        </Fact>
+        <Fact label="Expiration">
+          <Deadline value={plan.expiresAt} />
+        </Fact>
+      </Facts>
       {intent.planApproval === null ? (
         reviewed &&
         intent.status === "pending" &&
         canApprove(principal) &&
         intent.planFingerprint !== null ? (
           <form
-            className="approval-form"
+            className="decision-form"
             onSubmit={(event) => {
               event.preventDefault();
             }}
           >
-            <label>
-              Recovery approval reason
-              <input
-                aria-label="Recovery approval reason"
-                value={reason}
-                onChange={(event) => {
-                  setReason(event.target.value);
-                }}
-              />
-            </label>
-            <div className="button-row">
+            <div className="form-fields">
+              <Field label="Recovery approval reason">
+                {(control) => (
+                  <input
+                    {...control}
+                    value={reason}
+                    onChange={(event) => {
+                      setReason(event.target.value);
+                    }}
+                  />
+                )}
+              </Field>
+            </div>
+            <div className="ui-form-actions">
               {(["approved", "rejected"] as const).map((decision) => (
-                <button
+                <Button
                   key={decision}
+                  type="button"
+                  variant={decision === "approved" ? "primary" : "default"}
                   disabled={pending || reason.trim() === ""}
                   onClick={() => {
                     if (intent.planFingerprint !== null)
@@ -109,19 +109,19 @@ function RecoveryPlan({
                   {decision === "approved"
                     ? "Approve exact recovery plan"
                     : "Reject recovery plan"}
-                </button>
+                </Button>
               ))}
             </div>
           </form>
         ) : (
-          <p>
+          <p className="ui-section-body">
             {reviewed
               ? "Exact plan requires a trusted human decision."
               : "Existing automatic stack policy applies to this exact saved plan."}
           </p>
         )
       ) : (
-        <p>
+        <p className="ui-section-body">
           Plan {intent.planApproval.decision} by {intent.planApproval.actorId}:{" "}
           {intent.planApproval.reason}
         </p>
@@ -146,30 +146,31 @@ export function PlatformRecovery({
   )
     return null;
   return (
-    <section aria-label="Independent infrastructure recovery">
-      <h3>Independent infrastructure recovery</h3>
+    <Section title="Independent infrastructure recovery">
       {detail.deployment.recoveryRequired && (
-        <Notice bleed="inline">
+        <Notice>
           The failed result is preserved. Native operations and exact target
           settlement must be independently verified before ownership is
           released.
         </Notice>
       )}
       {detail.platformRecoveries.length === 0 ? (
-        <p className="muted">
+        <State kind="empty">
           No independent infrastructure recovery requested.
-        </p>
+        </State>
       ) : (
         detail.platformRecoveries.map((intent) => (
-          <article key={intent.id}>
-            <div className="section-heading">
+          <article key={intent.id} className="intent">
+            <p className="intent-head">
               <strong className="mono">{intent.id}</strong>
               <Status value={intent.status} />
-            </div>
+            </p>
             <p>{intent.reason}</p>
             <p className="mono">
               Environment generation {intent.expectedEnvironmentGeneration}
-              <small>Snapshot {intent.snapshotFingerprint}</small>
+              <small className="subline">
+                Snapshot {intent.snapshotFingerprint}
+              </small>
             </p>
             <RecoveryPlan
               intent={intent}
@@ -177,14 +178,15 @@ export function PlatformRecovery({
               pending={pending}
               onDecision={onDecision}
             />
-            <details>
-              <summary>Native recovery checkpoints</summary>
-              <pre>{JSON.stringify(intent.nativeReceipts, null, 2)}</pre>
-            </details>
+            <Disclosure title="Native recovery checkpoints">
+              <pre className="receipt-json">
+                {JSON.stringify(intent.nativeReceipts, null, 2)}
+              </pre>
+            </Disclosure>
             {intent.message !== null && <p>{intent.message}</p>}
           </article>
         ))
       )}
-    </section>
+    </Section>
   );
 }

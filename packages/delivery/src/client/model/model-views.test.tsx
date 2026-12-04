@@ -355,12 +355,12 @@ describe("environment model panels", () => {
     // whole in the title and in the accessible text.
     expect(second).toContain(`href="/versions/${uuid}"`);
     expect(second).toContain(
-      `<abbr class="mono identifier" title="${uuid}"><span aria-hidden="true">45cf1828</span><span class="visually-hidden">${uuid}</span></abbr>`,
+      `<abbr class="mono identifier" title="${uuid}"><span aria-hidden="true">45cf1828</span><span class="ui-sr-only">${uuid}</span></abbr>`,
     );
     expect(second).not.toContain('class="revision"');
     // The deployment id is short in sight and whole in the same two places.
     expect(second).toContain(
-      `<abbr class="mono identifier" title="${deployment}"><span aria-hidden="true">0b6b6f0e</span><span class="visually-hidden">${deployment}</span></abbr>`,
+      `<abbr class="mono identifier" title="${deployment}"><span aria-hidden="true">0b6b6f0e</span><span class="ui-sr-only">${deployment}</span></abbr>`,
     );
   });
 
@@ -790,7 +790,7 @@ describe("what stops an environment from taking a request", () => {
       <EnvironmentNotice blocker={locked} planWaiting={false} />,
     );
     expect(notice).toMatch(
-      /^<div class="bleed-panel" data-notice="environment"><div class="ui-banner" data-sev="error">/u,
+      /^<div data-notice="environment"><div class="ui-banner" data-sev="error">/u,
     );
     expect(notice).toContain('id="environment-refusal"');
     expect(notice).toContain("<strong>Recovery required:</strong> deployment");
@@ -818,7 +818,7 @@ describe("what stops an environment from taking a request", () => {
     expect(
       markup(<EnvironmentNotice blocker={waiting} planWaiting={false} />),
     ).toMatch(
-      /^<div class="bleed-panel" data-notice="environment"><div class="ui-banner" data-sev="info">.*<strong>In flight:<\/strong> deployment .*is awaiting approval and 1 more wait behind it\. Requests, rebinds and rollbacks are refused until it finishes or is canceled\./su,
+      /^<div data-notice="environment"><div class="ui-banner" data-sev="info">.*<strong>In flight:<\/strong> deployment .*is awaiting approval and 1 more wait behind it\. Requests, rebinds and rollbacks are refused until it finishes or is canceled\./su,
     );
     const summary = markup(
       <InFlightSummary
@@ -929,8 +929,11 @@ describe("the release form invites only a request that can succeed", () => {
       },
     });
     // The page's one notice says why; the button points at it and adds no banner.
-    expect(html).toContain(
-      `<button type="submit" class="primary-button" disabled="" aria-describedby="${REFUSAL_ID}">Request deployment</button>`,
+    expect(html).toMatch(
+      new RegExp(
+        `<button(?=[^>]*type="submit")(?=[^>]*data-variant="primary")(?=[^>]*\\bdisabled="")(?=[^>]*aria-describedby="${REFUSAL_ID}")[^>]*>Request deployment</button>`,
+        "u",
+      ),
     );
     expect(html).not.toContain('<div class="ui-banner" data-sev="warning">');
   });
@@ -1050,7 +1053,7 @@ describe("the release form invites only a request that can succeed", () => {
         );
       },
     );
-    const diff = html.slice(html.indexOf('<div class="diff">'));
+    const diff = html.slice(html.indexOf('<ul class="diff">'));
     const [inSight = "", folded = ""] = diff.split("<details");
     expect(inSight).toContain("image:scout-for-lol");
     expect(inSight).toContain("2026.10.22");
@@ -1099,9 +1102,10 @@ describe("human decisions", () => {
   test("a release decision marks its reason required and asks before rejecting", () => {
     const html = render(<ApprovalForm onDecision={() => Promise.resolve()} />);
     expect(html).toContain("Reason (required)");
-    expect(html).toMatch(/<textarea[^>]*required=""[^>]*aria-invalid="false"/u);
+    // Valid until a decision finds it empty: no aria-invalid yet.
+    expect(html).toMatch(/<textarea(?![^>]*aria-invalid)[^>]*required=""/u);
     expect(html).toMatch(
-      /<button type="submit" class="primary-button">Approve release<\/button>/u,
+      /<button type="submit"[^>]*data-variant="primary"[^>]*>Approve release<\/button>/u,
     );
     // Reject is a confirm button: it opens a dialog first.
     expect(html).toMatch(

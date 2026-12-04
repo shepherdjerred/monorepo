@@ -20,69 +20,52 @@ const SEVERITY: Readonly<Record<NoticeTone, Severity>> = {
 };
 
 /**
- * Where a notice sits, so its full-bleed row lines up with its surroundings:
- * `page` runs edge to edge across the padded page, `panel` across a panel's
- * padding, and `inline` stays inside whatever holds it.
- */
-export type NoticeBleed = "page" | "panel" | "inline";
-
-/**
- * Page news as console-ui's `Banner`: glyph, word and a sentence or two. An
- * `id` names the text for `aria-describedby`, and `role` makes the text, not
- * the glyph's word, the live region; `name` marks the notice for tests and
- * scripts that look for one kind of news.
+ * Page news as console-ui's full-bleed `Banner`: glyph, word and a sentence
+ * or two. An `id` names the text for `aria-describedby`, and `role` makes the
+ * text, not the glyph's word, the live region; `name` marks the notice for
+ * tests and scripts that look for one kind of news.
  */
 export function Notice({
   tone = "warning",
-  bleed = "panel",
   role,
   id,
   name,
   focusOnMount,
+  actions,
   children,
 }: {
   tone?: NoticeTone;
-  bleed?: NoticeBleed;
   role?: "status" | "alert";
   id?: string;
   name?: string;
   /** Takes focus as it mounts, for news that replaces the control that was focused. */
   focusOnMount?: (node: HTMLElement | null) => void;
+  /** A button or link at the end of the row that resolves it, such as Try again. */
+  actions?: ReactNode;
   children: ReactNode;
 }) {
-  return (
-    <div
-      className={bleed === "inline" ? undefined : `bleed-${bleed}`}
-      data-notice={name}
+  const banner = (
+    <Banner
+      severity={SEVERITY[tone]}
+      {...(actions === undefined ? {} : { actions })}
     >
-      <Banner severity={SEVERITY[tone]}>
-        <div
-          id={id}
-          role={role}
-          {...(focusOnMount === undefined
-            ? {}
-            : { tabIndex: -1, ref: focusOnMount })}
-        >
-          {children}
-        </div>
-      </Banner>
-    </div>
+      <div
+        id={id}
+        role={role}
+        {...(focusOnMount === undefined
+          ? {}
+          : { tabIndex: -1, ref: focusOnMount })}
+      >
+        {children}
+      </div>
+    </Banner>
   );
+  return name === undefined ? banner : <div data-notice={name}>{banner}</div>;
 }
 
-export function ErrorNotice({
-  error,
-  bleed,
-}: {
-  error: unknown;
-  bleed?: NoticeBleed;
-}) {
+export function ErrorNotice({ error }: { error: unknown }) {
   return (
-    <Notice
-      tone="error"
-      role="alert"
-      {...(bleed === undefined ? {} : { bleed })}
-    >
+    <Notice tone="error" role="alert">
       {errorMessage(error)}
     </Notice>
   );

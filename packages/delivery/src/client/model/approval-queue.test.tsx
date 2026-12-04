@@ -34,7 +34,7 @@ describe("the approval queue", () => {
     expect(html).toContain('aria-label="Version set r44"');
     // The waiting section leads and counts what it holds.
     expect(html).toMatch(
-      /^<div class="page-sections"><section[^>]*><div class="ui-section-head"><h2[^>]*>Waiting for a decision<\/h2><span class="ui-count">1<\/span>/u,
+      /^<section[^>]*><div class="ui-section-head"><h2[^>]*>Waiting for a decision<\/h2><span class="ui-count">1<\/span>/u,
     );
   });
 

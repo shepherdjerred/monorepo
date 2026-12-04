@@ -75,7 +75,9 @@ export function AttentionPanel({
             <span className="attention-lead">
               <TargetLink target={item.target}>{item.title}</TargetLink>
             </span>
-            <span className="muted attention-summary">{item.detail}</span>
+            <span className="ui-muted attention-summary" data-part="summary">
+              {item.detail}
+            </span>
             {item.at !== null && (
               <span className="attention-when">
                 <RelativeTime value={item.at} />

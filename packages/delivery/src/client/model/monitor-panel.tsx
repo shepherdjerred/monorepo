@@ -1,6 +1,12 @@
 import type { MonitorStatus } from "#shared/model/contract.ts";
 import { Status } from "#client/components/status.tsx";
-import { Chip, RelativeTime } from "@shepherdjerred/console-ui";
+import {
+  Chip,
+  Meter,
+  RelativeTime,
+  Section,
+  State,
+} from "@shepherdjerred/console-ui";
 import { DeploymentLink } from "./selection-facts.tsx";
 import { formatEvidence } from "./environment-status.ts";
 import {
@@ -14,11 +20,9 @@ import { Notice } from "#client/components/notices.tsx";
 
 function EvidenceTable({ rows }: { rows: EvidenceRow[] }) {
   return (
-    <div className="table-scroll">
-      <table>
-        <caption className="visually-hidden">
-          Evidence against threshold
-        </caption>
+    <div className="ui-table-scroll">
+      <table className="ui-table" data-stack>
+        <caption className="ui-sr-only">Evidence against threshold</caption>
         <thead>
           <tr>
             <th scope="col">Evidence</th>
@@ -29,24 +33,19 @@ function EvidenceTable({ rows }: { rows: EvidenceRow[] }) {
         <tbody>
           {rows.map((row) => (
             <tr key={row.key}>
-              <th scope="row" className="mono">
+              <th scope="row" className="ui-mono">
                 {row.key}
               </th>
-              <td>
-                <span className="evidence-meter">
-                  <span>
-                    {row.value === null ? "none" : formatEvidence(row.value)} of{" "}
-                    {formatEvidence(row.threshold)}
-                  </span>
-                  <meter
-                    min={0}
-                    max={row.threshold}
-                    value={Math.min(row.value ?? 0, row.threshold)}
-                    aria-label={`${row.key} progress`}
-                  />
-                </span>
+              <td data-label="Observed of threshold">
+                <Meter
+                  value={row.value}
+                  max={row.threshold}
+                  severity={row.met ? "ok" : "info"}
+                  label={`${row.key} progress`}
+                  text={`${row.value === null ? "none" : formatEvidence(row.value)} of ${formatEvidence(row.threshold)}`}
+                />
               </td>
-              <td>{row.met ? "Met" : "Below threshold"}</td>
+              <td data-label="Result">{row.met ? "Met" : "Below threshold"}</td>
             </tr>
           ))}
         </tbody>
@@ -59,7 +58,7 @@ type FiringAlarm = ReturnType<typeof firingAlarms>["counted"][number];
 
 function AlarmList({ alarms }: { alarms: FiringAlarm[] }) {
   return (
-    <ul className="alarms">
+    <ul className="alarms ui-section-body">
       {alarms.map((alarm) => (
         <li key={`${alarm.alertname}:${JSON.stringify(alarm.labels)}`}>
           <strong>{alarm.alertname}</strong>{" "}
@@ -82,13 +81,13 @@ function Alarms({ status }: { status: MonitorStatus }) {
   return (
     <>
       {counted.length === 0 ? (
-        <p className="empty">No counted alarm is firing.</p>
+        <State kind="empty">No counted alarm is firing.</State>
       ) : (
         <AlarmList alarms={counted} />
       )}
       {preExisting.length > 0 && (
         <>
-          <p>
+          <p className="ui-section-body">
             Already firing before this deployment was claimed, so not counted
             against it:
           </p>
@@ -149,17 +148,19 @@ export function MonitorPanel({ status }: { status: MonitorStatus }) {
       </Facts>
       <Outcome status={status} />
       {status.monitor === null ? (
-        <p className="muted">
+        <p className="ui-section-body ui-muted">
           {status.deploymentId === null
             ? "No monitor is declared, and nothing has been accepted here yet."
             : "No monitor is declared, so the accepted selection settled on acceptance."}
         </p>
       ) : (
         <>
-          <h3>Evidence</h3>
-          <EvidenceTable rows={monitorEvidence(status)} />
-          <h3>Firing alarms</h3>
-          <Alarms status={status} />
+          <Section title="Evidence" headingLevel={3}>
+            <EvidenceTable rows={monitorEvidence(status)} />
+          </Section>
+          <Section title="Firing alarms" headingLevel={3}>
+            <Alarms status={status} />
+          </Section>
         </>
       )}
     </>

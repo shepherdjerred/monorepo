@@ -12,10 +12,16 @@ import { DeliveryClientError } from "#shared/client.ts";
 import { delivery } from "#client/api.ts";
 import { queries } from "#client/queries.ts";
 import { ConfirmButton } from "#client/components/confirm-dialog.tsx";
-import { Disclosure } from "#client/components/disclosure.tsx";
 import { Identifier, shortIdentifier } from "#client/components/identifier.tsx";
 import { ClockTime } from "#client/components/moment.tsx";
-import { Chip, RelativeTime } from "@shepherdjerred/console-ui";
+import {
+  Chip,
+  RelativeTime,
+  Disclosure,
+  Button,
+  Section,
+  State,
+} from "@shepherdjerred/console-ui";
 import { MonitorPanel } from "./monitor-panel.tsx";
 import {
   DeploymentLink,
@@ -134,81 +140,83 @@ function SelectionPanel({
         </Fact>
         <Fact label="Binding generation">{view.bindingGeneration}</Fact>
       </Facts>
-      <h3>Accepted selection</h3>
-      {view.accepted === null || view.acceptedDeploymentId === null ? (
-        <p className="empty">No selection has been accepted yet.</p>
-      ) : (
-        <>
-          <SelectionFacts selection={view.accepted} revisions={revisions} />
-          <p>
-            Frozen by <DeploymentLink id={view.acceptedDeploymentId} short />
+      <Section title="Accepted selection" headingLevel={3}>
+        {view.accepted === null || view.acceptedDeploymentId === null ? (
+          <State kind="empty">No selection has been accepted yet.</State>
+        ) : (
+          <>
+            <SelectionFacts selection={view.accepted} revisions={revisions} />
+            <p className="ui-section-body">
+              Frozen by <DeploymentLink id={view.acceptedDeploymentId} short />
+            </p>
+          </>
+        )}
+      </Section>
+      <Section title="Declared binding" headingLevel={3}>
+        <Facts>
+          <Fact label="Recipe kind">{view.declared.recipeKind}</Fact>
+          <Fact label="Recipe revision" mono>
+            {view.declared.recipeRevisionId}
+            {changes?.recipeRevisionId !== undefined && (
+              <span className="differs"> · differs from accepted</span>
+            )}
+          </Fact>
+          <Fact label="Configuration revision" mono>
+            {view.declared.configurationRevisionId}
+            {changes?.configurationRevisionId !== undefined && (
+              <span className="differs"> · differs from accepted</span>
+            )}
+          </Fact>
+        </Facts>
+        {request.error !== null && (
+          <Refused error={request.error} actions={actions} />
+        )}
+        <div className="ui-form-actions section-actions">
+          <p className="ui-form-actions-status">
+            {changes === null
+              ? view.accepted === null
+                ? "A rebind keeps an accepted set revision; none is accepted yet."
+                : "The accepted selection already uses the declared binding."
+              : "A rebind keeps the accepted set revision and moves to the declared recipe and configuration."}
           </p>
-        </>
-      )}
-      <h3>Declared binding</h3>
-      <Facts>
-        <Fact label="Recipe kind">{view.declared.recipeKind}</Fact>
-        <Fact label="Recipe revision" mono>
-          {view.declared.recipeRevisionId}
-          {changes?.recipeRevisionId !== undefined && (
-            <span className="differs"> · differs from accepted</span>
-          )}
-        </Fact>
-        <Fact label="Configuration revision" mono>
-          {view.declared.configurationRevisionId}
-          {changes?.configurationRevisionId !== undefined && (
-            <span className="differs"> · differs from accepted</span>
-          )}
-        </Fact>
-      </Facts>
-      {request.error !== null && (
-        <Refused error={request.error} actions={actions} />
-      )}
-      <div className="form-footer">
-        <p>
-          {changes === null
-            ? view.accepted === null
-              ? "A rebind keeps an accepted set revision; none is accepted yet."
-              : "The accepted selection already uses the declared binding."
-            : "A rebind keeps the accepted set revision and moves to the declared recipe and configuration."}
-        </p>
-        <ConfirmButton
-          label="Rebind"
-          title={`Rebind ${environmentId}?`}
-          confirmLabel="Request rebind"
-          disabled={changes === null || blockedBy !== null}
-          {...(blockedBy === null ? {} : { describedBy: blockedBy })}
-          pending={request.isPending}
-          onConfirm={() => {
-            if (changes === null) return;
-            request.mutate({
-              requestId: crypto.randomUUID(),
-              environmentId,
-              expectedGeneration: view.bindingGeneration,
-              kind: "rebind",
-              ...changes,
-            });
-          }}
-        >
-          <p>
-            Keeps set revision{" "}
-            {view.accepted !== null && (
-              <SetRevision
-                id={view.accepted.versionSetRevisionId}
-                revisions={revisions}
-              />
-            )}{" "}
-            and moves to recipe {view.declared.recipeRevisionId} with
-            configuration {view.declared.configurationRevisionId}.
-          </p>
-          <p>{approvalNote(view)}</p>
-        </ConfirmButton>
-      </div>
-      {refused !== null && (
-        <Notice id={refusedId} name="refusal">
-          {refused}
-        </Notice>
-      )}
+          <ConfirmButton
+            label="Rebind"
+            title={`Rebind ${environmentId}?`}
+            confirmLabel="Request rebind"
+            disabled={changes === null || blockedBy !== null}
+            {...(blockedBy === null ? {} : { describedBy: blockedBy })}
+            pending={request.isPending}
+            onConfirm={() => {
+              if (changes === null) return;
+              request.mutate({
+                requestId: crypto.randomUUID(),
+                environmentId,
+                expectedGeneration: view.bindingGeneration,
+                kind: "rebind",
+                ...changes,
+              });
+            }}
+          >
+            <p>
+              Keeps set revision{" "}
+              {view.accepted !== null && (
+                <SetRevision
+                  id={view.accepted.versionSetRevisionId}
+                  revisions={revisions}
+                />
+              )}{" "}
+              and moves to recipe {view.declared.recipeRevisionId} with
+              configuration {view.declared.configurationRevisionId}.
+            </p>
+            <p>{approvalNote(view)}</p>
+          </ConfirmButton>
+        </div>
+        {refused !== null && (
+          <Notice id={refusedId} name="refusal">
+            {refused}
+          </Notice>
+        )}
+      </Section>
     </>
   );
 }
@@ -231,7 +239,7 @@ function CandidateOrigin({
       </p>
     );
   return (
-    <div className="candidate-origin">
+    <div className="candidate-origin ui-inset">
       <Disclosure
         title={
           <>
@@ -327,15 +335,14 @@ function Candidate({
             <p>Data restoration remains a separate recovery operation.</p>
           </ConfirmButton>
         ) : (
-          <button
+          <Button
             type="button"
-            className="secondary-button"
             disabled
             aria-label={name}
             aria-describedby={`${label} ${reason}`}
           >
             {action}
-          </button>
+          </Button>
         )}
       </div>
       {!candidate.eligible && (
@@ -360,7 +367,7 @@ function RollbackCandidates({
   const refusedId = useId();
   if (candidates.length === 0)
     return (
-      <p className="empty">No previously accepted selection to restore.</p>
+      <State kind="empty">No previously accepted selection to restore.</State>
     );
   const refused =
     view === undefined
@@ -398,7 +405,7 @@ function RollbackCandidates({
   );
   return (
     <>
-      <p className="muted">
+      <p className="ui-section-body ui-muted">
         Accepted selections, newest first. Restoring the accepted one re-asserts
         its frozen inputs after a failed or drifted target. A selection is
         excluded when restoring it would lower a forward-only configuration key
@@ -414,9 +421,11 @@ function RollbackCandidates({
       )}
       {list(shown, 1)}
       {older.length > 0 && (
-        <Disclosure title="Older candidates" count={older.length}>
-          {list(older, shown.length + 1)}
-        </Disclosure>
+        <div className="older-candidates">
+          <Disclosure title="Older candidates" count={older.length}>
+            {list(older, shown.length + 1)}
+          </Disclosure>
+        </div>
       )}
     </>
   );
@@ -434,7 +443,7 @@ export function EnvironmentModel(actions: Actions) {
   );
   return (
     <>
-      <div className="detail-grid">
+      <div className="ui-columns">
         <QueryPanel id="selection" title="Selection" query={selection}>
           {(view) => <SelectionPanel view={view} {...actions} />}
         </QueryPanel>

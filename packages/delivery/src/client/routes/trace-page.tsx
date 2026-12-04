@@ -8,16 +8,16 @@ import { PipelineGraph } from "#client/components/pipeline/pipeline-graph.tsx";
 import { traceStages } from "#client/components/pipeline/trace-view-model.ts";
 import { artifactToolLinks } from "#shared/hub/artifact-links.ts";
 import { revisionLabel } from "#client/components/identifier.tsx";
+import { Section, State } from "@shepherdjerred/console-ui";
 
 function Artifacts({ trace }: { trace: ExecutionTrace }) {
   return (
-    <section className="panel" aria-labelledby="artifacts-heading">
-      <h2 id="artifacts-heading">Artifacts</h2>
+    <Section title="Artifacts">
       {trace.artifacts.length === 0 ? (
-        <p className="empty">This change published no artifacts.</p>
+        <State kind="empty">This change published no artifacts.</State>
       ) : (
-        <div className="table-scroll">
-          <table>
+        <div className="ui-table-scroll">
+          <table className="ui-table" data-stack>
             <thead>
               <tr>
                 <th scope="col">Component</th>
@@ -29,17 +29,19 @@ function Artifacts({ trace }: { trace: ExecutionTrace }) {
             <tbody>
               {trace.artifacts.map((artifact) => (
                 <tr key={artifact.id}>
-                  <th scope="row">
+                  <th scope="row" data-label="Component">
                     {artifact.component}
-                    <small>{artifact.kind}</small>
+                    <small className="subline">{artifact.kind}</small>
                   </th>
-                  <td className="mono">{artifact.version}</td>
-                  <td className="mono digest">
+                  <td data-label="Version" className="ui-mono">
+                    {artifact.version}
+                  </td>
+                  <td data-label="Digest" className="ui-mono">
                     <abbr title={artifact.digest}>
                       {artifact.digest.slice(0, 19)}…
                     </abbr>
                   </td>
-                  <td>
+                  <td data-label="Registry">
                     <ToolLinks links={artifactToolLinks(artifact)} />
                   </td>
                 </tr>
@@ -48,7 +50,7 @@ function Artifacts({ trace }: { trace: ExecutionTrace }) {
           </table>
         </div>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -86,20 +88,25 @@ export function TracePage({
             )}
           </>
         }
-        actions={build === null ? undefined : <ToolLinks links={build.links} />}
+        actions={
+          build === null ? undefined : (
+            <ToolLinks links={build.links} look="button" />
+          )
+        }
       />
       <PipelineGraph label="Path of this change" stages={traceStages(trace)} />
-      <div className="detail-grid">
-        {build !== null && build.sourceKind === "ci" && (
-          <SourcePanel buildId={build.id} sha={build.sourceRevision} />
+      {build !== null &&
+        (build.sourceKind === "ci" || build.pipelineNumber !== null) && (
+          <div className="ui-columns">
+            {build.sourceKind === "ci" && (
+              <SourcePanel buildId={build.id} sha={build.sourceRevision} />
+            )}
+            {build.pipelineNumber !== null && <CiRunPanel buildId={build.id} />}
+          </div>
         )}
-        {build?.pipelineNumber !== null && build !== null && (
-          <CiRunPanel buildId={build.id} />
-        )}
-      </div>
       <Artifacts trace={trace} />
       {trace.versionSet !== null && (
-        <p>
+        <p className="ui-section-body">
           <Link
             to="/versions/$versionSetId"
             params={{ versionSetId: trace.versionSet.id }}

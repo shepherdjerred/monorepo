@@ -9,7 +9,12 @@ import { canApprove } from "#client/presentation.ts";
 import { ConfirmButton } from "#client/components/confirm-dialog.tsx";
 import { ErrorNotice, Notice } from "#client/components/notices.tsx";
 import { Deadline } from "#client/components/moment.tsx";
-import { ReasonField, useReason } from "#client/forms/decision.tsx";
+import {
+  DecisionActions,
+  ReasonField,
+  useReason,
+} from "#client/forms/decision.tsx";
+import { Button, Section } from "@shepherdjerred/console-ui";
 import { SelectionFacts, deploymentRevisions } from "./selection-facts.tsx";
 import { waitingPlan } from "./view.ts";
 import { Fact, Facts } from "#client/components/facts.tsx";
@@ -81,12 +86,8 @@ export function PlanApproval({
   };
   const { selection } = detail.deployment;
   return (
-    <section
-      className="panel panel-waiting"
-      aria-labelledby="plan-approval-heading"
-    >
-      <h2 id="plan-approval-heading">Plan approval</h2>
-      <p>
+    <Section title="Plan approval">
+      <p className="ui-section-body">
         The approve step waits for a human to approve or reject this exact saved
         plan. Apply runs only the plan with this digest, and only before it
         expires.
@@ -99,37 +100,32 @@ export function PlanApproval({
         />
       )}
       {canApprove(principal) ? (
-        <>
-          <form
-            className="approval-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (
-                !decide.isPending &&
-                reason.require("Record why this plan is safe to apply")
-              )
-                send("approved");
-            }}
-          >
+        <form
+          className="decision-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (
+              !decide.isPending &&
+              reason.require("Record why this plan is safe to apply")
+            )
+              send("approved");
+          }}
+        >
+          {decide.error !== null && <ErrorNotice error={decide.error} />}
+          <div className="form-fields">
             <ReasonField
               reason={reason}
               placeholder="Record why this plan is safe to apply, or why it must not be"
             />
-            {decide.error !== null && <ErrorNotice error={decide.error} />}
-            <div className="button-row">
-              <button
-                type="submit"
-                className="primary-button"
-                aria-disabled={decide.isPending ? true : undefined}
-              >
-                Approve plan
-              </button>
-              {decide.isPending && (
-                <span role="status">Recording decision…</span>
-              )}
-            </div>
-          </form>
-          <div className="button-row detail-actions">
+          </div>
+          <DecisionActions pending={decide.isPending}>
+            <Button
+              type="submit"
+              variant="primary"
+              aria-disabled={decide.isPending ? true : undefined}
+            >
+              Approve plan
+            </Button>
             <ConfirmButton
               label="Reject plan"
               title="Reject this plan?"
@@ -150,13 +146,13 @@ export function PlanApproval({
                 plan.
               </p>
             </ConfirmButton>
-          </div>
-        </>
+          </DecisionActions>
+        </form>
       ) : (
         <Notice>
           A human with approval access must approve or reject this plan.
         </Notice>
       )}
-    </section>
+    </Section>
   );
 }

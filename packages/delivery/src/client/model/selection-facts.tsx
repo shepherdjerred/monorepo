@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { Selection } from "#shared/model/contract.ts";
+import { Section, State } from "@shepherdjerred/console-ui";
 import { ErrorNotice } from "#client/components/notices.tsx";
 import { selectionCoordinates } from "./view.ts";
 import { Fact, Facts } from "#client/components/facts.tsx";
@@ -119,7 +120,10 @@ export function DeploymentLink({
   );
 }
 
-/** A panel whose body is one query; a failed read degrades only this panel. */
+/**
+ * A section whose body is one query; a failed read degrades only this
+ * section. `id` is the section's, so a link can point at it (`#monitor`).
+ */
 export function QueryPanel<T>({
   id,
   title,
@@ -131,21 +135,17 @@ export function QueryPanel<T>({
   query: Pick<UseQueryResult<T>, "data" | "error">;
   children: (data: T) => ReactNode;
 }) {
-  const heading = `${id}-heading`;
   return (
-    <section className="panel" aria-labelledby={heading}>
-      <h2 id={heading}>{title}</h2>
+    <Section id={id} title={title}>
       {query.data === undefined ? (
         query.error === null ? (
-          <p className="pending" role="status">
-            Loading…
-          </p>
+          <State kind="loading">Loading…</State>
         ) : (
           <ErrorNotice error={query.error} />
         )
       ) : (
         children(query.data)
       )}
-    </section>
+    </Section>
   );
 }

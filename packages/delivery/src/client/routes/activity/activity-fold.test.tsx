@@ -337,7 +337,7 @@ describe("the activity list", () => {
       render([entry("deployment.claimed", FIRST, {}, "operator@example.com")]),
     );
     expect(row).toMatch(
-      /^<td data-label="When" data-wrap="true"><span data-part="when">.*<\/span><\/td><td data-label="Action" data-wrap="true"><span title="deployment\.claimed">Deployment started<\/span><\/td><td data-label="By" data-wrap="true"><span data-part="actor" class="muted">operator@example\.com<\/span><\/td><td data-label="About" data-wrap="true">/u,
+      /^<td data-label="When" data-wrap="true"><span data-part="when">.*<\/span><\/td><td data-label="Action" data-wrap="true"><span title="deployment\.claimed">Deployment started<\/span><\/td><td data-label="By" data-wrap="true"><span data-part="actor" class="ui-muted">operator@example\.com<\/span><\/td><td data-label="About" data-wrap="true">/u,
     );
     expect(row).toContain(`aria-label="Deployment ${FIRST}"`);
   });
@@ -408,7 +408,7 @@ describe("the activity list", () => {
     const [builds = "", claimed = ""] = rows(html);
     expect(rows(html)).toHaveLength(2);
     expect(builds).toContain(
-      'Build passed CI<span data-part="count" class="muted"> ×3</span>',
+      'Build passed CI<span data-part="count" class="ui-muted"> ×3</span>',
     );
     expect(builds).toContain(
       '<span class="ui-disclosure-title">3 builds</span>',
@@ -476,7 +476,7 @@ describe("what an activity row says", () => {
       render([{ ...entry("deployment.failed", FIRST), reason: null }]),
     );
     expect(silent).toContain(
-      '<span data-part="reason" class="muted">No cause was recorded</span>',
+      '<span data-part="reason" class="ui-muted">No cause was recorded</span>',
     );
   });
 
@@ -520,7 +520,7 @@ describe("what an activity row says", () => {
       '<span data-part="reason">The pool read back a different build</span>',
     );
     expect(silent).toContain(
-      '<span data-part="reason" class="muted">No cause was recorded</span>',
+      '<span data-part="reason" class="ui-muted">No cause was recorded</span>',
     );
   });
 

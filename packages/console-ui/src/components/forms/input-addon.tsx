@@ -1,4 +1,4 @@
-import { clsx } from "clsx";
+import { fieldControlClass } from "@shepherdjerred/console-ui/components/forms/control-class.ts";
 import type { ReactNode } from "react";
 
 export type InputAddonProps = React.ComponentProps<"input"> & {
@@ -28,7 +28,7 @@ export function InputAddon({
       )}
       <input
         {...props}
-        className={clsx("ui-field-control", "ui-addon-input", className)}
+        className={fieldControlClass("ui-addon-input", className)}
       />
       {suffix === undefined ? null : (
         <span className="ui-addon-text ui-mono">{suffix}</span>

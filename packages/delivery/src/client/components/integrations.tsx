@@ -11,11 +11,15 @@ import { queries } from "#client/queries.ts";
 import { imageCheckStanding, imageCheckSummary } from "#client/presentation.ts";
 import { Status } from "./status.tsx";
 import { Elapsed } from "#client/components/moment.tsx";
-import { RelativeTime } from "@shepherdjerred/console-ui";
+import {
+  RelativeTime,
+  Disclosure,
+  Section,
+  State,
+} from "@shepherdjerred/console-ui";
 import { ShortSha, ToolLinks } from "./links.tsx";
 import { ErrorNotice } from "./notices.tsx";
 import { Fact, Facts } from "./facts.tsx";
-import { Disclosure } from "./disclosure.tsx";
 
 const REASONS: Record<UnavailableReason, string> = {
   "not-configured": "Not configured",
@@ -41,7 +45,7 @@ function Unavailable({
   links: ToolLink[];
 }) {
   return (
-    <div className="integration-unavailable">
+    <div className="ui-section-body integration-unavailable">
       <p>
         <strong>{REASONS[reason]}.</strong> {detail}
       </p>
@@ -60,26 +64,30 @@ const STAGE_TITLES: Record<CiStage, string> = {
 function Workflow({ workflow }: { workflow: CiWorkflow }) {
   return (
     <li>
-      <details open={workflow.status === "failed"}>
-        <summary>
-          <Status value={workflow.status} />
-          <strong>{workflow.name}</strong>
-          {workflow.startedAt !== null && (
-            <Elapsed start={workflow.startedAt} end={workflow.finishedAt} />
-          )}
-        </summary>
+      <Disclosure
+        defaultOpen={workflow.status === "failed"}
+        title={
+          <span className="workflow-title">
+            <Status value={workflow.status} />
+            <strong>{workflow.name}</strong>
+            {workflow.startedAt !== null && (
+              <Elapsed start={workflow.startedAt} end={workflow.finishedAt} />
+            )}
+          </span>
+        }
+      >
         <ol className="steps">
           {workflow.steps.map((step) => (
             <li key={step.pid}>
               <Status value={step.status} />
               <a href={step.url}>{step.name}</a>
               {step.status === "failed" && (
-                <span className="muted"> exit {step.exitCode}</span>
+                <span className="ui-muted"> exit {step.exitCode}</span>
               )}
             </li>
           ))}
         </ol>
-      </details>
+      </Disclosure>
     </li>
   );
 }
@@ -87,7 +95,7 @@ function Workflow({ workflow }: { workflow: CiWorkflow }) {
 function CiRunBody({ run }: { run: CiRun }) {
   return (
     <>
-      <p className="detail-summary">
+      <p className="ui-section-body detail-summary">
         <Status value={run.status} />
         <a href={run.url}>
           Woodpecker #{run.number}
@@ -105,14 +113,13 @@ function CiRunBody({ run }: { run: CiRun }) {
           (workflow) => workflow.stage === stage,
         );
         return workflows.length === 0 ? null : (
-          <div key={stage} className="ci-group">
-            <h3>{STAGE_TITLES[stage]}</h3>
+          <Section key={stage} title={STAGE_TITLES[stage]} headingLevel={3}>
             <ul className="workflows">
               {workflows.map((workflow) => (
                 <Workflow key={workflow.pid} workflow={workflow} />
               ))}
             </ul>
-          </div>
+          </Section>
         );
       })}
     </>
@@ -122,13 +129,12 @@ function CiRunBody({ run }: { run: CiRun }) {
 export function CiRunPanel({ buildId }: { buildId: string }) {
   const ci = useQuery(queries.ci(buildId));
   return (
-    <section className="panel" aria-labelledby="ci-heading">
-      <h2 id="ci-heading">Build and tests</h2>
-      {ci.isPending && <p role="status">Loading CI run…</p>}
+    <Section title="Build and tests">
+      {ci.isPending && <State kind="loading">Loading CI run…</State>}
       {ci.error !== null && <ErrorNotice error={ci.error} />}
       {ci.data?.state === "unavailable" && <Unavailable {...ci.data} />}
       {ci.data?.state === "available" && <CiRunBody run={ci.data.data} />}
-    </section>
+    </Section>
   );
 }
 
@@ -141,28 +147,29 @@ export function SourcePanel({
 }) {
   const source = useQuery(queries.source(buildId));
   return (
-    <section className="panel" aria-labelledby="source-heading">
-      <h2 id="source-heading">Source</h2>
-      {source.isPending && <p role="status">Loading commit…</p>}
+    <Section title="Source">
+      {source.isPending && <State kind="loading">Loading commit…</State>}
       {source.error !== null && <ErrorNotice error={source.error} />}
       {source.data?.state === "unavailable" && (
         <>
-          <p className="mono">{sha}</p>
+          <p className="ui-section-body mono">{sha}</p>
           {/* Lookups switched off by configuration are no news to a reader:
               the full sha and its GitHub link say all there is. */}
           {OFF.has(source.data.reason) ? (
-            <ToolLinks links={source.data.links} />
+            <div className="ui-section-body">
+              <ToolLinks links={source.data.links} />
+            </div>
           ) : (
             <Unavailable {...source.data} />
           )}
         </>
       )}
       {source.data?.state === "available" && (
-        <>
+        <div className="ui-section-body source">
           <p className="source-headline">
             <strong>{source.data.data.headline}</strong>
           </p>
-          <p className="muted">
+          <p className="ui-muted">
             <ShortSha sha={source.data.data.sha} /> by{" "}
             {source.data.data.authorLogin ??
               source.data.data.authorName ??
@@ -179,14 +186,14 @@ export function SourcePanel({
             </p>
           )}
           {source.data.data.body !== "" && (
-            <Disclosure bleed="inline" title="Commit message">
+            <Disclosure title="Commit message">
               <pre className="commit-body">{source.data.data.body}</pre>
             </Disclosure>
           )}
           <ToolLinks links={source.data.links} />
-        </>
+        </div>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -211,9 +218,8 @@ function ImageStatus({ check }: { check: ImageCheck }) {
 export function RuntimePanel({ environmentId }: { environmentId: string }) {
   const runtime = useQuery(queries.runtime(environmentId));
   return (
-    <section className="panel" aria-labelledby="runtime-heading">
-      <h2 id="runtime-heading">Live runtime</h2>
-      {runtime.isPending && <p role="status">Reading ArgoCD…</p>}
+    <Section title="Live runtime">
+      {runtime.isPending && <State kind="loading">Reading ArgoCD…</State>}
       {runtime.error !== null && <ErrorNotice error={runtime.error} />}
       {runtime.data?.state === "unavailable" && (
         <Unavailable {...runtime.data} />
@@ -237,13 +243,13 @@ export function RuntimePanel({ environmentId }: { environmentId: string }) {
             </Fact>
           </Facts>
           {runtime.data.data.reconciledAt !== null && (
-            <p className="muted">
+            <p className="ui-section-body ui-muted">
               ArgoCD reconciled{" "}
               <RelativeTime value={runtime.data.data.reconciledAt} />
             </p>
           )}
           {runtime.data.data.imageChecks.length > 0 && (
-            <ul className="image-checks">
+            <ul className="image-checks ui-section-body">
               {runtime.data.data.imageChecks.map((check) => (
                 <li key={check.component}>
                   <ImageStatus check={check} /> {check.component}{" "}
@@ -261,9 +267,11 @@ export function RuntimePanel({ environmentId }: { environmentId: string }) {
               ))}
             </ul>
           )}
-          <ToolLinks links={runtime.data.links} />
+          <div className="ui-section-body">
+            <ToolLinks links={runtime.data.links} />
+          </div>
         </>
       )}
-    </section>
+    </Section>
   );
 }

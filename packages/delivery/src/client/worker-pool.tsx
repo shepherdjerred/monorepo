@@ -2,7 +2,6 @@ import { useId } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { delivery } from "./api.ts";
 import { ConfirmButton } from "#client/components/confirm-dialog.tsx";
-import { Disclosure } from "#client/components/disclosure.tsx";
 import { Fact, Facts } from "#client/components/facts.tsx";
 import { Identifier } from "#client/components/identifier.tsx";
 import type {
@@ -13,25 +12,49 @@ import type {
 } from "#shared/contract.ts";
 import { ErrorNotice, Notice } from "#client/components/notices.tsx";
 import { DeploymentLink } from "#client/model/selection-facts.tsx";
+import { Disclosure, Section, State } from "@shepherdjerred/console-ui";
 
-function WorkerIdentity({ worker }: { worker: WorkerVersion }) {
+/**
+ * Every identity of one worker build as labelled facts: build, image, the
+ * artifact it came from, the deployment that introduced it, its fixed host
+ * and routes. `desired` leads with its desired-host count. Long values wrap
+ * the way console-ui's DescriptionList wraps them.
+ */
+function WorkerFacts({
+  worker,
+  layout = "grid",
+  desired,
+}: {
+  worker: WorkerVersion;
+  layout?: "grid" | "rail";
+  desired?: string;
+}) {
   return (
-    <>
-      <strong className="mono">{worker.buildId}</strong>
-      <small className="mono">{worker.image}</small>
-      <small>
-        Artifact {worker.artifactId} · build {worker.artifactBuildId}
-      </small>
-      <small>Introduced by {worker.introducedByDeploymentId}</small>
-      <small>
+    <Facts layout={layout}>
+      <Fact label="Build" mono>
+        {worker.buildId}
+      </Fact>
+      {desired !== undefined && <Fact label="Desired hosts">{desired}</Fact>}
+      <Fact label="Image" mono wide={layout === "grid"}>
+        {worker.image}
+      </Fact>
+      <Fact label="Artifact" mono>
+        {worker.artifactId} · build {worker.artifactBuildId}
+      </Fact>
+      <Fact label="Introduced by">
+        <DeploymentLink id={worker.introducedByDeploymentId} />
+      </Fact>
+      <Fact label="Host">
         {worker.host.kubernetesNamespace} · {worker.host.profile}
-      </small>
-      {worker.host.routes.map((route) => (
-        <small key={route.namespace}>
-          {route.namespace} / {route.deploymentName} / {route.taskQueue}
-        </small>
-      ))}
-    </>
+      </Fact>
+      <Fact label="Routes">
+        {worker.host.routes.map((route) => (
+          <span key={route.namespace} className="worker-route">
+            {route.namespace} / {route.deploymentName} / {route.taskQueue}
+          </span>
+        ))}
+      </Fact>
+    </Facts>
   );
 }
 
@@ -46,7 +69,7 @@ export function FrozenWorkerPool({
     <section aria-label="Frozen worker pool">
       <h3>Frozen worker pool</h3>
       {snapshot.workerOperation === "baseline" && (
-        <Notice bleed="inline">
+        <Notice>
           Host-only baseline adoption independently verifies existing workers.
           It does not accept or change the full application release.
         </Notice>
@@ -62,41 +85,26 @@ export function FrozenWorkerPool({
         </p>
       )}
       {snapshot.workerOperation === "retire" && (
-        <Notice bleed="inline">
+        <Notice>
           Retirement requested for {snapshot.retiringWorkerId}. Scale to zero
           requires fresh routing and drain proof during execution.
         </Notice>
       )}
-      <p className="muted">
+      <p className="ui-muted">
         These exact desired hosts are bound to this deployment and its approval.
         Runtime acceptance is recorded separately.
       </p>
-      <div className="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Original artifact and fixed host</th>
-              <th>Desired hosts</th>
-            </tr>
-          </thead>
-          <tbody>
-            {snapshot.versions.map((worker) => (
-              <tr key={worker.id}>
-                <td>
-                  <WorkerIdentity worker={worker} />
-                </td>
-                <td>
-                  {worker.replicas === 0
-                    ? "Zero · artifact retained"
-                    : worker.buildId === snapshot.candidateBuildId
-                      ? "1 · selected"
-                      : "1 · retained"}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {/* One worker build per item: its identities are key-value facts, not table columns. */}
+      <ul className="worker-list">
+        {snapshot.versions.map((worker) => (
+          <li key={worker.id}>
+            <WorkerFacts
+              worker={worker}
+              desired={desiredHosts(worker, snapshot.candidateBuildId)}
+            />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -133,32 +141,9 @@ function WorkerSummary({
           <Identifier value={worker.buildId} />
         </strong>
       </span>
-      <Disclosure bleed="inline" title={summary}>
+      <Disclosure title={summary}>
         <div className="worker-provenance">
-          <Facts bleed="inline" layout="rail">
-            <Fact label="Build" mono>
-              {worker.buildId}
-            </Fact>
-            <Fact label="Image" mono>
-              {worker.image}
-            </Fact>
-            <Fact label="Artifact" mono>
-              {worker.artifactId} · build {worker.artifactBuildId}
-            </Fact>
-            <Fact label="Introduced by">
-              <DeploymentLink id={worker.introducedByDeploymentId} />
-            </Fact>
-            <Fact label="Host">
-              {worker.host.kubernetesNamespace} · {worker.host.profile}
-            </Fact>
-            <Fact label="Routes">
-              {worker.host.routes.map((route) => (
-                <span key={route.namespace} className="worker-route">
-                  {route.namespace} / {route.deploymentName} / {route.taskQueue}
-                </span>
-              ))}
-            </Fact>
-          </Facts>
+          <WorkerFacts worker={worker} layout="rail" />
         </div>
       </Disclosure>
     </>
@@ -230,12 +215,11 @@ function WorkerGroupRow({
   const hosts = new Set(workers.map((worker) => hostSummary(worker.host)));
   return (
     <tr>
-      <td>
+      <td className="ui-inset" data-wrap>
         <span className="worker-build">
           <strong>{workers.length} builds</strong>
         </span>
         <Disclosure
-          bleed="inline"
           title={
             hosts.size === 1
               ? hostSummary(first.host)
@@ -250,12 +234,12 @@ function WorkerGroupRow({
           </ul>
         </Disclosure>
       </td>
-      <td>
+      <td data-label="Desired hosts">
         {first.replicas === 0
           ? "Zero · artifacts retained"
           : `${desiredHosts(first, selected)} each`}
       </td>
-      {column && <td />}
+      {column && <td data-label="Retirement" />}
     </tr>
   );
 }
@@ -284,13 +268,15 @@ function WorkerTable({
     (worker) => (retirements.get(worker.id) ?? null) !== null,
   );
   return (
-    <div className="table-scroll">
-      <table className="worker-table">
+    <div className="ui-table-scroll">
+      <table className="ui-table" data-stack>
         <thead>
           <tr>
-            <th>Original artifact and fixed host</th>
-            <th>Desired hosts</th>
-            {column && <th>Retirement</th>}
+            <th scope="col" className="ui-fill">
+              Original artifact and fixed host
+            </th>
+            <th scope="col">Desired hosts</th>
+            {column && <th scope="col">Retirement</th>}
           </tr>
         </thead>
         <tbody>
@@ -335,12 +321,12 @@ function WorkerRow({
   const build = useId();
   return (
     <tr>
-      <td>
+      <td className="ui-inset" data-wrap>
         <WorkerSummary worker={worker} id={build} />
       </td>
-      <td>{desiredHosts(worker, selected)}</td>
+      <td data-label="Desired hosts">{desiredHosts(worker, selected)}</td>
       {retire !== undefined && (
-        <td>
+        <td data-label="Retirement">
           {retire !== null && (
             <ConfirmButton
               label="Request retirement"
@@ -408,7 +394,8 @@ export function WorkerPoolPanel({
       deployment.environmentId === environment.id &&
       ["running", "queued", "awaiting_approval"].includes(deployment.status),
   );
-  if (pool.isPending) return <p role="status">Loading retained workers…</p>;
+  if (pool.isPending)
+    return <State kind="loading">Loading retained workers…</State>;
   if (pool.error !== null) return <ErrorNotice error={pool.error} />;
   if (pool.data.versions.length === 0) return null;
   // A build with a desired host is running. One without is only a retained
@@ -416,22 +403,21 @@ export function WorkerPoolPanel({
   const hosted = pool.data.versions.filter((worker) => worker.replicas === 1);
   const unhosted = pool.data.versions.filter((worker) => worker.replicas === 0);
   return (
-    <section className="panel" aria-label="Retained workers">
-      <h2>Retained workers</h2>
-      <p>
+    <Section title="Retained workers">
+      <p className="ui-section-body">
         Desired host counts preserve older executions. Retirement requests do
         not stop a host until the executor verifies every route and accepts the
         deployment.
       </p>
       {selected === undefined && (
-        <Notice tone="info" bleed="inline">
+        <Notice tone="info">
           Retirement becomes available after acceptance records a frozen worker
           pool.
         </Notice>
       )}
       {retirement.error !== null && <ErrorNotice error={retirement.error} />}
       {hosted.length === 0 ? (
-        <p className="empty">No worker build has a desired host.</p>
+        <State kind="empty">No worker build has a desired host.</State>
       ) : (
         <WorkerTable
           workers={hosted}
@@ -451,13 +437,12 @@ export function WorkerPoolPanel({
       )}
       {unhosted.length > 0 && (
         <Disclosure
-          bleed="inline"
           title="Retained artifacts with no desired host"
           count={unhosted.length}
         >
           <WorkerTable workers={unhosted} selected={selected} />
         </Disclosure>
       )}
-    </section>
+    </Section>
   );
 }

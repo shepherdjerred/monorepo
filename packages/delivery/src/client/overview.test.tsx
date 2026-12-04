@@ -318,12 +318,12 @@ describe("overview panels markup", () => {
     );
     expect(html).toContain('href="/environments/scout/beta"');
     expect(html).toContain('href="/environments/scout/prod"');
-    expect(html).toContain('<span class="muted">No environments</span>');
+    expect(html).toContain('<span class="ui-muted">No environments</span>');
   });
 
   it("keeps a chip's status words, revision and age in its accessible text", () => {
     expect(html).toMatch(
-      /<a class="env-link" href="\/environments\/arcade\/prod"><span class="env-name">prod<\/span><span class="ui-glyph" data-sev="ok"><svg[^>]*aria-hidden="true">.*?<\/svg><span class="ui-sr-only">succeeded<\/span><\/span><span class="overview-accepted"><span class="revision">r274<\/span><span class="visually-hidden"> accepted <\/span>/u,
+      /<a class="env-link" href="\/environments\/arcade\/prod"><span class="env-name">prod<\/span><span class="ui-glyph" data-sev="ok"><svg[^>]*aria-hidden="true">.*?<\/svg><span class="ui-sr-only">succeeded<\/span><\/span><span class="overview-accepted"><span class="revision">r274<\/span><span class="ui-sr-only"> accepted <\/span>/u,
     );
     // Recovery outranks the failed status it was left with.
     expect(html).toMatch(
@@ -452,7 +452,7 @@ describe("attention panel", () => {
       <AttentionPanel items={[attention("arcade")]} />,
     );
     expect(html).toMatch(
-      /<li class="attention-row"><span class="attention-kind"><span class="ui-chip" data-kind="tag" data-sev="error">Failed<\/span><\/span><span class="attention-lead"><a href="[^"]+">[^<]+<\/a><\/span><span class="muted attention-summary">[^<]*<\/span><span class="attention-when"><time /u,
+      /<li class="attention-row"><span class="attention-kind"><span class="ui-chip" data-kind="tag" data-sev="error">Failed<\/span><\/span><span class="attention-lead"><a href="[^"]+">[^<]+<\/a><\/span><span class="ui-muted attention-summary" data-part="summary">[^<]*<\/span><span class="attention-when"><time /u,
     );
   });
 

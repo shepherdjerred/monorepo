@@ -72,7 +72,7 @@ function OverviewContent({ data }: { data: HubGrid }) {
         title="Overview"
         description="Every active service and where it runs, as Delivery last recorded it. This is the deployment record, not live runtime health."
       />
-      <div className="page-sections">
+      <>
         <FigureStrip
           label="Services by standing"
           figures={overviewFigures(
@@ -128,7 +128,7 @@ function OverviewContent({ data }: { data: HubGrid }) {
         ) : (
           <OverviewPanels panels={panels} />
         )}
-      </div>
+      </>
     </>
   );
 }

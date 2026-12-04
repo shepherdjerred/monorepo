@@ -1,17 +1,10 @@
-import { useState } from "react";
-
-type CopyState = "idle" | "copied" | "failed";
-
-const BUTTON_TEXT: Record<CopyState, string> = {
-  idle: "Copy",
-  copied: "Copied",
-  failed: "Copy failed",
-};
+import { CopyButton } from "@shepherdjerred/console-ui";
+import { Fact, Facts } from "./facts.tsx";
 
 /**
  * An identifier someone pastes into another tool, such as a Kubernetes Job
- * name or UID: shown whole, selectable as one value, with a button that
- * copies it. The button says whether the copy worked.
+ * name or UID: shown whole, selectable as one value, with console-ui's
+ * `CopyButton`, which says whether the copy worked.
  */
 export function CopyableIdentifier({
   label,
@@ -21,28 +14,28 @@ export function CopyableIdentifier({
   label: string;
   value: string;
 }) {
-  const [state, setState] = useState<CopyState>("idle");
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(value);
-      setState("copied");
-    } catch {
-      setState("failed");
-    }
-  }
   return (
     <span className="copyable">
       <code className="mono copyable-value">{value}</code>
-      <button
-        type="button"
-        className="text-button"
-        aria-label={`Copy ${label} ${value}`}
-        onClick={() => {
-          void copy();
-        }}
-      >
-        <span aria-live="polite">{BUTTON_TEXT[state]}</span>
-      </button>
+      <CopyButton text={value} label={`Copy ${label} ${value}`} />
     </span>
+  );
+}
+
+/** Labelled identifiers to paste elsewhere, as facts; nothing when there are none. */
+export function CopyableFacts({
+  items,
+}: {
+  items: readonly { label: string; value: string }[];
+}) {
+  if (items.length === 0) return null;
+  return (
+    <Facts>
+      {items.map((item) => (
+        <Fact key={item.label} label={item.label}>
+          <CopyableIdentifier label={item.label} value={item.value} />
+        </Fact>
+      ))}
+    </Facts>
   );
 }

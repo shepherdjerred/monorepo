@@ -114,7 +114,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0 var(--ui-space-2);
-  min-height: var(--target-min);
+  min-height: var(--ui-hit);
   min-width: 0;
   max-width: 100%;
   color: var(--ui-ink);

@@ -99,7 +99,7 @@ function ServiceContent({ data }: { data: ServicePipeline }) {
         title={data.service.title}
         description={`Promotion for ${data.service.id}: source to runtime.`}
         tabs={<ServiceTabs serviceId={serviceId} />}
-        actions={<ToolLinks links={data.service.links} />}
+        actions={<ToolLinks links={data.service.links} look="button" />}
       />
       <ServicePipelineContext value={data}>
         <Outlet />
@@ -135,7 +135,7 @@ function PipelinePage() {
   });
   const stages = pipelineStages(data.stages, ci.data);
   return (
-    <div className="page-sections">
+    <>
       <Section title="Promotion">
         <p className="pipeline-lede">
           Each stage shows the newest run that reached it. Stages can show
@@ -146,7 +146,7 @@ function PipelinePage() {
           stages={stages}
         />
       </Section>
-    </div>
+    </>
   );
 }
 
@@ -182,7 +182,7 @@ function ExecutionsContent({
       search: next === undefined ? {} : { cursor: next },
     }).href;
   return (
-    <div className="page-sections">
+    <>
       <Section title="Executions">
         {data.items.length === 0 ? (
           <State kind="empty">No builds or composed version sets yet.</State>
@@ -264,7 +264,7 @@ function ExecutionsContent({
           }
         />
       </Section>
-    </div>
+    </>
   );
 }
 

@@ -1,3 +1,4 @@
+import { Fact, Facts } from "#client/components/facts.tsx";
 import { Link } from "@tanstack/react-router";
 import type { BuildSourceKind } from "#shared/artifact-contract.ts";
 import type { VersionSetRevision } from "#shared/contract.ts";
@@ -5,8 +6,8 @@ import type { BuildWithArtifacts } from "#shared/hub/hub-contract.ts";
 import { artifactToolLinks } from "#shared/hub/artifact-links.ts";
 import { Status } from "#client/components/status.tsx";
 import { ShortSha, ToolLinks } from "#client/components/links.tsx";
-import { Disclosure } from "#client/components/disclosure.tsx";
 import type { CatalogNames } from "#client/components/catalog-name.tsx";
+import { Disclosure } from "@shepherdjerred/console-ui";
 
 /** What qualified a build that has no CI run to link. */
 function evidenceSummary(sourceKind: BuildSourceKind) {
@@ -119,23 +120,20 @@ export function SelectedArtifacts({
 }) {
   return (
     <Disclosure title="Selected artifacts">
-      <dl className="component-list">
+      <Facts>
         {Object.entries(version.components).map(([component, artifact]) => (
-          <div key={component}>
-            <dt>{component}</dt>
-            <dd>
-              {artifact.version}
-              <small className="mono">{artifact.digest}</small>
-              <small>Source {artifact.sourceRevision}</small>
-              {Object.entries(artifact.requires).map(([required, digest]) => (
-                <small key={required} className="mono">
-                  Requires {required} @ {digest}
-                </small>
-              ))}
-            </dd>
-          </div>
+          <Fact key={component} label={component}>
+            {artifact.version}
+            <small className="subline mono">{artifact.digest}</small>
+            <small className="subline">Source {artifact.sourceRevision}</small>
+            {Object.entries(artifact.requires).map(([required, digest]) => (
+              <small key={required} className="subline mono">
+                Requires {required} @ {digest}
+              </small>
+            ))}
+          </Fact>
         ))}
-      </dl>
+      </Facts>
     </Disclosure>
   );
 }

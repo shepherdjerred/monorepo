@@ -27,11 +27,11 @@ export function CatalogReconcile({
   return (
     <div className="catalog-result">
       {changed.length === 0 ? (
-        <p className="muted">
+        <p className="ui-muted">
           The record already matched the catalog document.
         </p>
       ) : (
-        <Facts bleed="inline">
+        <Facts>
           {changed.map(([label, ids]) => (
             <Fact key={label} label={`${label} (${String(ids.length)})`} mono>
               {ids.join(", ")}
@@ -39,7 +39,7 @@ export function CatalogReconcile({
           ))}
         </Facts>
       )}
-      <p className="muted">
+      <p className="ui-muted">
         {result.unchanged} unchanged · {result.edges} prerequisite edges ·{" "}
         {result.references} component references
       </p>

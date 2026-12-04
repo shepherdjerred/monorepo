@@ -10,8 +10,7 @@ import {
 } from "#client/routes/overview-model.ts";
 import { Revision, revisionLabel } from "./identifier.tsx";
 import { Status, statusLabel } from "./status.tsx";
-import { RelativeTime, Section } from "@shepherdjerred/console-ui";
-import { Disclosure } from "./disclosure.tsx";
+import { RelativeTime, Section, Disclosure } from "@shepherdjerred/console-ui";
 
 /** The shared status a standing borrows its glyph and color from. */
 const STATUS_VALUE: Record<ServiceStanding, string> = {
@@ -82,7 +81,7 @@ function EnvironmentLink({ environment }: { environment: GridEnvironment }) {
             {environment.acceptedAt !== null && (
               <>
                 {request === null && (
-                  <span className="visually-hidden"> accepted </span>
+                  <span className="ui-sr-only"> accepted </span>
                 )}
                 <RelativeTime value={environment.acceptedAt} />
               </>
@@ -127,7 +126,7 @@ function ServiceRow({ service }: { service: GridService }) {
       </th>
       <td data-label="Environments" data-wrap>
         {service.environments.length === 0 ? (
-          <span className="muted">No environments</span>
+          <span className="ui-muted">No environments</span>
         ) : (
           <ol
             className="overview-environments"
@@ -225,7 +224,6 @@ function ServiceRun({
       {open.length > 0 && <ServiceTable label={label} services={open} />}
       {settled.length > 0 && (
         <Disclosure
-          bleed="inline"
           title={`${open.length === 0 && settled.length > 2 ? "All " : ""}${String(settled.length)} healthy`}
         >
           <ServiceTable label={label} services={settled} />

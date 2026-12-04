@@ -1,6 +1,7 @@
 import type { Environment } from "#shared/contract.ts";
 import { observation } from "#client/presentation.ts";
 import { SetRevisionLink } from "#client/model/selection-facts.tsx";
+import { Section } from "@shepherdjerred/console-ui";
 import { Fact, Facts } from "./facts.tsx";
 
 /** A set revision the release state names: its r-number, its full id in the title. */
@@ -34,8 +35,7 @@ export function EnvironmentState({
   now: number;
 }) {
   return (
-    <section className="panel" aria-labelledby="state-heading">
-      <h2 id="state-heading">Release state</h2>
+    <Section title="Release state">
       <Facts>
         <Fact label="Desired">
           <Release
@@ -56,7 +56,9 @@ export function EnvironmentState({
           />
         </Fact>
       </Facts>
-      <p className="muted">{observation(environment, now)}</p>
-    </section>
+      <p className="ui-section-body ui-muted">
+        {observation(environment, now)}
+      </p>
+    </Section>
   );
 }

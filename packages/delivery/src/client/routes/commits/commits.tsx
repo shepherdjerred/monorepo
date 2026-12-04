@@ -68,7 +68,7 @@ function Tally({
       label={
         <>
           <span aria-hidden="true">{text.short}</span>
-          <span className="visually-hidden">{text.full}</span>
+          <span className="ui-sr-only">{text.full}</span>
         </>
       }
     />
@@ -111,7 +111,7 @@ function CommitRow({ commit }: { commit: CommitSummary }) {
             </span>
           )}
           {rowNotes(commit).map((note) => (
-            <small key={note} className="muted">
+            <small key={note} className="ui-muted">
               {note}
             </small>
           ))}
@@ -121,7 +121,7 @@ function CommitRow({ commit }: { commit: CommitSummary }) {
         <div>
           {commit.author !== null && <span>{commit.author}</span>}
           {commit.seenAt !== null && (
-            <small className="muted">
+            <small className="ui-muted">
               <RelativeTime value={commit.seenAt} />
             </small>
           )}
@@ -205,7 +205,7 @@ function CommitsContent({
         title="Commits"
         description="Is it deployed? The newest commits, and where each one stands."
       />
-      <div className="page-sections">
+      <>
         <FindCommit />
         <Section title="Recent commits">
           {data.items.length === 0 ? (
@@ -248,7 +248,7 @@ function CommitsContent({
           )}
           <OlderLink to="/commits" search={search} cursor={data.nextCursor} />
         </Section>
-      </div>
+      </>
     </>
   );
 }
@@ -275,13 +275,13 @@ function ServiceRow({ entry }: { entry: CommitService }) {
           {entry.service.title}
         </Link>
         {entry.versionSet !== null && (
-          <small className="muted">
+          <small className="ui-muted">
             {revisionLabel(entry.versionSet.revision)}
           </small>
         )}
         {/* This commit's build failed; a newer commit's release carries it. */}
         {entry.includedIn !== undefined && (
-          <small className="muted">
+          <small className="ui-muted">
             {" via "}
             <Link to="/commits/$sha" params={{ sha: entry.includedIn }}>
               <ShortSha sha={entry.includedIn} />
@@ -294,7 +294,7 @@ function ServiceRow({ entry }: { entry: CommitService }) {
       </td>
       <td data-label="Environments" data-wrap>
         {entry.environments.length === 0 ? (
-          <span className="muted">
+          <span className="ui-muted">
             {entry.includedIn !== undefined && entry.versionSet === null
               ? "No newer release carries it yet"
               : "No environment tracks this service"}
@@ -368,7 +368,7 @@ function CommitContent({ data }: { data: CommitStatus }) {
       {data.buildId !== null && (
         <SourcePanel buildId={data.buildId} sha={data.sha} />
       )}
-      <div className="page-sections">
+      <>
         <BuildList
           title="CI failed"
           intro="These services' builds failed CI or qualification, so Delivery published nothing from them. Each line quotes the reason Delivery recorded."
@@ -417,7 +417,7 @@ function CommitContent({ data }: { data: CommitStatus }) {
             {unchangedLine(data.unchangedCount)}
           </p>
         )}
-      </div>
+      </>
     </>
   );
 }

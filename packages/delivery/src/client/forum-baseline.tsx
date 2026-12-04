@@ -1,3 +1,4 @@
+import { Fact, Facts } from "#client/components/facts.tsx";
 import { Notice } from "#client/components/notices.tsx";
 import type {
   Environment,
@@ -5,6 +6,7 @@ import type {
   DeploymentDetail,
 } from "#shared/contract.ts";
 import { NativeIntentHeading } from "./native-intent-heading.tsx";
+import { Disclosure, Section, State } from "@shepherdjerred/console-ui";
 
 export function ForumBaselinePanel({
   environment,
@@ -18,9 +20,8 @@ export function ForumBaselinePanel({
     (intent) => intent.environmentId === environment.id,
   );
   return (
-    <section className="panel" aria-labelledby="forum-baseline-heading">
-      <h2 id="forum-baseline-heading">Original forum baseline</h2>
-      <p>
+    <Section title="Original forum baseline">
+      <p className="ui-section-body">
         An initial upgrade requires independently observed installed XenForo,
         licensed bundle, runtime digest, and completed release Job. This
         read-only baseline preserves original provenance; deployment acceptance
@@ -28,13 +29,13 @@ export function ForumBaselinePanel({
       </p>
       {!history.some((intent) => intent.status === "succeeded") &&
         environment.acceptedVersionSetRevisionId === null && (
-          <Notice bleed="inline">
+          <Notice>
             <p>
               Publish the private bundle descriptor, wait for independent
               qualification, then request an admin baseline with exact original
               image and bundle artifact IDs.
             </p>
-            <pre>{`toolkit deploy forum publish --file delivery-bundle.json --machine\ntoolkit deploy forum baseline --file original-forum-baseline.json --machine`}</pre>
+            <pre className="command">{`toolkit deploy forum publish --file delivery-bundle.json --machine\ntoolkit deploy forum baseline --file original-forum-baseline.json --machine`}</pre>
             <p>
               Expected environment generation:{" "}
               <strong>{environment.generation}</strong>. The baseline request
@@ -43,9 +44,9 @@ export function ForumBaselinePanel({
           </Notice>
         )}
       {history.length === 0 ? (
-        <p className="muted">No original baseline requested.</p>
+        <State kind="empty">No original baseline requested.</State>
       ) : (
-        <ul className="evidence">
+        <ul className="intent-list ui-inset">
           {history.map((intent) => (
             <li key={intent.id}>
               <NativeIntentHeading intent={intent} />
@@ -54,9 +55,8 @@ export function ForumBaselinePanel({
                 <br />
                 Licensed bundle {intent.bundleArtifactId}
               </p>
-              <details>
-                <summary>Original native provenance</summary>
-                <pre>
+              <Disclosure title="Original native provenance">
+                <pre className="receipt-json">
                   {JSON.stringify(
                     {
                       environmentGeneration:
@@ -71,12 +71,12 @@ export function ForumBaselinePanel({
                     2,
                   )}
                 </pre>
-              </details>
+              </Disclosure>
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -84,30 +84,25 @@ export function FrozenForumBaseline({ detail }: { detail: DeploymentDetail }) {
   const baseline = detail.deployment.forumBaselineSnapshot;
   if (baseline === null) return null;
   return (
-    <section aria-labelledby="frozen-forum-heading">
-      <h3 id="frozen-forum-heading">Frozen original forum</h3>
-      <p>
+    <Section title="Frozen original forum">
+      <p className="ui-section-body">
         Pre-upgrade backup uses this independently observed original runtime and
         licensed bundle.
       </p>
-      <dl className="component-list">
-        <div>
-          <dt>Installed XenForo</dt>
-          <dd>{baseline.proof.runtime.xenforoVersion}</dd>
-        </div>
-        <div>
-          <dt>Original runtime</dt>
-          <dd className="mono">{baseline.proof.runtimeImage}</dd>
-        </div>
-        <div>
-          <dt>Original bundle</dt>
-          <dd className="mono">{baseline.bundle.digest}</dd>
-        </div>
-        <div>
-          <dt>Completed release Job</dt>
-          <dd className="mono">{baseline.proof.releaseJob.uid}</dd>
-        </div>
-      </dl>
-    </section>
+      <Facts>
+        <Fact label="Installed XenForo">
+          {baseline.proof.runtime.xenforoVersion}
+        </Fact>
+        <Fact label="Original runtime" mono>
+          {baseline.proof.runtimeImage}
+        </Fact>
+        <Fact label="Original bundle" mono>
+          {baseline.bundle.digest}
+        </Fact>
+        <Fact label="Completed release Job" mono>
+          {baseline.proof.releaseJob.uid}
+        </Fact>
+      </Facts>
+    </Section>
   );
 }

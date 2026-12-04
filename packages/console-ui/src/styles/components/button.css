@@ -54,11 +54,23 @@
   .ui-btn[data-variant="danger"] svg {
     color: currentcolor;
   }
+  /*
+   * A button that cannot be pressed loses its fill, its edge and its variant
+   * colour in both themes, so it never reads as live; its muted words keep
+   * 4.5:1 on the head fill. Comes after the variants so it wins over them.
+   */
   .ui-btn:disabled,
   .ui-btn[data-disabled] {
-    opacity: 0.55;
+    --_edge: var(--ui-line);
+    background: var(--ui-head);
+    color: var(--ui-muted);
+    box-shadow: none;
+    opacity: 1;
     transform: none;
     cursor: not-allowed;
+  }
+  .ui-btn:is(:disabled, [data-disabled]) svg {
+    color: currentcolor;
   }
 
   @media (prefers-reduced-motion: reduce) {

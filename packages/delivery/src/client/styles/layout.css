@@ -1,263 +1,73 @@
-/* The skip link's target takes focus so the next Tab starts inside the page; the landmark is not a control, so it draws no ring. */
-#main:focus {
-  outline: none;
-}
+/*
+ * The page inside console-ui's inset panel: no padding and no gaps. A page
+ * is the header bar, then banners and sections, each full-bleed and divided
+ * by hairlines; prose inside a section sits in `.ui-section-body`.
+ */
 
-/* Sidebar footer: live feed indicator + viewer principal above ThemeRow. */
-.side-meta {
-  display: grid;
-  gap: 2px;
-  padding: 6px 8px;
-  border-top: 1px solid var(--ui-line);
-  color: var(--ui-muted);
-  font-size: 12px;
-}
-.side-meta p {
-  margin: 0;
-}
-.identity {
-  color: var(--ui-muted);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-.feed {
-  margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--ui-muted);
-  font-size: 12px;
-  white-space: nowrap;
-}
-.ui-topbar .feed {
-  padding-inline: 4px;
-}
-.dot {
-  width: 7px;
-  height: 7px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--ui-sev-unknown);
-  display: inline-block;
-}
-.feed-live .dot {
-  background: var(--ui-sev-ok);
-}
-.feed-reconnecting .dot {
-  background: var(--ui-sev-warning);
-}
-.nav-count {
-  margin-left: auto;
-  min-width: 18px;
-  padding: 0 5px;
-  border-radius: var(--radius-pill);
-  background: var(--ui-sev-warning-soft);
-  color: var(--ui-sev-warning-text);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-weight: var(--weight-semibold);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-.topbar-approvals .nav-count {
-  margin-left: 0;
-}
-.ui-nav-item:hover .nav-count,
-.ui-nav-item[aria-current] .nav-count {
-  color: var(--ui-sev-warning-text);
-}
-
-/* Waiting-approvals link in the phone top bar. */
-.topbar-approvals {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 28px;
-  padding: 0 8px;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--radius-small);
-  background: var(--ui-panel);
-  color: var(--ui-ink);
-  font-size: 12px;
-  font-weight: var(--weight-medium);
-  text-decoration: none;
-  white-space: nowrap;
-}
-.topbar-approvals:hover {
-  background: var(--ui-hover);
-}
-@media (forced-colors: active) {
-  .ui-nav-item[aria-current="page"] {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
+@layer ui.app {
+  main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    padding-bottom: var(--ui-space-8);
   }
-}
+  main > * {
+    min-width: 0;
+  }
+  main > :empty {
+    display: none;
+  }
+  /* The skip link's target takes focus so the next Tab starts inside the page; the landmark is not a control, so it draws no ring. */
+  #main:focus {
+    outline: none;
+  }
 
-/* Main content inside console-ui's inset `.ui-panel`. */
-main {
-  padding: 0 var(--page-pad-x) var(--space-6);
-  display: grid;
-  gap: var(--page-gap);
-  align-content: start;
-  min-width: 0;
-}
-main > * {
-  min-width: 0;
-  margin-block: 0;
-}
-main > :empty {
-  display: none;
-}
+  /* The muted line under the header bar: what the page is about, in one line. */
+  .page-lede {
+    margin: 0;
+    padding: var(--ui-space-2) var(--ui-gutter);
+    border-bottom: 1px solid var(--ui-line);
+    color: var(--ui-muted);
+    font-size: var(--ui-text-md);
+  }
 
-/* Page header: console-ui's HeaderBar, full-bleed across the top of the padded main. */
-.page-header {
-  display: grid;
-  margin-inline: calc(-1 * var(--page-pad-x));
-}
-.page-header .ui-header-actions .tool-links {
-  gap: 6px;
-}
-.page-header .ui-header-actions .tool-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 26px;
-  padding: 0 9px;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--radius-small);
-  background: var(--ui-panel);
-  color: var(--ui-ink);
-  font-size: 12px;
-  font-weight: var(--weight-medium);
-  text-decoration: none;
-}
-.page-header .ui-header-actions .tool-link:hover {
-  background: var(--ui-hover);
-  text-decoration: none;
-}
-.page-lede {
-  margin: 0;
-  padding: var(--space-2) var(--page-pad-x) 0;
-  color: var(--ui-muted);
-  font-size: var(--text-sm);
-}
+  /* Header actions: tool links as a row of link buttons. */
+  .tool-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-1) var(--ui-space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tool-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--ui-hit);
+    white-space: nowrap;
+  }
 
-.section-heading {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin-bottom: var(--space-2);
-}
+  /* Sidebar footer: the live feed and the viewer above the theme row. */
+  .side-meta {
+    display: grid;
+    gap: 2px;
+    padding: 6px var(--ui-space-2);
+    border-top: 1px solid var(--ui-line);
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+  }
+  .identity {
+    margin: 0;
+    color: var(--ui-muted);
+    font-size: var(--ui-text-sm);
+    overflow-wrap: anywhere;
+  }
 
-.panel {
-  background: var(--ui-panel);
-  border: 1px solid var(--ui-line);
-  border-radius: var(--radius);
-  padding: var(--panel-pad-y) var(--panel-pad-x);
-  min-width: 0;
-  overflow: clip;
-}
-.panel > h2 {
-  margin-bottom: var(--space-2);
-}
-.panel > :last-child {
-  margin-bottom: 0;
-}
-.panel h3 {
-  margin: var(--space-3) 0 var(--space-1);
-}
-.panel-waiting {
-  border-color: var(--ui-sev-warning);
-}
-
-/* Tables directly inside a panel run flush to its edges, like console-ui tables. */
-.panel > .table-scroll {
-  width: calc(100% + 2 * var(--panel-pad-x));
-  max-width: calc(100% + 2 * var(--panel-pad-x));
-  margin-inline: calc(-1 * var(--panel-pad-x));
-}
-.panel > .table-scroll:last-child tbody tr:last-child > :is(th, td) {
-  border-bottom: 0;
-}
-.disclosure-body > .table-scroll {
-  border: 1px solid var(--ui-line);
-  border-radius: var(--radius-small);
-}
-.disclosure-body > .table-scroll thead th {
-  border-top: 0;
-}
-.disclosure-body > .table-scroll tbody tr:last-child > :is(th, td) {
-  border-bottom: 0;
-}
-
-.detail-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-  gap: var(--page-gap);
-  align-items: stretch;
-}
-
-.table-scroll {
-  position: relative;
-  overflow-x: auto;
-  max-width: 100%;
-}
-/* Inline bordered filter toolbars matching console-ui's `.ui-field[data-layout="inline"]`. */
-main .filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-main .filters > label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 100%;
-  min-height: var(--control-height);
-  padding: 0 0 0 9px;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--radius-small);
-  background: var(--ui-panel);
-  color: var(--ui-muted);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
-}
-main .filters > label:focus-within {
-  border-color: var(--ui-accent);
-  outline: 2px solid var(--ui-accent);
-  outline-offset: 1px;
-}
-main .filters > label:has(:user-invalid, [aria-invalid="true"]) {
-  border-color: var(--ui-sev-error);
-}
-main .filters > label > :is(input, select) {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: calc(var(--control-height) - 2px);
-  padding: 0 9px 0 0;
-  border: 0;
-  border-radius: 0 5px 5px 0;
-  background: transparent;
-  color: var(--ui-ink);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-regular);
-}
-main .filters > label > :is(input, select):focus-visible {
-  outline: 0;
-}
-.inline-form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-  align-items: end;
-}
-@media (pointer: coarse) {
-  main button,
-  details > summary {
-    min-height: var(--control-height);
+  @media (forced-colors: active) {
+    [aria-current="page"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
   }
 }

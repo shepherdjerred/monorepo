@@ -28,7 +28,7 @@ export function Identifier({ value }: { value: string }) {
   return (
     <abbr className="mono identifier" title={value}>
       <span aria-hidden="true">{short}</span>
-      <span className="visually-hidden">{value}</span>
+      <span className="ui-sr-only">{value}</span>
     </abbr>
   );
 }

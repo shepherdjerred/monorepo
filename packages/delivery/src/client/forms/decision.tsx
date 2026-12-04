@@ -1,4 +1,5 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
+import { Field, Textarea } from "@shepherdjerred/console-ui";
 import { Notice } from "#client/components/notices.tsx";
 
 /**
@@ -10,7 +11,7 @@ export function useReason() {
   const [value, setValue] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
-  const errorId = useId();
+  const fieldId = useId();
   function require(missing: string) {
     if (value.trim() !== "") {
       setProblem(null);
@@ -22,12 +23,15 @@ export function useReason() {
   }
   return {
     value: value.trim(),
-    field: { value, setValue, problem, setProblem, field, errorId },
+    field: { value, setValue, problem, setProblem, field, fieldId },
     require,
   };
 }
 
-/** A required reason, marked as required, with what is wrong with it beneath. */
+/**
+ * A required reason, marked as required, as console-ui's `Field`: what is
+ * wrong with it is the field's error, which describes the textarea.
+ */
 export function ReasonField({
   reason,
   placeholder,
@@ -35,33 +39,30 @@ export function ReasonField({
   reason: ReturnType<typeof useReason>;
   placeholder: string;
 }) {
-  const { value, setValue, problem, setProblem, field, errorId } = reason.field;
+  const { value, setValue, problem, setProblem, field, fieldId } = reason.field;
   return (
-    <>
-      <label>
-        Reason (required)
-        <textarea
+    <Field
+      id={fieldId}
+      label="Reason (required)"
+      {...(problem === null ? {} : { error: problem })}
+    >
+      {(control) => (
+        <Textarea
+          {...control}
           ref={field}
           name="reason"
           required
           maxLength={4000}
           rows={3}
           value={value}
-          aria-invalid={problem !== null}
-          aria-describedby={problem === null ? undefined : errorId}
           onChange={(event) => {
             setValue(event.currentTarget.value);
             if (event.currentTarget.value.trim() !== "") setProblem(null);
           }}
           placeholder={placeholder}
         />
-      </label>
-      {problem !== null && (
-        <Notice tone="error" bleed="inline" id={errorId} role="alert">
-          {problem}
-        </Notice>
       )}
-    </>
+    </Field>
   );
 }
 
@@ -76,13 +77,31 @@ function focusOnMount(node: HTMLElement | null) {
  */
 export function DecisionOutcome({ text }: { text: string }) {
   return (
-    <Notice
-      tone="success"
-      bleed="inline"
-      role="status"
-      focusOnMount={focusOnMount}
-    >
+    <Notice tone="success" role="status" focusOnMount={focusOnMount}>
       {text}
     </Notice>
+  );
+}
+
+/**
+ * The buttons a decision form ends with, in console-ui's form actions row,
+ * and the line that says a decision is being recorded.
+ */
+export function DecisionActions({
+  pending,
+  children,
+}: {
+  pending: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="ui-form-actions decision-actions">
+      {pending && (
+        <span className="ui-form-actions-status" role="status">
+          Recording decision…
+        </span>
+      )}
+      {children}
+    </div>
   );
 }
