@@ -179,7 +179,10 @@ Object storage is SeaweedFS, which backs S3 buckets for Scout images, Glitter's
 corpus, LLM observability archives, and public PR artifacts.
 [`filer.backup`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/argo-applications/storage/seaweedfs-backup.ts)
 follows the filer's change stream and copies each object to Backblaze as it
-changes. Copying objects rather than volume snapshots means a change moves
+changes. It writes through an rclone `crypt` sidecar on loopback, so each copy
+is encrypted (XSalsa20-Poly1305, 256-bit keys from 1Password) before it leaves
+the pod; Backblaze negotiates only classical TLS key exchange, which traffic
+recorded today does not survive against a future quantum computer. Copying objects rather than volume snapshots means a change moves
 only the objects it touched, never a 600 GB ZFS stream. It also lets
 rebuildable buckets, such as static sites and release artifacts, stay out.
 The [PVC backup policy](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/backup-policy/pvc-backup-policy.json)
