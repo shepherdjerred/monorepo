@@ -3,6 +3,8 @@ import { DeliveryError } from "#domain/error.ts";
 import type { DeploymentDetail, EvidenceInput } from "#shared/contract.ts";
 import { deliveryOperationId } from "#shared/operation-id.ts";
 import { fingerprint } from "#infrastructure/delivery-records.ts";
+import { renderGitSource } from "#shared/model/application-render.ts";
+import type { GitSource } from "#shared/model/recipe-contract.ts";
 import type { ApplicationReader } from "#infrastructure/kubernetes/application-reader.ts";
 
 export type SyncTarget = {
@@ -13,6 +15,8 @@ export type SyncTarget = {
   declaredStages: readonly string[];
   /** The Helm chart a model recipe's apply-safety step writes, when it has one. */
   helmChart?: { repoURL: string; chart: string; chartComponent: string };
+  /** The Git source a model recipe's apply-safety step writes, when it has one. */
+  gitSource?: { body: GitSource; archiveComponent: string };
 };
 
 export type SettledApplicationReadback = {
@@ -160,19 +164,70 @@ function requirePriorOperation(
   return { priorRequestId, identity };
 }
 
-function requireSyncedHistorySource(
-  current: UnsyncedApplication,
-  application: string,
-) {
-  const latest = current.status.history.reduce((left, right) =>
+function latestHistory(current: UnsyncedApplication) {
+  return current.status.history.reduce((left, right) =>
     left.id > right.id ? left : right,
   );
-  if (fingerprint(current.spec.source) !== fingerprint(latest.source))
-    throw new DeliveryError(
-      "CONFLICT",
-      `Application ${application} holds an unsynced spec.source differing from history ${String(latest.id)}; restore the last synced source before settling`,
-    );
-  return latest;
+}
+
+/**
+ * The evidence clause when `spec.source` is exactly the Git source this
+ * deployment's own apply-safety step renders from its frozen selection (the
+ * archive's commit and every kustomize image at its frozen digest), else
+ * null. The body is unsynced: the step writes automation off, history keeps
+ * the last synced source, and the next release rewrites the body.
+ */
+function ownGitSource(
+  current: UnsyncedApplication,
+  detail: DeploymentDetail,
+  target: SyncTarget,
+  latest: { id: number },
+): string | null {
+  const git = target.gitSource;
+  if (git === undefined) return null;
+  const expected = renderGitSource(
+    git.body,
+    git.archiveComponent,
+    detail.versionSet.components,
+  );
+  if (fingerprint(current.spec.source) !== fingerprint(expected)) return null;
+  const images = expected.kustomize?.images.length ?? 0;
+  return `spec.source is this deployment's own unsynced apply-safety body (${git.body.path} at ${expected.targetRevision} with ${String(images)} frozen kustomize image(s)); history ${String(latest.id)} remains the last synced source and the next release rewrites the body`;
+}
+
+/**
+ * The evidence clause when `spec.source` is the last synced history entry or
+ * exactly this deployment's own Git source, else null; both readers accept
+ * those, and only the never-requested one also accepts a Helm chart body.
+ */
+function historyOrOwnGitSource(
+  current: UnsyncedApplication,
+  detail: DeploymentDetail,
+  target: SyncTarget,
+) {
+  const latest = latestHistory(current);
+  const written =
+    fingerprint(current.spec.source) === fingerprint(latest.source)
+      ? `spec.source matches history ${String(latest.id)}`
+      : ownGitSource(current, detail, target, latest);
+  return { latest, written };
+}
+
+/**
+ * The never-synced proof's written source: the last synced history entry,
+ * or exactly the Git source this deployment's own apply-safety step wrote.
+ */
+function requireSyncedHistorySource(
+  current: UnsyncedApplication,
+  detail: DeploymentDetail,
+  target: SyncTarget,
+) {
+  const { latest, written } = historyOrOwnGitSource(current, detail, target);
+  if (written !== null) return written;
+  throw new DeliveryError(
+    "CONFLICT",
+    `Application ${target.application} holds an unsynced spec.source differing from history ${String(latest.id)}; restore the last synced source before settling`,
+  );
 }
 
 /**
@@ -185,20 +240,19 @@ function requireSyncedHistorySource(
  */
 /**
  * The written `spec.source` the never-requested proof accepts: the source
- * Argo last synced (history), or exactly the chart this deployment's own
- * apply-safety step wrote (its frozen chart component's revision), so a
- * body is never attributed to this deployment by absence.
+ * Argo last synced (history), exactly the chart this deployment's own
+ * apply-safety step wrote (its frozen chart component's revision), or
+ * exactly the Git source that step renders (its archive's commit and frozen
+ * kustomize images), so a body is never attributed to this deployment by
+ * absence.
  */
 function classifyWrittenSource(
   current: UnsyncedApplication,
   detail: DeploymentDetail,
   target: SyncTarget,
 ) {
-  const latest = current.status.history.reduce((left, right) =>
-    left.id > right.id ? left : right,
-  );
-  if (fingerprint(current.spec.source) === fingerprint(latest.source))
-    return `spec.source matches history ${String(latest.id)}`;
+  const { latest, written } = historyOrOwnGitSource(current, detail, target);
+  if (written !== null) return written;
   const chart = target.helmChart;
   const selected =
     chart === undefined
@@ -215,7 +269,7 @@ function classifyWrittenSource(
     return `spec.source is this deployment's own unsynced apply-safety body (${chart.chart} ${selected}); history ${String(latest.id)} remains the last synced source and the next release rewrites the body`;
   throw new DeliveryError(
     "CONFLICT",
-    `Application ${target.application} holds a spec.source that is neither history ${String(latest.id)} nor this deployment's selected chart; keep target ownership`,
+    `Application ${target.application} holds a spec.source that is neither history ${String(latest.id)} nor this deployment's selected source; keep target ownership`,
   );
 }
 
@@ -326,13 +380,13 @@ export async function inspectUnsyncedTarget(
     detail,
     target,
   );
-  const latest = requireSyncedHistorySource(current, target.application);
+  const written = requireSyncedHistorySource(current, detail, target);
   return {
     identity,
     evidence: {
       kind: "reconciliation",
       operationId: identity,
-      summary: `Independent Application readback (no sync requested): ${current.metadata.name}, resourceVersion ${current.metadata.resourceVersion}, spec.source matches history ${String(latest.id)}, prior request ${priorRequestId}, operation ${identity}, phase ${operation.phase}, finished ${finishedAt}. ${reason}`,
+      summary: `Independent Application readback (no sync requested): ${current.metadata.name}, resourceVersion ${current.metadata.resourceVersion}, ${written}, prior request ${priorRequestId}, operation ${identity}, phase ${operation.phase}, finished ${finishedAt}. ${reason}`,
     },
   };
 }

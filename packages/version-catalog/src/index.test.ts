@@ -11,6 +11,7 @@ import {
   ociChart,
   parseVersionCatalog,
   parseVersionCatalogText,
+  reviewedComponentEntries,
   serializeVersionCatalog,
   upstreamName,
   versionCatalogMap,
@@ -125,6 +126,41 @@ function sampleComponentImage(name: string, packageName?: string) {
   });
 }
 
+describe("staged Delivery components", () => {
+  const staged = {
+    ...sampleComponentImage("adyanth/staged"),
+    component: "staged",
+  };
+
+  test("the server reviews a staged entry while main pipelines skip it", () => {
+    const catalog = parseVersionCatalog({
+      ...rawCatalog,
+      entries: [sampleComponentImage("library/busybox"), staged],
+    });
+    expect(componentEntries(catalog).map((entry) => entry.name)).toEqual([
+      "library/busybox",
+    ]);
+    expect(
+      reviewedComponentEntries(catalog).map((entry) => entry.name),
+    ).toEqual(["library/busybox", "adyanth/staged"]);
+  });
+
+  test("both schemas hold a staged entry to the component rules", () => {
+    const validate = new Ajv2020({
+      strict: true,
+      validateFormats: false,
+    }).compile(catalogSchema);
+    expect(validate({ ...rawCatalog, entries: [staged] })).toBe(true);
+    // A staged image must still pin tag@digest, and no other string is a state.
+    expect(() =>
+      VersionCatalogEntrySchema.parse({ ...staged, value: "1.0.0" }),
+    ).toThrow("component entries are managed upstream");
+    const pending = { ...staged, component: "pending" };
+    expect(validate({ ...rawCatalog, entries: [pending] })).toBe(false);
+    expect(() => VersionCatalogEntrySchema.parse(pending)).toThrow();
+  });
+});
+
 describe("Delivery component naming", () => {
   const digest = SAMPLE_DIGEST;
   const image = sampleComponentImage;
@@ -149,7 +185,7 @@ describe("Delivery component naming", () => {
   });
 
   test("every committed component entry has a distinct component name", () => {
-    const names = componentEntries(parseVersionCatalog(rawCatalog)).map(
+    const names = reviewedComponentEntries(parseVersionCatalog(rawCatalog)).map(
       (entry) => catalogComponentName(entry),
     );
     expect(new Set(names).size).toBe(names.length);

@@ -1,5 +1,6 @@
 import {
   artifactParameterComponent,
+  kustomizeImageComponents,
   stepComponents,
   type RecipeDefinition,
   type RunnerReference,
@@ -21,6 +22,7 @@ export function recipeComponents(definition: RecipeDefinition): string[] {
           ...Object.values(definition.artifactParameters).map((value) =>
             artifactParameterComponent(value),
           ),
+          ...kustomizeImageComponents(definition.application.source),
           ...definition.steps.flatMap((step) => stepComponents(step)),
           ...(definition.oracle.monitor === undefined
             ? []

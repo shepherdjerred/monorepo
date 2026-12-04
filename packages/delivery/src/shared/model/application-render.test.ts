@@ -253,3 +253,85 @@ describe("renderApplication (T2)", () => {
     expect(bare.spec.source).not.toHaveProperty("helm");
   });
 });
+
+describe("renderApplication kustomize images (AI-735)", () => {
+  test("a Git source overrides each kustomize image with its frozen image artifact", () => {
+    const commit = "8b1f0c1e3d2a4b5c6d7e8f9012345678901abcde";
+    const git = recipe({
+      application: {
+        name: "cloudflare-operator",
+        project: "cloudflare-operator",
+        destination: {
+          server: "https://kubernetes.default.svc",
+          namespace: "cloudflare-operator-system",
+        },
+        source: {
+          repoURL: "https://github.com/adyanth/cloudflare-operator.git",
+          path: "config/default",
+          kustomize: {
+            images: {
+              controller: { component: "image:cloudflare-operator" },
+              "kube-rbac-proxy": { component: "image:kube-rbac-proxy" },
+            },
+          },
+        },
+        lifecycle: "retain",
+      },
+      chartComponent: "archive:cloudflare-operator",
+      artifactParameters: {},
+      steps: [
+        { kind: "apply-safety", instance: "application:cloudflare-operator" },
+        { kind: "sync", instance: "application:cloudflare-operator" },
+      ],
+    });
+    const images = {
+      "image:cloudflare-operator": {
+        uri: "docker.io/adyanth/cloudflare-operator",
+        version: "0.14.0",
+        digest: digest("f"),
+      },
+      "image:kube-rbac-proxy": {
+        uri: "quay.io/brancz/kube-rbac-proxy",
+        version: "v0.19.1",
+        digest: digest("d"),
+      },
+    };
+    const render = (selection: Record<string, unknown>) =>
+      renderApplication({
+        recipe: git,
+        environmentId: "cloudflare-operator/prod",
+        configuration: {},
+        artifacts: { ...archive(commit), ...images, ...selection },
+      });
+    expect(render({}).spec.source).toEqual({
+      repoURL: "https://github.com/adyanth/cloudflare-operator.git",
+      path: "config/default",
+      targetRevision: commit,
+      kustomize: {
+        images: [
+          `controller=docker.io/adyanth/cloudflare-operator:0.14.0@${digest("f")}`,
+          `kube-rbac-proxy=quay.io/brancz/kube-rbac-proxy:v0.19.1@${digest("d")}`,
+        ],
+      },
+    });
+    expect(() =>
+      renderApplication({
+        recipe: git,
+        environmentId: "cloudflare-operator/prod",
+        configuration: {},
+        artifacts: {
+          ...archive(commit),
+          "image:kube-rbac-proxy": images["image:kube-rbac-proxy"],
+        },
+      }),
+    ).toThrow(/no artifact for image:cloudflare-operator/u);
+    expect(() =>
+      render({
+        "image:cloudflare-operator": {
+          ...images["image:cloudflare-operator"],
+          version: "selected@1",
+        },
+      }),
+    ).toThrow(/needs a tag/u);
+  });
+});

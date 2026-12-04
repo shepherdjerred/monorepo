@@ -1,6 +1,11 @@
 import { createHash } from "node:crypto";
 import { beforeEach, expect, test } from "vitest";
-import { VersionCatalogEntrySchema } from "@shepherdjerred/version-catalog";
+import rawCatalog from "@shepherdjerred/version-catalog/catalog.json" with { type: "json" };
+import {
+  parseVersionCatalog,
+  reviewedComponentEntries,
+  VersionCatalogEntrySchema,
+} from "@shepherdjerred/version-catalog";
 import { useDeliveryFixture } from "#testing/delivery-fixture.ts";
 import { declareAcquisitions } from "#testing/services.ts";
 import { testExecutor, testPublisher } from "#testing/seed.ts";
@@ -573,6 +578,25 @@ test("an image is acquired by resolving the pinned tag through the registry's an
   expect(requests).toHaveLength(3);
   expect(await context.delivery.findQualifiedArtifact(imageQuery, 1)).toEqual(
     acquired.artifact,
+  );
+});
+
+test("the server reviews a staged entry, which main pipelines do not acquire yet, and the committed catalog's staged entries are in its allowlist", async () => {
+  const staged = components.map((entry) =>
+    entry.name === "upstream-image"
+      ? VersionCatalogEntrySchema.parse({ ...entry, component: "staged" })
+      : entry,
+  );
+  const { transport: registryTransport } = registry();
+  const acquired = await context.delivery.acquireUpstreamArtifact(
+    imageInput,
+    testPublisher,
+    { transport: registryTransport, components: staged },
+  );
+  expect(acquired.status).toBe("verified");
+  expect(acquired.artifact.component).toBe("image:upstream-image");
+  expect(catalogComponents).toEqual(
+    reviewedComponentEntries(parseVersionCatalog(rawCatalog)),
   );
 });
 

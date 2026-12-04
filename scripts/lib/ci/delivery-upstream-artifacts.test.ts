@@ -493,6 +493,34 @@ test("v1 acquires only the Minecraft chart until the window's catalog flip", () 
   ).toEqual(["minecraft"]);
 });
 
+test("v2 never acquires a staged entry, whose acquiring service need not exist yet", async () => {
+  const staged: VersionCatalogEntry = {
+    ...busybox,
+    name: "library/staged-busybox",
+    component: "staged",
+  };
+  const requests: AcquireUpstreamArtifact[] = [];
+  const selected = await componentArtifactsForPublication(
+    {
+      latestQualifiedArtifact: unexpected,
+      acquireUpstreamArtifact: async (input) => {
+        requests.push(input);
+        return verified(input);
+      },
+    },
+    catalog(staged),
+    producer,
+    {
+      credentials: unexpected,
+      mirror: unexpected,
+      transport: unexpected,
+      registry: "v2",
+    },
+  );
+  expect(selected).toEqual([]);
+  expect(requests).toEqual([]);
+});
+
 test("v2 acquires an OCI chart from its registry by digest, with no Helm index or mirror", async () => {
   const kueue = parseVersionCatalog(rawVersionCatalog).entries.find(
     (entry) => entry.name === "kueue",

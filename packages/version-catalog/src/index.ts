@@ -28,8 +28,15 @@ export const VersionCatalogEntrySchema = z
      * digest), or, for a GitHub source pinned by tag, as the tarball of the
      * commit the tag names. Omitted means false; the version rides inside a
      * first-party chart instead.
+     *
+     * `"staged"` is the first half of adding a new component: Delivery's
+     * server, which reviews acquisitions against the catalog bundled into its
+     * own image, accepts the entry, while main pipelines do not acquire it
+     * yet. Flip it to `true` once the Delivery API built from the staging
+     * revision is live; acquiring before then is refused and fails
+     * `delivery-publish`.
      */
-    component: z.boolean().optional(),
+    component: z.union([z.boolean(), z.literal("staged")]).optional(),
     notes: z.array(z.string().min(1)).optional(),
     releaseNotesOverride: z
       .object({
@@ -52,7 +59,7 @@ export const VersionCatalogEntrySchema = z
       });
     }
     if (
-      entry.component === true &&
+      (entry.component === true || entry.component === "staged") &&
       (entry.category !== "upstream" ||
         (entry.artifactType === "source"
           ? !githubSource(entry)
@@ -77,6 +84,18 @@ export function componentEntries(
   catalog: VersionCatalog,
 ): VersionCatalogEntry[] {
   return catalog.entries.filter((entry) => entry.component === true);
+}
+
+/**
+ * Entries Delivery's server reviews an acquisition against: every component
+ * plus every staged one, which main pipelines do not acquire yet.
+ */
+export function reviewedComponentEntries(
+  catalog: VersionCatalog,
+): VersionCatalogEntry[] {
+  return catalog.entries.filter(
+    (entry) => entry.component === true || entry.component === "staged",
+  );
 }
 
 /**

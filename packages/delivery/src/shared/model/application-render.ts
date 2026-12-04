@@ -1,5 +1,6 @@
 import { configurationDocument } from "@shepherdjerred/ops-model/catalog-document-shape.ts";
 import {
+  type GitSource,
   renderArtifactParameter,
   type RecipeDefinition,
 } from "./recipe-contract.ts";
@@ -55,18 +56,12 @@ function source(
   artifacts: Readonly<Record<string, RenderArtifact>>,
 ) {
   const body = recipe.application.source;
-  const revision = selected(artifacts, recipe.chartComponent).version;
   if (!("chart" in body)) {
     if (Object.keys(configuration).length > 0)
       throw new Error("A Git source takes no Helm configuration");
-    // ArgoCD syncs exactly the acquired commit, never a tag or branch that
-    // could move under the selection.
-    if (!/^[a-f0-9]{40}$/u.test(revision))
-      throw new Error(
-        `A Git source syncs an exact commit; ${recipe.chartComponent} has version ${revision}`,
-      );
-    return { repoURL: body.repoURL, path: body.path, targetRevision: revision };
+    return renderGitSource(body, recipe.chartComponent, artifacts);
   }
+  const revision = selected(artifacts, recipe.chartComponent).version;
   const values = helmValues(recipe, configuration, artifacts);
   const parameters = helmParameters(values.parameters);
   const helm = {
@@ -86,6 +81,55 @@ function source(
         targetRevision: revision,
         helm,
       };
+}
+
+/** A Docker tag: what `kustomize edit set image` accepts between `:` and `@`. */
+const IMAGE_TAG = /^\w[\w.-]{0,127}$/u;
+
+/** A rendered Git source; it never carries a chart or Helm values. */
+export type RenderedGitSource = {
+  repoURL: string;
+  path: string;
+  targetRevision: string;
+  kustomize?: { images: string[] };
+  chart?: never;
+  helm?: never;
+};
+/**
+ * The `spec.source` of a Git-source Application for a selection: the archive
+ * component's exact commit and, for a kustomize path, each image override as
+ * `<name>=<uri>:<version>@<digest>` in image-name order. Pure, so the
+ * executor writes and recovery recognises the same body (I2).
+ */
+export function renderGitSource(
+  body: GitSource,
+  archiveComponent: string,
+  artifacts: Readonly<Record<string, RenderArtifact>>,
+): RenderedGitSource {
+  const revision = selected(artifacts, archiveComponent).version;
+  // ArgoCD syncs exactly the acquired commit, never a tag or branch that
+  // could move under the selection.
+  if (!/^[a-f0-9]{40}$/u.test(revision))
+    throw new Error(
+      `A Git source syncs an exact commit; ${archiveComponent} has version ${revision}`,
+    );
+  const commit = {
+    repoURL: body.repoURL,
+    path: body.path,
+    targetRevision: revision,
+  };
+  if (body.kustomize === undefined) return commit;
+  const images = Object.entries(body.kustomize.images)
+    .toSorted(([left], [right]) => left.localeCompare(right))
+    .map(([name, image]) => {
+      const artifact = selected(artifacts, image.component);
+      if (!IMAGE_TAG.test(artifact.version))
+        throw new Error(
+          `Kustomize image ${name} needs a tag; ${image.component} has version ${artifact.version}`,
+        );
+      return `${name}=${artifact.uri}:${artifact.version}@${artifact.digest}`;
+    });
+  return { ...commit, kustomize: { images } };
 }
 
 /**
