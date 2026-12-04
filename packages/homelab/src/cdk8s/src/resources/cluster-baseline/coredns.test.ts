@@ -7,15 +7,16 @@ import {
   TAILNET_DNS_ZONE,
   createCoreDnsCorefile,
 } from "./coredns.ts";
+import { tailnetNamesIn } from "@shepherdjerred/homelab/cdk8s/src/platform-model/tailnet-names.ts";
 
 /**
  * SHA-256 of the Corefile read back from both live CoreDNS replicas after
- * INC-12's mitigation (2026-12-04, config SHA512 be405a72…). A change here is a
- * live DNS change: verify the new Corefile loads on both replicas before
- * updating this pin.
+ * INC-12's mitigation (2026-12-04 03:01Z, config SHA512 5a50c99c…). A change
+ * here is a live DNS change: verify the new Corefile loads on both replicas
+ * before updating this pin.
  */
 const LIVE_COREFILE_SHA256 =
-  "0338c20aa65d3775df8c6a75fedd2a1bae4ce27b46e5805212a99b1e7783fdf1";
+  "756ad6c846d2eb9bb548fd1797a4f03c0daf8ee61f09b58340171844c9de1a3d";
 
 function serverBlock(zone: string): string {
   const start = COREDNS_COREFILE.indexOf(`${zone}:53 {\n`);
@@ -40,6 +41,10 @@ describe("CoreDNS Corefile", () => {
   test("keeps the Talos default block as the root zone", () => {
     expect(COREDNS_COREFILE.startsWith(".:53 {\n")).toBe(true);
     expect(serverBlock(".")).toContain("forward . /etc/resolv.conf {");
+  });
+
+  test("names no tailnet host outside MagicDNS", () => {
+    expect(tailnetNamesIn(COREDNS_COREFILE)).toEqual([]);
   });
 
   test("resolves the tailnet zone through MagicDNS only", () => {

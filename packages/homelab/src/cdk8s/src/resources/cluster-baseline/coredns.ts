@@ -51,7 +51,9 @@ const TALOS_DEFAULT_SERVER_BLOCK = `.:53 {
  * asks for `<name>.tailnet-1a49.ts.net`. Such a search expansion has at least
  * two labels before the zone, and MagicDNS never serves such a name. The
  * template answers those immediately with NXDOMAIN, and every single-label
- * device name falls through to MagicDNS.
+ * device name falls through to MagicDNS. The negative-caching SOA names only
+ * the zone apex and a reserved `.invalid` mailbox, so it invents no tailnet
+ * host (see `platform-model/tailnet-names.ts`).
  */
 const TAILNET_SERVER_BLOCK = `${TAILNET_DNS_ZONE}:53 {
     errors
@@ -63,7 +65,7 @@ const TAILNET_SERVER_BLOCK = `${TAILNET_DNS_ZONE}:53 {
     template ANY ANY ${TAILNET_DNS_ZONE} {
         match "^.+[.][^.]+[.]tailnet-1a49[.]ts[.]net[.]$"
         rcode NXDOMAIN
-        authority "${TAILNET_DNS_ZONE}. 30 IN SOA ns.${TAILNET_DNS_ZONE}. hostmaster.${TAILNET_DNS_ZONE}. 1 30 30 30 30"
+        authority "${TAILNET_DNS_ZONE}. 30 IN SOA ${TAILNET_DNS_ZONE}. hostmaster.invalid. 1 30 30 30 30"
         fallthrough
     }
     forward . ${MAGICDNS_RESOLVER} {
