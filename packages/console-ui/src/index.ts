@@ -1,7 +1,5 @@
 // The package's public API. Styles are imported separately:
-// `import "@shepherdjerred/console-ui/styles/index.css"`. Deprecated page-kit
-// exports (PageBody, PageHeading, SummaryGrid, Card, CardToolbar, Tag,
-// Segmented, TopBar, ThemeToggle, SeverityBadge) are deleted in K1.
+// `import "@shepherdjerred/console-ui/styles/index.css"`.
 export {
   BREAKPOINTS,
   ROW_HEIGHTS,
@@ -45,7 +43,6 @@ export {
 export {
   Button,
   type ButtonProps,
-  type ButtonSize,
   type ButtonVariant,
 } from "@shepherdjerred/console-ui/components/button.tsx";
 export {
@@ -122,10 +119,6 @@ export {
   type StateProps,
 } from "@shepherdjerred/console-ui/components/state.tsx";
 export {
-  SeverityBadge,
-  type SeverityBadgeProps,
-} from "@shepherdjerred/console-ui/components/page-kit/severity-badge.tsx";
-export {
   ShellFrame,
   type ShellFrameProps,
 } from "@shepherdjerred/console-ui/components/shell/shell-frame.tsx";
@@ -140,24 +133,9 @@ export {
   type SidebarItemProps,
 } from "@shepherdjerred/console-ui/components/shell/sidebar-item.tsx";
 export {
-  Card,
-  CardToolbar,
-  PageBody,
-  PageHeading,
-  SummaryGrid,
-  Tag,
-  type CardProps,
-  type PageBodyProps,
-  type PageHeadingProps,
-  type SummaryGridProps,
-  type SummaryItem,
-  type TagProps,
-} from "@shepherdjerred/console-ui/components/page-kit/page.tsx";
-export {
   SearchField,
   type SearchFieldProps,
 } from "@shepherdjerred/console-ui/components/search-field.tsx";
-export { Segmented } from "@shepherdjerred/console-ui/components/page-kit/segmented.tsx";
 export {
   SEVERITY_ICON,
   SEVERITY_LABEL,
@@ -169,11 +147,6 @@ export {
   type TabOption,
   type TabsProps,
 } from "@shepherdjerred/console-ui/components/tabs.tsx";
-export {
-  ThemeToggle,
-  TopBar,
-  type TopBarProps,
-} from "@shepherdjerred/console-ui/components/page-kit/top-bar.tsx";
 export {
   ThemeRow,
   type ThemeRowProps,
