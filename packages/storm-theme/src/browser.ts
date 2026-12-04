@@ -8,7 +8,12 @@ import {
   preferenceCookie,
   type StormPreferences,
 } from "./preferences.ts";
-import { applySurface, renderEffects, syncControls } from "./surface.ts";
+import {
+  applySurface,
+  renderEffects,
+  SurfaceSchema,
+  syncControls,
+} from "./surface.ts";
 import { startViewer } from "./viewer.ts";
 
 const StateSchema = z.object({ themeId: ThemeIdSchema, revision: z.string() });
@@ -21,13 +26,15 @@ export async function startStormTheme(root: HTMLElement): Promise<void> {
   const sync = z
     .enum(["forum", "local"])
     .parse(root.dataset["stormSync"] ?? "forum");
-  const docs = root.dataset["stormSurface"] === "docs";
+  const surface = SurfaceSchema.parse(root.dataset["stormSurface"] ?? "forum");
+  // Standalone sites own their header and controls; the forum renders natively.
+  const standalone = surface !== "forum";
   const apiValue = root.dataset["stormApi"],
     baseValue = root.dataset["stormBase"];
   if (
     baseValue === undefined ||
     baseValue === "" ||
-    (sync === "local" && !docs) ||
+    (sync === "local" && !standalone) ||
     (sync === "forum" && (apiValue === undefined || apiValue === ""))
   )
     throw new Error("Storm theme bootstrap is incomplete");
@@ -36,7 +43,7 @@ export async function startStormTheme(root: HTMLElement): Promise<void> {
         ? new URL(z.string().min(1).parse(apiValue), location.href)
         : undefined,
     assetBase = new URL(baseValue, location.href);
-  if (docs && api) startViewer(root, api);
+  if (standalone && api) startViewer(root, api);
   async function copyAddress(event: Event) {
     const target = event.target;
     if (!(target instanceof Element)) return;
@@ -65,7 +72,7 @@ export async function startStormTheme(root: HTMLElement): Promise<void> {
       feedback.textContent = `${button.dataset["stormCopyLabel"] ?? "Server IP"} copied.`;
     root.ownerDocument.dispatchEvent(
       new CustomEvent("storm:server-address-copied", {
-        detail: { edition, field, surface: docs ? "docs" : "forum" },
+        detail: { edition, field, surface },
       }),
     );
   }
@@ -85,7 +92,7 @@ export async function startStormTheme(root: HTMLElement): Promise<void> {
   layer.className = "stormEffects";
   layer.setAttribute("aria-hidden", "true");
   document.body.prepend(layer);
-  const controls = docs ? document : root;
+  const controls = standalone ? document : root;
   const status = controls.querySelector<HTMLElement>("[data-storm-status]");
 
   function apply() {
@@ -100,7 +107,7 @@ export async function startStormTheme(root: HTMLElement): Promise<void> {
     if (!theme) throw new Error("Unknown Storm theme");
     document.documentElement.dataset["stormAppearance"] =
       preferences.appearance;
-    applySurface(theme, mode, docs, assetBase);
+    applySurface(theme, mode, surface, assetBase);
     renderEffects(layer, theme, {
       enabled: preferences.effects,
       reduced: reduced.matches,
