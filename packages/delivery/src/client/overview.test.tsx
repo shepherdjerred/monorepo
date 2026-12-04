@@ -12,6 +12,7 @@ import { OverviewPanels } from "./components/overview-panels.tsx";
 import {
   foldHealthy,
   kindPanels,
+  overviewFigures,
   serviceStanding,
   standingCounts,
 } from "./routes/overview-model.ts";
@@ -180,6 +181,17 @@ describe("overview panels model", () => {
     expect(filtered({ q: "no such service" })).toEqual([]);
   });
 
+  it("sums the figure strip by each service's most urgent standing, and marks only the non-zero ones", () => {
+    const figures = overviewFigures(GROUPS.flatMap((entry) => entry.services));
+    expect(figures).toEqual([
+      { label: "Services", value: 10 },
+      { label: "Healthy", value: 5, severity: "ok" },
+      { label: "Running", value: 0 },
+      { label: "Waiting on someone", value: 1, severity: "warning" },
+      { label: "Failing", value: 2, severity: "error" },
+    ]);
+  });
+
   it("counts services by standing, settled first, then by urgency", () => {
     const [products, platform] = kindPanels(GROUPS, []);
     expect(standingCounts(products?.services ?? [])).toEqual([
@@ -260,15 +272,15 @@ describe("overview panels markup", () => {
   );
 
   it("names each kind panel and each group of several by its heading", () => {
-    expect(html).toContain(
-      '<section class="panel overview-kind" aria-labelledby="overview-product">',
+    expect(html).toMatch(
+      /<section class="ui-section" aria-labelledby="(?<id>[^"]+)"><div class="ui-section-head"><h2 class="ui-section-title" id="\k<id>">Products<\/h2>/u,
     );
-    expect(html).toContain('<h2 id="overview-product">Products</h2>');
-    expect(html).toContain(
-      '<section class="overview-group" aria-labelledby="overview-group-sites">',
+    expect(html).toMatch(
+      /<section class="ui-section" aria-labelledby="(?<id>[^"]+)"><div class="ui-section-head"><h3 class="ui-section-title" id="\k<id>">Group sites<\/h3>/u,
     );
-    expect(html).toContain('<h3 id="overview-group-sites">Group sites</h3>');
-    // A lone service is a tile with no group heading of its own.
+    expect(html).toContain(">Products</h2>");
+    expect(html).toContain(">Group sites</h3>");
+    // A lone service is a row with no group heading of its own.
     expect(html).not.toContain("Group arcade");
   });
 
@@ -302,16 +314,16 @@ describe("overview panels markup", () => {
       '<a class="overview-service" href="/pipelines/scout">SCOUT</a>',
     );
     expect(html).toContain(
-      '<ol class="overview-chips" aria-label="SCOUT environments">',
+      '<ol class="overview-environments" aria-label="SCOUT environments">',
     );
     expect(html).toContain('href="/environments/scout/beta"');
     expect(html).toContain('href="/environments/scout/prod"');
-    expect(html).toContain('<p class="overview-none">No environments</p>');
+    expect(html).toContain('<span class="muted">No environments</span>');
   });
 
   it("keeps a chip's status words, revision and age in its accessible text", () => {
     expect(html).toMatch(
-      /<a class="overview-chip overview-chip-succeeded" href="\/environments\/arcade\/prod"><span class="env-name">prod<\/span><span class="ui-glyph" data-sev="ok"><svg[^>]*aria-hidden="true">.*?<\/svg><span class="ui-sr-only">succeeded<\/span><\/span><span class="overview-accepted"><span class="revision">r274<\/span><span class="visually-hidden"> accepted <\/span>/u,
+      /<a class="env-link" href="\/environments\/arcade\/prod"><span class="env-name">prod<\/span><span class="ui-glyph" data-sev="ok"><svg[^>]*aria-hidden="true">.*?<\/svg><span class="ui-sr-only">succeeded<\/span><\/span><span class="overview-accepted"><span class="revision">r274<\/span><span class="visually-hidden"> accepted <\/span>/u,
     );
     // Recovery outranks the failed status it was left with.
     expect(html).toMatch(
@@ -343,7 +355,7 @@ describe("overview panels markup", () => {
     );
     // The accepted release keeps a status of its own beside the newer request's.
     expect(chips).toMatch(
-      /<a class="overview-chip overview-chip-request" href="\/environments\/scout\/prod"><span class="env-name">prod<\/span><span class="ui-glyph" data-sev="ok"><svg[^>]*aria-hidden="true">.*?<\/svg><span class="ui-glyph-label">accepted<\/span><\/span><span class="overview-accepted"><span class="revision">r274<\/span><time/u,
+      /<a class="env-link" href="\/environments\/scout\/prod"><span class="env-name">prod<\/span><span class="ui-glyph" data-sev="ok"><svg[^>]*aria-hidden="true">.*?<\/svg><span class="ui-glyph-label">accepted<\/span><\/span><span class="overview-accepted"><span class="revision">r274<\/span><time/u,
     );
     expect(chips).toMatch(
       /<span class="ui-glyph" data-sev="unknown"><svg[^>]*aria-hidden="true">.*?<\/svg><span class="ui-glyph-label">r293 canceled<\/span><\/span><\/a>/u,
@@ -370,7 +382,9 @@ describe("overview panels markup", () => {
         panels={kindPanels([group("scout", "product", [retiring])], [])}
       />,
     );
-    expect(chip).toContain("overview-chip-succeeded");
+    expect(chip).toContain(
+      '<span class="ui-glyph-label">worker retirement queued</span>',
+    );
     expect(chip).toContain('<span class="revision">r338</span>');
     expect(chip).toMatch(
       /<span class="ui-glyph" data-sev="warning"><svg[^>]*aria-hidden="true">.*?<\/svg><span class="ui-glyph-label">worker retirement queued<\/span><\/span>/u,
@@ -408,8 +422,8 @@ describe("overview panels markup", () => {
   it("draws an arrow only before a stage that promotes from the one beside it", () => {
     expect(html.match(/class="overview-arrow"/gu)).toHaveLength(1);
     expect(html).toContain(
-      '<li><span class="overview-arrow" aria-hidden="true">→</span>' +
-        '<a class="overview-chip overview-chip-awaiting_approval" href="/environments/scout/prod"',
+      '<li class="overview-environment"><span class="overview-arrow" aria-hidden="true">→</span>' +
+        '<a class="env-link" href="/environments/scout/prod"',
     );
   });
 });
@@ -423,11 +437,11 @@ describe("attention panel", () => {
     const html = renderWithRouter(
       <AttentionPanel items={[attention("arcade")]} />,
     );
-    expect(html).toContain(
-      '<section class="panel attention attention-failed" aria-labelledby="attention-heading">',
+    expect(html).toMatch(
+      /<section class="ui-section" aria-labelledby="(?<id>[^"]+)"><div class="ui-section-head"><h2 class="ui-section-title" id="\k<id>">Needs attention<\/h2><span class="ui-count">1 item<\/span>/u,
     );
-    expect(html).toContain('<h2 id="attention-heading">Needs attention</h2>');
-    expect(html).toContain('<span class="attention-count">1 item</span>');
+    expect(html).toContain(">Needs attention</h2>");
+    expect(html).toContain('<span class="ui-count">1 item</span>');
     expect(html).toContain(
       '<a href="/deployments/arcade-deployment">arcade prod deployment failed</a>',
     );
@@ -438,7 +452,7 @@ describe("attention panel", () => {
       <AttentionPanel items={[attention("arcade")]} />,
     );
     expect(html).toMatch(
-      /<li><span class="attention-kind"><span class="ui-chip" data-kind="tag" data-sev="error">Failed<\/span><\/span><span class="attention-lead"><a href="[^"]+">[^<]+<\/a><\/span><span class="muted attention-summary">[^<]*<\/span><span class="attention-when"><time /u,
+      /<li class="attention-row"><span class="attention-kind"><span class="ui-chip" data-kind="tag" data-sev="error">Failed<\/span><\/span><span class="attention-lead"><a href="[^"]+">[^<]+<\/a><\/span><span class="muted attention-summary">[^<]*<\/span><span class="attention-when"><time /u,
     );
   });
 
@@ -448,31 +462,33 @@ describe("attention panel", () => {
       target: { kind: "deployment" as const, id },
     }));
     const all = renderWithRouter(<AttentionPanel items={items} />);
-    expect(all.match(/<li>/gu)).toHaveLength(7);
-    expect(all).not.toContain("attention-toggle");
+    expect(all.match(/<li /gu)).toHaveLength(7);
+    expect(all).not.toContain("Show all");
     const collapsed = renderWithRouter(
       <AttentionPanel items={items} collapseAfter={5} />,
     );
-    expect(collapsed.match(/<li>/gu)).toHaveLength(5);
-    expect(collapsed).toContain('<span class="attention-count">7 items</span>');
+    expect(collapsed.match(/<li /gu)).toHaveLength(5);
+    expect(collapsed).toContain('<span class="ui-count">7 items</span>');
     expect(collapsed).toMatch(
-      /<button type="button" class="secondary-button attention-toggle" aria-expanded="false" aria-controls="[^"]+">Show all 7<\/button>/u,
+      /<button[^>]*aria-expanded="false"[^>]*aria-controls="[^"]+"[^>]*class="ui-btn">Show all 7<\/button>/u,
     );
-    expect(collapsed).toContain('aria-labelledby="attention-heading"');
+    expect(collapsed).toContain('<div class="ui-section-foot">');
     // Five or fewer need no disclosure.
     const few = renderWithRouter(
       <AttentionPanel items={items.slice(0, 5)} collapseAfter={5} />,
     );
-    expect(few.match(/<li>/gu)).toHaveLength(5);
-    expect(few).not.toContain("attention-toggle");
+    expect(few.match(/<li /gu)).toHaveLength(5);
+    expect(few).not.toContain("Show all");
   });
 
-  it("takes the failure tone for a monitor alarm, the waiting tone for a long queue", () => {
+  it("tones a monitor alarm's chip as a failure, a long queue's as a wait", () => {
     expect(
       renderWithRouter(
         <AttentionPanel items={[{ ...attention("arcade"), kind: "alarm" }]} />,
       ),
-    ).toContain('class="panel attention attention-failed"');
+    ).toContain(
+      '<span class="ui-chip" data-kind="tag" data-sev="error">Alarm</span>',
+    );
     expect(
       renderWithRouter(
         <AttentionPanel items={[{ ...attention("birmel"), kind: "queued" }]} />,
@@ -482,7 +498,7 @@ describe("attention panel", () => {
     );
   });
 
-  it("takes the waiting tone when every item is an approval", () => {
+  it("tones every approval's chip as a wait", () => {
     expect(
       renderWithRouter(
         <AttentionPanel
@@ -496,7 +512,9 @@ describe("attention panel", () => {
           ]}
         />,
       ),
-    ).toContain('class="panel attention attention-waiting"');
+    ).toContain(
+      '<span class="ui-chip" data-kind="tag" data-sev="warning">Approval</span>',
+    );
   });
 });
 

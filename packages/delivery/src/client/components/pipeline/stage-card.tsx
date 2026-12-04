@@ -7,7 +7,7 @@ import type {
 } from "#shared/hub/hub-contract.ts";
 import { Status } from "#client/components/status.tsx";
 import { Elapsed } from "#client/components/moment.tsx";
-import { RelativeTime } from "@shepherdjerred/console-ui";
+import { ButtonLink, RelativeTime } from "@shepherdjerred/console-ui";
 import { ShortSha, TargetLink, ToolLinks } from "#client/components/links.tsx";
 import { Disclosure } from "#client/components/disclosure.tsx";
 import {
@@ -80,9 +80,7 @@ export function ongoingWords(status: PipelineAction["status"]) {
 function ActionRow({ action }: { action: PipelineAction }) {
   const detail = actionDetail(action);
   return (
-    <li
-      className={`action action-${interrupted(action) ? "interrupted" : action.status}`}
-    >
+    <li className="action">
       {interrupted(action) ? (
         <Status
           value="unknown"
@@ -91,22 +89,21 @@ function ActionRow({ action }: { action: PipelineAction }) {
               ? "interrupted · outcome unknown"
               : `interrupted · recovery read back phase ${action.readback}`
           }
-
           hideLabel
         />
       ) : (
         <Status value={action.status} hideLabel />
       )}
       <div className="action-body">
-        <strong>
+        <strong className="action-title">
           {action.target === null ? (
             action.title
           ) : (
             <TargetLink target={action.target}>{action.title}</TargetLink>
           )}
         </strong>
-        {detail !== null && <p>{detail}</p>}
-        <p className="action-meta">
+        {detail !== null && <p className="action-text">{detail}</p>}
+        <p className="action-text action-meta">
           {action.startedAt !== null && (
             <>
               {action.spanLabel !== undefined && `${action.spanLabel} `}
@@ -188,16 +185,17 @@ export function StageCard({
   const heading = useId();
   const { inline, collapsed } = stageActionList(stage);
   return (
-    <section
-      className={`stage-card stage-${stage.status}`}
-      aria-labelledby={heading}
-    >
+    <section className="stage-card" aria-labelledby={heading}>
       <header className="stage-header">
-        <h3 id={heading}>
+        <h3 id={heading} className="stage-title">
           {stage.environmentId === null ? (
             stage.title
           ) : (
-            <Link to="/environments/$" params={{ _splat: stage.environmentId }}>
+            <Link
+              to="/environments/$"
+              params={{ _splat: stage.environmentId }}
+              className="stage-link"
+            >
               {stage.title}
             </Link>
           )}
@@ -227,14 +225,18 @@ export function StageCard({
       )}
       {stage.environmentId !== null &&
         stage.transition?.mode === "promotion" && (
-          <Link
-            className="text-button"
-            to="/environments/$"
-            params={{ _splat: stage.environmentId }}
-            search={{ release: "promote" }}
+          <ButtonLink
+            className="stage-promote"
+            render={
+              <Link
+                to="/environments/$"
+                params={{ _splat: stage.environmentId }}
+                search={{ release: "promote" }}
+              />
+            }
           >
             Promote…
-          </Link>
+          </ButtonLink>
         )}
     </section>
   );

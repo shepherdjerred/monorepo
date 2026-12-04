@@ -1,188 +1,139 @@
 /*
- * The overview: every active service as a tile, in one panel per catalog
- * kind, styled with console-ui surfaces and severity borders.
+ * The overview: a figure strip, what needs someone, the filters, then one
+ * table of services per catalog kind. Built from console-ui's Section,
+ * FigureStrip, ui-table, StatusGlyph and Button; what is here is layout only,
+ * on `--ui-*` tokens.
  */
 
-/* What needs a person comes first and is edged in the tone of its worst item. */
-.attention-failed,
-.attention-waiting {
-  border-inline-start-width: 3px;
-}
-.attention-failed {
-  border-inline-start-color: var(--ui-sev-error);
-}
-.attention-waiting {
-  border-inline-start-color: var(--ui-sev-warning);
-}
-.attention .section-heading {
-  margin-bottom: var(--space-1);
-}
-.attention-count {
-  color: var(--ui-faint);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-}
-
-.overview-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-}
-.overview-total {
-  margin: 0;
-  color: var(--ui-muted);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-}
-
-.overview-kind .section-heading {
-  align-items: center;
-}
-.overview-counts,
-.overview-tiles,
-.overview-chips {
+/* What needs a person: kind, lead, summary and time sit in the same columns on every row. */
+.attention {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.overview-counts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+.attention-row {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 22rem) minmax(0, 1fr) 8.5rem;
+  gap: var(--ui-space-1) var(--ui-space-3);
+  align-items: baseline;
+  padding: var(--ui-space-2) var(--ui-gutter);
+  border-top: 1px solid var(--ui-line-soft);
+  line-height: 1.4;
 }
-/* A catalog group of several services: a labelled run of tiles in its panel. */
-.overview-group {
-  margin-top: var(--space-4);
+.attention-kind {
+  justify-self: start;
 }
-.overview-group .section-heading {
-  margin-bottom: var(--space-1);
+.attention-lead {
+  font-weight: var(--ui-weight-medium);
 }
-.overview-group h3 {
-  margin: 0;
-  font-size: var(--text-sm);
-  line-height: var(--leading-snug);
-  font-weight: var(--weight-semibold);
-  color: var(--ui-muted);
+.attention-lead,
+.attention-summary {
   overflow-wrap: anywhere;
 }
-/* Every run of tiles in a panel shares one track size, so their columns line up. */
-.overview-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
-  gap: var(--space-2);
+.attention-when {
+  grid-column: 4;
+  justify-self: end;
+  text-align: end;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+@media (width <= 720px) {
+  .attention-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .attention-lead,
+  .attention-summary {
+    grid-column: 1 / -1;
+  }
+  .attention-when {
+    grid-column: 2;
+    grid-row: 1;
+  }
 }
 
-/* One service: its name, then where it runs. */
-.overview-tile {
-  min-width: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--ui-line);
-  border-inline-start: 3px solid var(--ui-line);
-  border-radius: var(--radius-small);
-  background: var(--ui-head);
+/* The filters sit under a hairline; it overlaps the strip's own line when nothing needs attention. */
+.overview-filter {
+  margin-top: -1px;
+  border-top: 1px solid var(--ui-line);
 }
-.overview-standing-failed,
-.overview-standing-recovery_required,
-.overview-standing-alarmed {
-  border-inline-start-color: var(--ui-sev-error);
+.filter-count {
+  margin-block: 0;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-md);
+  font-variant-numeric: tabular-nums;
 }
-.overview-standing-awaiting_approval,
-.overview-standing-queued {
-  border-inline-start-color: var(--ui-sev-warning);
+
+.overview-counts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2) var(--ui-space-3);
 }
-.overview-standing-running {
-  border-inline-start-color: var(--ui-sev-info);
+
+/* Every table gives the name the same width, so environments line up from one section to the next. */
+@media (width > 720px) {
+  .overview-name {
+    width: 16rem;
+  }
 }
-.overview-standing-succeeded {
-  border-inline-start-color: var(--ui-sev-ok);
-}
-/* A tile's title is its own line, never a link inside prose, so its color and weight mark it. */
+/* A service's name is its own cell, so its color and weight mark it as the link. */
 .overview-service {
-  display: block;
-  margin-bottom: var(--space-1);
   color: var(--ui-ink);
-  font-weight: var(--weight-semibold);
-  line-height: var(--leading-snug);
+  font-weight: var(--ui-weight-medium);
   text-decoration: none;
-  overflow-wrap: anywhere;
 }
 .overview-service:hover {
   text-decoration: underline;
 }
-.overview-none {
+
+/* A service's environments in promotion order; an arrow joins a stage to the one it promotes from. */
+.overview-environments {
+  list-style: none;
   margin: 0;
-  min-height: var(--target-min);
-  color: var(--ui-muted);
-  font-size: var(--text-xs);
-  line-height: var(--target-min);
-}
-.overview-chips {
+  padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: var(--ui-space-1) var(--ui-space-4);
 }
-.overview-chips li {
+.overview-environment {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--ui-space-1);
   min-width: 0;
   max-width: 100%;
 }
 .overview-arrow {
   color: var(--ui-muted);
 }
-/* An environment as a link: name, standing, accepted revision and its age. */
-.overview-chip {
+/* An environment as a link: name, standing, accepted release and its age. */
+.env-link {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 5px;
+  gap: 0 var(--ui-space-2);
   min-height: var(--target-min);
   min-width: 0;
   max-width: 100%;
-  padding: 1px 6px;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--radius-chip);
-  background: var(--ui-panel);
   color: var(--ui-ink);
-  font-size: var(--text-xs);
-  line-height: var(--leading-snug);
+  font-size: var(--ui-text-sm);
+  line-height: 1.4;
   text-decoration: none;
 }
-.overview-chip:hover {
-  background: var(--ui-hover);
-  border-color: var(--ui-btn-edge);
-  text-decoration: none;
+.env-link:hover .env-name {
+  text-decoration: underline;
 }
-.overview-chip .env-name {
-  font-weight: var(--weight-semibold);
-}
-.overview-chip time {
-  color: var(--ui-muted);
+.env-link .env-name {
+  font-weight: var(--ui-weight-medium);
 }
 .overview-accepted {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 var(--space-1);
+  gap: 0 var(--ui-space-1);
   min-width: 0;
   max-width: 100%;
-}
-
-@media (width <= 600px) {
-  .overview-tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .overview-tile {
-    padding: 6px 8px;
-  }
-  .overview-service {
-    font-size: var(--text-sm);
-  }
-  .overview-chip {
-    padding-inline: var(--space-1);
-  }
+  color: var(--ui-muted);
 }

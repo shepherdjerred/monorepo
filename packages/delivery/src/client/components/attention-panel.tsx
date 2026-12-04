@@ -1,7 +1,12 @@
 import { useId, useState } from "react";
 import type { Attention } from "#shared/hub/hub-contract.ts";
 import { TargetLink } from "./links.tsx";
-import { Chip, RelativeTime } from "@shepherdjerred/console-ui";
+import {
+  Button,
+  Chip,
+  RelativeTime,
+  Section,
+} from "@shepherdjerred/console-ui";
 
 const ATTENTION: Record<Attention["kind"], string> = {
   approval: "Approval",
@@ -19,9 +24,9 @@ export const ATTENTION_COLLAPSE_AFTER = 5;
 const WAITS: ReadonlySet<Attention["kind"]> = new Set(["approval", "queued"]);
 
 /**
- * What someone has to act on, newest first. Renders nothing when there is
- * nothing to act on. A failure, a recovery or an alarm outranks a wait, so
- * the panel takes the failure tone as soon as it holds one. Each row keeps
+ * What someone has to act on, newest first, as a `Section`. Renders nothing
+ * when there is nothing to act on. A failure, a recovery or an alarm is told
+ * from a wait by its chip's severity. Each row keeps
  * its kind, its lead, its summary and its time in fixed columns, so rows read
  * alike however long their words. `collapseAfter` shows only that many
  * items, with a button for the rest, on a page where the list is not the
@@ -37,25 +42,31 @@ export function AttentionPanel({
   const [expanded, setExpanded] = useState(false);
   const list = useId();
   if (items.length === 0) return null;
-  const waiting = items.every((item) => WAITS.has(item.kind));
   const collapsible =
     collapseAfter !== undefined && items.length > collapseAfter;
   const shown =
     collapsible && !expanded ? items.slice(0, collapseAfter) : items;
   return (
-    <section
-      className={`panel attention ${waiting ? "attention-waiting" : "attention-failed"}`}
-      aria-labelledby="attention-heading"
+    <Section
+      title="Needs attention"
+      count={`${String(items.length)} ${items.length === 1 ? "item" : "items"}`}
+      footer={
+        collapsible && (
+          <Button
+            aria-expanded={expanded}
+            aria-controls={list}
+            onClick={() => {
+              setExpanded(!expanded);
+            }}
+          >
+            {expanded ? "Show fewer" : `Show all ${String(items.length)}`}
+          </Button>
+        )
+      }
     >
-      <div className="section-heading">
-        <h2 id="attention-heading">Needs attention</h2>
-        <span className="attention-count">
-          {items.length} {items.length === 1 ? "item" : "items"}
-        </span>
-      </div>
-      <ul id={list}>
+      <ul id={list} className="attention">
         {shown.map((item) => (
-          <li key={`${item.kind}:${item.target.id}`}>
+          <li key={`${item.kind}:${item.target.id}`} className="attention-row">
             <span className="attention-kind">
               <Chip severity={WAITS.has(item.kind) ? "warning" : "error"}>
                 {ATTENTION[item.kind]}
@@ -73,19 +84,6 @@ export function AttentionPanel({
           </li>
         ))}
       </ul>
-      {collapsible && (
-        <button
-          type="button"
-          className="secondary-button attention-toggle"
-          aria-expanded={expanded}
-          aria-controls={list}
-          onClick={() => {
-            setExpanded(!expanded);
-          }}
-        >
-          {expanded ? "Show fewer" : `Show all ${String(items.length)}`}
-        </button>
-      )}
-    </section>
+    </Section>
   );
 }

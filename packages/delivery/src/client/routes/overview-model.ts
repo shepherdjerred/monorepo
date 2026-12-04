@@ -190,3 +190,43 @@ export function standingCounts(
     return count === 0 ? [] : [{ standing, count }];
   });
 }
+
+/** One headline number of the overview's figure strip. */
+export type OverviewFigure = {
+  label: string;
+  value: number;
+  /** Set only while the figure is not zero, so an empty count never reads as a problem. */
+  severity?: "ok" | "info" | "warning" | "error";
+};
+
+/**
+ * The strip above the lists: how many services Delivery records and how many
+ * stand healthy, running, waiting on someone or failing. Every service counts
+ * once, by its most urgent environment; a service with no environment is in
+ * the total only.
+ */
+export function overviewFigures(
+  services: readonly GridService[],
+): OverviewFigure[] {
+  const counts = standingCounts([...services]);
+  const of = (...standings: ServiceStanding[]) =>
+    counts
+      .filter(({ standing }) => standings.includes(standing))
+      .reduce((sum, { count }) => sum + count, 0);
+  const figure = (
+    label: string,
+    value: number,
+    severity: NonNullable<OverviewFigure["severity"]>,
+  ): OverviewFigure => ({
+    label,
+    value,
+    ...(value === 0 ? {} : { severity }),
+  });
+  return [
+    { label: "Services", value: services.length },
+    figure("Healthy", of("succeeded"), "ok"),
+    figure("Running", of("running"), "info"),
+    figure("Waiting on someone", of("awaiting_approval", "queued"), "warning"),
+    figure("Failing", of("failed", "recovery_required", "alarmed"), "error"),
+  ];
+}
