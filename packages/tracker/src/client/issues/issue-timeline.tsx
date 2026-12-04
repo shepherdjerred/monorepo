@@ -1,57 +1,109 @@
+import { Link } from "react-router";
+import { MessageSquare } from "lucide-react";
+import {
+  CodeBlock,
+  Disclosure,
+  Timeline,
+  type TimelineItem,
+} from "@shepherdjerred/console-ui";
 import type { EventData, IssueDetailData } from "#client/data/api.ts";
-import { ActivityList } from "./activity.tsx";
 import { Comment } from "./comment.tsx";
 
-type Entry =
-  | {
-      kind: "comment";
-      at: string;
-      id: string;
-      value: IssueDetailData["comments"][number];
-    }
-  | { kind: "event"; at: string; id: string; value: EventData };
+/** "Jerred updated issue AI-12": who, what and the issue it touched. */
+function eventTitle(event: EventData) {
+  return (
+    <>
+      {event.actor.name} {event.action.replaceAll("-", " ")} {event.entityType}
+      {event.issueIdentifier !== null && (
+        <>
+          {" "}
+          <Link to={`/issues/${event.issueIdentifier}`}>
+            {event.issueIdentifier}
+          </Link>
+        </>
+      )}
+    </>
+  );
+}
+
+/** An event's recorded changes, and the source record it was imported from. */
+function eventChanges(event: EventData) {
+  return (
+    <Disclosure title="View changes">
+      <CodeBlock
+        label={`Changes of ${event.action} ${event.entityType}`}
+        code={JSON.stringify(event.changes, null, 2)}
+        wrap
+      />
+      {event.rawSourcePayload !== null && (
+        <Disclosure title="Original source record">
+          <CodeBlock
+            label="Original source record"
+            code={JSON.stringify(event.rawSourcePayload, null, 2)}
+            wrap
+          />
+        </Disclosure>
+      )}
+    </Disclosure>
+  );
+}
+
+/** Events as console-ui `Timeline` items; `detailed` adds their changes. */
+export function eventItems(
+  events: readonly EventData[],
+  detailed = false,
+): TimelineItem[] {
+  return events.map((event) => ({
+    id: event.id,
+    when: event.occurredAt,
+    title: eventTitle(event),
+    ...(detailed ? { detail: eventChanges(event) } : {}),
+  }));
+}
+
+/**
+ * An issue's comments and changes in one console-ui `Timeline`, oldest
+ * first, split by day. A comment is the event's own body, with its editor.
+ */
 export function IssueTimeline({
   issue,
   events,
   disabled,
 }: {
   issue: IssueDetailData;
-  events: EventData[];
+  events: readonly EventData[];
   disabled: boolean;
 }) {
-  const entries: Entry[] = [
-    ...issue.comments.map((value) => ({
-      kind: "comment" as const,
-      at: value.createdAt,
-      id: value.id,
-      value,
-    })),
-    ...events
-      .filter(
-        (event) => event.entityType !== "comment" || event.action !== "created",
-      )
-      .map((value) => ({
-        kind: "event" as const,
-        at: value.occurredAt,
-        id: value.id,
-        value,
-      })),
-  ];
-  entries.sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+  const comments: TimelineItem[] = issue.comments.map((comment) => ({
+    id: comment.id,
+    when: comment.createdAt,
+    icon: MessageSquare,
+    iconLabel: "Comment",
+    title: `${comment.author.name} commented${comment.editedAt === null ? "" : " · edited"}`,
+    detail: (
+      <Comment
+        identifier={issue.identifier}
+        comment={comment}
+        disabled={disabled}
+      />
+    ),
+  }));
+  // A comment's own "created" event is the comment itself.
+  const changes = eventItems(
+    events.filter(
+      (event) => event.entityType !== "comment" || event.action !== "created",
+    ),
+  );
+  const at = (item: TimelineItem) => new Date(item.when).toISOString();
+  const items = [...comments, ...changes].sort(
+    (a, b) => at(a).localeCompare(at(b)) || a.id.localeCompare(b.id),
+  );
   return (
-    <div className="comments">
-      {entries.map((entry) =>
-        entry.kind === "comment" ? (
-          <Comment
-            key={entry.id}
-            identifier={issue.identifier}
-            comment={entry.value}
-            disabled={disabled}
-          />
-        ) : (
-          <ActivityList key={entry.id} events={[entry.value]} />
-        ),
-      )}
-    </div>
+    <Timeline
+      label={`Activity on ${issue.identifier}`}
+      items={items}
+      groupByDay
+      emptyMessage="No activity yet. Changes will appear here as work moves forward."
+    />
   );
 }

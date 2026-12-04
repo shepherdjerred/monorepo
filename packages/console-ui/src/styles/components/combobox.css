@@ -40,9 +40,38 @@
   .ui-combobox-empty:empty {
     display: none;
   }
-  .ui-menu-item[data-create],
-  .ui-menu-item[data-create] .ui-menu-icon {
+  .ui-menu-item:is([data-create], [data-more]),
+  .ui-menu-item:is([data-create], [data-more]) .ui-menu-icon {
     color: var(--ui-accent);
+  }
+  /* An option's note (a key, an id) and the digit that picks it. */
+  .ui-menu-detail,
+  .ui-menu-digit {
+    flex: none;
+    color: var(--ui-muted);
+    font-family: var(--ui-font-mono);
+    font-size: var(--ui-text-xs);
+    font-weight: var(--ui-weight-regular);
+    white-space: nowrap;
+  }
+  .ui-menu-detail {
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ui-menu-detail + .ui-menu-check {
+    margin-left: 0;
+  }
+  .ui-menu-digit {
+    margin-left: auto;
+  }
+  .ui-menu-check + .ui-menu-digit {
+    margin-left: 0;
+  }
+  @media (pointer: coarse) {
+    .ui-menu-digit {
+      display: none;
+    }
   }
 
   .ui-picker[data-multiple] {
@@ -101,5 +130,13 @@
   }
   .ui-combobox-input:focus-visible {
     outline: none;
+  }
+
+  /* Touch: 16px text, below which iOS Safari zooms the page on focus. */
+  @media (pointer: coarse) {
+    .ui-combobox-search,
+    .ui-combobox-input {
+      font-size: var(--ui-text-touch);
+    }
   }
 }

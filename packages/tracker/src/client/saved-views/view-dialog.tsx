@@ -1,6 +1,13 @@
-import { useState } from "react";
-import { Dialog } from "@shepherdjerred/console-ui";
-import { isComposing } from "@shepherdjerred/console-ui";
+import { useId, useState } from "react";
+import {
+  Button,
+  Dialog,
+  DialogClose,
+  Field,
+  Fieldset,
+  isComposing,
+  RadioGroup,
+} from "@shepherdjerred/console-ui";
 import { viewIcons } from "./view-icons.tsx";
 import type { SavedView } from "./view-params.ts";
 
@@ -33,6 +40,7 @@ export function ViewDialog({
   onSubmit: (draft: ViewDraft) => void;
   onClose: () => void;
 }) {
+  const formId = useId();
   const [name, setName] = useState(view?.name ?? "");
   const [icon, setIcon] = useState(view?.icon ?? "list");
   const [global, setGlobal] = useState(view?.teamKey === null);
@@ -46,9 +54,18 @@ export function ViewDialog({
           onClose();
         }
       }}
+      actions={
+        <>
+          <DialogClose render={<Button />}>Cancel</DialogClose>
+          <Button type="submit" form={formId} variant="primary">
+            {submitLabel}
+          </Button>
+        </>
+      }
     >
       <form
-        className="view-form"
+        id={formId}
+        className="detail-form"
         onSubmit={(event) => {
           event.preventDefault();
           if (name.trim() === "") {
@@ -61,81 +78,64 @@ export function ViewDialog({
           });
         }}
       >
-        <label>
-          Name
-          <input
-            name="view-name"
-            value={name}
-            required
-            maxLength={200}
-            placeholder="e.g. My overdue bugs"
-            autoComplete="off"
-            onChange={(event) => {
-              setName(event.target.value);
+        <Field label="Name">
+          {(control) => (
+            <input
+              {...control}
+              name="view-name"
+              value={name}
+              required
+              maxLength={200}
+              placeholder="e.g. My overdue bugs"
+              autoComplete="off"
+              onChange={(event) => {
+                setName(event.target.value);
+              }}
+              onKeyDown={(event) => {
+                // The Enter that confirms an IME conversion does not submit.
+                if (event.key === "Enter" && isComposing(event.nativeEvent)) {
+                  event.preventDefault();
+                }
+              }}
+            />
+          )}
+        </Field>
+        <Fieldset legend="Icon">
+          <div className="icon-choices">
+            {viewIcons.map((choice) => (
+              <label
+                key={choice.name}
+                className="icon-choice"
+                title={choice.label}
+              >
+                <input
+                  type="radio"
+                  name="view-icon"
+                  value={choice.name}
+                  checked={icon === choice.name}
+                  aria-label={choice.label}
+                  onChange={() => {
+                    setIcon(choice.name);
+                  }}
+                />
+                <choice.Icon aria-hidden="true" />
+              </label>
+            ))}
+          </div>
+        </Fieldset>
+        <Fieldset legend="Show in">
+          <RadioGroup
+            label="Show in"
+            value={global ? "all" : "team"}
+            onValueChange={(value) => {
+              setGlobal(value === "all");
             }}
-            onKeyDown={(event) => {
-              // The Enter that confirms an IME conversion does not submit.
-              if (event.key === "Enter" && isComposing(event.nativeEvent)) {
-                event.preventDefault();
-              }
-            }}
+            options={[
+              { value: "team", label: `This team (${ownTeam})` },
+              { value: "all", label: "All teams" },
+            ]}
           />
-        </label>
-        <fieldset className="icon-choices">
-          <legend>Icon</legend>
-          {viewIcons.map((choice) => (
-            <label
-              key={choice.name}
-              className="icon-choice"
-              title={choice.label}
-            >
-              <input
-                type="radio"
-                name="view-icon"
-                value={choice.name}
-                checked={icon === choice.name}
-                aria-label={choice.label}
-                onChange={() => {
-                  setIcon(choice.name);
-                }}
-              />
-              <choice.Icon size={16} aria-hidden="true" />
-            </label>
-          ))}
-        </fieldset>
-        <fieldset className="scope-choices">
-          <legend>Show in</legend>
-          <label>
-            <input
-              type="radio"
-              name="view-scope"
-              checked={!global}
-              onChange={() => {
-                setGlobal(false);
-              }}
-            />
-            This team ({ownTeam})
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="view-scope"
-              checked={global}
-              onChange={() => {
-                setGlobal(true);
-              }}
-            />
-            All teams
-          </label>
-        </fieldset>
-        <div className="actions">
-          <button type="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" className="primary">
-            {submitLabel}
-          </button>
-        </div>
+        </Fieldset>
       </form>
     </Dialog>
   );

@@ -9,6 +9,7 @@
   }
   .ui-choice {
     display: flex;
+    flex-direction: row;
     align-items: flex-start;
     gap: var(--ui-space-2);
     min-height: var(--ui-control);

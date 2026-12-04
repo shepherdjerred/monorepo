@@ -15,7 +15,13 @@ import {
 import { z } from "zod";
 import type { BootstrapData, IssueDetailData } from "#client/data/api.ts";
 import { editIssue } from "#client/data/mutations.ts";
-import { Select, type PickerOption } from "@shepherdjerred/console-ui";
+import {
+  Button,
+  IconButton,
+  Section,
+  Select,
+  type PickerOption,
+} from "@shepherdjerred/console-ui";
 import { IssueSearchCombobox } from "#client/controls/issue-search.tsx";
 import {
   stateOptions,
@@ -153,10 +159,10 @@ function ChildRow({
         </Link>
       )}
       {child.assignee !== null && <Avatar actor={child.assignee} />}
-      <button
-        type="button"
-        className="icon-button sub-issue-remove"
-        aria-label={`Remove ${child.identifier} from ${parent.identifier}`}
+      <IconButton
+        icon={Unlink}
+        className="sub-issue-remove"
+        label={`Remove ${child.identifier} from ${parent.identifier}`}
         title="Remove from parent"
         disabled={disabled || saving}
         onClick={() => {
@@ -168,9 +174,7 @@ function ChildRow({
             });
           })();
         }}
-      >
-        <Unlink size={13} />
-      </button>
+      />
     </li>
   );
 }
@@ -264,68 +268,65 @@ export function SubIssues({
   );
   const done = children.filter(({ state }) => state.type === "completed");
   return (
-    <section className="sub-issues" aria-labelledby="sub-issues-heading">
-      <div className="section-heading">
-        <h2 id="sub-issues-heading">Sub-issues</h2>
-        {children.length > 0 && (
-          <span className="sub-issue-progress">
-            <ProgressRing
-              done={done.length}
-              total={children.length}
-              label={`Sub-issues of ${issue.identifier} done`}
-            />
-            <span className="muted" aria-hidden="true">
-              {done.length}/{children.length}
-            </span>
-          </span>
-        )}
-        <span className="spacer" />
-        {children.length > 1 && (
-          <div className="sort-control">
-            <Select
-              id="sub-issues-sort"
-              label="Sort sub-issues"
-              value={sort}
-              options={subIssueSortOptions}
-              onValueChange={(value) => {
-                const next = SubIssueSortSchema.parse(value);
-                setSort(next);
-                setDesc(next === "number");
-              }}
-            />
-            {sort !== "board" && (
-              <button
-                type="button"
-                className="toolbar-button sort-dir-button"
-                aria-label={`Sub-issues sort direction: ${desc ? "descending" : "ascending"}`}
-                onClick={() => {
-                  setDesc((current) => !current);
+    <Section
+      title="Sub-issues"
+      {...(children.length === 0
+        ? {}
+        : {
+            count: (
+              <span className="sub-issue-progress">
+                <ProgressRing
+                  done={done.length}
+                  total={children.length}
+                  label={`Sub-issues of ${issue.identifier} done`}
+                />
+                <span aria-hidden="true">
+                  {done.length}/{children.length}
+                </span>
+              </span>
+            ),
+          })}
+      actions={
+        <>
+          {children.length > 1 && (
+            <>
+              <Select
+                id="sub-issues-sort"
+                label="Sort sub-issues"
+                value={sort}
+                options={subIssueSortOptions}
+                onValueChange={(value) => {
+                  const next = SubIssueSortSchema.parse(value);
+                  setSort(next);
+                  setDesc(next === "number");
                 }}
-              >
-                {desc ? (
-                  <ArrowDownWideNarrow size={14} aria-hidden="true" />
-                ) : (
-                  <ArrowUpNarrowWide size={14} aria-hidden="true" />
-                )}
-              </button>
-            )}
-          </div>
-        )}
-        {!disabled && (
-          <button
-            type="button"
-            className="text-button"
-            aria-expanded={adopting}
-            onClick={() => {
-              setAdopting(!adopting);
-            }}
-          >
-            Add existing…
-          </button>
-        )}
-      </div>
+              />
+              {sort !== "board" && (
+                <IconButton
+                  icon={desc ? ArrowDownWideNarrow : ArrowUpNarrowWide}
+                  label={`Sub-issues sort direction: ${desc ? "descending" : "ascending"}`}
+                  onClick={() => {
+                    setDesc((current) => !current);
+                  }}
+                />
+              )}
+            </>
+          )}
+          {!disabled && (
+            <Button
+              aria-expanded={adopting}
+              onClick={() => {
+                setAdopting(!adopting);
+              }}
+            >
+              Add existing…
+            </Button>
+          )}
+        </>
+      }
+    >
       {adopting && (
-        <div className="sub-issue-adopt">
+        <div className="ui-section-body sub-issue-adopt">
           <IssueSearchCombobox
             label={`Issue to move under ${issue.identifier}`}
             placeholder="Search for an issue to move here…"
@@ -358,6 +359,6 @@ export function SubIssues({
         </ul>
       )}
       {!disabled && issue.archivedAt === null && <AddSubIssue parent={issue} />}
-    </section>
+    </Section>
   );
 }

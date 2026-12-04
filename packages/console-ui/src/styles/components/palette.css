@@ -192,4 +192,11 @@
       display: none;
     }
   }
+
+  /* Touch: 16px text, below which iOS Safari zooms the page on focus. */
+  @media (pointer: coarse) {
+    .ui-palette-search input {
+      font-size: var(--ui-text-touch);
+    }
+  }
 }

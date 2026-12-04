@@ -4,8 +4,12 @@ import type { IssueDetailData } from "#client/data/api.ts";
 import { editIssue, loadedIssue } from "#client/data/mutations.ts";
 import { applyChange } from "#client/controls/issue-actions.ts";
 import { IssueSearchCombobox } from "#client/controls/issue-search.tsx";
-import { Dialog } from "@shepherdjerred/console-ui";
-import { isComposing } from "@shepherdjerred/console-ui";
+import {
+  Button,
+  Dialog,
+  IconButton,
+  isComposing,
+} from "@shepherdjerred/console-ui";
 import {
   cannotParent,
   parentRequest,
@@ -28,10 +32,7 @@ export function ParentField({
     setText("");
   };
   return (
-    <div className="property-field">
-      <span className="property-name" id="property-parent-name">
-        Parent
-      </span>
+    <>
       {editing ? (
         <div
           className="parent-search"
@@ -69,27 +70,26 @@ export function ParentField({
             type="button"
             id="property-parent"
             className="property-value"
-            aria-labelledby="property-parent-name property-parent"
             disabled={disabled}
             onClick={() => {
               setEditing(true);
             }}
           >
-            <GitFork size={15} aria-hidden="true" />
+            <span className="ui-sr-only">Parent: </span>
+            <GitFork aria-hidden="true" />
             {parent === null ? (
-              <span className="muted">Set parent</span>
+              <span className="property-text ui-muted">Set parent</span>
             ) : (
-              <span className="parent-value" title={parent.title}>
+              <span className="property-text parent-value" title={parent.title}>
                 <span className="identifier">{parent.identifier}</span>{" "}
                 {parent.title}
               </span>
             )}
           </button>
           {parent !== null && (
-            <button
-              type="button"
-              className="icon-button"
-              aria-label={`Remove parent ${parent.identifier}`}
+            <IconButton
+              icon={X}
+              label={`Remove parent ${parent.identifier}`}
               disabled={disabled}
               onClick={() => {
                 void editIssue(issue.identifier, {
@@ -97,13 +97,11 @@ export function ParentField({
                   parentIdentifier: null,
                 });
               }}
-            >
-              <X size={13} />
-            </button>
+            />
           )}
         </div>
       )}
-    </div>
+    </>
   );
 }
 
@@ -154,16 +152,15 @@ export function ParentDialog() {
             }}
           />
           {parented && (
-            <div className="actions">
-              <button
-                type="button"
+            <div className="detail-actions">
+              <Button
                 onClick={() => {
                   close();
                   removeParent(identifiers);
                 }}
               >
                 Remove parent
-              </button>
+              </Button>
             </div>
           )}
         </form>

@@ -5,7 +5,7 @@ import {
   type ForumEmoji,
   type ForumKind,
 } from "#shared/forum.ts";
-import { Dialog } from "@shepherdjerred/console-ui";
+import { AttachmentFiles } from "#client/ui/attachment-files.tsx";
 import type { ForumAttachment, ForumReaction, Post } from "./data.ts";
 
 export function ForumPinnedBadge() {
@@ -39,14 +39,6 @@ export function ForumStatusBadge({
   );
 }
 
-const isPreviewableImage = (file: ForumAttachment) =>
-  file.contentType.startsWith("image/") && file.contentType !== "image/svg+xml";
-
-const imageDimensions = (file: ForumAttachment) =>
-  file.width === null || file.height === null
-    ? {}
-    : { width: file.width, height: file.height };
-
 export function ForumAttachments({
   files,
   headingLevel = "h2",
@@ -54,7 +46,6 @@ export function ForumAttachments({
   files: readonly ForumAttachment[];
   headingLevel?: "h2" | "h3";
 }) {
-  const [preview, setPreview] = useState<ForumAttachment>();
   if (files.length === 0) {
     return null;
   }
@@ -65,56 +56,7 @@ export function ForumAttachments({
         <Paperclip size={14} aria-hidden="true" />
         Attachments
       </Heading>
-      <div className="forum-attachment-items">
-        {files.map((file) =>
-          isPreviewableImage(file) ? (
-            <button
-              key={file.id}
-              type="button"
-              onClick={() => {
-                setPreview(file);
-              }}
-            >
-              <img
-                src={file.url}
-                alt={file.filename}
-                loading="lazy"
-                {...imageDimensions(file)}
-              />
-              <span>{file.filename}</span>
-            </button>
-          ) : (
-            <a key={file.id} href={file.url} target="_blank" rel="noreferrer">
-              {file.filename}
-            </a>
-          ),
-        )}
-      </div>
-      <Dialog
-        title={preview?.filename ?? "Attachment"}
-        open={preview !== undefined}
-        onOpenChange={(next) => {
-          if (next) {
-            return;
-          }
-          setPreview(undefined);
-        }}
-        size="lg"
-      >
-        {preview !== undefined && (
-          <>
-            <img
-              className="attachment-preview"
-              src={preview.url}
-              alt={preview.filename}
-              {...imageDimensions(preview)}
-            />
-            <a href={preview.url} target="_blank" rel="noreferrer">
-              Open original
-            </a>
-          </>
-        )}
-      </Dialog>
+      <AttachmentFiles className="forum-attachment-items" files={files} />
     </div>
   );
 }

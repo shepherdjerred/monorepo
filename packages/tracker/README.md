@@ -98,8 +98,10 @@ Views, Teams and Projects groups, and a footer with identity, settings,
 shortcuts and the theme row. At 900px and below the same navigation moves
 into the shell's phone top bar and drawer, and New issue moves into the top
 bar. Every page starts with a `HeaderBar` (title, live indicator, New issue);
-the issue and forum thread pages draw their own `<h1>`, so their header
-title is plain text. Banners, empty and error states and the shell's
+its title is the page's one `<h1>`. On an issue that is the identifier,
+read with the issue's title, and the editable title below is an `<h2>`; the
+forum thread page still draws its own `<h1>`, so its header title is plain
+text. Banners, empty and error states and the shell's
 buttons are console-ui's `Banner`, `State` and `Button`.
 
 A list or board view's toolbar is console-ui's `FilterBar`: the search box
@@ -133,10 +135,17 @@ moved onto `ops-theme` once on load (`src/client/ui/theme.ts`).
 Status, priority, urgency, impact, effort, grouping and ordering use
 console-ui's `Select`, a Base UI select in every browser (Chromium's
 customizable `<select>` is Limited Availability and is not used). Assignee,
-labels and project use Tracker's own anchored picker on a Base UI Combobox,
-opened from the issue panel, list rows, board cards, the bulk bar or the New
-issue dialog; relation targets search
-`search.query`. A list's layout lives in its URL with the filter parameters it
+labels and project use console-ui's `Combobox` opened at an `anchor` (the
+issue panel, list rows, board cards, the context menu, a shortcut's target,
+the bulk bar or the New issue dialog); 1–9 pick a row, a harness folds its
+sessions behind a "more" row, and labels toggle, show a dash when only some
+selected issues carry one, and can be created. The due date opens console-ui's
+`Popover` at its control, holding Tracker's own date field, choices and month.
+Relation targets, an issue's parent and a forum thread's issue use the
+free-text `Combobox` over `search.query`, so a typed identifier needs no pick.
+The issue page and the peek lay out as `Section`s (sub-issues, relations,
+forum threads, activity), a rail `DescriptionList` of properties and a
+`Timeline` of comments and changes. A list's layout lives in its URL with the filter parameters it
 always had: `group` (`status` by default, or `priority`, `urgency`, `impact`,
 `effort`, `project`, `assignee`, `due`, `none`), repeated `collapsed` group
 keys, repeated `hide` row properties (`labels`, `effort`, `project`, `date`,

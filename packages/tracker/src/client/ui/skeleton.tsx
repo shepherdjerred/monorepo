@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { DescriptionList, Section } from "@shepherdjerred/console-ui";
 import type { RowProperty } from "#client/views/display-options.ts";
 
 /**
@@ -198,28 +199,36 @@ export function DetailSkeleton({
         <span className="identifier">{identifier}</span>
       </header>
       <div className="detail-grid">
-        <div className="detail-main">
-          <div className="detail-title-heading skeleton-heading">
-            <Bone width="58%" height={26} />
-          </div>
-          <div className="skeleton-paragraph">
-            <Bone width="92%" />
-            <Bone width="84%" />
-            <Bone width="88%" />
-            <Bone width="46%" />
+        <div className="issue-main">
+          <div className="detail-head">
+            <div className="detail-title-heading skeleton-heading">
+              <Bone width="58%" height={26} />
+            </div>
+            <div className="skeleton-paragraph">
+              <Bone width="92%" />
+              <Bone width="84%" />
+              <Bone width="88%" />
+              <Bone width="46%" />
+            </div>
           </div>
         </div>
-        <aside className="properties">
-          <h2>Properties</h2>
-          {["Status", "Priority", "Assignee", "Project", "Labels"].map(
-            (name) => (
-              <div className="property-field" key={name}>
-                <span className="property-name">{name}</span>
-                <Bone width="100%" height={32} className="bone-field" />
-              </div>
-            ),
-          )}
-        </aside>
+        <div className="issue-rail">
+          <Section title="Properties" headingLevel={3}>
+            <DescriptionList
+              layout="rail"
+              items={[
+                "Status",
+                "Priority",
+                "Assignee",
+                "Project",
+                "Labels",
+              ].map((name) => ({
+                label: name,
+                value: <Bone width="100%" height={28} className="bone-field" />,
+              }))}
+            />
+          </Section>
+        </div>
       </div>
     </Loading>
   );

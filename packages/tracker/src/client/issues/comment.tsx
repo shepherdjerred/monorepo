@@ -1,15 +1,24 @@
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import type { IssueDetailData } from "#client/data/api.ts";
 import { deleteComment, editComment } from "#client/data/detail-mutations.ts";
 import { queryClient } from "#client/data/api.ts";
 import { issueKey } from "#client/data/cache.ts";
 import { textWasSaved } from "#client/data/pending-drafts.ts";
 import { useDraft } from "#client/data/use-draft.ts";
-import { ActorChip } from "#client/ui/ui.tsx";
-import { Button, Dialog, DialogClose } from "@shepherdjerred/console-ui";
+import {
+  Button,
+  Dialog,
+  DialogClose,
+  IconButton,
+  Textarea,
+} from "@shepherdjerred/console-ui";
 import { Markdown } from "#client/ui/markdown.tsx";
-import { RelativeTime } from "#client/ui/time.tsx";
+
+/**
+ * A comment's body in the issue's timeline, which already names its author
+ * and time: the text, or its editor, and the edit and delete buttons.
+ */
 export function Comment({
   identifier,
   comment,
@@ -48,42 +57,15 @@ export function Comment({
   }
   return (
     <article className="comment">
-      <div className="comment-meta">
-        <ActorChip actor={comment.author} />
-        <span className="comment-time">
-          <RelativeTime value={comment.createdAt} />
-          {comment.editedAt === null ? "" : " · edited"}
-        </span>
-        <span className="spacer" />
-        <button
-          className="text-button"
-          disabled={locked}
-          onClick={() => {
-            draft.reset(comment.body);
-            setEditing(true);
-          }}
-        >
-          Edit
-        </button>
-        <button
-          className="icon-button"
-          disabled={locked}
-          aria-label="Delete comment"
-          onClick={() => {
-            setConfirmDelete(true);
-          }}
-        >
-          <Trash2 size={13} />
-        </button>
-      </div>
       {editing ? (
         <form
+          className="comment-edit"
           onSubmit={(e) => {
             e.preventDefault();
             void save();
           }}
         >
-          <textarea
+          <Textarea
             aria-label="Edit comment"
             required
             value={draft.text}
@@ -91,21 +73,43 @@ export function Comment({
               draft.setText(e.target.value);
             }}
           />
-          <div className="actions">
-            <button
-              type="button"
+          <div className="comment-actions">
+            <Button
               onClick={() => {
                 draft.reset(comment.body);
                 setEditing(false);
               }}
             >
               Cancel
-            </button>
-            <button className="primary">Save comment</button>
+            </Button>
+            <Button type="submit" variant="primary">
+              Save comment
+            </Button>
           </div>
         </form>
       ) : (
-        <Markdown body={comment.body} />
+        <>
+          <Markdown body={comment.body} />
+          <div className="comment-actions">
+            <IconButton
+              icon={Pencil}
+              label="Edit comment"
+              disabled={locked}
+              onClick={() => {
+                draft.reset(comment.body);
+                setEditing(true);
+              }}
+            />
+            <IconButton
+              icon={Trash2}
+              label="Delete comment"
+              disabled={locked}
+              onClick={() => {
+                setConfirmDelete(true);
+              }}
+            />
+          </div>
+        </>
       )}
       <Dialog
         title="Delete comment?"

@@ -749,48 +749,6 @@
   font-weight: 400;
 }
 
-/* Issue detail backlinks */
-.forum-backlink-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.forum-backlink-row {
-  flex-wrap: wrap;
-}
-
-.forum-backlink-row .muted {
-  width: auto;
-}
-
-.forum-backlink-row .count {
-  font-size: 12px;
-}
-
-.forum-search-picks {
-  display: grid;
-  gap: 4px;
-  margin: 8px 0 12px;
-  max-height: 220px;
-  overflow-y: auto;
-}
-
-.forum-search-pick {
-  justify-content: flex-start;
-  text-align: left;
-  font-size: 12.5px;
-  padding: 6px 10px;
-}
-
-.forum-search-pick-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 @media (max-width: 767px) {
   .forum-header,
   .forum-filters,

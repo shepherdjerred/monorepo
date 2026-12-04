@@ -12,6 +12,8 @@ export type PickerOption = {
   readonly icon?: IconSlot;
   /** A muted second line; typing matches it too. Hidden on the closed control. */
   readonly description?: string;
+  /** A short mono note at the row's end (a key, an id); typing ignores it. */
+  readonly detail?: string;
   readonly disabled?: boolean;
 };
 
@@ -19,6 +21,15 @@ export type PickerOption = {
 export type PickerGroup = {
   readonly label: string;
   readonly options: readonly PickerOption[];
+  /**
+   * A last row ("12 more sessions") that shows options the group holds
+   * back. Choosing it calls `onShow` and keeps the list open; it is never a
+   * value. `AnchoredCombobox` draws it.
+   */
+  readonly more?: {
+    readonly label: string;
+    readonly onShow: () => void;
+  };
 };
 
 /** Options, groups of options, or a mix (ungrouped ones list first). */
@@ -76,6 +87,9 @@ export function OptionContent({
           </span>
         )}
       </span>
+      {compact || option.detail === undefined ? null : (
+        <span className="ui-menu-detail">{option.detail}</span>
+      )}
     </>
   );
 }

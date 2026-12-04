@@ -8,9 +8,27 @@ import { leavingPopup } from "@shepherdjerred/console-ui/components/overlays/lea
  */
 export type PopoverOpenChangeDetails = PopoverPrimitive.Root.ChangeEventDetails;
 
-export type PopoverProps = {
-  /** The button that opens the panel, e.g. `<Button>Display</Button>`. */
-  readonly trigger: ReactElement;
+/**
+ * Where the panel opens: from its own `trigger` button, or at an `anchor`
+ * the app opened it from (a row, a menu item, a shortcut's target) with a
+ * controlled `open`.
+ */
+type PopoverPlacement =
+  | {
+      /** The button that opens the panel, e.g. `<Button>Display</Button>`. */
+      readonly trigger: ReactElement;
+      readonly anchor?: never;
+    }
+  | {
+      readonly trigger?: never;
+      /**
+       * The element the panel opens at, with no trigger of its own. Focus
+       * returns to it on closing while it is still in the document.
+       */
+      readonly anchor: Element;
+    };
+
+export type PopoverProps = PopoverPlacement & {
   /** A 13px heading at the top of the panel; it also names the panel. */
   readonly title?: ReactNode;
   /** Names the panel when it has no `title`. */
@@ -21,6 +39,8 @@ export type PopoverProps = {
     open: boolean,
     details: PopoverOpenChangeDetails,
   ) => void;
+  /** Fires once the panel has finished opening, or fading out. */
+  readonly onOpenChangeComplete?: (open: boolean) => void;
   /**
    * The element that takes focus on opening, e.g. a search line. By default
    * the first tabbable element does, or the panel itself after a touch.
@@ -28,9 +48,22 @@ export type PopoverProps = {
   readonly initialFocus?: RefObject<HTMLElement | null>;
   readonly side?: "top" | "bottom" | "left" | "right";
   readonly align?: "start" | "center" | "end";
-  /** `sm` 240px, `md` 320px (default), `lg` 400px; never wider than the screen. */
-  readonly size?: "sm" | "md" | "lg";
+  /**
+   * `sm` 240px, `md` 320px (default), `lg` 400px, `xl` 500px (a date's
+   * choices beside its month); never wider than the screen.
+   */
+  readonly size?: "sm" | "md" | "lg" | "xl";
 };
+
+/**
+ * Where focus goes when a popup opened at `anchor` closes: back to the
+ * anchor while it is still in the document, otherwise where it already is
+ * (a row the anchor belonged to may have re-rendered away).
+ */
+export function anchorFinalFocus(anchor: Element): () => HTMLElement | true {
+  return () =>
+    anchor instanceof HTMLElement && anchor.isConnected ? anchor : true;
+}
 
 /**
  * An anchored panel for a few controls: filters, display options, a date.
@@ -39,11 +72,13 @@ export type PopoverProps = {
  */
 export function Popover({
   trigger,
+  anchor,
   title,
   label,
   children,
   open,
   onOpenChange,
+  onOpenChangeComplete,
   side = "bottom",
   align = "start",
   size = "md",
@@ -53,8 +88,11 @@ export function Popover({
     <PopoverPrimitive.Root
       {...(open === undefined ? {} : { open })}
       {...(onOpenChange === undefined ? {} : { onOpenChange })}
+      {...(onOpenChangeComplete === undefined ? {} : { onOpenChangeComplete })}
     >
-      <PopoverPrimitive.Trigger render={trigger} />
+      {trigger === undefined ? null : (
+        <PopoverPrimitive.Trigger render={trigger} />
+      )}
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Positioner
           className="ui-menu-positioner"
@@ -62,12 +100,16 @@ export function Popover({
           align={align}
           sideOffset={4}
           collisionPadding={8}
+          {...(anchor === undefined ? {} : { anchor })}
         >
           <PopoverPrimitive.Popup
             className="ui-popover"
             data-size={size}
             render={leavingPopup}
             {...(initialFocus === undefined ? {} : { initialFocus })}
+            {...(anchor === undefined
+              ? {}
+              : { finalFocus: anchorFinalFocus(anchor) })}
             {...(title === undefined && label !== undefined
               ? { "aria-label": label }
               : {})}
