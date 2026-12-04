@@ -44,38 +44,14 @@ describe("Temporal PostgreSQL TLS", () => {
     expect(spec.issuerRef.name).toBe("homelab-ca-issuer");
   });
 
-  test("keeps the CA certificate's key stable across leaf renewals", () => {
+  test("no longer renders a namespace CA chain of its own", () => {
     const synthesized = resources();
-    const ca = findTemporalResource(
-      synthesized,
-      "Certificate",
-      "temporal-postgresql-ca",
-    );
-    const caSpec = z
-      .object({
-        secretName: z.literal("temporal-postgresql-ca"),
-        isCA: z.literal(true),
-        issuerRef: z.object({
-          name: z.literal("temporal-postgresql-self-signed"),
-          kind: z.literal("Issuer"),
-        }),
-        // Must be the explicit literal "Never", not merely absent: leaving
-        // rotationPolicy unset defaults to "Always" on cert-manager >=v1.18,
-        // which would silently regenerate this key (and the certificate
-        // every leaf's ca.crt points at) on every renewal.
-        privateKey: z.object({ rotationPolicy: z.literal("Never") }),
-      })
-      .parse(ca.spec);
-
-    const caIssuer = findTemporalResource(
-      synthesized,
-      "Issuer",
-      "temporal-postgresql-ca-issuer",
-    );
-    const caIssuerSpec = z
-      .object({ ca: z.object({ secretName: z.literal(caSpec.secretName) }) })
-      .parse(caIssuer.spec);
-    expect(caIssuerSpec.ca.secretName).toBe(caSpec.secretName);
+    for (const [kind, name] of [
+      ["Issuer", "temporal-postgresql-self-signed"],
+      ["Certificate", "temporal-postgresql-ca"],
+      ["Issuer", "temporal-postgresql-ca-issuer"],
+    ] as const)
+      expect(() => findTemporalResource(synthesized, kind, name)).toThrow();
   });
 
   test("configures the Zalando cluster to present the managed certificate and trust the stable CA", () => {

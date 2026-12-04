@@ -264,9 +264,9 @@ describe("Alertmanager mail SMTP TLS", () => {
     const find = (kind: string, name: string) =>
       resources.find((r) => r.kind === kind && r.metadata.name === name);
 
-    expect(find("Certificate", "homelab-cluster-ca")?.spec).toMatchObject({
+    expect(find("Certificate", "homelab-issuing-ca")?.spec).toMatchObject({
       isCA: true,
-      privateKey: { rotationPolicy: "Never" },
+      privateKey: { rotationPolicy: "Always" },
     });
     expect(
       find("ClusterIssuer", HOMELAB_CLUSTER_ISSUER_NAME)?.metadata,

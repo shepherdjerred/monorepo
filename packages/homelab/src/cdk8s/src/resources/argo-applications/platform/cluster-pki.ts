@@ -85,27 +85,6 @@ export const HOMELAB_CLUSTER_TLS_PRIVATE_KEY_FILE = "tls.key";
 
 const SELF_SIGNED_ISSUER = "cert-manager-self-signed";
 
-/**
- * Trust anchors from before the generation model, kept in the bundle until
- * every leaf they signed has been reissued under a generation root. The
- * 10-year `homelab-cluster-ca` still backs `homelab-ca-issuer`; Temporal's
- * PostgreSQL leaf is still signed by its own namespace CA, whose public
- * certificate is pinned here because trust-manager reads sources only from
- * its trust namespace.
- */
-export const HOMELAB_LEGACY_CLUSTER_CA_SECRET = "homelab-cluster-ca";
-export const HOMELAB_LEGACY_TEMPORAL_POSTGRES_CA_PEM = await Bun.file(
-  new URL("legacy-temporal-postgresql-ca.pem", import.meta.url),
-).text();
-if (
-  !HOMELAB_LEGACY_TEMPORAL_POSTGRES_CA_PEM.startsWith(
-    "-----BEGIN CERTIFICATE-----",
-  )
-)
-  throw new Error(
-    "legacy-temporal-postgresql-ca.pem must hold one PEM certificate",
-  );
-
 export function homelabRootCaName(generation: RootCaGeneration): string {
   return `homelab-root-ca-${generation.id}`;
 }
@@ -195,7 +174,7 @@ function createIssuingCa(chart: Chart): void {
 
 /**
  * `homelab-ca-bundle`: a ConfigMap of that name with key `ca.crt` in every
- * namespace, holding every listed root plus the legacy anchors. trust-manager
+ * namespace, holding every listed root generation. trust-manager
  * re-renders it within seconds of a source change and drops expired
  * certificates (`filterExpiredCertificates`).
  */
@@ -203,21 +182,12 @@ function createCaBundle(chart: Chart): void {
   const bundle = new Bundle(chart, "homelab-ca-bundle", {
     metadata: { name: HOMELAB_CA_BUNDLE },
     spec: {
-      sources: [
-        {
-          secret: {
-            name: HOMELAB_LEGACY_CLUSTER_CA_SECRET,
-            key: HOMELAB_CLUSTER_TLS_CERTIFICATE_FILE,
-          },
+      sources: HOMELAB_ROOT_CA_GENERATIONS.map((generation) => ({
+        secret: {
+          name: homelabRootCaName(generation),
+          key: HOMELAB_CLUSTER_TLS_CERTIFICATE_FILE,
         },
-        { inLine: HOMELAB_LEGACY_TEMPORAL_POSTGRES_CA_PEM },
-        ...HOMELAB_ROOT_CA_GENERATIONS.map((generation) => ({
-          secret: {
-            name: homelabRootCaName(generation),
-            key: HOMELAB_CLUSTER_TLS_CERTIFICATE_FILE,
-          },
-        })),
-      ],
+      })),
       target: { configMap: { key: HOMELAB_CA_BUNDLE_FILE } },
     },
   });
@@ -312,30 +282,6 @@ export function createClusterCertificateAuthority(chart: Chart): void {
       namespace: TRUST_MANAGER_TRUST_NAMESPACE,
     },
     spec: { selfSigned: {} },
-  });
-
-  // Legacy 10-year root. It signs nothing new; it stays trusted (and its
-  // key unchanged) until no leaf it signed is still in use.
-  new Certificate(chart, "homelab-cluster-ca-certificate", {
-    metadata: {
-      name: HOMELAB_LEGACY_CLUSTER_CA_SECRET,
-      namespace: TRUST_MANAGER_TRUST_NAMESPACE,
-      labels: tierLabels("root"),
-    },
-    spec: {
-      secretName: HOMELAB_LEGACY_CLUSTER_CA_SECRET,
-      commonName: HOMELAB_LEGACY_CLUSTER_CA_SECRET,
-      isCa: true,
-      duration: "87600h",
-      renewBefore: "720h",
-      issuerRef: { name: SELF_SIGNED_ISSUER, kind: "Issuer" },
-      privateKey: {
-        algorithm: CertificateSpecPrivateKeyAlgorithm.ECDSA,
-        size: 256,
-        rotationPolicy: CertificateSpecPrivateKeyRotationPolicy.NEVER,
-      },
-      usages: [CertificateSpecUsages.CERT_SIGN, CertificateSpecUsages.CRL_SIGN],
-    },
   });
 
   for (const generation of HOMELAB_ROOT_CA_GENERATIONS)

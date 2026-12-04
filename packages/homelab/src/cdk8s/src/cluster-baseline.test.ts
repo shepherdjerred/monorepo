@@ -110,7 +110,6 @@ const CLUSTER_PLATFORM_INVENTORY = [
   "tailscale.com/v1alpha1/ProxyClass/argocd/medium",
   "tailscale.com/v1alpha1/ProxyClass/argocd/heavy",
   "cert-manager.io/v1/Issuer/cert-manager/cert-manager-self-signed",
-  "cert-manager.io/v1/Certificate/cert-manager/homelab-cluster-ca",
   ...HOMELAB_ROOT_CA_GENERATIONS.flatMap((generation) => [
     `cert-manager.io/v1/Certificate/cert-manager/${homelabRootCaName(generation)}`,
     `cert-manager.io/v1/ClusterIssuer/-/${homelabRootCaName(generation)}`,
