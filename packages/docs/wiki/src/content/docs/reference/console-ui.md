@@ -17,28 +17,28 @@ holds every colour for the `light` and `dark` themes as six-digit hex, which
 the emails inline. `bun run generate` writes them to `src/styles/tokens.css`
 as `--ui-<name>` custom properties.
 
-| Token                 | Role                                                          |
-| --------------------- | ------------------------------------------------------------- |
-| `bg`                  | Page and sidebar surface; the `theme-color` meta              |
-| `panel`               | Inset content panel, buttons, fields, menus, dialogs          |
-| `head`                | Table header rows, group rows, child rows                     |
-| `hover`               | Hovered table row and menu item                               |
-| `side-hover`          | Hovered sidebar row                                           |
-| `active`              | Selected sidebar row, current table row                       |
-| `ink`                 | Primary text                                                  |
-| `ink-2`               | Sidebar row text                                              |
-| `muted`               | Secondary text, column headers, icons                         |
-| `faint`               | Counts, group labels, placeholders on panel surfaces only     |
-| `line`                | Panel, strip, header and section hairlines                    |
-| `line-soft`           | Table row separators                                          |
-| `btn-edge`            | Button and field border, button pressable edge                |
-| `track`               | Meter track                                                   |
-| `accent`              | Selected icon, tab underline, unread dot, focus ring          |
-| `on-accent`           | Text on `accent`                                              |
-| `accent-edge`         | Primary button's pressable edge (accent mixed 65% with black) |
-| `sev-<severity>`      | Status glyph and meter fill                                   |
-| `sev-<severity>-text` | Severity-coloured text: words, figures, chip values           |
-| `sev-<severity>-soft` | Email chip tint behind `sev-<severity>-text`                  |
+| Token                 | Role                                                                       |
+| --------------------- | -------------------------------------------------------------------------- |
+| `bg`                  | Page and sidebar surface; the `theme-color` meta                           |
+| `panel`               | Inset content panel, buttons, fields, menus, dialogs                       |
+| `head`                | Table header rows, group rows, child rows                                  |
+| `hover`               | Hovered table row and menu item                                            |
+| `side-hover`          | Hovered sidebar row                                                        |
+| `active`              | Selected sidebar row, current table row                                    |
+| `ink`                 | Primary text                                                               |
+| `ink-2`               | Sidebar row text                                                           |
+| `muted`               | Secondary text, column headers, icons                                      |
+| `faint`               | Counts, group labels, placeholders on panel surfaces only                  |
+| `line`                | Panel, strip, header and section hairlines                                 |
+| `line-soft`           | Table row separators                                                       |
+| `btn-edge`            | Button and field border, button pressable edge                             |
+| `track`               | Meter track                                                                |
+| `accent`              | Selected icon, tab underline, unread dot, focus ring                       |
+| `on-accent`           | Text on `accent`                                                           |
+| `accent-edge`         | Primary button's and a pressed toggle's edge (accent mixed 65% with black) |
+| `sev-<severity>`      | Status glyph and meter fill                                                |
+| `sev-<severity>-text` | Severity-coloured text: words, figures, chip values                        |
+| `sev-<severity>-soft` | Email chip tint behind `sev-<severity>-text`                               |
 
 `translucent.<theme>` adds `backdrop` (behind dialogs, the drawer and the
 palette), `shadow-menu` and `shadow-overlay`.
@@ -130,32 +130,32 @@ contrast requirement.
 
 One shared piece per job:
 
-| Job                   | Piece                                     |
-| --------------------- | ----------------------------------------- |
-| App frame, phone nav  | `ConsoleShell`                            |
-| Page header           | `HeaderBar` (with `lead` for a back link) |
-| Route tabs            | `NavTabs`                                 |
-| View filter           | `Tabs`                                    |
-| Headline figures      | `FigureStrip`                             |
-| Table                 | `.ui-table`                               |
-| Status                | `StatusGlyph`                             |
-| Tag, count            | `Chip`, `.ui-count`                       |
-| Search, inputs        | `SearchField`, `Field`                    |
-| Banner                | `Banner`                                  |
-| Loading, empty, error | `State`                                   |
-| Section               | `Section`, `.ui-columns`                  |
-| Dialog                | `Dialog`, `ui-dialog*` classes            |
-| Buttons               | `Button` (`default`, `primary`, `danger`) |
-| Command palette       | `CommandPalette`                          |
-| Data table            | `DataTable`                               |
-| List toolbar          | `FilterBar`                               |
-| Selection actions     | `BulkBar`                                 |
-| Activity, steps       | `Timeline`                                |
-| Trend in a row        | `Sparkline`                               |
-| Status grid           | `StatusMatrix`                            |
-| Budget, breakdown     | `Meter`, `StackedMeter`                   |
-| Theme                 | `createThemeStore()`                      |
-| Icons                 | `ICONS`                                   |
+| Job                   | Piece                                                             |
+| --------------------- | ----------------------------------------------------------------- |
+| App frame, phone nav  | `ConsoleShell`                                                    |
+| Page header           | `HeaderBar` (with `lead` for a back link)                         |
+| Route tabs            | `NavTabs`                                                         |
+| View filter           | `Tabs`                                                            |
+| Headline figures      | `FigureStrip`                                                     |
+| Table                 | `.ui-table`                                                       |
+| Status                | `StatusGlyph`                                                     |
+| Tag, count            | `Chip`, `.ui-count`                                               |
+| Search, inputs        | `SearchField`, `Field`                                            |
+| Banner                | `Banner`                                                          |
+| Loading, empty, error | `State`                                                           |
+| Section               | `Section`, `.ui-columns`                                          |
+| Dialog                | `Dialog`, `ui-dialog*` classes                                    |
+| Buttons               | `Button` (`default`, `primary`, `danger`; `aria-pressed` toggles) |
+| Command palette       | `CommandPalette`                                                  |
+| Data table            | `DataTable`                                                       |
+| List toolbar          | `FilterBar`                                                       |
+| Selection actions     | `BulkBar`                                                         |
+| Activity, steps       | `Timeline`                                                        |
+| Trend in a row        | `Sparkline`                                                       |
+| Status grid           | `StatusMatrix`                                                    |
+| Budget, breakdown     | `Meter`, `StackedMeter`                                           |
+| Theme                 | `createThemeStore()`                                              |
+| Icons                 | `ICONS`                                                           |
 
 ## Overlays and inputs
 
