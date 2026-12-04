@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.10",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.64.0",
     "@shepherdjerred/eslint-config": "file:../../../../../packages/eslint-config",
     "@types/bun": "1.4.2",
     "@types/markdown-it": "^14.1.2",

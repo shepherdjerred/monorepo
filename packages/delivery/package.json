@@ -55,7 +55,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "catalog:",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.64.0",
     "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/eslint-config": "workspace:*",
     "@shepherdjerred/test-postgres": "workspace:*",

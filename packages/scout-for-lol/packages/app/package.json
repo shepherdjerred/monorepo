@@ -48,7 +48,7 @@
     "@shepherdjerred/text": "workspace:*"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.64.0",
     "@shepherdjerred/architecture": "workspace:*",
     "@storybook/addon-a11y": "^10.6.0",
     "@storybook/addon-docs": "^10.6.0",

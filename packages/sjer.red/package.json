@@ -62,7 +62,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.64.0",
     "@shepherdjerred/eslint-config": "workspace:*",
     "@types/bun": "1.4.5",
     "@types/sanitize-html": "^2.16.1",

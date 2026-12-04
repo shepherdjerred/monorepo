@@ -30,7 +30,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.64.0",
     "@shepherdjerred/eslint-config": "workspace:*",
     "@types/bun": "1.4.5",
     "@types/react": "^19.3.0",
