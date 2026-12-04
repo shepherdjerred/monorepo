@@ -1,20 +1,12 @@
 import { DeliveryError } from "#domain/error.ts";
-import {
-  PipelineRevisionSchema,
-  WorkerPoolSnapshotSchema,
-} from "#shared/contract.ts";
+import { WorkerPoolSnapshotSchema } from "#shared/contract.ts";
 import type {
   ExecutorIdentity,
   Principal,
   WorkerRetirementClaim,
   TrmnlRepairClaim,
 } from "#shared/contract.ts";
-import {
-  wire,
-  lock,
-  required,
-  audit,
-} from "#infrastructure/delivery-records.ts";
+import { lock, required, audit } from "#infrastructure/delivery-records.ts";
 import type { Delivery } from "#infrastructure/delivery.ts";
 import {
   id,
@@ -32,12 +24,12 @@ import { claimTrmnlRepair } from "#infrastructure/trmnl-repair/claim.ts";
 import { readmitDeployment } from "#infrastructure/execution/readmission.ts";
 import { holdPlatformLock } from "#infrastructure/platform/lifecycle.ts";
 import {
+  admissionDefinition,
   admissionTargets,
-  freezeAdmission,
+  inspectQueuedAdmission,
   recheckAdmission,
-  requireRelatedWorkerRolloutsIdle,
-  requireDispatchBarrier,
 } from "#infrastructure/execution/admission.ts";
+import { requireDispatchBarrier } from "#infrastructure/execution/dispatch-barrier.ts";
 import { requireNoContentBarrier } from "#infrastructure/content-recovery/ownership.ts";
 import { releaseTerminalOwnership } from "#infrastructure/terminal-ownership.ts";
 import { staleSource } from "#infrastructure/selection/selection.ts";
@@ -98,24 +90,6 @@ async function rejectStale(
   return { status: "rejected", message } as const;
 }
 
-/** Every instance lock the deployment needs must be free or already its own (T1). */
-async function requireFreeInstances(
-  tx: Transaction,
-  deploymentId: string,
-  instances: string[],
-) {
-  if (instances.length === 0)
-    throw new DeliveryError("INVALID", "Pipeline has no deployment target");
-  for (const instance of instances) {
-    const held = await tx.targetLock.findUnique({ where: { instance } });
-    if (held !== null && held.deploymentId !== deploymentId)
-      throw new DeliveryError(
-        "BUSY",
-        `Deployment target ${instance} is owned by another deployment`,
-      );
-  }
-}
-
 async function admitRetirement(
   tx: Transaction,
   row: DeploymentRow,
@@ -148,9 +122,9 @@ async function admitQueued(
   this: Delivery,
   tx: Transaction,
   row: DeploymentRow,
-  input: ClaimInput,
+  input: ClaimInput & { afterSelfHosted: Date | undefined },
 ) {
-  const { deploymentId } = input;
+  const { deploymentId, afterSelfHosted } = input;
   await lock(tx, `environment:${row.environmentId}`);
   const env = await environment(tx, row.environmentId);
   if (env.generation !== row.expectedGeneration) return rejectStale(tx, input);
@@ -168,27 +142,13 @@ async function admitQueued(
       "BUSY",
       "Executor concurrency bound is reached; the deployment stays queued",
     );
-  const pipeline = PipelineRevisionSchema.parse(
-    wire(
-      required(
-        await tx.pipeline.findUnique({ where: { id: row.pipelineRevisionId } }),
-        "Pipeline",
-      ),
-    ),
-  );
-  const { instances, shared } = admissionTargets(
-    pipeline.definition,
-    env.application,
-  );
-  await requireFreeInstances(tx, deploymentId, instances);
-  await requireRelatedWorkerRolloutsIdle(
-    tx,
-    row,
-    env.promotionSourceEnvironmentId,
-  );
-  // Prerequisite edges, runners and accepted-elsewhere artifacts are frozen
-  // before any lock is taken; an unmet one keeps the deployment queued (Z1).
-  const admissionSnapshot = await freezeAdmission(tx, row, pipeline.definition);
+  const definition = await admissionDefinition(tx, row.pipelineRevisionId);
+  const { instances, shared } = admissionTargets(definition, env.application);
+  const admissionSnapshot = await inspectQueuedAdmission(tx, row, {
+    promotionSourceEnvironmentId: env.promotionSourceEnvironmentId,
+    definition,
+    instances,
+  });
   const service = await tx.service.findUniqueOrThrow({
     where: { id: row.serviceId },
     select: { selfHosted: true },
@@ -228,7 +188,11 @@ async function admitQueued(
     where: { id: deploymentId },
     data: {
       status: "running",
-      startedAt: new Date(),
+      // Keep the turn consumed even when the API replica's clock is behind
+      // the replica that recorded the preceding finish.
+      startedAt: new Date(
+        Math.max(Date.now(), afterSelfHosted?.getTime() ?? 0),
+      ),
       admissionSnapshot,
       ...input.owned,
     },
@@ -252,7 +216,11 @@ async function admitClaim(this: Delivery, tx: Transaction, input: ClaimInput) {
     "Deployment",
   );
   await requireControlPlaneQuiescence(tx, row);
-  await requireDispatchBarrier(tx, row, { id: row.environmentId });
+  const afterSelfHosted = await requireDispatchBarrier(
+    tx,
+    row,
+    input.concurrency,
+  );
   requireSameExecutor(row, input.executor);
   if (row.handoffAt !== null)
     throw new DeliveryError(
@@ -291,7 +259,7 @@ async function admitClaim(this: Delivery, tx: Transaction, input: ClaimInput) {
   }
   if (row.status !== "queued")
     throw new DeliveryError("CONFLICT", "Deployment is not queued");
-  return admitQueued.call(this, tx, row, input);
+  return admitQueued.call(this, tx, row, { ...input, afterSelfHosted });
 }
 
 /**

@@ -18,6 +18,7 @@ type PublishedArtifact = {
 export async function publishVerifiedSet(
   context: Context,
   build: {
+    requestId?: string;
     serviceId: string;
     pipelineNumber: number;
     sourceRevision: string;
@@ -26,7 +27,7 @@ export async function publishVerifiedSet(
 ) {
   const published = await context.delivery.publish(
     {
-      requestId: `publish/${build.serviceId}`,
+      requestId: build.requestId ?? `publish/${build.serviceId}`,
       serviceId: build.serviceId,
       sourceRevision: build.sourceRevision,
       ciUrl: `https://woodpecker.sjer.red/repos/1/pipeline/${String(build.pipelineNumber)}`,

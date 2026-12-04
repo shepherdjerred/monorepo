@@ -902,6 +902,14 @@ ordinary claim or lease renewal takes the marker, and the outgoing Workflow's
 close is not an orphan. The successor verifies acceptance and finishes; if it
 cannot, the deployment ends recovery-required with its locks and barrier held.
 
+Between successive self-hosted releases, a clean completion gives one turn to
+the oldest currently eligible ordinary deployment with a submitted Workflow.
+A replacement request can take the turn once its Workflow is submitted. The
+turn expires 90 seconds after the original completion if nobody claims it. A
+deployment that claims runs under the normal custody rules. If no ordinary
+deployment qualifies, the next self-hosted release can proceed as soon as its
+normal drain and admission checks pass.
+
 ## Monitors
 
 A recipe's oracle may declare a monitor: one image component, alarm matchers
