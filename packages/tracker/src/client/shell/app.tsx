@@ -154,20 +154,12 @@ function WorkspaceSkeleton({ route }: { route: RouteInfo }) {
       return <DetailSkeleton identifier={route.identifier ?? ""} />;
     }
     case "activity": {
-      return (
-        <div className="reading-page">
-          <ActivitySkeleton />
-        </div>
-      );
+      return <ActivitySkeleton />;
     }
     case "actors":
     case "actor":
     case "projects": {
-      return (
-        <div className="reading-page">
-          <ActorsSkeleton />
-        </div>
-      );
+      return <ActorsSkeleton />;
     }
     case "forum":
     case "forum-thread": {

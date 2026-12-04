@@ -68,7 +68,7 @@
   {
     "rule": "bare-element-selector",
     "file": "src/client/styles/pages.css",
-    "count": 38,
+    "count": 1,
     "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
   },
   {
@@ -88,12 +88,6 @@
     "file": "src/client/styles/planning.css",
     "count": 2,
     "reason": "Baseline at CU1. Tracker moves onto the shared pieces in T1\u2013T7."
-  },
-  {
-    "rule": "bare-element-selector",
-    "file": "src/client/styles/skeleton.css",
-    "count": 1,
-    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
   },
   {
     "rule": "bare-element-selector",
