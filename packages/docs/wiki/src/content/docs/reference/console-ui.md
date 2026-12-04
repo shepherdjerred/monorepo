@@ -105,6 +105,8 @@ are listed in their conformance allowlists.
 
 Status is always a glyph plus a word (`StatusGlyph`); a state that is not a
 severity borrows one's colour with its own icon, such as Running or Queued.
+An app's own glyph element, such as Tracker's workflow-state rings, keeps
+its own colour in the same slot.
 
 ## Contrast contract
 

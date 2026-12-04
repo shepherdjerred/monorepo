@@ -8,6 +8,10 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Severity } from "@shepherdjerred/console-ui/tokens.ts";
+import {
+  SlotIcon,
+  type IconSlot,
+} from "@shepherdjerred/console-ui/components/icon-slot.tsx";
 
 export const SEVERITY_ICON: Readonly<Record<Severity, LucideIcon>> = {
   ok: CircleCheckIcon,
@@ -40,8 +44,9 @@ export type StatusGlyphProps = {
   /**
    * Replaces the severity's glyph with another lucide icon (e.g. a spinner
    * for "Running", a clock for "Queued"); the colour stays the severity's.
+   * An element an app draws (a workflow-state glyph) keeps its own colour.
    */
-  readonly icon?: LucideIcon;
+  readonly icon?: IconSlot;
 };
 
 /** A 14px severity glyph in the severity colour, with its word. */
@@ -51,10 +56,12 @@ export function StatusGlyph({
   hideLabel = false,
   icon,
 }: StatusGlyphProps): React.JSX.Element {
-  const Icon = icon ?? SEVERITY_ICON[severity];
   return (
     <span className="ui-glyph" data-sev={severity}>
-      <Icon className="ui-glyph-icon" aria-hidden="true" />
+      <SlotIcon
+        icon={icon ?? SEVERITY_ICON[severity]}
+        className="ui-glyph-icon"
+      />
       <span className={hideLabel ? "ui-sr-only" : "ui-glyph-label"}>
         {label}
       </span>

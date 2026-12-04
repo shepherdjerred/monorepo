@@ -185,7 +185,9 @@ test("the app pages its lists and an edit refetches only what it touched", async
   await page.goto("/issues");
   await expect(page.getByRole("list", { name: "Issues" })).toBeVisible();
   await page.goto("/board");
-  await expect(page.locator(".board-card").first()).toBeVisible();
+  await expect(
+    page.getByRole("group", { name: "Board" }).getByRole("article").first(),
+  ).toBeVisible();
   await page.goto("/actors/human%3Ajerred");
   await expect(
     page.getByRole("heading", { name: "Created issues", exact: true }),

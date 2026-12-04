@@ -1,89 +1,84 @@
 /*
- * The board on console surfaces: columns are --ui-head wells with a 32px
- * head row, cards are --ui-panel with the panel line. It starts under the
+ * The board is Tracker's own widget, drawn only with console-ui tokens and
+ * pieces: columns are --ui-head wells whose heading is a StatusGlyph and a
+ * .ui-count, cards are --ui-panel with the panel line. It starts under the
  * same full-bleed rule as the list.
  */
 .board {
   display: flex;
-  gap: 12px;
-  padding: 16px 20px 20px;
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-4) var(--ui-gutter) var(--ui-gutter);
   border-top: 1px solid var(--ui-line);
   overflow-x: auto;
   min-height: calc(100dvh - 230px);
   scroll-snap-type: x proximity;
-  scroll-padding-inline: 20px;
+  scroll-padding-inline: var(--ui-gutter);
   align-items: stretch;
 }
 .board-column {
   flex: 0 0 280px;
   min-width: 280px;
-  padding: 0 8px 8px;
+  padding: 0 var(--ui-space-2) var(--ui-space-2);
   background: var(--ui-head);
-  border-radius: 8px;
+  border-radius: var(--ui-radius-lg);
   scroll-snap-align: start;
   border: 1px solid var(--ui-line);
 }
-.board-column.over {
+.board-column[data-over] {
   border-color: var(--ui-accent);
 }
-.board-column h2 {
+.board-column-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  margin: 0 -8px 8px;
-  padding: 0 12px;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+  min-height: var(--ui-row);
+  margin: 0 calc(-1 * var(--ui-space-2)) var(--ui-space-2);
+  padding: 0 var(--ui-space-3);
   border-bottom: 1px solid var(--ui-line-soft);
-  font-size: 13px;
-  font-weight: 600;
-}
-.board-column h2 .count {
-  margin-left: auto;
-  color: var(--ui-faint);
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
+  font-size: var(--ui-text-base);
+  font-weight: var(--ui-weight-strong);
 }
 /* Skeleton and carried cards look like cards without being one, so
    nothing that finds cards on the page finds them. */
 .board-card,
 .skeleton-card,
 .lifted-card {
-  padding: 10px 12px;
+  padding: 10px var(--ui-space-3);
   background: var(--ui-panel);
   border: 1px solid var(--ui-line);
   box-shadow: none;
-  border-radius: 6px;
-  margin-bottom: 8px;
+  border-radius: var(--ui-radius-md);
+  margin-bottom: var(--ui-space-2);
 }
 .board-card:hover {
   border-color: var(--ui-btn-edge);
 }
 /* The slot a lifted card left (motion.css draws it as a dashed outline). */
-.board-card.dragging {
-  z-index: 10;
+.board-card[data-dragging] {
+  z-index: var(--ui-z-sticky);
 }
 .card-top {
   display: flex;
   align-items: center;
-  gap: 4px;
-  margin: 0 0 4px -3px;
+  gap: var(--ui-space-1);
+  margin: 0 0 var(--ui-space-1) -3px;
 }
 .card-top .identifier {
-  font-size: 12px;
+  font-size: var(--ui-text-sm);
 }
+/* The move handle is console-ui's IconButton; the negative margin keeps the
+   card's first line as short as its 14px glyphs. */
 .drag-handle {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ui-muted);
+  margin: -6px -6px -6px 0;
   touch-action: none;
   cursor: grab;
 }
 .card-title {
   display: block;
-  font-size: 13px;
+  font-size: var(--ui-text-base);
   line-height: 1.45;
-  font-weight: 500;
+  font-weight: var(--ui-weight-medium);
 }
 .card-title:hover {
   color: var(--ui-accent);
@@ -93,7 +88,7 @@
 }
 .card-labels {
   display: flex;
-  margin: 8px -3px 2px;
+  margin: var(--ui-space-2) -3px 2px;
 }
 .card-labels .row-labels {
   flex-wrap: wrap;
@@ -106,38 +101,24 @@
   min-height: 24px;
   margin: 6px 0 0 -3px;
 }
-.card-bottom .muted {
-  font-size: 12px;
+.card-meta {
   display: flex;
-  gap: 4px;
+  gap: var(--ui-space-1);
   align-items: center;
-}
-.column-empty {
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  gap: 8px;
   color: var(--ui-muted);
-  padding: 40px 0;
-  font-size: 12.5px;
+  font-size: var(--ui-text-sm);
 }
 @media (max-width: 767px) {
   .board {
-    scroll-padding-inline: 16px;
-    padding: 12px 16px 25px;
-    gap: 12px;
+    gap: var(--ui-space-3);
+    padding: var(--ui-space-3) var(--ui-gutter) 25px;
   }
   .board-column {
     flex-basis: 290px;
   }
-  .drag-handle {
-    min-width: 44px;
-    min-height: 44px;
-    margin: -14px -10px;
-  }
   .board-card,
   .skeleton-card,
   .lifted-card {
-    padding: 12px;
+    padding: var(--ui-space-3);
   }
 }

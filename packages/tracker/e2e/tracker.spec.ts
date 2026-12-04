@@ -21,7 +21,11 @@ async function prepareBoard(page: Page, title: string) {
     page.getByRole("combobox", { name: "Status", exact: true }),
   ).toHaveAttribute("data-value", "In progress");
   await page.goto("/board");
-  const card = page.locator(".board-card").filter({ hasText: title });
+  // A carried card is inert, so it is found by its issue, not its role.
+  const card = page
+    .getByRole("group", { name: "Board" })
+    .locator(`[data-row-issue="${identifier ?? ""}"]`)
+    .filter({ hasText: title });
   const target = page.getByRole("region", { name: "Todo", exact: true });
   const handle = card.getByRole("button", {
     name: `Move ${identifier ?? ""}`,
@@ -43,7 +47,7 @@ async function moveBoardCardWithKeyboard(
 ) {
   await handle.focus();
   await page.keyboard.press("Space");
-  await expect(card).toHaveClass(/dragging/u);
+  await expect(card).toHaveAttribute("data-dragging", "");
   await page.keyboard.press("ArrowLeft");
   await expect(page.locator('[id^="DndLiveRegion"]')).toContainText(
     "over Todo",
@@ -70,9 +74,9 @@ test("board also supports desktop keyboard and mobile long-press touch", async (
       x: origin.x + origin.width / 2,
       y: origin.y + origin.height / 2,
     };
-    const onHandle = await page.evaluate(({ x, y }) => {
+    const onHandle = await handle.evaluate((element, { x, y }) => {
       const hit = globalThis.document.elementFromPoint(x, y);
-      return hit !== null && hit.closest(".drag-handle") !== null;
+      return hit !== null && element.contains(hit);
     }, point);
     if (!onHandle) {
       throw new Error("Touch point is not on the move handle");
@@ -82,9 +86,9 @@ test("board also supports desktop keyboard and mobile long-press touch", async (
       type: "touchStart",
       touchPoints: [point],
     });
-    await expect(card).toHaveClass(/dragging/u);
+    await expect(card).toHaveAttribute("data-dragging", "");
     const viewportWidth = page.viewportSize()?.width ?? 390;
-    // Stay well inside `.board`'s 5% horizontal autoscroll bands (`x <= 19.5`
+    // Stay well inside the board's 5% horizontal autoscroll bands (`x <= 19.5`
     // and `x >= 370.5` on 390px) whenever aiming at Todo, so aiming cannot
     // trigger reverse right-edge autoscroll back over In progress before drop.
     const safeMinX = 40;
@@ -98,7 +102,7 @@ test("board also supports desktop keyboard and mobile long-press touch", async (
       return right >= left ? { left, right, rect } : null;
     };
     const waitForBoardStill = async () => {
-      await page.locator(".board").evaluate(
+      await page.getByRole("group", { name: "Board" }).evaluate(
         (board) =>
           new Promise<void>((resolve) => {
             let last = board.scrollLeft;
@@ -135,7 +139,7 @@ test("board also supports desktop keyboard and mobile long-press touch", async (
         ],
       });
     };
-    // Leave the autoscroll edge, let `.board` come to a full stop, then re-aim
+    // Leave the autoscroll edge, let the board come to a full stop, then re-aim
     // inside the clamped non-autoscroll band and wait two still frames before
     // releasing so `over` stays on Todo through `touchEnd`.
     await touchTarget();

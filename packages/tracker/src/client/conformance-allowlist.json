@@ -13,12 +13,6 @@
   },
   {
     "rule": "bare-element-selector",
-    "file": "src/client/styles/board.css",
-    "count": 1,
-    "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."
-  },
-  {
-    "rule": "bare-element-selector",
     "file": "src/client/styles/controls.css",
     "count": 8,
     "reason": "Baseline for the layer rule: move element defaults into @layer ui.app and drop other app layer names."

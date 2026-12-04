@@ -60,7 +60,9 @@ const surfaces: { name: string; open: (page: Page) => Promise<void> }[] = [
     name: "board",
     open: async (page) => {
       await page.goto("/board");
-      await expect(page.locator(".board-card").first()).toBeVisible();
+      await expect(
+        page.getByRole("group", { name: "Board" }).getByRole("article").first(),
+      ).toBeVisible();
     },
   },
   {

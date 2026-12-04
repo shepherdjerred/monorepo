@@ -119,8 +119,14 @@ test("a dragged card is carried by a lifted copy over a dashed slot", async ({
   page,
 }) => {
   await page.goto("/board");
-  const card = page.locator(".board-card").first();
-  const handle = card.locator(".drag-handle");
+  const board = page.getByRole("group", { name: "Board" });
+  const identifier = await board
+    .getByRole("article")
+    .first()
+    .getAttribute("data-row-issue");
+  // A carried card is inert, so it is found by its issue, not its role.
+  const card = board.locator(`[data-row-issue="${identifier ?? ""}"]`);
+  const handle = card.getByRole("button", { name: /^Move /u });
   const start = await handle.boundingBox();
   if (start === null) {
     throw new Error("No card to drag");
@@ -128,9 +134,9 @@ test("a dragged card is carried by a lifted copy over a dashed slot", async ({
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
   await page.mouse.down();
   await page.mouse.move(start.x + 60, start.y + 80, { steps: 8 });
-  const lifted = page.locator(".lifted-card");
+  const lifted = page.locator("[data-lifted-card]");
   await expect(lifted).toBeVisible();
-  await expect(card).toHaveClass(/dragging/u);
+  await expect(card).toHaveAttribute("data-dragging", "");
   await expect(card).toHaveAttribute("inert", "");
   await expect
     .poll(() => lifted.evaluate((element) => getComputedStyle(element).rotate))
@@ -138,7 +144,7 @@ test("a dragged card is carried by a lifted copy over a dashed slot", async ({
   await page.keyboard.press("Escape");
   await page.mouse.up();
   await expect(lifted).toHaveCount(0);
-  await expect(card).not.toHaveClass(/dragging/u);
+  await expect(card).not.toHaveAttribute("data-dragging");
 });
 
 test("a bulk status change over three issues plays one cue", async ({
