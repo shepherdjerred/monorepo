@@ -282,6 +282,7 @@ export function IssueDetailView(
     <main id="main">
       <title>{`${issue.type} · Errors`}</title>
       <HeaderBar
+        titleId="main-heading"
         lead={
           <BackLink
             href={`/projects/${encodeURIComponent(issue.projectSlug)}`}

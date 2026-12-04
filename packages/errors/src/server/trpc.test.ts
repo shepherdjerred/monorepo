@@ -1,4 +1,5 @@
-import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
+import { createConsoleClient } from "@shepherdjerred/console-server/caller";
+import { TRPCClientError } from "@trpc/client";
 import { describe, expect, it } from "vitest";
 import { createInMemoryErrorsRepository } from "#infrastructure/in-memory-db.ts";
 import { CANONICAL_PROJECTS } from "#infrastructure/seed-projects.ts";
@@ -59,32 +60,20 @@ async function setup(options: { readonly machineToken?: string } = {}) {
       readonly headers?: Record<string, string>;
     } = {},
   ) =>
-    createTRPCClient<AppRouter>({
-      links: [
-        httpLink({
-          url: "http://errors.local/trpc",
-          headers: {
-            ...init.headers,
-            ...(init.token === undefined
-              ? {}
-              : { authorization: `Bearer ${init.token}` }),
-          },
-          fetch: async (input, request) =>
-            server.app.request(
-              typeof input === "string"
-                ? input
-                : input instanceof URL
-                  ? input.href
-                  : input.url,
-              {
-                method: request?.method ?? "GET",
-                headers: new Headers(Object.entries(request?.headers ?? {})),
-                body: typeof request?.body === "string" ? request.body : null,
-              },
-              { peerAddress: "10.42.0.7" },
-            ),
-        }),
-      ],
+    createConsoleClient<AppRouter>({
+      url: "http://errors.local",
+      ...(init.token === undefined ? {} : { token: init.token }),
+      fetch: async (input, request) => {
+        const headers = new Headers(request?.headers);
+        for (const [name, value] of Object.entries(init.headers ?? {})) {
+          headers.set(name, value);
+        }
+        return server.app.request(
+          input instanceof Request ? input : new Request(input),
+          { ...request, headers },
+          { peerAddress: "10.42.0.7" },
+        );
+      },
     });
 
   return { server, caller };

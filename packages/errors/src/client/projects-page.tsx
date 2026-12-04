@@ -156,6 +156,7 @@ export function ProjectsView(props: ProjectsViewProps): React.JSX.Element {
     <main id="main">
       <title>Projects &amp; DSNs · Errors</title>
       <HeaderBar
+        titleId="main-heading"
         title="Projects & DSNs"
         meta={`${formatCount(projects.length)} ${projects.length === 1 ? "project" : "projects"}`}
         actions={

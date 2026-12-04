@@ -76,6 +76,7 @@ export function ReleasesView({
     <main id="main">
       <title>Releases · Errors</title>
       <HeaderBar
+        titleId="main-heading"
         title="Releases"
         meta={`${formatCount(releases.length)} ${releases.length === 1 ? "release" : "releases"}`}
         actions={
