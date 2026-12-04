@@ -17,7 +17,7 @@ import {
   CI_NODE_HOSTNAME,
   ciNodeTaintedNode,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
-import { INFRASTRUCTURE_NONPREEMPTING_PRIORITY } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
+import { CI_RAM_POOL_PRIORITY } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
 import { CI_ADMISSION_BUDGET } from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { dnsEgressRule } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
@@ -299,9 +299,16 @@ done`;
  * `ci-admission-budget.json` takes the same amount off the CI compute quota,
  * so the node's requests still fit its allocatable memory. The limit sits
  * above the tmpfs size: should the kernel charge the pages to this container
- * after all, it is never killed for holding them. Its priority class never
- * preempts: until liskov has that much memory unrequested the pod waits
- * Pending while CI pods finish, and it never evicts one.
+ * after all, it is never killed for holding them.
+ *
+ * The CI queues overcommit liskov's memory, so after a reboot CI pods can fill
+ * the node before this pod schedules. Its priority class, `ci-ram-pool-reclaim`, lets
+ * it preempt exactly the pods below it: Woodpecker's `ci-step` pods. A
+ * preempted CI step fails its workflow, once, right after a reboot; Delivery's
+ * stage Jobs and mc-sandbox pods (`batch-low`) and every service rank above
+ * the pool and are never touched. If preemption cannot free its memory, the
+ * pod stays Pending and `CIRamPoolUnavailable` fires, while the agents' boot
+ * gate keeps CI running on NVMe.
  */
 export function createCiRamPool(chart: Chart) {
   const serviceAccount = new ServiceAccount(chart, `${NAME}-service-account`, {
@@ -337,7 +344,7 @@ export function createCiRamPool(chart: Chart) {
   ApiObject.of(daemonSet).addJsonPatch(
     JsonPatch.add(
       "/spec/template/spec/priorityClassName",
-      INFRASTRUCTURE_NONPREEMPTING_PRIORITY,
+      CI_RAM_POOL_PRIORITY,
     ),
   );
 

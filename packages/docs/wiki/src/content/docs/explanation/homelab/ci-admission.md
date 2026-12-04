@@ -347,9 +347,16 @@ and `computeQuota.memory` gives up exactly that much. Every queue, the
 requests resident outside Kueue (buildkitd, the agents, node daemons) and the
 pool together still fit liskov's allocatable memory, which the Kueue
 configuration test proves. CPU, not memory, already limits liskov to two
-verify pods at once, so the carve costs no verify concurrency. The pod's
-priority class never preempts: when it needs room it waits for CI pods to
-finish rather than evicting them.
+verify pods at once, so the carve costs no verify concurrency.
+
+The queues overcommit liskov's memory, so after a reboot CI pods can fill the
+node before the pool's pod schedules, and a pod that waited for CI to drain
+could wait through a whole busy day. The pod therefore gets the one priority
+class that may preempt, and only CI: Woodpecker's step pods run at `ci-step`,
+the lowest class in the cluster, and the pool's `ci-ram-pool-reclaim` sits just above
+it. Delivery's stage Jobs, which fail rather than retry, and mc-sandbox pods
+stay at `batch-low`, above the pool, so it can never take their memory, nor any
+service's. The cost is one failed CI workflow or two right after a reboot.
 
 The 13Gi covers the measured p90 occupancy (12.3 GiB: the pool's own golden
 workspace plus two verifies and the smaller lanes), not the 24 GiB the pool

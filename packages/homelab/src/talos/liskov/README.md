@@ -323,10 +323,14 @@ destroys, exports or unmounts anything:
 | No tmpfs; directory empty               | The tmpfs, vdev and pool are created                          |
 | No tmpfs; directory not empty           | The pod fails; inspect the directory before removing anything |
 
-The pod runs at `infrastructure-nonpreempting`, which never preempts. When it
-first rolls out, or after a reboot, it waits Pending until liskov has 13Gi of
-unrequested memory, which CI pods free as they finish under the lower compute
-quota; it never evicts a CI pod.
+The pod runs at priority class `ci-ram-pool-reclaim`. When it first rolls out, or
+after a reboot that let CI pods fill liskov first, it preempts Woodpecker
+`ci-step` pods until its memory request fits; those workflows fail once. It can
+preempt nothing else: Delivery's stage Jobs and mc-sandbox pods run at
+`batch-low`, above it. `kubectl -n woodpecker-ci get events
+--field-selector reason=Preempted` lists what it took. If it still cannot
+schedule, it stays Pending, `CIRamPoolUnavailable` fires after 10 minutes, and
+the RAM agents' boot gate keeps CI on NVMe.
 
 Any state but ONLINE fails the pod and fires `CIRamPoolUnavailable`; the pool is
 left for an operator. Its contents are disposable workspaces, so when

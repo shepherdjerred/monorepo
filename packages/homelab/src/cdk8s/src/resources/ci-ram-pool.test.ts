@@ -75,7 +75,7 @@ function synth() {
 }
 
 describe("liskov RAM workspace pool", () => {
-  it("runs once on liskov without preempting and requests the budget's RAM pool memory", () => {
+  it("runs once on liskov, may preempt only CI step pods, and requests the budget's RAM pool memory", () => {
     const daemonSet = DaemonSetSchema.parse(
       synth().find((item) => item.kind === "DaemonSet"),
     );
@@ -84,9 +84,9 @@ describe("liskov RAM workspace pool", () => {
       namespace: "node-tuning",
     });
     const pod = daemonSet.spec.template.spec;
-    // Same value as infrastructure-critical, but it waits for CI pods to
-    // finish instead of evicting them.
-    expect(pod.priorityClassName).toBe("infrastructure-nonpreempting");
+    // It gets its memory after a reboot even when CI pods filled liskov
+    // first, by preempting `ci-step` pods only (priority-classes.test.ts).
+    expect(pod.priorityClassName).toBe("ci-ram-pool-reclaim");
     expect(pod.automountServiceAccountToken).toBe(false);
     expect(pod.tolerations.map(({ key }) => key)).toContain("ci");
     expect(JSON.stringify(pod.affinity)).toContain('"liskov"');
