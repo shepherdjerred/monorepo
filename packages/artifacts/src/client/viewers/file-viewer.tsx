@@ -31,7 +31,6 @@ export function FileViewer({
         <a
           className="ui-btn"
           data-variant="primary"
-          data-size="page"
           href={href}
           download={version.entryPath}
         >

@@ -181,29 +181,6 @@ Severity is one of `ok`, `info`, `unknown`, `warning` or `error`. Set
 Hub's `/kit` page (open it from ⌘K) shows every piece in a list page and a
 detail page, in both themes.
 
-### Deprecated
-
-These copy the old Hub look and are deleted with the page kit (K1), once Go
-link and the Flags draft have moved off them. ESLint's `no-deprecated` flags
-each use; Go link's are recorded in its `eslint-suppressions.json`.
-
-| Deprecated                                                             | Use instead                                                 |
-| ---------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `PageBody`                                                             | `<main id="main">` in `ConsoleShell`                        |
-| `PageHeading`                                                          | `HeaderBar`                                                 |
-| `SummaryGrid`, `.ui-summary*`                                          | `FigureStrip`                                               |
-| `Card`, `CardToolbar`                                                  | `Section`, `.ui-toolbar`                                    |
-| `Tag`                                                                  | `Chip`                                                      |
-| `Segmented`                                                            | `Tabs`                                                      |
-| `TopBar`, `ThemeToggle`                                                | `ConsoleShell`                                              |
-| `SeverityBadge`                                                        | `StatusGlyph`                                               |
-| `Button size="page"`                                                   | `Button` (28px)                                             |
-| `.ui-data`, `.ui-eyebrow`, `.ui-input`, `.ui-select`, `.ui-block-head` | `.ui-table`, `HeaderBar`, `Field`, `SearchField`, `Section` |
-
-Their components live in `src/components/page-kit/` and their styles in
-`src/styles/page.css`, which also keeps the old banner,
-state and 36px search look inside a `PageBody` so Go link renders unchanged.
-
 ## Detail pages, forms, time and feedback
 
 | Export                                                                                           | Renders                                                                                                                                                               |
@@ -317,8 +294,7 @@ components draw; the pairs are listed in the
    no `text-transform`, letter-spacing only `0`/`normal`/the body value,
    font sizes, weights, radii and z-indexes only through tokens, the round
    radius only on dots, no `clamp()`, no colour literals, media queries in
-   range syntax on the token breakpoints. The deprecated `page.css` has a
-   frozen count per rule.
+   range syntax on the token breakpoints.
 2. **The per-app scan** (`@shepherdjerred/console-ui/testing`). Each console
    has a `conformance.test.ts`:
 
@@ -369,8 +345,7 @@ components draw; the pairs are listed in the
 ## Rules for the stylesheet
 
 - `index.css` declares `@layer ui.reset, ui.tokens, ui.app, ui.components` and
-  imports one file per piece from `src/styles/components/`, then the
-  deprecated `page.css`. An app's unlayered CSS always wins, which is why
+  imports one file per piece from `src/styles/components/`. An app's unlayered CSS always wins, which is why
   the scan forbids restyling shared classes.
 - Apps put element defaults and app-only styles in `@layer ui.app { ... }`
   and nothing else in a layer. Unlayered element rules, or a top-level app

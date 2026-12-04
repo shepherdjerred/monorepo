@@ -254,11 +254,6 @@ one-key shortcut on the same key. Two shortcuts on one binding in one scope,
 or one id twice, throw. Hints show ⌘ ⌥ ⇧ on Apple platforms and Ctrl/Alt
 elsewhere; `aria-keyshortcuts` gives `Meta+K Control+K` for `Mod+K`.
 
-The page kit (`PageBody`, `PageHeading`, `SummaryGrid`, `Card`,
-`CardToolbar`, `Tag`, `Segmented`, `TopBar`, `ThemeToggle`, `SeverityBadge`,
-`Button size="page"`, `.ui-data`, `.ui-summary*`, `.ui-eyebrow`) is
-deprecated and is deleted once nothing imports it.
-
 ## Detail, form, time and feedback pieces
 
 | Piece                                                  | Job                                    | Key props                                                                      |
@@ -327,11 +322,11 @@ itself to the same vocabulary.
 
 ## Cascade layers and naming
 
-| Layer           | File                                                        | Contents                                     |
-| --------------- | ----------------------------------------------------------- | -------------------------------------------- |
-| `ui.reset`      | `reset.css`                                                 | Replacement for Tailwind v4 Preflight        |
-| `ui.tokens`     | `tokens.css`, `fonts.css`                                   | Tokens, Inter, Berkeley Mono, font stacks    |
-| `ui.components` | `components/*.css` (one per piece), `page.css` (deprecated) | `ui-*` shell, component and page-kit classes |
+| Layer           | File                               | Contents                                  |
+| --------------- | ---------------------------------- | ----------------------------------------- |
+| `ui.reset`      | `reset.css`                        | Replacement for Tailwind v4 Preflight     |
+| `ui.tokens`     | `tokens.css`, `fonts.css`          | Tokens, Inter, Berkeley Mono, font stacks |
+| `ui.components` | `components/*.css` (one per piece) | `ui-*` shell and component classes        |
 
 Unlayered app CSS beats all three layers, which is why the conformance scan
 forbids restyling `.ui-*` classes. Every class starts with `ui-`.
