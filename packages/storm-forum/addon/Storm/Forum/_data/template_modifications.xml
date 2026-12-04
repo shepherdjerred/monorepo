@@ -12,6 +12,11 @@
     <find><![CDATA[</head>]]></find>
     <replace><![CDATA[<xf:include template="storm_brand_head" />$0]]></replace>
   </modification>
+  <modification type="public" template="PAGE_CONTAINER" modification_key="storm_minecraft_affiliation" description="Display the Minecraft non-affiliation notice in the public footer" execution_order="20" enabled="1" action="str_replace">
+    <find><![CDATA[<div class="p-footer-row">]]></find>
+    <replace><![CDATA[<p><strong>NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT</strong></p>
+			$0]]></replace>
+  </modification>
   <modification type="public" template="PAGE_CONTAINER" modification_key="storm_classic_reactions_css" description="Classic ratings styling on native forum pages" execution_order="10" enabled="1" action="str_replace">
     <find><![CDATA[<xf:set var="$cssUrls" value="{{ ['public:normalize.css', 'public:fa.css'] }}" />]]></find>
     <replace><![CDATA[$0<xf:css src="storm_forum.less" />]]></replace>
