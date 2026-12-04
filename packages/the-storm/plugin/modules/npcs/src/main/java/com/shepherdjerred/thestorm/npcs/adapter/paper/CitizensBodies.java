@@ -181,8 +181,10 @@ public final class CitizensBodies implements NpcBodies, Listener {
   }
 
   @Override
-  public void saveHome(LivingEntity entity, String home) {
-    require(entity).data().setPersistent(HOME, home);
+  public void track(LivingEntity entity, String home) {
+    var data = require(entity).data();
+    data.setPersistent(HOME, home);
+    data.setPersistent(NPC.Metadata.RESPAWN_DELAY, -1);
   }
 
   @Override

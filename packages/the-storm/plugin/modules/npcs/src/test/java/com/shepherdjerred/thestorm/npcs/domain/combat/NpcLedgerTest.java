@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.npcs.domain.combat.NpcLedger.Attack;
 import com.shepherdjerred.thestorm.npcs.domain.combat.NpcLedger.Response;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -47,9 +48,12 @@ final class NpcLedgerTest {
     restored.restore(ledger.snapshot());
     assertThat(restored.awaitingDawn("nat")).isTrue();
     assertThat(restored.isWanted(WORLD, alice, 23_999)).isTrue();
-    assertThat(restored.expire(Map.of(WORLD, 23_999L))).isFalse();
-    assertThat(restored.expire(Map.of())).isFalse();
-    assertThat(restored.expire(Map.of(WORLD, 72_000L))).isTrue();
+    assertThat(restored.expire(Map.of(WORLD, 23_999L), Set.of())).isFalse();
+    assertThat(restored.expire(Map.of(), Set.of())).isFalse();
+    assertThat(restored.expire(Map.of(WORLD, 72_000L), Set.of("nat"))).isTrue();
+    assertThat(restored.awaitingDawn("nat")).isTrue();
+    assertThat(restored.snapshot().wanted()).isEmpty();
+    assertThat(restored.expire(Map.of(WORLD, 72_000L), Set.of())).isTrue();
     assertThat(restored.awaitingDawn("nat")).isFalse();
     assertThat(restored.snapshot()).isEqualTo(NpcLedger.Snapshot.empty());
     assertThat(restored.hit(attack("nat", 72_000), false)).isEqualTo(Response.FIRST_WARNING);

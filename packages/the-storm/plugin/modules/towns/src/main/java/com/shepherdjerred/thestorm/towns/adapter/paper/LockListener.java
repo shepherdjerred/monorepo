@@ -97,10 +97,11 @@ final class LockListener implements Listener {
     return kinds;
   }
 
-  @EventHandler(priority = EventPriority.LOW)
+  @EventHandler(priority = EventPriority.NORMAL)
   void onInteract(PlayerInteractEvent event) {
     var block = event.getClickedBlock();
     if (block == null
+        || event.useInteractedBlock() == Event.Result.DENY
         || event.getAction() != Action.RIGHT_CLICK_BLOCK
         || !kinds.isLockable(block.getType())) {
       return;

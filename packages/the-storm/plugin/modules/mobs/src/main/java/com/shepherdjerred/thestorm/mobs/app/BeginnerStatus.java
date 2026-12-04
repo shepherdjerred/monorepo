@@ -12,6 +12,11 @@ public interface BeginnerStatus {
   /** Main-thread cached status; empty while initial storage or flag evaluation is loading. */
   Optional<Status> current(UUID player);
 
+  /** A survival NPC cannot start an encounter until the human's allowance is known. */
+  default boolean protectsFromNpcs(UUID player) {
+    return current(player).map(Status::protectsFromNpcs).orElse(true);
+  }
+
   record Status(
       boolean enabled,
       Duration active,

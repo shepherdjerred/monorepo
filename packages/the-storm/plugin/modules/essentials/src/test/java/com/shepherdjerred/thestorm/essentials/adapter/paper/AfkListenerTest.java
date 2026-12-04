@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import net.kyori.adventure.inventory.Book;
 import net.kyori.adventure.text.Component;
@@ -24,6 +25,8 @@ final class AfkListenerTest {
   private ServerMock server;
   private PlayerMock player;
   private AfkTracker afk;
+  private AfkListener listener;
+  private UUID exemptId;
 
   @BeforeEach
   void open() {
@@ -32,7 +35,8 @@ final class AfkListenerTest {
     player = server.addPlayer();
     var time = InstantSource.fixed(Instant.parse("2026-10-16T12:00:00Z"));
     var analytics = ProductAnalytics.disabled();
-    afk = new AfkTracker(time, Duration.ofMinutes(5), analytics);
+    exemptId = UUID.randomUUID();
+    afk = new AfkTracker(time, Duration.ofMinutes(5), analytics, Set.of(exemptId));
     afk.joined(player.getUniqueId());
     afk.toggle(player.getUniqueId());
     var runtime =
@@ -41,7 +45,7 @@ final class AfkListenerTest {
     var book =
         Book.book(
             Component.text("Rules"), Component.text("Storm"), List.of(Component.text("Page")));
-    var listener = new AfkListener(runtime, afk, new PlayerCommands(runtime, book, book, afk));
+    listener = new AfkListener(runtime, afk, new PlayerCommands(runtime, book, book, afk));
     server.getPluginManager().registerEvents(listener, plugin);
   }
 
@@ -52,6 +56,25 @@ final class AfkListenerTest {
 
   private ApprovedChatEvent publication() {
     return new ApprovedChatEvent(player, Component.text("hello"), UUID.randomUUID());
+  }
+
+  @Test
+  void sweepResetsOnlyAnOnlineExemptPlayersPaperIdleTimer() {
+    var exempt =
+        new PlayerMock(server, "Exempt", exemptId) {
+          boolean reset;
+
+          @Override
+          public void resetIdleDuration() {
+            reset = true;
+          }
+        };
+    listener.sweep();
+    assertThat(exempt.reset).isFalse();
+    server.addPlayer(exempt);
+    listener.sweep();
+    assertThat(exempt.reset).isTrue();
+    assertThat(afk.isAfk(player.getUniqueId())).isTrue();
   }
 
   @Test

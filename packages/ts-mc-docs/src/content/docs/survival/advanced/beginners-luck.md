@@ -11,4 +11,4 @@ For the first six hours, nearby levelled hostile mobs become level one. Their me
 
 Nearby players share the lower mob levels, but not your personal damage reduction. PvP, bosses, environmental hazards, and minigames retain their normal rules. Ordinary mobs remain dangerous.
 
-For all twelve hours, you and Spawn Town NPCs cannot damage each other. You can still talk to them, train, and take quests. See [levelled monsters](/survival/advanced/monsters/) for wilderness difficulty after protection ends.
+For all twelve hours, you and survival NPCs cannot damage each other. This includes the Spawn Town cast, South Mines characters, and roaming companions. You can still talk to them, train, and take quests. See [levelled monsters](/survival/advanced/monsters/) for wilderness difficulty after protection ends.

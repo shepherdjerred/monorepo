@@ -79,6 +79,19 @@ final class ShippedContentTest {
   }
 
   @Test
+  void everyNamedStationHasRoomForPlayersToApproach() {
+    var npcs = shipped().sortedNpcs();
+    for (var i = 0; i < npcs.size(); i++) {
+      var first = npcs.get(i);
+      for (var second : npcs.subList(i + 1, npcs.size())) {
+        assertThat(first.home().position().distance(second.home().position()))
+            .as("spacing between %s and %s", first.id(), second.id())
+            .isGreaterThanOrEqualTo(4.0);
+      }
+    }
+  }
+
+  @Test
   void everyTrackHasATrainerWhoseDialogueOpensIt() {
     var content = shipped();
     var trainers =
@@ -110,7 +123,7 @@ final class ShippedContentTest {
   void theBankerPointsPlayersToTheAvailableExchange() {
     var content = shipped();
     var braxton = content.npc("braxton").orElseThrow();
-    assertThat(braxton.roles()).containsExactlyInAnyOrder("banker", "beginner-safe");
+    assertThat(braxton.roles()).containsExactly("banker");
     var greet = content.dialogue(braxton).orElseThrow().nodes().get("greet");
     assertThat(java.util.Objects.requireNonNull(greet).text()).contains("/shop braxtons-exchange");
     assertThat(braxton.trainer()).isEmpty();

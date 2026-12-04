@@ -1,8 +1,11 @@
+import { randomBytes } from "node:crypto";
 import { Vec3 } from "vec3";
 import { describe, expect } from "vitest";
 import { z } from "zod";
 import { test } from "./fixtures.ts";
 import {
+  connectBot,
+  disconnectBot,
   waitForMessage,
   waitForTranslation,
   waitUntil,
@@ -112,6 +115,46 @@ describe("disposable Paper 26.3 server", () => {
     );
     expect(cleared).toEqual({ count: 5, player: bot.username });
   });
+
+  test("native and installed-plugin notices use the server frame", async ({
+    bot,
+    rcon,
+  }) => {
+    const notice = waitForMessage(
+      bot,
+      /^\[Server\]: Native presentation check$/u,
+    );
+    await rcon.command(
+      `minecraft:tellraw ${bot.username} {"text":"Native presentation check"}`,
+    );
+    await notice;
+    await rcon.command(`op ${bot.username}`);
+    const pluginNotice = waitForMessage(bot, /^\[Server\]: .*LuckPerms/iu);
+    bot.chat("/luckperms:luckperms info");
+    await pluginNotice;
+  });
+
+  test("an observer sees one server frame on visible joins and quits", async ({
+    bot,
+    server,
+  }) => {
+    const username = `style_${randomBytes(3).toString("hex")}`;
+    const joined = waitForMessage(bot, /^\[Server\]: (\w+) joined the game$/u);
+    const visitor = await connectBot({
+      host: server.host,
+      port: server.gamePort,
+      username,
+    });
+    try {
+      const [, joinedName] = await joined;
+      expect(joinedName).toBe(username);
+    } finally {
+      const quit = waitForMessage(bot, /^\[Server\]: (\w+) left the game$/u);
+      await disconnectBot(visitor);
+      const [, quitName] = await quit;
+      expect(quitName).toBe(username);
+    }
+  });
 });
 
 describe("multi-player flows", () => {
@@ -147,9 +190,10 @@ describe("multi-player flows", () => {
         secondBot.players[bot.username]?.entity !== undefined,
     );
 
-    const heard = waitForMessage(secondBot, /storm incoming/u);
+    const heard = waitForMessage(secondBot, /^.*storm incoming.*$/u);
     bot.chat("storm incoming");
-    await heard;
+    const [line] = await heard;
+    expect(line).not.toMatch(/^\[Server\]/u);
 
     // Grief-style flow: the first bot breaks a block; the second observes it.
     const target = new Vec3(402, -60, 0);

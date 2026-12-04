@@ -13,7 +13,26 @@ public final class HouseStyle {
   /** The Storm's brand teal. */
   public static final TextColor BRAND = TextColor.color(0x4DCCC4);
 
+  /** Identifies an already rendered player channel on Paper's unsigned system-message path. */
+  public static final String CHANNEL_TRANSLATION = "thestorm.chat.rendered_channel";
+
   private HouseStyle() {}
+
+  /**
+   * An empty native translation fallback leaves channel text and interactions intact on every
+   * client.
+   */
+  public static Component channel(Component rendered) {
+    return Component.translatable(CHANNEL_TRANSLATION, "").append(rendered);
+  }
+
+  /**
+   * Native announcements carry a default outer color. Keep the translation and its styled
+   * arguments.
+   */
+  public static Component announcement(String label, Component nativeMessage) {
+    return info(label, nativeMessage.color(NamedTextColor.GRAY));
+  }
 
   public static Component info(String label, Component message) {
     return prefix(label).append(message.colorIfAbsent(NamedTextColor.GRAY));

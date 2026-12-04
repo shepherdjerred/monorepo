@@ -232,6 +232,31 @@ final class AppServicesTest {
   }
 
   @Test
+  void idleExemptionKeepsActivityCheckpointsAndManualAwayStatus() {
+    var afk =
+        new AfkTracker(
+            clock,
+            Duration.ofMinutes(5),
+            com.shepherdjerred.thestorm.core.analytics.ProductAnalytics.disabled(),
+            java.util.Set.of(ALICE));
+    var observed = new ArrayList<Boolean>();
+    afk.observe((id, active) -> {
+      if (id.equals(ALICE)) observed.add(active);
+    });
+    afk.joined(ALICE);
+    afk.joined(BOB);
+    clock.advance(Duration.ofHours(1));
+    assertThat(afk.sweep()).containsExactly(BOB);
+    assertThat(afk.isAfk(ALICE)).isFalse();
+    assertThat(afk.toggle(ALICE)).isTrue();
+    assertThat(afk.sweep()).isEmpty();
+    assertThat(afk.isAfk(ALICE)).isTrue();
+    assertThat(afk.active(ALICE)).isTrue();
+    afk.left(ALICE);
+    assertThat(observed).containsExactly(true, true, false, false, true, false);
+  }
+
+  @Test
   void afkToggleAndLeaving() {
     var afk =
         new AfkTracker(

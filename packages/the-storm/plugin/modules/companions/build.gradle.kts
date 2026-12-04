@@ -3,6 +3,7 @@ plugins { id("storm.jooq-conventions") }
 dependencies {
   implementation(project(":chat"))
   implementation(project(":essentials"))
+  implementation(project(":mobs"))
   compileOnly(libs.citizens) { isTransitive = false }
   testImplementation(libs.citizens) { isTransitive = false }
   compileOnly(libs.coreprotect) { isTransitive = false }

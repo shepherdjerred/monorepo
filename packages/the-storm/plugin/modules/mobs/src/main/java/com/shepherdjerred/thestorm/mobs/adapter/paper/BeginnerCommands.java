@@ -44,7 +44,9 @@ final class BeginnerCommands {
     if (status.active().compareTo(status.normalAfter()) >= 0) return "Beginner's luck has ended.";
     return "Wilderness mobs are gentler for "
         + hours(status.normalAfter().minus(status.active()))
-        + " more active hours.";
+        + " more active hours. You take "
+        + Math.round(status.damageMultiplier() * 100)
+        + "% of ordinary mob damage. You and survival NPCs cannot hurt each other during this time.";
   }
 
   private static String hours(Duration duration) {

@@ -101,10 +101,15 @@ final class PaperProtection implements Protection {
     if (owner.equals(Protection.SERVER_HISTORICAL_LIFT) && serverHistoricalLiftLand(land)) {
       return Decision.allowed();
     }
-    if (publicShopLift(land, owner) && check(owner, ProtectedAction.BUILD, location).isAllowed()) {
-      return Decision.allowed();
-    }
+    if (mayUseShopTravelControl(owner, location)) return Decision.allowed();
     return ordinary;
+  }
+
+  @Override
+  public boolean mayUseShopTravelControl(UUID owner, Location location) {
+    requireMainThread();
+    return publicShopLift(guard.land(location), owner)
+        && check(owner, ProtectedAction.BUILD, location).isAllowed();
   }
 
   @Override
@@ -159,9 +164,8 @@ final class PaperProtection implements Protection {
   }
 
   static boolean publicShopLift(Land land, UUID owner) {
-    return land instanceof Land.HeritageLand(_, _, Land.ParcelLand(var parcel))
-        && parcel.definition().kind()
-            == com.shepherdjerred.thestorm.towns.domain.parcel.ParcelKind.PERMANENT_SHOP
+    return land.underlyingLand() instanceof Land.ParcelLand(var parcel)
+        && parcel.definition().kind().isShop()
         && parcel.phase()
             == com.shepherdjerred.thestorm.towns.domain.parcel.ProtectedParcel.Phase.ACTIVE
         && parcel.owners().contains(owner);

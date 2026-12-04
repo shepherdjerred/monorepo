@@ -4,5 +4,9 @@ package com.shepherdjerred.thestorm.towns.domain.parcel;
 public enum ParcelKind {
   HERITAGE,
   PERMANENT_SHOP,
-  RENTAL_SHOP
+  RENTAL_SHOP;
+
+  public boolean isShop() {
+    return this == PERMANENT_SHOP || this == RENTAL_SHOP;
+  }
 }

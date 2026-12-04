@@ -41,6 +41,20 @@ async function nextDay(rcon: RconClient): Promise<void> {
   await Bun.sleep(1500);
 }
 
+async function expectRestored(
+  rcon: RconClient,
+  id: string,
+  identity: string,
+): Promise<void> {
+  await eventually(`${id} returns alive at dawn`, async () => {
+    const result = await rcon.command(
+      `execute if entity @e[tag=thestorm_npc_${id},nbt={Health:20.0f}]`,
+    );
+    return result.includes("Test passed");
+  });
+  expect(await rcon.command(`data get entity ${npc(id)} UUID`)).toBe(identity);
+}
+
 describe("NPC combat on Paper with all modules", () => {
   test("two damaging warnings precede defense, and dawn restores a killed NPC", async ({
     bot,
@@ -126,7 +140,16 @@ describe("NPC combat on Paper with all modules", () => {
   test("guards take melee damage and lethal first hits summon immediate defense", async ({
     bot,
     rcon,
+    server,
   }) => {
+    await waitUntil(
+      "first-join teleport to the welcome plaza",
+      () => bot.entity.position.distanceTo(new Vec3(6.5, 73, 118.5)) < 2,
+    );
+    const identities = new Map<string, string>();
+    for (const id of ["zavier", "market-guard"]) {
+      identities.set(id, await rcon.command(`data get entity ${npc(id)} UUID`));
+    }
     await rcon.command(`minecraft:tp ${npc("market-guard")} -34.5 64 4.5`);
     await rcon.command(`minecraft:tp ${bot.username} -34.5 64 3`);
     await waitUntil("visible market sentry", () =>
@@ -159,7 +182,6 @@ describe("NPC combat on Paper with all modules", () => {
     );
     await rcon.command(`minecraft:tp ${bot.username} 500 64 500`);
     await rcon.command(`damage ${npc("market-guard")} 100 minecraft:generic`);
-    await Bun.sleep(600);
     expect(await rcon.command("stormnpc list")).toMatch(
       /market-guard:.*dead; returns at dawn/u,
     );
@@ -170,6 +192,12 @@ describe("NPC combat on Paper with all modules", () => {
       expect(drops).not.toContain("Test passed");
     }
     await nextDay(rcon);
+    for (const [id, identity] of identities) {
+      await expectRestored(rcon, id, identity);
+    }
+    const logs = await serverLogs(server);
+    expect(logs).not.toMatch(/Entity uuid already exists: .*EntityHumanNPC/u);
+    expect(logs).not.toContain("Citizens NPC has no living body");
   });
 
   test("civilians flee and call guards for hostile mobs while peaceful animals stay safe", async ({
@@ -212,8 +240,18 @@ describe("NPC combat on Paper with all modules", () => {
       );
     });
     expect(await health(rcon, "@e[tag=npc-peaceful,limit=1]")).toBe(10);
+    await rcon.command(`minecraft:tp ${bot.username} 260.5 90 3.5`);
     await rcon.command("kill @e[tag=npc-hostile]");
     await rcon.command("kill @e[tag=npc-peaceful]");
+    await eventually(
+      "Stan returns to the market after the last player leaves",
+      async () => {
+        const atMarket = await rcon.command(
+          `execute as ${npc("stan")} positioned -35.5 64 0.5 if entity @s[distance=..1]`,
+        );
+        return atMarket.includes("Test passed");
+      },
+    );
     await rcon.command(`gamemode survival ${bot.username}`);
     await rcon.command("difficulty peaceful");
   });

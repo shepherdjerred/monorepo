@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.mobs.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
+import com.shepherdjerred.thestorm.core.players.NpcDamageGuard;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.mobs.adapter.db.JooqBeginnerTimeStore;
@@ -95,7 +96,8 @@ public final class MobsPaper {
         List.of(
             new SpawnListener(rules, levels, regions, context.random()),
             new StrengthListener(levels, hooks.loot(), context.random(), sealed),
-            beginnerListener);
+            beginnerListener,
+            new NpcDamageGuard(sealed, beginner::protectsFromNpcs));
     listeners.forEach(
         listener -> server.getPluginManager().registerEvents(listener, context.plugin()));
     context

@@ -37,6 +37,14 @@ public sealed interface Land {
     return this instanceof HeritageLand heritage ? heritage.underlying() : this;
   }
 
+  /** In Spawn Town and shop parcels, only explicitly public block services are usable. */
+  default boolean restrictsPublicInteractions() {
+    var underlying = underlyingLand();
+    return (underlying instanceof ParcelLand(var parcel) && parcel.definition().kind().isShop())
+        || (underlying instanceof RegionLand(var region) && region.id().equals("spawn"))
+        || (this instanceof HeritageLand(var site, _, _) && site.id().equals("spawn"));
+  }
+
   /** Safe arrival protection also applies to entities whose damage has no attributable actor. */
   default boolean preventsPlayerDamage() {
     return switch (this) {

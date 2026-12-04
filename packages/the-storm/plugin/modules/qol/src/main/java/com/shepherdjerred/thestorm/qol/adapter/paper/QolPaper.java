@@ -166,6 +166,11 @@ public final class QolPaper {
         new SortBehavior(
             new SortBehavior.Wiring(runtime, sorts, app.sorts(), config.sort(), sorting));
     var paper = new QolPaper(permissions, app.combat(), sleep, banks, sorts, context.logger());
+    if (server.getPluginManager().getPlugin("BlueMap") != null) {
+      paper.tasks.add(
+          com.shepherdjerred.thestorm.qol.adapter.bluemap.BlueMapGraves.start(
+              context, app.graves(), policy));
+    }
 
     app.guards()
         .add((mover, destination) ->

@@ -31,6 +31,10 @@ final class AfkListener implements Listener {
 
   /** Marks idle players away. Runs periodically on the main thread. */
   void sweep() {
+    for (var id : afk.idleExemptPlayers()) {
+      var player = runtime.server().getPlayer(id);
+      if (player != null) player.resetIdleDuration();
+    }
     for (var id : afk.sweep()) {
       var player = runtime.server().getPlayer(id);
       if (player != null) {

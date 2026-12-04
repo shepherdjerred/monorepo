@@ -89,12 +89,54 @@ final class ProtectionListenersTest extends AegisServer {
     assertThat(rightClick(bob, spawnChest)).isEqualTo(Event.Result.DENY);
   }
 
+  @Test
+  void vanillaWorkstationsAndDecorativeSignsInSpawnRemainClosed() {
+    var atSpawn = block(0, Y, 0);
+    var outside = block(WILD_X, Y, Z);
+    for (var type : List.of(Material.CRAFTING_TABLE, Material.OAK_SIGN)) {
+      atSpawn.setType(type);
+      outside.setType(type);
+      assertThat(rightClick(bob, atSpawn)).as("spawn %s", type).isEqualTo(Event.Result.DENY);
+      assertThat(rightClick(bob, outside))
+          .as("wilderness %s", type)
+          .isNotEqualTo(Event.Result.DENY);
+    }
+  }
+
   private Event.Result rightClick(PlayerMock player, Block block) {
     var event =
         call(
             new PlayerInteractEvent(
                 player, Action.RIGHT_CLICK_BLOCK, null, block, BlockFace.UP, EquipmentSlot.HAND));
     return event.useInteractedBlock();
+  }
+
+  @Test
+  void registeredTravelCanConsumeASpawnButtonWithoutOpeningNearbyButtons() {
+    // The synthetic heritage Spawn footprint occupies chunk 62500,62500.
+    var registered = block(1_000_000, Y, 1_000_000);
+    var decoration = block(1_000_001, Y, 1_000_000);
+    registered.setType(Material.STONE_BUTTON);
+    decoration.setType(Material.STONE_BUTTON);
+    var uses = new java.util.concurrent.atomic.AtomicInteger();
+    server
+        .getPluginManager()
+        .registerEvent(
+            PlayerInteractEvent.class,
+            new org.bukkit.event.Listener() {},
+            org.bukkit.event.EventPriority.HIGH,
+            (ignored, event) -> {
+              if (event instanceof PlayerInteractEvent click
+                  && registered.equals(click.getClickedBlock())) {
+                uses.incrementAndGet();
+                click.setCancelled(true);
+              }
+            },
+            plugin,
+            true);
+    assertThat(rightClick(bob, registered)).isEqualTo(Event.Result.DENY);
+    assertThat(rightClick(bob, decoration)).isEqualTo(Event.Result.DENY);
+    assertThat(uses.get()).isOne();
   }
 
   @Test

@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.npcs.domain.combat;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** Warning allowances, wanted players and deaths. All deadlines use the affected world's clock. */
@@ -140,12 +141,17 @@ public final class NpcLedger {
     return deaths.containsKey(npc);
   }
 
-  /** Unloaded worlds retain their records until their own clock can be observed again. */
-  public boolean expire(Map<String, Long> clocks) {
+  /** A death is released after both dawn and removal of the previous body from its world. */
+  public boolean expire(Map<String, Long> clocks, Set<String> dyingBodies) {
     var changed =
         warnings.values().removeIf(value -> expired(value.world(), value.until(), clocks));
     changed |= wanted.values().removeIf(value -> expired(value.world(), value.until(), clocks));
-    changed |= deaths.values().removeIf(value -> expired(value.world(), value.until(), clocks));
+    changed |=
+        deaths
+            .values()
+            .removeIf(value ->
+                expired(value.world(), value.until(), clocks)
+                    && !dyingBodies.contains(value.npc()));
     return changed;
   }
 

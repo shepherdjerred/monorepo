@@ -28,8 +28,10 @@ final class HeritageRule {
         switch (act.action()) {
           case ATTACK_PLAYER -> land.site().profile() == RegionProfile.ARENA;
           case TELEPORT_INTO -> true;
-          case INTERACT -> PUBLIC_USES.contains(act.subject()) || edits(actor, act, land);
-          case INTERACT_ENTITY -> act.subject() == Subject.VILLAGER || edits(actor, act, land);
+          case INTERACT -> publicUse(act, land) || edits(actor, act, land);
+          case INTERACT_ENTITY ->
+              (!land.restrictsPublicInteractions() && act.subject() == Subject.VILLAGER)
+                  || edits(actor, act, land);
           case BREAK, OPEN_CONTAINER -> arenaUse(act, land) || edits(actor, act, land);
           case BUILD, USE_REDSTONE, DAMAGE_ENTITY, PLACE_ENTITY, SET_HOME ->
               edits(actor, act, land);
@@ -40,6 +42,13 @@ final class HeritageRule {
             act.action() == Action.ATTACK_PLAYER
                 ? new Denial.NoPvp()
                 : new Denial.ByRegion(land.site().name(), act.action()));
+  }
+
+  private static boolean publicUse(Act act, Land.HeritageLand land) {
+    if (!land.restrictsPublicInteractions()) return PUBLIC_USES.contains(act.subject());
+    if (land.underlying() instanceof Land.ParcelLand(var parcel)
+        && parcel.definition().kind().isShop()) return false;
+    return act.subject() == Subject.DOOR;
   }
 
   /** The arena module still checks membership and authored loot/heart positions. */
@@ -54,6 +63,8 @@ final class HeritageRule {
 
   private static boolean edits(Actor actor, Act act, Land.HeritageLand land) {
     if (actor.bypass()) return true;
+    if (land.underlying() instanceof Land.ParcelLand(var shop) && shop.definition().kind().isShop())
+      return shop.permits(actor.player(), act);
     if (land.editors().contains(actor.player())) return true;
     return land.underlying() instanceof Land.ParcelLand(var parcel)
         && parcel.permits(actor.player(), act);

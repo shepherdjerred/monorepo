@@ -28,7 +28,8 @@ public interface NpcBodies {
 
   Optional<String> savedHome(LivingEntity entity);
 
-  void saveHome(LivingEntity entity, String home);
+  /** Records the assigned home and gives Storm's dawn ledger sole control over respawning. */
+  void track(LivingEntity entity, String home);
 
   void remove(LivingEntity entity);
 

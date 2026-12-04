@@ -9,6 +9,8 @@ dependencies {
   implementation(project(":mobs"))
   implementation(project(":npcs"))
   implementation(project(":arena"))
+  compileOnly(libs.bluemap.api)
+  testImplementation(libs.bluemap.api)
   testImplementation(libs.mockito)
 }
 
