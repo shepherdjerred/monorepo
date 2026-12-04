@@ -22,7 +22,12 @@ export const BRIM_SYNC_CREDENTIALS = {
   },
   BRIM_SYNC_AGE_IDENTITY: {
     description:
-      "age identity that decrypts the Brim sync archive (pull and state adoption only)",
+      "legacy age X25519 identity that decrypts Brim sync objects not yet re-encrypted (retired once `brim sync reencrypt` has migrated the archive)",
     source: { kind: "op", ref: `${BRIM_SYNC_AGE_ITEM}/credential` },
+  },
+  BRIM_SYNC_AGE_HYBRID_IDENTITY: {
+    description:
+      "age hybrid post-quantum identity that decrypts the Brim sync archive (pull, state adoption and reencrypt only)",
+    source: { kind: "op", ref: `${BRIM_SYNC_AGE_ITEM}/hybrid-credential` },
   },
 } as const;

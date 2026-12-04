@@ -106,12 +106,12 @@ export const TOOLKIT_CONFIG_DEFINITION = {
     default: "brim-sync",
   },
   /**
-   * The age X25519 public key every archive object is encrypted to. It is not
-   * a secret; the matching identity is the `BRIM_SYNC_AGE_IDENTITY`
-   * credential, needed only to pull.
+   * The age hybrid post-quantum (ML-KEM-768 + X25519) public key every archive
+   * object is encrypted to. It is not a secret; the matching identity is the
+   * `BRIM_SYNC_AGE_IDENTITY` credential, needed only to pull.
    */
   brimSyncRecipient: {
-    schema: z.string().regex(/^age1[0-9a-z]{58}$/),
+    schema: z.string().regex(/^age1pq1[0-9a-z]+$/),
     sources: ["env", "file", "default"],
     default: BRIM_SYNC_RECIPIENT,
   },

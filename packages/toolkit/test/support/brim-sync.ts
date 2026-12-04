@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { generateX25519Identity, identityToRecipient } from "age-encryption";
+import { generateHybridIdentity, identityToRecipient } from "age-encryption";
 import { createOpener, createSealer } from "#lib/brim/sync/crypto.ts";
 import type { createMemoryObjectStore } from "#lib/brim/sync/object-store.ts";
 import {
@@ -41,7 +41,7 @@ export const CLAUDE_SESSION = ".claude/projects/-Users-me-repo/session-a.jsonl";
 export const CODEX_SESSION = ".codex/sessions/2026/11/02/rollout-1.jsonl";
 
 export async function keys() {
-  const identity = await generateX25519Identity();
+  const identity = await generateHybridIdentity();
   const recipient = await identityToRecipient(identity);
   return {
     seal: createSealer(recipient),

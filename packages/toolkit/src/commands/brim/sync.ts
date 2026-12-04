@@ -5,7 +5,7 @@ import {
 } from "#commands/brim/capture.ts";
 import { defaultBrimCapturePaths } from "#lib/brim/capture/paths.ts";
 import { loadBrimCaptureSettings } from "#lib/brim/capture/settings.ts";
-import { createSealer } from "#lib/brim/sync/crypto.ts";
+import { createResealer, createSealer } from "#lib/brim/sync/crypto.ts";
 import { pushCaptureArchive } from "#lib/history/captures/archive-export.ts";
 import { defaultHistoryRuntimePaths } from "#lib/history/paths.ts";
 import {
@@ -27,6 +27,10 @@ import {
   type BrimSyncPaths,
 } from "#lib/brim/sync/paths.ts";
 import { pullArchive, type PullReport } from "#lib/brim/sync/pull.ts";
+import {
+  reencryptArchive,
+  type ReencryptReport,
+} from "#lib/brim/sync/reencrypt.ts";
 import { pushArchive, type PushReport } from "#lib/brim/sync/push.ts";
 import {
   redactSources,
@@ -37,6 +41,7 @@ import {
   brokeredS3Credentials,
   lazyOpener,
   loadBrimSyncSettings,
+  resolveIdentityText,
   type BrimSyncSettings,
 } from "#lib/brim/sync/settings.ts";
 
@@ -49,6 +54,10 @@ Codex, Grok, Kimi, Muse and Antigravity)
   brim sync pull [--all] [--json]  Mirror other machines' recent sessions
   brim sync run [--json]           push, then pull (the macOS LaunchAgent)
   brim sync status [--json]        Local archive, mirror and agent state
+  brim sync reencrypt [--dry-run] [--json]
+                                   Rewrite every bucket object still encrypted to
+                                   the legacy X25519 recipient so it is
+                                   hybrid post-quantum (ML-KEM-768 + X25519)
   brim sync redact [--dry-run] [--json]
                                    Overwrite leaked credentials in this machine's
                                    JSONL transcripts and re-archive the affected files;
@@ -141,6 +150,41 @@ async function runPush(
       })
     : 0;
   return { ...report, captureArchiveBytes };
+}
+
+async function runReencrypt(
+  settings: BrimSyncSettings,
+  dryRun: boolean,
+): Promise<ReencryptReport> {
+  return reencryptArchive({
+    store: await store(settings),
+    reseal: dryRun
+      ? null
+      : createResealer(await resolveIdentityText(), settings.recipient),
+    dryRun,
+    log: (line) => {
+      console.log(line);
+    },
+  });
+}
+
+function printReencrypt(report: ReencryptReport): void {
+  const census = Object.entries(report.stanzaCensus)
+    .toSorted(([left], [right]) => left.localeCompare(right))
+    .map(([types, count]) => `${types} ${String(count)}`)
+    .join(", ");
+  console.log(
+    `reencrypt: ${String(report.scanned)} objects scanned; recipients found: ${census === "" ? "none" : census}`,
+  );
+  console.log(
+    `reencrypt: ${String(report.alreadyHybrid)} already hybrid; ${String(report.reencrypted)} ${report.dryRun ? "would be rewritten" : `rewritten (${formatBytes(report.bytesRewritten)})`}`,
+  );
+  for (const key of report.changedConcurrently) {
+    console.error(`reencrypt: ${key} changed during the rewrite; rerun.`);
+  }
+  for (const error of report.errors) {
+    console.error(`reencrypt: ${error.key}: ${error.message}`);
+  }
 }
 
 async function runPull(
@@ -402,6 +446,15 @@ async function dispatch(
           console.log(formatRedactReport(captures));
         }
         return report.files.every((file) => file.skipped === 0);
+      });
+    case "reencrypt":
+      return withLock(paths, async () => {
+        const report = await runReencrypt(settings, parsed.values["dry-run"]);
+        if (json) console.log(JSON.stringify(report, null, 2));
+        else printReencrypt(report);
+        return (
+          report.errors.length === 0 && report.changedConcurrently.length === 0
+        );
       });
     case "status":
       await printStatus(settings, paths, agentSpec, json);
