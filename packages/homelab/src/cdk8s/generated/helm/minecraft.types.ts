@@ -947,7 +947,6 @@ export type MinecraftHelmValues = {
   lifecycle?: MinecraftHelmValuesLifecycle;
   /**
    * If true the workload is defined as a StatefulSet instead of a Deployment.
-   * Make sure to also update the strategyType!
    * All configuration options for the Deployment (e.g. annotations) are used for the StatefulSet.
    * Regarding persistence: When an existing PVC is provided it will be shared between all Pods.
    * Otherwise the PVC configuration is used as a template to create PVCs for each replica.

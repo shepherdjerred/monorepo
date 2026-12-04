@@ -8,7 +8,7 @@
 #
 # Stages: `cctools` (Apple's ld64 + libtapi, the slow part, cached across
 # tags), `image` (the published toolchain), `smoke` (builds every sample).
-ARG SWIFT_IMAGE=swift:6.4.3-noble@sha256:4ed5e0210b244aab174450e0b79014c17db60c63c6daf0709347fe50c767293a
+ARG SWIFT_IMAGE=swift:6.4.3-noble@sha256:2bc2056cd84d930f86b8a292858f7696b0e469e95d06cd74f4a542666dd32222
 # The apt.llvm.org suite, so the major only. rustc's bundled LLVM governs it:
 # take a bump only when the pinned Rust needs a newer major.
 # renovate: datasource=github-releases depName=llvm/llvm-project extractVersion=^llvmorg-(?<version>\d+)\.\d+\.\d+$
