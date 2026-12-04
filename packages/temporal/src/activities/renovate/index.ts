@@ -1,10 +1,15 @@
+import { Context } from "@temporalio/activity";
 import { RENOVATE_MAX_SCAN_AGE_MS } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { safeHeartbeat } from "#activities/agent/agent-task-runtime.ts";
 import { createStructuredLogger } from "#observability/logging.ts";
 import type { BundleEnrichment } from "./bundle-choice.ts";
 import { readOptionalBundleEnrichment } from "./bundle-enrichment.ts";
 import type { RenovateBundleInput } from "./bundle.ts";
-import { dispatchRenovateBundle } from "./dispatch.ts";
+import {
+  dispatchRenovateBundle,
+  finishIsolatedRenovateDispatch,
+  prepareIsolatedRenovateDispatch,
+} from "./dispatch.ts";
 import { candidatesForDispatch } from "./dispatch-state.ts";
 import { rankRenovateUpdates } from "./ranking.ts";
 import { createRenovateStore } from "./store.ts";
@@ -37,6 +42,21 @@ function fitProposalEnrichment(
   return Object.fromEntries(selected);
 }
 
+async function withDispatchHeartbeat<T>(
+  phase: string,
+  run: () => Promise<T>,
+): Promise<T> {
+  safeHeartbeat({ phase });
+  const heartbeat = setInterval(() => {
+    safeHeartbeat({ phase });
+  }, 15_000);
+  try {
+    return await run();
+  } finally {
+    clearInterval(heartbeat);
+  }
+}
+
 export const renovateAutomationActivities = {
   async refreshRenovateRanking() {
     const startedAt = new Date();
@@ -58,15 +78,29 @@ export const renovateAutomationActivities = {
   async dispatchRenovateBundle(
     input: Parameters<typeof dispatchRenovateBundle>[0],
   ) {
-    safeHeartbeat({ phase: "renovate-dispatch" });
-    const heartbeat = setInterval(() => {
-      safeHeartbeat({ phase: "renovate-dispatch" });
-    }, 15_000);
-    try {
-      return await dispatchRenovateBundle(input);
-    } finally {
-      clearInterval(heartbeat);
-    }
+    return await withDispatchHeartbeat("renovate-dispatch", () =>
+      dispatchRenovateBundle(input),
+    );
+  },
+  async prepareIsolatedRenovateDispatch(
+    input: Parameters<typeof prepareIsolatedRenovateDispatch>[0],
+  ) {
+    return await withDispatchHeartbeat("renovate-dispatch-admission", () =>
+      prepareIsolatedRenovateDispatch(input),
+    );
+  },
+  async finishIsolatedRenovateDispatch(
+    input: Parameters<typeof finishIsolatedRenovateDispatch>[0],
+    attempt: Parameters<typeof finishIsolatedRenovateDispatch>[1],
+  ) {
+    return await withDispatchHeartbeat("renovate-dispatch-publication", () =>
+      finishIsolatedRenovateDispatch(
+        input,
+        attempt,
+        undefined,
+        Context.current().cancellationSignal,
+      ),
+    );
   },
   async loadRenovateProposalCanary(): Promise<RenovateBundleInput | undefined> {
     const store = createRenovateStore();
