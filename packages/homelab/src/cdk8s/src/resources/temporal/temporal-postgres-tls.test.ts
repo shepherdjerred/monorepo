@@ -22,7 +22,11 @@ describe("Temporal PostgreSQL TLS", () => {
       .object({
         secretName: z.literal("temporal-postgresql-tls"),
         dnsNames: z.array(z.string()),
-        issuerRef: z.object({ name: z.string(), kind: z.literal("Issuer") }),
+        issuerRef: z.object({
+          name: z.literal("homelab-ca-issuer"),
+          kind: z.literal("ClusterIssuer"),
+        }),
+        duration: z.literal("2160h"),
         privateKey: z.object({ rotationPolicy: z.literal("Always") }),
       })
       .parse(certificate.spec);
@@ -34,10 +38,10 @@ describe("Temporal PostgreSQL TLS", () => {
       "temporal-postgresql-0.temporal-postgresql.temporal.svc.cluster.local",
     );
 
-    // The leaf must be issued by the stable CA issuer, not directly by the
-    // self-signed issuer — otherwise every key rotation replaces the trust
-    // anchor clients rely on.
-    expect(spec.issuerRef.name).toBe("temporal-postgresql-ca-issuer");
+    // The leaf comes from the cluster PKI's issuing intermediate, whose roots
+    // Temporal trusts through the CA bundle, never from a self-signed issuer
+    // that would make every key rotation replace the trust anchor.
+    expect(spec.issuerRef.name).toBe("homelab-ca-issuer");
   });
 
   test("keeps the CA certificate's key stable across leaf renewals", () => {

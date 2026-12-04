@@ -92,9 +92,12 @@ describe("cluster PKI", () => {
       },
       privateKey: { rotationPolicy: "Always" },
     });
-    expect(
-      find("ClusterIssuer", HOMELAB_CLUSTER_ISSUER_NAME).metadata.namespace,
-    ).toBeUndefined();
+    const issuer = find("ClusterIssuer", HOMELAB_CLUSTER_ISSUER_NAME);
+    expect(issuer.metadata.namespace).toBeUndefined();
+    // Every leaf is signed by the intermediate, never directly by a root.
+    expect(issuer.spec).toEqual({
+      ca: { secretName: HOMELAB_ISSUING_CA_SECRET },
+    });
   });
 
   test("the bundle trusts every generation root and the legacy anchors", () => {

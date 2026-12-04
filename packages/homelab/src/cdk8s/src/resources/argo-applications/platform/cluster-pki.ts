@@ -280,8 +280,8 @@ export function createHomelabIssuedCertificate(
       secretName: options.secretName,
       commonName: options.commonName,
       dnsNames: options.dnsNames,
-      duration: "8760h",
-      renewBefore: "720h",
+      duration: HOMELAB_PKI_LIFETIMES.leaf.duration,
+      renewBefore: HOMELAB_PKI_LIFETIMES.leaf.renewBefore,
       issuerRef: {
         name: HOMELAB_CLUSTER_ISSUER_NAME,
         kind: "ClusterIssuer",
@@ -314,8 +314,8 @@ export function createClusterCertificateAuthority(chart: Chart): void {
     spec: { selfSigned: {} },
   });
 
-  // Legacy 10-year root. It still signs every leaf through homelab-ca-issuer
-  // until the issuing intermediate takes over, so its key must not change.
+  // Legacy 10-year root. It signs nothing new; it stays trusted (and its
+  // key unchanged) until no leaf it signed is still in use.
   new Certificate(chart, "homelab-cluster-ca-certificate", {
     metadata: {
       name: HOMELAB_LEGACY_CLUSTER_CA_SECRET,
@@ -344,7 +344,7 @@ export function createClusterCertificateAuthority(chart: Chart): void {
 
   clusterIssuer(chart, {
     name: HOMELAB_CLUSTER_ISSUER_NAME,
-    secretName: HOMELAB_LEGACY_CLUSTER_CA_SECRET,
+    secretName: HOMELAB_ISSUING_CA_SECRET,
     tier: "issuing",
   });
 
