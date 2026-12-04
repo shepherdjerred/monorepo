@@ -88,8 +88,3 @@
   gap: 12px;
   margin-bottom: 24px;
 }
-.settings-page.skeleton section {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}

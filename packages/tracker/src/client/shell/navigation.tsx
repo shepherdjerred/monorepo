@@ -11,7 +11,9 @@ import {
   MessagesSquare,
 } from "lucide-react";
 import {
-  Button,
+  Field,
+  FormActions,
+  Select,
   SidebarGroup,
   SidebarItem,
   type AppSwitcherEntry,
@@ -182,13 +184,11 @@ export function TrackerFooter({
 export function ActorIdentityForm({
   actor,
   idPrefix,
-  className,
   footerNote,
   onSaved,
 }: {
   actor: ActorEnvelope;
   idPrefix: string;
-  className?: string;
   footerNote?: string;
   onSaved?: () => void;
 }) {
@@ -201,59 +201,9 @@ export function ActorIdentityForm({
       setError(undefined);
     }
   };
-  const nameField = (
-    <label htmlFor={`${idPrefix}-name`}>
-      Name
-      <input
-        id={`${idPrefix}-name`}
-        value={name}
-        required
-        onChange={(event) => {
-          setName(event.target.value);
-          clearError();
-        }}
-      />
-    </label>
-  );
-  const kindField = (
-    <label htmlFor={`${idPrefix}-kind`}>
-      Kind
-      <select
-        id={`${idPrefix}-kind`}
-        value={kind}
-        onChange={(event) => {
-          setKind(ActorSchema.shape.kind.parse(event.target.value));
-          clearError();
-        }}
-      >
-        {ActorSchema.shape.kind.options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-  const keyField = (
-    <label htmlFor={`${idPrefix}-key`}>
-      Actor key
-      <input
-        id={`${idPrefix}-key`}
-        value={key}
-        required
-        autoCorrect="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        onChange={(event) => {
-          setKey(event.target.value);
-          clearError();
-        }}
-      />
-    </label>
-  );
   return (
     <form
-      className={className}
+      className="stack-form"
       onSubmit={(event) => {
         event.preventDefault();
         try {
@@ -266,32 +216,57 @@ export function ActorIdentityForm({
         }
       }}
     >
-      {footerNote === undefined ? (
-        <>
-          {nameField}
-          {keyField}
-          {kindField}
-          <Button type="submit" variant="primary">
-            Save identity
-          </Button>
-          {error !== undefined && <ErrorNotice error={error} />}
-        </>
-      ) : (
-        <>
-          <div className="form-selects">
-            {nameField}
-            {kindField}
-          </div>
-          {keyField}
-          {error !== undefined && <ErrorNotice error={error} />}
-          <div className="modal-footer">
-            <span className="muted">{footerNote}</span>
-            <Button type="submit" variant="primary">
-              Save identity
-            </Button>
-          </div>
-        </>
-      )}
+      <Field label="Name" id={`${idPrefix}-name`}>
+        {(control) => (
+          <input
+            {...control}
+            value={name}
+            required
+            onChange={(event) => {
+              setName(event.target.value);
+              clearError();
+            }}
+          />
+        )}
+      </Field>
+      <Field label="Actor key" id={`${idPrefix}-key`}>
+        {(control) => (
+          <input
+            {...control}
+            value={key}
+            required
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            onChange={(event) => {
+              setKey(event.target.value);
+              clearError();
+            }}
+          />
+        )}
+      </Field>
+      <Field label="Kind" id={`${idPrefix}-kind`}>
+        {(control) => (
+          <Select
+            id={control.id}
+            label="Kind"
+            value={kind}
+            options={ActorSchema.shape.kind.options.map((option) => ({
+              value: option,
+              label: option,
+            }))}
+            onValueChange={(value) => {
+              setKind(ActorSchema.shape.kind.parse(value));
+              clearError();
+            }}
+          />
+        )}
+      </Field>
+      {error !== undefined && <ErrorNotice error={error} />}
+      <FormActions
+        submit="Save identity"
+        {...(footerNote === undefined ? {} : { status: footerNote })}
+      />
     </form>
   );
 }
@@ -361,7 +336,6 @@ export function IdentityModal({
         key={`${actor.key}\u0000${actor.kind}\u0000${actor.name}`}
         actor={actor}
         idPrefix="identity-modal"
-        className="identity-form"
         footerNote="Saved to this browser profile"
         onSaved={onClose}
       />
