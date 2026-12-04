@@ -247,6 +247,11 @@
   margin-top: 20px;
 }
 
+/* One column of rows keeps a readable width however wide the panel is. */
+.champions-lengths {
+  max-width: 34rem;
+}
+
 .champions-length {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto 124px;
@@ -654,6 +659,12 @@ a.champions-vs:hover .scout-face {
 @media (max-width: 1180px) {
   .champions-cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* The length rows need about 380px (label, win rate and games); beside the
+     other column they get less than that from here down, so they stack. */
+  .champions-later-cols {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* One column: the lane comes first. */
