@@ -139,6 +139,25 @@ describe("bounded full-config sandbox update", () => {
     );
   });
 
+  test("keeps a retired promotion profile the node still carries", async () => {
+    // Retiring a profile removes it from source only; the node keeps its copy
+    // as unowned configuration until a separately reviewed change deletes it.
+    const retired = {
+      name: "promotion-codex-01621-containerd-237-v1.json",
+      value: { defaultAction: "SCMP_ACT_ERRNO" },
+    };
+    expect(profileNames).not.toContain(retired.name);
+    const current = fixture({ seccompProfiles: [retired] });
+    const result = await prepareTorvaldsSandboxUpdate(current, async () => "");
+    expect(profileNamesIn(result.config)).toEqual([
+      retired.name,
+      ...profileNames,
+    ]);
+    expect(assertOnlySandboxPolicyChanged(current, result.config)).toBe(
+      result.evidence.unchangedConfigSha256,
+    );
+  });
+
   test("handles absent policy maps without changing other configuration", async () => {
     const current = stringify({
       version: "v1alpha1",

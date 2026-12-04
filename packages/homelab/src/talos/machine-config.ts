@@ -110,8 +110,6 @@ export const TORVALDS_SOURCE_PATCHES = [
   "dns",
   "kubelet",
   "sysctls",
-  "promotion-seccomp",
-  "promotion-seccomp-containerd-237",
   "promotion-seccomp-codex-01720-containerd-237",
   "watchdog",
   "zfs",

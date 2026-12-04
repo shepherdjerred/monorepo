@@ -53,12 +53,11 @@ namespace open.
    toolkit ops summary
    ```
 
-3. The promotion worker's seccomp profile is reviewed for the target release.
-   Talos 1.14.3 and later ship containerd 2.3.7, whose default profile differs
-   from the 2.3.6 one the
-   [profile provenance](packages/homelab/src/talos/seccomp/promotion-policy.json)
-   pins. Follow
-   [Refresh a profile before upgrading its dependencies](/how-to/install-promotion-sandbox-prerequisites/#5-refresh-a-profile-before-upgrading-its-dependencies)
+3. The promotion worker's seccomp profile is reviewed for the target release's
+   containerd version, as recorded in the
+   [profile provenance](packages/homelab/src/talos/seccomp/promotion-policy.json).
+   If the target release changes containerd, follow
+   [Replace a profile before upgrading its dependencies](/how-to/install-promotion-sandbox-prerequisites/#5-replace-a-profile-before-upgrading-its-dependencies)
    first.
 
 4. Take an etcd snapshot and keep the file until the window is closed:
