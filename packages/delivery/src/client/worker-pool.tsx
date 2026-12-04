@@ -14,24 +14,47 @@ import { ErrorNotice, Notice } from "#client/components/notices.tsx";
 import { DeploymentLink } from "#client/model/selection-facts.tsx";
 import { Disclosure, Section, State } from "@shepherdjerred/console-ui";
 
-function WorkerIdentity({ worker }: { worker: WorkerVersion }) {
+/**
+ * Every identity of one worker build as labelled facts: build, image, the
+ * artifact it came from, the deployment that introduced it, its fixed host
+ * and routes. `desired` leads with its desired-host count. Long values wrap
+ * the way console-ui's DescriptionList wraps them.
+ */
+function WorkerFacts({
+  worker,
+  layout = "grid",
+  desired,
+}: {
+  worker: WorkerVersion;
+  layout?: "grid" | "rail";
+  desired?: string;
+}) {
   return (
-    <>
-      <strong className="mono">{worker.buildId}</strong>
-      <small className="mono">{worker.image}</small>
-      <small>
-        Artifact {worker.artifactId} · build {worker.artifactBuildId}
-      </small>
-      <small>Introduced by {worker.introducedByDeploymentId}</small>
-      <small>
+    <Facts layout={layout}>
+      <Fact label="Build" mono>
+        {worker.buildId}
+      </Fact>
+      {desired !== undefined && <Fact label="Desired hosts">{desired}</Fact>}
+      <Fact label="Image" mono wide={layout === "grid"}>
+        {worker.image}
+      </Fact>
+      <Fact label="Artifact" mono>
+        {worker.artifactId} · build {worker.artifactBuildId}
+      </Fact>
+      <Fact label="Introduced by">
+        <DeploymentLink id={worker.introducedByDeploymentId} />
+      </Fact>
+      <Fact label="Host">
         {worker.host.kubernetesNamespace} · {worker.host.profile}
-      </small>
-      {worker.host.routes.map((route) => (
-        <small key={route.namespace}>
-          {route.namespace} / {route.deploymentName} / {route.taskQueue}
-        </small>
-      ))}
-    </>
+      </Fact>
+      <Fact label="Routes">
+        {worker.host.routes.map((route) => (
+          <span key={route.namespace} className="worker-route">
+            {route.namespace} / {route.deploymentName} / {route.taskQueue}
+          </span>
+        ))}
+      </Fact>
+    </Facts>
   );
 }
 
@@ -71,32 +94,17 @@ export function FrozenWorkerPool({
         These exact desired hosts are bound to this deployment and its approval.
         Runtime acceptance is recorded separately.
       </p>
-      <div className="ui-table-scroll">
-        <table className="ui-table" data-stack>
-          <thead>
-            <tr>
-              <th scope="col">Original artifact and fixed host</th>
-              <th scope="col">Desired hosts</th>
-            </tr>
-          </thead>
-          <tbody>
-            {snapshot.versions.map((worker) => (
-              <tr key={worker.id}>
-                <td className="ui-inset" data-wrap>
-                  <WorkerIdentity worker={worker} />
-                </td>
-                <td data-label="Desired hosts">
-                  {worker.replicas === 0
-                    ? "Zero · artifact retained"
-                    : worker.buildId === snapshot.candidateBuildId
-                      ? "1 · selected"
-                      : "1 · retained"}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {/* One worker build per item: its identities are key-value facts, not table columns. */}
+      <ul className="worker-list">
+        {snapshot.versions.map((worker) => (
+          <li key={worker.id}>
+            <WorkerFacts
+              worker={worker}
+              desired={desiredHosts(worker, snapshot.candidateBuildId)}
+            />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -135,30 +143,7 @@ function WorkerSummary({
       </span>
       <Disclosure title={summary}>
         <div className="worker-provenance">
-          <Facts layout="rail">
-            <Fact label="Build" mono>
-              {worker.buildId}
-            </Fact>
-            <Fact label="Image" mono>
-              {worker.image}
-            </Fact>
-            <Fact label="Artifact" mono>
-              {worker.artifactId} · build {worker.artifactBuildId}
-            </Fact>
-            <Fact label="Introduced by">
-              <DeploymentLink id={worker.introducedByDeploymentId} />
-            </Fact>
-            <Fact label="Host">
-              {worker.host.kubernetesNamespace} · {worker.host.profile}
-            </Fact>
-            <Fact label="Routes">
-              {worker.host.routes.map((route) => (
-                <span key={route.namespace} className="worker-route">
-                  {route.namespace} / {route.deploymentName} / {route.taskQueue}
-                </span>
-              ))}
-            </Fact>
-          </Facts>
+          <WorkerFacts worker={worker} layout="rail" />
         </div>
       </Disclosure>
     </>

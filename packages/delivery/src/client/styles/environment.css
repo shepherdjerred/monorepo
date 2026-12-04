@@ -32,6 +32,15 @@
     list-style: none;
   }
 
+  /* A frozen pool's builds: one list of facts each, split by hairlines. */
+  .worker-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .worker-list > li + li {
+    border-top: 1px solid var(--ui-line-soft);
+  }
   .worker-group {
     display: grid;
     gap: var(--ui-space-1);

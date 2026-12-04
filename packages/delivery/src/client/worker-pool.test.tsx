@@ -8,7 +8,11 @@ import {
   workerHostSpecification,
 } from "#shared/worker-contract.ts";
 import { renderWithRouter } from "#client/test-router.tsx";
-import { WorkerPoolPanel, groupWorkers } from "./worker-pool.tsx";
+import {
+  FrozenWorkerPool,
+  WorkerPoolPanel,
+  groupWorkers,
+} from "./worker-pool.tsx";
 
 // The hub client resolves its API origin from the page; static rendering has none.
 vi.hoisted(() => {
@@ -218,5 +222,24 @@ describe("retained workers", () => {
   test("a row's question stays closed until its button is pressed", () => {
     expect(panel({})).not.toContain("<dialog");
     expect(panel({})).not.toContain("Keep as is");
+  });
+});
+
+describe("a frozen worker pool", () => {
+  test("lists each build's identities as facts, never as table rows", () => {
+    const snapshot = accepted.workerSnapshot;
+    if (snapshot === null) throw new Error("the fixture freezes a pool");
+    const html = renderWithRouter(
+      <FrozenWorkerPool snapshot={snapshot} kind="deploy" />,
+    );
+    expect(html).not.toContain("<table");
+    expect(html.match(/<dl class="ui-dl" data-layout="grid">/gu)).toHaveLength(
+      2,
+    );
+    expect(html).toContain(
+      `<dt>Image</dt><dd class="ui-mono">${SELECTED.image}</dd>`,
+    );
+    expect(html).toContain("<dt>Desired hosts</dt><dd>1 · selected</dd>");
+    expect(html).toContain("<dt>Desired hosts</dt><dd>1 · retained</dd>");
   });
 });
