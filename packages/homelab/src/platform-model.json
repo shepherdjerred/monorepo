@@ -257,6 +257,11 @@
       "exposure": "ingress"
     },
     {
+      "host": "brim",
+      "namespace": "brim-service",
+      "exposure": "ingress"
+    },
+    {
       "host": "charts",
       "namespace": "charts",
       "exposure": "ingress"

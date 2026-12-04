@@ -9,6 +9,7 @@ import {
 } from "cdk8s-plus-31";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { BRIM_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import { tailnetService } from "homelab/src/platform-model.ts";
 import { seaweedfsS3 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
@@ -28,7 +29,7 @@ import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/version
  * service is a reviewed change of its own: see the wiki how-to "Add a hosted
  * service".
  */
-export const BRIM_SERVICE_ACTIVE = false;
+export const BRIM_SERVICE_ACTIVE = true;
 
 const PORT = BRIM_ENDPOINT.port;
 const DATA_PATH = "/data";
@@ -93,14 +94,7 @@ export function createBrimServiceDeployment(chart: Chart) {
       hosts: [
         {
           id: INGRESS_ID,
-          // A prepared service renders nothing, so the platform model cannot
-          // declare its tailnet name yet. Activation declares "brim" in
-          // platform-model.json and replaces this with tailnetService("brim").
-          host: {
-            host: "brim",
-            namespace: "brim-service",
-            exposure: "ingress",
-          },
+          host: tailnetService("brim"),
         },
       ],
     },

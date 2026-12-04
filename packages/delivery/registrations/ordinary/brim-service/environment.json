@@ -1,0 +1,10 @@
+{
+  "id": "brim-service/prod",
+  "serviceId": "brim-service",
+  "name": "prod",
+  "application": "brim-service",
+  "pipelineRevisionId": "brim-service/prod/1",
+  "configurationRevision": "brim-service/prod/1",
+  "configuration": {},
+  "automatic": true
+}

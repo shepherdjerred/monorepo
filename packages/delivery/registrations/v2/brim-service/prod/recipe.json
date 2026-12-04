@@ -1,0 +1,59 @@
+{
+  "id": "brim-service/prod/2",
+  "definition": {
+    "kind": "kubernetes-application",
+    "application": {
+      "name": "brim-service",
+      "metadata": {
+        "labels": { "ci.sjer.red/managed-application": "true" },
+        "annotations": {
+          "argocd.argoproj.io/sync-options": "Prune=false",
+          "ci.sjer.red/application-lifecycle": "retain"
+        },
+        "finalizers": []
+      },
+      "project": "workloads",
+      "destination": {
+        "server": "https://kubernetes.default.svc",
+        "namespace": "brim-service"
+      },
+      "source": {
+        "repoURL": "https://charts.tailnet-1a49.ts.net",
+        "chart": "brim-service"
+      },
+      "syncOptions": ["CreateNamespace=true"],
+      "ignoreDifferences": [],
+      "revisionHistoryLimit": 5,
+      "lifecycle": "retain"
+    },
+    "chartComponent": "chart:brim-service",
+    "artifactParameters": {
+      "delivery.images.brim-service": {
+        "component": "image:brim-service",
+        "format": "reference"
+      }
+    },
+    "runner": { "service": "ci", "component": "image:ci-base" },
+    "steps": [
+      {
+        "kind": "apply-safety",
+        "instance": "application:brim-service",
+        "pointOfNoReturn": false
+      },
+      {
+        "kind": "sync",
+        "instance": "application:brim-service",
+        "pointOfNoReturn": false
+      }
+    ],
+    "oracle": {
+      "probes": [
+        {
+          "url": "https://brim.tailnet-1a49.ts.net/healthz",
+          "expectedStatus": 200
+        }
+      ],
+      "tests": []
+    }
+  }
+}
