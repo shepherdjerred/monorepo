@@ -1,31 +1,31 @@
 import { useCallback, useRef, useState } from "react";
 import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { TRPCClientError } from "@trpc/client";
-import { z } from "zod";
-import { Link, Navigate, useParams } from "react-router";
-import { Check } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { Navigate, useParams } from "react-router";
+import {
+  Banner,
+  Button,
+  Field,
+  FormActions,
+  Section,
+  State,
+  Textarea,
+} from "@shepherdjerred/console-ui";
 import { api, queryClient, type BootstrapData } from "#client/data/api.ts";
 import { currentActor, useCurrentActor } from "#client/data/identity.ts";
-import { useViewTransitions } from "#client/feedback/motion.ts";
 import { useShell } from "#client/shell/shell-context.ts";
 import { Markdown } from "#client/ui/markdown.tsx";
 import { ActivitySkeleton } from "#client/ui/skeleton.tsx";
 import { AbsoluteTime, RelativeTime } from "#client/ui/time.tsx";
 import { Avatar, ErrorNotice } from "#client/ui/ui.tsx";
-import { Dialog } from "@shepherdjerred/console-ui";
 import {
-  expiryDelay,
+  errorMessage,
   forumPostKey,
   useRefreshForum,
   type PostDetail,
 } from "./data.ts";
-import {
-  ForumAttachments,
-  ForumKindBadge,
-  ForumPinnedBadge,
-  ForumStatusBadge,
-} from "./forum-badges.tsx";
+import { ForumAttachments } from "./forum-badges.tsx";
+import { ForumKindChip, ForumPinnedChip, ForumStatus } from "./forum-chips.tsx";
 import {
   HandoffNoticeModal,
   LinkIssueModal,
@@ -37,8 +37,33 @@ import {
   ThreadEngagementBar,
   ThreadPropertiesRail,
 } from "./forum-thread-rail.tsx";
-import { PostForm } from "./post-form.tsx";
+import { PostDialog } from "./post-form.tsx";
+import { useForumThread } from "./thread-query.ts";
 
+/** Page-level news about the thread: its expiry and its resolution. */
+function ThreadBanners({ post }: { post: PostDetail }) {
+  return (
+    <>
+      {post.expiresAt !== null && (
+        <Banner
+          severity={post.expired ? "warning" : "info"}
+          label={post.expired ? "Expired" : "Expires"}
+        >
+          <AbsoluteTime value={post.expiresAt} withTime />. Expiration does not
+          confirm cleanup.
+        </Banner>
+      )}
+      {post.resolutionNote !== null && (
+        <Banner severity="ok" label="Resolved">
+          <p>By {post.resolver?.name ?? "Unknown"}</p>
+          <Markdown body={post.resolutionNote} />
+        </Banner>
+      )}
+    </>
+  );
+}
+
+/** The notice's exit condition and a question's accepted answer. */
 function ThreadCallouts({ post }: { post: PostDetail }) {
   const acceptedReply =
     post.kind === "question" && post.acceptedReplyId !== null
@@ -49,43 +74,29 @@ function ThreadCallouts({ post }: { post: PostDetail }) {
   return (
     <>
       {post.exitCondition !== null && (
-        <div className="forum-callout forum-callout-condition">
-          <h2>Exit condition</h2>
-          <Markdown body={post.exitCondition} />
-        </div>
-      )}
-      {post.expiresAt !== null && (
-        <div
-          className={`forum-callout ${post.expired ? "forum-callout-expired" : "forum-callout-expiry"}`}
-        >
-          <strong>
-            {post.expired ? "Expired" : "Expires"}{" "}
-            <AbsoluteTime value={post.expiresAt} withTime />
-          </strong>
-          <p className="muted">Expiration does not confirm cleanup.</p>
-        </div>
-      )}
-      {post.resolutionNote !== null && (
-        <div className="forum-callout forum-callout-resolved">
-          <strong>Resolved by {post.resolver?.name ?? "Unknown"}</strong>
-          <Markdown body={post.resolutionNote} />
-        </div>
+        <Section title="Exit condition">
+          <div className="ui-section-body">
+            <Markdown body={post.exitCondition} />
+          </div>
+        </Section>
       )}
       {acceptedReply !== undefined && (
-        <div className="forum-callout forum-callout-accepted">
-          <div className="forum-accepted-header">
-            <span className="forum-badge is-answered">
-              <Check size={11} aria-hidden="true" />
-              Accepted answer
-            </span>
-            <Avatar actor={acceptedReply.author} decorative />
-            <span>{acceptedReply.author.name}</span>
+        <Section
+          title="Accepted answer"
+          actions={
             <a href={`#reply-${acceptedReply.id}`} className="forum-jump-link">
               Jump to answer
             </a>
+          }
+        >
+          <div className="ui-section-body forum-accepted">
+            <div className="forum-byline">
+              <Avatar actor={acceptedReply.author} decorative />
+              <span className="ui-strong">{acceptedReply.author.name}</span>
+            </div>
+            <Markdown body={acceptedReply.body} />
           </div>
-          <Markdown body={acceptedReply.body} />
-        </div>
+        </Section>
       )}
     </>
   );
@@ -125,63 +136,56 @@ function ResolutionForm({
       void refresh();
     },
   });
-  const submitLabel = mutateState.isPending
-    ? "Saving…"
-    : mode === "resolve"
-      ? "Resolve post"
-      : "Reopen post";
   return (
     <form
-      className="forum-resolution-form"
+      className="forum-composer"
+      aria-label={mode === "resolve" ? "Resolve post" : "Reopen post"}
       onSubmit={(event) => {
         event.preventDefault();
         mutateState.mutate();
       }}
     >
-      {mode === "resolve" ? (
-        <label htmlFor="forum-resolution-note">
-          Resolution evidence
-          <textarea
-            id="forum-resolution-note"
-            required
-            value={note}
-            disabled={mutateState.isPending}
-            placeholder="Record the verification or cleanup evidence…"
-            onChange={(event) => {
-              setNote(event.target.value);
-            }}
-          />
-        </label>
-      ) : (
-        <p className="muted">
-          Reopen this post? An expired notice stays expired until its expiration
-          is edited.
-        </p>
-      )}
-      {mutateState.error !== null && <ErrorNotice error={mutateState.error} />}
-      {mutateState.error !== null && (
-        <button
-          type="button"
-          onClick={() => {
-            setExpectedRevision(post.revision);
-            mutateState.reset();
-          }}
-        >
-          Use latest revision after reviewing changes
-        </button>
-      )}
-      <div className="forum-actions">
-        <button
-          type="submit"
-          className="primary"
-          disabled={mutateState.isPending}
-        >
-          {submitLabel}
-        </button>
-        <button type="button" onClick={onDone}>
-          Cancel
-        </button>
+      <div className="forum-composer-fields">
+        {mode === "resolve" ? (
+          <Field label="Resolution evidence" id="forum-resolution-note">
+            {(control) => (
+              <Textarea
+                {...control}
+                required
+                value={note}
+                disabled={mutateState.isPending}
+                placeholder="Record the verification or cleanup evidence…"
+                onChange={(event) => {
+                  setNote(event.target.value);
+                }}
+              />
+            )}
+          </Field>
+        ) : (
+          <p className="ui-muted">
+            Reopen this post? An expired notice stays expired until its
+            expiration is edited.
+          </p>
+        )}
+        {mutateState.error !== null && (
+          <div>
+            <Button
+              onClick={() => {
+                setExpectedRevision(post.revision);
+                mutateState.reset();
+              }}
+            >
+              Use latest revision after reviewing changes
+            </Button>
+          </div>
+        )}
       </div>
+      {mutateState.error !== null && <ErrorNotice error={mutateState.error} />}
+      <FormActions
+        submit={mode === "resolve" ? "Resolve post" : "Reopen post"}
+        pending={mutateState.isPending}
+        cancel={<Button onClick={onDone}>Cancel</Button>}
+      />
     </form>
   );
 }
@@ -223,21 +227,14 @@ function ForumThreadModals({
 }) {
   return (
     <>
-      <Dialog
+      <PostDialog
         title={`Edit ${post.identifier}`}
         open={editing}
-        onOpenChange={setEditing}
-        size="lg"
-      >
-        {editing && (
-          <PostForm
-            post={post}
-            close={() => {
-              setEditing(false);
-            }}
-          />
-        )}
-      </Dialog>
+        post={post}
+        close={() => {
+          setEditing(false);
+        }}
+      />
       {handoffOpen && (
         <HandoffNoticeModal
           open
@@ -272,6 +269,32 @@ function ForumThreadModals({
   );
 }
 
+/**
+ * The opening post: where it stands, its title (an `<h2>`; the header bar
+ * holds the page's `<h1>`), who wrote it, the body and its files.
+ */
+function ThreadHead({ post }: { post: PostDetail }) {
+  return (
+    <div className="forum-thread-head">
+      <div className="ui-chips">
+        <ForumStatus post={post} />
+        {post.pinnedAt !== null && <ForumPinnedChip />}
+        <ForumKindChip kind={post.kind} />
+      </div>
+      <h2 className="forum-thread-title">{post.title}</h2>
+      <div className="forum-byline">
+        <Avatar actor={post.creator} decorative />
+        <span className="ui-strong">{post.creator.name}</span>
+        <code className="identifier">{post.creator.key}</code>
+        <RelativeTime value={post.createdAt} className="ui-muted" />
+        {post.editedAt !== null && <span className="ui-muted">(edited)</span>}
+      </div>
+      <Markdown body={post.body} />
+      <ForumAttachments files={post.attachments} />
+    </div>
+  );
+}
+
 function ForumThreadContent({
   post,
   bootstrap,
@@ -281,7 +304,6 @@ function ForumThreadContent({
 }) {
   const actor = useCurrentActor();
   const refresh = useRefreshForum();
-  const viewTransition = useViewTransitions();
   const writable = bootstrap.writesEnabled;
 
   const [editing, setEditing] = useState(false);
@@ -303,49 +325,11 @@ function ForumThreadContent({
   );
 
   return (
-    <article className="issue-detail forum-thread-detail" ref={markReadRef}>
-      <header className="detail-toolbar">
-        <nav className="forum-breadcrumb" aria-label="Breadcrumb">
-          <ol>
-            <li>
-              <Link to="/forum" viewTransition={viewTransition}>
-                Forum
-              </Link>
-            </li>
-            <li>
-              <Link
-                to={`/forum/${post.identifier}`}
-                aria-current="page"
-                className="identifier"
-              >
-                {post.identifier}
-              </Link>
-            </li>
-          </ol>
-        </nav>
-      </header>
-      <div className="detail-grid">
-        <div className="detail-main forum-thread-main">
-          <div className="forum-thread-badges">
-            {post.pinnedAt !== null && <ForumPinnedBadge />}
-            <ForumKindBadge kind={post.kind} />
-            <ForumStatusBadge post={post} />
-          </div>
-          <h1 tabIndex={-1} className="forum-thread-title">
-            {post.title}
-          </h1>
-          <div className="forum-author-bar">
-            <Avatar actor={post.creator} decorative />
-            <strong>{post.creator.name}</strong>
-            <code className="identifier">{post.creator.key}</code>
-            <RelativeTime value={post.createdAt} className="muted" />
-            {post.editedAt !== null && <span className="muted">(edited)</span>}
-          </div>
-          <div className="forum-post-body">
-            <Markdown body={post.body} />
-          </div>
-          <ForumAttachments files={post.attachments} />
-          <ThreadCallouts post={post} />
+    <div className="forum-thread" ref={markReadRef}>
+      <ThreadBanners post={post} />
+      <div className="forum-thread-grid">
+        <div className="forum-thread-main">
+          <ThreadHead post={post} />
           <ThreadEngagementBar
             post={post}
             writable={writable}
@@ -366,6 +350,7 @@ function ForumThreadContent({
               }}
             />
           )}
+          <ThreadCallouts post={post} />
           <ForumRepliesSection
             post={post}
             writable={writable}
@@ -397,7 +382,7 @@ function ForumThreadContent({
         promoteTarget={promoteTarget}
         setPromoteTarget={setPromoteTarget}
       />
-    </article>
+    </div>
   );
 }
 
@@ -405,71 +390,35 @@ export function ForumThreadPage() {
   const { bootstrap } = useShell();
   const actor = useCurrentActor();
   const rawIdentifier = useParams()["identifier"] ?? "";
-
-  const detail = useQuery<QueryOutcome<PostDetail>>({
-    queryKey: forumPostKey(rawIdentifier, actor.key),
-    queryFn: async () => {
-      try {
-        return {
-          kind: "data",
-          value: await api.forum.byId.query({
-            id: rawIdentifier,
-            viewerActorKey: actor.key,
-          }),
-        };
-      } catch (error) {
-        const unavailable =
-          error instanceof TRPCClientError &&
-          z
-            .object({ httpStatus: z.literal([401, 403, 404]) })
-            .safeParse(error.data).success;
-        if (unavailable) {
-          return { kind: "unavailable", error };
-        }
-        throw error;
-      }
-    },
-    enabled: bootstrap.forumEnabled && rawIdentifier !== "",
-    refetchInterval: ({ state }) =>
-      state.data?.kind === "data"
-        ? expiryDelay(
-            [state.data.value],
-            new Date(state.dataUpdatedAt).toISOString(),
-            state.dataUpdatedAt,
-          )
-        : false,
-  });
+  const detail = useForumThread(rawIdentifier, bootstrap.forumEnabled);
 
   if (!bootstrap.forumEnabled) {
-    return (
-      <div className="reading-page forum-page">
-        <h1 tabIndex={-1}>Forum</h1>
-        <p className="muted">The forum is currently disabled.</p>
-      </div>
-    );
+    return <State kind="empty">The forum is currently disabled.</State>;
   }
 
   const state = Loaded.fromQueryOutcome(detail);
   if (state.status === "error") {
     return (
-      <div className="reading-page forum-page">
-        <h1 tabIndex={-1}>Forum</h1>
-        <ErrorNotice error={state.errors[0].error} />
-        <button
-          type="button"
-          onClick={() => {
-            void detail.refetch();
-          }}
-        >
-          Retry
-        </button>
-      </div>
+      <State
+        kind="error"
+        action={
+          <Button
+            onClick={() => {
+              void detail.refetch();
+            }}
+          >
+            Retry
+          </Button>
+        }
+      >
+        {errorMessage(state.errors[0].error)}
+      </State>
     );
   }
 
   if (state.status === "loading") {
     return (
-      <div className="reading-page forum-page">
+      <div className="reading-page">
         <ActivitySkeleton />
       </div>
     );
@@ -488,9 +437,9 @@ export function ForumThreadPage() {
   return (
     <>
       {state.status === "degraded" && (
-        <p role="status" className="muted">
+        <Banner severity="warning" role="status">
           Showing the last available thread. The refresh failed.
-        </p>
+        </Banner>
       )}
       <ForumThreadContent post={post} bootstrap={bootstrap} />
     </>

@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery } from "@tanstack/react-query";
 import type { ForumKind } from "#shared/forum.ts";
 import { IdentifierSchema } from "#shared/schema.ts";
 import { api } from "#client/data/api.ts";
@@ -8,6 +8,7 @@ import { useDraft } from "#client/data/use-draft.ts";
 import { useShell } from "#client/shell/shell-context.ts";
 import { MarkdownEditor } from "#client/ui/markdown.tsx";
 import { ErrorNotice } from "#client/ui/ui.tsx";
+import { Button, Dialog, DialogClose, Field } from "@shepherdjerred/console-ui";
 import {
   fromLocalDateTimeValue,
   toLocalDateTimeValue,
@@ -117,17 +118,64 @@ function valuesFromPrefill(
   };
 }
 
-export function PostForm({
-  post,
-  prefill,
-  close,
-  created,
-}: {
+type PostFormProps = {
   post?: Post;
   prefill?: PostFormPrefill;
   close: () => void;
   created?: (createdPost: Post) => void;
-}) {
+};
+
+const saveKey = (formId: string) => ["forum", "save-post", formId] as const;
+
+/**
+ * New post or Edit post as a console-ui `Dialog`: the form in its body,
+ * Cancel and Save post in its actions row. The form mounts while open, so
+ * each opening starts from the post or the prefill.
+ */
+export function PostDialog({
+  title,
+  open,
+  ...props
+}: PostFormProps & { title: string; open: boolean }) {
+  const formId = useId();
+  const saving = useIsMutating({ mutationKey: saveKey(formId) }) > 0;
+  return (
+    <Dialog
+      title={title}
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) {
+          props.close();
+        }
+      }}
+      size="lg"
+      actions={
+        <>
+          <DialogClose render={<Button />}>Cancel</DialogClose>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            disabled={saving}
+            aria-busy={saving ? true : undefined}
+          >
+            {saving ? "Saving…" : "Save post"}
+          </Button>
+        </>
+      }
+    >
+      {open && <PostForm formId={formId} {...props} />}
+    </Dialog>
+  );
+}
+
+function PostForm({
+  formId,
+  post,
+  prefill,
+  close,
+  created,
+}: PostFormProps & { formId: string }) {
   const baseId = useId();
   const { bootstrap } = useShell();
   const actor = useCurrentActor();
@@ -162,6 +210,7 @@ export function PostForm({
   });
 
   const save = useMutation({
+    mutationKey: saveKey(formId),
     mutationFn: () => {
       const common = buildPostFields({
         kind,
@@ -203,6 +252,7 @@ export function PostForm({
 
   return (
     <form
+      id={formId}
       className="forum-form"
       aria-label={isCreate ? "New forum post" : "Edit forum post"}
       onSubmit={(event) => {
@@ -210,8 +260,8 @@ export function PostForm({
         save.mutate();
       }}
     >
-      <fieldset disabled={save.isPending}>
-        <legend className="sr-only">Post details</legend>
+      <fieldset className="forum-fieldset" disabled={save.isPending}>
+        <legend className="ui-sr-only">Post details</legend>
         <KindAndProjectSelects
           baseId={baseId}
           isCreate={isCreate}
@@ -221,54 +271,60 @@ export function PostForm({
           setProjectSlug={setProjectSlug}
           projects={bootstrap.projects}
         />
-        <label htmlFor={`${baseId}-title`}>
-          Title
-          <input
-            id={`${baseId}-title`}
-            required
-            maxLength={500}
-            value={title}
-            placeholder="Concise summary of the thread"
-            onChange={(event) => {
-              setTitle(event.target.value);
-            }}
-          />
-        </label>
-        <div className="forum-field-block">
-          <label htmlFor={`${baseId}-body`}>Body</label>
-          <MarkdownEditor
-            id={`${baseId}-body`}
-            label="Body"
-            required
-            placeholder="Share context, findings, or decisions…"
-            value={bodyDraft.text}
-            onChange={bodyDraft.setText}
-            onAttachments={bodyDraft.addAttachments}
-          />
-        </div>
-        <label htmlFor={`${baseId}-scopes`}>
-          Scopes
-          <input
-            id={`${baseId}-scopes`}
-            list={`${baseId}-scopes-list`}
-            value={scopes}
-            placeholder="main, ci, cluster"
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            onChange={(event) => {
-              setScopes(event.target.value);
-            }}
-          />
-          <datalist id={`${baseId}-scopes-list`}>
-            {knownScopes.data?.map((item) => (
-              <option key={item.scope} value={item.scope} />
-            ))}
-          </datalist>
-          <span className="muted">
-            Comma-separated tags. Leave empty to apply globally.
-          </span>
-        </label>
+        <Field label="Title" id={`${baseId}-title`}>
+          {(control) => (
+            <input
+              {...control}
+              required
+              maxLength={500}
+              value={title}
+              placeholder="Concise summary of the thread"
+              onChange={(event) => {
+                setTitle(event.target.value);
+              }}
+            />
+          )}
+        </Field>
+        <Field label="Body" id={`${baseId}-body`}>
+          {(control) => (
+            <MarkdownEditor
+              id={control.id}
+              label="Body"
+              required
+              placeholder="Share context, findings, or decisions…"
+              value={bodyDraft.text}
+              onChange={bodyDraft.setText}
+              onAttachments={bodyDraft.addAttachments}
+            />
+          )}
+        </Field>
+        <Field
+          label="Scopes"
+          id={`${baseId}-scopes`}
+          hint="Comma-separated tags. Leave empty to apply globally."
+        >
+          {(control) => (
+            <>
+              <input
+                {...control}
+                list={`${baseId}-scopes-list`}
+                value={scopes}
+                placeholder="main, ci, cluster"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                onChange={(event) => {
+                  setScopes(event.target.value);
+                }}
+              />
+              <datalist id={`${baseId}-scopes-list`}>
+                {knownScopes.data?.map((item) => (
+                  <option key={item.scope} value={item.scope} />
+                ))}
+              </datalist>
+            </>
+          )}
+        </Field>
         {isCreate && (
           <LinkedIssuesField
             baseId={baseId}
@@ -291,27 +347,20 @@ export function PostForm({
             setLocalExpires={setLocalExpires}
           />
         )}
-        <div className="forum-actions">
-          <button className="primary" type="submit">
-            {save.isPending ? "Saving…" : "Save post"}
-          </button>
-          <button type="button" onClick={close}>
-            Cancel
-          </button>
-        </div>
+        {save.error !== null && <ErrorNotice error={save.error} />}
+        {save.error !== null && post !== undefined && (
+          <div>
+            <Button
+              onClick={() => {
+                setRevision(post.revision);
+                save.reset();
+              }}
+            >
+              Use latest revision after reviewing changes
+            </Button>
+          </div>
+        )}
       </fieldset>
-      {save.error !== null && <ErrorNotice error={save.error} />}
-      {save.error !== null && post !== undefined && (
-        <button
-          type="button"
-          onClick={() => {
-            setRevision(post.revision);
-            save.reset();
-          }}
-        >
-          Use latest revision after reviewing changes
-        </button>
-      )}
     </form>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Link,
   Outlet,
   ScrollRestoration,
   useLocation,
@@ -9,6 +10,7 @@ import {
 } from "react-router";
 import { Plus } from "lucide-react";
 import {
+  BackLink,
   Banner,
   Button,
   ConsoleShell,
@@ -39,6 +41,7 @@ import { paletteStore } from "./palette-store.ts";
 import { trackerTheme } from "#client/ui/theme.ts";
 import { useIssueList, usePeek } from "#client/issues/issue-list-query.ts";
 import { useIssue } from "#client/issues/issue-query.ts";
+import { useForumThreadTitle } from "#client/forum/thread-query.ts";
 import { shortcutRegistry, useShortcuts } from "./shortcuts.ts";
 import {
   actionTargets,
@@ -107,38 +110,50 @@ function pageHeading(route: RouteInfo, data: BootstrapData | undefined) {
 
 /**
  * The header bar above every page: its `<h1>`, the live indicator and New
- * issue. On an issue the `<h1>` is the identifier, read with the issue's
- * title; the editable title below it is the page's first `<h2>`. The forum
- * thread page still draws its own `<h1>`, so there the bar's title is plain
- * text.
+ * issue. On an issue or a forum thread the `<h1>` is the identifier, read
+ * with the record's title; the title below it is the page's first `<h2>`.
+ * A forum thread's bar also leads with a link back to the forum.
  */
 function PageHeader({
   heading,
-  issueTitle,
+  recordTitle,
   route,
   writesEnabled,
   newIssue,
 }: {
   heading: string;
-  /** The open issue's title, once it has loaded. */
-  issueTitle: string | undefined;
+  /** The open issue's or forum thread's title, once it has loaded. */
+  recordTitle: string | undefined;
   route: RouteInfo;
   writesEnabled: boolean;
   newIssue: () => void;
 }) {
+  const thread = route.view === "forum-thread";
   return (
     <HeaderBar
+      {...(thread
+        ? {
+            lead: (
+              <BackLink
+                href="/forum"
+                label="Forum"
+                renderLink={({ href, ...props }) => (
+                  <Link to={href} {...props} />
+                )}
+              />
+            ),
+          }
+        : {})}
       title={
-        issueTitle !== undefined && route.view === "issue" ? (
+        recordTitle !== undefined && (route.view === "issue" || thread) ? (
           <>
             {heading}
-            <span className="ui-sr-only">: {issueTitle}</span>
+            <span className="ui-sr-only">: {recordTitle}</span>
           </>
         ) : (
           heading
         )
       }
-      titleAs={route.view === "forum-thread" ? "p" : "h1"}
       // Live sits with the actions, so on a phone it shares the title's row.
       actions={
         <>
@@ -252,6 +267,11 @@ export function Shell() {
   const issues = useIssueList(route, teamKey);
   const peek = usePeek(route.isList);
   const pageIssue = useIssue(route.identifier);
+  const threadTitle = useForumThreadTitle(
+    route.forumIdentifier,
+    data?.forumEnabled === true,
+  );
+  const recordTitle = pageIssue.data?.title ?? threadTitle;
   useLiveUpdates(data?.liveUpdatesEnabled === true);
   const [overlay, setOverlay] = useOverlay();
   const shownPeek = useShownPeek(peek.identifier);
@@ -320,7 +340,7 @@ export function Shell() {
   return (
     <div className="app-shell" ref={onKeyDown}>
       <title>
-        {`${pageIssue.data === undefined ? heading : `${heading} · ${pageIssue.data.title}`} — Tracker`}
+        {`${recordTitle === undefined ? heading : `${heading} · ${recordTitle}`} — Tracker`}
       </title>
       <ConsoleShell
         app={currentApp}
@@ -357,7 +377,7 @@ export function Shell() {
       >
         <PageHeader
           heading={heading}
-          issueTitle={pageIssue.data?.title}
+          recordTitle={recordTitle}
           route={route}
           writesEnabled={data?.writesEnabled === true}
           newIssue={newIssue}

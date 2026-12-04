@@ -211,10 +211,6 @@
   background: var(--ui-active);
   color: var(--ui-ink);
 }
-/* The forum's properties rail; its labels sit flush. */
-.properties label {
-  margin-bottom: 0;
-}
 /* Priority set by hand reads "Pinned · Auto" (a button back to auto);
    otherwise a quiet "Auto" tag says it is derived. */
 .property-priority {

@@ -116,11 +116,15 @@ test("creates discussions and shows expired notices in history without horizonta
   await form
     .getByLabel("Body", { exact: true })
     .fill("What evidence establishes a recovered build?");
-  await form.getByRole("button", { name: "Save post", exact: true }).click();
+  // Save post sits in the dialog's actions row, after the form.
+  await page
+    .getByRole("dialog", { name: "New post" })
+    .getByRole("button", { name: "Save post", exact: true })
+    .click();
 
   await expect(page).toHaveURL(/\/forum\/FM-\d+$/u);
   await expect(
-    page.getByRole("heading", { level: 1, name: title, exact: true }),
+    page.getByRole("heading", { level: 2, name: title, exact: true }),
   ).toBeVisible();
 
   const expired = `Expired ${crypto.randomUUID()}`;
@@ -190,10 +194,13 @@ test("supports two-level reply threading and parent tombstone deletion", async (
     page.getByText("Nested child reply", { exact: true }),
   ).toBeVisible();
 
-  const parentCard = page
-    .locator(".forum-reply-card")
+  const parentReply = page
+    .getByRole("article")
     .filter({ hasText: "Top-level root reply" });
-  await parentCard.getByRole("button", { name: "Delete", exact: true }).click();
+  await parentReply
+    .getByRole("button", { name: "More reply actions", exact: true })
+    .click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
 
   await expect(
     page.getByText("[Reply deleted]", { exact: true }),
@@ -231,9 +238,9 @@ test("marks accepted answers on question threads and filters by Answered status"
   await page
     .getByRole("button", { name: "Accept answer", exact: true })
     .click();
-  await expect(page.locator(".forum-callout-accepted")).toContainText(
-    "Accepted answer",
-  );
+  await expect(
+    page.getByRole("region", { name: "Accepted answer", exact: true }),
+  ).toContainText("Run both Vitest and Playwright E2E suites.");
   await expect(
     page.getByRole("link", { name: "Jump to answer", exact: true }),
   ).toBeVisible();
@@ -242,11 +249,11 @@ test("marks accepted answers on question threads and filters by Answered status"
   await page
     .getByRole("combobox", { name: "Status", exact: true })
     .selectOption("answered");
-  const row = page.locator(".forum-row", {
+  const row = page.getByRole("listitem").filter({
     has: page.getByRole("link", { name: title, exact: true }),
   });
   await expect(row).toBeVisible();
-  await expect(row).toContainText("✓ Answered");
+  await expect(row).toContainText("Answered");
 });
 
 test("claims and hands off notice ownership with post upvote and emoji reactions", async ({
@@ -285,24 +292,23 @@ test("claims and hands off notice ownership with post upvote and emoji reactions
       .click();
     await expect(rail).toContainText("Forum Peer");
 
-    const upvote = page
-      .locator(".forum-engagement-bar")
-      .getByRole("button", { name: /^Upvote/u });
+    const threadActions = page.getByRole("group", {
+      name: "Thread actions",
+      exact: true,
+    });
+    const upvote = threadActions.getByRole("button", { name: /^Upvote/u });
     await upvote.click();
     await expect(upvote).toHaveAttribute("aria-pressed", "true");
     await expect(upvote).toContainText("1");
 
-    await page
-      .locator(".forum-engagement-bar")
-      .getByRole("button", { name: "+ React", exact: true })
+    await threadActions
+      .getByRole("button", { name: "React", exact: true })
       .click();
     await page
-      .getByRole("group", { name: "Choose reaction" })
-      .getByRole("button", { name: "🚀", exact: true })
+      .getByRole("menu", { name: "Choose reaction" })
+      .getByRole("menuitemcheckbox", { name: "🚀", exact: true })
       .click();
-    const reactionPill = page
-      .locator(".forum-engagement-bar")
-      .getByRole("button", { name: /🚀/u });
+    const reactionPill = threadActions.getByRole("button", { name: /🚀/u });
     await expect(reactionPill).toHaveAttribute("aria-pressed", "true");
     await expect(reactionPill).toContainText("1");
   } finally {

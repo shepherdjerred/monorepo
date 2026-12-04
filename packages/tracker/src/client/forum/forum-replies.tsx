@@ -1,6 +1,27 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Check, CornerDownRight, ThumbsUp } from "lucide-react";
+import {
+  ArrowUpRight,
+  Check,
+  CornerDownRight,
+  Ellipsis,
+  MessageSquare,
+  Pencil,
+  Trash2,
+} from "lucide-react";
+import {
+  Button,
+  Field,
+  FormActions,
+  IconButton,
+  Menu,
+  MenuItem,
+  MenuSeparator,
+  Section,
+  State,
+  Timeline,
+  type TimelineItem,
+} from "@shepherdjerred/console-ui";
 import type { ForumEmoji } from "#shared/forum.ts";
 import { api } from "#client/data/api.ts";
 import { currentActor } from "#client/data/identity.ts";
@@ -14,8 +35,9 @@ import {
   type ForumReply,
   type PostDetail,
 } from "./data.ts";
-import { EmojiReactionBar, ForumAttachments } from "./forum-badges.tsx";
+import { ForumAttachments } from "./forum-badges.tsx";
 import type { PromoteTarget } from "./forum-modals.tsx";
+import { EmojiReactionBar, UpvoteButton } from "./forum-reactions.tsx";
 
 function InlineReplyEditor({
   reply,
@@ -42,7 +64,7 @@ function InlineReplyEditor({
   });
   return (
     <form
-      className="forum-inline-editor"
+      className="forum-form"
       onSubmit={(event) => {
         event.preventDefault();
         update.mutate();
@@ -59,17 +81,11 @@ function InlineReplyEditor({
         }}
       />
       {update.error !== null && <ErrorNotice error={update.error} />}
-      <div className="forum-actions">
-        <button
-          type="submit"
-          className="primary"
-          disabled={update.isPending || body.trim() === ""}
-        >
+      <div className="forum-inline-actions">
+        <Button onClick={onDone}>Cancel</Button>
+        <Button type="submit" variant="primary" disabled={update.isPending}>
           {update.isPending ? "Saving…" : "Save reply"}
-        </button>
-        <button type="button" onClick={onDone}>
-          Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -103,60 +119,62 @@ function NestedReplyForm({
   });
   return (
     <form
-      className="forum-nested-composer"
+      className="forum-form forum-nested-composer"
       onSubmit={(event) => {
         event.preventDefault();
         send.mutate();
       }}
     >
-      <label htmlFor={`nested-reply-${parentReplyId}`}>Nested reply</label>
-      <MarkdownEditor
-        id={`nested-reply-${parentReplyId}`}
-        label="Nested reply"
-        required
-        placeholder="Reply to this thread…"
-        value={body}
-        onChange={setBody}
-        onAttachments={(ids) => {
-          setAttachmentIds((prev) => [...prev, ...ids]);
-        }}
-      />
+      <Field label="Nested reply" id={`nested-reply-${parentReplyId}`}>
+        {(control) => (
+          <MarkdownEditor
+            id={control.id}
+            label="Nested reply"
+            required
+            placeholder="Reply to this thread…"
+            value={body}
+            onChange={setBody}
+            onAttachments={(ids) => {
+              setAttachmentIds((prev) => [...prev, ...ids]);
+            }}
+          />
+        )}
+      </Field>
       {send.error !== null && <ErrorNotice error={send.error} />}
-      <div className="forum-actions">
-        <button
-          type="submit"
-          className="primary"
-          disabled={send.isPending || body.trim() === ""}
-        >
+      <div className="forum-inline-actions">
+        <Button onClick={onClose}>Cancel</Button>
+        <Button type="submit" variant="primary" disabled={send.isPending}>
           {send.isPending ? "Posting…" : "Post sub-reply"}
-        </button>
-        <button type="button" onClick={onClose}>
-          Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );
 }
 
-function ReplyItem({
-  post,
-  reply,
-  writable,
-  isEditing,
-  onStartEdit,
-  onStopEdit,
-  onReplyTo,
-  onPromote,
-}: {
+type ReplyActions = {
   post: PostDetail;
-  reply: ForumReply;
   writable: boolean;
-  isEditing: boolean;
   onStartEdit: () => void;
-  onStopEdit: () => void;
   onReplyTo: () => void;
   onPromote: (target: PromoteTarget) => void;
+};
+
+/**
+ * A reply's body and what can be done with it: upvote, reactions, Reply,
+ * Accept answer on a question, and the rest in its actions menu.
+ */
+function ReplyBody({
+  reply,
+  isEditing,
+  onStopEdit,
+  actions,
+}: {
+  reply: ForumReply;
+  isEditing: boolean;
+  onStopEdit: () => void;
+  actions: ReplyActions;
 }) {
+  const { post, writable, onStartEdit, onReplyTo, onPromote } = actions;
   const refresh = useRefreshForum();
   const vote = useMutation({
     mutationFn: () =>
@@ -197,117 +215,197 @@ function ReplyItem({
 
   if (reply.deleted) {
     return (
-      <div id={`reply-${reply.id}`} className="forum-reply-card is-deleted">
-        <p className="muted">[Reply deleted]</p>
-      </div>
+      <article id={`reply-${reply.id}`} className="forum-reply">
+        <p className="ui-muted">[Reply deleted]</p>
+      </article>
     );
   }
 
   return (
-    <div
+    <article
       id={`reply-${reply.id}`}
-      className={`forum-reply-card ${reply.accepted ? "is-accepted" : ""}`}
+      className="forum-reply"
+      aria-label={`Reply by ${reply.author.name}`}
     >
-      <div className="forum-reply-header">
-        <Avatar actor={reply.author} decorative />
-        <strong>{reply.author.name}</strong>
-        <code className="identifier">{reply.author.key}</code>
-        <RelativeTime value={reply.createdAt} className="muted" />
-        {reply.editedAt !== null && <span className="muted">(edited)</span>}
-        {reply.accepted && (
-          <span className="forum-badge is-answered">
-            <Check size={11} aria-hidden="true" />
-            Accepted answer
-          </span>
-        )}
-      </div>
       {isEditing ? (
         <InlineReplyEditor reply={reply} onDone={onStopEdit} />
       ) : (
         <>
           <Markdown body={reply.body} />
           <ForumAttachments files={reply.attachments} headingLevel="h3" />
-        </>
-      )}
-      {!isEditing && (
-        <div className="forum-reply-footer">
-          <button
-            type="button"
-            className={`forum-pill-btn ${reply.viewerVoted ? "is-active" : ""}`}
-            aria-pressed={reply.viewerVoted}
-            disabled={!writable || vote.isPending}
-            onClick={() => {
-              vote.mutate();
-            }}
-          >
-            <ThumbsUp size={12} aria-hidden="true" />
-            <span>Upvote</span>
-            {reply.voteCount > 0 && (
-              <span className="count">{reply.voteCount}</span>
-            )}
-          </button>
-          <EmojiReactionBar
-            reactions={reply.reactions}
-            writable={writable}
-            disabled={react.isPending}
-            onToggle={(emoji, shouldRemove) => {
-              react.mutate({ emoji, remove: shouldRemove });
-            }}
-          />
-          {writable && (
-            <div className="forum-reply-actions">
-              <button type="button" className="text-button" onClick={onReplyTo}>
-                <CornerDownRight size={12} aria-hidden="true" />
-                Reply
-              </button>
-              {post.kind === "question" && (
-                <button
-                  type="button"
-                  className="text-button"
-                  disabled={accept.isPending}
-                  onClick={() => {
-                    accept.mutate();
-                  }}
+          <div className="forum-reply-actions">
+            <UpvoteButton
+              voted={reply.viewerVoted}
+              count={reply.voteCount}
+              disabled={!writable || vote.isPending}
+              onToggle={() => {
+                vote.mutate();
+              }}
+            />
+            <EmojiReactionBar
+              reactions={reply.reactions}
+              writable={writable}
+              disabled={react.isPending}
+              onToggle={(emoji, shouldRemove) => {
+                react.mutate({ emoji, remove: shouldRemove });
+              }}
+            />
+            {writable && (
+              <>
+                <Button onClick={onReplyTo}>
+                  <CornerDownRight aria-hidden="true" />
+                  Reply
+                </Button>
+                {post.kind === "question" && (
+                  <Button
+                    disabled={accept.isPending}
+                    onClick={() => {
+                      accept.mutate();
+                    }}
+                  >
+                    <Check aria-hidden="true" />
+                    {reply.accepted ? "Unaccept answer" : "Accept answer"}
+                  </Button>
+                )}
+                <Menu
+                  label={`Actions for the reply by ${reply.author.name}`}
+                  align="end"
+                  trigger={
+                    <IconButton icon={Ellipsis} label="More reply actions" />
+                  }
                 >
-                  {reply.accepted ? "Unaccept answer" : "Accept answer"}
-                </button>
-              )}
-              <button
-                type="button"
-                className="text-button"
-                onClick={() => {
-                  onPromote({ replyId: reply.id, sourceBody: reply.body });
-                }}
-              >
-                Promote to issue…
-              </button>
-              <button
-                type="button"
-                className="text-button"
-                onClick={onStartEdit}
-              >
-                Edit
-              </button>
-              <button
-                type="button"
-                className="text-button danger"
-                disabled={remove.isPending}
-                onClick={() => {
-                  remove.mutate();
-                }}
-              >
-                Delete
-              </button>
-            </div>
-          )}
-        </div>
+                  <MenuItem icon={Pencil} onSelect={onStartEdit}>
+                    Edit
+                  </MenuItem>
+                  <MenuItem
+                    icon={ArrowUpRight}
+                    onSelect={() => {
+                      onPromote({ replyId: reply.id, sourceBody: reply.body });
+                    }}
+                  >
+                    Promote to issue…
+                  </MenuItem>
+                  <MenuSeparator />
+                  <MenuItem
+                    icon={Trash2}
+                    danger
+                    disabled={remove.isPending}
+                    onSelect={() => {
+                      remove.mutate();
+                    }}
+                  >
+                    Delete
+                  </MenuItem>
+                </Menu>
+              </>
+            )}
+          </div>
+        </>
       )}
       {accept.error !== null && <ErrorNotice error={accept.error} />}
       {remove.error !== null && <ErrorNotice error={remove.error} />}
-    </div>
+    </article>
   );
 }
 
+/** "Name replied · edited" with the author's picture and key. */
+function ReplyByline({ reply }: { reply: ForumReply }) {
+  if (reply.deleted) {
+    return <span className="ui-muted">Reply deleted</span>;
+  }
+  return (
+    <span className="forum-byline">
+      <Avatar actor={reply.author} decorative />
+      <span>
+        {reply.author.name} replied
+        {reply.editedAt === null ? "" : " · edited"}
+      </span>
+      <code className="identifier">{reply.author.key}</code>
+    </span>
+  );
+}
+
+function ReplyThread({
+  top,
+  childReplies,
+  editingId,
+  setEditingId,
+  replying,
+  setReplying,
+  actions,
+}: {
+  top: ForumReply;
+  childReplies: readonly ForumReply[];
+  editingId: string | undefined;
+  setEditingId: (id: string | undefined) => void;
+  replying: boolean;
+  setReplying: (replying: boolean) => void;
+  actions: Omit<ReplyActions, "onStartEdit" | "onReplyTo">;
+}) {
+  const replyActions = (reply: ForumReply): ReplyActions => ({
+    ...actions,
+    onStartEdit: () => {
+      setEditingId(reply.id);
+    },
+    // A reply to a sub-reply joins the same thread.
+    onReplyTo: () => {
+      setReplying(true);
+    },
+  });
+  const stopEdit = () => {
+    setEditingId(undefined);
+  };
+  return (
+    <>
+      <ReplyBody
+        reply={top}
+        isEditing={editingId === top.id}
+        onStopEdit={stopEdit}
+        actions={replyActions(top)}
+      />
+      {(childReplies.length > 0 || replying) && (
+        <ol className="forum-subreplies" aria-label="Sub-replies">
+          {childReplies.map((child) => (
+            <li key={child.id}>
+              <div className="forum-subreply-head">
+                <ReplyByline reply={child} />
+                {!child.deleted && (
+                  <RelativeTime value={child.createdAt} className="ui-muted" />
+                )}
+                {child.accepted && (
+                  <span className="ui-muted">· Accepted answer</span>
+                )}
+              </div>
+              <ReplyBody
+                reply={child}
+                isEditing={editingId === child.id}
+                onStopEdit={stopEdit}
+                actions={replyActions(child)}
+              />
+            </li>
+          ))}
+          {actions.writable && replying && (
+            <li>
+              <NestedReplyForm
+                postId={actions.post.id}
+                parentReplyId={top.id}
+                onClose={() => {
+                  setReplying(false);
+                }}
+              />
+            </li>
+          )}
+        </ol>
+      )}
+    </>
+  );
+}
+
+/**
+ * The replies as a console-ui `Timeline`, oldest first and split by day:
+ * each top-level reply is an item whose detail holds its body and its
+ * sub-replies. The composer closes the section.
+ */
 export function ForumRepliesSection({
   post,
   writable,
@@ -342,109 +440,70 @@ export function ForumRepliesSection({
   });
 
   const { topLevel, childrenByParent } = groupForumReplies(post.replies);
+  const items: TimelineItem[] = topLevel.map((top) => ({
+    id: top.id,
+    when: top.createdAt,
+    ...(top.accepted
+      ? { severity: "ok" as const, iconLabel: "Accepted answer" }
+      : { icon: MessageSquare, iconLabel: "Reply" }),
+    title: <ReplyByline reply={top} />,
+    detail: (
+      <ReplyThread
+        top={top}
+        childReplies={childrenByParent.get(top.id) ?? []}
+        editingId={editingId}
+        setEditingId={setEditingId}
+        replying={replyParentId === top.id}
+        setReplying={(replying) => {
+          setReplyParentId(replying ? top.id : undefined);
+        }}
+        actions={{ post, writable, onPromote }}
+      />
+    ),
+  }));
 
   return (
-    <section
-      className="forum-replies-section"
-      aria-labelledby="replies-heading"
+    <Section
+      title="Replies"
+      count={`${String(post.replyCount)} ${post.replyCount === 1 ? "reply" : "replies"}`}
     >
-      <div className="section-heading">
-        <h2 id="replies-heading">Replies</h2>
-        <span className="muted">
-          {post.replyCount} {post.replyCount === 1 ? "reply" : "replies"}
-        </span>
-      </div>
-      {topLevel.length === 0 ? (
-        <p className="muted">No replies yet.</p>
+      {items.length === 0 ? (
+        <State kind="empty">No replies yet.</State>
       ) : (
-        <div className="forum-replies-tree">
-          {topLevel.map((top) => {
-            const children = childrenByParent.get(top.id) ?? [];
-            return (
-              <div key={top.id} className="forum-reply-group">
-                <ReplyItem
-                  post={post}
-                  reply={top}
-                  writable={writable}
-                  isEditing={editingId === top.id}
-                  onStartEdit={() => {
-                    setEditingId(top.id);
-                  }}
-                  onStopEdit={() => {
-                    setEditingId(undefined);
-                  }}
-                  onReplyTo={() => {
-                    setReplyParentId(top.id);
-                  }}
-                  onPromote={onPromote}
-                />
-                {(children.length > 0 || replyParentId === top.id) && (
-                  <div className="forum-subreplies">
-                    {children.map((child) => (
-                      <ReplyItem
-                        key={child.id}
-                        post={post}
-                        reply={child}
-                        writable={writable}
-                        isEditing={editingId === child.id}
-                        onStartEdit={() => {
-                          setEditingId(child.id);
-                        }}
-                        onStopEdit={() => {
-                          setEditingId(undefined);
-                        }}
-                        onReplyTo={() => {
-                          setReplyParentId(top.id);
-                        }}
-                        onPromote={onPromote}
-                      />
-                    ))}
-                    {writable && replyParentId === top.id && (
-                      <NestedReplyForm
-                        postId={post.id}
-                        parentReplyId={top.id}
-                        onClose={() => {
-                          setReplyParentId(undefined);
-                        }}
-                      />
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+        <Timeline
+          label={`Replies to ${post.identifier}`}
+          items={items}
+          groupByDay
+        />
       )}
       {writable && (
         <form
-          className="forum-reply-composer"
+          className="forum-composer"
+          aria-label="Reply to the thread"
           onSubmit={(event) => {
             event.preventDefault();
             postReply.mutate();
           }}
         >
-          <label htmlFor="forum-main-reply">Reply text</label>
-          <MarkdownEditor
-            id="forum-main-reply"
-            label="Reply text"
-            required
-            placeholder="Write a reply…"
-            value={replyDraft.text}
-            onChange={replyDraft.setText}
-            onAttachments={replyDraft.addAttachments}
-          />
-          {postReply.error !== null && <ErrorNotice error={postReply.error} />}
-          <div className="forum-actions">
-            <button
-              type="submit"
-              className="primary"
-              disabled={postReply.isPending || replyDraft.text.trim() === ""}
-            >
-              {postReply.isPending ? "Saving…" : "Post reply"}
-            </button>
+          <div className="forum-composer-fields">
+            <Field label="Reply text" id="forum-main-reply">
+              {(control) => (
+                <MarkdownEditor
+                  id={control.id}
+                  label="Reply text"
+                  required
+                  placeholder="Write a reply…"
+                  value={replyDraft.text}
+                  onChange={replyDraft.setText}
+                  onAttachments={replyDraft.addAttachments}
+                />
+              )}
+            </Field>
           </div>
+          {postReply.error !== null && <ErrorNotice error={postReply.error} />}
+          <FormActions submit="Post reply" pending={postReply.isPending} />
         </form>
       )}
-    </section>
+    </Section>
   );
 }

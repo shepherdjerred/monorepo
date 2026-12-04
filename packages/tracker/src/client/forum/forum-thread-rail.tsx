@@ -1,6 +1,13 @@
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { Bell, BellOff, Pencil, Pin, ThumbsUp, Trash2 } from "lucide-react";
+import { Bell, BellOff, Pencil, Pin, Trash2 } from "lucide-react";
+import {
+  Button,
+  DescriptionList,
+  IconButton,
+  Select,
+  type DescriptionItem,
+} from "@shepherdjerred/console-ui";
 import type { ForumEmoji } from "#shared/forum.ts";
 import { api, queryClient, type BootstrapData } from "#client/data/api.ts";
 import { eventsKey, issueKey } from "#client/data/cache.ts";
@@ -10,9 +17,14 @@ import { StateIcon } from "#client/ui/icons.tsx";
 import { notify, notifyError } from "#client/ui/toast.ts";
 import { ActorChip, Swatch } from "#client/ui/ui.tsx";
 import { useRefreshForum, type PostDetail } from "./data.ts";
-import { EmojiReactionBar } from "./forum-badges.tsx";
+import { EmojiReactionBar, UpvoteButton } from "./forum-reactions.tsx";
 import type { PromoteTarget } from "./forum-modals.tsx";
+import { ScopeChips } from "./forum-row.tsx";
 
+/**
+ * The thread's own actions: upvote and reactions, following, pinning,
+ * then editing and resolving it.
+ */
 export function ThreadEngagementBar({
   post,
   writable,
@@ -67,20 +79,19 @@ export function ThreadEngagementBar({
   const isMuted = post.viewerSubscription === "muted";
 
   return (
-    <div className="forum-engagement-bar">
-      <button
-        type="button"
-        className={`forum-pill-btn ${post.viewerVoted ? "is-active" : ""}`}
-        aria-pressed={post.viewerVoted}
+    <div
+      className="ui-toolbar forum-thread-actions"
+      role="group"
+      aria-label="Thread actions"
+    >
+      <UpvoteButton
+        voted={post.viewerVoted}
+        count={post.voteCount}
         disabled={!writable || vote.isPending}
-        onClick={() => {
+        onToggle={() => {
           vote.mutate();
         }}
-      >
-        <ThumbsUp size={13} aria-hidden="true" />
-        <span>Upvote</span>
-        <span className="count">{post.voteCount}</span>
-      </button>
+      />
       <EmojiReactionBar
         reactions={post.reactions}
         writable={writable}
@@ -89,73 +100,68 @@ export function ThreadEngagementBar({
           react.mutate({ emoji, remove });
         }}
       />
-      <button
-        type="button"
-        className={`forum-pill-btn ${isSubscribed ? "is-active" : ""}`}
+      <Button
         aria-pressed={isSubscribed}
         disabled={!writable || subscribe.isPending}
         onClick={() => {
           subscribe.mutate(isSubscribed ? null : "subscribed");
         }}
       >
-        <Bell size={13} aria-hidden="true" />
-        <span>{isSubscribed ? "Subscribed" : "Subscribe"}</span>
-      </button>
-      <button
-        type="button"
-        className={`forum-pill-btn ${isMuted ? "is-active" : ""}`}
+        <Bell aria-hidden="true" />
+        {isSubscribed ? "Subscribed" : "Subscribe"}
+      </Button>
+      <Button
         aria-pressed={isMuted}
         disabled={!writable || subscribe.isPending}
         onClick={() => {
           subscribe.mutate(isMuted ? null : "muted");
         }}
       >
-        <BellOff size={13} aria-hidden="true" />
-        <span>Mute</span>
-      </button>
-      <button
-        type="button"
-        className="forum-pill-btn"
+        <BellOff aria-hidden="true" />
+        Mute
+      </Button>
+      <Button
+        aria-pressed={post.pinnedAt !== null}
         disabled={!writable || pin.isPending}
         onClick={() => {
           pin.mutate();
         }}
       >
-        <Pin size={13} aria-hidden="true" />
-        <span>{post.pinnedAt === null ? "Pin" : "Unpin"}</span>
-      </button>
+        <Pin aria-hidden="true" />
+        {post.pinnedAt === null ? "Pin" : "Pinned"}
+      </Button>
       {writable && (
-        <>
-          <span className="spacer" />
-          <button type="button" onClick={onEdit}>
-            <Pencil size={13} aria-hidden="true" />
+        <div className="ui-toolbar-end forum-thread-actions-end">
+          <Button onClick={onEdit}>
+            <Pencil aria-hidden="true" />
             Edit post
-          </button>
+          </Button>
           {post.state === "open" ? (
-            <button
-              type="button"
+            <Button
               onClick={() => {
                 onStateAction("resolve");
               }}
             >
               Resolve
-            </button>
+            </Button>
           ) : (
-            <button
-              type="button"
+            <Button
               onClick={() => {
                 onStateAction("reopen");
               }}
             >
               Reopen
-            </button>
+            </Button>
           )}
-        </>
+        </div>
       )}
     </div>
   );
 }
 
+const noProject = "__none__";
+
+/** The thread's coordination facts beside it: owner, project, scopes, issues. */
 export function ThreadPropertiesRail({
   post,
   bootstrap,
@@ -219,125 +225,124 @@ export function ThreadPropertiesRail({
     ({ archivedAt }) => archivedAt === null,
   );
 
-  return (
-    <aside className="properties forum-rail" aria-label="Thread properties">
-      {post.kind === "notice" && (
-        <section className="forum-rail-section">
-          <h2>Coordination owner</h2>
-          {post.owner === null ? (
-            <p className="muted">Unclaimed</p>
-          ) : (
-            <ActorChip actor={post.owner} />
-          )}
-          {writable && (
-            <div className="forum-rail-buttons">
-              <button
-                type="button"
-                disabled={claim.isPending || post.owner?.key === actor.key}
-                onClick={() => {
-                  claim.mutate();
-                }}
-              >
-                Claim
-              </button>
-              <button type="button" onClick={onHandoff}>
-                Handoff…
-              </button>
-            </div>
-          )}
-        </section>
-      )}
-      <section className="forum-rail-section">
-        <h2>Project</h2>
-        <div className="forum-project-control">
-          {post.project !== null && <Swatch color={post.project.color} />}
-          <select
-            aria-label="Project"
-            disabled={!writable || updateProject.isPending}
-            value={post.project?.slug ?? ""}
-            onChange={(event) => {
-              const value = event.target.value;
-              updateProject.mutate(value === "" ? null : value);
-            }}
-          >
-            <option value="">No project</option>
-            {activeProjects.map((project) => (
-              <option key={project.id} value={project.slug}>
-                {project.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      </section>
-      <section className="forum-rail-section">
-        <h2>Scopes</h2>
-        <div className="forum-scope-list">
-          {post.scopes.length > 0 ? (
-            post.scopes.map((scope) => (
-              <span key={scope} className="forum-scope-chip">
-                {scope}
-              </span>
-            ))
-          ) : (
-            <span className="forum-scope-chip is-global">global</span>
-          )}
-        </div>
-      </section>
-      <section className="forum-rail-section">
-        <h2>Linked issues</h2>
-        {post.linkedIssues.length === 0 ? (
-          <p className="muted">No linked issues</p>
+  const owner: DescriptionItem = {
+    label: "Coordination owner",
+    value: (
+      <div className="forum-rail-value">
+        {post.owner === null ? (
+          <span className="ui-muted">Unclaimed</span>
         ) : (
-          <div className="forum-linked-issues-list">
+          <ActorChip actor={post.owner} />
+        )}
+        {writable && (
+          <div className="forum-rail-buttons">
+            <Button
+              disabled={claim.isPending || post.owner?.key === actor.key}
+              onClick={() => {
+                claim.mutate();
+              }}
+            >
+              Claim
+            </Button>
+            <Button onClick={onHandoff}>Handoff…</Button>
+          </div>
+        )}
+      </div>
+    ),
+  };
+  const project: DescriptionItem = {
+    label: "Project",
+    value: (
+      <Select
+        label="Project"
+        fill
+        disabled={!writable || updateProject.isPending}
+        value={post.project?.slug ?? noProject}
+        onValueChange={(value) => {
+          updateProject.mutate(value === noProject ? null : value);
+        }}
+        options={[
+          { value: noProject, label: "No project" },
+          ...activeProjects.map((item) => ({
+            value: item.slug,
+            label: item.name,
+            icon: <Swatch color={item.color} />,
+          })),
+        ]}
+      />
+    ),
+  };
+  const scopes: DescriptionItem = {
+    label: "Scopes",
+    value: (
+      <span className="ui-chips">
+        <ScopeChips scopes={post.scopes} />
+      </span>
+    ),
+  };
+  const linked: DescriptionItem = {
+    label: "Linked issues",
+    value: (
+      <div className="forum-rail-value">
+        {post.linkedIssues.length === 0 ? (
+          <span className="ui-muted">No linked issues</span>
+        ) : (
+          <ul className="forum-linked-issues" aria-label="Linked issues">
             {post.linkedIssues.map((issue) => (
-              <div key={issue.id} className="forum-linked-issue-item">
+              <li key={issue.id}>
                 <Link
                   to={`/issues/${issue.identifier}`}
                   viewTransition={viewTransition}
-                  className="forum-linked-issue-link"
+                  className="forum-linked-issue"
                 >
                   <StateIcon
                     type={issue.state.type}
                     color={issue.state.color}
                   />
                   <span className="identifier">{issue.identifier}</span>
-                  <span className="forum-linked-issue-title">
-                    {issue.title}
-                  </span>
+                  <span className="ui-truncate">{issue.title}</span>
                 </Link>
                 {writable && (
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={`Remove link to ${issue.identifier}`}
+                  <IconButton
+                    icon={Trash2}
+                    label={`Remove link to ${issue.identifier}`}
                     disabled={unlinkIssue.isPending}
                     onClick={() => {
                       unlinkIssue.mutate(issue.identifier);
                     }}
-                  >
-                    <Trash2 size={13} />
-                  </button>
+                  />
                 )}
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
         {writable && (
           <div className="forum-rail-buttons">
-            <button type="button" onClick={onLinkIssue}>
-              + Link issue
-            </button>
-            <button
-              type="button"
+            <Button onClick={onLinkIssue}>+ Link issue</Button>
+            <Button
               onClick={() => {
                 onPromote({ sourceBody: post.body });
               }}
             >
               Promote to issue…
-            </button>
+            </Button>
           </div>
         )}
-      </section>
+      </div>
+    ),
+  };
+
+  return (
+    <aside className="forum-rail" aria-label="Thread properties">
+      <DescriptionList
+        layout="rail"
+        items={[
+          ...(post.kind === "notice" ? [owner] : []),
+          project,
+          scopes,
+          linked,
+        ]}
+      />
     </aside>
   );
 }
