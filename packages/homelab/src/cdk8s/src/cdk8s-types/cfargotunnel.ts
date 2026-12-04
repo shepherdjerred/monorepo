@@ -1,11 +1,12 @@
 // Hand-maintained strict types for the adyanth/cloudflare-operator CRDs
-// (`networking.cfargotunnel.com`, v1alpha1 schema). Lives in src/ — not
-// generated/ — so it survives any future rerun of scripts/update-imports.ts.
+// (`networking.cfargotunnel.com`: ClusterTunnel v1alpha2, the stored version;
+// TunnelBinding v1alpha1). Lives in src/ — not generated/ — so it survives any
+// future rerun of scripts/update-imports.ts.
 //
 // When bumping cloudflare-operator, diff the live CRD's openAPIV3Schema and
 // update both together:
 //   kubectl get crd clustertunnels.networking.cfargotunnel.com \
-//     -o jsonpath='{.spec.versions[?(@.name=="v1alpha1")].schema.openAPIV3Schema}'
+//     -o jsonpath='{.spec.versions[?(@.name=="v1alpha2")].schema.openAPIV3Schema}'
 //   kubectl get crd tunnelbindings.networking.cfargotunnel.com \
 //     -o jsonpath='{.spec.versions[?(@.name=="v1alpha1")].schema.openAPIV3Schema}'
 
@@ -38,12 +39,12 @@ export type ClusterTunnelSpec = {
   readonly newTunnel?: { readonly name: string };
   readonly existingTunnel?: { readonly id?: string; readonly name?: string };
   readonly fallbackTarget?: string;
-  readonly image?: string;
   readonly noTlsVerify?: boolean;
-  readonly nodeSelectors?: Readonly<Record<string, string>>;
   readonly originCaPool?: string;
   readonly protocol?: "auto" | "quic" | "http2";
-  readonly size?: number;
+  // A strategic-merge patch (JSON string) the operator applies to the
+  // cloudflared Deployment it renders: image, env, resources, scheduling.
+  readonly deployPatch?: string;
 };
 
 export type ClusterTunnelProps = {
@@ -53,7 +54,7 @@ export type ClusterTunnelProps = {
 
 export class ClusterTunnel extends ApiObject {
   public static readonly GVK: GroupVersionKind = {
-    apiVersion: "networking.cfargotunnel.com/v1alpha1",
+    apiVersion: "networking.cfargotunnel.com/v1alpha2",
     kind: "ClusterTunnel",
   };
 

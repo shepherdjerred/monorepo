@@ -23,6 +23,7 @@ export const VersionMapSchema = z
     "prometheus-blackbox-exporter": z.string(),
     "tailscale-operator": z.string(),
     "adyanth/cloudflare-operator": z.string(),
+    "cloudflare/cloudflared": z.string(),
     "itzg/minecraft-server": z.string(),
     "plexinc/pms-docker": z.string(),
     "linuxserver/tautulli": z.string(),
