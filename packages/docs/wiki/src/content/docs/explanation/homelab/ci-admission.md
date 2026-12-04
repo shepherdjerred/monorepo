@@ -428,7 +428,11 @@ wear optimization, and the NVMe workspace path it degrades to is the same
 fully supported path every other workflow uses. Nothing about the degradation
 is silent. Every routed claim carries its route and the state it was decided
 in (`ci.sjer.red/workspace-route-state`), and kube-state-metrics exports both.
-The flag `woodpecker-ram-workspace-enabled` is the off switch.
+The flag `woodpecker-ram-workspace-enabled` switches the routing off: the four
+workflows go back to `pr` and `main` and their NVMe workspaces. It is not a
+capacity rollback. The `ramPool` carve, the RAM agents' slots and the pool's
+memory stay until those changes are reverted and the pool is destroyed by hand
+(the liskov README's "Roll back and tear down").
 
 There is no separate switch-on step. The flag's production override is on, so
 the change that adds the flag and routes the lanes is itself the rollout: the
