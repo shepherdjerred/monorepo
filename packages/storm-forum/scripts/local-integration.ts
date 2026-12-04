@@ -419,9 +419,11 @@ try {
     await run(["exec", app, "mkdir", "-p", "/app/forum/styles/storm"]);
     for (const [source, target] of [
       ["../dist/minecraft.js", "styles/storm/minecraft.js"],
+      ["../dist/keyboard.js", "styles/storm/keyboard.js"],
       ["../assets/posthog.js", "styles/storm/posthog.js"],
       ["../assets/pinterest.js", "styles/storm/pinterest.js"],
       ["../../storm-theme/assets/.", "styles/storm/"],
+      ["../../storm-theme/dist/browser.js", "styles/storm/browser.js"],
       ["../../storm-theme/assets/brand/favicon.ico", "favicon.ico"],
       ["../../storm-theme/assets/brand/icon-180.png", "apple-touch-icon.png"],
     ] as const) {
@@ -438,11 +440,6 @@ try {
       "cp",
       `${path.resolve(import.meta.dirname, "../assets/gameplay")}/.`,
       `${app}:/app/forum/styles/storm/gameplay/`,
-    ]);
-    await run([
-      "cp",
-      path.resolve(import.meta.dirname, "../../storm-theme/dist/browser.js"),
-      `${app}:/app/forum/styles/storm/browser.js`,
     ]);
     await run(["exec", app, "mkdir", "-p", "/app/forum/data/storm-history"]);
     await run([

@@ -231,11 +231,12 @@ final class Configuration extends \XF\Service\AbstractService
 
     private function navigation(): void
     {
-        foreach (['stormHome' => ['Home', '{{ link(\'storm-home\') }}'], 'stormDocs' => ['Docs', 'https://docs.ts-mc.net'], 'stormMap' => ['LiveMap', 'https://bluemap.ts-mc.net'], 'stormStats' => ['Stats', 'https://stats.ts-mc.net']] as $key => [$title, $link]) {
+        // Every Storm site shares this order, ahead of the native forum entries.
+        foreach (['stormHome' => ['Home', '{{ link(\'storm-home\') }}', 1], 'stormMap' => ['LiveMap', 'https://bluemap.ts-mc.net', 10], 'stormDocs' => ['Docs', 'https://docs.ts-mc.net', 20], 'stormStats' => ['Stats', 'https://stats.ts-mc.net', 30]] as $key => [$title, $link, $order]) {
             $nav = $this->em()->find('XF:Navigation', $key) ?: $this->em()->create('XF:Navigation');
             $nav->navigation_id = $key;
             $nav->parent_navigation_id = '';
-            $nav->display_order = $key === 'stormHome' ? 1 : 50;
+            $nav->display_order = $order;
             $nav->enabled = true;
             $nav->navigation_type_id = 'basic';
             $nav->type_config = ['link' => $link, 'display_condition' => '', 'extra_attributes' => []];
