@@ -194,13 +194,28 @@ function cells(): { label: string; cell: Element }[] {
   );
 }
 
+/** A figure's value as drawn, without the screen-reader severity word. */
+function visibleValue(cell: Element): string {
+  const value = cell.querySelector("dd")?.cloneNode(true);
+  if (!(value instanceof Element)) return "";
+  for (const hidden of value.querySelectorAll(".ui-sr-only")) hidden.remove();
+  return value.textContent;
+}
+
 /** Each figure's label mapped to its value. */
 function stats(): Record<string, string> {
   return Object.fromEntries(
-    cells().map(({ label, cell }) => [
-      label,
-      cell.querySelector("dd")?.textContent ?? "",
-    ]),
+    cells().map(({ label, cell }) => [label, visibleValue(cell)]),
+  );
+}
+
+/** Each figure's label mapped to the severity word a screen reader hears. */
+function statWords(): Record<string, string> {
+  return Object.fromEntries(
+    cells().flatMap(({ label, cell }) => {
+      const word = cell.querySelector("dd .ui-sr-only")?.textContent.trim();
+      return word === undefined ? [] : [[label, word]];
+    }),
   );
 }
 
@@ -428,6 +443,7 @@ test("the drift page lists each category with fixes and links", async () => {
     Missing: "info",
     Extra: "info",
   });
+  expect(statWords()).toEqual({ Invalid: "Error", Drift: "Warning" });
   expect(page.query("header .ui-glyph").textContent).toBe("4 drifted");
 
   const section = page.query('section[id="scout/prod"]');
