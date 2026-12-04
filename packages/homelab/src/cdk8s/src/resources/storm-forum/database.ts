@@ -38,6 +38,10 @@ export function createForumDatabase(
               env: [
                 { name: "MARIADB_DATABASE", value: "storm" },
                 { name: "MARIADB_USER", value: "storm" },
+                // The image runs mariadb-upgrade (after dumping the system
+                // tables into the datadir) only when this is set and the
+                // datadir is from an older major/minor; otherwise it is a no-op.
+                { name: "MARIADB_AUTO_UPGRADE", value: "1" },
                 ...["MARIADB_PASSWORD", "MARIADB_ROOT_PASSWORD"].map(
                   (name) => ({
                     name,

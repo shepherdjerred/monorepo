@@ -146,7 +146,7 @@ try {
       "MARIADB_DATABASE",
       "-e",
       "MARIADB_ROOT_PASSWORD",
-      "mariadb:11.8@sha256:79d59758afc91b89b120b0a8904d637f5a3b3e1c4900f29b740d6d46c72fef68",
+      "mariadb:12.3@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba",
     ],
     { env: dbEnv, stdout: "ignore", stderr: "ignore" },
   );
