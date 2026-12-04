@@ -124,11 +124,19 @@ test("Brim uses a projected token and read-only ingress observation after activa
     automountServiceAccountToken: false,
     serviceAccountName: "brim-hub-ingress-observer",
   });
+  expect(
+    pod.volumes.filter((volume) => volume.name === "ingress-observer"),
+  ).toHaveLength(1);
   expect(pod.containers[0]).toMatchObject({
     volumeMounts: expect.arrayContaining([
       {
         name: "ingress-observer",
         mountPath: "/var/run/brim-hub-ingress",
+        readOnly: true,
+      },
+      {
+        name: "ingress-observer",
+        mountPath: "/var/run/hub-experiments-ingress",
         readOnly: true,
       },
     ]),

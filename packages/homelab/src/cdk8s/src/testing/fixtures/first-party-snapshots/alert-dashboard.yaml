@@ -301,10 +301,10 @@ spec:
               name: pvc-alert-dashboard-data
             - mountPath: /tmp
               name: tmp
-            - mountPath: /var/run/hub-experiments-ingress
+            - mountPath: /var/run/brim-hub-ingress
               name: ingress-observer
               readOnly: true
-            - mountPath: /var/run/brim-hub-ingress
+            - mountPath: /var/run/hub-experiments-ingress
               name: ingress-observer
               readOnly: true
       dnsPolicy: ClusterFirst
@@ -416,18 +416,6 @@ spec:
             readOnly: false
         - emptyDir: {}
           name: tmp
-        - name: ingress-observer
-          projected:
-            defaultMode: 288
-            sources:
-              - serviceAccountToken:
-                  expirationSeconds: 600
-                  path: token
-              - configMap:
-                  items:
-                    - key: ca.crt
-                      path: ca.crt
-                  name: kube-root-ca.crt
         - name: ingress-observer
           projected:
             defaultMode: 288
@@ -689,75 +677,6 @@ spec:
   policyTypes:
     - Ingress
     - Egress
----
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: hub-experiments-ingress-observer
-  namespace: alert-dashboard
-automountServiceAccountToken: false
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: hub-experiments-ingress-observer
-  namespace: alert-dashboard
-rules:
-  - apiGroups:
-      - networking.k8s.io
-    resourceNames:
-      - alert-dashboard-alert-dashboard-hub-ingress-ingress
-    resources:
-      - ingresses
-    verbs:
-      - get
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: hub-experiments-ingress-observer
-  namespace: alert-dashboard
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: hub-experiments-ingress-observer
-subjects:
-  - kind: ServiceAccount
-    name: hub-experiments-ingress-observer
-    namespace: alert-dashboard
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: hub-experiments-ingress-observer
-  namespace: tailscale
-rules:
-  - apiGroups:
-      - ""
-    resources:
-      - pods
-    verbs:
-      - list
-  - apiGroups:
-      - apps
-    resources:
-      - statefulsets
-    verbs:
-      - get
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: hub-experiments-ingress-observer
-  namespace: tailscale
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: hub-experiments-ingress-observer
-subjects:
-  - kind: ServiceAccount
-    name: hub-experiments-ingress-observer
-    namespace: alert-dashboard
 ---
 apiVersion: v1
 kind: ServiceAccount

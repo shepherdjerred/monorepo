@@ -77,6 +77,7 @@ describe("deployed registry derived from the service catalog", () => {
         "arcade default shepherdjerred/arcade arcade",
         "artifacts default shepherdjerred/artifacts artifacts",
         "birmel default shepherdjerred/birmel birmel",
+        "brim-service default shepherdjerred/brim-service brim-service",
         "charts default shepherdjerred/charts charts",
         "ci-cache default shepherdjerred/ci-cache ci-cache",
         "errors default shepherdjerred/errors errors",
