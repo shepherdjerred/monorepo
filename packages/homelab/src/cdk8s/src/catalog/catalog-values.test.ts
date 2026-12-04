@@ -3,7 +3,11 @@ import { beforeAll, expect, test, vi } from "vitest";
 import type * as ReleaseConfiguration from "@shepherdjerred/homelab/cdk8s/src/release-configuration.ts";
 import { setupCharts } from "@shepherdjerred/homelab/cdk8s/src/setup-charts.ts";
 import { walkStrings } from "@shepherdjerred/homelab/cdk8s/src/catalog/catalog-applications.ts";
-import { chartImageParameters } from "@shepherdjerred/homelab/cdk8s/src/catalog/catalog-values.ts";
+import {
+  chartImageParameters,
+  kustomizeImageParameters,
+} from "@shepherdjerred/homelab/cdk8s/src/catalog/catalog-values.ts";
+import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
 vi.mock(
   "@shepherdjerred/homelab/cdk8s/src/release-configuration.ts",
@@ -47,4 +51,31 @@ test("no chart carries a first-party image digest and each Delivery dependency i
       );
   }
   expect(dependent.length).toBeGreaterThan(0);
+});
+
+test("a Git source's Kustomize image override binds its acquired image", () => {
+  const image = `controller=docker.io/adyanth/cloudflare-operator:${versions["docker.io/adyanth/cloudflare-operator"]}`;
+  expect(kustomizeImageParameters("cloudflare-operator", [image])).toEqual({
+    "kustomize.images.controller": {
+      component: "image:cloudflare-operator",
+      format: "reference",
+    },
+  });
+  expect(() => kustomizeImageParameters("cloudflare-operator", [])).toThrow(
+    /acquired image parameters match no value: kustomize.images.controller/u,
+  );
+  expect(() =>
+    kustomizeImageParameters("cloudflare-operator", [
+      image,
+      "busybox=docker.io/library/busybox:1",
+    ]),
+  ).toThrow(/busybox pins an image without a component/u);
+  expect(() =>
+    kustomizeImageParameters("cloudflare-operator", ["controller"]),
+  ).toThrow(/is not <name>=<image>/u);
+});
+
+test("cloudflare-operator runs the controller image of the release its source syncs", () => {
+  const [tag] = versions["docker.io/adyanth/cloudflare-operator"].split("@");
+  expect(`v${String(tag)}`).toBe(versions["adyanth/cloudflare-operator"]);
 });

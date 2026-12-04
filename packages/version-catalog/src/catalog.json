@@ -245,7 +245,7 @@
         "datasource": "github-releases",
         "versioning": "semver"
       },
-      "value": "v0.13.1",
+      "value": "v0.14.0",
       "component": true
     },
     {
@@ -262,6 +262,24 @@
       "notes": [
         "The homelab-tunnel cloudflared Deployment, pinned through the ClusterTunnel deployPatch (resources/cloudflare-tunnel.ts). Without it the operator falls back to the cloudflared default baked into its CRD (2025.4.0)."
       ]
+    },
+    {
+      "name": "docker.io/adyanth/cloudflare-operator",
+      "category": "upstream",
+      "artifactType": "image",
+      "management": {
+        "managed": true,
+        "datasource": "docker",
+        "registryUrl": "https://docker.io",
+        "versioning": "semver",
+        "packageName": "adyanth/cloudflare-operator"
+      },
+      "value": "0.14.0@sha256:0550508c64096793e692189dcd7b05842f189d6ad179026359ce0a7409689582",
+      "notes": [
+        "The controller image of the adyanth/cloudflare-operator source above; keep both on one release.",
+        "Upstream's v0.14.0 config/manager no longer pins an image, so the cloudflare-operator Application overrides the `controller` placeholder with this acquired image."
+      ],
+      "component": true
     },
     {
       "name": "itzg/minecraft-server",
