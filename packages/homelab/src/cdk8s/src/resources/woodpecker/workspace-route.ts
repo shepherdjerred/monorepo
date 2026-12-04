@@ -53,7 +53,10 @@ export const DEGRADED_ROUTE = "nvme-degraded";
  * to NVMe, so a second large verify lands on NVMe once the first has grown.
  */
 export const CI_RAM_ADMISSION_FREE_BYTES = (12 + 2) * GIB;
-/** The pool container writes `<health> <guid> <available bytes> <epoch seconds>` here. */
+/**
+ * The pool container writes `<health> <guid> <available bytes> <epoch
+ * seconds> <resident bytes>` here.
+ */
 export const CI_RAM_POOL_STATUS_DIR = "/run/ci-ram-pool";
 export const CI_RAM_POOL_STATUS_PATH = `${CI_RAM_POOL_STATUS_DIR}/status`;
 /** A status older than this means the pool container is not watching the pool. */
@@ -94,7 +97,12 @@ const PRODUCTION_PATHS: PublisherPaths = {
  * - `absent`: the pool's status is missing or stale, or the pool is not ONLINE.
  * - `seeding`: the pool is up but has no golden workspace taken on this pool
  *   generation (after a reboot the old one is gone with the pool).
- * - `full`: less free space than a new workspace's quota plus margin.
+ * - `full`: less free space than a new workspace's quota plus margin, or the
+ *   pool's tmpfs already holds its whole memory reservation
+ *   (`residentBudgetBytes`). ZFS free space alone misses freed blocks autotrim
+ *   has not returned yet, which still hold memory; the tmpfs's used pages are
+ *   what liskov carries, so admission stops there before the pool grows past
+ *   its reservation by more than the workspaces already on it.
  * - `ready`: new claims clone the RAM golden workspace.
  *
  * Anything but `ready` routes new claims to the NVMe workspace class with the
@@ -106,13 +114,19 @@ const PRODUCTION_PATHS: PublisherPaths = {
  * container's liveness probe.
  */
 export function workspaceRoutePublisherScript(
+  residentBudgetBytes: number,
   paths: PublisherPaths = PRODUCTION_PATHS,
 ): string {
+  if (!Number.isSafeInteger(residentBudgetBytes) || residentBudgetBytes <= 0)
+    throw new Error(
+      `The RAM pool's resident budget must be a positive whole number of bytes: ${String(residentBudgetBytes)}`,
+    );
   return `
 set -euo pipefail
 
 NS="${WOODPECKER_CI_NAMESPACE}"
 NEED=${String(CI_RAM_ADMISSION_FREE_BYTES)}
+BUDGET=${String(residentBudgetBytes)}
 MAX_AGE=${String(CI_RAM_POOL_STATUS_MAX_AGE_SECONDS)}
 
 configmap() {
@@ -120,12 +134,12 @@ configmap() {
 }
 
 publish() {
-  local now boot health="" guid="" free="" stamp="" state reason class size snapshot route
+  local now boot health="" guid="" free="" stamp="" resident="" state reason class size snapshot route
   local nvme nvme_snapshot="" nvme_size="" ram ram_snapshot="" ram_size="" ram_guid=""
   now="$(date +%s)"
   boot="$(cat "${paths.bootIdPath}")"
   if [[ -r "${paths.statusPath}" ]]; then
-    read -r health guid free stamp < "${paths.statusPath}"
+    read -r health guid free stamp resident < "${paths.statusPath}"
   fi
   # Separate assignments, so an API error stops the publisher instead of
   # reading as an absent golden workspace.
@@ -140,15 +154,21 @@ publish() {
   elif [[ "$health" != "ONLINE" ]]; then
     state="absent"
     reason="the RAM pool is $health"
+  elif [[ ! "$resident" =~ ^[0-9]+$ ]]; then
+    state="absent"
+    reason="the RAM pool status has no resident memory reading"
   elif [[ -z "$ram_snapshot" || "$ram_snapshot" != ${CI_RAM_GOLDEN_SNAPSHOT_PREFIX}* || "$ram_size" != "${CI_RAM_WORKSPACE_VOLUME_SIZE}" || "$ram_guid" != "$guid" ]]; then
     state="seeding"
     reason="the RAM pool $guid has no golden workspace yet"
   elif (( free < NEED )); then
     state="full"
     reason="the RAM pool has $free bytes free, under the $NEED a new workspace needs"
+  elif (( resident >= BUDGET )); then
+    state="full"
+    reason="the RAM pool's tmpfs holds $resident bytes, at or above its $BUDGET-byte memory reservation"
   else
     state="ready"
-    reason="the RAM pool has $free bytes free"
+    reason="the RAM pool has $free bytes free and holds $resident bytes of memory"
   fi
 
   if [[ "$state" == "ready" ]]; then
@@ -183,6 +203,7 @@ data:
   snapshot: "$snapshot"
   poolGuid: "$guid"
   freeBytes: "$free"
+  residentBytes: "$resident"
   bootId: "$boot"
   publishedAt: "$now"
 EOF
@@ -266,6 +287,12 @@ export const WORKSPACE_ROUTE_VARIABLES = [
     expression:
       "variables.valid ? params.data['state'] + ': ' + params.data['reason'] : 'the workspace route ConfigMap is missing or incomplete'",
   },
+  {
+    // Typed as a string: ConfigMap data reads as dyn, and the label map that
+    // carries it beside the route label must have one value type to compile.
+    name: "routeState",
+    expression: `variables.valid ? string(params.data['state']) : '${UNPUBLISHED_ROUTE_STATE}'`,
+  },
 ] as const;
 
 /**
@@ -291,10 +318,7 @@ export function createWorkspaceRoutePolicy(chart: Chart): void {
         CI_WORKSPACE_ROUTE_LABEL,
         `variables.ram ? '${RAM_ROUTE}' : '${DEGRADED_ROUTE}'`,
       ],
-      [
-        CI_WORKSPACE_ROUTE_STATE_LABEL,
-        `variables.valid ? params.data['state'] : '${UNPUBLISHED_ROUTE_STATE}'`,
-      ],
+      [CI_WORKSPACE_ROUTE_STATE_LABEL, "variables.routeState"],
     ])})`,
     `(variables.ram ? [] : [${metadataEntry("annotations", CI_WORKSPACE_ROUTE_REASON_ANNOTATION, "variables.reason")}])`,
   ].join(" + ");

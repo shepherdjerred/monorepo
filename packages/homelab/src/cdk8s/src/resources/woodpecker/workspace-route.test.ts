@@ -16,6 +16,8 @@ import {
 import { CI_WORKSPACE_GOLDEN_CONFIG_MAP } from "./workspace-clone-policy.ts";
 
 const GIB = 1024 ** 3;
+/** The resident budget the publisher is given: the pool's 13Gi reservation. */
+const BUDGET = 13 * GIB;
 const GUID = "1234567890";
 const NVME_GOLDEN = "ci-workspace-golden-5950762fef12-aaaaaaaa";
 const RAM_GOLDEN = "ci-workspace-golden-ram-5950762fef12-bbbbbbbb";
@@ -55,14 +57,23 @@ const RouteSchema = z.object({
     snapshot: z.string(),
     poolGuid: z.string(),
     freeBytes: z.string(),
+    residentBytes: z.string(),
     bootId: z.string(),
     publishedAt: z.string(),
   }),
 });
 
 type Fixture = {
-  /** `<health> <guid> <free> <age seconds>`, or undefined for no status file. */
-  readonly status?: { health: string; free: number; ageSeconds: number };
+  /**
+   * `<health> <guid> <free> <age seconds> <resident>`, or undefined for no
+   * status file. `resident: null` writes a status line without it.
+   */
+  readonly status?: {
+    health: string;
+    free: number;
+    ageSeconds: number;
+    resident?: number | null;
+  };
   readonly nvme?: string;
   readonly ram?: string;
   readonly failing?: string;
@@ -82,9 +93,13 @@ async function publish(fixture: Fixture) {
   await Bun.write(path.join(dir, "boot_id"), "boot-1\n");
   if (fixture.status !== undefined) {
     const stamp = Math.floor(Date.now() / 1000) - fixture.status.ageSeconds;
+    const resident =
+      fixture.status.resident === null
+        ? ""
+        : ` ${String(fixture.status.resident ?? 4 * GIB)}`;
     await Bun.write(
       path.join(dir, "status"),
-      `${fixture.status.health} ${GUID} ${String(fixture.status.free)} ${String(stamp)}\n`,
+      `${fixture.status.health} ${GUID} ${String(fixture.status.free)} ${String(stamp)}${resident}\n`,
     );
   }
   if (fixture.nvme !== undefined)
@@ -99,7 +114,7 @@ async function publish(fixture: Fixture) {
     );
   if (fixture.failing !== undefined)
     await Bun.write(path.join(dir, `fail-${fixture.failing}`), "");
-  const script = workspaceRoutePublisherScript({
+  const script = workspaceRoutePublisherScript(BUDGET, {
     statusPath: path.join(dir, "status"),
     bootIdPath: path.join(dir, "boot_id"),
     cacheDir: path.join(dir, "cache"),
@@ -189,6 +204,54 @@ describe("workspace route publisher", () => {
       ram: RAM,
     });
     expect(edge.route?.data.state).toBe("ready");
+  });
+
+  test("full: a pool whose tmpfs holds its whole reservation sends the next claim to NVMe, whatever ZFS reports free", async () => {
+    // ZFS reports room, but freed blocks autotrim has not returned still hold
+    // memory: the tmpfs is at the reservation.
+    const full = await publish({
+      status: { ...ONLINE_ROOMY, resident: BUDGET },
+      nvme: NVME,
+      ram: RAM,
+    });
+    expect(full.route?.data).toMatchObject({
+      state: "full",
+      route: "nvme-degraded",
+      storageClassName: "ci-workspace",
+      snapshot: NVME_GOLDEN,
+      residentBytes: String(BUDGET),
+    });
+    expect(full.route?.data.reason).toBe(
+      `the RAM pool's tmpfs holds ${String(BUDGET)} bytes, at or above its ${String(BUDGET)}-byte memory reservation`,
+    );
+    const under = await publish({
+      status: { ...ONLINE_ROOMY, resident: BUDGET - 1 },
+      nvme: NVME,
+      ram: RAM,
+    });
+    expect(under.route?.data.state).toBe("ready");
+  });
+
+  test("a status line without a resident memory reading is not trusted", async () => {
+    const { route } = await publish({
+      status: { ...ONLINE_ROOMY, resident: null },
+      nvme: NVME,
+      ram: RAM,
+    });
+    expect(route?.data).toMatchObject({
+      state: "absent",
+      route: "nvme-degraded",
+      reason: "the RAM pool status has no resident memory reading",
+    });
+  });
+
+  test("the resident budget must be a positive whole number of bytes", () => {
+    expect(() => workspaceRoutePublisherScript(0)).toThrow(
+      "positive whole number of bytes",
+    );
+    expect(() => workspaceRoutePublisherScript(1.5)).toThrow(
+      "positive whole number of bytes",
+    );
   });
 
   test("seeding: after a reboot the old golden belongs to another pool generation", async () => {
@@ -363,11 +426,13 @@ describe("workspace route policy", () => {
       "/metadata/labels/ci.sjer.red~1workspace-route-state",
     );
     expect(cel).toContain(
-      "variables.valid ? params.data['state'] : 'unpublished'",
+      "variables.valid ? string(params.data['state']) : 'unpublished'",
     );
     // A claim without labels gets both in one map, not two competing adds.
+    // Both values are strings: a dyn ConfigMap value beside a string literal
+    // fails to compile on the API server.
     expect(cel).toContain(
-      "value: {'ci.sjer.red/workspace-route': variables.ram ? 'ram' : 'nvme-degraded', 'ci.sjer.red/workspace-route-state': variables.valid ? params.data['state'] : 'unpublished'}",
+      "value: {'ci.sjer.red/workspace-route': variables.ram ? 'ram' : 'nvme-degraded', 'ci.sjer.red/workspace-route-state': variables.routeState}",
     );
     expect(cel).toContain("'nvme-degraded'");
     expect(cel).toContain(
@@ -391,6 +456,7 @@ describe("workspace route policy", () => {
       "bootId",
       "poolGuid",
       "freeBytes",
+      "residentBytes",
     ]) {
       expect(cel).not.toContain(informational);
     }

@@ -340,8 +340,9 @@ describe("PVC backup policy", () => {
       return found.expression;
     };
 
+    // The NVMe and RAM workspace classes, each deleting its volume with the claim.
     const workspace =
-      "object.metadata.namespace == 'woodpecker-ci' && has(object.spec.storageClassName) && object.spec.storageClassName == 'ci-workspace'";
+      'object.metadata.namespace == \'woodpecker-ci\' && has(object.spec.storageClassName) && object.spec.storageClassName in ["ci-workspace", "ci-workspace-ram"]';
     expect(expression("excluded")).toContain(`|| (${workspace})`);
     expect(expression("included")).not.toContain("ci-workspace");
   });

@@ -183,16 +183,27 @@ read_state() {
   fi
 }
 
-# Publishes "<health> <guid> <available bytes> <epoch seconds>" for the route
-# publisher beside this container; a missing pool reads as MISSING.
+# Publishes "<health> <guid> <available bytes> <epoch seconds> <resident
+# bytes>" for the route publisher beside this container; a missing pool reads
+# as MISSING. Resident bytes are the tmpfs's used pages: the memory the pool
+# holds, which ZFS's own accounting undercounts until freed blocks are trimmed.
 write_status() {
   guid="-"
   free="0"
+  resident="0"
   if [ "$state" = "ONLINE" ]; then
     guid="$(${zpoolCommand} get -Hp -o value guid "$POOL")"
     free="$(${zfsCommand} get -Hp -o value available "$POOL")"
+    resident_kib="$(df -Pk "$MOUNT" | awk 'NR == 2 { print $3 }')"
+    case "$resident_kib" in
+      "" | *[!0-9]*)
+        echo "FATAL: cannot read the used space of the tmpfs at $MOUNT: '$resident_kib'" >&2
+        exit 1
+        ;;
+    esac
+    resident="$((resident_kib * 1024))"
   fi
-  printf '%s %s %s %s\\n' "\${state:-MISSING}" "$guid" "$free" "$(date +%s)" > "${statusPath}.tmp"
+  printf '%s %s %s %s %s\\n' "\${state:-MISSING}" "$guid" "$free" "$(date +%s)" "$resident" > "${statusPath}.tmp"
   mv "${statusPath}.tmp" "${statusPath}"
 }
 
@@ -466,7 +477,7 @@ export function createCiRamPool(chart: Chart) {
   // the API.
   const publisherProps = kubectlScriptContainer(
     `${NAME}-route`,
-    workspaceRoutePublisherScript(),
+    workspaceRoutePublisherScript(ciRamPoolMemoryGib() * GIB),
   );
   const publisher = daemonSet.addContainer({
     ...publisherProps,

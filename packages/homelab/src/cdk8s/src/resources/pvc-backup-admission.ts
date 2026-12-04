@@ -4,6 +4,7 @@ import {
   pvcBackupPolicyKey,
 } from "@shepherdjerred/homelab/cdk8s/src/backup-policy/pvc-backup-policy.ts";
 import {
+  CI_RAM_WORKSPACE_STORAGE_CLASS,
   CI_WORKSPACE_STORAGE_CLASS,
   MC_CAPTURE_STORAGE_CLASS,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
@@ -24,13 +25,23 @@ function toCelList(values: readonly string[]): string {
 const POLICY_KEY_EXPRESSION =
   "object.metadata.namespace + '/' + object.metadata.name";
 /**
+ * Every storage class a Woodpecker workspace claim is created on or routed
+ * to: the NVMe workspace class, and the RAM workspace class, which the
+ * workspace route keeps a claim on when the RAM pool is ready.
+ */
+export const EPHEMERAL_CI_WORKSPACE_STORAGE_CLASSES = [
+  CI_WORKSPACE_STORAGE_CLASS,
+  CI_RAM_WORKSPACE_STORAGE_CLASS,
+] as const;
+
+/**
  * Per-workflow CI workspaces, excluded by what they are rather than by name.
  *
  * Woodpecker names each claim after the workflow's ULID, so no inventory can
- * list them. A claim on the workspace class in the CI namespace is disposable
- * by definition: the class deletes its volume with the claim.
+ * list them. A claim on a workspace class in the CI namespace is disposable
+ * by definition: each class deletes its volume with the claim.
  */
-const EPHEMERAL_CI_WORKSPACE_EXPRESSION = `object.metadata.namespace == '${WOODPECKER_CI_NAMESPACE}' && has(object.spec.storageClassName) && object.spec.storageClassName == '${CI_WORKSPACE_STORAGE_CLASS}'`;
+const EPHEMERAL_CI_WORKSPACE_EXPRESSION = `object.metadata.namespace == '${WOODPECKER_CI_NAMESPACE}' && has(object.spec.storageClassName) && object.spec.storageClassName in ${toCelList(EPHEMERAL_CI_WORKSPACE_STORAGE_CLASSES)}`;
 const EPHEMERAL_MC_CAPTURE_EXPRESSION = `object.metadata.namespace == 'minecraft-tsmc' && object.metadata.name.startsWith('mc-capture-') && has(object.spec.storageClassName) && object.spec.storageClassName == '${MC_CAPTURE_STORAGE_CLASS}'`;
 const INCLUDED_EXPRESSION = `${toCelList(INCLUDED_PVC_KEYS)}.exists(key, key == variables.policyKey)`;
 const EXCLUDED_EXPRESSION = `${toCelList(EXCLUDED_PVC_KEYS)}.exists(key, key == variables.policyKey) || (${EPHEMERAL_CI_WORKSPACE_EXPRESSION}) || (${EPHEMERAL_MC_CAPTURE_EXPRESSION})`;

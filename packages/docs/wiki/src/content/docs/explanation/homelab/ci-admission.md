@@ -394,16 +394,19 @@ its contents are disposable, and its own alerts watch its space.
 A RAM workspace claim uses the `ci-workspace-ram` class and clones the RAM
 pool's own golden workspace: ZFS clones only within a pool, so the NVMe golden
 cannot serve it. Whether a new claim can go to the pool is decided once, by a
-publisher beside the pool. Every 15 seconds it combines the pool's health and
-free space with the golden workspaces and writes one of four states to the
-`ci-workspace-route` ConfigMap:
+publisher beside the pool. Every 15 seconds it combines the pool's health,
+free space and resident memory with the golden workspaces and writes one of
+four states to the `ci-workspace-route` ConfigMap:
 
 - `ready`: the pool is ONLINE, has a golden workspace taken on this pool
-  generation, and has at least 14 GiB free (a workspace's 12Gi quota plus a
-  margin).
-- `full`: less free space than that. A first large verify that has grown
-  sends the next claim to NVMe instead of letting two of them run the pool
-  out of space.
+  generation, has at least 14 GiB free (a workspace's 12Gi quota plus a
+  margin), and its tmpfs holds less than the pool's memory reservation.
+- `full`: less free space than that, or a tmpfs already holding the whole
+  reservation. A first large verify that has grown sends the next claim to
+  NVMe instead of letting two of them run the pool out of space. The memory
+  check enforces the reservation at admission: ZFS's free space ignores freed
+  blocks autotrim has not returned, which still hold memory, so a pool can
+  look roomy while liskov carries more than the pool reserved.
 - `seeding`: the pool has no golden workspace yet, as after every reboot.
 - `absent`: the pool is missing, not ONLINE, or its status is stale.
 

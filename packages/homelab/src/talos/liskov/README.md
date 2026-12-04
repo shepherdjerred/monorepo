@@ -332,8 +332,8 @@ preempt nothing else: Delivery's stage Jobs and mc-sandbox pods run at
 schedule, it stays Pending, `CIRamPoolUnavailable` fires after 10 minutes, and
 the RAM agents' boot gate keeps CI on NVMe.
 
-The pool container writes the pool's health, GUID and free space to
-`/run/ci-ram-pool/status` every 15 seconds. The DaemonSet's second container,
+The pool container writes the pool's health, GUID, free space and resident
+memory (its tmpfs's used bytes) to `/run/ci-ram-pool/status` every 15 seconds. The DaemonSet's second container,
 `ci-ram-pool-route`, turns that status and the golden workspaces into the
 `ci-workspace-route` ConfigMap in `woodpecker-ci`, which decides whether new
 RAM workspace claims use the pool or degrade to NVMe (see the wiki's CI
@@ -480,12 +480,12 @@ spec:
     requests:
       storage: 12Gi
 YAML
-  kubectl -n "$NS" get pvc "$6" -o jsonpath='{.spec.storageClassName} {.spec.resources.requests.storage} {.spec.dataSource.name} {.metadata.labels.ci\.sjer\.red/workspace-route} {.metadata.labels.ci\.sjer\.red/workspace-route-state} {.metadata.annotations.ci\.sjer\.red/workspace-route-reason}{"\n"}'
+  kubectl -n "$NS" get pvc "$6" -o jsonpath='{.spec.storageClassName} {.spec.resources.requests.storage} {.spec.dataSource.name} {.metadata.labels.ci\.sjer\.red/workspace-route} {.metadata.labels.ci\.sjer\.red/workspace-route-state} {.metadata.labels.velero\.io/backup} {.metadata.annotations.ci\.sjer\.red/workspace-route-reason}{"\n"}'
 }
 
-# ready, expect: ci-workspace-ram 12Gi ci-workspace-golden-ram-canary ram ready
+# ready, expect: ci-workspace-ram 12Gi ci-workspace-golden-ram-canary ram ready disabled
 canary ready ram ci-workspace-ram 12Gi ci-workspace-golden-ram-canary ram-route-canary-ready
-# absent, expect: ci-workspace 32Gi <NVME> nvme-degraded absent absent: operator canary
+# absent, expect: ci-workspace 32Gi <NVME> nvme-degraded absent disabled absent: operator canary
 canary absent nvme-degraded ci-workspace 32Gi "$NVME" ram-route-canary-absent
 # back to ready, expect the ready line again
 canary ready ram ci-workspace-ram 12Gi ci-workspace-golden-ram-canary ram-route-canary-ready-again
@@ -496,7 +496,10 @@ kubectl delete mutatingadmissionpolicybinding woodpecker-workspace-route-canary.
 ```
 
 Any other output, or a rejected claim, means the routing policy is wrong. Keep
-the flag off and fix the policy first.
+the flag off and fix the policy first. `disabled` is the Velero backup label
+the PVC backup policy gives a disposable workspace claim; a `ready` claim
+rejected as "absent from the explicit backup policy" means that policy does
+not yet classify the `ci-workspace-ram` class.
 
 ### Roll back and tear down
 
