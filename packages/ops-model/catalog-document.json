@@ -2414,6 +2414,29 @@
       }
     },
     {
+      "id": "trust-manager",
+      "title": "trust-manager",
+      "lifecycle": "active",
+      "selfHosted": false,
+      "group": "networking",
+      "components": [
+        {
+          "name": "chart:trust-manager",
+          "producer": "acquisition"
+        }
+      ],
+      "ops": {
+        "kind": "platform",
+        "namespaces": [],
+        "argoApps": ["trust-manager"]
+      },
+      "legacy": {
+        "rootReleaseExclusions": {
+          "trust-manager": "upstream"
+        }
+      }
+    },
+    {
       "id": "outbound-mail",
       "title": "Mail",
       "package": "mail",
@@ -3287,7 +3310,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "argocd/prod/2",
-      "configurationRevisionId": "argocd/prod/25"
+      "configurationRevisionId": "argocd/prod/26"
     },
     {
       "id": "tofu-anthropic/prod",
@@ -3592,6 +3615,14 @@
       "automatic": true,
       "recipeRevisionId": "cert-manager/prod/1",
       "configurationRevisionId": "cert-manager/prod/2"
+    },
+    {
+      "id": "trust-manager/prod",
+      "role": "durable",
+      "approvalPolicy": "none",
+      "automatic": true,
+      "recipeRevisionId": "trust-manager/prod/1",
+      "configurationRevisionId": "trust-manager/prod/1"
     },
     {
       "id": "kueue/prod",
@@ -5469,6 +5500,16 @@
     {
       "dependent": "trmnl-dashboard/prod",
       "prerequisite": "prometheus/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "trust-manager/prod",
+      "prerequisite": "argocd/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "trust-manager/prod",
+      "prerequisite": "cluster-admission/prod",
       "rule": "any-accepted"
     },
     {
