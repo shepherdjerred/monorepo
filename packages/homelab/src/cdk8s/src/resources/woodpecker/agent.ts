@@ -57,6 +57,7 @@ import {
   CI_WORKSPACE_ROUTE_CONFIG_MAP,
   workspaceRouteBootGateScript,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/workspace-route.ts";
+import { CI_WORKSPACE_GOLDEN_CONFIG_MAP } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/workspace-clone-policy.ts";
 
 /**
  * RBAC for the agent's Kubernetes backend.
@@ -67,7 +68,9 @@ import {
  * control-plane namespace but is granted nothing there: its Role exists only
  * in the CI namespace, and step pods run under the tokenless `woodpecker-job`
  * account with no API access at all. A RAM workspace agent's boot gate also
- * reads the workspace route ConfigMap, by name.
+ * reads the workspace route ConfigMap and may degrade a route left from an
+ * earlier boot, and reads the NVMe golden ConfigMap it degrades to, each by
+ * name.
  */
 function createAgentRbac(chart: Chart): KubeServiceAccount {
   const serviceAccount = new KubeServiceAccount(chart, "woodpecker-agent-sa", {
@@ -91,6 +94,12 @@ function createAgentRbac(chart: Chart): KubeServiceAccount {
         apiGroups: [""],
         resources: ["configmaps"],
         resourceNames: [CI_WORKSPACE_ROUTE_CONFIG_MAP],
+        verbs: ["get", "patch"],
+      },
+      {
+        apiGroups: [""],
+        resources: ["configmaps"],
+        resourceNames: [CI_WORKSPACE_GOLDEN_CONFIG_MAP],
         verbs: ["get"],
       },
     ],
@@ -356,10 +365,10 @@ function createAgentDeployment(
 }
 
 /**
- * Keeps a RAM workspace agent from taking work until the route publisher has
- * published for this boot (`workspaceRouteBootGateScript`). The gate runs
- * whenever the pod starts, so an agent that restarts after a reboot waits
- * again; that is intended.
+ * Keeps a RAM workspace agent from taking work on a route from an earlier
+ * boot (`workspaceRouteBootGateScript`): the gate degrades such a route to
+ * NVMe for this boot rather than waiting for the RAM pool's publisher, so the
+ * agent never depends on the pool's pod being able to start.
  */
 function addRouteBootGate(chart: Chart, deployment: Deployment, id: string) {
   const gateProps = kubectlScriptContainer(

@@ -9,6 +9,7 @@ import {
   CI_RAM_ADMISSION_FREE_BYTES,
   CI_RAM_GOLDEN_CONFIG_MAP,
   CI_WORKSPACE_ROUTE_CONFIG_MAP,
+  BOOT_GATE_DEGRADED_REASON,
   WORKSPACE_ROUTE_VARIABLES,
   createWorkspaceRoutePolicy,
   workspaceRouteBootGateScript,
@@ -358,27 +359,71 @@ describe("workspace route publisher", () => {
 });
 
 /**
- * A kubectl that answers successive reads of the route's boot ID from
- * `published`, one line per read (`-` for no ConfigMap), holding the last.
+ * A kubectl for the boot gate. Successive reads of the route answer from
+ * `published`, one `<resourceVersion> <bootId>` line per read (`-` for no
+ * ConfigMap), holding the last. Patches are recorded and answered from
+ * `patch-results` (`ok`, `conflict` or `forbidden`), one line per patch.
  */
 const FAKE_GATE_KUBECTL = `#!/usr/bin/env bash
 set -euo pipefail
 dir="$(cd "$(dirname "$0")" && pwd)"
-if [[ " $* " != *" get configmap ${CI_WORKSPACE_ROUTE_CONFIG_MAP} "* ]]; then echo "unexpected kubectl $*" >&2; exit 2; fi
+echo "$*" >> "$dir/kubectl.log"
 if [[ -f "$dir/fail" ]]; then echo "error: configmaps \\"${CI_WORKSPACE_ROUTE_CONFIG_MAP}\\" is forbidden" >&2; exit 1; fi
-calls=$(( $(cat "$dir/calls") + 1 ))
-echo "$calls" > "$dir/calls"
-if (( calls > 20 )); then echo "the gate never stopped asking" >&2; exit 3; fi
-line="$(sed -n "\${calls}p" "$dir/published")"
-if [[ -z "$line" ]]; then line="$(tail -n 1 "$dir/published")"; fi
-if [[ "$line" != "-" ]]; then printf '%s' "$line"; fi
+if [[ " $* " == *" patch configmap ${CI_WORKSPACE_ROUTE_CONFIG_MAP} "* ]]; then
+  n=$(( $(cat "$dir/patches") + 1 ))
+  echo "$n" > "$dir/patches"
+  for arg; do last="$arg"; done
+  printf '%s\\n' "$last" >> "$dir/patched.jsonl"
+  case "$(sed -n "\${n}p" "$dir/patch-results")" in
+    conflict) echo 'Error from server (Conflict): Operation cannot be fulfilled on configmaps "${CI_WORKSPACE_ROUTE_CONFIG_MAP}": the object has been modified; please apply your changes to the latest version and try again' >&2; exit 1 ;;
+    forbidden) echo 'Error from server (Forbidden): configmaps "${CI_WORKSPACE_ROUTE_CONFIG_MAP}" is forbidden: cannot patch resource' >&2; exit 1 ;;
+    *) echo "configmap/${CI_WORKSPACE_ROUTE_CONFIG_MAP} patched"; exit 0 ;;
+  esac
+fi
+if [[ " $* " == *" get configmap ${CI_WORKSPACE_GOLDEN_CONFIG_MAP} "* ]]; then
+  if [[ -f "$dir/nvme" ]]; then cat "$dir/nvme"; fi
+  exit 0
+fi
+if [[ " $* " == *" get configmap ${CI_WORKSPACE_ROUTE_CONFIG_MAP} "* ]]; then
+  calls=$(( $(cat "$dir/calls") + 1 ))
+  echo "$calls" > "$dir/calls"
+  if (( calls > 20 )); then echo "the gate never stopped asking" >&2; exit 3; fi
+  line="$(sed -n "\${calls}p" "$dir/published")"
+  if [[ -z "$line" ]]; then line="$(tail -n 1 "$dir/published")"; fi
+  if [[ "$line" != "-" ]]; then printf '%s' "$line"; fi
+  exit 0
+fi
+echo "unexpected kubectl $*" >&2
+exit 2
 `;
 
-async function gate(published: readonly string[], failing = false) {
+const RoutePatchSchema = z.object({
+  metadata: z.object({
+    resourceVersion: z.string(),
+    labels: z.record(z.string(), z.string()),
+  }),
+  data: z.record(z.string(), z.string()),
+});
+
+async function gate(
+  published: readonly string[],
+  options: {
+    nvme?: string;
+    patchResults?: readonly string[];
+    failing?: boolean;
+  } = {},
+) {
   const dir = await fakeNode(FAKE_GATE_KUBECTL);
   await Bun.write(path.join(dir, "published"), `${published.join("\n")}\n`);
   await Bun.write(path.join(dir, "calls"), "0\n");
-  if (failing) await Bun.write(path.join(dir, "fail"), "");
+  await Bun.write(path.join(dir, "patches"), "0\n");
+  await Bun.write(
+    path.join(dir, "patch-results"),
+    `${(options.patchResults ?? ["ok"]).join("\n")}\n`,
+  );
+  if (options.nvme !== undefined)
+    await Bun.write(path.join(dir, "nvme"), options.nvme);
+  if (options.failing === true) await Bun.write(path.join(dir, "fail"), "");
   const script = workspaceRouteBootGateScript({
     bootIdPath: path.join(dir, "boot_id"),
     cacheDir: path.join(dir, "cache"),
@@ -386,39 +431,141 @@ async function gate(published: readonly string[], failing = false) {
   });
   const result = await runOn(dir, script);
   const calls = await Bun.file(path.join(dir, "calls")).text();
-  return { ...result, calls: Number(calls.trim()) };
+  const patchLog = Bun.file(path.join(dir, "patched.jsonl"));
+  const kubectlLog = Bun.file(path.join(dir, "kubectl.log"));
+  return {
+    ...result,
+    calls: Number(calls.trim()),
+    patches: (await patchLog.exists())
+      ? kubectlLines(await patchLog.text()).map((line) =>
+          RoutePatchSchema.parse(JSON.parse(line)),
+        )
+      : [],
+    kubectlCalls: (await kubectlLog.exists())
+      ? kubectlLines(await kubectlLog.text())
+      : [],
+  };
 }
 
 describe("workspace route boot gate", () => {
   test("starts the agent at once when the route was published for this boot", async () => {
-    const { exitCode, stdout, stderr, calls } = await gate(["boot-1"]);
+    const { exitCode, stdout, stderr, calls, patches } = await gate([
+      "41 boot-1",
+    ]);
     expect(exitCode, stderr).toBe(0);
     expect(calls).toBe(1);
+    expect(patches).toEqual([]);
     expect(stdout).toContain(
       "the workspace route is published for this boot (boot-1)",
     );
   });
 
-  test("waits, saying why, through a missing route and one from the previous boot", async () => {
-    const { exitCode, stdout, stderr, calls } = await gate([
-      "-",
-      "boot-0",
-      "boot-1",
-    ]);
+  test("starts the agent at once when no route exists, which the routing policy already degrades", async () => {
+    const { exitCode, stdout, stderr, patches } = await gate(["-"]);
     expect(exitCode, stderr).toBe(0);
-    expect(calls).toBe(3);
-    expect(stdout.trim().split("\n")).toEqual([
-      `waiting: ${CI_WORKSPACE_ROUTE_CONFIG_MAP} has no route for any boot yet, and this node booted as boot-1`,
-      `waiting: ${CI_WORKSPACE_ROUTE_CONFIG_MAP} was published for boot boot-0, but this node booted as boot-1; the RAM pool's route publisher has not run since the reboot`,
-      "the workspace route is published for this boot (boot-1); starting the agent",
-    ]);
+    expect(patches).toEqual([]);
+    expect(stdout).toContain(
+      `${CI_WORKSPACE_ROUTE_CONFIG_MAP} does not exist yet, so the routing policy sends every claim to NVMe; starting the agent`,
+    );
+  });
+
+  test("a pool pod that cannot start never holds the agent: a route from an earlier boot is degraded to NVMe for this boot", async () => {
+    const before = Math.floor(Date.now() / 1000);
+    const { exitCode, stdout, stderr, calls, patches } = await gate(
+      ["41 boot-0"],
+      { nvme: NVME },
+    );
+    expect(exitCode, stderr).toBe(0);
+    expect(calls).toBe(1);
+    expect(stdout).toContain(
+      "degraded the workspace route to NVMe for this boot (boot-1); starting the agent",
+    );
+    const [patch] = patches;
+    // Only over the route it read: a newer publish would conflict.
+    expect(patch?.metadata).toEqual({
+      resourceVersion: "41",
+      labels: { "ci.sjer.red/ram-workspace-state": "absent" },
+    });
+    expect(patch?.data).toEqual({
+      state: "absent",
+      reason: BOOT_GATE_DEGRADED_REASON,
+      route: "nvme-degraded",
+      storageClassName: "ci-workspace",
+      storage: "32Gi",
+      snapshot: NVME_GOLDEN,
+      poolGuid: "",
+      freeBytes: "",
+      residentBytes: "",
+      bootId: "boot-1",
+      publishedAt: expect.any(String),
+    });
+    expect(Number(patch?.data["publishedAt"])).toBeGreaterThanOrEqual(before);
+    // The same keys the publisher owns, so its next apply takes them all back.
+    expect(Object.keys(patch?.data ?? {}).toSorted()).toEqual(
+      Object.keys(RouteSchema.shape.data.shape).toSorted(),
+    );
+    // A complete route for the policy, which routes it to NVMe.
+    const valid = WORKSPACE_ROUTE_VARIABLES.find(
+      (variable) => variable.name === "valid",
+    )?.expression;
+    for (const key of [
+      "state",
+      "reason",
+      "route",
+      "storageClassName",
+      "storage",
+      "snapshot",
+    ]) {
+      expect(valid).toContain(`'${key}'`);
+      expect(patch?.data).toHaveProperty(key);
+    }
+  });
+
+  test("a degraded route names no snapshot without a selected NVMe golden, and never a RAM one", async () => {
+    for (const nvme of [undefined, `${RAM_GOLDEN} 32Gi`]) {
+      const { exitCode, stderr, patches } = await gate(["41 boot-0"], {
+        ...(nvme === undefined ? {} : { nvme }),
+      });
+      expect(exitCode, stderr).toBe(0);
+      expect(patches[0]?.data["snapshot"]).toBe("");
+    }
+  });
+
+  test("a publish that lands first wins: on a conflict the gate reads again and starts on the publisher's route", async () => {
+    const { exitCode, stdout, stderr, calls, patches } = await gate(
+      ["41 boot-0", "42 boot-1"],
+      { nvme: NVME, patchResults: ["conflict"] },
+    );
+    expect(exitCode, stderr).toBe(0);
+    expect(calls).toBe(2);
+    expect(patches).toHaveLength(1);
+    expect(stdout).toContain(
+      `${CI_WORKSPACE_ROUTE_CONFIG_MAP} changed while it was being degraded; reading it again`,
+    );
+    expect(stdout).toContain(
+      "the workspace route is published for this boot (boot-1)",
+    );
   });
 
   test("fails loudly on an API error instead of waiting silently", async () => {
-    const { exitCode, stderr, calls } = await gate(["boot-1"], true);
-    expect(exitCode).not.toBe(0);
-    expect(calls).toBe(0);
-    expect(stderr).toContain("forbidden");
+    const read = await gate(["41 boot-1"], { failing: true });
+    expect(read.exitCode).not.toBe(0);
+    expect(read.calls).toBe(0);
+    expect(read.stderr).toContain("forbidden");
+    const patch = await gate(["41 boot-0"], {
+      nvme: NVME,
+      patchResults: ["forbidden"],
+    });
+    expect(patch.exitCode).not.toBe(0);
+    expect(patch.stderr).toContain("Forbidden");
+  });
+
+  test("bounds every API call at 10 seconds", async () => {
+    const { kubectlCalls } = await gate(["41 boot-0"], { nvme: NVME });
+    // The route read, the NVMe golden read and the patch.
+    expect(kubectlCalls).toHaveLength(3);
+    for (const call of kubectlCalls)
+      expect(call).toContain("--request-timeout=10s");
   });
 });
 

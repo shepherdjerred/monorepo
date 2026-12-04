@@ -274,7 +274,7 @@ describe("dedicated CI agent pools", () => {
     }
   });
 
-  it("grants the agent only a read of the route ConfigMap, by name", () => {
+  it("grants the agent a read and patch of the route ConfigMap and a read of the NVMe golden, each by name", () => {
     const role = manifests()
       .filter(
         (document) =>
@@ -290,6 +290,12 @@ describe("dedicated CI agent pools", () => {
         apiGroups: [""],
         resources: ["configmaps"],
         resourceNames: ["ci-workspace-route"],
+        verbs: ["get", "patch"],
+      },
+      {
+        apiGroups: [""],
+        resources: ["configmaps"],
+        resourceNames: ["ci-workspace-golden"],
         verbs: ["get"],
       },
     ]);

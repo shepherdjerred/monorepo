@@ -345,10 +345,12 @@ successful publish is a minute old; `CIRamRouteStale` fires when the ConfigMap
 has not changed for 15 minutes.
 
 The RAM workspace agents (`woodpecker-woodpecker-agent-pr-ram` and `-main-ram`
-in `woodpecker`) start only once that ConfigMap's `bootId` is liskov's current
-boot ID, so after a reboot they sit in `Init` until the route container has
-published once. Their `workspace-route-boot-gate` init container logs which
-boot the route it read belongs to:
+in `woodpecker`) never run on a route from an earlier boot. When that
+ConfigMap's `bootId` is not liskov's current boot ID, their
+`workspace-route-boot-gate` init container rewrites it as `absent` for this
+boot (claims go to NVMe with the NVMe golden) and starts the agent; the route
+container's next publish takes it back. So after a reboot the agents start
+even if the pool's pod cannot. The gate logs what it found and did:
 `kubectl -n woodpecker logs deploy/woodpecker-woodpecker-agent-pr-ram -c workspace-route-boot-gate`.
 
 Any state but ONLINE fails the pod and fires `CIRamPoolUnavailable`; the pool is

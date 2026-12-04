@@ -475,16 +475,22 @@ in the same change that routes work to them, so no slot sits idle on an agent
 nothing routes to. Like every pool, each requires its own `ci-pool` label, so
 it takes only the workflows the generator routes to it.
 
-A RAM agent also waits, at every start, for the route published on the node's
-current boot. The route ConfigMap survives a reboot, but the pool, its golden
-snapshot and every claim on it do not. Until the publisher runs again, a
-`ready` route from the previous boot would send new claims to a snapshot that
-no longer exists, and they would sit Pending. The publisher records the node's
-boot ID with every decision, and each RAM agent's init container,
-`workspace-route-boot-gate`, holds the agent until the published boot ID is the
-node's own, logging which boot the route it read belongs to. The gate checks
-only that the route is current; its state still decides between RAM and NVMe.
-A failing API read fails the init container instead of waiting silently.
+A RAM agent also checks, at every start, that the route it will run under
+belongs to the node's current boot. The route ConfigMap survives a reboot, but
+the pool, its golden snapshot and every claim on it do not. Until the publisher
+runs again, a `ready` route from the previous boot would send new claims to a
+snapshot that no longer exists, and they would sit Pending. The publisher
+records the node's boot ID with every decision. Each RAM agent's init
+container, `workspace-route-boot-gate`, starts the agent at once when the route
+is for this boot or does not exist (a missing route already degrades every
+claim). Otherwise it degrades the stale route in place, `absent` for this boot
+with the NVMe golden, and starts the agent; the publisher's next write takes
+the route back. The gate patches only the route version it read, so it never
+overwrites a newer publish. It never waits for the pool's own pod: a pool that
+cannot start after a reboot (Pending on memory, an image pull, a failed mount)
+leaves RAM work running on NVMe instead of stopping it, and
+`CIRamPoolUnavailable` and `CIRamRouteStale` report the pool. A failing API
+call fails the init container instead of waiting silently.
 
 ## Workspaces do not accumulate
 
