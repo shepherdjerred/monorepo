@@ -1,32 +1,5 @@
-/* Tracker's own anchored pickers (assignee, labels, project, issue search,
-   filters, due date) and the loading skeleton's picker. Their popups match
-   console-ui menus (.ui-menu): 8px panel, --ui-line border, a tight shadow,
-   30px rows with the --ui-hover highlight. */
-.picker {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 28px;
-  min-width: 0;
-  padding: 3px 9px;
-  border: 1px solid var(--ui-btn-edge);
-  border-radius: 6px;
-  background: var(--ui-panel);
-  box-shadow: none;
-  color: var(--ui-ink);
-  font-size: 12.5px;
-  font-weight: 500;
-  text-align: left;
-}
-.picker:hover:not(:disabled) {
-  background: var(--ui-hover);
-}
-.picker .option-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+/* Property glyphs on rows, cards and pickers. The pickers themselves are
+   console-ui's (Select, AnchoredCombobox, ComboboxInput, Popover). */
 .option-icon {
   display: inline-flex;
   flex: none;
@@ -96,150 +69,11 @@
 }
 /* Without a keyboard, key hints are noise. */
 @media (pointer: coarse) {
-  .picker-number,
   .toolbar-button kbd,
   .modal-footer kbd,
   .modal-keys {
     display: none;
   }
-}
-.picker-popup {
-  min-width: 200px;
-  max-width: min(340px, calc(100vw - 16px));
-  max-height: min(380px, var(--available-height, 380px));
-  overflow-y: auto;
-  padding: 4px;
-  border: 1px solid var(--ui-line);
-  border-radius: 8px;
-  background: var(--ui-panel);
-  color: var(--ui-ink);
-  box-shadow: var(--shadow-menu);
-}
-/* Rows are flat menu items, whatever element renders them. */
-.picker-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 30px;
-  padding: 4px 8px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  box-shadow: none;
-  transform: none;
-  color: var(--ui-ink);
-  font-size: 12.5px;
-  font-weight: 500;
-  text-align: left;
-  cursor: default;
-  outline: none;
-  width: 100%;
-  justify-content: flex-start;
-}
-.picker-item[data-highlighted] {
-  background: var(--ui-hover);
-}
-.picker-positioner {
-  z-index: 70;
-  outline: none;
-}
-.picker-popup:focus-visible {
-  outline: none;
-}
-.picker-list {
-  outline: none;
-}
-.picker-item .option-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.picker-check {
-  display: flex;
-  color: var(--ui-accent);
-}
-.picker-detail {
-  color: var(--ui-muted);
-  font-size: 11px;
-  font-weight: 400;
-  font-family: var(--ui-font-mono);
-  white-space: nowrap;
-  max-width: 120px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* Key hints: console mono in muted ink, no keycap. */
-.picker-number {
-  margin-left: auto;
-  padding-left: 8px;
-  color: var(--ui-muted);
-  font: 400 11px/16px var(--ui-font-mono);
-  white-space: nowrap;
-}
-.picker-item .picker-detail + .picker-number,
-.picker-item .picker-check + .picker-number {
-  margin-left: 4px;
-}
-.picker-box {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 15px;
-  height: 15px;
-  border: 1px solid var(--ui-muted);
-  border-radius: 4px;
-  color: var(--ui-on-accent);
-}
-.picker-box[data-state="on"],
-.picker-box[data-state="mixed"] {
-  border-color: var(--ui-accent);
-  background: var(--ui-accent);
-}
-/* The popup's search line: the popup is the field, so no box or ring. */
-.picker-search,
-.picker-search:focus-visible {
-  border: 0;
-  border-bottom: 1px solid var(--ui-line-soft);
-  border-radius: 0;
-  outline: none;
-  box-shadow: none;
-}
-.picker-search {
-  display: block;
-  width: calc(100% + 8px);
-  min-height: 36px;
-  margin: -4px -4px 4px;
-  padding: 0 12px;
-  background: transparent;
-  font-size: 12.5px;
-}
-.picker-group + .picker-group {
-  margin-top: 4px;
-  padding-top: 4px;
-  border-top: 1px solid var(--ui-line-soft);
-}
-.picker-group-label {
-  padding: 4px 8px;
-  color: var(--ui-muted);
-  font-size: 12px;
-  font-weight: 400;
-}
-.picker-empty {
-  padding: 12px 10px;
-  color: var(--ui-muted);
-  font-size: 12px;
-}
-.picker-empty:empty {
-  display: none;
-}
-.picker-item[data-kind="more"],
-.picker-item[data-kind="create"] {
-  color: var(--ui-accent);
-}
-.search-picker {
-  width: 300px;
 }
 /* Rows and cards: their properties are buttons that open pickers. */
 .row-control {
@@ -258,8 +92,7 @@
 .row-control:hover:not(:disabled) {
   background: var(--ui-hover);
 }
-.row-control:disabled,
-.picker:disabled {
+.row-control:disabled {
   opacity: 1;
   cursor: default;
 }
@@ -378,70 +211,66 @@
   background: var(--ui-active);
   color: var(--ui-ink);
 }
-/* The issue's properties panel and the New issue dialog. */
+/* The forum's properties rail; its labels sit flush. */
 .properties label {
   margin-bottom: 0;
 }
-.property-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+/* Priority set by hand reads "Pinned · Auto" (a button back to auto);
+   otherwise a quiet "Auto" tag says it is derived. */
+.property-priority {
+  display: grid;
+  justify-items: start;
+  gap: var(--ui-space-1);
 }
-.property-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  min-height: 18px;
-}
-.property-name {
-  color: var(--ui-muted);
-  font-size: 12px;
-  font-weight: 400;
-}
-.priority-mode,
-.priority-mode-reset {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 6px;
-  border-radius: var(--ui-radius-sm);
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1.4;
-  white-space: nowrap;
+.property-priority-select {
+  display: grid;
+  justify-self: stretch;
+  min-width: 0;
 }
 .priority-mode {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: 1px 6px;
   border: 1px solid var(--ui-line);
-  background: var(--ui-head);
+  border-radius: var(--ui-radius-sm);
   color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  white-space: nowrap;
 }
-.priority-mode-reset {
-  min-height: 20px;
-  border-color: var(--ui-accent);
-  background: var(--accent-soft);
-  color: var(--ui-accent);
+/* A property set through an anchored picker, shown as its value. */
+.property-value {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--ui-space-2);
+  width: 100%;
+  min-height: var(--ui-control);
+  padding: 3px 9px;
+  border: 1px solid var(--ui-btn-edge);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-panel);
+  color: var(--ui-ink);
+  font-size: var(--ui-text-md);
+  font-weight: var(--ui-weight-medium);
+  text-align: left;
 }
-.priority-mode-reset:hover:not(:disabled) {
+.property-value:hover:not(:disabled) {
   background: var(--ui-hover);
 }
 .property-value {
-  justify-content: flex-start;
-  width: 100%;
-  min-height: 32px;
-  padding: 4px 9px;
-  background: transparent;
-  font-size: 12px;
-  text-align: left;
+  & > svg {
+    width: 15px;
+    height: 15px;
+    flex: none;
+    color: var(--ui-muted);
+  }
 }
-.property-value > span:not(.property-labels) {
+.property-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.property-labels {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
 }
 .property-chips {
   display: flex;
@@ -467,26 +296,8 @@
   white-space: nowrap;
 }
 @media (max-width: 767px) {
-  .picker-item {
-    min-height: 44px;
-    font-size: 14px;
-  }
-  .picker-popup {
-    max-width: calc(100vw - 16px);
-  }
-  .search-picker {
-    width: calc(100vw - 16px);
-  }
-  .picker-search {
-    min-height: 44px;
-    font-size: 16px;
-  }
-  .picker {
-    min-height: 40px;
-  }
-  .priority-mode-reset {
-    min-height: 26px;
-    padding: 2px 8px;
+  .property-value {
+    min-height: var(--ui-hit);
   }
   .row-control {
     min-height: 36px;
@@ -495,14 +306,4 @@
   .toolbar-button {
     min-height: 40px;
   }
-}
-.issue-search-input {
-  width: 100%;
-}
-.issue-search-popup {
-  width: var(--anchor-width);
-  max-width: calc(100vw - 16px);
-}
-.issue-search-popup .identifier {
-  flex: none;
 }

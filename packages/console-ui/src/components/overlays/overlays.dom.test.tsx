@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-import { act, type ReactNode } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
+import { act } from "react";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { CircleIcon } from "lucide-react";
 import { Button } from "@shepherdjerred/console-ui/components/button.tsx";
 import {
@@ -23,8 +22,7 @@ import {
   Popover,
   type PopoverOpenChangeDetails,
 } from "@shepherdjerred/console-ui/components/overlays/popover.tsx";
-
-Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
+import { createDomMount } from "@shepherdjerred/console-ui/testing/dom.ts";
 
 /*
  * Behaviour Tracker relies on, in a DOM. Positioning and focus need a real
@@ -32,26 +30,7 @@ Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
  * and which events reach the app.
  */
 
-let root: Root | undefined;
-let host: HTMLElement | undefined;
-
-function mount(node: ReactNode): HTMLElement {
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  act(() => {
-    root?.render(node);
-  });
-  return host;
-}
-
-afterEach(() => {
-  act(() => {
-    root?.unmount();
-  });
-  host?.remove();
-  document.body.replaceChildren();
-});
+const mount = createDomMount();
 
 describe("MenuItem", () => {
   test("takes an app's icon element and shows a check for the current value", () => {

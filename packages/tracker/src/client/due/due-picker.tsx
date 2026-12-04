@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { Popover } from "@base-ui/react/popover";
+import { Popover } from "@shepherdjerred/console-ui";
 import { localToday, type CalendarDay } from "./dates.ts";
 import {
   createPopupStore,
@@ -7,7 +7,6 @@ import {
   type PopupEntry,
 } from "#client/controls/popup-store.ts";
 import { deferred } from "#client/ui/lazy.ts";
-import { leavingPopup } from "#client/ui/leaving.tsx";
 import { notifyError } from "#client/ui/toast.ts";
 
 /**
@@ -41,6 +40,7 @@ export function openDuePicker(request: DuePickerRequest) {
   })();
 }
 
+/** console-ui's `Popover` at the control it was opened from. */
 function DuePopover({ entry }: { entry: Open }) {
   const { request } = entry;
   const input = useRef<HTMLInputElement>(null);
@@ -52,7 +52,10 @@ function DuePopover({ entry }: { entry: Open }) {
     pickers.close(entry.id);
   };
   return (
-    <Popover.Root
+    <Popover
+      anchor={request.anchor}
+      label={request.title}
+      size="xl"
       open={entry.open}
       onOpenChange={(next) => {
         if (!next) {
@@ -64,40 +67,21 @@ function DuePopover({ entry }: { entry: Open }) {
           pickers.forget(entry.id);
         }
       }}
+      initialFocus={input}
     >
-      <Popover.Portal>
-        <Popover.Positioner
-          className="picker-positioner"
-          anchor={request.anchor}
-          side="bottom"
-          align="start"
-          sideOffset={4}
-          collisionPadding={8}
-        >
-          <Popover.Popup
-            className="picker-popup due-popover"
-            render={leavingPopup}
-            aria-label={request.title}
-            initialFocus={input}
-            finalFocus={() =>
-              request.anchor.isConnected ? request.anchor : true
-            }
-          >
-            <Panel
-              value={request.value}
-              today={localToday()}
-              clearable
-              label={request.title}
-              inputRef={input}
-              onPick={(day) => {
-                request.pick(day);
-                close();
-              }}
-            />
-          </Popover.Popup>
-        </Popover.Positioner>
-      </Popover.Portal>
-    </Popover.Root>
+      <Panel
+        value={request.value}
+        today={localToday()}
+        clearable
+        wide
+        label={request.title}
+        inputRef={input}
+        onPick={(day) => {
+          request.pick(day);
+          close();
+        }}
+      />
+    </Popover>
   );
 }
 

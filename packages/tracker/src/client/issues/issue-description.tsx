@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Pencil } from "lucide-react";
+import { Button } from "@shepherdjerred/console-ui";
 import type { IssueDetailData } from "#client/data/api.ts";
 import { queryClient } from "#client/data/api.ts";
 import { issueKey } from "#client/data/cache.ts";
@@ -46,17 +48,17 @@ export function IssueDescription({
     return (
       <div className="description-block">
         <Markdown body={issue.description || "_No description yet._"} />
-        <button
+        <Button
           id="edit-description"
-          className="text-button"
           disabled={disabled}
           onClick={() => {
             draft.reset(issue.description);
             setEditing(true);
           }}
         >
+          <Pencil aria-hidden="true" />
           Edit description
-        </button>
+        </Button>
       </div>
     );
   return (
@@ -80,19 +82,18 @@ export function IssueDescription({
         placeholder="Add a description…"
         label="Description"
       />
-      <div className="actions">
-        <button
-          type="button"
+      <div className="detail-actions">
+        <Button
           onClick={() => {
             draft.reset(issue.description);
             setEditing(false);
           }}
         >
           Cancel
-        </button>
-        <button className="primary" disabled={disabled}>
+        </Button>
+        <Button type="submit" variant="primary" disabled={disabled}>
           Save description
-        </button>
+        </Button>
       </div>
     </form>
   );

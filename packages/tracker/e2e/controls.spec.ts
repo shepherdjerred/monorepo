@@ -96,7 +96,7 @@ test("the assignee picker filters as you type and Enter assigns", async ({
   });
   await expect(search).toBeFocused();
   // People come first, and the browser's own actor heads the list.
-  const options = page.locator(".search-picker").getByRole("option");
+  const options = page.locator("[data-combobox]").getByRole("option");
   await expect(options.first()).toContainText("Assign to me");
   await search.fill("migr");
   await expect(options).toHaveCount(1);
@@ -372,7 +372,9 @@ test("a relation's target is found by searching, or typed in full", async ({
   await expect(field).toHaveValue("AI-2");
   await dialog.getByRole("button", { name: "Add relation" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.locator("section.relations")).toContainText("AI-2");
+  await expect(page.getByRole("region", { name: "Relations" })).toContainText(
+    "AI-2",
+  );
 
   await page.getByRole("button", { name: "+ Add relation" }).click();
   await page
@@ -393,5 +395,7 @@ test("a relation's target is found by searching, or typed in full", async ({
     .getByRole("dialog", { name: "Add relation" })
     .getByRole("button", { name: "Add relation" })
     .click();
-  await expect(page.locator("section.relations")).toContainText(to);
+  await expect(page.getByRole("region", { name: "Relations" })).toContainText(
+    to,
+  );
 });

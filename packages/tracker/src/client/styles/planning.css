@@ -30,12 +30,7 @@
   color: var(--ui-sev-warning-text);
 }
 
-/* The due date picker. */
-.due-popover {
-  width: 280px;
-  max-height: min(560px, var(--available-height, 560px));
-  padding: 8px;
-}
+/* The due date picker, inside console-ui's xl Popover. */
 .due-panel {
   display: flex;
   flex-direction: column;
@@ -46,13 +41,6 @@
   flex-direction: column;
   gap: 4px;
 }
-.due-input input {
-  width: 100%;
-  font-size: 12px;
-}
-.due-input input[aria-invalid="true"] {
-  border-color: var(--ui-sev-error-text);
-}
 .due-preview {
   display: flex;
   align-items: center;
@@ -60,13 +48,14 @@
   min-height: 18px;
   padding: 0 2px;
   font-size: 12px;
+
+  & kbd {
+    margin-left: auto;
+    color: var(--ui-muted);
+  }
 }
 .due-preview:empty {
   display: none;
-}
-.due-preview kbd {
-  margin-left: auto;
-  color: var(--ui-muted);
 }
 .due-choices {
   display: grid;
@@ -93,15 +82,10 @@
 }
 .due-clear {
   align-self: flex-start;
-  padding-inline: 4px;
 }
 /* Wide screens show the choices beside the month, so it fits under a field. */
 @media (min-width: 768px) {
-  .due-popover {
-    width: 500px;
-    max-width: calc(100vw - 16px);
-  }
-  .due-popover .due-panel {
+  .due-panel[data-layout="wide"] {
     display: grid;
     grid-template-columns: 172px minmax(0, 1fr);
     grid-template-areas:
@@ -110,23 +94,24 @@
       "clear calendar";
     grid-template-rows: auto auto 1fr;
     column-gap: 12px;
-  }
-  .due-popover .due-input {
-    grid-area: input;
-  }
-  .due-popover .due-choices {
-    grid-area: choices;
-  }
-  .due-popover .calendar {
-    grid-area: calendar;
-    padding: 0 0 0 12px;
-    border-top: 0;
-    border-left: 1px solid var(--ui-line);
-  }
-  .due-popover .due-clear {
-    grid-area: clear;
-    align-self: end;
-    justify-self: start;
+
+    & .due-input {
+      grid-area: input;
+    }
+    & .due-choices {
+      grid-area: choices;
+    }
+    & .calendar {
+      grid-area: calendar;
+      padding: 0 0 0 12px;
+      border-top: 0;
+      border-left: 1px solid var(--ui-line);
+    }
+    & .due-clear {
+      grid-area: clear;
+      align-self: end;
+      justify-self: start;
+    }
   }
 }
 
@@ -252,10 +237,6 @@ progress.progress-ring::-moz-progress-bar {
 .parent-crumb:hover {
   color: var(--ui-accent);
 }
-.sub-issues .section-heading {
-  justify-content: flex-start;
-  gap: 10px;
-}
 .sub-issue-progress {
   display: inline-flex;
   align-items: center;
@@ -263,17 +244,18 @@ progress.progress-ring::-moz-progress-bar {
   font-variant-numeric: tabular-nums;
 }
 .sub-issue-list {
-  margin: 0 0 6px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
+/* Sub-issues are rows of the section, at its gutter. */
 .sub-issue {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 36px;
-  padding: 2px 4px;
-  border-radius: 6px;
+  min-height: var(--ui-row);
+  padding: 2px var(--ui-gutter);
+  border-top: 1px solid var(--ui-line-soft);
 }
 .sub-issue:hover {
   background: var(--ui-hover);
@@ -305,28 +287,28 @@ progress.progress-ring::-moz-progress-bar {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 6px;
+  padding: var(--ui-space-1) var(--ui-gutter);
+  border-top: 1px solid var(--ui-line-soft);
   color: var(--ui-muted);
+
+  & input {
+    flex: 1;
+    border-color: transparent;
+    background: transparent;
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+  & input:hover,
+  & input:focus {
+    border-color: var(--ui-line);
+    background: var(--ui-panel);
+  }
 }
-.sub-issue-add input {
-  flex: 1;
-  border-color: transparent;
-  background: transparent;
-  padding-inline: 4px;
-  font-size: 12px;
-}
-.sub-issue-add input:hover,
-.sub-issue-add input:focus {
-  border-color: var(--ui-line);
-  background: var(--ui-panel);
-}
-.sub-issue-adopt {
-  margin-bottom: 10px;
-}
-.sub-issue-adopt .issue-search-input,
-.parent-search .issue-search-input,
-.parent-dialog .issue-search-input {
-  width: 100%;
+/* Issue search fields fill their row. */
+.sub-issue-adopt,
+.parent-search,
+.parent-dialog {
+  display: grid;
 }
 .property-parent {
   display: flex;
@@ -403,8 +385,6 @@ progress.progress-ring::-moz-progress-bar {
 .view-actions {
   position: absolute;
   right: 2px;
-  width: 26px;
-  height: 26px;
   opacity: 0;
 }
 .view-nav-item:hover .view-actions,
@@ -427,19 +407,11 @@ progress.progress-ring::-moz-progress-bar {
   gap: 6px;
 }
 
-/* The save view dialog. */
-.view-form {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
+/* The save view dialog's icon choices: a radio per icon, drawn as a tile. */
 .icon-choices {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-}
-.icon-choices legend {
-  width: 100%;
 }
 .icon-choice {
   position: relative;
@@ -452,15 +424,20 @@ progress.progress-ring::-moz-progress-bar {
   background: var(--ui-panel);
   color: var(--ui-muted);
   cursor: pointer;
-}
-.icon-choice input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
+
+  & input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  & svg {
+    width: 16px;
+    height: 16px;
+  }
 }
 .icon-choice:has(:checked) {
   border-color: var(--ui-accent);
@@ -470,23 +447,6 @@ progress.progress-ring::-moz-progress-bar {
 .icon-choice:has(:focus-visible) {
   outline: 2px solid var(--ui-accent);
   outline-offset: 2px;
-}
-.scope-choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-}
-.scope-choices legend {
-  width: 100%;
-}
-.scope-choices input {
-  accent-color: var(--ui-accent);
-}
-.scope-choices label {
-  flex-direction: row;
-  align-items: center;
-  gap: 6px;
-  font-weight: 450;
 }
 
 @media (max-width: 767px) {
@@ -524,14 +484,10 @@ progress.progress-ring::-moz-progress-bar {
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .due-popover {
-    width: min(320px, calc(100vw - 16px));
-  }
-  .due-input input {
-    font-size: 16px;
-  }
-  .sub-issue-add input {
-    font-size: 16px;
+  .sub-issue-add {
+    & input {
+      font-size: 16px;
+    }
   }
 }
 .row-id {

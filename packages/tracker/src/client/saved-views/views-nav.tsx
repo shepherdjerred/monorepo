@@ -4,7 +4,10 @@ import { ArrowDown, ArrowUp, Ellipsis, Pencil, Trash2 } from "lucide-react";
 import type { BootstrapData } from "#client/data/api.ts";
 import { useCurrentActor } from "#client/data/identity.ts";
 import {
+  Button,
   Dialog,
+  DialogClose,
+  IconButton,
   Menu,
   MenuItem,
   MenuSeparator,
@@ -70,14 +73,12 @@ function ViewActions({
       onOpenChange={setOpen}
       label={`Actions for view ${view.name}`}
       trigger={
-        <button
-          type="button"
-          className="icon-button view-actions"
-          aria-label={`Actions for view ${view.name}`}
+        <IconButton
+          icon={Ellipsis}
+          className="view-actions"
+          label={`Actions for view ${view.name}`}
           disabled={disabled}
-        >
-          <Ellipsis size={14} />
-        </button>
+        />
       }
     >
       <MenuItem icon={Pencil} onSelect={edit}>
@@ -287,30 +288,25 @@ export function ViewsNav({
           }
           setDeleting(undefined);
         }}
-        size="lg"
-      >
-        <p>The view is removed for everyone. Its issues are not changed.</p>
-        <div className="actions">
-          <button
-            onClick={() => {
-              setDeleting(undefined);
-            }}
-          >
-            Cancel
-          </button>
-          <button
-            className="danger"
-            onClick={() => {
-              if (deleting !== undefined) {
-                void deleteView(deleting);
-              }
-              setDeleting(undefined);
-            }}
-          >
-            Delete view
-          </button>
-        </div>
-      </Dialog>
+        size="sm"
+        description="The view is removed for everyone. Its issues are not changed."
+        actions={
+          <>
+            <DialogClose render={<Button />}>Cancel</DialogClose>
+            <Button
+              variant="danger"
+              onClick={() => {
+                if (deleting !== undefined) {
+                  void deleteView(deleting);
+                }
+                setDeleting(undefined);
+              }}
+            >
+              Delete view
+            </Button>
+          </>
+        }
+      />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { IssueAttachments } from "./issue-attachments.tsx";
 import { IssueDescription } from "./issue-description.tsx";
-import { IssueTimeline } from "./issue-timeline.tsx";
+import { IssueTimeline, eventItems } from "./issue-timeline.tsx";
 import { IssueProperties } from "./issue-properties.tsx";
 import { IssueRelations } from "./issue-relations.tsx";
 import { IssueForumThreads } from "./issue-forum-threads.tsx";
@@ -12,7 +12,7 @@ import {
   useNavigate,
   useViewTransitionState,
 } from "react-router";
-import { Archive, ArrowUpRight, History } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowUpRight, History } from "lucide-react";
 import {
   api,
   queryClient,
@@ -26,12 +26,19 @@ import { commentWasSaved } from "#client/data/pending-drafts.ts";
 import { useDraft } from "#client/data/use-draft.ts";
 import { deleteIssue, editIssue } from "#client/data/mutations.ts";
 import { ErrorNotice } from "#client/ui/ui.tsx";
-import { Button, Dialog, DialogClose } from "@shepherdjerred/console-ui";
+import {
+  Banner,
+  Button,
+  Dialog,
+  DialogClose,
+  IconButton,
+  isComposing,
+  Section,
+  Timeline,
+} from "@shepherdjerred/console-ui";
 import { MarkdownEditor } from "#client/ui/markdown.tsx";
-import { ActivityList } from "./activity.tsx";
 import { useIssue } from "./issue-query.ts";
 import { RemoteEditNotice } from "#client/live/presence.tsx";
-import { isComposing } from "@shepherdjerred/console-ui";
 import { recentIssues } from "#client/shell/recent-issues.ts";
 import { SubIssues } from "#client/hierarchy/sub-issues.tsx";
 import { DetailSkeleton } from "#client/ui/skeleton.tsx";
@@ -77,36 +84,152 @@ export function IssueDetail({
   );
 }
 
-function IssueContent({
+/**
+ * The title as a growing text field. An undo, a conflict or another session
+ * can change the title underneath; text being typed stays, and the new
+ * title lands under it.
+ */
+function IssueTitle({
   issue,
-  bootstrap,
   peek,
-  close,
+  disabled,
 }: {
   issue: IssueDetailData;
-  bootstrap: BootstrapData;
   peek: boolean;
-  close?: () => void;
+  disabled: boolean;
 }) {
-  const navigate = useNavigate();
-  const { identifier } = issue;
-  const morph = usePeekMorph(identifier, peek);
-  const viewTransition = useViewTransitions();
   const [title, setTitle] = useState(issue.title);
   const [savedTitle, setSavedTitle] = useState(issue.title);
   const [typingTitle, setTypingTitle] = useState(false);
-  // An undo, a conflict or another session can change the title underneath.
-  // Text being typed stays; the new title lands under it.
   if (issue.title !== savedTitle) {
     setSavedTitle(issue.title);
     if (!typingTitle || title === savedTitle) {
       setTitle(issue.title);
     }
   }
+  const TitleHeading = peek ? "h2" : "h1";
+  return (
+    <TitleHeading className="detail-title-heading">
+      <textarea
+        className="detail-title"
+        rows={1}
+        aria-label="Issue title"
+        value={title}
+        disabled={disabled}
+        onChange={(e) => {
+          setTitle(e.target.value);
+        }}
+        onFocus={() => {
+          setTypingTitle(true);
+        }}
+        onBlur={() => {
+          setTypingTitle(false);
+          if (title.trim() === "") {
+            setTitle(issue.title);
+          } else if (title !== issue.title) {
+            void editIssue(issue.identifier, { kind: "title", title });
+          }
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            // That Enter may be confirming an IME conversion instead.
+            if (!isComposing(e.nativeEvent)) e.currentTarget.blur();
+          }
+          // Escape takes back an unsaved title before it closes anything.
+          if (e.key === "Escape" && title !== issue.title) {
+            e.preventDefault();
+            e.stopPropagation();
+            setTitle(issue.title);
+          }
+        }}
+      />
+    </TitleHeading>
+  );
+}
+
+/** The team, the parent and the issue, then its page actions. */
+function DetailToolbar({
+  issue,
+  bootstrap,
+  peek,
+  showHistory,
+}: {
+  issue: IssueDetailData;
+  bootstrap: BootstrapData;
+  peek: boolean;
+  showHistory: () => void;
+}) {
+  const viewTransition = useViewTransitions();
+  const archived = issue.archivedAt !== null;
+  return (
+    <header className="detail-toolbar">
+      <nav className="detail-breadcrumb" aria-label="Breadcrumb">
+        <span>{issue.team.name}</span>
+        <span className="muted" aria-hidden="true">
+          /
+        </span>
+        {issue.parent !== null && (
+          <>
+            <Link
+              className="identifier parent-crumb"
+              to={`/issues/${issue.parent.identifier}`}
+              title={issue.parent.title}
+            >
+              {issue.parent.identifier}
+            </Link>
+            <span className="muted" aria-hidden="true">
+              /
+            </span>
+          </>
+        )}
+        <span className="identifier" aria-current="page">
+          {issue.identifier}
+        </span>
+      </nav>
+      <RemoteEditNotice
+        identifier={issue.identifier}
+        actors={bootstrap.actors}
+      />
+      <span className="spacer" />
+      {peek && (
+        <Link
+          className="ui-icon-btn"
+          aria-label="Open full issue"
+          to={`/issues/${issue.identifier}`}
+          viewTransition={viewTransition}
+        >
+          <ArrowUpRight aria-hidden="true" />
+        </Link>
+      )}
+      <IconButton icon={History} label="Edit history" onClick={showHistory} />
+      <IconButton
+        icon={archived ? ArchiveRestore : Archive}
+        label={archived ? "Unarchive issue" : "Archive issue"}
+        disabled={!bootstrap.writesEnabled}
+        onClick={() => {
+          void editIssue(issue.identifier, {
+            kind: "archive",
+            archived: !archived,
+          });
+        }}
+      />
+    </header>
+  );
+}
+
+/** Comments and changes, then the comment box. */
+function ActivitySection({
+  issue,
+  disabled,
+}: {
+  issue: IssueDetailData;
+  disabled: boolean;
+}) {
+  const { identifier } = issue;
   const events = useQuery({
     queryKey: eventsKey(identifier),
-    queryFn: () =>
-      api.issues.activity.query({ identifier: issue.identifier, limit: 100 }),
+    queryFn: () => api.issues.activity.query({ identifier, limit: 100 }),
   });
   const history = events.data;
   const comment = useDraft(`comment:${identifier}`, "", {
@@ -128,13 +251,106 @@ function IssueContent({
       ]),
     notice: "Restored your unsent comment",
   });
-  const [showHistory, setHistory] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   // The comment joins the timeline at once; a refusal hands the text back.
   const postComment = () =>
     comment.send(({ text, attachments }) =>
       addComment(identifier, text, attachments),
     );
+  return (
+    <Section
+      title="Activity"
+      count={`${String(issue.comments.length)} ${issue.comments.length === 1 ? "comment" : "comments"}`}
+    >
+      {events.error !== null && <ErrorNotice error={events.error} />}
+      <IssueTimeline
+        issue={issue}
+        events={events.data ?? []}
+        disabled={disabled}
+      />
+      <form
+        className="ui-section-body comment-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void postComment();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            e.currentTarget.requestSubmit();
+          }
+        }}
+      >
+        <MarkdownEditor
+          value={comment.text}
+          onChange={comment.setText}
+          onAttachments={comment.addAttachments}
+          placeholder="Leave a comment…"
+          label="Comment"
+          required
+        />
+        <div className="detail-actions">
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={disabled || comment.text.trim() === ""}
+          >
+            Comment
+          </Button>
+        </div>
+      </form>
+    </Section>
+  );
+}
+
+/** Every change to the issue with what it changed, newest last. */
+function HistoryDialog({
+  identifier,
+  open,
+  onOpenChange,
+}: {
+  identifier: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const events = useQuery({
+    queryKey: eventsKey(identifier),
+    queryFn: () => api.issues.activity.query({ identifier, limit: 100 }),
+    enabled: open,
+  });
+  return (
+    <Dialog
+      title={`History · ${identifier}`}
+      open={open}
+      onOpenChange={onOpenChange}
+      size="lg"
+    >
+      {events.data !== undefined && (
+        <Timeline
+          label={`Changes to ${identifier}`}
+          items={eventItems(events.data, true)}
+          emptyMessage="No activity yet. Changes will appear here as work moves forward."
+        />
+      )}
+    </Dialog>
+  );
+}
+
+function IssueContent({
+  issue,
+  bootstrap,
+  peek,
+  close,
+}: {
+  issue: IssueDetailData;
+  bootstrap: BootstrapData;
+  peek: boolean;
+  close?: () => void;
+}) {
+  const navigate = useNavigate();
+  const { identifier } = issue;
+  const morph = usePeekMorph(identifier, peek);
+  const [showHistory, setHistory] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   function confirmDelete() {
     setDeleting(false);
     deleteIssue(identifier);
@@ -145,7 +361,6 @@ function IssueContent({
     }
   }
   const disabled = !bootstrap.writesEnabled;
-  const TitleHeading = peek ? "h2" : "h1";
   // Opening an issue puts it first among the palette's recent issues.
   // Remembered once per opening, not on every title edit.
   const openedTitle = useRef(issue.title);
@@ -164,156 +379,32 @@ function IssueContent({
       data-detail-issue={identifier}
       data-vt-subject={morph ? "" : undefined}
     >
-      <header className="detail-toolbar">
-        <nav className="detail-breadcrumb" aria-label="Breadcrumb">
-          <span>{issue.team.name}</span>
-          <span className="muted" aria-hidden="true">
-            /
-          </span>
-          {issue.parent !== null && (
-            <>
-              <Link
-                className="identifier parent-crumb"
-                to={`/issues/${issue.parent.identifier}`}
-                title={issue.parent.title}
-              >
-                {issue.parent.identifier}
-              </Link>
-              <span className="muted" aria-hidden="true">
-                /
-              </span>
-            </>
-          )}
-          <span className="identifier" aria-current="page">
-            {issue.identifier}
-          </span>
-        </nav>
-        <RemoteEditNotice identifier={identifier} actors={bootstrap.actors} />
-        <span className="spacer" />
-        {peek && (
-          <Link
-            className="icon-button"
-            aria-label="Open full issue"
-            to={`/issues/${issue.identifier}`}
-            viewTransition={viewTransition}
-          >
-            <ArrowUpRight size={16} />
-          </Link>
-        )}
-        <button
-          className="icon-button"
-          aria-label="Edit history"
-          onClick={() => {
-            setHistory(true);
-          }}
-        >
-          <History size={17} />
-        </button>
-        <button
-          className="icon-button"
-          aria-label={
-            issue.archivedAt === null ? "Archive issue" : "Unarchive issue"
-          }
-          disabled={disabled}
-          onClick={() => {
-            void editIssue(identifier, {
-              kind: "archive",
-              archived: issue.archivedAt === null,
-            });
-          }}
-        >
-          <Archive size={17} />
-        </button>
-      </header>
+      <DetailToolbar
+        issue={issue}
+        bootstrap={bootstrap}
+        peek={peek}
+        showHistory={() => {
+          setHistory(true);
+        }}
+      />
       {issue.archivedAt !== null && (
-        <div className="banner">This issue is archived.</div>
+        <Banner severity="info" label="Archived">
+          This issue is archived.
+        </Banner>
       )}
       <div className="detail-grid">
-        <div className="detail-main">
-          <TitleHeading className="detail-title-heading">
-            <textarea
-              className="detail-title"
-              rows={1}
-              aria-label="Issue title"
-              value={title}
-              disabled={disabled}
-              onChange={(e) => {
-                setTitle(e.target.value);
-              }}
-              onFocus={() => {
-                setTypingTitle(true);
-              }}
-              onBlur={() => {
-                setTypingTitle(false);
-                if (title.trim() === "") {
-                  setTitle(issue.title);
-                } else if (title !== issue.title) {
-                  void editIssue(identifier, { kind: "title", title });
-                }
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  // That Enter may be confirming an IME conversion instead.
-                  if (!isComposing(e.nativeEvent)) e.currentTarget.blur();
-                }
-                // Escape takes back an unsaved title before it closes anything.
-                if (e.key === "Escape" && title !== issue.title) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setTitle(issue.title);
-                }
-              }}
-            />
-          </TitleHeading>
-          <IssueDescription issue={issue} disabled={disabled} />
+        <div className="issue-main">
+          <div className="detail-head">
+            <IssueTitle issue={issue} peek={peek} disabled={disabled} />
+            <IssueDescription issue={issue} disabled={disabled} />
+          </div>
           <IssueAttachments files={issue.attachments} />
           <SubIssues issue={issue} bootstrap={bootstrap} disabled={disabled} />
           <IssueRelations issue={issue} disabled={disabled} />
           {bootstrap.forumEnabled && (
             <IssueForumThreads issue={issue} disabled={disabled} />
           )}
-          <section>
-            <div className="section-heading">
-              <h2>Activity</h2>
-              <span className="muted">{issue.comments.length} comments</span>
-            </div>
-            {events.error !== null && <ErrorNotice error={events.error} />}
-            <IssueTimeline
-              issue={issue}
-              events={events.data ?? []}
-              disabled={disabled}
-            />
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void postComment();
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                  e.preventDefault();
-                  e.currentTarget.requestSubmit();
-                }
-              }}
-            >
-              <MarkdownEditor
-                value={comment.text}
-                onChange={comment.setText}
-                onAttachments={comment.addAttachments}
-                placeholder="Leave a comment…"
-                label="Comment"
-                required
-              />
-              <div className="actions">
-                <button
-                  className="primary"
-                  disabled={disabled || comment.text.trim() === ""}
-                >
-                  Comment
-                </button>
-              </div>
-            </form>
-          </section>
+          <ActivitySection issue={issue} disabled={disabled} />
         </div>
         <IssueProperties
           issue={issue}
@@ -324,16 +415,11 @@ function IssueContent({
           }}
         />
       </div>
-      <Dialog
-        title={`History · ${issue.identifier}`}
+      <HistoryDialog
+        identifier={identifier}
         open={showHistory}
         onOpenChange={setHistory}
-        size="lg"
-      >
-        {events.data !== undefined && (
-          <ActivityList events={events.data} detailed />
-        )}
-      </Dialog>
+      />
       <Dialog
         title="Delete this issue?"
         size="sm"

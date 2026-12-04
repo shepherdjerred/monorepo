@@ -4,7 +4,7 @@ import { displayDate, quickChoices, type CalendarDay } from "./dates.ts";
 import { dueFullLabel } from "./due-display.ts";
 import { parseDue } from "./parse-due.ts";
 import { MonthCalendar } from "./calendar.tsx";
-import { isComposing } from "@shepherdjerred/console-ui";
+import { Button, isComposing } from "@shepherdjerred/console-ui";
 
 const weekdayShort = new Intl.DateTimeFormat(undefined, {
   weekday: "short",
@@ -25,6 +25,7 @@ export function DuePanel({
   label,
   inputRef,
   autoFocus = false,
+  wide = false,
 }: {
   value: CalendarDay | null;
   today: CalendarDay;
@@ -36,13 +37,15 @@ export function DuePanel({
   inputRef?: Ref<HTMLInputElement>;
   /** Shown in place of other content, as the filter's "Due before…" is. */
   autoFocus?: boolean;
+  /** The choices beside the month on a wide screen, as the popover shows them. */
+  wide?: boolean;
 }) {
   const id = useId();
   const [text, setText] = useState("");
   const parsed = parseDue(text, today, navigator.language);
   const typed = text.trim() !== "";
   return (
-    <div className="due-panel">
+    <div className="due-panel" data-layout={wide ? "wide" : undefined}>
       <form
         className="due-input"
         onSubmit={(event) => {
@@ -53,6 +56,7 @@ export function DuePanel({
         }}
       >
         <input
+          className="ui-field-control"
           ref={inputRef}
           aria-label={label}
           aria-describedby={`${id}-preview`}
@@ -105,16 +109,16 @@ export function DuePanel({
       </ul>
       <MonthCalendar value={value} today={today} onPick={onPick} />
       {clearable && value !== null && (
-        <button
-          type="button"
-          className="text-button due-clear"
-          onClick={() => {
-            onPick(null);
-          }}
-        >
-          <CalendarX2 size={14} aria-hidden="true" />
-          Clear due date
-        </button>
+        <span className="due-clear">
+          <Button
+            onClick={() => {
+              onPick(null);
+            }}
+          >
+            <CalendarX2 aria-hidden="true" />
+            Clear due date
+          </Button>
+        </span>
       )}
     </div>
   );

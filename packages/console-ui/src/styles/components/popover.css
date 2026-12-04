@@ -23,6 +23,9 @@
   .ui-popover[data-size="lg"] {
     width: min(400px, calc(100vw - 2 * var(--ui-space-2)));
   }
+  .ui-popover[data-size="xl"] {
+    width: min(500px, calc(100vw - 2 * var(--ui-space-2)));
+  }
   .ui-popover-title {
     margin: 0;
     font-size: var(--ui-text-base);

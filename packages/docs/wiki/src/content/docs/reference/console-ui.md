@@ -180,6 +180,17 @@ it, so Escape can step back inside the panel (Tracker's filter goes from a
 field's values back to the fields); `initialFocus` names the element that
 takes focus on opening.
 
+A picker opened from a row, a menu item or a shortcut has no trigger of its
+own. `Popover` takes an `anchor` element in place of `trigger` (and
+`onOpenChangeComplete`, and an `xl` 500px size for a date's choices beside
+its month). `Combobox` takes an `anchor` with a controlled `open`: its
+search line takes focus, focus returns to the anchor while it is still in
+the document, `numbered` lets 1–9 choose a row when nothing is typed,
+`options` may be a function of the typed text, `mixed` values show a dash,
+and a group's `more` row unfolds it without closing. `Combobox` with
+`freeText` is a text field that suggests: what is typed is its value. An
+option's `detail` is a mono note at the row's end.
+
 There is no tooltip.
 
 ### Rows
