@@ -6,11 +6,11 @@ import { applyApplicationReleasePolicy } from "@shepherdjerred/homelab/cdk8s/src
 import { createMailChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/mail.ts";
 import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/probe-registry.ts";
 import { createPrometheusApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/prometheus.ts";
+import { createCertManagerApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cert-manager.ts";
 import {
-  createCertManagerApp,
   HOMELAB_CLUSTER_CA_FILE,
   HOMELAB_CLUSTER_ISSUER_NAME,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cert-manager.ts";
+} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts";
 import {
   ALERTMANAGER_MAIL_SMTP_CA_MOUNT_PATH,
   ALERTMANAGER_MAIL_SMTP_CA_SECRET,
