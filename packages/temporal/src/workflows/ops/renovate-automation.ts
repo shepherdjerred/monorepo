@@ -46,6 +46,7 @@ const { prepareIsolatedRenovateDispatch, finishIsolatedRenovateDispatch } =
     >
   >({
     taskQueue: TASK_QUEUES.REPO_AUTOMATION,
+    scheduleToCloseTimeout: "6 minutes",
     startToCloseTimeout: "5 minutes",
     heartbeatTimeout: "1 minute",
     retry: { maximumAttempts: 1 },

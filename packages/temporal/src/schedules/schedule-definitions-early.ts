@@ -349,7 +349,9 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     timing: { kind: "interval", every: "5 minutes" },
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
-    workflowExecutionTimeout: "1 hour",
+    // A bundle and its single-candidate retry can each use two one-hour
+    // Activities. Admission and publication each have six minutes.
+    workflowExecutionTimeout: "255 minutes",
     initialPauseNote:
       "Requires local bundle preview, one live exact-head Woodpecker receipt, and duplicate-run readback",
     memo: "Drain aged, needed dependency upgrades when Woodpecker can admit verified bundles",
