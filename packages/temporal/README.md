@@ -56,6 +56,14 @@ grooming, and worker host retirement) also allow pruning inert
 omitted after the staging-policy removal; open or pod-selecting policies remain
 refused.
 
+Any other Application's owned sync prunes such a policy in its destination
+namespace when it is the only obsolete resource
+(`network-policy/enforcement-staging-sync-prune.ts`). The rule re-reads the
+obsolete inventory and the Application inside the proof and requires both
+unchanged. Because it runs for every release, it never refuses one: another
+obsolete object, a failed proof, or a changed Application leaves the policy
+prune-pending and the sync unpruned.
+
 A pre-sync guard that refuses after the sync stage is recorded (a fence, or a
 prune decision that refuses unrelated or storage pruning) no longer leaves the
 deployment recovery-required. The step reads the Application back, proves its
