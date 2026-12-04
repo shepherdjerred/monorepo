@@ -11,8 +11,8 @@ const ERRORS_LAYER_SPECS: readonly LayerSpec[] = [
   [
     "shared-is-contract-only",
     "shared",
-    ["domain", "infrastructure", "server", "client"],
-    "Wire contracts and DSN helpers stay free of domain, persistence, HTTP, and browser imports.",
+    ["domain", "infrastructure", "client"],
+    "Wire contracts and DSN helpers stay free of domain, persistence, and browser imports. The one server edge is shared/trpc-contract.ts, a type-only import of the tRPC router (as Go link, Hub and Tracker do).",
   ],
   [
     "domain-is-pure",
@@ -36,7 +36,7 @@ const ERRORS_LAYER_SPECS: readonly LayerSpec[] = [
     "client-imports-contract-only",
     "client",
     ["domain", "infrastructure", "server"],
-    "Browser triage UI talks to the backend over /api/v1 using shared contract schemas only.",
+    "Browser triage UI talks to the backend over tRPC using shared contract schemas and the router type only.",
   ],
 ];
 

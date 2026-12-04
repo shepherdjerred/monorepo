@@ -1,4 +1,7 @@
+import { createConsoleClient } from "@shepherdjerred/console-server/caller";
 import { DEFAULT_TAILNET_CONSOLE_URL } from "@shepherdjerred/errors/contract";
+import type { AppRouter } from "@shepherdjerred/errors/trpc-contract";
+import { TRPCClientError } from "@trpc/client";
 import { z } from "zod";
 import { optionalEnv } from "#lib/config.ts";
 
@@ -25,117 +28,44 @@ export function errorsBaseUrl(explicitUrl?: string): string {
   return `${parsed.origin}${pathname}`;
 }
 
-export function buildErrorsApiUrl(
-  baseUrl: string,
-  endpoint: string,
-  query?: Record<string, string>,
-): URL {
-  const normalizedBase = errorsBaseUrl(baseUrl);
-  const url = new URL(`${normalizedBase}/api/v1${endpoint}`);
-  if (query !== undefined) {
-    for (const [key, value] of Object.entries(query)) {
-      url.searchParams.set(key, value);
-    }
-  }
-  return url;
-}
-
-function buildHeaders(
-  baseUrl: string,
-  includeJsonContentType: boolean,
-  includeOrigin: boolean,
-): Record<string, string> {
-  const headers: Record<string, string> = {};
+/**
+ * The typed tRPC client for the errors console (`/trpc`), sending the
+ * optional `ERRORS_TOKEN` as a bearer token. Over the tailnet URL the
+ * Tailscale proxy names the caller instead.
+ */
+export function errorsClient(options?: ErrorsRequestOptions) {
   const token = optionalEnv("ERRORS_TOKEN");
-  if (token !== undefined) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
-  if (includeJsonContentType) {
-    headers["Content-Type"] = "application/json";
-  }
-  if (includeOrigin) {
-    headers["Origin"] = new URL(errorsBaseUrl(baseUrl)).origin;
-  }
-  return headers;
+  return createConsoleClient<AppRouter>({
+    url: errorsBaseUrl(options?.baseUrl),
+    ...(token === undefined ? {} : { token }),
+  });
 }
 
-const ApiErrorBodySchema = z.object({ error: z.string().min(1) });
+export type ErrorsClient = ReturnType<typeof errorsClient>;
 
-async function readApiError(response: Response): Promise<Error> {
-  const text = await response.text();
+const ErrorDataSchema = z.object({ httpStatus: z.number().int() });
+
+/**
+ * Runs one call against the errors console. A refusal reads as
+ * `Errors API error (<status>): <message>`; the token is never part of it.
+ */
+export async function errorsCall<T>(
+  options: ErrorsRequestOptions | undefined,
+  call: (client: ErrorsClient) => Promise<T>,
+): Promise<T> {
   try {
-    const parsed = ApiErrorBodySchema.safeParse(JSON.parse(text));
-    if (parsed.success) {
-      return new Error(
-        `Errors API error (${String(response.status)}): ${parsed.data.error}`,
+    return await call(errorsClient(options));
+  } catch (error) {
+    if (error instanceof TRPCClientError) {
+      const data: unknown = error.data;
+      const status = ErrorDataSchema.safeParse(data).data?.httpStatus;
+      throw new Error(
+        `Errors API error (${status === undefined ? "network" : String(status)}): ${error.message}`,
+        { cause: error },
       );
     }
-  } catch {
-    // Response body is plain text rather than JSON.
+    throw error;
   }
-  return new Error(`Errors API error (${String(response.status)}): ${text}`);
-}
-
-async function fetchErrorsGet(
-  endpoint: string,
-  query?: Record<string, string>,
-  options?: ErrorsRequestOptions,
-): Promise<Response> {
-  const baseUrl = errorsBaseUrl(options?.baseUrl);
-  const url = buildErrorsApiUrl(baseUrl, endpoint, query);
-  const response = await fetch(url.toString(), {
-    method: "GET",
-    headers: buildHeaders(baseUrl, false, false),
-  });
-  if (!response.ok) {
-    throw await readApiError(response);
-  }
-  return response;
-}
-
-export async function errorsGetJson<T>(
-  endpoint: string,
-  schema: z.ZodType<T>,
-  query?: Record<string, string>,
-  options?: ErrorsRequestOptions,
-): Promise<T> {
-  const response = await fetchErrorsGet(endpoint, query, options);
-  const json: unknown = await response.json();
-  return schema.parse(json);
-}
-
-export async function errorsGetText(
-  endpoint: string,
-  query?: Record<string, string>,
-  options?: ErrorsRequestOptions,
-): Promise<string> {
-  const response = await fetchErrorsGet(endpoint, query, options);
-  return response.text();
-}
-
-export type ErrorsSendJsonArgs<T> = {
-  readonly method: "POST" | "PATCH";
-  readonly endpoint: string;
-  readonly body: unknown;
-  readonly schema: z.ZodType<T>;
-  readonly options?: ErrorsRequestOptions | undefined;
-};
-
-export async function errorsSendJson<T>(
-  args: ErrorsSendJsonArgs<T>,
-): Promise<T> {
-  const baseUrl = errorsBaseUrl(args.options?.baseUrl);
-  const url = buildErrorsApiUrl(baseUrl, args.endpoint);
-  const response = await fetch(url.toString(), {
-    method: args.method,
-    headers: buildHeaders(baseUrl, true, true),
-    body: JSON.stringify(args.body),
-  });
-  if (!response.ok) {
-    throw await readApiError(response);
-  }
-  const json: unknown = await response.json();
-  return args.schema.parse(json);
 }
 
 function validatePaginationBounds(
@@ -184,34 +114,34 @@ export type CursorPage<T> = {
   readonly nextCursor: string | null;
 };
 
+/** One page request; `limit` and `cursor` are absent for a single default page. */
+export type FetchCursorPage<T> = (page: {
+  readonly limit?: number;
+  readonly cursor?: string;
+}) => Promise<CursorPage<T>>;
+
 export type CollectCursorPagesArgs<T> = {
-  readonly endpoint: string;
-  readonly pageSchema: z.ZodType<CursorPage<T>>;
-  readonly baseQuery: Record<string, string>;
+  readonly fetchPage: FetchCursorPage<T>;
   readonly followCursors: boolean;
   readonly limit?: number | undefined;
   readonly maxPages?: number | undefined;
-  readonly options?: ErrorsRequestOptions | undefined;
 };
 
 export async function collectCursorPages<T>(
   args: CollectCursorPagesArgs<T>,
 ): Promise<T[]> {
   const {
-    endpoint,
-    pageSchema,
-    baseQuery,
+    fetchPage,
     followCursors,
     limit,
     maxPages = DEFAULT_MAX_PAGES,
-    options,
   } = args;
   validatePaginationBounds(limit, maxPages);
   if (limit === 0) {
     return [];
   }
   if (!followCursors && limit === undefined) {
-    const page = await errorsGetJson(endpoint, pageSchema, baseQuery, options);
+    const page = await fetchPage({});
     return [...page.items];
   }
 
@@ -220,12 +150,10 @@ export async function collectCursorPages<T>(
   let cursor: string | null = null;
 
   for (let pageNumber = 1; pageNumber <= maxPages; pageNumber += 1) {
-    const pageQuery: Record<string, string> = {
-      ...baseQuery,
-      limit: String(resolvePageLimit(limit, collected.length)),
+    const page = await fetchPage({
+      limit: resolvePageLimit(limit, collected.length),
       ...(cursor === null ? {} : { cursor }),
-    };
-    const page = await errorsGetJson(endpoint, pageSchema, pageQuery, options);
+    });
     collected.push(...page.items);
     if (limit !== undefined && collected.length >= limit) {
       return collected.slice(0, limit);

@@ -15,8 +15,11 @@ import {
   SunMoonIcon,
   TagIcon,
 } from "lucide-react";
-import { fetchIssues } from "./api.ts";
-import type { IssueListItem, ProjectSummary } from "#shared/contract.ts";
+import type {
+  IssueListItem,
+  IssueListResponse,
+  ProjectSummary,
+} from "#shared/contract.ts";
 
 /** What a palette command may act on when it runs. */
 export type PaletteContext = {
@@ -159,12 +162,19 @@ export function issueToPaletteCommand(
   };
 }
 
+/** Lists issues for the palette (the `issues.list` procedure). */
+export type IssueSearch = (
+  input: { readonly q: string; readonly tab: "all"; readonly limit: number },
+  signal: AbortSignal,
+) => Promise<IssueListResponse>;
+
 /** The palette's server search: issues matching what is typed. */
 export async function loadIssueSections(
+  searchIssues: IssueSearch,
   query: string,
   signal: AbortSignal,
 ): Promise<PaletteSections<PaletteContext>> {
-  const result = await fetchIssues(
+  const result = await searchIssues(
     { q: query.trim(), tab: "all", limit: 8 },
     signal,
   );

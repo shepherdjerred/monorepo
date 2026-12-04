@@ -16,7 +16,6 @@ import {
   type Figure,
 } from "@shepherdjerred/console-ui";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { Link } from "react-router";
 import type {
   EventDetail,
   EventListItem,
@@ -24,7 +23,7 @@ import type {
   IssueState,
 } from "#shared/contract.ts";
 import { issueSeverity, issueStateLabel, trackerIssueUrl } from "./format.ts";
-import { routerLink } from "./shell.tsx";
+import { AppLink, routerLink } from "./links.tsx";
 import { EventInspectorPanels } from "./stacktrace-panel.tsx";
 
 function IssueDetails({
@@ -38,12 +37,12 @@ function IssueDetails({
     {
       label: "Project",
       value: (
-        <Link
+        <AppLink
           className="er-link"
-          to={`/projects/${encodeURIComponent(issue.projectSlug)}`}
+          href={`/projects/${encodeURIComponent(issue.projectSlug)}`}
         >
           {issue.projectName}
-        </Link>
+        </AppLink>
       ),
     },
     {
@@ -116,7 +115,7 @@ function EventOccurrenceToolbar({
           <Button disabled>Latest</Button>
         ) : (
           <ButtonLink
-            render={<Link to={`/issues/${encodeURIComponent(issueId)}`} />}
+            render={<AppLink href={`/issues/${encodeURIComponent(issueId)}`} />}
           >
             Latest
           </ButtonLink>
@@ -129,8 +128,8 @@ function EventOccurrenceToolbar({
         ) : (
           <ButtonLink
             render={
-              <Link
-                to={`/issues/${encodeURIComponent(issueId)}/events/${encodeURIComponent(newerEvent.id)}`}
+              <AppLink
+                href={`/issues/${encodeURIComponent(issueId)}/events/${encodeURIComponent(newerEvent.id)}`}
               />
             }
           >
@@ -146,8 +145,8 @@ function EventOccurrenceToolbar({
         ) : (
           <ButtonLink
             render={
-              <Link
-                to={`/issues/${encodeURIComponent(issueId)}/events/${encodeURIComponent(olderEvent.id)}`}
+              <AppLink
+                href={`/issues/${encodeURIComponent(issueId)}/events/${encodeURIComponent(olderEvent.id)}`}
               />
             }
           >

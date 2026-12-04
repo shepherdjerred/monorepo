@@ -344,21 +344,6 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
     ["@trpc/tanstack-react-query"],
     "plain tRPC client until Tracker moves to the TanStack Query integration",
   ),
-  // Errors: React Router 8, REST for the browser, static files served by hand.
-  ...entries(
-    "errors",
-    "banned",
-    ["react-router"],
-    "react-router until Errors-R",
-  ),
-  ...entries("errors", "missing", ["@tanstack/react-router"], ROUTER),
-  ...entries("errors", "missing", TRPC, API),
-  ...entries(
-    "errors",
-    "missing",
-    ["@hono/bun"],
-    "static files served by hand until the shared server kit",
-  ),
   // Mail: React Router 8, REST, raw SQLite.
   ...entries("mail", "banned", ["react-router"], "react-router until Mail-R"),
   ...entries("mail", "missing", ["@tanstack/react-router"], ROUTER),

@@ -10,6 +10,7 @@
         "src/infrastructure",
         "src/client",
         "src/server/app.test.ts",
+        "src/server/trpc.test.ts",
         "src/architecture-boundaries.test.ts",
         "--testTimeout",
         "30000",

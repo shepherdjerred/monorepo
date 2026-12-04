@@ -3,9 +3,11 @@ import {
   httpBatchLink,
   httpSubscriptionLink,
   splitLink,
+  TRPCClientError,
 } from "@trpc/client";
 import type { AnyTRPCRouter } from "@trpc/server";
 import { createTRPCContext } from "@trpc/tanstack-react-query";
+import { z } from "zod";
 
 export type ConsoleTRPCClientOptions = {
   /** @default "/trpc", same origin */
@@ -38,4 +40,42 @@ export function createConsoleTRPCClient<TRouter extends AnyTRPCRouter>(
  */
 export function createConsoleTRPCReact<TRouter extends AnyTRPCRouter>() {
   return createTRPCContext<TRouter>();
+}
+
+const TRPCErrorDataSchema = z.object({
+  code: z.string().optional(),
+  zodError: z
+    .object({
+      formErrors: z.array(z.string()).optional(),
+      fieldErrors: z.record(z.string(), z.array(z.string())),
+    })
+    .nullish(),
+});
+
+function trpcErrorData(error: unknown) {
+  if (!(error instanceof TRPCClientError)) return;
+  const data: unknown = error.data;
+  return TRPCErrorDataSchema.safeParse(data).data;
+}
+
+/** A failed call's tRPC error code (`NOT_FOUND`, `CONFLICT`, …), if any. */
+export function trpcErrorCode(error: unknown): string | undefined {
+  return trpcErrorData(error)?.code;
+}
+
+/**
+ * What a failed call says to the reader: the server's Zod issues when it
+ * refused the input (`createConsoleTRPC` sends them as `zodError`), otherwise
+ * its message, otherwise `fallback`.
+ */
+export function trpcErrorMessage(error: unknown, fallback: string): string {
+  const zodError = trpcErrorData(error)?.zodError;
+  const issues = [
+    ...(zodError?.formErrors ?? []),
+    ...Object.values(zodError?.fieldErrors ?? {}).flat(),
+  ];
+  if (issues.length > 0) return issues.join(" ");
+  return error instanceof Error && error.message.trim().length > 0
+    ? error.message
+    : fallback;
 }

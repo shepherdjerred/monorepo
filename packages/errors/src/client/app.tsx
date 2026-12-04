@@ -1,49 +1,42 @@
 import { HeaderBar, State, type ThemeStore } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { useQuery } from "@tanstack/react-query";
-import { Link, Route, Routes } from "react-router";
-import { fetchOverview, fetchProjects, queryKeys } from "./api.ts";
-import { IssueDetailPage } from "./issue-detail-page.tsx";
-import { IssuesPage } from "./issues-page.tsx";
-import { OverviewPage } from "./overview-page.tsx";
+import type { ReactNode } from "react";
+import { AppLink } from "./links.tsx";
 import { ErrorsPalette } from "./palette.tsx";
-import { ProjectsPage } from "./projects-page.tsx";
-import { ReleasesPage } from "./releases-page.tsx";
 import { ErrorsShell } from "./shell.tsx";
-import { themeStore as defaultThemeStore } from "./theme.ts";
+import { useTRPC } from "./trpc.ts";
 
-function NotFoundPage(): React.JSX.Element {
+export function NotFoundPage(): React.JSX.Element {
   return (
     <main id="main">
       <title>Not found · Errors</title>
       <HeaderBar title="Page not found" />
       <State kind="empty">
-        This page does not exist. <Link to="/">Return to Overview</Link>.
+        This page does not exist. <AppLink href="/">Return to Overview</AppLink>
+        .
       </State>
     </main>
   );
 }
 
+/** The frame every route renders in: palette, sidebar counts and projects. */
 export function App({
-  store = defaultThemeStore,
+  store,
+  children,
 }: {
-  readonly store?: ThemeStore | undefined;
+  readonly store: ThemeStore;
+  readonly children: ReactNode;
 }): React.JSX.Element {
-  const overviewQuery = useQuery({
-    queryKey: queryKeys.overview,
-    queryFn: ({ signal }) => fetchOverview(signal),
-  });
-
-  const projectsQuery = useQuery({
-    queryKey: queryKeys.projects,
-    queryFn: ({ signal }) => fetchProjects(signal),
-  });
+  const trpc = useTRPC();
+  const overviewQuery = useQuery(trpc.overview.get.queryOptions());
+  const projectsQuery = useQuery(trpc.projects.list.queryOptions());
 
   const overview = Loaded.getOrElse(Loaded.fromQuery(overviewQuery), undefined);
-  const projects = Loaded.getOrElse(
-    Loaded.fromQuery(projectsQuery),
-    overview?.projects ?? [],
-  );
+  const projects =
+    Loaded.getOrElse(Loaded.fromQuery(projectsQuery), undefined)?.items ??
+    overview?.projects ??
+    [];
 
   return (
     <>
@@ -54,19 +47,7 @@ export function App({
         totalUnresolved={overview?.totalUnresolved}
         totalRegressed={overview?.totalRegressed}
       >
-        <Routes>
-          <Route path="/" element={<OverviewPage />} />
-          <Route path="/issues" element={<IssuesPage />} />
-          <Route path="/issues/:id" element={<IssueDetailPage />} />
-          <Route
-            path="/issues/:id/events/:eventId"
-            element={<IssueDetailPage />}
-          />
-          <Route path="/projects" element={<ProjectsPage />} />
-          <Route path="/projects/:slug" element={<IssuesPage />} />
-          <Route path="/releases" element={<ReleasesPage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
+        {children}
       </ErrorsShell>
     </>
   );

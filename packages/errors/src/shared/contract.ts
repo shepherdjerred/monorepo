@@ -347,6 +347,62 @@ export const BugsinkImportResultSchema = z.object({
 });
 export type BugsinkImportResult = z.infer<typeof BugsinkImportResultSchema>;
 
+export const ProjectListResponseSchema = z.object({
+  items: z.array(ProjectSummarySchema),
+});
+export type ProjectListResponse = z.infer<typeof ProjectListResponseSchema>;
+
+export const EventListQuerySchema = z.object({
+  cursor: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+export type EventListQuery = z.infer<typeof EventListQuerySchema>;
+
+export const StacktraceResponseSchema = z.object({
+  id: z.uuid(),
+  eventId: z.string(),
+  issueId: z.uuid(),
+  stacktraceMd: z.string(),
+});
+export type StacktraceResponse = z.infer<typeof StacktraceResponseSchema>;
+
+// tRPC procedure inputs: the REST path parameters become named fields.
+
+/** A project by numeric id or slug, as `/api/v1/projects/:idOrSlug` takes it. */
+export const ProjectRefInputSchema = z.object({
+  idOrSlug: z.string().trim().min(1),
+});
+
+/** An issue or event by id, as `/api/v1/issues/:id` takes it. */
+export const IdInputSchema = z.object({ id: z.string().trim().min(1) });
+
+export const UpdateProjectRequestSchema = UpdateProjectInputSchema.extend(
+  ProjectRefInputSchema.shape,
+);
+export type UpdateProjectRequest = z.infer<typeof UpdateProjectRequestSchema>;
+
+export const UpdateIssueStateRequestSchema = UpdateIssueStateInputSchema.extend(
+  IdInputSchema.shape,
+);
+export type UpdateIssueStateRequest = z.infer<
+  typeof UpdateIssueStateRequestSchema
+>;
+
+export const CreateTrackerIssueRequestSchema =
+  CreateTrackerIssueInputSchema.extend(IdInputSchema.shape);
+export type CreateTrackerIssueRequest = z.infer<
+  typeof CreateTrackerIssueRequestSchema
+>;
+
+export const IssueEventsInputSchema = EventListQuerySchema.extend(
+  IdInputSchema.shape,
+);
+export type IssueEventsInput = z.input<typeof IssueEventsInputSchema>;
+
+export const ReleaseListInputSchema = z.object({
+  project: z.string().trim().optional(),
+});
+
 export function buildProjectDsn(
   publicKey: string,
   projectId: number,
