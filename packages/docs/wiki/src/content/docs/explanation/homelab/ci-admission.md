@@ -97,6 +97,11 @@ the reserves together held at most 3.5 of their 6 CPU. A pod admitted past
 allocatable would wait in the scheduler, not on the node. Every CI pod runs
 at `batch-low`, which never preempts, so nothing running is evicted for it.
 
+The overcommit is stated in the budget, not left as slack. The fit test
+requires each stated value to cover what every queue full at once needs,
+and to exceed it by at most half a CPU or half a GiB. A queue that grows
+therefore fails the test until the stated overcommit grows with it.
+
 ### Why three verify pods
 
 CPU decides how many verify pods run at once. A verify pod requests 7 CPU,
