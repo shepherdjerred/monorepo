@@ -1,4 +1,5 @@
 import { JsonPatch, type Chart } from "cdk8s";
+import { ConfigMap, Volume } from "cdk8s-plus-31";
 import {
   Certificate,
   CertificateSpecPrivateKeyAlgorithm,
@@ -221,6 +222,37 @@ function createCaBundle(chart: Chart): void {
     },
   });
   bundle.addJsonPatch(JsonPatch.remove("/metadata/namespace"));
+}
+
+/**
+ * The bundle as a raw volume source, for charts that build pod specs from the
+ * generated k8s imports. Only `ca.crt` is projected, without a subPath, so
+ * kubelet updates the file in place when the bundle changes.
+ */
+export const HOMELAB_CA_BUNDLE_VOLUME_SOURCE = {
+  configMap: {
+    name: HOMELAB_CA_BUNDLE,
+    items: [{ key: HOMELAB_CA_BUNDLE_FILE, path: HOMELAB_CA_BUNDLE_FILE }],
+  },
+};
+
+/** The bundle as a cdk8s-plus Volume. */
+export function homelabCaBundleVolume(
+  chart: Chart,
+  id: string,
+  name = "homelab-ca",
+): Volume {
+  return Volume.fromConfigMap(
+    chart,
+    id,
+    ConfigMap.fromConfigMapName(chart, `${id}-config-map`, HOMELAB_CA_BUNDLE),
+    {
+      name,
+      items: {
+        [HOMELAB_CA_BUNDLE_FILE]: { path: HOMELAB_CA_BUNDLE_FILE },
+      },
+    },
+  );
 }
 
 export type HomelabIssuedCertificateOptions = {

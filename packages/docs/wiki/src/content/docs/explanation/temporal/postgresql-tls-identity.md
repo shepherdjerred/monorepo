@@ -71,11 +71,14 @@ leaf rotations — it does not change until the CA certificate itself is
 reissued, which given its ten-year duration should be a rare, deliberate
 event.
 
-This is why every client-trust configuration in this codebase points at
-`ca.crt` (`TEMPORAL_POSTGRES_TLS_CA_FILE`), never at `tls.crt`
-(`TEMPORAL_POSTGRES_TLS_CERTIFICATE_FILE`, which is only correct for
-PostgreSQL's own `certificateFile`/`privateKeyFile` — the leaf it presents to
-connecting clients). Trusting `tls.crt` anywhere is the exact bug this design
+Clients do not read `ca.crt` from this secret. The Temporal server and the
+schema migration Job trust the cluster CA bundle `homelab-ca-bundle`
+instead, a ConfigMap that trust-manager writes into every namespace (see
+[Cluster PKI and CA rotation](/explanation/homelab/cluster-pki/)). The
+bundle carries `temporal-postgresql-ca` alongside the cluster's own roots,
+so the leaf can move to the cluster PKI without either side restarting. It
+also means neither client mounts this secret, which holds PostgreSQL's
+private key. Trusting `tls.crt` anywhere would still be the bug this design
 avoids: it would work until the first leaf rotation, then fail with no code
 change to explain why.
 
@@ -102,10 +105,10 @@ certificate before verification will succeed again against a freshly issued
 leaf. Because the leaf is reissued from whatever the CA issuer currently
 points at, cert-manager will happily mint a leaf trusted by nobody if the CA
 secret is regenerated without also rolling the clients that cached the old
-`ca.crt`. There is no automatic reload wiring on either side (PostgreSQL or
-Temporal) — a manual restart of both is part of recovering from a CA
-regeneration, the same operational gap that motivated the stable-CA design in
-the first place.
+`ca.crt`. PostgreSQL reloads a changed certificate on its own: Spilo checks the TLS
+files every five minutes and runs `pg_ctl reload` when they change. The
+Temporal server's driver (lib/pq) reads the bundle on every new connection,
+and pooled connections live at most an hour, so it needs no restart either.
 
 ## Rollout status
 
@@ -129,5 +132,6 @@ all.
 
 ## Related
 
+- [Cluster PKI and CA rotation](/explanation/homelab/cluster-pki/)
 - [Connect to a homelab database](/how-to/connect-to-a-homelab-database/)
 - [Why Temporal](/explanation/temporal/overview/)

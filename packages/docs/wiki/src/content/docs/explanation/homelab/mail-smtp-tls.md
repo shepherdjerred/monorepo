@@ -1,11 +1,11 @@
 ---
 title: Mail SMTP TLS
-description: Why internal SMTP callers verify STARTTLS on mail.mail.svc.cluster.local:25 against the homelab cluster CA before outbound Fastmail relay.
+description: Why internal SMTP callers verify STARTTLS on mail.mail.svc.cluster.local:25 against the homelab CA bundle before outbound Fastmail relay.
 ---
 
 Internal SMTP workloads submit mail to `@shepherdjerred/mail` on
 `mail.mail.svc.cluster.local:25` over `STARTTLS` validated against
-`homelab-cluster-ca`.
+the cluster CA bundle `homelab-ca-bundle`.
 
 First-party TypeScript services submit structured messages over HTTP on `:7371`
 (`/v1/messages`). Three workloads speak SMTP instead: Alertmanager's
@@ -14,37 +14,36 @@ verified `STARTTLS` lets every SMTP caller authenticate without sending
 credentials in cleartext, before `@shepherdjerred/mail` relays queued mail over
 `[smtp.fastmail.com]:587`.
 
-## Why a cluster CA, not a self-signed leaf
+## Why the cluster PKI, not a self-signed leaf
 
 `@shepherdjerred/mail` runs in namespace `mail`, while its SMTP callers live in
-`prometheus`, `storm-forum` (and `storm-forum-beta`), and `torrents`.
+`prometheus`, `storm-forum` (and `storm-forum-beta`), and `media`.
 A self-signed leaf certificate that acts as its own trust anchor breaks callers
 the first time the leaf rotates. `cert-manager`'s `rotationPolicy: Always` mints
 a new key, `tls.crt` changes, and cross-namespace clients have no coordinated
 reload against the broker.
 
-The two-tier CA avoids that coupling. A long-lived CA (`homelab-cluster-ca`) with
-`rotationPolicy: Never` is the trust anchor. `ClusterIssuer` `homelab-ca-issuer`
-signs both the rotating `mail-smtp-tls` server leaf and per-namespace client
-secrets. Callers trust `ca.crt`, never `tls.crt`.
+The [cluster PKI](/explanation/homelab/cluster-pki/) avoids that coupling.
+`ClusterIssuer` `homelab-ca-issuer` signs the rotating `mail-smtp-tls` leaf,
+and every caller trusts the roots in the `homelab-ca-bundle` ConfigMap that
+trust-manager writes into its namespace. Callers never trust `tls.crt` or a
+copy of one CA.
 
 ```mermaid
 flowchart LR
   accTitle: Mail SMTP certificate issuance and trust
-  accDescr: A self-signed Issuer in cert-manager issues the non-rotating homelab-cluster-ca. ClusterIssuer homelab-ca-issuer signs the rotating mail-smtp-tls leaf presented by Mail on port 25 STARTTLS and distributes ca.crt to Alertmanager, XenForo, and Seerr across their namespaces before Mail relays outbound over smtp.fastmail.com:587.
+  accDescr: ClusterIssuer homelab-ca-issuer signs the rotating mail-smtp-tls leaf presented by Mail on port 25 STARTTLS. trust-manager copies the cluster's root CAs into the homelab-ca-bundle ConfigMap in every namespace, which Alertmanager, XenForo and Seerr trust before Mail relays outbound over smtp.fastmail.com:587.
 
-  SS[Self-signed Issuer] -->|issues, key never rotates| CA["Cluster CA<br/>homelab-cluster-ca"]
-  CA -->|backs| CI["ClusterIssuer<br/>homelab-ca-issuer"]
-  CI -->|issues, key rotates| LEAF["Mail SMTP leaf<br/>mail-smtp-tls"]
-  CI -->|issues ca.crt per namespace| TRUST["Caller CA secrets<br/>ca.crt"]
+  CI["ClusterIssuer<br/>homelab-ca-issuer"] -->|issues, key rotates| LEAF["Mail SMTP leaf<br/>mail-smtp-tls"]
+  ROOTS["Cluster root CAs"] -->|trust-manager| TRUST["ConfigMap<br/>homelab-ca-bundle"]
   LEAF -->|"STARTTLS on :25"| MAIL["@shepherdjerred/mail<br/>mail.mail.svc.cluster.local:25"]
   TRUST --> CALLERS["Alertmanager · XenForo · Seerr"]
   CALLERS -->|"AUTH over STARTTLS"| MAIL
   MAIL -->|"Submission :587"| FM["[smtp.fastmail.com]:587"]
 ```
 
-[`cert-manager.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/argo-applications/platform/cert-manager.ts)
-owns the root CA and `ClusterIssuer`.
+[`cluster-pki.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts)
+owns the CAs, `homelab-ca-issuer` and the bundle.
 [`mail-smtp.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/mail/mail-smtp.ts)
 issues `mail-smtp-tls` for `mail.mail.svc.cluster.local`, and
 [`mail/index.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/mail/index.ts)
@@ -52,41 +51,39 @@ mounts it on the broker and configures outbound relay to
 `[smtp.fastmail.com]:587`
 ([`relay.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/mail/src/server/relay.ts)).
 
-This CA is cluster-scoped on purpose. Temporal's PostgreSQL CA stays a
-namespace-local `Issuer` because only database peers in `temporal` use it — see
-[Temporal PostgreSQL's TLS identity](/explanation/temporal/postgresql-tls-identity/).
-Cross-namespace SMTP callers share `homelab-ca-issuer` so each namespace
-receives `ca.crt` without minting another root.
+## How each caller trusts the bundle
 
-## How each caller trusts `ca.crt`
-
-Every `:25` caller validates `mail.mail.svc.cluster.local` against `ca.crt`
-through its runtime's TLS store before sending `PLAIN` or `LOGIN` credentials:
+Every `:25` caller validates `mail.mail.svc.cluster.local` against the bundle
+through its runtime's TLS store before sending `PLAIN` or `LOGIN` credentials.
+Each also picks up a changed bundle without anyone restarting it:
 
 - **Alertmanager (`mail-fallback`)**: Go's SMTP client refuses `PLAIN` on
-  cleartext connections;
+  cleartext connections.
   [`prometheus.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/argo-applications/observability/prometheus.ts)
-  mounts `ca.crt`, sets `smtp_require_tls: true`, and pins `server_name`.
-- **XenForo (`storm-forum`)**:
-  [`release.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/storm-forum/src/release.ts)
-  combines `/etc/ssl/certs/ca-certificates.crt` with
-  `/etc/storm-forum/smtp-ca/ca.crt` from
-  [`storm-forum/index.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/storm-forum/index.ts)
-  into PHP's `openssl.cafile`, and `RequiredStartTlsTransport` refuses cleartext
-  authentication.
-- **Seerr**: Node.js keeps its Mozilla root bundle for public HTTPS and extends
-  trust with `ca.crt` in
-  [`seerr.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/torrents/seerr.ts)
-  for `STARTTLS` submission on `:25`.
+  mounts the bundle through `alertmanagerSpec.configMaps`, sets
+  `smtp_require_tls: true`, and pins `server_name`. Alertmanager builds the
+  TLS configuration for each notification, so it reads the current file every
+  time.
+- **XenForo (`storm-forum`)**: PHP's `openssl.cafile` points at the mounted
+  bundle and `openssl.capath` at the system store
+  ([`runtime/php.ini`](https://github.com/shepherdjerred/monorepo/blob/main/packages/storm-forum/runtime/php.ini)).
+  OpenSSL loads both on every handshake, and `RequiredStartTlsTransport`
+  refuses cleartext authentication.
+- **Seerr**: Node.js keeps its Mozilla root bundle for public HTTPS and adds
+  the cluster roots through `NODE_EXTRA_CA_CERTS`, which Node reads only at
+  start. The container therefore starts Node on a copy of the bundle, and its
+  liveness probe fails once the mounted bundle differs from that copy. Kubelet
+  then restarts the container, and the new process loads the current roots
+  ([`seerr.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/torrents/seerr.ts)).
 
-## Why Prometheus syncs after the cluster CA
+## Why Prometheus syncs after the cluster PKI
 
-Alertmanager mounts its CA secret non-optionally. Making that mount optional
-would let the pod start with an unissued certificate and hide the fault until
+Alertmanager mounts the bundle non-optionally. Making that mount optional would
+let the pod start without its trust anchors and hide the fault until
 `mail-fallback` tried to send during an incident.
 
-Prometheus therefore syncs at wave `-1`, after `homelab-cluster-ca` and the
-`prometheus`-namespace trust certificate at waves `-4` through `-2` in
+Prometheus therefore syncs at wave `-1`, after the cluster PKI and its bundle
+at waves `-7` through `-2` in
 [`application-release-policy.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/application-release-policy.ts).
 Temporal follows at wave `0` so its `ServiceMonitor` resources still find
 Prometheus CRDs.
@@ -104,10 +101,11 @@ X.509 material while their `mtime`, `ctime`, inode, and byte size match.
 When `cert-manager` renews `mail-smtp-tls` 30 days before expiry and kubelet
 atomically updates the mounted secret projection, the next `STARTTLS` handshake
 reads the new PEM pair and updates the certificate-expiry metric in place.
-Callers trust `ca.crt`, which stays constant across leaf renewals; only
-regenerating `homelab-cluster-ca` requires rolling client pods.
+The new leaf can carry a new intermediate. Callers trust only the roots, so a
+leaf or intermediate renewal changes nothing they need.
 
 ## Related
 
 - [Alerts and incident history](/explanation/homelab/alerts/)
+- [Cluster PKI and CA rotation](/explanation/homelab/cluster-pki/)
 - [Temporal PostgreSQL's TLS identity](/explanation/temporal/postgresql-tls-identity/)

@@ -574,7 +574,7 @@ describe("Helm Escaping - E2E Content Verification (dist/)", () => {
       );
       expect(result.stdout).toContain("smtp_require_tls: true");
       expect(result.stdout).toContain(
-        "ca_file: /etc/alertmanager/secrets/alertmanager-mail-smtp-ca/ca.crt",
+        "ca_file: /etc/alertmanager/configmaps/homelab-ca-bundle/ca.crt",
       );
       expect(result.stdout).not.toContain("smtp_require_tls: false");
       expect(result.stdout).not.toContain("postal");

@@ -1,12 +1,13 @@
 import type { Chart } from "cdk8s";
 import { tailnetService } from "homelab/src/platform-model.ts";
-import { Size } from "cdk8s";
+import { Duration, Size } from "cdk8s";
 import {
   Cpu,
   Deployment,
   DeploymentStrategy,
   EnvValue,
   FsGroupChangePolicy,
+  Probe,
   Protocol,
   Service,
   Volume,
@@ -20,7 +21,10 @@ import {
   restrictedContainer,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { httpProbes } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/kubelet-probes.ts";
-import { createMailSmtpClientCaVolume } from "@shepherdjerred/homelab/cdk8s/src/resources/mail/mail-smtp.ts";
+import {
+  HOMELAB_CA_BUNDLE_FILE,
+  homelabCaBundleVolume,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { MAIL_SMTP_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
@@ -28,6 +32,17 @@ import { mediaAppEgress } from "@shepherdjerred/homelab/cdk8s/src/resources/torr
 
 const SEERR_PORT = 5055;
 const SEERR_SMTP_CA_MOUNT_PATH = "/etc/seerr/smtp-ca";
+const SEERR_SMTP_CA_FILE = `${SEERR_SMTP_CA_MOUNT_PATH}/${HOMELAB_CA_BUNDLE_FILE}`;
+// Node reads NODE_EXTRA_CA_CERTS once, at process start. The container copies
+// the bundle here before starting Seerr, and the liveness probe fails once the
+// mounted bundle no longer matches that copy, so kubelet restarts the
+// container and Node loads the current roots. This covers every bundle
+// change: a root generation added or retired in Git, or a root cert-manager
+// re-signed.
+const SEERR_LOADED_CA_FILE = "/tmp/homelab-ca-loaded.crt";
+// The image's own entrypoint (ghcr.io/seerr-team/seerr: WORKDIR /app, CMD npm start).
+const SEERR_START = `cp ${SEERR_SMTP_CA_FILE} ${SEERR_LOADED_CA_FILE} && exec npm start`;
+const SEERR_LIVENESS = `cmp -s ${SEERR_SMTP_CA_FILE} ${SEERR_LOADED_CA_FILE} && wget -q -T 5 -O /dev/null http://127.0.0.1:${String(SEERR_PORT)}/api/v1/settings/public`;
 
 export function createSeerrDeployment(chart: Chart) {
   const deployment = new Deployment(chart, "seerr", {
@@ -45,21 +60,20 @@ export function createSeerrDeployment(chart: Chart) {
   const localPathVolume = new ZfsNvmeVolume(chart, "seerr-pvc", {
     storage: Size.gibibytes(8),
   });
-  const smtpCaVolume = createMailSmtpClientCaVolume(chart, {
-    name: "seerr-smtp-ca",
-    namespace: "media",
-    dnsName: "seerr.media.svc.cluster.local",
-  });
+  const smtpCaVolume = homelabCaBundleVolume(
+    chart,
+    "seerr-homelab-ca-volume",
+    "smtp-ca",
+  );
 
   deployment.addContainer(
     withCommonProps({
       image: `ghcr.io/seerr-team/seerr:${versions["seerr-team/seerr"]}`,
+      command: ["/bin/sh", "-c", SEERR_START],
       ports: [{ number: SEERR_PORT, name: "http", protocol: Protocol.TCP }],
       envVariables: {
         LOG_LEVEL: EnvValue.fromValue("info"),
-        NODE_EXTRA_CA_CERTS: EnvValue.fromValue(
-          `${SEERR_SMTP_CA_MOUNT_PATH}/ca.crt`,
-        ),
+        NODE_EXTRA_CA_CERTS: EnvValue.fromValue(SEERR_LOADED_CA_FILE),
       },
       securityContext: {
         ...restrictedContainer(1000),
@@ -94,6 +108,13 @@ export function createSeerrDeployment(chart: Chart) {
         live: "/api/v1/settings/public",
         ready: "/api/v1/settings/public",
         startup: { failureThreshold: 30, periodSeconds: 10 },
+      }),
+      // The HTTP liveness check plus "the roots Node loaded are still the
+      // bundle's"; see SEERR_LOADED_CA_FILE.
+      liveness: Probe.fromCommand(["/bin/sh", "-c", SEERR_LIVENESS], {
+        periodSeconds: Duration.seconds(30),
+        failureThreshold: 3,
+        timeoutSeconds: Duration.seconds(10),
       }),
     }),
   );

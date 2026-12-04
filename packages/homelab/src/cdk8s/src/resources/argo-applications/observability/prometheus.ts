@@ -15,10 +15,8 @@ import {
 import { createPrometheusResources } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/prometheus-resources.ts";
 import { createPrometheusExporters } from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/observability.ts";
 import { BLACKBOX_MODULES } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/blackbox-modules.ts";
-import {
-  ALERTMANAGER_MAIL_SMTP_CA_SECRET,
-  ALERTMANAGER_MAIL_SMTP_TLS,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/mail/mail-smtp.ts";
+import { ALERTMANAGER_MAIL_SMTP_TLS } from "@shepherdjerred/homelab/cdk8s/src/resources/mail/mail-smtp.ts";
+import { HOMELAB_CA_BUNDLE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts";
 import {
   ALERTMANAGER_GATEWAY_PORT,
   createMonitoringAuthGateways,
@@ -299,11 +297,9 @@ export async function createPrometheusApp(chart: Chart) {
             },
           },
         },
-        secrets: [
-          alertDashboardSecrets.name,
-          alertmanagerMailSmtp.name,
-          ALERTMANAGER_MAIL_SMTP_CA_SECRET,
-        ],
+        secrets: [alertDashboardSecrets.name, alertmanagerMailSmtp.name],
+        // The cluster CA bundle for mail-fallback's STARTTLS verification.
+        configMaps: [HOMELAB_CA_BUNDLE],
         volumes: [{ name: "auth-gateway-tmp", emptyDir: {} }],
         containers: [monitoringAuthGateways.alertmanagerContainer],
         logLevel: "debug",

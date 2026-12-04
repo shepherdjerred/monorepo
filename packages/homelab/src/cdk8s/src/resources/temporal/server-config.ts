@@ -10,10 +10,8 @@ import {
   Volume,
 } from "cdk8s-plus-31";
 import { withCommonProps } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
-import {
-  TEMPORAL_POSTGRES_TLS_CA_FILE,
-  TEMPORAL_POSTGRES_TLS_SERVER_NAME,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/temporal-db-tls.ts";
+import { TEMPORAL_POSTGRES_TLS_SERVER_NAME } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/temporal-db-tls.ts";
+import { HOMELAB_CA_BUNDLE_FILE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts";
 
 // `temporal-server start` resolves its config directory relative to the
 // image's working directory (/etc/temporal), so it reads
@@ -22,8 +20,11 @@ export const TEMPORAL_SERVER_CONFIG_DIRECTORY = "/etc/temporal/config";
 export const TEMPORAL_SERVER_CONFIG_FILE = "development.yaml";
 export const TEMPORAL_SERVER_CONFIG_PATH = `${TEMPORAL_SERVER_CONFIG_DIRECTORY}/${TEMPORAL_SERVER_CONFIG_FILE}`;
 
-const TEMPORAL_SERVER_POSTGRES_TLS_DIRECTORY = "/etc/temporal/postgres-tls";
-export const TEMPORAL_SERVER_POSTGRES_CA_PATH = `${TEMPORAL_SERVER_POSTGRES_TLS_DIRECTORY}/${TEMPORAL_POSTGRES_TLS_CA_FILE}`;
+// The cluster CA bundle (homelab-ca-bundle). lib/pq reads sslrootcert on
+// every new connection and maxConnLifetime is 1h, so a root change reaches
+// every pooled connection within the hour without a restart.
+const TEMPORAL_SERVER_POSTGRES_TLS_DIRECTORY = "/etc/temporal/homelab-ca";
+export const TEMPORAL_SERVER_POSTGRES_CA_PATH = `${TEMPORAL_SERVER_POSTGRES_TLS_DIRECTORY}/${HOMELAB_CA_BUNDLE_FILE}`;
 export { TEMPORAL_SERVER_POSTGRES_TLS_DIRECTORY };
 
 const TEMPORAL_SERVER_DYNAMIC_CONFIG_DIRECTORY = "/etc/temporal/dynamic-config";
