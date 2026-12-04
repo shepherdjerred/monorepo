@@ -13,4 +13,20 @@
     padding-right: 0;
     padding-left: 22px;
   }
+  /*
+   * FormActions ends where the fields above it end: in padded content, and
+   * also in a dialog's body and a timeline item, which hold forms. The
+   * container in the selector outranks `.ui-form-actions` in
+   * form-layout.css, which loads later.
+   */
+  :is(
+      .ui-section-body,
+      .ui-disclosure-body,
+      .ui-inset,
+      .ui-dialog-body,
+      .ui-timeline-body
+    )
+    .ui-form-actions {
+    padding-inline: 0;
+  }
 }

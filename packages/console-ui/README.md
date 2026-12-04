@@ -168,9 +168,10 @@ Plain markup with classes: `ui-table` (with `ui-table-scroll`,
 `data-sticky` for a sticky head, and `data-stack` for label/value lines on a
 phone using each cell's `data-label`), `ui-toolbar` and `ui-toolbar-end`,
 `ui-section-body` (padded prose inside a section), `ui-inset` (marks padded
-content: a `DescriptionList`, `Banner` or `Disclosure` inside it, inside a
-`ui-section-body` or inside a disclosure's body drops its side gutter and lines
-up with the text around it), `ui-columns`, `ui-chips`,
+content: a `DescriptionList`, `Banner`, `Disclosure` or `FormActions` inside
+it, inside a `ui-section-body` or inside a disclosure's body drops its side
+gutter and lines up with the text around it; `FormActions` also does in a
+dialog body and a `Timeline` item), `ui-columns`, `ui-chips`,
 `ui-count`, `ui-zero`, `ui-mono`, `ui-muted`, `ui-strong`, `ui-truncate`,
 `ui-skip-link` and `ui-sr-only`.
 
