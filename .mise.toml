@@ -33,7 +33,7 @@ dotnet = "10.0.404"
 java = "corretto-25.0.5.1.2"
 # The Storm plugin build (packages/the-storm/plugin). No Gradle wrapper: this pin
 # is the single Gradle version for laptops and the CI image.
-gradle = "9.9.2"
+gradle = "9.9.3"
 # Repo-wide checks + git hooks (verify/pre-commit call these directly)
 gitleaks = "8.30.1"
 shellcheck = "0.11.0"
