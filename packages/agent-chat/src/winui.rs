@@ -1,0 +1,1256 @@
+//! Native WinUI chat window, backed by the shared Rust client worker.
+mod controls;
+mod dialogs;
+mod transcript;
+
+use agent_chat_client::{
+    ClientProfile, ClientState, FirstDraft, FirstProject, FirstPrompt, HistoryQuery, Intent,
+    ReadingPosition, SavedWindow, Update,
+};
+use agent_chat_protocol::{
+    Action, ChatCommand, ChatId, CommandId, DecisionId, Draft, PromptPart, TurnStatus,
+    WorkspaceMode,
+};
+use std::{ffi::OsString, path::PathBuf, process::ExitCode, rc::Rc, sync::mpsc::Sender};
+use windows_reactor::*;
+
+#[derive(Clone)]
+struct Profile(ClientProfile);
+
+impl PartialEq for Profile {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.development_scope() == other.0.development_scope()
+    }
+}
+
+pub(super) fn run(args: impl Iterator<Item = OsString>) -> ExitCode {
+    let result = super::windows::parse_profile(args).and_then(|profile| {
+        App::run_component::<Desktop>(Profile(profile)).map_err(|e| e.to_string())
+    });
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            super::windows::native::alert(
+                std::ptr::null_mut(),
+                "Agent Chat",
+                &error,
+                windows_sys::Win32::UI::WindowsAndMessaging::MB_ICONERROR,
+            );
+            ExitCode::FAILURE
+        }
+    }
+}
+
+enum Msg {
+    Updates(Vec<Update>),
+    Rendered(transcript::Baked),
+    Draft(Rc<str>),
+    Reply(Rc<str>),
+    Submit(bool),
+    Answer(DecisionId, String),
+    SubmitReply(DecisionId),
+    Search(Rc<str>),
+    Select(ChatId),
+    PickProject(Option<String>),
+    PickAgent(String),
+    FirstPickerUnchanged,
+    ToggleWorktree,
+    New,
+    Retry,
+    Browse(bool),
+    Picked(Result<Option<PathBuf>, String>, bool),
+    PasteImage,
+    Pasted(Result<Option<Vec<u8>>, String>),
+    RemoveFirstAttachment(usize),
+    ToggleHistory,
+    Scrolled(ScrollViewMetrics),
+    Jump,
+    FocusComposer,
+    ComposerFocus(bool),
+    FocusPane(bool),
+    WindowSize(WindowSize),
+    Action(Action),
+    Inspect,
+    Recovery(bool),
+    SelectHost(usize),
+    HostSelectionUnchanged,
+    Inbox,
+    OpenAttention(agent_chat_client::HostIdentity, ChatId, u64),
+    RemoveAttachment(usize),
+    Copy(String),
+    Copied(Result<(), String>),
+    Dialog(dialogs::Dialog),
+    DialogFinished(Option<Intent>),
+    Dispatch(Intent),
+    ToggleArchived,
+    Previewed(Result<(), String>),
+    Find,
+    FindText(Rc<str>),
+}
+
+struct Desktop {
+    profile: ClientProfile,
+    client: ClientState,
+    intents: Sender<Intent>,
+    compose: ElementRef<TextBox>,
+    history_search: ElementRef<TextBox>,
+    approval_focus: ElementRef<Button>,
+    inspect_focus: ElementRef<Button>,
+    find_focus: ElementRef<TextBox>,
+    pane_focus: usize,
+    composer_focused: bool,
+    narrow: bool,
+    history_overlay: bool,
+    inspector: bool,
+    inbox: bool,
+    finding: bool,
+    find_query: String,
+    scroll: ElementRef<ScrollView>,
+    _scroll_observation: ElementObservation,
+    metrics: ScrollViewMetrics,
+    scroll_restore: Option<ReadingPosition>,
+    follow: bool,
+    show_history: bool,
+    creating: bool,
+    new_chat_draft: FirstDraft,
+    pending_first: Option<FirstPrompt>,
+    new_chat_in_progress: Option<(CommandId, u64)>,
+    draft_revision: u64,
+    submitted_revision: Option<u64>,
+    project: Option<String>,
+    agent: Option<String>,
+    worktree: bool,
+    reply: String,
+    search: String,
+    archived: bool,
+    preview_directory: Option<tempfile::TempDir>,
+    transcript: transcript::Transcript,
+}
+
+impl Component for Desktop {
+    type Input = Profile;
+    type Message = Msg;
+
+    fn create(input: &Profile, context: &ComponentContext<Self>) -> Self {
+        let profile = input.0.clone();
+        let mut client = ClientState::default();
+        let new_chat_draft = profile
+            .new_chat_draft()
+            .unwrap_or_else(|error| {
+                client.notice = error;
+                None
+            })
+            .unwrap_or_default();
+        let pending_first = profile.first_prompt().unwrap_or_else(|error| {
+            client.notice = error;
+            None
+        });
+        let creating = !new_chat_draft.text.is_empty()
+            || !new_chat_draft.files.is_empty()
+            || pending_first.is_some();
+        client.draft.clone_from(&new_chat_draft.text);
+        let (intents, updates) = agent_chat_client::start_with_profile(profile.clone());
+        let receiver = context.completion();
+        std::thread::spawn(move || {
+            while let Ok(update) = updates.recv() {
+                let batch = std::iter::once(update)
+                    .chain(updates.try_iter().take(127))
+                    .collect();
+                if !receiver.clone().complete_with(move || Msg::Updates(batch)) {
+                    break;
+                }
+            }
+        });
+        let compose = ElementRef::new();
+        let scroll = ElementRef::new();
+        let sender = context.sender();
+        let scroll_observation = scroll.observe_view(move |metrics| {
+            _ = sender.send(Msg::Scrolled(metrics));
+        });
+        Self {
+            profile,
+            client,
+            intents,
+            compose,
+            history_search: ElementRef::new(),
+            approval_focus: ElementRef::new(),
+            inspect_focus: ElementRef::new(),
+            find_focus: ElementRef::new(),
+            pane_focus: 2,
+            composer_focused: false,
+            narrow: false,
+            history_overlay: false,
+            inspector: false,
+            inbox: false,
+            finding: false,
+            find_query: String::new(),
+            scroll,
+            _scroll_observation: scroll_observation,
+            metrics: ScrollViewMetrics::default(),
+            scroll_restore: None,
+            follow: true,
+            show_history: true,
+            creating,
+            agent: new_chat_draft.agent.clone(),
+            new_chat_draft,
+            pending_first,
+            new_chat_in_progress: None,
+            draft_revision: 0,
+            submitted_revision: None,
+            project: None,
+            worktree: false,
+            reply: String::new(),
+            search: String::new(),
+            archived: false,
+            preview_directory: None,
+            transcript: transcript::Transcript::new({
+                let completion = context.completion();
+                move |batch| {
+                    completion
+                        .clone()
+                        .complete_with(move || Msg::Rendered(batch))
+                }
+            }),
+        }
+    }
+
+    fn update(&mut self, message: Msg, context: &ComponentContext<Self>) {
+        match message {
+            Msg::Updates(updates) => {
+                for update in updates {
+                    self.dialog_update(&update, context);
+                    self.apply(update);
+                }
+                self.transcript.update(&self.client);
+            }
+            Msg::Rendered(baked) => self.transcript.apply(baked),
+            Msg::Draft(text) => {
+                if self.client.draft != text.as_ref() {
+                    self.draft_revision += 1;
+                    self.client.draft = text.to_string();
+                    self.save_draft();
+                }
+            }
+            Msg::Reply(text) => self.reply = text.to_string(),
+            Msg::Submit(steer) => self.submit(steer),
+            Msg::Answer(decision_id, option_id) => {
+                self.action(Action::Answer {
+                    decision_id,
+                    option_id,
+                });
+            }
+            Msg::SubmitReply(decision_id) => {
+                let text = self.reply.clone();
+                self.action(Action::Reply { decision_id, text });
+            }
+            Msg::Search(text) => {
+                self.search = text.to_string();
+                self.dispatch(Intent::Search(HistoryQuery {
+                    query: self.search.clone(),
+                    archived: self.archived,
+                    ..HistoryQuery::default()
+                }));
+            }
+            Msg::Select(id) => {
+                self.checkpoint();
+                self.creating = false;
+                self.history_overlay = false;
+                self.inbox = false;
+                self.inspector = false;
+                self.finding = false;
+                self.dispatch(Intent::Select(id));
+            }
+            Msg::PickProject(id) => self.project = id,
+            Msg::FirstPickerUnchanged => {}
+            Msg::PickAgent(id) => {
+                self.agent = Some(id);
+                self.save_draft();
+                _ = self.compose.request_focus();
+            }
+            Msg::ToggleWorktree => self.worktree = !self.worktree,
+            Msg::New => {
+                self.checkpoint();
+                self.creating = true;
+                self.project = None;
+                self.client.draft.clone_from(&self.new_chat_draft.text);
+                _ = self.compose.request_focus();
+            }
+            Msg::Retry => {
+                if self.client.online && self.creating && self.pending_first.is_some() {
+                    self.retry_first();
+                } else {
+                    self.dispatch(if self.client.retry {
+                        Intent::Retry
+                    } else {
+                        Intent::Reconnect
+                    });
+                }
+            }
+            Msg::Browse(folder) => {
+                _ = context.run_window(move |window| {
+                    Msg::Picked(
+                        super::windows::dialog::pick(window.as_raw(), folder),
+                        folder,
+                    )
+                });
+            }
+            Msg::Picked(Ok(Some(path)), true) => {
+                self.dispatch(Intent::Register(path.to_string_lossy().into_owned()));
+            }
+            Msg::Picked(Ok(Some(path)), false) => {
+                if let Some(chat) = self.chat_id() {
+                    self.dispatch(Intent::Upload(chat, path));
+                } else {
+                    match agent_chat_client::read_first_attachment(&path) {
+                        Ok((name, bytes)) => self.stage_first(name, &bytes),
+                        Err(error) => self.client.notice = error,
+                    }
+                }
+            }
+            Msg::Picked(Ok(None), _) | Msg::Pasted(Ok(None)) => {}
+            Msg::Picked(Err(error), _) | Msg::Pasted(Err(error)) => self.client.notice = error,
+            Msg::PasteImage => {
+                _ = context.run_window(|window| {
+                    Msg::Pasted(super::windows::clipboard::pasted_image(window.as_raw()))
+                });
+            }
+            Msg::Pasted(Ok(Some(bytes))) => {
+                if let Some(chat) = self.chat_id() {
+                    self.dispatch(Intent::UploadData(chat, "clipboard.png".into(), bytes));
+                } else {
+                    self.stage_first("clipboard.png".into(), &bytes);
+                }
+            }
+            Msg::RemoveFirstAttachment(index) => {
+                if index < self.new_chat_draft.files.len() {
+                    let file = self.new_chat_draft.files.remove(index);
+                    self.draft_revision += 1;
+                    self.save_draft();
+                    if let Err(error) = self.profile.discard_first_attachment(&file) {
+                        self.client.notice = error;
+                    }
+                }
+            }
+            Msg::ToggleHistory => {
+                if self.narrow {
+                    self.history_overlay = !self.history_overlay;
+                } else {
+                    self.show_history = !self.show_history;
+                }
+            }
+            Msg::Scrolled(metrics) => self.scrolled(metrics),
+            Msg::Jump => {
+                self.follow = true;
+                self.scroll_to(self.metrics.extent_height);
+            }
+            Msg::Action(action) => self.action(action),
+            Msg::FocusComposer => {
+                self.pane_focus = 2;
+                _ = self.compose.request_focus();
+            }
+            Msg::ComposerFocus(focused) => {
+                self.composer_focused = focused;
+                if focused {
+                    self.pane_focus = 2;
+                }
+            }
+            Msg::FocusPane(reverse) => self.focus_pane(reverse),
+            Msg::WindowSize(size) => {
+                self.narrow = size.width < 760.0;
+                if !self.narrow {
+                    self.history_overlay = false;
+                }
+            }
+            Msg::Inspect => {
+                self.inspector = !self.inspector;
+                if self.inspector
+                    && let Some(id) = self.chat_id()
+                {
+                    self.dispatch(Intent::InspectWorker(id));
+                }
+            }
+            Msg::Recovery(confirmed) => {
+                if confirmed
+                    && let (Some(id), Some(seq)) =
+                        (self.chat_id(), self.client.state.recovery_sequence)
+                {
+                    self.dispatch(Intent::ResolveRecovery(id, seq));
+                }
+            }
+            Msg::SelectHost(index) => {
+                self.checkpoint();
+                self.inbox = false;
+                self.dispatch(Intent::SelectHost(index));
+            }
+            Msg::HostSelectionUnchanged => {}
+            Msg::Inbox => {
+                self.inbox = !self.inbox;
+                if self.inbox {
+                    self.dispatch(Intent::RefreshAttention);
+                }
+            }
+            Msg::OpenAttention(host, chat, seq) => {
+                self.checkpoint();
+                self.inbox = false;
+                self.history_overlay = false;
+                self.dispatch(Intent::OpenAttention(host, chat, seq));
+            }
+            Msg::RemoveAttachment(index) => {
+                if index < self.client.draft_parts.len() {
+                    self.client.draft_parts.remove(index);
+                    self.save_draft();
+                }
+            }
+            Msg::Copy(value) => {
+                _ = context.run_window(move |window| {
+                    Msg::Copied(super::windows::clipboard::copy_text(
+                        window.as_raw(),
+                        &value,
+                    ))
+                });
+            }
+            Msg::Copied(Err(error)) => self.client.notice = error,
+            Msg::Copied(Ok(())) => {
+                _ = self
+                    .compose
+                    .request_notification(AutomationNotification::new("Copied code"));
+            }
+            Msg::Dialog(dialog) => {
+                _ = context
+                    .run_window(move |window| Msg::DialogFinished(dialog.show(window.as_raw())));
+            }
+            Msg::DialogFinished(Some(intent)) => self.dispatch(intent),
+            Msg::DialogFinished(None) => {}
+            Msg::Dispatch(intent) => self.dispatch(intent),
+            Msg::ToggleArchived => {
+                self.archived = !self.archived;
+                self.dispatch(Intent::Search(HistoryQuery {
+                    query: self.search.clone(),
+                    archived: self.archived,
+                    ..HistoryQuery::default()
+                }));
+            }
+            Msg::Previewed(Ok(())) => {}
+            Msg::Previewed(Err(error)) => self.client.notice = error,
+            Msg::Find => {
+                if self.chat_id().is_some() {
+                    self.finding = !self.finding;
+                    if self.finding {
+                        self.inspector = false;
+                        self.inbox = false;
+                    } else {
+                        _ = self.compose.request_focus();
+                    }
+                }
+            }
+            Msg::FindText(text) => self.find_query = text.to_string(),
+        }
+    }
+
+    fn view(&self, _input: &Profile, context: &mut ViewContext<Self>) -> View {
+        let has_chat = self.chat_id().is_some();
+        let content = Grid::new()
+            .rows([GridLength::Auto, GridLength::STAR, GridLength::Auto])
+            .row_spacing(12.0)
+            .margin(Thickness::new(24.0, 18.0, 24.0, 18.0))
+            .max_width(910.0)
+            .children((
+                self.header(context),
+                self.transcript_view(has_chat, context),
+                self.composer(has_chat, context),
+            ))
+            .grid_column(1);
+        let history_visible = self.history_visible();
+        let history: View = if history_visible {
+            self.history(context).into()
+        } else {
+            Grid::new().into()
+        };
+        context.window_title("Agent Chat");
+        context.on_window_size(context.callback(Msg::WindowSize));
+        let compose = self.compose.clone();
+        context.use_effect("focus-composer-on-mount", (), move || {
+            _ = compose.request_focus();
+            None
+        });
+        let find = self.find_focus.clone();
+        let finding = self.finding;
+        context.use_effect("focus-find-in-chat", finding, move || {
+            if finding {
+                _ = find.request_focus();
+            }
+            None
+        });
+        let grid = if self.narrow && self.history_overlay {
+            Grid::new()
+                .rows([GridLength::Auto, GridLength::STAR])
+                .children((
+                    Button::new()
+                        .content("Back to conversation")
+                        .margin(12.0)
+                        .on_click(context.callback(|()| Msg::ToggleHistory)),
+                    self.history(context).grid_row(1),
+                ))
+        } else {
+            Grid::new()
+                .columns([
+                    GridLength::Pixel(if history_visible { 250.0 } else { 0.0 }),
+                    GridLength::STAR,
+                ])
+                .children((history, content))
+        };
+        Border::new()
+            .on_preview_key_down(self.window_keys(context))
+            .content(grid)
+            .into()
+    }
+}
+
+impl Desktop {
+    fn dispatch(&mut self, intent: Intent) {
+        self.client.dispatch(&self.intents, intent);
+    }
+
+    fn chat_id(&self) -> Option<ChatId> {
+        if self.creating {
+            return None;
+        }
+        self.client.selected.as_ref().map(|chat| chat.id.clone())
+    }
+
+    fn action(&mut self, action: Action) {
+        if let Some(chat) = self.chat_id() {
+            self.dispatch(Intent::Command(
+                chat,
+                ChatCommand {
+                    id: CommandId::new(),
+                    action,
+                },
+            ));
+        }
+    }
+
+    fn active(&self) -> bool {
+        matches!(
+            self.client.state.status,
+            TurnStatus::Running | TurnStatus::Waiting { .. }
+        )
+    }
+
+    fn submit(&mut self, steer: bool) {
+        if !self.client.online || self.client.busy {
+            return;
+        }
+        let text = self.client.draft.clone();
+        if self.chat_id().is_none() {
+            if text.trim().is_empty() && self.new_chat_draft.files.is_empty() {
+                return;
+            }
+            self.create(text);
+            return;
+        }
+        let mut parts = self.client.draft_parts.clone();
+        if !text.trim().is_empty() {
+            parts.insert(0, PromptPart::Text { text });
+        }
+        if parts.is_empty() {
+            return;
+        }
+        let action = if steer {
+            let Some(turn_id) = self.client.state.provider_turn.clone() else {
+                return;
+            };
+            Action::Steer { turn_id, parts }
+        } else if self.active() {
+            Action::Enqueue { parts }
+        } else {
+            Action::Submit { parts }
+        };
+        self.submitted_revision = Some(self.draft_revision);
+        self.action(action);
+    }
+
+    fn create(&mut self, text: String) {
+        if self.pending_first.is_some() {
+            self.client.notice =
+                "Resolve the previous first message before sending this draft.".into();
+            return;
+        }
+        let Some(host) = self.client.host.as_ref() else {
+            return;
+        };
+        let project = self
+            .project
+            .as_ref()
+            .and_then(|id| host.projects.iter().find(|p| &p.id == id));
+        let agent = self
+            .agent
+            .as_ref()
+            .and_then(|id| host.providers.iter().find(|p| &p.id == id && p.available))
+            .or_else(|| {
+                let mut available = host.providers.iter().filter(|p| p.available);
+                let first = available.next()?;
+                available.next().is_none().then_some(first)
+            });
+        let Some(agent) = agent else {
+            self.client.notice = if host.providers.iter().any(|provider| provider.available) {
+                "Choose an agent for this conversation.".into()
+            } else {
+                "Set up and sign in to an agent on this host. Your draft is saved.".into()
+            };
+            return;
+        };
+        if project.is_none() && !host.scratch_chats {
+            self.client.notice = "This host requires a project. Choose one before sending.".into();
+            return;
+        }
+        let Some(host) = self.client.host_identity.clone() else {
+            return;
+        };
+        let title: String = text
+            .lines()
+            .find(|line| !line.trim().is_empty())
+            .map_or("New conversation", str::trim)
+            .chars()
+            .take(100)
+            .collect();
+        let request = FirstPrompt {
+            host,
+            creation_id: CommandId::new(),
+            submission_id: CommandId::new(),
+            provider_id: agent.id.clone(),
+            title,
+            project: project.map(|project| FirstProject {
+                id: project.id.clone(),
+                mode: if self.worktree {
+                    WorkspaceMode::Worktree
+                } else {
+                    WorkspaceMode::Existing
+                },
+            }),
+            text,
+            files: self.new_chat_draft.files.clone(),
+        };
+        self.agent = Some(request.provider_id.clone());
+        self.pending_first = Some(request);
+        self.retry_first();
+    }
+
+    fn retry_first(&mut self) {
+        if let Some(prompt) = self.pending_first.clone() {
+            self.new_chat_in_progress = Some((prompt.submission_id.clone(), self.draft_revision));
+            self.dispatch(Intent::StartChat(prompt));
+        }
+    }
+
+    fn stage_first(&mut self, name: String, bytes: &[u8]) {
+        match self.profile.stage_first_attachment(name, bytes) {
+            Ok(file) => {
+                self.new_chat_draft.files.push(file);
+                self.draft_revision += 1;
+                self.save_draft();
+            }
+            Err(error) => self.client.notice = error,
+        }
+    }
+
+    fn apply(&mut self, update: Update) {
+        if let Update::FirstPromptRejected(id) = &update
+            && self
+                .pending_first
+                .as_ref()
+                .is_some_and(|prompt| &prompt.submission_id == id)
+        {
+            self.pending_first = None;
+            self.new_chat_in_progress = None;
+        }
+        let new_chat = matches!(update, Update::Open(_));
+        let entered_first = matches!(&update, Update::FirstPromptAccepted { submission_id, .. } if
+            self.pending_first.as_ref().is_some_and(|p| &p.submission_id == submission_id));
+        let uploaded = matches!(update, Update::Uploaded { .. });
+        let sent = matches!(
+            update,
+            Update::SubmittedParts { .. } | Update::Accepted(Some(_))
+        );
+        let decision = self
+            .client
+            .state
+            .pending
+            .as_ref()
+            .map(|pending| pending.id.clone());
+        let draft = self.client.draft.clone();
+        if let Update::Restore { reading, .. } = &update {
+            self.scroll_restore = Some(reading.clone());
+        }
+        if entered_first {
+            let prompt = self.pending_first.take();
+            let unchanged = self
+                .new_chat_in_progress
+                .take()
+                .is_some_and(|(_, revision)| {
+                    revision == self.draft_revision
+                        && prompt.as_ref().is_some_and(|prompt| {
+                            prompt.text == self.new_chat_draft.text
+                                && prompt.files == self.new_chat_draft.files
+                        })
+                });
+            if unchanged {
+                self.new_chat_draft.text.clear();
+                self.new_chat_draft.files.clear();
+                self.client.draft.clear();
+            }
+            if let Some(prompt) = prompt {
+                match self
+                    .profile
+                    .finish_first_prompt(&prompt.submission_id, &self.new_chat_draft)
+                {
+                    Ok(()) => {
+                        for file in prompt.files {
+                            if let Err(error) = self.profile.discard_first_attachment(&file) {
+                                self.client.notice = error;
+                            }
+                        }
+                    }
+                    Err(error) => {
+                        self.pending_first = Some(prompt);
+                        self.client.notice = error;
+                    }
+                }
+            }
+            self.creating = false;
+        }
+        self.client.apply(update);
+        if self.creating {
+            self.client.draft.clone_from(&self.new_chat_draft.text);
+            self.client.draft_parts.clear();
+        } else if new_chat {
+            self.follow = true;
+        }
+        if sent && let Some(submitted) = self.submitted_revision.take() {
+            if submitted != self.draft_revision {
+                self.client.draft = draft;
+            }
+            self.save_draft();
+        }
+        if uploaded {
+            self.save_draft();
+        }
+        if self
+            .client
+            .state
+            .pending
+            .as_ref()
+            .map(|pending| &pending.id)
+            != decision.as_ref()
+        {
+            self.reply.clear();
+            if let Some(pending) = self.client.state.pending.as_ref() {
+                _ = self
+                    .compose
+                    .request_notification(AutomationNotification::new(&pending.prompt));
+            }
+        }
+    }
+
+    fn save_draft(&mut self) {
+        if let Some(chat) = self.chat_id() {
+            self.dispatch(Intent::SaveDraft(chat, self.draft()));
+        } else {
+            self.new_chat_draft.text.clone_from(&self.client.draft);
+            self.new_chat_draft.agent.clone_from(&self.agent);
+            if let Err(error) = self.profile.save_new_chat_draft(&self.new_chat_draft) {
+                self.client.notice = error;
+            }
+        }
+    }
+
+    fn draft(&self) -> Draft {
+        Draft {
+            text: self.client.draft.clone(),
+            parts: self.client.draft_parts.clone(),
+        }
+    }
+
+    fn checkpoint(&self) {
+        if !self.client.restoring
+            && let Some(host) = self.client.host_identity.clone()
+        {
+            let draft = self.draft();
+            let reading = if self.follow {
+                ReadingPosition::Latest
+            } else {
+                ReadingPosition::Event {
+                    sequence: self
+                        .client
+                        .message_sequences
+                        .first()
+                        .copied()
+                        .unwrap_or_default(),
+                    utf16_offset: 0,
+                    vertical_offset: self.metrics.vertical_offset,
+                }
+            };
+            let _ = self.profile.save_window(&SavedWindow {
+                host,
+                chat: self.chat_id(),
+                reading,
+                unsaved: (self.client.stored_draft.as_ref() != Some(&draft)).then_some(draft),
+            });
+        }
+    }
+
+    fn scroll_to(&self, offset: f64) {
+        _ = self.scroll.request_scroll_to(0.0, offset, false, |_| {});
+    }
+
+    fn scrolled(&mut self, metrics: ScrollViewMetrics) {
+        let expanded = metrics.extent_height > self.metrics.extent_height;
+        if expanded {
+            if let Some(reading) = self.scroll_restore.take() {
+                if let ReadingPosition::Event {
+                    vertical_offset, ..
+                } = reading
+                {
+                    self.follow = false;
+                    self.scroll_to(vertical_offset);
+                } else {
+                    self.follow = true;
+                }
+            }
+            if self.follow {
+                self.scroll_to(metrics.extent_height);
+            }
+        } else {
+            self.follow =
+                metrics.extent_height - metrics.viewport_height - metrics.vertical_offset < 24.0;
+        }
+        self.metrics = metrics;
+    }
+}
+
+impl Drop for Desktop {
+    fn drop(&mut self) {
+        self.checkpoint();
+    }
+}
+
+impl Desktop {
+    fn history(&self, context: &ViewContext<Self>) -> Grid {
+        let mut items: Vec<View> = self
+            .client
+            .history
+            .iter()
+            .map(|entry| {
+                let selected = self.chat_id().as_ref() == Some(&entry.chat.id);
+                Button::new()
+                    .content(
+                        TextBlock::new()
+                            .text(&entry.chat.title)
+                            .text_wrapping(TextWrapping::Wrap),
+                    )
+                    .horizontal_alignment(HorizontalAlignment::Stretch)
+                    .horizontal_content_alignment(HorizontalAlignment::Left)
+                    .style(if selected {
+                        ButtonStyle::Accent
+                    } else {
+                        ButtonStyle::Default
+                    })
+                    .on_click(context.callback({
+                        let id = entry.chat.id.clone();
+                        move |()| Msg::Select(id.clone())
+                    }))
+                    .into()
+            })
+            .collect();
+        if items.is_empty() && self.search.is_empty() && !self.archived {
+            items.extend(self.client.chats.iter().map(|chat| {
+                Button::new()
+                    .content(chat.title.as_str())
+                    .on_click(context.callback({
+                        let id = chat.id.clone();
+                        move |()| Msg::Select(id.clone())
+                    }))
+                    .into()
+            }));
+        }
+        let more: View = if self.client.history_more {
+            Button::new()
+                .content("Show more")
+                .grid_row(2)
+                .on_click(context.callback(|()| Msg::Dispatch(Intent::MoreHistory)))
+                .into()
+        } else {
+            Grid::new().into()
+        };
+        Grid::new()
+            .rows([GridLength::Auto, GridLength::STAR, GridLength::Auto])
+            .row_spacing(10.0)
+            .margin(16.0)
+            .children((
+                StackPanel::new().spacing(8.0).children((
+                    TextBlock::new().text("Chats").font_size(23.0),
+                    StackPanel::new()
+                        .orientation(Orientation::Horizontal)
+                        .spacing(6.0)
+                        .children((
+                            Button::new()
+                                .content("New chat")
+                                .on_click(context.callback(|()| Msg::New)),
+                            Button::new()
+                                .content("Needs You")
+                                .on_click(context.callback(|()| Msg::Inbox)),
+                        )),
+                    TextBox::new()
+                        .placeholder_text("Search chats")
+                        .element_ref(&self.history_search)
+                        .automation_name("Search chats")
+                        .on_text_changed(context.callback(Msg::Search)),
+                    self.host_picker(context),
+                    self.host_actions(context),
+                    Button::new()
+                        .content(if self.archived {
+                            "Show active chats"
+                        } else {
+                            "Archived chats"
+                        })
+                        .on_click(context.callback(|()| Msg::ToggleArchived)),
+                )),
+                ScrollView::new()
+                    .grid_row(1)
+                    .content(StackPanel::new().spacing(4.0).children(items)),
+                more,
+            ))
+    }
+
+    fn header(&self, context: &ViewContext<Self>) -> Grid {
+        let title = self
+            .client
+            .selected
+            .as_ref()
+            .filter(|_| !self.creating)
+            .map_or("New chat", |chat| chat.title.as_str());
+        let status = if !self.client.notice.is_empty() {
+            self.client.notice.as_str()
+        } else if !self.client.online {
+            "Connecting to the host…"
+        } else if self.active() && !self.creating {
+            "Agent is working"
+        } else {
+            ""
+        };
+        Grid::new()
+            .columns([GridLength::Auto, GridLength::STAR])
+            .column_spacing(12.0)
+            .children((
+                Button::new()
+                    .content(if self.history_visible() {
+                        "Hide chats"
+                    } else {
+                        "Show chats"
+                    })
+                    .on_click(context.callback(|()| Msg::ToggleHistory)),
+                StackPanel::new().grid_column(1).spacing(2.0).children((
+                    TextBlock::new()
+                        .text(title)
+                        .font_size(23.0)
+                        .text_wrapping(TextWrapping::Wrap),
+                    TextBlock::new()
+                        .text(status)
+                        .text_wrapping(TextWrapping::Wrap),
+                )),
+            ))
+    }
+
+    fn transcript_view(&self, has_chat: bool, context: &ViewContext<Self>) -> Grid {
+        if self.finding && has_chat {
+            return self.find_view(context).grid_row(1);
+        }
+        let body: View = if self.inspector && has_chat {
+            self.inspector_view(context)
+        } else if self.inbox {
+            self.inbox_view(context)
+        } else if has_chat {
+            self.transcript.view()
+        } else {
+            TextBlock::new()
+                .text("Start a conversation")
+                .font_size(28.0)
+                .horizontal_alignment(HorizontalAlignment::Center)
+                .vertical_alignment(VerticalAlignment::Center)
+                .into()
+        };
+        let mut children: Vec<View> = vec![
+            ScrollView::new()
+                .element_ref(&self.scroll)
+                .horizontal_scroll_bar_visibility(ScrollingScrollBarVisibility::Hidden)
+                .content(body)
+                .automation_name("Conversation")
+                .into(),
+        ];
+        if has_chat && !self.follow && !self.inbox && !self.inspector {
+            children.push(
+                Button::new()
+                    .content("Jump to latest")
+                    .horizontal_alignment(HorizontalAlignment::Center)
+                    .vertical_alignment(VerticalAlignment::Bottom)
+                    .on_click(context.callback(|()| Msg::Jump))
+                    .into(),
+            );
+        }
+        Grid::new().grid_row(1).children(children)
+    }
+
+    fn composer(&self, has_chat: bool, context: &ViewContext<Self>) -> StackPanel {
+        let busy = self.client.busy || !self.client.online;
+        let mut actions: Vec<View> = vec![
+            Button::new()
+                .content("Attach file…")
+                .is_enabled(!has_chat || !busy)
+                .on_click(context.callback(|()| Msg::Browse(false)))
+                .into(),
+            Button::new()
+                .content("Paste image")
+                .is_enabled(!has_chat || !busy)
+                .on_click(context.callback(|()| Msg::PasteImage))
+                .into(),
+        ];
+        if has_chat {
+            self.conversation_actions(context, &mut actions);
+            if self.active() && self.client.state.capabilities.steer {
+                actions.push(
+                    Button::new()
+                        .content("Steer")
+                        .is_enabled(!busy)
+                        .on_click(context.callback(|()| Msg::Submit(true)))
+                        .into(),
+                );
+            }
+        } else if let Some(host) = &self.client.host {
+            if !host.projects.is_empty() {
+                let selected = self
+                    .project
+                    .as_ref()
+                    .and_then(|id| host.projects.iter().position(|p| &p.id == id))
+                    .map_or(Some(0), |index| Some(index + 1));
+                let projects: Vec<_> = host.projects.iter().map(|p| p.id.clone()).collect();
+                actions.push(
+                    ComboBox::new()
+                        .automation_name("Project")
+                        .items_source(
+                            std::iter::once("No project")
+                                .chain(host.projects.iter().map(|p| p.name.as_str())),
+                        )
+                        .selected_index(selected)
+                        .on_selection_changed(context.callback(move |index: Option<usize>| {
+                            match index.filter(|i| Some(*i) != selected) {
+                                Some(0) => Msg::PickProject(None),
+                                Some(i) => {
+                                    projects.get(i - 1).map_or(Msg::FirstPickerUnchanged, |id| {
+                                        Msg::PickProject(Some(id.clone()))
+                                    })
+                                }
+                                None => Msg::FirstPickerUnchanged,
+                            }
+                        }))
+                        .into(),
+                );
+            }
+            if self.client.local {
+                actions.push(
+                    Button::new()
+                        .content("Add project…")
+                        .on_click(context.callback(|()| Msg::Browse(true)))
+                        .into(),
+                );
+            }
+            if self.project.is_some() {
+                actions.push(
+                    Button::new()
+                        .content(if self.worktree {
+                            "New Git worktree"
+                        } else {
+                            "Existing folder"
+                        })
+                        .on_click(context.callback(|()| Msg::ToggleWorktree))
+                        .into(),
+                );
+            }
+            let ready: Vec<_> = host
+                .providers
+                .iter()
+                .filter(|provider| provider.available)
+                .collect();
+            let selected = self
+                .agent
+                .as_ref()
+                .and_then(|id| ready.iter().position(|p| &p.id == id))
+                .or_else(|| (ready.len() == 1).then_some(0));
+            let ids: Vec<_> = ready.iter().map(|provider| provider.id.clone()).collect();
+            actions.push(
+                ComboBox::new()
+                    .automation_name("Agent")
+                    .placeholder_text("Choose agent")
+                    .items_source(ready.iter().map(|provider| provider.name.as_str()))
+                    .selected_index(selected)
+                    .on_selection_changed(context.callback(move |index: Option<usize>| {
+                        index
+                            .filter(|i| Some(*i) != selected)
+                            .and_then(|i| ids.get(i))
+                            .map_or(Msg::FirstPickerUnchanged, |id| Msg::PickAgent(id.clone()))
+                    }))
+                    .into(),
+            );
+        }
+        let first_pending = !has_chat && self.pending_first.is_some();
+        if self.client.retry || !self.client.online || first_pending {
+            let label = if !self.client.online {
+                "Reconnect"
+            } else if first_pending {
+                "Retry previous message"
+            } else {
+                "Retry"
+            };
+            actions.push(
+                Button::new()
+                    .content(label)
+                    .is_enabled(!self.client.busy)
+                    .on_click(context.callback(|()| Msg::Retry))
+                    .into(),
+            );
+        }
+        let send = Button::new()
+            .content(if has_chat && self.active() {
+                "Queue"
+            } else {
+                "Send"
+            })
+            .automation_id("send")
+            .grid_column(1)
+            .style(ButtonStyle::Accent)
+            .is_enabled(
+                !busy
+                    && !first_pending
+                    && (!self.client.draft.trim().is_empty()
+                        || !self.client.draft_parts.is_empty()
+                        || (!has_chat && !self.new_chat_draft.files.is_empty())),
+            )
+            .on_click(context.callback(|()| Msg::Submit(false)));
+
+        let staged: Vec<View> = if has_chat {
+            self.current_attachment_views(context)
+        } else {
+            self.new_chat_draft
+                .files
+                .iter()
+                .enumerate()
+                .map(|(index, file)| {
+                    Button::new()
+                        .content(file.name.as_str())
+                        .automation_name(format!("Remove attachment {}", file.name))
+                        .on_click(context.callback(move |()| Msg::RemoveFirstAttachment(index)))
+                        .into()
+                })
+                .collect()
+        };
+
+        StackPanel::new().grid_row(2).spacing(8.0).children((
+            self.approval(has_chat, context),
+            self.queue_view(has_chat, context),
+            StackPanel::new()
+                .orientation(Orientation::Horizontal)
+                .spacing(6.0)
+                .children(staged),
+            Border::new()
+                .on_got_focus(context.callback(|_| Msg::ComposerFocus(true)))
+                .on_lost_focus(context.callback(|_| Msg::ComposerFocus(false)))
+                .content(
+                    TextBox::new()
+                        .element_ref(&self.compose)
+                        .automation_id("message")
+                        .automation_name("Message")
+                        .accepts_return(true)
+                        .text_wrapping(TextWrapping::Wrap)
+                        .placeholder_text("Message")
+                        .min_height(72.0)
+                        .max_height(200.0)
+                        .text(&self.client.draft)
+                        .on_text_changed(context.callback(Msg::Draft)),
+                ),
+            Grid::new()
+                .columns([GridLength::STAR, GridLength::Auto])
+                .column_spacing(8.0)
+                .children((
+                    ScrollView::new().content(
+                        StackPanel::new()
+                            .orientation(Orientation::Horizontal)
+                            .spacing(8.0)
+                            .children(actions),
+                    ),
+                    send,
+                )),
+        ))
+    }
+
+    fn approval(&self, has_chat: bool, context: &ViewContext<Self>) -> View {
+        let Some(request) = self.client.state.pending.as_ref().filter(|_| has_chat) else {
+            return Grid::new().into();
+        };
+        let mut controls: Vec<View> = request
+            .options
+            .iter()
+            .enumerate()
+            .map(|(i, option)| {
+                let button = Button::new()
+                    .content(option.label.as_str())
+                    .is_enabled(self.client.online && !self.client.busy)
+                    .on_click(context.callback({
+                        let request = request.id.clone();
+                        let option = option.id.clone();
+                        move |()| Msg::Answer(request.clone(), option.clone())
+                    }));
+                if i == 0 {
+                    button.element_ref(&self.approval_focus)
+                } else {
+                    button
+                }
+                .into()
+            })
+            .collect();
+        if request.accepts_text {
+            controls.push(
+                TextBox::new()
+                    .placeholder_text("Your answer")
+                    .automation_name("Your answer")
+                    .text(&self.reply)
+                    .on_text_changed(context.callback(Msg::Reply))
+                    .into(),
+            );
+            controls.push(
+                Button::new()
+                    .content("Send answer")
+                    .is_enabled(
+                        self.client.online && !self.client.busy && !self.reply.trim().is_empty(),
+                    )
+                    .on_click(context.callback({
+                        let id = request.id.clone();
+                        move |()| Msg::SubmitReply(id.clone())
+                    }))
+                    .into(),
+            );
+        }
+        StackPanel::new()
+            .spacing(8.0)
+            .children((
+                TextBlock::new().text(request.kind.label()).font_size(18.0),
+                TextBlock::new()
+                    .text(&request.prompt)
+                    .text_wrapping(TextWrapping::Wrap)
+                    .is_text_selection_enabled(true),
+                StackPanel::new()
+                    .orientation(Orientation::Horizontal)
+                    .spacing(8.0)
+                    .children(controls),
+            ))
+            .into()
+    }
+}

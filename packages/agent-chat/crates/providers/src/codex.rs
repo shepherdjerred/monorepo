@@ -510,25 +510,42 @@ impl Wire {
             }
             return match method {
                 "item/commandExecution/requestApproval" | "item/fileChange/requestApproval" => {
-                    let action = if method.contains("commandExecution") {
-                        "Run command"
-                    } else {
-                        "Allow file changes"
+                    use agent_chat_core::RequestKind;
+                    let network = p["networkApprovalContext"].as_object();
+                    let (action, kind) = match (network, method) {
+                        (Some(_), _) => ("Allow network access", RequestKind::ApproveAction),
+                        (None, "item/commandExecution/requestApproval") => {
+                            ("Run command", RequestKind::ApproveCommand)
+                        }
+                        _ => ("Allow file changes", RequestKind::ApproveAction),
                     };
-                    let detail = ["command", "cwd", "grantRoot", "reason"]
-                        .into_iter()
-                        .filter_map(|k| p[k].as_str())
-                        .collect::<Vec<_>>()
-                        .join("\n");
+                    let mut detail = vec![action.to_owned()];
+                    if let Some(network) = network {
+                        if let Some(host) = network.get("host").and_then(Value::as_str) {
+                            detail.push(format!("Destination: {host}"));
+                        }
+                        if let Some(protocol) = network.get("protocol").and_then(Value::as_str) {
+                            detail.push(format!("Protocol: {protocol}"));
+                        }
+                        if let Some(port) = network.get("port").and_then(Value::as_u64) {
+                            detail.push(format!("Port: {port}"));
+                        }
+                    }
+                    for (key, label) in [
+                        ("command", "Command"),
+                        ("cwd", "Working directory"),
+                        ("grantRoot", "Requested folder"),
+                        ("reason", "Reason"),
+                    ] {
+                        if let Some(value) = p[key].as_str().filter(|value| !value.is_empty()) {
+                            detail.push(format!("{label}: {value}"));
+                        }
+                    }
                     let options = self.codex_decisions(id, p);
                     self.offer(
                         crate::wire::NativeRequest::Rpc(id.clone()),
-                        if method == "item/commandExecution/requestApproval" {
-                            agent_chat_core::RequestKind::ApproveCommand
-                        } else {
-                            agent_chat_core::RequestKind::ApproveAction
-                        },
-                        format!("{action}\n{detail}"),
+                        kind,
+                        detail.join("\n"),
                         options,
                         None,
                     )

@@ -75,6 +75,7 @@ fn approval() -> ChatEvent {
 fn host() -> HostInfo {
     HostInfo {
         name: "MacBook".into(),
+        scratch_chats: false,
         projects: vec![ProjectInfo {
             id: "agent-chat".into(),
             name: "Agent Chat".into(),

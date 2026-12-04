@@ -15,7 +15,7 @@ use windows_sys::Win32::{
     Foundation::*, System::LibraryLoader::GetModuleHandleW, UI::WindowsAndMessaging::*,
 };
 
-pub(super) enum Field {
+pub(crate) enum Field {
     Text(String),
     Secret,
     Multiline(String),
@@ -26,20 +26,20 @@ pub(super) enum Field {
     },
     Display(String),
 }
-pub(super) struct Form<'a> {
+pub(crate) struct Form<'a> {
     title: &'a str,
     ok: &'a str,
     fields: Vec<(&'a str, Field)>,
 }
-pub(super) struct Values {
+pub(crate) struct Values {
     pub text: Vec<String>,
     pub index: Vec<Option<usize>>,
 }
 impl<'a> Form<'a> {
-    pub(super) fn new(title: &'a str, ok: &'a str, fields: Vec<(&'a str, Field)>) -> Self {
+    pub(crate) fn new(title: &'a str, ok: &'a str, fields: Vec<(&'a str, Field)>) -> Self {
         Self { title, ok, fields }
     }
-    pub(super) fn show(&self, owner: HWND) -> Option<Values> {
+    pub(crate) fn show(&self, owner: HWND) -> Option<Values> {
         let mut body = Template::default();
         let mut top = 11;
         for (i, (label, field)) in self.fields.iter().enumerate() {
@@ -326,7 +326,7 @@ impl Drop for Apartment {
         }
     }
 }
-pub(super) fn pick(owner: HWND, folder: bool) -> Result<Option<PathBuf>, String> {
+pub(crate) fn pick(owner: HWND, folder: bool) -> Result<Option<PathBuf>, String> {
     use std::os::windows::ffi::OsStringExt;
     // SAFETY: COM is initialized on this UI thread. The file dialog returns a CoTaskMem path, copied and freed exactly once.
     unsafe {

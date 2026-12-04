@@ -17,7 +17,7 @@ fn signed_setup_and_all_payloads_verify_and_a_modified_image_is_rejected() -> Re
     let mut file = fs::File::open(&setup)?;
     let (offset, manifest) =
         archive::inspect(&mut file)?.context("installer is missing its manifest")?;
-    ensure!(manifest.signed, "expected a signed build");
+    ensure!(manifest.signed(), "expected a signed build");
     archive::extract(&mut file, offset, &manifest, dir.path())?;
     for name in archive::BINARIES {
         verify(&dir.path().join(name))?;
@@ -121,6 +121,21 @@ fn windows_failed_update_restores_original_worker_and_explicit_rollback() -> Res
         std::env::var_os("AGENT_CHAT_TEST_BUNDLE")
             .context("set AGENT_CHAT_TEST_BUNDLE to the unsigned QA installer")?,
     );
+    let legacy_setup = std::env::var_os("AGENT_CHAT_TEST_LEGACY_BUNDLE").map(PathBuf::from);
+    if let Some(legacy) = &legacy_setup {
+        let (_, original) = archive::inspect(&mut fs::File::open(legacy)?)?
+            .context("legacy setup is missing its manifest")?;
+        let (_, candidate) = archive::inspect(&mut fs::File::open(&setup)?)?
+            .context("WinUI setup is missing its manifest")?;
+        ensure!(
+            matches!(original, archive::Manifest::Legacy(_)),
+            "expected a v1 legacy setup"
+        );
+        ensure!(
+            matches!(candidate, archive::Manifest::Assets(_)),
+            "expected a v2 WinUI setup"
+        );
+    }
     let stub = PathBuf::from(
         std::env::var_os("AGENT_CHAT_TEST_PACKAGE")
             .context("set AGENT_CHAT_TEST_PACKAGE to its standalone packager")?,
@@ -161,7 +176,13 @@ fn windows_failed_update_restores_original_worker_and_explicit_rollback() -> Res
         !root.join("runtime/handoff.json").exists(),
         "failed first installation blocked recovery"
     );
-    install(&setup, &root, &project, &config, "proven")?;
+    install(
+        legacy_setup.as_deref().unwrap_or(&setup),
+        &root,
+        &project,
+        &config,
+        "proven",
+    )?;
     let layout = Layout::open(Some(&root))?;
     let exercise = (|| -> Result<()> {
         let original = prepare_chat(&layout)?;

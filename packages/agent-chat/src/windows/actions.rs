@@ -45,12 +45,10 @@ impl App {
             SEND | STEER if self.state.online && !self.state.busy && !self.state.retry => {
                 self.submit(id == STEER)?
             }
-            STOP if matches!(
-                self.state.state.status,
-                TurnStatus::Running | TurnStatus::Waiting { .. }
-            ) =>
-            {
-                self.act(Action::Stop)
+            STOP => {
+                if let Some(turn_id) = self.state.stoppable_turn().cloned() {
+                    self.act(Action::StopTurn { turn_id });
+                }
             }
             RESPOND | REPLY_SEND => self.answer(id == REPLY_SEND)?,
             RECOVER => self.recover(),

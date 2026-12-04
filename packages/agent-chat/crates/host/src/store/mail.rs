@@ -540,7 +540,7 @@ impl Store {
                 db.execute("UPDATE mail_messages SET batch=?2,status='queued' WHERE id=?1", params![id, batch])?;
                 let entry = queue.iter_mut().find(|q| q.id == batch).context("pending agent batch missing from queue")?;
                 entry.parts = vec![PromptPart::Text { text: format!("Agent messages ({})", members.len()) }];
-                append(db, chat, &ChatEvent::QueueChanged { queue })?;
+                append(db, chat, &prompts::queue_update(db, chat, queue)?)?;
             }
             Ok((get(db, id)?.message, true))
         })
@@ -569,7 +569,7 @@ impl Store {
             {
                 cancel_batch(db, &q.id, reason)?;
                 queue.remove(0);
-                append(db, chat, &ChatEvent::QueueChanged { queue })?;
+                append(db, chat, &prompts::queue_update(db, chat, queue)?)?;
                 append(
                     db,
                     chat,
@@ -639,7 +639,7 @@ pub(super) fn cancel_chat_batches(
     }
     if changed {
         queue.retain(|q| !q.id.starts_with(BATCH));
-        append(db, chat, &ChatEvent::QueueChanged { queue })?;
+        append(db, chat, &prompts::queue_update(db, chat, queue)?)?;
     }
     Ok(())
 }

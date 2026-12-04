@@ -1,13 +1,16 @@
-//! A bounded, fixed-file payload in a PE overlay. Authenticode may append its
+//! A bounded release payload in a PE overlay. Authenticode may append its
 //! certificate table after the overlay and zero-pad the image to 8 bytes.
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
+    collections::BTreeSet,
     fs::{self, File},
     io::{self, Read, Seek, SeekFrom, Write},
-    path::Path,
+    os::windows::fs::MetadataExt,
+    path::{Path, PathBuf},
 };
+use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_REPARSE_POINT;
 
 pub(super) const BINARIES: [&str; 5] = [
     "AgentChat.exe",
@@ -16,8 +19,10 @@ pub(super) const BINARIES: [&str; 5] = [
     "agent-chatctl.exe",
     "agent-chat-package.exe",
 ];
-const MAGIC: &[u8; 16] = b"AGENTCHATSETUP01";
-const LIMIT: u64 = 16 * 1024;
+const LEGACY_MAGIC: &[u8; 16] = b"AGENTCHATSETUP01";
+const ASSETS_MAGIC: &[u8; 16] = b"AGENTCHATSETUP02";
+const LEGACY_LIMIT: u64 = 16 * 1024;
+const ASSETS_LIMIT: u64 = 1024 * 1024;
 
 #[derive(Serialize, Deserialize)]
 struct Entry {
@@ -25,9 +30,32 @@ struct Entry {
     sha256: String,
 }
 #[derive(Serialize, Deserialize)]
-pub(super) struct Manifest {
-    pub(super) signed: bool,
+#[serde(deny_unknown_fields)]
+pub(super) struct LegacyManifest {
+    signed: bool,
     entries: [Entry; BINARIES.len()],
+}
+
+#[derive(Serialize, Deserialize)]
+struct Asset {
+    path: String,
+    #[serde(flatten)]
+    entry: Entry,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct AssetManifest {
+    version: u8,
+    signed: bool,
+    entries: Vec<Asset>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+pub(super) enum Manifest {
+    Legacy(LegacyManifest),
+    Assets(AssetManifest),
 }
 
 pub(super) fn hash(reader: &mut impl Read) -> Result<String> {
@@ -44,21 +72,85 @@ pub(super) fn hash(reader: &mut impl Read) -> Result<String> {
 
 impl Manifest {
     pub(super) fn read(dir: &Path) -> Result<Self> {
-        Ok(serde_json::from_slice(&fs::read(
-            dir.join("manifest.json"),
-        )?)?)
+        let file = File::open(dir.join("manifest.json"))?;
+        ensure!(
+            file.metadata()?.len() <= ASSETS_LIMIT,
+            "release manifest is too large"
+        );
+        let manifest: Self = serde_json::from_reader(file)?;
+        manifest.validate()?;
+        Ok(manifest)
     }
     pub(super) fn id(&self) -> Result<String> {
         Ok(hex::encode(Sha256::digest(serde_json::to_vec(self)?)))
     }
-    pub(super) fn verify(&self, dir: &Path) -> Result<()> {
-        for (name, entry) in BINARIES.iter().zip(&self.entries) {
-            let path = dir.join(name);
+
+    pub(super) fn signed(&self) -> bool {
+        match self {
+            Self::Legacy(manifest) => manifest.signed,
+            Self::Assets(manifest) => manifest.signed,
+        }
+    }
+
+    fn entries(&self) -> impl Iterator<Item = (&str, &Entry)> {
+        let (legacy, assets) = match self {
+            Self::Legacy(manifest) => (&manifest.entries[..], &[][..]),
+            Self::Assets(manifest) => (&[][..], &manifest.entries[..]),
+        };
+        BINARIES.into_iter().zip(legacy).chain(
+            assets
+                .iter()
+                .map(|asset| (asset.path.as_str(), &asset.entry)),
+        )
+    }
+
+    fn format(&self) -> (&[u8; 16], u64) {
+        match self {
+            Self::Legacy(_) => (LEGACY_MAGIC, LEGACY_LIMIT),
+            Self::Assets(_) => (ASSETS_MAGIC, ASSETS_LIMIT),
+        }
+    }
+
+    fn validate(&self) -> Result<()> {
+        let Self::Assets(manifest) = self else {
+            return Ok(());
+        };
+        ensure!(
+            manifest.version == 2,
+            "unsupported release manifest version"
+        );
+        let mut paths = BTreeSet::new();
+        for asset in &manifest.entries {
+            let path = asset.path.to_ascii_lowercase();
             ensure!(
-                fs::symlink_metadata(&path)?.is_file(),
-                "invalid file {name}"
+                path.split('/').all(valid_component)
+                    && !matches!(path.split('/').next(), Some("build-id" | "manifest.json")),
+                "invalid release asset path {}",
+                asset.path
             );
-            let mut f = File::open(&path)?;
+            ensure!(paths.insert(path), "duplicate release asset {}", asset.path);
+        }
+        for path in &paths {
+            for (index, _) in path.match_indices('/') {
+                ensure!(
+                    !paths.contains(&path[..index]),
+                    "release asset is used as a directory: {path}"
+                );
+            }
+        }
+        for required in BINARIES {
+            ensure!(
+                paths.contains(&required.to_ascii_lowercase()),
+                "missing {required}"
+            );
+        }
+        Ok(())
+    }
+
+    pub(super) fn verify(&self, dir: &Path) -> Result<()> {
+        self.validate()?;
+        for (name, entry) in self.entries() {
+            let mut f = open_asset(dir, name)?;
             ensure!(
                 f.metadata()?.len() == entry.bytes && hash(&mut f)? == entry.sha256,
                 "checksum mismatch for {name}"
@@ -68,27 +160,105 @@ impl Manifest {
     }
 }
 
+fn valid_component(name: &str) -> bool {
+    if name.is_empty()
+        || name.ends_with('.')
+        || !name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
+    {
+        return false;
+    }
+    let stem = name.split('.').next().unwrap_or_default();
+    !matches!(stem, "con" | "prn" | "aux" | "nul")
+        && !(stem.len() == 4
+            && (stem.starts_with("com") || stem.starts_with("lpt"))
+            && stem.as_bytes()[3].is_ascii_digit())
+}
+
+fn open_asset(dir: &Path, name: &str) -> Result<File> {
+    let mut components = name.split('/').peekable();
+    let mut path = dir.to_path_buf();
+    while let Some(component) = components.next() {
+        path.push(component);
+        let metadata = fs::symlink_metadata(&path)?;
+        ensure!(
+            metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0
+                && if components.peek().is_some() {
+                    metadata.is_dir()
+                } else {
+                    metadata.is_file()
+                },
+            "invalid release asset {name}"
+        );
+    }
+    Ok(File::open(path)?)
+}
+
+pub(super) fn path_in(root: &Path, name: &str) -> PathBuf {
+    let mut path = root.to_path_buf();
+    // Extended-length Windows paths require native separators even though
+    // the manifest always records relative paths with forward slashes.
+    path.extend(name.split('/'));
+    path
+}
+
 pub(super) fn bundle(stub: &Path, dir: &Path, setup: &Path, signed: bool) -> Result<()> {
+    bundle_with_assets(stub, dir, setup, signed, &[])
+}
+
+pub(super) fn bundle_with_assets(
+    stub: &Path,
+    dir: &Path,
+    setup: &Path,
+    signed: bool,
+    assets: &[String],
+) -> Result<()> {
     let mut output = File::create_new(setup)?;
     io::copy(&mut File::open(stub)?, &mut output)?;
-    let mut entries = Vec::with_capacity(BINARIES.len());
-    for name in BINARIES {
-        let mut source = File::open(dir.join(name))?;
+    let mut entries = Vec::with_capacity(BINARIES.len() + assets.len());
+    for name in BINARIES
+        .into_iter()
+        .chain(assets.iter().map(String::as_str))
+    {
+        let mut source = open_asset(dir, name)?;
         let sha256 = hash(&mut source)?;
         source.rewind()?;
         let bytes = io::copy(&mut source, &mut output)?;
         entries.push(Entry { bytes, sha256 });
     }
-    let manifest = Manifest {
-        signed,
-        entries: entries
-            .try_into()
-            .map_err(|_| anyhow::anyhow!("missing payload"))?,
+    let manifest = if assets.is_empty() {
+        Manifest::Legacy(LegacyManifest {
+            signed,
+            entries: entries
+                .try_into()
+                .map_err(|_| anyhow::anyhow!("missing payload"))?,
+        })
+    } else {
+        Manifest::Assets(AssetManifest {
+            version: 2,
+            signed,
+            entries: BINARIES
+                .into_iter()
+                .chain(assets.iter().map(String::as_str))
+                .zip(entries)
+                .map(|(path, entry)| Asset {
+                    path: path.to_owned(),
+                    entry,
+                })
+                .collect(),
+        })
     };
+    manifest.validate()?;
     let bytes = serde_json::to_vec(&manifest)?;
+    let (magic, limit) = manifest.format();
+    ensure!(
+        bytes.len() as u64 <= limit,
+        "installer manifest is too large"
+    );
     output.write_all(&bytes)?;
     output.write_all(&(bytes.len() as u64).to_le_bytes())?;
-    output.write_all(MAGIC)?;
+    output.write_all(magic)?;
     output.sync_all()?;
     Ok(())
 }
@@ -128,21 +298,28 @@ pub(super) fn inspect(f: &mut File) -> Result<Option<(u64, Manifest)>> {
         let Some(footer) = end.checked_sub(24 + padding) else {
             continue;
         };
-        if at::<16>(f, footer + 8)? != *MAGIC {
-            continue;
-        }
+        let magic = at::<16>(f, footer + 8)?;
+        let limit = match &magic {
+            LEGACY_MAGIC => LEGACY_LIMIT,
+            ASSETS_MAGIC => ASSETS_LIMIT,
+            _ => continue,
+        };
         let size = u64::from_le_bytes(at(f, footer)?);
         ensure!(
-            size <= LIMIT && size <= footer,
+            size <= limit && size <= footer,
             "invalid installer manifest size"
         );
         let manifest_at = footer - size;
         f.seek(SeekFrom::Start(manifest_at))?;
         let manifest: Manifest = serde_json::from_reader(f.take(size))?;
+        ensure!(
+            manifest.format().0 == &magic,
+            "installer manifest format mismatch"
+        );
+        manifest.validate()?;
         let start = manifest
-            .entries
-            .iter()
-            .try_fold(manifest_at, |start, entry| {
+            .entries()
+            .try_fold(manifest_at, |start, (_, entry)| {
                 start
                     .checked_sub(entry.bytes)
                     .context("invalid payload length")
@@ -153,9 +330,12 @@ pub(super) fn inspect(f: &mut File) -> Result<Option<(u64, Manifest)>> {
 }
 
 pub(super) fn extract(f: &mut File, start: u64, manifest: &Manifest, dir: &Path) -> Result<()> {
+    manifest.validate()?;
     f.seek(SeekFrom::Start(start))?;
-    for (name, entry) in BINARIES.iter().zip(&manifest.entries) {
-        let mut output = File::create_new(dir.join(name))?;
+    for (name, entry) in manifest.entries() {
+        let path = path_in(dir, name);
+        fs::create_dir_all(path.parent().context("release asset needs a parent")?)?;
+        let mut output = File::create_new(path)?;
         ensure!(
             io::copy(&mut f.take(entry.bytes), &mut output)? == entry.bytes,
             "incomplete {name}"
@@ -208,7 +388,9 @@ mod tests {
             let destination = tempfile::tempdir()?;
             extract(&mut image, start, &manifest, destination.path())?;
             let stored = Manifest::read(destination.path())?;
-            assert_eq!(stored.signed, signed);
+            assert_eq!(stored.signed(), signed);
+            let legacy = fs::read(destination.path().join("manifest.json"))?;
+            assert_eq!(stored.id()?, hex::encode(Sha256::digest(legacy)));
             assert_eq!(
                 stored.id()?,
                 fs::read_to_string(destination.path().join("build-id"))?
@@ -219,5 +401,70 @@ mod tests {
             assert!(extract(&mut image, start, &manifest, tempfile::tempdir()?.path()).is_err());
         }
         Ok(())
+    }
+
+    #[test]
+    fn versioned_archive_restores_nested_assets_under_a_canonical_windows_path() -> Result<()> {
+        let source = tempfile::tempdir()?;
+        let stub = stub(source.path())?;
+        for name in BINARIES {
+            fs::write(source.path().join(name), name)?;
+        }
+        let resource = "en-us/resources.pri";
+        fs::create_dir(source.path().join("en-us"))?;
+        fs::write(path_in(source.path(), resource), "resource")?;
+        let destination = tempfile::tempdir()?;
+        let destination = destination.path().canonicalize()?;
+        let setup = source.path().join("setup.exe");
+        bundle_with_assets(&stub, source.path(), &setup, false, &[resource.to_owned()])?;
+        let mut image = File::open(setup)?;
+        let (start, manifest) = inspect(&mut image)?.context("missing manifest")?;
+        assert_eq!(manifest.format().0, ASSETS_MAGIC);
+        extract(&mut image, start, &manifest, &destination)?;
+        let stored = Manifest::read(&destination)?;
+        assert_eq!(stored.id()?, manifest.id()?);
+        assert_eq!(
+            fs::read_to_string(path_in(&destination, resource))?,
+            "resource"
+        );
+        fs::write(path_in(&destination, resource), "changed!")?;
+        assert!(stored.verify(&destination).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn versioned_manifest_rejects_traversal_reserved_names_and_aliases() {
+        let manifest = |paths: &[&str]| {
+            Manifest::Assets(AssetManifest {
+                version: 2,
+                signed: false,
+                entries: BINARIES
+                    .into_iter()
+                    .chain(paths.iter().copied())
+                    .map(|path| Asset {
+                        path: path.to_owned(),
+                        entry: Entry {
+                            bytes: 0,
+                            sha256: String::new(),
+                        },
+                    })
+                    .collect(),
+            })
+        };
+        assert!(manifest(&["en-US/resources.pri"]).validate().is_ok());
+        for invalid in [
+            &["en-US/../escape"][..],
+            &["C:/escape"],
+            &["/absolute"],
+            &["en-US//resource"],
+            &["en-US/resource:stream"],
+            &["en-US/COM1.dll"],
+            &["en-US/alias."],
+            &["manifest.json/x"],
+            &["agentchat.exe"],
+            &["readme", "README/child"],
+        ] {
+            assert!(manifest(invalid).validate().is_err(), "{invalid:?}");
+        }
     }
 }

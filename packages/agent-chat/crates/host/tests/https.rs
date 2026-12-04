@@ -239,6 +239,55 @@ async fn replay_a_real_provider_process_across_desktop_phone_and_host_restart() 
         .json::<HostInfo>()
         .await?;
     assert_eq!(info.projects.len(), 1);
+    assert!(info.scratch_chats);
+    let scratch_url = format!("{shared_url}/scratch-chats");
+    let scratch_request = json!({
+        "command_id": "first-chat-retry",
+        "provider_id": "fixture",
+        "title": "Project-free conversation"
+    });
+    let create = || {
+        client
+            .post(&scratch_url)
+            .bearer_auth(&reply.token)
+            .json(&scratch_request)
+            .send()
+    };
+    let (scratch_a, scratch_b) = tokio::try_join!(create(), create())?;
+    let scratch: ChatSummary = scratch_a.error_for_status()?.json().await?;
+    assert_eq!(
+        scratch_b.error_for_status()?.json::<ChatSummary>().await?,
+        scratch
+    );
+    let working_folder = dir.with_extension("scratch").join(
+        scratch
+            .project_id
+            .strip_prefix("scratch:")
+            .context("scratch identity")?,
+    );
+    assert!(working_folder.is_dir());
+    assert!(!working_folder.starts_with(&dir));
+    let updated: HostInfo = client
+        .get(format!("{shared_url}/hosts/current"))
+        .bearer_auth(&reply.token)
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await?;
+    assert_eq!(updated.projects, info.projects);
+    let mut different_request = scratch_request.clone();
+    different_request["title"] = json!("A different conversation");
+    assert_eq!(
+        client
+            .post(&scratch_url)
+            .bearer_auth(&reply.token)
+            .json(&different_request)
+            .send()
+            .await?
+            .status(),
+        StatusCode::CONFLICT
+    );
     let usage_url = format!("{shared_url}/usage/muse?refresh=true");
     assert_eq!(
         client.get(&usage_url).send().await?.status(),
@@ -457,7 +506,7 @@ async fn replay_a_real_provider_process_across_desktop_phone_and_host_restart() 
         .error_for_status()?
         .json::<Vec<RecordedEvent>>()
         .await?;
-    assert!(tail.iter().any(|event|matches!(&event.event,ChatEvent::QueueChanged{queue} if queue.first().is_some_and(|q|q.id=="later"))));
+    assert!(tail.iter().any(|event|matches!(&event.event,ChatEvent::QueueChanged{queue, ..} if queue.first().is_some_and(|q|q.id=="later"))));
     let edit = ChatCommand {
         id: CommandId("edit".into()),
         action: Action::EditQueued {

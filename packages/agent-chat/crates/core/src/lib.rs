@@ -181,6 +181,9 @@ pub enum ChatEvent {
     QueueChanged {
         /// Current pending prompts.
         queue: Vec<QueuedPrompt>,
+        /// Whether delivery is held until the user explicitly resumes it.
+        #[serde(default)]
+        paused: bool,
     },
     /// Accepted typed input.
     PromptSubmitted {
@@ -309,6 +312,8 @@ pub struct ChatState {
     pub provider_turn: Option<String>,
     /// Follow-ups awaiting delivery.
     pub queue: Vec<QueuedPrompt>,
+    /// Whether queued follow-ups are held after a Stop.
+    pub queue_paused: bool,
     /// Ordered transcript entries.
     pub messages: Vec<Message>,
     /// Latest observed turn status.
@@ -319,7 +324,7 @@ pub struct ChatState {
     pub pending: Option<PendingDecision>,
     /// Transcript position of the outstanding request, including after event replay.
     pub pending_sequence: Option<u64>,
-    /// Most recently started turn.
+    /// Identity of the active host turn, when one is running.
     pub turn_id: Option<TurnId>,
     activity_index: std::collections::HashMap<String, usize>,
     turn_started_sequence: u64,
@@ -426,7 +431,10 @@ impl ChatState {
     /// Returns a typed error for a conflicting decision or an answer to an unknown option.
     pub fn apply(&mut self, event: &ChatEvent) -> Result<(), StateError> {
         match event {
-            ChatEvent::QueueChanged { queue } => self.queue.clone_from(queue),
+            ChatEvent::QueueChanged { queue, paused } => {
+                self.queue.clone_from(queue);
+                self.queue_paused = *paused;
+            }
             ChatEvent::Capabilities { capabilities } => self.capabilities.clone_from(capabilities),
             ChatEvent::Context { used, capacity } => self.context = Some((*used, *capacity)),
             ChatEvent::ProviderTurn { id } => self.provider_turn = Some(id.clone()),
@@ -524,6 +532,7 @@ impl ChatState {
             }
             ChatEvent::TurnFinished => {
                 self.checkpoints.push(self.sequence + 1);
+                self.turn_id = None;
                 self.provider_turn = None;
                 self.pending = None;
                 self.pending_sequence = None;
@@ -531,6 +540,7 @@ impl ChatState {
             }
             ChatEvent::Interrupted { reason } | ChatEvent::DeliveryUnconfirmed { reason } => {
                 self.recovery_sequence = Some(self.sequence + 1);
+                self.turn_id = None;
                 self.provider_turn = None;
                 self.pending = None;
                 self.pending_sequence = None;

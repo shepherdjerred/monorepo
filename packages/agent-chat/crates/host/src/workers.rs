@@ -126,6 +126,8 @@ impl Build {
 pub(crate) struct LiveWorker {
     #[serde(default)]
     messaging: bool,
+    #[serde(default)]
+    targeted_stop: bool,
     chat_id: ChatId,
     build_id: String,
     protocol: u32,
@@ -373,6 +375,29 @@ impl Workers {
     ) -> Result<CommandReceipt, HostError> {
         self.db.chat(&chat)?;
         let _guard = self.lock(&chat).await;
+        if matches!(
+            cmd.action,
+            agent_chat_protocol::Action::StopTurn { .. } | agent_chat_protocol::Action::ResumeQueue
+        ) {
+            if let Some(receipt) = self.db.receipt(&chat, &cmd)? {
+                return Ok(receipt);
+            }
+            let live = if matches!(cmd.action, agent_chat_protocol::Action::StopTurn { .. }) {
+                self.jobs
+                    .hello(&chat)
+                    .await
+                    .map_err(|_| HostError::conflict("Cannot stop an offline chat worker"))?
+            } else {
+                self.recover_upgrade(&chat).await?;
+                self.ensure_running(&chat).await?
+            };
+            if !live.targeted_stop {
+                return Err(HostError::conflict(
+                    "Upgrade this chat's worker to stop a specific turn or resume its queue",
+                ));
+            }
+            return self.jobs.call(&chat, ipc::Operation::Command(cmd)).await;
+        }
         if matches!(cmd.action, agent_chat_protocol::Action::Steer { .. }) {
             self.live_for_steer(&chat).await?;
             return self.jobs.call(&chat, ipc::Operation::Command(cmd)).await;
@@ -477,6 +502,7 @@ impl Workers {
             available_build: self.build.id.clone(),
             running: running.is_some(),
             upgrade_available,
+            targeted_stop: running.as_ref().is_some_and(|live| live.targeted_stop),
             can_upgrade: upgrade_available
                 && reachable
                 && self.jobs.previous(id)?.is_none()
@@ -625,6 +651,7 @@ pub(crate) async fn run(state: &Path, chat: ChatId, providers: Option<PathBuf>) 
     );
     let live = LiveWorker {
         messaging: true,
+        targeted_stop: true,
         chat_id: chat.clone(),
         protocol: ipc::VERSION,
         build_id: build.id,

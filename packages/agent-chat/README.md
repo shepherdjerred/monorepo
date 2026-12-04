@@ -1,6 +1,6 @@
 # Agent Chat
 
-Agent Chat is a Rust desktop client with AppKit controls on macOS and Win32 controls on Windows. A Mac or Windows PC runs the agents, keeps the project files, and stores the transcript. Each live chat has its own worker. It owns the provider connection, answers, tool activity, and queue. Quitting the GUI or restarting the coordinator leaves that worker running. Another paired device can open the chat and answer a pending approval while the coordinator is available.
+Agent Chat is a Rust desktop client with AppKit controls on macOS and native controls on Windows. The Windows installer supports a Win32 client and a WinUI 3 client. A Mac or Windows PC runs the agents, keeps the project files, and stores the transcript. Each live chat has its own worker. It owns the provider connection, answers, tool activity, and queue. Quitting the GUI or restarting the coordinator leaves that worker running. Another paired device can open the chat and answer a pending approval while the coordinator is available.
 
 ## Start a conversation
 
@@ -20,6 +20,8 @@ Use ⌘O to open a project, ⌘N to start a chat, and ⌘1 to focus the conversa
 ## Chat controls
 
 On Windows, install **AgentChat-Setup.exe** under the account you use for your providers. Open **Agent Chat** from Start. The coordinator and each chat worker run as separate per-user scheduled tasks. While you are signed in and the PC is awake, closing the window leaves the queue and tools running. After a sign-out or reboot, review any unresolved action in **Needs You** (Ctrl+2). Windows uses Credential Manager for paired hosts. Projects and provider executables use native Windows paths.
+
+In the WinUI window, start typing in **Message** and choose an available agent. Use **Add project** to attach a checkout. If you send without a project on a compatible host, the host creates a private working folder for that chat using the provider's configured permission defaults.
 
 Use Ctrl+N for a new chat, Ctrl+O for a project, Ctrl+K to search history, Ctrl+F to find text in the conversation, and Ctrl+I to open the inspector. In the composer, Enter sends and Shift+Enter starts another line. Ctrl+V pastes a copied image as an attachment when one is available.
 
@@ -108,7 +110,7 @@ cargo run --locked -p agent-chat-package -- update
 
 The updater stages a signed app and versioned executables, checks their compatibility with installed workers, switches the per-user LaunchAgent, and opens the updated GUI. Existing workers keep their original executable, provider connection, and queued work. While the Mac is awake and the user is logged in, a chat can finish several turns with the coordinator offline. A request that needs human approval waits for a client to reconnect. The GUI reads the missing events as it reconnects. Newly started workers use the installed build.
 
-Use the chat inspector to see its worker build and upgrade an individual eligible chat. The worker must be idle, with a resumable provider session and no outstanding queue, approval, operation, or active background task. **Stop** cancels the current turn. A lost worker or machine restart can leave a provider action unconfirmed. Review the transcript and workspace before resending it.
+Use the chat inspector to see its worker build and upgrade an individual eligible chat. The worker must be idle, with a resumable provider session and no outstanding queue, approval, operation, or active background task. **Stop** targets the visible turn and pauses the follow-up queue. Use **Resume queue** to continue when you are ready. A lost worker or machine restart can leave a provider action unconfirmed. Review the transcript and workspace before resending it.
 
 On a normal quit or update, the Mac client saves the selected host and conversation, an unsaved draft, and your place in the transcript. Reopening the window returns you to the same passage while newer events remain available below. Selecting **Jump to Latest** resumes following the conversation.
 
@@ -137,6 +139,8 @@ Get-FileHash .\artifacts\win-x64\AgentChat-Setup.exe -Algorithm SHA256
 ```
 
 Signing uses the repository's Windows Artifact Signing configuration. Omit `--sign` for an unsigned local development build. The packager writes the SHA-256 next to the installer. Running the new installer updates a previous install and retains the releases used by live workers. The per-user launcher for `agent-chatctl` is available on PATH in newly opened terminals. Sending as a chat uses the chat-scoped credential supplied to that agent's process.
+
+Add `--winui` to build the Rust WinUI client and include its private Windows App Runtime in the installer. Use an isolated profile to evaluate that build. The launcher can open the Win32 client in the same release with `AgentChat.exe --classic`. Supply the same `--profile-root` when opening an isolated profile.
 
 For an isolated test installation, pass `--profile-root` with an absolute directory. Add `--project` and `--providers` to register a fixture workspace and provider configuration, and `--launch` to open its GUI. The installed `agent-chat-package.exe rollback` command restores the preceding release. Supply the same profile argument when operating on a test installation.
 
@@ -186,6 +190,7 @@ cargo test --locked -p agent-chat-package windows_failed_update -- --ignored
 
 - `src/macos` implements AppKit controllers, menus, sheets, and text views. Rust calls the system frameworks through objc2.
 - `src/windows` implements the Win32 window, Rich Edit transcript and composer, common dialogs, clipboard integration, and native accessibility labels.
+- `src/winui` implements the WinUI 3 window, reading and composer controls, and Windows interaction. It uses the same Rust client library.
 - `crates/client` owns the connection worker, typed intents and updates, pinned TLS transport, and platform credential storage. A separate cursor reader follows the selected chat while the worker delivers commands. Other native frontends can consume this crate directly.
 - `crates/ctl` builds the agent-facing `agent-chatctl` directory and messaging commands.
 - `crates/core` defines chat events, identifiers, and deterministic transcript replay.

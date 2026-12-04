@@ -37,6 +37,9 @@ pub struct WorkerStatus {
     pub upgrade_available: bool,
     /// Whether an explicit upgrade is currently safe.
     pub can_upgrade: bool,
+    /// Whether the running worker supports scoped cancellation and queue holds.
+    #[serde(default)]
+    pub targeted_stop: bool,
 }
 
 /// Upgrade only if the chat still owns the exact worker the user inspected.
@@ -123,6 +126,9 @@ pub struct HostInfo {
     pub projects: Vec<ProjectInfo>,
     /// Configured agent providers.
     pub providers: Vec<ProviderInfo>,
+    /// Whether this host can create a chat without selecting a project.
+    #[serde(default)]
+    pub scratch_chats: bool,
 }
 
 /// A registered project directory.
@@ -184,6 +190,17 @@ pub struct CreateChat {
     pub mode: Option<String>,
 }
 
+/// Create a chat in a private working directory allocated by the host.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CreateScratch {
+    /// Stable across retries of this same request.
+    pub command_id: CommandId,
+    /// Registered provider on this host.
+    pub provider_id: String,
+    /// Initial conversation title.
+    pub title: String,
+}
+
 /// One intent sent to a specific chat.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChatCommand {
@@ -236,8 +253,15 @@ pub enum Action {
         /// Full composer contents.
         text: String,
     },
-    /// Stop the current turn.
+    /// Stop the current turn on legacy clients.
     Stop,
+    /// Stop only the observed host turn and hold queued follow-ups.
+    StopTurn {
+        /// Stable host turn identity, independent of the provider's turn ID.
+        turn_id: TurnId,
+    },
+    /// Explicitly release a held follow-up queue.
+    ResumeQueue,
     /// Answer one outstanding provider request.
     Answer {
         /// Must still refer to the outstanding decision.

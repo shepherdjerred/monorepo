@@ -15,6 +15,11 @@ use url::Url;
 
 pub(crate) type Result<T> = std::result::Result<T, String>;
 
+pub(crate) enum CommandFailure {
+    Rejected(String),
+    Unconfirmed(String),
+}
+
 /// Only the address and pin may be saved outside the operating system's credential store.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Address {
@@ -232,11 +237,21 @@ impl Api {
         after: u64,
         usage_revision: u64,
     ) -> Result<(Vec<agent_chat_protocol::RecordedEvent>, Option<u64>)> {
+        self.events_with_wait(chat, after, usage_revision, 15_000)
+    }
+
+    pub(crate) fn events_with_wait(
+        &self,
+        chat: &str,
+        after: u64,
+        usage_revision: u64,
+        wait_ms: u64,
+    ) -> Result<(Vec<agent_chat_protocol::RecordedEvent>, Option<u64>)> {
         let mut url = self.endpoint(&["chats", chat, "events"]);
         url.query_pairs_mut()
             .append_pair("after", &after.to_string())
             .append_pair("usage_revision", &usage_revision.to_string())
-            .append_pair("wait_ms", "15000");
+            .append_pair("wait_ms", &wait_ms.to_string());
         let response = self.response(self.client.get(url).timeout(Duration::from_secs(22)))?;
         let revision = response
             .headers()
@@ -351,6 +366,39 @@ impl Api {
         body: &impl Serialize,
     ) -> Result<T> {
         self.finish(self.client.post(self.endpoint(path)).json(body))
+    }
+
+    pub(crate) fn command(
+        &self,
+        chat: &agent_chat_protocol::ChatId,
+        command: &agent_chat_protocol::ChatCommand,
+    ) -> std::result::Result<agent_chat_protocol::CommandReceipt, CommandFailure> {
+        let response = self
+            .send(
+                self.client
+                    .post(self.endpoint(&["chats", &chat.0, "commands"]))
+                    .json(command),
+            )
+            .map_err(CommandFailure::Unconfirmed)?;
+        let rejected = matches!(
+            response.status(),
+            reqwest::StatusCode::BAD_REQUEST
+                | reqwest::StatusCode::UNAUTHORIZED
+                | reqwest::StatusCode::NOT_FOUND
+                | reqwest::StatusCode::CONFLICT
+        );
+        Self::check(response)
+            .map_err(|error| {
+                if rejected {
+                    CommandFailure::Rejected(error)
+                } else {
+                    CommandFailure::Unconfirmed(error)
+                }
+            })?
+            .json()
+            .map_err(|error| {
+                CommandFailure::Unconfirmed(format!("Unexpected host response: {error}"))
+            })
     }
 }
 

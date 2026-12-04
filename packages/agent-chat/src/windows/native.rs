@@ -163,7 +163,7 @@ pub(super) fn drop_paths(h: HDROP) -> Vec<std::path::PathBuf> {
             .collect()
     }
 }
-pub(super) fn alert(owner: HWND, title: &str, message: &str, style: u32) -> i32 {
+pub(crate) fn alert(owner: HWND, title: &str, message: &str, style: u32) -> i32 {
     // SAFETY: strings are NUL terminated and live throughout the modal call.
     unsafe { MessageBoxW(owner, wide(message).as_ptr(), wide(title).as_ptr(), style) }
 }
@@ -525,7 +525,7 @@ pub(super) fn label_controls(w: &Window, labels: &[(u16, &str)]) -> Result<(), S
     }
     Ok(())
 }
-pub(super) fn open_preview(owner: HWND, path: &std::path::Path) -> Result<(), String> {
+pub(crate) fn open_preview(owner: HWND, path: &std::path::Path) -> Result<(), String> {
     use std::os::windows::ffi::OsStrExt;
     let path: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
     // SAFETY: the caller supplies a freshly generated regular file with a whitelisted media extension.

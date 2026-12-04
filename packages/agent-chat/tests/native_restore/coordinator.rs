@@ -44,6 +44,7 @@ async fn route(State(state): State<Arc<Coordinator>>, request: Request) -> Respo
     match (request.method(), request.uri().path()) {
         (&Method::GET, "/v1/hosts/current") => Json(HostInfo {
             name: "Fixture Mac".into(),
+            scratch_chats: false,
             projects: vec![ProjectInfo {
                 id: "project".into(),
                 name: "Agent Chat".into(),
@@ -140,6 +141,7 @@ async fn route(State(state): State<Arc<Coordinator>>, request: Request) -> Respo
                 running: true,
                 upgrade_available: !upgraded,
                 can_upgrade: !upgraded,
+                targeted_stop: upgraded,
             })
             .into_response()
         }

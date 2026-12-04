@@ -4,6 +4,44 @@ use std::process::Command;
 
 use agent_chat_protocol::WorkspaceMode;
 
+pub(crate) const SCRATCH_PROJECT_PREFIX: &str = "scratch:";
+
+pub(crate) fn prepare_scratch(root: &Path, folder: &Path) -> Result<PathBuf> {
+    #[cfg(windows)]
+    let (_root, _folder) = (
+        crate::identity::open_private(root)?,
+        crate::identity::open_private(folder)?,
+    );
+    #[cfg(not(windows))]
+    for path in [root, folder] {
+        let mut builder = std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            builder.mode(0o700);
+        }
+        if let Err(err) = builder.create(path)
+            && err.kind() != std::io::ErrorKind::AlreadyExists
+        {
+            return Err(err.into());
+        }
+        let metadata = std::fs::symlink_metadata(path)?;
+        ensure!(
+            metadata.is_dir(),
+            "scratch path must be a private directory"
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            ensure!(
+                metadata.permissions().mode() & 0o077 == 0,
+                "scratch directory must have mode 0700"
+            );
+        }
+    }
+    Ok(folder.to_owned())
+}
+
 pub(crate) fn project_root(path: &Path) -> Result<PathBuf> {
     let path = path
         .canonicalize()

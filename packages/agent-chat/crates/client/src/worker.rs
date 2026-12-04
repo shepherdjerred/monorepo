@@ -6,10 +6,10 @@ use std::{
 };
 
 use crate::{
-    ClientProfile, HistoryQuery, HostIdentity, ReadingPosition, SavedWindow,
+    ClientProfile, FirstPrompt, HistoryQuery, HostIdentity, ReadingPosition, SavedWindow,
     connections::{self, Connection},
     subscription::Subscription,
-    transport::{Address, Api, Result},
+    transport::{Address, Api, CommandFailure, Result},
 };
 use agent_chat_protocol::*;
 use serde::Deserialize;
@@ -42,6 +42,7 @@ pub enum Intent {
     Share,
     Select(ChatId),
     Create(CreateChat),
+    StartChat(FirstPrompt),
     Command(ChatId, ChatCommand),
     Search(HistoryQuery),
     MoreHistory,
@@ -90,6 +91,11 @@ impl Intent {
 
 /// An ordered change to the current host, conversation, or command.
 pub enum Update {
+    FirstPromptAccepted {
+        submission_id: CommandId,
+        chat: ChatId,
+    },
+    FirstPromptRejected(CommandId),
     UsageInvalidated(ChatId),
     Usage {
         host: HostIdentity,
@@ -176,6 +182,8 @@ pub enum Update {
         parts: Vec<PromptPart>,
     },
     Error(String),
+    /// The host definitively declined the command. The draft remains editable.
+    CommandRejected(String),
     Accepted(Option<String>),
     Finished,
     Paired,
@@ -222,6 +230,48 @@ struct Worker {
     profile: ClientProfile,
     restore: Option<SavedWindow>,
     last_index: Option<usize>,
+}
+
+fn wait_for_capabilities(api: &Api, chat: &ChatId) -> Result<()> {
+    let mut cursor = 0;
+    let mut capabilities = SessionCapabilities::default();
+    loop {
+        let (events, _) = api.events_with_wait(&chat.0, cursor, 0, 0)?;
+        let count = events.len();
+        for record in events {
+            cursor = record.sequence;
+            if let ChatEvent::Capabilities {
+                capabilities: snapshot,
+            } = record.event
+            {
+                capabilities = snapshot;
+            }
+        }
+        if count < EVENT_PAGE_SIZE {
+            break;
+        }
+    }
+    if capabilities != SessionCapabilities::default() {
+        return Ok(());
+    }
+    api.change(reqwest::Method::POST, &["chats", &chat.0, "prepare"], &())?;
+    let deadline = Instant::now() + Duration::from_secs(25);
+    while Instant::now() < deadline {
+        let (events, _) = api.events(&chat.0, cursor, 0)?;
+        let mut preparation_error = None;
+        for record in events {
+            cursor = record.sequence;
+            match record.event {
+                ChatEvent::Capabilities { .. } => return Ok(()),
+                ChatEvent::ControlFailed { reason } => preparation_error = Some(reason),
+                _ => {}
+            }
+        }
+        if let Some(reason) = preparation_error {
+            return Err(reason);
+        }
+    }
+    Err("The agent did not report attachment capabilities. Your message is still saved.".into())
 }
 
 #[cfg(test)]
@@ -588,6 +638,100 @@ impl Worker {
         }
     }
 
+    fn start_chat(&mut self, prompt: FirstPrompt) -> Result<()> {
+        let session = self.session.as_ref().ok_or("Select a host first.")?;
+        if self.hosts[session.index].identity() != prompt.host {
+            return Err(
+                "Reconnect to the original host before retrying your first message.".into(),
+            );
+        }
+        if prompt.text.trim().is_empty() && prompt.files.is_empty() {
+            return Err("Write a message or attach a file first.".into());
+        }
+        let was_pending = self.profile.first_prompt()?.is_some();
+        let allowed_files = 64 - usize::from(!prompt.text.trim().is_empty());
+        let invalid_draft = if prompt.files.len() > allowed_files {
+            Some("The first message has too many attachments.".to_owned())
+        } else if prompt.text.len() > 256 * 1024 {
+            Some("The first message is too long.".to_owned())
+        } else {
+            prompt
+                .files
+                .iter()
+                .find(|file| !file.path.is_file())
+                .map(|file| format!("Cannot open {}. Add the attachment again.", file.name))
+        };
+        if let Some(error) = invalid_draft {
+            if !was_pending {
+                self.tell(Update::FirstPromptRejected(prompt.submission_id));
+            }
+            return Err(error);
+        }
+        let api = session.api.clone();
+        self.profile.save_first_prompt(Some(&prompt))?;
+        self.retry = Some(Intent::StartChat(prompt.clone()));
+        let chat: ChatSummary = if let Some(project) = prompt.project {
+            api.post(
+                &["chats"],
+                &CreateChat {
+                    command_id: prompt.creation_id,
+                    project_id: project.id,
+                    provider_id: prompt.provider_id,
+                    title: prompt.title,
+                    workspace: project.mode,
+                    model: None,
+                    mode: None,
+                },
+            )?
+        } else {
+            api.post(
+                &["scratch-chats"],
+                &CreateScratch {
+                    command_id: prompt.creation_id,
+                    provider_id: prompt.provider_id,
+                    title: prompt.title,
+                },
+            )?
+        };
+        let mut parts = Vec::new();
+        if !prompt.text.trim().is_empty() {
+            parts.push(PromptPart::Text { text: prompt.text });
+        }
+        if !prompt.files.is_empty() {
+            wait_for_capabilities(&api, &chat.id)?;
+        }
+        for staged in prompt.files {
+            let (_, bytes) = crate::upload::read(&staged.path)?;
+            let mime = crate::upload::mime(&bytes)?;
+            let file = api.upload(&chat.id.0, &staged.name, mime, bytes)?;
+            parts.push(PromptPart::Attachment { file });
+        }
+        let command = ChatCommand {
+            id: prompt.submission_id.clone(),
+            action: Action::Submit { parts },
+        };
+        match api.command(&chat.id, &command) {
+            Ok(_) => {}
+            Err(crate::transport::CommandFailure::Rejected(error)) if !was_pending => {
+                self.profile.save_first_prompt(None)?;
+                self.retry = None;
+                self.tell(Update::FirstPromptRejected(prompt.submission_id));
+                return Err(error);
+            }
+            Err(
+                crate::transport::CommandFailure::Rejected(error)
+                | crate::transport::CommandFailure::Unconfirmed(error),
+            ) => return Err(error),
+        }
+        self.retry = None;
+        self.tell(Update::FirstPromptAccepted {
+            submission_id: prompt.submission_id,
+            chat: chat.id.clone(),
+        });
+        self.open(chat)?;
+        self.list()
+    }
+
     fn handle(&mut self, action: Intent) -> Result<()> {
         match action {
             Intent::RefreshUsage {
@@ -890,6 +1034,7 @@ impl Worker {
                     .ok_or("No unacknowledged action to retry.")?;
                 self.handle(previous)
             }
+            Intent::StartChat(prompt) => self.start_chat(prompt),
             Intent::Create(request) => {
                 let s = self.session.as_ref().ok_or("Select a host first.")?;
                 self.retry = Some(Intent::Create(request.clone()));
@@ -904,7 +1049,15 @@ impl Worker {
             Intent::Command(chat, cmd) => {
                 let s = self.session.as_ref().ok_or("Select a host first.")?;
                 self.retry = Some(Intent::Command(chat.clone(), cmd.clone()));
-                let _: CommandReceipt = s.api.post(&["chats", &chat.0, "commands"], &cmd)?;
+                match s.api.command(&chat, &cmd) {
+                    Ok(_) => {}
+                    Err(CommandFailure::Rejected(message)) => {
+                        self.retry = None;
+                        self.tell(Update::CommandRejected(message));
+                        return Ok(());
+                    }
+                    Err(CommandFailure::Unconfirmed(message)) => return Err(message),
+                }
                 self.attention.refresh();
                 self.retry = None;
                 match cmd.action {

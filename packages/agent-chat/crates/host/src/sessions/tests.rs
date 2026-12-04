@@ -115,6 +115,90 @@ async fn terminal_event_dispatches_queued_input_once_and_control_failures_keep_t
     Ok(())
 }
 
+#[tokio::test]
+async fn targeted_stop_holds_the_queue_and_never_cancels_its_successor() -> Result<()> {
+    use agent_chat_protocol::PromptPart;
+
+    let temp = TempDir::new()?;
+    let (store, chat) = crate::tests::setup(temp.path())?;
+    let sessions = Arc::new(Sessions::new(Arc::new(store), Registry::discover()));
+    let (events, receiver) = mpsc::channel(16);
+    let (sender, mut commands) = mpsc::channel(16);
+    sessions.slot(&chat).await.lock().await.sender = Some(sender);
+    let worker = Arc::clone(&sessions);
+    let id = chat.clone();
+    let collector = tokio::spawn(async move {
+        worker
+            .collect(id, String::new(), "mock".into(), receiver)
+            .await
+    });
+    let command = |action| ChatCommand {
+        id: CommandId::new(),
+        action,
+    };
+    sessions
+        .dispatch(
+            chat.clone(),
+            command(Action::Send {
+                text: "first".into(),
+            }),
+        )
+        .await?;
+    assert!(matches!(commands.try_recv(), Ok(Command::Prompt { .. })));
+    events
+        .send(Event::Text {
+            text: "partial".into(),
+        })
+        .await?;
+    let first = snapshot(&events, &sessions.db, &chat, "started").await?;
+    let turn_id = first.turn_id.context("host turn is active")?;
+    sessions
+        .dispatch(
+            chat.clone(),
+            command(Action::Enqueue {
+                parts: vec![PromptPart::Text {
+                    text: "later".into(),
+                }],
+            }),
+        )
+        .await?;
+    let stop = command(Action::StopTurn {
+        turn_id: turn_id.clone(),
+    });
+    let receipt = sessions.dispatch(chat.clone(), stop.clone()).await?;
+    assert!(matches!(commands.try_recv(), Ok(Command::Cancel)));
+    events.send(Event::Done).await?;
+    let stopped = snapshot(&events, &sessions.db, &chat, "stopped").await?;
+    assert!(stopped.queue_paused);
+    assert_eq!(stopped.queue.len(), 1);
+    assert_eq!(stopped.status, TurnStatus::Idle);
+    assert!(
+        stopped
+            .messages
+            .iter()
+            .any(|message| message.text == "partial")
+    );
+    assert!(commands.try_recv().is_err());
+
+    assert_eq!(sessions.dispatch(chat.clone(), stop).await?, receipt);
+    sessions
+        .dispatch(chat.clone(), command(Action::ResumeQueue))
+        .await?;
+    assert!(matches!(commands.try_recv(), Ok(Command::Input { .. })));
+    let error = sessions
+        .dispatch(chat.clone(), command(Action::StopTurn { turn_id }))
+        .await
+        .expect_err("a delayed Stop must not target the successor");
+    assert_eq!(error.status, StatusCode::CONFLICT);
+    let active = snapshot(&events, &sessions.db, &chat, "successor").await?;
+    assert_eq!(active.status, TurnStatus::Running);
+    assert!(!active.queue_paused);
+    assert!(commands.try_recv().is_err());
+    drop(events);
+    collector.await??;
+    Ok(())
+}
+
 fn question(id: &str, limit: Option<u32>) -> Event {
     Event::Request {
         kind: agent_chat_protocol::RequestKind::AnswerQuestion,

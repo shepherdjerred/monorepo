@@ -115,6 +115,7 @@ impl Store {
             history::backfill(&tx)?;
         }
         tx.execute_batch(include_str!("store/mail.sql"))?;
+        tx.execute_batch(include_str!("store/queue.sql"))?;
         tx.execute_batch("CREATE TABLE IF NOT EXISTS usage_revision(provider TEXT PRIMARY KEY, revision INTEGER NOT NULL)")?;
         tx.commit()?;
         Ok(Self {
@@ -196,7 +197,9 @@ impl Store {
 
     pub(crate) fn projects(&self) -> ApiResult<Vec<ProjectInfo>> {
         self.read(|db| {
-            let mut stmt = db.prepare("SELECT id,name FROM projects ORDER BY name,id")?;
+            let mut stmt = db.prepare(
+                "SELECT id,name FROM projects WHERE id NOT LIKE 'scratch:%' ORDER BY name,id",
+            )?;
             Ok(stmt
                 .query_map([], |r| {
                     Ok(ProjectInfo {
@@ -245,6 +248,15 @@ impl Store {
         request: &CreateChat,
         provider_available: bool,
     ) -> ApiResult<(ChatId, bool)> {
+        self.reserve_workspace(request, provider_available, None)
+    }
+
+    pub(crate) fn reserve_workspace(
+        &self,
+        request: &CreateChat,
+        provider_available: bool,
+        scratch_folder: Option<&Path>,
+    ) -> ApiResult<(ChatId, bool)> {
         self.write(|db| {
             let body = encode(request)?;
             let match_by_id = db
@@ -286,6 +298,13 @@ impl Store {
                 return Err(HostError::invalid(
                     "the provider has not advertised the selected model or mode",
                 ));
+            }
+            if let Some(folder) = scratch_folder {
+                let path = folder.to_str().context("scratch path is not valid UTF-8")?;
+                db.execute(
+                    "INSERT INTO projects(id,name,path) VALUES(?1,'Scratch chat',?2)",
+                    params![request.project_id, path],
+                )?;
             }
             let id = random_id();
             let initial_status = encode(&TurnStatus::Idle)?;
@@ -334,7 +353,17 @@ impl Store {
     }
 
     pub(crate) fn has_queue(&self, chat: &ChatId) -> ApiResult<bool> {
-        self.read(|db| Ok(!prompts::queue(db, chat)?.is_empty()))
+        self.read(|db| {
+            Ok(db.query_one(
+                "SELECT json_array_length(queue)>0 FROM chats WHERE id=?1",
+                [&chat.0],
+                |r| r.get(0),
+            )?)
+        })
+    }
+
+    pub(crate) fn check_stop_target(&self, chat: &ChatId, turn: &TurnId) -> ApiResult<()> {
+        self.read(|db| check_stop_target(db, &read_chat(db, chat)?, turn))
     }
     #[cfg(any(target_os = "macos", windows))]
     pub(crate) fn has_operations(&self, chat: &ChatId) -> ApiResult<bool> {
@@ -466,35 +495,43 @@ impl Store {
         self.write(|db| {
             let summary = read_chat(db, chat)?;
             let body = encode(command)?;
-            let prior: Option<(i64, String)> = db
-                .query_row(
-                    "SELECT seq, body FROM commands WHERE chat = ?1 AND id = ?2",
-                    params![chat.0, command.id.0],
-                    |row| Ok((row.get(0)?, row.get(1)?)),
-                )
-                .optional()?;
-
-            let (sequence, first_acceptance) = if let Some((sequence, previous_body)) = prior {
-                if previous_body != body {
+            if let Some(receipt) = accepted_receipt(db, chat, command, &body)? {
+                return Ok((receipt, false));
+            }
+            if matches!(
+                command.action,
+                Action::Send { .. } | Action::Submit { .. } | Action::Enqueue { .. } | Action::Steer { .. }
+            ) {
+                let directory: String =
+                    db.query_one("SELECT directory FROM chats WHERE id=?1", [&chat.0], |row| {
+                        row.get(0)
+                    })?;
+                if !Path::new(&directory).is_dir() {
                     return Err(HostError::conflict(
-                        "command ID already used with different input",
+                        "The working folder is unavailable. Restore it before sending another message.",
                     ));
                 }
-                (sequence, false)
-            } else {
-                let sequence = append_command_events(db, &summary, command)?;
-                db.execute(
-                    "INSERT INTO commands (chat, id, body, seq) VALUES (?1, ?2, ?3, ?4)",
-                    params![chat.0, command.id.0, body, sequence],
-                )?;
-                (sequence, true)
-            };
+            }
+            let sequence = append_command_events(db, &summary, command)?;
+            db.execute(
+                "INSERT INTO commands (chat, id, body, seq) VALUES (?1, ?2, ?3, ?4)",
+                params![chat.0, command.id.0, body, sequence],
+            )?;
             let receipt = CommandReceipt {
                 id: command.id.clone(),
                 sequence: wire_sequence(sequence)?,
             };
-            Ok((receipt, first_acceptance))
+            Ok((receipt, true))
         })
+    }
+
+    #[cfg(any(target_os = "macos", windows))]
+    pub(crate) fn receipt(
+        &self,
+        chat: &ChatId,
+        command: &ChatCommand,
+    ) -> ApiResult<Option<CommandReceipt>> {
+        self.read(|db| accepted_receipt(db, chat, command, &encode(command)?))
     }
 
     pub(crate) fn record(&self, chat: &ChatId, event: &ChatEvent) -> ApiResult<()> {
@@ -651,6 +688,33 @@ fn wire_sequence(seq: i64) -> Result<u64> {
     u64::try_from(seq).context("negative sequence in event storage")
 }
 
+fn accepted_receipt(
+    db: &Connection,
+    chat: &ChatId,
+    command: &ChatCommand,
+    body: &str,
+) -> ApiResult<Option<CommandReceipt>> {
+    let prior: Option<(i64, String)> = db
+        .query_row(
+            "SELECT seq, body FROM commands WHERE chat = ?1 AND id = ?2",
+            params![chat.0, command.id.0],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    let Some((sequence, previous_body)) = prior else {
+        return Ok(None);
+    };
+    if previous_body != body {
+        return Err(HostError::conflict(
+            "command ID already used with different input",
+        ));
+    }
+    Ok(Some(CommandReceipt {
+        id: command.id.clone(),
+        sequence: wire_sequence(sequence)?,
+    }))
+}
+
 fn current_decision(
     db: &Transaction<'_>,
     chat: &ChatSummary,
@@ -670,6 +734,26 @@ fn current_decision(
         return Err(anyhow::anyhow!("stored decision does not match chat status").into());
     }
     Ok(decision)
+}
+
+fn check_stop_target(db: &Connection, chat: &ChatSummary, turn: &TurnId) -> ApiResult<()> {
+    let current: Option<String> = db
+        .query_row(
+            "SELECT json_extract(body,'$.turn_id') FROM events
+             WHERE chat=?1 AND (
+                 json_extract(body,'$.type') IN (
+                     'turn_started','turn_finished','delivery_unconfirmed','interrupted'
+                 ) OR json_extract(body,'$.resolved_recovery') IS NOT NULL
+             ) ORDER BY seq DESC LIMIT 1",
+            [&chat.id.0],
+            |row| row.get(0),
+        )
+        .optional()?
+        .flatten();
+    if !active(&chat.status) || current.as_deref() != Some(&turn.0) {
+        return Err(HostError::conflict("This turn has already ended"));
+    }
+    Ok(())
 }
 
 /// Validate an action against the committed chat state, then record the events
@@ -718,6 +802,42 @@ fn append_command_events(
             ChatEvent::Notice {
                 resolved_recovery: None,
                 text: "Stop requested".into(),
+            }
+        }
+        Action::StopTurn { turn_id } => {
+            check_stop_target(db, chat, turn_id)?;
+            if !prompts::queue_paused(db, &chat.id)? {
+                let queue = prompts::queue(db, &chat.id)?;
+                db.execute("UPDATE chats SET queue='[]' WHERE id=?1", [&chat.id.0])?;
+                db.execute(
+                    "INSERT INTO held_queues(chat,queue) VALUES(?1,?2)",
+                    params![chat.id.0, encode(&queue)?],
+                )?;
+                append(
+                    db,
+                    &chat.id,
+                    &ChatEvent::QueueChanged {
+                        queue,
+                        paused: true,
+                    },
+                )?;
+            }
+            ChatEvent::Notice {
+                resolved_recovery: None,
+                text: "Stop requested. Follow-ups are paused.".into(),
+            }
+        }
+        Action::ResumeQueue => {
+            if !prompts::queue_paused(db, &chat.id)? {
+                return Err(HostError::conflict(
+                    "The follow-up queue is already resumed",
+                ));
+            }
+            let queue = prompts::queue(db, &chat.id)?;
+            db.execute("DELETE FROM held_queues WHERE chat=?1", [&chat.id.0])?;
+            ChatEvent::QueueChanged {
+                queue,
+                paused: false,
             }
         }
         Action::Answer {
@@ -776,7 +896,7 @@ fn append_command_events(
                 id: command.id.0.clone(),
                 parts: parts.clone(),
             });
-            ChatEvent::QueueChanged { queue }
+            prompts::queue_update(db, &chat.id, queue)?
         }
         Action::EditQueued { id, parts } => {
             if id.starts_with(mail::BATCH) {
@@ -791,7 +911,7 @@ fn append_command_events(
                 .find(|p| p.id == *id)
                 .ok_or_else(|| HostError::conflict("the follow-up is no longer queued"))?;
             entry.parts = parts.clone();
-            ChatEvent::QueueChanged { queue }
+            prompts::queue_update(db, &chat.id, queue)?
         }
         Action::RemoveQueued { id } => {
             let mut queue = prompts::queue(db, &chat.id)?;
@@ -803,7 +923,7 @@ fn append_command_events(
             if id.starts_with(mail::BATCH) {
                 mail::cancel_batch(db, id, "Removed from the follow-up queue")?;
             }
-            ChatEvent::QueueChanged { queue }
+            prompts::queue_update(db, &chat.id, queue)?
         }
         Action::Steer { turn_id, parts } => {
             prompts::validate_parts(db, &chat.id, parts, false)?;
@@ -884,11 +1004,13 @@ fn append(db: &Transaction<'_>, chat: &ChatId, event: &ChatEvent) -> ApiResult<i
         ChatEvent::TurnStarted { .. } => {
             db.execute("UPDATE chats SET provider_turn=NULL WHERE id=?1", [&chat.0])?;
         }
-        ChatEvent::QueueChanged { queue } => {
-            db.execute(
-                "UPDATE chats SET queue=?2 WHERE id=?1",
-                params![chat.0, encode(queue)?],
-            )?;
+        ChatEvent::QueueChanged { queue, paused } => {
+            let sql = if *paused {
+                "UPDATE held_queues SET queue=?2 WHERE chat=?1"
+            } else {
+                "UPDATE chats SET queue=?2 WHERE id=?1"
+            };
+            db.execute(sql, params![chat.0, encode(queue)?])?;
         }
         _ => {}
     }

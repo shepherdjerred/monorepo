@@ -1,12 +1,12 @@
 //! Stock Windows desktop frontend. Network and provider work stays in the shared client.
 mod actions;
-mod clipboard;
+pub(super) mod clipboard;
 mod conversation;
-mod dialog;
+pub(super) mod dialog;
 mod layout;
 mod links;
 mod management;
-mod native;
+pub(super) mod native;
 #[path = "../src/macos/chat/patches.rs"]
 mod patches;
 mod placement;
@@ -122,8 +122,8 @@ struct App {
     pending_form: Option<Update>,
     pending_uploads: VecDeque<PathBuf>,
 }
-pub(super) fn run() -> ExitCode {
-    match start() {
+pub(super) fn run(args: impl Iterator<Item = std::ffi::OsString>) -> ExitCode {
+    match parse_profile(args).and_then(start) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             native::alert(std::ptr::null_mut(), "Agent Chat", &e, MB_OK | MB_ICONERROR);
@@ -131,19 +131,22 @@ pub(super) fn run() -> ExitCode {
         }
     }
 }
-fn start() -> Result<(), String> {
-    let mut args = std::env::args_os().skip(1);
-    let profile = match args.next() {
-        None => ClientProfile::production()?,
+pub(super) fn parse_profile(
+    mut args: impl Iterator<Item = std::ffi::OsString>,
+) -> Result<ClientProfile, String> {
+    match args.next() {
+        None => ClientProfile::production(),
         Some(arg) if arg == "--profile-root" => {
             let dir = args.next().ok_or("Missing --profile-root directory.")?;
             if args.next().is_some() {
                 return Err("Unexpected Agent Chat argument.".into());
             }
-            ClientProfile::isolated(&PathBuf::from(dir))?
+            ClientProfile::isolated(&PathBuf::from(dir))
         }
-        _ => return Err("Usage: AgentChat.exe [--profile-root DIRECTORY]".into()),
-    };
+        _ => Err("Usage: AgentChat.exe [--profile-root DIRECTORY]".into()),
+    }
+}
+fn start(profile: ClientProfile) -> Result<(), String> {
     let _com = dialog::Apartment::open()?;
     let mut window = Window::new()?;
     layout::controls(&mut window)?;
@@ -569,7 +572,6 @@ impl App {
         let ready = self.state.online && !self.state.busy && !self.state.retry;
         for i in [
             id::SEND,
-            id::STOP,
             id::STEER,
             id::RESPOND,
             id::REPLY_SEND,
@@ -580,6 +582,8 @@ impl App {
         ] {
             self.w.enable(i, ready);
         }
+        self.w
+            .enable(id::STOP, ready && self.state.stoppable_turn().is_some());
         self.w.enable(
             id::UPGRADE,
             ready

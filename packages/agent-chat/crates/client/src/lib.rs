@@ -2,12 +2,15 @@
 mod attention;
 pub use attention::{AttentionHost, AttentionSource, work_label};
 mod connections;
+mod first_prompt;
+pub use first_prompt::{FirstDraft, FirstProject, FirstPrompt, StagedAttachment};
 pub mod mailbox;
 mod profile;
 mod subscription;
 mod transport;
 pub use transport::pinned_tls;
 mod upload;
+pub use upload::read as read_first_attachment;
 mod usage;
 mod worker;
 
@@ -66,6 +69,20 @@ pub struct ClientState {
 }
 
 impl ClientState {
+    /// The user-visible host turn, if its worker can safely cancel it.
+    pub fn stoppable_turn(&self) -> Option<&agent_chat_protocol::TurnId> {
+        if matches!(
+            self.state.status,
+            agent_chat_protocol::TurnStatus::Running
+                | agent_chat_protocol::TurnStatus::Waiting { .. }
+        ) && self.worker.as_ref().is_some_and(|w| w.targeted_stop)
+        {
+            self.state.turn_id.as_ref()
+        } else {
+            None
+        }
+    }
+
     /// A host may be reachable through more than one paired address. Show its
     /// newest live observation once, ahead of any stale copy from another route.
     pub fn attention_hosts(&self) -> impl Iterator<Item = &AttentionHost> {
@@ -129,6 +146,7 @@ impl ClientState {
         self.retry = matches!(
             intent,
             Intent::Create(_)
+                | Intent::StartChat(_)
                 | Intent::Command(_, _)
                 | Intent::Fork(..)
                 | Intent::ForkAndSend(..)
@@ -145,6 +163,9 @@ impl ClientState {
     /// Apply one worker event in delivery order.
     pub fn apply(&mut self, event: Update) {
         match event {
+            Update::FirstPromptAccepted { .. } | Update::FirstPromptRejected(_) => {
+                self.retry = false;
+            }
             Update::UsageInvalidated(_) => {}
             Update::Usage {
                 host,
@@ -406,6 +427,10 @@ impl ClientState {
                 self.retry = false;
             }
             Update::Error(message) => self.notice = message,
+            Update::CommandRejected(message) => {
+                self.notice = message;
+                self.retry = false;
+            }
             Update::Accepted(submitted) => {
                 if submitted.as_ref() == Some(&self.draft) {
                     self.draft.clear();
@@ -431,6 +456,23 @@ mod tests {
             project_id: "work".into(),
             status: TurnStatus::Idle,
         }
+    }
+
+    #[test]
+    fn a_rejected_stop_preserves_the_draft_and_releases_retry() {
+        let mut state = ClientState {
+            busy: true,
+            retry: true,
+            draft: "an unsent follow-up".into(),
+            ..Default::default()
+        };
+        state.apply(Update::CommandRejected(
+            "This turn has already ended".into(),
+        ));
+        state.apply(Update::Finished);
+        assert_eq!(state.draft, "an unsent follow-up");
+        assert_eq!(state.notice, "This turn has already ended");
+        assert!(!state.busy && !state.retry);
     }
     #[test]
     fn retired_observation_cannot_restore_forgotten_requests_or_shadow_a_live_route() {

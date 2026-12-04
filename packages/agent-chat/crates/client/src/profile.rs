@@ -15,6 +15,106 @@ pub struct ClientProfile {
 }
 
 impl ClientProfile {
+    /// Copy a first-chat attachment into the profile so it survives closing
+    /// the composer or losing access to the originally selected file.
+    pub fn stage_first_attachment(
+        &self,
+        name: String,
+        bytes: &[u8],
+    ) -> Result<crate::StagedAttachment, String> {
+        crate::upload::mime(bytes)?;
+        let (directory, _lock) = self.lock_window()?;
+        let mut staged = tempfile::Builder::new()
+            .prefix("first-attachment-")
+            .tempfile_in(directory)
+            .map_err(|e| e.to_string())?;
+        staged.write_all(bytes).map_err(|e| e.to_string())?;
+        staged.as_file().sync_all().map_err(|e| e.to_string())?;
+        let (_, path) = staged.keep().map_err(|e| e.to_string())?;
+        Ok(crate::StagedAttachment { name, path })
+    }
+
+    /// Remove an app-owned staging file once no local draft refers to it.
+    pub fn discard_first_attachment(
+        &self,
+        attachment: &crate::StagedAttachment,
+    ) -> Result<(), String> {
+        let (directory, _lock) = self.lock_window()?;
+        let Some(name) = attachment.path.file_name() else {
+            return Err("Missing staged attachment name.".into());
+        };
+        if attachment.path != directory.join(name)
+            || !name.to_string_lossy().starts_with("first-attachment-")
+        {
+            return Err("Attachment is outside the profile staging directory.".into());
+        }
+        if self
+            .first_prompt()?
+            .is_some_and(|draft| draft.files.contains(attachment))
+            || self
+                .new_chat_draft()?
+                .is_some_and(|draft| draft.files.contains(attachment))
+        {
+            return Ok(());
+        }
+        match fs::remove_file(&attachment.path) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
+    /// Snapshot an in-flight first prompt before any network side effects.
+    pub fn save_first_prompt(&self, prompt: Option<&crate::FirstPrompt>) -> Result<(), String> {
+        self.save_client_json("first-prompt.json", &prompt)
+    }
+
+    pub fn first_prompt(&self) -> Result<Option<crate::FirstPrompt>, String> {
+        let path = self.root.join("client/first-prompt.json");
+        match fs::read(path) {
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .map_err(|e| format!("Cannot restore the first prompt: {e}")),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(format!("Cannot open the saved first prompt: {e}")),
+        }
+    }
+
+    /// Replace the editable draft before dropping its creation and submission
+    /// identities. A crash between the writes leaves those IDs retryable.
+    pub fn finish_first_prompt(
+        &self,
+        id: &agent_chat_protocol::CommandId,
+        draft: &crate::FirstDraft,
+    ) -> Result<(), String> {
+        let (directory, _lock) = self.lock_window()?;
+        if self
+            .first_prompt()?
+            .is_some_and(|prompt| &prompt.submission_id == id)
+        {
+            Self::write_client_json(&directory, "new-chat-draft.json", draft)?;
+            Self::write_client_json(
+                &directory,
+                "first-prompt.json",
+                &Option::<crate::FirstPrompt>::None,
+            )?;
+        }
+        Ok(())
+    }
+    /// Keep an edited composer separately from any in-flight first send.
+    pub fn save_new_chat_draft(&self, draft: &crate::FirstDraft) -> Result<(), String> {
+        self.save_client_json("new-chat-draft.json", draft)
+    }
+
+    pub fn new_chat_draft(&self) -> Result<Option<crate::FirstDraft>, String> {
+        let path = self.root.join("client/new-chat-draft.json");
+        match fs::read(path) {
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .map(Some)
+                .map_err(|e| format!("Cannot restore the new-chat draft: {e}")),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(format!("Cannot open the saved new-chat draft: {e}")),
+        }
+    }
     pub fn production() -> Result<Self, String> {
         Ok(Self {
             root: dirs::data_local_dir()
@@ -119,13 +219,25 @@ impl ClientProfile {
         Ok((directory, lock))
     }
     pub fn save_window(&self, window: &SavedWindow) -> Result<(), String> {
+        self.save_client_json("window.json", window)
+    }
+
+    fn save_client_json(&self, name: &str, value: &impl Serialize) -> Result<(), String> {
         let (directory, _lock) = self.lock_window()?;
-        let mut file = tempfile::NamedTempFile::new_in(&directory).map_err(|e| e.to_string())?;
-        serde_json::to_writer(file.as_file_mut(), window).map_err(|e| e.to_string())?;
+        Self::write_client_json(&directory, name, value)
+    }
+
+    fn write_client_json(
+        directory: &Path,
+        name: &str,
+        value: &impl Serialize,
+    ) -> Result<(), String> {
+        let mut file = tempfile::NamedTempFile::new_in(directory).map_err(|e| e.to_string())?;
+        serde_json::to_writer(file.as_file_mut(), value).map_err(|e| e.to_string())?;
         file.flush()
             .and_then(|()| file.as_file().sync_all())
             .map_err(|e| e.to_string())?;
-        file.persist(directory.join("window.json"))
+        file.persist(directory.join(name))
             .map_err(|e| e.to_string())?;
         #[cfg(unix)]
         fs::File::open(directory)
@@ -184,6 +296,47 @@ pub struct SavedWindow {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn first_send_acknowledgment_keeps_newer_text_and_releases_its_staging_file()
+    -> Result<(), String> {
+        let directory = tempfile::tempdir().map_err(|e| e.to_string())?;
+        let profile = ClientProfile::isolated(directory.path())?;
+        let file = profile.stage_first_attachment("test.txt".into(), b"payload")?;
+        let prompt = crate::FirstPrompt {
+            host: HostIdentity::Local {
+                certificate_sha256: "1".repeat(64),
+            },
+            creation_id: agent_chat_protocol::CommandId::new(),
+            submission_id: agent_chat_protocol::CommandId::new(),
+            provider_id: "codex".into(),
+            project: None,
+            title: "First prompt".into(),
+            text: "First prompt".into(),
+            files: vec![file.clone()],
+        };
+        profile.save_first_prompt(Some(&prompt))?;
+        let newer = crate::FirstDraft {
+            text: "Next draft".into(),
+            files: vec![],
+            agent: Some("codex".into()),
+        };
+        profile.save_new_chat_draft(&newer)?;
+        profile.discard_first_attachment(&file)?;
+        assert!(file.path.is_file());
+        let reopened = ClientProfile::isolated(directory.path())?;
+        assert_eq!(reopened.first_prompt()?, Some(prompt.clone()));
+        assert_eq!(reopened.new_chat_draft()?, Some(newer.clone()));
+        reopened.finish_first_prompt(&agent_chat_protocol::CommandId::new(), &newer)?;
+        assert_eq!(reopened.first_prompt()?, Some(prompt.clone()));
+        reopened.finish_first_prompt(&prompt.submission_id, &newer)?;
+        assert_eq!(reopened.first_prompt()?, None);
+        assert_eq!(reopened.new_chat_draft()?, Some(newer));
+        reopened.discard_first_attachment(&file)?;
+        assert!(!file.path.exists());
+        Ok(())
+    }
+
     #[test]
     fn private_checkpoint_is_scoped_and_only_forgotten_for_matching_host() -> Result<(), String> {
         let first = tempfile::tempdir().map_err(|e| e.to_string())?;

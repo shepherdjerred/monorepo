@@ -48,7 +48,7 @@ use super::controls::{bind, button, column, inset, label, row};
 use agent_chat_client::{ClientState, Intent};
 use agent_chat_protocol::{
     Action, ChatCommand, ChatId, CommandId, ControlAction, DecisionId, Draft, PendingDecision,
-    PromptPart, SessionCapabilities, TurnStatus,
+    PromptPart, SessionCapabilities, TurnId, TurnStatus,
 };
 use objc2::{
     MainThreadMarker, MainThreadOnly,
@@ -95,6 +95,8 @@ struct Target {
     parts: Vec<PromptPart>,
     capabilities: SessionCapabilities,
     turn: Option<String>,
+    stoppable_turn: Option<TurnId>,
+    queue_paused: bool,
     edited: bool,
 }
 
@@ -115,6 +117,8 @@ impl Target {
         let applies = match &action {
             Action::Send { text } => !self.active && !text.trim().is_empty(),
             Action::Stop => self.active,
+            Action::StopTurn { turn_id } => self.stoppable_turn.as_ref() == Some(turn_id),
+            Action::ResumeQueue => self.queue_paused,
             Action::Answer { decision_id, .. } | Action::Reply { decision_id, .. } => {
                 self.decision.as_ref() == Some(decision_id)
             }
@@ -262,6 +266,7 @@ pub(super) struct ChatPanel {
     positions: Rc<RefCell<Vec<(u64, objc2_foundation::NSRange)>>>,
     menus: Option<(SessionCapabilities, Vec<PromptPart>)>,
     queued_items: Vec<agent_chat_protocol::QueuedPrompt>,
+    queue_paused: bool,
     meta: Option<ChatMenuKey>,
     transcript: Transcript,
     reading: reading::Reading,
@@ -612,8 +617,13 @@ impl ChatPanel {
         let stop_button = button(mtm, "Stop", {
             let (target, send) = (target.clone(), send.clone());
             move || {
-                let intent = target.borrow_mut().command(Action::Stop);
+                let mut target = target.borrow_mut();
+                let intent = target
+                    .stoppable_turn
+                    .clone()
+                    .and_then(|turn_id| target.command(Action::StopTurn { turn_id }));
                 if let Some(intent) = intent {
+                    drop(target);
                     send(intent);
                 }
             }
@@ -787,6 +797,7 @@ impl ChatPanel {
             suggestions,
             menus: None,
             queued_items: Vec::new(),
+            queue_paused: false,
             meta: None,
             transcript: Transcript::default(),
             reading,
@@ -862,6 +873,8 @@ impl ChatPanel {
             target.decision = state.state.pending.as_ref().map(|d| d.id.clone());
             target.ready = ready;
             target.turn.clone_from(&state.state.provider_turn);
+            target.stoppable_turn = state.stoppable_turn().cloned();
+            target.queue_paused = state.state.queue_paused;
             target.capabilities.clone_from(&state.state.capabilities);
             (reset, commands_changed)
         };
@@ -984,16 +997,21 @@ impl ChatPanel {
             );
             self.menus = Some((cap.clone(), attached));
         }
-        if reset || self.queued_items != state.state.queue {
+        if reset
+            || self.queued_items != state.state.queue
+            || self.queue_paused != state.state.queue_paused
+        {
             options::queue(
                 self.mtm,
                 &self.queue,
                 &state.state.queue,
+                state.state.queue_paused,
                 &self.target,
                 &self.send,
                 &self.composer,
             );
             self.queued_items.clone_from(&state.state.queue);
+            self.queue_paused = state.state.queue_paused;
         }
         if let Some(chat) = chat {
             let pinned = state.selected_pinned;
@@ -1071,7 +1089,8 @@ impl ChatPanel {
                 "Return sends. Shift-Return inserts a new line."
             })));
         self.stop_button.setHidden(!active);
-        self.stop_button.setEnabled(ready && active);
+        self.stop_button
+            .setEnabled(ready && state.stoppable_turn().is_some());
         let has_input = !self.composer.string().to_string().trim().is_empty()
             || !self.target.borrow().parts.is_empty();
         self.recover

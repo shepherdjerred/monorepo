@@ -4,6 +4,7 @@ mod health;
 mod integration;
 #[path = "update/legacy.rs"]
 mod legacy;
+mod runtime;
 #[path = "../../host/src/identity/windows_directory.rs"]
 mod windows_directory;
 
@@ -31,6 +32,9 @@ pub(super) struct Package {
     /// Sign and timestamp all executables using the repository's release publisher.
     #[arg(long)]
     sign: bool,
+    /// Package the WinUI frontend and its private Windows App Runtime.
+    #[arg(long)]
+    winui: bool,
 }
 
 /// Also serves as a stable, argument-preserving PATH forwarder after copying
@@ -64,10 +68,10 @@ pub(super) fn install_if_bundled() -> Result<bool> {
         return Ok(false);
     };
     let options = Install::parse();
-    if manifest.signed {
+    if manifest.signed() {
         integration::verify_signature(&executable)?;
     }
-    println!("Installing Agent Chat ({})", signing(manifest.signed));
+    println!("Installing Agent Chat ({})", signing(manifest.signed()));
     let layout = Layout::open(options.profile.profile_root.as_deref())?;
     let _lock = layout.lock()?;
     recover(&layout)?;
@@ -436,14 +440,23 @@ pub(super) fn package(options: &Package) -> Result<()> {
     let output = work.path().join("output");
     fs::create_dir(&output)?;
     let signer = root.join("../native-release/windows/sign-artifact.ps1");
-    let binaries = crate::build_binaries(crate::cargo(&root).args([
+    let mut build = crate::cargo(&root);
+    build.args([
         "build",
         "--release",
         "--locked",
         "--workspace",
         "--bins",
         "--message-format=json-render-diagnostics",
-    ]))?;
+    ]);
+    // Collect only runtime files produced for this build. An existing Cargo
+    // profile directory can contain DLLs from unrelated feature combinations.
+    let target = options.winui.then(tempfile::tempdir).transpose()?;
+    if let Some(target) = &target {
+        build.args(["--features", "agent-chat/winui", "--target-dir"]);
+        build.arg(target.path());
+    }
+    let binaries = crate::build_binaries(&mut build)?;
     for (target, name) in [
         ("agent-chat", BINARIES[0]),
         ("agent-chat-host", BINARIES[1]),
@@ -462,14 +475,19 @@ pub(super) fn package(options: &Package) -> Result<()> {
         }
     }
     let setup = output.join("AgentChat-Setup.exe");
-    archive::bundle(
-        binaries
-            .get("agent-chat-package")
-            .context("installer stub missing")?,
-        work.path(),
-        &setup,
-        options.sign,
-    )?;
+    let stub = binaries
+        .get("agent-chat-package")
+        .context("installer stub missing")?;
+    if options.winui {
+        let runtime_dir = binaries
+            .get("agent-chat")
+            .and_then(|exe| exe.parent())
+            .context("WinUI build directory missing")?;
+        let assets = runtime::stage(runtime_dir, work.path())?;
+        archive::bundle_with_assets(stub, work.path(), &setup, options.sign, &assets)?;
+    } else {
+        archive::bundle(stub, work.path(), &setup, options.sign)?;
+    }
     if options.sign {
         integration::script(&signer, &setup)?;
     }
@@ -595,7 +613,7 @@ impl Layout {
         let dir = self.release(id)?;
         let manifest = Manifest::read(&dir)?;
         ensure!(
-            (self.dev && !manifest.signed || manifest.id()? == id)
+            (self.dev && !manifest.signed() || manifest.id()? == id)
                 && fs::read_to_string(dir.join("build-id"))? == id,
             "release identity mismatch"
         );
@@ -647,7 +665,7 @@ impl Layout {
         let digest = manifest.id()?;
         let id = override_id.unwrap_or(&digest);
         ensure!(
-            override_id.is_none() || self.dev && !manifest.signed,
+            override_id.is_none() || self.dev && !manifest.signed(),
             "only isolated unsigned builds can have a test identity"
         );
         let target = self.release(id)?;
@@ -655,7 +673,7 @@ impl Layout {
         fs::create_dir_all(parent)?;
         let stage = tempfile::tempdir_in(parent)?;
         archive::extract(setup, start, manifest, stage.path())?;
-        if manifest.signed {
+        if manifest.signed() {
             for name in BINARIES {
                 integration::verify_signature(&stage.path().join(name))?;
             }

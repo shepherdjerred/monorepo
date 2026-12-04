@@ -66,6 +66,7 @@ fn fixture() -> ClientState {
         online: true,
         host: Some(HostInfo {
             name: "MacBook".into(),
+            scratch_chats: false,
             projects: vec![agent_chat_protocol::ProjectInfo {
                 id: "project".into(),
                 name: "Agent Chat".into(),
@@ -186,6 +187,7 @@ pub(super) fn run() {
         running: true,
         upgrade_available: true,
         can_upgrade: true,
+        targeted_stop: true,
     });
     panel.update(&state);
     assert!(
@@ -692,6 +694,7 @@ fn rich_controls(
     state
         .state
         .apply(&ChatEvent::QueueChanged {
+            paused: false,
             queue: vec![agent_chat_protocol::QueuedPrompt {
                 id: "next".into(),
                 parts: follow.clone(),

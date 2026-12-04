@@ -10,6 +10,8 @@ use windows_sys::Win32::{
 
 // Standard CF_BITMAP from WinUser.h. Windows can synthesize it from a DIB.
 const BITMAP_FORMAT: u32 = 2;
+#[cfg(feature = "winui")]
+const UNICODE_TEXT: u32 = 13;
 
 struct Clipboard;
 impl Drop for Clipboard {
@@ -19,7 +21,46 @@ impl Drop for Clipboard {
     }
 }
 
-pub(super) fn pasted_image(owner: HWND) -> Result<Option<Vec<u8>>, String> {
+#[cfg(feature = "winui")]
+pub(crate) fn has_image() -> bool {
+    // SAFETY: format queries only inspect the public list of clipboard formats.
+    unsafe {
+        let png = RegisterClipboardFormatW(windows_sys::w!("PNG"));
+        IsClipboardFormatAvailable(png) != 0 || IsClipboardFormatAvailable(BITMAP_FORMAT) != 0
+    }
+}
+
+#[cfg(feature = "winui")]
+pub(crate) fn copy_text(owner: HWND, text: &str) -> Result<(), String> {
+    let text: Vec<_> = text.encode_utf16().chain([0]).collect();
+    // SAFETY: the calling window owns the clipboard once this call succeeds.
+    if unsafe { OpenClipboard(owner) } == 0 {
+        return Err("Another application is using the clipboard.".into());
+    }
+    let _clipboard = Clipboard;
+    // SAFETY: allocation uses the exact number of bytes copied and remains local
+    // until the successful call to SetClipboardData transfers ownership.
+    unsafe {
+        let memory = GlobalAlloc(GMEM_MOVEABLE, text.len() * size_of::<u16>());
+        if memory.is_null() {
+            return Err("Cannot allocate clipboard text.".into());
+        }
+        let target = GlobalLock(memory).cast::<u16>();
+        if target.is_null() {
+            windows_sys::Win32::Foundation::GlobalFree(memory);
+            return Err("Cannot access clipboard text.".into());
+        }
+        std::ptr::copy_nonoverlapping(text.as_ptr(), target, text.len());
+        GlobalUnlock(memory);
+        if EmptyClipboard() == 0 || SetClipboardData(UNICODE_TEXT, memory).is_null() {
+            windows_sys::Win32::Foundation::GlobalFree(memory);
+            return Err("Cannot copy text to the clipboard.".into());
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn pasted_image(owner: HWND) -> Result<Option<Vec<u8>>, String> {
     // SAFETY: OS string literal is terminated; owner is the calling UI window.
     let png = unsafe { RegisterClipboardFormatW(windows_sys::w!("PNG")) };
     // SAFETY: format queries only inspect the current clipboard.

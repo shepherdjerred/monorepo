@@ -84,6 +84,7 @@ fn fixture() -> ClientState {
         online: true,
         host: Some(HostInfo {
             name: "Test Host".into(),
+            scratch_chats: false,
             projects: vec![project("one"), project("two")],
             providers: vec![
                 provider("first", true),

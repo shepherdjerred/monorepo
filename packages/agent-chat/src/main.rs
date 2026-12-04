@@ -7,6 +7,8 @@ mod macos;
 pub mod macos;
 #[cfg(windows)]
 mod windows;
+#[cfg(all(windows, feature = "winui"))]
+mod winui;
 
 #[cfg(target_os = "macos")]
 fn main() -> std::process::ExitCode {
@@ -14,7 +16,16 @@ fn main() -> std::process::ExitCode {
 }
 #[cfg(windows)]
 fn main() -> std::process::ExitCode {
-    windows::run()
+    let args = std::env::args_os().skip(1);
+    #[cfg(feature = "winui")]
+    let args = {
+        let mut args = args.peekable();
+        if args.next_if(|arg| arg == "--classic").is_none() {
+            return winui::run(args);
+        }
+        args
+    };
+    windows::run(args)
 }
 #[cfg(not(any(target_os = "macos", windows)))]
 fn main() -> std::process::ExitCode {

@@ -254,6 +254,16 @@ pub(super) fn verify(
             })
             .expect("session options");
         state.usage = Some(usage());
+        state.worker = Some(agent_chat_protocol::WorkerStatus {
+            chat_id: chat.clone(),
+            coordinator_build: "43".into(),
+            worker_build: Some("43".into()),
+            available_build: "43".into(),
+            running: true,
+            upgrade_available: false,
+            can_upgrade: false,
+            targeted_stop: true,
+        });
         panel.update(&state);
         window.setContentSize(NSSize::new(800., 560.));
         panel.adjust_measure(800.);
@@ -426,7 +436,9 @@ pub(super) fn verify(
         let stop = find::<NSButton>(parent, "chat.stop").expect("stop action");
         fire(&stop);
         assert!(
-            matches!(calls.borrow().last(),Some(Intent::Command(target, command)) if target == &chat && matches!(command.action, Action::Stop))
+            matches!(calls.borrow().last(), Some(Intent::Command(target, command))
+                if target == &chat && matches!(&command.action, Action::StopTurn { turn_id }
+                    if turn_id.0 == "fixture-turn"))
         );
         assert_eq!(
             editor.string().to_string(),

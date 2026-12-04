@@ -150,6 +150,45 @@ fn action_labels_come_from_protocol_types_and_not_the_prose() -> Result<()> {
 }
 
 #[test]
+fn codex_network_approval_identifies_the_destination_and_exact_choices() -> Result<()> {
+    use agent_chat_core::RequestKind;
+    let mut wire = fixture(Protocol::Codex);
+    let effects = wire.codex_event(
+        "item/commandExecution/requestApproval",
+        &json!({
+            "threadId": "session",
+            "networkApprovalContext": {"host":"artifacts.example.com","protocol":"https","port":8443},
+            "availableDecisions": ["accept", "decline"]
+        }),
+        Some(&json!(5)),
+    )?;
+    let (prompt, choices) = effects
+        .iter()
+        .find_map(|effect| match effect {
+            Effect::Emit(Event::Request {
+                kind: RequestKind::ApproveAction,
+                title,
+                options,
+                ..
+            }) => Some((title, options)),
+            _ => None,
+        })
+        .context("expected a network permission request")?;
+    assert_eq!(
+        prompt,
+        "Allow network access\nDestination: artifacts.example.com\nProtocol: https\nPort: 8443"
+    );
+    assert_eq!(
+        choices
+            .iter()
+            .map(|choice| choice.id.as_str())
+            .collect::<Vec<_>>(),
+        ["accept", "decline"]
+    );
+    Ok(())
+}
+
+#[test]
 fn resumed_codex_is_ready_only_after_restore_choices_have_arrived() -> Result<()> {
     let mut wire = Wire::new(
         Protocol::Codex,

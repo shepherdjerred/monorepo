@@ -5,8 +5,8 @@ use std::{
 };
 
 use agent_chat_protocol::{
-    ChatCommand, ChatId, ChatSummary, CommandReceipt, CreateChat, HostInfo, PairRequest,
-    PairResponse, ProjectInfo, ProviderInfo,
+    ChatCommand, ChatId, ChatSummary, CommandReceipt, CreateChat, CreateScratch, HostInfo,
+    PairRequest, PairResponse, ProjectInfo, ProviderInfo, WorkspaceMode,
 };
 use axum::{
     Extension, Json, Router,
@@ -60,6 +60,7 @@ pub(crate) fn router(host: Arc<Host>) -> Router {
         .route("/v1/pairing", post(pairing))
         .route("/v1/sharing", post(sharing))
         .route("/v1/chats", get(chats).post(create))
+        .route("/v1/scratch-chats", post(create_scratch))
         .route("/v1/history", get(history::search))
         .route(
             "/v1/chats/{id}",
@@ -264,6 +265,7 @@ async fn current(State(host): State<Arc<Host>>) -> Api<HostInfo> {
         name: host.name.clone(),
         projects: host.store.projects()?,
         providers,
+        scratch_chats: true,
     }))
 }
 
@@ -366,6 +368,41 @@ async fn create(
     State(host): State<Arc<Host>>,
     Json(request): Json<CreateChat>,
 ) -> Api<ChatSummary> {
+    if request
+        .project_id
+        .starts_with(workspace::SCRATCH_PROJECT_PREFIX)
+    {
+        return Err(HostError::invalid("select a registered project"));
+    }
+    create_workspace(host, request, None).await
+}
+
+async fn create_scratch(
+    State(host): State<Arc<Host>>,
+    Json(request): Json<CreateScratch>,
+) -> Api<ChatSummary> {
+    let mut root = host.state_dir.as_os_str().to_owned();
+    root.push(".scratch");
+    let root = PathBuf::from(root);
+    let key = digest(&request.command_id.0);
+    let folder = root.join(&key);
+    let request = CreateChat {
+        command_id: request.command_id,
+        project_id: format!("{}{key}", workspace::SCRATCH_PROJECT_PREFIX),
+        provider_id: request.provider_id,
+        title: request.title,
+        workspace: WorkspaceMode::Existing,
+        model: None,
+        mode: None,
+    };
+    create_workspace(host, request, Some((root, folder))).await
+}
+
+async fn create_workspace(
+    host: Arc<Host>,
+    request: CreateChat,
+    scratch: Option<(PathBuf, PathBuf)>,
+) -> Api<ChatSummary> {
     if request.command_id.0.is_empty()
         || request.command_id.0.len() > 128
         || request.title.trim().is_empty()
@@ -375,7 +412,6 @@ async fn create(
             "provide a command ID and a short chat title",
         ));
     }
-    let project = host.store.project_path(&request.project_id)?;
     let available = host
         .sessions
         .registry
@@ -385,15 +421,29 @@ async fn create(
     // The async task owns the provisioning lock even when the HTTP request goes away.
     let chat = tokio::spawn(async move {
         let _guard = host.creating.lock().await;
-        let (id, ready) = host.store.reserve_chat(&request, available)?;
+        let (id, ready, project) = match &scratch {
+            Some((_, folder)) => {
+                let (id, ready) =
+                    host.store
+                        .reserve_workspace(&request, available, Some(folder))?;
+                (id, ready, folder.clone())
+            }
+            None => {
+                let project = host.store.project_path(&request.project_id)?;
+                let (id, ready) = host.store.reserve_chat(&request, available)?;
+                (id, ready, project)
+            }
+        };
         if !ready {
             let dir = host.state_dir.join("worktrees").join(&id.0);
             let mode = request.workspace;
-            let directory =
-                tokio::task::spawn_blocking(move || workspace::provision(&project, &dir, &mode))
-                    .await
-                    .map_err(anyhow::Error::from)?
-                    .map_err(|e| HostError::invalid(e.to_string()))?;
+            let directory = tokio::task::spawn_blocking(move || match scratch {
+                Some((root, folder)) => workspace::prepare_scratch(&root, &folder),
+                None => workspace::provision(&project, &dir, &mode),
+            })
+            .await
+            .map_err(anyhow::Error::from)?
+            .map_err(|e| HostError::invalid(e.to_string()))?;
             host.store.finish_chat(&id, &directory)?;
         }
         host.store.chat(&id)

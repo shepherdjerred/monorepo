@@ -105,6 +105,74 @@ fn queue_claim_is_atomic_and_uncertain_delivery_is_never_replayed() -> Result<()
 }
 
 #[test]
+fn an_old_v4_reader_cannot_dispatch_or_replace_held_followups() -> Result<()> {
+    use agent_chat_protocol::PromptPart;
+
+    let dir = TempDir::new()?;
+    let (db, chat) = setup(dir.path())?;
+    db.accept(&chat, &prompt("first", "in flight"))?;
+    let turn_id = db
+        .events(&chat, 0)?
+        .into_iter()
+        .find_map(|item| match item.event {
+            ChatEvent::TurnStarted { turn_id } => Some(turn_id),
+            _ => None,
+        })
+        .context("host turn is active")?;
+    let parts = vec![PromptPart::Text {
+        text: "hold this".into(),
+    }];
+    let command = |action| ChatCommand {
+        id: CommandId::new(),
+        action,
+    };
+    let queued = command(Action::Enqueue {
+        parts: parts.clone(),
+    });
+    db.accept(&chat, &queued)?;
+    db.accept(&chat, &command(Action::StopTurn { turn_id }))?;
+    db.record(&chat, &ChatEvent::TurnFinished)?;
+    drop(db);
+
+    let path = dir.path().join("db");
+    let legacy = rusqlite::Connection::open(&path)?;
+    let version: u32 = legacy.query_one("PRAGMA user_version", [], |row| row.get(0))?;
+    assert_eq!(version, 4);
+    let visible: String =
+        legacy.query_row("SELECT queue FROM chats WHERE id=?1", [&chat.0], |row| {
+            row.get(0)
+        })?;
+    assert_eq!(visible, "[]");
+    let overwrite = legacy.execute("UPDATE chats SET queue='[{}]' WHERE id=?1", [&chat.0]);
+    assert!(
+        overwrite
+            .expect_err("the legacy write must fail without releasing the hold")
+            .to_string()
+            .contains("paused queue")
+    );
+    drop(legacy);
+
+    let db = Store::open(&path)?;
+    db.recover()?;
+    assert!(!db.has_queue(&chat)?);
+    assert!(db.next_queued(&chat)?.is_none());
+    let edited = vec![PromptPart::Text {
+        text: "edited while held".into(),
+    }];
+    db.accept(
+        &chat,
+        &command(Action::EditQueued {
+            id: queued.id.0,
+            parts: edited.clone(),
+        }),
+    )?;
+    assert!(db.next_queued(&chat)?.is_none());
+    db.accept(&chat, &command(Action::ResumeQueue))?;
+    assert_eq!(db.next_queued(&chat)?, Some(edited));
+    Ok(())
+}
+
+#[test]
 fn resource_and_attachment_metadata_are_confined_to_the_chat() -> Result<()> {
     use agent_chat_protocol::{Draft, PromptPart};
     let dir = TempDir::new()?;

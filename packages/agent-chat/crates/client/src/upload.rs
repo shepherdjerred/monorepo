@@ -2,7 +2,8 @@
 use agent_chat_protocol::MAX_ATTACHMENT_BYTES;
 use std::{io::Read, path::Path};
 
-pub(super) fn read(path: &Path) -> Result<(String, Vec<u8>), String> {
+/// Read a regular user-selected attachment within the host upload limit.
+pub fn read(path: &Path) -> Result<(String, Vec<u8>), String> {
     let name = path
         .file_name()
         .and_then(|name| name.to_str())

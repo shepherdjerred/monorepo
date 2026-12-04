@@ -260,12 +260,22 @@ pub(super) fn queue(
     mtm: MainThreadMarker,
     popup: &Retained<NSPopUpButton>,
     queue: &[QueuedPrompt],
+    paused: bool,
     target: &Rc<RefCell<Target>>,
     send: &SendIntent,
     editor: &Retained<NSTextView>,
 ) {
-    let menu = begin(mtm, popup, &format!("Queued ({})", queue.len()));
-    popup.setHidden(queue.is_empty());
+    let title = if paused { "Queue paused" } else { "Queued" };
+    let menu = begin(mtm, popup, &format!("{title} ({})", queue.len()));
+    popup.setHidden(queue.is_empty() && !paused);
+    if paused {
+        menu_action(
+            mtm,
+            &menu,
+            "Resume queue",
+            command(target, send, Action::ResumeQueue),
+        );
+    }
     for (position, q) in queue.iter().enumerate() {
         let text = q
             .parts

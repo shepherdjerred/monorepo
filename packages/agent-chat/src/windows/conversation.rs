@@ -277,6 +277,9 @@ impl App {
         if !state.queue.is_empty() {
             choices.push(("Queued messages…", 5));
         }
+        if state.queue_paused {
+            choices.push(("Resume queue", 11));
+        }
         if state.capabilities.fork && !state.checkpoints.is_empty() {
             choices.extend([
                 ("Branch from checkpoint…", 6),
@@ -385,6 +388,7 @@ impl App {
                     self.inspector = true;
                     self.dispatch(Intent::InspectWorker(id));
                 }
+                11 => self.act(Action::ResumeQueue),
                 _ => {}
             }
         }

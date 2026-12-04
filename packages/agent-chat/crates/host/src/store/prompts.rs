@@ -191,7 +191,10 @@ impl Store {
     }
     pub(crate) fn next_queued(&self, chat: &ChatId) -> ApiResult<Option<Vec<PromptPart>>> {
         self.write(|db| {
-            if read_chat(db, chat)?.status != TurnStatus::Idle || compacting(db, chat)? {
+            if read_chat(db, chat)?.status != TurnStatus::Idle
+                || queue_paused(db, chat)?
+                || compacting(db, chat)?
+            {
                 return Ok(None);
             }
             let mut queue = queue(db, chat)?;
@@ -203,7 +206,14 @@ impl Store {
                 let Some(parts) = super::mail::seal(db, chat, &entry.id)? else {
                     return Ok(None);
                 };
-                append(db, chat, &ChatEvent::QueueChanged { queue })?;
+                append(
+                    db,
+                    chat,
+                    &ChatEvent::QueueChanged {
+                        queue,
+                        paused: false,
+                    },
+                )?;
                 append(
                     db,
                     chat,
@@ -224,7 +234,14 @@ impl Store {
                 )?;
                 return Ok(None);
             }
-            append(db, chat, &ChatEvent::QueueChanged { queue })?;
+            append(
+                db,
+                chat,
+                &ChatEvent::QueueChanged {
+                    queue,
+                    paused: false,
+                },
+            )?;
             append(
                 db,
                 chat,
@@ -485,12 +502,31 @@ impl Store {
 
 pub(super) fn queue(db: &Connection, chat: &ChatId) -> ApiResult<Vec<QueuedPrompt>> {
     Ok(decode(db.query_one(
-        "SELECT queue FROM chats WHERE id=?1",
+        "SELECT COALESCE((SELECT queue FROM held_queues WHERE chat=?1), queue)
+         FROM chats WHERE id=?1",
         [&chat.0],
         |r| r.get(0),
     )?)?)
 }
 
+pub(super) fn queue_paused(db: &Connection, chat: &ChatId) -> ApiResult<bool> {
+    Ok(db.query_one(
+        "SELECT EXISTS(SELECT 1 FROM held_queues WHERE chat=?1)",
+        [&chat.0],
+        |r| r.get(0),
+    )?)
+}
+
+pub(super) fn queue_update(
+    db: &Connection,
+    chat: &ChatId,
+    queue: Vec<QueuedPrompt>,
+) -> ApiResult<ChatEvent> {
+    Ok(ChatEvent::QueueChanged {
+        queue,
+        paused: queue_paused(db, chat)?,
+    })
+}
 pub(super) fn check_control(
     db: &Connection,
     chat: &ChatId,

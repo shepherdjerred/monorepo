@@ -56,10 +56,17 @@ impl Slot {
                 id: command.id.0,
                 action: control,
             },
-            Action::Enqueue { .. } | Action::EditQueued { .. } | Action::RemoveQueued { .. } => {
+            Action::Enqueue { .. }
+            | Action::EditQueued { .. }
+            | Action::RemoveQueued { .. }
+            | Action::ResumeQueue => {
                 return Ok(None);
             }
             Action::Stop => Command::Cancel,
+            Action::StopTurn { turn_id } => {
+                store.check_stop_target(chat, &turn_id)?;
+                Command::Cancel
+            }
             Action::Answer {
                 decision_id,
                 option_id,
@@ -383,7 +390,10 @@ impl Sessions {
         tracing::info!(chat_id = %chat, sequence = receipt.sequence, "accepted chat command");
         if matches!(
             command.action,
-            Action::Enqueue { .. } | Action::EditQueued { .. } | Action::RemoveQueued { .. }
+            Action::Enqueue { .. }
+                | Action::EditQueued { .. }
+                | Action::RemoveQueued { .. }
+                | Action::ResumeQueue
         ) {
             if self.db.chat(&chat)?.status == agent_chat_protocol::TurnStatus::Idle
                 && self.db.has_queue(&chat)?
@@ -397,6 +407,27 @@ impl Sessions {
                         },
                     )?,
                 }
+            }
+            return Ok(receipt);
+        }
+        if matches!(command.action, Action::StopTurn { .. }) {
+            // The slot prevents the next host turn from dispatching before this
+            // cancellation. Never open a new provider session just to cancel.
+            let delivery = match slot.provider_command(&self.db, &chat, command) {
+                Ok(Some(native)) => match slot.sender.as_ref() {
+                    Some(sender) => deliver(sender, native).await,
+                    None => Err(HostError::unavailable("The provider session is offline")),
+                },
+                Ok(None) => Ok(()),
+                Err(error) => Err(error),
+            };
+            if let Err(error) = delivery {
+                self.db.record(
+                    &chat,
+                    &ChatEvent::ControlFailed {
+                        reason: format!("Could not deliver Stop: {error}"),
+                    },
+                )?;
             }
             return Ok(receipt);
         }
