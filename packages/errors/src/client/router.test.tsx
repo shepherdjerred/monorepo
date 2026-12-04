@@ -7,6 +7,7 @@ import { createThemeStore } from "@shepherdjerred/console-ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
+import { act } from "react";
 import { afterEach, describe, expect, test } from "vitest";
 import type { AppRouter } from "#shared/trpc-contract.ts";
 import { createErrorsRouter, issuesSearch } from "./router.tsx";
@@ -54,7 +55,7 @@ Reflect.set(globalThis, "matchMedia", () => ({
 }));
 
 /** The app as the router renders it at `url`, with the shell's reads seeded. */
-async function renderAt(url: string): Promise<HTMLElement> {
+async function renderAt(url: string) {
   const queryClient = createTestQueryClient();
   const trpcClient = createErrorsTRPCClient();
   const trpc = createTRPCOptionsProxy<AppRouter>({
@@ -62,6 +63,7 @@ async function renderAt(url: string): Promise<HTMLElement> {
     queryClient,
   });
   queryClient.setQueryData(trpc.projects.list.queryKey(), { items: [] });
+  queryClient.setQueryData(trpc.releases.list.queryKey({}), { items: [] });
   queryClient.setQueryData(trpc.overview.get.queryKey(), {
     viewer: { login: null, displayName: null },
     totalUnresolved: 0,
@@ -85,7 +87,7 @@ async function renderAt(url: string): Promise<HTMLElement> {
     </QueryClientProvider>
   ));
   unmounts.push(mounted.unmount);
-  return mounted.container;
+  return { page: mounted.container, router };
 }
 
 describe("errors routes", () => {
@@ -131,15 +133,27 @@ describe("errors routes", () => {
   });
 
   test("an unknown path is not found, inside the shell", async () => {
-    const page = await renderAt("/nope");
+    const { page } = await renderAt("/nope");
     expect(page.querySelector("h1")?.textContent).toBe("Page not found");
     expect(page.querySelector('nav[aria-label="Primary"]')).not.toBeNull();
   });
 
   test("the overview renders inside the shell from the seeded reads", async () => {
-    const page = await renderAt("/");
+    const { page } = await renderAt("/");
     expect(page.querySelector("h1")?.textContent).toBe("Errors");
     expect(page.textContent).toContain("All clear");
+  });
+
+  test("focus moves to the new page's title after navigation, not on first load", async () => {
+    const { router } = await renderAt("/");
+    expect(document.activeElement).toBe(document.body);
+
+    await act(async () => {
+      await router.navigate({ to: "/releases" });
+    });
+    const heading = document.querySelector("#main-heading");
+    expect(heading?.textContent).toBe("Releases");
+    expect(document.activeElement).toBe(heading);
   });
 
   test("writes search values back as plain text", async () => {

@@ -189,6 +189,7 @@ export function OverviewView({
     <main id="main">
       <title>Errors</title>
       <HeaderBar
+        titleId="main-heading"
         title="Errors"
         meta={viewerMeta}
         actions={

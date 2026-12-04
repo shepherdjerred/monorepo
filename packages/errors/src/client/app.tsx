@@ -11,7 +11,7 @@ export function NotFoundPage(): React.JSX.Element {
   return (
     <main id="main">
       <title>Not found · Errors</title>
-      <HeaderBar title="Page not found" />
+      <HeaderBar titleId="main-heading" title="Page not found" />
       <State kind="empty">
         This page does not exist. <AppLink href="/">Return to Overview</AppLink>
         .

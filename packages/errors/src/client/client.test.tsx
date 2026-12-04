@@ -318,7 +318,9 @@ describe("OverviewView", () => {
       <OverviewView overview={overview} onRefresh={noop} nowMs={NOW_MS} />,
     );
 
-    expect(html).toContain('<h1 class="ui-header-title">Errors</h1>');
+    expect(html).toContain(
+      '<h1 class="ui-header-title" id="main-heading" tabindex="-1">Errors</h1>',
+    );
     expect(html).toContain("Jerred");
     expect(html).toContain('data-sev="warning"');
     expect(html).toContain('data-sev="error"');
@@ -367,7 +369,9 @@ describe("IssuesInboxView", () => {
       { url: "/projects/scout-web" },
     );
 
-    expect(html).toContain('<h1 class="ui-header-title">Scout Web</h1>');
+    expect(html).toContain(
+      '<h1 class="ui-header-title" id="main-heading" tabindex="-1">Scout Web</h1>',
+    );
     expect(html).toContain('role="radiogroup" aria-label="Filter issues"');
     expect(html).toContain("https://abc123def456@logging.sjer.red/1");
     expect(html).toContain("Copy DSN");
@@ -491,7 +495,9 @@ describe("ProjectsView & ReleasesView", () => {
       />,
     );
 
-    expect(html).toContain('<h1 class="ui-header-title">Releases</h1>');
+    expect(html).toContain(
+      '<h1 class="ui-header-title" id="main-heading" tabindex="-1">Releases</h1>',
+    );
     expect(html).toContain("scout@2026.11.24");
     expect(html).toContain("6h ago");
   });

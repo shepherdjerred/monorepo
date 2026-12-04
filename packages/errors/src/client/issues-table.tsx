@@ -218,6 +218,7 @@ export function IssuesInboxView(
     <main id="main">
       <title>{`${title} · Errors`}</title>
       <HeaderBar
+        titleId="main-heading"
         title={title}
         tabs={
           <Tabs
