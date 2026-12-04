@@ -91,6 +91,7 @@ export const VersionMapSchema = z
     "resmoio/kubernetes-event-exporter": z.string(),
     seaweedfs: z.string(),
     "chrislusf/seaweedfs": z.string(),
+    "rclone/rclone": z.string(),
     "library/mariadb": z.string(),
     "library/busybox": z.string(),
     "mikefarah/yq": z.string(),
