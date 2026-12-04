@@ -4,16 +4,6 @@
 .environment-in-flight {
   text-decoration: none;
 }
-.environment-in-flight .status-label {
-  text-decoration: underline;
-}
-
-.environment-notice > p {
-  margin: 0;
-}
-.environment-notice > p + p {
-  margin-top: var(--space-1);
-}
 
 .release-notes {
   display: grid;
@@ -51,19 +41,12 @@
   margin: 0;
   padding: 0;
 }
-.candidate-origin .disclosure > summary {
-  font-size: var(--text-xs);
-}
 .worker-group {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   gap: var(--space-1);
-}
-.candidates + .disclosure > .disclosure-body {
-  padding-inline-start: 0;
-  padding-bottom: 0;
 }
 
 .worker-table td {
@@ -84,28 +67,6 @@
 .worker-build > .identifier {
   color: var(--ui-muted);
   font-size: var(--text-xs);
-}
-.worker-table .disclosure > summary {
-  color: var(--ui-muted);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-regular);
-}
-.worker-provenance .facts {
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1);
-  margin: 0;
-}
-.worker-provenance .facts > div {
-  display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr);
-  gap: var(--space-2);
-  align-items: baseline;
-}
-.worker-provenance .facts dd {
-  font-weight: var(--weight-regular);
-}
-.worker-provenance .facts dd.mono {
-  word-break: break-all;
 }
 .worker-route {
   display: block;
@@ -140,9 +101,5 @@
   }
   .worker-table td:first-child {
     flex: 1 1 100%;
-  }
-  .worker-provenance .facts > div {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
   }
 }

@@ -42,8 +42,8 @@ export function BuildTable({
   names?: CatalogNames | undefined;
 }) {
   return (
-    <div className="table-scroll">
-      <table className="build-catalog">
+    <div className="ui-table-scroll">
+      <table className="ui-table" data-stack>
         <thead>
           <tr>
             <th scope="col">Service</th>
@@ -56,7 +56,7 @@ export function BuildTable({
         <tbody>
           {builds.map((build) => (
             <tr key={build.id}>
-              <td data-label="Service">
+              <td data-label="Service" data-wrap>
                 <div title={`Build ${build.id}`}>
                   <strong>
                     {names?.service(build.serviceId) ?? build.serviceId}
@@ -67,12 +67,12 @@ export function BuildTable({
                   )}
                 </div>
               </td>
-              <td data-label="Source">
+              <td data-label="Source" data-wrap>
                 <Link to="/builds/$" params={{ _splat: build.id }}>
                   <ShortSha sha={build.sourceRevision} />
                 </Link>
               </td>
-              <td data-label="Qualification">
+              <td data-label="Qualification" data-wrap>
                 <div>
                   <Status value={build.status} />
                   <small>
@@ -83,7 +83,7 @@ export function BuildTable({
                   </small>
                 </div>
               </td>
-              <td data-label="Artifacts">
+              <td data-label="Artifacts" data-wrap>
                 <ul className="artifact-list">
                   {build.artifacts.map((artifact) => (
                     <li key={artifact.id}>
@@ -95,7 +95,7 @@ export function BuildTable({
                   ))}
                 </ul>
               </td>
-              <td data-label="Evidence">
+              <td data-label="Evidence" data-wrap>
                 {build.ciUrl === null ? (
                   <span>{evidenceSummary(build.sourceKind)}</span>
                 ) : (
@@ -118,7 +118,7 @@ export function SelectedArtifacts({
   version: VersionSetRevision;
 }) {
   return (
-    <Disclosure summary="Selected artifacts">
+    <Disclosure title="Selected artifacts">
       <dl className="component-list">
         {Object.entries(version.components).map(([component, artifact]) => (
           <div key={component}>

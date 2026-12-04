@@ -1,6 +1,6 @@
 import type { SubmitEvent } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { errorMessage } from "#client/components/notices.tsx";
+import { Notice, errorMessage } from "#client/components/notices.tsx";
 import { ConfirmButton } from "#client/components/confirm-dialog.tsx";
 import { ReasonField, useReason } from "./decision.tsx";
 
@@ -41,19 +41,19 @@ export function ApprovalForm({
         frozen worker pool or saved platform plan when present.
       </p>
       {override && (
-        <p className="notice">
+        <Notice bleed="inline">
           This deploy asked for an override: its set revision is not eligible
           for an ordinary deploy, so approving it is recorded as an override.
-        </p>
+        </Notice>
       )}
       <ReasonField
         reason={reason}
         placeholder="Record the reason for your decision"
       />
       {decide.error !== null && (
-        <p className="notice error" role="alert">
+        <Notice tone="error" bleed="inline" role="alert">
           {errorMessage(decide.error)}
-        </p>
+        </Notice>
       )}
       <div className="button-row">
         <button

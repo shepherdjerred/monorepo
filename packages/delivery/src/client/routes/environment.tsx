@@ -5,7 +5,7 @@ import type { EnvironmentPageDetail } from "#shared/hub/hub-contract.ts";
 import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { ToolLinks } from "#client/components/links.tsx";
-import { useNow } from "#client/components/time.tsx";
+import { useNow } from "@shepherdjerred/console-ui";
 import { RuntimePanel } from "#client/components/integrations.tsx";
 import { DeploymentTable } from "#client/components/deployment-table.tsx";
 import { EnvironmentState } from "#client/components/environment-state.tsx";

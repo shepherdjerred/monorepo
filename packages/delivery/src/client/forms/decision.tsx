@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import { Notice } from "#client/components/notices.tsx";
 
 /**
  * The reason a human decision records. It is controlled, so it survives a
@@ -56,9 +57,9 @@ export function ReasonField({
         />
       </label>
       {problem !== null && (
-        <p className="notice error" id={errorId} role="alert">
+        <Notice tone="error" bleed="inline" id={errorId} role="alert">
           {problem}
-        </p>
+        </Notice>
       )}
     </>
   );
@@ -75,13 +76,13 @@ function focusOnMount(node: HTMLElement | null) {
  */
 export function DecisionOutcome({ text }: { text: string }) {
   return (
-    <p
-      className="notice success decision-outcome"
+    <Notice
+      tone="success"
+      bleed="inline"
       role="status"
-      tabIndex={-1}
-      ref={focusOnMount}
+      focusOnMount={focusOnMount}
     >
       {text}
-    </p>
+    </Notice>
   );
 }

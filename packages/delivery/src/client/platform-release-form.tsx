@@ -13,6 +13,7 @@ import {
   RequestError,
 } from "#client/model/environment-notices.tsx";
 import { TofuStackSchema } from "@shepherdjerred/ops-model/platform-policy.ts";
+import { Notice } from "#client/components/notices.tsx";
 
 type Props = {
   environment: Environment;
@@ -29,10 +30,10 @@ export function PlatformReleaseForm(props: Props) {
     return (
       <section className="panel" aria-label="Platform release request">
         <h2>Root release</h2>
-        <p className="notice info">
+        <Notice tone="info" bleed="inline">
           The root release is retired. Each service&apos;s environment owns its
           Applications, and ordering is a prerequisite edge.
-        </p>
+        </Notice>
       </section>
     );
   return <TofuReleaseForm {...props} />;
@@ -144,9 +145,9 @@ function TofuReleaseForm({
           </select>
         </label>
         {!principal.scopes.includes("deploy") && (
-          <p className="notice">
+          <Notice bleed="inline">
             Deployment access is required to request platform operations.
-          </p>
+          </Notice>
         )}
 
         <button

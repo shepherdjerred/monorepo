@@ -111,7 +111,7 @@ function OverviewContent({ data }: { data: HubGrid }) {
         </p>
       </div>
       {problems.length > 0 ? (
-        <FilterProblems problems={problems} clearTo="/" />
+        <FilterProblems problems={problems} clearTo="/" bleed="page" />
       ) : panels.length === 0 ? (
         <p className="empty">
           {total === 0

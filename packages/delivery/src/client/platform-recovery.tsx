@@ -6,8 +6,9 @@ import type {
   PlatformRecoveryIntent,
 } from "#shared/contract.ts";
 import { Status } from "#client/components/status.tsx";
-import { ExactTime } from "#client/components/time.tsx";
+import { Deadline } from "#client/components/moment.tsx";
 import { canApprove } from "./presentation.ts";
+import { Notice } from "#client/components/notices.tsx";
 
 export type RecoveryDecision = {
   intentId: string;
@@ -65,7 +66,7 @@ function RecoveryPlan({
         <div>
           <dt>Expiration</dt>
           <dd>
-            <ExactTime value={plan.expiresAt} />
+            <Deadline value={plan.expiresAt} />
           </dd>
         </div>
       </dl>
@@ -148,11 +149,11 @@ export function PlatformRecovery({
     <section aria-label="Independent infrastructure recovery">
       <h3>Independent infrastructure recovery</h3>
       {detail.deployment.recoveryRequired && (
-        <p className="notice">
+        <Notice bleed="inline">
           The failed result is preserved. Native operations and exact target
           settlement must be independently verified before ownership is
           released.
-        </p>
+        </Notice>
       )}
       {detail.platformRecoveries.length === 0 ? (
         <p className="muted">

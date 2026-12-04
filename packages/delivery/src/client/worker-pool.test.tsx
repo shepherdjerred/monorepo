@@ -7,7 +7,6 @@ import {
   WorkerVersionSchema,
   workerHostSpecification,
 } from "#shared/worker-contract.ts";
-import { ConfirmDialogProvider } from "#client/components/confirm-dialog.tsx";
 import { renderWithRouter } from "#client/test-router.tsx";
 import { WorkerPoolPanel, groupWorkers } from "./worker-pool.tsx";
 
@@ -79,14 +78,12 @@ function panel(options: { versions?: typeof VERSIONS; permitted?: boolean }) {
   );
   return renderWithRouter(
     <QueryClientProvider client={client}>
-      <ConfirmDialogProvider>
-        <WorkerPoolPanel
-          environment={fixtures.environments.prod}
-          deployments={[accepted]}
-          permitted={options.permitted ?? true}
-          onDeployment={() => Promise.resolve()}
-        />
-      </ConfirmDialogProvider>
+      <WorkerPoolPanel
+        environment={fixtures.environments.prod}
+        deployments={[accepted]}
+        permitted={options.permitted ?? true}
+        onDeployment={() => Promise.resolve()}
+      />
     </QueryClientProvider>,
   ).replaceAll("<!-- -->", "");
 }
@@ -101,7 +98,7 @@ describe("retained workers", () => {
     const html = panel({});
     // A closed disclosure, labelled with how many artifacts it holds.
     const artifacts = html.indexOf(
-      '<details class="disclosure"><summary><span class="disclosure-label">Retained artifacts with no desired host</span><span class="disclosure-count">3</span></summary>',
+      '<span class="ui-disclosure-title">Retained artifacts with no desired host</span><span class="ui-count">3</span></summary>',
     );
     expect(artifacts).toBeGreaterThan(-1);
     const hosted = rows(html.slice(0, artifacts));
@@ -132,17 +129,17 @@ describe("retained workers", () => {
     expect(retained.match(/<abbr /gu)).toHaveLength(1);
     expect(retained).not.toContain(`title="${digest}"`);
     expect(retained).toContain(
-      '<summary><span class="disclosure-label">scout-prod-workflows · prod / scout-prod</span></summary>',
+      '<span class="ui-disclosure-title">scout-prod-workflows · prod / scout-prod</span></summary>',
     );
     const provenance = retained.slice(retained.indexOf("worker-provenance"));
     expect(provenance).toContain(
-      `<dt>Image</dt><dd class="mono">docker.io/shepherdjerred/scout-for-lol@${digest}</dd>`,
+      `<dt>Image</dt><dd class="ui-mono">docker.io/shepherdjerred/scout-for-lol@${digest}</dd>`,
     );
     expect(provenance).toContain(
-      `<dt>Build</dt><dd class="mono">${build}</dd>`,
+      `<dt>Build</dt><dd class="ui-mono">${build}</dd>`,
     );
     expect(provenance).toContain(
-      '<dt>Artifact</dt><dd class="mono">scout-prod/image/b · build artifact-build-b</dd>',
+      '<dt>Artifact</dt><dd class="ui-mono">scout-prod/image/b · build artifact-build-b</dd>',
     );
     expect(provenance).toContain(`href="/deployments/${INTRODUCED}"`);
     expect(provenance).toContain("<dd>scout-prod · scout-prod-workflows</dd>");
@@ -154,9 +151,10 @@ describe("retained workers", () => {
     expect(selected).not.toContain("Request retirement");
     const described = /id="(?<id>[^"]+)"/u.exec(retained)?.groups?.["id"];
     expect(described).toBeDefined();
-    expect(retained).toContain(
-      `<button type="button" class="secondary-button danger" aria-describedby="${described ?? ""}">Request retirement</button>`,
+    expect(retained).toMatch(
+      /<button[^>]*data-variant="danger"[^>]*>Request retirement<\/button>/u,
     );
+    expect(retained).toContain(`aria-describedby="${described ?? ""}"`);
     expect(panel({ permitted: false })).not.toContain("Request retirement");
   });
 
@@ -170,7 +168,7 @@ describe("retained workers", () => {
     expect(group).toContain("<strong>3 builds</strong>");
     expect(group).toContain("1 · retained each");
     expect(group).toContain(
-      '<span class="disclosure-label">scout-prod-workflows · prod / scout-prod</span><span class="disclosure-count">3</span>',
+      '<span class="ui-disclosure-title">scout-prod-workflows · prod / scout-prod</span><span class="ui-count">3</span>',
     );
     expect(group.match(/>Build details</gu)).toHaveLength(3);
   });
@@ -202,18 +200,19 @@ describe("retained workers", () => {
     const html = panel({ versions: [SELECTED, worker("c", 0), elsewhere] });
     const [group = ""] = rows(html.slice(html.indexOf("Retained artifacts")));
     expect(group).toContain("<strong>2 builds</strong>");
-    expect(group).toContain('<span class="disclosure-label">2 hosts</span>');
+    expect(group).toContain('<span class="ui-disclosure-title">2 hosts</span>');
     expect(group).toContain("Zero · artifacts retained");
   });
 
   test("a pool with no desired host says so above its collapsed artifacts", () => {
     const html = panel({ versions: [worker("c", 0)] });
     expect(html).toContain("No worker build has a desired host.");
-    expect(html).toContain('<span class="disclosure-count">1</span>');
+    expect(html).toContain('<span class="ui-count">1</span>');
     expect(rows(html)).toHaveLength(1);
   });
 
-  test("every row asks through the page's one dialog", () => {
-    expect(panel({}).match(/<dialog/gu)).toHaveLength(1);
+  test("a row's question stays closed until its button is pressed", () => {
+    expect(panel({})).not.toContain("<dialog");
+    expect(panel({})).not.toContain("Keep as is");
   });
 });

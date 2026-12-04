@@ -3,6 +3,7 @@ import { z } from "zod";
 import { DeploymentPageSchema } from "#shared/hub/hub-contract.ts";
 import { EnvironmentSelectionSchema } from "#shared/model/route-contract.ts";
 import {
+  activityRows,
   api,
   expectAccessible,
   expectNoHorizontalOverflow,
@@ -70,14 +71,14 @@ test("a settled step folds its evidence, which opens as labelled facts under tha
     ["Application", "arcade"],
     ["Resources", "synced 12 · pruned 0"],
   ] as const) {
-    const fact = receipt.locator("dl.facts > div").filter({
+    const fact = receipt.locator("dl > div").filter({
       has: page.getByText(label, { exact: true }),
     });
     await expect(fact.locator("dd")).toHaveText(value);
   }
   // A long id is short on screen and whole to a screen reader.
   await expect(
-    receipt.locator("dl.facts > div", { hasText: "Revision" }).locator("abbr"),
+    receipt.locator("dl > div", { hasText: "Revision" }).locator("abbr"),
   ).toHaveAttribute("title", "a".repeat(40));
   // A nested value stays formatted JSON behind its own disclosure.
   const nested = receipt.getByText('"phase": "Succeeded"');
@@ -108,7 +109,7 @@ test("evidence no step recorded is grouped by what recorded it", async ({
   ).toBeVisible();
   // The alarm's receipt names its alert as a fact.
   await expect(
-    evidence.locator("dl.facts > div", { hasText: "Alertname" }).locator("dd"),
+    evidence.locator("dl > div", { hasText: "Alertname" }).locator("dd"),
   ).toHaveText("ArcadeErrorBudgetBurn");
   await expect(evidence).toContainText(
     "3 more are shown under the steps that recorded them.",
@@ -124,10 +125,10 @@ test("a step that has not settled shows its evidence without being asked", async
   await expect(sync).toContainText("running");
   await expect(sync.locator(":scope > details")).toHaveAttribute("open");
   await expect(
-    sync.locator("dl.facts > div", { hasText: "Phase" }).locator("dd"),
+    sync.locator("dl > div", { hasText: "Phase" }).locator("dd"),
   ).toBeVisible();
   await expect(
-    sync.locator("dl.facts > div", { hasText: "Phase" }).locator("dd"),
+    sync.locator("dl > div", { hasText: "Phase" }).locator("dd"),
   ).toHaveText("Running");
   await expectNoHorizontalOverflow(page);
 });
@@ -152,9 +153,9 @@ test("the activity trail names each stage and folds a deployment's stage run int
 }) => {
   const id = await accepted(page);
   await page.goto(`/activity?entity=${id}&action=deployment.stage`);
-  const entries = page.locator("ol.activity > li");
+  const entries = activityRows(page);
   await expect(entries).toHaveCount(1);
-  const stages = entries.locator("ol.activity-stages > li");
+  const stages = entries.locator('[data-part="stages"] > li');
   await expect(stages).toHaveText([
     /step-readback.*succeeded/u,
     /step-sync.*succeeded/u,
@@ -164,7 +165,9 @@ test("the activity trail names each stage and folds a deployment's stage run int
   await page.goto(`/activity?entity=${id}`);
   // Each action reads in plain words; its recorded code stays in the title.
   const action = (code: string) =>
-    entries.filter({ has: page.locator(`.activity-action[title="${code}"]`) });
+    entries.filter({
+      has: page.locator(`td[data-label="Action"] > span[title="${code}"]`),
+    });
   await expect(action("deployment.stage")).toHaveCount(1);
   await expect(action("deployment.stage")).toContainText("Deployment steps");
   await expect(action("deployment.approve")).toContainText("granted");

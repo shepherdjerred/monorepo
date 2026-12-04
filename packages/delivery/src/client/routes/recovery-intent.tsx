@@ -5,7 +5,7 @@ import type { delivery } from "#client/api.ts";
 import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { Status } from "#client/components/status.tsx";
-import { RelativeTime } from "#client/components/time.tsx";
+import { RelativeTime } from "@shepherdjerred/console-ui";
 import { DeploymentLink } from "#client/model/selection-facts.tsx";
 import { Route as rootRoute } from "./root.tsx";
 import { Fact, Facts } from "#client/components/facts.tsx";
@@ -66,7 +66,7 @@ function RecoveryIntentContent({
           hold, rechecks this fingerprint and generation, and keeps the
           deployment&apos;s result and the accepted selection.
         </p>
-        <Disclosure summary="Snapshot fingerprint">
+        <Disclosure title="Snapshot fingerprint">
           <p className="mono">{intent.fingerprint}</p>
         </Disclosure>
       </section>

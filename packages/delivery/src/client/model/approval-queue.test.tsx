@@ -32,9 +32,10 @@ describe("the approval queue", () => {
     );
     expect(html).toContain('<span class="revision">r44</span>');
     expect(html).toContain('aria-label="Version set r44"');
-    // The waiting panel stands apart and counts what it holds.
-    expect(html).toContain('class="panel panel-waiting"');
-    expect(html).toContain('<span class="muted"> (1)</span>');
+    // The waiting section leads and counts what it holds.
+    expect(html).toMatch(
+      /^<div class="page-sections"><section[^>]*><div class="ui-section-head"><h2[^>]*>Waiting for a decision<\/h2><span class="ui-count">1<\/span>/u,
+    );
   });
 
   it("says an id the catalog does not hold as words, with the slug in the title", () => {
@@ -90,9 +91,9 @@ describe("the approval queue", () => {
         ]}
       />,
     );
-    expect(html).toContain('class="status status-awaiting_approval"');
+    expect(html).toContain('<span class="ui-glyph" data-sev="warning">');
     expect(html).toContain(
-      '<span class="status-label">awaiting approval</span>',
+      '<span class="ui-glyph-label">awaiting approval</span>',
     );
     expect(html).not.toContain(">pending<");
   });
@@ -134,17 +135,15 @@ describe("the approval queue", () => {
       (item) => item.approval?.status === "expired",
     );
     expect(expired.length).toBeGreaterThan(0);
-    const section = html.slice(
-      html.indexOf('aria-labelledby="expired-heading"'),
-    );
-    expect(section).toMatch(/<details class="disclosure">/u);
-    expect(section).not.toContain('<details class="disclosure" open');
+    const section = html.slice(html.indexOf(">Expired</h2>"));
+    expect(section).toMatch(/<details class="ui-disclosure">/u);
+    expect(section).not.toContain('<details class="ui-disclosure" open');
     expect(section).toContain(
-      `<span class="disclosure-count">${String(expired.length)}</span>`,
+      `<span class="ui-count">${String(expired.length)}</span>`,
     );
-    if (html.includes("decided-heading"))
-      expect(html.indexOf("decided-heading")).toBeLessThan(
-        html.indexOf("expired-heading"),
+    if (html.includes(">Recently decided</h2>"))
+      expect(html.indexOf(">Recently decided</h2>")).toBeLessThan(
+        html.indexOf(">Expired</h2>"),
       );
   });
 });

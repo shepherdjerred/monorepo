@@ -12,6 +12,7 @@ import { Route as deploymentRoute } from "./routes/deployment.tsx";
 import { Route as environmentRoute } from "./routes/environment.tsx";
 import { Route as recoveryIntentRoute } from "./routes/recovery-intent.tsx";
 import { listRoutes } from "./routes/lists.tsx";
+import { LIST_SECTION } from "./routes/list-page.tsx";
 import { pagedOnly, syncSearchForms } from "./routes/search-schemas.ts";
 
 const routeTree = rootRoute.addChildren([
@@ -38,6 +39,9 @@ function moveFocus(targets: readonly string[]) {
   for (const target of targets) {
     const element = document.querySelector<HTMLElement>(target);
     if (element === null) continue;
+    // A heading is not focusable until it asks to be: -1 takes focus from a
+    // script, never from the Tab key.
+    if (!element.hasAttribute("tabindex")) element.tabIndex = -1;
     element.focus();
     requestAnimationFrame(() => {
       if (!element.isConnected) moveFocus(targets);
@@ -79,7 +83,7 @@ export function createDeliveryRouter(
     const targets = event.pathChanged
       ? ["#main-heading"]
       : pagedOnly(previous, event.toLocation.search)
-        ? ["#list-heading", "#main-heading"]
+        ? [`#${LIST_SECTION} h2`, "#main-heading"]
         : [];
     if (targets.length === 0 || moveFocus(targets)) return;
     // The router can resolve before the page's query. Focus the heading once

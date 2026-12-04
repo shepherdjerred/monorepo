@@ -1,6 +1,7 @@
 import type { DeploymentDetail } from "#shared/contract.ts";
 import { NativeIntentHeading } from "./native-intent-heading.tsx";
-import { ExactTime } from "#client/components/time.tsx";
+import { Deadline } from "#client/components/moment.tsx";
+import { Notice } from "#client/components/notices.tsx";
 
 type RecoveryDetail = {
   pipeline: Pick<DeploymentDetail["pipeline"], "definition">;
@@ -27,7 +28,7 @@ export function ContentRecovery({ detail }: { detail: RecoveryDetail }) {
         Independent {forum ? "forum" : "site"} recovery
       </h3>
       {detail.deployment.recoveryRequired && (
-        <div className="notice">
+        <Notice bleed="inline">
           <p>
             An administrator can request native inspection and bounded repair of
             this frozen release. Ownership stays locked until the original
@@ -39,7 +40,7 @@ export function ContentRecovery({ detail }: { detail: RecoveryDetail }) {
             not accept a deployment or reverse a database upgrade.
           </p>
           <pre>{`toolkit deploy ${domain} recover ${detail.deployment.id} --machine --expected-generation ${String(detail.environment.generation)} --reason "Inspect and settle the exact frozen release under retained ownership"`}</pre>
-        </div>
+        </Notice>
       )}
       <dl className="component-list">
         <div>
@@ -60,15 +61,15 @@ export function ContentRecovery({ detail }: { detail: RecoveryDetail }) {
               <NativeIntentHeading intent={intent} />
               {intent.dispatchBarrier !== null &&
                 intent.barrierRestoredAt === null && (
-                  <p className="notice error">
+                  <Notice tone="error" bleed="inline">
                     Pending producer restoration. The original Activity host
                     must be restored through its exact native journal before
                     dispatch can resume.
-                  </p>
+                  </Notice>
                 )}
               <small>
                 Requested by {intent.requestedBy} ·{" "}
-                <ExactTime value={intent.createdAt} precision="second" />
+                <Deadline value={intent.createdAt} precision="second" />
               </small>
               <details>
                 <summary>Frozen recovery operation and native receipts</summary>

@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { Section } from "@shepherdjerred/console-ui";
 import type {
   CarriedFailure,
   CommitEnvironment,
@@ -44,18 +45,17 @@ export function EnvironmentChip({
   const state = environmentView(entry);
   // Where the change is not live, or is live through a newer release, the
   // words say why; a glyph alone cannot.
-  const className =
+  const spelled = !(
     isLiveState(entry.state) && state === ENVIRONMENT[entry.state]
-      ? "env-pill"
-      : "env-pill env-pill-spelled";
+  );
   const content = nameFirst ? (
     <>
       <span className="env-name">{label}:</span>
-      <Status value={state.status} label={state.label} />
+      <Status value={state.status} label={state.label} hideLabel={!spelled} />
     </>
   ) : (
     <>
-      <Status value={state.status} label={state.label} />
+      <Status value={state.status} label={state.label} hideLabel={!spelled} />
       <span className="env-name">{label}</span>
     </>
   );
@@ -63,7 +63,8 @@ export function EnvironmentChip({
     <Link
       to="/environments/$"
       params={{ _splat: entry.environmentId }}
-      className={className}
+      className="ui-chip"
+      data-kind="tag"
     >
       {content}
     </Link>
@@ -71,7 +72,8 @@ export function EnvironmentChip({
     <Link
       to="/deployments/$deploymentId"
       params={{ deploymentId: entry.deploymentId }}
-      className={className}
+      className="ui-chip"
+      data-kind="tag"
     >
       {content}
     </Link>
@@ -82,12 +84,8 @@ export function EnvironmentGroup({ group }: { group: CommitEnvironmentGroup }) {
   const pending = group.members.filter((member) => !isLiveState(member.state));
   const live = group.members.filter((member) => isLiveState(member.state));
   return (
-    <section
-      className="panel env-group"
-      aria-labelledby={`env-${group.name}-heading`}
-    >
-      <h3 id={`env-${group.name}-heading`}>{group.name}</h3>
-      <p className="env-group-summary">
+    <Section title={group.name} headingLevel={3}>
+      <p className="ui-section-body env-group-summary">
         <Verdict
           value={group.verdict}
           pending={pending.map((member) => member.state)}
@@ -98,7 +96,7 @@ export function EnvironmentGroup({ group }: { group: CommitEnvironmentGroup }) {
         </span>
       </p>
       {pending.length > 0 && (
-        <ul className="environment-strip">
+        <ul className="environment-strip ui-section-body">
           {pending.map((member) => (
             <li key={member.environmentId}>
               <EnvironmentChip
@@ -111,7 +109,7 @@ export function EnvironmentGroup({ group }: { group: CommitEnvironmentGroup }) {
         </ul>
       )}
       {live.length > 0 && (
-        <Disclosure summary={<>{live.length} live</>}>
+        <Disclosure bleed="inline" title={<>{live.length} live</>}>
           <ul className="environment-strip">
             {live.map((member) => (
               <li key={member.environmentId}>
@@ -125,6 +123,6 @@ export function EnvironmentGroup({ group }: { group: CommitEnvironmentGroup }) {
           </ul>
         </Disclosure>
       )}
-    </section>
+    </Section>
   );
 }

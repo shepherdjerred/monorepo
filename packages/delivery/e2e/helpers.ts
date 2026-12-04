@@ -37,12 +37,12 @@ export async function openDeployment(
 }
 
 /**
- * Accept the open native confirmation dialog. Every confirm button asks
- * through the page's one dialog element, so the open one is the only one.
+ * Accept the open confirmation dialog. A confirm button renders its dialog
+ * only while it asks, so the open one is the only one.
  */
 export async function confirm(page: Page, label: string) {
-  await expect(page.locator("dialog")).toHaveCount(1);
   const dialog = page.getByRole("dialog");
+  await expect(dialog).toHaveCount(1);
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: label, exact: true }).click();
   await expect(dialog).toBeHidden();
@@ -131,6 +131,25 @@ export async function expectAccessible(page: Page, path: string) {
  * a disclosure expanded or a dialog open; `path` names the state in a failure.
  */
 export async function expectNoViolations(page: Page, path: string) {
+  // A dialog still opening is partly transparent, which axe reads as low contrast.
+  // Its transition starts a frame after it mounts, so let that frame pass first.
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        globalThis.requestAnimationFrame(() => {
+          globalThis.requestAnimationFrame(resolve);
+        });
+      }),
+  );
+  await page
+    .getByRole("dialog")
+    .evaluateAll((dialogs) =>
+      Promise.all(
+        dialogs.flatMap((dialog) =>
+          dialog.getAnimations().map((animation) => animation.finished),
+        ),
+      ),
+    );
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
@@ -229,15 +248,17 @@ export async function expectApprovalsNavCount(page: Page, count: number) {
  * nothing scrolling sideways, and every short id on one line.
  */
 export async function expectStackedTable(region: Locator) {
-  const table = region.locator(".stack-table").first();
-  await expect(table.locator("thead")).toBeHidden();
+  const table = region.locator("table[data-stack]").first();
+  // The header row is clipped to a pixel: it stays for screen readers only.
+  const head = await table.locator("thead").boundingBox();
+  expect(head?.width ?? 0).toBeLessThanOrEqual(1);
   await expect(
     table.locator("tbody tr").first().locator("td[data-label='Requested']"),
   ).toBeVisible();
   expect(
-    await table.evaluate(
-      (element) => element.scrollWidth <= element.clientWidth,
-    ),
+    await table
+      .locator("xpath=..")
+      .evaluate((element) => element.scrollWidth <= element.clientWidth),
   ).toBe(true);
   for (const id of await table.locator(".identifier").all()) {
     const box = await id.boundingBox();
@@ -307,4 +328,22 @@ export function overviewTile(page: Page, title: string) {
     .getByRole("main")
     .getByRole("listitem")
     .filter({ has: page.getByRole("link", { name: title, exact: true }) });
+}
+
+/** The rows of the activity table: one per entry or folded run. */
+export function activityRows(page: Page) {
+  return page.getByRole("table", { name: "Activity" }).locator("tbody > tr");
+}
+
+/**
+ * The status glyphs inside `scope`: the spans that carry a severity beside
+ * their glyph, in `severity` only when one is named.
+ */
+export function statusIn(
+  scope: Locator | Page,
+  severity?: "ok" | "info" | "warning" | "error" | "unknown",
+) {
+  return scope.locator(
+    `span${severity === undefined ? "[data-sev]" : `[data-sev="${severity}"]`}:has(> svg)`,
+  );
 }

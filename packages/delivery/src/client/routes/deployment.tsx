@@ -13,10 +13,10 @@ import { delivery } from "#client/api.ts";
 import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { Status } from "#client/components/status.tsx";
-import { RelativeTime } from "#client/components/time.tsx";
+import { RelativeTime } from "@shepherdjerred/console-ui";
 import { ToolLinks } from "#client/components/links.tsx";
 import { ConfirmButton } from "#client/components/confirm-dialog.tsx";
-import { ErrorNotice } from "#client/components/notices.tsx";
+import { ErrorNotice, Notice } from "#client/components/notices.tsx";
 import { ApprovalForm } from "#client/forms/approval-form.tsx";
 import { DecisionOutcome } from "#client/forms/decision.tsx";
 import {
@@ -136,8 +136,8 @@ function DeploymentContent({ detail }: { detail: DeploymentDetailV2 }) {
             {/* Only the status is live: the relative time beside it changes every minute. */}
             <span role="status">
               <Status value={status.value} label={status.label ?? undefined} />
-            </span>
-            <span>{deployment.kind}</span>
+            </span>{" "}
+            <span>{deployment.kind}</span>{" "}
             <Link
               to="/versions/$versionSetId"
               params={{ versionSetId: detail.versionSet.id }}
@@ -145,7 +145,7 @@ function DeploymentContent({ detail }: { detail: DeploymentDetailV2 }) {
               {sourceLabel(detail) === detail.versionSet.id
                 ? `Version set ${revisionLabel(detail.versionSet.revision)}`
                 : sourceLabel(detail)}
-            </Link>
+            </Link>{" "}
             <span>
               requested by {deployment.requestedBy}{" "}
               <RelativeTime value={deployment.createdAt} />
@@ -176,9 +176,9 @@ function DeploymentContent({ detail }: { detail: DeploymentDetailV2 }) {
             }}
           />
         ) : (
-          <p className="notice">
+          <Notice bleed="page">
             A human with approval access must review this deployment.
-          </p>
+          </Notice>
         ))}
       {principal !== undefined && canDeploy(principal) && (
         <div className="button-row detail-actions">

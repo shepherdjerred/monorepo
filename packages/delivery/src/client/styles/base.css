@@ -1,6 +1,7 @@
 /*
- * Delivery's base element rules (`main a`, `main h1`, tables, form controls,
- * `dialog`...) live in console-ui's reserved `ui.app` layer, which
+ * Delivery's base element rules (`main a`, `main h1`, form controls, and the
+ * tables that are not yet `.ui-table`) live in console-ui's reserved `ui.app`
+ * layer, which
  * console-ui orders between `ui.tokens` and `ui.components`: they style plain
  * content, and every console-ui component (`HeaderBar`, `NavTabs`, `Sidebar`,
  * `.ui-menu`) beats them. Delivery's class rules stay unlayered.
@@ -9,8 +10,7 @@
 @layer ui.app {
   main h1,
   main h2,
-  main h3,
-  dialog h2 {
+  main h3 {
     line-height: var(--leading-tight);
     font-weight: var(--weight-semibold);
     color: var(--ui-ink);
@@ -20,34 +20,29 @@
     font-size: var(--text-xl);
     letter-spacing: -0.01em;
   }
-  main h2,
-  dialog h2 {
+  main h2 {
     font-size: var(--text-lg);
   }
   main h3 {
     font-size: var(--text-md);
   }
-  main p,
-  dialog p {
+  main p {
     margin: 0 0 var(--space-2);
     overflow-wrap: anywhere;
   }
   main small {
     font-size: var(--text-xs);
   }
-  main a,
-  dialog a {
+  main a {
     color: var(--ui-accent);
     text-decoration: underline;
     text-decoration-color: color-mix(in srgb, currentcolor 45%, transparent);
     text-underline-offset: 2px;
   }
-  main a:hover,
-  dialog a:hover {
+  main a:hover {
     text-decoration-color: currentcolor;
   }
-  main :is(input:not([type="checkbox"]), select, textarea),
-  dialog :is(input:not([type="checkbox"]), select, textarea) {
+  main :is(input:not([type="checkbox"]), select, textarea) {
     background: var(--ui-panel);
     color: var(--ui-ink);
     border: 1px solid var(--ui-btn-edge);
@@ -57,29 +52,24 @@
     max-width: 100%;
     font-size: var(--text-sm);
   }
-  main :is(input:not([type="checkbox"]), select, textarea)::placeholder,
-  dialog :is(input:not([type="checkbox"]), select, textarea)::placeholder {
+  main :is(input:not([type="checkbox"]), select, textarea)::placeholder {
     color: var(--ui-faint);
   }
-  main :is(input:not([type="checkbox"]), select, textarea):focus-visible,
-  dialog :is(input:not([type="checkbox"]), select, textarea):focus-visible {
+  main :is(input:not([type="checkbox"]), select, textarea):focus-visible {
     border-color: var(--ui-accent);
     outline: 2px solid var(--ui-accent);
     outline-offset: 1px;
   }
-  main textarea,
-  dialog textarea {
+  main textarea {
     width: 100%;
     min-height: 72px;
     padding: 6px var(--control-pad-x);
     resize: vertical;
   }
-  main :is(input, select, textarea):user-invalid,
-  dialog :is(input, select, textarea):user-invalid {
+  main :is(input, select, textarea):user-invalid {
     border-color: var(--ui-sev-error);
   }
-  main label,
-  dialog label {
+  main label {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-1);
@@ -87,30 +77,29 @@
     font-weight: var(--weight-medium);
     font-size: var(--text-sm);
   }
-  main table {
+  .table-scroll table {
     width: 100%;
     border-collapse: collapse;
     line-height: var(--leading-snug);
     font-size: var(--text-md);
     font-variant-numeric: tabular-nums;
   }
-  main th,
-  main td {
+  .table-scroll :is(th, td) {
     text-align: start;
     vertical-align: top;
     padding: var(--row-pad-y) var(--row-pad-x);
     border-bottom: 1px solid var(--ui-line-soft);
   }
-  main :is(th, td):first-child {
+  .table-scroll :is(th, td):first-child {
     padding-inline-start: var(--panel-pad-x);
   }
-  main :is(th, td):last-child {
+  .table-scroll :is(th, td):last-child {
     padding-inline-end: var(--panel-pad-x);
   }
-  main tbody tr:hover > :is(th, td) {
+  .table-scroll tbody tr:hover > :is(th, td) {
     background: var(--ui-hover);
   }
-  main tbody th {
+  .table-scroll tbody th {
     font-weight: var(--weight-medium);
     color: var(--ui-ink);
   }
@@ -126,13 +115,13 @@
    * Sentence-case labels across column headers, definition terms and eyebrows,
    * matching console-ui's `.ui-table thead th` and `.ui-field-label`.
    */
-  main thead th {
+  .table-scroll thead th {
     font-size: var(--text-2xs);
     line-height: var(--leading-snug);
     font-weight: var(--weight-medium);
     color: var(--ui-muted);
   }
-  main thead th {
+  .table-scroll thead th {
     height: 30px;
     padding-block: 0;
     vertical-align: middle;
@@ -145,8 +134,7 @@
     color: var(--ui-muted);
     font-weight: var(--weight-regular);
   }
-  main pre,
-  dialog pre {
+  main pre {
     font-family: var(--font-mono);
     font-size: var(--text-mono);
     line-height: var(--leading-snug);
@@ -168,33 +156,19 @@
     min-height: var(--target-min);
     line-height: var(--target-min);
   }
+  /* A link in a stacked row is a touch target of its own. */
+  @media (pointer: coarse) {
+    td[data-label] a {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--target-min);
+    }
+  }
   abbr[title] {
     text-decoration: none;
   }
-  dialog {
-    margin: auto;
-    border: 1px solid var(--ui-line);
-    border-radius: 10px;
-    background: var(--ui-panel);
-    color: var(--ui-ink);
-    padding: 18px 20px 16px;
-    width: min(460px, calc(100vw - 32px));
-    box-shadow: var(--shadow-overlay);
-  }
-  dialog:modal {
-    overscroll-behavior: contain;
-  }
-  dialog::backdrop {
-    background: var(--backdrop);
-    overscroll-behavior: contain;
-  }
-  dialog h2 {
-    margin-bottom: var(--space-2);
-  }
 }
 
-.activity-columns,
-.facts dt,
 .eyebrow {
   font-size: var(--text-2xs);
   line-height: var(--leading-snug);

@@ -14,7 +14,8 @@ import { queries } from "#client/queries.ts";
 import { ConfirmButton } from "#client/components/confirm-dialog.tsx";
 import { Disclosure } from "#client/components/disclosure.tsx";
 import { Identifier, shortIdentifier } from "#client/components/identifier.tsx";
-import { RelativeTime } from "#client/components/time.tsx";
+import { ClockTime } from "#client/components/moment.tsx";
+import { Chip, RelativeTime } from "@shepherdjerred/console-ui";
 import { MonitorPanel } from "./monitor-panel.tsx";
 import {
   DeploymentLink,
@@ -38,6 +39,7 @@ import {
   requestsRefused,
 } from "./environment-notices.tsx";
 import { Fact, Facts } from "#client/components/facts.tsx";
+import { Notice } from "#client/components/notices.tsx";
 
 type Requested = Awaited<ReturnType<ModelRoutes["createDeployment"]>>;
 type Actions = {
@@ -203,9 +205,9 @@ function SelectionPanel({
         </ConfirmButton>
       </div>
       {refused !== null && (
-        <p className="notice" id={refusedId}>
+        <Notice id={refusedId} name="refusal">
           {refused}
-        </p>
+        </Notice>
       )}
     </>
   );
@@ -231,7 +233,7 @@ function CandidateOrigin({
   return (
     <div className="candidate-origin">
       <Disclosure
-        summary={
+        title={
           <>
             Accepted {deployments.length} times, last{" "}
             <RelativeTime value={newest.acceptedAt} />
@@ -241,7 +243,7 @@ function CandidateOrigin({
         <ul className="candidate-deployments">
           {deployments.map((entry) => (
             <li key={entry.deploymentId}>
-              <RelativeTime value={entry.acceptedAt} clock /> by deployment{" "}
+              <ClockTime value={entry.acceptedAt} /> by deployment{" "}
               <DeploymentLink id={entry.deploymentId} short />
             </li>
           ))}
@@ -293,9 +295,7 @@ function Candidate({
             · recipe <span className="mono">{selection.recipeRevisionId}</span>{" "}
             · configuration{" "}
             <span className="mono">{selection.configurationRevisionId}</span>
-            {current && (
-              <span className="badge badge-current">Accepted now</span>
-            )}
+            {current && <Chip severity="ok">Accepted now</Chip>}
           </p>
           <CandidateOrigin deployments={group.deployments} />
         </div>
@@ -405,16 +405,16 @@ function RollbackCandidates({
         or cross a point-of-no-return step.
       </p>
       {refused !== null && (
-        <p className="notice" id={refusedId}>
+        <Notice id={refusedId} name="refusal">
           {refused}
-        </p>
+        </Notice>
       )}
       {request.error !== null && (
         <Refused error={request.error} actions={actions} />
       )}
       {list(shown, 1)}
       {older.length > 0 && (
-        <Disclosure summary="Older candidates" count={older.length}>
+        <Disclosure title="Older candidates" count={older.length}>
           {list(older, shown.length + 1)}
         </Disclosure>
       )}

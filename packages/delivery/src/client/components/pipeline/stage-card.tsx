@@ -6,7 +6,8 @@ import type {
   Transition,
 } from "#shared/hub/hub-contract.ts";
 import { Status } from "#client/components/status.tsx";
-import { Duration, RelativeTime } from "#client/components/time.tsx";
+import { Elapsed } from "#client/components/moment.tsx";
+import { RelativeTime } from "@shepherdjerred/console-ui";
 import { ShortSha, TargetLink, ToolLinks } from "#client/components/links.tsx";
 import { Disclosure } from "#client/components/disclosure.tsx";
 import {
@@ -90,9 +91,11 @@ function ActionRow({ action }: { action: PipelineAction }) {
               ? "interrupted · outcome unknown"
               : `interrupted · recovery read back phase ${action.readback}`
           }
+
+          hideLabel
         />
       ) : (
-        <Status value={action.status} />
+        <Status value={action.status} hideLabel />
       )}
       <div className="action-body">
         <strong>
@@ -107,7 +110,7 @@ function ActionRow({ action }: { action: PipelineAction }) {
           {action.startedAt !== null && (
             <>
               {action.spanLabel !== undefined && `${action.spanLabel} `}
-              <Duration
+              <Elapsed
                 start={action.startedAt}
                 end={action.finishedAt}
                 ongoing={ongoingWords(action.status)}
@@ -211,7 +214,11 @@ export function StageCard({
         <ActionList label={`${stage.title} actions`} actions={inline} />
       )}
       {collapsed !== null && (
-        <Disclosure summary={collapsed.summary} open={collapsed.open}>
+        <Disclosure
+          bleed="inline"
+          title={collapsed.summary}
+          defaultOpen={collapsed.open}
+        >
           <ActionList
             label={`${stage.title} ${collapsed.label}`}
             actions={collapsed.actions}

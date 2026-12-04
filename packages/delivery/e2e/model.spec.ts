@@ -184,9 +184,9 @@ test("the page leads with what runs here and what is in flight, then the release
     /Accepted r3 · Approval required · generation 6 · In flight: deploy r4 awaiting approval/u,
   );
   await expect(
-    main.locator("[data-page-header] .environment-in-flight svg.status-glyph"),
+    main.locator("[data-page-header] .environment-in-flight [data-sev] > svg"),
   ).toBeVisible();
-  await expect(main.locator(".environment-notice")).toContainText(
+  await expect(main.locator("#environment-refusal")).toContainText(
     /^In flight: deployment \S+ is awaiting approval\. Requests, rebinds and rollbacks are refused until it finishes or is canceled\.$/u,
   );
   expect(
@@ -215,14 +215,13 @@ test("the page leads with what runs here and what is in flight, then the release
   ).toBeVisible();
 });
 
-test("every confirmation asks through the page's one dialog and returns focus to its button", async ({
+test("every confirmation asks in a dialog of its own and returns focus to its button", async ({
   page,
 }) => {
   await showIdle(page, PROD);
   await openEnvironment(page);
   const region = page.getByRole("region", { name: "Rollback candidates" });
-  // Several buttons here ask before acting; the page holds one dialog for them.
-  await expect(page.locator("dialog")).toHaveCount(1);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   const rollback = region
     .locator("ol.candidates > li")
     .nth(1)
@@ -236,7 +235,6 @@ test("every confirmation asks through the page's one dialog and returns focus to
   await asked.getByRole("button", keep).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(rollback).toBeFocused();
-  // Another button asks its own question through the same element.
   const rebind = page
     .getByRole("region", { name: "Selection", exact: true })
     .getByRole("button", { name: "Rebind" });
@@ -245,8 +243,8 @@ test("every confirmation asks through the page's one dialog and returns focus to
   await expect(rebinding).toBeVisible();
   await expect(rebinding).not.toContainText("Restores the selection");
   await expect(rebinding).toContainText("Keeps set revision r3");
-  await expect(page.locator("dialog")).toHaveCount(1);
-  await expect(page.locator("dialog h2")).toHaveCount(1);
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(page.getByRole("dialog").getByRole("heading")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(rebind).toBeFocused();
@@ -273,7 +271,7 @@ test("every confirmation asks through the page's one dialog and returns focus to
   await expect(rebind).not.toHaveAttribute("aria-disabled");
   await expect(rebind).toBeEnabled();
   await expect(rebind).toBeFocused();
-  await expect(page.locator("dialog")).toHaveCount(1);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("rolling back to a candidate requests its exact selection", async ({
@@ -472,7 +470,7 @@ test("the activity trail shows what each catalog reconcile changed", async ({
   page,
 }) => {
   await page.goto("/activity?action=catalog.");
-  const entries = page.locator("ol.activity > li");
+  const entries = page.locator("tbody tr");
   await expect(entries).toHaveCount(3);
   await expect(entries.nth(0)).toContainText("Environments rebound (1)");
   await expect(entries.nth(0)).toContainText("Recipe revisions created (1)");

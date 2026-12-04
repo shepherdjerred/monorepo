@@ -29,8 +29,10 @@ describe("Facts", () => {
         </Facts>,
       ),
     ).toBe(
-      '<dl class="facts"><div><dt>Sync</dt><dd>Synced</dd></div>' +
-        '<div><dt>Revision</dt><dd class="mono">0.0.0-fixture</dd></div></dl>',
+      '<div class="bleed-panel"><dl class="ui-dl" data-layout="grid">' +
+        '<div class="ui-dl-item"><dt>Sync</dt><dd>Synced</dd></div>' +
+        '<div class="ui-dl-item"><dt>Revision</dt>' +
+        '<dd class="ui-mono">0.0.0-fixture</dd></div></dl></div>',
     );
   });
 });
@@ -38,26 +40,29 @@ describe("Facts", () => {
 describe("Disclosure", () => {
   it("is a closed native details whose summary carries its count", () => {
     const html = renderToStaticMarkup(
-      <Disclosure summary="Older candidates" count={7}>
+      <Disclosure title="Older candidates" count={7}>
         <p>Body</p>
       </Disclosure>,
     );
-    expect(html).toMatch(/^<details class="disclosure"><summary>/u);
-    expect(html).toContain(
-      '<span class="disclosure-label">Older candidates</span>' +
-        '<span class="disclosure-count">7</span>',
+    expect(html).toMatch(
+      /^<div class="bleed-panel"><details class="ui-disclosure">/u,
     );
-    expect(html).toContain('<div class="disclosure-body"><p>Body</p></div>');
+    expect(html).not.toContain("open=");
+    expect(html).toContain(
+      '<span class="ui-disclosure-title">Older candidates</span>' +
+        '<span class="ui-count">7</span>',
+    );
+    expect(html).toContain('<div class="ui-disclosure-body"><p>Body</p></div>');
   });
 
   it("opens on request, shows no count without one and never groups by name", () => {
     const html = renderToStaticMarkup(
-      <Disclosure summary="Commit message" open>
+      <Disclosure title="Commit message" defaultOpen>
         <p>Body</p>
       </Disclosure>,
     );
-    expect(html).toContain('<details class="disclosure" open="">');
-    expect(html).not.toContain("disclosure-count");
+    expect(html).toContain('<details class="ui-disclosure" open="">');
+    expect(html).not.toContain("ui-count");
     expect(html).not.toContain("name=");
   });
 });
@@ -104,19 +109,19 @@ describe("Status", () => {
     const html = renderToStaticMarkup(
       <Status value="failed" label="CI failed" />,
     );
-    expect(html).toContain('class="status status-failed" data-sev="error"');
+    expect(html).toContain('class="ui-glyph" data-sev="error"');
     expect(html).toContain('aria-hidden="true"');
     expect(html).toContain("lucide-octagon-alert");
-    expect(html).toContain('<span class="status-label">CI failed</span>');
+    expect(html).toContain('<span class="ui-glyph-label">CI failed</span>');
   });
 
   it("marks a state it has not seen yet with the unknown help glyph", () => {
     const html = renderToStaticMarkup(
       <Status value="unknown" label="Not seen yet" />,
     );
-    expect(html).toContain('class="status status-unknown" data-sev="unknown"');
+    expect(html).toContain('class="ui-glyph" data-sev="unknown"');
     expect(html).toContain("lucide-circle-help");
-    expect(html).toContain('<span class="status-label">Not seen yet</span>');
+    expect(html).toContain('<span class="ui-glyph-label">Not seen yet</span>');
   });
 });
 
@@ -142,7 +147,10 @@ describe("DeploymentTable", () => {
   it("says so when there is nothing to list", () => {
     expect(
       renderWithRouter(<DeploymentTable deployments={[]} empty="None yet" />),
-    ).toBe('<p class="empty">None yet</p>');
+    ).toBe(
+      '<div class="bleed-panel"><div class="ui-state" data-kind="empty" role="status">' +
+        '<span class="ui-state-text">None yet</span></div></div>',
+    );
   });
 
   it("names each link by what it opens, keeping its visible text", () => {
@@ -161,7 +169,7 @@ describe("DeploymentTable", () => {
     );
     expect(html).toContain('aria-label="Version set r4"');
     // Narrow, each cell stacks under its label.
-    expect(html).toContain('class="table-scroll stack-table"');
+    expect(html).toContain('<table class="ui-table" data-stack="true">');
     expect(html).toContain('data-label="Requested"');
   });
 

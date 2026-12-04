@@ -5,7 +5,6 @@ import * as fixtures from "#testing/model-fixtures.ts";
 import { PipelineDefinitionSchema } from "#shared/contract.ts";
 import { renderWithRouter } from "#client/test-router.tsx";
 import { queries } from "#client/queries.ts";
-import { ConfirmDialogProvider } from "#client/components/confirm-dialog.tsx";
 import { ApprovalQueue } from "./approval-queue.tsx";
 import { DeploymentModel } from "./deployment-model.tsx";
 import { EnvironmentModel } from "./environment-model.tsx";
@@ -51,23 +50,18 @@ function markup(node: ReactNode) {
   return renderWithRouter(node).replaceAll("<!-- -->", "");
 }
 
-const CLOSED_DIALOG = '<dialog><form method="dialog"></form></dialog>';
-
 /**
- * What a component renders below the page's providers. The page's one
- * confirmation dialog follows it, closed, and no confirm button adds another.
+ * What a component renders below the page's providers. A closed confirmation
+ * renders nothing, so no confirm button adds a dialog to the markup.
  */
 function render(node: ReactNode, seed?: (client: QueryClient) => void) {
   const client = new QueryClient();
   seed?.(client);
   const html = markup(
-    <QueryClientProvider client={client}>
-      <ConfirmDialogProvider>{node}</ConfirmDialogProvider>
-    </QueryClientProvider>,
+    <QueryClientProvider client={client}>{node}</QueryClientProvider>,
   );
-  expect(html.match(/<dialog/gu)).toHaveLength(1);
-  expect(html).toContain(CLOSED_DIALOG);
-  return html.replace(CLOSED_DIALOG, "");
+  expect(html).not.toContain("<dialog");
+  return html;
 }
 
 /** Each `<li>` of the rendered candidate list. */
@@ -377,11 +371,11 @@ describe("environment model panels", () => {
     expect(candidateItems(shown)).toHaveLength(5);
     expect(candidateItems(older)).toHaveLength(3);
     expect(older).toContain(
-      '<summary><span class="disclosure-label">Older candidates</span><span class="disclosure-count">3</span></summary>',
+      '<span class="ui-disclosure-title">Older candidates</span><span class="ui-count">3</span></summary>',
     );
     // The collapsed list is closed, continues the numbering, and still
     // offers every older candidate.
-    expect(older).toMatch(/^ class="disclosure">/u);
+    expect(older).toMatch(/^ class="ui-disclosure">/u);
     expect(older).toContain('<ol class="candidates" start="6">');
     for (const id of ["deployment-6", "deployment-7", "deployment-8"])
       expect(older).toContain(`href="/deployments/${id}"`);
@@ -404,7 +398,7 @@ describe("environment model panels", () => {
     expect(visible[5]).toContain("Accepted now");
     expect(visible[5]).toContain(">Re-assert this selection</button>");
     expect(older).not.toContain("deployment-7");
-    expect(older).toContain('<span class="disclosure-count">2</span>');
+    expect(older).toContain('<span class="ui-count">2</span>');
     expect(older).toContain('<ol class="candidates" start="7">');
   });
 
@@ -476,10 +470,10 @@ describe("environment model panels", () => {
       />,
     );
     expect(settled).toMatch(
-      /<p class="notice success">Settled .*every evidence count/u,
+      /<div class="ui-banner" data-sev="ok">.*Settled .*every evidence count/su,
     );
     expect(markup(<MonitorPanel status={fixtures.monitors.prod} />)).toMatch(
-      /<p class="notice error">An alarm fired/u,
+      /<div class="ui-banner" data-sev="error">.*An alarm fired/su,
     );
   });
 });
@@ -620,8 +614,8 @@ describe("deployment model", () => {
 describe("approval queue", () => {
   test("separates waiting, override and expired approvals", () => {
     const html = markup(<ApprovalQueue items={fixtures.approvalQueue} />);
-    const waiting = html.slice(0, html.indexOf("expired-heading"));
-    const expired = html.slice(html.indexOf("expired-heading"));
+    const waiting = html.slice(0, html.indexOf(">Expired</h2>"));
+    const expired = html.slice(html.indexOf(">Expired</h2>"));
     expect(waiting).toContain("scout-prod-44");
     expect(waiting).toContain("Override");
     expect(expired).toContain("scout-prod-36");
@@ -796,8 +790,9 @@ describe("what stops an environment from taking a request", () => {
       <EnvironmentNotice blocker={locked} planWaiting={false} />,
     );
     expect(notice).toMatch(
-      /^<div class="notice error environment-notice" id="environment-refusal">/u,
+      /^<div class="bleed-panel" data-notice="environment"><div class="ui-banner" data-sev="error">/u,
     );
+    expect(notice).toContain('id="environment-refusal"');
     expect(notice).toContain("<strong>Recovery required:</strong> deployment");
     expect(notice).toContain('href="/deployments/scout-prod-37"');
     expect(notice).toContain("A change may still be running outside Delivery");
@@ -823,7 +818,7 @@ describe("what stops an environment from taking a request", () => {
     expect(
       markup(<EnvironmentNotice blocker={waiting} planWaiting={false} />),
     ).toMatch(
-      /^<p class="notice info environment-notice" id="environment-refusal"><strong>In flight:<\/strong> deployment .*is awaiting approval and 1 more wait behind it\. Requests, rebinds and rollbacks are refused until it finishes or is canceled\./u,
+      /^<div class="bleed-panel" data-notice="environment"><div class="ui-banner" data-sev="info">.*<strong>In flight:<\/strong> deployment .*is awaiting approval and 1 more wait behind it\. Requests, rebinds and rollbacks are refused until it finishes or is canceled\./su,
     );
     const summary = markup(
       <InFlightSummary
@@ -835,7 +830,7 @@ describe("what stops an environment from taking a request", () => {
     );
     expect(summary).toContain("In flight:");
     expect(summary).toContain("awaiting plan approval");
-    expect(summary).toContain('class="status status-awaiting_approval"');
+    expect(summary).toContain('data-sev="warning"');
     expect(markup(<EnvironmentNotice blocker={null} planWaiting />)).toBe("");
   });
 
@@ -854,7 +849,7 @@ describe("what stops an environment from taking a request", () => {
     );
     expect(summary).toContain("Nothing in flight · ");
     expect(summary).toContain(`href="/deployments/${failed.id}"`);
-    expect(summary).toContain('class="status status-failed"');
+    expect(summary).toContain('data-sev="error"');
     expect(summary).toMatch(/newest release .*failed/u);
     // A failure that accepted nothing newer is the newest; one before a success is not.
     expect(
@@ -876,7 +871,7 @@ describe("what stops an environment from taking a request", () => {
     expect(items.every((item) => item.includes('disabled=""'))).toBe(true);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Rebind</u);
     // The panels repeat no banner: each button points at the page's one notice.
-    expect(html).not.toContain('class="notice"');
+    expect(html).not.toContain('<div class="ui-banner" data-sev="warning">');
     expect(
       html.match(new RegExp(`aria-describedby="[^"]*${REFUSAL_ID}"`, "gu")),
     ).not.toBeNull();
@@ -937,7 +932,7 @@ describe("the release form invites only a request that can succeed", () => {
     expect(html).toContain(
       `<button type="submit" class="primary-button" disabled="" aria-describedby="${REFUSAL_ID}">Request deployment</button>`,
     );
-    expect(html).not.toContain('class="notice"');
+    expect(html).not.toContain('<div class="ui-banner" data-sev="warning">');
   });
 
   test("beside a refused request button stands why it is refused, not what a request would do", () => {
@@ -1061,7 +1056,7 @@ describe("the release form invites only a request that can succeed", () => {
     expect(inSight).toContain("2026.10.22");
     expect(inSight).not.toContain("sha256:");
     expect(folded).toContain(
-      '<span class="disclosure-label">Digests</span><span class="disclosure-count">1</span>',
+      '<span class="ui-disclosure-title">Digests</span><span class="ui-count">1</span>',
     );
     expect(folded).toContain("sha256:");
   });
@@ -1108,9 +1103,9 @@ describe("human decisions", () => {
     expect(html).toMatch(
       /<button type="submit" class="primary-button">Approve release<\/button>/u,
     );
-    // Reject is a confirm button: it opens the page's one dialog first.
+    // Reject is a confirm button: it opens a dialog first.
     expect(html).toMatch(
-      /<button type="button" class="secondary-button danger">Reject<\/button>/u,
+      /<button type="button"[^>]*data-variant="danger"[^>]*>Reject<\/button>/u,
     );
   });
 

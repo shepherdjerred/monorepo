@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { DeploymentPageSchema } from "#shared/hub/hub-contract.ts";
-import { api, expectNoHorizontalOverflow } from "./helpers.ts";
+import { api, expectNoHorizontalOverflow, statusIn } from "./helpers.ts";
 
 // Served by e2e/model-server.ts: Arcade beta's deploy ended recovery-required
 // while its sync step was still running, and the Cloudflare stack's saved
@@ -30,7 +30,7 @@ test("a failed deployment says why at the top and what the operator can do", asy
   // Only the status is live; the relative time beside it is not.
   const headerStatus = main.locator("[data-page-header]").getByRole("status");
   await expect(headerStatus).toHaveText("failed");
-  await expect(headerStatus.locator("svg.status-glyph")).toBeVisible();
+  await expect(headerStatus.locator("[data-sev] > svg")).toBeVisible();
   const why = main.getByRole("region", { name: "Why it failed" });
   await expect(why).toContainText(
     "The sync outlived the executor; its result is unknown",
@@ -92,7 +92,7 @@ test("a step its deployment outlived reads as interrupted, on the page and on th
     .filter({ hasText: "step-sync" })
     .first();
   await expect(sync).toContainText("interrupted · outcome unknown");
-  await expect(steps.locator(".status-running")).toHaveCount(0);
+  await expect(statusIn(steps).filter({ hasText: "running" })).toHaveCount(0);
   // Its clock stopped when the deployment ended, so it reads the same later.
   const head = sync.locator(".step-head");
   const before = await head.textContent();
@@ -105,7 +105,7 @@ test("a step its deployment outlived reads as interrupted, on the page and on th
     .getByRole("region", { name: "beta" });
   const action = beta.getByRole("listitem").filter({ hasText: "step-sync" });
   await expect(action).toContainText("interrupted · outcome unknown");
-  await expect(action.locator(".status-running")).toHaveCount(0);
+  await expect(statusIn(action).filter({ hasText: "running" })).toHaveCount(0);
 });
 
 test("a plan rejection checks its reason before asking, and keeps it after a refusal", async ({

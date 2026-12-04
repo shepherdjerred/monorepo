@@ -139,7 +139,7 @@ describe("the step timeline", () => {
 
   it("lists every step with its status and its operation id in short form", () => {
     expect(steps(html)).toHaveLength(5);
-    expect(step(html, "step-sync")).toContain("status-failed");
+    expect(step(html, "step-sync")).toContain('data-sev="error"');
     expect(step(html, "step-plan")).toContain(
       `title="delivery-${"9".repeat(40)}"`,
     );
@@ -148,7 +148,7 @@ describe("the step timeline", () => {
 
   it("nests each step's own evidence beneath it, with a count", () => {
     const plan = step(html, "step-plan");
-    expect(plan).toContain('<span class="disclosure-count">2</span>');
+    expect(plan).toContain('<span class="ui-count">2</span>');
     expect(plan).toContain("tofu");
     expect(plan).not.toContain("Application left Degraded");
     expect(step(html, "step-sync")).toContain("Application left Degraded");
@@ -158,12 +158,14 @@ describe("the step timeline", () => {
   });
 
   it("folds a succeeded step's evidence and opens a failed or running one", () => {
-    expect(step(html, "step-plan")).toContain('<details class="disclosure">');
+    expect(step(html, "step-plan")).toContain(
+      '<details class="ui-disclosure">',
+    );
     expect(step(html, "step-sync")).toContain(
-      '<details class="disclosure" open="">',
+      '<details class="ui-disclosure" open="">',
     );
     expect(step(html, "step-sync/drain")).toContain(
-      '<details class="disclosure" open="">',
+      '<details class="ui-disclosure" open="">',
     );
   });
 
@@ -190,7 +192,7 @@ describe("the step timeline", () => {
       '<strong class="evidence-adapter">worker-rollout-plan</strong>',
     );
     expect(plan).toMatch(
-      /<details class="disclosure"><summary><span class="disclosure-label">Plan<\/span><\/summary>.*<pre class="receipt-json"><code>\{\n {2}&quot;target&quot;: &quot;scout-prod&quot;/su,
+      /<span class="ui-disclosure-title">Plan<\/span><\/summary>.*<pre class="receipt-json"><code>\{\n {2}&quot;target&quot;: &quot;scout-prod&quot;/su,
     );
   });
 
@@ -265,7 +267,7 @@ describe("the evidence no listed step recorded", () => {
     const [visible = "", folded = ""] = rendered.split("<details");
     expect(visible).toContain("finish evidence 4");
     expect(visible).not.toContain("finish evidence 5");
-    expect(folded).toContain('<span class="disclosure-count">3</span>');
+    expect(folded).toContain('<span class="ui-count">3</span>');
     expect(folded).toContain("finish evidence 7");
   });
 
@@ -310,7 +312,7 @@ describe("the deployment record", () => {
     expect(inputs).toContain(base.pipeline.id);
     expect(inputs).toContain("Selected artifacts");
     expect(inputs).toContain("Pinned pipeline and configuration");
-    expect(inputs).not.toContain('<details class="disclosure" open');
+    expect(inputs).not.toContain('<details class="ui-disclosure" open');
     expect(inputs).toMatch(
       /Pinned pipeline and configuration<\/span><\/summary>.*<pre class="receipt-json"><code>/su,
     );
@@ -344,8 +346,8 @@ describe("a step its deployment outlived", () => {
     const sync = step(html, "step-sync");
     expect(sync).toMatch(/^step-interrupted"/u);
     expect(sync).toContain("interrupted · outcome unknown");
-    expect(sync).not.toContain("status-running");
-    expect(step(html, "step-plan")).toContain("status-succeeded");
+    expect(sync).not.toContain("lucide-loader-circle");
+    expect(step(html, "step-plan")).toContain('data-sev="ok"');
   });
 
   it("stops its clock at the deployment's end", () => {
@@ -943,7 +945,7 @@ describe("what a failed deployment says while a newer request waits, and about t
     );
     // The excerpt and frames appear only inside the collapsed disclosure.
     const [prose = "", disclosure = ""] = html.split(
-      '<details class="disclosure"',
+      '<details class="ui-disclosure"',
     );
     expect(prose).not.toContain("assertApplySafe");
     expect(prose).not.toContain("21895");
@@ -997,7 +999,7 @@ describe("a failure whose evidence is a runtime error", () => {
 
   it("opens no disclosure on the raw text", () => {
     const html = render(<StepTimeline detail={refused} />);
-    const opening = /<details class="disclosure"( open="")?>/gu;
+    const opening = /<details class="ui-disclosure"( open="")?>/gu;
     const raw = html.split("Full error text");
     expect(raw.length).toBeGreaterThan(1);
     // The tag just before each "Full error text" summary carries no `open`.

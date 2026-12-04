@@ -12,7 +12,13 @@ import type { hub } from "#client/api.ts";
 import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { Status } from "#client/components/status.tsx";
-import { RelativeTime } from "#client/components/time.tsx";
+import {
+  Button,
+  Field,
+  RelativeTime,
+  Section,
+  State,
+} from "@shepherdjerred/console-ui";
 import { ShortSha } from "#client/components/links.tsx";
 import { OlderLink } from "#client/components/pager.tsx";
 import { pageSummary } from "#client/routes/list-page.tsx";
@@ -71,51 +77,57 @@ function Tally({
 
 function CommitRow({ commit }: { commit: CommitSummary }) {
   return (
-    <li className="commit-row">
-      <Verdict
-        value={commit.verdict}
-        carried={commit.carriedFailures}
-        pending={blockerStates(commit.blocker)}
-      />
-      <Link
-        to="/commits/$sha"
-        params={{ sha: commit.sha }}
-        className="commit-subject"
-      >
-        <ShortSha sha={commit.sha} />
-        {commit.title !== null && (
-          <>
-            {" "}
-            <span className="commit-headline">{commit.title}</span>
-          </>
-        )}
-      </Link>
-      <span className="commit-detail">
-        {commit.environments.length > 0 && (
-          <span className="tallies">
-            {commit.environments.slice(0, MAX_TALLIES).map((group) => (
-              <Tally key={group.name} group={group} />
-            ))}
-            {commit.environments.length > MAX_TALLIES && (
-              <span className="muted">
-                +{commit.environments.length - MAX_TALLIES} more
-              </span>
-            )}
-          </span>
-        )}
-        {rowNotes(commit).map((note) => (
-          <span key={note} className="muted commit-note">
-            {note}
-          </span>
-        ))}
-      </span>
-      <span className="commit-meta">
-        {commit.author !== null && (
-          <span className="commit-author">{commit.author}</span>
-        )}
-        {commit.seenAt !== null && <RelativeTime value={commit.seenAt} />}
-      </span>
-    </li>
+    <tr>
+      <td data-label="Status">
+        <Verdict
+          value={commit.verdict}
+          carried={commit.carriedFailures}
+          pending={blockerStates(commit.blocker)}
+        />
+      </td>
+      <th scope="row" data-label="Commit" data-wrap>
+        <Link to="/commits/$sha" params={{ sha: commit.sha }}>
+          <ShortSha sha={commit.sha} />
+          {commit.title !== null && (
+            <>
+              {" "}
+              <span>{commit.title}</span>
+            </>
+          )}
+        </Link>
+      </th>
+      <td data-label="Changed services live" data-wrap>
+        <div>
+          {commit.environments.length > 0 && (
+            <span className="tallies">
+              {commit.environments.slice(0, MAX_TALLIES).map((group) => (
+                <Tally key={group.name} group={group} />
+              ))}
+              {commit.environments.length > MAX_TALLIES && (
+                <span className="ui-muted">
+                  +{commit.environments.length - MAX_TALLIES} more
+                </span>
+              )}
+            </span>
+          )}
+          {rowNotes(commit).map((note) => (
+            <small key={note} className="muted">
+              {note}
+            </small>
+          ))}
+        </div>
+      </td>
+      <td data-label="Author · first seen" data-wrap>
+        <div>
+          {commit.author !== null && <span>{commit.author}</span>}
+          {commit.seenAt !== null && (
+            <small className="muted">
+              <RelativeTime value={commit.seenAt} />
+            </small>
+          )}
+        </div>
+      </td>
+    </tr>
   );
 }
 
@@ -130,10 +142,9 @@ function FindCommit() {
   const navigate = useNavigate({ from: "/commits" });
   const [invalid, setInvalid] = useState(false);
   return (
-    <section className="panel" aria-labelledby="find-heading">
-      <h2 id="find-heading">Find a commit</h2>
+    <Section title="Find a commit">
       <form
-        className="filters"
+        className="ui-toolbar"
         role="search"
         aria-label="Find a commit"
         noValidate
@@ -146,37 +157,29 @@ function FindCommit() {
             void navigate({ to: "/commits/$sha", params: { sha } });
         }}
       >
-        <label>
-          Commit SHA
-          <input
-            type="search"
-            name="sha"
-            placeholder="7 or more hex digits"
-            spellCheck={false}
-            autoComplete="off"
-            aria-invalid={invalid}
-            aria-describedby="sha-hint"
-            onInput={() => {
-              setInvalid(false);
-            }}
-          />
-        </label>
-        <button type="submit" className="secondary-button">
-          Find
-        </button>
-        <p
-          id="sha-hint"
-          className={
-            invalid ? "commit-find-hint commit-find-error" : "commit-find-hint"
-          }
-          aria-live="polite"
+        <Field
+          label="Commit SHA"
+          layout="inline"
+          hint="A full SHA or its first 7 digits; spaces around it are ignored."
+          error={invalid ? `That is not a commit SHA. ${SHA_HINT}` : undefined}
         >
-          {invalid
-            ? `That is not a commit SHA. ${SHA_HINT}`
-            : "A full SHA or its first 7 digits; spaces around it are ignored."}
-        </p>
+          {(control) => (
+            <input
+              {...control}
+              type="search"
+              name="sha"
+              placeholder="7 or more hex digits"
+              spellCheck={false}
+              autoComplete="off"
+              onInput={() => {
+                setInvalid(false);
+              }}
+            />
+          )}
+        </Field>
+        <Button type="submit">Find</Button>
       </form>
-    </section>
+    </Section>
   );
 }
 
@@ -202,41 +205,50 @@ function CommitsContent({
         title="Commits"
         description="Is it deployed? The newest commits, and where each one stands."
       />
-      <FindCommit />
-      <section className="panel" aria-labelledby="recent-heading">
-        <h2 id="recent-heading">Recent commits</h2>
-        {data.items.length === 0 ? (
-          <p className="empty">Delivery has not seen a commit yet.</p>
-        ) : (
-          <div className="result-summary">
-            <p role="status" className="muted">
-              {pageSummary({
-                count: data.items.length,
-                noun: ["commit", "commits"],
-                filtered: false,
-                older: search.cursor !== undefined,
-                more: data.nextCursor !== null,
-              })}
-            </p>
-          </div>
-        )}
-        {data.items.length > 0 && (
-          <div className="commit-table">
-            <div className="commit-columns" aria-hidden="true">
-              <span>Status</span>
-              <span>Commit</span>
-              <span>Changed services live, per environment</span>
-              <span>Author · first seen</span>
+      <div className="page-sections">
+        <FindCommit />
+        <Section title="Recent commits">
+          {data.items.length === 0 ? (
+            <State kind="empty">Delivery has not seen a commit yet.</State>
+          ) : (
+            <div className="result-line">
+              <p role="status">
+                {pageSummary({
+                  count: data.items.length,
+                  noun: ["commit", "commits"],
+                  filtered: false,
+                  older: search.cursor !== undefined,
+                  more: data.nextCursor !== null,
+                })}
+              </p>
             </div>
-            <ul className="commit-list">
-              {data.items.map((commit) => (
-                <CommitRow key={commit.sha} commit={commit} />
-              ))}
-            </ul>
-          </div>
-        )}
-        <OlderLink to="/commits" search={search} cursor={data.nextCursor} />
-      </section>
+          )}
+          {data.items.length > 0 && (
+            <div className="ui-table-scroll">
+              <table
+                className="ui-table"
+                data-stack
+                aria-label="Recent commits"
+              >
+                <thead>
+                  <tr>
+                    <th scope="col">Status</th>
+                    <th scope="col">Commit</th>
+                    <th scope="col">Changed services live, per environment</th>
+                    <th scope="col">Author · first seen</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.items.map((commit) => (
+                    <CommitRow key={commit.sha} commit={commit} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <OlderLink to="/commits" search={search} cursor={data.nextCursor} />
+        </Section>
+      </div>
     </>
   );
 }
@@ -255,7 +267,7 @@ function ServiceStanding({ entry }: { entry: CommitService }) {
 function ServiceRow({ entry }: { entry: CommitService }) {
   return (
     <tr>
-      <th scope="row" data-label="Service">
+      <th scope="row" data-label="Service" data-wrap>
         <Link
           to="/pipelines/$serviceId"
           params={{ serviceId: entry.service.id }}
@@ -280,7 +292,7 @@ function ServiceRow({ entry }: { entry: CommitService }) {
       <td data-label="Status">
         <ServiceStanding entry={entry} />
       </td>
-      <td data-label="Environments">
+      <td data-label="Environments" data-wrap>
         {entry.environments.length === 0 ? (
           <span className="muted">
             {entry.includedIn !== undefined && entry.versionSet === null
@@ -356,56 +368,56 @@ function CommitContent({ data }: { data: CommitStatus }) {
       {data.buildId !== null && (
         <SourcePanel buildId={data.buildId} sha={data.sha} />
       )}
-      <BuildList
-        title="CI failed"
-        intro="These services' builds failed CI or qualification, so Delivery published nothing from them. Each line quotes the reason Delivery recorded."
-        builds={data.failedBuilds.filter((build) => !isCarried(build))}
-      />
-      <BuildList
-        title="Included in a newer commit"
-        intro={includedIntro(carried, data.built)}
-        builds={data.failedBuilds.filter((build) => isCarried(build))}
-        carried={carried}
-      />
-      <BuildList
-        title="CI still running"
-        intro="CI has not finished for these services, so nothing from them is published yet."
-        builds={data.pendingBuilds}
-      />
-      {data.environments.length > 0 && (
-        <section aria-labelledby="by-environment-heading">
-          <h2 id="by-environment-heading">By environment</h2>
-          {data.environments.map((group) => (
-            <EnvironmentGroup key={group.name} group={group} />
-          ))}
-        </section>
-      )}
-      {data.changed.length > 0 && (
-        <section className="panel" aria-labelledby="changed-heading">
-          <h2 id="changed-heading">
-            By service <span className="muted">({data.changed.length})</span>
-          </h2>
-          <div className="table-scroll">
-            <table className="pipeline-table">
-              <thead>
-                <tr>
-                  <th scope="col">Service</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Environments</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.changed.map((entry) => (
-                  <ServiceRow key={entry.service.id} entry={entry} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
-      {data.unchangedCount > 0 && (
-        <p className="muted">{unchangedLine(data.unchangedCount)}</p>
-      )}
+      <div className="page-sections">
+        <BuildList
+          title="CI failed"
+          intro="These services' builds failed CI or qualification, so Delivery published nothing from them. Each line quotes the reason Delivery recorded."
+          builds={data.failedBuilds.filter((build) => !isCarried(build))}
+        />
+        <BuildList
+          title="Included in a newer commit"
+          intro={includedIntro(carried, data.built)}
+          builds={data.failedBuilds.filter((build) => isCarried(build))}
+          carried={carried}
+        />
+        <BuildList
+          title="CI still running"
+          intro="CI has not finished for these services, so nothing from them is published yet."
+          builds={data.pendingBuilds}
+        />
+        {data.environments.length > 0 && (
+          <Section title="By environment">
+            {data.environments.map((group) => (
+              <EnvironmentGroup key={group.name} group={group} />
+            ))}
+          </Section>
+        )}
+        {data.changed.length > 0 && (
+          <Section title="By service" count={data.changed.length}>
+            <div className="ui-table-scroll">
+              <table className="ui-table" data-stack>
+                <thead>
+                  <tr>
+                    <th scope="col">Service</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Environments</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.changed.map((entry) => (
+                    <ServiceRow key={entry.service.id} entry={entry} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Section>
+        )}
+        {data.unchangedCount > 0 && (
+          <p className="ui-section-body ui-muted">
+            {unchangedLine(data.unchangedCount)}
+          </p>
+        )}
+      </div>
     </>
   );
 }

@@ -6,7 +6,7 @@ import {
   canApprove,
   imageCheckStanding,
   imageCheckSummary,
-  messageNotice,
+  messageTone,
   observation,
   revisionNumbers,
 } from "./presentation.ts";
@@ -76,9 +76,9 @@ describe("release state presentation", () => {
   });
   test.each([
     ["2026-10-16T00:00:20.000Z", "just now"],
-    ["2026-10-16T00:10:00.000Z", "10 minutes ago"],
-    ["2026-10-16T15:25:00.000Z", "15 hours ago"],
-    ["2026-10-19T00:00:00.000Z", "3 days ago"],
+    ["2026-10-16T00:10:00.000Z", "10m ago"],
+    ["2026-10-16T15:25:00.000Z", "15h ago"],
+    ["2026-10-19T00:00:00.000Z", "3d ago"],
   ])(
     "an observation read at %s is dated by the deployment that recorded it: %s",
     (at, age) => {
@@ -99,7 +99,7 @@ describe("release state presentation", () => {
       />,
     );
     expect(html).toContain(
-      "Observed when the last deployment finished · 15 hours ago",
+      "Observed when the last deployment finished · 15h ago",
     );
     expect(html).not.toContain("stale");
     expect(html).not.toContain("freshness");
@@ -174,12 +174,12 @@ describe("release state presentation", () => {
     expect(html).not.toContain(" @ ");
   });
   test("a deployment message takes the tone of the outcome it reports", () => {
-    expect(messageNotice("succeeded")).toBe("notice success");
-    expect(messageNotice("failed")).toBe("notice error");
-    expect(messageNotice("running")).toBe("notice info");
-    expect(messageNotice("queued")).toBe("notice info");
-    expect(messageNotice("awaiting_approval")).toBe("notice info");
-    expect(messageNotice("canceled")).toBe("notice");
+    expect(messageTone("succeeded")).toBe("success");
+    expect(messageTone("failed")).toBe("error");
+    expect(messageTone("running")).toBe("info");
+    expect(messageTone("queued")).toBe("info");
+    expect(messageTone("awaiting_approval")).toBe("info");
+    expect(messageTone("canceled")).toBe("warning");
   });
   test("revision numbers come from the loaded version sets and the recent deployments", () => {
     const numbers = revisionNumbers({

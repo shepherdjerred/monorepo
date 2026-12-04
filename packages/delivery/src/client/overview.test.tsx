@@ -249,7 +249,7 @@ describe("folding healthy services on a phone", () => {
 function tally(html: string, label: string) {
   const start = html.indexOf(`aria-label="${label}">`);
   const list = html.slice(start, html.indexOf("</ul>", start));
-  return [...list.matchAll(/status-label">(?<words>[^<]+)/gu)].map(
+  return [...list.matchAll(/ui-glyph-label">(?<words>[^<]+)/gu)].map(
     (match) => match.groups?.["words"],
   );
 }
@@ -274,13 +274,13 @@ describe("overview panels markup", () => {
 
   it("states each count as glyph, words and color", () => {
     expect(html).toMatch(
-      /<ul class="overview-counts" aria-label="Products by status"><li><span class="status status-succeeded" data-sev="ok"><svg[^>]*class="[^"]*status-glyph" aria-hidden="true">.*?<\/svg><span class="status-label">1 ok<\/span><\/span><\/li>/u,
+      /<ul class="overview-counts" aria-label="Products by status"><li><span class="ui-glyph" data-sev="ok"><svg[^>]*class="[^"]*ui-glyph-icon" aria-hidden="true">.*?<\/svg><span class="ui-glyph-label">1 ok<\/span><\/span><\/li>/u,
     );
     expect(html).toContain(
-      '<span class="status-label">1 recovery required</span>',
+      '<span class="ui-glyph-label">1 recovery required</span>',
     );
     expect(html).toContain(
-      '<span class="status-label">1 no environments</span>',
+      '<span class="ui-glyph-label">1 no environments</span>',
     );
   });
 
@@ -311,15 +311,15 @@ describe("overview panels markup", () => {
 
   it("keeps a chip's status words, revision and age in its accessible text", () => {
     expect(html).toMatch(
-      /<a class="overview-chip overview-chip-succeeded" href="\/environments\/arcade\/prod"><span class="env-name">prod<\/span><span class="status status-succeeded" data-sev="ok"><svg[^>]*aria-hidden="true">.*?<\/svg><span class="status-label">succeeded<\/span><\/span><span class="overview-accepted"><span class="revision">r274<\/span><span class="visually-hidden"> accepted <\/span>/u,
+      /<a class="overview-chip overview-chip-succeeded" href="\/environments\/arcade\/prod"><span class="env-name">prod<\/span><span class="ui-glyph" data-sev="ok"><svg[^>]*aria-hidden="true">.*?<\/svg><span class="ui-sr-only">succeeded<\/span><\/span><span class="overview-accepted"><span class="revision">r274<\/span><span class="visually-hidden"> accepted <\/span>/u,
     );
     // Recovery outranks the failed status it was left with.
     expect(html).toMatch(
-      /<span class="status status-failed" data-sev="error"><svg[^>]*aria-hidden="true">.*?<\/svg><span class="status-label">recovery required<\/span><\/span>/u,
+      /<span class="ui-glyph" data-sev="error"><svg[^>]*aria-hidden="true">.*?<\/svg><span class="ui-glyph-label">recovery required<\/span><\/span>/u,
     );
     // Nothing accepted: no revision and no age to show.
     expect(html).toContain(
-      '<span class="status-label">not started</span></span></a>',
+      '<span class="ui-glyph-label">not started</span></span></a>',
     );
   });
 
@@ -343,10 +343,10 @@ describe("overview panels markup", () => {
     );
     // The accepted release keeps a status of its own beside the newer request's.
     expect(chips).toMatch(
-      /<a class="overview-chip overview-chip-request" href="\/environments\/scout\/prod"><span class="env-name">prod<\/span><span class="status status-succeeded" data-sev="ok"><svg[^>]*aria-hidden="true">.*?<\/svg><span class="status-label">accepted<\/span><\/span><span class="overview-accepted"><span class="revision">r274<\/span><time/u,
+      /<a class="overview-chip overview-chip-request" href="\/environments\/scout\/prod"><span class="env-name">prod<\/span><span class="ui-glyph" data-sev="ok"><svg[^>]*aria-hidden="true">.*?<\/svg><span class="ui-glyph-label">accepted<\/span><\/span><span class="overview-accepted"><span class="revision">r274<\/span><time/u,
     );
     expect(chips).toMatch(
-      /<span class="status status-canceled" data-sev="unknown"><svg[^>]*aria-hidden="true">.*?<\/svg><span class="status-label">r293 canceled<\/span><\/span><\/a>/u,
+      /<span class="ui-glyph" data-sev="unknown"><svg[^>]*aria-hidden="true">.*?<\/svg><span class="ui-glyph-label">r293 canceled<\/span><\/span><\/a>/u,
     );
     // The accepted release never borrows the request's status.
     expect(chips).not.toContain("r274 canceled");
@@ -373,7 +373,7 @@ describe("overview panels markup", () => {
     expect(chip).toContain("overview-chip-succeeded");
     expect(chip).toContain('<span class="revision">r338</span>');
     expect(chip).toMatch(
-      /<span class="status status-queued" data-sev="warning"><svg[^>]*aria-hidden="true">.*?<\/svg><span class="status-label">worker retirement queued<\/span><\/span>/u,
+      /<span class="ui-glyph" data-sev="warning"><svg[^>]*aria-hidden="true">.*?<\/svg><span class="ui-glyph-label">worker retirement queued<\/span><\/span>/u,
     );
     expect(chip).not.toContain("r338 queued");
   });
@@ -401,7 +401,7 @@ describe("overview panels markup", () => {
         />,
       ),
     ).toMatch(
-      /<span class="status status-alarmed" data-sev="error"><svg[^>]*aria-hidden="true">.*?<\/svg><span class="status-label">alarm firing<\/span><\/span>/u,
+      /<span class="ui-glyph" data-sev="error"><svg[^>]*aria-hidden="true">.*?<\/svg><span class="ui-glyph-label">alarm firing<\/span><\/span>/u,
     );
   });
 
@@ -438,7 +438,7 @@ describe("attention panel", () => {
       <AttentionPanel items={[attention("arcade")]} />,
     );
     expect(html).toMatch(
-      /<li><span class="badge badge-failed">Failed<\/span><span class="attention-lead"><a href="[^"]+">[^<]+<\/a><\/span><span class="muted attention-summary">[^<]*<\/span><span class="attention-when"><time /u,
+      /<li><span class="attention-kind"><span class="ui-chip" data-kind="tag" data-sev="error">Failed<\/span><\/span><span class="attention-lead"><a href="[^"]+">[^<]+<\/a><\/span><span class="muted attention-summary">[^<]*<\/span><span class="attention-when"><time /u,
     );
   });
 
@@ -477,7 +477,9 @@ describe("attention panel", () => {
       renderWithRouter(
         <AttentionPanel items={[{ ...attention("birmel"), kind: "queued" }]} />,
       ),
-    ).toContain('<span class="badge badge-queued">Queued</span>');
+    ).toContain(
+      '<span class="ui-chip" data-kind="tag" data-sev="warning">Queued</span>',
+    );
   });
 
   it("takes the waiting tone when every item is an approval", () => {

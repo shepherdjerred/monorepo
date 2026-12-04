@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
+import { State } from "@shepherdjerred/console-ui";
 import type { DeploymentListItem } from "#shared/hub/hub-contract.ts";
 import {
   Identifier,
@@ -9,7 +10,11 @@ import {
 } from "./identifier.tsx";
 import { Status, statusLabel } from "./status.tsx";
 import { CatalogName, type CatalogNames } from "./catalog-name.tsx";
-import { RelativeTime, relativeTime, useNow } from "./time.tsx";
+import {
+  RelativeTime,
+  formatRelative,
+  useNow,
+} from "@shepherdjerred/console-ui";
 
 /** What a deployment releases, as people say it: `r274`, or the source build's short id. */
 export function releaseLabel(deployment: DeploymentListItem) {
@@ -95,7 +100,7 @@ function Row({
   );
   return (
     <tr>
-      <th scope="row">
+      <th scope="row" data-wrap>
         <Link
           to="/deployments/$deploymentId"
           params={{ deploymentId: deployment.id }}
@@ -103,7 +108,7 @@ function Row({
             showEnvironment
               ? ` to ${shownAs(environment, deployment.environmentId)}`
               : ""
-          }, ${what}, ${relativeTime(deployment.createdAt, at)}`}
+          }, ${what}, ${formatRelative(deployment.createdAt, at)}`}
         >
           {name}
         </Link>
@@ -118,9 +123,11 @@ function Row({
       <td data-label="Release">
         <Release deployment={deployment} />
       </td>
-      <td data-label="Requested">
-        <RelativeTime value={deployment.createdAt} />
-        <small>{deployment.requestedBy}</small>
+      <td data-label="Requested" data-wrap>
+        <div>
+          <RelativeTime value={deployment.createdAt} />
+          <small>{deployment.requestedBy}</small>
+        </div>
       </td>
     </tr>
   );
@@ -136,36 +143,46 @@ export function DeploymentTable({
   empty,
   showEnvironment = true,
   names,
+  bleed = "panel",
 }: {
   deployments: DeploymentListItem[];
   empty: string;
   showEnvironment?: boolean;
   /** The catalog's names, so an environment reads as the overview names it. */
   names?: CatalogNames;
+  /** What holds the table: a padded `panel` it runs across, or an `inline` section. */
+  bleed?: "panel" | "inline";
 }) {
-  if (deployments.length === 0) return <p className="empty">{empty}</p>;
+  if (deployments.length === 0)
+    return (
+      <div className={bleed === "inline" ? undefined : "bleed-panel"}>
+        <State kind="empty">{empty}</State>
+      </div>
+    );
   return (
-    <div className="table-scroll stack-table">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">{showEnvironment ? "Deployment" : "Kind"}</th>
-            <th scope="col">Status</th>
-            <th scope="col">Release</th>
-            <th scope="col">Requested</th>
-          </tr>
-        </thead>
-        <tbody>
-          {deployments.map((deployment) => (
-            <Row
-              key={deployment.id}
-              deployment={deployment}
-              showEnvironment={showEnvironment}
-              names={names}
-            />
-          ))}
-        </tbody>
-      </table>
+    <div className={bleed === "inline" ? undefined : "bleed-panel"}>
+      <div className="ui-table-scroll">
+        <table className="ui-table" data-stack>
+          <thead>
+            <tr>
+              <th scope="col">{showEnvironment ? "Deployment" : "Kind"}</th>
+              <th scope="col">Status</th>
+              <th scope="col">Release</th>
+              <th scope="col">Requested</th>
+            </tr>
+          </thead>
+          <tbody>
+            {deployments.map((deployment) => (
+              <Row
+                key={deployment.id}
+                deployment={deployment}
+                showEnvironment={showEnvironment}
+                names={names}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

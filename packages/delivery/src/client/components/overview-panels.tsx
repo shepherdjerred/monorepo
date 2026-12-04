@@ -11,7 +11,7 @@ import {
 } from "#client/routes/overview-model.ts";
 import { Revision, revisionLabel } from "./identifier.tsx";
 import { Status, statusLabel } from "./status.tsx";
-import { RelativeTime } from "./time.tsx";
+import { RelativeTime } from "@shepherdjerred/console-ui";
 import { Disclosure } from "./disclosure.tsx";
 
 /** The shared status a standing borrows its glyph and color from. */
@@ -68,7 +68,11 @@ function EnvironmentChip({ environment }: { environment: GridEnvironment }) {
     >
       <span className="env-name">{environment.name}</span>
       {request === null && (
-        <Status value={STATUS_VALUE[newest]} label={statusLabel(newest)} />
+        <Status
+          value={STATUS_VALUE[newest]}
+          label={statusLabel(newest)}
+          hideLabel={newest === "succeeded"}
+        />
       )}
       {environment.acceptedRevision !== null && (
         <>
@@ -201,7 +205,8 @@ function TileRun({
       {open.length > 0 && <Tiles services={open} />}
       {settled.length > 0 && (
         <Disclosure
-          summary={`${open.length === 0 && settled.length > 2 ? "All " : ""}${String(settled.length)} healthy`}
+          bleed="inline"
+          title={`${open.length === 0 && settled.length > 2 ? "All " : ""}${String(settled.length)} healthy`}
         >
           <Tiles services={settled} />
         </Disclosure>

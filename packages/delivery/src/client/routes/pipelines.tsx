@@ -1,4 +1,5 @@
 import { Link, createRoute, useNavigate } from "@tanstack/react-router";
+import { Button, Section, State } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 import { RouteData } from "#client/routes/route-data.tsx";
 import {
@@ -15,7 +16,7 @@ import {
 } from "#client/components/attention-panel.tsx";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { Status, statusLabel } from "#client/components/status.tsx";
-import { RelativeTime } from "#client/components/time.tsx";
+import { RelativeTime } from "@shepherdjerred/console-ui";
 import { ShortSha, ToolLinks } from "#client/components/links.tsx";
 import {
   ciStatus,
@@ -28,7 +29,7 @@ import {
   resolveChoice,
   unknownFilters,
 } from "./catalog-filter.ts";
-import { FilterProblems } from "./list-page.tsx";
+import { FilterInput, FilterProblems, FilterSelect } from "./list-page.tsx";
 import { PipelineSearchSchema, formSearch } from "./search-schemas.ts";
 import { Route as rootRoute } from "./root.tsx";
 
@@ -84,9 +85,10 @@ function StageStrip({ pipeline }: { pipeline: HubService }) {
           <Link
             to="/builds/$"
             params={{ _splat: build.id }}
-            className="env-pill"
+            className="ui-chip"
+            data-kind="tag"
           >
-            <Status value={ciStatus(build)} />
+            <Status value={ciStatus(build)} hideLabel />
             <span className="env-name">Build</span>
           </Link>
         </li>
@@ -96,16 +98,13 @@ function StageStrip({ pipeline }: { pipeline: HubService }) {
           <Link
             to="/environments/$"
             params={{ _splat: env.id }}
-            className={
-              SETTLED.has(env.status) && !env.recoveryRequired
-                ? "env-pill"
-                : "env-pill env-pill-spelled"
-            }
+            className="ui-chip"
+            data-kind="tag"
           >
             {env.recoveryRequired ? (
               <Status value="failed" label="recovery required" />
             ) : (
-              <Status value={env.status} />
+              <Status value={env.status} hideLabel={SETTLED.has(env.status)} />
             )}
             <span className="env-name">{env.name}</span>
           </Link>
@@ -148,22 +147,26 @@ function LastActivity({ pipeline }: { pipeline: HubService }) {
 function PipelineRow({ pipeline }: { pipeline: HubService }) {
   return (
     <tr>
-      <th scope="row" data-label="Name">
-        <Link to="/pipelines/$serviceId" params={{ serviceId: pipeline.id }}>
+      <th scope="row" data-label="Name" data-wrap>
+        <Link
+          to="/pipelines/$serviceId"
+          params={{ serviceId: pipeline.id }}
+          className="pipeline-name"
+        >
           {pipeline.title}
         </Link>
         <small className="muted">{pipeline.id}</small>
       </th>
-      <td data-label="Latest CI run">
+      <td data-label="Latest CI run" data-wrap>
         <CiRunCell build={pipeline.latestBuild} />
       </td>
-      <td data-label="Source revision">
+      <td data-label="Source revision" data-wrap>
         <SourceCell build={pipeline.latestBuild} />
       </td>
-      <td data-label="Stages">
+      <td data-label="Stages" data-wrap>
         <StageStrip pipeline={pipeline} />
       </td>
-      <td data-label="Last activity">
+      <td data-label="Last activity" data-wrap>
         <LastActivity pipeline={pipeline} />
       </td>
     </tr>
@@ -210,81 +213,79 @@ function PipelinesContent({ data }: { data: HubOverview }) {
         items={data.attention}
         collapseAfter={ATTENTION_COLLAPSE_AFTER}
       />
-      <section className="panel" aria-labelledby="pipelines-heading">
-        <div className="section-heading">
-          <h2 id="pipelines-heading">
-            Pipelines{" "}
-            <span className="muted">
-              ({pipelines.length}
-              {pipelines.length === data.services.length
-                ? ""
-                : ` of ${String(data.services.length)}`}
-              )
-            </span>
-          </h2>
-        </div>
-        <form
-          className="filters"
-          role="search"
-          aria-label="Filter pipelines"
-          data-search-form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void navigate({
-              search: PipelineSearchSchema.parse(
-                formSearch(event.currentTarget),
-              ),
-            });
-          }}
+      <div className="page-sections">
+        <Section
+          title="Pipelines"
+          count={`${String(pipelines.length)}${
+            pipelines.length === data.services.length
+              ? ""
+              : ` of ${String(data.services.length)}`
+          }`}
         >
-          <label>
-            Name
-            <input type="search" name="q" defaultValue={search.q ?? ""} />
-          </label>
-          <label>
-            Stage status
-            <select name="status" defaultValue={search.status ?? ""}>
+          <form
+            className="ui-toolbar"
+            role="search"
+            aria-label="Filter pipelines"
+            data-search-form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void navigate({
+                search: PipelineSearchSchema.parse(
+                  formSearch(event.currentTarget),
+                ),
+              });
+            }}
+          >
+            <FilterInput
+              label="Name"
+              type="search"
+              name="q"
+              defaultValue={search.q ?? ""}
+            />
+            <FilterSelect
+              label="Stage status"
+              name="status"
+              defaultValue={search.status ?? ""}
+            >
               <option value="">Any status</option>
               {PipelineStatusSchema.options.map((status) => (
                 <option key={status} value={status}>
                   {statusLabel(status)}
                 </option>
               ))}
-            </select>
-          </label>
-          <button type="submit" className="secondary-button">
-            Filter
-          </button>
-        </form>
-        {problems.length > 0 ? (
-          <FilterProblems problems={problems} clearTo="/pipelines" />
-        ) : pipelines.length === 0 ? (
-          <p className="empty">
-            {data.services.length === 0
-              ? "No services publish through Delivery yet."
-              : "No pipelines match these filters."}
-          </p>
-        ) : (
-          <div className="table-scroll">
-            <table className="pipeline-table">
-              <thead>
-                <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Latest CI run</th>
-                  <th scope="col">Source revision</th>
-                  <th scope="col">Stages</th>
-                  <th scope="col">Last activity</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pipelines.map((pipeline) => (
-                  <PipelineRow key={pipeline.id} pipeline={pipeline} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+            </FilterSelect>
+            <Button type="submit">Filter</Button>
+          </form>
+          {problems.length > 0 ? (
+            <FilterProblems problems={problems} clearTo="/pipelines" />
+          ) : pipelines.length === 0 ? (
+            <State kind="empty">
+              {data.services.length === 0
+                ? "No services publish through Delivery yet."
+                : "No pipelines match these filters."}
+            </State>
+          ) : (
+            <div className="ui-table-scroll">
+              <table className="ui-table" data-stack>
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Latest CI run</th>
+                    <th scope="col">Source revision</th>
+                    <th scope="col">Stages</th>
+                    <th scope="col">Last activity</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pipelines.map((pipeline) => (
+                    <PipelineRow key={pipeline.id} pipeline={pipeline} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Section>
+      </div>
     </>
   );
 }

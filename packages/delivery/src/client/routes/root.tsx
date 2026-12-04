@@ -1,3 +1,4 @@
+import { Notice } from "#client/components/notices.tsx";
 import {
   Link,
   Outlet,
@@ -6,9 +7,9 @@ import {
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
+import { State } from "@shepherdjerred/console-ui";
 import { LoadingBlockDefaults } from "@shepherdjerred/loaded/react.tsx";
 import type { ChangeFeed } from "#client/change-feed.ts";
-import { ConfirmDialogProvider } from "#client/components/confirm-dialog.tsx";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { DeliveryShell } from "#client/shell/shell-nav.tsx";
 import { DeliveryClientError } from "#shared/client.ts";
@@ -20,18 +21,16 @@ function RootLayout() {
   return (
     <DeliveryShell feed={feed}>
       <main id="main" tabIndex={-1}>
-        <ConfirmDialogProvider>
-          <LoadingBlockDefaults
-            fallback={
-              <p className="pending" role="status">
-                Loading…
-              </p>
-            }
-            renderError={([failure]) => <RouteError error={failure.error} />}
-          >
-            <Outlet />
-          </LoadingBlockDefaults>
-        </ConfirmDialogProvider>
+        <LoadingBlockDefaults
+          fallback={
+            <div className="bleed-page">
+              <State kind="loading">Loading…</State>
+            </div>
+          }
+          renderError={([failure]) => <RouteError error={failure.error} />}
+        >
+          <Outlet />
+        </LoadingBlockDefaults>
       </main>
     </DeliveryShell>
   );
@@ -90,9 +89,9 @@ export function RouteError({
         title={final ? "This page cannot be shown" : "Something went wrong"}
         takeFocus
       />
-      <div className="notice error" role="alert">
+      <Notice tone="error" bleed="page" role="alert">
         {errorText(error)}
-      </div>
+      </Notice>
       <p>
         {final ? (
           (recovery ?? <Link to="/">Return to the overview</Link>)

@@ -11,7 +11,7 @@ import type {
   WorkerPoolSnapshot,
   WorkerVersion,
 } from "#shared/contract.ts";
-import { ErrorNotice } from "#client/components/notices.tsx";
+import { ErrorNotice, Notice } from "#client/components/notices.tsx";
 import { DeploymentLink } from "#client/model/selection-facts.tsx";
 
 function WorkerIdentity({ worker }: { worker: WorkerVersion }) {
@@ -46,10 +46,10 @@ export function FrozenWorkerPool({
     <section aria-label="Frozen worker pool">
       <h3>Frozen worker pool</h3>
       {snapshot.workerOperation === "baseline" && (
-        <p className="notice">
+        <Notice bleed="inline">
           Host-only baseline adoption independently verifies existing workers.
           It does not accept or change the full application release.
-        </p>
+        </Notice>
       )}
       <p>
         Selected build{" "}
@@ -62,10 +62,10 @@ export function FrozenWorkerPool({
         </p>
       )}
       {snapshot.workerOperation === "retire" && (
-        <p className="notice">
+        <Notice bleed="inline">
           Retirement requested for {snapshot.retiringWorkerId}. Scale to zero
           requires fresh routing and drain proof during execution.
-        </p>
+        </Notice>
       )}
       <p className="muted">
         These exact desired hosts are bound to this deployment and its approval.
@@ -133,9 +133,9 @@ function WorkerSummary({
           <Identifier value={worker.buildId} />
         </strong>
       </span>
-      <Disclosure summary={summary}>
+      <Disclosure bleed="inline" title={summary}>
         <div className="worker-provenance">
-          <Facts>
+          <Facts bleed="inline" layout="rail">
             <Fact label="Build" mono>
               {worker.buildId}
             </Fact>
@@ -235,7 +235,8 @@ function WorkerGroupRow({
           <strong>{workers.length} builds</strong>
         </span>
         <Disclosure
-          summary={
+          bleed="inline"
+          title={
             hosts.size === 1
               ? hostSummary(first.host)
               : `${String(hosts.size)} hosts`
@@ -423,10 +424,10 @@ export function WorkerPoolPanel({
         deployment.
       </p>
       {selected === undefined && (
-        <p className="notice info">
+        <Notice tone="info" bleed="inline">
           Retirement becomes available after acceptance records a frozen worker
           pool.
-        </p>
+        </Notice>
       )}
       {retirement.error !== null && <ErrorNotice error={retirement.error} />}
       {hosted.length === 0 ? (
@@ -450,7 +451,8 @@ export function WorkerPoolPanel({
       )}
       {unhosted.length > 0 && (
         <Disclosure
-          summary="Retained artifacts with no desired host"
+          bleed="inline"
+          title="Retained artifacts with no desired host"
           count={unhosted.length}
         >
           <WorkerTable workers={unhosted} selected={selected} />

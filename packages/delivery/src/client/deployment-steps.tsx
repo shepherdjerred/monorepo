@@ -6,7 +6,8 @@ import { Disclosure } from "#client/components/disclosure.tsx";
 import { Identifier } from "#client/components/identifier.tsx";
 import { Receipt } from "#client/components/receipt.tsx";
 import { Status } from "#client/components/status.tsx";
-import { Duration, RelativeTime } from "#client/components/time.tsx";
+import { Elapsed } from "#client/components/moment.tsx";
+import { RelativeTime } from "@shepherdjerred/console-ui";
 import {
   readbackApplications,
   readbackPhase,
@@ -86,7 +87,7 @@ function EvidenceList({
     <>
       <ul className="evidence">{visible.map((item) => entry(item))}</ul>
       {rest.length > 0 && (
-        <Disclosure summary="More" count={rest.length}>
+        <Disclosure bleed="inline" title="More" count={rest.length}>
           <ul className="evidence">{rest.map((item) => entry(item))}</ul>
         </Disclosure>
       )}
@@ -230,7 +231,7 @@ export function StepTimeline({
                 reading={reading}
               />
               {stage.startedAt !== null && (
-                <Duration
+                <Elapsed
                   start={stage.startedAt}
                   end={stepEnd(stage, deployment)}
                 />
@@ -247,9 +248,10 @@ export function StepTimeline({
             )}
             {(items.length > 0 || record !== null) && (
               <Disclosure
-                summary={items.length > 0 ? "Evidence" : "Step message"}
+                bleed="inline"
+                title={items.length > 0 ? "Evidence" : "Step message"}
                 {...(items.length > 0 ? { count: items.length } : {})}
-                open={stage.status !== "succeeded"}
+                defaultOpen={stage.status !== "succeeded"}
               >
                 {record !== null && (
                   <div className="step-record">

@@ -1,6 +1,6 @@
 import type { Deployment, VersionSetRevision } from "#shared/contract.ts";
 import { isTerminal } from "#client/presentation.ts";
-import { relativeTime } from "#client/components/time.tsx";
+import { formatRelative } from "@shepherdjerred/console-ui";
 import { revisionLabel } from "#client/components/identifier.tsx";
 
 /**
@@ -107,7 +107,7 @@ export function versionOptionLabel(version: VersionSetRevision, now: number) {
     source !== undefined && sources.size === 1
       ? source.slice(0, 7)
       : "composed";
-  return `${revisionLabel(version.revision)} · ${origin} · ${relativeTime(version.createdAt, now)}`;
+  return `${revisionLabel(version.revision)} · ${origin} · ${formatRelative(version.createdAt, now)}`;
 }
 
 /** At most two decimals, and none for a whole number: `55.42`, not `55.42128888888888`. */

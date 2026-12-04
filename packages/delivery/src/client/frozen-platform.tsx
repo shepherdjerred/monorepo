@@ -1,5 +1,6 @@
 import type { PlatformReleaseSnapshot } from "#shared/contract.ts";
-import { ExactTime } from "#client/components/time.tsx";
+import { Deadline } from "#client/components/moment.tsx";
+import { Notice } from "#client/components/notices.tsx";
 
 export function FrozenPlatform({
   snapshot,
@@ -15,11 +16,11 @@ export function FrozenPlatform({
             ? "Read-only OpenTofu plan"
             : "Exact saved OpenTofu plan"}
       </h3>
-      <p className="notice info">
+      <Notice tone="info" bleed="inline">
         {snapshot.kind === "tofu-plan"
           ? "Planning changes no infrastructure and does not accept an application release."
           : "Infrastructure acceptance is recorded separately from application versions."}
-      </p>
+      </Notice>
       <dl className="component-list">
         <div>
           <dt>Original source build</dt>
@@ -66,7 +67,7 @@ export function FrozenPlatform({
             <div>
               <dt>Plan expiry</dt>
               <dd>
-                <ExactTime value={snapshot.plan.expiresAt} />
+                <Deadline value={snapshot.plan.expiresAt} />
               </dd>
             </div>
             <div>

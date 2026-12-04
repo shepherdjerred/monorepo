@@ -3,7 +3,7 @@ import type {
   Principal,
 } from "#shared/contract.ts";
 import type { DeploymentDetailV2 } from "#shared/model/contract.ts";
-import { isTerminal, messageNotice } from "./presentation.ts";
+import { isTerminal, messageTone } from "./presentation.ts";
 import { SelectedArtifacts } from "./artifacts.tsx";
 import { FrozenWorkerPool } from "./worker-pool.tsx";
 import { FrozenPlatform } from "./frozen-platform.tsx";
@@ -17,6 +17,7 @@ import { ContentRecovery } from "./content-recovery.tsx";
 import { Disclosure } from "#client/components/disclosure.tsx";
 import { DeploymentEvidence, StepTimeline } from "./deployment-steps.tsx";
 import { explainsFailure } from "./model/deployment-outcome.tsx";
+import { Notice } from "#client/components/notices.tsx";
 
 export function sourceLabel(detail: Detail) {
   const deployment = detail.deployment;
@@ -45,20 +46,20 @@ function FrozenInputs({ detail }: { detail: Detail }) {
         deployment.platformSnapshot === null ? (
           <SelectedArtifacts version={detail.versionSet} />
         ) : (
-          <Disclosure summary="Platform release" open={reviewing}>
+          <Disclosure title="Platform release" defaultOpen={reviewing}>
             <FrozenPlatform snapshot={deployment.platformSnapshot} />
           </Disclosure>
         )
       ) : (
-        <Disclosure summary="Control-plane upgrade" open={reviewing}>
+        <Disclosure title="Control-plane upgrade" defaultOpen={reviewing}>
           <FrozenControlPlane snapshot={deployment.controlPlaneSnapshot} />
         </Disclosure>
       )}
       {deployment.workerSnapshot !== null && (
         <Disclosure
-          summary="Worker pool"
+          title="Worker pool"
           count={deployment.workerSnapshot.versions.length}
-          open={reviewing}
+          defaultOpen={reviewing}
         >
           <FrozenWorkerPool
             snapshot={deployment.workerSnapshot}
@@ -66,7 +67,7 @@ function FrozenInputs({ detail }: { detail: Detail }) {
           />
         </Disclosure>
       )}
-      <Disclosure summary="Pinned pipeline and configuration">
+      <Disclosure title="Pinned pipeline and configuration">
         <pre className="receipt-json">
           <code>
             {JSON.stringify(
@@ -108,12 +109,14 @@ export function DeploymentRecord({
   return (
     <>
       {message !== null && (
-        <p className={messageNotice(deployment.status)}>{message}</p>
+        <Notice tone={messageTone(deployment.status)} bleed="page">
+          {message}
+        </Notice>
       )}
       {deployment.cancelRequested && !isTerminal(deployment) && (
-        <p className="notice">
+        <Notice bleed="page">
           Cancellation requested. Waiting for the next safe boundary.
-        </p>
+        </Notice>
       )}
       <PlatformRecovery
         detail={detail}

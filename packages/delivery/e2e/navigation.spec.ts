@@ -84,7 +84,7 @@ test("commits show their title and author, and page to older ones", async ({
 }) => {
   await page.goto("/commits");
   const recent = page.getByRole("region", { name: "Recent commits" });
-  const rows = recent.getByRole("listitem");
+  const rows = recent.locator("tbody tr");
   const arcade = rows.filter({
     has: page.getByRole("link", { name: /^aaaaaaa/u }),
   });

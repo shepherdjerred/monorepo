@@ -1,6 +1,7 @@
 import type { Deployment, Environment, Principal } from "#shared/contract.ts";
 import type { ImageCheck } from "#shared/hub/integration-contract.ts";
-import { relativeTime } from "#client/components/time.tsx";
+import { formatRelative } from "@shepherdjerred/console-ui";
+import type { NoticeTone } from "#client/components/notices.tsx";
 
 export function canApprove(principal: Principal): boolean {
   return principal.kind === "human" && principal.scopes.includes("approve");
@@ -18,21 +19,21 @@ export function isTerminal(deployment: Deployment): boolean {
  * The executor's message takes the tone of the outcome it reports: a failure,
  * an acceptance, or progress. A canceled release keeps the attention tone.
  */
-export function messageNotice(status: Deployment["status"]) {
+export function messageTone(status: Deployment["status"]): NoticeTone {
   switch (status) {
     case "failed": {
-      return "notice error";
+      return "error";
     }
     case "succeeded": {
-      return "notice success";
+      return "success";
     }
     case "canceled": {
-      return "notice";
+      return "warning";
     }
     case "queued":
     case "awaiting_approval":
     case "running": {
-      return "notice info";
+      return "info";
     }
   }
 }
@@ -76,7 +77,7 @@ export function revisionNumbers(detail: {
 export function observation(environment: Environment, now = Date.now()) {
   return environment.observedAt === null
     ? "No runtime observation"
-    : `Observed when the last deployment finished · ${relativeTime(environment.observedAt, now)}`;
+    : `Observed when the last deployment finished · ${formatRelative(environment.observedAt, now)}`;
 }
 
 const counted = (count: number, noun: string) =>

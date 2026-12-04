@@ -10,7 +10,8 @@ import type {
 import { queries } from "#client/queries.ts";
 import { imageCheckStanding, imageCheckSummary } from "#client/presentation.ts";
 import { Status } from "./status.tsx";
-import { Duration, RelativeTime } from "./time.tsx";
+import { Elapsed } from "#client/components/moment.tsx";
+import { RelativeTime } from "@shepherdjerred/console-ui";
 import { ShortSha, ToolLinks } from "./links.tsx";
 import { ErrorNotice } from "./notices.tsx";
 import { Fact, Facts } from "./facts.tsx";
@@ -64,7 +65,7 @@ function Workflow({ workflow }: { workflow: CiWorkflow }) {
           <Status value={workflow.status} />
           <strong>{workflow.name}</strong>
           {workflow.startedAt !== null && (
-            <Duration start={workflow.startedAt} end={workflow.finishedAt} />
+            <Elapsed start={workflow.startedAt} end={workflow.finishedAt} />
           )}
         </summary>
         <ol className="steps">
@@ -96,7 +97,7 @@ function CiRunBody({ run }: { run: CiRun }) {
           {run.event} on {run.branch}
         </span>
         {run.startedAt !== null && (
-          <Duration start={run.startedAt} end={run.finishedAt} />
+          <Elapsed start={run.startedAt} end={run.finishedAt} />
         )}
       </p>
       {(["test", "build", "publish", "other"] as const).map((stage) => {
@@ -178,7 +179,7 @@ export function SourcePanel({
             </p>
           )}
           {source.data.data.body !== "" && (
-            <Disclosure summary="Commit message">
+            <Disclosure bleed="inline" title="Commit message">
               <pre className="commit-body">{source.data.data.body}</pre>
             </Disclosure>
           )}

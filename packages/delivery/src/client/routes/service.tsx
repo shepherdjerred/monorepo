@@ -3,8 +3,10 @@ import {
   Outlet,
   createRoute,
   useMatchRoute,
+  useRouter,
 } from "@tanstack/react-router";
-import { NavTabs } from "@shepherdjerred/console-ui";
+import { NavTabs, Section, State } from "@shepherdjerred/console-ui";
+import { RouterPager } from "#client/components/pager.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useContext } from "react";
 import { RouteData } from "#client/routes/route-data.tsx";
@@ -12,7 +14,7 @@ import type { hub } from "#client/api.ts";
 import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { Status } from "#client/components/status.tsx";
-import { RelativeTime } from "#client/components/time.tsx";
+import { RelativeTime } from "@shepherdjerred/console-ui";
 import { ShortSha, ToolLinks } from "#client/components/links.tsx";
 import { PipelineGraph } from "#client/components/pipeline/pipeline-graph.tsx";
 import { pipelineStages } from "#client/components/pipeline/pipeline-view-model.ts";
@@ -173,103 +175,97 @@ function ExecutionsContent({
 }) {
   const { serviceId } = serviceRoute.useParams();
   const { cursor } = executionsRoute.useSearch();
+  const router = useRouter();
+  const hrefFor = (next: string | undefined) =>
+    router.buildLocation({
+      to: "/pipelines/$serviceId/executions",
+      params: { serviceId },
+      search: next === undefined ? {} : { cursor: next },
+    }).href;
   return (
-    <section aria-labelledby="executions-heading">
-      <h2 id="executions-heading">Executions</h2>
-      {data.items.length === 0 ? (
-        <p className="empty">No builds or composed version sets yet.</p>
-      ) : (
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Change</th>
-                <th scope="col">Status</th>
-                <th scope="col">Version set</th>
-                <th scope="col">Environments</th>
-                <th scope="col">Started</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.items.map((execution) => (
-                <tr key={execution.id}>
-                  <th scope="row">
-                    {execution.build === null ? (
-                      execution.versionSet === null ? (
-                        execution.id
+    <div className="page-sections">
+      <Section title="Executions">
+        {data.items.length === 0 ? (
+          <State kind="empty">No builds or composed version sets yet.</State>
+        ) : (
+          <div className="ui-table-scroll">
+            <table className="ui-table" data-stack>
+              <thead>
+                <tr>
+                  <th scope="col">Change</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Version set</th>
+                  <th scope="col">Environments</th>
+                  <th scope="col">Started</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((execution) => (
+                  <tr key={execution.id}>
+                    <th scope="row" data-label="Change" data-wrap>
+                      {execution.build === null ? (
+                        execution.versionSet === null ? (
+                          execution.id
+                        ) : (
+                          <Link
+                            to="/versions/$versionSetId"
+                            params={{ versionSetId: execution.versionSet.id }}
+                          >
+                            Composed{" "}
+                            {revisionLabel(execution.versionSet.revision)}
+                          </Link>
+                        )
                       ) : (
                         <Link
-                          to="/versions/$versionSetId"
-                          params={{ versionSetId: execution.versionSet.id }}
+                          to="/builds/$"
+                          params={{ _splat: execution.build.id }}
                         >
-                          Composed{" "}
-                          {revisionLabel(execution.versionSet.revision)}
+                          <ShortSha sha={execution.build.sourceRevision} />
+                          {execution.build.pipelineNumber !== null &&
+                            ` · #${String(execution.build.pipelineNumber)}`}
                         </Link>
-                      )
-                    ) : (
-                      <Link
-                        to="/builds/$"
-                        params={{ _splat: execution.build.id }}
-                      >
-                        <ShortSha sha={execution.build.sourceRevision} />
-                        {execution.build.pipelineNumber !== null &&
-                          ` · #${String(execution.build.pipelineNumber)}`}
-                      </Link>
-                    )}
-                  </th>
-                  <td>
-                    <Status value={execution.status} />
-                  </td>
-                  <td>
-                    {execution.versionSet === null
-                      ? "—"
-                      : revisionLabel(execution.versionSet.revision)}
-                  </td>
-                  <td>
-                    <ul className="inline-list">
-                      {execution.deployments.map((deployment) => (
-                        <li key={deployment.deploymentId}>
-                          <Link
-                            to="/deployments/$deploymentId"
-                            params={{ deploymentId: deployment.deploymentId }}
-                          >
-                            <Status value={deployment.status} />{" "}
-                            {deployment.environmentId}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </td>
-                  <td>
-                    <RelativeTime value={execution.createdAt} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <nav aria-label="Pages" className="pager">
-        {cursor !== undefined && (
-          <Link
-            to="/pipelines/$serviceId/executions"
-            params={{ serviceId }}
-            search={{}}
-          >
-            Newest
-          </Link>
+                      )}
+                    </th>
+                    <td data-label="Status">
+                      <Status value={execution.status} />
+                    </td>
+                    <td data-label="Version set">
+                      {execution.versionSet === null
+                        ? "—"
+                        : revisionLabel(execution.versionSet.revision)}
+                    </td>
+                    <td data-label="Environments" data-wrap>
+                      <ul className="inline-list">
+                        {execution.deployments.map((deployment) => (
+                          <li key={deployment.deploymentId}>
+                            <Link
+                              to="/deployments/$deploymentId"
+                              params={{ deploymentId: deployment.deploymentId }}
+                            >
+                              <Status value={deployment.status} />{" "}
+                              {deployment.environmentId}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </td>
+                    <td data-label="Started">
+                      <RelativeTime value={execution.createdAt} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-        {data.nextCursor !== null && (
-          <Link
-            to="/pipelines/$serviceId/executions"
-            params={{ serviceId }}
-            search={{ cursor: data.nextCursor }}
-          >
-            Older
-          </Link>
-        )}
-      </nav>
-    </section>
+        <RouterPager
+          newerHref={cursor === undefined ? undefined : hrefFor(undefined)}
+          olderHref={
+            data.nextCursor === null ? undefined : hrefFor(data.nextCursor)
+          }
+        />
+      </Section>
+    </div>
   );
 }
 

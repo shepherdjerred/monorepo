@@ -1,8 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  activityRows,
   expectNoHorizontalOverflow,
   expectStackedTable,
   isPhone,
+  statusIn,
   usesNavDrawer,
 } from "./helpers.ts";
 
@@ -144,7 +146,7 @@ for (const { path, noun, values, filter } of [
     );
     // No rows and no paging from a filter that could not be read.
     await expect(main.getByRole("table")).toHaveCount(0);
-    await expect(main.locator("ol.activity")).toHaveCount(0);
+    await expect(activityRows(page)).toHaveCount(0);
     await expect(main.getByRole("link", { name: "Older" })).toHaveCount(0);
     await expect(page.getByRole("search", { name: filter })).toBeVisible();
     await main.getByRole("link", { name: "Clear filters" }).click();
@@ -158,7 +160,7 @@ for (const { path, filters, filter, table } of [
     filters:
       "problems (Show), within (Time range), action (Action prefix), actor, entity",
     filter: "Filter activity",
-    table: "ol.activity",
+    table: "table",
   },
   {
     path: "/deployments?severity=high",
@@ -307,7 +309,7 @@ for (const path of [
     await expectNoHorizontalOverflow(page);
   });
 
-test("every list page has a plain header without an eyebrow and a filter panel", async ({
+test("every list page has a plain header without an eyebrow and a filter section", async ({
   page,
 }) => {
   for (const [path, title] of [
@@ -321,7 +323,7 @@ test("every list page has a plain header without an eyebrow and a filter panel",
     await expect(header).not.toContainText("Homelab CI/CD");
     await expect(header.getByRole("heading", { level: 1 })).toHaveText(title);
     if (path !== "/approvals")
-      await expect(page.locator(".panel").getByRole("search")).toBeVisible();
+      await expect(page.getByRole("region").getByRole("search")).toBeVisible();
   }
 });
 
@@ -370,34 +372,38 @@ test("activity labels its columns, puts the actor beside the action and marks fa
   page,
 }) => {
   await page.goto("/activity?action=deployment.failed");
-  const entries = page.locator("ol.activity > li");
+  const entries = activityRows(page);
   await expect(entries.first()).toBeVisible();
-  const columns = page.locator(".activity-columns");
-  if (isPhone(page)) await expect(columns).toBeHidden();
-  else {
+  const columns = page
+    .getByRole("table", { name: "Activity" })
+    .locator("thead");
+  if (isPhone(page)) {
+    // The labels move into each cell; the header row is clipped to a pixel.
+    const head = await columns.boundingBox();
+    expect(head?.width ?? 0).toBeLessThanOrEqual(1);
+  } else {
     await expect(columns).toHaveText("WhenActionByAbout", {
       useInnerText: false,
     });
     // The actor sits right after the action, not across the page.
     const action = await entries
       .first()
-      .locator(".activity-action")
+      .locator('td[data-label="Action"]')
       .boundingBox();
     const actor = await entries
       .first()
-      .locator(".activity-actor")
+      .locator('td[data-label="By"]')
       .boundingBox();
     if (action === null || actor === null) throw new Error("row is laid out");
     expect(actor.x - (action.x + action.width)).toBeLessThan(40);
   }
   // The action reads in plain words; its recorded code stays in the title.
   await expect(
-    entries.first().locator(".activity-action .status-failed"),
+    statusIn(entries.first().locator('td[data-label="Action"]'), "error"),
   ).toHaveText(/Deployment failed/u);
-  await expect(entries.first().locator(".activity-action")).toHaveAttribute(
-    "title",
-    "deployment.failed",
-  );
+  await expect(
+    entries.first().locator('td[data-label="Action"] > span'),
+  ).toHaveAttribute("title", "deployment.failed");
   await expect(
     entries.first().getByRole("link", { name: /^Deployment [0-9a-f-]{36}$/u }),
   ).toBeVisible();
@@ -407,7 +413,7 @@ test("activity counts the rows it renders, names its time zone and says why a de
   page,
 }) => {
   await page.goto("/activity");
-  const entries = page.locator("ol.activity > li");
+  const entries = activityRows(page);
   await expect(entries.first()).toBeVisible();
   const rendered = await entries.count();
   // The count is of rows; folded rows say how many events they hold.
@@ -419,24 +425,23 @@ test("activity counts the rows it renders, names its time zone and says why a de
       "u",
     ),
   );
-  const zone = /Times are (UTC(?:[+-]\d{1,2}(?::\d{2})?)?)\./u.exec(
-    (await page.locator("[data-page-header] [data-page-lede]").textContent()) ??
-      "",
-  )?.[1];
-  if (zone === undefined) throw new Error("the header names the time zone");
-  await expect(entries.first().locator("time").first()).toHaveAttribute(
+  // Times are Pacific time, and every relative age carries its exact moment.
+  await expect(
+    page.locator("[data-page-header] [data-page-lede]"),
+  ).toContainText("Times are Pacific time.");
+  await expect(entries.first().locator("time[title]").first()).toHaveAttribute(
     "title",
-    new RegExp(` ${zone.replace("+", String.raw`\+`)}$`, "u"),
+    / PT$/u,
   );
   // A stage written running and then succeeded reads once, as succeeded.
-  for (const run of await page.locator(".activity-stages").all()) {
+  for (const run of await page.locator('[data-part="stages"]').all()) {
     const stages = await run.locator(".mono").allTextContents();
     expect(new Set(stages).size).toBe(stages.length);
   }
 
   await page.goto("/activity?action=deployment.failed");
-  const failure = page.locator("ol.activity > li").first();
-  await expect(failure.locator(".activity-reason")).not.toBeEmpty();
+  const failure = activityRows(page).first();
+  await expect(failure.locator('[data-part="reason"]')).not.toBeEmpty();
 });
 
 test("an environment's recent deployments do not repeat the environment on every row", async ({

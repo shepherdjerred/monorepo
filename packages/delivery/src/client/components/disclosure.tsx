@@ -1,28 +1,21 @@
-import type { ReactNode } from "react";
+import {
+  Disclosure as SharedDisclosure,
+  type DisclosureProps,
+} from "@shepherdjerred/console-ui";
 
-/** A native `<details>` with a styled summary and an optional count, for collapsing a long list. */
+/**
+ * console-ui's `Disclosure` where Delivery still draws a padded panel: `panel`
+ * runs its hairline and gutter across the panel's padding, `inline` stays
+ * inside what holds it.
+ */
 export function Disclosure({
-  summary,
-  count,
-  open = false,
-  children,
-}: {
-  summary: ReactNode;
-  /** How many items the disclosure holds, shown beside the summary. */
-  count?: number;
-  /** Whether it starts open; the reader's own toggling is kept afterwards. */
-  open?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <details className="disclosure" open={open}>
-      <summary>
-        <span className="disclosure-label">{summary}</span>
-        {count !== undefined && (
-          <span className="disclosure-count">{count}</span>
-        )}
-      </summary>
-      <div className="disclosure-body">{children}</div>
-    </details>
+  bleed = "panel",
+  ...props
+}: DisclosureProps & { bleed?: "panel" | "inline" }) {
+  const disclosure = <SharedDisclosure {...props} />;
+  return bleed === "inline" ? (
+    disclosure
+  ) : (
+    <div className="bleed-panel">{disclosure}</div>
   );
 }
