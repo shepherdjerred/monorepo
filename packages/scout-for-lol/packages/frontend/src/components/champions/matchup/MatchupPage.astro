@@ -47,13 +47,18 @@ const reverseTips = tips?.reverse ?? null;
 
 <ChampionsShell title={model.title} description={model.description}>
   <MatchupHero matchup={matchup} model={model} />
-  {ownTips !== null ? (
+  {/* Two columns only when both have something to show: the tips take the
+      full width when there is no lane figure, as the lane does without tips. */}
+  {ownTips !== null && model.lane !== null ? (
     <div class="champions-mu-cols">
       <MatchupTips tips={ownTips} />
-      {model.lane !== null && <MatchupLane lane={model.lane} />}
+      <MatchupLane lane={model.lane} />
     </div>
   ) : (
-    model.lane !== null && <MatchupLane lane={model.lane} />
+    <>
+      {ownTips !== null && <MatchupTips tips={ownTips} />}
+      {model.lane !== null && <MatchupLane lane={model.lane} />}
+    </>
   )}
   <MatchupFacts championName={champion.name} spellFact={model.spellFact} />
   {reverseTips !== null && (

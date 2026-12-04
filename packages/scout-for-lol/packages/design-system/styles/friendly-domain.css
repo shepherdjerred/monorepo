@@ -389,6 +389,29 @@
   white-space: nowrap;
 }
 
+/* "50%, even" sits right of the tick when the track's left end is too near for
+   it, and above the track when a bound's label below would overlap it. Above,
+   it sits in the track's top margin (18px) with no layout change: its box
+   reaches a few pixels past it, into the leading of the line above. */
+
+.scout-win-rate[data-variant="range"]
+  .scout-win-rate__even
+  > span[data-align="start"] {
+  left: 100%;
+  margin-left: 4px;
+  transform: none;
+}
+
+.scout-win-rate[data-variant="range"]
+  .scout-win-rate__even
+  > span[data-placement="above"] {
+  top: auto;
+  bottom: 100%;
+  margin-top: 0;
+  margin-bottom: 3px;
+  line-height: 1.1;
+}
+
 .scout-win-rate__end {
   position: absolute;
   top: 100%;
@@ -402,6 +425,16 @@
 
 .scout-win-rate__end[data-end="high"] {
   transform: translateX(-30%);
+}
+
+/* A bound near the end of the track, or close to the other bound, leans away
+   so its label stays on the track and clear of the other. */
+.scout-win-rate__end[data-align="start"] {
+  transform: none;
+}
+
+.scout-win-rate__end[data-align="end"] {
+  transform: translateX(-100%);
 }
 
 /* ---------- rank lockup: the crest, the rank and LP, a quieter line ---------- */

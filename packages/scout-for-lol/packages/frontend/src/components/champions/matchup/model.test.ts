@@ -118,6 +118,11 @@ describe("matchupPageModel on the fixture snapshot", () => {
     expect(model.context).not.toContain("Lane figures");
   });
 
+  test("has no lane figure for a champion whose file carries none", async () => {
+    const model = await modelFor("akali", "MIDDLE", "ahri");
+    expect(model.lane).toBeNull();
+  });
+
   test("links the other side only when it has a page", async () => {
     const both = await modelFor("ahri", "MIDDLE", "syndra");
     expect(both.otherSide).toEqual({

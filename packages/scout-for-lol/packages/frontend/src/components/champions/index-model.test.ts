@@ -46,7 +46,11 @@ describe("indexCards", () => {
   test("takes lane figures from the champion files, or none without them", async () => {
     const snapshot = await openSnapshot(FIXTURE_INDEX);
     const withLane = indexCards(snapshot.index, await snapshot.champions());
-    expect(withLane.every((card) => card.lane !== null)).toBe(true);
+    // Akali's file carries no lane figure, as a beta file can before lane data
+    // reaches it; every other champion's does.
+    expect(
+      withLane.filter((card) => card.lane === null).map((card) => card.name),
+    ).toEqual(["Akali"]);
     const headlines = indexCards(snapshot.index, null);
     expect(headlines.every((card) => card.lane === null)).toBe(true);
   });

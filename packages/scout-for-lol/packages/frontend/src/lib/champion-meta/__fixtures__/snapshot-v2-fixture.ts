@@ -143,13 +143,17 @@ function sliceOf(spec: ChampionSpec, role: RoleSpec) {
       ...counted(timeline, nth(rank) * 1.2, role.winRate, seed + rank + 500),
       denominator: "games_with_timeline" as const,
     })),
-    lane: {
-      games: laneGames,
-      ahead,
-      aheadRate: wilson(ahead, laneGames),
-      share: wilson(laneGames, role.games),
-      denominator: "slice_games" as const,
-    },
+    // A champion file the beta serves before lane data reaches it has none.
+    lane:
+      spec.noLane === true
+        ? undefined
+        : {
+            games: laneGames,
+            ahead,
+            aheadRate: wilson(ahead, laneGames),
+            share: wilson(laneGames, role.games),
+            denominator: "slice_games" as const,
+          },
     durations: durationBuckets.map((bucket, position) => {
       const delta = role.scaling * (position - 1);
       return {
@@ -236,13 +240,16 @@ function opponentsOf(spec: ChampionSpec, role: RoleSpec) {
           ),
           denominator: "matchup_games" as const,
         })),
-        lane: {
-          games: laneGames,
-          ahead,
-          aheadRate: wilson(ahead, laneGames),
-          share: wilson(laneGames, games),
-          denominator: "matchup_games" as const,
-        },
+        lane:
+          spec.noLane === true
+            ? undefined
+            : {
+                games: laneGames,
+                ahead,
+                aheadRate: wilson(ahead, laneGames),
+                share: wilson(laneGames, games),
+                denominator: "matchup_games" as const,
+              },
       };
     })
     .toSorted((a, b) => b.games - a.games);

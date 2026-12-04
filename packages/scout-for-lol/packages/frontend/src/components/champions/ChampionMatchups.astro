@@ -6,6 +6,7 @@ import {
 import { ChampionFace } from "@scout-for-lol/design-system/domain/profile/champion-face";
 import { formatPercent } from "@scout-for-lol/design-system/domain/profile/win-rate-bar";
 import {
+  hasLaneColumn,
   matchupsModel,
   type MatchupRow,
 } from "#src/components/champions/matchups.ts";
@@ -29,6 +30,9 @@ const sides: { heading: string; rows: MatchupRow[] }[] = [
   { heading: "Does well against", rows: wellAgainst },
   { heading: "Has a hard time against", rows: hardAgainst },
 ].filter((side) => side.rows.length > 0);
+// The lane column is there only when a row has lane data: a champion file with
+// none has nothing to put under "Ahead at 15".
+const hasLane = hasLaneColumn(sides);
 ---
 
 {sides.length > 0 && (
@@ -37,7 +41,7 @@ const sides: { heading: string; rows: MatchupRow[] }[] = [
     aria-labelledby="vs-h"
   >
     <h2 id="vs-h">Matchups</h2>
-    <div class="champions-versus">
+    <div class="champions-versus" data-lane={hasLane ? "true" : "false"}>
       {sides.map((side) => (
         <div>
           <div class="champions-vs-head">
@@ -45,9 +49,11 @@ const sides: { heading: string; rows: MatchupRow[] }[] = [
             <span class="champions-quiet" aria-hidden="true">
               Wins the game
             </span>
-            <span class="champions-quiet" aria-hidden="true">
-              Ahead at 15
-            </span>
+            {hasLane && (
+              <span class="champions-quiet" aria-hidden="true">
+                Ahead at 15
+              </span>
+            )}
           </div>
           <ul class="champions-vs-list">
             {side.rows.map((row) => {
@@ -76,17 +82,20 @@ const sides: { heading: string; rows: MatchupRow[] }[] = [
                         {row.games.toLocaleString("en-US")} games
                       </span>
                     </span>
-                    {row.lane === null ? (
-                      <span class="champions-vs-fig" />
-                    ) : (
-                      <span class="champions-vs-fig">
-                        <span class="scout-sr-only">Ahead at 15 minutes </span>
-                        <b>{formatPercent(row.lane.aheadRate)}</b>
-                        <span class="champions-quiet">
-                          {row.lane.games.toLocaleString("en-US")} games
+                    {hasLane &&
+                      (row.lane === null ? (
+                        <span class="champions-vs-fig" />
+                      ) : (
+                        <span class="champions-vs-fig">
+                          <span class="scout-sr-only">
+                            Ahead at 15 minutes{" "}
+                          </span>
+                          <b>{formatPercent(row.lane.aheadRate)}</b>
+                          <span class="champions-quiet">
+                            {row.lane.games.toLocaleString("en-US")} games
+                          </span>
                         </span>
-                      </span>
-                    )}
+                      ))}
                   </Row>
                 </li>
               );

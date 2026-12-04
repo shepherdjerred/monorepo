@@ -141,8 +141,9 @@ function PartList(props: {
   if (props.parts.length === 0) return null;
   return (
     <ul className="scout-tooltip__recipe" aria-label={props.label}>
-      {props.parts.map((part) => (
-        <li key={part.key}>
+      {props.parts.map((part, index) => (
+        // A recipe can list one component twice (two Needlessly Large Rods).
+        <li key={`${part.key}-${String(index)}`}>
           <PartTooltip part={part}>
             <button type="button" className="scout-tooltip__part">
               {part.icon === null ? null : (

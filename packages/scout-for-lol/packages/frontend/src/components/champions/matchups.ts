@@ -69,3 +69,14 @@ export function matchupsModel(opponents: readonly Opponent[]): MatchupsModel {
     .map((opponent) => matchupRow(opponent));
   return { wellAgainst, hardAgainst };
 }
+
+/**
+ * Whether the matchups block has a lane column at all: only when some row has a
+ * lane figure. A champion file the beta serves before lane data reaches it has
+ * none, and its block would show an "Ahead at 15" heading over empty cells.
+ */
+export function hasLaneColumn(
+  sides: readonly { rows: readonly MatchupRow[] }[],
+): boolean {
+  return sides.some((side) => side.rows.some((row) => row.lane !== null));
+}

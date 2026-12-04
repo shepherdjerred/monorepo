@@ -13,7 +13,12 @@ import {
   resultStripSummary,
   type GameResult,
 } from "./result-strip.tsx";
-import { formatPercent, trackPosition, WinRateBar } from "./win-rate-bar.tsx";
+import {
+  formatPercent,
+  rangeLabelLayout,
+  trackPosition,
+  WinRateBar,
+} from "./win-rate-bar.tsx";
 
 const win: GameResult = "win";
 const loss: GameResult = "loss";
@@ -172,6 +177,75 @@ describe("WinRateBar", () => {
     expect(html).toContain(
       'aria-label="52.0%, likely between 51.0% and 53.0%.',
     );
+  });
+
+  test("keeps the even label below the track when no bound label is near it", () => {
+    // Ahri's hero: 50.9% to 52.7% on a 48 to 56 track.
+    const layout = rangeLabelLayout({
+      even: 25,
+      bounds: { low: 36.25, high: 58.75 },
+    });
+    expect(layout.even).toEqual({ align: "end", placement: "below" });
+    expect(layout.low).toBe("center");
+    expect(layout.high).toBe("center");
+  });
+
+  test("moves the even label above the track when a bound sits beside it", () => {
+    // Akali's hero: 47.4% to 49.8% on a 46 to 56 track.
+    const below = rangeLabelLayout({
+      even: 40,
+      bounds: { low: 14, high: 38 },
+    });
+    expect(below.even.placement).toBe("above");
+    // Kled's: 48.8% to 67.0% on a 47 to 68 track, the left end close to 50%.
+    const kled = rangeLabelLayout({
+      even: 14.29,
+      bounds: { low: 8.57, high: 95.24 },
+    });
+    expect(kled.even.placement).toBe("above");
+    expect(kled.high).toBe("end");
+  });
+
+  test("keeps every label on the track", () => {
+    const edge = rangeLabelLayout({
+      even: 2,
+      bounds: { low: 1, high: 99 },
+    });
+    expect(edge.even.align).toBe("start");
+    expect(edge.low).toBe("start");
+    expect(edge.high).toBe("end");
+  });
+
+  test("leans two close bounds apart", () => {
+    const layout = rangeLabelLayout({
+      even: undefined,
+      bounds: { low: 50, high: 54 },
+    });
+    expect(layout.low).toBe("end");
+    expect(layout.high).toBe("start");
+  });
+
+  test("marks the collision on the rendered bar", () => {
+    const html = renderToStaticMarkup(
+      <WinRateBar
+        variant="range"
+        value={48.6}
+        even
+        range={{ low: 47.4, high: 49.8 }}
+        domain={[46, 56]}
+      />,
+    );
+    expect(html).toContain('data-placement="above"');
+    const clear = renderToStaticMarkup(
+      <WinRateBar
+        variant="range"
+        value={51.8}
+        even
+        range={{ low: 50.9, high: 52.7 }}
+        domain={[48, 56]}
+      />,
+    );
+    expect(clear).toContain('data-placement="below"');
   });
 
   test("fails loudly on a value outside 0 to 100 or a backwards range", () => {

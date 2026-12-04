@@ -50,6 +50,125 @@ export function trackPosition(
   return Math.round(Math.min(100, Math.max(0, position)) * 1000) / 1000;
 }
 
+/** Which way a label sits against the point it names. */
+export type LabelAlign = "start" | "center" | "end";
+
+export type RangeLabelLayout = {
+  /** The "50%, even" label: beside the tick below the track, or above it. */
+  even: { align: LabelAlign; placement: "below" | "above" };
+  low: LabelAlign;
+  high: LabelAlign;
+};
+
+// A range track is at least about 300px wide where a page puts one (a phone
+// panel); the labels are 13px text. Laid out at that width, a pair that fits
+// there fits on every wider track too.
+const TRACK_PX = 300;
+const END_LABEL_PX = 40;
+const EVEN_LABEL_PX = 64;
+const LABEL_GAP_PX = 6;
+
+type Box = { left: number; right: number };
+type Anchors = Record<LabelAlign, number>;
+
+/** How far a label's width sits left of its point, per alignment. */
+const EVEN_ANCHORS: Anchors = { start: 0, center: 0.5, end: 0.88 };
+const LOW_ANCHORS: Anchors = { start: 0, center: 0.5, end: 1 };
+const HIGH_ANCHORS: Anchors = { start: 0, center: 0.3, end: 1 };
+
+/** Where a label spans when `anchor` of its width sits left of `at`. */
+function boxAt(at: number, width: number, anchor: number): Box {
+  const left = at - width * anchor;
+  return { left, right: left + width };
+}
+
+function overlaps(a: Box, b: Box): boolean {
+  return a.left < b.right + LABEL_GAP_PX && b.left < a.right + LABEL_GAP_PX;
+}
+
+/** The alignment that keeps a label inside the track, `preferred` when it already fits. */
+function keepInside(
+  at: number,
+  width: number,
+  anchors: Anchors,
+  preferred: LabelAlign,
+): LabelAlign {
+  const box = boxAt(at, width, anchors[preferred]);
+  if (box.left < 0) return "start";
+  if (box.right > TRACK_PX) return "end";
+  return preferred;
+}
+
+/**
+ * Where each label of a range track goes so none overlaps another or leaves
+ * the track. Positions are the percents along the track; the labels are laid
+ * out at a narrow track width, from those percents alone, so the server and
+ * the browser agree. A bound near 50% would write "48.8%" over "50%, even":
+ * the "even" label then moves above the track, where nothing else is. Two
+ * bounds that sit close lean apart, the low one left and the high one right.
+ */
+export function rangeLabelLayout(props: {
+  even: number | undefined;
+  bounds: { low: number; high: number } | undefined;
+}): RangeLabelLayout {
+  const ends = endLabels(props.bounds);
+  if (props.even === undefined) {
+    return { even: { align: "end", placement: "below" }, ...ends.align };
+  }
+  const evenAt = pixels(props.even);
+  const align = keepInside(evenAt, EVEN_LABEL_PX, EVEN_ANCHORS, "end");
+  const evenBox = boxAt(evenAt, EVEN_LABEL_PX, EVEN_ANCHORS[align]);
+  const collides = ends.boxes.some((box) => overlaps(evenBox, box));
+  return {
+    even: { align, placement: collides ? "above" : "below" },
+    ...ends.align,
+  };
+}
+
+function pixels(position: number): number {
+  return (position / 100) * TRACK_PX;
+}
+
+/** The bounds' alignments, and where their labels then span. */
+function endLabels(bounds: { low: number; high: number } | undefined): {
+  align: { low: LabelAlign; high: LabelAlign };
+  boxes: Box[];
+} {
+  if (bounds === undefined) {
+    return { align: { low: "center", high: "center" }, boxes: [] };
+  }
+  const lowAt = pixels(bounds.low);
+  const highAt = pixels(bounds.high);
+  let low = keepInside(lowAt, END_LABEL_PX, LOW_ANCHORS, "center");
+  let high = keepInside(highAt, END_LABEL_PX, HIGH_ANCHORS, "center");
+  const spans = (): Box[] => [
+    boxAt(lowAt, END_LABEL_PX, LOW_ANCHORS[low]),
+    boxAt(highAt, END_LABEL_PX, HIGH_ANCHORS[high]),
+  ];
+  const [lowBox, highBox] = spans();
+  if (
+    lowBox !== undefined &&
+    highBox !== undefined &&
+    overlaps(lowBox, highBox)
+  ) {
+    low = "end";
+    high = "start";
+  }
+  return { align: { low, high }, boxes: spans() };
+}
+
+function boundPositions(
+  range: WinRateRange | undefined,
+  domain: readonly [number, number],
+): { low: number; high: number } | undefined {
+  return range === undefined
+    ? undefined
+    : {
+        low: trackPosition(range.low, domain),
+        high: trackPosition(range.high, domain),
+      };
+}
+
 function summarize(props: {
   value: number;
   variant: "bar" | "range";
@@ -124,6 +243,10 @@ export function WinRateBar({
   }
 
   const evenPosition = trackPosition(50, domain);
+  const labels = rangeLabelLayout({
+    even: even ? evenPosition : undefined,
+    bounds: boundPositions(range, domain),
+  });
   return (
     <span
       className={cn("scout-win-rate", className)}
@@ -137,7 +260,12 @@ export function WinRateBar({
           className="scout-win-rate__even"
           style={percentStyle(evenPosition)}
         >
-          <span>50%, even</span>
+          <span
+            data-align={labels.even.align}
+            data-placement={labels.even.placement}
+          >
+            50%, even
+          </span>
         </span>
       ) : null}
       {range === undefined ? null : (
@@ -152,6 +280,7 @@ export function WinRateBar({
           <span
             className="scout-win-rate__end"
             data-end="low"
+            data-align={labels.low}
             style={percentStyle(trackPosition(range.low, domain))}
           >
             {formatPercent(range.low)}
@@ -159,6 +288,7 @@ export function WinRateBar({
           <span
             className="scout-win-rate__end"
             data-end="high"
+            data-align={labels.high}
             style={percentStyle(trackPosition(range.high, domain))}
           >
             {formatPercent(range.high)}

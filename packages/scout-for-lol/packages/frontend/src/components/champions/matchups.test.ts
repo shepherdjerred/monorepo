@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { SnapshotChampion } from "#src/lib/champion-meta/snapshot-v2-schema.ts";
-import { matchupsModel } from "./matchups.ts";
+import { hasLaneColumn, matchupsModel } from "./matchups.ts";
 
 type Opponent = SnapshotChampion["matchups"][number]["opponents"][number];
 
@@ -92,5 +92,27 @@ describe("matchupsModel", () => {
     ]).wellAgainst;
     expect(row?.winRate).toBeCloseTo(54.2);
     expect(row?.lane).toEqual({ aheadRate: expect.closeTo(56.8), games: 230 });
+  });
+});
+
+describe("hasLaneColumn", () => {
+  test("is absent when no listed opponent has lane data", () => {
+    const { wellAgainst, hardAgainst } = matchupsModel([
+      opponent(1, "Yasuo", 0.56),
+      opponent(2, "Zed", 0.44),
+    ]);
+    expect(hasLaneColumn([{ rows: wellAgainst }, { rows: hardAgainst }])).toBe(
+      false,
+    );
+  });
+
+  test("is present when any row on either side has it", () => {
+    const { wellAgainst, hardAgainst } = matchupsModel([
+      opponent(1, "Yasuo", 0.56),
+      opponent(2, "Zed", 0.44, { lane: lane(0.4) }),
+    ]);
+    expect(hasLaneColumn([{ rows: wellAgainst }, { rows: hardAgainst }])).toBe(
+      true,
+    );
   });
 });
