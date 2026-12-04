@@ -5,34 +5,34 @@ import { forumUrl } from "../forum-release.ts";
 const { hasSidebar, toc } = Astro.locals.starlightRoute;
 ---
 
-<div class="stormDocsPage">
-  <header class="stormDocsPageHeader">
+<div class="stormSitePage">
+  <header class="stormSitePageHeader">
     <slot name="header" />
   </header>
-  <div class="stormDocsGarland" aria-hidden="true"></div>
-  <div class="stormDocsBody stormDocsInner">
-    <main id="storm-content" class="stormDocsMain" tabindex="-1">
+  <div class="stormSiteGarland" aria-hidden="true"></div>
+  <div class="stormSiteBody stormSiteInner">
+    <main id="storm-content" class="stormSiteMain" tabindex="-1">
       <slot />
     </main>
     {hasSidebar && (
-      <aside class="stormDocsSidebar" aria-label="Documentation navigation">
-        <div class="stormDocsBlock">
-          <h2 class="stormDocsBlockHeader">Documentation</h2>
-          <div class="stormDocsSidebarContent">
+      <aside class="stormSiteSidebar" aria-label="Documentation navigation">
+        <div class="stormSiteBlock">
+          <h2 class="stormSiteBlockHeader">Documentation</h2>
+          <div class="stormSiteSidebarContent">
             <slot name="sidebar" />
           </div>
         </div>
         {toc && (
-          <div class="stormDocsBlock stormDocsToc">
+          <div class="stormSiteBlock stormDocsToc">
             <TableOfContents />
           </div>
         )}
       </aside>
     )}
   </div>
-  <footer class="stormDocsFooter">
-    <div class="stormDocsInner">
-      <div class="stormDocsFooterLinks">
+  <footer class="stormSiteFooter">
+    <div class="stormSiteInner">
+      <div class="stormSiteFooterLinks">
         <ThemePicker />
         <nav aria-label="Community links">
           <a href={`${forumUrl}/misc/contact/`}>Contact us</a>

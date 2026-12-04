@@ -12,7 +12,9 @@
     "./catalog.json": "./catalog.json",
     "./browser": "./src/browser.ts",
     "./render": "./src/render.ts",
-    "./styles.css": "./src/styles.css"
+    "./site-header": "./src/site-header.ts",
+    "./styles.css": "./src/styles.css",
+    "./site.css": "./src/site.css"
   },
   "scripts": {
     "generate": "bun scripts/generate.ts && bun scripts/render-brand.ts",
