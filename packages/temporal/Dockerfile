@@ -84,6 +84,7 @@ COPY --parents \
   packages/toolkit \
   packages/artifacts/src/shared \
   packages/errors/src/shared \
+  packages/console-server/src \
   packages/experiments/src/contract.ts \
   packages/incidents/src/shared \
   packages/tracker/src/shared \

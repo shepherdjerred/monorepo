@@ -14,7 +14,7 @@ import {
 } from "@shepherdjerred/console-ui";
 import { RefreshCwIcon, SettingsIcon } from "lucide-react";
 import { useMemo } from "react";
-import { Link } from "react-router";
+import { AppLink } from "./links.tsx";
 import {
   IssueSortSchema,
   type IssueFilterTab,
@@ -25,7 +25,7 @@ import {
 } from "#shared/contract.ts";
 import { issueColumns } from "./issue-cell.tsx";
 
-export function parseSortParam(raw: string | null): IssueSort {
+function parseSortParam(raw: string | null): IssueSort {
   const parsed = IssueSortSchema.safeParse(raw);
   return parsed.success ? parsed.data : "last_seen";
 }
@@ -123,7 +123,7 @@ function IssuesHeaderActions({
             label="Copy DSN"
             variant="text"
           />
-          <ButtonLink render={<Link to="/projects" />}>
+          <ButtonLink render={<AppLink href="/projects" />}>
             <SettingsIcon aria-hidden="true" />
             Settings
           </ButtonLink>
@@ -218,6 +218,7 @@ export function IssuesInboxView(
     <main id="main">
       <title>{`${title} · Errors`}</title>
       <HeaderBar
+        titleId="main-heading"
         title={title}
         tabs={
           <Tabs

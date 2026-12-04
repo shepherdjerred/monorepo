@@ -7,6 +7,10 @@ import {
   ORIGINAL_ERRORS_FETCH,
   restoreErrorsTestEnvironment,
 } from "#test/lib/errors/test-env.ts";
+import {
+  installErrorsTrpcMock,
+  procedureTable,
+} from "#test/lib/errors/trpc-mock.ts";
 
 const ISSUE_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ISSUE_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -105,18 +109,28 @@ describe("toolkit errors CLI read subcommands", () => {
 
   test("dispatches read subcommands in Markdown and JSON modes", async () => {
     Bun.env["ERRORS_URL"] = "https://errors.example.test";
-    const urls: string[] = [];
-    installFetch(async (input) => {
-      const url =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.toString()
-            : input.url;
-      urls.push(url);
-      const parsed = new URL(url);
-      if (parsed.pathname === "/api/v1/overview") {
-        return Response.json({
+    const stacktrace = {
+      id: EVENT_A,
+      eventId: "evt_001",
+      issueId: ISSUE_A,
+      stacktraceMd: "## Raw Stacktrace\n`deploy.ts:42`",
+    };
+    const event = {
+      id: EVENT_A,
+      eventId: "evt_001",
+      issueId: ISSUE_A,
+      projectId: 2,
+      timestamp: "2026-11-24T01:00:00.000Z",
+      ingestedAt: "2026-11-24T01:00:01.000Z",
+      release: "2.0.0",
+      environment: "production",
+      platform: "bun",
+      level: "error",
+      transaction: "POST /api/deploy",
+    };
+    const calls = installErrorsTrpcMock(
+      procedureTable({
+        "overview.get": () => ({
           viewer: { login: "jerred", displayName: "Jerred" },
           totalUnresolved: 1,
           totalRegressed: 1,
@@ -126,57 +140,21 @@ describe("toolkit errors CLI read subcommands", () => {
           totalStoredEvents: 3,
           projects: [makeProjectFixture()],
           attentionIssues: [makeIssueFixture()],
-        });
-      }
-      if (parsed.pathname === "/api/v1/projects") {
-        return Response.json([makeProjectFixture()]);
-      }
-      if (parsed.pathname === "/api/v1/projects/delivery") {
-        return Response.json(makeProjectFixture());
-      }
-      if (parsed.pathname === "/api/v1/issues") {
-        return Response.json({ items: [makeIssueFixture()], nextCursor: null });
-      }
-      if (parsed.pathname === `/api/v1/issues/${ISSUE_A}`) {
-        return Response.json({
+        }),
+        "projects.list": () => ({ items: [makeProjectFixture()] }),
+        "projects.get": () => makeProjectFixture(),
+        "issues.list": () => ({
+          items: [makeIssueFixture()],
+          nextCursor: null,
+        }),
+        "issues.get": () => ({
           ...makeIssueFixture(),
           fingerprints: ["fp-delivery"],
           latestEvent: null,
-        });
-      }
-      if (parsed.pathname === `/api/v1/issues/${ISSUE_A}/events`) {
-        return Response.json({
-          items: [
-            {
-              id: EVENT_A,
-              eventId: "evt_001",
-              issueId: ISSUE_A,
-              projectId: 2,
-              timestamp: "2026-11-24T01:00:00.000Z",
-              ingestedAt: "2026-11-24T01:00:01.000Z",
-              release: "2.0.0",
-              environment: "production",
-              platform: "bun",
-              level: "error",
-              transaction: "POST /api/deploy",
-            },
-          ],
-          nextCursor: null,
-        });
-      }
-      if (parsed.pathname === `/api/v1/events/${EVENT_A}`) {
-        return Response.json({
-          id: EVENT_A,
-          eventId: "evt_001",
-          issueId: ISSUE_A,
-          projectId: 2,
-          timestamp: "2026-11-24T01:00:00.000Z",
-          ingestedAt: "2026-11-24T01:00:01.000Z",
-          release: "2.0.0",
-          environment: "production",
-          platform: "bun",
-          level: "error",
-          transaction: "POST /api/deploy",
+        }),
+        "issues.events": () => ({ items: [event], nextCursor: null }),
+        "events.get": () => ({
+          ...event,
           stacktraceMd: "Error: Release gate refused",
           exceptions: [],
           breadcrumbs: [],
@@ -185,15 +163,9 @@ describe("toolkit errors CLI read subcommands", () => {
           request: null,
           sdk: null,
           rawData: {},
-        });
-      }
-      if (parsed.pathname === `/api/v1/events/${EVENT_A}/stacktrace`) {
-        return parsed.searchParams.get("format") === "json"
-          ? Response.json({ stacktraceMd: "Error: Release gate refused" })
-          : new Response("## Raw Stacktrace\n`deploy.ts:42`");
-      }
-      if (parsed.pathname === "/api/v1/releases") {
-        return Response.json({
+        }),
+        "events.stacktrace": () => stacktrace,
+        "releases.list": () => ({
           items: [
             {
               id: RELEASE_A,
@@ -203,10 +175,9 @@ describe("toolkit errors CLI read subcommands", () => {
               releasedAt: "2026-11-24T00:00:00.000Z",
             },
           ],
-        });
-      }
-      return new Response("not found", { status: 404 });
-    });
+        }),
+      }),
+    );
 
     const { out } = captureConsole();
 
@@ -232,13 +203,14 @@ describe("toolkit errors CLI read subcommands", () => {
       "5",
     ]);
     expect(
-      urls.some(
-        (u) =>
-          u.includes("tab=regressed") &&
-          u.includes("q=gate") &&
-          u.includes("limit=5"),
-      ),
-    ).toBe(true);
+      calls.find((call) => call.procedure === "issues.list")?.input,
+    ).toEqual({
+      project: "delivery",
+      tab: "regressed",
+      state: "OPEN",
+      q: "gate",
+      limit: 5,
+    });
 
     await dispatchErrorsSubcommand("issue", [ISSUE_A]);
     expect(out.at(-1)).toContain(ISSUE_A);
@@ -253,9 +225,7 @@ describe("toolkit errors CLI read subcommands", () => {
     expect(out.at(-1)).toBe("## Raw Stacktrace\n`deploy.ts:42`");
 
     await dispatchErrorsSubcommand("stacktrace", [EVENT_A, "--json"]);
-    expect(JSON.parse(out.at(-1) ?? "{}")).toEqual({
-      stacktraceMd: "Error: Release gate refused",
-    });
+    expect(JSON.parse(out.at(-1) ?? "{}")).toEqual(stacktrace);
 
     await dispatchErrorsSubcommand("releases", [
       "--project",
@@ -269,30 +239,15 @@ describe("toolkit errors CLI read subcommands", () => {
 describe("toolkit errors CLI write and validation behavior", () => {
   test("dispatches write subcommands (resolve, reopen, mute, unmute, tracker-issue, import-bugsink)", async () => {
     Bun.env["ERRORS_URL"] = "https://errors.example.test";
-    const calls: { method: string; url: string; body: unknown }[] = [];
-
-    installFetch(async (input, init) => {
-      const url =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.toString()
-            : input.url;
-      const method = init?.method ?? "GET";
-      const body: unknown =
-        typeof init?.body === "string" ? JSON.parse(init.body) : null;
-      calls.push({ method, url, body });
-
-      if (url.endsWith("/tracker-issue")) {
-        return Response.json({
+    const calls = installErrorsTrpcMock(
+      procedureTable({
+        "issues.createTrackerIssue": () => ({
           trackerIssueIdentifier: "AI-88",
           trackerUrl: "https://tracker.tailnet-1a49.ts.net/issues/AI-88",
           created: true,
           issue: makeIssueFixture(ISSUE_A),
-        });
-      }
-      if (url.endsWith("/admin/import-bugsink")) {
-        return Response.json({
+        }),
+        "admin.importBugsink": () => ({
           dryRun: true,
           projectsImported: 1,
           releasesImported: 2,
@@ -301,21 +256,21 @@ describe("toolkit errors CLI write and validation behavior", () => {
           eventsSkippedExisting: 0,
           fingerprintsRegistered: 3,
           durationMs: 99,
-        });
-      }
-      if (method === "PATCH") {
-        return Response.json(
-          makeIssueFixture(ISSUE_A, "RESOLVED_NEXT_RELEASE"),
-        );
-      }
-      return Response.json({
-        updatedCount: 2,
-        items: [
-          makeIssueFixture(ISSUE_A, "OPEN"),
-          makeIssueFixture(ISSUE_B, "OPEN"),
-        ],
-      });
-    });
+        }),
+        "issues.updateState": () => ({
+          ...makeIssueFixture(ISSUE_A, "RESOLVED_NEXT_RELEASE"),
+          fingerprints: [],
+          latestEvent: null,
+        }),
+        "issues.bulkUpdate": () => ({
+          updatedCount: 2,
+          items: [
+            makeIssueFixture(ISSUE_A, "OPEN"),
+            makeIssueFixture(ISSUE_B, "OPEN"),
+          ],
+        }),
+      }),
+    );
 
     const { out } = captureConsole();
 
@@ -325,20 +280,27 @@ describe("toolkit errors CLI write and validation behavior", () => {
       "--release",
       "2.1.0",
     ]);
-    expect(calls[0]).toEqual({
-      method: "PATCH",
-      url: `https://errors.example.test/api/v1/issues/${ISSUE_A}`,
-      body: { state: "RESOLVED_NEXT_RELEASE", resolvedInRelease: "2.1.0" },
+    expect(calls[0]).toMatchObject({
+      method: "POST",
+      url: "https://errors.example.test/trpc/issues.updateState?batch=1",
+      input: {
+        id: ISSUE_A,
+        state: "RESOLVED_NEXT_RELEASE",
+        resolvedInRelease: "2.1.0",
+      },
     });
 
     await dispatchErrorsSubcommand("reopen", [ISSUE_A, ISSUE_B]);
-    expect(calls[1]?.body).toEqual({ ids: [ISSUE_A, ISSUE_B], state: "OPEN" });
+    expect(calls[1]?.input).toEqual({ ids: [ISSUE_A, ISSUE_B], state: "OPEN" });
 
     await dispatchErrorsSubcommand("mute", [ISSUE_A, ISSUE_B]);
-    expect(calls[2]?.body).toEqual({ ids: [ISSUE_A, ISSUE_B], state: "MUTED" });
+    expect(calls[2]?.input).toEqual({
+      ids: [ISSUE_A, ISSUE_B],
+      state: "MUTED",
+    });
 
     await dispatchErrorsSubcommand("unmute", [ISSUE_A, ISSUE_B]);
-    expect(calls[3]?.body).toEqual({ ids: [ISSUE_A, ISSUE_B], state: "OPEN" });
+    expect(calls[3]?.input).toEqual({ ids: [ISSUE_A, ISSUE_B], state: "OPEN" });
 
     await dispatchErrorsSubcommand("tracker-issue", [
       ISSUE_A,
@@ -351,7 +313,8 @@ describe("toolkit errors CLI write and validation behavior", () => {
       "--effort",
       "xs",
     ]);
-    expect(calls[4]?.body).toEqual({
+    expect(calls[4]?.input).toEqual({
+      id: ISSUE_A,
       title: "Investigate gate refusal",
       urgency: "high",
       impact: "medium",
@@ -368,7 +331,7 @@ describe("toolkit errors CLI write and validation behavior", () => {
       "8",
       "--dry-run",
     ]);
-    expect(calls[5]?.body).toEqual({
+    expect(calls[5]?.input).toEqual({
       baseUrl: "https://bugsink.sjer.red",
       projectId: 2,
       concurrency: 8,

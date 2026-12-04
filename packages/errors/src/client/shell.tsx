@@ -15,11 +15,16 @@ import {
   RotateCcwIcon,
   TagIcon,
 } from "lucide-react";
-import { Link, useLocation } from "react-router";
+import { useLocation } from "@tanstack/react-router";
+import { z } from "zod";
 import type { ProjectSummary } from "#shared/contract.ts";
+import { AppLink } from "./links.tsx";
 import { PALETTE_LABEL, paletteStore } from "./palette.tsx";
 
 const CURRENT_APP = { label: "Errors", mark: "E" } as const;
+
+/** The inbox tab, read loosely: only `regressed` changes the current item. */
+const TabSearchSchema = z.object({ tab: z.string().optional() });
 
 const SWITCHER_APPS: readonly AppSwitcherEntry[] = CONSOLE_LINKS.map(
   (link) => ({
@@ -42,19 +47,16 @@ function navLink(onNavigate: (() => void) | undefined) {
     "aria-current": ariaCurrent,
     children,
   }: RenderLinkProps): React.JSX.Element => (
-    <Link
-      to={href}
+    <AppLink
+      href={href}
       className={className}
-      aria-current={ariaCurrent}
+      {...(ariaCurrent === undefined ? {} : { "aria-current": ariaCurrent })}
       {...(onNavigate === undefined ? {} : { onClick: onNavigate })}
     >
       {children}
-    </Link>
+    </AppLink>
   );
 }
-
-/** Draws console-ui links (the back link) with the router's `Link`. */
-export const routerLink = navLink(undefined);
 
 function NavGroups({
   projects,
@@ -65,7 +67,7 @@ function NavGroups({
   readonly onNavigate?: (() => void) | undefined;
 }): React.JSX.Element {
   const location = useLocation();
-  const tab = new URLSearchParams(location.search).get("tab");
+  const tab = TabSearchSchema.safeParse(location.search).data?.tab ?? null;
   const renderLink = navLink(onNavigate);
 
   const isRegressed = location.pathname === "/issues" && tab === "regressed";

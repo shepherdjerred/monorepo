@@ -49,6 +49,7 @@
   },
   "dependencies": {
     "@shepherdjerred/delivery": "workspace:*",
+    "@shepherdjerred/console-server": "workspace:*",
     "@shepherdjerred/errors": "workspace:*",
     "@shepherdjerred/experiments": "workspace:*",
     "@scout-for-lol/data": "workspace:*",

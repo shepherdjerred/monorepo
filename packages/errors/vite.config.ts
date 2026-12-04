@@ -8,7 +8,7 @@ export default defineConfig({
     host: "127.0.0.1",
     port: 7379,
     proxy: Object.fromEntries(
-      ["/api", "/issues/issue", "/healthz", "/readyz", "/metrics"].map(
+      ["/api", "/trpc", "/issues/issue", "/healthz", "/readyz", "/metrics"].map(
         (route) => [route, "http://127.0.0.1:7370"],
       ),
     ),

@@ -14,10 +14,10 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCwIcon } from "lucide-react";
 import { useMemo } from "react";
-import { Link, useSearchParams } from "react-router";
 import type { ProjectSummary, ReleaseItem } from "#shared/contract.ts";
-import { fetchProjects, fetchReleases, queryKeys } from "./api.ts";
 import { ProjectLink } from "./issue-cell.tsx";
+import { AppLink } from "./links.tsx";
+import { useTRPC } from "./trpc.ts";
 
 function releaseColumns(
   nowMs: number | undefined,
@@ -32,12 +32,12 @@ function releaseColumns(
       key: "version",
       header: "Version",
       render: (release) => (
-        <Link
+        <AppLink
           className="er-link ui-mono"
-          to={`/issues?project=${encodeURIComponent(release.projectSlug)}&release=${encodeURIComponent(release.version)}&tab=all`}
+          href={`/issues?project=${encodeURIComponent(release.projectSlug)}&release=${encodeURIComponent(release.version)}&tab=all`}
         >
           {release.version}
-        </Link>
+        </AppLink>
       ),
     },
     {
@@ -76,6 +76,7 @@ export function ReleasesView({
     <main id="main">
       <title>Releases · Errors</title>
       <HeaderBar
+        titleId="main-heading"
         title="Releases"
         meta={`${formatCount(releases.length)} ${releases.length === 1 ? "release" : "releases"}`}
         actions={
@@ -122,33 +123,21 @@ export function ReleasesView({
   );
 }
 
-export function ReleasesPage(): React.JSX.Element {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const projectFilter = searchParams.get("project") ?? "";
-
-  const projectsQuery = useQuery({
-    queryKey: queryKeys.projects,
-    queryFn: ({ signal }) => fetchProjects(signal),
-  });
-
-  const releasesQuery = useQuery({
-    queryKey: queryKeys.releases(projectFilter),
-    queryFn: ({ signal }) =>
-      fetchReleases(
-        projectFilter.length > 0 ? projectFilter : undefined,
-        signal,
-      ),
-  });
-
-  const handleProjectChange = (next: string): void => {
-    const updated = new URLSearchParams(searchParams);
-    if (next.length === 0) {
-      updated.delete("project");
-    } else {
-      updated.set("project", next);
-    }
-    setSearchParams(updated);
-  };
+/** `/releases`; `?project=` narrows the list to one project. */
+export function ReleasesPage({
+  projectFilter,
+  onProjectFilterChange,
+}: {
+  readonly projectFilter: string;
+  readonly onProjectFilterChange: (next: string) => void;
+}): React.JSX.Element {
+  const trpc = useTRPC();
+  const projectsQuery = useQuery(trpc.projects.list.queryOptions());
+  const releasesQuery = useQuery(
+    trpc.releases.list.queryOptions(
+      projectFilter.length > 0 ? { project: projectFilter } : {},
+    ),
+  );
 
   return (
     <PageRead
@@ -162,10 +151,13 @@ export function ReleasesPage(): React.JSX.Element {
       {(data) => (
         <ReleasesView
           releases={data.items}
-          projects={Loaded.getOrElse(Loaded.fromQuery(projectsQuery), [])}
+          projects={
+            Loaded.getOrElse(Loaded.fromQuery(projectsQuery), undefined)
+              ?.items ?? []
+          }
           projectFilter={projectFilter}
           isRefreshing={releasesQuery.isFetching}
-          onProjectFilterChange={handleProjectChange}
+          onProjectFilterChange={onProjectFilterChange}
           onRefresh={() => {
             void Promise.all([
               releasesQuery.refetch(),

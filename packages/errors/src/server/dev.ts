@@ -6,7 +6,7 @@ import {
 import { createInMemoryErrorsRepository } from "#infrastructure/in-memory-db.ts";
 import { createErrorsMetrics } from "#infrastructure/telemetry.ts";
 import { createTrackerIssueClient } from "#infrastructure/tracker-client.ts";
-import { createAdminApp } from "#server/admin-app.ts";
+import { createAdminServer } from "#server/admin-app.ts";
 import { seedRichDemoFixture } from "#server/fixture-seed.ts";
 import { createIngestApp } from "#server/ingest-app.ts";
 import {
@@ -75,20 +75,17 @@ const trackerClient = useFixture
     });
 
 const metrics = createErrorsMetrics();
-const adminApp = createAdminApp({
+const adminServer = createAdminServer({
   repo,
   trackerClient,
   trackerCreationEnabled: () => Promise.resolve(true),
   ingestEnabled: () => Promise.resolve(true),
   consolePublicOrigin,
   metrics,
-});
-
-const adminServer = Bun.serve({
   hostname: host,
   port,
-  fetch: adminApp.fetch,
 });
+const adminListener = adminServer.start({ handleSignals: false });
 
 const ingestServer =
   ingestPort === undefined
@@ -106,7 +103,7 @@ const ingestServer =
 console.warn(
   JSON.stringify({
     message: "errors_dev_started",
-    adminUrl: `http://${host}:${String(adminServer.port)}`,
+    adminUrl: `http://${host}:${String(adminListener.port)}`,
     ingestPort: ingestServer?.port ?? null,
     storage: useFixture ? "fixture-memory" : "postgres",
   }),

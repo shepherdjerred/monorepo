@@ -1,72 +1,82 @@
+import { trpcErrorMessage } from "@shepherdjerred/console-client";
 import { Loaded } from "@shepherdjerred/loaded";
 import { PageRead } from "./page-read.tsx";
 import {
+  skipToken,
   useInfiniteQuery,
   useMutation,
   useQuery,
-  useQueryClient,
 } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { useParams, useSearchParams } from "react-router";
-import {
-  IssueFilterTabSchema,
-  type IssueFilterTab,
-  type IssueState,
+import type {
+  IssueFilterTab,
+  IssueListQuery,
+  IssueSort,
 } from "#shared/contract.ts";
-import {
-  bulkUpdateIssues,
-  fetchIssues,
-  fetchProject,
-  fetchProjects,
-  queryKeys,
-  type IssueListParams,
-} from "./api.ts";
-import { IssuesInboxView, parseSortParam } from "./issues-table.tsx";
+import { IssuesInboxView } from "./issues-table.tsx";
+import { useInvalidateTriage, useTRPC } from "./trpc.ts";
 
-function parseTabParam(raw: string | null): IssueFilterTab {
-  const parsed = IssueFilterTabSchema.safeParse(raw);
-  return parsed.success ? parsed.data : "unresolved";
-}
+/** The inbox's URL state, as the route validated it. */
+export type IssuesSearch = {
+  readonly tab?: IssueFilterTab | undefined;
+  readonly sort?: IssueSort | undefined;
+  readonly q?: string | undefined;
+  readonly release?: string | undefined;
+  readonly project?: string | undefined;
+};
 
-export function IssuesPage(): React.JSX.Element {
-  const routeParams = useParams();
-  const lockedSlug = routeParams["slug"];
-  const [searchParams, setSearchParams] = useSearchParams();
-  const queryClient = useQueryClient();
+/** A changed search key; `undefined` removes it from the URL. */
+export type IssuesSearchChange = {
+  readonly key: keyof IssuesSearch;
+  readonly value: string | undefined;
+};
 
-  const tab = parseTabParam(searchParams.get("tab"));
-  const sort = parseSortParam(searchParams.get("sort"));
-  const query = searchParams.get("q") ?? "";
-  const release = searchParams.get("release") ?? "";
-  const projectFilter = lockedSlug ?? searchParams.get("project") ?? "";
+export function IssuesPage({
+  lockedSlug,
+  search,
+  onSearchChange,
+}: {
+  /** `/projects/$slug` pins the inbox to one project. */
+  readonly lockedSlug?: string | undefined;
+  readonly search: IssuesSearch;
+  readonly onSearchChange: (change: IssuesSearchChange) => void;
+}): React.JSX.Element {
+  const trpc = useTRPC();
+  const invalidateTriage = useInvalidateTriage();
+
+  const tab = search.tab ?? "unresolved";
+  const sort = search.sort ?? "last_seen";
+  const query = search.q ?? "";
+  const release = search.release ?? "";
+  const projectFilter = lockedSlug ?? search.project ?? "";
 
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
 
-  const updateParam = (key: string, value: string, defaultValue = ""): void => {
-    const next = new URLSearchParams(searchParams);
-    if (value === defaultValue || value.length === 0) {
-      next.delete(key);
-    } else {
-      next.set(key, value);
-    }
+  const updateParam = (
+    key: IssuesSearchChange["key"],
+    value: string,
+    defaultValue = "",
+  ): void => {
     setSelectedIds(new Set());
-    setSearchParams(next, { replace: key === "q" });
+    onSearchChange({
+      key,
+      value: value === defaultValue || value.length === 0 ? undefined : value,
+    });
   };
 
-  const projectsQuery = useQuery({
-    queryKey: queryKeys.projects,
-    queryFn: ({ signal }) => fetchProjects(signal),
-  });
+  const projectsQuery = useQuery(trpc.projects.list.queryOptions());
 
-  const projectQuery = useQuery({
-    queryKey: queryKeys.project(lockedSlug ?? ""),
-    queryFn: ({ signal }) => fetchProject(lockedSlug ?? "", signal),
-    enabled: lockedSlug !== undefined && lockedSlug.length > 0,
-  });
+  const projectQuery = useQuery(
+    trpc.projects.get.queryOptions(
+      lockedSlug === undefined || lockedSlug.length === 0
+        ? skipToken
+        : { idOrSlug: lockedSlug },
+    ),
+  );
 
-  const listParams: IssueListParams = useMemo(
+  const listParams: Omit<IssueListQuery, "cursor"> = useMemo(
     () => ({
       ...(projectFilter.length > 0 ? { project: projectFilter } : {}),
       tab,
@@ -79,39 +89,20 @@ export function IssuesPage(): React.JSX.Element {
     [projectFilter, query, release, sort, tab],
   );
 
-  const issuesQuery = useInfiniteQuery({
-    queryKey: queryKeys.issues(listParams),
-    initialPageParam: "",
-    queryFn: ({ pageParam, signal }) =>
-      fetchIssues(
-        {
-          ...listParams,
-          ...(pageParam.length > 0 ? { cursor: pageParam } : {}),
-        },
-        signal,
-      ),
-    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-  });
+  const issuesQuery = useInfiniteQuery(
+    trpc.issues.list.infiniteQueryOptions(listParams, {
+      getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    }),
+  );
 
-  const bulkMutation = useMutation({
-    mutationFn: (state: IssueState) =>
-      bulkUpdateIssues({ ids: [...selectedIds], state }),
-    onSuccess: async () => {
-      setSelectedIds(new Set());
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.issuesRoot }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.overview }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.projects }),
-        ...(lockedSlug === undefined
-          ? []
-          : [
-              queryClient.invalidateQueries({
-                queryKey: queryKeys.project(lockedSlug),
-              }),
-            ]),
-      ]);
-    },
-  });
+  const bulkMutation = useMutation(
+    trpc.issues.bulkUpdate.mutationOptions({
+      onSuccess: async () => {
+        setSelectedIds(new Set());
+        await invalidateTriage();
+      },
+    }),
+  );
 
   const list = Loaded.fromQuery(issuesQuery);
   const pages = Loaded.getOrElse(list, undefined)?.pages;
@@ -133,7 +124,8 @@ export function IssuesPage(): React.JSX.Element {
     return filtered;
   }, [selectedIds, visibleIdSet]);
 
-  const projects = Loaded.getOrElse(Loaded.fromQuery(projectsQuery), []);
+  const projects =
+    Loaded.getOrElse(Loaded.fromQuery(projectsQuery), undefined)?.items ?? [];
   const projectSummary =
     Loaded.getOrElse(Loaded.fromQuery(projectQuery), undefined) ??
     (lockedSlug === undefined
@@ -169,7 +161,9 @@ export function IssuesPage(): React.JSX.Element {
           isRefreshing={issuesQuery.isFetching}
           isMutating={bulkMutation.isPending}
           mutationError={
-            bulkMutation.isError ? bulkMutation.error.message : null
+            bulkMutation.isError
+              ? trpcErrorMessage(bulkMutation.error, "Unable to update issues")
+              : null
           }
           onTabChange={(nextTab) => {
             updateParam("tab", nextTab, "unresolved");
@@ -185,7 +179,7 @@ export function IssuesPage(): React.JSX.Element {
           }}
           onSelectionChange={setSelectedIds}
           onBulkState={(state) => {
-            bulkMutation.mutate(state);
+            bulkMutation.mutate({ ids: [...selectedIds], state });
           }}
           onLoadMore={() => {
             void issuesQuery.fetchNextPage();
