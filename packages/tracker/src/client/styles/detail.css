@@ -152,7 +152,7 @@
     text-align: left;
   }
 }
-/* The detail toolbar (issue and forum thread): a strip under the header bar. */
+/* The issue's detail toolbar: a strip under the header bar. */
 .detail-toolbar {
   display: flex;
   align-items: center;
@@ -169,11 +169,6 @@
 .detail-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 260px;
-}
-/* The forum thread's padded column. */
-.detail-main {
-  padding: 28px 36px 36px;
-  min-width: 0;
 }
 /* The issue page's column: the title block, then full-bleed sections
    divided by hairlines, as console-ui lays out every page. */
@@ -211,10 +206,7 @@
   justify-items: start;
   gap: var(--ui-space-3);
 }
-.detail-main section {
-  margin-top: 28px;
-}
-/* The forum's and the actors page's section heads. */
+/* The actors page's section heads. */
 .section-heading {
   display: flex;
   align-items: center;
@@ -232,32 +224,6 @@
 .section-heading > .muted,
 .section-heading .text-button {
   font-size: 12.5px;
-}
-/* The forum's properties rail: a head-surface column of fields. */
-.properties {
-  border-left: 1px solid var(--ui-line);
-  padding: 16px 20px 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  background: var(--ui-head);
-}
-.properties h2 {
-  margin: 0 -20px 2px;
-  padding: 0 20px 9px;
-  border-bottom: 1px solid var(--ui-line);
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ui-ink);
-}
-.properties label {
-  gap: 4px;
-  color: var(--ui-muted);
-  font-size: 12.5px;
-  font-weight: 400;
-}
-.properties .error {
-  margin: 0;
 }
 /* The issue's properties: console-ui's rail description list. */
 .issue-rail {
@@ -423,11 +389,6 @@ a.detail-row-title:hover {
 .issue-detail:not(.is-peek) > .detail-grid {
   flex: 1;
 }
-@media (max-width: 1150px) {
-  .detail-main {
-    padding: 24px 28px 32px;
-  }
-}
 @media (max-width: 767px) {
   .editor {
     & textarea {
@@ -443,9 +404,6 @@ a.detail-row-title:hover {
     display: flex;
     flex-direction: column;
   }
-  .detail-main {
-    padding: 20px 16px 28px;
-  }
   .detail-head {
     padding-top: var(--ui-space-4);
   }
@@ -454,19 +412,6 @@ a.detail-row-title:hover {
   }
   .detail-toolbar {
     padding: 4px 8px 4px 16px;
-  }
-  .properties {
-    border-left: 0;
-    border-top: 1px solid var(--ui-line);
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    padding: 16px 16px 24px;
-    gap: 14px 12px;
-  }
-  .properties h2 {
-    grid-column: 1 / -1;
-    margin-inline: -16px;
-    padding-inline: 16px;
   }
   .issue-rail {
     border-left: 0;

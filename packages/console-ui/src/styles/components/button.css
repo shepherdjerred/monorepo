@@ -48,6 +48,15 @@
   .ui-btn[data-variant="primary"] svg {
     color: currentcolor;
   }
+  /* A toggle that is on (Upvote, Subscribe, a filter): the selected fill
+     with an accent edge and icon. */
+  .ui-btn[aria-pressed="true"] {
+    --_edge: var(--ui-accent-edge);
+    background: var(--ui-active);
+  }
+  .ui-btn[aria-pressed="true"] svg {
+    color: var(--ui-accent);
+  }
   .ui-btn[data-variant="danger"] {
     color: var(--ui-sev-error-text);
   }

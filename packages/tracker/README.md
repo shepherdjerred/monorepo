@@ -98,10 +98,10 @@ Views, Teams and Projects groups, and a footer with identity, settings,
 shortcuts and the theme row. At 900px and below the same navigation moves
 into the shell's phone top bar and drawer, and New issue moves into the top
 bar. Every page starts with a `HeaderBar` (title, live indicator, New issue);
-its title is the page's one `<h1>`. On an issue that is the identifier,
-read with the issue's title, and the editable title below is an `<h2>`; the
-forum thread page still draws its own `<h1>`, so its header title is plain
-text. Banners, empty and error states and the shell's
+its title is the page's one `<h1>`. On an issue or a forum thread that is
+the identifier, read with the record's title, and the title below is an
+`<h2>`; a forum thread's bar also leads with a back link to the forum.
+Banners, empty and error states and the shell's
 buttons are console-ui's `Banner`, `State` and `Button`.
 
 A list or board view's toolbar is console-ui's `FilterBar`: the search box
@@ -284,6 +284,19 @@ pinned (`pin`), associated with projects, linked bidirectionally to issues
 issue (`promoteToIssue`, defaulting to team `AI`). Per-actor `ForumThreadState`
 tracks `subscribed` / `muted` modes and `lastReadAt` for `inbox`, `unreadOnly`,
 and `subscribedOnly` queries.
+
+The forum pages are built from console-ui. The feed is a `FilterBar`
+(search, Inbox and Unread toggles, inline `Field` selects, the post count and
+New post), then `Section`s of thread rows: active notices first, then the
+other threads. A row shows the thread's state as a `StatusGlyph` and its kind,
+scopes, project and linked issues as `Chip`s. A thread page shows expiry and
+resolution as `Banner`s, the opening post, a toolbar of toggle `Button`s
+(upvote, reactions, subscribe, mute, pin), then `Section`s for the exit
+condition, the accepted answer and the replies. The replies are a `Timeline`
+split by day; each top-level reply holds its sub-replies, and its edit,
+promote and delete actions sit in a `Menu`. Reactions are a `Menu` of
+checkbox items. The properties rail is a `DescriptionList`. Dialogs use
+`Dialog` and `Field`. The markdown editor stays Tracker's own.
 
 The `forum` tRPC router exposes `list`, `search`, `byId`, `inbox`, `scopes`,
 `create`, `update`, `reply`, `updateReply`, `deleteReply`, `resolve`, `reopen`,

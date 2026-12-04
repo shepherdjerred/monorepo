@@ -75,11 +75,14 @@ export function ErrorNotice({ error }: { error: unknown }) {
 
 export function TeamSelect({
   id,
+  className,
   teams,
   value,
   onChange,
 }: {
   id?: string;
+  /** `ui-field-control` inside a console-ui `Field`. */
+  className?: string;
   teams: readonly { id: string; key: string; name: string }[];
   value: string;
   onChange: (teamKey: string) => void;
@@ -87,6 +90,7 @@ export function TeamSelect({
   return (
     <select
       id={id}
+      className={className}
       value={value}
       onChange={(event) => {
         onChange(event.target.value);

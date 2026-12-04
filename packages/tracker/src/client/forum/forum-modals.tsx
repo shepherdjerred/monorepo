@@ -1,6 +1,13 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
+import {
+  Button,
+  Dialog,
+  Field,
+  FormActions,
+  Textarea,
+} from "@shepherdjerred/console-ui";
 import { IdentifierSchema, TeamKeySchema } from "#shared/schema.ts";
 import { IssueSearchCombobox } from "#client/controls/issue-search.tsx";
 import { api, queryClient, type BootstrapData } from "#client/data/api.ts";
@@ -9,8 +16,35 @@ import { currentActor, useCurrentActor } from "#client/data/identity.ts";
 import { priorities } from "#client/data/priority-display.ts";
 import { notify } from "#client/ui/toast.ts";
 import { ErrorNotice, TeamSelect } from "#client/ui/ui.tsx";
-import { Dialog } from "@shepherdjerred/console-ui";
 import { useRefreshForum, type PostDetail } from "./data.ts";
+
+/** A forum dialog; the form inside it ends in its own `FormActions`. */
+function ForumDialog({
+  title,
+  open,
+  onClose,
+  children,
+}: {
+  title: string;
+  open: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Dialog
+      title={title}
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) {
+          onClose();
+        }
+      }}
+      size="lg"
+    >
+      {children}
+    </Dialog>
+  );
+}
 
 export function HandoffNoticeModal({
   open,
@@ -61,16 +95,7 @@ export function HandoffNoticeModal({
   });
 
   return (
-    <Dialog
-      title="Handoff notice"
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) {
-          onClose();
-        }
-      }}
-      size="lg"
-    >
+    <ForumDialog title="Handoff notice" open={open} onClose={onClose}>
       <form
         className="forum-form"
         onSubmit={(event) => {
@@ -78,70 +103,63 @@ export function HandoffNoticeModal({
           handoff.mutate();
         }}
       >
-        <label htmlFor="handoff-target-select">
-          Target owner
-          <select
-            id="handoff-target-select"
-            value={targetMode}
-            onChange={(event) => {
-              setTargetMode(event.target.value);
-            }}
-          >
-            <option value="">Clear owner (Unclaimed)</option>
-            {knownActors.map((actor) => (
-              <option key={actor.key} value={actor.key}>
-                {actor.name} ({actor.key})
-              </option>
-            ))}
-            <option value="__custom__">Specific actor key…</option>
-          </select>
-        </label>
-        {targetMode === "__custom__" && (
-          <label htmlFor="handoff-custom-actor">
-            Actor key
-            <input
-              id="handoff-custom-actor"
-              required
-              value={customActorKey}
-              placeholder="human:jerred or codex:peer"
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
+        <Field label="Target owner" id="handoff-target-select">
+          {(control) => (
+            <select
+              {...control}
+              value={targetMode}
               onChange={(event) => {
-                setCustomActorKey(event.target.value);
+                setTargetMode(event.target.value);
+              }}
+            >
+              <option value="">Clear owner (Unclaimed)</option>
+              {knownActors.map((actor) => (
+                <option key={actor.key} value={actor.key}>
+                  {actor.name} ({actor.key})
+                </option>
+              ))}
+              <option value="__custom__">Specific actor key…</option>
+            </select>
+          )}
+        </Field>
+        {targetMode === "__custom__" && (
+          <Field label="Actor key" id="handoff-custom-actor">
+            {(control) => (
+              <input
+                {...control}
+                required
+                value={customActorKey}
+                placeholder="human:jerred or codex:peer"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                onChange={(event) => {
+                  setCustomActorKey(event.target.value);
+                }}
+              />
+            )}
+          </Field>
+        )}
+        <Field label="Handoff note" id="handoff-note">
+          {(control) => (
+            <Textarea
+              {...control}
+              value={note}
+              placeholder="Optional context for the next owner…"
+              onChange={(event) => {
+                setNote(event.target.value);
               }}
             />
-          </label>
-        )}
-        <label htmlFor="handoff-note">
-          Handoff note
-          <textarea
-            id="handoff-note"
-            value={note}
-            placeholder="Optional context for the next owner…"
-            onChange={(event) => {
-              setNote(event.target.value);
-            }}
-          />
-        </label>
+          )}
+        </Field>
         {handoff.error !== null && <ErrorNotice error={handoff.error} />}
-        <div className="actions">
-          <button type="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className="primary"
-            disabled={
-              handoff.isPending ||
-              (targetMode === "__custom__" && customActorKey.trim() === "")
-            }
-          >
-            {handoff.isPending ? "Saving…" : "Save handoff"}
-          </button>
-        </div>
+        <FormActions
+          submit="Save handoff"
+          pending={handoff.isPending}
+          cancel={<Button onClick={onClose}>Cancel</Button>}
+        />
       </form>
-    </Dialog>
+    </ForumDialog>
   );
 }
 
@@ -155,6 +173,7 @@ export function LinkIssueModal({
   post: PostDetail;
 }) {
   const [target, setTarget] = useState("");
+  const [tried, setTried] = useState(false);
   const refresh = useRefreshForum();
   const normalized = target.trim().toUpperCase();
   const valid = IdentifierSchema.safeParse(normalized).success;
@@ -178,51 +197,46 @@ export function LinkIssueModal({
   });
 
   return (
-    <Dialog
-      title="Link issue"
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) {
-          onClose();
-        }
-      }}
-      size="lg"
-    >
+    <ForumDialog title="Link issue" open={open} onClose={onClose}>
       <form
         className="forum-form"
         onSubmit={(event) => {
           event.preventDefault();
+          setTried(true);
           if (valid) {
             link.mutate();
           }
         }}
       >
-        <label htmlFor="forum-link-issue-input">
-          Issue
-          <IssueSearchCombobox
-            id="forum-link-issue-input"
-            label="Issue"
-            value={target}
-            onValueChange={setTarget}
-            exclude={post.linkedIssues.map((issue) => issue.identifier)}
-            autoFocus
-          />
-        </label>
+        <Field
+          label="Issue"
+          id="forum-link-issue-input"
+          error={
+            tried && !valid
+              ? "Pick an issue, or type its identifier, such as AI-42."
+              : undefined
+          }
+        >
+          {(control) => (
+            <IssueSearchCombobox
+              id={control.id}
+              label="Issue"
+              value={target}
+              onValueChange={setTarget}
+              exclude={post.linkedIssues.map((issue) => issue.identifier)}
+              autoFocus
+            />
+          )}
+        </Field>
         {link.error !== null && <ErrorNotice error={link.error} />}
-        <div className="actions">
-          <button type="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className="primary"
-            disabled={link.isPending || !valid}
-          >
-            {link.isPending ? "Linking…" : "Link issue"}
-          </button>
-        </div>
+        <FormActions
+          submit="Link issue"
+          pending={link.isPending}
+          pendingLabel="Linking…"
+          cancel={<Button onClick={onClose}>Cancel</Button>}
+        />
       </form>
-    </Dialog>
+    </ForumDialog>
   );
 }
 
@@ -304,16 +318,7 @@ export function PromoteToIssueModal({
   );
 
   return (
-    <Dialog
-      title="Promote to issue"
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) {
-          onClose();
-        }
-      }}
-      size="lg"
-    >
+    <ForumDialog title="Promote to issue" open={open} onClose={onClose}>
       <form
         className="forum-form"
         onSubmit={(event) => {
@@ -321,86 +326,87 @@ export function PromoteToIssueModal({
           promote.mutate();
         }}
       >
-        <div className="form-selects">
-          <label htmlFor="promote-team">
-            Team
-            <TeamSelect
-              id="promote-team"
-              teams={bootstrap.teams}
-              value={teamKey}
-              onChange={setTeamKey}
+        <div className="forum-form-row">
+          <Field label="Team" id="promote-team">
+            {(control) => (
+              <TeamSelect
+                id={control.id}
+                className={control.className}
+                teams={bootstrap.teams}
+                value={teamKey}
+                onChange={setTeamKey}
+              />
+            )}
+          </Field>
+          <Field label="Priority" id="promote-priority">
+            {(control) => (
+              <select
+                {...control}
+                value={String(priority)}
+                onChange={(event) => {
+                  setPriority(Number(event.target.value));
+                }}
+              >
+                {priorities.map((label, index) => (
+                  <option key={label} value={String(index)}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <Field label="Project" id="promote-project">
+            {(control) => (
+              <select
+                {...control}
+                value={projectSlug}
+                onChange={(event) => {
+                  setProjectSlug(event.target.value);
+                }}
+              >
+                <option value="">No project</option>
+                {activeProjects.map((project) => (
+                  <option key={project.id} value={project.slug}>
+                    {project.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        </div>
+        <Field label="Title" id="promote-title">
+          {(control) => (
+            <input
+              {...control}
+              required
+              maxLength={500}
+              value={title}
+              onChange={(event) => {
+                setTitle(event.target.value);
+              }}
             />
-          </label>
-          <label htmlFor="promote-priority">
-            Priority
-            <select
-              id="promote-priority"
-              value={String(priority)}
+          )}
+        </Field>
+        <Field label="Description" id="promote-description">
+          {(control) => (
+            <Textarea
+              {...control}
+              rows={8}
+              value={description}
               onChange={(event) => {
-                setPriority(Number(event.target.value));
+                setDescription(event.target.value);
               }}
-            >
-              {priorities.map((label, index) => (
-                <option key={label} value={String(index)}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label htmlFor="promote-project">
-            Project
-            <select
-              id="promote-project"
-              value={projectSlug}
-              onChange={(event) => {
-                setProjectSlug(event.target.value);
-              }}
-            >
-              <option value="">No project</option>
-              {activeProjects.map((project) => (
-                <option key={project.id} value={project.slug}>
-                  {project.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <label htmlFor="promote-title">
-          Title
-          <input
-            id="promote-title"
-            required
-            maxLength={500}
-            value={title}
-            onChange={(event) => {
-              setTitle(event.target.value);
-            }}
-          />
-        </label>
-        <label htmlFor="promote-description">
-          Description
-          <textarea
-            id="promote-description"
-            value={description}
-            onChange={(event) => {
-              setDescription(event.target.value);
-            }}
-          />
-        </label>
+            />
+          )}
+        </Field>
         {promote.error !== null && <ErrorNotice error={promote.error} />}
-        <div className="actions">
-          <button type="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className="primary"
-            disabled={promote.isPending || title.trim() === ""}
-          >
-            {promote.isPending ? "Creating…" : "Create issue"}
-          </button>
-        </div>
+        <FormActions
+          submit="Create issue"
+          pending={promote.isPending}
+          pendingLabel="Creating…"
+          cancel={<Button onClick={onClose}>Cancel</Button>}
+        />
       </form>
-    </Dialog>
+    </ForumDialog>
   );
 }

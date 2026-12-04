@@ -341,11 +341,17 @@ const surfaces: { name: string; open: (page: Page) => Promise<void> }[] = [
       await page.goto(`/forum/${post.identifier}`);
       await expect(
         page.getByRole("heading", {
-          level: 1,
+          level: 2,
           name: `Thread detail ${tag}`,
           exact: true,
         }),
       ).toBeVisible();
+      // The page's one h1 is the header bar's: the identifier, read with
+      // the thread's title.
+      await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        `${post.identifier}: Thread detail ${tag}`,
+      );
       await expect(
         page.getByText("Nested follow-up verification note.", { exact: true }),
       ).toBeVisible();

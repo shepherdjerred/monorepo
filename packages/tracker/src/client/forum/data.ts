@@ -14,6 +14,10 @@ export type ForumScopeItem = ForumOutputs["scopes"][number];
 export const forumPostKey = (idOrIdent: string, viewerActorKey: string) =>
   ["forum", "post", idOrIdent, viewerActorKey] as const;
 
+/** A failed request's message, for a `State` or `Banner` line. */
+export const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : "Something went wrong";
+
 export function useRefreshForum() {
   const client = useQueryClient();
   return () => client.invalidateQueries({ queryKey: ["forum"] });

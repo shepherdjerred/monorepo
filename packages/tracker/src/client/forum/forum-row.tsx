@@ -3,13 +3,10 @@ import { Link, type NavigateFunction } from "react-router";
 import { MessageSquare, ThumbsUp } from "lucide-react";
 import { useViewTransitions } from "#client/feedback/motion.ts";
 import { RelativeTime } from "#client/ui/time.tsx";
-import { Avatar, Swatch } from "#client/ui/ui.tsx";
+import { ActorChip, Avatar, Swatch } from "#client/ui/ui.tsx";
+import { Chip } from "@shepherdjerred/console-ui";
 import type { Post } from "./data.ts";
-import {
-  ForumKindBadge,
-  ForumPinnedBadge,
-  ForumStatusBadge,
-} from "./forum-badges.tsx";
+import { ForumKindChip, ForumPinnedChip, ForumStatus } from "./forum-chips.tsx";
 
 const editableSelector =
   "input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable=true]";
@@ -130,6 +127,40 @@ export function useForumListKeyboard(bindings: ForumKeyboardBindings) {
   }, []);
 }
 
+/** A post's scopes as tags; a post without scopes applies everywhere. */
+export function ScopeChips({ scopes }: { scopes: readonly string[] }) {
+  return scopes.length > 0 ? (
+    scopes.map((scope) => (
+      <Chip key={scope}>
+        <span className="ui-mono">{scope}</span>
+      </Chip>
+    ))
+  ) : (
+    <Chip>global</Chip>
+  );
+}
+
+/** "Unread" read aloud beside a dot only sight needs. */
+export function UnreadMark() {
+  return (
+    <>
+      <span className="forum-unread-dot" aria-hidden="true" />
+      <span className="ui-sr-only">Unread</span>
+    </>
+  );
+}
+
+/** A notice's owner: the word, then the actor's chip. */
+export function OwnerChip({ owner }: { owner: NonNullable<Post["owner"]> }) {
+  return (
+    <span className="forum-owner">
+      <span className="ui-muted">Owner</span>
+      <ActorChip actor={owner} />
+    </span>
+  );
+}
+
+/** One thread in the feed: its title, where it stands, its tags and counts. */
 export function ForumThreadRow({
   post,
   focused,
@@ -141,19 +172,11 @@ export function ForumThreadRow({
 }) {
   const viewTransition = useViewTransitions();
   return (
-    <li className={`forum-row ${focused ? "is-focused" : ""}`}>
+    <li className="forum-row" data-focused={focused ? "" : undefined}>
       <div className="forum-row-main">
         <div className="forum-row-top">
-          {post.unread && (
-            <>
-              <span className="forum-unread-dot" aria-hidden="true" />
-              <span className="sr-only">Unread</span>
-            </>
-          )}
+          {post.unread && <UnreadMark />}
           <span className="identifier">{post.identifier}</span>
-          {post.pinnedAt !== null && <ForumPinnedBadge />}
-          <ForumKindBadge kind={post.kind} />
-          <ForumStatusBadge post={post} />
           <Link
             to={`/forum/${post.identifier}`}
             viewTransition={viewTransition}
@@ -171,63 +194,58 @@ export function ForumThreadRow({
           post.searchSnippet.trim() !== "" && (
             <p className="forum-snippet">{post.searchSnippet}</p>
           )}
-        <div className="forum-row-meta">
+        <div className="ui-chips">
+          <ForumStatus post={post} />
+          {post.pinnedAt !== null && <ForumPinnedChip />}
+          <ForumKindChip kind={post.kind} />
           {post.project !== null && (
-            <span className="forum-chip">
+            <Chip>
               <Swatch color={post.project.color} />
-              <span>{post.project.name}</span>
-            </span>
+              {post.project.name}
+            </Chip>
           )}
-          {post.scopes.length > 0 ? (
-            post.scopes.map((scope) => (
-              <span key={scope} className="forum-scope-chip">
-                {scope}
-              </span>
-            ))
-          ) : (
-            <span className="forum-scope-chip is-global">global</span>
-          )}
+          <ScopeChips scopes={post.scopes} />
           {post.linkedIssues.map((issue) => (
             <Link
               key={issue.id}
               to={`/issues/${issue.identifier}`}
-              className="forum-issue-chip identifier"
+              className="ui-chip"
+              data-kind="tag"
             >
-              {issue.identifier}
+              <span className="ui-mono">{issue.identifier}</span>
             </Link>
           ))}
           {post.kind === "notice" && post.owner !== null && (
-            <span className="forum-owner-chip">
-              <Avatar actor={post.owner} decorative />
-              <span>Owner: {post.owner.name}</span>
-            </span>
+            <OwnerChip owner={post.owner} />
           )}
         </div>
       </div>
       <div className="forum-row-stats">
         {post.voteCount > 0 && (
           <span className="forum-stat" title="Upvotes">
-            <ThumbsUp size={12} aria-hidden="true" />
-            <span>{post.voteCount}</span>
+            <ThumbsUp aria-hidden="true" />
+            <span className="ui-sr-only">Upvotes</span>
+            {post.voteCount}
           </span>
         )}
         {post.reactions.map((reaction) => (
-          <span key={reaction.emoji} className="forum-reaction-summary">
+          <span key={reaction.emoji} className="forum-stat">
             {reaction.emoji} {reaction.count}
           </span>
         ))}
         <span className="forum-stat" title="Replies">
-          <MessageSquare size={12} aria-hidden="true" />
-          <span>{post.replyCount}</span>
+          <MessageSquare aria-hidden="true" />
+          <span className="ui-sr-only">Replies</span>
+          {post.replyCount}
         </span>
-        <span className="forum-author-cell">
+        <span className="forum-author">
           <Avatar actor={post.creator} decorative />
-          <span className="forum-author-name">{post.creator.name}</span>
+          <span className="ui-truncate">{post.creator.name}</span>
         </span>
         <RelativeTime
           value={post.lastActivityAt}
           style="narrow"
-          className="forum-time"
+          className="ui-muted"
         />
       </div>
     </li>
