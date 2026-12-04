@@ -471,14 +471,3 @@
     padding: 0 var(--ui-space-2) 0 6px;
   }
 }
-
-/* The board's lifted card still draws its labels as Tracker's own chips. */
-.board-card .label,
-.lifted-card .label {
-  height: 22px;
-  padding: 0 7px;
-  gap: 6px;
-  border-color: var(--ui-line);
-  border-radius: var(--ui-radius-sm);
-  font-size: var(--ui-text-sm);
-}

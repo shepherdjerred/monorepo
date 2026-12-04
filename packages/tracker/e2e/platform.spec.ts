@@ -45,7 +45,9 @@ test("a shared peek link opens on the list and the board, and closes in place", 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // Nothing in this tab leads back to the board, so closing must not leave it.
   await expect(page).toHaveURL(/\/board$/u);
-  await expect(page.locator(".board-card").first()).toBeVisible();
+  await expect(
+    page.getByRole("group", { name: "Board" }).getByRole("article").first(),
+  ).toBeVisible();
 });
 
 test("modified clicks and browser chords stay with the browser", async ({

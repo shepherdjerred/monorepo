@@ -263,6 +263,20 @@ describe("StatusGlyph", () => {
     expect(html).toContain('<span class="ui-sr-only">Critical</span>');
   });
 
+  test("draws an app's own glyph element in the icon slot", () => {
+    const html = renderToStaticMarkup(
+      <StatusGlyph
+        severity="info"
+        label="In progress"
+        icon={<svg className="state-icon" />}
+      />,
+    );
+    expect(html).toContain(
+      '<span class="ui-glyph-icon" data-slot="" aria-hidden="true"><svg class="state-icon"></svg></span>',
+    );
+    expect(html).toContain('<span class="ui-glyph-label">In progress</span>');
+  });
+
   test.each(["ok", "info", "unknown", "warning", "error"] as const)(
     "%s has a default name",
     (severity) => {

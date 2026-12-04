@@ -15,13 +15,20 @@ import {
   useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { GripVertical, MessageSquare, ThumbsUp } from "lucide-react";
+import { GripVertical, ThumbsUp } from "lucide-react";
 import type { BootstrapData, Issue } from "#client/data/api.ts";
 import { effortLabels } from "#client/data/issue-changes.ts";
 import { moveIssue } from "#client/data/mutations.ts";
-import type { PickerOption } from "@shepherdjerred/console-ui";
+import {
+  Chip,
+  IconButton,
+  State,
+  StatusGlyph,
+  type PickerOption,
+  type Severity,
+} from "@shepherdjerred/console-ui";
 import {
   effortOptions,
   priorityOptions,
@@ -80,6 +87,7 @@ function Card({ issue, options }: { issue: Issue; options: CardOptions }) {
   // selected; a keyboard drag keeps focus on its handle.
   const { activatorEvent } = useDndContext();
   const lifted = isDragging && !(activatorEvent instanceof KeyboardEvent);
+  const titleId = useId();
   const focus = () => {
     setCurrent(issue.identifier);
   };
@@ -87,10 +95,12 @@ function Card({ issue, options }: { issue: Issue; options: CardOptions }) {
   return (
     <article
       ref={setNodeRef}
+      aria-labelledby={titleId}
       data-row-issue={issue.identifier}
       data-selected={selected}
+      data-dragging={isDragging ? "" : undefined}
       inert={lifted}
-      className={`board-card ${isDragging ? "dragging" : ""}`}
+      className="board-card"
       data-fresh={fresh ? "" : undefined}
       style={{
         transform:
@@ -115,16 +125,16 @@ function Card({ issue, options }: { issue: Issue; options: CardOptions }) {
           </span>
         )}
         <span className="spacer" />
-        <button
+        <IconButton
+          icon={GripVertical}
+          label={`Move ${issue.identifier}`}
           className="drag-handle"
-          aria-label={`Move ${issue.identifier}`}
           {...attributes}
           {...listeners}
-        >
-          <GripVertical size={16} />
-        </button>
+        />
       </div>
       <Link
+        id={titleId}
         className="card-title"
         to={`/issues/${issue.identifier}`}
         data-issue-row={issue.identifier}
@@ -167,7 +177,7 @@ function Card({ issue, options }: { issue: Issue; options: CardOptions }) {
           />
         )}
         {!hidden.has("project") && issue.project !== null && (
-          <span className="muted">{issue.project.name}</span>
+          <span className="card-meta">{issue.project.name}</span>
         )}
         {!hidden.has("due") && (
           <RowDue
@@ -185,7 +195,7 @@ function Card({ issue, options }: { issue: Issue; options: CardOptions }) {
         />
         <span className="spacer" />
         {issue.voteCount > 0 && (
-          <span className="muted">
+          <span className="card-meta">
             <ThumbsUp size={12} aria-hidden="true" />
             {issue.voteCount}
             <span className="sr-only"> votes</span>
@@ -211,15 +221,15 @@ function LiftedCard({
   hidden: ReadonlySet<RowProperty>;
 }) {
   return (
-    <article className="lifted-card" aria-hidden="true">
+    <div className="lifted-card" data-lifted-card="" aria-hidden="true">
       <div className="card-top">
         <span className="option-icon">
           <StateIcon type={issue.state.type} color={issue.state.color} />
         </span>
         <span className="identifier">{issue.identifier}</span>
         <span className="spacer" />
-        <span className="drag-handle">
-          <GripVertical size={16} />
+        <span className="ui-icon-btn drag-handle">
+          <GripVertical aria-hidden="true" />
         </span>
       </div>
       <span className="card-title">{issue.title}</span>
@@ -227,10 +237,10 @@ function LiftedCard({
         <div className="card-labels">
           <span className="row-labels">
             {issue.labels.slice(0, 6).map((label) => (
-              <span className="label" key={label.id}>
+              <Chip key={label.id}>
                 <Swatch color={label.color} />
-                {label.name}
-              </span>
+                <span className="ui-truncate">{label.name}</span>
+              </Chip>
             ))}
           </span>
         </div>
@@ -241,7 +251,7 @@ function LiftedCard({
           <span className="effort-pill">{effortLabels[issue.effort]}</span>
         )}
         {!hidden.has("project") && issue.project !== null && (
-          <span className="muted">{issue.project.name}</span>
+          <span className="card-meta">{issue.project.name}</span>
         )}
         <span className="spacer" />
         {!hidden.has("assignee") &&
@@ -251,8 +261,20 @@ function LiftedCard({
             <Avatar actor={issue.assignee} decorative />
           ))}
       </div>
-    </article>
+    </div>
   );
+}
+
+/**
+ * A workflow state has no severity; its column heading borrows the nearest
+ * one for the glyph's slot, while Tracker's own ring keeps the state colour.
+ */
+function stateSeverity(type: BootstrapData["states"][number]["type"]) {
+  const severities: Partial<Record<typeof type, Severity>> = {
+    completed: "ok",
+    canceled: "unknown",
+  };
+  return severities[type] ?? "info";
 }
 
 function Column({
@@ -271,13 +293,17 @@ function Column({
   return (
     <section
       ref={setNodeRef}
-      className={`board-column ${isOver ? "over" : ""}`}
+      className="board-column"
+      data-over={isOver ? "" : undefined}
       aria-label={state.name}
     >
-      <h2>
-        <StateIcon type={state.type} color={state.color} />
-        {state.name}
-        <span className="count">{items.length}</span>
+      <h2 className="board-column-head">
+        <StatusGlyph
+          severity={stateSeverity(state.type)}
+          icon={<StateIcon type={state.type} color={state.color} />}
+          label={state.name}
+        />
+        <span className="ui-count">{items.length}</span>
       </h2>
       <SortableContext
         items={items.map(({ id }) => id)}
@@ -289,12 +315,7 @@ function Column({
           <Card issue={issue} key={issue.id} options={options} />
         ))}
       </SortableContext>
-      {items.length === 0 && (
-        <div className="column-empty">
-          <MessageSquare size={18} />
-          <span>No issues</span>
-        </div>
-      )}
+      {items.length === 0 && <State kind="empty">No issues</State>}
     </section>
   );
 }
@@ -411,7 +432,7 @@ export function Board({
         setCarried(undefined);
       }}
     >
-      <div className="board">
+      <div className="board" role="group" aria-label="Board">
         {states.map((state) => (
           <Column
             key={state.id}

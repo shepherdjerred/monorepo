@@ -21,7 +21,8 @@ async function listedIdentifiers(page: Page): Promise<string[]> {
 
 async function boardIdentifiers(page: Page): Promise<string[]> {
   return page
-    .locator(".board-card[data-row-issue]")
+    .getByRole("group", { name: "Board" })
+    .getByRole("article")
     .evaluateAll((elements) =>
       elements.map(
         (el) => (el instanceof HTMLElement ? el.dataset["rowIssue"] : "") ?? "",
@@ -81,7 +82,10 @@ test("toolbar SortControl orders list rows and board cards in both directions wh
 
   await page.goto(`/board?team=${scratchTeam}&q=${tag}`);
   await expect(
-    page.locator(`.board-card[data-row-issue="${alpha}"]`),
+    page
+      .getByRole("group", { name: "Board" })
+      .getByRole("article")
+      .and(page.locator(`[data-row-issue="${alpha}"]`)),
   ).toBeVisible();
   await expect(page.locator("#sort-picker")).toHaveAttribute(
     "data-value",

@@ -149,7 +149,7 @@ export function BoardSkeleton() {
     <Loading what="board" className="board">
       {cardsPerColumn.map((cards, column) => (
         <section className="board-column" key={column}>
-          <h2>
+          <h2 className="board-column-head">
             <Bone width={14} height={14} className="bone-icon bone-round" />
             <Bone width={64} />
           </h2>

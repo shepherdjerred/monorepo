@@ -116,6 +116,16 @@ size estimates come from console-ui's `ROW_HEIGHTS` (36px rows, 32px group
 rows), or 56px and 40px once the list is narrower than 640px and stacks each
 title under its identifier.
 
+The board is Tracker's own dnd-kit widget, drawn on console-ui tokens and
+pieces: each column is a labelled region whose heading is a `StatusGlyph`
+carrying Tracker's workflow-state ring, the state's name and a `.ui-count`;
+an empty column shows console-ui's `State`. A card is an `article` named by
+its title, with the row's `Select`s, label `Chip`s and `Avatar`, and an
+`IconButton` move handle that carries dnd-kit's mouse, touch and keyboard
+sensors. While a card is carried it is marked `data-dragging`, its column
+`data-over`, and the lifted copy (`data-lifted-card`) is hidden from
+assistive technology. The shared `ContextMenu` serves cards and rows alike.
+
 `src/client/styles/base.css` puts Tracker's bare element defaults (`button`,
 fields, headings, `kbd`, `pre`) in console-ui's reserved `ui.app` cascade
 layer, which console-ui orders between its tokens and its components, so

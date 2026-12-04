@@ -12,6 +12,12 @@
     flex: none;
     color: var(--ui-sev);
   }
+  /* An app's own glyph element, centred in the 14px slot. */
+  .ui-glyph-icon[data-slot] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
   .ui-glyph-label {
     min-width: 0;
   }
