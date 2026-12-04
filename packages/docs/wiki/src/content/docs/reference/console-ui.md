@@ -47,15 +47,15 @@ palette), `shadow-menu` and `shadow-overlay`.
 
 The same file's `scale` holds everything that is not a colour.
 
-| Group   | Tokens                                                                                                                                                                         |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Spacing | `space-1` 4px, `space-2` 8px, `space-3` 12px, `space-4` 16px, `space-5` 20px, `space-6` 24px, `space-8` 32px; `gutter` 20px (16px at ≤ 600px)                                  |
-| Type    | `text-xs` 11px, `text-sm` 12px, `text-md` 12.5px, `text-base` 13px, `text-lg` 14px, `text-xl` 15px, `text-figure` 21px                                                         |
-| Weight  | `weight-regular` 400, `weight-medium` 500, `weight-strong` 600                                                                                                                 |
-| Radius  | `radius-xs` 2px (meters), `radius-sm` 5px (chips, menu items), `radius-md` 6px (buttons, fields, rows), `radius-lg` 10px (panel, dialogs, palette), `radius-round` (dots only) |
-| Size    | `control` 28px, `hit` 28px (44px on `pointer: coarse`), `nav-row` 30px, `head-row` 30px, `group-row` 32px, `row` 36px, `header` 48px, `topbar` 52px, `sidebar` 228px           |
-| Layer   | `z-sticky` 10, `z-backdrop` 20, `z-overlay` 21, `z-popover` 50                                                                                                                 |
-| Motion  | `duration-press` 80ms, `duration-panel` 180ms, `ease-out`                                                                                                                      |
+| Group   | Tokens                                                                                                                                                                                               |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Spacing | `space-1` 4px, `space-2` 8px, `space-3` 12px, `space-4` 16px, `space-5` 20px, `space-6` 24px, `space-8` 32px; `gutter` 20px (16px at ≤ 600px)                                                        |
+| Type    | `text-xs` 11px, `text-sm` 12px, `text-md` 12.5px, `text-base` 13px, `text-lg` 14px, `text-xl` 15px, `text-figure` 21px; `text-touch` 16px for text inputs on a coarse pointer (iOS zooms below 16px) |
+| Weight  | `weight-regular` 400, `weight-medium` 500, `weight-strong` 600                                                                                                                                       |
+| Radius  | `radius-xs` 2px (meters), `radius-sm` 5px (chips, menu items), `radius-md` 6px (buttons, fields, rows), `radius-lg` 10px (panel, dialogs, palette), `radius-round` (dots only)                       |
+| Size    | `control` 28px, `hit` 28px (44px on `pointer: coarse`), `nav-row` 30px, `head-row` 30px, `group-row` 32px, `row` 36px, `header` 48px, `topbar` 52px, `sidebar` 228px                                 |
+| Layer   | `z-sticky` 10, `z-backdrop` 20, `z-overlay` 21, `z-popover` 50                                                                                                                                       |
+| Motion  | `duration-press` 80ms, `duration-panel` 180ms, `ease-out`                                                                                                                                            |
 
 Type is Inter 13px for text and Berkeley Mono 12px with tabular figures for
 numbers and identifiers. There is no uppercase, no letter-spacing beyond the

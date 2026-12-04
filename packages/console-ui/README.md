@@ -103,9 +103,6 @@ shares the menu look and is inert while it fades out (`leavingPopup`).
 An `icon` is a lucide icon or an element an app draws (`IconSlot`: an
 avatar, a swatch, a workflow-state glyph). `isComposing` tells an IME's
 confirming Enter apart, Safari's early `compositionend` included.
-An `icon` is a lucide icon or an element an app draws (`IconSlot`: an
-avatar, a swatch, a workflow-state glyph). `isComposing` tells an IME's
-confirming Enter apart, Safari's early `compositionend` included.
 
 | Export                                                                                                                             | Renders                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -256,6 +253,12 @@ Errors show once a field is touched (a failed submit touches all).
 with the exact time in the tooltip; absolute times are Pacific ("Nov 26,
 14:02 PT"); bytes are binary (KiB, MiB, GiB); page titles read "Page · App".
 
+**Touch.** Controls stay 28px with 44px hit areas (`hit`). On a coarse
+pointer every text input (`Field` controls, `Textarea`, `SearchField`, the
+`Combobox` and palette search lines, the free-text `Combobox`) reads at
+`text-touch` (16px), below which iOS Safari zooms the page on focus;
+`src/touch-inputs.test.ts` holds the rule in place.
+
 ## Data pieces
 
 Tables, filters, activity feeds and small charts live in
@@ -294,7 +297,8 @@ its head scrolls with it.
 - `translucent`: per-theme `backdrop` and the `shadow-menu` and
   `shadow-overlay` shadows.
 - `scale`: spacing (`space-1` 4px … `space-8` 32px, `gutter` 20px),
-  type (`text-xs` 11 … `text-figure` 21), weights (`weight-regular`,
+  type (`text-xs` 11 … `text-figure` 21, and `text-touch` 16 for text
+  inputs on touch screens), weights (`weight-regular`,
   `-medium`, `-strong`), radii (`radius-xs` 2, `-sm` 5, `-md` 6, `-lg` 10,
   `-round` for dots only), sizes (`control` 28, `hit`, `nav-row`,
   `head-row`, `group-row`, `row`, `header`, `topbar`, `sidebar`), layers
