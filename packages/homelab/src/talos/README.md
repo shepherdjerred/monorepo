@@ -109,6 +109,21 @@ The live `torvalds` configuration keeps the legacy `cluster.network` section, wh
 
 The enforcer serves metrics on port 9080 of every node address. No `NetworkRuleConfig` restricts it: the first such rule also creates the Talos host ingress chain, which drops conntrack-invalid packets on every port.
 
+### dns.yaml and the CoreDNS Corefile
+
+**Purpose**: Set the torvalds host resolvers to `100.100.100.100` (Tailscale MagicDNS) and then `192.168.1.1` (the LAN router), with the search domain `tailnet-1a49.ts.net`. liskov keeps its DHCP resolver and has no search domain.
+
+CoreDNS runs only on torvalds and forwards through the Talos host DNS cache (`169.254.116.108`). The router answers NXDOMAIN for every tailnet name. When MagicDNS is slow, the host cache falls back to the router, so a real tailnet host such as `seaweedfs-s3` or `charts` returns a cached "no such host". The kubelet also copies the search domain into every torvalds pod, so each lookup from those pods also queries `<name>.tailnet-1a49.ts.net`.
+
+Talos 1.14 renders a fixed Corefile; `KubeCoreDNSConfig` has only `enabled` and `image`. The `cluster-platform` Application therefore owns `kube-system/coredns` (`src/cdk8s/src/resources/cluster-baseline/coredns.ts`). The Corefile keeps the Talos default `.:53` block and adds a `tailnet-1a49.ts.net:53` block. That block:
+
+- answers names with two or more labels before the zone (search expansions) with NXDOMAIN;
+- forwards every device name to MagicDNS only, never to the router.
+
+The ConfigMap is marked `Delete=false,Prune=false`, because CoreDNS cannot start without it.
+
+Talos's bootstrap controller never updates an existing object. `talosctl upgrade-k8s` does: its manifest sync force-applies the default Corefile. ArgoCD's server-side apply also forces, so self-heal restores the repository Corefile; neither writer can fail on a field-manager conflict. If a new Corefile fails to load, CoreDNS's `reload` keeps serving the previous one.
+
 ### Other Patches
 
 - `interface.yaml` - Network interface configuration

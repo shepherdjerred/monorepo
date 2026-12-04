@@ -111,6 +111,7 @@ const CLUSTER_PLATFORM_INVENTORY = [
   "v1/ServiceAccount/node-tuning/cpu-power-cap",
   "apps/v1/DaemonSet/node-tuning/cpu-power-cap",
   "networking.k8s.io/v1/NetworkPolicy/node-tuning/cpu-power-cap-netpol",
+  "v1/ConfigMap/kube-system/coredns",
   ...["openebs", "prometheus", "minecraft-tsmc", "velero", "seaweedfs"].map(
     (namespace) =>
       `onepassword.com/v1/OnePasswordItem/${namespace}/dockerhub-pull-${namespace}`,

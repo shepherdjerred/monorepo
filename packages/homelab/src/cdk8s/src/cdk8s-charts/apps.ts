@@ -65,6 +65,7 @@ import {
   createBaselineNamespaces,
   createCpuPowerCapGuard,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/platform.ts";
+import { createCoreDnsCorefile } from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/coredns.ts";
 import { createTrackerApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/tracker.ts";
 import { createDeliveryApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/delivery.ts";
 import { deliveryActivation } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/activation.ts";
@@ -125,6 +126,7 @@ export async function createAppsChart(app: App) {
   createKueueApp(chart);
   createKueueConfig(chart);
   createCpuPowerCapGuard(chart);
+  createCoreDnsCorefile(chart);
   createVeleroApp(chart);
   createPostgresOperatorApp(chart);
   createSeaweedfsApp(chart);
