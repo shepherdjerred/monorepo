@@ -193,6 +193,14 @@ set the classic favicon, cloud application icons, metadata card and email logo;
 the assembly also supplies the original root favicon and touch icon. Share-image
 URLs and cached cards include the shared artwork revision.
 
+Managed navigation keeps the shared Storm order Home, LiveMap, Docs, Stats ahead
+of the native forum entries; every release's `storm:configure` reapplies it.
+Every public page loads `styles/storm/keyboard.js` from `browser/keyboard.ts`.
+It extends XenForo's native menu and off-canvas click handlers. Escape and
+tabbing out of a menu return focus to its trigger. The off-canvas menu takes
+and keeps focus, closes on Escape and reports `aria-expanded`. The sticky
+header's small logo leaves the tab order.
+
 The production portal loads the managed PostHog snippet from `assets/posthog.js`.
 Other forum pages, beta and localhost do not load portal analytics. Replay and
 autocapture mask rendered text and attributes, including player names and post
