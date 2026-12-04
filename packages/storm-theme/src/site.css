@@ -30,10 +30,62 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
 html:is([data-storm-surface="docs"], [data-storm-surface="stats"]) a:hover {
   color: var(--storm-link-hover-color);
 }
+html:is([data-storm-surface="docs"], [data-storm-surface="stats"]) {
+  /* startSiteHeader publishes the sticky navigation height. */
+  scroll-padding-top: calc(var(--storm-nav-height, 0px) + 12px);
+}
 html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   :focus-visible {
   outline: 2px solid var(--storm-focus-color);
   outline-offset: 3px;
+}
+/* The chrome's backgrounds differ from the content panel's, so its rings take
+   the control's own text colour, which is legible on that control. */
+html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+  :is(.stormSiteHeader, .stormSiteDrawer, .stormSiteFooter)
+  :focus-visible,
+html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+  .stormSkipLink:focus-visible {
+  outline-color: currentColor;
+}
+/* Draw tab, action, sub-nav and drawer rings inside the control, over its own
+   background, so a neighbouring bar or the drawer's scroller never hides them. */
+html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+  :is(
+    .stormSiteNav > a,
+    .stormSiteNav > details > summary,
+    .stormSiteActions :is(a, summary, button),
+    .stormSiteMenuToggle,
+    .stormSiteSubNav a,
+    .stormSiteDrawer :is(a, summary, button),
+    .stormSkipLink
+  ):focus-visible {
+  outline-offset: -2px;
+}
+.stormSkipLink {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 30;
+  padding: 8px 16px;
+  font-weight: bold;
+  color: var(--storm-button-primary-color);
+  background: var(--storm-button-primary-bg);
+  border-radius: 4px;
+  box-shadow: 0 4px 18px #0005;
+  text-decoration: none;
+}
+html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+  .stormSkipLink:hover {
+  color: var(--storm-button-primary-color);
+}
+.stormSkipLink:not(:focus) {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
 html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   .stormSiteHeader
@@ -66,6 +118,10 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   position: sticky;
   top: calc(-1 * var(--storm-masthead-height));
   z-index: 20;
+}
+/* Bring the scrolled-away masthead back while keyboard focus is in it. */
+.stormSitePageHeader:has(.stormSiteTop :focus-visible) {
+  top: 0;
 }
 
 /* Masthead */
@@ -133,7 +189,11 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   text-decoration: none;
   text-shadow: 0 1px #00000059;
 }
-.stormSiteNav [aria-current="page"] {
+html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+  .stormSiteHeader
+  .stormSiteNav
+  [aria-current="page"] {
+  color: var(--storm-sub-nav-text-color);
   background: var(--storm-sub-nav-bg);
   border-radius: 4px 4px 0 0;
   box-shadow: inset 0 1px #fff3;
@@ -241,6 +301,10 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   background: var(--storm-sub-nav-bg);
   box-shadow: inset 0 1px #fff3;
   border-bottom: 1px solid #0002;
+}
+.stormSiteSubNav a {
+  font-size: 12px;
+  font-weight: bold;
 }
 .stormSiteGarland {
   background: var(--storm-decoration) center / auto 54px repeat-x;
@@ -490,6 +554,7 @@ html[data-storm-menu-open] {
   border-radius: 0;
 }
 .stormSiteDrawer .stormSiteSidebar a[aria-current="page"] {
+  color: var(--storm-sub-nav-text-color);
   background: var(--storm-sub-nav-bg);
 }
 .stormSiteDrawer .stormSiteSidebar span {
@@ -606,7 +671,7 @@ html[data-storm-menu-open] {
     background: transparent;
   }
   .stormSiteActions [data-storm-account] > a + a {
-    display: none;
+    border-left: 0;
   }
   .stormSiteActions [data-storm-account] summary {
     display: block;
