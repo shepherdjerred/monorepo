@@ -100,39 +100,27 @@ describe("cluster PKI", () => {
     });
   });
 
-  test("the bundle trusts every generation root and the legacy anchors", () => {
+  test("the bundle trusts exactly the listed root generations", () => {
     const find = render();
     const bundle = find("Bundle", HOMELAB_CA_BUNDLE);
     expect(bundle.metadata.namespace).toBeUndefined();
     const spec = z
       .object({
         sources: z.array(
-          z.union([
-            z.object({
+          z
+            .object({
               secret: z.object({ name: z.string(), key: z.string() }),
-            }),
-            z.object({ inLine: z.string() }),
-          ]),
+            })
+            .strict(),
         ),
         target: z.object({ configMap: z.object({ key: z.literal("ca.crt") }) }),
       })
       .parse(bundle.spec);
-    const secrets = spec.sources.flatMap((source) =>
-      "secret" in source ? [source.secret] : [],
-    );
-    expect(secrets).toEqual([
-      { name: "homelab-cluster-ca", key: "tls.crt" },
-      ...HOMELAB_ROOT_CA_GENERATIONS.map((generation) => ({
+    expect(spec.sources.map((source) => source.secret)).toEqual(
+      HOMELAB_ROOT_CA_GENERATIONS.map((generation) => ({
         name: homelabRootCaName(generation),
         key: "tls.crt",
       })),
-    ]);
-    const inline = spec.sources.flatMap((source) =>
-      "inLine" in source ? [source.inLine] : [],
-    );
-    expect(inline).toHaveLength(1);
-    expect(inline[0]).toMatch(
-      /^-----BEGIN CERTIFICATE-----\n[\s\S]+\n-----END CERTIFICATE-----\n$/u,
     );
   });
 });
