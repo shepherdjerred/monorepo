@@ -12,7 +12,7 @@ Image: `01-your-next-home.png`
 
 **Pin title:** Find your next Minecraft home | The Storm
 
-**Description:** Looking for a Minecraft survival server to call home? The Storm is rebuilding its community, with room for your next base and the friends you bring. Java: ts-mc.net. Bedrock: mc.ts-mc.net:30004. Visit the website for joining details. Photo: The Storm's windmill, January 2015.
+**Description:** Looking for a Minecraft survival server to call home? The Storm is rebuilding its community, with room for your next base and the friends you bring. Java: ts-mc.net. Bedrock: mc.ts-mc.net:19132. Visit the website for joining details. Photo: The Storm's windmill, January 2015.
 
 **Alt text:** The Storm's original cloud logo above the words “Find your next home.” An archived January 2015 Minecraft windmill stands above a wheat field. The footer reads “Minecraft Java + Bedrock” and “Join ts-mc.net.”
 
@@ -22,7 +22,7 @@ Image: `02-build-a-town.png`
 
 **Pin title:** Build a town on The Storm | Minecraft SMP
 
-**Description:** Your next Minecraft build could be the start of a town. The Storm is a returning survival server with towns, land claims and room for new players. Java: ts-mc.net. Bedrock: mc.ts-mc.net:30004. Find connection details on our website. Photo: Spawn Town, January 2015.
+**Description:** Your next Minecraft build could be the start of a town. The Storm is a returning survival server with towns, land claims and room for new players. Java: ts-mc.net. Bedrock: mc.ts-mc.net:19132. Find connection details on our website. Photo: Spawn Town, January 2015.
 
 **Alt text:** A cream poster with The Storm's cloud logo and the headline “Build a town. Brave The Storm.” An archived January 2015 screenshot shows the fountain and timber buildings of Spawn Town. The footer lists survival, towns and land claims, with “Join ts-mc.net.”
 
@@ -32,7 +32,7 @@ Image: `03-more-ways-to-play.png`
 
 **Pin title:** Survival, quests and arenas | The Storm
 
-**Description:** A new base is just the beginning. The Storm pairs Minecraft survival with quests and arenas for a change of pace. We're rebuilding our community and welcoming new players. Java: ts-mc.net. Bedrock: mc.ts-mc.net:30004. Check the website for current joining details. Photo: Mob Arena, October 2015.
+**Description:** A new base is just the beginning. The Storm pairs Minecraft survival with quests and arenas for a change of pace. We're rebuilding our community and welcoming new players. Java: ts-mc.net. Bedrock: mc.ts-mc.net:19132. Check the website for current joining details. Photo: Mob Arena, October 2015.
 
 **Alt text:** A charcoal poster reading “Your base is just the start.” The Storm's original wordmark appears above an archived October 2015 screenshot of its circular, stone-walled hedge-maze Mob Arena. The screenshot keeps its original logo watermark. The footer invites Java and Bedrock players to join ts-mc.net.
 
@@ -42,7 +42,7 @@ Image: `04-the-next-chapter.png`
 
 **Pin title:** Help rebuild a Minecraft community | The Storm
 
-**Description:** Old roots. New stories. The Storm is a returning Minecraft survival community looking for its first regular players again. Bring a friend, start a base and help write the next chapter. Java: ts-mc.net. Bedrock: mc.ts-mc.net:30004. Visit our website to get started. Photos: The Storm archive, January 2015.
+**Description:** Old roots. New stories. The Storm is a returning Minecraft survival community looking for its first regular players again. Bring a friend, start a base and help write the next chapter. Java: ts-mc.net. Bedrock: mc.ts-mc.net:19132. Visit our website to get started. Photos: The Storm archive, January 2015.
 
 **Alt text:** A turquoise poster with The Storm's original cloud logo and the headline “Old roots. New stories.” Paired archival January 2015 photographs show its windmill and Spawn Town. A charcoal footer says “Come help write the next chapter” and “Join ts-mc.net.”
 
