@@ -1,13 +1,25 @@
 import { App, Chart, Size } from "cdk8s";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { parseAllDocuments } from "yaml";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
+import { VELERO_SCHEDULES } from "@shepherdjerred/homelab/cdk8s/src/resources/velero/velero-schedules.ts";
 import {
+  AGE_OBJECT_STORE_PROVIDER,
+  AGE_PASSPHRASE_ENV,
   createVeleroApp,
+  LEGACY_VELERO_STORAGE_LOCATION,
   MULTIPART_UPLOAD_MAX_PARTS,
   VELERO_OBJECT_STORE,
+  VELERO_STORAGE_LOCATION,
   ZFS_STREAM_PART_SIZE,
 } from "./velero.ts";
+
+const PLUGIN_SOURCE = path.resolve(
+  import.meta.dirname,
+  "../../../../../../images/velero-plugin",
+);
 
 const ResourceSchema = z.object({
   kind: z.string(),
@@ -28,6 +40,9 @@ const VeleroApplicationSchema = z.object({
             z.object({
               name: z.string(),
               bucket: z.string(),
+              provider: z.string(),
+              prefix: z.string(),
+              default: z.boolean(),
               config: ObjectStoreConfigSchema,
             }),
           ),
@@ -37,7 +52,17 @@ const VeleroApplicationSchema = z.object({
               provider: z.string(),
               config: ObjectStoreConfigSchema.extend({
                 bucket: z.string(),
+                backupPathPrefix: z.string(),
                 multiPartChunkSize: z.string(),
+                encryption: z.literal("age").optional(),
+              }),
+            }),
+          ),
+          extraEnvVars: z.array(
+            z.object({
+              name: z.string(),
+              valueFrom: z.object({
+                secretKeyRef: z.object({ name: z.string(), key: z.string() }),
               }),
             }),
           ),
@@ -100,9 +125,95 @@ describe("Velero ZFS stream uploads", () => {
     }
   });
 
+  test("every schedule streams to its own encrypted location", () => {
+    const locations = veleroConfiguration().volumeSnapshotLocation;
+    const encrypted = locations.filter(
+      (location) => location.config.encryption === "age",
+    );
+    expect(encrypted.map((location) => location.name).toSorted()).toEqual(
+      VELERO_SCHEDULES.map((schedule) => schedule.snapshotLocation).toSorted(),
+    );
+    // Encrypted streams never share a path prefix with plaintext ones, so a
+    // location can only ever read its own format.
+    for (const location of locations) {
+      expect(location.config.backupPathPrefix).toBe(
+        location.config.encryption === "age" ? "zfspv-age" : "zfspv-incr",
+      );
+    }
+  });
+
   test("a full stream of a 1 TiB volume fits in one upload", () => {
     const ceiling =
       ZFS_STREAM_PART_SIZE.toMebibytes() * MULTIPART_UPLOAD_MAX_PARTS;
     expect(ceiling).toBeGreaterThanOrEqual(Size.tebibytes(1).toMebibytes());
+  });
+});
+
+describe("Velero client-side encryption", () => {
+  test("new backups go to the encrypted storage location; the plaintext one stays readable", () => {
+    const locations = veleroConfiguration().backupStorageLocation;
+    expect(
+      locations.map(({ name, provider, prefix, default: isDefault }) => ({
+        name,
+        provider,
+        prefix,
+        isDefault,
+      })),
+    ).toEqual([
+      {
+        name: VELERO_STORAGE_LOCATION,
+        provider: AGE_OBJECT_STORE_PROVIDER,
+        prefix: "torvalds/age/backups/",
+        isDefault: true,
+      },
+      {
+        name: LEGACY_VELERO_STORAGE_LOCATION,
+        provider: "aws",
+        prefix: "torvalds/backups/",
+        isDefault: false,
+      },
+    ]);
+    const schedules = synthesize(createVeleroApp).filter(
+      (resource) => resource.kind === "Schedule",
+    );
+    expect(schedules).toHaveLength(VELERO_SCHEDULES.length);
+    for (const schedule of schedules) {
+      expect(schedule.spec).toMatchObject({
+        template: { storageLocation: VELERO_STORAGE_LOCATION },
+      });
+    }
+  });
+
+  test("the passphrase reaches only the Velero server, from 1Password", () => {
+    expect(veleroConfiguration().extraEnvVars).toEqual([
+      {
+        name: AGE_PASSPHRASE_ENV,
+        valueFrom: {
+          secretKeyRef: { name: "velero-backup-encryption", key: "passphrase" },
+        },
+      },
+    ]);
+    const item = synthesize(createVeleroApp).find(
+      (resource) =>
+        resource.kind === "OnePasswordItem" &&
+        resource.metadata.name === "velero-backup-encryption",
+    );
+    expect(item?.metadata["namespace"]).toBe("velero");
+  });
+
+  test("the provider, config value and variable match the plugin's Go source", () => {
+    const objectStore = readFileSync(
+      path.join(PLUGIN_SOURCE, "object_store.go"),
+      "utf8",
+    );
+    const ageStream = readFileSync(
+      path.join(PLUGIN_SOURCE, "age_stream.go"),
+      "utf8",
+    );
+    expect(objectStore).toContain(
+      `AgeObjectStoreName = "${AGE_OBJECT_STORE_PROVIDER}"`,
+    );
+    expect(ageStream).toContain(`AgePassphraseEnv = "${AGE_PASSPHRASE_ENV}"`);
+    expect(ageStream).toContain(`EncryptionAge = "age"`);
   });
 });

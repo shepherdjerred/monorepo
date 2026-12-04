@@ -29,7 +29,14 @@ export type VeleroScheduleConfig = {
   backupType: string;
   /** Human-readable description */
   description: string;
+  /** The age-encrypted snapshot location new backups stream to */
   snapshotLocation: string;
+  /**
+   * The plaintext location of backups taken before encryption. It stays
+   * declared so those backups restore and expire; remove it once none
+   * references it.
+   */
+  legacySnapshotLocation: string;
   incrementalCount: number;
 };
 
@@ -51,7 +58,8 @@ const VELERO_SCHEDULE_CONFIGS: VeleroScheduleConfig[] = [
   {
     id: "velero-backup-6hourly",
     name: "6hourly-backup-v2",
-    snapshotLocation: "zfspv-6hourly-v2",
+    snapshotLocation: "zfspv-6hourly-age",
+    legacySnapshotLocation: "zfspv-6hourly-v2",
     incrementalCount: 11,
     cronSchedule: "15 */6 * * *",
     ttl: "72h", // 3 days (12 backups)
@@ -61,7 +69,8 @@ const VELERO_SCHEDULE_CONFIGS: VeleroScheduleConfig[] = [
   {
     id: "velero-backup-daily",
     name: "daily-backup-v2",
-    snapshotLocation: "zfspv-daily-v2",
+    snapshotLocation: "zfspv-daily-age",
+    legacySnapshotLocation: "zfspv-daily-v2",
     incrementalCount: 6,
     cronSchedule: "30 2 * * *", // Daily at 2:30 AM
     ttl: "168h", // 7 days (7 backups)
@@ -71,7 +80,8 @@ const VELERO_SCHEDULE_CONFIGS: VeleroScheduleConfig[] = [
   {
     id: "velero-backup-weekly",
     name: "weekly-backup-v2",
-    snapshotLocation: "zfspv-weekly-v2",
+    snapshotLocation: "zfspv-weekly-age",
+    legacySnapshotLocation: "zfspv-weekly-v2",
     incrementalCount: 3,
     cronSchedule: "45 3 * * 1",
     ttl: "720h", // 30 days (4 backups)
@@ -81,7 +91,8 @@ const VELERO_SCHEDULE_CONFIGS: VeleroScheduleConfig[] = [
   {
     id: "velero-backup-monthly",
     name: "monthly-backup-v2",
-    snapshotLocation: "zfspv-monthly-v2",
+    snapshotLocation: "zfspv-monthly-age",
+    legacySnapshotLocation: "zfspv-monthly-v2",
     incrementalCount: 2,
     cronSchedule: "0 5 1 * *", // 1st of month at 5 AM
     ttl: "2160h", // 90 days / 3 months

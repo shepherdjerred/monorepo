@@ -131,7 +131,9 @@ independent full backup and verified restore available throughout the upgrade.
 `velero backup describe --details`, `velero restore describe --details`, and
 `velero backup logs` or `velero restore logs` each create a DownloadRequest in
 namespace `velero`. A plain `describe` can create one too. To inspect without
-writing, read the Restore, the ZFSBackups, and the server log as above.
+writing, read the Restore, the ZFSBackups, and the server log as above. For a
+backup in the encrypted `age` storage location these downloads also fail: its
+objects are age-encrypted, and the plugin refuses to sign a URL to ciphertext.
 :::
 
 A failed or partial restore stays on Hub's Maintenance page until you

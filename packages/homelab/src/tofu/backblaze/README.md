@@ -16,7 +16,9 @@ read-only `tofu-reader` service account and `backblaze-plan.env`; see
 Velero writes its backups and ZFS streams to `sjerred-velero` with the
 `backblaze-velero` item. That item's `cloud` field is the AWS credentials file
 Velero mounts. Backups taken before the move were not copied; the R2 `homelab`
-bucket that held them is retired.
+bucket that held them is retired. New backups are age-encrypted in the cluster (`torvalds/age/backups/`, `zfspv-age/`) with the passphrase in
+`velero-backup-encryption`; `torvalds/backups/` and `zfspv-incr/` hold only
+older, plaintext backups until their TTL expires.
 
 The `seaweedfs-backup` Deployment (`weed filer.backup`) copies SeaweedFS
 objects to `seaweedfs-backups` with the `backblaze-seaweedfs-backups` item.
