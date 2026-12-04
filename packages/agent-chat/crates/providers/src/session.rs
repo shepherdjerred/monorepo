@@ -16,6 +16,9 @@ use crate::{
     wire::{Effect, Wire},
 };
 
+#[cfg(windows)]
+pub(super) const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
 #[derive(Default)]
 struct LaunchOptions<'a> {
     model: Option<&'a str>,
@@ -37,6 +40,8 @@ pub(super) async fn launch(
     let mut switchable_bypass = false;
     if program.protocol == Protocol::Claude {
         let mut help = tokio::process::Command::new(&program.path);
+        #[cfg(windows)]
+        help.creation_flags(CREATE_NO_WINDOW);
         help.args(&program.args)
             .arg("--help")
             .env("AGENT_SAFE", "1")
@@ -180,7 +185,11 @@ fn launch_inner(
     #[cfg(unix)]
     cmd.wrap(process_wrap::tokio::ProcessGroup::leader());
     #[cfg(windows)]
-    cmd.wrap(process_wrap::tokio::JobObject);
+    {
+        use process_wrap::tokio::{CreationFlags, JobObject};
+        cmd.wrap(CreationFlags(CREATE_NO_WINDOW));
+        cmd.wrap(JobObject);
+    }
     cmd.wrap(KillOnDrop);
     let mut child = cmd.spawn().with_context(|| format!("launch {provider}"))?;
     let stdin = child.stdin().take().context("provider stdin unavailable")?;

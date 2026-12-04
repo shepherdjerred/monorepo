@@ -47,13 +47,15 @@ fn spawn(program: &Program, cwd: &Path, args: &[&str]) -> Result<Child, Failure>
             .env("PATH", &program.path_env)
             .env_remove("AGENT_CHAT_MAILBOX_FILE");
         subscription_environment(cmd);
-        #[cfg(windows)]
-        cmd.creation_flags(0x0800_0000);
     });
     #[cfg(unix)]
     cmd.wrap(process_wrap::tokio::ProcessGroup::leader());
     #[cfg(windows)]
-    cmd.wrap(process_wrap::tokio::JobObject);
+    {
+        use process_wrap::tokio::{CreationFlags, JobObject};
+        cmd.wrap(CreationFlags(crate::session::CREATE_NO_WINDOW));
+        cmd.wrap(JobObject);
+    }
     cmd.wrap(KillOnDrop);
     cmd.spawn()
         .map(|child| Child(child, false))

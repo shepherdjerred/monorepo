@@ -5,6 +5,10 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+# The installer starts this executable directly from Task Scheduler.
+windows-background = []
+
 [lints]
 workspace = true
 

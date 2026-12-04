@@ -447,6 +447,8 @@ pub(super) fn package(options: &Package) -> Result<()> {
         "--locked",
         "--workspace",
         "--bins",
+        "--features",
+        "agent-chat-host/windows-background",
         "--message-format=json-render-diagnostics",
     ]);
     // Collect only runtime files produced for this build. An existing Cargo

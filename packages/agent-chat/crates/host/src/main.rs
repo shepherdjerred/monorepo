@@ -1,3 +1,8 @@
+#![cfg_attr(
+    all(windows, feature = "windows-background"),
+    windows_subsystem = "windows"
+)]
+
 mod api;
 mod error;
 mod identity;

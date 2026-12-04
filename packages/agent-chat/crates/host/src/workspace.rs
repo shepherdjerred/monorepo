@@ -6,6 +6,18 @@ use agent_chat_protocol::WorkspaceMode;
 
 pub(crate) const SCRATCH_PROJECT_PREFIX: &str = "scratch:";
 
+fn git(project: &Path) -> Command {
+    let mut command = Command::new("git");
+    command.current_dir(project);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
+}
+
 pub(crate) fn prepare_scratch(root: &Path, folder: &Path) -> Result<PathBuf> {
     #[cfg(windows)]
     let (_root, _folder) = (
@@ -60,8 +72,7 @@ pub(crate) fn provision(project: &Path, directory: &Path, mode: &WorkspaceMode) 
         return Ok(project.to_owned());
     }
     if directory.exists() {
-        let output = Command::new("git")
-            .current_dir(project)
+        let output = git(project)
             .args(["worktree", "list", "--porcelain", "-z"])
             .output()?;
         ensure!(output.status.success(), "could not list project worktrees");
@@ -79,8 +90,7 @@ pub(crate) fn provision(project: &Path, directory: &Path, mode: &WorkspaceMode) 
     }
     let parent = directory.parent().context("missing worktree parent")?;
     std::fs::create_dir_all(parent)?;
-    let output = Command::new("git")
-        .current_dir(project)
+    let output = git(project)
         .args(["worktree", "add", "--detach", "--"])
         .arg(directory)
         .arg("HEAD")
