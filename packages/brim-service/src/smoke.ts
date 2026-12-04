@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { generateHybridIdentity } from "age-encryption";
 
 const reservation = Bun.serve({
   hostname: "127.0.0.1",
@@ -11,6 +12,9 @@ const port = String(reservation.port);
 await reservation.stop();
 const directory = await mkdtemp(path.join(os.tmpdir(), "brim-smoke-"));
 const origin = `http://127.0.0.1:${port}`;
+// Brim validates its archive identity at startup, so the smoke needs a real
+// one. It is generated per run and decrypts nothing.
+const identity = await generateHybridIdentity();
 const child = Bun.spawn(
   [process.execPath, path.join(import.meta.dir, "index.js")],
   {
@@ -23,7 +27,7 @@ const child = Bun.spawn(
       BRIM_DEVICE_TOKEN: "smoke-device",
       BRIM_MACBOOK_PUBLISH_TOKEN: "smoke-publish",
       BRIM_SCHEDULER_TOKEN: "smoke-scheduler",
-      BRIM_SYNC_AGE_IDENTITY: "AGE-SECRET-KEY-1-SMOKE",
+      BRIM_SYNC_AGE_IDENTITY: identity,
       AWS_ENDPOINT_URL_S3: origin,
       AWS_REGION: "us-east-1",
       AWS_ACCESS_KEY_ID: "smoke-access",

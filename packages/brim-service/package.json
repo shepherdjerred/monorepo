@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@shepherdjerred/toolkit": "workspace:*",
+    "age-encryption": "0.3.1",
     "zod": "^4.4.3"
   },
   "devDependencies": {
