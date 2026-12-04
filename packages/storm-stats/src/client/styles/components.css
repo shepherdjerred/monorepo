@@ -1,13 +1,63 @@
 /* Responsive & sortable data tables, styled like forum lists */
 /* Tables flow with the page; the wrapper only scrolls wide tables sideways
    (with the player column pinned), so there is no sticky header. */
+/* A wide table scrolls; the "local" covers ride with the content and the
+   "scroll" shades stay on the box, so an edge is shaded only while more
+   columns lie beyond it. */
 .table-wrapper {
+  /* The body ink, so the shade reads in light and dark mode alike. */
+  --table-edge-shade: color-mix(in srgb, var(--text-primary) 24%, transparent);
+
   overflow-x: auto;
   max-inline-size: 100%;
   container-type: inline-size;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: var(--bg-panel);
+  background:
+    linear-gradient(to right, var(--bg-panel) 30%, transparent) left / 32px 100%
+      no-repeat local,
+    linear-gradient(to left, var(--bg-panel) 30%, transparent) right / 32px 100%
+      no-repeat local,
+    linear-gradient(to right, var(--table-edge-shade), transparent) left / 20px
+      100% no-repeat scroll,
+    linear-gradient(to left, var(--table-edge-shade), transparent) right / 20px
+      100% no-repeat scroll,
+    var(--bg-panel);
+}
+
+.table-wrapper:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+/* Inside a block the table sits flush under the heading strip, like the
+   forum's rows: no second border, radius or inset. */
+.panel .table-wrapper {
+  border: 0;
+  border-radius: 0;
+}
+
+.panel > .table-wrapper {
+  max-inline-size: none;
+  margin-inline: -12px;
+}
+
+.panel > .panel-header + .table-wrapper {
+  margin-block-start: -12px;
+}
+
+.panel > .table-wrapper:last-child {
+  margin-block-end: -12px;
+  border-end-start-radius: calc(var(--radius-md) - 1px);
+  border-end-end-radius: calc(var(--radius-md) - 1px);
+}
+
+.panel > .table-wrapper .data-table :is(th, td):first-child {
+  padding-inline-start: 12px;
+}
+
+.panel > .table-wrapper .data-table :is(th, td):last-child {
+  padding-inline-end: 12px;
 }
 
 .data-table {
@@ -21,14 +71,18 @@
   min-inline-size: 26rem;
 }
 
+/* The caption names the table region for assistive tech; the block heading
+   already labels it on screen. */
 .data-table caption {
-  caption-side: top;
-  padding: 8px 10px;
-  text-align: start;
-  font-weight: bold;
-  color: var(--storm-minor-heading-text-color);
-  background: var(--bg-panel);
-  border-block-end: 1px solid var(--border-light);
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .data-table th,
@@ -109,21 +163,22 @@
   border-block-end: 0;
 }
 
-.num-col {
-  text-align: end !important;
+.data-table :is(th, td).num-col {
+  text-align: end;
 }
 
 .data-table thead th.num-col > button {
   justify-content: flex-end;
 }
 
-/* Adaptive container-queried stacked card layout on narrow containers */
+/* Narrow containers stack each row as a record: flush, one line per field,
+   records separated by a rule like the forum’s mobile lists. */
 .table-mobile-sort {
   display: none;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-block-end: 1px solid var(--border-light);
   background: var(--bg-subtle);
 }
@@ -144,7 +199,6 @@
   }
 
   .data-table:not(.data-table-compact),
-  .data-table:not(.data-table-compact) caption,
   .data-table:not(.data-table-compact) thead,
   .data-table:not(.data-table-compact) tbody,
   .data-table:not(.data-table-compact) tr,
@@ -154,40 +208,41 @@
     min-inline-size: 0;
   }
 
-  .data-table:not(.data-table-compact) caption {
-    inline-size: 100%;
-  }
-
   .data-table:not(.data-table-compact) thead {
     display: none;
   }
 
   .data-table:not(.data-table-compact) tbody tr {
-    margin: 8px;
-    border: 1px solid var(--border-light);
-    border-radius: var(--radius-sm);
-    background: var(--bg-panel);
-    overflow: hidden;
+    padding-block: 6px;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .data-table:not(.data-table-compact) tbody tr:last-child {
+    border-block-end: 0;
+  }
+
+  .data-table:not(.data-table-compact) tbody :is(th, td) {
+    border-block-end: 0;
   }
 
   .data-table:not(.data-table-compact) tbody th[scope="row"] {
     position: static;
-    background: var(--bg-subtle);
-    padding: 8px 10px;
+    padding: 4px 12px;
+    background: none;
   }
 
   .data-table:not(.data-table-compact) td {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     justify-content: space-between;
     gap: 12px;
-    padding: 6px 10px;
-    text-align: end !important;
+    padding: 2px 12px;
+    text-align: end;
   }
 
   .data-table:not(.data-table-compact) td::before {
-    content: attr(data-label) ": ";
-    font-weight: bold;
+    content: attr(data-label);
+    font-size: 12px;
     color: var(--text-muted);
     text-align: start;
   }
@@ -199,7 +254,6 @@
   }
 
   .data-table-compact,
-  .data-table-compact caption,
   .data-table-compact thead,
   .data-table-compact tbody,
   .data-table-compact tr,
@@ -209,40 +263,41 @@
     min-inline-size: 0;
   }
 
-  .data-table-compact caption {
-    inline-size: 100%;
-  }
-
   .data-table-compact thead {
     display: none;
   }
 
   .data-table-compact tbody tr {
-    margin: 8px;
-    border: 1px solid var(--border-light);
-    border-radius: var(--radius-sm);
-    background: var(--bg-panel);
-    overflow: hidden;
+    padding-block: 6px;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .data-table-compact tbody tr:last-child {
+    border-block-end: 0;
+  }
+
+  .data-table-compact tbody :is(th, td) {
+    border-block-end: 0;
   }
 
   .data-table-compact tbody th[scope="row"] {
     position: static;
-    background: var(--bg-subtle);
-    padding: 8px 10px;
+    padding: 4px 12px;
+    background: none;
   }
 
   .data-table-compact td {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     justify-content: space-between;
     gap: 12px;
-    padding: 6px 10px;
-    text-align: end !important;
+    padding: 2px 12px;
+    text-align: end;
   }
 
   .data-table-compact td::before {
-    content: attr(data-label) ": ";
-    font-weight: bold;
+    content: attr(data-label);
+    font-size: 12px;
     color: var(--text-muted);
     text-align: start;
   }
@@ -753,5 +808,58 @@ figure.chart-figure figcaption {
   *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+}
+
+/* Results kept on screen while the next sort, page, or query loads
+   (useApiQuery keepPreviousData). They stay readable but dimmed, and the
+   container carries aria-busy="true". */
+.query-results-stale {
+  opacity: 0.55;
+  transition: opacity 120ms ease-out;
+}
+
+/* Stats glossary disclosure (components/glossary.tsx). */
+.help-disclosure {
+  margin-block-start: 0.5rem;
+  font-size: 0.86rem;
+}
+
+.help-disclosure > summary {
+  cursor: pointer;
+  color: var(--link);
+}
+
+.help-disclosure-body {
+  margin: 0.5rem 0 0;
+}
+
+.help-disclosure-body dt {
+  font-weight: 700;
+  margin-block-start: 0.5rem;
+}
+
+.help-disclosure-body dd {
+  margin: 0.15rem 0 0;
+}
+
+.help-group-list {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* /players empty state: the active filters, centred like the message. */
+.players-empty-filters {
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .query-results-stale {
+    transition: none;
   }
 }

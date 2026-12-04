@@ -4,6 +4,7 @@ import type {
   Platform,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
+  activityGroupDescription,
   activityGroupLabel,
   activityGroupPillClass,
   buildAvatarDescriptor,
@@ -109,7 +110,10 @@ export function ActivityGroupBadge({
   readonly index?: number | undefined;
 }) {
   return (
-    <span className={activityGroupPillClass(group)}>
+    <span
+      className={activityGroupPillClass(group)}
+      title={`${activityGroupLabel(group)}: ${activityGroupDescription(group)}`}
+    >
       <span>{activityGroupLabel(group)}</span>
       {index === undefined ? null : (
         <span className="mono">· {formatDecimal(index, 2)}</span>
@@ -165,13 +169,22 @@ export function QueryPendingPanel({ label }: { readonly label: string }) {
   );
 }
 
+export type QueryGateView = {
+  /**
+   * The data belongs to the previous sort, page, or filter while the next one
+   * loads (useApiQuery's keepPreviousData). Render it dimmed and aria-busy.
+   */
+  readonly stale: boolean;
+};
+
 export function renderQueryGate<T>(
   query: {
     readonly state: Loaded<T>;
     readonly refetch: () => void;
+    readonly isPlaceholderData?: boolean;
   },
   loadingLabel: string,
-  renderSuccess: (data: T) => React.ReactNode,
+  renderSuccess: (data: T, view: QueryGateView) => React.ReactNode,
 ): React.ReactNode {
   return (
     <LoadingBlock
@@ -197,7 +210,7 @@ export function renderQueryGate<T>(
               </button>
             </div>
           ) : null}
-          {renderSuccess(data)}
+          {renderSuccess(data, { stale: query.isPlaceholderData === true })}
         </>
       )}
     </LoadingBlock>

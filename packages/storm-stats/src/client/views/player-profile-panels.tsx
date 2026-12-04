@@ -9,6 +9,7 @@ import type {
 } from "@shepherdjerred/storm-stats/shared/player-contract.ts";
 import {
   formatArenaLabel,
+  formatCount,
   formatCredits,
   formatCrystals,
   formatDecimal,
@@ -80,7 +81,7 @@ function formatCampOrTownDetail(gameplay: PlayerGameplayCard): string {
     gameplay.townRole === null
       ? ""
       : ` · ${formatTitleIdentifier(gameplay.townRole)}`;
-  return `${homeKind}${rolePart} · ${formatInt(gameplay.townClaims)} chunks`;
+  return `${homeKind}${rolePart} · ${formatCount(gameplay.townClaims, "chunk")}`;
 }
 
 export function PlayerGameplayPanel({
@@ -158,7 +159,7 @@ export function PlayerGameplayPanel({
           <h2>Skills</h2>
           <span className="panel-subtitle">
             Power Level {formatInt(gameplay.powerLevel)} across{" "}
-            {formatInt(skillEntries.length)} skills
+            {formatCount(skillEntries.length, "skill")}
           </span>
         </div>
         <div className="skills-grid">
@@ -305,7 +306,7 @@ export function PlayerCombatPanel({
           key: weapon.weapon,
           label: formatTitleIdentifier(weapon.weapon),
           sharePercent: weapon.sharePercent,
-          detail: `${formatInt(weapon.kills)} kills`,
+          detail: formatCount(weapon.kills, "kill"),
         }))}
       />
 

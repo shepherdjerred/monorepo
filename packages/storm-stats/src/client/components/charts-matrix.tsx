@@ -5,16 +5,19 @@ import type {
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   formatCalendarDayLabel,
+  formatCount,
   formatHours,
   formatInt,
   formatPercent,
 } from "@shepherdjerred/storm-stats/client/format.ts";
-
-const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
-
-function formatHourSlot(hour: number): string {
-  return `${String(hour).padStart(2, "0")}:00`;
-}
+import {
+  CalendarTable,
+  ChartScroller,
+  DAY_NAMES,
+  formatHourSlot,
+  PunchcardTable,
+} from "./charts-matrix-tables.tsx";
+import { StatsGlossary } from "./glossary.tsx";
 
 export function PacificPunchcard({
   cells,
@@ -64,13 +67,15 @@ export function PacificPunchcard({
           </strong>
           <span>
             <strong>{formatHours(readout.activeHours)}</strong> active ·{" "}
-            <strong>{formatInt(readout.uniquePlayers)}</strong> unique players ·{" "}
-            {formatInt(readout.sessions)} sessions
+            <strong>
+              {formatCount(readout.uniquePlayers, "unique player")}
+            </strong>{" "}
+            · {formatCount(readout.sessions, "session")}
           </span>
         </div>
       )}
 
-      <div className="chart-svg-wrap">
+      <ChartScroller label="Punchcard chart; the table below lists the same data">
         <svg
           aria-hidden="true"
           viewBox="0 0 760 236"
@@ -154,7 +159,9 @@ export function PacificPunchcard({
             );
           })}
         </svg>
-      </div>
+      </ChartScroller>
+
+      <PunchcardTable cellMap={cellMap} />
     </figure>
   );
 }
@@ -228,12 +235,12 @@ export function ActivityCalendarHeatmap({
           <span>
             <strong>{formatHours(readout.activeHours)}</strong> active /{" "}
             {formatHours(readout.connectedHours)} connected ·{" "}
-            {formatInt(readout.sessions)} sessions
+            {formatCount(readout.sessions, "session")}
           </span>
         </div>
       )}
 
-      <div className="chart-svg-wrap">
+      <ChartScroller label="Activity calendar chart; the table below lists the same data">
         <svg
           aria-hidden="true"
           viewBox={`0 0 ${String(svgWidth)} 114`}
@@ -265,7 +272,9 @@ export function ActivityCalendarHeatmap({
             );
           })}
         </svg>
-      </div>
+      </ChartScroller>
+
+      <CalendarTable days={sliced} caption={`${caption} (table)`} />
     </figure>
   );
 }
@@ -283,7 +292,7 @@ export function PlayerbaseHealthCard({
       count: groups.regular,
       pct: (groups.regular / denom) * 100,
       color: "var(--group-regular-fg)",
-      pillClass: "pill pill-regular",
+      pillClass: "pill pill-group pill-regular",
     },
     {
       key: "active",
@@ -291,7 +300,7 @@ export function PlayerbaseHealthCard({
       count: groups.active,
       pct: (groups.active / denom) * 100,
       color: "var(--group-active-fg)",
-      pillClass: "pill pill-active",
+      pillClass: "pill pill-group pill-active",
     },
     {
       key: "irregular",
@@ -299,7 +308,7 @@ export function PlayerbaseHealthCard({
       count: groups.irregular,
       pct: (groups.irregular / denom) * 100,
       color: "var(--group-irregular-fg)",
-      pillClass: "pill pill-irregular",
+      pillClass: "pill pill-group pill-irregular",
     },
     {
       key: "inactive",
@@ -307,7 +316,7 @@ export function PlayerbaseHealthCard({
       count: groups.inactive,
       pct: (groups.inactive / denom) * 100,
       color: "var(--group-inactive-fg)",
-      pillClass: "pill pill-inactive",
+      pillClass: "pill pill-group pill-inactive",
     },
   ] as const;
 
@@ -316,7 +325,7 @@ export function PlayerbaseHealthCard({
       <div className="panel-header">
         <h2>Playerbase Health (Activity Index)</h2>
         <span className="panel-subtitle">
-          {formatInt(groups.total)} tracked players
+          {formatCount(groups.total, "tracked player")}
         </span>
       </div>
 
@@ -339,12 +348,15 @@ export function PlayerbaseHealthCard({
           <div key={segment.key} className="share-row-head">
             <span className={segment.pillClass}>{segment.label}</span>
             <span>
-              <strong>{formatInt(segment.count)}</strong> players (
+              <strong>{formatInt(segment.count)}</strong>{" "}
+              {segment.count === 1 ? "player" : "players"} (
               {formatPercent(segment.pct, 1)})
             </span>
           </div>
         ))}
       </div>
+
+      <StatsGlossary summary="What do these groups mean?" />
     </div>
   );
 }
