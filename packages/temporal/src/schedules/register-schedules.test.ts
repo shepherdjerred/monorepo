@@ -649,6 +649,7 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "generateDependencySummary",
   "runTasknotesCanary",
   "runDnsAudit",
+  "runPqKeyExchangeProbe",
   "runDdnsSyncWorkflow",
   "runGitBackupWorkflow",
   "runHomelabAuditWorkflow",

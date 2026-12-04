@@ -14,6 +14,7 @@ import { getErrorsRuleGroups } from "./rules/errors.ts";
 import { getSeaweedfsRuleGroups } from "./rules/storage/seaweedfs.ts";
 import { getArtifactsRuleGroups } from "./rules/platform/artifacts.ts";
 import { getMailRuleGroups } from "./rules/mail.ts";
+import { getPqKeyExchangeRuleGroups } from "./rules/platform/pq-key-exchange.ts";
 import { getScoutRuleGroups } from "./rules/scout.ts";
 import { getTasknotesRuleGroups } from "./rules/tasknotes.ts";
 import { getClusterHygieneRuleGroups } from "./rules/platform/cluster-hygiene.ts";
@@ -385,6 +386,17 @@ export function createPrometheusMonitoring(chart: Chart) {
     },
     spec: {
       groups: getLlmRuleGroups(),
+    },
+  });
+
+  new PrometheusRule(chart, "prometheus-pq-key-exchange-rules", {
+    metadata: {
+      name: "prometheus-pq-key-exchange-rules",
+      namespace: "prometheus",
+      labels: { release: "prometheus" },
+    },
+    spec: {
+      groups: getPqKeyExchangeRuleGroups(),
     },
   });
 

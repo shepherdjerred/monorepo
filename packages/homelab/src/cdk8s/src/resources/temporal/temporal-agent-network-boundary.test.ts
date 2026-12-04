@@ -6,6 +6,7 @@ import { createTemporalChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-cha
 import { createTemporalDataChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/platform/temporal-data.ts";
 import { TALOS_API_PORT } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { PROD_NODE_INTERNAL_IP } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
+import { CI_NODE_INTERNAL_IP } from "homelab/src/node-addresses.ts";
 
 const SecurityContextSchema = z.object({
   allowPrivilegeEscalation: z.boolean(),
@@ -293,15 +294,20 @@ describe("Temporal agent provider network boundary", () => {
         .map((rule) => ({ policy, rule })),
     );
 
+    // talosctl dials torvalds only; the key-exchange probe also completes one
+    // TLS handshake with liskov's apid and never sends a request.
     expect(talosRules.map(({ policy }) => policy.metadata.name)).toEqual([
       "temporal-infra-api-netpol",
+      "temporal-infra-pq-probe-netpol",
     ]);
-    const [talos] = talosRules;
-    expect(talos?.policy.spec.podSelector.matchLabels).toEqual({
-      component: "infra-worker",
-    });
-    expect(talos?.rule.to).toEqual([
-      { ipBlock: { cidr: `${PROD_NODE_INTERNAL_IP}/32` } },
+    for (const { policy } of talosRules) {
+      expect(policy.spec.podSelector.matchLabels).toEqual({
+        component: "infra-worker",
+      });
+    }
+    expect(talosRules.map(({ rule }) => rule.to)).toEqual([
+      [{ ipBlock: { cidr: `${PROD_NODE_INTERNAL_IP}/32` } }],
+      [{ ipBlock: { cidr: `${CI_NODE_INTERNAL_IP}/32` } }],
     ]);
   });
 });

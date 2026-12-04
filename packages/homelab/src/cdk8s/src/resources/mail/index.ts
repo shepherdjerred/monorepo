@@ -141,6 +141,12 @@ export function createMailDeployment(chart: Chart) {
               ),
               nsPeer("prometheus"),
               nsPeer("media"),
+              {
+                // The pq-key-exchange-probe Schedule completes one STARTTLS
+                // handshake to read the negotiated key-exchange group.
+                ...nsPeer("temporal"),
+                podSelector: { matchLabels: { component: "infra-worker" } },
+              },
             ],
             ports: [MAIL_SMTP_ENDPOINT.tcp()],
           },

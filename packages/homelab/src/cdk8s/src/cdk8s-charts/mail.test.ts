@@ -222,6 +222,12 @@ describe("createMailChart", () => {
                 matchLabels: { "kubernetes.io/metadata.name": "media" },
               },
             },
+            {
+              namespaceSelector: {
+                matchLabels: { "kubernetes.io/metadata.name": "temporal" },
+              },
+              podSelector: { matchLabels: { component: "infra-worker" } },
+            },
           ],
           ports: [{ port: 25, protocol: "TCP" }],
         },

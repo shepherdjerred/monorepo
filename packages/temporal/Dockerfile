@@ -73,6 +73,7 @@ COPY --parents \
   packages/the-storm/server/owned/plugins/TheStorm/rwf-archive.json \
   packages/homelab/src/domain-registry.ts \
   packages/homelab/src/domain-registry.json \
+  packages/homelab/src/node-addresses.ts \
   packages/feature-flags \
   packages/code-review \
   packages/glitter-context \
@@ -558,6 +559,7 @@ COPY --parents \
   packages/the-storm/server/owned/plugins/TheStorm/rwf-archive.json \
   packages/homelab/src/domain-registry.ts \
   packages/homelab/src/domain-registry.json \
+  packages/homelab/src/node-addresses.ts \
   packages/temporal-observability \
   packages/config \
   packages/bugsink-config \
