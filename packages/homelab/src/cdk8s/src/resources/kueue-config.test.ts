@@ -22,6 +22,10 @@ import {
   CI_LIGHT_WORKFLOWS,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
 import { transitionRendering } from "@shepherdjerred/homelab/cdk8s/src/release-configuration.ts";
+import { createBuildkitdDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/buildkitd.ts";
+import { createWoodpeckerAgent } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/agent.ts";
+import { parseQuantity } from "@shepherdjerred/root-scripts/lib/ci/admission-budget.ts";
+import { TURBO_VERIFY_TIER } from "@shepherdjerred/woodpecker-config-extension/src/pipeline/tiers.ts";
 
 const ClusterQueueSchema = z.object({
   apiVersion: z.literal("kueue.x-k8s.io/v1beta2"),
@@ -110,6 +114,120 @@ function quota(name: string, resource: string): string | undefined {
   )?.nominalQuota;
 }
 
+/** A queue's quota as a plain number of cores or bytes. */
+function quantity(name: string, resource: "cpu" | "memory"): number {
+  const value = quota(name, resource);
+  if (value === undefined) throw new Error(`${name} has no ${resource} quota`);
+  return parseQuantity(value);
+}
+
+const queuedTotal = (resource: "cpu" | "memory") =>
+  CLUSTER_QUEUES.reduce((total, name) => total + quantity(name, resource), 0);
+
+/** Every queue but compute: each reserves capacity no other queue can use. */
+const reservesTotal = (resource: "cpu" | "memory") =>
+  queuedTotal(resource) - quantity(CI_CLUSTER_QUEUE, resource);
+
+/**
+ * liskov's allocatable capacity, read 2026-12-04: 32 threads and 123.49 GiB,
+ * less the kubelet's systemReserved (2 CPU, 24Gi: 16 GiB of ZFS ARC and the
+ * kernel), kubeReserved (1 CPU, 4Gi) and the 4Gi hard eviction threshold
+ * (`src/talos/liskov/patches/kubelet.yaml`).
+ */
+const LISKOV_ALLOCATABLE = { cpu: 29, memory: 95_939_924 * 2 ** 10 };
+
+/**
+ * Requests of the node daemons on liskov that this repository renders
+ * elsewhere or not at all, read 2026-12-04: kube-system (flannel and
+ * kube-proxy) 300m and 150Mi, the OpenEBS ZFS node plugin 100m and 256Mi,
+ * node-exporter and the four disk and ZFS collectors 210m and 320Mi, promtail
+ * 100m and 256Mi, ci-cache 100m and 128Mi, loki-canary 10m and 64Mi, and
+ * node-feature-discovery 5m and 64Mi.
+ */
+const NODE_DAEMON_REQUESTS = { cpu: 0.825, memory: 1238 * 2 ** 20 };
+
+/**
+ * The most the four reserves (light, gates, maintenance worker and Delivery)
+ * held at once: 7-day maximum to 2026-12-04T04:00Z of their summed Kueue CPU
+ * reservations, 5-minute samples. Their nominal total is 6.
+ */
+const RESERVES_PEAK_CPU = 3.5;
+
+const RequestingContainerSchema = z
+  .object({
+    resources: z
+      .object({ requests: z.record(z.string(), z.string()).optional() })
+      .loose()
+      .optional(),
+  })
+  .loose();
+
+const WorkloadSchema = z
+  .object({
+    kind: z.enum(["Deployment", "StatefulSet"]),
+    spec: z
+      .object({
+        replicas: z.number().int().nonnegative().optional(),
+        template: z.object({
+          spec: z
+            .object({
+              containers: z.array(RequestingContainerSchema),
+              initContainers: z.array(RequestingContainerSchema).optional(),
+            })
+            .loose(),
+        }),
+      })
+      .loose(),
+  })
+  .loose();
+
+/**
+ * Requests of the long-running workloads a chart renders onto liskov: each
+ * pod's effective request (its containers together, or its largest init
+ * container if that is larger) times its replicas.
+ */
+function renderedRequests(create: (chart: Chart) => unknown): {
+  cpu: number;
+  memory: number;
+} {
+  const total = { cpu: 0, memory: 0 };
+  for (const document of synthDocuments(create)) {
+    const workload = WorkloadSchema.safeParse(document);
+    if (!workload.success) continue;
+    const { replicas = 1, template } = workload.data.spec;
+    for (const resource of ["cpu", "memory"] as const) {
+      const request = (container: z.infer<typeof RequestingContainerSchema>) =>
+        parseQuantity(container.resources?.requests?.[resource] ?? "0");
+      const containers = template.spec.containers.reduce(
+        (sum, container) => sum + request(container),
+        0,
+      );
+      const init = Math.max(
+        0,
+        ...(template.spec.initContainers ?? []).map((container) =>
+          request(container),
+        ),
+      );
+      total[resource] += replicas * Math.max(containers, init);
+    }
+  }
+  return total;
+}
+
+/**
+ * Requests resident on liskov outside Kueue, derived rather than measured so
+ * a new agent or a larger buildkitd counts against the node at once: the
+ * Woodpecker agents and buildkitd as rendered, plus the node daemons.
+ */
+const RESIDENT = [
+  renderedRequests(createWoodpeckerAgent),
+  renderedRequests(createBuildkitdDeployment),
+  NODE_DAEMON_REQUESTS,
+].reduce((sum, part) => ({
+  cpu: sum.cpu + part.cpu,
+  memory: sum.memory + part.memory,
+}));
+
 function localQueues(): z.infer<typeof LocalQueueSchema>[] {
   return synthDocuments(createKueueConfig)
     .map((document) => LocalQueueSchema.safeParse(document))
@@ -182,7 +300,7 @@ describe("kueue-config", () => {
   });
 
   it("takes the CI budget from its language-neutral source", () => {
-    expect(quota(CI_CLUSTER_QUEUE, "cpu")).toBe("21");
+    expect(quota(CI_CLUSTER_QUEUE, "cpu")).toBe("23");
     expect(quota(CI_CLUSTER_QUEUE, "memory")).toBe("64Gi");
     expect(quota(CI_CLUSTER_QUEUE, "ephemeral-storage")).toBe("56Gi");
     // The light reserve's CPU and 6Gi of its memory came out of compute; the
@@ -194,31 +312,23 @@ describe("kueue-config", () => {
     expect(quota(CI_GATE_CLUSTER_QUEUE, "memory")).toBe("2Gi");
     expect(quota(CI_GATE_CLUSTER_QUEUE, "ephemeral-storage")).toBe("4Gi");
     expect(CI_ADMISSION_BUDGET.quota).toEqual({
-      cpu: "24",
+      cpu: "26",
       memory: "74Gi",
       "ephemeral-storage": "68Gi",
     });
   });
+});
 
-  it("keeps every queue's memory plus resident requests within liskov's allocatable memory", () => {
+describe("kueue-config on liskov's allocatable capacity", () => {
+  it("keeps every queue's memory plus resident requests and the RAM pool within liskov's allocatable memory", () => {
     // Kueue admits against each queue alone, so an admitted pod can still sit
-    // unschedulable when the queues together exceed the node. liskov reports
-    // 95,939,924Ki (about 91.5Gi) allocatable. Measured 2026-11-27, the
-    // requests resident outside Kueue were 6.7Gi with four agents: buildkitd
-    // 5Gi (`resources/buildkitd.ts`), the agents 128Mi each, prometheus 320Mi,
-    // openebs 256Mi, promtail 256Mi, kube-system 150Mi, ci-cache 128Mi and
-    // small daemons. Six agents make it 6.96Gi.
-    const LISKOV_ALLOCATABLE_GIB = 91.5;
-    const RESIDENT_MEMORY_ALLOWANCE_GIB = 7;
-    const queuedGib = CLUSTER_QUEUES.map((name) => {
-      const memory = quota(name, "memory") ?? "";
-      if (!/^\d+Gi$/u.test(memory)) {
-        throw new Error(`${name} memory quota is not whole Gi: ${memory}`);
-      }
-      return Number.parseInt(memory, 10);
-    }).reduce((total, gib) => total + gib, 0);
-    expect(queuedGib + RESIDENT_MEMORY_ALLOWANCE_GIB).toBeLessThanOrEqual(
-      LISKOV_ALLOCATABLE_GIB,
+    // unschedulable when the queues together exceed the node. Memory states
+    // no overcommit, so every admitted pod schedules at once.
+    const queued = queuedTotal("memory");
+    const ramPool = parseQuantity(CI_ADMISSION_BUDGET.ramPool.memory);
+    expect(queued + RESIDENT.memory + ramPool).toBeLessThanOrEqual(
+      LISKOV_ALLOCATABLE.memory +
+        parseQuantity(CI_ADMISSION_BUDGET.nodeOvercommit.memory),
     );
   });
 
@@ -238,23 +348,56 @@ describe("kueue-config", () => {
     expect(queuedGib).toBeLessThanOrEqual(LISKOV_ALLOCATABLE_EPHEMERAL_GIB);
   });
 
-  it("keeps every queue's cpu (every queue) plus resident requests within liskov's allocatable cpu", () => {
-    // Same reasoning as memory. Measured 2026-11-27: liskov reports 29 CPU
-    // allocatable. The resident allowance covers non-Kueue requests: buildkitd
-    // 500m, the six Woodpecker agents 600m (100m each, maintenance and
-    // pr-light included), kube-system 300m, prometheus 260m, promtail 100m,
-    // ci-cache 100m, openebs 100m, plus small extras. The light queue's CPU
-    // came out of the compute queue, so the queues' total is unchanged.
-    const LISKOV_ALLOCATABLE_CPU = 29;
-    const RESIDENT_CPU_ALLOWANCE = 2;
-    const queuedCpu = CLUSTER_QUEUES.map((name) =>
-      Number(quota(name, "cpu") ?? "NaN"),
-    ).reduce((total, cpu) => total + cpu, 0);
-    expect(queuedCpu + RESIDENT_CPU_ALLOWANCE).toBeLessThanOrEqual(
-      LISKOV_ALLOCATABLE_CPU,
+  it("keeps every queue's cpu plus resident requests within liskov's allocatable cpu and the stated overcommit", () => {
+    // Every queue full at once may exceed allocatable by the stated
+    // overcommit: 23 + 2 + 1 + 1 + 2 + 1.93 = 30.93 against 29 + 2.
+    expect(queuedTotal("cpu") + RESIDENT.cpu).toBeLessThanOrEqual(
+      LISKOV_ALLOCATABLE.cpu +
+        parseQuantity(CI_ADMISSION_BUDGET.nodeOvercommit.cpu),
     );
+    // The overcommit only bites while every reserve is full at once. At the
+    // reserves' measured peak a full compute queue still schedules:
+    // 23 + 3.5 + 1.93 = 28.43 against 29.
+    expect(
+      quantity(CI_CLUSTER_QUEUE, "cpu") + RESERVES_PEAK_CPU + RESIDENT.cpu,
+    ).toBeLessThanOrEqual(LISKOV_ALLOCATABLE.cpu);
   });
 
+  /**
+   * CPU bounds how many verify pods run at once. Two at a time left ready PRs
+   * waiting 25-40 minutes at Kueue in ordinary bursts; five at a time (CPU
+   * requests halved) drove liskov to 79-93% busy and timed out unrelated
+   * steps. Three fit liskov's measured headroom.
+   */
+  it("admits three verify pods, never four, beside every reserve within liskov's allocatable", () => {
+    const verify = {
+      cpu: parseQuantity(TURBO_VERIFY_TIER.cpuRequest),
+      memory: parseQuantity(TURBO_VERIFY_TIER.memoryRequest),
+    };
+    const compute = {
+      cpu: quantity(CI_CLUSTER_QUEUE, "cpu"),
+      memory: quantity(CI_CLUSTER_QUEUE, "memory"),
+    };
+    expect(Math.floor(compute.cpu / verify.cpu)).toBe(3);
+    expect(Math.floor(compute.memory / verify.memory)).toBeGreaterThanOrEqual(
+      3,
+    );
+    // Three verify pods, every reserve full and the resident requests fit
+    // with no overcommit: 21 + 6 + 1.93 = 28.93 CPU against 29, and
+    // 60Gi + 20Gi + 6.96Gi (+ the RAM pool) against 91.49Gi.
+    expect(
+      3 * verify.cpu + reservesTotal("cpu") + RESIDENT.cpu,
+    ).toBeLessThanOrEqual(LISKOV_ALLOCATABLE.cpu);
+    expect(
+      3 * verify.memory +
+        reservesTotal("memory") +
+        RESIDENT.memory +
+        parseQuantity(CI_ADMISSION_BUDGET.ramPool.memory),
+    ).toBeLessThanOrEqual(LISKOV_ALLOCATABLE.memory);
+  });
+});
+
+describe("kueue-config queue wiring", () => {
   /**
    * Counted in pods, not workflows: a workflow has its step and each of its
    * services admitted at once. Sized so the pods quota never binds before the
