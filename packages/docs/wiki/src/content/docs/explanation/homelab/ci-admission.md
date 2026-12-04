@@ -312,10 +312,34 @@ instead of faulting on its own vdev, and `failmode=continue` returns errors
 rather than blocking.
 
 ZFS opens a file vdev from its own kernel threads, which look the path up in
-the host's mount namespace rather than the pod's. The tmpfs is therefore
-mounted through a Bidirectional hostPath mount, which makes it the host's
-mount. ZFS can reopen the vdev whenever it needs to, and the tmpfs and the pool
-outlive the pod; only a reboot unmounts them.
+the host's mount namespace rather than the pod's, so the tmpfs has to be the
+host's mount. Three choices make it so:
+
+- **Talos owns the directory.** kubelet runs in its own mount namespace, where
+  `/var/mnt` is read-only, so it cannot create the mount point the way a
+  `DirectoryOrCreate` hostPath asks it to. A Talos user volume of the
+  `directory` type creates `/var/mnt/ci-ram-pool` at boot instead, and the pod
+  mounts it as `Directory`: a node without it fails the mount loudly rather
+  than half-working.
+- **The pool directory is a Bidirectional mount of its own.** containerd
+  resolves the bind in the host's namespace, where `/var` is shared, so a tmpfs
+  the pod mounts on it propagates to the host. It sits outside the pod's view
+  of the host root; nested under it, the propagated copy would land beneath the
+  nested mount and be hidden by it.
+- **The host root is read-only and receives the host's mounts.** The pod runs
+  the host's own `zpool` through `chroot`, sees the tmpfs where ZFS does, and
+  can write nothing else on the host. Because host unmounts reach it too, it
+  never pins a stale copy of a CI workspace mount that would make
+  `zfs destroy` fail as busy. This is how the OpenEBS node plugin already
+  mounts the host on liskov.
+
+The pod does not take the propagation on trust: before it creates or imports
+the pool, it requires the tmpfs in PID 1's mount table, the host's own. ZFS
+can then reopen the vdev whenever it needs to, and the tmpfs and the pool
+outlive the pod; only a reboot unmounts them. The alternatives were weaker: a
+kubelet extra mount changes only kubelet's view and restarts it, and leaving
+the hostPath type unset relies on containerd silently creating a missing
+directory.
 
 That memory belongs to no container, so neither kubelet nor Kueue can see it.
 The DaemonSet's pod therefore requests the budget's `ramPool` memory, 13Gi,
@@ -336,6 +360,20 @@ when the pool reports its full size free. Reserving the whole 24 GiB would
 leave the compute quota too small for two verify pods and a browser lane.
 So the pool may briefly hold more than it reserves, and
 `CIRamPoolOverReservation` records it when that lasts 15 minutes.
+
+What the pool holds is measured on the tmpfs, not in ZFS. ZFS's used space
+leaves out freed blocks that autotrim has not yet punched back out of the
+vdev: it skips extents under 32 KiB, which interleaved small files such as
+`node_modules` leave behind, and it batches the rest over minutes. Those pages
+stay resident until an explicit `zpool trim`. Any excess lands on CI, never on
+the pool: kubelet evicts pods that exceed their requests, and the pool's pod
+uses almost nothing against its own.
+
+Turning RAM workspaces off is a routing switch, not a capacity rollback. With
+the flag off, new workspaces go back to NVMe, but the 13Gi carve, the pool and
+its memory stay. Giving the memory back means reverting the carve and the pool,
+then destroying the pool by hand, because removing its DaemonSet deletes
+nothing on the node. The liskov runbook has the steps.
 
 The pool does not survive a reboot. It is never imported at boot
 (`cachefile=none`), and the DaemonSet creates a new, empty one. It never

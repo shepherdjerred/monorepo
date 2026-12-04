@@ -3,6 +3,7 @@ import { PrometheusRuleSpecGroupsRulesExpr } from "@shepherdjerred/homelab/cdk8s
 import { CI_NODE_HOSTNAME } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
 import {
   CI_RAM_POOL,
+  CI_RAM_POOL_DIR,
   ciRamPoolMemoryGib,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/ci-ram-pool.ts";
 
@@ -17,13 +18,23 @@ const online = `node_zfs_zpool_state{node="${CI_NODE_HOSTNAME}",zpool="${CI_RAM_
 /** The RAM pool must be imported and ONLINE; after a reboot its DaemonSet re-creates it within a minute. */
 export const CI_RAM_POOL_UNAVAILABLE_EXPR = `(max by (node, zpool) (${online}) != 1) or absent(${online})`;
 export const CI_RAM_POOL_SPACE_LOW_EXPR = `max by (node, dataset_name) (zfs_dataset_available_bytes{node="${CI_NODE_HOSTNAME}",dataset_name="${CI_RAM_POOL}"}) < ${String(CI_RAM_POOL_LOW_FREE_BYTES)}`;
+const tmpfs = (metric: string) =>
+  `${metric}{node="${CI_NODE_HOSTNAME}",mountpoint="${CI_RAM_POOL_DIR}",fstype="tmpfs"}`;
 /**
- * The pool holds more than the memory its pod reserves (`ramPool`), so liskov
- * is carrying pages that no request accounts for. It watches the pool's own
- * used bytes, not the node's Shmem: the RAM-scratch emptyDirs of verify and
- * browser pods are Shmem too and would make a Shmem rule fire on ordinary CI.
+ * Memory the pool's tmpfs holds: the vdev's resident pages, which liskov
+ * carries whatever ZFS reports. ZFS's own used bytes miss freed blocks autotrim
+ * has not punched back out of the vdev yet: extents under
+ * `zfs_trim_extent_bytes_min` (32 KiB), which interleaved small files leave,
+ * and trims still batching over `zfs_trim_txg_batch` txgs. The tmpfs is
+ * also isolated from the RAM-scratch emptyDirs of verify and browser pods,
+ * which are Shmem too and would make a Shmem rule fire on ordinary CI.
  */
-export const CI_RAM_POOL_OVER_RESERVATION_EXPR = `max by (node, dataset_name) (zfs_dataset_used_bytes{node="${CI_NODE_HOSTNAME}",dataset_name="${CI_RAM_POOL}"}) > ${String(ciRamPoolMemoryGib() * 1024 ** 3)}`;
+export const CI_RAM_POOL_RESIDENT_BYTES_EXPR = `max by (node, mountpoint) (${tmpfs("node_filesystem_size_bytes")} - ${tmpfs("node_filesystem_avail_bytes")})`;
+/**
+ * The pool's tmpfs holds more than the memory its pod reserves (`ramPool`), so
+ * liskov is carrying pages that no request accounts for.
+ */
+export const CI_RAM_POOL_OVER_RESERVATION_EXPR = `${CI_RAM_POOL_RESIDENT_BYTES_EXPR} > ${String(ciRamPoolMemoryGib() * 1024 ** 3)}`;
 
 export function getCiRamPoolRuleGroups(): PrometheusRuleSpecGroups[] {
   return [
@@ -66,7 +77,7 @@ export function getCiRamPoolRuleGroups(): PrometheusRuleSpecGroups[] {
           annotations: {
             summary:
               "liskov's RAM workspace pool holds more memory than it reserves",
-            description: `For 15 minutes the RAM workspace pool on liskov has held more than its ${String(ciRamPoolMemoryGib())} GiB memory reservation (ramPool in ci-admission-budget.json), so liskov carries pages no pod request accounts for. The reservation is the measured p90 occupancy; brief excursions are expected, a sustained one means the CI mix outgrew it. Compare the pool's used bytes with the reservation and the sizing notes in resources/ci-ram-pool.ts before raising ramPool (which comes out of the CI compute quota).`,
+            description: `For 15 minutes the RAM workspace pool's tmpfs on liskov has held more resident memory than its ${String(ciRamPoolMemoryGib())} GiB reservation (ramPool in ci-admission-budget.json), so liskov carries pages no pod request accounts for, and kubelet evicts CI pods, never the pool, if that eats the eviction margin. The reservation is the measured p90 occupancy; brief excursions are expected. Compare the tmpfs's used bytes with \`zpool list -Hp -o alloc ${CI_RAM_POOL}\`: a large gap is freed space autotrim has not returned, which \`zpool trim -w ${CI_RAM_POOL}\` gives back; a small one means the CI mix outgrew the reservation. Read the sizing notes in resources/ci-ram-pool.ts before raising ramPool (which comes out of the CI compute quota).`,
           },
         },
       ],

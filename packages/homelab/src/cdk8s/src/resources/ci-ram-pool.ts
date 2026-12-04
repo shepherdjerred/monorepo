@@ -78,8 +78,18 @@ export const CI_RAM_POOL_ASHIFT = 12;
  * which liskov runs short of first.
  */
 export const CI_RAM_POOL_COMPRESSION = "zstd-1";
-/** Where the pool's tmpfs is mounted, as a path on the host. */
+/**
+ * Where the pool's tmpfs is mounted, as a path on the host. Talos creates the
+ * directory at boot from the `ci-ram-pool` user volume
+ * (`src/talos/liskov/patches/ci-ram-pool-volume.yaml`); nothing in the pod can,
+ * because kubelet sees `/var/mnt` read-only.
+ */
 export const CI_RAM_POOL_DIR = "/var/mnt/ci-ram-pool";
+/**
+ * The same directory inside the pod: its own Bidirectional mount, outside
+ * `/host`, so a tmpfs mounted here propagates to the host.
+ */
+export const CI_RAM_POOL_MOUNT = "/ci-ram-pool";
 
 const NAME = "ci-ram-pool";
 const HOST_ROOT = "/host";
@@ -97,11 +107,20 @@ export function ciRamPoolMemoryGib(): number {
   return Number(match[1]);
 }
 
-/** Where the script finds the host's root and its own mount table; tests substitute both. */
-export type CiRamPoolScriptPaths = { hostRoot: string; mounts: string };
+/**
+ * Where the script finds the host's root (and, under it, PID 1's mount table),
+ * its own mount table and the pool directory's mount in the pod; tests
+ * substitute all three.
+ */
+export type CiRamPoolScriptPaths = {
+  hostRoot: string;
+  mounts: string;
+  mount: string;
+};
 const SCRIPT_PATHS: CiRamPoolScriptPaths = {
   hostRoot: HOST_ROOT,
   mounts: "/proc/mounts",
+  mount: CI_RAM_POOL_MOUNT,
 };
 
 /**
@@ -114,6 +133,11 @@ const SCRIPT_PATHS: CiRamPoolScriptPaths = {
  * - not imported, tmpfs mounted, no vdev: the vdev and pool are created;
  * - no tmpfs: the directory must be empty, then the tmpfs, vdev and pool are
  *   created.
+ *
+ * Before it imports or creates the pool it requires the tmpfs in PID 1's mount
+ * table, the host's init mount namespace, where ZFS resolves the vdev. A tmpfs
+ * that stayed in the pod's own namespace fails the script before any `zpool`
+ * call.
  */
 export function ciRamPoolReconcileScript(
   paths: CiRamPoolScriptPaths = SCRIPT_PATHS,
@@ -123,11 +147,13 @@ export function ciRamPoolReconcileScript(
 set -eu
 
 POOL="${CI_RAM_POOL}"
-# The pool's directory as the host, and ZFS's own kernel threads, see it.
+# The pool's directory as the host, ZFS's own kernel threads and chroot see it.
 DIR="${CI_RAM_POOL_DIR}"
-# The same directory in this container: a Bidirectional hostPath mount, so a
-# tmpfs mounted here is mounted on the host too.
-MOUNT="${paths.hostRoot}${CI_RAM_POOL_DIR}"
+# The same directory in this container: a Bidirectional hostPath mount outside
+# the read-only host root, so a tmpfs mounted here is mounted on the host too.
+MOUNT="${paths.mount}"
+# PID 1's mount table: the host's init mount namespace.
+HOST_MOUNTINFO="${paths.hostRoot}/proc/1/mountinfo"
 
 # Sets state to the pool's health, or to "" when it is not imported. zpool's
 # own message for a missing pool stays in /tmp for the logs that follow.
@@ -150,7 +176,17 @@ tmpfs_mounted() {
   awk -v m="$MOUNT" '$2 == m && $3 == "tmpfs" { found = 1 } END { exit !found }' "${paths.mounts}"
 }
 
+# Fails unless the host's init namespace has a tmpfs at $DIR. mountinfo puts
+# the mount point in field 5 and the filesystem type after the "-" separator.
+require_host_tmpfs() {
+  if ! awk -v d="$DIR" '$5 == d { for (i = 7; i < NF; i++) if ($i == "-") { if ($(i + 1) == "tmpfs") found = 1; break } } END { exit !found }' "$HOST_MOUNTINFO"; then
+    echo "FATAL: no tmpfs at $DIR in $HOST_MOUNTINFO: the pod's tmpfs did not propagate to the host, where ZFS opens the vdev. Check the ci-ram-pool user volume and the pod's Bidirectional mount; packages/homelab/src/talos/liskov/README.md, RAM workspace pool." >&2
+    exit 1
+  fi
+}
+
 create_pool() {
+  require_host_tmpfs
   truncate -s ${String(CI_RAM_POOL_VDEV_GIB * GIB)} "$MOUNT/vdev"
   ${zpoolCommand} create \\
     -o ashift=${String(CI_RAM_POOL_ASHIFT)} -o autotrim=on -o cachefile=none -o failmode=continue \\
@@ -178,6 +214,7 @@ reconcile() {
   if tmpfs_mounted; then
     if [ -e "$MOUNT/vdev" ]; then
       # The tmpfs and its vdev outlived the pool's import (an export).
+      require_host_tmpfs
       ${zpoolCommand} import -d "$DIR" -o cachefile=none "$POOL"
       echo "Imported $POOL from the vdev already in $DIR"
     else
@@ -234,11 +271,28 @@ done`;
  * module) through `chroot`, as the OpenEBS node plugin does.
  *
  * ZFS opens a file vdev from its own kernel threads, which resolve the path in
- * the host's mount namespace, not this container's. The tmpfs is therefore
- * mounted on a Bidirectional hostPath mount of `CI_RAM_POOL_DIR`, so it is
- * the host's mount: ZFS can reopen the vdev at any time, and the tmpfs outlives
- * the pod until liskov reboots. The pool's mount sits inside the `/host`
- * mount at the same path, so `chroot /host` sees exactly what the kernel does.
+ * the host's mount namespace, not this container's. The mounts are shaped so
+ * the tmpfs is the host's mount and nothing else in the pod is:
+ *
+ * - `CI_RAM_POOL_DIR` already exists: Talos creates it from the `ci-ram-pool`
+ *   user volume. kubelet sees `/var/mnt` read-only, so `DirectoryOrCreate`
+ *   fails there; the hostPath type is `Directory`, which fails loudly
+ *   (`FailedMount`) when the user volume is missing.
+ * - The directory is a Bidirectional mount at `CI_RAM_POOL_MOUNT`, outside
+ *   `/host`. containerd resolves the bind in the host namespace, where `/var`
+ *   is shared, so the tmpfs mounted on it propagates to the host: ZFS can
+ *   reopen the vdev at any time, and the tmpfs outlives the pod until liskov
+ *   reboots. Nested under a HostToContainer `/host`, the propagated copy would
+ *   land beneath the nested bind and be shadowed by it.
+ * - `/host` is the host root, read-only and HostToContainer, as the OpenEBS
+ *   node plugin mounts it. `chroot /host` runs the host's `zpool` (the one
+ *   matching the loaded module) and sees the tmpfs at `CI_RAM_POOL_DIR` through
+ *   slave propagation. Host unmounts propagate in too, so the pod never pins a
+ *   stale copy of a CI workspace mount that `zfs destroy` would find busy.
+ *   With `cachefile=none`, `zpool` writes nothing under `/host`.
+ *
+ * Before touching ZFS, the script requires the tmpfs in PID 1's mount table
+ * rather than assuming the propagation worked.
  *
  * The pool's pages belong to no container, so kubelet and Kueue cannot see
  * them. The pod requests the budget's `ramPool` memory instead, and
@@ -326,6 +380,8 @@ export function createCiRamPool(chart: Chart) {
     },
   });
 
+  // The host's root, for its `zpool` and PID 1's mount table: read-only, and
+  // receiving the host's mounts and unmounts (see the doc comment).
   const hostRoot = Volume.fromHostPath(
     chart,
     `${NAME}-host-root`,
@@ -333,16 +389,19 @@ export function createCiRamPool(chart: Chart) {
     { path: "/" },
   );
   daemonSet.addVolume(hostRoot);
-  container.mount(HOST_ROOT, hostRoot, { readOnly: false });
+  container.mount(HOST_ROOT, hostRoot, {
+    readOnly: true,
+    propagation: MountPropagation.HOST_TO_CONTAINER,
+  });
 
-  // The tmpfs's mount point, shared with the host (see the doc comment).
-  // Kubernetes mounts it after `/host`, so it covers the same path there.
+  // The tmpfs's mount point, shared with the host. Talos creates the
+  // directory; a missing one fails the mount rather than being created.
   const poolDir = Volume.fromHostPath(chart, `${NAME}-dir`, `${NAME}-dir`, {
     path: CI_RAM_POOL_DIR,
-    type: HostPathVolumeType.DIRECTORY_OR_CREATE,
+    type: HostPathVolumeType.DIRECTORY,
   });
   daemonSet.addVolume(poolDir);
-  container.mount(`${HOST_ROOT}${CI_RAM_POOL_DIR}`, poolDir, {
+  container.mount(CI_RAM_POOL_MOUNT, poolDir, {
     readOnly: false,
     propagation: MountPropagation.BIDIRECTIONAL,
   });

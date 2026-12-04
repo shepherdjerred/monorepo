@@ -8,6 +8,7 @@ import { CI_ADMISSION_BUDGET } from "@shepherdjerred/homelab/cdk8s/src/misc/wood
 import {
   CI_RAM_POOL,
   CI_RAM_POOL_DIR,
+  CI_RAM_POOL_MOUNT,
   CI_RAM_POOL_TMPFS_GIB,
   CI_RAM_POOL_VDEV_GIB,
   ciRamPoolMemoryGib,
@@ -43,6 +44,7 @@ const DaemonSetSchema = z.object({
                     mountPath: z.string(),
                     name: z.string(),
                     mountPropagation: z.string().optional(),
+                    readOnly: z.boolean().optional(),
                   })
                   .loose(),
               ),
@@ -100,25 +102,37 @@ describe("liskov RAM workspace pool", () => {
     );
   });
 
-  it("mounts the pool's directory Bidirectionally at its own path under the host root", () => {
+  it("mounts the host root read-only and HostToContainer, and the Talos-made pool directory Bidirectionally outside it", () => {
     const daemonSet = DaemonSetSchema.parse(
       synth().find((item) => item.kind === "DaemonSet"),
     );
     const pod = daemonSet.spec.template.spec;
     const [container] = pod.containers;
-    // The tmpfs is mounted on the host, where ZFS's kernel threads open the
-    // vdev, and chroot /host sees the same mount at the same path.
+    // The tmpfs mounted on the pool directory propagates to the host, where
+    // ZFS's kernel threads open the vdev; chroot /host sees it through slave
+    // propagation and can write nothing else on the host.
     expect(container?.volumeMounts).toEqual([
-      expect.objectContaining({ mountPath: "/host" }),
-      expect.objectContaining({
-        mountPath: `/host${CI_RAM_POOL_DIR}`,
+      {
+        name: "ci-ram-pool-host-root",
+        mountPath: "/host",
+        mountPropagation: "HostToContainer",
+        readOnly: true,
+      },
+      {
+        name: "ci-ram-pool-dir",
+        mountPath: "/ci-ram-pool",
         mountPropagation: "Bidirectional",
-      }),
+        readOnly: false,
+      },
     ]);
-    expect(container?.volumeMounts[0]?.mountPropagation).toBeUndefined();
+    expect(CI_RAM_POOL_MOUNT).toBe("/ci-ram-pool");
+    // Never nested under /host, where the propagated copy would be shadowed.
+    expect(CI_RAM_POOL_MOUNT.startsWith("/host/")).toBe(false);
+    // Talos creates the directory (the ci-ram-pool user volume); kubelet's
+    // /var/mnt is read-only, so a missing one must fail, not be created.
     expect(pod.volumes.map(({ hostPath }) => hostPath)).toEqual([
       { path: "/", type: "" },
-      { path: CI_RAM_POOL_DIR, type: "DirectoryOrCreate" },
+      { path: CI_RAM_POOL_DIR, type: "Directory" },
     ]);
   });
 
@@ -129,7 +143,8 @@ describe("liskov RAM workspace pool", () => {
     expect(script).toContain(
       `mount -t tmpfs -o "size=${String(25 * GIB)},mode=0700,huge=never" ci-ram-pool "$MOUNT"`,
     );
-    expect(script).toContain('MOUNT="/host/var/mnt/ci-ram-pool"');
+    expect(script).toContain('MOUNT="/ci-ram-pool"');
+    expect(script).toContain('HOST_MOUNTINFO="/host/proc/1/mountinfo"');
     expect(script).toContain(`truncate -s ${String(24 * GIB)} "$MOUNT/vdev"`);
     const create = script
       .slice(script.indexOf("zpool create"))
@@ -158,7 +173,7 @@ describe("liskov RAM workspace pool", () => {
     );
   });
 
-  it("never destroys, exports or deletes anything", () => {
+  it("never destroys, exports, deletes, makes directories or forces anything", () => {
     const script = ciRamPoolScript();
     for (const forbidden of [
       "zpool destroy",
@@ -166,9 +181,13 @@ describe("liskov RAM workspace pool", () => {
       "zfs destroy",
       "umount",
       "rm -",
+      "mkdir",
     ]) {
       expect(script).not.toContain(forbidden);
     }
+    const words = script.split(/\s+/u);
+    expect(words).not.toContain("-f");
+    expect(words).not.toContain("--force");
   });
 
   it("is a valid POSIX shell script", async () => {
@@ -203,10 +222,15 @@ case "$1" in
   status) echo " state: $(cat "$FAKE/pool-state")" ;;
 esac
 `;
+// A tmpfs mounted on the pod's directory reaches PID 1's mount table only
+// when propagation works; FAKE_PROPAGATE=0 keeps it in the pod.
 const FAKE_MOUNT = `#!/bin/sh
 echo "mount $*" >> "$FAKE/calls.log"
 for target; do :; done
 echo "ci-ram-pool $target tmpfs rw 0 0" >> "$FAKE/mounts"
+if [ "$FAKE_PROPAGATE" = 1 ]; then
+  echo "$HOST_TMPFS_LINE" >> "$FAKE/host/proc/1/mountinfo"
+fi
 `;
 const FAKE_TRUNCATE = `#!/bin/sh
 echo "truncate $*" >> "$FAKE/calls.log"
@@ -221,6 +245,8 @@ type Scenario = {
   vdev?: boolean;
   /** A stray file in the pool's directory. */
   stray?: boolean;
+  /** Whether a tmpfs on the pod's directory reaches PID 1's mount table. */
+  propagated?: boolean;
   /** The health a create or import leaves the pool in. */
   resultState?: string;
 };
@@ -234,13 +260,23 @@ afterEach(async () => {
   );
 });
 
+// PID 1's view: the shared /var, the user volume's directory, and (once it
+// propagates) the pool's tmpfs on it.
+const HOST_MOUNTINFO = [
+  "30 1 259:4 / /var rw,relatime shared:27 - xfs /dev/nvme0n1p4 rw",
+  `61 30 259:4 /mnt/ci-ram-pool ${CI_RAM_POOL_DIR} rw,relatime shared:27 - xfs /dev/nvme0n1p4 rw`,
+];
+const HOST_TMPFS_LINE = `412 61 0:93 / ${CI_RAM_POOL_DIR} rw,relatime shared:301 - tmpfs ci-ram-pool rw,size=26214400k,mode=700,huge=never`;
+
 async function reconcile(scenario: Scenario) {
   const fake = await mkdtemp(path.join(tmpdir(), "ci-ram-pool-"));
   directories.push(fake);
   const hostRoot = path.join(fake, "host");
-  const mount = `${hostRoot}${CI_RAM_POOL_DIR}`;
+  const mount = path.join(fake, "ci-ram-pool");
   const bin = path.join(fake, "bin");
+  const propagated = scenario.propagated ?? true;
   await mkdir(mount, { recursive: true });
+  await mkdir(path.join(hostRoot, "proc", "1"), { recursive: true });
   await mkdir(bin);
   for (const [name, body] of [
     ["chroot", FAKE_CHROOT],
@@ -251,9 +287,17 @@ async function reconcile(scenario: Scenario) {
     await chmod(path.join(bin, name), 0o755);
   }
   // The hostPath bind itself is in the mount table; only a tmpfs on it counts.
-  const mounts = [`/dev/nvme0n1p6 ${mount} xfs rw 0 0`];
-  if (scenario.tmpfs === true) mounts.push(`ci-ram-pool ${mount} tmpfs rw 0 0`);
+  const mounts = [`/dev/nvme0n1p4 ${mount} xfs rw 0 0`];
+  const hostMounts = [...HOST_MOUNTINFO];
+  if (scenario.tmpfs === true) {
+    mounts.push(`ci-ram-pool ${mount} tmpfs rw 0 0`);
+    if (propagated) hostMounts.push(HOST_TMPFS_LINE);
+  }
   await Bun.write(path.join(fake, "mounts"), `${mounts.join("\n")}\n`);
+  await Bun.write(
+    path.join(hostRoot, "proc", "1", "mountinfo"),
+    `${hostMounts.join("\n")}\n`,
+  );
   await Bun.write(path.join(fake, "calls.log"), "");
   if (scenario.imported !== undefined) {
     await Bun.write(path.join(fake, "pool-state"), `${scenario.imported}\n`);
@@ -268,6 +312,7 @@ async function reconcile(scenario: Scenario) {
       ciRamPoolReconcileScript({
         hostRoot,
         mounts: path.join(fake, "mounts"),
+        mount,
       }),
     ],
     {
@@ -275,6 +320,8 @@ async function reconcile(scenario: Scenario) {
         ...Bun.env,
         FAKE: fake,
         FAKE_RESULT_STATE: scenario.resultState ?? "ONLINE",
+        FAKE_PROPAGATE: propagated ? "1" : "0",
+        HOST_TMPFS_LINE,
         PATH: `${bin}:${Bun.env["PATH"] ?? ""}`,
       },
       stdout: "pipe",
@@ -298,6 +345,7 @@ async function reconcile(scenario: Scenario) {
         !call.startsWith("zpool list") && !call.startsWith("zpool status"),
     ),
     mount,
+    hostMountinfo: path.join(hostRoot, "proc", "1", "mountinfo"),
   };
 }
 
@@ -356,6 +404,33 @@ describe("RAM pool reconcile", () => {
       `truncate -s ${String(24 * GIB)} ${result.mount}/vdev`,
       expect.stringMatching(/^zpool create /u),
     ]);
+  });
+
+  it("fails before any zpool call when the tmpfs it mounted is missing from PID 1's mount table", async () => {
+    const result = await reconcile({ propagated: false });
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain(
+      `FATAL: no tmpfs at ${CI_RAM_POOL_DIR} in ${result.hostMountinfo}`,
+    );
+    expect(result.stderr).toContain("did not propagate to the host");
+    // The tmpfs was mounted in the pod; nothing was written to it or to ZFS.
+    expect(result.mutations).toEqual([
+      `mount -t tmpfs -o size=${String(25 * GIB)},mode=0700,huge=never ci-ram-pool ${result.mount}`,
+    ]);
+    expect(result.calls.filter((call) => call.startsWith("zpool "))).toEqual([
+      `zpool list -H -o name ${CI_RAM_POOL}`,
+    ]);
+  });
+
+  it("refuses to import from a tmpfs that the host's mount table does not show", async () => {
+    const result = await reconcile({
+      tmpfs: true,
+      vdev: true,
+      propagated: false,
+    });
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain(`FATAL: no tmpfs at ${CI_RAM_POOL_DIR}`);
+    expect(result.mutations).toEqual([]);
   });
 
   it("refuses a directory with no tmpfs that is not empty", async () => {

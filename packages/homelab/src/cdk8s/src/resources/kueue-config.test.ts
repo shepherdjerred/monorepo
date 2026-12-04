@@ -22,7 +22,11 @@ import {
   CI_LIGHT_WORKFLOWS,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
 import { transitionRendering } from "@shepherdjerred/homelab/cdk8s/src/release-configuration.ts";
-import { ciRamPoolMemoryGib } from "@shepherdjerred/homelab/cdk8s/src/resources/ci-ram-pool.ts";
+import {
+  ciRamPoolMemoryGib,
+  createCiRamPool,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/ci-ram-pool.ts";
+import { createWoodpeckerAgent } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/agent.ts";
 
 const ClusterQueueSchema = z.object({
   apiVersion: z.literal("kueue.x-k8s.io/v1beta2"),
@@ -122,6 +126,85 @@ function synthKueueAppDocuments(): unknown[] {
   return synthDocuments(createKueueApp);
 }
 
+const MEMORY_UNITS_GIB: Record<string, number> = {
+  Mi: 1 / 1024,
+  Gi: 1,
+};
+
+/** A rendered memory request in GiB; only the units cdk8s renders here. */
+function memoryGib(quantity: string): number {
+  const match = /^(\d+(?:\.\d+)?)(Mi|Gi)$/u.exec(quantity);
+  const unit =
+    match?.[2] === undefined ? undefined : MEMORY_UNITS_GIB[match[2]];
+  if (unit === undefined || match?.[1] === undefined) {
+    throw new Error(`Unexpected memory quantity: ${quantity}`);
+  }
+  return Number(match[1]) * unit;
+}
+
+const PodTemplateWorkloadSchema = z.object({
+  kind: z.enum(["Deployment", "DaemonSet"]),
+  spec: z.object({
+    replicas: z.number().optional(),
+    template: z.object({
+      spec: z.object({
+        initContainers: z
+          .array(
+            z.object({
+              resources: z.object({
+                requests: z.object({ memory: z.string() }).loose(),
+              }),
+            }),
+          )
+          .optional(),
+        containers: z.array(
+          z.object({
+            resources: z.object({
+              requests: z.object({ memory: z.string() }).loose(),
+            }),
+          }),
+        ),
+      }),
+    }),
+  }),
+});
+
+/**
+ * The memory every Deployment and DaemonSet `create` renders requests on
+ * liskov: per pod, its containers' sum or its largest init container,
+ * whichever is larger, times its replicas.
+ */
+function renderedPodRequestsGib(create: (chart: Chart) => unknown): number {
+  const chart = new Chart(new App(), "resident", {
+    disableResourceNameHashes: true,
+  });
+  create(chart);
+  return chart
+    .toJson()
+    .filter(
+      (object) =>
+        z
+          .object({ kind: PodTemplateWorkloadSchema.shape.kind })
+          .loose()
+          .safeParse(object).success,
+    )
+    .map((object) => {
+      const workload = PodTemplateWorkloadSchema.parse(object);
+      const pod = workload.spec.template.spec;
+      const containers = pod.containers
+        .map(({ resources }) => memoryGib(resources.requests.memory))
+        .reduce((total, gib) => total + gib, 0);
+      const init = Math.max(
+        0,
+        ...(pod.initContainers ?? []).map(({ resources }) =>
+          memoryGib(resources.requests.memory),
+        ),
+      );
+      return Math.max(containers, init) * (workload.spec.replicas ?? 1);
+    })
+    .reduce((total, gib) => total + gib, 0);
+}
+
 describe("kueue-config", () => {
   it("disables Kueue readiness eviction for long-running CI", () => {
     const documents = synthKueueAppDocuments();
@@ -200,31 +283,6 @@ describe("kueue-config", () => {
       "ephemeral-storage": "68Gi",
     });
     expect(CI_ADMISSION_BUDGET.ramPool).toEqual({ memory: "13Gi" });
-  });
-
-  it("keeps every queue's memory plus resident requests and the RAM pool within liskov's allocatable memory", () => {
-    // Kueue admits against each queue alone, so an admitted pod can still sit
-    // unschedulable when the queues together exceed the node. liskov reports
-    // 95,939,924Ki (about 91.5Gi) allocatable. Measured 2026-11-27, the
-    // requests resident outside Kueue were 6.7Gi with four agents: buildkitd
-    // 5Gi (`resources/buildkitd.ts`), the agents 128Mi each, prometheus 320Mi,
-    // openebs 256Mi, promtail 256Mi, kube-system 150Mi, ci-cache 128Mi and
-    // small daemons. Six agents make it 6.96Gi. The RAM workspace pool's pod
-    // requests the memory its pool holds outside every container
-    // (`resources/ci-ram-pool.ts`) on top of that.
-    const LISKOV_ALLOCATABLE_GIB = 91.5;
-    const RESIDENT_MEMORY_ALLOWANCE_GIB = 7;
-    const RAM_POOL_GIB = ciRamPoolMemoryGib();
-    const queuedGib = CLUSTER_QUEUES.map((name) => {
-      const memory = quota(name, "memory") ?? "";
-      if (!/^\d+Gi$/u.test(memory)) {
-        throw new Error(`${name} memory quota is not whole Gi: ${memory}`);
-      }
-      return Number.parseInt(memory, 10);
-    }).reduce((total, gib) => total + gib, 0);
-    expect(
-      queuedGib + RESIDENT_MEMORY_ALLOWANCE_GIB + RAM_POOL_GIB,
-    ).toBeLessThanOrEqual(LISKOV_ALLOCATABLE_GIB);
   });
 
   it("keeps every queue's ephemeral storage within liskov's allocatable ephemeral storage", () => {
@@ -374,6 +432,36 @@ describe("kueue-config", () => {
     for (const name of CLUSTER_QUEUES) {
       expect(clusterQueue(name).spec).not.toHaveProperty("cohortName");
     }
+  });
+});
+
+describe("liskov memory fit", () => {
+  it("keeps every queue's memory plus resident requests and the RAM pool within liskov's allocatable memory", () => {
+    // Kueue admits against each queue alone, so an admitted pod can still sit
+    // unschedulable when the queues together exceed the node. liskov reports
+    // 95,939,924Ki allocatable. The requests resident outside Kueue are
+    // derived from what this repository renders, so adding an agent or a
+    // container to the pool's pod moves the sum: the Woodpecker agents and
+    // the RAM workspace pool's pod (its `ramPool` reservation plus every other
+    // container in it). Everything else resident was measured 2026-12-03 at
+    // 6.96Gi with six 128Mi agents, so 6.21Gi: buildkitd 5Gi
+    // (`resources/buildkitd.ts`), prometheus 320Mi, openebs 256Mi, promtail
+    // 256Mi, kube-system 150Mi, ci-cache 128Mi and small daemons.
+    const LISKOV_ALLOCATABLE_GIB = 95_939_924 / 1024 ** 2;
+    const OTHER_RESIDENT_GIB = 6.21;
+    const agentsGib = renderedPodRequestsGib(createWoodpeckerAgent);
+    const ramPoolPodGib = renderedPodRequestsGib(createCiRamPool);
+    expect(ramPoolPodGib).toBeGreaterThanOrEqual(ciRamPoolMemoryGib());
+    const queuedGib = CLUSTER_QUEUES.map((name) => {
+      const memory = quota(name, "memory") ?? "";
+      if (!/^\d+Gi$/u.test(memory)) {
+        throw new Error(`${name} memory quota is not whole Gi: ${memory}`);
+      }
+      return Number.parseInt(memory, 10);
+    }).reduce((total, gib) => total + gib, 0);
+    expect(
+      queuedGib + OTHER_RESIDENT_GIB + agentsGib + ramPoolPodGib,
+    ).toBeLessThanOrEqual(LISKOV_ALLOCATABLE_GIB);
   });
 });
 

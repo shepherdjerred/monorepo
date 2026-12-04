@@ -12,8 +12,27 @@ const available = (value: string) => ({
   series: `zfs_dataset_available_bytes{node="liskov",dataset_name="zfspv-pool-ram",instance="liskov:9100"}`,
   values: value,
 });
-const used = (dataset: string, value: string) => ({
-  series: `zfs_dataset_used_bytes{node="liskov",dataset_name="${dataset}",instance="liskov:9100"}`,
+const TMPFS_BYTES = 25 * GIB;
+/** A tmpfs's size and its available bytes, as node-exporter reports them. */
+const tmpfs = (mountpoint: string, usedValues: string) => [
+  {
+    series: `node_filesystem_size_bytes{node="liskov",mountpoint="${mountpoint}",fstype="tmpfs",device="ci-ram-pool",instance="liskov:9100"}`,
+    values: `${String(TMPFS_BYTES)}x40`,
+  },
+  {
+    series: `node_filesystem_avail_bytes{node="liskov",mountpoint="${mountpoint}",fstype="tmpfs",device="ci-ram-pool",instance="liskov:9100"}`,
+    // Each step is "<used GiB>x<count>"; available is the size less it.
+    values: usedValues
+      .split(" ")
+      .map((step) => {
+        const [usedGib = "", count = ""] = step.split("x");
+        return `${String(TMPFS_BYTES - Number(usedGib) * GIB)}x${count}`;
+      })
+      .join(" "),
+  },
+];
+const zfsUsed = (value: string) => ({
+  series: `zfs_dataset_used_bytes{node="liskov",dataset_name="zfspv-pool-ram",instance="liskov:9100"}`,
   values: value,
 });
 
@@ -104,17 +123,22 @@ test("CIRamPoolSpaceLow fires below 2 GiB free after five minutes", async () => 
   ]);
 });
 
-test("CIRamPoolOverReservation fires when the pool holds more than its reservation for 15 minutes", async () => {
+test("CIRamPoolOverReservation fires when the pool's tmpfs holds more than its reservation for 15 minutes", async () => {
   const reserved = ciRamPoolMemoryGib();
-  const over = String((reserved + 1) * GIB);
-  const under = String((reserved - 2) * GIB);
+  const over = String(reserved + 1);
+  const under = String(reserved - 2);
   await runPromtool([
     {
       input_series: [
-        // Above the reservation for 20 minutes, after 5 minutes under it.
-        used("zfspv-pool-ram", `${under}x5 ${over}x20`),
-        // A child dataset's bytes are already in the pool's root dataset.
-        used("zfspv-pool-ram/pvc-a", `${over}x25`),
+        // Resident above the reservation for 20 minutes, after 5 under it,
+        // while ZFS reports far less: freed space autotrim has not returned.
+        ...tmpfs("/var/mnt/ci-ram-pool", `${under}x5 ${over}x20`),
+        zfsUsed(`${String(4 * GIB)}x25`),
+        // Another tmpfs, such as a verify pod's RAM scratch, never counts.
+        ...tmpfs(
+          "/var/lib/kubelet/pods/a/volumes/kubernetes.io~empty-dir/scratch",
+          `${String(reserved + 6)}x25`,
+        ),
       ],
       alert_rule_test: [
         {
@@ -131,7 +155,7 @@ test("CIRamPoolOverReservation fires when the pool holds more than its reservati
                 severity: "warning",
                 category: "ci",
                 node: "liskov",
-                dataset_name: "zfspv-pool-ram",
+                mountpoint: "/var/mnt/ci-ram-pool",
               },
             },
           ],
@@ -139,8 +163,12 @@ test("CIRamPoolOverReservation fires when the pool holds more than its reservati
       ],
     },
     {
-      // A 10-minute excursion above it, then back under: quiet.
-      input_series: [used("zfspv-pool-ram", `${over}x10 ${under}x15`)],
+      // A 10-minute excursion above it, then back under: quiet. ZFS used
+      // bytes above it alone do not fire either.
+      input_series: [
+        ...tmpfs("/var/mnt/ci-ram-pool", `${over}x10 ${under}x15`),
+        zfsUsed(`${String((reserved + 4) * GIB)}x25`),
+      ],
       alert_rule_test: [
         {
           eval_time: "12m",
