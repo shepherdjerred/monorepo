@@ -14,6 +14,8 @@ import { MovieFilePlanV2Schema } from "#shared/movie-editions/file-plan-v2.ts";
 import { FilePlanSchema } from "#automation/files/types.ts";
 import { inspectMedia } from "#filesystem/media-tools.ts";
 import { ManifestSchema } from "#filesystem/operations-types.ts";
+import { MovieStagingJournalSchema } from "#filesystem/operations/movie-staging.ts";
+import { movieStagingPartialPath } from "#filesystem/movie-staging-copy.ts";
 import { inspectAndStageMovieV4 } from "./inspection.ts";
 
 const h = automationTestHarness();
@@ -214,6 +216,15 @@ test("cancellation after copying prevents staging acceptance and never publishes
   await expect(
     inspectAndStageMovieV4(f.files.context, f.input),
   ).rejects.toMatchObject({ reason: "movie_acquisition_obsolete" });
+  await assertRejectedStaging(f);
+  expect(
+    await h
+      .database()
+      .libraryAsset.count({ where: { editionRootId: f.media.id } }),
+  ).toBe(0);
+});
+
+async function assertRejectedStaging(f: Awaited<ReturnType<typeof fixture>>) {
   const recorded = await h
     .database()
     .acquisitionAttempt.findUniqueOrThrow({ where: { id: f.attempt.id } });
@@ -221,7 +232,9 @@ test("cancellation after copying prevents staging acceptance and never publishes
   expect(recorded.movieEditionAuthority).toEqual(
     f.attempt.movieEditionAuthority,
   );
-  const journal = ManifestSchema.parse(
+  const journal = ManifestSchema.extend({
+    movieStaging: MovieStagingJournalSchema,
+  }).parse(
     JSON.parse(
       await readFile(
         path.join(
@@ -238,31 +251,24 @@ test("cancellation after copying prevents staging acceptance and never publishes
     operationId: entry.operationId,
     sha256: entry.checksum,
   });
+  const copy = journal.movieStaging.copy;
+  if (copy?.phase !== "copying")
+    throw new Error("Missing private staging allocation");
+  expect(journal.movieStaging.digest).toMatchObject({
+    status: "verified",
+    sha256: entry.checksum,
+  });
+  const staged = path.join(f.files.roots.control, "staging", entry.operationId);
+  expect(await Bun.file(staged).exists()).toBe(false);
   expect(
-    await Bun.file(
-      path.join(f.files.roots.control, "staging", entry.operationId),
-    ).exists(),
-  ).toBe(false);
-  expect(
-    await Bun.file(
-      path.join(
-        f.files.roots.control,
-        "staging",
-        `${entry.operationId}.partial`,
-      ),
-    ).bytes(),
+    await Bun.file(movieStagingPartialPath(staged, copy.scratchId)).bytes(),
   ).toEqual(clip);
   expect(
     await Bun.file(
       path.join(f.files.roots.library, entry.libraryPath),
     ).exists(),
   ).toBe(false);
-  expect(
-    await h
-      .database()
-      .libraryAsset.count({ where: { editionRootId: f.media.id } }),
-  ).toBe(0);
-});
+}
 
 test("staging retains the original invocation observation and sixty-second authority ceiling", async () => {
   const f = await fixture();
@@ -283,44 +289,5 @@ test("staging retains the original invocation observation and sixty-second autho
   ).rejects.toMatchObject({ reason: "publication_authority_expired" });
   expect(captures).toBe(1);
   expect(execution.observed).toEqual(observed);
-  const recorded = await h
-    .database()
-    .acquisitionAttempt.findUniqueOrThrow({ where: { id: f.attempt.id } });
-  const entry = MovieFilePlanV2Schema.parse(recorded.filePlan).entries[0];
-  const journal = ManifestSchema.parse(
-    JSON.parse(
-      await readFile(
-        path.join(
-          f.files.roots.control,
-          "journal",
-          `${entry.operationId}.json`,
-        ),
-        "utf8",
-      ),
-    ),
-  );
-  expect(journal).toMatchObject({
-    phase: "prepared",
-    operationId: entry.operationId,
-    sha256: entry.checksum,
-  });
-  expect(
-    await Bun.file(
-      path.join(f.files.roots.control, "staging", entry.operationId),
-    ).exists(),
-  ).toBe(false);
-  expect(
-    await Bun.file(
-      path.join(
-        f.files.roots.control,
-        "staging",
-        `${entry.operationId}.partial`,
-      ),
-    ).bytes(),
-  ).toEqual(clip);
-  expect(
-    await Bun.file(
-      path.join(f.files.roots.library, entry.libraryPath),
-    ).exists(),
-  ).toBe(false);
+  await assertRejectedStaging(f);
 });

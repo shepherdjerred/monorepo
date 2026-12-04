@@ -37,7 +37,7 @@ export type MediaUpgradeBatchResultV1<
   State extends "exposed" | "aborted" | "retired",
 > =
   | { status: State; nextBatchIndex: number | null }
-  | { status: "protected" | "obsolete"; reason: string };
+  | { status: "protected" | "obsolete"; reason: string; checkpointed?: true };
 export type MediaUpgradeVerificationV1 =
   | { status: "verified" }
   | { status: "waiting" | "protected" | "obsolete"; reason: string };

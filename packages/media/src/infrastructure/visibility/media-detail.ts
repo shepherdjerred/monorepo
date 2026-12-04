@@ -1,10 +1,14 @@
 import type { MediaActor } from "#application/auth.ts";
 import { MediaError } from "#application/errors.ts";
 import type { Database } from "#infrastructure/database.ts";
-import type { MediaItem } from "#generated/prisma/client.ts";
+import type {
+  MediaItem,
+  MediaRequest,
+  Prisma,
+} from "#generated/prisma/client.ts";
 import type { PlexAccess } from "#shared/plex-binding/contract.ts";
 import type { MovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
-import { MediaDetailSchema } from "#shared/api.ts";
+import { MediaDetailSchema, type MediaDetail } from "#shared/api.ts";
 import { LEGACY_ACTIVITY_EVENT_KIND } from "#shared/legacy-activity/contract.ts";
 import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
 import { defaultIntent } from "#shared/editions/scope.ts";
@@ -22,6 +26,10 @@ import {
   type VisibilitySections,
 } from "./access.ts";
 import { mediaVisibility } from "./detail.ts";
+import {
+  importProgressKey,
+  readMovieImportProgress,
+} from "./import-progress.ts";
 import { memberDetail } from "./member-detail.ts";
 import { externalAvailableMediaIds } from "#infrastructure/external-library/availability.ts";
 import {
@@ -202,6 +210,12 @@ export function readMediaDetail(
       plexAccess,
       visible: reader.visible,
     });
+    const progress = await detailImportProgress(
+      tx,
+      item,
+      { owner: reader.owner, epoch: runtime.recoveryEpoch },
+      scopedExternalVisibility(visibility, externalPermitted),
+    );
     const household = await defaultHouseholdCaptionRequirements(tx, item);
     const titleHousehold = await readTitleHousehold(tx, root, {
       actorId: actor.id,
@@ -217,7 +231,7 @@ export function readMediaDetail(
         ...child,
         availability: external.has(child.id) ? "available" : child.availability,
       })),
-      visibility: scopedExternalVisibility(visibility, externalPermitted),
+      ...progress,
       subtitlePolicies: policies,
       rootMediaId: root.id,
       artwork: rootArtwork(item),
@@ -273,6 +287,40 @@ export function readMediaDetail(
     });
     return reader.owner ? detail : memberDetail(detail);
   });
+}
+
+async function detailImportProgress(
+  tx: Prisma.TransactionClient,
+  item: Pick<MediaItem, "id" | "kind"> & {
+    requests: Pick<MediaRequest, "direct" | "interestState">[];
+  },
+  { owner, epoch }: { owner: boolean; epoch: number },
+  visibility: MediaVisibility,
+): Promise<Pick<MediaDetail, "visibility" | "importProgress">> {
+  // The detail query selects effective requests for the default edition,
+  // restricted to the reader for household accounts.
+  if (
+    item.kind !== "movie" ||
+    (!owner &&
+      !item.requests.some(
+        (request) => request.direct && request.interestState === "following",
+      ))
+  )
+    return { visibility };
+  const scope = { mediaId: item.id, edition: "default" };
+  const movieImports = await readMovieImportProgress(tx, [scope], epoch);
+  const importProgress = movieImports.get(importProgressKey(scope));
+  if (importProgress === undefined) return { visibility };
+  return {
+    importProgress,
+    visibility:
+      importProgress.state === "blocked"
+        ? {
+            ...visibility,
+            playback: { ...visibility.playback, upgradeInProgress: false },
+          }
+        : visibility,
+  };
 }
 
 function scopedExternalVisibility(

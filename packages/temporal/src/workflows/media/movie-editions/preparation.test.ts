@@ -17,6 +17,10 @@ async function runPreparation(
   mode: "prepared" | "blocked",
   workflowsPath = current,
   overlap: "none" | "fresh" | "resumed" | "expired" | "uncertain" = "none",
+  checkpoints: {
+    staging?: number;
+    phases?: readonly ("expose" | "prepare" | "publish" | "retire")[];
+  } = {},
 ) {
   const environment = await TestWorkflowEnvironment.createTimeSkipping();
   const mediaId = crypto.randomUUID();
@@ -30,6 +34,14 @@ async function runPreparation(
   let preparing = 0;
   let retiring = 0;
   let preflightPolling = 0;
+  let inspections = 0;
+  let promoted = false;
+  const pending = new Set(checkpoints.phases);
+  const checkpoint = { reason: "movie_staging_checkpoint" };
+  const batchCheckpoint = {
+    reason: "upgrade_publication_reconciliation_pending",
+    checkpointed: true,
+  };
   const files = await Worker.create({
     connection: environment.nativeConnection,
     taskQueue: TASK_QUEUES.MEDIA_FILES,
@@ -41,6 +53,8 @@ async function runPreparation(
             : input,
         );
         calls.push("inspect");
+        if (inspections++ < (checkpoints.staging ?? 0))
+          return Promise.resolve({ status: "blocked", ...checkpoint });
         return Promise.resolve({
           status: "staged",
           ...(overlap === "none" ? {} : { upgradeOverlap: true }),
@@ -49,7 +63,11 @@ async function runPreparation(
       exposeMediaUpgradeV1: (raw: unknown) => {
         expect(raw).toEqual({ ...input, kind: "movie", batchIndex: 0 });
         calls.push("expose");
-        return Promise.resolve({ status: "exposed", nextBatchIndex: null });
+        return Promise.resolve(
+          pending.delete("expose")
+            ? { status: "protected", ...batchCheckpoint }
+            : { status: "exposed", nextBatchIndex: null },
+        );
       },
       abortMediaUpgradeV1: () => {
         calls.push("abort");
@@ -58,6 +76,8 @@ async function runPreparation(
       prepareMoviePublicationV4: (raw: unknown) => {
         expect(raw).toEqual(input);
         calls.push("prepare");
+        if (pending.delete("prepare"))
+          return Promise.resolve({ status: "blocked", ...checkpoint });
         if (overlap === "expired" && ++preparing === 1)
           return Promise.resolve({
             status: "blocked",
@@ -75,11 +95,16 @@ async function runPreparation(
       promoteMovieFilesV4: (raw: unknown) => {
         expect(raw).toEqual(input);
         calls.push("publish");
+        if (pending.delete("publish"))
+          return Promise.resolve({ status: "blocked", ...checkpoint });
+        promoted = overlap !== "none";
         return Promise.resolve({ status: "published" });
       },
       retireMediaUpgradeAliasV1: (raw: unknown) => {
         expect(raw).toEqual({ ...input, kind: "movie", batchIndex: 0 });
         calls.push("retire alias");
+        if (pending.delete("retire"))
+          return Promise.resolve({ status: "protected", ...batchCheckpoint });
         if (overlap === "expired" && ++retiring === 1)
           return Promise.resolve({
             status: "protected",
@@ -95,7 +120,7 @@ async function runPreparation(
     activities: {
       observeMovieAcquisitionV4: () =>
         Promise.resolve(
-          overlap === "resumed"
+          promoted || overlap === "resumed"
             ? {
                 status: "ready",
                 reason: "resume_committed_publication",
@@ -181,6 +206,55 @@ test("a new scoped acquisition commits its separate preparation before publishin
   const result = await runPreparation("prepared");
   expect(result.result).toEqual({ status: "completed" });
   expect(result.calls).toEqual([
+    "inspect",
+    "prepare",
+    "publish",
+    "plex",
+    "finalize",
+    "finish:completed:null",
+  ]);
+}, 60_000);
+
+test("a movie upgrade resumes all file proof checkpoints and retires its verified alias once", async () => {
+  const result = await runPreparation("prepared", current, "fresh", {
+    phases: ["expose", "prepare", "publish", "retire"],
+  });
+  expect(result.result).toEqual({ status: "completed" });
+  expect(result.calls).toEqual([
+    "inspect",
+    "expose",
+    "inspect",
+    "expose",
+    "verify overlap",
+    "prepare",
+    "inspect",
+    "expose",
+    "verify overlap",
+    "prepare",
+    "publish",
+    "inspect",
+    "expose",
+    "verify overlap",
+    "prepare",
+    "publish",
+    "verify canonical",
+    "retire alias",
+    "verify canonical",
+    "retire alias",
+    "plex",
+    "finalize",
+    "finish:completed:null",
+  ]);
+}, 60_000);
+
+test("durable staging checkpoints resume the same acquisition before publishing", async () => {
+  const result = await runPreparation("prepared", current, "none", {
+    staging: 2,
+  });
+  expect(result.result).toEqual({ status: "completed" });
+  expect(result.calls).toEqual([
+    "inspect",
+    "inspect",
     "inspect",
     "prepare",
     "publish",

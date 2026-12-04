@@ -1,4 +1,5 @@
 import type { Availability } from "#shared/contract.ts";
+import type { MovieImportProgress } from "#shared/visibility/import-progress.ts";
 import type { Copy } from "./copy.ts";
 
 /**
@@ -19,3 +20,23 @@ export const IN_FLIGHT_COPY = {
   quarantined: null,
   removed: null,
 } as const satisfies Record<Availability, (Copy & { step: number }) | null>;
+
+export const IMPORT_PROGRESS_COPY = {
+  checking: IN_FLIGHT_COPY.validating,
+  importing: IN_FLIGHT_COPY.importing,
+  blocked: { label: "Import blocked", tone: "warn", step: 5 },
+} as const satisfies Record<
+  MovieImportProgress["state"],
+  Copy & { step: number }
+>;
+
+export const IMPORT_BLOCK_REASON = {
+  staging_conflict: "A staging file needs recovery.",
+  plex_verification: "Plex verification needs attention.",
+  processing_window_expired: "The import ran out of time to finish.",
+  request_verification: "Media needs to verify the original request again.",
+  other: "Media needs to reconcile this import.",
+} satisfies Record<
+  Extract<MovieImportProgress, { state: "blocked" }>["reason"],
+  string
+>;

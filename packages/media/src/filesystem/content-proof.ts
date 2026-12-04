@@ -1,5 +1,6 @@
 import { link, lstat, rename } from "node:fs/promises";
 import nodePath from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { exists, unlinkRegular } from "./operations-io.ts";
 import { FileOperationConflict } from "./operations-types.ts";
 import {
@@ -8,6 +9,11 @@ import {
   type VerifiedFileProof,
 } from "./verification.ts";
 
+type LocalMeasurement = {
+  proof: VerifiedFileProof;
+  ancestors: ReturnType<ContentProof["reviewAncestors"]>;
+};
+
 /** Process-local evidence, including absence. Never serialize this capability into a journal. */
 export class ContentProof {
   private readonly files = new Map<string, VerifiedFileProof | null>();
@@ -15,7 +21,43 @@ export class ContentProof {
   private sealedAt: number | null = null;
   private measurementGuard: (() => void) | undefined;
 
-  async capture(path: string, checkpoint: () => Promise<void>): Promise<void> {
+  async capture(
+    path: string,
+    checkpoint: () => Promise<void>,
+    measure?: () => Promise<LocalMeasurement | null>,
+  ): Promise<void> {
+    await this.captureWith(path, () =>
+      this.captureFile(path, checkpoint, measure),
+    );
+  }
+
+  /** Import a locally measured checksum while rechecking its native file identity. */
+  async captureVerified(
+    proof: VerifiedFileProof,
+    parents: ReturnType<ContentProof["reviewAncestors"]>,
+  ): Promise<void> {
+    await this.captureWith(proof.target, () =>
+      this.checkMeasurement(proof.target, { proof, ancestors: parents }),
+    );
+  }
+
+  private async checkMeasurement(
+    path: string,
+    measured: LocalMeasurement | null,
+  ) {
+    if (
+      measured === null ||
+      !isDeepStrictEqual(this.reviewAncestors(path), measured.ancestors)
+    )
+      throw new FileOperationConflict("Measured media path changed");
+    await requireFileIdentity(path, measured.proof);
+    return measured.proof;
+  }
+
+  private async captureWith(
+    path: string,
+    measure: () => Promise<VerifiedFileProof | null>,
+  ): Promise<void> {
     if (this.sealedAt !== null)
       throw new FileOperationConflict("Content proof is already sealed");
     if (this.files.has(path)) return;
@@ -29,11 +71,15 @@ export class ContentProof {
         this.parents.set(parent, { dev: info.dev, ino: info.ino });
     }
     await this.assertParents(path);
-    this.files.set(path, await this.captureFile(path, checkpoint));
+    this.files.set(path, await measure());
     await this.assertParents(path);
   }
 
-  private async captureFile(path: string, checkpoint: () => Promise<void>) {
+  private async captureFile(
+    path: string,
+    checkpoint: () => Promise<void>,
+    measure?: () => Promise<LocalMeasurement | null>,
+  ) {
     if (!(await exists(path))) return null;
     const identity = await lstat(path, { bigint: true });
     const existing = [...this.files.values()].find(
@@ -41,7 +87,9 @@ export class ContentProof {
         file !== null && file.dev === identity.dev && file.ino === identity.ino,
     );
     if (existing === undefined || existing === null)
-      return await hashStableFile(path, checkpoint);
+      return measure === undefined
+        ? await hashStableFile(path, checkpoint)
+        : await this.checkMeasurement(path, await measure());
     const alias = Object.freeze({
       ...existing,
       target: path,

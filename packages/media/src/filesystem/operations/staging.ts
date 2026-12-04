@@ -32,11 +32,17 @@ import {
   type FileOperationManifest,
   type MediaFileRoots,
 } from "#filesystem/operations-types.ts";
+import {
+  MovieStagingJournalSchema,
+  prepareResumableMovie,
+} from "./movie-staging.ts";
+import { movieContentMeasurements } from "./movie-content.ts";
 
 /** Only the originating FileOperations instance can consume this handle. JSON cannot reconstruct it. */
 export type PreparedImport = Readonly<{ operationId: string }>;
 /** Only the prepared-copy reader consumes this ACK; ordinary manifests stay literal v1. */
 const PreparedImportJournalSchema = ManifestSchema.extend({
+  movieStaging: MovieStagingJournalSchema.optional(),
   streamedPartial: ExclusiveCopyReceiptSchema.optional(),
   preparedPartial: z
     .strictObject({
@@ -55,6 +61,21 @@ type Prepared = {
   content: ContentProof;
   partial: string;
   staged: string;
+};
+type MoviePreparation = Pick<
+  Parameters<typeof movieContentMeasurements>[0],
+  "verifyPlexExclusion"
+>;
+type StagingSession = {
+  staged: string;
+  read: () => Pick<
+    Prepared,
+    "manifest" | "journalPath" | "journalProof" | "journalContent"
+  >;
+  save: (
+    next: PreparedImportJournal,
+    validate?: () => Promise<void>,
+  ) => Promise<void>;
 };
 type CopyIO = {
   requireDigest: (path: string, checksum: string) => Promise<void>;
@@ -117,7 +138,10 @@ export class ImportStaging {
     },
   ) {}
 
-  async prepare(input: ImportFile): Promise<PreparedImport> {
+  async prepare(
+    input: ImportFile,
+    movie?: MoviePreparation,
+  ): Promise<PreparedImport> {
     IdSchema.parse(input.operationId);
     DigestSchema.parse(input.sha256);
     if (input.previousSha256 !== undefined)
@@ -135,118 +159,186 @@ export class ImportStaging {
     });
     return locks.withLock(`operation:${input.operationId}`, async () => {
       this.context.beforeEffect();
-      const original = await journal.prepare(descriptor);
-      if (original.phase === "complete")
-        throw new FileOperationConflict(
-          "Completed imports require committed readback",
-        );
-      const journalPath = await this.context.controlPath(
-        `journal/${input.operationId}.json`,
+      const session = await this.openSession(await journal.prepare(descriptor));
+      const prepared =
+        movie === undefined
+          ? await this.prepareLegacy(session)
+          : await this.prepareMovie(session, movie);
+      const captured = session.read();
+      await captured.journalContent.digest(captured.journalPath);
+      return this.retainPrepared({
+        ...captured,
+        staged: session.staged,
+        ...prepared,
+      });
+    });
+  }
+
+  private async openSession(
+    original: FileOperationManifest,
+  ): Promise<StagingSession> {
+    const { beforeEffect, checkpoint, controlPath, journal } = this.context;
+    if (original.phase === "complete")
+      throw new FileOperationConflict(
+        "Completed imports require committed readback",
       );
-      let manifest = PreparedImportJournalSchema.parse(
-        JSON.parse(await readFile(journalPath, "utf8")),
+    const journalPath = await controlPath(
+      `journal/${original.operationId}.json`,
+    );
+    let manifest = PreparedImportJournalSchema.parse(
+      JSON.parse(await readFile(journalPath, "utf8")),
+    );
+    if (
+      JSON.stringify(ManifestSchema.parse(manifest)) !==
+      JSON.stringify(original)
+    )
+      throw new FileOperationConflict("Prepared import journal changed");
+    const capture = () =>
+      capturePreparedJournal(journalPath, manifest, () =>
+        checkpoint("hashing"),
       );
-      if (
-        JSON.stringify(ManifestSchema.parse(manifest)) !==
-        JSON.stringify(original)
-      )
-        throw new FileOperationConflict("Prepared import journal changed");
-      // Retain the actual original journal before any long copy/hash awaits.
-      let originalJournal = await capturePreparedJournal(
-        journalPath,
+    let measured = await capture();
+    return {
+      staged: await controlPath(`staging/${original.operationId}`),
+      read: () => ({
         manifest,
-        () => this.context.checkpoint("hashing"),
-      );
-      const staged = await this.context.controlPath(
-        `staging/${input.operationId}`,
-      );
-      const partial = `${staged}.partial`;
-      if (
-        manifest.streamedPartial !== undefined &&
-        manifest.phase !== "prepared"
-      )
-        throw new FileOperationConflict("Invalid streamed partial receipt");
-      const copied = await this.preparePartial(manifest, partial, staged);
-      if (copied?.receipt !== undefined) {
-        // Retain the actual exclusive, fsynced copy before the independent
-        // target hash. A fresh invocation can finish verification if this
-        // invocation expires during readback.
-        await syncDirectory(nodePath.dirname(partial));
-        this.context.beforeEffect();
-        manifest = { ...manifest, streamedPartial: copied.receipt };
-        await journal.save(manifest, {
+        journalPath,
+        journalProof: measured.proof,
+        journalContent: measured.content,
+      }),
+      save: async (next, validate) => {
+        const canonical = PreparedImportJournalSchema.parse(next);
+        beforeEffect();
+        await journal.save(canonical, {
           validateBeforeInstall: async () => {
-            await originalJournal.content.digest(journalPath);
-            await copied.assertUnchanged();
+            await measured.content.digest(journalPath);
+            await validate?.();
           },
         });
-        originalJournal = await capturePreparedJournal(
-          journalPath,
-          manifest,
-          () => this.context.checkpoint("hashing"),
-        );
-      }
-      const content = new ContentProof();
-      await copied?.assertUnchanged();
-      for (const path of [partial, staged])
-        await content.capture(path, () => this.context.checkpoint("hashing"));
-      content.seal();
-      await copied?.assertUnchanged();
-      if (
-        (await content.digest(
-          manifest.phase === "staged" ? staged : partial,
-        )) !== input.sha256
-      )
-        throw new FileOperationConflict("Prepared import content changed");
-      await originalJournal.content.digest(journalPath);
-      if (manifest.phase === "prepared") {
-        const identity = await content.reviewIdentity(partial);
-        const verified = await content.verifiedFile(partial);
-        const acknowledged = manifest.preparedPartial;
-        if (acknowledged === undefined) {
-          // This acknowledgment attests independently measured destination bytes.
-          // Retain the source receipt through staging so another invocation
-          // can finish without reading both large files in one window.
-          this.context.beforeEffect();
-          manifest = {
-            ...manifest,
-            preparedPartial: {
-              schemaVersion: 1,
-              sizeBytes: verified.sizeBytes,
-              identity,
-            },
-          };
-          await journal.save(manifest, {
-            validateBeforeInstall: async () => {
-              await originalJournal.content.digest(journalPath);
-              await copied?.assertUnchanged();
-            },
-          });
-        } else if (
-          acknowledged.sizeBytes !== verified.sizeBytes ||
-          JSON.stringify(acknowledged.identity) !== JSON.stringify(identity)
-        )
-          throw new FileOperationConflict(
-            "Prepared import partial identity changed",
-          );
-      }
-      const acknowledgedJournal = await capturePreparedJournal(
-        journalPath,
-        manifest,
-        () => this.context.checkpoint("hashing"),
-      );
-      const handle = Object.freeze({ operationId: input.operationId });
-      this.prepared.set(handle, {
-        manifest,
-        journalPath,
-        journalProof: acknowledgedJournal.proof,
-        journalContent: acknowledgedJournal.content,
-        content,
-        partial,
-        staged,
+        manifest = canonical;
+        measured = await capture();
+      },
+    };
+  }
+
+  private async prepareMovie(session: StagingSession, movie: MoviePreparation) {
+    const { manifest } = session.read();
+    if (
+      manifest.streamedPartial !== undefined ||
+      manifest.preparedPartial !== undefined
+    )
+      return await this.prepareLegacy(session);
+    const { checkpoint, beforeEffect, minimumFreeBytes, roots } = this.context;
+    if (manifest.phase === "staged") {
+      if (manifest.movieStaging !== undefined)
+        throw new FileOperationConflict("Invalid staged movie journal");
+      const measure = movieContentMeasurements({
+        roots,
+        verifyPlexExclusion: movie.verifyPlexExclusion,
+        operationId: manifest.operationId,
+        checkpoint: () => checkpoint("hashing"),
+        assertActive: beforeEffect,
       });
-      return handle;
+      const observed = await measure(
+        "control",
+        `staging/${manifest.operationId}`,
+      );
+      if (
+        observed?.proof.target !== session.staged ||
+        observed.proof.sha256 !== manifest.sha256
+      )
+        throw new FileOperationConflict("Staged movie checksum changed");
+      const content = new ContentProof();
+      await content.captureVerified(observed.proof, observed.ancestors);
+      content.seal();
+      return { content, partial: session.staged };
+    }
+    return await prepareResumableMovie({
+      source: manifest.source,
+      staged: session.staged,
+      checksum: manifest.sha256,
+      state: manifest.movieStaging ?? {},
+      persist: async (movieStaging) => {
+        await session.save({ ...manifest, movieStaging });
+      },
+      checkpoint,
+      beforeEffect,
+      ...(minimumFreeBytes === undefined ? {} : { minimumFreeBytes }),
     });
+  }
+
+  private async prepareLegacy(session: StagingSession) {
+    const { staged } = session;
+    const { manifest } = session.read();
+    if (manifest.movieStaging !== undefined)
+      throw new FileOperationConflict("Invalid resumable staging journal");
+    if (manifest.streamedPartial !== undefined && manifest.phase !== "prepared")
+      throw new FileOperationConflict("Invalid streamed partial receipt");
+    const partial = `${staged}.partial`;
+    const copied = await this.preparePartial(manifest, partial, staged);
+    if (copied?.receipt !== undefined) {
+      // A fresh invocation can finish the independent target hash after a crash.
+      await syncDirectory(nodePath.dirname(partial));
+      await session.save(
+        { ...manifest, streamedPartial: copied.receipt },
+        copied.assertUnchanged,
+      );
+    }
+    const content = new ContentProof();
+    await copied?.assertUnchanged();
+    for (const path of [partial, staged])
+      await content.capture(path, () => this.context.checkpoint("hashing"));
+    content.seal();
+    await copied?.assertUnchanged();
+    if (
+      (await content.digest(manifest.phase === "staged" ? staged : partial)) !==
+      manifest.sha256
+    )
+      throw new FileOperationConflict("Prepared import content changed");
+    if (manifest.phase === "prepared")
+      await this.acknowledgeLegacyPartial(
+        session,
+        partial,
+        content,
+        copied?.assertUnchanged,
+      );
+    return { content, partial };
+  }
+
+  private async acknowledgeLegacyPartial(
+    session: StagingSession,
+    partial: string,
+    content: ContentProof,
+    validate: (() => Promise<void>) | undefined,
+  ) {
+    const { manifest } = session.read();
+    const identity = await content.reviewIdentity(partial);
+    const { sizeBytes } = await content.verifiedFile(partial);
+    const acknowledged = manifest.preparedPartial;
+    if (acknowledged === undefined) {
+      await session.save(
+        {
+          ...manifest,
+          preparedPartial: { schemaVersion: 1, sizeBytes, identity },
+        },
+        validate,
+      );
+    } else if (
+      acknowledged.sizeBytes !== sizeBytes ||
+      JSON.stringify(acknowledged.identity) !== JSON.stringify(identity)
+    ) {
+      throw new FileOperationConflict(
+        "Prepared import partial identity changed",
+      );
+    }
+  }
+
+  private retainPrepared(prepared: Prepared): PreparedImport {
+    const handle = Object.freeze({
+      operationId: prepared.manifest.operationId,
+    });
+    this.prepared.set(handle, prepared);
+    return handle;
   }
 
   private async preparePartial(
@@ -329,7 +421,14 @@ export class ImportStaging {
     };
     return this.context.locks.withContentPaths(
       [
-        { root: "control", path: `staging/${manifest.operationId}.partial` },
+        ...(partial === staged
+          ? []
+          : [
+              {
+                root: "control" as const,
+                path: `staging/${nodePath.basename(partial)}`,
+              },
+            ]),
         { root: "control", path: `staging/${manifest.operationId}` },
       ],
       content,
@@ -338,14 +437,24 @@ export class ImportStaging {
         await journalContent.digest(journalPath);
         await authority.authorize();
         beforeEffect();
-        if (manifest.phase === "staged") return manifest;
+        if (manifest.phase === "staged") {
+          this.prepared.delete(handle);
+          return manifest;
+        }
         const io = contentIO(
           content,
           () => this.context.checkpoint("hashing"),
           beforeEffect,
         );
-        await io.rename(partial, staged);
-        await syncDirectory(nodePath.dirname(staged));
+        if (manifest.movieStaging === undefined) {
+          await io.rename(partial, staged);
+        } else {
+          if ((await content.digest(staged)) === null)
+            await content.link(partial, staged, beforeEffect);
+          if ((await content.digest(partial)) !== null)
+            await io.unlink(partial);
+        }
+        await syncDirectory(nodePath.dirname(staged), beforeEffect);
         await requireFileIdentity(journalPath, journalProof);
         await journalContent.digest(journalPath);
         const result = { ...manifest, phase: "staged" as const };
@@ -353,9 +462,18 @@ export class ImportStaging {
         // ordinary staged/publication journals retain their original literal shape.
         delete result.streamedPartial;
         delete result.preparedPartial;
-        await saveManifest(journalPath, result, {
-          beforeInstall: beforeEffect,
-        });
+        delete result.movieStaging;
+        await saveManifest(
+          journalPath,
+          PreparedImportJournalSchema.parse(result),
+          {
+            validateBeforeInstall: async () => {
+              await journalContent.digest(journalPath);
+              await content.digest(staged);
+            },
+            beforeInstall: beforeEffect,
+          },
+        );
         this.prepared.delete(handle);
         await this.context.checkpoint("staged");
         return result;

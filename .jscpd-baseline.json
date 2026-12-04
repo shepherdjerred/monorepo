@@ -684,10 +684,6 @@
       "clones": 1,
       "tokens": 90
     },
-    "packages/media/src/automation/files/movie-editions/inspection.integration.test.ts|packages/media/src/automation/files/movie-editions/inspection.integration.test.ts": {
-      "clones": 2,
-      "tokens": 264
-    },
     "packages/media/src/automation/files/movie-editions/inspection.integration.test.ts|packages/media/src/automation/files/movie-editions/publication.integration.test.ts": {
       "clones": 1,
       "tokens": 144

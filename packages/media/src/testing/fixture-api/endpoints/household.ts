@@ -191,7 +191,21 @@ const requests: readonly FixtureEndpoint[] = [
     path: "/requests",
     schema: RequestListSchema,
     respond: (request) =>
-      unlessNewHousehold(request, [], () => requestList(request.persona)),
+      unlessNewHousehold(request, [], () =>
+        requestList(request.persona).map((row) =>
+          request.scenario === "movie-import-blocked" &&
+          request.persona === "owner" &&
+          row.mediaId === FEATURED.movie.id
+            ? {
+                ...row,
+                importProgress: {
+                  state: "blocked",
+                  reason: "staging_conflict",
+                },
+              }
+            : row,
+        ),
+      ),
     samples: ["/requests"],
   }),
   endpoint({

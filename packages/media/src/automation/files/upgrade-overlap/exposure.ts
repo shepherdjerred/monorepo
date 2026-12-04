@@ -1,5 +1,6 @@
 import { FileOperations } from "#filesystem/operations.ts";
 import { FileOperationConflict } from "#filesystem/operations-types.ts";
+import { MovieStagingCheckpoint } from "#filesystem/operations/movie-staging.ts";
 import {
   MediaUpgradeBatchV1Schema,
   type MediaUpgradeAttemptV1,
@@ -36,6 +37,7 @@ import { MovieChoiceProtection } from "#infrastructure/movie-editions/errors.ts"
 import { requireMovieChoiceAccess } from "#infrastructure/movie-editions/access.ts";
 import { identityHash } from "#infrastructure/acquisition-identity/snapshot.ts";
 import { prepareContentProof } from "#automation/files/content-proof.ts";
+import { movieContentMeasurementsForInvocation } from "#automation/publication-proof/movie-content-measurements.ts";
 import {
   FileGuardError,
   type FileContext,
@@ -99,26 +101,10 @@ export async function changeMediaUpgradeExposureV1<
       })
     )
       return settled;
-    const proof = await prepareContentProof(
-      base,
-      batch.flatMap((entry) => [
-        action === "retired"
-          ? { libraryKind, root: "library" as const, path: entry.libraryPath }
-          : {
-              libraryKind,
-              root: "control" as const,
-              path: `staging/${entry.operationId}`,
-            },
-        {
-          libraryKind,
-          root: "library" as const,
-          path: plannedUpgradeAlias(entry),
-        },
-      ]),
-    );
-    const contentProof = proof.contentProof;
-    if (contentProof === undefined)
-      throw new Error("Upgrade exposure content proof missing");
+    const contentProof = await prepareExposureContent(base, batch, first, {
+      action,
+      movie: input.kind === "movie",
+    });
     const attempt = await initial.db.acquisitionAttempt.findUniqueOrThrow({
       where: { id: plan.scope.attemptId },
     });
@@ -249,6 +235,13 @@ export async function changeMediaUpgradeExposureV1<
     );
     return settled;
   } catch (error) {
+    if (error instanceof MovieStagingCheckpoint)
+      return {
+        status: "protected",
+        // Older Workflow workers already wait on this reason.
+        reason: "upgrade_publication_reconciliation_pending",
+        checkpointed: true,
+      };
     if (error instanceof UpgradeOverlapObsolete)
       return { status: "obsolete", reason: error.message };
     if (error instanceof FileOperationConflict)
@@ -259,6 +252,38 @@ export async function changeMediaUpgradeExposureV1<
       return { status: "protected", reason: error.code };
     throw error;
   }
+}
+
+async function prepareExposureContent(
+  context: PublicationContext,
+  batch: readonly FilePlanEntry[],
+  first: FilePlanEntry,
+  { action, movie }: { action: ExposureAction; movie: boolean },
+) {
+  const { libraryKind } = first;
+  const proof = await prepareContentProof(
+    context,
+    batch.flatMap((entry) => [
+      action === "retired"
+        ? { libraryKind, root: "library" as const, path: entry.libraryPath }
+        : {
+            libraryKind,
+            root: "control" as const,
+            path: `staging/${entry.operationId}`,
+          },
+      {
+        libraryKind,
+        root: "library" as const,
+        path: plannedUpgradeAlias(entry),
+      },
+    ]),
+    movie && action !== "aborted"
+      ? movieContentMeasurementsForInvocation(context, first.operationId)
+      : undefined,
+  );
+  if (proof.contentProof === undefined)
+    throw new Error("Upgrade exposure content proof missing");
+  return proof.contentProof;
 }
 
 async function admitExposureAction(

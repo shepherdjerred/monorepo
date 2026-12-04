@@ -12,7 +12,11 @@ import {
   type Request,
 } from "#client/library/mine-model.ts";
 import type { Copy } from "#client/presentation/copy.ts";
-import { IN_FLIGHT_COPY } from "#client/presentation/progress.ts";
+import {
+  IMPORT_BLOCK_REASON,
+  IMPORT_PROGRESS_COPY,
+  IN_FLIGHT_COPY,
+} from "#client/presentation/progress.ts";
 import { ASKED_FOR_COPY } from "#client/presentation/request.ts";
 
 /*
@@ -262,9 +266,14 @@ export function onTheWay(
       if (first === undefined) return [];
       const episodes = rows.filter((row) => row.media.kind === "episode");
       const counted = episodes.length > 0 ? episodes : rows;
-      const arriving = counted.flatMap(
-        (row) => IN_FLIGHT_COPY[row.media.availability] ?? [],
-      );
+      const arriving = counted.flatMap((row) => {
+        const { importProgress } = row;
+        const stage =
+          importProgress === undefined
+            ? IN_FLIGHT_COPY[row.media.availability]
+            : IMPORT_PROGRESS_COPY[importProgress.state];
+        return stage === null ? [] : [{ ...stage, importProgress }];
+      });
       const furthest = arriving.toSorted(
         (left, right) => right.step - left.step,
       )[0];
@@ -286,9 +295,11 @@ export function onTheWay(
                 .posterPath ?? null,
             stage: { label: furthest.label, tone: furthest.tone },
             detail:
-              episodes.length > 1
-                ? `${String(ready)} of ${String(episodes.length)} episodes ready to watch`
-                : askedFor(asked ?? first),
+              furthest.importProgress?.state === "blocked"
+                ? IMPORT_BLOCK_REASON[furthest.importProgress.reason]
+                : episodes.length > 1
+                  ? `${String(ready)} of ${String(episodes.length)} episodes ready to watch`
+                  : askedFor(asked ?? first),
             download:
               furthest.step === IN_FLIGHT_COPY.downloading.step
                 ? downloadDetail(counted, now)

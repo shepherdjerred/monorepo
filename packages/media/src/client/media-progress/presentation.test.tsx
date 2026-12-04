@@ -144,6 +144,29 @@ test("a downloading upgrade preserves independent playable status", () => {
   expect(html).toContain("while an upgrade is in progress");
 });
 
+test("a blocked upgrade keeps the current copy ready and the completed transfer visible", () => {
+  const value = fixture();
+  value.playback = {
+    ...value.playback,
+    playableItems: 1,
+    playable: true,
+    currentAssetId: crypto.randomUUID(),
+    currentVersion: 2,
+    upgradeInProgress: true,
+  };
+  const html = renderToStaticMarkup(
+    <MediaProgress
+      visibility={value}
+      importProgress={{ state: "blocked", reason: "staging_conflict" }}
+    />,
+  );
+  expect(html).toContain("Your current version is ready to watch in Plex.");
+  expect(html).toContain("Import blocked");
+  expect(html).toContain("A staging file needs recovery.");
+  expect(html).toContain("100%");
+  expect(html).not.toMatch(/upgrade in progress/iu);
+});
+
 test("a partially playable collection names only the visible episode count", () => {
   const value = fixture();
   value.playback = {

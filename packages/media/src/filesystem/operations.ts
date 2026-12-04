@@ -96,6 +96,12 @@ export class FileOperations {
     return this.staging.prepare(input);
   }
 
+  prepareMovieImport(input: ImportFile): Promise<PreparedImport> {
+    return this.staging.prepare(input, {
+      verifyPlexExclusion: this.options.verifyPlexExclusion,
+    });
+  }
+
   commitPreparedImport(
     input: PreparedImport,
     authority: { authorize: () => Promise<void>; beforeEffect: () => void },
