@@ -279,6 +279,11 @@
       "schedule": ["at any time"]
     },
     {
+      "description": "The cloudflare-operator Application syncs adyanth/cloudflare-operator's config/default at the source tag and overrides its `controller` image with the docker.io image of the same release, so bump both catalog entries in one PR",
+      "matchPackageNames": ["adyanth/cloudflare-operator"],
+      "groupName": "cloudflare-operator"
+    },
+    {
       "description": "filer.backup's image (chrislusf/seaweedfs) must run the same SeaweedFS version as the seaweedfs chart's servers, so bump both in one PR",
       "matchPackageNames": ["seaweedfs", "chrislusf/seaweedfs"],
       "groupName": "seaweedfs"
@@ -382,11 +387,6 @@
       "description": "velero-plugin-for-aws 1.14.1-1.14.2 send an empty x-amz-tagging header on every PutObject, which Cloudflare R2 rejects with 501 NotImplemented, failing all Velero backup-metadata uploads (PR #1307 deployed it 2026-06-21 \u2192 every backup Failed since, plus orphaned ZFS/R2 data: incidents #5860 and #5849). The upstream guard (velero-io/velero-plugin-for-aws#299) landed in v1.14.3, confirmed by source inspection (buildPutObjectInput only sets Tagging when configured); v1.14.2 does not have it. allowedVersions skips only the broken window; verify against R2 before bumping past the current v1.14.0 pin. The plugin must also match the Velero server, which the vmware-tanzu velero chart sets through its appVersion (chart 12.2.5 ships Velero 1.18.2; plugin 1.15 requires Velero 1.19), and the repository declares no separate velero/velero image. Hold below 1.15 and lift the hold when the velero chart ships Velero 1.19.",
       "matchPackageNames": ["velero/velero-plugin-for-aws"],
       "allowedVersions": "<1.14.1 || >=1.14.3 <1.15"
-    },
-    {
-      "description": "adyanth/cloudflare-operator v0.14.0 removed the controller image mapping from config/manager/kustomization.yaml, so the config/default Application source renders the unpullable placeholder image controller:latest. Delivery Git sources cannot carry a kustomize image override (AI-735). Hold below 0.14 until that override or a pinned manifest source exists.",
-      "matchPackageNames": ["adyanth/cloudflare-operator"],
-      "allowedVersions": "<0.14.0"
     },
     {
       "description": "Renovate's gradle manager extracts the jacoco and pmd Gradle tool versions as deps whose `version` variable resolves to the plugin's own version in gradle.properties, proposing nonsense bumps such as jacoco 0.8.16 that would rewrite it. The real pins live in libs.versions.toml, tracked through the jacoco-agent and pmd-java catalog libraries.",
