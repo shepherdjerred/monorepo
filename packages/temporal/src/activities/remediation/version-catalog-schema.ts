@@ -31,7 +31,8 @@ export const StrictCatalogEntrySchema = z
       UnmanagedEntryManagementSchema,
     ]),
     imagePublisher: z.enum(["ci", "local"]).optional(),
-    component: z.boolean().optional(),
+    // `"staged"`: reviewed by Delivery, not yet acquired (version-catalog README).
+    component: z.union([z.boolean(), z.literal("staged")]).optional(),
     notes: z.array(z.string().min(1)).optional(),
     releaseNotesOverride: ReleaseNotesOverrideSchema.optional(),
   })

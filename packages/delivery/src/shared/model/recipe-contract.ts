@@ -61,16 +61,50 @@ export const HelmSourceSchema = z.strictObject({
     .optional(),
 });
 export type HelmSource = z.infer<typeof HelmSourceSchema>;
+/** An image name a kustomization's manifests use (`controller`), as `kustomize edit set image` matches it. */
+const KustomizeImageNameSchema = z
+  .string()
+  .regex(/^[a-z0-9]+(?:(?:__|[./_-])[a-z0-9]+)*$/u)
+  .max(255);
+/**
+ * What replaces one kustomize image: an image component of the deployment's
+ * own selection, never a literal (C2). It renders as
+ * `<name>=<uri>:<version>@<digest>`, so the frozen digest is what runs.
+ */
+export const KustomizeImageSchema = z.strictObject({
+  component: ImageComponentNameSchema,
+});
+export type KustomizeImage = z.infer<typeof KustomizeImageSchema>;
 /**
  * A path in a Git repository (kustomize or plain manifests). Its revision is
  * never a literal (C2): an acquired archive component's version, the exact
- * commit, binds it.
+ * commit, binds it. A kustomize path may override the images its manifests
+ * name, each bound to an image component.
  */
 export const GitSourceSchema = z.strictObject({
   repoURL: HttpsUrlSchema,
   path: z.string().min(1),
+  kustomize: z
+    .strictObject({
+      images: z
+        .record(KustomizeImageNameSchema, KustomizeImageSchema)
+        .refine(
+          (images) => Object.keys(images).length > 0,
+          "A kustomize override names at least one image",
+        ),
+    })
+    .optional(),
 });
 export type GitSource = z.infer<typeof GitSourceSchema>;
+/** The image components a source's kustomize overrides bind, by image name order. */
+export function kustomizeImageComponents(
+  source: HelmSource | GitSource,
+): string[] {
+  const images = "kustomize" in source ? source.kustomize?.images : undefined;
+  return Object.entries(images ?? {})
+    .toSorted(([left], [right]) => left.localeCompare(right))
+    .map(([, image]) => image.component);
+}
 /** The Helm form of an Application source, or null for a Git source. */
 export function helmSource(source: HelmSource | GitSource): HelmSource | null {
   const parsed = HelmSourceSchema.safeParse(source);

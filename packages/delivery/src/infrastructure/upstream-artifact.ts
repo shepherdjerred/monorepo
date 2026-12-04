@@ -4,9 +4,9 @@ import { z } from "zod";
 import rawCatalog from "@shepherdjerred/version-catalog/catalog.json" with { type: "json" };
 import {
   catalogComponentName,
-  componentEntries,
   ociChart,
   parseVersionCatalog,
+  reviewedComponentEntries,
   upstreamName,
 } from "@shepherdjerred/version-catalog";
 import type { VersionCatalogEntry } from "@shepherdjerred/version-catalog";
@@ -56,9 +56,13 @@ export type UpstreamFetch = (
   url: string | URL,
   init?: RequestInit,
 ) => Promise<Response>;
-/** Reviewed acquisition targets: the committed version catalog's component entries. */
+/**
+ * Reviewed acquisition targets: the committed version catalog's component
+ * entries, including staged ones, so this server accepts a new component
+ * before main pipelines start acquiring it.
+ */
 export const catalogComponents: readonly VersionCatalogEntry[] =
-  componentEntries(parseVersionCatalog(rawCatalog));
+  reviewedComponentEntries(parseVersionCatalog(rawCatalog));
 const MAX_BYTES = 16 * 1024 * 1024;
 /** Transitional (X11): the Minecraft chart stays mirrored until its pipeline is re-registered. */
 const CHART_MIRRORS = [

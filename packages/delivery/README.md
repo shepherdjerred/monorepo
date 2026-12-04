@@ -786,7 +786,11 @@ never reached an operation (a pre-sync guard refused, AI-884) settles only when
 the Application is quiescent, its last operation carries an earlier request and
 finished before the sync stage started, and its `spec.source` is either the
 last synced history entry or exactly this deployment's selected chart; any
-other source keeps ownership.
+other source keeps ownership. For a Git source, "exactly this deployment's
+source" means the body `renderGitSource` produces from the frozen selection:
+the archive's commit and every kustomize image at its frozen digest. That same
+body also settles a sync stage that was never recorded, where otherwise only
+the last synced history entry does.
 
 The automatic reader also supports the declared first Artifacts release whose
 sync never reached ArgoCD. It verifies the frozen chart, the exact Application
@@ -1100,7 +1104,10 @@ HTTP reader. The API's observer token is not mounted into migration or Tailscale
 containers, and its identity cannot read Secrets or create Pods.
 
 Independent upstream acquisition is restricted to version-catalog entries that
-declare `component: true` (`packages/version-catalog/src/catalog.json`), under
+declare `component: true` or `component: "staged"`
+(`packages/version-catalog/src/catalog.json`). A staged entry is reviewable here
+before main pipelines acquire it; the version-catalog README describes the
+two-step addition. An acquisition goes under
 the component name the catalog document uses (`catalogComponentName`: a chart
 by its name, an image by its repository basename, a GitHub source as
 `archive:<repository>`), for a service the catalog
@@ -1123,7 +1130,11 @@ resolves the tag to its commit on GitHub, requires that commit, and requires
 the commit's tarball to hash to the digest, and a later acquisition of the
 same original reuses it. A recipe whose Application has a Git source
 binds that archive's version, an exact commit, as `targetRevision`, so ArgoCD
-syncs only that commit. For charts and images, the artifact URI is the upstream location; nothing new is mirrored. The
+syncs only that commit. A Git source takes no Helm values. Its
+`kustomize.images` may override each image its kustomization names, and each
+override is bound to an image component of the same selection, never a literal.
+The renderer writes `<name>=<uri>:<version>@<digest>`, so the pod runs the
+frozen digest, as cloudflare-operator's `controller` image does. For charts and images, the artifact URI is the upstream location; nothing new is mirrored. The
 Minecraft chart stays mirrored into ChartMuseum because the registered
 `minecraft-tsmc` pipeline pulls it from there, and the server verifies mirror
 bytes against the upstream checksum as well. Existing mirrored rows are never

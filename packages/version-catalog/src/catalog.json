@@ -276,6 +276,23 @@
       ]
     },
     {
+      "name": "docker.io/adyanth/cloudflare-operator",
+      "category": "upstream",
+      "artifactType": "image",
+      "management": {
+        "managed": true,
+        "datasource": "docker",
+        "registryUrl": "https://docker.io",
+        "versioning": "semver",
+        "packageName": "adyanth/cloudflare-operator"
+      },
+      "value": "0.14.0@sha256:0550508c64096793e692189dcd7b05842f189d6ad179026359ce0a7409689582",
+      "component": "staged",
+      "notes": [
+        "The controller image of the adyanth/cloudflare-operator source entry; config/default names it `controller`, and the Delivery recipe binds it as a kustomize image. Its tag must equal that source tag without the `v`."
+      ]
+    },
+    {
       "name": "itzg/minecraft-server",
       "category": "upstream",
       "artifactType": "image",

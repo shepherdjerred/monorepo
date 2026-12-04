@@ -111,13 +111,21 @@ function modelSyncTarget(
   const readOnlyPreSync = recipe.steps
     .filter((step) => READ_ONLY_PRE_SYNC_STEPS.has(step.kind))
     .map((step) => qualify(stepStageKey("step", step.kind)));
-  const helm = helmSource(recipe.application.source);
+  const source = recipe.application.source;
+  const helm = helmSource(source);
   return {
     application: recipe.application.name,
     stage,
     applySafetyStage,
     ...(helm === null
-      ? {}
+      ? "chart" in source
+        ? {}
+        : {
+            gitSource: {
+              body: source,
+              archiveComponent: recipe.chartComponent,
+            },
+          }
       : {
           helmChart: {
             repoURL: helm.repoURL,

@@ -5,6 +5,7 @@ import {
   ChannelRecipeSchema,
   CompoundRecipeSchema,
   helmSource,
+  kustomizeImageComponents,
   KubernetesApplicationRecipeSchema,
   OperatorRunRecipeSchema,
   RecipeDefinitionSchema,
@@ -616,6 +617,70 @@ describe("RecipeDefinitionSchema source forms", () => {
           application: {
             ...applicationBody(),
             source: { repoURL: "http://charts.example.com", chart: "arcade" },
+          },
+        }),
+      ).success,
+    ).toBe(false);
+  });
+
+  test("a Git source binds kustomize images to image components, never literals", () => {
+    const gitApplication = (kustomize: unknown) =>
+      application({
+        application: {
+          ...applicationBody(),
+          source: {
+            repoURL: "https://github.com/adyanth/cloudflare-operator.git",
+            path: "config/default",
+            kustomize,
+          },
+        },
+        chartComponent: "archive:cloudflare-operator",
+        artifactParameters: {},
+      });
+    const bound = KubernetesApplicationRecipeSchema.parse(
+      gitApplication({
+        images: { controller: { component: "image:cloudflare-operator" } },
+      }),
+    );
+    expect(kustomizeImageComponents(bound.application.source)).toEqual([
+      "image:cloudflare-operator",
+    ]);
+    expect(recipeComponents(bound)).toEqual([
+      "archive:cloudflare-operator",
+      "image:cloudflare-operator",
+    ]);
+    for (const refused of [
+      { images: {} },
+      { images: { controller: "adyanth/cloudflare-operator:0.14.0" } },
+      {
+        images: {
+          controller: { component: "image:cloudflare-operator", tag: "0.14.0" },
+        },
+      },
+      { images: { Controller: { component: "image:cloudflare-operator" } } },
+      { images: { controller: { component: "chart:cloudflare-operator" } } },
+      {
+        images: { controller: { component: "image:cloudflare-operator" } },
+        namePrefix: "x-",
+      },
+    ])
+      expect(
+        KubernetesApplicationRecipeSchema.safeParse(gitApplication(refused))
+          .success,
+      ).toBe(false);
+    // A Helm source takes values, never kustomize overrides.
+    expect(
+      KubernetesApplicationRecipeSchema.safeParse(
+        application({
+          application: {
+            ...applicationBody(),
+            source: {
+              repoURL: "https://charts.example.com",
+              chart: "arcade",
+              kustomize: {
+                images: { controller: { component: "image:arcade" } },
+              },
+            },
           },
         }),
       ).success,
