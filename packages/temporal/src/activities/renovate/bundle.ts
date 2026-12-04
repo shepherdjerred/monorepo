@@ -37,8 +37,6 @@ const HEARTBEAT_INTERVAL_MS = 10_000;
 
 export type VerifiedRenovateBundle = PreparedBundleEvidence & {
   baseSha: string;
-  repoDir: string;
-  tempDir: string;
   candidates: RankedRenovateUpdate[];
   candidateIds: string[];
   signal: AbortSignal;
@@ -323,6 +321,7 @@ async function tryBundle(
       });
       return outcome.finalText;
     });
+  let prepared: VerifiedRenovateBundle;
   try {
     signal.throwIfAborted();
     if (deps.cloneRepo === undefined) {
@@ -398,7 +397,6 @@ async function tryBundle(
       prompt: choicePrompt(offered, input.enrichmentByCandidate),
       signal,
     });
-    let prepared: VerifiedRenovateBundle;
     try {
       const choice = parseAgentChoice(rawChoice, offered);
       const oversized = choice.oversized.map(
@@ -422,8 +420,6 @@ async function tryBundle(
       prepared = {
         ...evidence,
         baseSha,
-        repoDir: workspace.repoDir,
-        tempDir: workspace.tempDir,
         candidateIds: choice.included.map((candidate) => candidate.id),
         candidates: choice.included,
         signal,
@@ -440,14 +436,6 @@ async function tryBundle(
       });
       return { result: resultFor(dispositions) };
     }
-    signal.throwIfAborted();
-    const publication = await publish(prepared);
-    return {
-      result: {
-        ...resultFor(dispositions, prepared.candidateIds),
-        publication,
-      },
-    };
   } finally {
     await workspace.cleanup().catch(() => {
       console.warn(
@@ -455,6 +443,14 @@ async function tryBundle(
       );
     });
   }
+  signal.throwIfAborted();
+  const publication = await publish(prepared);
+  return {
+    result: {
+      ...resultFor(dispositions, prepared.candidateIds),
+      publication,
+    },
+  };
 }
 
 export async function executeRenovateBundle(

@@ -48,6 +48,7 @@ export type PreparedBundleEvidence = {
   changedFiles: string[];
   verificationSummary: string;
   demo: string;
+  patch: string;
   diffSha256: string;
 };
 
@@ -326,6 +327,15 @@ async function verifiedChangedFiles(
   return changedFiles;
 }
 
+export const BUNDLE_DIFF_OPTIONS = [
+  "--binary",
+  "--no-ext-diff",
+  "--no-textconv",
+  "--no-color",
+  "--src-prefix=a/",
+  "--dst-prefix=b/",
+] as const;
+
 export async function readBundleDiff(
   repoDir: string,
   files: readonly string[],
@@ -351,16 +361,11 @@ export async function readBundleDiff(
       "git",
       "--literal-pathspecs",
       "diff",
-      "--binary",
-      "--no-ext-diff",
-      "--no-textconv",
-      "--no-color",
-      "--src-prefix=a/",
-      "--dst-prefix=b/",
+      ...BUNDLE_DIFF_OPTIONS,
       "--",
       ...files,
     ],
-    { cwd: repoDir },
+    { cwd: repoDir, trimStdout: false },
   );
 }
 
@@ -435,12 +440,12 @@ export async function verifyPreparedRenovateBundle(
     sourceRoots,
     input.reservedPaths,
   );
-  const diff = await readBundleDiff(
+  const patch = await readBundleDiff(
     input.repoDir,
     verifiedFiles,
     input.commandRunner,
   );
-  if (diff !== beforeChecks || diff.length === 0)
+  if (patch !== beforeChecks || patch.length === 0)
     throw new Error("Verification changed the prepared dependency diff.");
   return {
     changedFiles: verifiedFiles,
@@ -450,6 +455,7 @@ export async function verifyPreparedRenovateBundle(
       ...commands.map((check) => `- \`${check.args.join(" ")}\` passed.`),
     ].join("\n"),
     demo: verifiedPinTable(targets),
-    diffSha256: new Bun.CryptoHasher("sha256").update(diff).digest("hex"),
+    patch,
+    diffSha256: new Bun.CryptoHasher("sha256").update(patch).digest("hex"),
   };
 }

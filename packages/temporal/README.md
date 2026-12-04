@@ -2157,6 +2157,8 @@ and the explicitly identified toolchain and renderer dependencies.
 Needed, aged updates estimated at XS, S, or M qualify. An isolated Codex turn
 groups compatible candidates and prepares the upgrade. The repo worker verifies
 the exact pins, changed paths, lockfiles, and affected checks before publishing.
+Publication applies the verified patch to a fresh checkout and checks that the
+resulting commit matches the verified patch before pushing the branch.
 Each GitHub write is journaled in `renovate-ranking/v1/dispatch.json`. The next
 bundle can proceed after the exact head has a Woodpecker receipt. Open work
 reserves its changed paths and lockfiles until it merges or closes. A native or
@@ -2168,17 +2170,18 @@ runs offline.
 
 For worker cutover, trigger `renovate-ranking-daily` on the active workers and
 verify the resulting snapshot in Hub. Trigger `renovate-delta-enrichment` and
-verify a release-note summary against its linked evidence. Start
+verify a release-note summary against its linked evidence. Unpause ranking and
+enrichment after those Hub checks. Start
 `runRenovateBundleDispatch` on `monorepo-workflows` with
 `{"preview":true}` to validate a bundle without publishing it. Check that
 `temporal-renovate-publishing-enabled` resolves to `true` in the production
 Flags deployment and the credentialless exact-head approval policy in the
 deployed Woodpecker config extension before triggering the first live dispatch.
 Verify the PR and exact Woodpecker head, then trigger again to confirm the first
-head is unchanged. If publication needs to stop, pause `renovate-bundle-dispatch`
-and disable `temporal-renovate-publishing-enabled` in production.
-Unpause the schedules after those checks. Set the publishing flag to `false` to
-pause submissions while keeping ranking and PR status readback active.
+head is unchanged. Unpause `renovate-bundle-dispatch` after those checks.
+If publication needs to stop, pause `renovate-bundle-dispatch` and disable
+`temporal-renovate-publishing-enabled` in production. The publishing flag also
+allows pausing submissions while keeping the scheduled PR status readback active.
 
 ### Scheduled report PR remediation
 
