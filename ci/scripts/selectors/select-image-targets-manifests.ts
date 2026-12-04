@@ -27,14 +27,18 @@ import { IMAGE_TARGET_OWNERS } from "../images/image-targets.ts";
 const MANIFEST_ATTRIBUTABLE_KEYS = new Set(["devDependencies", "scripts"]);
 
 /**
- * Every manifest an application image's manifests stage copies into
- * /workspace. workspace-manifests.ts loads every root workspace's manifest
- * there, so a workspace these globs miss breaks every application image's
- * install projection. select-image-targets-dockerfiles.test.ts pins each
- * Dockerfile and every root workspace to this list.
+ * Every source an application image's manifests stage copies into
+ * /workspace: the root lockfile and patches the install projection reads,
+ * and every workspace manifest. workspace-manifests.ts loads every root
+ * workspace's manifest there, so a workspace these globs miss breaks every
+ * application image's install projection.
+ * select-image-targets-dockerfiles.test.ts pins each Dockerfile and every
+ * root workspace to this list.
  */
 export const MANIFESTS_STAGE_SOURCES: readonly string[] = [
   "package.json",
+  "bun.lock",
+  "patches/",
   "scripts/package.json",
   "packages/*/package.json",
   "packages/*/packages/*/package.json",
