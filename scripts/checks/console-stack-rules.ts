@@ -357,10 +357,7 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
     ["@hono/bun"],
     "static files served by hand until the shared server kit",
   ),
-  // Mail: React Router 8, REST, raw SQLite.
-  ...entries("mail", "banned", ["react-router"], "react-router until Mail-R"),
-  ...entries("mail", "missing", ["@tanstack/react-router"], ROUTER),
-  ...entries("mail", "missing", TRPC, API),
+  // Mail: raw SQLite.
   ...entries("mail", "missing", PRISMA, DATABASE),
   // Flags: raw SQLite.
   ...entries("flags", "missing", PRISMA, DATABASE),

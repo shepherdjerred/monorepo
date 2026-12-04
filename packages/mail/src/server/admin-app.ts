@@ -1,21 +1,22 @@
-import { Hono } from "hono";
-import { serveStatic } from "@hono/bun";
-import { secureHeaders } from "hono/secure-headers";
+import {
+  createConsoleServer,
+  type ConsoleEnv,
+  type ConsoleServer,
+} from "@shepherdjerred/console-server";
+import type { Hono } from "hono";
 import { z } from "zod";
 import {
+  AdminStatusFilterSchema,
   MESSAGE_STATUSES,
-  MessageStatusSchema,
-  type AdminRetryResponse,
 } from "@shepherdjerred/mail/shared/contract.ts";
-import type { MailSettings } from "./config.ts";
+import {
+  listFilter,
+  readAdminOverview,
+  retryAdminMessage,
+  type AdminDependencies,
+} from "./admin-operations.ts";
+import { adminRouter } from "./admin-router.ts";
 import { createMailMetrics, type MailMetrics } from "./metrics.ts";
-import type { MailStore } from "./store.ts";
-
-const AdminStatusFilterSchema = z.union([
-  MessageStatusSchema,
-  z.literal("active"),
-  z.literal("all"),
-]);
 
 const NonNegativeIntQuerySchema = z
   .string()
@@ -40,130 +41,29 @@ const AdminMessagesQuerySchema = z.object({
   offset: NonNegativeIntQuerySchema.optional(),
 });
 
-export type TlsExpirySnapshot = {
-  readonly iso: string;
-  readonly epochSeconds: number;
-};
-
-export type AdminAppDependencies = {
-  readonly store: MailStore;
-  readonly upstreamHost: string;
-  readonly upstreamPort: number;
-  readonly smtpListenerPort: number | null;
-  readonly isSmtpReady?: () => boolean;
-  readonly getSmtpTlsCertExpiry?: () => Promise<TlsExpirySnapshot | null>;
-  readonly isRelayEnabled: () => Promise<boolean>;
-  readonly getSettings: () => Promise<MailSettings>;
-  readonly configuredClientIds?: readonly string[];
-  readonly onMessageQueued: () => void;
+export type AdminAppDependencies = AdminDependencies & {
   readonly metrics?: MailMetrics;
   readonly clientRoot?: string;
-  readonly now?: () => Date;
+  readonly port?: number;
+  readonly hostname?: string;
 };
-
-function createSpaStaticHandler(
-  clientRoot: string,
-  cacheControl: string,
-  indexPath?: string,
-) {
-  return serveStatic({
-    root: clientRoot,
-    ...(indexPath === undefined ? {} : { path: indexPath }),
-    onFound(_resolvedPath, context) {
-      context.header("Cache-Control", cacheControl);
-    },
-  });
-}
-
-function registerClientSpaRoutes(app: Hono, clientRoot: string): void {
-  app.use(
-    "/assets/*",
-    createSpaStaticHandler(clientRoot, "public, max-age=31536000, immutable"),
-  );
-  app.all("/assets/*", (c) => c.notFound());
-  app.get("*", createSpaStaticHandler(clientRoot, "no-cache", "index.html"));
-}
 
 function normalizedQueryValue(raw: string | undefined): string | undefined {
   return raw === undefined || raw.trim().length === 0 ? undefined : raw.trim();
 }
 
-export function createAdminApp(deps: AdminAppDependencies): Hono {
-  const app = new Hono();
-  const metrics = deps.metrics ?? createMailMetrics();
-  const nowFn = deps.now ?? (() => new Date());
-
-  app.onError((error, c) => {
-    console.error(
-      JSON.stringify({
-        level: "error",
-        service: "mail",
-        surface: "admin",
-        path: c.req.path,
-        error: error.message,
-      }),
-    );
-    return c.json({ error: "Internal server error" }, 500);
-  });
-
-  app.use("*", secureHeaders());
-
-  app.get("/healthz", (c) => c.text("ok", 200));
-
-  app.get("/readyz", (c) => {
-    const dbOk = deps.store.ping();
-    const smtpOk = deps.isSmtpReady?.() ?? true;
-    return dbOk && smtpOk ? c.text("ok", 200) : c.text("not ready", 503);
-  });
-
-  app.get("/metrics", async () => {
-    const byStatus = deps.store.statusCounts();
-    for (const status of MESSAGE_STATUSES) {
-      metrics.outboxMessages.set({ status }, byStatus[status]);
-    }
-
-    const enabled = await deps.isRelayEnabled();
-    metrics.relayEnabled.set(enabled ? 1 : 0);
-
-    if (deps.getSmtpTlsCertExpiry !== undefined) {
-      const tlsExpiry = await deps.getSmtpTlsCertExpiry();
-      if (tlsExpiry !== null) {
-        metrics.smtpTlsCertExpiryTimestampSeconds.set(tlsExpiry.epochSeconds);
-      }
-    }
-
-    return new Response(await metrics.register.metrics(), {
-      status: 200,
-      headers: {
-        "Content-Type": metrics.register.contentType,
-        "Cache-Control": "no-store",
-      },
-    });
-  });
-
-  app.get("/api/admin/overview", async (c) => {
-    const [enabled, settings, tlsExpiry] = await Promise.all([
-      deps.isRelayEnabled(),
-      deps.getSettings(),
-      deps.getSmtpTlsCertExpiry === undefined
-        ? Promise.resolve(null)
-        : deps.getSmtpTlsCertExpiry(),
-    ]);
-
-    const overview = deps.store.getOverview(
-      {
-        enabled,
-        upstreamHost: deps.upstreamHost,
-        upstreamPort: deps.upstreamPort,
-        smtpListenerPort: deps.smtpListenerPort,
-        smtpTlsCertExpiresAt: tlsExpiry?.iso ?? null,
-        retentionDays: settings.retentionDays,
-      },
-      deps.configuredClientIds ?? [],
-      nowFn().toISOString(),
-    );
-    return c.json(overview, 200);
-  });
+/**
+ * `/api/admin/*` as REST. The console now reads through the tRPC procedures
+ * in `admin-router.ts`; these stay, unchanged, until their request count is
+ * zero (serve both, move callers, then delete).
+ */
+function registerAdminRestRoutes(
+  app: Hono<ConsoleEnv>,
+  deps: AdminDependencies,
+): void {
+  app.get("/api/admin/overview", async (c) =>
+    c.json(await readAdminOverview(deps), 200),
+  );
 
   app.get("/api/admin/messages", (c) => {
     const parsedQuery = AdminMessagesQuerySchema.safeParse({
@@ -174,30 +74,9 @@ export function createAdminApp(deps: AdminAppDependencies): Hono {
       limit: normalizedQueryValue(c.req.query("limit")),
       offset: normalizedQueryValue(c.req.query("offset")),
     });
-
-    if (!parsedQuery.success) {
-      return c.json({ error: "Invalid query parameters" }, 400);
-    }
-
-    const result = deps.store.listMessages({
-      ...(parsedQuery.data.status === undefined
-        ? {}
-        : { status: parsedQuery.data.status }),
-      ...(parsedQuery.data.clientId === undefined
-        ? {}
-        : { clientId: parsedQuery.data.clientId }),
-      ...(parsedQuery.data.tag === undefined
-        ? {}
-        : { tag: parsedQuery.data.tag }),
-      ...(parsedQuery.data.q === undefined ? {} : { q: parsedQuery.data.q }),
-      ...(parsedQuery.data.limit === undefined
-        ? {}
-        : { limit: parsedQuery.data.limit }),
-      ...(parsedQuery.data.offset === undefined
-        ? {}
-        : { offset: parsedQuery.data.offset }),
-    });
-    return c.json(result, 200);
+    return parsedQuery.success
+      ? c.json(deps.store.listMessages(listFilter(parsedQuery.data)), 200)
+      : c.json({ error: "Invalid query parameters" }, 400);
   });
 
   app.get("/api/admin/messages/:id", (c) => {
@@ -208,32 +87,61 @@ export function createAdminApp(deps: AdminAppDependencies): Hono {
   });
 
   app.post("/api/admin/messages/:id/retry", (c) => {
-    const retried = deps.store.retryMessage(
-      c.req.param("id"),
-      nowFn().toISOString(),
-    );
-    if (retried.kind === "not_found") {
-      return c.json({ error: "Message not found" }, 404);
+    const outcome = retryAdminMessage(deps, c.req.param("id"));
+    switch (outcome.kind) {
+      case "ok": {
+        return c.json(outcome.response, 200);
+      }
+      case "not_found": {
+        return c.json({ error: outcome.error }, 404);
+      }
+      case "conflict": {
+        return c.json({ error: outcome.error }, 409);
+      }
     }
-    if (retried.kind === "invalid_status") {
-      return c.json(
-        {
-          error: `Cannot retry message in '${retried.status}' status`,
-        },
-        409,
-      );
-    }
-
-    deps.onMessageQueued();
-    const response: AdminRetryResponse = { message: retried.message };
-    return c.json(response, 200);
   });
 
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
+}
 
-  if (deps.clientRoot !== undefined) {
-    registerClientSpaRoutes(app, deps.clientRoot);
-  }
-
-  return app;
+/**
+ * The `:7370` listener on the shared server kit: health, `/metrics`, request
+ * logs, tracing, the admin tRPC router at `/trpc`, the REST admin API and the
+ * console's client build.
+ */
+export function createAdminServer(deps: AdminAppDependencies): ConsoleServer {
+  const metrics = deps.metrics ?? createMailMetrics();
+  return createConsoleServer({
+    name: "mail",
+    port: deps.port ?? 7370,
+    ...(deps.hostname === undefined ? {} : { hostname: deps.hostname }),
+    metrics: {
+      registry: metrics.register,
+      collect: async () => {
+        const byStatus = deps.store.statusCounts();
+        for (const status of MESSAGE_STATUSES) {
+          metrics.outboxMessages.set({ status }, byStatus[status]);
+        }
+        metrics.relayEnabled.set((await deps.isRelayEnabled()) ? 1 : 0);
+        const tlsExpiry = await deps.getSmtpTlsCertExpiry?.();
+        if (tlsExpiry !== undefined && tlsExpiry !== null) {
+          metrics.smtpTlsCertExpiryTimestampSeconds.set(tlsExpiry.epochSeconds);
+        }
+      },
+    },
+    health: {
+      ready: {
+        database: () => Promise.resolve(deps.store.ping()),
+        smtp: () => Promise.resolve(deps.isSmtpReady?.() ?? true),
+      },
+    },
+    trpc: {
+      router: adminRouter,
+      createContext: (input) => ({ ...input, admin: deps }),
+    },
+    ...(deps.clientRoot === undefined ? {} : { staticDir: deps.clientRoot }),
+    routes: (app) => {
+      registerAdminRestRoutes(app, deps);
+    },
+  });
 }

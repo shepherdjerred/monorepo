@@ -1,7 +1,13 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import {
+  httpMetrics,
+  type ConsoleServer,
+} from "@shepherdjerred/console-server";
 import type { InitFeatureFlagsOptions } from "@shepherdjerred/feature-flags";
-import { createAdminApp, type TlsExpirySnapshot } from "./admin-app.ts";
+import { Registry } from "prom-client";
+import { createAdminServer } from "./admin-app.ts";
+import type { TlsExpirySnapshot } from "./admin-operations.ts";
 import {
   initMailFeatureFlags,
   loadMailConfig,
@@ -9,7 +15,7 @@ import {
   type MailFeatureFlagRuntime,
   type MailServerConfig,
 } from "./config.ts";
-import { createHttpApiApp } from "./http-api.ts";
+import { createApiServer } from "./http-api.ts";
 import { createMailMetrics, type MailMetrics } from "./metrics.ts";
 import {
   RelayWorker,
@@ -110,16 +116,36 @@ function createRelayWorker(
   });
 }
 
+type StartedListener = {
+  readonly server: ConsoleServer;
+  readonly port: number;
+};
+
+function startListener(server: ConsoleServer, label: string): StartedListener {
+  // `RunningMailServer.stop` shuts every listener down in order, so the kit
+  // does not install its own SIGTERM/SIGINT handlers.
+  const listening = server.start({ handleSignals: false });
+  if (listening.port === undefined) {
+    void server.stop();
+    throw new Error(`mail ${label} server did not bind a TCP port`);
+  }
+  return { server, port: listening.port };
+}
+
 function startOptionalApiServer(
   config: MailServerConfig,
   store: MailStore,
   flags: MailFeatureFlagRuntime,
   deps: { readonly relay: RelayWorker; readonly metrics: MailMetrics },
-): ReturnType<typeof Bun.serve> | undefined {
+): StartedListener | undefined {
   if (config.apiPort === undefined) {
     return undefined;
   }
-  const apiApp = createHttpApiApp({
+  // The submission listener keeps its request histogram in its own registry
+  // (two kits on one registry would share a single histogram), registered
+  // into the main registry as well so `:7370/metrics` scrapes it.
+  const apiRegistry = new Registry();
+  const apiServer = createApiServer({
     store,
     clients: config.clients,
     getSettings: flags.getSettings,
@@ -127,18 +153,16 @@ function startOptionalApiServer(
       deps.relay.notify();
     },
     metrics: deps.metrics,
-  });
-  const apiServer = Bun.serve({
+    registry: apiRegistry,
     port: config.apiPort,
     hostname: config.host,
-    fetch: apiApp.fetch,
   });
-  if (apiServer.port === undefined) {
-    void apiServer.stop(true);
-    throw new Error("mail HTTP API server did not bind a TCP port");
-  }
-  console.warn(`mail HTTP API listening on :${String(apiServer.port)}`);
-  return apiServer;
+  deps.metrics.register.registerMetric(
+    httpMetrics(apiRegistry, "mail-api").duration,
+  );
+  const started = startListener(apiServer, "HTTP API");
+  console.warn(`mail HTTP API listening on :${String(started.port)}`);
+  return started;
 }
 
 export async function startMailServer(
@@ -171,7 +195,7 @@ export async function startMailServer(
     sendRawMail: options.sendRawMail,
   });
 
-  const httpServers: ReturnType<typeof Bun.serve>[] = [];
+  const httpServers: ConsoleServer[] = [];
   let smtpServer: RunningSmtpServer | undefined;
 
   try {
@@ -199,7 +223,7 @@ export async function startMailServer(
       metrics,
     });
     if (apiServer !== undefined) {
-      httpServers.push(apiServer);
+      httpServers.push(apiServer.server);
     }
 
     const candidateClientRoot = options.clientRoot ?? DEFAULT_CLIENT_ROOT;
@@ -207,7 +231,7 @@ export async function startMailServer(
       path.join(candidateClientRoot, "index.html"),
     ).exists();
 
-    const adminApp = createAdminApp({
+    const adminServer = createAdminServer({
       store,
       upstreamHost: config.fastmailHost,
       upstreamPort: config.fastmailPort,
@@ -224,25 +248,19 @@ export async function startMailServer(
       },
       metrics,
       ...(clientReady ? { clientRoot: candidateClientRoot } : {}),
-    });
-
-    const adminServer = Bun.serve({
       port: config.port,
       hostname: config.host,
-      fetch: adminApp.fetch,
     });
-    httpServers.push(adminServer);
-    if (adminServer.port === undefined) {
-      throw new Error("mail admin server did not bind a TCP port");
-    }
+    const admin = startListener(adminServer, "admin");
+    httpServers.push(admin.server);
 
     relay.start();
     relay.notify();
-    console.warn(`mail admin listening on :${String(adminServer.port)}`);
+    console.warn(`mail admin listening on :${String(admin.port)}`);
 
     return {
-      port: adminServer.port,
-      hostname: adminServer.hostname,
+      port: admin.port,
+      hostname: config.host,
       apiPort: apiServer?.port,
       smtpPort: smtpServer?.port,
       store,
@@ -250,9 +268,8 @@ export async function startMailServer(
       metrics,
       async stop(closeActiveConnections = true) {
         smtpServer?.stop(closeActiveConnections);
-        await Promise.all(
-          httpServers.map((srv) => srv.stop(closeActiveConnections)),
-        );
+        // The kit drains in-flight requests and ends tRPC subscriptions.
+        await Promise.all(httpServers.map(async (srv) => srv.stop()));
         await relay.stop();
         await flags.shutdown();
         store.close();
@@ -260,7 +277,7 @@ export async function startMailServer(
     };
   } catch (error) {
     smtpServer?.stop(true);
-    await Promise.all(httpServers.map((srv) => srv.stop(true)));
+    await Promise.all(httpServers.map(async (srv) => srv.stop()));
     await relay.stop();
     await flags.shutdown();
     store.close();

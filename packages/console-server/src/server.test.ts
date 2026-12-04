@@ -373,6 +373,26 @@ describe("start, the typed caller and stop", () => {
     });
   });
 
+  it("honours a call's own abort signal beside the timeout", async () => {
+    const signals: (AbortSignal | null | undefined)[] = [];
+    const client = createConsoleClient<AppRouter>({
+      url,
+      fetch: async (input, init) => {
+        signals.push(init?.signal);
+        return fetch(input, init);
+      },
+    });
+    const aborted = new AbortController();
+    aborted.abort();
+    await expect(
+      client.hello.query({ name: "late" }, { signal: aborted.signal }),
+    ).rejects.toThrow();
+    await expect(client.hello.query({ name: "on time" })).resolves.toBe(
+      "hi, on time",
+    );
+    expect(signals.at(-1)?.aborted).toBe(false);
+  });
+
   it("trusts Tailscale headers from the loopback peer of a real socket", async () => {
     const response = await fetch(`${url}/trpc/viewer`, {
       headers: { "tailscale-user-login": "jerred@sjer.red" },

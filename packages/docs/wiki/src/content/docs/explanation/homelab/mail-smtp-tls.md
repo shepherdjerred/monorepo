@@ -8,7 +8,8 @@ Internal SMTP workloads submit mail to `@shepherdjerred/mail` on
 `homelab-cluster-ca`.
 
 First-party TypeScript services submit structured messages over HTTP on `:7371`
-(`/v1/messages`). Three workloads speak SMTP instead: Alertmanager's
+(the typed client `@shepherdjerred/mail/sender`, or REST `/v1/messages` for
+callers not yet moved). Three workloads speak SMTP instead: Alertmanager's
 `mail-fallback` receiver, XenForo (`storm-forum`), and Seerr. Requiring
 verified `STARTTLS` lets every SMTP caller authenticate without sending
 credentials in cleartext, before `@shepherdjerred/mail` relays queued mail over

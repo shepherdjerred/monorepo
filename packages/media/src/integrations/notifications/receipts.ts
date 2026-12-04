@@ -7,7 +7,12 @@ import {
   request,
   type FetchTransport,
 } from "#integrations/http.ts";
+import {
+  mailIntegrationError,
+  mediaMailSender,
+} from "#integrations/mail-sender.ts";
 import type { NotificationTransportConfig } from "#integrations/notification-transport.ts";
+import { MailCallError } from "@shepherdjerred/mail/sender";
 
 export type ReceiptQuery = {
   channel: "email" | "discord" | "discord_shared";
@@ -32,22 +37,16 @@ export function createNotificationReceiptReader(
     const receiptId = input.receipt;
     if (!/^[\w-]{1,128}$/u.test(receiptId))
       return { status: "unknown", recipient: null };
-    const response = await request(
-      transport ?? fetch,
-      "mail",
-      endpoint(
-        config.mail.baseUrl,
-        `v1/messages/${encodeURIComponent(receiptId)}`,
-      ),
-      {
-        method: "GET",
-        acceptedStatuses: [404],
-        headers: {
-          Authorization: `Bearer ${config.mail.token}`,
-        },
-      },
-    );
-    if (response.status === 404) return { status: "unknown", recipient: null };
+    let receipt: unknown;
+    try {
+      receipt = await mediaMailSender(config.mail, transport).receipt(
+        receiptId,
+      );
+    } catch (error) {
+      if (error instanceof MailCallError && error.kind === "not-found")
+        return { status: "unknown", recipient: null };
+      throw mailIntegrationError(error, "read");
+    }
     const message = z
       .object({
         id: z.string().min(1),
@@ -55,7 +54,7 @@ export function createNotificationReceiptReader(
         recipients: z.array(z.email()),
         tag: z.string().nullable(),
       })
-      .parse(await json(response, "mail"));
+      .parse(receipt);
     if (
       message.id !== receiptId ||
       message.tag !== `media-${input.idempotencyKey}` ||

@@ -10,10 +10,10 @@ import {
   MessageReceiptResponseSchema,
   SendMessageResponseSchema,
 } from "@shepherdjerred/mail/shared/contract.ts";
-import { createAdminApp } from "./admin-app.ts";
+import { createAdminServer } from "./admin-app.ts";
 import type { MailClientsMap } from "./auth.ts";
 import { DEFAULT_MAIL_SETTINGS, type MailSettings } from "./config.ts";
-import { createHttpApiApp } from "./http-api.ts";
+import { createApiServer } from "./http-api.ts";
 import { createMailMetrics } from "./metrics.ts";
 import { startMailServer, type RunningMailServer } from "./server.ts";
 import { MailStore } from "./store.ts";
@@ -57,7 +57,7 @@ describe("HTTP v1 submission API", () => {
     };
     let queuedCount = 0;
 
-    const api = createHttpApiApp({
+    const api = createApiServer({
       store,
       clients: TEST_CLIENTS,
       getSettings: async () => settings,
@@ -65,7 +65,7 @@ describe("HTTP v1 submission API", () => {
         queuedCount += 1;
       },
       metrics,
-    });
+    }).app;
 
     try {
       const unauth = await api.request("/v1/messages", {
@@ -259,7 +259,7 @@ describe("Admin app endpoints, probes, metrics, SPA static serving, and full ser
       error: "Bad mailbox",
     });
 
-    const admin = createAdminApp({
+    const admin = createAdminServer({
       store,
       upstreamHost: "smtp.fastmail.com",
       upstreamPort: 587,
@@ -277,7 +277,7 @@ describe("Admin app endpoints, probes, metrics, SPA static serving, and full ser
       },
       metrics,
       clientRoot: clientDir,
-    });
+    }).app;
 
     try {
       const health = await admin.request("/healthz");

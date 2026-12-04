@@ -27,6 +27,13 @@ export function createMailMetrics(options?: {
     registers: [register],
   });
 
+  const apiRequestsTotal = new Counter({
+    name: "mail_api_requests_total",
+    help: "Authenticated submission API calls by surface (rest or trpc), operation, and client; the deletion gate for the REST routes",
+    labelNames: ["surface", "operation", "client_id"] as const,
+    registers: [register],
+  });
+
   const deliveryAttemptsTotal = new Counter({
     name: "mail_delivery_attempts_total",
     help: "Total upstream SMTP delivery attempts by outcome and inbound protocol",
@@ -81,6 +88,7 @@ export function createMailMetrics(options?: {
   return {
     register,
     messagesIngestedTotal,
+    apiRequestsTotal,
     deliveryAttemptsTotal,
     relayDurationSeconds,
     queueLatencySeconds,

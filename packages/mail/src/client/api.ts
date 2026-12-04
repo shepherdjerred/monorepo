@@ -1,12 +1,6 @@
-import {
-  AdminMessageDetailSchema,
-  AdminMessagesResponseSchema,
-  AdminOverviewResponseSchema,
-  AdminRetryResponseSchema,
-  type AdminMessageDetail,
-  type AdminMessagesResponse,
-  type AdminOverviewResponse,
-  type AdminRetryResponse,
+import type {
+  AdminMessagesInput,
+  AdminRetryResponse,
 } from "@shepherdjerred/mail/shared/contract.ts";
 import {
   useMutation,
@@ -14,241 +8,94 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
+import { TRPCClientError } from "@trpc/client";
+import type { TRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { z } from "zod";
-import type { QueryOutcome } from "@shepherdjerred/loaded";
+import type { AppRouter } from "@shepherdjerred/mail/shared/trpc-contract.ts";
 
 import type { OutboxFilter } from "./format.ts";
+import { useTRPC } from "./trpc.ts";
 
-const ApiErrorBodySchema = z.object({
-  error: z.string().min(1),
-});
+const REFRESH_MS = 15_000;
 
-export class MailApiError extends Error {
-  readonly status: number;
+const ErrorCodeSchema = z.object({ code: z.string() });
 
-  constructor(message: string, status: number) {
-    super(message);
-    this.name = "MailApiError";
-    this.status = status;
-  }
+/** A failed call that the server answered with tRPC's `NOT_FOUND`. */
+export function isNotFoundError(error: unknown): boolean {
+  if (!(error instanceof TRPCClientError)) return false;
+  const data: unknown = error.data;
+  return ErrorCodeSchema.safeParse(data).data?.code === "NOT_FOUND";
 }
 
-export const mailKeys = {
-  all: ["admin"] as const,
-  overview: () => ["admin", "overview"] as const,
-  messagesAll: () => ["admin", "messages"] as const,
-  messages: (filter: OutboxFilter) =>
-    [
-      "admin",
-      "messages",
-      {
-        status: filter.status ?? null,
-        client: filter.client ?? null,
-        q: filter.q ?? null,
-      },
-    ] as const,
-  message: (id: string) => ["admin", "message", id] as const,
-};
-
-async function parseJsonResponse(response: Response): Promise<unknown> {
-  const text = await response.text();
-  if (text.length === 0) {
-    return undefined;
-  }
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return undefined;
-  }
+/** A missing message stays missing; anything else is retried once. */
+function retryUnlessNotFound(failureCount: number, error: unknown): boolean {
+  return !isNotFoundError(error) && failureCount < 1;
 }
 
-function formatErrorMessage(body: unknown, status: number): string {
-  const parsed = ApiErrorBodySchema.safeParse(body);
-  return parsed.success
-    ? parsed.data.error
-    : `Request failed (${String(status)})`;
+/** The outbox filter as `messages.list` takes it. */
+export function outboxListInput(filter: OutboxFilter): AdminMessagesInput {
+  return {
+    ...(filter.status === undefined ? {} : { status: filter.status }),
+    ...(filter.client === undefined ? {} : { clientId: filter.client }),
+    ...(filter.q === undefined ? {} : { q: filter.q }),
+  };
 }
 
-export type FetchLike = (
-  input: string | URL | Request,
-  init?: RequestInit,
-) => Promise<Response>;
-
-async function requestJson<T>(options: {
-  readonly url: string;
-  readonly schema: z.ZodType<T>;
-  readonly init?: RequestInit;
-  readonly fetchImpl?: FetchLike;
-}): Promise<T> {
-  const fetcher: FetchLike = options.fetchImpl ?? globalThis.fetch;
-  const response = await fetcher(options.url, options.init);
-  const body = await parseJsonResponse(response);
-  if (!response.ok) {
-    throw new MailApiError(
-      formatErrorMessage(body, response.status),
-      response.status,
-    );
-  }
-  return options.schema.parse(body);
-}
-
-export function buildAdminMessagesUrl(filter: OutboxFilter): string {
-  const params = new URLSearchParams();
-  if (filter.status !== undefined) {
-    params.set("status", filter.status);
-  }
-  if (filter.client !== undefined && filter.client.length > 0) {
-    params.set("clientId", filter.client);
-  }
-  if (filter.q !== undefined && filter.q.trim().length > 0) {
-    params.set("q", filter.q.trim());
-  }
-  const search = params.toString();
-  return search.length === 0
-    ? "/api/admin/messages"
-    : `/api/admin/messages?${search}`;
-}
-
-export async function fetchAdminOverview(options?: {
-  readonly signal?: AbortSignal;
-  readonly fetchImpl?: FetchLike;
-}): Promise<AdminOverviewResponse> {
-  return requestJson({
-    url: "/api/admin/overview",
-    schema: AdminOverviewResponseSchema,
-    ...(options?.signal === undefined
-      ? {}
-      : { init: { signal: options.signal } }),
-    ...(options?.fetchImpl === undefined
-      ? {}
-      : { fetchImpl: options.fetchImpl }),
-  });
-}
-
-export async function fetchAdminMessages(
-  filter: OutboxFilter,
-  options?: {
-    readonly signal?: AbortSignal;
-    readonly fetchImpl?: FetchLike;
-  },
-): Promise<AdminMessagesResponse> {
-  return requestJson({
-    url: buildAdminMessagesUrl(filter),
-    schema: AdminMessagesResponseSchema,
-    ...(options?.signal === undefined
-      ? {}
-      : { init: { signal: options.signal } }),
-    ...(options?.fetchImpl === undefined
-      ? {}
-      : { fetchImpl: options.fetchImpl }),
-  });
-}
-
-export async function fetchAdminMessageDetail(
-  id: string,
-  options?: {
-    readonly signal?: AbortSignal;
-    readonly fetchImpl?: FetchLike;
-  },
-): Promise<AdminMessageDetail> {
-  return requestJson({
-    url: `/api/admin/messages/${encodeURIComponent(id)}`,
-    schema: AdminMessageDetailSchema,
-    ...(options?.signal === undefined
-      ? {}
-      : { init: { signal: options.signal } }),
-    ...(options?.fetchImpl === undefined
-      ? {}
-      : { fetchImpl: options.fetchImpl }),
-  });
-}
-
-export async function postRetryMessage(
-  id: string,
-  options?: {
-    readonly fetchImpl?: FetchLike;
-  },
-): Promise<AdminRetryResponse> {
-  return requestJson({
-    url: `/api/admin/messages/${encodeURIComponent(id)}/retry`,
-    schema: AdminRetryResponseSchema,
-    init: { method: "POST" },
-    ...(options?.fetchImpl === undefined
-      ? {}
-      : { fetchImpl: options.fetchImpl }),
-  });
-}
-
-export async function applyRetryMutationResult(
+/**
+ * After a retry: the detail shows the re-queued message at once, and the
+ * detail, the outbox lists and the overview figures refetch.
+ */
+export async function applyRetryResult(
   queryClient: QueryClient,
+  trpc: TRPCOptionsProxy<AppRouter>,
   id: string,
   result: AdminRetryResponse,
 ): Promise<void> {
-  queryClient.setQueryData<QueryOutcome<AdminMessageDetail>>(
-    mailKeys.message(id),
-    (current) =>
-      current?.kind === "unavailable"
-        ? current
-        : { kind: "data", value: result.message },
-  );
+  queryClient.setQueryData(trpc.messages.get.queryKey({ id }), result.message);
   await Promise.all([
-    queryClient.invalidateQueries({ queryKey: mailKeys.message(id) }),
-    queryClient.invalidateQueries({ queryKey: mailKeys.messagesAll() }),
-    queryClient.invalidateQueries({ queryKey: mailKeys.overview() }),
+    queryClient.invalidateQueries({
+      queryKey: trpc.messages.get.queryKey({ id }),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: trpc.messages.list.pathKey(),
+    }),
+    queryClient.invalidateQueries({ queryKey: trpc.overview.queryKey() }),
   ]);
 }
 
-async function readMail<T>(
-  load: () => Promise<T>,
-  detail = false,
-): Promise<QueryOutcome<T>> {
-  try {
-    return { kind: "data", value: await load() };
-  } catch (error) {
-    if (
-      error instanceof MailApiError &&
-      (error.status === 401 ||
-        error.status === 403 ||
-        (detail && error.status === 404))
-    ) {
-      return { kind: "unavailable", error };
-    }
-    throw error;
-  }
-}
-
 export function useAdminOverview() {
+  const trpc = useTRPC();
   return useQuery({
-    queryKey: mailKeys.overview(),
-    queryFn: ({ signal }) => readMail(() => fetchAdminOverview({ signal })),
-    refetchInterval: 15_000,
+    ...trpc.overview.queryOptions(),
+    refetchInterval: REFRESH_MS,
   });
 }
 
 export function useAdminMessages(filter: OutboxFilter) {
+  const trpc = useTRPC();
   return useQuery({
-    queryKey: mailKeys.messages(filter),
-    queryFn: ({ signal }) =>
-      readMail(() => fetchAdminMessages(filter, { signal })),
-    refetchInterval: 15_000,
+    ...trpc.messages.list.queryOptions(outboxListInput(filter)),
+    refetchInterval: REFRESH_MS,
   });
 }
 
 export function useAdminMessageDetail(id: string) {
+  const trpc = useTRPC();
   return useQuery({
-    queryKey: mailKeys.message(id),
-    queryFn: ({ signal }) =>
-      readMail(() => fetchAdminMessageDetail(id, { signal }), true),
+    ...trpc.messages.get.queryOptions({ id }),
     enabled: id.length > 0,
+    retry: retryUnlessNotFound,
   });
 }
 
 export function useRetryMessageMutation(id: string) {
+  const trpc = useTRPC();
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => postRetryMessage(id),
-    onSuccess: async (result) => {
-      await applyRetryMutationResult(queryClient, id, result);
-    },
-  });
+  return useMutation(
+    trpc.messages.retry.mutationOptions({
+      onSuccess: async (result) => {
+        await applyRetryResult(queryClient, trpc, id, result);
+      },
+    }),
+  );
 }

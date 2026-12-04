@@ -17,10 +17,9 @@ import {
 import { useMemo, useState, type ReactNode } from "react";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import { useParams } from "react-router";
 
 import {
-  MailApiError,
+  isNotFoundError,
   useAdminMessageDetail,
   useRetryMessageMutation,
 } from "./api.ts";
@@ -41,15 +40,9 @@ function describeDetailError(error: unknown): {
   readonly isNotFound: boolean;
   readonly message: string;
 } {
-  if (error instanceof MailApiError) {
-    return {
-      isNotFound: error.status === 404,
-      message: error.message,
-    };
-  }
   if (error instanceof Error) {
     return {
-      isNotFound: false,
+      isNotFound: isNotFoundError(error),
       message: error.message,
     };
   }
@@ -103,6 +96,7 @@ export function MessageDetailView({
       <HeaderBar
         lead={<BackLink href="/" label="Outbox" renderLink={routerLink} />}
         title={subjectText}
+        titleId="main-heading"
         meta={headerMeta}
         actions={
           canRetry ? (
@@ -184,13 +178,16 @@ export function MessageDetailView({
   );
 }
 
-export function MessageDetailPage(): React.JSX.Element {
-  const { id = "" } = useParams();
+export function MessageDetailPage({
+  id,
+}: {
+  readonly id: string;
+}): React.JSX.Element {
   const detailQuery = useAdminMessageDetail(id);
   const retryMutation = useRetryMessageMutation(id);
   const [retryNotice, setRetryNotice] = useState<string | null>(null);
 
-  const detail = Loaded.fromQueryOutcome(detailQuery);
+  const detail = Loaded.fromQuery(detailQuery);
   const pageTitle = detailDocumentTitle(
     Loaded.getOrElse(detail, null)?.subject,
   );
@@ -198,13 +195,16 @@ export function MessageDetailPage(): React.JSX.Element {
 
   const handleRetry = (): void => {
     setRetryNotice(null);
-    retryMutation.mutate(undefined, {
-      onSuccess: (response) => {
-        setRetryNotice(
-          `Queued message ${response.message.id} for immediate delivery retry.`,
-        );
+    retryMutation.mutate(
+      { id },
+      {
+        onSuccess: (response) => {
+          setRetryNotice(
+            `Queued message ${response.message.id} for immediate delivery retry.`,
+          );
+        },
       },
-    });
+    );
   };
 
   const retryError =
@@ -289,6 +289,7 @@ function UnavailableMessage({
       <HeaderBar
         lead={<BackLink href="/" label="Outbox" renderLink={routerLink} />}
         title={title}
+        titleId="main-heading"
       />
       {children}
     </>

@@ -163,6 +163,33 @@ export const AdminRetryResponseSchema = z.object({
 });
 export type AdminRetryResponse = z.infer<typeof AdminRetryResponseSchema>;
 
+export const AdminStatusFilterSchema = z.union([
+  MessageStatusSchema,
+  z.literal("active"),
+  z.literal("all"),
+]);
+
+/** Free text from the console: blank is the same as absent. */
+const OptionalTextSchema = z
+  .string()
+  .trim()
+  .transform((value) => (value.length === 0 ? undefined : value))
+  .optional();
+
+/** `messages.list`: the outbox filter the console sends. */
+export const AdminMessagesInputSchema = z.object({
+  status: AdminStatusFilterSchema.optional(),
+  clientId: OptionalTextSchema,
+  tag: OptionalTextSchema,
+  q: OptionalTextSchema,
+  limit: z.number().int().min(1).max(200).optional(),
+  offset: z.number().int().nonnegative().optional(),
+});
+export type AdminMessagesInput = z.input<typeof AdminMessagesInputSchema>;
+
+/** One stored message, by its outbox id. */
+export const MessageIdInputSchema = z.object({ id: z.string().min(1) });
+
 export const KNOWN_MAIL_CLIENTS: Readonly<Record<string, string>> = {
   "alert-dashboard": "Hub",
   errors: "Errors",

@@ -7,6 +7,7 @@ import {
   request,
   type FetchTransport,
 } from "./http.ts";
+import { mailIntegrationError, mediaMailSender } from "./mail-sender.ts";
 
 type Message = {
   channel: "email" | "discord" | "discord_shared";
@@ -36,37 +37,23 @@ export function createNotificationTransport(
     if (message.channel === "email") {
       if (config.mail === undefined)
         throw new IntegrationError("mail", "interaction-required");
+      const sender = mediaMailSender(config.mail, transport);
       mutation?.beforeMutation();
-      const response = await request(
-        transport ?? fetch,
-        "mail",
-        endpoint(config.mail.baseUrl, "v1/messages"),
-        {
-          method: "POST",
-          mutation: true,
-          acceptedStatuses: [400],
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${config.mail.token}`,
-          },
-          body: JSON.stringify({
-            to: [z.email().parse(message.recipient)],
-            from: config.mail.from,
-            subject: message.subject,
-            plainBody: message.text,
-            tag: `media-${message.idempotencyKey}`,
-            idempotencyKey: message.idempotencyKey,
-          }),
-        },
-      );
-      if (response.status === 400)
-        throw new IntegrationError("mail", "interaction-required", 400);
-      const parsed = z
-        .object({
-          id: z.string().min(1),
-          status: z.enum(["queued", "sending", "retrying", "sent", "failed"]),
-        })
-        .safeParse(await json(response, "mail"));
+      const recipient = z.email().parse(message.recipient);
+      let accepted: unknown;
+      try {
+        accepted = await sender.send({
+          to: [recipient],
+          from: config.mail.from,
+          subject: message.subject,
+          plainBody: message.text,
+          tag: `media-${message.idempotencyKey}`,
+          idempotencyKey: message.idempotencyKey,
+        });
+      } catch (error) {
+        throw mailIntegrationError(error, "send");
+      }
+      const parsed = z.object({ id: z.string().min(1) }).safeParse(accepted);
       if (!parsed.success)
         throw new IntegrationError("mail", "outcome-unknown");
       return { receipt: parsed.data.id };

@@ -1,4 +1,10 @@
+// @vitest-environment jsdom
+// A router without a document runs in server mode, which skips route loading.
 import path from "node:path";
+import {
+  createTestQueryClient,
+  renderWithRouter,
+} from "@shepherdjerred/console-client/testing";
 import {
   createThemeStore,
   type ThemeEnvironment,
@@ -8,23 +14,18 @@ import type {
   AdminMessagesResponse,
   AdminOverviewResponse,
 } from "@shepherdjerred/mail/shared/contract.ts";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { AppRouter } from "@shepherdjerred/mail/shared/trpc-contract.ts";
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { TRPCClientError } from "@trpc/client";
+import {
+  createTRPCOptionsProxy,
+  type TRPCOptionsProxy,
+} from "@trpc/tanstack-react-query";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, test } from "vitest";
 
-import {
-  applyRetryMutationResult,
-  buildAdminMessagesUrl,
-  fetchAdminMessageDetail,
-  fetchAdminMessages,
-  fetchAdminOverview,
-  MailApiError,
-  mailKeys,
-  postRetryMessage,
-  type FetchLike,
-} from "./api.ts";
-import { App } from "./app.tsx";
+import { applyRetryResult, isNotFoundError, outboxListInput } from "./api.ts";
 import {
   attemptOutcomeLabel,
   attemptOutcomeSeverity,
@@ -48,11 +49,16 @@ import {
   hasPendingSearchFocus,
   isSlashSearchShortcut,
 } from "./nav-state.ts";
+import { outboxSearch } from "./outbox-search.ts";
+import { createMailRouter } from "./router.tsx";
 import {
   isOutboxItemCurrent,
   isSenderItemCurrent,
   SENDER_ITEMS,
 } from "./shell.tsx";
+import { createMailTRPCClient, TRPCProvider } from "./trpc.ts";
+
+type MailTRPC = TRPCOptionsProxy<AppRouter>;
 
 const noop = (): void => undefined;
 
@@ -223,20 +229,27 @@ const DETAIL_FIXTURE: AdminMessageDetail = {
   ],
 };
 
-function renderApp(
+/** The whole app as the router renders `initialEntry`, with seeded reads. */
+async function renderApp(
   initialEntry: string,
-  seedCache?: (client: QueryClient) => void,
-): string {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
-  });
-  seedCache?.(queryClient);
-  const theme = createTestTheme();
+  seedCache?: (client: QueryClient, trpc: MailTRPC) => void,
+): Promise<string> {
+  const queryClient = createTestQueryClient();
+  const trpcClient = createMailTRPCClient();
+  seedCache?.(
+    queryClient,
+    createTRPCOptionsProxy<AppRouter>({ client: trpcClient, queryClient }),
+  );
+  const router = createMailRouter(
+    createTestTheme(),
+    createMemoryHistory({ initialEntries: [initialEntry] }),
+  );
+  await router.load();
   return renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[initialEntry]}>
-        <App theme={theme} />
-      </MemoryRouter>
+      <TRPCProvider queryClient={queryClient} trpcClient={trpcClient}>
+        <RouterProvider router={router} />
+      </TRPCProvider>
     </QueryClientProvider>,
   );
 }
@@ -267,17 +280,26 @@ describe("StatusGlyph severity mapping and formatting helpers", () => {
   });
 
   test("parses URL filters and builds document titles", () => {
-    const empty = parseOutboxFilter(new URLSearchParams());
+    const empty = parseOutboxFilter(outboxSearch({}));
     expect(empty).toEqual({});
     expect(outboxDocumentTitle(empty)).toBe("Outbox | Mail");
 
-    const failed = parseOutboxFilter(new URLSearchParams("status=failed"));
+    const failed = parseOutboxFilter(outboxSearch({ status: "failed" }));
     expect(outboxDocumentTitle(failed)).toBe("Failed | Mail");
 
-    const hub = parseOutboxFilter(
-      new URLSearchParams("client=alert-dashboard"),
-    );
+    const hub = parseOutboxFilter(outboxSearch({ client: "alert-dashboard" }));
     expect(outboxDocumentTitle(hub)).toBe("Hub | Mail");
+
+    // Invalid values are dropped, numbers stay text, unknown keys go, and a
+    // blank client or query is no filter.
+    expect(
+      outboxSearch({ status: "bogus", client: " ", q: 1234, extra: "x" }),
+    ).toEqual({ status: undefined, client: " ", q: "1234" });
+    expect(
+      parseOutboxFilter(
+        outboxSearch({ status: "active", client: " ", q: " a " }),
+      ),
+    ).toEqual({ status: "active", q: "a" });
 
     expect(detailDocumentTitle("Verify your Storm Forum account")).toBe(
       "Verify your Storm Forum account | Mail",
@@ -350,17 +372,14 @@ describe("StatusGlyph severity mapping and formatting helpers", () => {
 });
 
 describe("Shell, routing, and Outbox view", () => {
-  test("renders Hub-style shell, single primary nav when drawer closed, FigureStrip, and accessible outbox table", () => {
+  test("renders Hub-style shell, single primary nav when drawer closed, FigureStrip, and accessible outbox table", async () => {
     const emptyFilter: OutboxFilter = {};
-    const html = renderApp("/", (client) => {
-      client.setQueryData(mailKeys.overview(), {
-        kind: "data",
-        value: OVERVIEW_FIXTURE,
-      });
-      client.setQueryData(mailKeys.messages(emptyFilter), {
-        kind: "data",
-        value: MESSAGES_FIXTURE,
-      });
+    const html = await renderApp("/", (client, trpc) => {
+      client.setQueryData(trpc.overview.queryKey(), OVERVIEW_FIXTURE);
+      client.setQueryData(
+        trpc.messages.list.queryKey(outboxListInput(emptyFilter)),
+        MESSAGES_FIXTURE,
+      );
     });
 
     expect(html).toContain("<title>Outbox | Mail</title>");
@@ -420,24 +439,20 @@ describe("Shell, routing, and Outbox view", () => {
     expect(html).toContain('data-sev="error"');
   });
 
-  test("applies exact aria-current filter matching for status and sender routes and renders Clear filters", () => {
+  test("applies exact aria-current filter matching for status and sender routes and renders Clear filters", async () => {
     const failedFilter: OutboxFilter = { status: "failed" };
-    const failedHtml = renderApp("/?status=failed", (client) => {
-      client.setQueryData(mailKeys.overview(), {
-        kind: "data",
-        value: OVERVIEW_FIXTURE,
-      });
-      client.setQueryData(mailKeys.messages(failedFilter), {
-        kind: "data",
-        value: {
-          items: [MESSAGES_FIXTURE.items[2]!],
-          total: 1,
-        },
-      });
+    const failedHtml = await renderApp("/?status=failed", (client, trpc) => {
+      client.setQueryData(trpc.overview.queryKey(), OVERVIEW_FIXTURE);
+      client.setQueryData(
+        trpc.messages.list.queryKey(outboxListInput(failedFilter)),
+        { items: [MESSAGES_FIXTURE.items[2]!], total: 1 },
+      );
     });
 
     expect(failedHtml).toContain("<title>Failed | Mail</title>");
-    expect(failedHtml).toContain('<h1 class="ui-header-title">Failed</h1>');
+    expect(failedHtml).toContain(
+      '<h1 class="ui-header-title" id="main-heading" tabindex="-1">Failed</h1>',
+    );
     expect(failedHtml).toContain(">Clear filters<");
     expect(failedHtml).toContain(">1 message<");
     expect(failedHtml.match(/aria-current="page"/gu)).toHaveLength(1);
@@ -446,22 +461,21 @@ describe("Shell, routing, and Outbox view", () => {
     );
 
     const hubFilter: OutboxFilter = { client: "alert-dashboard" };
-    const hubHtml = renderApp("/?client=alert-dashboard", (client) => {
-      client.setQueryData(mailKeys.overview(), {
-        kind: "data",
-        value: OVERVIEW_FIXTURE,
-      });
-      client.setQueryData(mailKeys.messages(hubFilter), {
-        kind: "data",
-        value: {
-          items: [MESSAGES_FIXTURE.items[0]!],
-          total: 1,
-        },
-      });
-    });
+    const hubHtml = await renderApp(
+      "/?client=alert-dashboard",
+      (client, trpc) => {
+        client.setQueryData(trpc.overview.queryKey(), OVERVIEW_FIXTURE);
+        client.setQueryData(
+          trpc.messages.list.queryKey(outboxListInput(hubFilter)),
+          { items: [MESSAGES_FIXTURE.items[0]!], total: 1 },
+        );
+      },
+    );
 
     expect(hubHtml).toContain("<title>Hub | Mail</title>");
-    expect(hubHtml).toContain('<h1 class="ui-header-title">Hub</h1>');
+    expect(hubHtml).toContain(
+      '<h1 class="ui-header-title" id="main-heading" tabindex="-1">Hub</h1>',
+    );
     expect(hubHtml.match(/aria-current="page"/gu)).toHaveLength(1);
     expect(hubHtml).toMatch(
       /<a [^>]*aria-current="page"[^>]*href="\/\?client=alert-dashboard"|<a [^>]*href="\/\?client=alert-dashboard"[^>]*aria-current="page"/u,
@@ -501,16 +515,13 @@ describe("Shell, routing, and Outbox view", () => {
 });
 
 describe("Message Detail view, sandboxed HTML preview, and retry mutation", () => {
-  test("renders metadata grid, retry button on failed/retrying, tabs, attempts & headers tables, and sandboxed iframe", () => {
-    const html = renderApp("/messages/msg_failed_3", (client) => {
-      client.setQueryData(mailKeys.overview(), {
-        kind: "data",
-        value: OVERVIEW_FIXTURE,
-      });
-      client.setQueryData(mailKeys.message("msg_failed_3"), {
-        kind: "data",
-        value: DETAIL_FIXTURE,
-      });
+  test("renders metadata grid, retry button on failed/retrying, tabs, attempts & headers tables, and sandboxed iframe", async () => {
+    const html = await renderApp("/messages/msg_failed_3", (client, trpc) => {
+      client.setQueryData(trpc.overview.queryKey(), OVERVIEW_FIXTURE);
+      client.setQueryData(
+        trpc.messages.get.queryKey({ id: "msg_failed_3" }),
+        DETAIL_FIXTURE,
+      );
     });
 
     expect(html).toContain(
@@ -560,16 +571,15 @@ describe("Message Detail view, sandboxed HTML preview, and retry mutation", () =
       sentAt: "2026-11-24T18:05:00.000Z",
       lastError: null,
     };
-    const html = renderToStaticMarkup(
-      <MemoryRouter initialEntries={["/messages/msg_html_sent"]}>
-        <MessageDetailView
-          detail={htmlOnlySent}
-          isRetrying={false}
-          retryNotice="Queued message msg_html_sent for immediate delivery retry."
-          retryError={null}
-          onRetry={noop}
-        />
-      </MemoryRouter>,
+    const html = renderWithRouter(
+      <MessageDetailView
+        detail={htmlOnlySent}
+        isRetrying={false}
+        retryNotice="Queued message msg_html_sent for immediate delivery retry."
+        retryError={null}
+        onRetry={noop}
+      />,
+      { url: "/messages/msg_html_sent" },
     );
 
     expect(html).not.toContain(">Retry delivery<");
@@ -584,95 +594,54 @@ describe("Message Detail view, sandboxed HTML preview, and retry mutation", () =
     );
   });
 
-  test("validates API responses with Zod, posts retry requests, and invalidates overview/list/detail queries", async () => {
-    expect(buildAdminMessagesUrl({})).toBe("/api/admin/messages");
+  test("maps the outbox filter to messages.list, invalidates overview/list/detail after a retry, and reads NOT_FOUND", async () => {
+    expect(outboxListInput({})).toEqual({});
     expect(
-      buildAdminMessagesUrl({ status: "failed", client: "media", q: "digest" }),
-    ).toBe("/api/admin/messages?status=failed&clientId=media&q=digest");
+      outboxListInput({ status: "failed", client: "media", q: "digest" }),
+    ).toEqual({ status: "failed", clientId: "media", q: "digest" });
 
-    const calls: { url: string; method: string }[] = [];
-    const fakeFetch: FetchLike = async (input, init) => {
-      const url =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.href
-            : input.url;
-      const method = init?.method ?? "GET";
-      calls.push({ url, method });
-
-      if (url === "/api/admin/overview") {
-        return Response.json(OVERVIEW_FIXTURE, { status: 200 });
-      }
-      if (url.startsWith("/api/admin/messages?")) {
-        return Response.json(MESSAGES_FIXTURE, { status: 200 });
-      }
-      if (
-        url === "/api/admin/messages/msg_failed_3/retry" &&
-        method === "POST"
-      ) {
-        return Response.json(
-          {
-            message: {
-              ...DETAIL_FIXTURE,
-              status: "queued",
-              failedAt: null,
-              lastError: null,
-            },
-          },
-          { status: 200 },
-        );
-      }
-      return url === "/api/admin/messages/missing"
-        ? Response.json({ error: "Message not found" }, { status: 404 })
-        : new Response("unexpected", { status: 500 });
-    };
-
-    const overview = await fetchAdminOverview({ fetchImpl: fakeFetch });
-    expect(overview.counts.active).toBe(3);
-
-    const list = await fetchAdminMessages(
-      { status: "failed" },
-      { fetchImpl: fakeFetch },
+    const queryClient = createTestQueryClient();
+    const trpc = createTRPCOptionsProxy<AppRouter>({
+      client: createMailTRPCClient(),
+      queryClient,
+    });
+    queryClient.setQueryData(trpc.overview.queryKey(), OVERVIEW_FIXTURE);
+    queryClient.setQueryData(
+      trpc.messages.list.queryKey(outboxListInput({})),
+      MESSAGES_FIXTURE,
     );
-    expect(list.items).toHaveLength(3);
-
-    await expect(
-      fetchAdminMessageDetail("missing", { fetchImpl: fakeFetch }),
-    ).rejects.toEqual(new MailApiError("Message not found", 404));
-
-    const queryClient = new QueryClient();
-    queryClient.setQueryData(mailKeys.overview(), {
-      kind: "data",
-      value: OVERVIEW_FIXTURE,
-    });
-    queryClient.setQueryData(mailKeys.messages({}), {
-      kind: "data",
-      value: MESSAGES_FIXTURE,
-    });
-    queryClient.setQueryData(mailKeys.message("msg_failed_3"), {
-      kind: "data",
-      value: DETAIL_FIXTURE,
-    });
-
-    const retryResult = await postRetryMessage("msg_failed_3", {
-      fetchImpl: fakeFetch,
-    });
-    await applyRetryMutationResult(queryClient, "msg_failed_3", retryResult);
-
-    expect(calls).toContainEqual({
-      url: "/api/admin/messages/msg_failed_3/retry",
-      method: "POST",
-    });
-    expect(
-      queryClient.getQueryData(mailKeys.message("msg_failed_3")),
-    ).toMatchObject({ kind: "data", value: { status: "queued" } });
-    expect(queryClient.getQueryState(mailKeys.overview())?.isInvalidated).toBe(
-      true,
+    queryClient.setQueryData(
+      trpc.messages.get.queryKey({ id: "msg_failed_3" }),
+      DETAIL_FIXTURE,
     );
+
+    await applyRetryResult(queryClient, trpc, "msg_failed_3", {
+      message: {
+        ...DETAIL_FIXTURE,
+        status: "queued",
+        failedAt: null,
+        lastError: null,
+      },
+    });
+
     expect(
-      queryClient.getQueryState(mailKeys.messages({}))?.isInvalidated,
+      queryClient.getQueryData(
+        trpc.messages.get.queryKey({ id: "msg_failed_3" }),
+      ),
+    ).toMatchObject({ status: "queued" });
+    expect(
+      queryClient.getQueryState(trpc.overview.queryKey())?.isInvalidated,
     ).toBe(true);
+    expect(
+      queryClient.getQueryState(
+        trpc.messages.list.queryKey(outboxListInput({})),
+      )?.isInvalidated,
+    ).toBe(true);
+
+    const missing = new TRPCClientError<AppRouter>("Message not found");
+    Reflect.set(missing, "data", { code: "NOT_FOUND", httpStatus: 404 });
+    expect(isNotFoundError(missing)).toBe(true);
+    expect(isNotFoundError(new Error("Message not found"))).toBe(false);
   });
 });
 

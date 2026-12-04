@@ -119,8 +119,10 @@ const golink = createConsoleClient<AppRouter>({ url: env.GOLINK_URL, token });
 const directory = await golink.links.list.query();
 ```
 
-Batched over HTTP with a 30-second timeout; no schema is repeated because the
-types come from the router.
+Batched over HTTP with a 30-second timeout; a call's own `signal` (`.query(input,
+{ signal })`) still cancels it. No schema is repeated because the types come
+from the router. `fetch` takes any fetch-shaped function, so a test can route
+the client to `server.app.request`.
 
 ## Adopting the kit
 

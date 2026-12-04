@@ -46,6 +46,23 @@ const OPS_MODEL_MANIFEST_ONLY = {
   "packages/ops-model": ["packages/ops-model/package.json"],
 } as const;
 
+// Images that send mail through `@shepherdjerred/mail/sender` copy only the
+// sender, the shared contract it types against, and the console kit's typed
+// caller. The rest of mail (its server, console and their dependencies, such
+// as ops-model's catalog data) is install closure only.
+const MAIL_SENDER_SOURCES = {
+  "packages/mail": [
+    "packages/mail/package.json",
+    "packages/mail/src/sender/",
+    "packages/mail/src/shared/",
+  ],
+  "packages/console-server": [
+    "packages/console-server/package.json",
+    "packages/console-server/src/",
+  ],
+  "packages/console-client": ["packages/console-client/package.json"],
+} as const;
+
 // Some images copy only shared contracts from a workspace. Dependency fingerprints
 // still use the entire closure; source selection follows the copied files.
 // select-image-targets-dockerfiles.test.ts fails if a Dockerfile copies a file
@@ -55,6 +72,11 @@ export const PARTIAL_WORKSPACE_SOURCE_INPUTS: Readonly<
 > = {
   arcade: OPS_MODEL_MANIFEST_ONLY,
   birmel: OPS_MODEL_MANIFEST_ONLY,
+  media: {
+    ...OPS_MODEL_MANIFEST_ONLY,
+    ...MAIL_SENDER_SOURCES,
+    "packages/console-ui": ["packages/console-ui/package.json"],
+  },
   "scout-for-lol": OPS_MODEL_MANIFEST_ONLY,
   "storm-brain": OPS_MODEL_MANIFEST_ONLY,
   streambot: OPS_MODEL_MANIFEST_ONLY,
@@ -69,6 +91,8 @@ export const PARTIAL_WORKSPACE_SOURCE_INPUTS: Readonly<
     ],
   },
   "temporal-worker": {
+    "packages/mail": MAIL_SENDER_SOURCES["packages/mail"],
+    "packages/console-client": MAIL_SENDER_SOURCES["packages/console-client"],
     "packages/the-storm": [
       "packages/the-storm/package.json",
       "packages/the-storm/maintenance-status.json",

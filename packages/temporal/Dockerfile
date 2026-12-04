@@ -578,6 +578,9 @@ COPY --parents \
   packages/ops-model \
   packages/ops-clients \
   packages/incidents/src/shared \
+  packages/console-server/src \
+  packages/mail/src/sender \
+  packages/mail/src/shared \
   ./
 
 # Built artifacts from the build stage.

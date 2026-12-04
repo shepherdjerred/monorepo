@@ -14,15 +14,12 @@ import {
   type AdminMessagesResponse,
   type AdminMessageSummary,
 } from "@shepherdjerred/mail/shared/contract.ts";
-import { useCallback, useMemo } from "react";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import { Link, useSearchParams } from "react-router";
 
 import { useAdminMessages, useAdminOverview } from "./api.ts";
 import {
   buildOutboxFigures,
-  buildOutboxSearchParams,
   formatRecipientsCompact,
   formatRelayMeta,
   hasActiveOutboxFilter,
@@ -32,8 +29,10 @@ import {
   outboxFilterHeading,
   parseOutboxFilter,
   syncDocumentTitle,
+  type OutboxSearch,
 } from "./format.ts";
 import { registerSearchInput } from "./nav-state.ts";
+import { MailLink } from "./router-link.tsx";
 
 function OutboxTable({
   items,
@@ -72,12 +71,12 @@ function OutboxTable({
               </td>
               <th scope="row" className="ui-lead">
                 <span className="mail-subject">
-                  <Link
+                  <MailLink
                     className="ui-truncate mail-subject-link"
-                    to={`/messages/${encodeURIComponent(item.id)}`}
+                    href={`/messages/${encodeURIComponent(item.id)}`}
                   >
                     {item.subject.length > 0 ? item.subject : "(no subject)"}
-                  </Link>
+                  </MailLink>
                   {item.tag === null ? null : <Chip>{item.tag}</Chip>}
                 </span>
               </th>
@@ -148,17 +147,26 @@ function OutboxResults({
   );
 }
 
-export function OutboxPage(): React.JSX.Element {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const filter = useMemo(() => parseOutboxFilter(searchParams), [searchParams]);
+export function OutboxPage({
+  search,
+  onQueryChange,
+  onClearFilters,
+}: {
+  /** The route's validated search. */
+  readonly search: OutboxSearch;
+  /** Writes `?q=` (the raw text; the filter trims it). */
+  readonly onQueryChange: (value: string) => void;
+  readonly onClearFilters: () => void;
+}): React.JSX.Element {
+  const filter = parseOutboxFilter(search);
   const heading = outboxFilterHeading(filter);
   const pageTitle = outboxDocumentTitle(filter);
   syncDocumentTitle(pageTitle);
 
   const overviewQuery = useAdminOverview();
   const messagesQuery = useAdminMessages(filter);
-  const overview = Loaded.fromQueryOutcome(overviewQuery);
-  const messages = Loaded.fromQueryOutcome(messagesQuery);
+  const overview = Loaded.fromQuery(overviewQuery);
+  const messages = Loaded.fromQuery(messagesQuery);
   const figures = Loaded.getOrElse(
     Loaded.map(overview, buildOutboxFigures),
     null,
@@ -168,24 +176,8 @@ export function OutboxPage(): React.JSX.Element {
     void overviewQuery.refetch();
   }
 
-  const rawSearchValue = searchParams.get("q") ?? "";
+  const rawSearchValue = search.q ?? "";
   const isFiltered = hasActiveOutboxFilter(filter);
-
-  const handleSearchChange = useCallback(
-    (value: string) => {
-      const next = buildOutboxSearchParams({
-        ...(filter.status === undefined ? {} : { status: filter.status }),
-        ...(filter.client === undefined ? {} : { client: filter.client }),
-        ...(value.length > 0 ? { q: value } : {}),
-      });
-      setSearchParams(next, { replace: true });
-    },
-    [filter, setSearchParams],
-  );
-
-  const handleClearFilters = useCallback(() => {
-    setSearchParams(new URLSearchParams(), { replace: true });
-  }, [setSearchParams]);
 
   const relayMeta = Loaded.match(overview, {
     available: (data, meta) =>
@@ -208,7 +200,7 @@ export function OutboxPage(): React.JSX.Element {
   return (
     <main id="main">
       <title>{pageTitle}</title>
-      <HeaderBar title={heading} meta={relayMeta} />
+      <HeaderBar title={heading} titleId="main-heading" meta={relayMeta} />
 
       {figures !== null && <FigureStrip figures={figures} />}
 
@@ -226,13 +218,13 @@ export function OutboxPage(): React.JSX.Element {
             spellCheck={false}
             enterKeyHint="search"
             onChange={(event) => {
-              handleSearchChange(event.target.value);
+              onQueryChange(event.target.value);
             }}
           />
         </search>
 
         {isFiltered ? (
-          <Button onClick={handleClearFilters}>Clear filters</Button>
+          <Button onClick={onClearFilters}>Clear filters</Button>
         ) : null}
 
         <span className="ui-count ui-toolbar-end">{countLabel}</span>

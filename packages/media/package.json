@@ -83,6 +83,7 @@
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
+    "@shepherdjerred/mail": "workspace:*",
     "@tanstack/react-query": "^5.101.2",
     "@temporalio/client": "1.27.0",
     "cheerio": "1.2.0",
