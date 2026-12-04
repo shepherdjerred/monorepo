@@ -345,10 +345,12 @@ this API. `tracker --help` lists the complete command tree.
 
 ## Flags
 
-`toolkit flags` reads and writes the first-party flag service. Humans reach it
-over the tailnet, and the service takes their identity from the proxy. The
-command does not send a login header. `apply` sends the service origin so a
-human write passes the same-origin check. `--machine` resolves
+`toolkit flags` reads and writes the first-party flag service through its typed
+tRPC management API (`/trpc`; the types come from
+`@shepherdjerred/flags/trpc-contract.ts`). Humans reach it over the tailnet,
+and the service takes their identity from the proxy. The command does not send
+a login header. Every call sends the service origin so a human write passes the
+same-origin check. `--machine` resolves
 `FLAGS_MACHINE_TOKEN` through the credential broker (defaulting to the
 `flags-auth` item in the homelab 1Password vault unless set in the environment
 or `[credentials].FLAGS_MACHINE_TOKEN`), sends it as a bearer with the advisory

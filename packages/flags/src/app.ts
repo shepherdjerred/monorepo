@@ -1,14 +1,18 @@
+import {
+  createConsoleServer,
+  IdentityRejectedError,
+  type ConsoleEnv,
+  type ConsoleServer,
+} from "@shepherdjerred/console-server";
 import { Hono, type Env } from "hono";
-import { serveStatic } from "@hono/bun";
 import { HTTPException } from "hono/http-exception";
 import { ZodError } from "zod";
-import { flagDeployments } from "@shepherdjerred/feature-flags/deployments.ts";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
-import { diffProjectedDeploymentFlags } from "@shepherdjerred/feature-flags/flags-drift.ts";
 import type { FlagValueKeyIssue } from "@shepherdjerred/feature-flags/flag-write-validation.ts";
 import {
-  authenticate,
+  flagsIdentity,
   parseTrustedProxyBlockList,
+  principalOf,
   type FlagsAuthConfig,
 } from "./auth.ts";
 import {
@@ -20,11 +24,11 @@ import {
 import {
   classifyFlagsRoute,
   createFlagsMetrics,
-  PROMETHEUS_CONTENT_TYPE,
   type FlagsMetrics,
   type FlagsSurface,
 } from "./metrics.ts";
 import type { FlagStore } from "./store.ts";
+import { diffView, flagsRouter } from "./trpc-router.ts";
 import {
   createFlagsUsageTracker,
   usageView,
@@ -32,6 +36,7 @@ import {
 } from "./usage.ts";
 import {
   actorFor,
+  FLAGS_ACTOR_HEADER,
   registerAuditRoutes,
   type FlagsManagementEnv,
 } from "./audit-routes.ts";
@@ -51,12 +56,16 @@ export type FlagsEvaluationAppDependencies = {
 export type FlagsAppDependencies = {
   readonly store: FlagStore;
   readonly auth: FlagsAuthConfig;
-  readonly peerAddress?: (request: Request) => string | null;
   /** Built operator client. Absent in tests and before `vite build`. */
   readonly clientRoot?: string;
   readonly metrics?: FlagsMetrics;
-  /** Serves `GET /v1/usage`; the evaluation app records into the same one. */
+  /** Serves `usage`; the evaluation app records into the same one. */
   readonly usage?: FlagsUsageTracker;
+  /** @default 7360 */
+  readonly port?: number;
+  readonly hostname?: string;
+  /** Runs after the management listener drains. */
+  readonly onShutdown?: () => Promise<void>;
 };
 
 function deploymentId(catalog: string, stage: string): string {
@@ -147,19 +156,17 @@ function registerEvaluationRoutes<E extends Env>(
 
 function attachRequestMetrics<E extends Env>(
   app: Hono<E>,
+  path: string,
   metrics: FlagsMetrics,
   surface: FlagsSurface,
-  hasClient: boolean,
 ): void {
-  app.use("*", async (c, next) => {
+  app.use(path, async (c, next) => {
     await next();
-    const route = classifyFlagsRoute(
+    metrics.recordRequest(
       surface,
-      c.req.method,
-      c.req.path,
-      hasClient,
+      classifyFlagsRoute(surface, c.req.path),
+      c.res.status,
     );
-    metrics.recordRequest(surface, route, c.res.status);
   });
 }
 
@@ -170,12 +177,12 @@ function attachRequestMetrics<E extends Env>(
  */
 export function createFlagsEvaluationApp({
   store,
-  metrics = createFlagsMetrics(),
+  metrics = createFlagsMetrics(store),
   usage = createFlagsUsageTracker(),
 }: FlagsEvaluationAppDependencies) {
   const app = new Hono();
   attachErrorHandler(app);
-  attachRequestMetrics(app, metrics, "evaluation", false);
+  attachRequestMetrics(app, "*", metrics, "evaluation");
   app.get("/healthz", (c) => c.text("ok"));
   app.use("/v1/*", async (c, next) =>
     c.req.header("authorization") === undefined
@@ -186,26 +193,19 @@ export function createFlagsEvaluationApp({
   return app;
 }
 
-export function createFlagsApp(dependencies: FlagsAppDependencies) {
-  if (typeof dependencies.auth.trustedProxyAddresses !== "function") {
-    parseTrustedProxyBlockList(dependencies.auth.trustedProxyAddresses);
-  }
-  const { store } = dependencies;
-  const metrics = dependencies.metrics ?? createFlagsMetrics();
-  const usage = dependencies.usage ?? createFlagsUsageTracker();
-  const clientRoot = dependencies.clientRoot;
+/**
+ * The `/v1` REST API on the management port, unchanged by the move to tRPC:
+ * it stays until its callers have moved (README, REST callers). Its own error
+ * handler keeps the `{ error }` bodies and 400s callers parse.
+ */
+function createRestApi(
+  store: FlagStore,
+  usage: FlagsUsageTracker,
+  metrics: FlagsMetrics,
+): Hono<FlagsManagementEnv> {
   const app = new Hono<FlagsManagementEnv>();
-
   attachErrorHandler(app);
-  attachRequestMetrics(app, metrics, "management", clientRoot !== undefined);
-
-  app.get("/healthz", (c) => c.text("ok"));
-  app.get("/metrics", (c) =>
-    c.body(metrics.render(store), 200, {
-      "Content-Type": PROMETHEUS_CONTENT_TYPE,
-      "Cache-Control": "no-store",
-    }),
-  );
+  attachRequestMetrics(app, "/v1/*", metrics, "management");
 
   app.use("/v1/*", async (c, next) => {
     const path = c.req.path;
@@ -217,13 +217,18 @@ export function createFlagsApp(dependencies: FlagsAppDependencies) {
         ? next()
         : c.json(CREDENTIALLESS_REJECTION, 401);
     }
-    const principal = await authenticate(
-      c.req.raw,
-      dependencies.peerAddress?.(c.req.raw) ?? null,
-      dependencies.auth,
-    );
-    if ("status" in principal) {
-      return c.json({ error: principal.error }, principal.status);
+    let principal;
+    try {
+      // `identityOf(c)`, through this app's wider variables.
+      principal = principalOf(await c.var.identity());
+    } catch (error) {
+      if (error instanceof IdentityRejectedError) {
+        return c.json({ error: error.message }, error.status);
+      }
+      throw error;
+    }
+    if (principal === undefined) {
+      return c.json({ error: "authenticated private ingress required" }, 401);
     }
     c.set("principal", principal);
     return next();
@@ -233,16 +238,7 @@ export function createFlagsApp(dependencies: FlagsAppDependencies) {
 
   app.get("/v1/usage", (c) => c.json(usageView(usage, store)));
 
-  app.get("/v1/diff", (c) => {
-    const deployments = flagDeployments.map((deployment) => {
-      const document = store.document(deployment.id);
-      if (document === undefined) {
-        throw new Error(`seeded deployment ${deployment.id} is missing`);
-      }
-      return diffProjectedDeploymentFlags(deployment, document);
-    });
-    return c.json({ deployments });
-  });
+  app.get("/v1/diff", (c) => c.json(diffView(store)));
 
   app.get("/v1/deployments/:catalog/:stage", (c) => {
     const id = deploymentId(c.req.param("catalog"), c.req.param("stage"));
@@ -310,32 +306,54 @@ export function createFlagsApp(dependencies: FlagsAppDependencies) {
 
   registerAuditRoutes(app, store);
 
-  if (clientRoot !== undefined) serveClient(app, clientRoot);
-
   return app;
 }
 
-function serveClient<E extends Env>(app: Hono<E>, clientRoot: string): void {
-  app.use(
-    "/assets/*",
-    serveStatic({
-      root: clientRoot,
-      onFound(_path, context) {
-        context.header("Cache-Control", "public, max-age=31536000, immutable");
-      },
-    }),
-  );
-  app.all("/assets/*", (c) => c.notFound());
-  app.get(
-    "*",
-    serveStatic({
-      root: clientRoot,
-      path: "index.html",
-      onFound(_path, context) {
-        context.header("Cache-Control", "no-cache");
-      },
-    }),
-  );
+/**
+ * The management listener on the console server kit: health, `/readyz`,
+ * `/metrics`, request logs, identity, the tRPC management API at `/trpc`, the
+ * operator client, and the `/v1` REST API (management plus credentialless
+ * snapshot and evaluate for tooling).
+ */
+export function createFlagsServer(
+  dependencies: FlagsAppDependencies,
+): ConsoleServer {
+  if (typeof dependencies.auth.trustedProxyAddresses !== "function") {
+    parseTrustedProxyBlockList(dependencies.auth.trustedProxyAddresses);
+  }
+  const { store } = dependencies;
+  const metrics = dependencies.metrics ?? createFlagsMetrics(store);
+  const usage = dependencies.usage ?? createFlagsUsageTracker();
+  const rest = createRestApi(store, usage, metrics);
+
+  return createConsoleServer({
+    name: "flags",
+    port: dependencies.port ?? 7360,
+    ...(dependencies.hostname === undefined
+      ? {}
+      : { hostname: dependencies.hostname }),
+    identity: [flagsIdentity(dependencies.auth)],
+    metrics: { registry: metrics.registry },
+    trpc: {
+      router: flagsRouter,
+      createContext: (input) => ({
+        ...input,
+        store,
+        usage,
+        actorLabel: input.request.headers.get(FLAGS_ACTOR_HEADER) ?? undefined,
+        requestPath: new URL(input.request.url).pathname,
+      }),
+    },
+    ...(dependencies.clientRoot === undefined
+      ? {}
+      : { staticDir: dependencies.clientRoot }),
+    routes: (app: Hono<ConsoleEnv>) => {
+      app.route("/", rest);
+    },
+    ...(dependencies.onShutdown === undefined
+      ? {}
+      : { onShutdown: dependencies.onShutdown }),
+  });
 }
 
 function writeFailure(

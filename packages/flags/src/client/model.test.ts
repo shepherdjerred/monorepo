@@ -24,7 +24,6 @@ import {
   sidebarEntries,
   valueIssues,
   valueKind,
-  withQuery,
 } from "./model.ts";
 import {
   modelChoices,
@@ -130,15 +129,9 @@ test("search filters flags by key, ignoring case and surrounding spaces", () => 
   expect(filterFlags(flags, "zzz")).toEqual([]);
 });
 
-test("the search round-trips through the page URL", () => {
+test("a flag link carries the trimmed search", () => {
   expect(searchSuffix("")).toBe("");
   expect(searchSuffix(" a b ")).toBe("?q=a%20b");
-  // The field's own params keep the text as typed and drop an empty search.
-  const page = new URLSearchParams("q=old&tab=x");
-  expect(withQuery(page, "a ").get("q")).toBe("a ");
-  expect(withQuery(page, "a ").get("tab")).toBe("x");
-  expect(withQuery(page, "").has("q")).toBe(false);
-  expect(page.get("q")).toBe("old");
 });
 
 test("flag state splits into a glyph kind and the word shown", () => {

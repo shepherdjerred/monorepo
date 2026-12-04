@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
 
 const ConstraintSchema = z.strictObject({
   property: z.string().min(1),
@@ -28,18 +29,31 @@ export const FlagValueSchema = z.discriminatedUnion("type", [
   VariantFlagSchema,
 ]);
 
+/**
+ * A write's flags. Typed as the read-only `FlagValue` callers hold (the
+ * inventory projection, a fetched document), so typed tRPC callers pass them
+ * without copying; parsing is unchanged.
+ */
+const FlagListSchema: z.ZodType<readonly FlagValue[], readonly FlagValue[]> = z
+  .array(FlagValueSchema)
+  .min(1);
+
 export const ApplyBodySchema = z.strictObject({
   expectedRevision: z.number().int().nonnegative(),
-  flags: z.array(FlagValueSchema).min(1),
+  flags: FlagListSchema,
 });
 
 export const CreateMissingBodySchema = z.strictObject({
-  flags: z.array(FlagValueSchema).min(1),
+  flags: FlagListSchema,
 });
+
+const KeyListSchema: z.ZodType<readonly string[], readonly string[]> = z
+  .array(z.string().min(1))
+  .min(1);
 
 export const RetireBodySchema = z.strictObject({
   expectedRevision: z.number().int().nonnegative(),
-  keys: z.array(z.string().min(1)).min(1),
+  keys: KeyListSchema,
 });
 
 export const EvaluateBodySchema = z.strictObject({

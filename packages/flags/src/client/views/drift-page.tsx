@@ -22,7 +22,7 @@ import {
   FlagsRefreshNotice,
 } from "@shepherdjerred/flags/client/query-state.tsx";
 import { RefreshCwIcon } from "lucide-react";
-import { Link, useLocation } from "react-router";
+import { RouterLink, useHash } from "@shepherdjerred/flags/client/router.tsx";
 import {
   DRIFT_CATEGORIES,
   DRIFT_HINT,
@@ -49,12 +49,12 @@ function FlagLink({
 }): React.JSX.Element {
   const { catalog, stage } = splitDeploymentId(id);
   return (
-    <Link
+    <RouterLink
       className="ui-mono fl-drift-key"
-      to={flagPath(catalog, stage, flagKey)}
+      href={flagPath(catalog, stage, flagKey)}
     >
       {flagKey}
-    </Link>
+    </RouterLink>
   );
 }
 
@@ -174,7 +174,11 @@ function DeploymentSection({
   return (
     <Section
       id={entry.id}
-      title={<Link to={deploymentPath(catalog, stage)}>{entry.id}</Link>}
+      title={
+        <RouterLink href={deploymentPath(catalog, stage)}>
+          {entry.id}
+        </RouterLink>
+      }
       actions={
         <>
           <span className="ui-muted">Revision {entry.revision}</span>
@@ -209,12 +213,12 @@ function DeploymentSection({
  * sections mount, which is once the report they name has loaded.
  */
 function useHashScroll(): (element: HTMLElement | null) => void {
-  const { hash } = useLocation();
+  const hash = useHash();
   return useCallback(
     (element: HTMLElement | null) => {
-      if (element === null || hash.length <= 1) return;
+      if (element === null || hash.length === 0) return;
       element.ownerDocument
-        .querySelector(`#${CSS.escape(decodeURIComponent(hash.slice(1)))}`)
+        .querySelector(`#${CSS.escape(hash)}`)
         ?.scrollIntoView({ block: "start" });
     },
     [hash],
@@ -330,7 +334,9 @@ function DriftSections({
                 const { catalog, stage } = splitDeploymentId(entry.id);
                 return (
                   <li key={entry.id} id={entry.id}>
-                    <Link to={deploymentPath(catalog, stage)}>{entry.id}</Link>
+                    <RouterLink href={deploymentPath(catalog, stage)}>
+                      {entry.id}
+                    </RouterLink>
                   </li>
                 );
               })}

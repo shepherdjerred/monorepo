@@ -1,11 +1,4 @@
-import {
-  Outlet,
-  useLocation,
-  useParams,
-  useRoutes,
-  useSearchParams,
-  type RouteObject,
-} from "react-router";
+import { Outlet, type RouterHistory } from "@tanstack/react-router";
 import {
   BackLink,
   FigureStrip,
@@ -30,12 +23,17 @@ import {
   pageTitle,
   searchSuffix,
   splitDeploymentId,
-  withQuery,
-  type Route,
 } from "./model.ts";
 import { viewOf, viewTitle } from "./nav.ts";
 import { FlagsPalette } from "./palette.tsx";
 import { FlagsReadFailure, FlagsRefreshNotice } from "./query-state.tsx";
+import {
+  createFlagsRouter,
+  useDeploymentRoute,
+  useDeploymentSearch,
+  usePathname,
+  useSearchText,
+} from "./router.tsx";
 import { FlagsShell, renderRouterLink } from "./shell.tsx";
 import { ThemeContext } from "./theme-context.ts";
 import { ArchivePage, archivedCount } from "./views/archive-page.tsx";
@@ -46,17 +44,10 @@ import { descriptionsOf } from "./views/flag-meta.tsx";
 import { HomePage } from "./views/home-page.tsx";
 import { useDrift } from "./views/views-api.ts";
 
-/** The deployment and flag the URL names; undefined on pages outside a deployment. */
-function useDeploymentRoute(): Route | undefined {
-  const { catalog, stage, key } = useParams();
-  if (catalog === undefined || stage === undefined) return undefined;
-  return key === undefined ? { catalog, stage } : { catalog, stage, key };
-}
-
 /** The navigation, the palette and the tab title around every page. */
 function Shell({ theme }: { theme: ThemeStore }) {
   const route = useDeploymentRoute();
-  const view = viewOf(useLocation().pathname);
+  const view = viewOf(usePathname());
   const deployments = Loaded.fromQuery(useDeployments());
   const deployed = Loaded.getOrElse(deployments, undefined);
   const driftCount = Loaded.getOrElse(
@@ -144,11 +135,7 @@ function Deployment({
       undefined,
     )?.flags,
   );
-  const [params, setParams] = useSearchParams();
-  const query = params.get("q") ?? "";
-  function search(next: string) {
-    setParams((current) => withQuery(current, next), { replace: true });
-  }
+  const [query, search] = useSearchText("q", useDeploymentSearch().q ?? "");
   const backTo = `${deploymentPath(catalog, stage)}${searchSuffix(query)}`;
   const lead =
     flagKey === undefined ? undefined : (
@@ -260,23 +247,26 @@ function Deployment({
 }
 
 /**
- * The pages inside the shell. Static paths such as `/compare` outrank the
- * `:catalog/:stage` patterns.
+ * The app's router: the shell around every page, with client-side routes so
+ * links navigate without reloading the page.
  */
-const PAGES: RouteObject[] = [
-  { index: true, element: <HomePage /> },
-  { path: "compare", element: <ComparePage /> },
-  { path: "drift", element: <DriftPage /> },
-  { path: "archive", element: <ArchivePage /> },
-  { path: ":catalog/:stage", element: <DeploymentPage /> },
-  { path: ":catalog/:stage/:key", element: <DeploymentPage /> },
-  { path: "*", element: <HomePage /> },
-];
-
-/** Client-side routes: links navigate without reloading the page. */
-export function App({ theme }: { theme: ThemeStore }) {
-  const page = useRoutes([
-    { element: <Shell theme={theme} />, children: PAGES },
-  ]);
-  return <ThemeContext value={theme}>{page}</ThemeContext>;
+export function createFlagsAppRouter(
+  theme: ThemeStore,
+  history?: RouterHistory,
+) {
+  return createFlagsRouter(
+    {
+      shell: () => (
+        <ThemeContext value={theme}>
+          <Shell theme={theme} />
+        </ThemeContext>
+      ),
+      home: () => <HomePage />,
+      compare: () => <ComparePage />,
+      drift: () => <DriftPage />,
+      archive: () => <ArchivePage />,
+      deployment: () => <DeploymentPage />,
+    },
+    history,
+  );
 }

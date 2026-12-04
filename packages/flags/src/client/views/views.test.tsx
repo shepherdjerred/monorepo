@@ -1,8 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import type { Root } from "react-dom/client";
-import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter, useLocation } from "react-router";
+import { renderWithRouter } from "@shepherdjerred/console-client/testing";
 import { afterEach, expect, test, vi } from "vitest";
 import {
   createThemeStore,
@@ -12,9 +11,17 @@ import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
 import type { FlagsDiffResponse } from "@shepherdjerred/feature-flags/flags-wire.ts";
 import {
   choosePicker,
+  deploymentList,
   mountApp,
+  searchWritten,
   settle,
 } from "@shepherdjerred/flags/client/app-harness.test-support.tsx";
+import {
+  describeCall,
+  deploymentOf,
+  refuse,
+  stubFlagsApi,
+} from "@shepherdjerred/flags/client/flags-api.test-support.ts";
 import { paletteStore } from "@shepherdjerred/flags/client/palette.tsx";
 import { FlagsShell } from "@shepherdjerred/flags/client/shell.tsx";
 
@@ -137,41 +144,31 @@ afterEach(() => {
   scrolled.length = 0;
 });
 
-function stubApi(options: { readonly diffStatus?: number } = {}) {
+function stubApi(options: { readonly diffFails?: boolean } = {}) {
   const calls: string[] = [];
-  vi.stubGlobal("fetch", async (input: string): Promise<Response> => {
-    calls.push(input);
-    if (input === "/v1/deployments") {
-      return Response.json({
-        deployments: Object.values(documents).map((stored) => ({
-          id: stored.id,
-          revision: stored.revision,
-          flagCount: stored.flags.length,
-        })),
-      });
+  stubFlagsApi((call) => {
+    calls.push(describeCall(call));
+    switch (call.path) {
+      case "deployments.list": {
+        return deploymentList(documents);
+      }
+      case "diff": {
+        return options.diffFails === true
+          ? refuse("INTERNAL_SERVER_ERROR", "internal error")
+          : diff;
+      }
+      case "deployments.get": {
+        return (
+          documents[deploymentOf(call)] ??
+          refuse("NOT_FOUND", "unknown deployment")
+        );
+      }
+      default: {
+        return refuse("NOT_FOUND", `${call.path} is not served here`);
+      }
     }
-    if (input === "/v1/diff") {
-      return options.diffStatus === undefined
-        ? Response.json(diff)
-        : Response.json(
-            { error: "internal error" },
-            { status: options.diffStatus },
-          );
-    }
-    const id = decodeURIComponent(input.replace("/v1/deployments/", ""));
-    const found = documents[id];
-    return found === undefined
-      ? Response.json({ error: "unknown deployment" }, { status: 404 })
-      : Response.json(found);
   });
   return calls;
-}
-
-function Probe() {
-  const location = useLocation();
-  return (
-    <output id="probe">{`${location.pathname}${location.search}${location.hash}`}</output>
-  );
 }
 
 /** The palette portals into the body, so pages are queried document-wide. */
@@ -230,12 +227,12 @@ function statSeverities(): Record<string, string | null> {
 }
 
 async function mount(entry: string) {
-  const { container, root } = await mountApp(entry, theme, <Probe />);
+  const { container, root, location } = await mountApp(entry, theme);
   roots.push(root);
   return {
     query,
     all,
-    location: () => query("#probe").textContent,
+    location,
     heading: () => query("h1").textContent,
     text: () => container.textContent,
   };
@@ -265,19 +262,17 @@ const rowKeys = (page: Awaited<ReturnType<typeof mount>>): string[] =>
   page.all(".fl-cmp-body tbody a").map((link) => link.textContent);
 
 test("the sidebar leads with a Views group and counts drift", () => {
-  const html = renderToStaticMarkup(
-    <MemoryRouter>
-      <FlagsShell
-        ids={["scout/beta", "scout/prod", "golink/prod"]}
-        counts={new Map()}
-        route={undefined}
-        theme={theme}
-        view="drift"
-        driftCount={4}
-      >
-        <main id="main" />
-      </FlagsShell>
-    </MemoryRouter>,
+  const html = renderWithRouter(
+    <FlagsShell
+      ids={["scout/beta", "scout/prod", "golink/prod"]}
+      counts={new Map()}
+      route={undefined}
+      theme={theme}
+      view="drift"
+      driftCount={4}
+    >
+      <main id="main" />
+    </FlagsShell>,
   );
   expect(html).toMatch(/>Views<\/p>/);
   expect(html.indexOf(">Views<")).toBeLessThan(html.indexOf(">Deployments<"));
@@ -368,6 +363,7 @@ test("compare pairs beta with prod, hides identical flags and keeps state in the
   ]);
 
   await type(page.query('.fl-cmp-body input[type="search"]'), "a");
+  await searchWritten();
   expect(page.location()).toBe("/compare?left=scout%2Fbeta&same=1&q=a");
   expect(rowKeys(page)).toEqual(["beta_only", "dares", "shared"]);
 });
@@ -486,7 +482,7 @@ test("the drift page lists each category with fixes and links", async () => {
 });
 
 test("a failed drift report says so", async () => {
-  stubApi({ diffStatus: 500 });
+  stubApi({ diffFails: true });
   const page = await mount("/drift");
   expect(page.query('[role="alert"]').textContent).toContain(
     "The drift report failed: internal error",
@@ -496,7 +492,7 @@ test("a failed drift report says so", async () => {
 test("the ⌘K palette finds a flag in any deployment and opens it", async () => {
   const calls = stubApi();
   const page = await mount("/");
-  expect(calls.filter((call) => call.startsWith("/v1/deployments/"))).toEqual(
+  expect(calls.filter((call) => call.startsWith("deployments.get"))).toEqual(
     [],
   );
   await act(async () => {

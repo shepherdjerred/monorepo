@@ -1,0 +1,232 @@
+import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
+import { describe, expect, test } from "vitest";
+import { createFlagsApp } from "./app.test-support.ts";
+import { FlagStore } from "./store.ts";
+import type { AppRouter } from "./trpc-contract.ts";
+
+const OPERATOR = "operator@example.com";
+const PROXY = "100.64.0.1";
+const ORIGIN = "https://flags.example.test";
+
+const auth = {
+  machineToken: "machine-secret",
+  operatorLogins: [OPERATOR],
+  trustedProxyAddresses: [PROXY],
+  publicOrigin: ORIGIN,
+};
+
+function harness(peer: string | null = null) {
+  const store = FlagStore.open(":memory:");
+  store.seedFromInventory({ kind: "system", id: "seed" });
+  const app = createFlagsApp({ store, auth, peerAddress: () => peer });
+  const client = (headers: Record<string, string>) =>
+    createTRPCClient<AppRouter>({
+      links: [
+        httpLink({
+          url: "http://flags.test/trpc",
+          headers,
+          fetch: async (url, init) =>
+            app.request(url instanceof Request ? url.url : url.toString(), {
+              ...(init?.method === undefined ? {} : { method: init.method }),
+              ...(init?.headers === undefined
+                ? {}
+                : { headers: new Headers(init.headers) }),
+              ...(typeof init?.body === "string" ? { body: init.body } : {}),
+            }),
+        }),
+      ],
+    });
+  return { store, client };
+}
+
+const machine = {
+  authorization: "Bearer machine-secret",
+  "x-flags-actor": "toolkit",
+};
+
+function revision(store: FlagStore, id: string): number {
+  const document = store.document(id);
+  if (document === undefined) throw new Error(`${id} missing`);
+  return document.revision;
+}
+
+async function codeOf(call: Promise<unknown>): Promise<string | undefined> {
+  try {
+    await call;
+    return undefined;
+  } catch (error) {
+    if (!(error instanceof TRPCClientError)) throw error;
+    const data: unknown = error.data;
+    return typeof data === "object" && data !== null && "code" in data
+      ? String(data.code)
+      : undefined;
+  }
+}
+
+describe("flags tRPC management API", () => {
+  test("refuses a caller the identity scheme cannot name", async () => {
+    const { client } = harness();
+    expect(await codeOf(client({}).deployments.list.query())).toBe(
+      "UNAUTHORIZED",
+    );
+    expect(
+      await codeOf(
+        client({ authorization: "Bearer wrong" }).deployments.list.query(),
+      ),
+    ).toBe("UNAUTHORIZED");
+  });
+
+  test("reads deployments, documents, flags and the reports", async () => {
+    const { store, client } = harness();
+    const api = client(machine);
+    const listed = await api.deployments.list.query();
+    expect(listed).toEqual(store.list());
+    expect(
+      await api.deployments.get.query({ deployment: "scout/prod" }),
+    ).toEqual(store.document("scout/prod"));
+    expect(
+      await api.flags.get.query({
+        deployment: "scout/prod",
+        key: "dares_enabled",
+      }),
+    ).toEqual(store.flag("scout/prod", "dares_enabled"));
+    expect(
+      await codeOf(api.deployments.get.query({ deployment: "nope/prod" })),
+    ).toBe("NOT_FOUND");
+    expect(
+      await codeOf(
+        api.flags.get.query({ deployment: "scout/prod", key: "nope" }),
+      ),
+    ).toBe("NOT_FOUND");
+    expect(
+      await codeOf(api.deployments.get.query({ deployment: "scout" })),
+    ).toBe("BAD_REQUEST");
+    const diff = await api.diff.query();
+    expect(diff.deployments.map((entry) => entry.id)).toContain("scout/prod");
+    const usage = await api.usage.query();
+    expect(usage.deployments.map((entry) => entry.id)).toContain("scout/prod");
+    const archive = await api.archive.query();
+    expect(archive.deployments.length).toBeGreaterThan(0);
+    const metadata = await api.deployments.metadata.query({
+      deployment: "scout/prod",
+    });
+    expect(metadata.deployment).toBe("scout/prod");
+  });
+
+  test("writes record the machine's actor label and refuse stale or invalid writes", async () => {
+    const { store, client } = harness();
+    const api = client(machine);
+    const before = revision(store, "scout/prod");
+    const current = store.flag("scout/prod", "dares_enabled");
+    if (current?.flag.type !== "boolean") {
+      throw new Error("dares_enabled missing");
+    }
+    const flipped = { ...current.flag, default: !current.flag.default };
+    expect(
+      await api.deployments.applyFlags.mutate({
+        deployment: "scout/prod",
+        expectedRevision: before,
+        flags: [flipped],
+      }),
+    ).toEqual({ kind: "saved", revision: before + 1 });
+    const history = await api.flags.history.query({
+      deployment: "scout/prod",
+      key: "dares_enabled",
+      limit: 1,
+    });
+    expect(history.entries[0]?.actor).toEqual({
+      kind: "machine",
+      id: "toolkit",
+    });
+    // The browser pages it as an infinite query, which adds a direction.
+    const older = await api.flags.history.query({
+      deployment: "scout/prod",
+      key: "dares_enabled",
+      limit: 1,
+      cursor: history.nextBefore,
+      direction: "forward",
+    });
+    expect(older.entries[0]?.action).toBe("create");
+
+    const stale = await api.deployments.applyFlags.mutate({
+      deployment: "scout/prod",
+      expectedRevision: before,
+      flags: [current.flag],
+    });
+    expect(stale).toMatchObject({ kind: "conflict", revision: before + 1 });
+
+    const invalid = await api.deployments.applyFlags.mutate({
+      deployment: "delivery/prod",
+      expectedRevision: revision(store, "delivery/prod"),
+      flags: [{ type: "variant", key: "delivery-lease-seconds", value: "30" }],
+    });
+    expect(invalid).toEqual({
+      kind: "invalid",
+      issues: [
+        {
+          key: "delivery-lease-seconds",
+          path: "",
+          message: "Too small: expected number to be >=60",
+        },
+      ],
+    });
+  });
+
+  test("create-missing and retire answer with typed outcomes", async () => {
+    const { store, client } = harness();
+    const api = client(machine);
+    const present = store.flag("scout/prod", "dares_enabled");
+    if (present === undefined) throw new Error("dares_enabled missing");
+    const created = await api.deployments.createMissing.mutate({
+      deployment: "scout/prod",
+      flags: [present.flag],
+    });
+    expect(created).toEqual({
+      kind: "saved",
+      revision: revision(store, "scout/prod"),
+      created: [],
+    });
+    const refused = await api.deployments.retire.mutate({
+      deployment: "scout/prod",
+      expectedRevision: revision(store, "scout/prod"),
+      keys: ["not-live"],
+    });
+    expect(refused).toEqual({ kind: "missing", keys: ["not-live"] });
+    expect(
+      await codeOf(
+        api.deployments.retire.mutate({
+          deployment: "nope/prod",
+          expectedRevision: 1,
+          keys: ["x"],
+        }),
+      ),
+    ).toBe("NOT_FOUND");
+  });
+
+  test("an operator writes through the trusted proxy only from the console's origin", async () => {
+    const { store, client } = harness(PROXY);
+    const viewer = { "tailscale-user-login": OPERATOR };
+    const listed = await client(viewer).deployments.list.query();
+    expect(listed).toHaveLength(store.list().length);
+    const current = store.flag("scout/prod", "dares_enabled");
+    if (current === undefined) throw new Error("dares_enabled missing");
+    const write = (headers: Record<string, string>) =>
+      client(headers).deployments.applyFlags.mutate({
+        deployment: "scout/prod",
+        expectedRevision: current.revision,
+        flags: [current.flag],
+      });
+    expect(await codeOf(write(viewer))).toBe("FORBIDDEN");
+    expect(await write({ ...viewer, origin: ORIGIN })).toEqual({
+      kind: "saved",
+      revision: current.revision + 1,
+    });
+    expect(
+      await codeOf(
+        client({
+          "tailscale-user-login": "stranger@example.com",
+        }).deployments.list.query(),
+      ),
+    ).toBe("FORBIDDEN");
+  });
+});

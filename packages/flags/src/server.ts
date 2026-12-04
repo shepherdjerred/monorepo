@@ -1,15 +1,10 @@
 import { authFromEnv } from "./auth.ts";
-import { createFlagsApp, createFlagsEvaluationApp } from "./app.ts";
+import { createFlagsEvaluationApp, createFlagsServer } from "./app.ts";
 import { createFlagsMetrics } from "./metrics.ts";
 import { FlagStore } from "./store.ts";
 import { createFlagsUsageTracker } from "./usage.ts";
 
 const NON_NEGATIVE_INTEGER = /^(?:0|[1-9]\d*)$/u;
-const peers = new WeakMap<Request, string | null>();
-
-function peerAddress(request: Request): string | null {
-  return peers.get(request) ?? null;
-}
 
 function parseEvaluationPort(raw: string | undefined): number | undefined {
   if (raw === undefined || raw.length === 0) return undefined;
@@ -27,17 +22,27 @@ export type FlagsServer = {
   readonly port: number;
   readonly hostname: string | undefined;
   readonly evaluationPort: number | undefined;
-  readonly stop: (closeActiveConnections?: boolean) => Promise<void>;
+  /** Drains both listeners, then closes the store. */
+  readonly stop: () => Promise<void>;
 };
 
+/**
+ * Starts the management listener (the console server kit) and, when
+ * `FLAGS_EVALUATION_PORT` is set, the credentialless evaluation listener.
+ * `SIGTERM`/`SIGINT` stop both when `handleSignals` is on (the process).
+ */
 export async function startServer(
   port: number,
   hostname: string,
+  options: { readonly handleSignals?: boolean } = {},
 ): Promise<FlagsServer> {
   const evaluationPort = parseEvaluationPort(Bun.env["FLAGS_EVALUATION_PORT"]);
   const auth = authFromEnv();
   const databasePath = Bun.env["FLAGS_DATABASE_PATH"] ?? ":memory:";
   const store = FlagStore.open(databasePath);
+  let evaluationServer: ReturnType<typeof Bun.serve> | undefined;
+  // Once the management server exists, its `stop` closes the store.
+  let stopManagement: (() => Promise<void>) | undefined;
   try {
     const seeded = store.seedFromInventory({ kind: "system", id: "seed" });
     console.warn(
@@ -48,61 +53,53 @@ export async function startServer(
         unread: store.unreadDocuments(),
       }),
     );
-    const metrics = createFlagsMetrics();
+    const metrics = createFlagsMetrics(store);
     const usage = createFlagsUsageTracker();
     const clientRoot = `${import.meta.dir}/../dist/client`;
     const clientReady = await Bun.file(`${clientRoot}/index.html`).exists();
-    const app = clientReady
-      ? createFlagsApp({ store, auth, peerAddress, clientRoot, metrics, usage })
-      : createFlagsApp({ store, auth, peerAddress, metrics, usage });
-    const server = Bun.serve({
+    const management = createFlagsServer({
+      store,
+      auth,
+      metrics,
+      usage,
       port,
       hostname,
-      fetch(request, bunServer) {
-        peers.set(request, bunServer.requestIP(request)?.address ?? null);
-        return app.fetch(request);
+      ...(clientReady ? { clientRoot } : {}),
+      onShutdown: async () => {
+        await evaluationServer?.stop();
+        store.close();
       },
     });
+    stopManagement = management.stop;
+    const server = management.start({
+      handleSignals: options.handleSignals ?? true,
+    });
     if (server.port === undefined) {
-      await server.stop(true);
       throw new Error("flags server did not bind a TCP port");
     }
-    let evaluationServer: ReturnType<typeof Bun.serve> | undefined;
     if (evaluationPort !== undefined) {
       const evaluationApp = createFlagsEvaluationApp({ store, metrics, usage });
-      try {
-        evaluationServer = Bun.serve({
-          port: evaluationPort,
-          hostname,
-          fetch: evaluationApp.fetch,
-        });
-      } catch (error) {
-        await server.stop(true);
-        throw error;
-      }
+      evaluationServer = Bun.serve({
+        port: evaluationPort,
+        hostname,
+        fetch: evaluationApp.fetch,
+      });
       if (evaluationServer.port === undefined) {
-        await Promise.all([server.stop(true), evaluationServer.stop(true)]);
         throw new Error("flags evaluation server did not bind a TCP port");
       }
       console.warn(
         `flags evaluation listening on :${String(evaluationServer.port)}`,
       );
     }
-    console.warn(`flags listening on :${String(server.port)}`);
     return {
       port: server.port,
       hostname: server.hostname,
       evaluationPort: evaluationServer?.port,
-      async stop(closeActiveConnections?: boolean) {
-        await Promise.all([
-          server.stop(closeActiveConnections),
-          evaluationServer?.stop(closeActiveConnections),
-        ]);
-        store.close();
-      },
+      stop: management.stop,
     };
   } catch (error) {
-    store.close();
+    if (stopManagement === undefined) store.close();
+    else await stopManagement();
     throw error;
   }
 }

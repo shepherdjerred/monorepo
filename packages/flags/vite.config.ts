@@ -11,6 +11,7 @@ export default defineConfig({
     proxy: {
       "/healthz": "http://127.0.0.1:7360",
       "/v1": "http://127.0.0.1:7360",
+      "/trpc": "http://127.0.0.1:7360",
     },
   },
 });

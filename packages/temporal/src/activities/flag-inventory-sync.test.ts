@@ -1,150 +1,97 @@
 import { Registry } from "prom-client";
 import { describe, expect, test } from "vitest";
-import { z } from "zod";
 import type { AlertmanagerAlert } from "#lib/alertmanager.ts";
 import { createFlagInventoryMetrics } from "#observability/metrics-flags.ts";
 import { flagDeployments } from "@shepherdjerred/feature-flags/deployments.ts";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
-import {
-  diffProjectedDeploymentFlags,
-  FlagsValueSchema,
-  type FlagsHttpFetcher,
-} from "@shepherdjerred/feature-flags/flags-drift.ts";
 import { projectDeploymentFlags } from "@shepherdjerred/feature-flags/project-deployment.ts";
+import { createFlagsServer } from "@shepherdjerred/flags/app.ts";
+import { FlagStore } from "@shepherdjerred/flags/store.ts";
 import {
   checkFlagInventory,
   reconcileFlagsInventory,
+  type FlagsFetch,
 } from "./flag-inventory-sync.ts";
 
-const MutationBodySchema = z.object({
-  keys: z.array(z.string()).optional(),
-  flags: z.array(FlagsValueSchema).optional(),
-});
+/** The drift each deployment starts with, by deployment id. */
+const DRIFT: Readonly<
+  Record<string, (flags: readonly FlagValue[]) => FlagValue[]>
+> = {
+  // A retired key that is still live.
+  "scout/beta": (flags) => [
+    ...flags,
+    {
+      type: "boolean",
+      key: "ai_reviews_enabled",
+      default: false,
+      rollouts: [],
+    },
+  ],
+  // A declared key that is missing.
+  "golink/prod": (flags) => flags.slice(1),
+  // Drifted values, an invalid value and an undeclared key.
+  "scout/prod": (flags) => [
+    ...flags.map((flag) =>
+      flag.key === "dares_enabled" && flag.type === "boolean"
+        ? { ...flag, default: true }
+        : flag.key === "scout-riot-budget-mode" && flag.type === "variant"
+          ? { ...flag, value: "block" }
+          : flag,
+    ),
+    {
+      type: "boolean",
+      key: "manual-extra-flag",
+      default: true,
+      rollouts: [],
+    },
+  ],
+};
 
-type StoredDoc = { revision: number; flags: FlagValue[] };
-
-function parseRequestUrl(input: string | Request | URL): URL {
-  if (typeof input === "string") return new URL(input);
-  return input instanceof URL ? input : new URL(input.url);
-}
-
-function buildDiffResponse(store: ReadonlyMap<string, StoredDoc>): Response {
-  const deployments = flagDeployments.map((deployment) => {
-    const doc = store.get(deployment.id);
-    if (doc === undefined) throw new Error(`missing ${deployment.id}`);
-    return diffProjectedDeploymentFlags(deployment, doc);
+/** Each deployment's projected document, with the drift the test expects. */
+function driftedDocuments(): { id: string; flags: FlagValue[] }[] {
+  return flagDeployments.map((deployment) => {
+    const flags = projectDeploymentFlags(deployment);
+    return {
+      id: deployment.id,
+      flags: DRIFT[deployment.id]?.(flags) ?? [...flags],
+    };
   });
-  return Response.json({ deployments });
 }
 
-function applyCreateMissing(doc: StoredDoc, incoming: readonly FlagValue[]) {
-  const present = new Set(doc.flags.map((f) => f.key));
-  const created: string[] = [];
-  for (const flag of incoming) {
-    if (present.has(flag.key)) continue;
-    doc.flags.push(flag);
-    created.push(flag.key);
-  }
-  if (created.length > 0) doc.revision += 1;
-  return Response.json({ revision: doc.revision, created });
-}
-
-function handleDeploymentRequest(
-  store: ReadonlyMap<string, StoredDoc>,
-  pathname: string,
-  method: string,
-  rawBody: string | undefined,
-): Response {
-  const match =
-    /^\/v1\/deployments\/([^/]+)\/([^/]+)(?:\/(retire|create-missing))?$/u.exec(
-      pathname,
-    );
-  if (match === null) {
-    return Response.json({ error: "not found" }, { status: 404 });
-  }
-  const id = `${decodeURIComponent(match[1] ?? "")}/${decodeURIComponent(match[2] ?? "")}`;
-  const doc = store.get(id);
-  if (doc === undefined) {
-    return Response.json({ error: "unknown deployment" }, { status: 404 });
-  }
-  const action = match[3];
-  if (method === "GET" && action === undefined) {
-    return Response.json({ id, revision: doc.revision, flags: doc.flags });
-  }
-  if (method !== "POST") {
-    return Response.json({ error: "unsupported" }, { status: 405 });
-  }
-  const body =
-    rawBody === undefined ? {} : MutationBodySchema.parse(JSON.parse(rawBody));
-  if (action === "retire") {
-    const keys = body.keys ?? [];
-    doc.flags = doc.flags.filter((f) => !keys.includes(f.key));
-    doc.revision += 1;
-    return Response.json({ revision: doc.revision });
-  }
-  return applyCreateMissing(doc, body.flags ?? []);
-}
-
-function buildFakeFlagsService() {
-  const store = new Map<string, StoredDoc>(
-    flagDeployments.map((deployment) => [
-      deployment.id,
-      { revision: 1, flags: projectDeploymentFlags(deployment) },
-    ]),
-  );
-  store.get("scout/beta")?.flags.push({
-    type: "boolean",
-    key: "ai_reviews_enabled",
-    default: false,
-    rollouts: [],
+/**
+ * The real Flags management server over an in-memory store seeded with the
+ * drifted documents; the activity's tRPC client talks to it through
+ * `upstreamFetch`. Every request's credential and actor label is recorded.
+ */
+function buildFlagsService() {
+  const store = FlagStore.open(":memory:");
+  store.seedDocuments(driftedDocuments(), { kind: "system", id: "seed" });
+  const { app } = createFlagsServer({
+    store,
+    auth: {
+      machineToken: "machine-secret",
+      operatorLogins: [],
+      trustedProxyAddresses: [],
+      publicOrigin: "https://flags.example.test",
+    },
   });
-  const golinkDoc = store.get("golink/prod");
-  if (golinkDoc !== undefined) golinkDoc.flags = golinkDoc.flags.slice(1);
-  const scoutProdDoc = store.get("scout/prod");
-  if (scoutProdDoc !== undefined) {
-    scoutProdDoc.flags = [
-      ...scoutProdDoc.flags.map((flag) =>
-        flag.key === "dares_enabled" && flag.type === "boolean"
-          ? { ...flag, default: true }
-          : flag.key === "scout-riot-budget-mode" && flag.type === "variant"
-            ? { ...flag, value: "block" }
-            : flag,
-      ),
-      {
-        type: "boolean",
-        key: "manual-extra-flag",
-        default: true,
-        rollouts: [],
-      },
-    ];
-  }
-
   const authHeaders: (string | null)[] = [];
   const actorHeaders: (string | null)[] = [];
-  const upstreamFetch: FlagsHttpFetcher = (input, init) => {
-    const request = input instanceof Request ? input : undefined;
-    const url = parseRequestUrl(input);
-    const method = init?.method ?? request?.method ?? "GET";
-    const headers = new Headers(request?.headers);
-    new Headers(init?.headers).forEach((v, k) => headers.set(k, v));
-    authHeaders.push(headers.get("authorization"));
-    actorHeaders.push(headers.get("x-flags-actor"));
-
-    if (method === "GET" && url.pathname === "/v1/diff") {
-      return Promise.resolve(buildDiffResponse(store));
-    }
-    const rawBody = typeof init?.body === "string" ? init.body : undefined;
-    return Promise.resolve(
-      handleDeploymentRequest(store, url.pathname, method, rawBody),
+  const upstreamFetch: FlagsFetch = async (input, init) => {
+    const request = new Request(
+      input instanceof Request ? input.url : input.toString(),
+      init,
     );
+    authHeaders.push(request.headers.get("authorization"));
+    actorHeaders.push(request.headers.get("x-flags-actor"));
+    return app.request(request);
   };
-
   return { store, authHeaders, actorHeaders, upstreamFetch };
 }
 
 describe("Flags inventory reconciler activity", () => {
   test("retires unused keys, creates missing keys, updates metrics for 21 deployments, and posts drift alerts", async () => {
-    const fake = buildFakeFlagsService();
+    const fake = buildFlagsService();
     const registry = new Registry();
     const metrics = createFlagInventoryMetrics(registry);
     const postedAlerts: AlertmanagerAlert[] = [];

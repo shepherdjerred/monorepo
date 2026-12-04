@@ -12,7 +12,8 @@ import {
   FlagsMetadataResponseSchema,
 } from "@shepherdjerred/feature-flags/flags-wire.ts";
 import { projectDeploymentFlags } from "@shepherdjerred/feature-flags/project-deployment.ts";
-import { createFlagsApp, createFlagsEvaluationApp } from "./app.ts";
+import { createFlagsEvaluationApp } from "./app.ts";
+import { createFlagsApp } from "./app.test-support.ts";
 import legacyDates from "./legacy-flag-dates.json" with { type: "json" };
 import { createFlagsMetrics } from "./metrics.ts";
 import { FlagStore } from "./store.ts";
@@ -87,7 +88,7 @@ function harness(peer: string | null = null) {
     },
   });
   store.seedFromInventory({ kind: "system", id: "seed" });
-  const metrics = createFlagsMetrics();
+  const metrics = createFlagsMetrics(store);
   const app = createFlagsApp({ store, auth, peerAddress: () => peer, metrics });
   return { app, store, metrics };
 }
@@ -235,10 +236,10 @@ test("operator apply, history, metadata bases, machine retire and archive", asyn
       lingeringRetiredKey,
     );
 
-    const rendered = metrics.render(store);
+    const rendered = await metrics.registry.metrics();
     for (const route of ["history", "metadata", "archive"]) {
       expect(rendered).toContain(
-        `surface="management",route="${route}",status="200"`,
+        `surface="management",route="${route}",status="200",service="flags"`,
       );
     }
   } finally {

@@ -29,7 +29,7 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/flags'
 # Add each workspace dependency's directory to this COPY and to the runtime
 # stage's as the service gains them.
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/flags packages/feature-flags packages/eslint-config packages/console-ui packages/llm-models packages/ops-model packages/loaded ./
+COPY --parents tsconfig.base.json packages/flags packages/feature-flags packages/eslint-config packages/console-ui packages/console-client packages/console-server packages/llm-models packages/ops-model packages/loaded ./
 RUN cd packages/flags && bun run build
 
 FROM base AS prod-deps
@@ -44,7 +44,7 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 FROM base AS runtime
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/flags /app/packages/flags
-COPY --parents packages/feature-flags ./
+COPY --parents packages/feature-flags packages/console-server ./
 WORKDIR /app/packages/flags
 # The Bugsink release; declared after the build steps so it never busts caches.
 ARG VERSION=dev

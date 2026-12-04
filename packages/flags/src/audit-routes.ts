@@ -1,3 +1,4 @@
+import type { ConsoleEnv } from "@shepherdjerred/console-server";
 import type { Context, Hono } from "hono";
 import { z } from "zod";
 import { HISTORY_PAGE_LIMIT, type FlagsActor } from "./audit.ts";
@@ -5,9 +6,10 @@ import { archiveView, historyView, metadataView } from "./audit-views.ts";
 import type { FlagsPrincipal } from "./auth.ts";
 import type { FlagStore } from "./store.ts";
 
-/** Management-app context: the authenticate middleware sets `principal`. */
+/** The `/v1` management context: the authenticate middleware sets `principal`. */
 export type FlagsManagementEnv = {
-  Variables: { principal: FlagsPrincipal };
+  Bindings: ConsoleEnv["Bindings"];
+  Variables: ConsoleEnv["Variables"] & { principal: FlagsPrincipal };
 };
 
 export const FLAGS_ACTOR_HEADER = "x-flags-actor";
@@ -20,14 +22,17 @@ const HistoryQuerySchema = z.strictObject({
 
 /**
  * The audit actor for a management write. A human is the verified tailnet
- * login and any `X-Flags-Actor` header is ignored. A machine's label is
- * advisory (every token holder shares one credential): a well-formed header is
+ * login and any `X-Flags-Actor` label is ignored. A machine's label is
+ * advisory (every token holder shares one credential): a well-formed label is
  * recorded as sent, otherwise the write proceeds as `unknown` with a warning.
+ * `where` names the request in that warning.
  */
-export function actorFor(c: Context<FlagsManagementEnv>): FlagsActor {
-  const principal = c.get("principal");
+export function actorOf(
+  principal: FlagsPrincipal,
+  label: string | undefined,
+  where: { readonly method: string; readonly path: string },
+): FlagsActor {
   if (principal.kind === "human") return { kind: "human", id: principal.login };
-  const label = c.req.header(FLAGS_ACTOR_HEADER);
   if (label !== undefined && MACHINE_ACTOR_LABEL.test(label)) {
     return { kind: "machine", id: label };
   }
@@ -37,11 +42,19 @@ export function actorFor(c: Context<FlagsManagementEnv>): FlagsActor {
       message: "machine write without a valid actor label",
       service: "flags",
       reason: label === undefined ? "missing" : "invalid",
-      method: c.req.method,
-      path: c.req.path,
+      method: where.method,
+      path: where.path,
     }),
   );
   return { kind: "machine", id: "unknown" };
+}
+
+/** `actorOf` for a `/v1` write: the principal and its `X-Flags-Actor` header. */
+export function actorFor(c: Context<FlagsManagementEnv>): FlagsActor {
+  return actorOf(c.get("principal"), c.req.header(FLAGS_ACTOR_HEADER), {
+    method: c.req.method,
+    path: c.req.path,
+  });
 }
 
 function deploymentId(catalog: string, stage: string): string {

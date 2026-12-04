@@ -1,0 +1,248 @@
+import {
+  createConsoleTRPC,
+  type ConsoleTRPCContext,
+} from "@shepherdjerred/console-server";
+import { flagDeployments } from "@shepherdjerred/feature-flags/deployments.ts";
+import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
+import { diffProjectedDeploymentFlags } from "@shepherdjerred/feature-flags/flags-drift.ts";
+import type { FlagValueKeyIssue } from "@shepherdjerred/feature-flags/flag-write-validation.ts";
+import {
+  FlagsArchiveResponseSchema,
+  FlagsHistoryResponseSchema,
+  FlagsMetadataResponseSchema,
+  FlagsUsageResponseSchema,
+} from "@shepherdjerred/feature-flags/flags-wire.ts";
+import { TRPCError } from "@trpc/server";
+import { z } from "zod";
+import { HISTORY_PAGE_LIMIT } from "./audit.ts";
+import { actorOf } from "./audit-routes.ts";
+import { archiveView, historyView, metadataView } from "./audit-views.ts";
+import { principalOf } from "./auth.ts";
+import {
+  ApplyBodySchema,
+  CreateMissingBodySchema,
+  RetireBodySchema,
+} from "./schema.ts";
+import type { ApplyFailure, DeploymentDocument, FlagStore } from "./store.ts";
+import { usageView, type FlagsUsageTracker } from "./usage.ts";
+
+export type FlagsTRPCContext = ConsoleTRPCContext & {
+  readonly store: FlagStore;
+  readonly usage: FlagsUsageTracker;
+  /** `X-Flags-Actor`: a machine caller's advisory audit label. */
+  readonly actorLabel: string | undefined;
+  /** Names the request in the unlabelled-machine-write warning. */
+  readonly requestPath: string;
+};
+
+/** A write the store refused for a reason the caller can act on. */
+type FlagsWriteRefusal =
+  | {
+      readonly kind: "conflict";
+      readonly revision: number;
+      readonly flags: readonly FlagValue[];
+    }
+  | {
+      readonly kind: "invalid";
+      readonly issues: readonly FlagValueKeyIssue[];
+    };
+
+/** `catalog/stage`, the id every management call names a deployment by. */
+const DeploymentIdSchema = z
+  .string()
+  .regex(/^[^/]+\/[^/]+$/u, "deployment must be catalog/stage");
+
+const DeploymentInputSchema = z.strictObject({
+  deployment: DeploymentIdSchema,
+});
+
+const { router, t } = createConsoleTRPC<FlagsTRPCContext>();
+
+/**
+ * Every procedure is management: the identity scheme already refused any
+ * request it could not name, so this only narrows `ctx` to the principal.
+ */
+const operatorProcedure = t.procedure.use(async ({ ctx, next }) => {
+  const principal = principalOf(ctx.identity);
+  if (principal === undefined) {
+    throw new TRPCError({
+      code: "UNAUTHORIZED",
+      message: "authenticated private ingress required",
+    });
+  }
+  return next({
+    ctx: {
+      actor: () =>
+        actorOf(principal, ctx.actorLabel, {
+          method: "POST",
+          path: ctx.requestPath,
+        }),
+    },
+  });
+});
+
+function unknownDeployment(): TRPCError {
+  return new TRPCError({ code: "NOT_FOUND", message: "unknown deployment" });
+}
+
+function documentOf(store: FlagStore, id: string): DeploymentDocument {
+  const document = store.document(id);
+  if (document === undefined) throw unknownDeployment();
+  return document;
+}
+
+/** Turns a refusal into what the caller sees: an outcome or a tRPC error. */
+function refusal(failure: ApplyFailure): FlagsWriteRefusal {
+  switch (failure.kind) {
+    case "conflict": {
+      return {
+        kind: "conflict",
+        revision: failure.document.revision,
+        flags: failure.document.flags,
+      };
+    }
+    case "invalid-values": {
+      return { kind: "invalid", issues: failure.issues };
+    }
+    case "duplicate-key": {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: `duplicate flag key: ${failure.key}`,
+      });
+    }
+    case "unknown-deployment": {
+      throw unknownDeployment();
+    }
+  }
+}
+
+/** Every deployment compared with its inventory projection. */
+export function diffView(store: FlagStore) {
+  return {
+    deployments: flagDeployments.map((deployment) => {
+      const document = store.document(deployment.id);
+      if (document === undefined) {
+        throw new Error(`seeded deployment ${deployment.id} is missing`);
+      }
+      return diffProjectedDeploymentFlags(deployment, document);
+    }),
+  };
+}
+
+/**
+ * The management API, beside the `/v1` REST routes it mirrors (see
+ * `README.md`). Snapshot and evaluate are not here: consumers read those
+ * credentialless over REST.
+ */
+export const flagsRouter = router({
+  deployments: router({
+    /** Every stored deployment's id, revision and flag count. */
+    list: operatorProcedure.query(({ ctx }) => ctx.store.list()),
+    /** One deployment's document. */
+    get: operatorProcedure
+      .input(DeploymentInputSchema)
+      .query(({ ctx, input }) => documentOf(ctx.store, input.deployment)),
+    /** Inventory facts, added time and last change for each live key. */
+    metadata: operatorProcedure
+      .input(DeploymentInputSchema)
+      .output(FlagsMetadataResponseSchema)
+      .query(({ ctx, input }) =>
+        metadataView(ctx.store, documentOf(ctx.store, input.deployment)),
+      ),
+    /** Writes flags at `expectedRevision`; nothing is written on a refusal. */
+    applyFlags: operatorProcedure
+      .input(ApplyBodySchema.extend({ deployment: DeploymentIdSchema }))
+      .mutation(({ ctx, input }) => {
+        const result = ctx.store.apply(
+          input.deployment,
+          input.expectedRevision,
+          input.flags,
+          ctx.actor(),
+        );
+        return result.ok
+          ? { kind: "saved" as const, revision: result.revision }
+          : refusal(result.failure);
+      }),
+    /** Inserts absent keys; an existing body is left as it is. */
+    createMissing: operatorProcedure
+      .input(CreateMissingBodySchema.extend({ deployment: DeploymentIdSchema }))
+      .mutation(({ ctx, input }) => {
+        const result = ctx.store.createMissing(
+          input.deployment,
+          input.flags,
+          ctx.actor(),
+        );
+        return result.ok
+          ? {
+              kind: "saved" as const,
+              revision: result.revision,
+              created: result.created,
+            }
+          : refusal(result.failure);
+      }),
+    /** Deletes keys at `expectedRevision`; every key must be live. */
+    retire: operatorProcedure
+      .input(RetireBodySchema.extend({ deployment: DeploymentIdSchema }))
+      .mutation(({ ctx, input }) => {
+        const result = ctx.store.retire(
+          input.deployment,
+          input.expectedRevision,
+          input.keys,
+          ctx.actor(),
+        );
+        if (result.ok) {
+          return { kind: "saved" as const, revision: result.revision };
+        }
+        return result.failure.kind === "missing"
+          ? { kind: "missing" as const, keys: result.failure.keys }
+          : refusal(result.failure);
+      }),
+  }),
+  flags: router({
+    /** One live flag and its document's revision. */
+    get: operatorProcedure
+      .input(DeploymentInputSchema.extend({ key: z.string().min(1) }))
+      .query(({ ctx, input }) => {
+        const found = ctx.store.flag(input.deployment, input.key);
+        if (found !== undefined) return found;
+        if (ctx.store.document(input.deployment) === undefined) {
+          throw unknownDeployment();
+        }
+        throw new TRPCError({ code: "NOT_FOUND", message: "FLAG_NOT_FOUND" });
+      }),
+    /**
+     * A key's audit history, newest first. `cursor` is the `nextBefore` of
+     * the previous page; a retired key's history is still served.
+     */
+    history: operatorProcedure
+      .input(
+        DeploymentInputSchema.extend({
+          key: z.string().min(1),
+          limit: z.number().int().min(1).max(HISTORY_PAGE_LIMIT).default(50),
+          cursor: z.number().int().positive().nullish(),
+          // Sent by TanStack Query's infinite queries; pages only go older.
+          direction: z.enum(["forward", "backward"]).optional(),
+        }),
+      )
+      .output(FlagsHistoryResponseSchema)
+      .query(({ ctx, input }) => {
+        documentOf(ctx.store, input.deployment);
+        return historyView(ctx.store, input.deployment, input.key, {
+          before: input.cursor ?? undefined,
+          limit: input.limit,
+        });
+      }),
+  }),
+  /** Every deployment compared with the repository inventory. */
+  diff: operatorProcedure.query(({ ctx }) => diffView(ctx.store)),
+  /** Where each key is read, and when consumers last fetched or evaluated. */
+  usage: operatorProcedure
+    .output(FlagsUsageResponseSchema)
+    .query(({ ctx }) => usageView(ctx.usage, ctx.store)),
+  /** Retired keys per deployment. */
+  archive: operatorProcedure
+    .output(FlagsArchiveResponseSchema)
+    .query(({ ctx }) => archiveView(ctx.store)),
+});
+
+export type FlagsRouter = typeof flagsRouter;

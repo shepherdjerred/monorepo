@@ -6,7 +6,7 @@ import {
   Section,
   State,
 } from "@shepherdjerred/console-ui";
-import type { FlagsUsageResponse as FlagsUsage } from "@shepherdjerred/feature-flags/flags-wire.ts";
+import type { FlagsUsage } from "@shepherdjerred/flags/client/trpc.ts";
 import {
   useUsage,
   type ReadSite,

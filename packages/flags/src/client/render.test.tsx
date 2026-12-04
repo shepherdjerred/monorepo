@@ -1,13 +1,8 @@
 // @vitest-environment jsdom
 import { act, type ReactNode } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-  MemoryRouter,
-  useLocation,
-  useNavigate,
-  type NavigateFunction,
-} from "react-router";
+import type { Root } from "react-dom/client";
+import { QueryClient } from "@tanstack/react-query";
+import { renderWithRouter } from "@shepherdjerred/console-client/testing";
 import { afterEach, expect, test, vi } from "vitest";
 import {
   createThemeStore,
@@ -18,11 +13,20 @@ import { validateVariantValue } from "@shepherdjerred/feature-flags/flag-value-s
 import {
   byId,
   choosePicker,
+  deploymentList,
   mountApp,
   openPicker,
   pickerOptions,
+  searchWritten,
   settle,
+  unmountAll,
 } from "./app-harness.test-support.tsx";
+import {
+  describeCall,
+  deploymentOf,
+  refuse,
+  stubFlagsApi,
+} from "./flags-api.test-support.ts";
 import type { DiffViewProps, JsonEditorProps } from "./code.tsx";
 import { ConflictBanner } from "./conflict-banner.tsx";
 import { FlagTable } from "./flag-table.tsx";
@@ -68,11 +72,7 @@ const noop = (): void => {
 
 /** Static markup inside a router, which `<Link>` needs. */
 function staticHtml(node: ReactNode): string {
-  return renderToStaticMarkup(
-    <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter>{node}</MemoryRouter>
-    </QueryClientProvider>,
-  );
+  return renderWithRouter(node, { queryClient: new QueryClient() });
 }
 const environment: ThemeEnvironment = {
   storage: () => ({ getItem: () => null, setItem: noop, removeItem: noop }),
@@ -257,55 +257,53 @@ const documents: Readonly<
   },
 };
 
+const roots: Root[] = [];
+
 afterEach(() => {
-  vi.unstubAllGlobals();
-  document.body.replaceChildren();
+  // Unmounted, so an earlier test's popups and focus managers are gone.
+  unmountAll(roots);
 });
 
 /**
- * Serves the deployment list and documents. Every request is recorded;
- * `hold(url)` keeps that URL's response back until the returned release runs.
+ * Serves the deployment list and documents. Every call is recorded as
+ * `describeCall` writes it; `hold(call)` keeps that call's answer back until
+ * the returned release runs.
  */
 function stubApi(
-  options: { readonly apply?: (body: unknown) => Response } = {},
+  options: { readonly apply?: (input: unknown) => unknown } = {},
 ) {
   const calls: string[] = [];
   const applied: unknown[] = [];
   const held = new Map<string, Promise<undefined>>();
-  vi.stubGlobal(
-    "fetch",
-    async (input: string, init?: RequestInit): Promise<Response> => {
-      calls.push(input);
-      await held.get(input);
-      if (input.endsWith("/apply")) {
-        if (typeof init?.body !== "string")
-          throw new TypeError("apply sends a JSON string body");
-        const body: unknown = JSON.parse(init.body);
-        applied.push(body);
-        return options.apply?.(body) ?? Response.json({ revision: 99 });
+  stubFlagsApi(async (call) => {
+    const described = describeCall(call);
+    calls.push(described);
+    await held.get(described);
+    switch (call.path) {
+      case "deployments.applyFlags": {
+        applied.push(call.input);
+        return options.apply?.(call.input) ?? { kind: "saved", revision: 99 };
       }
-      if (input === "/v1/deployments") {
-        return Response.json({
-          deployments: Object.values(documents).map((stored) => ({
-            id: stored.id,
-            revision: stored.revision,
-            flagCount: stored.flags.length,
-          })),
-        });
+      case "deployments.list": {
+        return deploymentList(documents);
       }
-      const id = decodeURIComponent(input.replace("/v1/deployments/", ""));
-      const found = documents[id];
-      return found === undefined
-        ? Response.json({ error: "unknown deployment" }, { status: 404 })
-        : Response.json(found);
-    },
-  );
+      case "deployments.get": {
+        return (
+          documents[deploymentOf(call)] ??
+          refuse("NOT_FOUND", "unknown deployment")
+        );
+      }
+      default: {
+        return refuse("NOT_FOUND", `${call.path} is not served here`);
+      }
+    }
+  });
   return {
     calls,
     applied,
-    hold(url: string): () => Promise<void> {
+    hold(call: string): () => Promise<void> {
       const gate = Promise.withResolvers<undefined>();
-      held.set(url, gate.promise);
+      held.set(call, gate.promise);
       return async () => {
         await act(async () => {
           gate.resolve(undefined);
@@ -317,17 +315,13 @@ function stubApi(
   };
 }
 
-let go: NavigateFunction | undefined;
-
-/** Shows the router's location and hands the test its `navigate`. */
-function Probe() {
-  const location = useLocation();
-  go = useNavigate();
-  return <output id="probe">{`${location.pathname}${location.search}`}</output>;
-}
+let navigateApp: ((href: string) => Promise<void>) | undefined;
 
 async function mount(entry: string) {
-  const { container } = await mountApp(entry, theme, <Probe />);
+  const app = await mountApp(entry, theme);
+  const { container } = app;
+  roots.push(app.root);
+  navigateApp = app.navigate;
   const query = (selector: string): Element => {
     const found = container.querySelector(selector);
     if (found === null) throw new Error(`nothing matches ${selector}`);
@@ -375,7 +369,7 @@ async function mount(entry: string) {
       return found;
     },
     link,
-    location: () => query("#probe").textContent,
+    location: app.location,
     heading: () => query("h1").textContent,
   };
 }
@@ -409,16 +403,12 @@ async function type(input: HTMLInputElement, value: string): Promise<void> {
 }
 
 async function navigate(to: string): Promise<void> {
-  if (go === undefined) throw new Error("the probe has not rendered");
-  const navigateTo = go;
-  await act(async () => {
-    await navigateTo(to);
-  });
-  await settle();
+  if (navigateApp === undefined) throw new Error("no app is mounted");
+  await navigateApp(to);
 }
 
 function documentCalls(calls: readonly string[], id: string): number {
-  return calls.filter((call) => call === `/v1/deployments/${id}`).length;
+  return calls.filter((call) => call === `deployments.get ${id}`).length;
 }
 
 test("the sidebar and flag rows navigate in the page and a flag reuses its deployment's document", async () => {
@@ -440,7 +430,7 @@ test("the sidebar and flag rows navigate in the page and a flag reuses its deplo
   expect(page.query("table a[aria-current=page]").textContent).toBe("debug");
 
   // The list, the deployment and the flag came from one fetch each.
-  expect(api.calls.filter((call) => call === "/v1/deployments")).toHaveLength(
+  expect(api.calls.filter((call) => call === "deployments.list")).toHaveLength(
     1,
   );
   expect(documentCalls(api.calls, "golink/prod")).toBe(1);
@@ -452,6 +442,10 @@ test("the search lives in ?q= and survives choosing a flag and going back", asyn
   const search = () => page.input('input[type="search"]');
 
   await type(search(), "flag ");
+  // The list filters at once; the URL follows once typing pauses.
+  expect(page.query('main [role="status"]').textContent).toBe("3 of 5 flags");
+  expect(page.location()).toBe("/scout/prod");
+  await searchWritten();
   expect(page.location()).toBe("/scout/prod?q=flag+");
   expect(search().value).toBe("flag ");
   expect(page.query('main [role="status"]').textContent).toBe("3 of 5 flags");
@@ -466,7 +460,25 @@ test("the search lives in ?q= and survives choosing a flag and going back", asyn
   expect(search().value).toBe("flag");
 
   await type(search(), "");
+  await searchWritten();
   expect(page.location()).toBe("/scout/prod");
+});
+
+test("a numeric ?q= stays text, and a pending search write never follows a navigation", async () => {
+  stubApi();
+  const page = await mount("/scout/prod?q=123");
+  const search = () => page.input('input[type="search"]');
+  expect(search().value).toBe("123");
+
+  await type(search(), "on");
+  expect(await click(page.link("on_flag", "table"))).toBe(true);
+  expect(page.location()).toBe("/scout/prod/on_flag?q=on");
+  await searchWritten();
+  expect(page.location()).toBe("/scout/prod/on_flag?q=on");
+
+  // Back in another deployment, the field shows that page's (empty) search.
+  await navigate("/golink/prod");
+  expect(search().value).toBe("");
 });
 
 test("the editor draft resets when the flag or the deployment changes", async () => {
@@ -498,7 +510,7 @@ test("the editor draft resets when the flag or the deployment changes", async ()
 test("switching deployments keeps the previous table, busy, under the new header", async () => {
   const api = stubApi();
   const page = await mount("/scout/prod/on_flag");
-  const release = api.hold("/v1/deployments/golink/prod");
+  const release = api.hold("deployments.get golink/prod");
 
   await click(page.link("golink", "nav"));
   expect(page.location()).toBe("/golink/prod");
@@ -675,20 +687,16 @@ test("an invalid value blocks Review with the registry's message", async () => {
 
 test("the server's 400 issues are shown against the value", async () => {
   const api = stubApi({
-    apply: () =>
-      Response.json(
+    apply: () => ({
+      kind: "invalid",
+      issues: [
         {
-          error: "invalid flag values",
-          issues: [
-            {
-              key: "delivery-enabled-environments",
-              path: "/1",
-              message: "environment staging is not deployed",
-            },
-          ],
+          key: "delivery-enabled-environments",
+          path: "/1",
+          message: "environment staging is not deployed",
         },
-        { status: 400 },
-      ),
+      ],
+    }),
   });
   const page = await mount("/delivery/prod/delivery-enabled-environments");
   await typeInto(jsonEditor(page), '[\n  "beta",\n  "staging"\n]');
@@ -707,6 +715,7 @@ test("the server's 400 issues are shown against the value", async () => {
   await click(buttonIn(dialog, "Save"));
   expect(api.applied).toEqual([
     {
+      deployment: "delivery/prod",
       expectedRevision: 12,
       flags: [
         {

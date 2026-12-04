@@ -4,7 +4,8 @@ import path from "node:path";
 import { expect, test } from "vitest";
 import { z } from "zod";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
-import { createFlagsApp, createFlagsEvaluationApp } from "./app.ts";
+import { createFlagsEvaluationApp } from "./app.ts";
+import { createFlagsApp } from "./app.test-support.ts";
 import { authFromEnv } from "./auth.ts";
 import { createFlagsMetrics } from "./metrics.ts";
 import { FlagValueSchema } from "./schema.ts";
@@ -81,10 +82,10 @@ test("health, metrics, and an unknown path", async () => {
   const initialBody = await initialMetrics.text();
   expect(initialBody).toContain("# TYPE flags_deployments gauge");
   expect(initialBody).toContain(
-    'flags_deployment_revision{deployment="scout/prod"} 1',
+    'flags_deployment_revision{deployment="scout/prod",service="flags"} 1',
   );
   expect(initialBody).toMatch(
-    /flags_deployment_flags\{deployment="scout\/prod"\} [1-9]\d*/u,
+    /flags_deployment_flags\{deployment="scout\/prod",service="flags"\} [1-9]\d*/u,
   );
   const current = store.flag("scout/prod", "dares_enabled");
   if (current === undefined) throw new Error("dares_enabled missing");
@@ -93,7 +94,7 @@ test("health, metrics, and an unknown path", async () => {
   ).toBe(true);
   const updatedMetrics = await app.request("/metrics");
   expect(await updatedMetrics.text()).toContain(
-    'flags_deployment_revision{deployment="scout/prod"} 2',
+    'flags_deployment_revision{deployment="scout/prod",service="flags"} 2',
   );
   const missing = await app.request("/");
   expect(missing.status).toBe(404);
@@ -464,7 +465,7 @@ test("metrics serves Prometheus text before the SPA client fallback and shares c
 
     const store = FlagStore.open(":memory:");
     store.seedFromInventory({ kind: "system", id: "seed" });
-    const metrics = createFlagsMetrics();
+    const metrics = createFlagsMetrics(store);
     const managementApp = createFlagsApp({
       store,
       auth,
@@ -537,7 +538,6 @@ test("metrics serves Prometheus text before the SPA client fallback and shares c
     expect(firstScrape.headers.get("content-type")).toBe(
       "text/plain; version=0.0.4; charset=utf-8",
     );
-    expect(firstScrape.headers.get("cache-control")).toBe("no-store");
     const body = await firstScrape.text();
     expect(body).not.toContain("<!doctype html>");
     expect(body).not.toContain("secret-token-12345");
@@ -549,49 +549,53 @@ test("metrics serves Prometheus text before the SPA client fallback and shares c
       (sum, item) => sum + item.flagCount,
       0,
     );
-    expect(body).toContain(`flags_deployments ${String(summaries.length)}`);
-    expect(body).toContain(`flags_defined_total ${String(expectedDefined)}`);
+    expect(body).toContain(
+      `flags_deployments{service="flags"} ${String(summaries.length)}`,
+    );
+    expect(body).toContain(
+      `flags_defined_total{service="flags"} ${String(expectedDefined)}`,
+    );
     const scoutSummary = summaries.find((item) => item.id === "scout/prod");
     expect(scoutSummary).toBeDefined();
     expect(body).toContain(
-      `flags_deployment_flags{deployment="scout/prod"} ${String(scoutSummary?.flagCount)}`,
+      `flags_deployment_flags{deployment="scout/prod",service="flags"} ${String(scoutSummary?.flagCount)}`,
     );
     expect(body).toContain(
-      `flags_deployment_revision{deployment="scout/prod"} 1`,
+      `flags_deployment_revision{deployment="scout/prod",service="flags"} 1`,
     );
 
     expect(body).toContain(
-      'flags_http_requests_total{surface="management",route="client",status="200"} 1',
+      'flags_http_request_duration_seconds_count{service="flags",method="GET",route="spa",status="200"} 2',
     );
     expect(body).toContain(
-      'flags_http_requests_total{surface="management",route="assets",status="200"} 1',
+      'flags_http_request_duration_seconds_count{service="flags",method="GET",route="static",status="200"} 1',
     );
     expect(body).toContain(
-      'flags_http_requests_total{surface="management",route="healthz",status="200"} 1',
+      'flags_http_request_duration_seconds_count{service="flags",method="GET",route="/healthz",status="200"} 1',
     );
     expect(body).toContain(
-      'flags_http_requests_total{surface="management",route="deployments",status="401"} 1',
+      'flags_http_requests_total{surface="management",route="deployments",status="401",service="flags"} 1',
     );
     expect(body).toContain(
-      'flags_http_requests_total{surface="management",route="deployments",status="200"} 1',
+      'flags_http_requests_total{surface="management",route="deployments",status="200",service="flags"} 1',
     );
     expect(body).toContain(
-      'flags_http_requests_total{surface="management",route="evaluate",status="400"} 1',
+      'flags_http_requests_total{surface="management",route="evaluate",status="400",service="flags"} 1',
     );
     expect(body).toContain(
-      'flags_http_requests_total{surface="management",route="other",status="200"} 1',
+      'flags_http_requests_total{surface="management",route="other",status="200",service="flags"} 1',
     );
     expect(body).toContain(
-      'flags_http_requests_total{surface="evaluation",route="snapshot",status="200"} 1',
+      'flags_http_requests_total{surface="evaluation",route="snapshot",status="200",service="flags"} 1',
     );
     expect(body).toContain(
-      'flags_http_requests_total{surface="evaluation",route="snapshot",status="304"} 1',
+      'flags_http_requests_total{surface="evaluation",route="snapshot",status="304",service="flags"} 1',
     );
     expect(body).toContain(
-      'flags_http_requests_total{surface="evaluation",route="evaluate",status="200"} 1',
+      'flags_http_requests_total{surface="evaluation",route="evaluate",status="200",service="flags"} 1',
     );
     expect(body).toContain(
-      'flags_http_requests_total{surface="evaluation",route="other",status="404"} 1',
+      'flags_http_requests_total{surface="evaluation",route="other",status="404",service="flags"} 1',
     );
 
     const created = store.createMissing("scout/prod", [added], testActor);
@@ -599,13 +603,13 @@ test("metrics serves Prometheus text before the SPA client fallback and shares c
     const secondScrape = await managementApp.request("/metrics");
     const secondBody = await secondScrape.text();
     expect(secondBody).toContain(
-      `flags_defined_total ${String(expectedDefined + 1)}`,
+      `flags_defined_total{service="flags"} ${String(expectedDefined + 1)}`,
     );
     expect(secondBody).toContain(
-      `flags_deployment_revision{deployment="scout/prod"} 2`,
+      `flags_deployment_revision{deployment="scout/prod",service="flags"} 2`,
     );
     expect(secondBody).toContain(
-      'flags_http_requests_total{surface="management",route="metrics",status="200"} 1',
+      'flags_http_request_duration_seconds_count{service="flags",method="GET",route="/metrics",status="200"} 1',
     );
   } finally {
     await rm(root, { recursive: true, force: true });

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/flags/client/router.tsx";
 import {
   Banner,
   Button,
@@ -12,7 +12,7 @@ import {
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import type { FlagsArchiveResponse } from "@shepherdjerred/feature-flags/flags-wire.ts";
+import type { FlagsArchive } from "@shepherdjerred/flags/client/trpc.ts";
 import { useArchive } from "@shepherdjerred/flags/client/management-api.ts";
 import {
   deploymentPath,
@@ -25,11 +25,11 @@ import {
 } from "@shepherdjerred/flags/client/query-state.tsx";
 import { actorLabel, actorTitle, finalText } from "./history-model.ts";
 
-type ArchivedDeployment = FlagsArchiveResponse["deployments"][number];
+type ArchivedDeployment = FlagsArchive["deployments"][number];
 type ArchivedFlag = ArchivedDeployment["flags"][number];
 
 /** Retired flags across every deployment, for the sidebar count. */
-export function archivedCount(archive: FlagsArchiveResponse): number {
+export function archivedCount(archive: FlagsArchive): number {
   return archive.deployments.reduce(
     (total, deployment) => total + deployment.flags.length,
     0,
@@ -117,7 +117,11 @@ function DeploymentArchive({
   const { catalog, stage } = splitDeploymentId(deployment.id);
   return (
     <Section
-      title={<Link to={deploymentPath(catalog, stage)}>{deployment.id}</Link>}
+      title={
+        <RouterLink href={deploymentPath(catalog, stage)}>
+          {deployment.id}
+        </RouterLink>
+      }
       count={`${String(deployment.flags.length)} retired`}
     >
       <ul className="fl-drift-items">
@@ -165,7 +169,7 @@ export function ArchivePage(): React.JSX.Element {
   );
 }
 
-function ArchiveContents({ data }: { readonly data: FlagsArchiveResponse }) {
+function ArchiveContents({ data }: { readonly data: FlagsArchive }) {
   const deployments = data.deployments;
   const unrecorded = deployments.reduce(
     (total, deployment) =>

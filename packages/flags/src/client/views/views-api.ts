@@ -1,17 +1,10 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { FlagsDiffResponseSchema } from "@shepherdjerred/feature-flags/flags-wire.ts";
-import {
-  documentQuery,
-  readEndpoint,
-} from "@shepherdjerred/flags/client/api.ts";
-import { splitDeploymentId } from "@shepherdjerred/flags/client/model.ts";
+import { useTRPC } from "@shepherdjerred/flags/client/trpc.ts";
 
-/** Every deployment compared with the repository inventory (`GET /v1/diff`). */
+/** Every deployment compared with the repository inventory. */
 export function useDrift() {
-  return useQuery({
-    queryKey: ["diff"],
-    queryFn: () => readEndpoint("/v1/diff", FlagsDiffResponseSchema),
-  });
+  const trpc = useTRPC();
+  return useQuery(trpc.diff.queryOptions());
 }
 
 /**
@@ -20,10 +13,11 @@ export function useDrift() {
  * `enabled`.
  */
 export function useDocuments(ids: readonly string[], enabled = true) {
+  const trpc = useTRPC();
   return useQueries({
-    queries: ids.map((id) => {
-      const { catalog, stage } = splitDeploymentId(id);
-      return { ...documentQuery(catalog, stage), enabled };
-    }),
+    queries: ids.map((id) => ({
+      ...trpc.deployments.get.queryOptions({ deployment: id }),
+      enabled,
+    })),
   });
 }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import { FlagsDiffResponseSchema } from "@shepherdjerred/feature-flags/flags-drift.ts";
-import { createFlagsApp } from "./app.ts";
+import { createFlagsApp } from "./app.test-support.ts";
 import { FlagStore } from "./store.ts";
 
 const auth = {

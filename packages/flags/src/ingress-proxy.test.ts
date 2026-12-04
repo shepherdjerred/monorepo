@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { createFlagsApp } from "./app.ts";
+import { createFlagsApp } from "./app.test-support.ts";
 import { authFromEnv } from "./auth.ts";
 import {
   createFlagsTrustedProxyAddresses,
