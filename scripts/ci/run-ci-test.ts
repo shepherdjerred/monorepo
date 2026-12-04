@@ -1,5 +1,5 @@
 import path from "node:path";
-import { spawnManagedProcessGroup } from "../run-temporal-node.ts";
+import { spawnManagedProcessGroup } from "@shepherdjerred/script-kit/run-temporal-node.ts";
 import { prepareMstestConfiguration } from "./mstest-configuration.ts";
 import {
   applyDefaultEnvironment,

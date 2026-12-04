@@ -1,5 +1,5 @@
 import path from "node:path";
-import { runTemporalNodeCommand } from "@shepherdjerred/root-scripts/run-temporal-node.ts";
+import { runTemporalNodeCommand } from "@shepherdjerred/script-kit/run-temporal-node.ts";
 
 function isFlagExpectingValue(argument: string | undefined): boolean {
   return (
