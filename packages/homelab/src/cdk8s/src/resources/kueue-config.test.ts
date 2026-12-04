@@ -121,12 +121,28 @@ function quantity(name: string, resource: "cpu" | "memory"): number {
   return parseQuantity(value);
 }
 
-const queuedTotal = (resource: "cpu" | "memory") =>
-  CLUSTER_QUEUES.reduce((total, name) => total + quantity(name, resource), 0);
+const GIB = 2 ** 30;
+const MIB = 2 ** 20;
 
-/** Every queue but compute: each reserves capacity no other queue can use. */
-const reservesTotal = (resource: "cpu" | "memory") =>
-  queuedTotal(resource) - quantity(CI_CLUSTER_QUEUE, resource);
+type Requests = { readonly cpu: number; readonly memory: number };
+
+/** What liskov must hold: every Kueue queue, and what runs beside them. */
+type NodeBudget = {
+  readonly compute: Requests;
+  /** Every other queue: each reserves capacity no other queue can use. */
+  readonly reserves: readonly Requests[];
+  /** Requests of the pods resident on liskov outside Kueue. */
+  readonly resident: Requests;
+  /** Memory a RAM workspace pool holds outside every container. */
+  readonly ramPool: number;
+  /** The budget's stated `nodeOvercommit`. */
+  readonly overcommit: Requests;
+};
+
+const requestsOf = (name: string): Requests => ({
+  cpu: quantity(name, "cpu"),
+  memory: quantity(name, "memory"),
+});
 
 /**
  * liskov's allocatable capacity, read 2026-12-04: 32 threads and 123.49 GiB,
@@ -152,6 +168,119 @@ const NODE_DAEMON_REQUESTS = { cpu: 0.825, memory: 1238 * 2 ** 20 };
  * reservations, 5-minute samples. Their nominal total is 6.
  */
 const RESERVES_PEAK_CPU = 3.5;
+
+/**
+ * How far a stated overcommit may exceed the real overage. Any more is room
+ * a queue could grow into without the budget saying so.
+ */
+const OVERCOMMIT_SLACK: Requests = { cpu: 0.5, memory: 0.5 * GIB };
+
+const VERIFY: Requests = {
+  cpu: parseQuantity(TURBO_VERIFY_TIER.cpuRequest),
+  memory: parseQuantity(TURBO_VERIFY_TIER.memoryRequest),
+};
+
+const shown = (resource: keyof Requests, value: number) =>
+  resource === "cpu"
+    ? `${value.toFixed(3)} CPU`
+    : `${(value / GIB).toFixed(3)}Gi`;
+
+/**
+ * Every queue full at once, plus the resident requests and the RAM pool, must
+ * fit liskov's allocatable capacity plus the stated overcommit, and the
+ * stated overcommit must be no larger than that need. A pod admitted past
+ * allocatable waits in the scheduler; CI pods run at `batch-low`, which never
+ * preempts.
+ */
+function overcommitViolations(budget: NodeBudget): string[] {
+  return (["cpu", "memory"] as const).flatMap((resource) => {
+    const everyQueue =
+      budget.compute[resource] +
+      budget.reserves.reduce((sum, queue) => sum + queue[resource], 0) +
+      budget.resident[resource] +
+      (resource === "memory" ? budget.ramPool : 0);
+    const overage = Math.max(0, everyQueue - LISKOV_ALLOCATABLE[resource]);
+    const stated = budget.overcommit[resource];
+    if (overage > stated) {
+      return [
+        `${resource}: every queue full needs ${shown(resource, overage)} over allocatable; nodeOvercommit states ${shown(resource, stated)}`,
+      ];
+    }
+    if (stated - overage > OVERCOMMIT_SLACK[resource]) {
+      return [
+        `${resource}: nodeOvercommit states ${shown(resource, stated)}, but every queue full needs only ${shown(resource, overage)} over allocatable`,
+      ];
+    }
+    return [];
+  });
+}
+
+/**
+ * CPU bounds how many verify pods run at once. Two at a time left ready PRs
+ * waiting 25-40 minutes at Kueue in ordinary bursts; five at a time (CPU
+ * requests halved) drove liskov to 79-93% busy and timed out unrelated steps.
+ * Three fit liskov's measured headroom: beside every reserve full they need
+ * no CPU overcommit, and the full compute queue fits beside the reserves'
+ * measured peak.
+ */
+function verifySlotViolations(
+  budget: NodeBudget,
+  verify: Requests = VERIFY,
+): string[] {
+  const reserved = (resource: keyof Requests) =>
+    budget.reserves.reduce((sum, queue) => sum + queue[resource], 0);
+  const violations: string[] = [];
+  if (Math.floor(budget.compute.cpu / verify.cpu) !== 3) {
+    violations.push(
+      "cpu: the compute queue must hold exactly three verify pods",
+    );
+  }
+  if (Math.floor(budget.compute.memory / verify.memory) < 3) {
+    violations.push("memory: the compute queue must hold three verify pods");
+  }
+  if (
+    3 * verify.cpu + reserved("cpu") + budget.resident.cpu >
+    LISKOV_ALLOCATABLE.cpu
+  ) {
+    violations.push(
+      "cpu: three verify pods beside every reserve exceed allocatable",
+    );
+  }
+  if (
+    3 * verify.memory +
+      reserved("memory") +
+      budget.resident.memory +
+      budget.ramPool >
+    LISKOV_ALLOCATABLE.memory + budget.overcommit.memory
+  ) {
+    violations.push(
+      "memory: three verify pods beside every reserve exceed allocatable plus the stated overcommit",
+    );
+  }
+  if (
+    budget.compute.cpu + RESERVES_PEAK_CPU + budget.resident.cpu >
+    LISKOV_ALLOCATABLE.cpu
+  ) {
+    violations.push(
+      "cpu: a full compute queue beside the reserves' measured peak exceeds allocatable",
+    );
+  }
+  return violations;
+}
+
+/** The same budget with a larger compute queue. */
+const grow = (budget: NodeBudget, by: Partial<Requests>): NodeBudget => ({
+  ...budget,
+  compute: {
+    cpu: budget.compute.cpu + (by.cpu ?? 0),
+    memory: budget.compute.memory + (by.memory ?? 0),
+  },
+});
+
+const nodeFitViolations = (budget: NodeBudget) => [
+  ...overcommitViolations(budget),
+  ...verifySlotViolations(budget),
+];
 
 const RequestingContainerSchema = z
   .object({
@@ -227,6 +356,47 @@ const RESIDENT = [
   cpu: sum.cpu + part.cpu,
   memory: sum.memory + part.memory,
 }));
+
+/** The budget as this repository renders it. */
+function renderedNodeBudget(): NodeBudget {
+  return {
+    compute: requestsOf(CI_CLUSTER_QUEUE),
+    reserves: CLUSTER_QUEUES.filter((name) => name !== CI_CLUSTER_QUEUE).map(
+      (name) => requestsOf(name),
+    ),
+    resident: RESIDENT,
+    ramPool: parseQuantity(CI_ADMISSION_BUDGET.ramPool.memory),
+    overcommit: {
+      cpu: parseQuantity(CI_ADMISSION_BUDGET.nodeOvercommit.cpu),
+      memory: parseQuantity(CI_ADMISSION_BUDGET.nodeOvercommit.memory),
+    },
+  };
+}
+
+/**
+ * The budget chosen on 2026-12-04 for a 13Gi RAM workspace pool beside three
+ * verify slots. Memory cannot fit both outright: the third slot needs about
+ * 62Gi of compute memory, and the pool leaves room for 51.25Gi. So the
+ * maintenance and gate reserves shrink to their pods' requests (500m and 1Gi;
+ * four 128Mi gate pods) and the budget states the remaining 8.25Gi as
+ * overcommit. The resident requests grow by the pool's two agents (100m and
+ * 128Mi each), its route publisher (10m, 32Mi) and the pool pod's own 10m.
+ */
+const RAM_POOL_NODE_BUDGET: NodeBudget = {
+  compute: { cpu: 23, memory: 62 * GIB },
+  reserves: [
+    { cpu: 2, memory: 8 * GIB }, // light
+    { cpu: 1, memory: 512 * MIB }, // gates
+    { cpu: 0.5, memory: 1 * GIB }, // maintenance worker
+    { cpu: 2, memory: 8 * GIB }, // one Delivery stage Job
+  ],
+  resident: {
+    cpu: RESIDENT.cpu + 2 * 0.1 + 0.01 + 0.01,
+    memory: RESIDENT.memory + 2 * 128 * MIB + 32 * MIB,
+  },
+  ramPool: 13 * GIB,
+  overcommit: { cpu: 2, memory: 8448 * MIB },
+};
 
 function localQueues(): z.infer<typeof LocalQueueSchema>[] {
   return synthDocuments(createKueueConfig)
@@ -320,16 +490,59 @@ describe("kueue-config", () => {
 });
 
 describe("kueue-config on liskov's allocatable capacity", () => {
-  it("keeps every queue's memory plus resident requests and the RAM pool within liskov's allocatable memory", () => {
+  it("fits the rendered budget on liskov within its stated overcommit, with three verify slots", () => {
     // Kueue admits against each queue alone, so an admitted pod can still sit
-    // unschedulable when the queues together exceed the node. Memory states
-    // no overcommit, so every admitted pod schedules at once.
-    const queued = queuedTotal("memory");
-    const ramPool = parseQuantity(CI_ADMISSION_BUDGET.ramPool.memory);
-    expect(queued + RESIDENT.memory + ramPool).toBeLessThanOrEqual(
-      LISKOV_ALLOCATABLE.memory +
-        parseQuantity(CI_ADMISSION_BUDGET.nodeOvercommit.memory),
+    // unschedulable when the queues together exceed the node. CPU states 2:
+    // 23 + 2 + 1 + 1 + 2 + 1.93 = 30.93 against 29. Memory states none:
+    // 84Gi + 6.96Gi + 0 = 90.96Gi against 91.49Gi.
+    expect(nodeFitViolations(renderedNodeBudget())).toEqual([]);
+  });
+
+  it("accepts the chosen RAM-pool budget only with its stated memory overcommit", () => {
+    // 62 + 8 + 0.5 + 1 + 8 + 7.24 + 13 = 99.74Gi against 91.49Gi: 8.25Gi over.
+    expect(nodeFitViolations(RAM_POOL_NODE_BUDGET)).toEqual([]);
+    const unstated = {
+      ...RAM_POOL_NODE_BUDGET,
+      overcommit: { ...RAM_POOL_NODE_BUDGET.overcommit, memory: 0 },
+    };
+    expect(nodeFitViolations(unstated)).toContainEqual(
+      expect.stringMatching(/^memory: every queue full needs 8\.24\dGi/u),
     );
+  });
+
+  it("fails when a queue grows without raising the stated overcommit", () => {
+    const rendered = renderedNodeBudget();
+    expect(nodeFitViolations(grow(rendered, { memory: GIB }))).toContainEqual(
+      expect.stringMatching(/^memory: every queue full needs/u),
+    );
+    expect(nodeFitViolations(grow(rendered, { cpu: 1 }))).toContainEqual(
+      expect.stringMatching(/^cpu: every queue full needs/u),
+    );
+    expect(
+      nodeFitViolations(grow(RAM_POOL_NODE_BUDGET, { memory: GIB })),
+    ).toContainEqual(expect.stringMatching(/^memory: every queue full needs/u));
+    // A light reserve that grows counts the same as compute.
+    const [light, ...others] = RAM_POOL_NODE_BUDGET.reserves;
+    expect(
+      nodeFitViolations({
+        ...RAM_POOL_NODE_BUDGET,
+        reserves: [
+          { cpu: light?.cpu ?? 0, memory: (light?.memory ?? 0) + GIB },
+          ...others,
+        ],
+      }),
+    ).toContainEqual(expect.stringMatching(/^memory: every queue full needs/u));
+  });
+
+  it("rejects a stated overcommit larger than the need, which a queue could grow into unstated", () => {
+    expect(
+      nodeFitViolations({
+        ...RAM_POOL_NODE_BUDGET,
+        overcommit: { ...RAM_POOL_NODE_BUDGET.overcommit, memory: 10 * GIB },
+      }),
+    ).toEqual([
+      expect.stringMatching(/^memory: nodeOvercommit states 10\.000Gi/u),
+    ]);
   });
 
   it("keeps every queue's ephemeral storage within liskov's allocatable ephemeral storage", () => {
@@ -348,52 +561,18 @@ describe("kueue-config on liskov's allocatable capacity", () => {
     expect(queuedGib).toBeLessThanOrEqual(LISKOV_ALLOCATABLE_EPHEMERAL_GIB);
   });
 
-  it("keeps every queue's cpu plus resident requests within liskov's allocatable cpu and the stated overcommit", () => {
-    // Every queue full at once may exceed allocatable by the stated
-    // overcommit: 23 + 2 + 1 + 1 + 2 + 1.93 = 30.93 against 29 + 2.
-    expect(queuedTotal("cpu") + RESIDENT.cpu).toBeLessThanOrEqual(
-      LISKOV_ALLOCATABLE.cpu +
-        parseQuantity(CI_ADMISSION_BUDGET.nodeOvercommit.cpu),
-    );
-    // The overcommit only bites while every reserve is full at once. At the
-    // reserves' measured peak a full compute queue still schedules:
-    // 23 + 3.5 + 1.93 = 28.43 against 29.
-    expect(
-      quantity(CI_CLUSTER_QUEUE, "cpu") + RESERVES_PEAK_CPU + RESIDENT.cpu,
-    ).toBeLessThanOrEqual(LISKOV_ALLOCATABLE.cpu);
-  });
-
-  /**
-   * CPU bounds how many verify pods run at once. Two at a time left ready PRs
-   * waiting 25-40 minutes at Kueue in ordinary bursts; five at a time (CPU
-   * requests halved) drove liskov to 79-93% busy and timed out unrelated
-   * steps. Three fit liskov's measured headroom.
-   */
-  it("admits three verify pods, never four, beside every reserve within liskov's allocatable", () => {
-    const verify = {
-      cpu: parseQuantity(TURBO_VERIFY_TIER.cpuRequest),
-      memory: parseQuantity(TURBO_VERIFY_TIER.memoryRequest),
-    };
-    const compute = {
-      cpu: quantity(CI_CLUSTER_QUEUE, "cpu"),
-      memory: quantity(CI_CLUSTER_QUEUE, "memory"),
-    };
-    expect(Math.floor(compute.cpu / verify.cpu)).toBe(3);
-    expect(Math.floor(compute.memory / verify.memory)).toBeGreaterThanOrEqual(
-      3,
-    );
-    // Three verify pods, every reserve full and the resident requests fit
-    // with no overcommit: 21 + 6 + 1.93 = 28.93 CPU against 29, and
-    // 60Gi + 20Gi + 6.96Gi (+ the RAM pool) against 91.49Gi.
-    expect(
-      3 * verify.cpu + reservesTotal("cpu") + RESIDENT.cpu,
-    ).toBeLessThanOrEqual(LISKOV_ALLOCATABLE.cpu);
-    expect(
-      3 * verify.memory +
-        reservesTotal("memory") +
-        RESIDENT.memory +
-        parseQuantity(CI_ADMISSION_BUDGET.ramPool.memory),
-    ).toBeLessThanOrEqual(LISKOV_ALLOCATABLE.memory);
+  it("admits three verify pods, never four or two, beside every reserve within liskov's allocatable", () => {
+    // 3 x 7 + 6 + 1.93 = 28.93 CPU against 29, and 60 + 20 + 6.96 = 86.96Gi
+    // against 91.49Gi; a full compute queue at the reserves' measured peak
+    // needs 23 + 3.5 + 1.93 = 28.43 CPU.
+    const rendered = renderedNodeBudget();
+    expect(verifySlotViolations(rendered)).toEqual([]);
+    // At 5 CPU four would fit; at 8, two.
+    for (const cpu of [5, 8]) {
+      expect(verifySlotViolations(rendered, { ...VERIFY, cpu })).toContain(
+        "cpu: the compute queue must hold exactly three verify pods",
+      );
+    }
   });
 });
 

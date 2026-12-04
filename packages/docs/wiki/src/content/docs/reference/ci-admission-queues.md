@@ -88,7 +88,8 @@ read on 2026-12-04. The RAM pool column is the budget's `ramPool`.
 | Memory    |        84Gi |                          6.96Gi |      0Gi |     91.49Gi |                 0 |
 | Ephemeral |       102Gi |                               — |        — |     836 GiB |                 0 |
 
-The CPU overcommit applies only while every reserve is full at once. Three
+Each stated overcommit must cover the need and exceed it by at most 0.5 CPU
+or 0.5Gi. The CPU overcommit applies only while every reserve is full at once. Three
 verify pods (21 CPU), every reserve (6) and the resident requests (1.93)
 need 28.93 CPU. The reserves together held at most 3.5 CPU over the 7 days
 to 2026-12-04, so a full compute queue then needed 28.43.
