@@ -72,6 +72,7 @@
     "check-directory-file-counts": "bun scripts/checks/check-directory-file-counts.ts",
     "generate-flag-usage": "bun scripts/generate/flag-usage.ts",
     "check-flag-usage": "bun scripts/checks/check-flag-usage.ts",
+    "check-unhashed-reads": "bun scripts/checks/turbo/check-unhashed-reads.ts",
     "check-ai-architecture": "bun scripts/checks/check-ai-architecture.ts",
     "check-console-stack": "bun scripts/checks/check-console-stack.ts",
     "check-react-suspense": "bun scripts/checks/web/check-react-suspense.ts",

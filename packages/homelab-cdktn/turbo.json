@@ -12,7 +12,9 @@
       "inputs": [
         "package.json",
         "scripts/generate-bindings.ts",
+        // The generator imports homelab-stack.ts, which loads state-migrations.ts.
         "src/homelab-stack.ts",
+        "src/state-migrations.ts",
         "$TURBO_ROOT$/packages/homelab/src/tofu/provider-versions.json",
         "$TURBO_ROOT$/packages/homelab/scripts/tofu/provider-versions.ts",
         "$TURBO_ROOT$/packages/homelab/scripts/tofu/asuswrt-provider.ts",
@@ -63,6 +65,8 @@
         "$TURBO_ROOT$/scripts/ci/mstest-configuration.ts",
         "$TURBO_ROOT$/scripts/ci/gradle-junit.ts",
         "$TURBO_ROOT$/scripts/ci/run-ci-test.ts",
+        "$TURBO_ROOT$/scripts/ci/test-manifest-coverage.ts",
+        "$TURBO_ROOT$/packages/script-kit/src/run-temporal-node.ts",
         "$TURBO_ROOT$/vitest.config.ts",
         "$TURBO_ROOT$/config/analytics-sites.json",
         "$TURBO_ROOT$/packages/homelab/src/domain-registry.{json,ts}",

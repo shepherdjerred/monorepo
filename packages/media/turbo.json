@@ -2,6 +2,32 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
+    // The system e2e harness imports the version catalog, so the tasks that
+    // see e2e/ hash it (the version-catalog build hash leaves it out).
+    "typecheck": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
+      ]
+    },
+    "lint": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
+      ]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
+      ]
+    },
+    "test:ci": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
+      ]
+    },
     "test:e2e": {
       "dependsOn": ["^build"],
       "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH"]

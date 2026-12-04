@@ -1,0 +1,29 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  // Tests read the version catalog by path, and the build stamps the binary
+  // with a git ls-tree digest of packages/version-catalog
+  // (src/lib/version/build-stamp.ts), so these tasks hash it (the
+  // version-catalog build hash leaves it out). Typecheck and lint never see
+  // its contents: no module here imports it.
+  "tasks": {
+    "build": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
+      ]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
+      ]
+    },
+    "test:ci": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
+      ]
+    }
+  }
+}

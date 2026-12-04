@@ -4,20 +4,16 @@
   "tasks": {
     // A build's hash reaches every dependent's typecheck, lint and test tasks
     // through ^build. `bun build ./src/index.ts` reads src/**, package.json
-    // and tsconfig.json; it never reads these documents, the CI manifest or
-    // the lint config (typecheck, lint and test keep the full default inputs).
+    // and tsconfig.json; it never reads the flag inventory document
+    // (typecheck, lint and test keep the full default inputs; the root inputs
+    // already leave out agent guidance, the CI manifest and the lint config).
     // src/managed-flag-inventory.json and src/managed-flag-keys.generated.ts
     // are imported by src and stay in the hash.
     "build": {
-      "inputs": [
-        "$TURBO_EXTENDS$",
-        "!AGENTS.md",
-        "!CLAUDE.md",
-        "!FLAG-INVENTORY.md",
-        "!ci-tests.json",
-        "!eslint.config.ts"
-      ]
+      "inputs": ["$TURBO_EXTENDS$", "!FLAG-INVENTORY.md"]
     },
+    // The generator imports the inventory module, which loads the rollout
+    // state and its evaluator.
     "generate": {
       "inputs": [
         "src/managed-flag-inventory.json",
@@ -25,7 +21,9 @@
         "src/managed-flag-inventory.ts",
         "src/flag-value-schemas.ts",
         "src/flag-value-settings.ts",
-        "src/flag-value-spec.ts"
+        "src/flag-value-spec.ts",
+        "src/rollout-state.ts",
+        "src/evaluate.ts"
       ],
       "outputs": [
         "src/managed-flag-keys.generated.ts",

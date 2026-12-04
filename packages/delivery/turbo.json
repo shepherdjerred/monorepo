@@ -5,30 +5,42 @@
     // A hash of build or generate reaches every dependent's typecheck, lint
     // and test tasks (^build, ^generate). `vite build` and `prisma generate`
     // read src/**, prisma/**, index.html, vite.config.ts and the manifests;
-    // they never read the model document, the Playwright suite, agent
-    // guidance, the CI manifest or the lint config. Nothing outside the
-    // package imports docs/ or e2e/ (package exports point at src/ only).
+    // they never read the model document or the Playwright suite (the root
+    // inputs already leave out agent guidance, the CI manifest and the lint
+    // config). Nothing outside the package imports docs/ or e2e/ (package
+    // exports point at src/ only).
     "build": {
       "dependsOn": ["generate", "^build"],
-      "inputs": [
-        "$TURBO_EXTENDS$",
-        "!docs/**",
-        "!e2e/**",
-        "!AGENTS.md",
-        "!CLAUDE.md",
-        "!ci-tests.json",
-        "!eslint.config.ts"
-      ]
+      "inputs": ["$TURBO_EXTENDS$", "!docs/**", "!e2e/**"]
     },
     "generate": {
+      "inputs": ["$TURBO_EXTENDS$", "!docs/**", "!e2e/**"]
+    },
+    // The server's upstream-artifact acquisition imports the version catalog,
+    // so the tasks that see the server hash it (the version-catalog build hash
+    // leaves it out). The client bundle `vite build` makes never imports it.
+    "typecheck": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
+      ]
+    },
+    "lint": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
+      ]
+    },
+    "test": {
       "inputs": [
         "$TURBO_EXTENDS$",
-        "!docs/**",
-        "!e2e/**",
-        "!AGENTS.md",
-        "!CLAUDE.md",
-        "!ci-tests.json",
-        "!eslint.config.ts"
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
+      ]
+    },
+    "test:ci": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
       ]
     },
     "test:e2e": {
