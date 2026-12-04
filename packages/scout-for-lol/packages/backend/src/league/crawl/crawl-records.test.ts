@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
-import { LeaguePuuidSchema } from "@scout-for-lol/data";
+import { BOT_PARTICIPANT_PUUID, LeaguePuuidSchema } from "@scout-for-lol/data";
 import {
   CHECKPOINT_TIMES_MS,
+  crawlPlayerPuuids,
   isCrawlableMatch,
   parseCrawlMatchEnvelope,
   reduceTimeline,
@@ -10,7 +11,13 @@ import {
 
 const P = (name: string) => LeaguePuuidSchema.parse(name.padEnd(78, "x"));
 
-function match(overrides: { queueId?: number; mapId?: number } = {}) {
+function match(
+  overrides: {
+    queueId?: number;
+    mapId?: number;
+    participants?: { puuid: unknown }[];
+  } = {},
+) {
   return {
     metadata: { matchId: "NA1_100" },
     info: {
@@ -31,6 +38,34 @@ describe("crawl match envelope", () => {
       P("p2"),
     ]);
   });
+
+  test("accepts the bot placeholder of a co-op vs AI match and yields only its players", () => {
+    const envelope = parseCrawlMatchEnvelope(
+      match({
+        queueId: 890,
+        participants: [
+          { puuid: P("p1") },
+          { puuid: P("p2") },
+          ...Array.from({ length: 5 }, () => ({
+            puuid: BOT_PARTICIPANT_PUUID,
+          })),
+        ],
+      }),
+    );
+    expect(envelope.info.participants).toHaveLength(7);
+    expect(crawlPlayerPuuids(envelope)).toEqual([P("p1"), P("p2")]);
+  });
+
+  test.each(["", "bot", "BOT ", "NOT-A-PUUID", "x".repeat(77)])(
+    "still fails loudly on a non-bot invalid puuid %j",
+    (puuid) => {
+      expect(() =>
+        parseCrawlMatchEnvelope(
+          match({ participants: [{ puuid: P("p1") }, { puuid }] }),
+        ),
+      ).toThrow();
+    },
+  );
 
   test("fails loudly on a payload without participants", () => {
     expect(() =>

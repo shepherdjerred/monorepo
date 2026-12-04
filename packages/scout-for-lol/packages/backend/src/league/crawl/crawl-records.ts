@@ -1,7 +1,20 @@
-import { LeaguePuuidSchema, RiotMatchIdSchema } from "@scout-for-lol/data";
+import {
+  BOT_PARTICIPANT_PUUID,
+  LeaguePuuidSchema,
+  RiotMatchIdSchema,
+} from "@scout-for-lol/data";
 import type { LeaguePuuid, RiotMatchId } from "@scout-for-lol/data";
 import { z } from "zod";
 import { CRAWL_MAP_ID, CRAWL_QUEUE_IDS } from "./crawl-config.ts";
+
+/**
+ * A participant row of a tracked or fetched match: a Riot PUUID, or the bot
+ * placeholder Riot states for a computer-controlled row (co-op vs AI). Any
+ * other value is a corrupt document and still fails the parse.
+ */
+const CrawlParticipantSchema = z.object({
+  puuid: z.union([LeaguePuuidSchema, z.literal(BOT_PARTICIPANT_PUUID)]),
+});
 
 /**
  * The few Match-V5 fields the crawl itself reads. Everything else in the
@@ -14,13 +27,23 @@ const CrawlMatchEnvelopeSchema = z.object({
     queueId: z.number().int(),
     mapId: z.number().int(),
     gameCreation: z.number().int().positive(),
-    participants: z.array(z.object({ puuid: LeaguePuuidSchema })).min(1),
+    participants: z.array(CrawlParticipantSchema).min(1),
   }),
 });
 export type CrawlMatchEnvelope = z.infer<typeof CrawlMatchEnvelopeSchema>;
 
 export function parseCrawlMatchEnvelope(raw: unknown): CrawlMatchEnvelope {
   return CrawlMatchEnvelopeSchema.parse(raw);
+}
+
+/**
+ * The PUUIDs of the players in a match, in participant order. Bots name no
+ * account, so they are never visited, seeded or checked against erasure.
+ */
+export function crawlPlayerPuuids(envelope: CrawlMatchEnvelope): LeaguePuuid[] {
+  return envelope.info.participants.flatMap(({ puuid }) =>
+    puuid === BOT_PARTICIPANT_PUUID ? [] : [puuid],
+  );
 }
 
 /** Whether a fetched match is a stored game: a crawled queue on Summoner's Rift. */

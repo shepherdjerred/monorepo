@@ -4,7 +4,11 @@ import {
   CRAWL_SEED_OBSERVATIONS_PER_TICK,
   crawlLookbackStart,
 } from "./crawl-config.ts";
-import { parseCrawlMatchEnvelope } from "./crawl-records.ts";
+import {
+  crawlPlayerPuuids,
+  parseCrawlMatchEnvelope,
+  type CrawlMatchEnvelope,
+} from "./crawl-records.ts";
 import type {
   CrawlObjectStore,
   CrawlStore,
@@ -17,11 +21,28 @@ export function platformOfMatchId(matchId: RiotMatchId): string {
   return PlatformRouteSchema.parse(platform);
 }
 
+function parseTrackedMatch(
+  observation: { riotMatchId: RiotMatchId; matchObjectKey: string },
+  text: string,
+): CrawlMatchEnvelope {
+  try {
+    return parseCrawlMatchEnvelope(JSON.parse(text));
+  } catch (error) {
+    throw new Error(
+      `Tracked match ${observation.riotMatchId} (${observation.matchObjectKey}) breaks the crawl envelope contract`,
+      { cause: error },
+    );
+  }
+}
+
 /**
  * Seed the frontier from the participants of tracked matches processed since
  * the last pass. A tracked match is a `MatchObservation` with a stored raw
- * match object; its ten participants enter at depth 0. Only matches inside the
- * 28-day lookback seed, and the cursor advances past every observation read.
+ * match object; its players (never its bots) enter at depth 0. Only matches
+ * inside the 28-day lookback seed, and the cursor advances past every
+ * observation read. A match object that breaks the envelope contract throws
+ * before the cursor moves, so the tick fails loudly and names the match
+ * instead of skipping corrupt data.
  */
 export async function seedFromTrackedMatches(
   deps: { store: CrawlStore; objects: CrawlObjectStore },
@@ -35,13 +56,14 @@ export async function seedFromTrackedMatches(
   );
   const players: NewFrontierPlayer[] = [];
   for (const observation of observations) {
-    const envelope = parseCrawlMatchEnvelope(
-      JSON.parse(await deps.objects.readText(observation.matchObjectKey)),
+    const envelope = parseTrackedMatch(
+      observation,
+      await deps.objects.readText(observation.matchObjectKey),
     );
     const platformRoute = platformOfMatchId(observation.riotMatchId);
-    for (const participant of envelope.info.participants) {
+    for (const puuid of crawlPlayerPuuids(envelope)) {
       players.push({
-        puuid: participant.puuid,
+        puuid,
         platformRoute,
         depth: 0,
         seedMatchId: observation.riotMatchId,

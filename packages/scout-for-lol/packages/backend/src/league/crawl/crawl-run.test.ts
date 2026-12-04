@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import {
+  BOT_PARTICIPANT_PUUID,
   LeaguePuuidSchema,
   RiotMatchIdSchema,
   type LeaguePuuid,
@@ -166,7 +167,7 @@ function rawMatch(
       mapId: over.mapId ?? 11,
       gameCreation: over.gameCreation ?? NOW.getTime() - 3_600_000,
       participants: (over.participants ?? ["pa", "pb"]).map((puuid) => ({
-        puuid: P(puuid),
+        puuid: puuid === BOT_PARTICIPANT_PUUID ? puuid : P(puuid),
       })),
     },
   };
@@ -469,6 +470,75 @@ describe("runCrawlTick", () => {
       matches: { NA1_100: { info: {} } },
     });
     await expect(runCrawlTick(deps(riot))).rejects.toThrow();
+  });
+});
+
+describe("seeding the frontier from tracked matches", () => {
+  test("never admits a bot to the frontier, from a visited match or a tracked one", async () => {
+    seedPlayer("p1", 0);
+    const riot = fakeRiot({
+      ids: { "p1:420": ["NA1_100"] },
+      matches: {
+        NA1_100: rawMatch("NA1_100", {
+          participants: ["p1", "pa", BOT_PARTICIPANT_PUUID],
+        }),
+      },
+    });
+    store.observations = [
+      {
+        riotMatchId: M("NA1_8"),
+        matchObjectKey: "games/coop/match.json",
+        observedAt: new Date(NOW.getTime() - 60_000),
+      },
+    ];
+    store2objects.texts.set(
+      "games/coop/match.json",
+      JSON.stringify(
+        rawMatch("NA1_8", {
+          queueId: 890,
+          participants: [
+            "t1",
+            "t2",
+            ...Array.from({ length: 5 }, () => BOT_PARTICIPANT_PUUID),
+          ],
+        }),
+      ),
+    );
+    await runCrawlTick(deps(riot));
+    expect(store.matches.has("NA1_100")).toBe(true);
+    const frontier = [...store.frontier.keys()].map((puuid) => unP(puuid));
+    expect(frontier).toContain("pa");
+    expect(frontier).toContain("t1");
+    expect(frontier).toContain("t2");
+    expect(frontier).not.toContain(BOT_PARTICIPANT_PUUID);
+    expect([...store.frontier.keys()].every((p) => p.length === 78)).toBe(true);
+    expect(store.cursor.matchId).toBe("NA1_8");
+  });
+
+  test("a tracked match with a malformed puuid fails loudly, naming it, and holds the cursor", async () => {
+    const cursor = store.cursor;
+    store.observations = [
+      {
+        riotMatchId: M("NA1_9"),
+        matchObjectKey: "games/bad/match.json",
+        observedAt: new Date(NOW.getTime() - 60_000),
+      },
+    ];
+    store2objects.texts.set(
+      "games/bad/match.json",
+      JSON.stringify({
+        ...rawMatch("NA1_9", { participants: ["t1"] }),
+        info: {
+          ...rawMatch("NA1_9").info,
+          participants: [{ puuid: "NOT-A-PUUID" }],
+        },
+      }),
+    );
+    await expect(runCrawlTick(deps(fakeRiot({})))).rejects.toThrow(
+      /Tracked match NA1_9 .*breaks the crawl envelope contract/u,
+    );
+    expect(store.cursor).toEqual(cursor);
+    expect(store.frontier.size).toBe(0);
   });
 
   test("seeds depth-0 players from tracked-match participants and advances the cursor", async () => {

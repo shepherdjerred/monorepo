@@ -2759,7 +2759,8 @@ also on every Riot admission.
   (overlap SKIP; both Schedules are created paused and reconciliation clears
   that pause in both stages, since both worker bundles export the Workflow)
   and calls one Activity on `scout-{stage}-crawl`, polled by the
-  `activity-worker` pod. Each tick seeds from participants of tracked
+  `activity-worker` pod. Each tick seeds from the players (never the `BOT`
+  rows of a co-op vs AI game) of tracked
   `MatchObservation` rows, then claims eligible players four at a time (7-day
   cooldown, depth at most 2, both CHECKed in PostgreSQL), looks up their rank bracket
   once, lists ranked solo, ranked flex and normal draft matches from the last

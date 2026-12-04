@@ -5,6 +5,12 @@ import { z } from "zod";
 export const RIOT_PUUID_LENGTH = 78;
 
 /**
+ * The `puuid` Riot's own Match-V5 documents state for a bot row (co-op vs AI,
+ * tutorial and similar queues). It names no account.
+ */
+export const BOT_PARTICIPANT_PUUID = "BOT";
+
+/**
  * Who a Match-V5 participant row names.
  *
  * Riot documents name players only and never state a kind. A Scout-built
@@ -35,7 +41,7 @@ export function participantKindOf(
   if (participant.participantKind !== undefined) {
     return participant.participantKind;
   }
-  return participant.puuid === "BOT" ? "bot" : "player";
+  return participant.puuid === BOT_PARTICIPANT_PUUID ? "bot" : "player";
 }
 
 /** A validated row in the shared identity vocabulary of Scout results. */
@@ -126,7 +132,7 @@ export function storedIdentityIssue(
     case "bot": {
       const validBot =
         (participant.puuid === null ||
-          (!scoutBuilt && participant.puuid === "BOT")) &&
+          (!scoutBuilt && participant.puuid === BOT_PARTICIPANT_PUUID)) &&
         participant.leagueClientUuid === undefined;
       return validBot ? null : "A bot row carries no identity";
     }
