@@ -362,19 +362,9 @@ export function createAlertDashboardDeployment(
       },
     ],
   });
-  if (experimentsHubConfig.active) {
-    createTailscaleIngressObserver(web.deployment, {
-      accountConstructId: "hub-experiments-ingress-observer-account",
-      accountName: "hub-experiments-ingress-observer",
-      roleName: "hub-experiments-ingress-observer",
-      constructSuffix: "hub-experiments-ingress-observer",
-      ingressNamespace: "alert-dashboard",
-      ingressName: "alert-dashboard-alert-dashboard-hub-ingress-ingress",
-      proxyNamespace: "tailscale",
-      mountPath: EXPERIMENTS_INGRESS_IDENTITY_DIR,
-    });
-  }
   if (brimEnabled) {
+    // Both modules observe this same Hub ingress, so one projected identity
+    // and observer role can serve both mount paths.
     createTailscaleIngressObserver(web.deployment, {
       accountConstructId: "brim-hub-ingress-observer-account",
       accountName: "brim-hub-ingress-observer",
@@ -384,6 +374,20 @@ export function createAlertDashboardDeployment(
       ingressName: "alert-dashboard-alert-dashboard-hub-ingress-ingress",
       proxyNamespace: "tailscale",
       mountPath: BRIM_IDENTITY_DIR,
+      ...(experimentsHubConfig.active
+        ? { additionalMountPaths: [EXPERIMENTS_INGRESS_IDENTITY_DIR] }
+        : {}),
+    });
+  } else if (experimentsHubConfig.active) {
+    createTailscaleIngressObserver(web.deployment, {
+      accountConstructId: "hub-experiments-ingress-observer-account",
+      accountName: "hub-experiments-ingress-observer",
+      roleName: "hub-experiments-ingress-observer",
+      constructSuffix: "hub-experiments-ingress-observer",
+      ingressNamespace: "alert-dashboard",
+      ingressName: "alert-dashboard-alert-dashboard-hub-ingress-ingress",
+      proxyNamespace: "tailscale",
+      mountPath: EXPERIMENTS_INGRESS_IDENTITY_DIR,
     });
   }
   return web;
