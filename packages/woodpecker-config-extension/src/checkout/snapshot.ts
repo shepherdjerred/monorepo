@@ -134,6 +134,27 @@ async function mergeShallow(source: string, destination: string) {
   await rename(temporary, destination);
 }
 
+/**
+ * Removes the commit graph from a checkout that is about to be shallow.
+ *
+ * Every checkout ends shallow, and Git neither writes nor reads a commit graph
+ * in a shallow repository. The only reader left is `fsck`, through
+ * `git commit-graph verify`, which compares each commit's graph parents with
+ * the object database after the shallow file has cut them off. The golden
+ * workspace holds full history and the graph `git gc` wrote for it, and a
+ * snapshot published from one of its clones carried that graph. A shallow
+ * boundary that names a commit the graph also lists, such as a golden commit an
+ * earlier generation fetched at depth one or an ancestor of the golden, then
+ * reads as "commit-graph parent list is too long". The graph is derived from the
+ * objects, so the checkout loses nothing Git reads, and fsck still checks every
+ * object.
+ */
+async function dropCommitGraph(workspace: string): Promise<void> {
+  const info = join(workspace, ".git", "objects", "info");
+  await rm(join(info, "commit-graph"), { force: true });
+  await rm(join(info, "commit-graphs"), { recursive: true, force: true });
+}
+
 /** A seed is copied and checked before Git can advertise any of its objects. */
 async function restoreObjects(
   snapshot: string,
@@ -153,6 +174,8 @@ async function restoreObjects(
     join(snapshot, "objects"),
     join(workspace, ".git", "objects"),
   );
+  // Snapshots published before the checkout dropped the graph still carry one.
+  await dropCommitGraph(workspace);
   if (keepShallow)
     await mergeShallow(
       join(snapshot, "shallow"),
@@ -370,6 +393,9 @@ export async function checkoutSource(input: CheckoutInput) {
   const snapshot = join(parent, commit);
   const started = performance.now();
   const golden = await prepareWorkspace(input);
+  // A golden clone has full history and its graph; this checkout makes it
+  // shallow, so neither the fetch nor a published snapshot may keep the graph.
+  if (golden !== undefined) await dropCommitGraph(input.workspace);
   // Private benchmark storage may live in .git, which must be initialized first.
   await mkdir(parent, { recursive: true });
   const hit = await optionalDirectory(snapshot);
