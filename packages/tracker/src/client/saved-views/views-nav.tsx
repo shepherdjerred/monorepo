@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { ArrowDown, ArrowUp, Ellipsis, Pencil, Trash2 } from "lucide-react";
 import type { BootstrapData } from "#client/data/api.ts";
@@ -139,19 +139,35 @@ export function ViewsNav({
   const writable = bootstrap.writesEnabled;
   // Views being saved have no server ID to reorder by yet.
   const settled = shown.every((view) => !view.id.startsWith("optimistic-"));
+  // Moving a link in the document takes focus from it, so a link reordered
+  // from the keyboard is focused again once React has committed the new
+  // order. Each render passes the links a new ref callback, which React
+  // calls after it has moved them; the first commit whose order differs
+  // from the one the reorder started from focuses the link (AI-1243: a
+  // frame scheduled after the cache write could run before that commit).
+  const order = shown.map(({ id }) => id).join(" ");
+  const pendingFocus = useRef<{ id: string; from: string }>(undefined);
+  const refocus = (element: HTMLAnchorElement | null) => {
+    const pending = pendingFocus.current;
+    if (
+      element === null ||
+      pending === undefined ||
+      pending.from === order ||
+      element.dataset["view"] !== pending.id
+    ) {
+      return;
+    }
+    pendingFocus.current = undefined;
+    element.focus();
+  };
   const reorder = (ids: string[] | undefined, focus?: string) => {
     if (ids === undefined || !settled) {
       return;
     }
-    void reorderViews(ids);
     if (focus !== undefined) {
-      // Moving the link in the document takes focus from it.
-      requestAnimationFrame(() => {
-        document
-          .querySelector<HTMLElement>(`a[data-view="${CSS.escape(focus)}"]`)
-          ?.focus();
-      });
+      pendingFocus.current = { id: focus, from: order };
     }
+    void reorderViews(ids);
   };
   if (shown.length === 0) {
     return null;
@@ -188,6 +204,7 @@ export function ViewsNav({
               className="ui-nav-item"
               aria-current={active(view) ? "page" : undefined}
               data-view={view.id}
+              ref={refocus}
               draggable={writable && settled}
               onClick={onNavigate}
               onDragStart={(event) => {

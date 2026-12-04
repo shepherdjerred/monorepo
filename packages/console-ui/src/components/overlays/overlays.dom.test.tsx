@@ -8,7 +8,10 @@ import {
   createCommandPaletteStore,
   type CommandPaletteItem,
 } from "@shepherdjerred/console-ui/components/command-palette.tsx";
-import { Dialog } from "@shepherdjerred/console-ui/components/dialog.tsx";
+import {
+  closingFocus,
+  Dialog,
+} from "@shepherdjerred/console-ui/components/dialog.tsx";
 import { isComposing } from "@shepherdjerred/console-ui/components/keyboard/composition.ts";
 import {
   ContextMenu,
@@ -98,6 +101,43 @@ describe("ContextMenu with targets", () => {
     expect(opened).not.toHaveBeenCalled();
     expect(event.defaultPrevented).toBe(false);
     expect(document.querySelector('[role="menu"]')).toBeNull();
+  });
+});
+
+/** An opener, another button, and a popup holding a button. */
+function elements() {
+  const opener = document.createElement("button");
+  const elsewhere = document.createElement("button");
+  const popup = document.createElement("div");
+  const inside = document.createElement("button");
+  popup.append(inside);
+  document.body.append(opener, elsewhere, popup);
+  return { opener, elsewhere, popup, inside };
+}
+
+describe("closingFocus", () => {
+  test("returns focus to the element that opened the dialog", () => {
+    const { opener, popup, inside } = elements();
+    expect(closingFocus(opener, inside, popup)).toBe(opener);
+    // The popup turns inert as it fades out, which leaves focus on the body.
+    expect(closingFocus(opener, document.body, popup)).toBe(opener);
+  });
+
+  test("leaves focus where it was moved while the dialog faded out", () => {
+    const { opener, elsewhere, popup } = elements();
+    expect(closingFocus(opener, elsewhere, popup)).toBe(false);
+  });
+
+  test("moves nothing when the page itself had focus", () => {
+    const { popup, inside } = elements();
+    expect(closingFocus(document.body, inside, popup)).toBe(false);
+  });
+
+  test("falls back to Base UI's default for a trigger or a removed opener", () => {
+    const { opener, popup, inside } = elements();
+    expect(closingFocus(null, inside, popup)).toBe(true);
+    opener.remove();
+    expect(closingFocus(opener, inside, popup)).toBe(true);
   });
 });
 
