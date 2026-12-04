@@ -1,4 +1,4 @@
-import { Tabs } from "@shepherdjerred/console-ui";
+import { Section, Tabs } from "@shepherdjerred/console-ui";
 import { useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
@@ -102,14 +102,9 @@ export function EmailPreviewPanel(p: {
   const activeFormat = format === "text" && !hasPlain ? "html" : format;
 
   return (
-    <section className="panel rep-email-panel" aria-label="Rendered email">
-      <header className="rep-email-header">
-        <div>
-          <h2 className="rep-panel-title">Rendered email payload</h2>
-          <p className="rep-panel-sub">
-            Sandboxed HTML and plain-text projections stored with the run
-          </p>
-        </div>
+    <Section
+      title="Rendered email payload"
+      actions={
         <Tabs
           label="Email body format"
           value={activeFormat}
@@ -119,33 +114,39 @@ export function EmailPreviewPanel(p: {
             { value: "text", label: "Plain text", disabled: !hasPlain },
           ]}
         />
-      </header>
+      }
+    >
+      <div className="rep-email-body">
+        <p className="rep-panel-sub">
+          Sandboxed HTML and plain-text projections stored with the run
+        </p>
 
-      {metadata === undefined || metadata.length === 0 ? null : (
-        <dl className="rep-meta-grid rep-email-meta">
-          {metadata.map((row) => (
-            <div key={row.label}>
-              <dt>{row.label}</dt>
-              <dd className={row.mono === false ? undefined : "mono"}>
-                {row.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
+        {metadata === undefined || metadata.length === 0 ? null : (
+          <dl className="rep-meta-grid rep-email-meta">
+            {metadata.map((row) => (
+              <div key={row.label}>
+                <dt>{row.label}</dt>
+                <dd className={row.mono === false ? undefined : "mono"}>
+                  {row.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
 
-      {activeFormat === "html" ? (
-        <div className="rep-email-frame-wrap">
-          <iframe
-            sandbox=""
-            title="Rendered email preview"
-            srcDoc={htmlBody}
-            className="rep-email-iframe"
-          />
-        </div>
-      ) : (
-        <pre className="rep-code-block rep-plain-email">{plainBody}</pre>
-      )}
-    </section>
+        {activeFormat === "html" ? (
+          <div className="rep-email-frame-wrap">
+            <iframe
+              sandbox=""
+              title="Rendered email preview"
+              srcDoc={htmlBody}
+              className="rep-email-iframe"
+            />
+          </div>
+        ) : (
+          <pre className="rep-code-block rep-plain-email">{plainBody}</pre>
+        )}
+      </div>
+    </Section>
   );
 }

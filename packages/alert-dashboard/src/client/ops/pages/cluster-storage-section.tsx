@@ -1,4 +1,4 @@
-import { StatusGlyph } from "@shepherdjerred/console-ui";
+import { Section, StatusGlyph } from "@shepherdjerred/console-ui";
 import type {
   ClusterFacet,
   ClusterNode,
@@ -140,7 +140,7 @@ function NodeCard({ node }: { readonly node: ClusterNode }): React.JSX.Element {
   ];
   return (
     <article
-      className="panel platform-node-card"
+      className="platform-node-card"
       aria-labelledby={`node-${node.name}`}
     >
       <header className="platform-card-head">
@@ -186,7 +186,7 @@ function NvmeCard({
   const wear =
     drive.wearPercent === null ? "—" : `${String(drive.wearPercent)}% wear`;
   return (
-    <article className="panel platform-meter-card">
+    <article className="platform-meter-card">
       <div className="platform-card-head">
         <h3 className="mono">{title}</h3>
         <span className="mono muted">{`${wear} · ${formatValue(drive.tempCelsius, "celsius")}`}</span>
@@ -241,38 +241,36 @@ export function ClusterStorageSection(props: {
   const { cluster, range, zpoolColumns } = props;
   return (
     <>
-      <section className="platform-section" aria-labelledby="nvme-heading">
-        <h2 className="block-heading" id="nvme-heading">
-          NVMe 5-year daily write budgets
-        </h2>
-        <div className="platform-two-col">
-          {cluster.nvmeDrives.map((d) => (
-            <NvmeCard key={`${d.node}/${d.device}`} drive={d} />
-          ))}
-        </div>
-        <PresetChartGrid
-          range={range}
-          syncKey="cluster-storage"
-          charts={["nvme-writes-24h", "nvme-temp"]}
-        />
-      </section>
-      <section className="platform-section" aria-labelledby="zfs-heading">
-        <h2 className="block-heading" id="zfs-heading">
-          ZFS storage pools
-        </h2>
-        <DataTable
-          caption="ZFS pools by node"
-          rows={cluster.zpools}
-          rowKey={(r) => `${r.node}/${r.pool}`}
-          columns={zpoolColumns}
-          exportFilename="cluster-zpools"
-        />
-        <PresetChartGrid
-          range={range}
-          syncKey="cluster-storage"
-          charts={["zpool-usage-ratio", "zpool-arc-hit-ratio"]}
-        />
-      </section>
+      <div className="platform-section">
+        <Section title="NVMe 5-year daily write budgets">
+          <div className="platform-two-col">
+            {cluster.nvmeDrives.map((d) => (
+              <NvmeCard key={`${d.node}/${d.device}`} drive={d} />
+            ))}
+          </div>
+          <PresetChartGrid
+            range={range}
+            syncKey="cluster-storage"
+            charts={["nvme-writes-24h", "nvme-temp"]}
+          />
+        </Section>
+      </div>
+      <div className="platform-section">
+        <Section title="ZFS storage pools">
+          <DataTable
+            caption="ZFS pools by node"
+            rows={cluster.zpools}
+            rowKey={(r) => `${r.node}/${r.pool}`}
+            columns={zpoolColumns}
+            exportFilename="cluster-zpools"
+          />
+          <PresetChartGrid
+            range={range}
+            syncKey="cluster-storage"
+            charts={["zpool-usage-ratio", "zpool-arc-hit-ratio"]}
+          />
+        </Section>
+      </div>
     </>
   );
 }

@@ -1,9 +1,9 @@
-import { State, StatusGlyph } from "@shepherdjerred/console-ui";
+import { Section, State, StatusGlyph } from "@shepherdjerred/console-ui";
 import type {
   ArchiveEnvelopeRefView,
   WaterfallSpan,
 } from "@shepherdjerred/llm-observability/llm-traces";
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import { statusPill } from "#client/ops/pages/cluster-page.tsx";
 import { formatValue } from "#shared/ops-format";
@@ -62,16 +62,16 @@ export function WaterfallInspector({
   }
 
   return (
-    <div className="traces-waterfall-grid">
-      <section className="panel" aria-label="Span waterfall">
-        <div className="traces-panel-head">
-          <h3 className="rep-panel-title">
-            {`Span timeline (${String(spans.length)})`}
-          </h3>
+    <div className="ui-columns">
+      <Section
+        title="Span timeline"
+        count={spans.length}
+        actions={
           <span className="mono traces-short-id">
             {formatValue(totalDurationMs, "ms")}
           </span>
-        </div>
+        }
+      >
         <ul className="traces-waterfall-list">
           {spans.map((span) => {
             const leftPct = Math.min(98, (span.offsetMs / maxEnd) * 100);
@@ -125,71 +125,69 @@ export function WaterfallInspector({
             );
           })}
         </ul>
-      </section>
+      </Section>
 
       {selected === null ? null : (
-        <section
-          className="panel metadata"
-          aria-label="Selected span inspector"
-        >
-          <h2>{selected.name}</h2>
-          <dl>
-            <div>
-              <dt>Span ID</dt>
-              <dd className="mono">{selected.spanId}</dd>
-            </div>
-            <div>
-              <dt>Parent span ID</dt>
-              <dd className="mono">{selected.parentSpanId ?? "root"}</dd>
-            </div>
-            <div>
-              <dt>Service &amp; scope</dt>
-              <dd className="mono">
-                {selected.scopeName === null
-                  ? selected.service
-                  : `${selected.service} (${selected.scopeName})`}
-              </dd>
-            </div>
-            <div>
-              <dt>Offset / duration</dt>
-              <dd className="mono">
-                {`+${formatValue(selected.offsetMs, "ms")} · ${formatValue(selected.durationMs, "ms")}`}
-              </dd>
-            </div>
-            <div>
-              <dt>Status</dt>
-              <dd>
-                <StatusGlyph
-                  severity={selected.status === "error" ? "error" : "ok"}
-                />
-              </dd>
-            </div>
-          </dl>
+        <Section title={selected.name}>
+          <div className="metadata">
+            <dl>
+              <div>
+                <dt>Span ID</dt>
+                <dd className="mono">{selected.spanId}</dd>
+              </div>
+              <div>
+                <dt>Parent span ID</dt>
+                <dd className="mono">{selected.parentSpanId ?? "root"}</dd>
+              </div>
+              <div>
+                <dt>Service &amp; scope</dt>
+                <dd className="mono">
+                  {selected.scopeName === null
+                    ? selected.service
+                    : `${selected.service} (${selected.scopeName})`}
+                </dd>
+              </div>
+              <div>
+                <dt>Offset / duration</dt>
+                <dd className="mono">
+                  {`+${formatValue(selected.offsetMs, "ms")} · ${formatValue(selected.durationMs, "ms")}`}
+                </dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd>
+                  <StatusGlyph
+                    severity={selected.status === "error" ? "error" : "ok"}
+                  />
+                </dd>
+              </div>
+            </dl>
 
-          {selected.statusMessage === null ? null : (
-            <p className="inline-error">{selected.statusMessage}</p>
-          )}
+            {selected.statusMessage === null ? null : (
+              <p className="inline-error">{selected.statusMessage}</p>
+            )}
 
-          <h3>Resource attributes</h3>
-          <AttributeList record={selected.resourceAttributes} />
+            <h3>Resource attributes</h3>
+            <AttributeList record={selected.resourceAttributes} />
 
-          <h3>Span attributes</h3>
-          <AttributeList record={selected.attributes} />
+            <h3>Span attributes</h3>
+            <AttributeList record={selected.attributes} />
 
-          {selected.events.length === 0 ? null : (
-            <>
-              <h3>{`Span events (${String(selected.events.length)})`}</h3>
-              {selected.events.map((ev, idx) => (
-                <div key={idx} className="traces-msg">
-                  <div className="traces-msg-role">
-                    <span>{ev.name}</span>
+            {selected.events.length === 0 ? null : (
+              <>
+                <h3>{`Span events (${String(selected.events.length)})`}</h3>
+                {selected.events.map((ev, idx) => (
+                  <div key={idx} className="traces-msg">
+                    <div className="traces-msg-role">
+                      <span>{ev.name}</span>
+                    </div>
+                    <AttributeList record={ev.attributes} />
                   </div>
-                  <AttributeList record={ev.attributes} />
-                </div>
-              ))}
-            </>
-          )}
-        </section>
+                ))}
+              </>
+            )}
+          </div>
+        </Section>
       )}
     </div>
   );
@@ -202,22 +200,12 @@ export function ArchiveAttributesPanel({
   readonly archiveRefs: readonly ArchiveEnvelopeRefView[];
   readonly rootSpan: WaterfallSpan | undefined;
 }): React.JSX.Element {
-  const headingId = useId();
-
   return (
     <div className="traces-tabpanel">
-      <section className="panel" aria-labelledby={headingId}>
-        <div className="traces-panel-head">
-          <div>
-            <h3 className="rep-panel-title" id={headingId}>
-              {`SeaweedFS archive envelopes (${String(archiveRefs.length)})`}
-            </h3>
-            <p className="rep-panel-sub">
-              Gzipped prompt/response S3 objects retained for 365 days in
-              SeaweedFS.
-            </p>
-          </div>
-        </div>
+      <Section title="SeaweedFS archive envelopes" count={archiveRefs.length}>
+        <p className="rep-panel-sub traces-sub">
+          Gzipped prompt/response S3 objects retained for 365 days in SeaweedFS.
+        </p>
 
         {archiveRefs.length === 0 ? (
           <State kind="empty">
@@ -228,12 +216,12 @@ export function ArchiveAttributesPanel({
           <div
             tabIndex={0}
             role="region"
-            aria-labelledby={headingId}
+            aria-label="SeaweedFS archive envelopes"
             className="ui-table-scroll traces-table-wrap"
           >
             <table
               className="ui-table traces-table"
-              aria-labelledby={headingId}
+              aria-label="SeaweedFS archive envelopes"
             >
               <thead>
                 <tr>
@@ -288,16 +276,14 @@ export function ArchiveAttributesPanel({
             </table>
           </div>
         )}
-      </section>
+      </Section>
 
       {rootSpan === undefined ? null : (
-        <section
-          className="panel metadata"
-          aria-label="Root resource attributes"
-        >
-          <h2>Root resource attributes</h2>
-          <AttributeList record={rootSpan.resourceAttributes} />
-        </section>
+        <Section title="Root resource attributes">
+          <div className="metadata">
+            <AttributeList record={rootSpan.resourceAttributes} />
+          </div>
+        </Section>
       )}
     </div>
   );

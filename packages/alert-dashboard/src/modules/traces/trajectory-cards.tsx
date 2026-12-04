@@ -1,4 +1,4 @@
-import { StatusGlyph } from "@shepherdjerred/console-ui";
+import { Section, StatusGlyph } from "@shepherdjerred/console-ui";
 import type {
   TrajectoryItem,
   TrajectoryMessage,
@@ -259,19 +259,16 @@ export function TrajectoryCard({
   const isRepair = item.shape === "ai-sdk-chat" && item.isRepairAttempt;
 
   return (
-    <article className="panel traces-step-card">
-      <header className="traces-step-header">
+    <Section
+      headingLevel={3}
+      title={`${String(index + 1)}. ${item.workload ?? item.spanName}`}
+      actions={
         <div className="traces-pill-wrap">
           <span className="visual-pill" data-sev="info">
             {SHAPE_LABELS[item.shape]}
           </span>
-          <h3 className="traces-step-title">
-            {`${String(index + 1)}. ${item.workload ?? item.spanName}`}
-          </h3>
           {isRepair ? statusPill("warning", "!", "Repair attempt") : null}
           {item.status === "error" ? <StatusGlyph severity="error" /> : null}
-        </div>
-        <div className="traces-pill-wrap">
           <span className="visual-pill">{item.provider}</span>
           {modelName === null ? null : (
             <code className="rep-mailbox-chip">{modelName}</code>
@@ -290,17 +287,19 @@ export function TrajectoryCard({
             </span>
           )}
         </div>
-      </header>
-
-      {item.errorMessage === null ? null : (
-        <div className="eng-callout" data-sev="error">
-          <div className="eng-callout-body">
-            <p className="eng-callout-title">{item.errorMessage}</p>
+      }
+    >
+      <div className="traces-step-body">
+        {item.errorMessage === null ? null : (
+          <div className="eng-callout" data-sev="error">
+            <div className="eng-callout-body">
+              <p className="eng-callout-title">{item.errorMessage}</p>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      <StepBody item={item} />
-    </article>
+        <StepBody item={item} />
+      </div>
+    </Section>
   );
 }

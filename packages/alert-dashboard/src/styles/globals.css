@@ -82,10 +82,6 @@
     padding: 0 0 var(--ui-space-8);
   }
 }
-.panel {
-  min-width: 0;
-  border-bottom: 1px solid var(--ui-line);
-}
 /* Blocks side by side, split by a hairline; they stack when narrow. */
 .ai-row,
 .review-grid,
@@ -183,39 +179,6 @@
 .stack {
   display: grid;
   min-width: 0;
-}
-.list-panel {
-  padding-bottom: 6px;
-}
-@layer ui.app {
-  .panel-heading h2,
-  .panel-heading h3,
-  .metadata h2 {
-    font-size: var(--ui-text-lg);
-    font-weight: var(--ui-weight-strong);
-  }
-}
-/* A panel under a block heading is one level down and looks the same. */
-@layer ui.app {
-  .panel-heading h3 {
-    margin: 0;
-    color: var(--ui-ink);
-  }
-  .metadata h2 {
-    margin-bottom: 14px;
-  }
-  .panel-heading h2,
-  .panel-heading h3 {
-    min-width: 0;
-  }
-}
-.panel-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ui-space-1) var(--ui-space-3);
-  padding: var(--ui-space-4) var(--ui-gutter) 9px;
 }
 .spend-summary {
   padding: 0 var(--ui-gutter) var(--ui-space-2);

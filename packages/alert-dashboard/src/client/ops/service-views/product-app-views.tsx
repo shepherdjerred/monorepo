@@ -1,3 +1,4 @@
+import { Section } from "@shepherdjerred/console-ui";
 import type { GolinkLink } from "@shepherdjerred/ops-model/facets.ts";
 
 import {
@@ -102,21 +103,20 @@ export function GolinkServiceView({
                 range={range}
                 charts={[{ preset: "golink-redirects", mode: "stacked-area" }]}
               />
-              <h2 className="block-heading">
-                go/ directory & shadow overrides
-              </h2>
-              <DataTable
-                caption="Golink shortlink directory"
-                hideCaption
-                rows={golink.links}
-                rowKey={(l) => l.slug}
-                columns={GOLINK_COLUMNS}
-                defaultSort={{ key: "clicks", direction: "descending" }}
-                searchPlaceholder="Search go/ slug, tier, target URL, or shadowed route…"
-                searchText={(l) =>
-                  `go/${l.slug} ${l.tier} ${l.targetUrl} ${(l.shadows ?? []).join(" ")}`
-                }
-              />
+              <Section title="go/ directory & shadow overrides">
+                <DataTable
+                  caption="Golink shortlink directory"
+                  hideCaption
+                  rows={golink.links}
+                  rowKey={(l) => l.slug}
+                  columns={GOLINK_COLUMNS}
+                  defaultSort={{ key: "clicks", direction: "descending" }}
+                  searchPlaceholder="Search go/ slug, tier, target URL, or shadowed route…"
+                  searchText={(l) =>
+                    `go/${l.slug} ${l.tier} ${l.targetUrl} ${(l.shadows ?? []).join(" ")}`
+                  }
+                />
+              </Section>
             </>
           );
         }}

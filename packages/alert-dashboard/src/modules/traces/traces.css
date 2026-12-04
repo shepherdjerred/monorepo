@@ -11,20 +11,9 @@
 }
 
 /* ---- Filter Bar & Responsive Table ---- */
-.traces-table-panel {
-  display: grid;
-  gap: 0;
-  min-width: 0;
-}
-
-.traces-panel-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--ui-line-soft);
+.traces-sub {
+  margin: 0;
+  padding: 0 var(--ui-gutter) var(--ui-space-2);
 }
 
 .traces-filter-bar {
@@ -113,42 +102,30 @@
 }
 
 /* ---- Trajectory Step Cards ---- */
+@layer ui.app {
+  .metadata > h3 {
+    margin: var(--ui-space-4) 0 var(--ui-space-1);
+  }
+}
+
 .traces-tabpanel {
   display: grid;
-  gap: 14px;
   min-width: 0;
 }
 
-.traces-step-card {
+/* A step's rows run edge to edge, split by hairlines like every other list. */
+.traces-step-body {
   display: grid;
-  gap: 12px;
-  padding: 16px;
   min-width: 0;
 }
 
-.traces-step-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--ui-line-soft);
-}
-
-.traces-step-title {
-  margin: 0;
-  color: var(--ui-ink);
-  font-size: 0.92rem;
-  font-weight: 650;
-  overflow-wrap: anywhere;
+.traces-step-body > .eng-callout {
+  margin: var(--ui-space-2) var(--ui-gutter);
 }
 
 .traces-disclosure {
-  border: 1px solid var(--ui-line);
-  border-radius: 6px;
-  background: var(--ui-head);
-  padding: 8px 12px;
+  border-top: 1px solid var(--ui-line-soft);
+  padding: 8px var(--ui-gutter);
   margin-top: 0;
 }
 
@@ -182,27 +159,15 @@
 
 .traces-messages {
   display: grid;
-  gap: 10px;
   min-width: 0;
 }
 
 .traces-msg {
   display: grid;
   gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid var(--ui-line);
-  border-radius: 8px;
-  background: var(--ui-head);
+  padding: 10px var(--ui-gutter);
+  border-top: 1px solid var(--ui-line-soft);
   min-width: 0;
-}
-
-.traces-msg-assistant {
-  border-inline-start: 3px solid var(--ui-accent);
-  background: var(--ui-panel);
-}
-
-.traces-msg-tool {
-  border-inline-start: 3px solid var(--ui-sev-info);
 }
 
 .traces-msg-role {
@@ -241,7 +206,6 @@
 .traces-decisions-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 12px;
   min-width: 0;
 }
 
@@ -249,10 +213,8 @@
   display: grid;
   align-content: start;
   gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid var(--ui-line);
-  border-radius: 8px;
-  background: var(--ui-head);
+  padding: 12px var(--ui-gutter);
+  border-top: 1px solid var(--ui-line-soft);
   min-width: 0;
 }
 
@@ -285,14 +247,6 @@
 }
 
 /* ---- Waterfall Split View ---- */
-.traces-waterfall-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-  min-width: 0;
-}
-
 .traces-waterfall-list {
   display: grid;
   margin: 0;
@@ -419,12 +373,6 @@
   }
 }
 
-@container content (max-width: 900px) {
-  .traces-waterfall-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* Container-responsive stacked cards on narrow panels & 375px phone viewports */
 @container content (max-width: 720px) {
   .traces-filter-bar {
@@ -432,8 +380,6 @@
   }
   .traces-table-wrap {
     overflow-x: visible;
-    padding: 10px;
-    background: var(--ui-head);
   }
   .traces-table,
   .traces-table tbody,
@@ -449,14 +395,11 @@
   }
   .traces-table tbody {
     display: grid;
-    gap: 10px;
   }
   @layer ui.app {
     .traces-table tbody tr {
-      padding: 8px 12px;
-      border: 1px solid var(--ui-line);
-      border-radius: 9px;
-      background: var(--ui-panel);
+      padding: 8px var(--ui-gutter);
+      border-bottom: 1px solid var(--ui-line);
     }
   }
   .traces-table td {
@@ -496,8 +439,5 @@
   .traces-filter-bar,
   .traces-decisions-grid {
     grid-template-columns: 1fr;
-  }
-  .traces-step-card {
-    padding: 12px;
   }
 }

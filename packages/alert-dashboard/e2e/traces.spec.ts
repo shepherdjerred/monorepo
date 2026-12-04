@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { FIXTURE_TRACE_IDS } from "../src/modules/traces/fixtures-data.ts";
 import {
@@ -9,6 +9,11 @@ import {
   PHONE,
   violations,
 } from "./helpers.ts";
+
+/** Each trajectory step is a labelled section inside the trace's tab panel. */
+function steps(page: Page): Locator {
+  return page.getByRole("tabpanel").getByRole("region");
+}
 
 test("navigates to /traces from sidebar and AI page, filters traces, and reconstructs >30d archive-only trace", async ({
   page,
@@ -77,14 +82,10 @@ test("navigates to /traces from sidebar and AI page, filters traces, and reconst
   await expect(
     page.getByRole("region", { name: "Archived trace reconstruction" }),
   ).toContainText("Tempo's 30-day trace retention window has expired");
-  await expect(page.locator(".traces-step-card")).toHaveCount(2);
-  await expect(page.locator(".traces-step-card").first()).toContainText(
-    "Embeddings",
-  );
-  await expect(page.locator(".traces-step-card").first()).toContainText(
-    "4 dimensions",
-  );
-  await expect(page.locator(".traces-step-card").nth(1)).toContainText(
+  await expect(steps(page)).toHaveCount(2);
+  await expect(steps(page).first()).toContainText("Embeddings");
+  await expect(steps(page).first()).toContainText("4 dimensions");
+  await expect(steps(page).nth(1)).toContainText(
     "Patch 16.18 shifts mid-lane priority",
   );
 
@@ -100,7 +101,7 @@ test("renders specialized trajectory views for AI SDK chat, OpenAI decisions, Cl
 
   // 1. AI SDK chat + Tool Call + Repair + Waterfall + Archive refs
   await gotoLoadedPage(page, `/traces/${FIXTURE_TRACE_IDS.aiSdkChat}`);
-  await expect(page.locator(".traces-step-card")).toHaveCount(3);
+  await expect(steps(page)).toHaveCount(3);
   await expect(page.getByText("Repair attempt")).toBeVisible();
   await expect(page.getByText("Tool call · fetchMatchTimeline")).toBeVisible();
   await expect(
@@ -112,13 +113,13 @@ test("renders specialized trajectory views for AI SDK chat, OpenAI decisions, Cl
 
   await page.getByRole("tab", { name: "Waterfall" }).click();
   await expect(page).toHaveURL(/tab=waterfall/u);
-  const wfRegion = page.getByRole("region", { name: "Span waterfall" });
+  const wfRegion = page.getByRole("region", { name: "Span timeline" });
   await expect(wfRegion.locator("button.traces-wf-row")).toHaveCount(6);
   await wfRegion
     .getByRole("button", { name: /execute_tool fetchMatchTimeline/u })
     .click();
   await expect(
-    page.getByRole("region", { name: "Selected span inspector" }),
+    page.getByRole("region", { name: /^execute_tool fetchMatchTimeline$/u }),
   ).toContainText("call_timeline_1");
 
   await page.getByRole("tab", { name: "Archive & attributes" }).click();

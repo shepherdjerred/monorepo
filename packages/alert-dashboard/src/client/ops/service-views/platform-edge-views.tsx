@@ -1,3 +1,4 @@
+import { Section } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import type {
   CloudflareCheckStatus,
@@ -207,83 +208,86 @@ export function NetworkingServiceView({
     <div className="platform-section">
       <FacetStatus state={cfState} label="Cloudflare data" />
       <FacetStatus state={tsState} label="Tailscale data" />
-      <h2 className="block-heading">Cloudflare & RDAP domain posture</h2>
-      <StatusMatrix
-        caption="Domain DNS, email & TLS baseline"
-        rowHeaderLabel="Domain"
-        columns={CF_COLUMNS}
-        rows={(cf?.domains ?? []).map((d) => domainRow(d))}
-      />
-      <h2 className="block-heading">Cloudflare R2 free-tier budgets & edge</h2>
-      <div className="platform-three-col">
-        {r2Meters.map(([label, val, max, unit]) => (
-          <div key={label} className="panel platform-meter-card">
-            <BudgetMeter label={label} value={val} max={max} unit={unit} />
-          </div>
-        ))}
-      </div>
-      <ChartGrid
-        range={range}
-        syncKey="networking"
-        charts={["cloudflare-r2-bytes", "cloudflare-probe-latency"]}
-      />
-      {cf !== null && cf.r2Buckets.length > 0 ? (
-        <DataTable
-          caption="Cloudflare R2 buckets"
-          rows={cf.r2Buckets}
-          rowKey={(r) => r.name}
-          columns={R2_COLUMNS}
+      <Section title="Cloudflare & RDAP domain posture">
+        <StatusMatrix
+          caption="Domain DNS, email & TLS baseline"
+          rowHeaderLabel="Domain"
+          columns={CF_COLUMNS}
+          rows={(cf?.domains ?? []).map((d) => domainRow(d))}
         />
-      ) : null}
-      <DataTable
-        caption="Cloudflare tunnel routes"
-        rows={cf?.tunnelRoutes ?? []}
-        rowKey={(r) => `${r.hostname}->${r.service}`}
-        columns={TUNNEL_COLUMNS}
-        searchText={(r) => `${r.hostname} ${r.service}`}
-      />
-      <h2 className="block-heading">Tailscale tailnet & cluster ingress</h2>
-      {ts === null ? null : (
-        <div className="platform-kpi-grid">
-          {kpiCard(
-            "Devices online",
-            `${String(ts.onlineDevices)} / ${String(ts.totalDevices)}`,
-            "Tailnet fleet",
-          )}
-          {kpiCard(
-            "Expiring keys soon",
-            String(ts.expiringKeysSoon),
-            "Within warning window",
-            ts.expiringKeysSoon > 0 ? "warning" : "ok",
-          )}
-          {kpiCard(
-            "Cluster services",
-            String(ts.clusterServicesCount),
-            "Tailscale operator ingress",
-            "info",
-          )}
+      </Section>
+      <Section title="Cloudflare R2 free-tier budgets & edge">
+        <div className="platform-three-col">
+          {r2Meters.map(([label, val, max, unit]) => (
+            <div key={label} className="platform-meter-card">
+              <BudgetMeter label={label} value={val} max={max} unit={unit} />
+            </div>
+          ))}
         </div>
-      )}
-      <SeriesChart
-        preset="tailscale-node-bps"
-        range={range}
-        mode="stacked-area"
-        syncKey="networking"
-      />
-      {ts === null || ts.devices.length === 0 ? (
-        <p className="platform-note">
-          Tailscale cloud API device list is unconfigured; cluster ingress
-          services and node <code>tailscale0</code> throughput remain active.
-        </p>
-      ) : (
-        <DataTable
-          caption="Tailnet devices"
-          rows={ts.devices}
-          rowKey={(r) => r.id}
-          columns={TAILSCALE_COLUMNS}
-          searchText={(r) => `${r.hostname} ${r.os} ${r.addresses.join(" ")}`}
+        <ChartGrid
+          range={range}
+          syncKey="networking"
+          charts={["cloudflare-r2-bytes", "cloudflare-probe-latency"]}
         />
-      )}
+        {cf !== null && cf.r2Buckets.length > 0 ? (
+          <DataTable
+            caption="Cloudflare R2 buckets"
+            rows={cf.r2Buckets}
+            rowKey={(r) => r.name}
+            columns={R2_COLUMNS}
+          />
+        ) : null}
+        <DataTable
+          caption="Cloudflare tunnel routes"
+          rows={cf?.tunnelRoutes ?? []}
+          rowKey={(r) => `${r.hostname}->${r.service}`}
+          columns={TUNNEL_COLUMNS}
+          searchText={(r) => `${r.hostname} ${r.service}`}
+        />
+      </Section>
+      <Section title="Tailscale tailnet & cluster ingress">
+        {ts === null ? null : (
+          <div className="platform-kpi-grid">
+            {kpiCard(
+              "Devices online",
+              `${String(ts.onlineDevices)} / ${String(ts.totalDevices)}`,
+              "Tailnet fleet",
+            )}
+            {kpiCard(
+              "Expiring keys soon",
+              String(ts.expiringKeysSoon),
+              "Within warning window",
+              ts.expiringKeysSoon > 0 ? "warning" : "ok",
+            )}
+            {kpiCard(
+              "Cluster services",
+              String(ts.clusterServicesCount),
+              "Tailscale operator ingress",
+              "info",
+            )}
+          </div>
+        )}
+        <SeriesChart
+          preset="tailscale-node-bps"
+          range={range}
+          mode="stacked-area"
+          syncKey="networking"
+        />
+        {ts === null || ts.devices.length === 0 ? (
+          <p className="platform-note">
+            Tailscale cloud API device list is unconfigured; cluster ingress
+            services and node <code>tailscale0</code> throughput remain active.
+          </p>
+        ) : (
+          <DataTable
+            caption="Tailnet devices"
+            rows={ts.devices}
+            rowKey={(r) => r.id}
+            columns={TAILSCALE_COLUMNS}
+            searchText={(r) => `${r.hostname} ${r.os} ${r.addresses.join(" ")}`}
+          />
+        )}
+      </Section>
     </div>
   );
 }
@@ -339,47 +343,48 @@ export function StorageServiceView({
   return (
     <div className="platform-section">
       <FacetStatus state={clusterState} label="Storage data" />
-      <h2 className="block-heading">SeaweedFS, Backblaze B2, Velero & ZFS</h2>
-      <div className="panel platform-meter-card">
-        <BudgetMeter
-          label="SeaweedFS volume slots"
-          value={sw?.volumeCount ?? null}
-          max={sw !== undefined && sw.maxVolumes > 0 ? sw.maxVolumes : 500}
-          unit="count"
-          detail={
-            sw === undefined
-              ? "500 volume slot threshold"
-              : `${String(sw.bucketsCount)} buckets · replication lag ${formatValue(sw.backupLagSeconds, "seconds")}`
-          }
+      <Section title="SeaweedFS, Backblaze B2, Velero & ZFS">
+        <div className="platform-meter-card">
+          <BudgetMeter
+            label="SeaweedFS volume slots"
+            value={sw?.volumeCount ?? null}
+            max={sw !== undefined && sw.maxVolumes > 0 ? sw.maxVolumes : 500}
+            unit="count"
+            detail={
+              sw === undefined
+                ? "500 volume slot threshold"
+                : `${String(sw.bucketsCount)} buckets · replication lag ${formatValue(sw.backupLagSeconds, "seconds")}`
+            }
+          />
+        </div>
+        <ChartGrid
+          range={range}
+          syncKey="storage"
+          charts={[
+            {
+              preset: "seaweedfs-volume-slots",
+              threshold: { value: 500, label: "500 slot cap", tone: "warning" },
+            },
+            "seaweedfs-backup-lag",
+            "seaweedfs-s3-rps",
+            { preset: "velero-backups", mode: "bar" },
+            "nvme-writes-24h",
+            "zpool-usage-ratio",
+          ]}
         />
-      </div>
-      <ChartGrid
-        range={range}
-        syncKey="storage"
-        charts={[
-          {
-            preset: "seaweedfs-volume-slots",
-            threshold: { value: 500, label: "500 slot cap", tone: "warning" },
-          },
-          "seaweedfs-backup-lag",
-          "seaweedfs-s3-rps",
-          { preset: "velero-backups", mode: "bar" },
-          "nvme-writes-24h",
-          "zpool-usage-ratio",
-        ]}
-      />
-      <DataTable
-        caption="NVMe endurance & daily write budgets"
-        rows={cluster?.nvmeDrives ?? []}
-        rowKey={(r) => `${r.node}/${r.device}`}
-        columns={NVME_COLUMNS}
-      />
-      <DataTable
-        caption="ZFS storage pools"
-        rows={cluster?.zpools ?? []}
-        rowKey={(r) => `${r.node}/${r.pool}`}
-        columns={ZPOOL_COLUMNS}
-      />
+        <DataTable
+          caption="NVMe endurance & daily write budgets"
+          rows={cluster?.nvmeDrives ?? []}
+          rowKey={(r) => `${r.node}/${r.device}`}
+          columns={NVME_COLUMNS}
+        />
+        <DataTable
+          caption="ZFS storage pools"
+          rows={cluster?.zpools ?? []}
+          rowKey={(r) => `${r.node}/${r.pool}`}
+          columns={ZPOOL_COLUMNS}
+        />
+      </Section>
     </div>
   );
 }

@@ -1,6 +1,5 @@
 @layer ui.app {
-  .brim-page,
-  .brim-panel {
+  .brim-page {
     min-inline-size: 0;
   }
 
@@ -15,7 +14,8 @@
   }
 
   .brim-nav {
-    margin-block: 0 1rem;
+    margin: 0;
+    padding-inline: var(--ui-gutter);
     border-block-end: 1px solid var(--ui-line);
   }
 
@@ -39,44 +39,25 @@
   }
 
   .brim-source {
-    margin-block: 0 1rem;
+    margin: 0;
+    padding: 0.75rem var(--ui-gutter);
     color: var(--ui-muted);
     overflow-wrap: anywhere;
-  }
-
-  .brim-panel .brim-source {
-    padding: 0.75rem 1rem 0;
-    margin: 0;
   }
 
   .brim-source strong {
     color: var(--ui-ink);
   }
 
-  .brim-panel {
-    margin-block-end: 1.1rem;
-  }
-
-  .brim-panel .panel-heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
-  }
-
   .brim-quota-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr));
-    gap: 0.9rem;
-    padding: 0.9rem;
   }
 
   .brim-quota {
     min-inline-size: 0;
-    padding: 0.8rem;
-    border: 1px solid var(--ui-line);
-    border-radius: 0.5rem;
+    padding: 0.8rem var(--ui-gutter);
+    border-top: 1px solid var(--ui-line-soft);
     overflow-wrap: anywhere;
   }
 
@@ -208,30 +189,22 @@
 
   .brim-messages {
     display: grid;
-    gap: 0.7rem;
+    margin: 0;
+    padding: 0;
     list-style-position: inside;
   }
 
   .brim-messages li,
   .brim-payload {
     min-inline-size: 0;
-    padding: 0.6rem 0.8rem;
+    padding: 0.6rem var(--ui-gutter);
     overflow-wrap: anywhere;
-    border: 1px solid var(--ui-line);
-    border-radius: 0.4rem;
-  }
-
-  .brim-panel > .brim-payload {
-    margin: 0.55rem 1rem;
+    border-top: 1px solid var(--ui-line-soft);
   }
 
   .brim-messages li > .brim-payload {
     padding: 0;
     border: 0;
-  }
-
-  .brim-payload + .brim-payload {
-    margin-block-start: 0.55rem;
   }
 
   .brim-message-meta {

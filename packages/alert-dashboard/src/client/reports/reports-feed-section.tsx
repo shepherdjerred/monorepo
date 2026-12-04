@@ -241,7 +241,7 @@ export function ReportsFeedSection(p: {
         ))}
       </div>
 
-      <div className="panel rep-feed-controls">
+      <div className="rep-feed-controls">
         <div className="rep-filter-bar">
           <div className="rep-filter-search">
             <SearchField

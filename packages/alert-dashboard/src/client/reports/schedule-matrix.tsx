@@ -1,4 +1,4 @@
-import { Button } from "@shepherdjerred/console-ui";
+import { Button, Section } from "@shepherdjerred/console-ui";
 import { pillSeverity } from "#client/visuals/pill.ts";
 import { ExternalLinkIcon, FilterIcon } from "lucide-react";
 import { useMemo } from "react";
@@ -193,21 +193,12 @@ export function ScheduleMatrix(p: {
   );
 
   return (
-    <section
-      className="panel rep-matrix-panel"
-      aria-label="Recurring report schedules"
-    >
+    <Section title="Recurring report schedules" count={visibleSchedules.length}>
       <header className="rep-matrix-header">
-        <div>
-          <h2 className="rep-panel-title">
-            Recurring report schedules{" "}
-            <span className="eng-tab-count">{visibleSchedules.length}</span>
-          </h2>
-          <p className="rep-panel-sub">
-            {schedules.length} scheduled Temporal report &amp; Ops digest
-            streams across 30 Pacific days
-          </p>
-        </div>
+        <p className="rep-panel-sub">
+          {schedules.length} scheduled Temporal report &amp; Ops digest streams
+          across 30 Pacific days
+        </p>
 
         <p className="rep-legend">
           <span>30d PT:</span>
@@ -282,6 +273,6 @@ export function ScheduleMatrix(p: {
           />
         ))}
       </ul>
-    </section>
+    </Section>
   );
 }
