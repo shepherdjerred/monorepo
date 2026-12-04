@@ -7,10 +7,8 @@ use std::{
     collections::BTreeSet,
     fs::{self, File},
     io::{self, Read, Seek, SeekFrom, Write},
-    os::windows::fs::MetadataExt,
     path::{Path, PathBuf},
 };
-use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_REPARSE_POINT;
 
 pub(super) const BINARIES: [&str; 5] = [
     "AgentChat.exe",
@@ -182,13 +180,21 @@ fn open_asset(dir: &Path, name: &str) -> Result<File> {
     while let Some(component) = components.next() {
         path.push(component);
         let metadata = fs::symlink_metadata(&path)?;
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_REPARSE_POINT;
+            ensure!(
+                metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0,
+                "invalid release asset {name}"
+            );
+        }
         ensure!(
-            metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0
-                && if components.peek().is_some() {
-                    metadata.is_dir()
-                } else {
-                    metadata.is_file()
-                },
+            if components.peek().is_some() {
+                metadata.is_dir()
+            } else {
+                metadata.is_file()
+            },
             "invalid release asset {name}"
         );
     }
