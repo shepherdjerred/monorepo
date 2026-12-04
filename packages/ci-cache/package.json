@@ -12,8 +12,10 @@
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "dependencies": {
+    "@shepherdjerred/console-client": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
     "@tanstack/react-query": "catalog:",
+    "@tanstack/react-router": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "zod": "catalog:"
@@ -29,6 +31,7 @@
     "@vitejs/plugin-react": "catalog:",
     "eslint": "^10.7.0",
     "jiti": "^2.7.0",
+    "jsdom": "^31.0.1",
     "lucide-react": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

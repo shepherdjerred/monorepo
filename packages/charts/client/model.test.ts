@@ -1,15 +1,16 @@
 import { describe, expect, test } from "vitest";
 import { DEMO_CATALOG_SUMMARY } from "./fixtures.ts";
 import {
-  buildSearchSuffix,
+  catalogSearchFor,
   computeCatalogCounts,
+  expandedNamesOf,
   filterCharts,
   isFirstPartyVersion,
   latestBuildSummary,
   parseCatalogSummary,
-  parseUrlState,
   quotaMeterState,
   shortFingerprint,
+  validateCatalogSearch,
 } from "./model.ts";
 
 describe("charts client model", () => {
@@ -77,24 +78,27 @@ describe("charts client model", () => {
       percentText: "95%",
     });
 
-    const parsed = parseUrlState(
-      "?fixture=demo&kind=upstream&q=cert&expand=delivery,golink",
-    );
+    const parsed = validateCatalogSearch({
+      fixture: "demo",
+      kind: "upstream",
+      q: "cert",
+      expand: "delivery,golink",
+    });
     expect(parsed.fixture).toBe("demo");
-    expect(parsed.filter).toBe("upstream");
-    expect(parsed.query).toBe("cert");
-    expect([...parsed.expanded]).toEqual(["delivery", "golink"]);
+    expect(parsed.kind).toBe("upstream");
+    expect(parsed.q).toBe("cert");
+    expect([...expandedNamesOf(parsed.expand)]).toEqual(["delivery", "golink"]);
 
     expect(
-      buildSearchSuffix({
+      catalogSearchFor({
         query: " scout ",
         filter: "first-party",
         fixture: "demo",
       }),
-    ).toBe("?fixture=demo&kind=first-party&q=scout");
-    expect(buildSearchSuffix({ query: "", filter: "all", fixture: null })).toBe(
-      "",
-    );
+    ).toEqual({ fixture: "demo", kind: "first-party", q: "scout" });
+    expect(
+      catalogSearchFor({ query: "", filter: "all", fixture: null }),
+    ).toEqual({});
 
     expect(shortFingerprint("sha256:0123456789abcdef9999")).toBe(
       "0123456789ab",

@@ -27,7 +27,12 @@ const theme = createThemeStore("ci-cache-theme", {
 test("renders full CI cache console shell, headline figures, watermark meter, and tables", () => {
   const html = renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <App theme={theme} initialSummary={DEMO_SUMMARY} />
+      <App
+        theme={theme}
+        search={{}}
+        onSearchChange={noop}
+        initialSummary={DEMO_SUMMARY}
+      />
     </QueryClientProvider>,
   );
 
@@ -86,7 +91,7 @@ test("labels failed refreshes while retaining the cache summary", async () => {
   ).rejects.toThrow("HTTP 503");
   const html = renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
-      <App theme={theme} />
+      <App theme={theme} search={{}} onSearchChange={noop} />
     </QueryClientProvider>,
   );
   expect(html).toContain(
