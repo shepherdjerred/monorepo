@@ -1,5 +1,4 @@
 import {
-  LeaguePuuidSchema,
   RawSummonerLeagueListSchema,
   StandardSummonerLeagueSchema,
   platformToRegionalRoute,
@@ -30,6 +29,7 @@ import {
   type CrawlRiotApi,
 } from "./crawl-riot-client.ts";
 import {
+  crawlPlayerPuuids,
   isCrawlableMatch,
   parseCrawlMatchEnvelope,
   reduceTimeline,
@@ -376,7 +376,7 @@ async function crawlMatch(
   ) {
     return "skipped";
   }
-  const participants = envelope.info.participants.map((p) => p.puuid);
+  const participants = crawlPlayerPuuids(envelope);
   // A match that includes an erased player is never stored.
   const erased = await deps.store.erasedAmong(participants);
   if (erased.size > 0) return "skipped";
@@ -412,7 +412,7 @@ async function crawlMatch(
     childDepth > CRAWL_MAX_DEPTH
       ? []
       : participants.map((puuid) => ({
-          puuid: LeaguePuuidSchema.parse(puuid),
+          puuid,
           platformRoute,
           depth: childDepth,
           seedMatchId: input.matchId,
