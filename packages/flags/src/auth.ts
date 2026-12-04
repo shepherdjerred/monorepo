@@ -1,6 +1,11 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { BlockList, isIP } from "node:net";
 import {
+  IdentityRejectedError,
+  type ConsoleIdentity,
+  type IdentityScheme,
+} from "@shepherdjerred/console-server";
+import {
   createFlagsTrustedProxyAddresses,
   createProjectedFlagsKubernetesReader,
   FlagsIngressIdentityError,
@@ -172,6 +177,50 @@ export async function authenticate(
     }
   }
   return { kind: "human", login };
+}
+
+/** The machine identity every `FLAGS_MACHINE_TOKEN` holder shares. */
+export const FLAGS_MACHINE_ID = "flags-machine-token";
+
+/**
+ * Flags' trust rule as a console-server identity scheme, shared by the `/v1`
+ * management routes and tRPC: the brokered machine token, or a tailnet
+ * operator named by a verified ingress proxy. It never answers anonymous: a
+ * request it cannot name is refused with the status `authenticate` chose. The
+ * kit resolves identity lazily, so credentialless snapshot and evaluate reads
+ * never reach it.
+ */
+export function flagsIdentity(config: FlagsAuthConfig): IdentityScheme {
+  return async ({ request, peerAddress }) => {
+    const principal = await authenticate(request, peerAddress, config);
+    if ("status" in principal) {
+      throw new IdentityRejectedError(principal.status, principal.error);
+    }
+    return principal.kind === "machine"
+      ? { kind: "machine", id: FLAGS_MACHINE_ID, scopes: [] }
+      : {
+          kind: "viewer",
+          login: principal.login,
+          displayName: request.headers.get("tailscale-user-name"),
+        };
+  };
+}
+
+/** The flags principal an identity names; undefined when anonymous. */
+export function principalOf(
+  identity: ConsoleIdentity,
+): FlagsPrincipal | undefined {
+  switch (identity.kind) {
+    case "machine": {
+      return { kind: "machine" };
+    }
+    case "viewer": {
+      return { kind: "human", login: identity.login };
+    }
+    case "anonymous": {
+      return undefined;
+    }
+  }
 }
 
 export function authFromEnv(env: NodeJS.ProcessEnv = Bun.env): FlagsAuthConfig {

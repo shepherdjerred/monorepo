@@ -1,3 +1,4 @@
+import { createTRPCClient, httpLink } from "@trpc/client";
 import {
   createAlertmanagerPoster,
   type AlertmanagerAlert,
@@ -11,17 +12,17 @@ import {
   type FlagDeployment,
 } from "@shepherdjerred/feature-flags/deployments.ts";
 import {
-  createFlagsMachineFetcher,
   describeFlagValueDrift,
   describeInvalidFlagValue,
-  fetchFlagsDeploymentDocument,
-  fetchFlagsDiff,
-  type FlagsHttpFetcher,
+  normalizeFlagsBaseUrl,
 } from "@shepherdjerred/feature-flags/flags-drift.ts";
 import {
-  applyMissingDeploymentFlags,
-  applyRetiredDeploymentFlags,
+  assertRetiredFlagsAreUnmanaged,
+  retiredKeysForDeployment,
 } from "@shepherdjerred/feature-flags/flags-reconcile.ts";
+import { managedFlagInventory } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
+import { projectDeploymentFlags } from "@shepherdjerred/feature-flags/project-deployment.ts";
+import type { AppRouter } from "@shepherdjerred/flags/trpc-contract.ts";
 import {
   buildFlagDriftAlert,
   type FlagDriftAlertInput,
@@ -29,6 +30,9 @@ import {
 
 /** Audit label for this activity's machine writes to Flags (`X-Flags-Actor`). */
 export const FLAGS_INVENTORY_SYNC_ACTOR = "temporal-flag-inventory-sync";
+
+const REQUEST_TIMEOUT_MS = 30_000;
+const MAX_RETIRE_ATTEMPTS = 3;
 
 export type FlagInventoryResult = FlagDriftAlertInput & {
   readonly revision: number;
@@ -48,12 +52,127 @@ function requiredEnvironment(
   return value;
 }
 
+export type FlagsFetch = (
+  input: string | URL | Request,
+  init?: RequestInit,
+) => Promise<Response>;
+
+/**
+ * The Flags management API's typed tRPC client, as this activity's machine
+ * caller: the brokered token and its advisory audit label on every call.
+ */
+function flagsManagementClient(url: string, token: string, send: FlagsFetch) {
+  const base = normalizeFlagsBaseUrl(url);
+  if (token.trim() === "") {
+    throw new Error(
+      "FLAGS_MACHINE_TOKEN is required for Flags management operations",
+    );
+  }
+  return createTRPCClient<AppRouter>({
+    links: [
+      httpLink({
+        url: `${base}/trpc`,
+        headers: {
+          authorization: `Bearer ${token}`,
+          "x-flags-actor": FLAGS_INVENTORY_SYNC_ACTOR,
+        },
+        // tRPC's `ResponseEsque` is narrower than Bun's `Response`, so hand
+        // it only what `httpLink` reads (as toolkit's Tracker client does).
+        fetch: async (target: string | URL | Request, init) => {
+          const response = await send(target, {
+            ...init,
+            signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+          });
+          return {
+            status: response.status,
+            ok: response.ok,
+            headers: response.headers,
+            json: (): Promise<unknown> => response.json(),
+            text: () => response.text(),
+            body: null,
+          };
+        },
+      }),
+    ],
+  });
+}
+
+type FlagsManagementClient = ReturnType<typeof flagsManagementClient>;
+
+/**
+ * Retires the keys `retired-flag-declarations.ts` retires from this
+ * deployment, at the document's revision; a concurrent write is retried, and
+ * the retirement is read back.
+ */
+async function retireDeclaredKeys(
+  client: FlagsManagementClient,
+  deployment: FlagDeployment,
+): Promise<readonly string[]> {
+  const candidates = retiredKeysForDeployment(deployment);
+  if (candidates.length === 0) return [];
+  for (let attempt = 0; attempt < MAX_RETIRE_ATTEMPTS; attempt += 1) {
+    const current = await client.deployments.get.query({
+      deployment: deployment.id,
+    });
+    const live = new Set(current.flags.map((flag) => flag.key));
+    const present = candidates.filter((key) => live.has(key));
+    if (present.length === 0) return [];
+    const outcome = await client.deployments.retire.mutate({
+      deployment: deployment.id,
+      expectedRevision: current.revision,
+      keys: present,
+    });
+    // Someone wrote, or retired a key, since the read: read again.
+    if (outcome.kind === "conflict" || outcome.kind === "missing") continue;
+    if (outcome.kind === "invalid") {
+      throw new Error(`Flags retirement refused in ${deployment.id}`);
+    }
+    const verified = await client.deployments.get.query({
+      deployment: deployment.id,
+    });
+    const remaining = present.filter((key) =>
+      verified.flags.some((flag) => flag.key === key),
+    );
+    if (remaining.length > 0) {
+      throw new Error(
+        `Flags retired key is still present in ${deployment.id}: ${remaining.join(",")}`,
+      );
+    }
+    return present;
+  }
+  throw new Error(
+    `Flags retirement conflict after ${String(MAX_RETIRE_ATTEMPTS)} attempts in ${deployment.id}`,
+  );
+}
+
+/** Inserts declared keys the deployment lacks; live values are never touched. */
+async function createMissingKeys(
+  client: FlagsManagementClient,
+  deployment: FlagDeployment,
+): Promise<readonly string[]> {
+  const projected = projectDeploymentFlags(deployment, managedFlagInventory);
+  if (projected.length === 0) return [];
+  const outcome = await client.deployments.createMissing.mutate({
+    deployment: deployment.id,
+    flags: projected,
+  });
+  if (outcome.kind === "saved") return outcome.created;
+  const detail =
+    outcome.kind === "invalid"
+      ? outcome.issues
+          .map((issue) => `${issue.key} ${issue.path}: ${issue.message}`)
+          .join("; ")
+      : `revision conflict at ${String(outcome.revision)}`;
+  throw new Error(`Flags create-missing failed in ${deployment.id}: ${detail}`);
+}
+
 export type ReconcileFlagsInventoryOptions = {
   readonly url: string;
   readonly token: string;
   readonly alertmanagerUrl: string;
   readonly deployments?: readonly FlagDeployment[];
-  readonly upstreamFetch?: FlagsHttpFetcher;
+  /** The HTTP transport under the tRPC client; tests pass the server's. */
+  readonly upstreamFetch?: FlagsFetch;
   readonly metrics?: ReturnType<typeof createFlagInventoryMetrics>;
   readonly postAlerts?: (alerts: readonly AlertmanagerAlert[]) => Promise<void>;
   readonly now?: () => Date;
@@ -65,34 +184,32 @@ export async function reconcileFlagsInventory(
   const deployments = options.deployments ?? flagDeployments;
   const metrics = options.metrics ?? flagInventoryMetrics;
   const clock = options.now ?? (() => new Date());
-  const fetcher = createFlagsMachineFetcher(
+  const client = flagsManagementClient(
     options.url,
     options.token,
-    options.upstreamFetch,
-    { actor: FLAGS_INVENTORY_SYNC_ACTOR },
+    options.upstreamFetch ?? fetch,
   );
   const observedTime = clock();
   const observedAt = observedTime.toISOString();
 
-  const retired = await applyRetiredDeploymentFlags({
-    url: options.url,
-    fetcher,
-    deployments,
-  });
-  const retiredByDeployment = new Map(
-    retired.map((entry) => [entry.deployment, entry.retiredFlags]),
-  );
+  assertRetiredFlagsAreUnmanaged(managedFlagInventory);
+  const retiredByDeployment = new Map<string, readonly string[]>();
+  for (const deployment of deployments) {
+    retiredByDeployment.set(
+      deployment.id,
+      await retireDeclaredKeys(client, deployment),
+    );
+  }
 
-  const created = await applyMissingDeploymentFlags({
-    url: options.url,
-    fetcher,
-    deployments,
-  });
-  const createdByDeployment = new Map(
-    created.map((entry) => [entry.deployment, entry.createdFlags]),
-  );
+  const createdByDeployment = new Map<string, readonly string[]>();
+  for (const deployment of deployments) {
+    createdByDeployment.set(
+      deployment.id,
+      await createMissingKeys(client, deployment),
+    );
+  }
 
-  const diff = await fetchFlagsDiff({ url: options.url, fetcher });
+  const diff = await client.diff.query();
   const diffByDeployment = new Map(
     diff.deployments.map((entry) => [entry.id, entry]),
   );
@@ -105,10 +222,8 @@ export async function reconcileFlagsInventory(
           `Flags diff response omitted deployment ${deployment.id}`,
         );
       }
-      const document = await fetchFlagsDeploymentDocument({
-        url: options.url,
-        deployment,
-        fetcher,
+      const document = await client.deployments.get.query({
+        deployment: deployment.id,
       });
       metrics.observeDeployment(deployment, document.flags, observedTime);
       return {

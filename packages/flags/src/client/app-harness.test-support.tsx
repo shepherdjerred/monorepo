@@ -1,13 +1,14 @@
-import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router";
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { vi } from "vitest";
 import { createThemeStore, type ThemeStore } from "@shepherdjerred/console-ui";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
-import { createQueryClient } from "@shepherdjerred/flags/client/api.ts";
-import { App } from "@shepherdjerred/flags/client/app.tsx";
+import { createFlagsData } from "@shepherdjerred/flags/client/api.ts";
+import { createFlagsAppRouter } from "@shepherdjerred/flags/client/app.tsx";
+import { SEARCH_URL_DELAY_MS } from "@shepherdjerred/flags/client/router.tsx";
+import { TRPCProvider } from "@shepherdjerred/flags/client/trpc.ts";
 
 const noop = (): void => {
   // Static media queries never fire events here.
@@ -31,35 +32,68 @@ export function stubNarrowViewport(): void {
   }));
 }
 
+export type MountedApp = {
+  readonly container: HTMLDivElement;
+  readonly root: Root;
+  /** Where the router is: path, search and hash, as the address bar shows it. */
+  readonly location: () => string;
+  /** Navigates in the page, as a link or the palette does. */
+  readonly navigate: (href: string) => Promise<void>;
+};
+
 /**
- * Mounts the whole app at `entry` in a fresh container, beside `probe` (which
- * lets a test read the router's location), and waits for it to settle.
+ * Mounts the whole app at `entry` in a fresh container, on a memory history,
+ * with the page's own query and tRPC clients, and waits for it to settle.
  */
 export async function mountApp(
   entry: string,
   theme: ThemeStore,
-  probe: ReactNode,
-): Promise<{ readonly container: HTMLDivElement; readonly root: Root }> {
+): Promise<MountedApp> {
   stubNarrowViewport();
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
+  const router = createFlagsAppRouter(
+    theme,
+    createMemoryHistory({ initialEntries: [entry] }),
+  );
+  const { queryClient, trpcClient } = createFlagsData();
   await act(async () => {
     root.render(
-      <QueryClientProvider client={createQueryClient()}>
-        <MemoryRouter initialEntries={[entry]} useTransitions={false}>
-          <App theme={theme} />
-          {probe}
-        </MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <TRPCProvider queryClient={queryClient} trpcClient={trpcClient}>
+          <RouterProvider router={router} />
+        </TRPCProvider>
       </QueryClientProvider>,
     );
     await Promise.resolve();
   });
   await settle();
-  return { container, root };
+  return {
+    container,
+    root,
+    location: () => {
+      const { pathname, searchStr, hash } = router.state.location;
+      return `${pathname}${searchStr}${hash.length === 0 ? "" : `#${hash}`}`;
+    },
+    navigate: async (href) => {
+      await act(async () => {
+        await router.navigate({ href });
+      });
+      await settle();
+    },
+  };
 }
 
-/** `GET /v1/deployments` for a test's fixture documents. */
+/** Waits until a search field has written what was typed to the URL. */
+export async function searchWritten(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, SEARCH_URL_DELAY_MS));
+  });
+  await settle();
+}
+
+/** `deployments.list` for a test's fixture documents. */
 export function deploymentList(
   documents: Readonly<
     Record<
@@ -71,14 +105,12 @@ export function deploymentList(
       }
     >
   >,
-): Response {
-  return Response.json({
-    deployments: Object.values(documents).map((stored) => ({
-      id: stored.id,
-      revision: stored.revision,
-      flagCount: stored.flags.length,
-    })),
-  });
+): { id: string; revision: number; flagCount: number }[] {
+  return Object.values(documents).map((stored) => ({
+    id: stored.id,
+    revision: stored.revision,
+    flagCount: stored.flags.length,
+  }));
 }
 
 /** For `afterEach`: unmounts the test's apps, unstubs globals, clears the page. */
@@ -133,10 +165,15 @@ export function byId(id: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`#${CSS.escape(id)}`);
 }
 
-/** Opens a Base UI select the way a press does, so its list mounts. */
+/**
+ * Opens a Base UI select the way a press does, so its list mounts. jsdom's
+ * pointer events carry no `pointerType`, so Base UI opens on the click at
+ * once; a `mousedown` would also queue an open for the next animation frame,
+ * which could re-open the list after a pick, so none is sent.
+ */
 export async function openPicker(trigger: HTMLElement): Promise<void> {
   await act(async () => {
-    for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup"])
+    for (const type of ["pointerdown", "pointerup", "mouseup"])
       trigger.dispatchEvent(
         new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }),
       );

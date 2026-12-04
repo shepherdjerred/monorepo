@@ -9,9 +9,9 @@ import {
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import type { FlagsDiffResponse } from "@shepherdjerred/feature-flags/flags-wire.ts";
+import type { FlagsDrift } from "@shepherdjerred/flags/client/trpc.ts";
 import { GitCompareArrowsIcon, RadarIcon } from "lucide-react";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/flags/client/router.tsx";
 import { useDeployments } from "@shepherdjerred/flags/client/api.ts";
 import {
   deploymentPath,
@@ -56,13 +56,13 @@ function DeploymentRow({
   return (
     <tr>
       <th scope="row" data-label="Deployment">
-        <Link
+        <RouterLink
           className="ui-row-link fl-row-link"
-          to={deploymentPath(catalog, stage)}
+          href={deploymentPath(catalog, stage)}
         >
           <Icon className="fl-icon" aria-hidden="true" />
           {stageLabel(stage)}
-        </Link>
+        </RouterLink>
       </th>
       <td className="ui-num" data-label="Flags">
         {summary.flagCount}
@@ -78,9 +78,9 @@ function DeploymentRow({
       </td>
       <td data-label="Compare">
         {partner === undefined ? null : (
-          <Link to={comparePath(summary.id, partner)}>
+          <RouterLink href={comparePath(summary.id, partner)}>
             Compare with {stageLabel(splitDeploymentId(partner).stage)}
-          </Link>
+          </RouterLink>
         )}
       </td>
     </tr>
@@ -92,7 +92,7 @@ function Catalogs({
   drift,
 }: {
   readonly list: readonly Summary[];
-  readonly drift: FlagsDiffResponse | undefined;
+  readonly drift: FlagsDrift | undefined;
 }) {
   const ids = list.map((deployment) => deployment.id);
   const flagTotal = list.reduce((sum, entry) => sum + entry.flagCount, 0);
@@ -179,11 +179,11 @@ export function HomePage(): React.JSX.Element {
         meta="Live flag documents for every first-party deployment"
         actions={
           <>
-            <ButtonLink render={<Link to="/compare" />}>
+            <ButtonLink render={<RouterLink href="/compare" />}>
               <GitCompareArrowsIcon aria-hidden="true" />
               Compare
             </ButtonLink>
-            <ButtonLink render={<Link to="/drift" />}>
+            <ButtonLink render={<RouterLink href="/drift" />}>
               <RadarIcon aria-hidden="true" />
               Drift
             </ButtonLink>

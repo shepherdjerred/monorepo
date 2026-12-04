@@ -7,7 +7,7 @@ import {
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
 import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
-import { Link } from "react-router";
+import { RouterLink } from "./router.tsx";
 import {
   deploymentPath,
   sidebarEntries,
@@ -40,8 +40,8 @@ function hrefOf(id: string): string {
  */
 export function renderRouterLink(onNavigate: (() => void) | undefined) {
   return ({ href, ...props }: SidebarLinkProps): React.JSX.Element => (
-    <Link
-      to={href}
+    <RouterLink
+      href={href}
       {...props}
       {...(onNavigate === undefined ? {} : { onClick: onNavigate })}
     />

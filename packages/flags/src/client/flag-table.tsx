@@ -4,7 +4,7 @@ import {
   CrosshairIcon,
   type LucideIcon,
 } from "lucide-react";
-import { Link } from "react-router";
+import { RouterLink } from "./router.tsx";
 import { StatusGlyph, type Severity } from "@shepherdjerred/console-ui";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
 import { flagPath, flagState, searchSuffix, type FlagState } from "./model.ts";
@@ -92,13 +92,13 @@ export function FlagTable({
             return (
               <tr key={flag.key} data-current={selected ? "" : undefined}>
                 <th scope="row" data-label="Flag">
-                  <Link
+                  <RouterLink
                     className="ui-row-link fl-key"
-                    to={`${flagPath(catalog, stage, flag.key)}${searchSuffix(query)}`}
+                    href={`${flagPath(catalog, stage, flag.key)}${searchSuffix(query)}`}
                     aria-current={selected ? "page" : undefined}
                   >
                     {flag.key}
-                  </Link>
+                  </RouterLink>
                   {description === undefined ? null : (
                     <span className="fl-desc" title={description}>
                       {description}

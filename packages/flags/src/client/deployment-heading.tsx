@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { GitCompareArrowsIcon } from "lucide-react";
-import { Link } from "react-router";
+import { RouterLink } from "./router.tsx";
 import { ButtonLink, HeaderBar } from "@shepherdjerred/console-ui";
 import { useDeployments } from "./api.ts";
 import { stageLabel, splitDeploymentId } from "./model.ts";
@@ -61,7 +61,7 @@ export function DeploymentHeading({
         <>
           {drifted ? <DriftChip entry={entry} /> : null}
           {partner === undefined || compare === undefined ? null : (
-            <ButtonLink render={<Link to={compare} />}>
+            <ButtonLink render={<RouterLink href={compare} />}>
               <GitCompareArrowsIcon aria-hidden="true" />
               Compare with {stageLabel(splitDeploymentId(partner).stage)}
             </ButtonLink>

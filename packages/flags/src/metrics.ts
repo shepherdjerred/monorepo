@@ -1,13 +1,11 @@
+import { createConsoleRegistry } from "@shepherdjerred/console-server";
+import { Counter, Gauge, type Registry } from "prom-client";
 import type { FlagStore } from "./store.ts";
-
-export const PROMETHEUS_CONTENT_TYPE =
-  "text/plain; version=0.0.4; charset=utf-8";
 
 export type FlagsSurface = "management" | "evaluation";
 
 export type FlagsRouteLabel =
   | "healthz"
-  | "metrics"
   | "snapshot"
   | "evaluate"
   | "deployments"
@@ -21,17 +19,21 @@ export type FlagsRouteLabel =
   | "metadata"
   | "archive"
   | "usage"
-  | "assets"
-  | "client"
   | "other";
 
+/**
+ * The flags service's own metrics on the console registry that `/metrics`
+ * renders. `flags_http_requests_total` counts the `/v1` API on both listeners
+ * with bounded route labels; every management-port request (tRPC, the client
+ * build, probes) is also in the kit's `flags_http_request_duration_seconds`.
+ */
 export type FlagsMetrics = {
+  readonly registry: Registry;
   readonly recordRequest: (
     surface: FlagsSurface,
     route: FlagsRouteLabel,
     status: number,
   ) => void;
-  readonly render: (store: FlagStore) => string;
 };
 
 const SNAPSHOT_PATH = /^\/v1\/deployments\/[^/]+\/[^/]+\/snapshot$/u;
@@ -46,7 +48,6 @@ const HISTORY_PATH =
 const METADATA_PATH = /^\/v1\/deployments\/[^/]+\/[^/]+\/metadata$/u;
 
 const EXACT_MANAGEMENT_ROUTES: Readonly<Record<string, FlagsRouteLabel>> = {
-  "/metrics": "metrics",
   "/v1/deployments": "deployments",
   "/v1/diff": "diff",
   "/v1/archive": "archive",
@@ -66,85 +67,86 @@ const PATTERN_MANAGEMENT_ROUTES: readonly (readonly [
   [METADATA_PATH, "metadata"],
 ];
 
-function escapeLabelValue(value: string): string {
-  return value
-    .replaceAll("\\", String.raw`\\`)
-    .replaceAll("\n", String.raw`\n`)
-    .replaceAll('"', String.raw`\"`);
-}
-
-function classifyManagementRoute(
-  method: string,
-  path: string,
-  hasClient: boolean,
-): FlagsRouteLabel {
+function classifyManagementRoute(path: string): FlagsRouteLabel {
   const exact = EXACT_MANAGEMENT_ROUTES[path];
   if (exact !== undefined) return exact;
   for (const [pattern, label] of PATTERN_MANAGEMENT_ROUTES) {
     if (pattern.test(path)) return label;
   }
-  if (path === "/assets" || path.startsWith("/assets/")) return "assets";
-  const isReadMethod = method === "GET" || method === "HEAD";
-  const isApiPath = path === "/v1" || path.startsWith("/v1/");
-  return hasClient && isReadMethod && !isApiPath ? "client" : "other";
+  return "other";
 }
 
 export function classifyFlagsRoute(
   surface: FlagsSurface,
-  method: string,
   path: string,
-  hasClient: boolean,
 ): FlagsRouteLabel {
   if (path === "/healthz") return "healthz";
   if (path === "/v1/evaluate") return "evaluate";
   if (SNAPSHOT_PATH.test(path)) return "snapshot";
-  return surface === "evaluation"
-    ? "other"
-    : classifyManagementRoute(method, path, hasClient);
+  return surface === "evaluation" ? "other" : classifyManagementRoute(path);
 }
 
-export function createFlagsMetrics(): FlagsMetrics {
-  const requests = new Map<string, number>();
-
-  return {
-    recordRequest(surface, route, status) {
-      const key = `surface="${surface}",route="${route}",status="${String(status)}"`;
-      requests.set(key, (requests.get(key) ?? 0) + 1);
+/**
+ * The registry `/metrics` serves: the console defaults (`service="flags"`,
+ * process metrics prefixed `flags_`), the `/v1` request counter, and gauges
+ * read from `store` on every scrape.
+ */
+export function createFlagsMetrics(
+  store: FlagStore,
+  registry: Registry = createConsoleRegistry("flags"),
+): FlagsMetrics {
+  const requests = new Counter({
+    name: "flags_http_requests_total",
+    help: "HTTP requests to the flags /v1 API on either listener.",
+    labelNames: ["surface", "route", "status"] as const,
+    registers: [registry],
+  });
+  new Gauge({
+    name: "flags_deployments",
+    help: "Stored feature-flag deployment documents.",
+    registers: [registry],
+    collect() {
+      this.set(store.list().length);
     },
-    render(store) {
-      const summaries = store.list();
-      const definedTotal = summaries.reduce(
-        (sum, deployment) => sum + deployment.flagCount,
-        0,
+  });
+  new Gauge({
+    name: "flags_defined_total",
+    help: "Stored flag definitions across all deployments.",
+    registers: [registry],
+    collect() {
+      this.set(
+        store.list().reduce((sum, deployment) => sum + deployment.flagCount, 0),
       );
-      return [
-        "# HELP flags_deployments Stored feature-flag deployment documents.",
-        "# TYPE flags_deployments gauge",
-        `flags_deployments ${String(summaries.length)}`,
-        "# HELP flags_defined_total Stored flag definitions across all deployments.",
-        "# TYPE flags_defined_total gauge",
-        `flags_defined_total ${String(definedTotal)}`,
-        "# HELP flags_deployment_flags Stored flag definitions per deployment.",
-        "# TYPE flags_deployment_flags gauge",
-        ...summaries.map(
-          (deployment) =>
-            `flags_deployment_flags{deployment="${escapeLabelValue(deployment.id)}"} ${String(deployment.flagCount)}`,
-        ),
-        "# HELP flags_deployment_revision Stored document revision per deployment.",
-        "# TYPE flags_deployment_revision gauge",
-        ...summaries.map(
-          (deployment) =>
-            `flags_deployment_revision{deployment="${escapeLabelValue(deployment.id)}"} ${String(deployment.revision)}`,
-        ),
-        "# HELP flags_http_requests_total HTTP requests handled by the flags service.",
-        "# TYPE flags_http_requests_total counter",
-        ...Array.from(
-          requests,
-          ([key, count]) =>
-            `flags_http_requests_total{${key}} ${String(count)}`,
-        ),
-        "",
-      ].join("\n");
+    },
+  });
+  new Gauge({
+    name: "flags_deployment_flags",
+    help: "Stored flag definitions per deployment.",
+    labelNames: ["deployment"] as const,
+    registers: [registry],
+    collect() {
+      this.reset();
+      for (const deployment of store.list()) {
+        this.set({ deployment: deployment.id }, deployment.flagCount);
+      }
+    },
+  });
+  new Gauge({
+    name: "flags_deployment_revision",
+    help: "Stored document revision per deployment.",
+    labelNames: ["deployment"] as const,
+    registers: [registry],
+    collect() {
+      this.reset();
+      for (const deployment of store.list()) {
+        this.set({ deployment: deployment.id }, deployment.revision);
+      }
+    },
+  });
+  return {
+    registry,
+    recordRequest(surface, route, status) {
+      requests.inc({ surface, route, status: String(status) });
     },
   };
 }

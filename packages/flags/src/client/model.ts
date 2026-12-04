@@ -313,20 +313,6 @@ export function searchSuffix(query: string): string {
   return needle.length === 0 ? "" : `?q=${encodeURIComponent(needle)}`;
 }
 
-/**
- * The page's search params with `q` set to the text as typed (spaces kept, so
- * the field can hold "a " on the way to "a b"), or removed when it is empty.
- */
-export function withQuery(
-  params: URLSearchParams,
-  query: string,
-): URLSearchParams {
-  const next = new URLSearchParams(params);
-  if (query.length === 0) next.delete("q");
-  else next.set("q", query);
-  return next;
-}
-
 export type FlagState = {
   readonly kind: "on" | "off" | "targeted" | "variant";
   readonly label: string;

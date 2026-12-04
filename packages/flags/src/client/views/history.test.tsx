@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { Root } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
+import { z } from "zod";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
 import type {
   FlagsArchiveResponse,
@@ -15,6 +16,13 @@ import {
   typeText,
   unmountAll,
 } from "@shepherdjerred/flags/client/app-harness.test-support.tsx";
+import {
+  deploymentOf,
+  describeCall,
+  refuse,
+  stubFlagsApi,
+  type FlagsCall,
+} from "@shepherdjerred/flags/client/flags-api.test-support.ts";
 import type { DiffViewProps } from "@shepherdjerred/flags/client/code.tsx";
 import type { HistoryEntry } from "@shepherdjerred/flags/client/management-api.ts";
 import { finalText, restoreCheck } from "./history-model.ts";
@@ -134,7 +142,7 @@ function entry(
   actor: HistoryEntry["actor"],
   [before, after]: readonly [unknown, unknown],
   revisionAfter = 1,
-): HistoryEntry {
+): FlagsHistoryResponse["entries"][number] {
   nextId -= 1;
   return {
     id: nextId,
@@ -195,10 +203,13 @@ const daresHistory = [
   entry("retire", operator, [boolean("dares_enabled", true), null], 4),
 ];
 
-function historyPage(path: string): FlagsHistoryResponse {
-  const url = new URL(path, "http://flags.test");
-  const key = decodeURIComponent(url.pathname.split("/")[6] ?? "");
-  const before = url.searchParams.get("before");
+const HistoryInputSchema = z.object({
+  key: z.string(),
+  cursor: z.number().nullish(),
+});
+
+function historyPage(call: FlagsCall): FlagsHistoryResponse {
+  const { key, cursor: before = null } = HistoryInputSchema.parse(call.input);
   const empty = { entries: [], nextBefore: null, auditStartedAt: AUDIT_START };
   if (key === concurrency) {
     return before === null
@@ -259,18 +270,36 @@ const archive: FlagsArchiveResponse = {
   ],
 };
 
-function serve(path: string): Response {
-  if (path === "/v1/deployments") return deploymentList(documents);
-  if (path === "/v1/diff") return Response.json({ deployments: [] });
-  if (path === "/v1/archive") return Response.json(archive);
-  if (path.includes("/history?")) return Response.json(historyPage(path));
-  const parts = path.replace("/v1/deployments/", "").split("/");
-  const id = parts.slice(0, 2).join("/");
-  const view = parts[2];
-  const found = view === "metadata" ? metadata[id] : documents[id];
-  return found === undefined
-    ? Response.json({ error: "unknown deployment" }, { status: 404 })
-    : Response.json(found);
+function serve(call: FlagsCall): unknown {
+  switch (call.path) {
+    case "deployments.list": {
+      return deploymentList(documents);
+    }
+    case "diff": {
+      return { deployments: [] };
+    }
+    case "archive": {
+      return archive;
+    }
+    case "flags.history": {
+      return historyPage(call);
+    }
+    case "deployments.metadata": {
+      return (
+        metadata[deploymentOf(call)] ??
+        refuse("NOT_FOUND", "unknown deployment")
+      );
+    }
+    case "deployments.get": {
+      return (
+        documents[deploymentOf(call)] ??
+        refuse("NOT_FOUND", "unknown deployment")
+      );
+    }
+    default: {
+      return refuse("NOT_FOUND", `${call.path} is not served here`);
+    }
+  }
 }
 
 const roots: Root[] = [];
@@ -279,21 +308,19 @@ afterEach(() => {
   unmountAll(roots);
 });
 
-/** Serves the fixtures; records every path and each apply body. */
+/** Serves the fixtures; records every call and each apply input. */
 function stubFlags() {
-  const paths: string[] = [];
+  const calls: string[] = [];
   const applied: unknown[] = [];
-  vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
-    paths.push(path);
-    if (path.endsWith("/apply")) {
-      applied.push(
-        typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
-      );
-      return Response.json({ revision: 13 });
+  stubFlagsApi((call) => {
+    calls.push(describeCall(call));
+    if (call.path === "deployments.applyFlags") {
+      applied.push(call.input);
+      return { kind: "saved", revision: 13 };
     }
-    return serve(path);
+    return serve(call);
   });
-  return { paths, applied };
+  return { calls, applied };
 }
 
 /** The row and, while it is open, the row holding its diff and restore. */
@@ -312,7 +339,7 @@ function toggleOf(row: HTMLElement): HTMLButtonElement {
 }
 
 async function open(path: string) {
-  const { container, root } = await mountApp(path, theme, null);
+  const { container, root } = await mountApp(path, theme);
   roots.push(root);
   const find = (selector: string): Element => {
     const found = container.querySelector(selector);
@@ -424,8 +451,8 @@ test("history lists changes newest first, expands to a diff and loads older page
   expect(changed.some((text) => text.includes('"value": "8"'))).toBe(true);
 
   await press(page.buttonNamed("Load older"));
-  expect(api.paths).toContain(
-    `/v1/deployments/delivery/prod/flags/${concurrency}/history?limit=20&before=${String(concurrencyNewest.at(-1)?.id)}`,
+  expect(api.calls).toContain(
+    `flags.history delivery/prod ${concurrency} before=${String(concurrencyNewest.at(-1)?.id)}`,
   );
   expect(summaries().at(-1)).toBe("CreatedseedNov 20, 2026, 02:00 PTrev 2");
   expect(page.container.textContent).not.toContain("Load older");
@@ -503,21 +530,24 @@ test("restore sets the draft, and saving it sends the editor's current revision"
   expect(review.dataset["original"]).toContain('"value": "8"');
   expect(review.dataset["modified"]).toContain('"value": "4"');
 
-  const historyPath = `/v1/deployments/delivery/prod/flags/${concurrency}/history?limit=20`;
+  const historyCall = `flags.history delivery/prod ${concurrency}`;
   const historyFetches = () =>
-    api.paths.filter((path) => path === historyPath).length;
+    api.calls.filter((call) => call === historyCall).length;
   const before = historyFetches();
   await press(page.buttonNamed("Save", dialog));
   // The document's revision (12), never the restored entry's (9).
   expect(api.applied).toEqual([
-    { expectedRevision: 12, flags: [variant(concurrency, "4")] },
+    {
+      deployment: "delivery/prod",
+      expectedRevision: 12,
+      flags: [variant(concurrency, "4")],
+    },
   ]);
   // A save refetches the timeline and the metadata.
   expect(historyFetches()).toBeGreaterThan(before);
   expect(
-    api.paths.filter(
-      (path) => path === "/v1/deployments/delivery/prod/metadata",
-    ).length,
+    api.calls.filter((call) => call === "deployments.metadata delivery/prod")
+      .length,
   ).toBeGreaterThan(1);
 });
 

@@ -1,5 +1,5 @@
 import { StatusGlyph } from "@shepherdjerred/console-ui";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/flags/client/router.tsx";
 import {
   deploymentCounts,
   driftPath,
@@ -18,9 +18,9 @@ export function DriftChip({
   const counts = deploymentCounts(entry);
   const total = itemCount(counts);
   return (
-    <Link
+    <RouterLink
       className="fl-drift-chip"
-      to={driftPath(entry.id)}
+      href={driftPath(entry.id)}
       aria-label={
         total === 0
           ? `${entry.id} matches the inventory`
@@ -31,6 +31,6 @@ export function DriftChip({
         severity={driftSeverity(counts)}
         label={total === 0 ? "In sync" : `${String(total)} drift`}
       />
-    </Link>
+    </RouterLink>
   );
 }

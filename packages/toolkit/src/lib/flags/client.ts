@@ -1,4 +1,12 @@
+/**
+ * `toolkit flags`: the Flags management API through its typed tRPC client.
+ * Results are typed by the server's router, so no response schema is
+ * repeated here; only the reviewed apply file is parsed.
+ */
+import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
 import { z } from "zod";
+import { FlagsValueSchema } from "@shepherdjerred/feature-flags/flags-wire.ts";
+import type { AppRouter } from "@shepherdjerred/flags/trpc-contract.ts";
 
 export const DEFAULT_FLAGS_URL = "https://flags.tailnet-1a49.ts.net";
 
@@ -8,80 +16,22 @@ export const DEFAULT_FLAGS_URL = "https://flags.tailnet-1a49.ts.net";
  */
 const FLAGS_ACTOR_HEADER = "X-Flags-Actor";
 const FLAGS_ACTOR = "toolkit";
-
-const DeploymentListSchema = z.object({
-  deployments: z.array(
-    z.object({
-      id: z.string(),
-      revision: z.number(),
-      flagCount: z.number(),
-    }),
-  ),
-});
-
-const FlagSchema = z.object({
-  key: z.string(),
-  type: z.enum(["boolean", "variant"]),
-  default: z.boolean().optional(),
-  rollouts: z.array(z.unknown()).optional(),
-  value: z.string().optional(),
-});
-
-const DocumentSchema = z.object({
-  id: z.string(),
-  revision: z.number(),
-  flags: z.array(FlagSchema),
-});
-
-const FlagReadSchema = z.object({
-  revision: z.number(),
-  flag: FlagSchema,
-});
-
-const ApplyResultSchema = z.object({ revision: z.number() });
-
-const ConflictSchema = z.object({
-  error: z.string(),
-  revision: z.number(),
-  flags: z.array(FlagSchema),
-});
-
-const IssueSchema = z.object({ path: z.string(), message: z.string() });
-
-const DiffSchema = z.object({
-  deployments: z.array(
-    z.object({
-      id: z.string(),
-      missing: z.array(z.unknown()),
-      extra: z.array(z.string()),
-      drift: z.array(z.object({ key: z.string() })),
-      // Flags servers released before value-schema validation omit this.
-      invalid: z
-        .array(
-          z.object({
-            key: z.string(),
-            value: z.string(),
-            issues: z.array(IssueSchema),
-          }),
-        )
-        .default([]),
-    }),
-  ),
-});
-
-const InvalidValuesSchema = z.object({
-  error: z.literal("invalid flag values"),
-  issues: z.array(IssueSchema.extend({ key: z.string() })),
-});
+const TIMEOUT_MS = 30_000;
 
 const ApplyFileSchema = z.object({
   deployment: z.string().min(1),
   expectedRevision: z.number().int().nonnegative(),
-  flags: z.array(FlagSchema).min(1),
+  flags: z.array(FlagsValueSchema).min(1),
 });
 
-export type FlagsFlag = z.infer<typeof FlagSchema>;
-export type FlagsDocument = z.infer<typeof DocumentSchema>;
+/** What `list` prints about a flag. */
+type ListedFlag =
+  | {
+      readonly type: "boolean";
+      readonly default: boolean;
+      readonly rollouts: readonly unknown[];
+    }
+  | { readonly type: "variant"; readonly value: string };
 
 export type FlagsIo = {
   readonly fetch: (input: URL, init?: RequestInit) => Promise<Response>;
@@ -104,39 +54,78 @@ export function flagsBaseUrl(value: string): string {
   return url.origin;
 }
 
-function deploymentPath(id: string): string {
+/**
+ * The management client. A machine caller sends the brokered token and the
+ * toolkit actor label; a human sends neither and is named by the tailnet
+ * ingress, with the service origin a write must carry.
+ */
+function flagsApi(io: FlagsIo) {
+  const origin = new URL(io.baseUrl).origin;
+  return createTRPCClient<AppRouter>({
+    links: [
+      httpLink({
+        url: `${origin}/trpc`,
+        headers: () =>
+          io.token === undefined
+            ? { origin }
+            : {
+                origin,
+                authorization: `Bearer ${io.token}`,
+                [FLAGS_ACTOR_HEADER]: FLAGS_ACTOR,
+              },
+        fetch: async (target: string | URL | Request, init) => {
+          const response = await io.fetch(
+            new URL(target instanceof Request ? target.url : target.toString()),
+            {
+              ...(init?.method === undefined ? {} : { method: init.method }),
+              ...(init?.headers === undefined
+                ? {}
+                : { headers: new Headers(init.headers) }),
+              ...(typeof init?.body === "string" ? { body: init.body } : {}),
+              signal: AbortSignal.timeout(TIMEOUT_MS),
+            },
+          );
+          return {
+            status: response.status,
+            ok: response.ok,
+            headers: response.headers,
+            json: (): Promise<unknown> => response.json(),
+            text: () => response.text(),
+            body: null,
+          };
+        },
+      }),
+    ],
+  });
+}
+
+type FlagsApi = ReturnType<typeof flagsApi>;
+
+function deploymentId(id: string): string {
   const slash = id.indexOf("/");
-  if (slash <= 0 || slash !== id.lastIndexOf("/")) {
+  if (slash <= 0 || slash !== id.lastIndexOf("/") || slash === id.length - 1) {
     throw new Error(`deployment id must be catalog/stage, got ${id}`);
   }
-  const catalog = encodeURIComponent(id.slice(0, slash));
-  const stage = encodeURIComponent(id.slice(slash + 1));
-  return `${catalog}/${stage}`;
+  return id;
 }
 
-function presence(flag: FlagsFlag): string {
-  if (flag.type === "variant") return flag.value ?? "";
-  if ((flag.rollouts?.length ?? 0) > 0) return "targeted";
-  return flag.default === true ? "on" : "off";
+function presence(flag: ListedFlag): string {
+  if (flag.type === "variant") return flag.value;
+  if (flag.rollouts.length > 0) return "targeted";
+  return flag.default ? "on" : "off";
 }
 
-async function readJson(
-  io: FlagsIo,
-  path: string,
-  init: RequestInit = {},
-): Promise<{ status: number; body: unknown }> {
-  const headers = new Headers(init.headers);
-  if (io.token !== undefined) {
-    headers.set("authorization", `Bearer ${io.token}`);
-    headers.set(FLAGS_ACTOR_HEADER, FLAGS_ACTOR);
-  }
-  const response = await io.fetch(new URL(path, io.baseUrl), {
-    ...init,
-    headers,
-  });
-  if (response.status === 304) return { status: 304, body: null };
-  const body: unknown = await response.json();
-  return { status: response.status, body };
+const HttpStatusSchema = z.object({ httpStatus: z.number() });
+
+/** `flags <status>: {"error":…}` for a refused call; rethrows anything else. */
+function refused(io: FlagsIo, error: unknown): number {
+  if (!(error instanceof TRPCClientError)) throw error;
+  const data: unknown = error.data;
+  const status = HttpStatusSchema.safeParse(data).data?.httpStatus;
+  io.stderr(
+    `flags ${status === undefined ? "error" : String(status)}: ${JSON.stringify({ error: error.message })}`,
+  );
+  return 1;
 }
 
 export async function runFlags(
@@ -146,22 +135,23 @@ export async function runFlags(
 ): Promise<number> {
   const [command, ...rest] = args;
   const { json } = options;
+  const api = flagsApi(io);
   try {
     switch (command) {
       case "deployments":
-        return await deployments(io, json, rest);
+        return await deployments(api, io, json, rest);
       case "list":
-        return await list(io, json, rest);
+        return await list(api, io, json, rest);
       case "get":
-        return await get(io, json, rest);
+        return await get(api, io, json, rest);
       case "apply":
         if (options.file === undefined || rest.length > 0) {
           usage(io);
           return 1;
         }
-        return await applyFlagsFile(io, options.file, json);
+        return await applyFlagsFile(api, io, options.file, json);
       case "diff":
-        return await diff(io, json, rest);
+        return await diff(api, io, json, rest);
       case undefined:
       case "--help":
       case "-h":
@@ -173,6 +163,7 @@ export async function runFlags(
         return 1;
     }
   } catch (error) {
+    if (error instanceof TRPCClientError) return refused(io, error);
     io.stderr(error instanceof Error ? error.message : "flags command failed");
     return 1;
   }
@@ -188,6 +179,7 @@ function usage(io: FlagsIo): void {
 }
 
 async function deployments(
+  api: FlagsApi,
   io: FlagsIo,
   json: boolean,
   rest: readonly string[],
@@ -196,14 +188,12 @@ async function deployments(
     usage(io);
     return 1;
   }
-  const { status, body } = await readJson(io, "/v1/deployments");
-  if (status !== 200) return fail(io, status, body);
-  const parsed = DeploymentListSchema.parse(body);
+  const listed = await api.deployments.list.query();
   if (json) {
-    io.stdout(JSON.stringify(parsed));
+    io.stdout(JSON.stringify({ deployments: listed }));
     return 0;
   }
-  for (const deployment of parsed.deployments) {
+  for (const deployment of listed) {
     io.stdout(
       `${deployment.id}\trevision ${String(deployment.revision)}\t${String(deployment.flagCount)} flags`,
     );
@@ -212,6 +202,7 @@ async function deployments(
 }
 
 async function list(
+  api: FlagsApi,
   io: FlagsIo,
   json: boolean,
   rest: readonly string[],
@@ -221,12 +212,9 @@ async function list(
     usage(io);
     return 1;
   }
-  const { status, body } = await readJson(
-    io,
-    `/v1/deployments/${deploymentPath(id)}`,
-  );
-  if (status !== 200) return fail(io, status, body);
-  const document = DocumentSchema.parse(body);
+  const document = await api.deployments.get.query({
+    deployment: deploymentId(id),
+  });
   if (json) {
     io.stdout(JSON.stringify(document));
     return 0;
@@ -238,6 +226,7 @@ async function list(
 }
 
 async function get(
+  api: FlagsApi,
   io: FlagsIo,
   json: boolean,
   rest: readonly string[],
@@ -248,17 +237,16 @@ async function get(
     usage(io);
     return 1;
   }
-  const { status, body } = await readJson(
-    io,
-    `/v1/deployments/${deploymentPath(id)}/flags/${encodeURIComponent(key)}`,
-  );
-  if (status !== 200) return fail(io, status, body);
-  const parsed = FlagReadSchema.parse(body);
-  io.stdout(json ? JSON.stringify(parsed) : JSON.stringify(parsed, null, 2));
+  const found = await api.flags.get.query({
+    deployment: deploymentId(id),
+    key,
+  });
+  io.stdout(json ? JSON.stringify(found) : JSON.stringify(found, null, 2));
   return 0;
 }
 
 async function diff(
+  api: FlagsApi,
   io: FlagsIo,
   json: boolean,
   rest: readonly string[],
@@ -267,11 +255,9 @@ async function diff(
     usage(io);
     return 1;
   }
-  const { status, body } = await readJson(io, "/v1/diff");
-  if (status !== 200) return fail(io, status, body);
-  const parsed = DiffSchema.parse(body);
-  if (json) io.stdout(JSON.stringify(parsed));
-  const dirty = parsed.deployments.filter(
+  const report = await api.diff.query();
+  if (json) io.stdout(JSON.stringify(report));
+  const dirty = report.deployments.filter(
     (deployment) =>
       deployment.missing.length > 0 ||
       deployment.extra.length > 0 ||
@@ -285,9 +271,23 @@ async function diff(
   return dirty.length === 0 ? 0 : 1;
 }
 
+type DriftedDeployment = {
+  readonly id: string;
+  readonly missing: readonly unknown[];
+  readonly extra: readonly string[];
+  readonly drift: readonly { readonly key: string }[];
+  readonly invalid: readonly {
+    readonly key: string;
+    readonly issues: readonly {
+      readonly path: string;
+      readonly message: string;
+    }[];
+  }[];
+};
+
 function printDirtyDeployment(
   io: FlagsIo,
-  deployment: z.infer<typeof DiffSchema>["deployments"][number],
+  deployment: DriftedDeployment,
 ): void {
   const drift = deployment.drift.map((flag) => flag.key).join(",");
   const invalid = deployment.invalid.map((flag) => flag.key).join(",");
@@ -311,62 +311,61 @@ function formatIssue(issue: {
     : `${issue.key} ${issue.path}: ${issue.message}`;
 }
 
-function fail(io: FlagsIo, status: number, body: unknown): number {
-  io.stderr(`flags ${String(status)}: ${JSON.stringify(body)}`);
-  return 1;
-}
-
-export async function applyFlagsFile(
+async function applyFlagsFile(
+  api: FlagsApi,
   io: FlagsIo,
   file: string,
   json: boolean,
 ): Promise<number> {
   const parsed = ApplyFileSchema.parse(JSON.parse(await io.readFile(file)));
-  const { status, body } = await readJson(
-    io,
-    `/v1/deployments/${deploymentPath(parsed.deployment)}/apply`,
-    {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        origin: new URL(io.baseUrl).origin,
-      },
-      body: JSON.stringify({
-        expectedRevision: parsed.expectedRevision,
-        flags: parsed.flags,
-      }),
-    },
-  );
-  if (status === 409) {
-    const conflict = ConflictSchema.parse(body);
-    const message = `revision conflict at ${String(conflict.revision)}`;
-    if (json) io.stdout(JSON.stringify(conflict));
-    else io.stderr(message);
-    return 2;
+  const outcome = await api.deployments.applyFlags.mutate({
+    deployment: deploymentId(parsed.deployment),
+    expectedRevision: parsed.expectedRevision,
+    flags: parsed.flags,
+  });
+  switch (outcome.kind) {
+    case "saved": {
+      io.stdout(
+        json
+          ? JSON.stringify({ revision: outcome.revision })
+          : `revised to ${String(outcome.revision)}`,
+      );
+      return 0;
+    }
+    case "conflict": {
+      if (json) {
+        io.stdout(
+          JSON.stringify({
+            error: "revision conflict",
+            revision: outcome.revision,
+            flags: outcome.flags,
+          }),
+        );
+      } else {
+        io.stderr(`revision conflict at ${String(outcome.revision)}`);
+      }
+      return 2;
+    }
+    case "invalid": {
+      printInvalidValues(io, json, outcome.issues);
+      return 1;
+    }
   }
-  const invalid =
-    status === 400 ? InvalidValuesSchema.safeParse(body) : undefined;
-  if (invalid?.success === true) {
-    printInvalidValues(io, json, invalid.data);
-    return 1;
-  }
-  if (status !== 200) return fail(io, status, body);
-  const result = ApplyResultSchema.parse(body);
-  io.stdout(
-    json ? JSON.stringify(result) : `revised to ${String(result.revision)}`,
-  );
-  return 0;
 }
 
 function printInvalidValues(
   io: FlagsIo,
   json: boolean,
-  refused: z.infer<typeof InvalidValuesSchema>,
+  issues: readonly {
+    readonly key: string;
+    readonly path: string;
+    readonly message: string;
+  }[],
 ): void {
   if (json) {
-    io.stdout(JSON.stringify(refused));
+    io.stdout(JSON.stringify({ error: "invalid flag values", issues }));
     return;
   }
   io.stderr("invalid flag values; nothing was written:");
-  for (const issue of refused.issues) io.stderr(`  ${formatIssue(issue)}`);
+  for (const issue of issues) io.stderr(`  ${formatIssue(issue)}`);
 }

@@ -37,8 +37,17 @@ function capture(fetchImpl: FlagsIo["fetch"], token?: string) {
   };
 }
 
-function jsonResponse(status: number, body: unknown): Response {
-  return Response.json(body, { status });
+/** A procedure's result as tRPC's HTTP link receives it. */
+function result(data: unknown): Response {
+  return Response.json({ result: { data } });
+}
+
+/** A refused call as tRPC's HTTP link receives it. */
+function refusal(httpStatus: number, code: string, message: string): Response {
+  return Response.json(
+    { error: { message, code: -32_004, data: { code, httpStatus } } },
+    { status: httpStatus },
+  );
 }
 
 test("rejects a flags URL that carries credentials", () => {
@@ -56,10 +65,9 @@ test("deployments --json prints the document list and sends no token", async () 
   const { io, text } = capture(async (input, init) => {
     authorization = new Headers(init?.headers).get("authorization");
     actor = new Headers(init?.headers).get("x-flags-actor");
-    expect(input.href).toBe("https://flags.example.test/v1/deployments");
-    return jsonResponse(200, {
-      deployments: [{ id: "scout/prod", revision: 1, flagCount: 2 }],
-    });
+    expect(input.origin).toBe("https://flags.example.test");
+    expect(input.pathname).toBe("/trpc/deployments.list");
+    return result([{ id: "scout/prod", revision: 1, flagCount: 2 }]);
   });
   const code = await runFlags(["deployments"], io, {
     json: true,
@@ -68,12 +76,16 @@ test("deployments --json prints the document list and sends no token", async () 
   expect(code).toBe(0);
   expect(authorization).toBeNull();
   expect(actor).toBeNull();
-  expect(text()).toContain("scout/prod");
+  expect(JSON.parse(text())).toEqual({
+    deployments: [{ id: "scout/prod", revision: 1, flagCount: 2 }],
+  });
   expect(text()).not.toContain(TOKEN);
 });
 
 test("get requires a deployment and a flag", async () => {
-  const { io, text } = capture(async () => jsonResponse(500, { error: "no" }));
+  const { io, text } = capture(async () =>
+    refusal(500, "INTERNAL_SERVER_ERROR", "no"),
+  );
   const code = await runFlags(["get", "scout/prod"], io, {
     json: true,
     file: undefined,
@@ -82,16 +94,35 @@ test("get requires a deployment and a flag", async () => {
   expect(text()).toContain("Usage:");
 });
 
+test("get names the deployment and key, and a refusal prints its status", async () => {
+  let input: unknown;
+  const { io, text } = capture(async (url) => {
+    input = JSON.parse(url.searchParams.get("input") ?? "null");
+    return refusal(404, "NOT_FOUND", "FLAG_NOT_FOUND");
+  });
+  const code = await runFlags(["get", "scout/prod", "nope"], io, {
+    json: false,
+    file: undefined,
+  });
+  expect(code).toBe(1);
+  expect(input).toEqual({ deployment: "scout/prod", key: "nope" });
+  expect(text()).toBe('flags 404: {"error":"FLAG_NOT_FOUND"}');
+});
+
 test("human apply sends the service origin and no login or token", async () => {
   let authorization: string | null = "unset";
   let origin: string | null = null;
   let login: string | null = null;
-  const { io, text } = capture(async (_input, init) => {
+  let body: unknown;
+  const { io, text } = capture(async (input, init) => {
     const headers = new Headers(init?.headers);
     authorization = headers.get("authorization");
     origin = headers.get("origin");
     login = headers.get("tailscale-user-login");
-    return jsonResponse(200, { revision: 5 });
+    expect(input.pathname).toBe("/trpc/deployments.applyFlags");
+    expect(init?.method).toBe("POST");
+    body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
+    return result({ kind: "saved", revision: 5 });
   });
   const code = await runFlags(["apply"], io, {
     json: false,
@@ -101,6 +132,13 @@ test("human apply sends the service origin and no login or token", async () => {
   expect(authorization).toBeNull();
   expect(origin).toBe("https://flags.example.test");
   expect(login).toBeNull();
+  expect(body).toEqual({
+    deployment: "scout/prod",
+    expectedRevision: 4,
+    flags: [
+      { type: "boolean", key: "dares_enabled", default: true, rollouts: [] },
+    ],
+  });
   expect(text()).toBe("revised to 5");
 });
 
@@ -110,8 +148,8 @@ test("apply conflict exits 2 and does not print the machine token", async () => 
   const { io, text } = capture(async (_input, init) => {
     authorization = new Headers(init?.headers).get("authorization") ?? "";
     actor = new Headers(init?.headers).get("x-flags-actor");
-    return jsonResponse(409, {
-      error: "revision conflict",
+    return result({
+      kind: "conflict",
       revision: 9,
       flags: [
         { type: "boolean", key: "dares_enabled", default: false, rollouts: [] },
@@ -131,21 +169,24 @@ test("apply conflict exits 2 and does not print the machine token", async () => 
 
 test("a clean diff exits 0 and a drifted diff exits 1", async () => {
   const clean = capture(async () =>
-    jsonResponse(200, {
-      deployments: [{ id: "scout/prod", missing: [], extra: [], drift: [] }],
+    result({
+      deployments: [
+        { id: "scout/prod", missing: [], extra: [], drift: [], invalid: [] },
+      ],
     }),
   );
   expect(
     await runFlags(["diff"], clean.io, { json: true, file: undefined }),
   ).toBe(0);
   const drifted = capture(async () =>
-    jsonResponse(200, {
+    result({
       deployments: [
         {
           id: "scout/prod",
           missing: [],
           extra: [],
           drift: [{ key: "dares_enabled" }],
+          invalid: [],
         },
       ],
     }),
@@ -158,7 +199,7 @@ test("a clean diff exits 0 and a drifted diff exits 1", async () => {
 
 test("diff names invalid live values and their schema issues", async () => {
   const invalid = capture(async () =>
-    jsonResponse(200, {
+    result({
       deployments: [
         {
           id: "delivery/prod",
@@ -194,7 +235,7 @@ test("diff names invalid live values and their schema issues", async () => {
     ].join("\n"),
   );
   const onlyInvalid = capture(async () =>
-    jsonResponse(200, {
+    result({
       deployments: [
         {
           id: "delivery/prod",
@@ -219,8 +260,8 @@ test("diff names invalid live values and their schema issues", async () => {
 
 test("apply prints each refused value and writes nothing", async () => {
   const { io, text } = capture(async () =>
-    jsonResponse(400, {
-      error: "invalid flag values",
+    result({
+      kind: "invalid",
       issues: [
         {
           key: "delivery-lease-seconds",

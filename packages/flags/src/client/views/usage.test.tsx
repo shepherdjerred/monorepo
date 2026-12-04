@@ -9,6 +9,12 @@ import {
   testTheme,
   unmountAll,
 } from "@shepherdjerred/flags/client/app-harness.test-support.tsx";
+import {
+  deploymentOf,
+  refuse,
+  stubFlagsApi,
+  type FlagsCall,
+} from "@shepherdjerred/flags/client/flags-api.test-support.ts";
 import { groupReadSites, livenessOf, sourceUrl } from "./usage-panel.tsx";
 
 Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
@@ -117,22 +123,30 @@ const usage: FlagsUsageResponse = {
   },
 };
 
-function serve(path: string): Response {
-  if (path === "/v1/deployments") return deploymentList(documents);
-  if (path === "/v1/diff") return Response.json({ deployments: [] });
-  if (path === "/v1/usage") return Response.json(usage);
-  if (path.includes("/history?"))
-    return Response.json({
-      entries: [],
-      nextBefore: null,
-      auditStartedAt: SINCE,
-    });
-  const parts = path.replace("/v1/deployments/", "").split("/");
-  const id = parts.slice(0, 2).join("/");
-  const found = parts[2] === undefined ? documents[id] : undefined;
-  return found === undefined
-    ? Response.json({ error: "unknown deployment" }, { status: 404 })
-    : Response.json(found);
+function serve(call: FlagsCall): unknown {
+  switch (call.path) {
+    case "deployments.list": {
+      return deploymentList(documents);
+    }
+    case "diff": {
+      return { deployments: [] };
+    }
+    case "usage": {
+      return usage;
+    }
+    case "flags.history": {
+      return { entries: [], nextBefore: null, auditStartedAt: SINCE };
+    }
+    case "deployments.get": {
+      return (
+        documents[deploymentOf(call)] ??
+        refuse("NOT_FOUND", "unknown deployment")
+      );
+    }
+    default: {
+      return refuse("NOT_FOUND", `${call.path} is not served here`);
+    }
+  }
 }
 
 const roots: Root[] = [];
@@ -150,8 +164,8 @@ afterEach(() => {
 });
 
 async function open(path: string) {
-  vi.stubGlobal("fetch", async (requested: string) => serve(requested));
-  const { container, root } = await mountApp(path, theme, null);
+  stubFlagsApi(serve);
+  const { container, root } = await mountApp(path, theme);
   roots.push(root);
   const find = (selector: string): Element => {
     const found = container.querySelector(selector);

@@ -1,6 +1,6 @@
-import type { FlagsDiffResponse } from "@shepherdjerred/feature-flags/flags-wire.ts";
+import type { FlagsDrift } from "@shepherdjerred/flags/client/trpc.ts";
 
-export type DeploymentDrift = FlagsDiffResponse["deployments"][number];
+export type DeploymentDrift = FlagsDrift["deployments"][number];
 
 export type DriftCategory = "invalid" | "drift" | "missing" | "extra";
 

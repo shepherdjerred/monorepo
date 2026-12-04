@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { createFlagsApp } from "./app.ts";
+import { createFlagsApp } from "./app.test-support.ts";
 import { startServer } from "./server.ts";
 import { FlagStore } from "./store.ts";
 
@@ -182,13 +182,13 @@ test("starts FLAGS_EVALUATION_PORT with credentialless evaluation only and stops
         );
         const metricsText = await primaryMetrics.text();
         expect(metricsText).toContain(
-          'flags_http_requests_total{surface="evaluation",route="evaluate",status="200"} 1',
+          'flags_http_requests_total{surface="evaluation",route="evaluate",status="200",service="flags"} 1',
         );
         expect(metricsText).toContain(
-          'flags_http_requests_total{surface="evaluation",route="evaluate",status="401"} 1',
+          'flags_http_requests_total{surface="evaluation",route="evaluate",status="401",service="flags"} 1',
         );
       } finally {
-        await started.stop(true);
+        await started.stop();
       }
     },
   );
@@ -248,7 +248,7 @@ test("seeds missing deployments from the managed inventory without overwriting e
         expect(betaEvaluate.status).toBe(200);
         expect(await betaEvaluate.json()).toEqual({ enabled: false });
       } finally {
-        await started.stop(true);
+        await started.stop();
       }
     });
   } finally {

@@ -14,7 +14,12 @@ import {
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { ArrowLeftRightIcon, ExternalLinkIcon } from "lucide-react";
-import { Link, useSearchParams } from "react-router";
+import {
+  RouterLink,
+  useCompareSearch,
+  useSearchText,
+  useUpdateSearch,
+} from "@shepherdjerred/flags/client/router.tsx";
 import {
   useDeployments,
   type DeploymentDocument,
@@ -29,7 +34,6 @@ import {
   flagText,
   splitDeploymentId,
   stageLabel,
-  withQuery,
 } from "@shepherdjerred/flags/client/model.ts";
 import {
   COMPARE_STATUS_SEVERITY,
@@ -108,7 +112,9 @@ function OpenLink({
 }): React.JSX.Element {
   const { catalog, stage } = splitDeploymentId(id);
   return (
-    <ButtonLink render={<Link to={flagPath(catalog, stage, flagKey)} />}>
+    <ButtonLink
+      render={<RouterLink href={flagPath(catalog, stage, flagKey)} />}
+    >
       <ExternalLinkIcon aria-hidden="true" />
       Edit in {id}
     </ButtonLink>
@@ -220,13 +226,13 @@ function CompareTable({
             return (
               <tr key={row.key} data-current={current ? "" : undefined}>
                 <th scope="row" data-label="Flag">
-                  <Link
+                  <RouterLink
                     className="ui-row-link"
-                    to={linkTo(row.key)}
+                    href={linkTo(row.key)}
                     aria-current={current ? "page" : undefined}
                   >
                     {row.key}
-                  </Link>
+                  </RouterLink>
                 </th>
                 <td data-label={names.left}>
                   <StateCell flag={row.left} />
@@ -259,20 +265,21 @@ function CompareResults({
   readonly left: DeploymentDocument;
   readonly right: DeploymentDocument;
 }): React.JSX.Element {
-  const [params, setParams] = useSearchParams();
-  const query = params.get("q") ?? "";
-  const showSame = params.get("same") === "1";
-  const flagKey = params.get("key") ?? undefined;
+  const search = useCompareSearch();
+  const updateSearch = useUpdateSearch();
+  const [query, setQuery] = useSearchText("q", search.q ?? "");
+  const showSame = search.same === "1";
+  const flagKey = search.key;
   const names = sideNames(pair.left, pair.right);
   const rows = diffDocuments(left, right);
   const counts = countRows(rows);
   const shown = visibleRows(rows, { showSame, query });
   const linkTo = (key: string): string => {
-    const next = new URLSearchParams(params);
-    next.set("left", pair.left);
-    next.set("right", pair.right);
+    const next = new URLSearchParams({ left: pair.left, right: pair.right });
+    if (query.length > 0) next.set("q", query);
+    if (showSame) next.set("same", "1");
     next.set("key", key);
-    return `?${next.toString()}`;
+    return `/compare?${next.toString()}`;
   };
   return (
     <>
@@ -307,11 +314,7 @@ function CompareResults({
               label: "Search",
               value: query,
               placeholder: "Filter flags by key",
-              onChange: (next) => {
-                setParams((current) => withQuery(current, next), {
-                  replace: true,
-                });
-              },
+              onChange: setQuery,
             }}
             filters={
               <Tabs
@@ -326,10 +329,10 @@ function CompareResults({
                   { value: "all", label: "All", count: rows.length },
                 ]}
                 onChange={(next) => {
-                  const updated = new URLSearchParams(params);
-                  if (next === "all") updated.set("same", "1");
-                  else updated.delete("same");
-                  setParams(updated, { replace: true });
+                  updateSearch(
+                    { same: next === "all" ? "1" : undefined },
+                    { replace: true },
+                  );
                 }}
               />
             }
@@ -400,24 +403,22 @@ function CompareDocuments({ pair }: { readonly pair: Pair }) {
 /** Two deployments side by side: which flags differ, and how. */
 export function ComparePage(): React.JSX.Element {
   const deployments = useDeployments();
-  const [params, setParams] = useSearchParams();
+  const search = useCompareSearch();
+  const updateSearch = useUpdateSearch();
   const selection = Loaded.map(Loaded.fromQuery(deployments), (list) => {
     const ids = list.map((deployment) => deployment.id);
     return {
       ids,
       pair: comparePair(ids, {
-        left: params.get("left"),
-        right: params.get("right"),
+        left: search.left ?? null,
+        right: search.right ?? null,
       }),
     };
   });
   const pair = Loaded.getOrElse(selection, undefined)?.pair;
 
   function choose(next: Pair): void {
-    const updated = new URLSearchParams(params);
-    updated.set("left", next.left);
-    updated.set("right", next.right);
-    setParams(updated);
+    updateSearch({ left: next.left, right: next.right });
   }
 
   return (

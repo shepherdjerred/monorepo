@@ -1,41 +1,39 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { z } from "zod";
-import { createQueryClient, readEndpoint } from "./api.ts";
+import { createFlagsData } from "./api.ts";
+import { refuse, stubFlagsApi } from "./flags-api.test-support.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
 test("a refused refresh discards cached flag data until a new success", async () => {
-  const client = createQueryClient();
-  const schema = z.object({ revision: z.number() });
+  const answers: (() => unknown)[] = [
+    () => ({ revision: 1 }),
+    () => refuse("INTERNAL_SERVER_ERROR", "Temporary failure"),
+    () => refuse("FORBIDDEN", "operator identity is not authorized"),
+    () => refuse("INTERNAL_SERVER_ERROR", "Retry failed"),
+    () => ({ revision: 2 }),
+  ];
+  stubFlagsApi(() => {
+    const answer = answers.shift();
+    if (answer === undefined) throw new Error("no answer left");
+    return answer();
+  });
+  const { queryClient, trpcClient } = createFlagsData();
   const queryKey = ["flags-test"];
   const read = () =>
-    client.query({
+    queryClient.query({
       queryKey,
-      queryFn: () => readEndpoint("/v1/deployments/scout/production", schema),
+      queryFn: () =>
+        trpcClient.deployments.get.query({ deployment: "scout/prod" }),
       staleTime: 0,
     });
 
-  vi.stubGlobal(
-    "fetch",
-    vi
-      .fn()
-      .mockResolvedValueOnce(Response.json({ revision: 1 }))
-      .mockResolvedValueOnce(
-        Response.json({ error: "Temporary failure" }, { status: 500 }),
-      )
-      .mockResolvedValueOnce(new Response("Forbidden", { status: 403 }))
-      .mockResolvedValueOnce(
-        Response.json({ error: "Retry failed" }, { status: 500 }),
-      )
-      .mockResolvedValueOnce(Response.json({ revision: 2 })),
-  );
   await expect(read()).resolves.toEqual({ revision: 1 });
   await expect(read()).rejects.toThrow("Temporary failure");
-  expect(client.getQueryData(queryKey)).toEqual({ revision: 1 });
-  await expect(read()).rejects.toThrow("Request failed (403)");
+  expect(queryClient.getQueryData(queryKey)).toEqual({ revision: 1 });
+  await expect(read()).rejects.toThrow("operator identity is not authorized");
   await expect(read()).rejects.toThrow("Retry failed");
-  expect(client.getQueryData(queryKey)).toBeUndefined();
+  expect(queryClient.getQueryData(queryKey)).toBeUndefined();
   await expect(read()).resolves.toEqual({ revision: 2 });
 });

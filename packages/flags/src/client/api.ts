@@ -1,43 +1,30 @@
 import {
   keepPreviousData,
+  matchQuery,
   QueryCache,
   QueryClient,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { TRPCClientError } from "@trpc/client";
+import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { z } from "zod";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
 import type { FlagValueKeyIssue } from "@shepherdjerred/feature-flags/flag-write-validation.ts";
-import { FlagValueSchema } from "@shepherdjerred/flags/schema.ts";
+import type { AppRouter } from "@shepherdjerred/flags/trpc-contract.ts";
+import {
+  createFlagsTRPCClient,
+  useTRPC,
+  useTRPCClient,
+  type FlagsTRPCClient,
+} from "./trpc.ts";
 
-const DeploymentSummarySchema = z.strictObject({
-  id: z.string(),
-  revision: z.number().int(),
-  flagCount: z.number().int(),
-});
-
-const DocumentSchema = z.strictObject({
-  id: z.string(),
-  revision: z.number().int(),
-  flags: z.array(FlagValueSchema),
-});
-
-const ConflictSchema = z.strictObject({
-  error: z.string(),
-  revision: z.number().int(),
-  flags: z.array(FlagValueSchema),
-});
-
-/** The 400 a write gets when a value fails its registry schema (see `README.md`). */
-const InvalidValuesSchema = z.strictObject({
-  error: z.string(),
-  issues: z.array(
-    z.strictObject({ key: z.string(), path: z.string(), message: z.string() }),
-  ),
-});
-
-export type DeploymentDocument = z.infer<typeof DocumentSchema>;
+export type DeploymentDocument = {
+  readonly id: string;
+  readonly revision: number;
+  readonly flags: readonly FlagValue[];
+};
 
 export type ApplyResult =
   | { readonly kind: "saved"; readonly revision: number }
@@ -52,76 +39,50 @@ export type ApplyResult =
       readonly issues: readonly FlagValueKeyIssue[];
     };
 
-async function readJson(response: Response): Promise<unknown> {
-  const text = await response.text();
-  return text.length === 0 ? undefined : (JSON.parse(text) as unknown);
+/** `catalog/stage`, the id the management API names a deployment by. */
+export function deploymentIdOf(catalog: string, stage: string): string {
+  return `${catalog}/${stage}`;
 }
 
-const ErrorBodySchema = z.object({ error: z.string() });
+const HttpStatusSchema = z.object({ httpStatus: z.number() });
 
-function errorMessage(body: unknown, status: number): string {
-  const parsed = ErrorBodySchema.safeParse(body);
-  return parsed.success
-    ? parsed.data.error
-    : `Request failed (${String(status)})`;
-}
-
-class FlagsReadError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
-    super(message);
-    this.name = "FlagsReadError";
-  }
-}
-
-async function getJson<T>(path: string, schema: z.ZodType<T>): Promise<T> {
-  const response = await fetch(path);
-  if (response.ok) return schema.parse(await readJson(response));
-  let body: unknown;
-  try {
-    body = await readJson(response);
-  } catch {
-    // HTTP status still identifies a refused read even if the error body
-    // comes from a proxy instead of the JSON API.
-  }
-  throw new FlagsReadError(
-    errorMessage(body, response.status),
-    response.status,
-  );
+/** The HTTP status a failed call carried, when the server answered at all. */
+export function httpStatusOf(error: unknown): number | undefined {
+  if (!(error instanceof TRPCClientError)) return undefined;
+  const data: unknown = error.data;
+  return HttpStatusSchema.safeParse(data).data?.httpStatus;
 }
 
 const ListedSchema = z.array(
   z.object({ id: z.string(), revision: z.number() }),
 );
-const RevisionSchema = z.object({ revision: z.number() });
-const DocumentKeySchema = z.tuple([
-  z.literal("document"),
-  z.string(),
-  z.string(),
-]);
+const SavedDocumentSchema = z.object({ id: z.string(), revision: z.number() });
 
 /**
  * Keeps the summaries in step with edits. The deployment list and the drift
  * report never refetch on their own; when a document arrives at a revision the
  * list does not show (someone saved), both are refreshed.
  */
-function keepSummariesFresh(queryClient: QueryClient): void {
+function keepSummariesFresh(
+  queryClient: QueryClient,
+  trpcClient: FlagsTRPCClient,
+): void {
+  const trpc = createTRPCOptionsProxy<AppRouter>({
+    client: trpcClient,
+    queryClient,
+  });
+  const documents = trpc.deployments.get.queryFilter();
+  const listKey = trpc.deployments.list.queryKey();
   queryClient.getQueryCache().subscribe((event) => {
     if (event.type !== "updated" || event.action.type !== "success") return;
-    const key = DocumentKeySchema.safeParse(event.query.queryKey);
-    const saved = RevisionSchema.safeParse(event.action.data);
-    const listed = ListedSchema.safeParse(
-      queryClient.getQueryData(["deployments"]),
-    );
-    if (!key.success || !saved.success || !listed.success) return;
-    const [, catalog, stage] = key.data;
-    const id = `${catalog}/${stage}`;
-    const known = listed.data.find((entry) => entry.id === id);
+    if (!matchQuery(documents, event.query)) return;
+    const saved = SavedDocumentSchema.safeParse(event.action.data);
+    const listed = ListedSchema.safeParse(queryClient.getQueryData(listKey));
+    if (!saved.success || !listed.success) return;
+    const known = listed.data.find((entry) => entry.id === saved.data.id);
     if (known === undefined || known.revision === saved.data.revision) return;
-    void queryClient.invalidateQueries({ queryKey: ["deployments"] });
-    void queryClient.invalidateQueries({ queryKey: ["diff"] });
+    void queryClient.invalidateQueries({ queryKey: listKey });
+    void queryClient.invalidateQueries(trpc.diff.queryFilter());
   });
 }
 
@@ -130,12 +91,13 @@ function keepSummariesFresh(queryClient: QueryClient): void {
  * invalidates what it writes, so nothing refetches on its own.
  */
 export function createQueryClient(): QueryClient {
-  const queryClient = new QueryClient({
+  return new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query) => {
+        const status = httpStatusOf(error);
         if (
-          error instanceof FlagsReadError &&
-          [401, 403, 404].includes(error.status) &&
+          status !== undefined &&
+          [401, 403, 404].includes(status) &&
           query.state.data !== undefined
         ) {
           // Keep the refusal visible and discard the last usable response.
@@ -152,36 +114,20 @@ export function createQueryClient(): QueryClient {
       },
     },
   });
-  keepSummariesFresh(queryClient);
-  return queryClient;
+}
+
+/** The query client and tRPC client one page (or one test) shares. */
+export function createFlagsData(
+  trpcClient: FlagsTRPCClient = createFlagsTRPCClient(),
+): { readonly queryClient: QueryClient; readonly trpcClient: FlagsTRPCClient } {
+  const queryClient = createQueryClient();
+  keepSummariesFresh(queryClient, trpcClient);
+  return { queryClient, trpcClient };
 }
 
 export function useDeployments() {
-  return useQuery({
-    queryKey: ["deployments"],
-    queryFn: async () => {
-      const body = await getJson(
-        "/v1/deployments",
-        z.strictObject({ deployments: z.array(DeploymentSummarySchema) }),
-      );
-      return body.deployments;
-    },
-  });
-}
-
-/**
- * `useDocument`'s key and fetch, for views that read several deployments at
- * once (`useQueries`) and share its cache.
- */
-export function documentQuery(catalog: string, stage: string) {
-  return {
-    queryKey: ["document", catalog, stage],
-    queryFn: () =>
-      getJson(
-        `/v1/deployments/${encodeURIComponent(catalog)}/${encodeURIComponent(stage)}`,
-        DocumentSchema,
-      ),
-  };
+  const trpc = useTRPC();
+  return useQuery(trpc.deployments.list.queryOptions());
 }
 
 /**
@@ -190,65 +136,43 @@ export function documentQuery(catalog: string, stage: string) {
  * blank out between deployments.
  */
 export function useDocument(catalog: string, stage: string) {
+  const trpc = useTRPC();
   return useQuery({
-    ...documentQuery(catalog, stage),
+    ...trpc.deployments.get.queryOptions({
+      deployment: deploymentIdOf(catalog, stage),
+    }),
     placeholderData: keepPreviousData,
   });
 }
 
-/** Reads one management endpoint and parses it with `schema`. */
-export function readEndpoint<T>(
-  path: string,
-  schema: z.ZodType<T>,
-): Promise<T> {
-  return getJson(path, schema);
-}
-
 export function useApplyFlag(catalog: string, stage: string) {
+  const trpc = useTRPC();
+  const client = useTRPCClient();
   const queryClient = useQueryClient();
+  const deployment = deploymentIdOf(catalog, stage);
   return useMutation({
+    mutationKey: trpc.deployments.applyFlags.mutationKey(),
     mutationFn: async (input: {
       readonly expectedRevision: number;
       readonly flag: FlagValue;
     }): Promise<ApplyResult> => {
-      const response = await fetch(
-        `/v1/deployments/${encodeURIComponent(catalog)}/${encodeURIComponent(stage)}/apply`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            expectedRevision: input.expectedRevision,
-            flags: [input.flag],
-          }),
-        },
-      );
-      const body = await readJson(response);
-      if (response.status === 409) {
-        const conflict = ConflictSchema.parse(body);
-        return {
-          kind: "conflict",
-          revision: conflict.revision,
-          flags: conflict.flags,
-        };
-      }
-      if (response.status === 400) {
-        const invalid = InvalidValuesSchema.safeParse(body);
-        if (invalid.success) {
-          return {
+      const outcome = await client.deployments.applyFlags.mutate({
+        deployment,
+        expectedRevision: input.expectedRevision,
+        flags: [input.flag],
+      });
+      return outcome.kind === "invalid"
+        ? {
             kind: "invalid",
-            error: invalid.data.error,
-            issues: invalid.data.issues,
-          };
-        }
-      }
-      if (!response.ok) throw new Error(errorMessage(body, response.status));
-      const saved = z.strictObject({ revision: z.number().int() }).parse(body);
-      return { kind: "saved", revision: saved.revision };
+            error: "invalid flag values",
+            issues: outcome.issues,
+          }
+        : outcome;
     },
     onSuccess: (result) => {
       if (result.kind !== "saved") return;
       void queryClient.invalidateQueries({
-        queryKey: ["document", catalog, stage],
+        queryKey: trpc.deployments.get.queryKey({ deployment }),
       });
     },
   });

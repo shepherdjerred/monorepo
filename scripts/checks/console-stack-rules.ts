@@ -364,10 +364,7 @@ export const ALLOWLIST: readonly AllowlistEntry[] = [
   ...entries("mail", "missing", ["@tanstack/react-router"], ROUTER),
   ...entries("mail", "missing", TRPC, API),
   ...entries("mail", "missing", PRISMA, DATABASE),
-  // Flags: React Router 8, REST, raw SQLite.
-  ...entries("flags", "banned", ["react-router"], "react-router until Flags-R"),
-  ...entries("flags", "missing", ["@tanstack/react-router"], ROUTER),
-  ...entries("flags", "missing", TRPC, API),
+  // Flags: raw SQLite.
   ...entries("flags", "missing", PRISMA, DATABASE),
   // Feeds: a hand-rolled router and REST; it is on Prisma.
   ...entries(

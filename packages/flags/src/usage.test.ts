@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { FlagsUsageResponseSchema } from "@shepherdjerred/feature-flags/flags-wire.ts";
-import { createFlagsApp, createFlagsEvaluationApp } from "./app.ts";
+import { createFlagsEvaluationApp } from "./app.ts";
+import { createFlagsApp } from "./app.test-support.ts";
 import { FlagStore } from "./store.ts";
 import {
   createFlagsUsageTracker,

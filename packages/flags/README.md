@@ -12,9 +12,16 @@ SQLite volume at `/var/lib/flags` as the authoritative feature-flag service.
 
 ## HTTP
 
-`GET /healthz` answers the probes. `GET /metrics` exports Prometheus gauges for
-stored deployments, revisions, and flag counts alongside bounded HTTP request
-counters across both listeners on the primary listener.
+The primary listener starts through
+[`@shepherdjerred/console-server`](../console-server/): `GET /healthz` and
+`GET /readyz` answer the probes, every request (except probes and scrapes)
+logs one JSON line, and `GET /metrics` renders its registry. That registry
+carries `service="flags"`, the process metrics prefixed `flags_`,
+`flags_http_request_duration_seconds{method,route,status}` for every request on
+the primary listener (tRPC, the client build, `/v1`; `route` is the Hono route
+pattern), `flags_http_requests_total{surface,route,status}` for the `/v1` API on
+both listeners with bounded route labels, and gauges for stored deployments,
+revisions, and flag counts read on each scrape.
 
 Credentialless routes reject an `Authorization` header:
 
@@ -45,6 +52,58 @@ combined with `FLAGS_INGRESS_IDENTITY_DIR`. Browser writes must be same-origin
 `retire`, and `diff`. `apply` and `retire` take `expectedRevision` and change
 nothing when it does not match, including later flags in that request.
 `create-missing` inserts absent keys and leaves an existing body as it is.
+
+### Management API (tRPC)
+
+The same management operations are served as tRPC procedures at `/trpc`
+(`src/trpc-router.ts`; callers import the type from
+`@shepherdjerred/flags/trpc-contract.ts`). They use the same identity rule as
+`/v1`, through the kit's identity scheme (`flagsIdentity` in `src/auth.ts`):
+the machine token, or a verified tailnet operator whose writes carry the
+console's `Origin`. A machine write's audit actor is its `X-Flags-Actor` header,
+as for `/v1`.
+
+| Procedure                   | Mirrors                                           |
+| --------------------------- | ------------------------------------------------- |
+| `deployments.list`          | `GET /v1/deployments`                             |
+| `deployments.get`           | `GET /v1/deployments/:catalog/:stage`             |
+| `deployments.metadata`      | `GET /v1/deployments/:catalog/:stage/metadata`    |
+| `deployments.applyFlags`    | `POST …/apply`                                    |
+| `deployments.createMissing` | `POST …/create-missing`                           |
+| `deployments.retire`        | `POST …/retire`                                   |
+| `flags.get`                 | `GET …/flags/:key`                                |
+| `flags.history`             | `GET …/flags/:key/history` (`cursor` is `before`) |
+| `diff`, `usage`, `archive`  | `GET /v1/diff`, `/v1/usage`, `/v1/archive`        |
+
+Procedures name a deployment as `deployment: "catalog/stage"`. An unknown
+deployment or key is `NOT_FOUND`. A write the caller can act on is a result,
+not an error: `{ kind: "saved", revision }` (with `created` for
+`createMissing`), `{ kind: "conflict", revision, flags }`,
+`{ kind: "invalid", issues }`, or, for `retire`, `{ kind: "missing", keys }`.
+Snapshot and evaluate are not procedures; consumers read them over `/v1`.
+
+### REST callers
+
+The `/v1` management routes stay, unchanged, beside tRPC until their request
+count is zero (`flags_http_request_duration_seconds_count{route="…"}` across a
+full release of every caller). The operator UI, `toolkit flags` and the
+Temporal `flag-inventory-sync` use tRPC, so these routes have no first-party
+caller:
+
+- `GET /v1/deployments`
+- `GET /v1/deployments/:catalog/:stage/flags/:key`
+- `GET /v1/deployments/:catalog/:stage/flags/:key/history`
+- `GET /v1/deployments/:catalog/:stage/metadata`
+- `GET /v1/diff`
+- `GET /v1/usage`
+- `GET /v1/archive`
+- `POST /v1/deployments/:catalog/:stage/retire`
+
+`bun run check-flag-inventory` (`scripts/checks/check-flag-inventory.ts`, through
+`flags-reconcile.ts` and `flags-drift.ts` in `@shepherdjerred/feature-flags`)
+still calls `GET /v1/deployments/:catalog/:stage`, `POST …/apply` and
+`POST …/create-missing`. Snapshot and evaluate are read by every consumer and
+stay REST.
 
 `apply` and `create-missing` validate every submitted flag before touching the
 database. A key absent from `managed-flag-inventory.json`, a type other than the
@@ -81,7 +140,8 @@ consumers parse strictly and which these routes leave unchanged. They are not
 mounted on the evaluation listener. Their response schemas are
 `FlagsHistoryResponseSchema`, `FlagsMetadataResponseSchema` and
 `FlagsArchiveResponseSchema` in `@shepherdjerred/feature-flags/flags-wire.ts`,
-which imports only Zod, so the browser UI can parse them too.
+which imports only Zod; the matching tRPC procedures validate their output
+with them.
 
 - `GET /v1/deployments/:catalog/:stage/flags/:key/history?before=<id>&limit=<1-100>`
   returns `{ entries, nextBefore, auditStartedAt }`. `entries` are newest
@@ -245,14 +305,19 @@ Beta/Prod" when the catalog has both stages. The figure strip counts its flags
 by state. The flag table lists each flag's key with its inventory description
 as a muted, truncated second line, its state (an On, Off or Targeted
 `StatusGlyph`, or the variant string) and its type. The search field filters
-flags by key or description and keeps the filter in the `?q=` query, so it
-survives choosing a flag. Choosing a flag opens its editor beside the table,
+flags by key or description as you type and writes the filter to the `?q=`
+query once typing pauses (replacing the history entry), so it survives
+choosing a flag; the compare page's filter works the same way. Choosing a flag
+opens its editor beside the table,
 with its kind, revision and inventory facts in a `DescriptionList`, and its
 review dialog is the shared `Dialog`.
 
-Navigation is client-side (`react-router`): the sidebar, the drawer, flag rows
-and the "All flags" link change the URL without reloading the page, and choosing another flag in the same deployment reuses the loaded
-document. While another deployment loads, the previous table stays on screen,
+Navigation is client-side (TanStack Router, code-based routes in
+`src/client/router.tsx` with Zod-validated search): the sidebar, the drawer,
+flag rows and the "All flags" link change the URL without reloading the page,
+and choosing another flag in the same deployment keeps the page mounted and
+reuses the loaded document. Data comes from the tRPC management API through
+TanStack Query (`@trpc/tanstack-react-query`). While another deployment loads, the previous table stays on screen,
 dimmed and `aria-busy`, under the new deployment's header. The tab title names
 the open flag and deployment, e.g. `dares_enabled · scout/prod · Flags`.
 
@@ -266,14 +331,13 @@ The views:
   (`?same=1`), `?q=` filters keys, and `?key=` opens a side-by-side JSON diff
   with links to the flag's editor on either side. With only `left`, its
   catalog's other stage is the default partner.
-- **Drift** (`/drift`): `GET /v1/diff` (parsed with `FlagsDiffResponseSchema`
-  from `@shepherdjerred/feature-flags/flags-wire.ts`) as totals and one
+- **Drift** (`/drift`): the `diff` procedure as totals and one
   section per drifted deployment, worst first: invalid values with their schema
   issues, declared-versus-live diffs, missing and extra keys, each with the
   documented remediation command. `/drift#<catalog/stage>` scrolls to one
   deployment. A deployment missing from the report fails the request, so the
   page shows the error rather than a partial result.
-- **Archived** (`/archive`): `GET /v1/archive` as one section per deployment
+- **Archived** (`/archive`): the `archive` procedure as one section per deployment
   listing each retired key with when and by whom it was retired, its revision
   and its final value (a variant's value, or the boolean flag as JSON). A key
   with basis `declared-retired` was deleted before the audit trail and reads
@@ -349,8 +413,8 @@ conflict refetches the flag's history and the deployment's metadata.
 
 ### Description, dates and history
 
-The editor reads `GET /v1/deployments/:catalog/:stage/metadata` (parsed with
-`FlagsMetadataResponseSchema`). The description is the inventory's `purpose`,
+The editor reads the deployment's `deployments.metadata` (the `metadata` route's
+shape, `FlagsMetadataResponseSchema`). The description is the inventory's `purpose`,
 with `owner`, `namespace` and `source` as chips; it is read-only and is changed
 in `managed-flag-inventory.json`. A key the deployment's inventory projection
 does not declare says "Not declared in the inventory". Under it:
@@ -362,9 +426,8 @@ does not declare says "Not declared in the inventory". Under it:
   An actor is shown by its id: a human's login, a machine's advisory label
   (`toolkit`, `temporal-flag-inventory-sync`, `unknown`) or `seed`.
 
-Times are UTC. The History section lists
-`GET /v1/deployments/:catalog/:stage/flags/:key/history` newest first, 20 at a
-time, with "Load older" following `nextBefore`. Each entry shows its action,
+Times are UTC. The History section lists the key's `flags.history` newest
+first, 20 at a time, with "Load older" following `nextBefore`. Each entry shows its action,
 actor, time and revision and expands to a side-by-side diff of its before and
 after bodies. With no rows it reads "No recorded changes since ⟨audit start⟩".
 
@@ -378,9 +441,9 @@ the value registry, or equals the stored value. A retire has no restore.
 
 ### Where a flag is read
 
-The editor's Read by section and every liveness line read `GET /v1/usage`
-(parsed with `FlagsUsageResponseSchema`), re-read every minute while a page is
-open.
+The editor's Read by section and every liveness line read the `usage`
+procedure (the `/v1/usage` shape, `FlagsUsageResponseSchema`), re-read every
+minute while a page is open.
 
 - **Read by** lists the key's read sites from the static index, grouped by
   package, each file linked to `main` on GitHub with its kind

@@ -8,7 +8,7 @@ import {
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
 import { FlagIcon } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigateHref } from "./router.tsx";
 import { useDeployments } from "./api.ts";
 import { deploymentIcon, VIEWS } from "./nav.ts";
 import { deploymentPath, flagPath, splitDeploymentId } from "./model.ts";
@@ -85,7 +85,7 @@ export function paletteSections(
 }
 
 function PaletteBody(): React.JSX.Element {
-  const navigate = useNavigate();
+  const navigate = useNavigateHref();
   const [query, setQuery] = useState("");
   const deployments = useDeployments();
   const ids = deployments.data?.map((deployment) => deployment.id) ?? [];
@@ -116,7 +116,7 @@ function PaletteBody(): React.JSX.Element {
             : undefined
       }
       onSelect={(item) => {
-        void navigate(item.href);
+        navigate(item.href);
       }}
     />
   );
