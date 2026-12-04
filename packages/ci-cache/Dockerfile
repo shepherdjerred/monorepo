@@ -32,6 +32,7 @@ COPY --parents \
   packages/ci-cache/vite.config.ts \
   packages/ci-cache/index.html \
   packages/ci-cache/client \
+  packages/console-client \
   packages/console-ui \
   packages/loaded \
   packages/ops-model \
