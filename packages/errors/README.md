@@ -11,8 +11,8 @@ The package enforces strict five-layer module boundaries via `@shepherdjerred/ar
 - `src/infrastructure/` — Prisma PostgreSQL 18 and in-memory repositories, canonical project seeds, full Bugsink REST API importer, `@shepherdjerred/mail` transactional email outbox, Tracker `AI` tRPC issue client, feature-flag configuration, and Prometheus/OpenTelemetry telemetry.
 - `src/server/` — Dual-listener Hono HTTP apps:
   - `ingest-app.ts` (`ERRORS_INGEST_PORT`, e.g. `7371`): exposes **only** `GET /healthz` and `OPTIONS`/`POST /api/:projectId/envelope(/)` for public Cloudflare Tunnel and in-cluster SDK traffic; returns `404` JSON on all other paths.
-  - `admin-app.ts` (`PORT`, default `7370`): Tailscale-gated web console SPA, `/api/v1/*` management & read APIs, `/metrics`, `/readyz`, and legacy Bugsink `301` URL redirects.
-- `src/client/` — React 19 + TanStack Query + `@shepherdjerred/console-ui` SPA.
+  - `admin-app.ts` (`PORT`, default `7370`): the console listener on the shared server kit (`@shepherdjerred/console-server`): health, `/metrics`, request logs, tracing, identity, the tRPC router (`trpc-router.ts`) at `/trpc`, the client build, the `/api/v1/*` REST routes (`admin-routes.ts`), and legacy Bugsink `301` URL redirects. Both API surfaces share `admin-operations.ts`.
+- `src/client/` — React 19 SPA on `@shepherdjerred/console-ui`, routed by TanStack Router (code-based routes; every search parameter validated with Zod) and reading through tRPC with TanStack Query (`@shepherdjerred/console-client`).
 
 ## Bootstrap Environment Variables
 
@@ -54,18 +54,49 @@ Runtime behavior is controlled through `@shepherdjerred/feature-flags` (`managed
 - `OPTIONS /api/:projectId/envelope` & `OPTIONS /api/:projectId/envelope/`
 - `POST /api/:projectId/envelope` & `POST /api/:projectId/envelope/`
 
-### Console & API Listener (`admin-app.ts`)
+### Console Listener (`admin-app.ts`)
 
 - `GET /healthz`, `GET /readyz`, `GET /metrics`
-- `GET /api/v1/overview`, `GET /api/v1/ops-summary`
-- `GET /api/v1/projects`, `POST /api/v1/projects`, `GET /api/v1/projects/:idOrSlug`, `PATCH /api/v1/projects/:idOrSlug`
-- `GET /api/v1/issues`, `POST /api/v1/issues/bulk-update`, `GET /api/v1/issues/:id`, `PATCH /api/v1/issues/:id`
-- `POST /api/v1/issues/:id/tracker-issue`
-- `GET /api/v1/issues/:id/events`
-- `GET /api/v1/events/:id`, `GET /api/v1/events/:id/stacktrace` (`text/markdown` or `?format=json`)
-- `GET /api/v1/releases`, `POST /api/v1/releases`
-- `POST /api/v1/admin/import-bugsink`
+- `/trpc`: the admin API as tRPC. The browser and `toolkit errors` use it;
+  `@shepherdjerred/errors/trpc-contract` exports the router type for typed
+  callers (`createConsoleClient<AppRouter>` from
+  `@shepherdjerred/console-server/caller`).
+
+  | Router     | Procedures                                                                       |
+  | ---------- | -------------------------------------------------------------------------------- |
+  | `overview` | `get`                                                                            |
+  | `ops`      | `summary`                                                                        |
+  | `projects` | `list`, `get`, `create`\*, `update`\*                                            |
+  | `issues`   | `list`, `get`, `events`, `updateState`\*, `bulkUpdate`\*, `createTrackerIssue`\* |
+  | `events`   | `get`, `stacktrace`                                                              |
+  | `releases` | `list`, `create`\*                                                               |
+  | `admin`    | `importBugsink`\*                                                                |
+
+  \* Mutations follow the REST rule: open when `ERRORS_MACHINE_TOKEN` is unset,
+  otherwise a Tailscale viewer or a bearer holding that token.
+
+- `/api/v1/*` REST, served beside tRPC until its callers have moved:
+  - `GET /api/v1/overview`, `GET /api/v1/ops-summary`
+  - `GET /api/v1/projects`, `POST /api/v1/projects`, `GET /api/v1/projects/:idOrSlug`, `PATCH /api/v1/projects/:idOrSlug`
+  - `GET /api/v1/issues`, `POST /api/v1/issues/bulk-update`, `GET /api/v1/issues/:id`, `PATCH /api/v1/issues/:id`
+  - `POST /api/v1/issues/:id/tracker-issue`
+  - `GET /api/v1/issues/:id/events`
+  - `GET /api/v1/events/:id`, `GET /api/v1/events/:id/stacktrace` (`text/markdown` or `?format=json`)
+  - `GET /api/v1/releases`, `POST /api/v1/releases`
+  - `POST /api/v1/admin/import-bugsink`
+- `OPTIONS`/`POST /api/:projectId/envelope(/)` (Sentry envelopes; the same handler as the ingest listener)
 - Legacy Bugsink redirects: `GET /issues/issue/:uuid(/*)` -> `301 /issues/:uuid`, `GET /issues/:projectId(/)` -> `301 /projects/:slug`
+
+### REST callers left
+
+The browser and `toolkit errors` call tRPC only. The one first-party REST
+caller left is the Temporal ops collector (`@shepherdjerred/ops-clients`
+`BugsinkClient`), which reads `GET /api/v1/projects` and `GET /api/v1/issues`.
+Every other `/api/v1/*` route above has no first-party caller once the
+toolkit builds in use (workstations and the Temporal infra worker's bundled
+toolkit) are on this version. Delete a REST route only when
+`errors_http_request_duration_seconds_count{route="…"}` has stayed at zero
+across a full release of every caller (serve both, move callers, then delete).
 
 ## Full Bugsink Import
 

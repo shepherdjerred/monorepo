@@ -17,8 +17,10 @@ import {
 import { createPrismaErrorsRepository } from "#infrastructure/db.ts";
 import type { ErrorsRepository } from "#infrastructure/repository-types.ts";
 import { CANONICAL_PROJECTS } from "#infrastructure/seed-projects.ts";
-import { createAdminApp } from "#server/admin-app.ts";
+import { createAdminServer } from "#server/admin-app.ts";
+import { z } from "zod";
 import {
+  IssueListResponseSchema,
   OverviewResponseSchema,
   type ProjectSummary,
 } from "#shared/contract.ts";
@@ -339,7 +341,7 @@ describe("errors PostgreSQL 18 integration", () => {
     expect(importResult.issuesImported).toBe(1);
     expect(importResult.eventsImported).toBe(1);
 
-    const app = createAdminApp({
+    const { app } = createAdminServer({
       repo,
       trackerClient: null,
       trackerCreationEnabled: () => Promise.resolve(true),
@@ -350,5 +352,20 @@ describe("errors PostgreSQL 18 integration", () => {
     expect(overviewRes.status).toBe(200);
     const overview = OverviewResponseSchema.parse(await overviewRes.json());
     expect(overview.totalUnresolved).toBe(2);
+
+    // The tRPC procedures validate their output against the same contract,
+    // so real Prisma rows must satisfy it too.
+    const trpcRes = await app.request(
+      "http://errors.local/trpc/overview.get,issues.list?batch=1&input=%7B%221%22%3A%7B%22tab%22%3A%22all%22%7D%7D",
+    );
+    expect(trpcRes.status).toBe(200);
+    const [trpcOverview, trpcIssues] = z
+      .tuple([
+        z.object({ result: z.object({ data: OverviewResponseSchema }) }),
+        z.object({ result: z.object({ data: IssueListResponseSchema }) }),
+      ])
+      .parse(await trpcRes.json());
+    expect(trpcOverview.result.data).toEqual(overview);
+    expect(trpcIssues.result.data.items.length).toBeGreaterThanOrEqual(2);
   });
 });

@@ -1,40 +1,30 @@
+import type { ConsoleEnv } from "@shepherdjerred/console-server";
 import type { Context, Hono } from "hono";
-import { z } from "zod";
-import {
-  runBugsinkImport,
-  type FetchLike,
-} from "#infrastructure/bugsink-importer.ts";
+import type { z } from "zod";
 import { constantTimeStringEquals } from "#infrastructure/repository-helpers.ts";
-import type { ErrorsRepository } from "#infrastructure/repository-types.ts";
-import type { TrackerIssueClient } from "#infrastructure/tracker-client.ts";
+import {
+  AdminOperationError,
+  importBugsink,
+  linkTrackerIssue,
+  requireTrackerClient,
+  updateIssueState,
+  type AdminApiDeps,
+  type AdminFailureKind,
+} from "#server/admin-operations.ts";
 import {
   BugsinkImportRequestSchema,
   BulkUpdateIssuesInputSchema,
   CreateProjectInputSchema,
   CreateReleaseInputSchema,
   CreateTrackerIssueInputSchema,
-  DEFAULT_TAILNET_CONSOLE_URL,
+  EventListQuerySchema,
   IssueListQuerySchema,
   UpdateIssueStateInputSchema,
   UpdateProjectInputSchema,
   type Viewer,
 } from "#shared/contract.ts";
 
-const EventListQuerySchema = z.object({
-  cursor: z.string().optional(),
-  limit: z.coerce.number().int().min(1).max(200).default(50),
-});
-
-export type AdminApiRouteDeps = {
-  readonly repo: ErrorsRepository;
-  readonly trackerClient: TrackerIssueClient | null;
-  readonly trackerCreationEnabled: () => Promise<boolean>;
-  readonly machineToken?: string | undefined;
-  readonly consolePublicOrigin?: string | undefined;
-  readonly bugsinkImportUrl?: string | undefined;
-  readonly bugsinkImportToken?: string | undefined;
-  readonly bugsinkFetchFn?: FetchLike | undefined;
-};
+type AdminContext = Context<ConsoleEnv>;
 
 export function headerOrNull(value: string | undefined): string | null {
   if (value === undefined) {
@@ -44,7 +34,7 @@ export function headerOrNull(value: string | undefined): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
-export function extractViewer(c: Context): Viewer {
+export function extractViewer(c: AdminContext): Viewer {
   return {
     login: headerOrNull(c.req.header("Tailscale-User-Login")),
     displayName: headerOrNull(c.req.header("Tailscale-User-Name")),
@@ -52,7 +42,7 @@ export function extractViewer(c: Context): Viewer {
 }
 
 function isAuthorizedMutation(
-  c: Context,
+  c: AdminContext,
   machineToken: string | undefined,
 ): boolean {
   if (machineToken === undefined) {
@@ -73,7 +63,7 @@ function isAuthorizedMutation(
 }
 
 async function parseJsonBody<T>(
-  c: Context,
+  c: AdminContext,
   schema: z.ZodType<T>,
 ): Promise<
   | { readonly ok: true; readonly data: T }
@@ -102,41 +92,37 @@ async function parseJsonBody<T>(
   return { ok: true, data: parsed.data };
 }
 
-function buildTrackerDescription(options: {
-  readonly projectName: string;
-  readonly projectSlug: string;
-  readonly issueId: string;
-  readonly type: string;
-  readonly value: string;
-  readonly transaction: string;
-  readonly digestedEventCount: number;
-  readonly firstSeen: string;
-  readonly lastSeen: string;
-  readonly stacktraceMd: string;
-  readonly consoleOrigin: string;
-}): string {
-  const issueUrl = `${options.consoleOrigin.replace(/\/+$/u, "")}/issues/${options.issueId}`;
-  const headerLines = [
-    `Error issue in **${options.projectName}** (\`${options.projectSlug}\`): [open in Errors console](${issueUrl})`,
-    "",
-    `- **Exception:** \`${options.type}\`: ${options.value}`,
-    `- **Events:** ${String(options.digestedEventCount)} (first seen ${options.firstSeen}, last seen ${options.lastSeen})`,
-  ];
-  if (options.transaction.length > 0) {
-    headerLines.push(`- **Transaction:** \`${options.transaction}\``);
+const FAILURE_STATUS = {
+  not_found: 404,
+  conflict: 409,
+  forbidden: 403,
+  unavailable: 503,
+  invalid: 400,
+} as const satisfies Record<AdminFailureKind, number>;
+
+/** Answers an admin operation's refusal as the REST API always has. */
+function failureResponse(c: AdminContext, error: unknown): Response {
+  if (!(error instanceof AdminOperationError)) {
+    throw error;
   }
-  if (options.stacktraceMd.trim().length > 0) {
-    headerLines.push("", "---", "", options.stacktraceMd.trim());
-  }
-  return headerLines.join("\n");
+  return c.json(
+    error.current === undefined
+      ? { error: error.message }
+      : { error: error.message, current: error.current },
+    FAILURE_STATUS[error.kind],
+  );
 }
 
+/**
+ * `/api/v1/*` as REST. The browser and `toolkit errors` now call the tRPC
+ * procedures in `trpc-router.ts`; these stay, unchanged, for the callers the
+ * README lists until their request count is zero (serve both, move callers,
+ * then delete).
+ */
 export function registerAdminApiRoutes(
-  app: Hono,
-  deps: AdminApiRouteDeps,
+  app: Hono<ConsoleEnv>,
+  deps: AdminApiDeps,
 ): void {
-  const consoleOrigin = deps.consolePublicOrigin ?? DEFAULT_TAILNET_CONSOLE_URL;
-
   app.get("/api/v1/overview", async (c) => {
     const overview = await deps.repo.getOverview(extractViewer(c));
     return c.json(overview, 200);
@@ -224,35 +210,23 @@ export function registerAdminApiRoutes(
     if (!body.ok) {
       return body.response;
     }
-    const issueId = c.req.param("id");
-    const result = await deps.repo.updateIssueState(issueId, body.data);
-    if (result.status === "not_found") {
-      return c.json({ error: "Issue not found." }, 404);
+    try {
+      const detail = await updateIssueState(deps, c.req.param("id"), body.data);
+      return c.json(detail, 200);
+    } catch (error) {
+      return failureResponse(c, error);
     }
-    if (result.status === "conflict") {
-      return c.json(
-        { error: "Issue revision conflict.", current: result.current },
-        409,
-      );
-    }
-    const detail = await deps.repo.getIssue(issueId);
-    return detail === null
-      ? c.json({ error: "Issue not found." }, 404)
-      : c.json(detail, 200);
   });
 
   app.post("/api/v1/issues/:id/tracker-issue", async (c) => {
     if (!isAuthorizedMutation(c, deps.machineToken)) {
       return c.json({ error: "Unauthorized" }, 401);
     }
-    if (!(await deps.trackerCreationEnabled())) {
-      return c.json(
-        { error: "Tracker issue creation is currently disabled." },
-        403,
-      );
-    }
-    if (deps.trackerClient === null) {
-      return c.json({ error: "Tracker client is not configured." }, 503);
+    let trackerClient;
+    try {
+      trackerClient = await requireTrackerClient(deps);
+    } catch (error) {
+      return failureResponse(c, error);
     }
 
     let rawBody: unknown = {};
@@ -269,73 +243,17 @@ export function registerAdminApiRoutes(
       return c.json({ error: "Invalid Tracker issue request." }, 400);
     }
 
-    const issueId = c.req.param("id");
-    const existingDetail = await deps.repo.getIssue(issueId);
-    if (existingDetail === null) {
-      return c.json({ error: "Issue not found." }, 404);
-    }
-
-    if (existingDetail.trackerIssueIdentifier !== null) {
-      const {
-        fingerprints: _f,
-        latestEvent: _e,
-        ...issueItem
-      } = existingDetail;
-      return c.json(
-        {
-          trackerIssueIdentifier: existingDetail.trackerIssueIdentifier,
-          trackerUrl: deps.trackerClient.issueUrlForIdentifier(
-            existingDetail.trackerIssueIdentifier,
-          ),
-          created: false,
-          issue: issueItem,
-        },
-        200,
+    try {
+      const linked = await linkTrackerIssue(
+        deps,
+        trackerClient,
+        c.req.param("id"),
+        parsedBody.data,
       );
+      return c.json(linked, linked.created ? 201 : 200);
+    } catch (error) {
+      return failureResponse(c, error);
     }
-
-    const defaultTitle =
-      `${existingDetail.projectName}: ${existingDetail.type}: ${existingDetail.value}`.slice(
-        0,
-        280,
-      );
-    const createdTracker = await deps.trackerClient.createIssue({
-      title: parsedBody.data.title ?? defaultTitle,
-      description: buildTrackerDescription({
-        projectName: existingDetail.projectName,
-        projectSlug: existingDetail.projectSlug,
-        issueId: existingDetail.id,
-        type: existingDetail.type,
-        value: existingDetail.value,
-        transaction: existingDetail.transaction,
-        digestedEventCount: existingDetail.digestedEventCount,
-        firstSeen: existingDetail.firstSeen,
-        lastSeen: existingDetail.lastSeen,
-        stacktraceMd: existingDetail.latestEvent?.stacktraceMd ?? "",
-        consoleOrigin,
-      }),
-      urgency: parsedBody.data.urgency,
-      impact: parsedBody.data.impact,
-      effort: parsedBody.data.effort,
-    });
-
-    const updatedIssue = await deps.repo.setTrackerIssue(
-      existingDetail.id,
-      createdTracker.identifier,
-    );
-    if (updatedIssue === null) {
-      return c.json({ error: "Issue not found." }, 404);
-    }
-
-    return c.json(
-      {
-        trackerIssueIdentifier: createdTracker.identifier,
-        trackerUrl: createdTracker.url,
-        created: true,
-        issue: updatedIssue,
-      },
-      201,
-    );
   });
 
   app.get("/api/v1/issues/:id/events", async (c) => {
@@ -417,26 +335,10 @@ export function registerAdminApiRoutes(
     if (!body.ok) {
       return body.response;
     }
-    const baseUrl = body.data.baseUrl ?? deps.bugsinkImportUrl;
-    const token = deps.bugsinkImportToken;
-    if (baseUrl === undefined || token === undefined) {
-      return c.json(
-        {
-          error:
-            "BUGSINK_IMPORT_URL and BUGSINK_IMPORT_TOKEN must be configured for Bugsink import.",
-        },
-        400,
-      );
+    try {
+      return c.json(await importBugsink(deps, body.data), 200);
+    } catch (error) {
+      return failureResponse(c, error);
     }
-    const result = await runBugsinkImport({
-      baseUrl,
-      token,
-      repo: deps.repo,
-      dryRun: body.data.dryRun,
-      concurrency: body.data.concurrency,
-      projectId: body.data.projectId,
-      fetchFn: deps.bugsinkFetchFn,
-    });
-    return c.json(result, 200);
   });
 }

@@ -1,13 +1,5 @@
 import {
-  BulkUpdateIssuesResponseSchema,
-  BugsinkImportResultSchema,
-  CreateTrackerIssueResponseSchema,
-  EventDetailSchema,
-  EventListResponseSchema,
-  IssueDetailSchema,
-  IssueListResponseSchema,
-  OverviewResponseSchema,
-  ReleaseListResponseSchema,
+  IssueListItemSchema,
   type BulkUpdateIssuesResponse,
   type BugsinkImportResult,
   type CreateTrackerIssueResponse,
@@ -20,50 +12,44 @@ import {
   type OverviewResponse,
   type ProjectSummary,
   type ReleaseItem,
+  type StacktraceResponse,
   type TrackerTriageEffort,
   type TrackerTriageImpact,
   type TrackerTriageUrgency,
 } from "@shepherdjerred/errors/contract";
 import {
   collectCursorPages,
-  errorsGetJson,
-  errorsGetText,
-  errorsSendJson,
+  errorsCall,
   type ErrorsRequestOptions,
 } from "./http.ts";
-import {
-  ProjectListResponseSchema,
-  ProjectResponseSchema,
-  SingleIssueUpdateResponseSchema,
-  StacktraceJsonResponseSchema,
-} from "./schemas.ts";
+
+/**
+ * `toolkit errors` reads and writes through the errors console's tRPC
+ * procedures; types come from the router, and the server validates every
+ * input and output against the shared contract.
+ */
 
 export async function getOverview(
   options?: ErrorsRequestOptions,
 ): Promise<OverviewResponse> {
-  return errorsGetJson("/overview", OverviewResponseSchema, undefined, options);
+  return errorsCall(options, (client) => client.overview.get.query());
 }
 
 export async function getProjects(
   options?: ErrorsRequestOptions,
 ): Promise<ProjectSummary[]> {
-  return errorsGetJson(
-    "/projects",
-    ProjectListResponseSchema,
-    undefined,
-    options,
+  const response = await errorsCall(options, (client) =>
+    client.projects.list.query(),
   );
+  return response.items;
 }
 
 export async function getProject(
   idOrSlug: string,
   options?: ErrorsRequestOptions,
 ): Promise<ProjectSummary> {
-  return errorsGetJson(
-    `/projects/${encodeURIComponent(idOrSlug)}`,
-    ProjectResponseSchema,
-    undefined,
-    options,
+  return errorsCall(options, (client) =>
+    client.projects.get.query({ idOrSlug }),
   );
 }
 
@@ -81,27 +67,22 @@ export async function getIssues(
   query: ErrorsIssuesQuery = {},
   options?: ErrorsRequestOptions,
 ): Promise<IssueListItem[]> {
-  const baseQuery: Record<string, string> = {};
-  if (query.project !== undefined && query.project.length > 0) {
-    baseQuery["project"] = query.project;
-  }
-  if (query.tab !== undefined) {
-    baseQuery["tab"] = query.tab;
-  }
-  if (query.state !== undefined) {
-    baseQuery["state"] = query.state;
-  }
-  if (query.q !== undefined && query.q.length > 0) {
-    baseQuery["q"] = query.q;
-  }
+  const filter = {
+    ...(query.project !== undefined && query.project.length > 0
+      ? { project: query.project }
+      : {}),
+    ...(query.tab === undefined ? {} : { tab: query.tab }),
+    ...(query.state === undefined ? {} : { state: query.state }),
+    ...(query.q !== undefined && query.q.length > 0 ? { q: query.q } : {}),
+  };
   return collectCursorPages({
-    endpoint: "/issues",
-    pageSchema: IssueListResponseSchema,
-    baseQuery,
+    fetchPage: (page) =>
+      errorsCall(options, (client) =>
+        client.issues.list.query({ ...filter, ...page }),
+      ),
     followCursors: query.all === true || query.limit !== undefined,
     limit: query.limit,
     maxPages: query.maxPages,
-    options,
   });
 }
 
@@ -109,12 +90,7 @@ export async function getIssue(
   id: string,
   options?: ErrorsRequestOptions,
 ): Promise<IssueDetail> {
-  return errorsGetJson(
-    `/issues/${encodeURIComponent(id)}`,
-    IssueDetailSchema,
-    undefined,
-    options,
-  );
+  return errorsCall(options, (client) => client.issues.get.query({ id }));
 }
 
 export async function getIssueEvents(
@@ -126,13 +102,13 @@ export async function getIssueEvents(
   options?: ErrorsRequestOptions,
 ): Promise<EventListItem[]> {
   return collectCursorPages({
-    endpoint: `/issues/${encodeURIComponent(issueId)}/events`,
-    pageSchema: EventListResponseSchema,
-    baseQuery: {},
+    fetchPage: (page) =>
+      errorsCall(options, (client) =>
+        client.issues.events.query({ id: issueId, ...page }),
+      ),
     followCursors: query.limit !== undefined,
     limit: query.limit,
     maxPages: query.maxPages,
-    options,
   });
 }
 
@@ -140,34 +116,26 @@ export async function getEvent(
   eventId: string,
   options?: ErrorsRequestOptions,
 ): Promise<EventDetail> {
-  return errorsGetJson(
-    `/events/${encodeURIComponent(eventId)}`,
-    EventDetailSchema,
-    undefined,
-    options,
+  return errorsCall(options, (client) =>
+    client.events.get.query({ id: eventId }),
   );
 }
 
+/** The event's LLM-ready Markdown stacktrace. */
 export async function getEventStacktrace(
   eventId: string,
   options?: ErrorsRequestOptions,
 ): Promise<string> {
-  return errorsGetText(
-    `/events/${encodeURIComponent(eventId)}/stacktrace`,
-    undefined,
-    options,
-  );
+  const stacktrace = await getEventStacktraceJson(eventId, options);
+  return stacktrace.stacktraceMd;
 }
 
 export async function getEventStacktraceJson(
   eventId: string,
   options?: ErrorsRequestOptions,
-): Promise<Record<string, unknown>> {
-  return errorsGetJson(
-    `/events/${encodeURIComponent(eventId)}/stacktrace`,
-    StacktraceJsonResponseSchema,
-    { format: "json" },
-    options,
+): Promise<StacktraceResponse> {
+  return errorsCall(options, (client) =>
+    client.events.stacktrace.query({ id: eventId }),
   );
 }
 
@@ -175,13 +143,10 @@ export async function getReleases(
   project?: string,
   options?: ErrorsRequestOptions,
 ): Promise<ReleaseItem[]> {
-  const query =
-    project !== undefined && project.length > 0 ? { project } : undefined;
-  const response = await errorsGetJson(
-    "/releases",
-    ReleaseListResponseSchema,
-    query,
-    options,
+  const response = await errorsCall(options, (client) =>
+    client.releases.list.query(
+      project !== undefined && project.length > 0 ? { project } : {},
+    ),
   );
   return response.items;
 }
@@ -206,22 +171,19 @@ export async function updateIssuesState(
       ? { resolvedInRelease }
       : {};
   if (ids.length === 1) {
-    const updated = await errorsSendJson({
-      method: "PATCH",
-      endpoint: `/issues/${encodeURIComponent(singleId)}`,
-      body: { state, ...releaseField },
-      schema: SingleIssueUpdateResponseSchema,
-      options,
-    });
-    return { updatedCount: 1, items: [updated] };
+    const updated = await errorsCall(options, (client) =>
+      client.issues.updateState.mutate({
+        id: singleId,
+        state,
+        ...releaseField,
+      }),
+    );
+    // The list row only, as the bulk path returns.
+    return { updatedCount: 1, items: [IssueListItemSchema.parse(updated)] };
   }
-  return errorsSendJson({
-    method: "POST",
-    endpoint: "/issues/bulk-update",
-    body: { ids: [...ids], state, ...releaseField },
-    schema: BulkUpdateIssuesResponseSchema,
-    options,
-  });
+  return errorsCall(options, (client) =>
+    client.issues.bulkUpdate.mutate({ ids: [...ids], state, ...releaseField }),
+  );
 }
 
 export type CreateTrackerIssueArgs = {
@@ -236,26 +198,17 @@ export async function createTrackerIssue(
   args: CreateTrackerIssueArgs = {},
   options?: ErrorsRequestOptions,
 ): Promise<CreateTrackerIssueResponse> {
-  const payload: Record<string, unknown> = {};
-  if (args.title !== undefined && args.title.length > 0) {
-    payload["title"] = args.title;
-  }
-  if (args.urgency !== undefined) {
-    payload["urgency"] = args.urgency;
-  }
-  if (args.impact !== undefined) {
-    payload["impact"] = args.impact;
-  }
-  if (args.effort !== undefined) {
-    payload["effort"] = args.effort;
-  }
-  return errorsSendJson({
-    method: "POST",
-    endpoint: `/issues/${encodeURIComponent(issueId)}/tracker-issue`,
-    body: payload,
-    schema: CreateTrackerIssueResponseSchema,
-    options,
-  });
+  return errorsCall(options, (client) =>
+    client.issues.createTrackerIssue.mutate({
+      id: issueId,
+      ...(args.title !== undefined && args.title.length > 0
+        ? { title: args.title }
+        : {}),
+      ...(args.urgency === undefined ? {} : { urgency: args.urgency }),
+      ...(args.impact === undefined ? {} : { impact: args.impact }),
+      ...(args.effort === undefined ? {} : { effort: args.effort }),
+    }),
+  );
 }
 
 export type ImportBugsinkArgs = {
@@ -269,23 +222,16 @@ export async function importBugsink(
   args: ImportBugsinkArgs = {},
   options?: ErrorsRequestOptions,
 ): Promise<BugsinkImportResult> {
-  const payload: Record<string, unknown> = {
-    dryRun: args.dryRun === true,
-  };
-  if (args.baseUrl !== undefined && args.baseUrl.length > 0) {
-    payload["baseUrl"] = args.baseUrl;
-  }
-  if (args.projectId !== undefined) {
-    payload["projectId"] = args.projectId;
-  }
-  if (args.concurrency !== undefined) {
-    payload["concurrency"] = args.concurrency;
-  }
-  return errorsSendJson({
-    method: "POST",
-    endpoint: "/admin/import-bugsink",
-    body: payload,
-    schema: BugsinkImportResultSchema,
-    options,
-  });
+  return errorsCall(options, (client) =>
+    client.admin.importBugsink.mutate({
+      dryRun: args.dryRun === true,
+      ...(args.baseUrl !== undefined && args.baseUrl.length > 0
+        ? { baseUrl: args.baseUrl }
+        : {}),
+      ...(args.projectId === undefined ? {} : { projectId: args.projectId }),
+      ...(args.concurrency === undefined
+        ? {}
+        : { concurrency: args.concurrency }),
+    }),
+  );
 }

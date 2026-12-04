@@ -1,3 +1,4 @@
+import { trpcErrorMessage } from "@shepherdjerred/console-client";
 import { Loaded } from "@shepherdjerred/loaded";
 import { PageRead } from "./page-read.tsx";
 import {
@@ -14,19 +15,10 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PlusIcon, RefreshCwIcon } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link } from "react-router";
-import type {
-  CreateProjectInput,
-  ProjectSummary,
-  UpdateProjectInput,
-} from "#shared/contract.ts";
-import {
-  createProject,
-  fetchProjects,
-  queryKeys,
-  updateProject,
-} from "./api.ts";
+import { AppLink } from "./links.tsx";
+import type { ProjectSummary, UpdateProjectInput } from "#shared/contract.ts";
 import { NewProjectDialog } from "./project-dialogs.tsx";
+import { useTRPC } from "./trpc.ts";
 
 const RETENTION_CHOICES: readonly number[] = [10, 25, 50, 100, 250, 500, 1000];
 
@@ -63,12 +55,12 @@ function projectColumns(
       header: "Name",
       render: (project) => (
         <>
-          <Link
+          <AppLink
             className="er-link ui-strong"
-            to={`/projects/${encodeURIComponent(project.slug)}`}
+            href={`/projects/${encodeURIComponent(project.slug)}`}
           >
             {project.name}
-          </Link>{" "}
+          </AppLink>{" "}
           <span className="ui-mono ui-muted">{project.slug}</span>
         </>
       ),
@@ -204,40 +196,31 @@ export function ProjectsView(props: ProjectsViewProps): React.JSX.Element {
 }
 
 export function ProjectsPage(): React.JSX.Element {
+  const trpc = useTRPC();
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
 
-  const projectsQuery = useQuery({
-    queryKey: queryKeys.projects,
-    queryFn: ({ signal }) => fetchProjects(signal),
-  });
+  const projectsQuery = useQuery(trpc.projects.list.queryOptions());
 
-  const createMutation = useMutation({
-    mutationFn: (input: CreateProjectInput) => createProject(input),
-    onSuccess: async () => {
-      setCreateOpen(false);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.projects }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.overview }),
-      ]);
-    },
-  });
+  const refreshProjects = async (): Promise<void> => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: trpc.projects.pathKey() }),
+      queryClient.invalidateQueries({ queryKey: trpc.overview.pathKey() }),
+    ]);
+  };
 
-  const updateMutation = useMutation({
-    mutationFn: ({
-      id,
-      patch,
-    }: {
-      readonly id: number;
-      readonly patch: UpdateProjectInput;
-    }) => updateProject(id, patch),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.projects }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.overview }),
-      ]);
-    },
-  });
+  const createMutation = useMutation(
+    trpc.projects.create.mutationOptions({
+      onSuccess: async () => {
+        setCreateOpen(false);
+        await refreshProjects();
+      },
+    }),
+  );
+
+  const updateMutation = useMutation(
+    trpc.projects.update.mutationOptions({ onSuccess: refreshProjects }),
+  );
 
   return (
     <PageRead
@@ -251,16 +234,23 @@ export function ProjectsPage(): React.JSX.Element {
       {(data) => (
         <>
           <ProjectsView
-            projects={data}
+            projects={data.items}
             updatingProjectId={
-              updateMutation.isPending ? updateMutation.variables.id : null
+              updateMutation.isPending
+                ? Number(updateMutation.variables.idOrSlug)
+                : null
             }
             isRefreshing={projectsQuery.isFetching}
             mutationError={
-              updateMutation.isError ? updateMutation.error.message : null
+              updateMutation.isError
+                ? trpcErrorMessage(
+                    updateMutation.error,
+                    "Unable to update project",
+                  )
+                : null
             }
             onUpdateProject={(id, patch) => {
-              updateMutation.mutate({ id, patch });
+              updateMutation.mutate({ idOrSlug: String(id), ...patch });
             }}
             onOpenCreateDialog={() => {
               setCreateOpen(true);
@@ -274,7 +264,12 @@ export function ProjectsPage(): React.JSX.Element {
             open={createOpen}
             isSubmitting={createMutation.isPending}
             errorMessage={
-              createMutation.isError ? createMutation.error.message : null
+              createMutation.isError
+                ? trpcErrorMessage(
+                    createMutation.error,
+                    "Unable to create project",
+                  )
+                : null
             }
             onOpenChange={setCreateOpen}
             onSubmit={(input) => {

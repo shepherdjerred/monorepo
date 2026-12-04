@@ -39,6 +39,10 @@ const trpcClient = createConsoleTRPCClient<AppRouter>(); // "/trpc"
   `useQuery(trpc.items.list.queryOptions())`,
   `useMutation(trpc.items.add.mutationOptions())`, and invalidate with
   `trpc.items.list.queryKey()`.
+- `trpcErrorCode(error)` is a failed call's tRPC code (`NOT_FOUND`,
+  `CONFLICT`, …); `trpcErrorMessage(error, fallback)` is what to show the
+  reader: the server's Zod issues when it refused the input, otherwise its
+  message.
 
 ## Router
 

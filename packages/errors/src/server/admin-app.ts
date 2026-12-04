@@ -1,169 +1,71 @@
 import path from "node:path";
-import { Hono } from "hono";
-import { secureHeaders } from "hono/secure-headers";
+import {
+  createConsoleServer,
+  machineToken,
+  tailscaleIdentity,
+  type ConsoleEnv,
+  type ConsoleServer,
+  type IdentityScheme,
+} from "@shepherdjerred/console-server";
+import type { Hono } from "hono";
 import type { IngestRateLimiter } from "#domain/rate-limit.ts";
 import { parsePositiveIntId } from "#infrastructure/repository-helpers.ts";
-import type { ErrorsRepository } from "#infrastructure/repository-types.ts";
 import {
   createErrorsMetrics,
-  traceRequest,
   type ErrorsMetrics,
 } from "#infrastructure/telemetry.ts";
-import {
-  registerAdminApiRoutes,
-  type AdminApiRouteDeps,
-} from "#server/admin-routes.ts";
+import type { AdminApiDeps } from "#server/admin-operations.ts";
+import { registerAdminApiRoutes } from "#server/admin-routes.ts";
 import {
   handleEnvelopeOptions,
   handleEnvelopePost,
   resolveIngestRuntime,
+  type ResolvedIngestRuntime,
 } from "#server/ingest-app.ts";
+import { ERRORS_WRITE_SCOPE, errorsRouter } from "#server/trpc-router.ts";
 
-export type AdminAppDeps = AdminApiRouteDeps & {
+export type AdminAppDeps = AdminApiDeps & {
   readonly ingestEnabled?: (() => Promise<boolean>) | undefined;
   readonly rateLimiter?: IngestRateLimiter | undefined;
   readonly metrics?: ErrorsMetrics | undefined;
   readonly onOutboxQueued?: (() => void) | undefined;
   readonly clientRoot?: string | undefined;
+  readonly port?: number | undefined;
+  readonly hostname?: string | undefined;
+  /** Runs after the listener drains (ingest listener, database, flags). */
+  readonly onShutdown?: (() => Promise<void>) | undefined;
 };
 
 const DEFAULT_CLIENT_ROOT = path.resolve(import.meta.dir, "../../dist/client");
-const ROOT_PUBLIC_FILES = new Set(["favicon.ico", "favicon.svg", "robots.txt"]);
+const DEFAULT_PORT = 7370;
 
-const FALLBACK_INDEX_HTML = [
-  "<!doctype html>",
-  '<html lang="en">',
-  "  <head>",
-  '    <meta charset="utf-8" />',
-  '    <meta name="viewport" content="width=device-width, initial-scale=1" />',
-  "    <title>Errors</title>",
-  "  </head>",
-  "  <body>",
-  '    <div id="root"></div>',
-  "  </body>",
-  "</html>",
-].join("\n");
+/**
+ * Errors has always taken the Tailscale identity headers from any peer: its
+ * NetworkPolicy admits the admin port only from the Tailscale ingress
+ * proxies, the Temporal infra worker and the probes, and that policy is the
+ * trust boundary. The tRPC procedures keep the same rule as the REST routes.
+ */
+const ANY_PEER: readonly string[] = ["0.0.0.0/0", "::/0"];
 
-function createSpaAssetResponder(clientRoot: string) {
-  const baseDir = path.resolve(clientRoot);
-
-  const openRelativeAsset = async (
-    relativeRequestPath: string,
-  ): Promise<ReturnType<typeof Bun.file> | null> => {
-    const cleanRel = relativeRequestPath.replace(/^\/+/u, "");
-    const targetPath = path.resolve(baseDir, cleanRel);
-    const relFromRoot = path.relative(baseDir, targetPath);
-    if (
-      relFromRoot === "" ||
-      relFromRoot.startsWith("..") ||
-      path.isAbsolute(relFromRoot)
-    ) {
-      return null;
-    }
-    const handle = Bun.file(targetPath);
-    return (await handle.exists()) ? handle : null;
-  };
-
-  const serveCachedAsset = async (
-    relativeRequestPath: string,
-    cacheControl: string,
-  ): Promise<Response | null> => {
-    const handle = await openRelativeAsset(relativeRequestPath);
-    if (handle === null) {
-      return null;
-    }
-    return new Response(handle, {
-      status: 200,
-      headers: {
-        "Content-Type": handle.type,
-        "Cache-Control": cacheControl,
-      },
-    });
-  };
-
-  const renderShellDocument = async (): Promise<Response> => {
-    const indexHandle = await openRelativeAsset("index.html");
-    const html =
-      indexHandle === null ? FALLBACK_INDEX_HTML : await indexHandle.text();
-    return new Response(html, {
-      status: 200,
-      headers: {
-        "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "no-cache",
-      },
-    });
-  };
-
-  return { serveCachedAsset, renderShellDocument };
-}
-
-function classifyErrorsRoute(pathname: string): string {
-  if (
-    pathname === "/healthz" ||
-    pathname === "/readyz" ||
-    pathname === "/metrics"
-  ) {
-    return pathname;
-  }
-  if (pathname.startsWith("/api/v1/")) {
-    return "/api/v1";
-  }
-  if (pathname.startsWith("/api/")) {
-    return "/api/:projectId/envelope";
-  }
-  return pathname.startsWith("/assets/") ? "/assets" : "/";
-}
-
-function mountOperationalEndpoints(
-  app: Hono,
-  repo: ErrorsRepository,
-  metrics: ErrorsMetrics,
-): void {
-  app.get("/healthz", (c) => c.text("ok", 200));
-  app.get("/readyz", async (c) =>
-    (await repo.ping()) ? c.text("ready", 200) : c.text("not ready", 503),
-  );
-  app.get("/metrics", async () => {
-    try {
-      metrics.refreshFromSnapshot(await repo.getMetricsSnapshot());
-    } catch (error) {
-      metrics.metricsSnapshotRefreshErrorsTotal.inc();
-      metrics.metricsSnapshotStale.set(1);
-      console.warn(
-        JSON.stringify({
-          message: "errors_metrics_snapshot_refresh_failed",
-          error: error instanceof Error ? error.message : String(error),
+function identitySchemes(token: string | undefined): IdentityScheme[] {
+  const viewer = tailscaleIdentity({ trustedProxies: ANY_PEER });
+  return token === undefined
+    ? [viewer]
+    : [
+        machineToken({
+          credentials: [
+            { id: "errors-machine", token, scopes: [ERRORS_WRITE_SCOPE] },
+          ],
         }),
-      );
-    }
-    return new Response(await metrics.register.metrics(), {
-      status: 200,
-      headers: { "Content-Type": metrics.register.contentType },
-    });
-  });
+        viewer,
+      ];
 }
 
-export function createAdminApp(deps: AdminAppDeps): Hono {
-  const app = new Hono();
-  const metrics = deps.metrics ?? createErrorsMetrics();
-  const spaAssets = createSpaAssetResponder(
-    deps.clientRoot ?? DEFAULT_CLIENT_ROOT,
-  );
-  const ingestRuntime = resolveIngestRuntime({
-    repo: deps.repo,
-    ingestEnabled: deps.ingestEnabled,
-    rateLimiter: deps.rateLimiter,
-    metrics,
-    onOutboxQueued: deps.onOutboxQueued,
-  });
-
-  app.use(secureHeaders());
-  app.use((c, next) =>
-    traceRequest(c.req.raw, classifyErrorsRoute(c.req.path), next),
-  );
-
-  mountOperationalEndpoints(app, deps.repo, metrics);
-
+/** Sentry SDKs that still post envelopes to the console port. */
+function registerEnvelopeRoutes(
+  app: Hono<ConsoleEnv>,
+  ingestRuntime: ResolvedIngestRuntime,
+): void {
   for (const envelopeRoute of [
     "/api/:projectId/envelope",
     "/api/:projectId/envelope/",
@@ -171,11 +73,14 @@ export function createAdminApp(deps: AdminAppDeps): Hono {
     app.options(envelopeRoute, (c) => handleEnvelopeOptions(c));
     app.post(envelopeRoute, (c) => handleEnvelopePost(c, ingestRuntime));
   }
+}
 
-  registerAdminApiRoutes(app, deps);
-  app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
-
-  // Legacy Bugsink issue detail URL redirects: /issues/issue/:uuid(/...) -> 301 /issues/:uuid
+/** Old Bugsink URLs from alert mail and bookmarks keep working. */
+function registerLegacyRedirects(
+  app: Hono<ConsoleEnv>,
+  deps: AdminAppDeps,
+): void {
+  // /issues/issue/:uuid(/...) -> 301 /issues/:uuid
   app.get("/issues/issue/:uuid", (c) =>
     c.redirect(`/issues/${encodeURIComponent(c.req.param("uuid"))}`, 301),
   );
@@ -183,10 +88,15 @@ export function createAdminApp(deps: AdminAppDeps): Hono {
     c.redirect(`/issues/${encodeURIComponent(c.req.param("uuid"))}`, 301),
   );
 
-  // Legacy Bugsink numeric project issue list URL redirects: /issues/:projectId(/) -> 301 /projects/:slug
-  const handleIssuesSegment = async (rawSegment: string): Promise<Response> => {
-    const numericId = parsePositiveIntId(rawSegment);
-    if (numericId !== null) {
+  // /issues/:projectId(/) -> 301 /projects/:slug; any other segment is an
+  // issue page, left to the SPA fallback.
+  for (const route of ["/issues/:segment", "/issues/:segment/"]) {
+    app.get(route, async (c, next) => {
+      const numericId = parsePositiveIntId(c.req.param("segment") ?? "");
+      if (numericId === null) {
+        await next();
+        return;
+      }
       const project = await deps.repo.getProjectAuth(numericId);
       const destination =
         project === null
@@ -196,48 +106,61 @@ export function createAdminApp(deps: AdminAppDeps): Hono {
         status: 301,
         headers: { Location: destination },
       });
-    }
-    return spaAssets.renderShellDocument();
-  };
+    });
+  }
+}
 
-  app.get("/issues/:segment", (c) =>
-    handleIssuesSegment(c.req.param("segment")),
-  );
-  app.get("/issues/:segment/", (c) =>
-    handleIssuesSegment(c.req.param("segment")),
-  );
-
-  app.get("/assets/*", async (c) => {
-    const asset = await spaAssets.serveCachedAsset(
-      c.req.path,
-      "public, max-age=31536000, immutable",
-    );
-    return asset ?? c.notFound();
-  });
-  app.all("/assets/*", (c) => c.notFound());
-
-  app.get("*", async (c) => {
-    const trimmed = c.req.path.slice(1);
-    if (ROOT_PUBLIC_FILES.has(trimmed)) {
-      const rootAsset = await spaAssets.serveCachedAsset(
-        trimmed,
-        "public, max-age=3600",
-      );
-      return rootAsset ?? c.notFound();
-    }
-    return spaAssets.renderShellDocument();
+/**
+ * The console listener on the shared server kit: health, metrics, request
+ * logs, tracing, identity, tRPC at `/trpc` and the client build, plus the
+ * REST admin API, the envelope routes and the legacy Bugsink redirects.
+ */
+export function createAdminServer(deps: AdminAppDeps): ConsoleServer {
+  const metrics = deps.metrics ?? createErrorsMetrics();
+  const ingestRuntime = resolveIngestRuntime({
+    repo: deps.repo,
+    ingestEnabled: deps.ingestEnabled,
+    rateLimiter: deps.rateLimiter,
+    metrics,
+    onOutboxQueued: deps.onOutboxQueued,
   });
 
-  app.onError((error, c) => {
-    console.error(
-      JSON.stringify({
-        message: "errors_admin_request_failed",
-        path: c.req.path,
-        error: error.message,
-      }),
-    );
-    return c.json({ error: "Internal server error" }, 500);
+  return createConsoleServer({
+    name: "errors",
+    port: deps.port ?? DEFAULT_PORT,
+    ...(deps.hostname === undefined ? {} : { hostname: deps.hostname }),
+    identity: identitySchemes(deps.machineToken),
+    metrics: {
+      registry: metrics.register,
+      // A failed snapshot keeps the last gauges and flags them stale rather
+      // than failing the scrape.
+      collect: async () => {
+        try {
+          metrics.refreshFromSnapshot(await deps.repo.getMetricsSnapshot());
+        } catch (error) {
+          metrics.metricsSnapshotRefreshErrorsTotal.inc();
+          metrics.metricsSnapshotStale.set(1);
+          console.warn(
+            JSON.stringify({
+              message: "errors_metrics_snapshot_refresh_failed",
+              error: error instanceof Error ? error.message : String(error),
+            }),
+          );
+        }
+      },
+    },
+    health: { ready: { database: async () => deps.repo.ping() } },
+    trpc: {
+      router: errorsRouter,
+      createContext: (input) => ({ ...input, deps }),
+    },
+    staticDir: deps.clientRoot ?? DEFAULT_CLIENT_ROOT,
+    routes: (app) => {
+      registerEnvelopeRoutes(app, ingestRuntime);
+      registerAdminApiRoutes(app, deps);
+      app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
+      registerLegacyRedirects(app, deps);
+    },
+    ...(deps.onShutdown === undefined ? {} : { onShutdown: deps.onShutdown }),
   });
-
-  return app;
 }
