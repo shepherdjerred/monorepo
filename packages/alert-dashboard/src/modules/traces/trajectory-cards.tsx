@@ -1,4 +1,4 @@
-import { Section, StatusGlyph } from "@shepherdjerred/console-ui";
+import { Section, StatusGlyph, Chip } from "@shepherdjerred/console-ui";
 import type {
   TrajectoryItem,
   TrajectoryMessage,
@@ -40,7 +40,9 @@ function ToolPartPreview({
       <div className="traces-pill-wrap">
         {pill}
         {callId === null ? null : (
-          <code className="rep-mailbox-chip">{callId}</code>
+          <Chip>
+            <code className="ui-mono">{callId}</code>
+          </Chip>
         )}
       </div>
       <pre className="traces-preview-pre">{prettyPrintJson(payloadJson)}</pre>
@@ -160,13 +162,11 @@ function AiSdkEmbedBody({
   return (
     <div className="traces-messages">
       <div className="traces-pill-wrap">
-        <span className="visual-pill" data-sev="info">
+        <Chip severity="info">
           {`${String(item.inputCount)} input${item.inputCount === 1 ? "" : "s"}`}
-        </span>
+        </Chip>
         {item.dimensions === null ? null : (
-          <span className="visual-pill">
-            {`${String(item.dimensions)} dimensions`}
-          </span>
+          <Chip>{`${String(item.dimensions)} dimensions`}</Chip>
         )}
       </div>
       {item.inputPreviews.map((preview, idx) => (
@@ -187,17 +187,17 @@ function ClaudeAgentBody({
     <>
       <div className="traces-pill-wrap">
         {item.sessionId === null ? null : (
-          <code className="rep-mailbox-chip">{`session: ${item.sessionId}`}</code>
+          <Chip>
+            <code className="ui-mono">{`session: ${item.sessionId}`}</code>
+          </Chip>
         )}
         {item.numTurns === null ? null : (
-          <span className="visual-pill" data-sev="info">
-            {`${String(item.numTurns)} turns`}
-          </span>
+          <Chip severity="info">{`${String(item.numTurns)} turns`}</Chip>
         )}
         {item.notionalCostUsd === null ? null : (
-          <span className="visual-pill">
+          <Chip>
             {`Subscription est. ${formatUsdTrace(item.notionalCostUsd)}`}
-          </span>
+          </Chip>
         )}
       </div>
       {item.optionsJson === null ? null : (
@@ -264,14 +264,14 @@ export function TrajectoryCard({
       title={`${String(index + 1)}. ${item.workload ?? item.spanName}`}
       actions={
         <div className="traces-pill-wrap">
-          <span className="visual-pill" data-sev="info">
-            {SHAPE_LABELS[item.shape]}
-          </span>
+          <Chip severity="info">{SHAPE_LABELS[item.shape]}</Chip>
           {isRepair ? statusPill("warning", "!", "Repair attempt") : null}
           {item.status === "error" ? <StatusGlyph severity="error" /> : null}
-          <span className="visual-pill">{item.provider}</span>
+          <Chip>{item.provider}</Chip>
           {modelName === null ? null : (
-            <code className="rep-mailbox-chip">{modelName}</code>
+            <Chip>
+              <code className="ui-mono">{modelName}</code>
+            </Chip>
           )}
           <span className="mono traces-short-id">
             {`${formatTokenInt(item.inputTokens)} in · ${formatTokenInt(item.outputTokens)} out`}
@@ -280,7 +280,7 @@ export function TrajectoryCard({
             {formatValue(item.durationMs, "ms")}
           </span>
           {item.costKind === "subscription" ? (
-            <span className="visual-pill">Subscription est.</span>
+            <Chip>Subscription est.</Chip>
           ) : item.catalogCostUsd === null ? null : (
             <span className="mono traces-short-id">
               {formatUsdTrace(item.catalogCostUsd)}

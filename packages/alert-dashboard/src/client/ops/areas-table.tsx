@@ -1,4 +1,7 @@
-import { StatusGlyph } from "@shepherdjerred/console-ui";
+import {
+  Section as SectionBlock,
+  StatusGlyph,
+} from "@shepherdjerred/console-ui";
 import { isAttention } from "@shepherdjerred/ops-model/severity.ts";
 import type {
   Metric,
@@ -134,13 +137,10 @@ export function AreasTable({
     isAttention(row.section.severity),
   ).length;
   return (
-    <section className="home-section" aria-label="Areas">
-      <header className="ui-section-head">
-        <h2 className="ui-section-title">Areas</h2>
-        <span className="ui-count">
-          {needAttention} of {rows.length} need attention
-        </span>
-      </header>
+    <SectionBlock
+      title="Areas"
+      count={`${String(needAttention)} of ${String(rows.length)} need attention`}
+    >
       <div className="ui-table-scroll">
         <table className="ui-table areas-table" aria-label="Areas">
           <thead>
@@ -202,6 +202,6 @@ export function AreasTable({
           </tbody>
         </table>
       </div>
-    </section>
+    </SectionBlock>
   );
 }

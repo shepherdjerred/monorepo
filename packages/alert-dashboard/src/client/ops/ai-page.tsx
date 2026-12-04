@@ -1,5 +1,7 @@
 import {
   ButtonLink,
+  FigureStrip,
+  Meter,
   Section as SectionBlock,
   StatusGlyph,
 } from "@shepherdjerred/console-ui";
@@ -24,7 +26,7 @@ import {
 import { SignalList } from "./signal-list.tsx";
 import { SeriesChart } from "#client/charts/series-chart.tsx";
 import { useRange } from "#client/charts/use-range.ts";
-import { formatValue } from "#shared/ops-format";
+import { formatValue, unitFormatter } from "#shared/ops-format";
 
 function SpendPanel({
   section,
@@ -46,34 +48,26 @@ function SpendPanel({
       title="API spend this month"
       actions={<StatusGlyph severity={severity} />}
     >
-      <p className="hero-figure">
-        {formatValue(spent, "usd")}
-        <span> of {formatValue(budget, "usd")} budget</span>
-      </p>
-      <div
-        className="visual-meter spend-meter"
-        data-sev={severity}
-        role="meter"
-        aria-valuemin={0}
-        aria-valuemax={budget}
-        aria-valuenow={spent ?? 0}
-        aria-label="Month-to-date spend against budget"
-      >
-        <span
-          className="visual-meter-fill"
-          style={{
-            width: `${String(Math.min((spent ?? 0) / budget, 1) * 100)}%`,
-          }}
+      <FigureStrip
+        label="API spend"
+        figures={[
+          {
+            label: "Month to date",
+            value: formatValue(spent, "usd"),
+            hint: `of ${formatValue(budget, "usd")} budget`,
+          },
+        ]}
+      />
+      <div className="spend-meter">
+        <Meter
+          block
+          label="Month-to-date spend against budget"
+          value={spent}
+          max={budget}
+          format={unitFormatter("usd")}
+          projected={projected}
+          severity={severity === "unknown" ? undefined : severity}
         />
-        {projected === null ? null : (
-          <i
-            className="visual-meter-projection"
-            style={{
-              left: `${String(Math.min(projected / budget, 1) * 100)}%`,
-            }}
-            aria-hidden="true"
-          />
-        )}
       </div>
       <p className="spend-summary">
         Projected month end {formatValue(projected, "usd")}
@@ -134,24 +128,29 @@ function AiBody({
         <QuotaPanel signals={quotas} generatedAt={snapshot.generatedAt} />
         <ToolSpendPanel signals={tools} />
       </div>
-      <div className="charts-heading">
-        <h2 className="block-heading">Usage over time</h2>
-        <RangePicker value={range} onChange={setRange} />
-      </div>
-      <div className="chart-grid">
-        <SeriesChart preset="ai-cost-by-source" range={range} syncKey="ai" />
-        <SeriesChart preset="ai-tokens-by-tool" range={range} syncKey="ai" />
-        <SeriesChart preset="cluster-llm-cost" range={range} syncKey="ai" />
-        <SeriesChart preset="ai-quota" range={range} syncKey="ai" />
-        <SeriesChart preset="provider-billed-cost" range={range} syncKey="ai" />
-        <SeriesChart
-          preset="llm-token-cache-mix"
-          range={range}
-          mode="stacked-area"
-          syncKey="ai"
-          title="Cluster LLM token & cache mix"
-        />
-      </div>
+      <SectionBlock
+        title="Usage over time"
+        actions={<RangePicker value={range} onChange={setRange} />}
+      >
+        <div className="chart-grid">
+          <SeriesChart preset="ai-cost-by-source" range={range} syncKey="ai" />
+          <SeriesChart preset="ai-tokens-by-tool" range={range} syncKey="ai" />
+          <SeriesChart preset="cluster-llm-cost" range={range} syncKey="ai" />
+          <SeriesChart preset="ai-quota" range={range} syncKey="ai" />
+          <SeriesChart
+            preset="provider-billed-cost"
+            range={range}
+            syncKey="ai"
+          />
+          <SeriesChart
+            preset="llm-token-cache-mix"
+            range={range}
+            mode="stacked-area"
+            syncKey="ai"
+            title="Cluster LLM token & cache mix"
+          />
+        </div>
+      </SectionBlock>
       {other.length === 0 ? null : (
         <SectionBlock title="Other signals" count={other.length}>
           <SignalList

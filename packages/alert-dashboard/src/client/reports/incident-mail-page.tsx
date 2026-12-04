@@ -1,7 +1,13 @@
-import { Section, State } from "@shepherdjerred/console-ui";
+import {
+  DataTable,
+  type DataTableColumn,
+  Section,
+  State,
+  Chip,
+} from "@shepherdjerred/console-ui";
 import { AlertSeverity } from "#client/ledger-severity.tsx";
 import { SeveritySchema } from "#shared/schema";
-import { pillSeverity } from "#client/visuals/pill.ts";
+import { toneProps } from "#client/visuals/pill.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
@@ -10,7 +16,6 @@ import { Link, useParams } from "react-router";
 import { HubBackLink } from "#client/back-link.tsx";
 import { PageHeading } from "#client/ops/ops-ui.tsx";
 import { StaleNotice } from "#client/stale-notice.tsx";
-import { DataTable, type DataTableColumn } from "#client/visuals/index.ts";
 import type {
   IncidentMailDetail,
   IncidentMailOccurrence,
@@ -100,14 +105,14 @@ export function IncidentMailBody({
       />
 
       <div className="rep-heading-badges">
-        <span className="visual-pill" data-sev={pillSeverity(statusMeta.tone)}>
-          {statusMeta.label}
-        </span>
-        <code className="rep-mailbox-chip">{detail.mailboxTo}</code>
-        <span className="visual-pill">
+        <Chip {...toneProps(statusMeta.tone)}>{statusMeta.label}</Chip>
+        <Chip>
+          <code className="ui-mono">{detail.mailboxTo}</code>
+        </Chip>
+        <Chip>
           {String(detail.attemptCount)} attempt
           {detail.attemptCount === 1 ? "" : "s"}
-        </span>
+        </Chip>
       </div>
 
       <Section title="Outbox &amp; delivery metadata">
@@ -129,12 +134,7 @@ export function IncidentMailBody({
           <div>
             <dt>Status</dt>
             <dd>
-              <span
-                className="visual-pill"
-                data-sev={pillSeverity(statusMeta.tone)}
-              >
-                {statusMeta.label}
-              </span>
+              <Chip {...toneProps(statusMeta.tone)}>{statusMeta.label}</Chip>
             </dd>
           </div>
           <div>

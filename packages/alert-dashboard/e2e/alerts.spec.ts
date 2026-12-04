@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { figure } from "./helpers.ts";
 
 test("serves the bundled Berkeley Mono as a font instead of the SPA fallback", async ({
   request,
@@ -229,9 +230,8 @@ test("separates Ops alerts (/alerts) from House chores (/house) and scopes Histo
   page,
 }) => {
   await page.goto("/");
-  await page
-    .getByRole("list", { name: "At a glance" })
-    .getByRole("link", { name: /House/u })
+  await figure(page.getByLabel("At a glance"), /House/u)
+    .getByRole("link")
     .click();
   await expect(page).toHaveURL(/\/house$/u);
   await expect(page).toHaveTitle("House · Hub");
@@ -240,7 +240,7 @@ test("separates Ops alerts (/alerts) from House chores (/house) and scopes Histo
   const houseSummary = page.getByRole("region", { name: "House summary" });
   await expect(houseSummary.locator(".ui-strip-cell")).toHaveText([
     "Open chores3",
-    "Urgent1",
+    "Urgent1 Warning",
     "Routine2",
     "Silenced0",
   ]);

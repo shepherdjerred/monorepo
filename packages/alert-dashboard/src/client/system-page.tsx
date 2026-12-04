@@ -1,6 +1,11 @@
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import { type Severity, State, StatusGlyph } from "@shepherdjerred/console-ui";
+import {
+  Section as SectionBlock,
+  type Severity,
+  State,
+  StatusGlyph,
+} from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 
 import { StaleNotice } from "./stale-notice.tsx";
@@ -51,20 +56,9 @@ export function SystemPage(): React.JSX.Element {
             title="System"
             meta="Health of the durable ledger and its external integrations"
           />
-          <section
-            className="ledger-section"
-            aria-labelledby="components-heading"
-          >
-            <header className="ui-section-head">
-              <h2 className="ui-section-title" id="components-heading">
-                Components
-              </h2>
-            </header>
+          <SectionBlock title="Components">
             <div className="ui-table-scroll">
-              <table
-                className="ui-table system-table"
-                aria-labelledby="components-heading"
-              >
+              <table className="ui-table system-table" aria-label="Components">
                 <thead>
                   <tr>
                     <th scope="col">Component</th>
@@ -93,13 +87,8 @@ export function SystemPage(): React.JSX.Element {
                 </tbody>
               </table>
             </div>
-          </section>
-          <section className="ledger-section" aria-labelledby="workers-heading">
-            <header className="ui-section-head">
-              <h2 className="ui-section-title" id="workers-heading">
-                Workers
-              </h2>
-            </header>
+          </SectionBlock>
+          <SectionBlock title="Workers">
             <dl className="def-table">
               <div>
                 <dt>Last successful reconciliation</dt>
@@ -124,7 +113,7 @@ export function SystemPage(): React.JSX.Element {
                 <dd>90 days</dd>
               </div>
             </dl>
-          </section>
+          </SectionBlock>
         </main>
       )}
     </LoadingBlock>

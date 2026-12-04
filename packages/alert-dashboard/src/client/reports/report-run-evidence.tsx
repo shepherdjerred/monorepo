@@ -1,5 +1,5 @@
-import { Section } from "@shepherdjerred/console-ui";
-import { pillSeverity } from "#client/visuals/pill.ts";
+import { Section, Chip } from "@shepherdjerred/console-ui";
+import { toneProps } from "#client/visuals/pill.ts";
 import type { ReportEvidenceReceiptV1 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
 import { ExternalLinkIcon } from "lucide-react";
 import { Link } from "react-router";
@@ -26,28 +26,22 @@ function ReceiptItem(p: {
     >
       <div className="rep-card-top">
         <div className="eng-pill-row">
-          <code className="visual-branch-chip">#{receipt.id}</code>
-          <span
-            className="visual-pill"
-            data-sev={pillSeverity(
-              receipt.status === "success" ? "ok" : "error",
-            )}
-          >
+          <Chip>
+            <code className="ui-mono">#{receipt.id}</code>
+          </Chip>
+          <Chip {...toneProps(receipt.status === "success" ? "ok" : "error")}>
             {receipt.status}
-          </span>
+          </Chip>
           {receipt.semanticStatus === undefined ? null : (
-            <span
-              className="visual-pill"
-              data-sev={pillSeverity(
+            <Chip
+              {...toneProps(
                 receipt.semanticStatus === "passed" ? "ok" : "warning",
               )}
             >
               predicate: {receipt.semanticStatus}
-            </span>
+            </Chip>
           )}
-          {receipt.origin === undefined ? null : (
-            <span className="visual-pill">{receipt.origin}</span>
-          )}
+          {receipt.origin === undefined ? null : <Chip>{receipt.origin}</Chip>}
         </div>
         {receipt.url === undefined ? null : (
           <a
@@ -167,12 +161,7 @@ export function ProvenanceAndHistoryPanel({
           <div>
             <dt>Delivery status</dt>
             <dd>
-              <span
-                className="visual-pill"
-                data-sev={pillSeverity(delivery.tone)}
-              >
-                {delivery.label}
-              </span>
+              <Chip {...toneProps(delivery.tone)}>{delivery.label}</Chip>
               {detail.skipReason === undefined ? null : (
                 <span className="rep-cell-sub mono">
                   {" "}
@@ -234,12 +223,9 @@ export function ProvenanceAndHistoryPanel({
                       {formatPacificShort(sibling.completedAt)}
                     </span>
                     <span className="eng-pill-row">
-                      <span
-                        className="visual-pill"
-                        data-sev={pillSeverity(verdictTone)}
-                      >
+                      <Chip {...toneProps(verdictTone)}>
                         {verdictLabel(sibling.verdict)}
-                      </span>
+                      </Chip>
                       <span className="rep-cell-sub">
                         {deliveryStatusMeta(sibling.deliveryStatus).label}
                       </span>

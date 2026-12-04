@@ -38,6 +38,11 @@ function formatIec(
     : `${scaled.toFixed(1)} ${suffix}`;
 }
 
+/** `formatValue` bound to one unit, for a shared `Meter` or `StackedMeter`. */
+export function unitFormatter(unit: ValueUnit): (value: number) => string {
+  return (value) => formatValue(value, unit);
+}
+
 /** Human value for tiles, digests, and axis ticks. `null` is "no data". */
 export function formatValue(value: number | null, unit: ValueUnit): string {
   if (value === null) return "—";

@@ -4,6 +4,7 @@ import {
 } from "@shepherdjerred/ops-model/tool-links.ts";
 import { expect, test, type Locator } from "@playwright/test";
 
+import { figure } from "./helpers.ts";
 import { DigestReportSchema } from "#shared/ops-schema";
 
 /** How far down the page an element starts, in px. */
@@ -22,24 +23,27 @@ test("home answers what is wrong, where, and what waits on me", async ({
   await expect(banner).toContainText("7 areas need attention");
   await expect(banner).toContainText("Error");
 
-  const glance = page.getByRole("list", { name: "At a glance" });
-  const firing = glance.getByRole("link", { name: /Firing alerts/u });
+  const glance = page.getByLabel("At a glance");
+  const firing = figure(glance, /Firing alerts/u);
   await expect(firing).toContainText("3");
   await expect(firing).toContainText("in 1 group · 1 critical");
-  await expect(firing).toHaveAttribute("href", "/alerts");
+  await expect(firing.getByRole("link")).toHaveAttribute("href", "/alerts");
   // Severity is a glyph with a word, not only the figure's colour.
   await expect(firing).toContainText("Error");
-  const houseTile = glance.getByRole("link", { name: /House/u });
+  const houseTile = figure(glance, /House/u);
   await expect(houseTile).toContainText("3");
   await expect(houseTile).toContainText("home & pet care");
-  await expect(houseTile).toContainText("OK");
-  await expect(houseTile).toHaveAttribute("href", "/house");
-  const waitingTile = glance.getByRole("link", { name: /Waiting on you/u });
+  await expect(houseTile).not.toHaveAttribute("data-sev", /./u);
+  await expect(houseTile.getByRole("link")).toHaveAttribute("href", "/house");
+  const waitingTile = figure(glance, /Waiting on you/u);
   await expect(waitingTile).toContainText("4");
-  await expect(waitingTile).toHaveAttribute("href", "/?show=waiting");
-  const triage = glance.getByRole("link", { name: /Tracker triage/u });
+  await expect(waitingTile.getByRole("link")).toHaveAttribute(
+    "href",
+    "/?show=waiting",
+  );
+  const triage = figure(glance, /Tracker triage/u);
   await expect(triage).toContainText("2");
-  await expect(triage).toHaveAttribute(
+  await expect(triage.getByRole("link")).toHaveAttribute(
     "href",
     "https://tracker.tailnet-1a49.ts.net",
   );
@@ -81,9 +85,8 @@ test("the waiting tile filters the attention panel and brings it into view", asy
   const attention = page.getByRole("region", { name: "Needs attention" });
   const heading = attention.getByRole("heading", { name: "Needs attention" });
   await expect(heading).not.toBeInViewport();
-  await page
-    .getByRole("list", { name: "At a glance" })
-    .getByRole("link", { name: /Waiting on you/u })
+  await figure(page.getByLabel("At a glance"), /Waiting on you/u)
+    .getByRole("link")
     .click();
   await expect(page).toHaveURL(/\/\?show=waiting$/u);
   await expect(
@@ -192,19 +195,19 @@ test("a section page leads with summaries, then trends, then the signals", async
   });
   await expect(maintenance).toContainText("Error");
   // Every metric is on the card, not only the first three.
-  await expect(maintenance.locator(".metric")).toHaveCount(3);
+  await expect(maintenance.getByRole("term")).toHaveCount(3);
   await expect(
     summaries
       .filter({ has: page.getByRole("heading", { name: "Cluster & GitOps" }) })
-      .locator(".metric"),
+      .getByRole("term"),
   ).toHaveCount(4);
 
   // A metric that needs attention says so in words, not only with its bar.
-  const stale = maintenance.locator(".metric", { hasText: "Stale backups" });
+  const stale = figure(maintenance, "Stale backups");
   await expect(stale).toHaveAttribute("data-sev", "error");
   await expect(stale).toContainText("Error");
-  const disk = maintenance.locator(".metric", { hasText: "Max disk used" });
-  await expect(disk).toHaveAttribute("data-sev", "ok");
+  const disk = figure(maintenance, "Max disk used");
+  await expect(disk).not.toHaveAttribute("data-sev", /./u);
   await expect(disk).toHaveText("Max disk used71%");
 
   // One panel per section, each with its count, below the charts.
@@ -400,7 +403,9 @@ test("AI page shows quota windows, spend against budget, and charts", async ({
   await expect(
     page.getByRole("meter", { name: "Claude 7d Weekly quota used" }),
   ).toHaveAttribute("aria-valuenow", "84");
-  await expect(page.getByText("$86.40")).toBeVisible();
+  await expect(
+    page.getByLabel("API spend").getByText("$86.40", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText(/Projected month end \$112\.10/u)).toBeVisible();
   const costChart = page.locator("figure", {
     has: page.getByRole("heading", { name: "AI cost by source" }),

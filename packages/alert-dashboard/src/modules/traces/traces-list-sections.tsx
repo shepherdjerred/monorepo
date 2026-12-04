@@ -3,6 +3,7 @@ import {
   SearchField,
   State,
   StatusGlyph,
+  Chip,
 } from "@shepherdjerred/console-ui";
 import type {
   TraceListItem,
@@ -42,9 +43,7 @@ function ServiceCell({
       ) : (
         <ServiceLink id={catalogMatch.id} />
       )}
-      {environment === null ? null : (
-        <span className="visual-pill">{environment}</span>
-      )}
+      {environment === null ? null : <Chip>{environment}</Chip>}
     </div>
   );
 }
@@ -77,11 +76,7 @@ function TraceRow({
             <code className="mono traces-short-id">
               {item.traceId.slice(0, 12)}
             </code>
-            {item.hasToolIo ? (
-              <span className="visual-pill" data-sev="info">
-                Tool I/O
-              </span>
-            ) : null}
+            {item.hasToolIo ? <Chip severity="info">Tool I/O</Chip> : null}
           </div>
         </div>
       </td>
@@ -97,15 +92,13 @@ function TraceRow({
             <span className="muted">—</span>
           ) : (
             item.models.slice(0, 2).map((model) => (
-              <code key={model} className="rep-mailbox-chip">
-                {model}
-              </code>
+              <Chip key={model}>
+                <code className="ui-mono">{model}</code>
+              </Chip>
             ))
           )}
           {item.providers.slice(0, 2).map((provider) => (
-            <span key={provider} className="visual-pill">
-              {provider}
-            </span>
+            <Chip key={provider}>{provider}</Chip>
           ))}
         </div>
       </td>
@@ -113,9 +106,11 @@ function TraceRow({
         {item.subject === null ? (
           <span className="muted">—</span>
         ) : (
-          <code className="rep-mailbox-chip">
-            {`${item.subject.kind}:${item.subject.id}`}
-          </code>
+          <Chip>
+            <code className="ui-mono">
+              {`${item.subject.kind}:${item.subject.id}`}
+            </code>
+          </Chip>
         )}
       </td>
       <td data-label="Tokens" className="traces-tokens-cell">

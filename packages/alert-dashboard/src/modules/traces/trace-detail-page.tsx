@@ -1,5 +1,10 @@
-import { ButtonLink, State, StatusGlyph } from "@shepherdjerred/console-ui";
-import { pillSeverity } from "#client/visuals/pill.ts";
+import {
+  ButtonLink,
+  State,
+  StatusGlyph,
+  Chip,
+} from "@shepherdjerred/console-ui";
+import { toneProps } from "#client/visuals/pill.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { TraceDetail } from "@shepherdjerred/llm-observability/llm-traces";
@@ -11,7 +16,6 @@ import {
 } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLinkIcon } from "lucide-react";
-import { useId } from "react";
 import { useLocation, useParams, useSearchParams } from "react-router";
 import { z } from "zod";
 
@@ -124,7 +128,6 @@ function TraceDetailBody({
 }): React.JSX.Element {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
-  const baseId = useId();
   const activeTab = parseDetailTab(params.get("tab"));
   const backHref = resolveBackTracesHref(location.state);
 
@@ -150,27 +153,22 @@ function TraceDetailBody({
 
       <div className="rep-heading-badges">
         <StatusGlyph severity={detail.status === "error" ? "error" : "ok"} />
-        <span
-          className="visual-pill"
-          data-sev={pillSeverity(
-            detail.source === "tempo" ? "info" : "warning",
-          )}
-        >
+        <Chip {...toneProps(detail.source === "tempo" ? "info" : "warning")}>
           {detail.source === "tempo"
             ? "Tempo · Full trace"
             : "SeaweedFS · 365d archive"}
-        </span>
+        </Chip>
         {detail.providers.map((provider) => (
-          <span key={provider} className="visual-pill">
-            {provider}
-          </span>
+          <Chip key={provider}>{provider}</Chip>
         ))}
         {detail.models.map((model) => (
-          <span key={model} className="visual-pill" data-sev="info">
+          <Chip key={model} severity="info">
             {model}
-          </span>
+          </Chip>
         ))}
-        <code className="rep-mailbox-chip">{detail.traceId}</code>
+        <Chip>
+          <code className="ui-mono">{detail.traceId}</code>
+        </Chip>
         <span className="rep-heading-actions">
           <ButtonLink href={lokiUrl} target="_blank" rel="noreferrer">
             Correlated Loki logs
@@ -204,10 +202,9 @@ function TraceDetailBody({
         </section>
       ) : null}
 
-      <EngKpiStrip className="traces-kpi-grid" items={kpis} />
+      <EngKpiStrip items={kpis} />
 
       <UrlTabBar
-        baseId={`${baseId}-tab`}
         label="Trace inspector views"
         tabs={DETAIL_TABS}
         labels={DETAIL_TAB_LABELS}
@@ -224,8 +221,8 @@ function TraceDetailBody({
       />
 
       <div
-        role="tabpanel"
-        aria-labelledby={`${baseId}-tab-${activeTab}`}
+        role="group"
+        aria-label="Trace inspector view"
         className="traces-tabpanel"
       >
         {activeTab === "trajectory" ? (

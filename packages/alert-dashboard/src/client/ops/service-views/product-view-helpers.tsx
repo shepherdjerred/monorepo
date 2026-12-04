@@ -11,7 +11,7 @@ import { SeriesChart } from "#client/charts/series-chart.tsx";
 import type { ChartMode } from "#client/charts/uplot-chart.tsx";
 import { facetQuery } from "#client/ops/ops-api.ts";
 import { StaleNotice } from "#client/stale-notice.tsx";
-import type { DataTableColumn } from "#client/visuals/index.ts";
+import type { DataTableColumn } from "@shepherdjerred/console-ui";
 import type { SeriesPresetId, SeriesRange } from "#shared/ops-schema";
 
 export type PresetSpec = {

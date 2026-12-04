@@ -1,3 +1,4 @@
+import { Section as SectionBlock } from "@shepherdjerred/console-ui";
 import { ExternalLinkIcon } from "lucide-react";
 
 import { APPS, TOOLS, type ExternalEntry } from "./external-links.ts";
@@ -43,20 +44,12 @@ function ExternalGroup({
 
 function Launcher(): React.JSX.Element {
   return (
-    <section
-      className="home-section launcher"
-      aria-labelledby="launcher-heading"
-    >
-      <header className="ui-section-head">
-        <h2 className="ui-section-title" id="launcher-heading">
-          Launcher
-        </h2>
-      </header>
+    <SectionBlock title="Launcher">
       <div className="launcher-groups">
         <ExternalGroup title="Apps" entries={APPS} />
         <ExternalGroup title="Tools" entries={TOOLS} />
       </div>
-    </section>
+    </SectionBlock>
   );
 }
 

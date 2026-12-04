@@ -49,15 +49,6 @@
   background: var(--ui-sev-error-soft);
   color: var(--ui-sev-error-text);
 }
-.p-section {
-  border-bottom: 1px solid var(--ui-line);
-}
-.p-section .ui-section-head {
-  flex-wrap: wrap;
-}
-.p-section .ui-section-head .p-muted {
-  font-size: 12.5px;
-}
 .p-subhead {
   margin: 0;
   padding: 14px 20px 8px;
@@ -69,47 +60,6 @@
   margin-left: 6px;
   font-weight: 400;
 }
-@layer ui.app {
-  .p-main summary {
-    cursor: pointer;
-  }
-}
-/* A folding section's head keeps a disclosure triangle. */
-.p-main summary.ui-section-head {
-  list-style: none;
-}
-.p-main summary.ui-section-head::-webkit-details-marker {
-  display: none;
-}
-.p-main summary.ui-section-head::before {
-  content: "▶";
-  align-self: center;
-  width: 9px;
-  color: var(--ui-ink-2);
-  font-size: 9px;
-}
-.p-main details[open] > summary.ui-section-head::before {
-  content: "▼";
-}
-
-/* Figure strips wrap into rows of cells; each cell draws its own left and
-   top hairline, and the strip's clipping hides the ones on the outer edge. */
-.p-section .ui-strip {
-  grid-auto-flow: row;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  overflow: hidden;
-  border-top: 1px solid var(--ui-line);
-}
-.p-section .ui-strip-cell {
-  border-left: 0;
-  box-shadow:
-    -1px 0 0 var(--ui-line),
-    0 -1px 0 var(--ui-line);
-}
-.p-section .ui-strip-cell:not([data-sev]) .ui-strip-figure {
-  color: var(--ui-ink);
-}
-
 /* ---- Reddit outreach ---- */
 /* Status facts as a definition table: label over value, in columns. */
 .p-outreach-status {
@@ -139,9 +89,6 @@
     font-family: var(--ui-font-sans);
     font-variant-numeric: tabular-nums;
   }
-}
-.p-outreach .ui-strip {
-  border-bottom: 0;
 }
 .p-outreach-run-status {
   display: block;
@@ -236,9 +183,6 @@
 }
 
 /* ---- Latest run ---- */
-.p-run .ui-section-title .ui-glyph {
-  gap: 8px;
-}
 .p-run-when {
   color: var(--ui-muted);
   font-size: 12.5px;
@@ -246,33 +190,26 @@
 .p-run .p-footnote {
   padding-top: 10px;
 }
-/* Source health: Home's linked glance cells, flush in the section. */
-.p-health {
-  margin: 0;
-  border-width: 1px 0 0;
-  border-radius: 0;
-}
-
 /* ---- Source tables ---- */
 /* The health links jump to these; on a phone the top bar would cover the
    heading, so they stop below it. */
-.p-source-group,
+#sources-error,
+#sources-working,
 #sources-disabled {
   scroll-margin-top: 16px;
 }
 @media (max-width: 900px) {
-  .p-source-group,
+  #sources-error,
+  #sources-working,
   #sources-disabled {
     scroll-margin-top: calc(var(--ui-topbar) + 12px);
   }
 }
-.p-source-group > .p-table-wrap,
-.p-fold > .p-table-wrap,
-#sources-disabled {
+.p-source-list {
   border-top: 1px solid var(--ui-line);
 }
 @layer ui.app {
-  .p-source-group .ui-table tbody tr:last-child > * {
+  .p-source-list .ui-table tbody tr:last-child > * {
     border-bottom: 0;
   }
 }
@@ -443,9 +380,6 @@
 }
 
 /* ---- History ---- */
-.p-history > summary {
-  padding-bottom: 14px;
-}
 .p-filters {
   flex-wrap: wrap;
   border-top: 1px solid var(--ui-line);
@@ -531,7 +465,6 @@
   .p-source-reason {
     min-width: 0;
   }
-  .p-section .ui-section-head,
   .p-subhead,
   .p-outreach-status,
   .p-empty,

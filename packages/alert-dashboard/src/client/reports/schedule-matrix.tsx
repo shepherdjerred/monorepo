@@ -1,5 +1,5 @@
-import { Button, Section } from "@shepherdjerred/console-ui";
-import { pillSeverity } from "#client/visuals/pill.ts";
+import { Button, Chip, Section, Tabs } from "@shepherdjerred/console-ui";
+import { toneProps } from "#client/visuals/pill.ts";
 import { ExternalLinkIcon, FilterIcon } from "lucide-react";
 import { useMemo } from "react";
 import { Link } from "react-router";
@@ -26,11 +26,7 @@ function Pill({
   readonly tone: PillTone;
   readonly children: React.ReactNode;
 }): React.JSX.Element {
-  return (
-    <span className="visual-pill" data-sev={pillSeverity(tone)}>
-      {children}
-    </span>
-  );
+  return <Chip {...toneProps(tone)}>{children}</Chip>;
 }
 
 function ScheduleDayStrip({
@@ -81,7 +77,9 @@ function ScheduleMatrixRow(p: {
           <span className="rep-schedule-cron mono">{schedule.cronLabel}</span>
         </div>
         <div className="eng-pill-row">
-          <code className="rep-mailbox-chip">{schedule.mailbox.to}</code>
+          <Chip>
+            <code className="ui-mono">{schedule.mailbox.to}</code>
+          </Chip>
           <Pill tone={mode.tone}>{mode.label}</Pill>
           <Pill tone={freshness.tone}>{freshness.label}</Pill>
         </div>
@@ -156,6 +154,9 @@ function ScheduleMatrixRow(p: {
   );
 }
 
+/** The mailbox tab that shows every schedule. */
+const ALL_MAILBOXES = "all";
+
 const SCHEDULE_MAILBOX_SET: ReadonlySet<string> = new Set(SCHEDULE_MAILBOXES);
 
 export function ScheduleMatrix(p: {
@@ -226,41 +227,32 @@ export function ScheduleMatrix(p: {
         </p>
       </header>
 
-      <div
-        className="rep-mailbox-pills"
-        role="group"
-        aria-label="Filter schedules by semantic mailbox"
-      >
-        <button
-          type="button"
-          className={`rep-chip-btn${allSelected ? " rep-chip-btn-active" : ""}`}
-          aria-pressed={allSelected}
-          onClick={() => {
-            onSelectMailbox(undefined);
-          }}
-        >
-          <span>All mailboxes</span>
-          <span className="eng-tab-count">{schedules.length}</span>
-        </button>
-        {SCHEDULE_MAILBOXES.map((mailbox) => {
-          const active = selectedMailbox === mailbox;
-          return (
-            <button
-              key={mailbox}
-              type="button"
-              className={`rep-chip-btn mono${active ? " rep-chip-btn-active" : ""}`}
-              aria-pressed={active}
-              onClick={() => {
-                onSelectMailbox(active ? undefined : mailbox);
-              }}
-            >
-              <span>{mailbox}</span>
-              <span className="eng-tab-count">
-                {countsByMailbox.get(mailbox) ?? 0}
-              </span>
-            </button>
-          );
-        })}
+      <div className="ui-toolbar">
+        <div className="tabs-scroll">
+          <Tabs
+            label="Filter schedules by semantic mailbox"
+            value={
+              selectedMailbox === undefined || allSelected
+                ? ALL_MAILBOXES
+                : selectedMailbox
+            }
+            onChange={(value) => {
+              onSelectMailbox(value === ALL_MAILBOXES ? undefined : value);
+            }}
+            options={[
+              {
+                value: ALL_MAILBOXES,
+                label: "All mailboxes",
+                count: schedules.length,
+              },
+              ...SCHEDULE_MAILBOXES.map((mailbox) => ({
+                value: mailbox,
+                label: mailbox,
+                count: countsByMailbox.get(mailbox) ?? 0,
+              })),
+            ]}
+          />
+        </div>
       </div>
 
       <ul className="rep-schedule-list">

@@ -8,6 +8,7 @@ import {
 } from "@shepherdjerred/ops-model/promotion/reddit-outreach.ts";
 import {
   FigureStrip,
+  Section,
   StatusGlyph,
   type Severity,
 } from "@shepherdjerred/console-ui";
@@ -322,12 +323,7 @@ export function RedditOutreachPanel({
   data: RedditOutreachOverview | undefined;
 }) {
   return (
-    <section className="p-section p-outreach" aria-labelledby="reddit-outreach">
-      <header className="ui-section-head">
-        <h2 id="reddit-outreach" className="ui-section-title">
-          Reddit outreach
-        </h2>
-      </header>
+    <Section title="Reddit outreach">
       {data?.status === "available" ? (
         <>
           <dl className="p-outreach-status">
@@ -376,6 +372,7 @@ export function RedditOutreachPanel({
             Today <span className="p-muted">{data.today.day} Pacific</span>
           </h3>
           <FigureStrip
+            layout="wrap"
             figures={[
               {
                 label: "Listings inspected",
@@ -408,6 +405,6 @@ export function RedditOutreachPanel({
       ) : (
         <p className="p-muted p-empty">Outreach status unavailable.</p>
       )}
-    </section>
+    </Section>
   );
 }

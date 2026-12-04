@@ -1,4 +1,10 @@
-import { StatusGlyph } from "@shepherdjerred/console-ui";
+import {
+  DataTable,
+  type DataTableColumn,
+  Section as SectionBlock,
+  StatusGlyph,
+  Chip,
+} from "@shepherdjerred/console-ui";
 import type { RenovateFacet } from "@shepherdjerred/ops-model/facets.ts";
 import {
   compareRankedRenovateUpdates,
@@ -12,7 +18,6 @@ import { Field } from "@shepherdjerred/console-ui";
 import { useState } from "react";
 
 import { age, formatInstant } from "#client/time.ts";
-import { DataTable, type DataTableColumn } from "#client/visuals/index.ts";
 import {
   durationMilliseconds,
   instantTextToEpochNanoseconds,
@@ -118,7 +123,7 @@ const COLUMNS: readonly DataTableColumn<RankedRow>[] = [
     header: "Execution",
     render: ({ status, disposition }) => (
       <div className="eng-pill-row">
-        <span className="visual-pill">{STATUS[status]}</span>
+        <Chip>{STATUS[status]}</Chip>
         {disposition?.prUrl === undefined ? null : (
           <ExtLink href={disposition.prUrl}>
             {`PR #${new URL(disposition.prUrl).pathname.split("/").at(-1) ?? ""}`}
@@ -269,16 +274,14 @@ export function RenovateRanking({
   const [urgency, setUrgency] = useState("all");
   const [effort, setEffort] = useState("all");
   const [status, setStatus] = useState("all");
-  const heading = <h2 className="block-heading">Ranked dependency queue</h2>;
   if (ranking === undefined) {
     return (
-      <section className="eng-renovate-ranking">
-        {heading}
+      <SectionBlock title="Ranked dependency queue">
         <ScanFailure attempt={latestAttempt} />
         <p className="visual-empty">
           No successful dependency scan has been recorded yet.
         </p>
-      </section>
+      </SectionBlock>
     );
   }
 
@@ -317,8 +320,7 @@ export function RenovateRanking({
         (status === "all" || row.status === status),
     );
   return (
-    <section className="eng-renovate-ranking">
-      {heading}
+    <SectionBlock title="Ranked dependency queue">
       <ScanFailure attempt={attempt} />
       <p className="eng-renovate-meta">
         <span>
@@ -406,6 +408,6 @@ export function RenovateRanking({
             : "No updates match these filters."
         }
       />
-    </section>
+    </SectionBlock>
   );
 }

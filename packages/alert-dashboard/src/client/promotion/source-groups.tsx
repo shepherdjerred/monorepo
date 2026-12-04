@@ -3,7 +3,12 @@ import type {
   PromotionRunSummary,
   PromotionSourceActivity,
 } from "@shepherdjerred/ops-model/promotion/model.ts";
-import { StatusGlyph, type Severity } from "@shepherdjerred/console-ui";
+import {
+  Disclosure,
+  Section,
+  StatusGlyph,
+  type Severity,
+} from "@shepherdjerred/console-ui";
 import { LinkOut, time } from "./ui.tsx";
 import { ActivityStrip } from "./activity-strip.tsx";
 
@@ -58,15 +63,6 @@ function outcome(row: PromotionRunRow): {
 function Outcome({ row }: { row: PromotionRunRow }) {
   const { label, severity } = outcome(row);
   return <StatusGlyph severity={severity} label={label} />;
-}
-
-function GroupHead({ title, count }: { title: string; count: number }) {
-  return (
-    <header className="ui-section-head">
-      <h2 className="ui-section-title">{title}</h2>
-      <span className="ui-count">{count}</span>
-    </header>
-  );
 }
 
 function SourceList({
@@ -214,8 +210,7 @@ export function SourceGroups({
   const checking = summary.rows.filter((row) => row.health === "checking");
   return (
     <>
-      <section id="sources-error" className="p-section p-source-group">
-        <GroupHead title="Needs attention" count={issues.length} />
+      <Section id="sources-error" title="Needs attention" count={issues.length}>
         {issues.length === 0 ? (
           <p className="p-muted p-empty">No unresolved errors for this run.</p>
         ) : (
@@ -226,26 +221,25 @@ export function SourceGroups({
             onHistory={onHistory}
           />
         )}
-      </section>
+      </Section>
       {checking.length > 0 && (
-        <section className="p-section p-source-group">
-          <GroupHead
-            title="In progress or not yet verified"
-            count={checking.length}
-          />
+        <Section
+          title="In progress or not yet verified"
+          count={checking.length}
+        >
           <SourceList
             rows={checking}
             label="Sources in progress"
             activity={activity}
             onHistory={onHistory}
           />
-        </section>
+        </Section>
       )}
-      <section id="sources-working" className="p-section p-source-group">
-        <GroupHead
-          title="Working as expected"
-          count={done.length + waiting.length}
-        />
+      <Section
+        id="sources-working"
+        title="Working as expected"
+        count={done.length + waiting.length}
+      >
         {done.length > 0 && (
           <SourceList
             rows={done}
@@ -272,15 +266,11 @@ export function SourceGroups({
             No confirmed automated results recorded for this run.
           </p>
         )}
-      </section>
-      <details className="p-section p-source-group p-disabled-group">
-        <summary className="ui-section-head">
-          <span className="ui-section-title">Disabled</span>
-          <span className="ui-count">{disabled.length}</span>
-          <span className="p-muted">
-            Missing implementation, credentials, access or paused
-          </span>
-        </summary>
+      </Section>
+      <Disclosure title="Disabled" count={disabled.length}>
+        <p className="p-muted p-empty">
+          Missing implementation, credentials, access or paused
+        </p>
         <div id="sources-disabled">
           <SourceList
             rows={disabled}
@@ -289,7 +279,7 @@ export function SourceGroups({
             onHistory={onHistory}
           />
         </div>
-      </details>
+      </Disclosure>
     </>
   );
 }

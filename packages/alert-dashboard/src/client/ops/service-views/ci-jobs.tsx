@@ -1,5 +1,9 @@
 import type { CiDashboardResponse } from "@shepherdjerred/ops-model/ci-dashboard.ts";
-import { SearchField } from "@shepherdjerred/console-ui";
+import {
+  FigureStrip,
+  type Figure,
+  SearchField,
+} from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
@@ -30,21 +34,12 @@ function SampleTime({
   );
 }
 
-function QueueMetric({
-  label,
-  value,
-}: {
-  readonly label: string;
-  readonly value: number | string | null;
-}): React.JSX.Element {
-  return (
-    <div className="eng-kpi-card">
-      <dt className="eng-kpi-label">{label}</dt>
-      <dd className="eng-kpi-value">
-        {value ?? <span className="ci-queue-unavailable">Unavailable</span>}
-      </dd>
-    </div>
-  );
+/** A queue reading as a figure; a source that failed reads "Unavailable". */
+function queueFigure(label: string, value: number | string | null): Figure {
+  return {
+    label,
+    value: value ?? <span className="ci-queue-unavailable">Unavailable</span>,
+  };
 }
 
 function CiQueue({
@@ -68,30 +63,26 @@ function CiQueue({
             unavailable={unavailable.includes("queue")}
           />
         </header>
-        <dl className="ci-queue-metrics">
-          <QueueMetric
-            label="Ready for a runner"
-            value={queue?.ready ?? null}
-          />
-          <QueueMetric
-            label="Waiting on dependencies"
-            value={queue?.waitingOnDependencies ?? null}
-          />
-          <QueueMetric
-            label="Running workflows"
-            value={queue?.running ?? null}
-          />
-          <QueueMetric
-            label="Oldest queued pipeline age"
-            value={
+        <FigureStrip
+          layout="wrap"
+          label="Woodpecker queue figures"
+          figures={[
+            queueFigure("Ready for a runner", queue?.ready ?? null),
+            queueFigure(
+              "Waiting on dependencies",
+              queue?.waitingOnDependencies ?? null,
+            ),
+            queueFigure("Running workflows", queue?.running ?? null),
+            queueFigure(
+              "Oldest queued pipeline age",
               queue === null
                 ? null
                 : oldestAge == null
                   ? "—"
-                  : queuedPipelineAge(oldestAge, queue.sampledAt)
-            }
-          />
-        </dl>
+                  : queuedPipelineAge(oldestAge, queue.sampledAt),
+            ),
+          ]}
+        />
       </section>
       <section className="ci-queue-source" aria-label="Kueue admission">
         <header className="ci-queue-source-heading">
@@ -101,13 +92,14 @@ function CiQueue({
             unavailable={unavailable.includes("admission")}
           />
         </header>
-        <dl className="ci-queue-metrics">
-          <QueueMetric
-            label="Compute pending"
-            value={admission?.compute ?? null}
-          />
-          <QueueMetric label="Gates pending" value={admission?.gates ?? null} />
-        </dl>
+        <FigureStrip
+          layout="wrap"
+          label="Kueue admission figures"
+          figures={[
+            queueFigure("Compute pending", admission?.compute ?? null),
+            queueFigure("Gates pending", admission?.gates ?? null),
+          ]}
+        />
       </section>
     </div>
   );

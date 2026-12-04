@@ -1,4 +1,10 @@
-import { Section } from "@shepherdjerred/console-ui";
+import {
+  DataTable,
+  type DataTableColumn,
+  Section,
+  Sparkline,
+  StackedMeter,
+} from "@shepherdjerred/console-ui";
 import type {
   BugsinkProjectSummary,
   BugsinkTopIssue,
@@ -15,12 +21,6 @@ import {
 } from "./product-view-helpers.tsx";
 import { MetricStrip } from "#client/ops/ops-ui.tsx";
 import { age } from "#client/time.ts";
-import {
-  DataTable,
-  Sparkline,
-  StackedMeter,
-  type DataTableColumn,
-} from "#client/visuals/index.ts";
 import { formatValue } from "#shared/ops-format";
 import type { SeriesRange } from "#shared/ops-schema";
 
@@ -151,6 +151,7 @@ export function ScoutServiceView({
                   <div key={f.id} className="product-meter-card">
                     <h3>{f.name}</h3>
                     <StackedMeter
+                      block
                       label="7d funnel steps"
                       segments={f.steps.map((s) => ({
                         key: s.label,

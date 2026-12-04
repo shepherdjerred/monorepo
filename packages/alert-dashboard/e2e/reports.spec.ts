@@ -7,6 +7,7 @@ import {
   gotoLoadedPage,
   PHONE,
   violations,
+  figure,
 } from "./helpers.ts";
 
 test("/reports renders KPIs, 14-stream matrix, feed filters, and navigates into run, digest, and incident inspectors", async ({
@@ -20,19 +21,14 @@ test("/reports renders KPIs, 14-stream matrix, feed filters, and navigates into 
   ).toBeVisible();
 
   // 5 KPI cards
-  await expect(page.locator(".eng-kpi-card")).toHaveCount(5);
-  await expect(
-    page.locator(".eng-kpi-card", { hasText: "Needs review" }),
-  ).toContainText("1");
-  await expect(
-    page.locator(".eng-kpi-card", { hasText: "Automated PRs (7d)" }),
-  ).toContainText("2");
-  await expect(
-    page.locator(".eng-kpi-card", { hasText: "Schedule freshness" }),
-  ).toContainText("14 / 14");
-  await expect(
-    page.locator(".eng-kpi-card", { hasText: "Incident outbox" }),
-  ).toContainText("0 pending · 0 failed");
+  const kpis = page.getByLabel("Key figures");
+  await expect(kpis.getByRole("term")).toHaveCount(5);
+  await expect(figure(kpis, "Needs review")).toContainText("1");
+  await expect(figure(kpis, "Automated PRs (7d)")).toContainText("2");
+  await expect(figure(kpis, "Schedule freshness")).toContainText("14 / 14");
+  await expect(figure(kpis, "Incident outbox")).toContainText(
+    "0 pending · 0 failed",
+  );
 
   // 14-stream schedule matrix
   const matrix = page.getByRole("region", {
@@ -89,12 +85,12 @@ test("/reports renders KPIs, 14-stream matrix, feed filters, and navigates into 
     has: page.getByRole("heading", { name: /Findings/u }),
   });
   await expect(findingsSection.locator(".rep-finding-card")).toHaveCount(2);
-  await findingsSection.getByRole("button", { name: "Recovered" }).click();
+  await findingsSection.getByRole("radio", { name: "Recovered" }).click();
   await expect(findingsSection.locator(".rep-finding-card")).toHaveCount(1);
   await expect(findingsSection).toContainText(
     "Previously tracked lodash advisory resolved on main",
   );
-  await findingsSection.getByRole("button", { name: "Active" }).click();
+  await findingsSection.getByRole("radio", { name: "Active" }).click();
   await expect(findingsSection.locator(".rep-finding-card")).toHaveCount(1);
   await expect(findingsSection).toContainText(
     "Moderate advisory awaiting upstream patch release",
@@ -117,7 +113,7 @@ test("/reports renders KPIs, 14-stream matrix, feed filters, and navigates into 
   await expect(checksTable).toContainText("Container & filesystem scan");
 
   // Switch to ?view=email and toggle HTML iframe vs Plain text
-  await page.getByRole("tab", { name: "Rendered email" }).click();
+  await page.getByRole("radio", { name: "Rendered email" }).click();
   await expect(page).toHaveURL(/view=email/u);
   await expect(
     page.locator('iframe[title="Rendered email preview"]'),
@@ -132,7 +128,7 @@ test("/reports renders KPIs, 14-stream matrix, feed filters, and navigates into 
     .getByRole("link", { name: "Reports", exact: true })
     .first()
     .click();
-  await page.getByRole("tab", { name: "Digests" }).click();
+  await page.getByRole("radio", { name: "Digests", exact: true }).click();
   await expect(page).toHaveURL(/tab=digests/u);
   await feedTable
     .locator('tbody a.rep-feed-subject-link[href^="/reports/digests/"]')
@@ -140,14 +136,14 @@ test("/reports renders KPIs, 14-stream matrix, feed filters, and navigates into 
     .click();
   await expect(page).toHaveURL(/\/reports\/digests\/(daily|weekly)\//u);
   await expect(page.getByRole("heading", { name: "Incidents" })).toBeVisible();
-  await page.getByRole("tab", { name: "Rendered email" }).click();
+  await page.getByRole("radio", { name: "Rendered email" }).click();
   await expect(
     page.locator('iframe[title="Rendered email preview"]'),
   ).toBeVisible();
 
   // Navigate to Incident Mail tab -> IncidentMailPage -> linked /alerts/:id
   await page.getByRole("link", { name: /Reports · Digests/u }).click();
-  await page.getByRole("tab", { name: "Incident mail" }).click();
+  await page.getByRole("radio", { name: "Incident mail" }).click();
   await expect(page).toHaveURL(/tab=incidents/u);
   await feedTable
     .getByRole("link", { name: "Warning: Storage volume is nearly full" })

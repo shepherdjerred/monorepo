@@ -1,4 +1,11 @@
-import { Chip, useCapped } from "@shepherdjerred/console-ui";
+import {
+  Chip,
+  DataTable,
+  Section as SectionBlock,
+  type DataTableColumn,
+  Meter,
+  useCapped,
+} from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import type {
   GitHubFacet,
@@ -19,15 +26,13 @@ import { facetsQuery } from "./ops-api.ts";
 import { StaleNotice } from "#client/stale-notice.tsx";
 import { age } from "#client/time.ts";
 import {
-  BudgetMeter,
-  DataTable,
   StackTree,
-  type DataTableColumn,
   type StackCheckState,
   type StackMergeableState,
   type StackPullRequest,
   type StackReviewDecision,
 } from "#client/visuals/index.ts";
+import { unitFormatter } from "#shared/ops-format";
 import "#styles/engineering.css";
 import { Identifier } from "#client/visuals/identifier.tsx";
 
@@ -122,14 +127,14 @@ const NOTICE_COLUMNS: readonly DataTableColumn<TrackerNotice>[] = [
       <div className="eng-pkg-cell">
         <span>{notice.title}</span>
         <span className="eng-pkg-sub">
-          <span className="visual-pill" data-sev="info">
-            {notice.kind}
-          </span>
+          <Chip severity="info">{notice.kind}</Chip>
           {notice.owner === null ? null : <span>{`@${notice.owner}`}</span>}
           {notice.scopes.slice(0, 3).map((scope) => (
-            <code key={scope} className="visual-branch-chip">
-              <Identifier value={scope} />
-            </code>
+            <Chip key={scope}>
+              <code className="ui-mono">
+                <Identifier value={scope} />
+              </code>
+            </Chip>
           ))}
         </span>
       </div>
@@ -157,7 +162,7 @@ const PROJECT_COLUMNS: readonly DataTableColumn<TrackerProjectSummary>[] = [
     key: "team",
     header: "Team",
     sortValue: (proj) => proj.team,
-    render: (proj) => <span className="visual-pill">{proj.team}</span>,
+    render: (proj) => <Chip>{proj.team}</Chip>,
   },
   {
     key: "openCount",
@@ -183,11 +188,12 @@ function RateLimitMeter({
   readonly bucket: GitHubRateLimitBucket | null;
 }): React.JSX.Element {
   return (
-    <BudgetMeter
+    <Meter
+      block
       label={label}
       value={bucket === null ? null : bucket.used}
       max={bucket === null ? 5000 : Math.max(1, bucket.limit)}
-      unit="count"
+      format={unitFormatter("count")}
       detail={
         bucket === null
           ? "Rate limit unavailable"
@@ -211,13 +217,11 @@ function GitHubStacksPanel({
   const capped = useCapped(nonRenovatePrs, FLOW_CAP);
 
   return (
-    <section className="eng-flow-panel" aria-labelledby="flow-stacks-heading">
-      <header className="ui-section-head">
-        <h3 id="flow-stacks-heading" className="ui-section-title">
-          git-spice PR stacks
-        </h3>
-        <span className="ui-count">{nonRenovatePrs.length}</span>
-      </header>
+    <SectionBlock
+      title="git-spice PR stacks"
+      count={nonRenovatePrs.length}
+      headingLevel={3}
+    >
       <div id={stackContainerId}>
         <StackTree
           pullRequests={capped.shown}
@@ -255,7 +259,7 @@ function GitHubStacksPanel({
           bucket={github.rateLimits.core}
         />
       </div>
-    </section>
+    </SectionBlock>
   );
 }
 
@@ -269,13 +273,11 @@ function TrackerCoordinationPanel({
   );
 
   return (
-    <section className="eng-flow-panel" aria-labelledby="flow-forum-heading">
-      <header className="ui-section-head">
-        <h3 id="flow-forum-heading" className="ui-section-title">
-          Forum coordination and throughput
-        </h3>
-        <span className="ui-count">{tracker.activeNotices.length}</span>
-      </header>
+    <SectionBlock
+      title="Forum coordination and throughput"
+      count={tracker.activeNotices.length}
+      headingLevel={3}
+    >
       <div className="eng-throughput-strip">
         <Chip label="Completed 7d" value={tracker.completed7dCount} />
         <Chip label="Triage" value={tracker.triageCount} />
@@ -303,7 +305,7 @@ function TrackerCoordinationPanel({
           emptyMessage="No active Tracker projects."
         />
       )}
-    </section>
+    </SectionBlock>
   );
 }
 

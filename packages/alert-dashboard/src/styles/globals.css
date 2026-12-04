@@ -197,51 +197,7 @@
   margin: 0;
   padding: 0;
 }
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.12rem 0.45rem;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-radius-md);
-  color: var(--ui-ink);
-  font-size: var(--ui-text-sm);
-  text-decoration: none;
-}
-.chip:hover {
-  background: var(--ui-hover);
-}
-@layer ui.app {
-  .chip svg {
-    width: 0.7rem;
-    height: 0.7rem;
-  }
-}
-.service-chip {
-  color: var(--ui-accent);
-  font-weight: 650;
-}
 /* A heading over the blocks that follow it, in the section-head look. */
-.block-heading {
-  margin: 0;
-  padding: var(--ui-space-4) var(--ui-gutter) 9px;
-  color: var(--ui-ink);
-  font-size: var(--ui-text-lg);
-  font-weight: var(--ui-weight-strong);
-}
-
-.charts-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ui-space-3);
-  flex-wrap: wrap;
-  padding: var(--ui-space-4) var(--ui-gutter) 9px;
-}
-.charts-heading .block-heading {
-  padding: 0;
-}
 .chart-panel {
   min-width: 0;
   margin: 0;
@@ -344,9 +300,6 @@
   }
 }
 /* The figures beside the spend panel are as tall as their content. */
-.ai-row > .metric-row {
-  align-self: start;
-}
 /* Two panels on tracks every row of the page shares, stretched to one height
    so neither leaves a hole beside the other. */
 .ai-row,
@@ -431,23 +384,6 @@
   border-bottom: 0;
   color: var(--ui-ink);
   font-weight: 700;
-}
-
-.hero-figure {
-  margin: 0;
-  padding: 0 var(--ui-gutter) var(--ui-space-3);
-  color: var(--ui-ink);
-  font-size: 2.6rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-}
-@layer ui.app {
-  .hero-figure span {
-    color: var(--ui-muted);
-    font-size: 0.95rem;
-    font-weight: 500;
-    letter-spacing: 0;
-  }
 }
 .spend-meter {
   margin: 0 var(--ui-gutter) var(--ui-space-3);
@@ -662,18 +598,15 @@
     justify-items: start;
     text-align: left;
   }
-  .hero-figure {
-    font-size: 2.1rem;
-  }
 }
 
-.attention-panel {
+#needs-attention {
   scroll-margin-top: 16px;
 }
 
 @media (max-width: 900px) {
   /* The top bar is sticky at this width and would cover the panel's heading. */
-  .attention-panel {
+  #needs-attention {
     scroll-margin-top: calc(var(--ui-topbar) + 12px);
   }
 }
@@ -761,4 +694,12 @@
   .chart-table summary:hover {
     color: var(--ui-ink);
   }
+}
+
+/* View tabs in a toolbar scroll sideways inside their own box, so a long
+   row never widens the page. */
+.tabs-scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
 }

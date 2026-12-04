@@ -452,6 +452,20 @@ describe("StackedMeter", () => {
     expect(html).toContain('<span class="ui-meter-reading">100</span>');
   });
 
+  test("a segment can take the accent tone instead of a severity", () => {
+    const html = renderToStaticMarkup(
+      <StackedMeter
+        label="Outcomes"
+        segments={[
+          { key: "saved", label: "Saved", value: 3, tone: "accent" },
+          { key: "clean", label: "Clean", value: 1, severity: "ok" },
+        ]}
+      />,
+    );
+    expect(html).toContain('data-tone="accent"');
+    expect(html).toContain('data-tone="ok"');
+  });
+
   test("handles a zero total without dividing by zero", () => {
     const html = renderToStaticMarkup(
       <StackedMeter

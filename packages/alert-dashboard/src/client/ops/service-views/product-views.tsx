@@ -1,4 +1,13 @@
-import { ButtonLink, Section } from "@shepherdjerred/console-ui";
+import {
+  ButtonLink,
+  DataTable,
+  type DataTableColumn,
+  Section,
+  StackedMeter,
+  StatusMatrix,
+  type StatusMatrixCell,
+  Chip,
+} from "@shepherdjerred/console-ui";
 import { Temporal } from "@js-temporal/polyfill";
 import type {
   FlagsFlagSummary,
@@ -24,13 +33,6 @@ import {
   txtCol,
 } from "./product-view-helpers.tsx";
 import { MetricStrip } from "#client/ops/ops-ui.tsx";
-import {
-  DataTable,
-  StackedMeter,
-  StatusMatrix,
-  type DataTableColumn,
-  type StatusMatrixCell,
-} from "#client/visuals/index.ts";
 import type { SeriesRange } from "#shared/ops-schema";
 import "#styles/product.css";
 
@@ -62,9 +64,9 @@ function isReviewOverdue(reviewBy: string): boolean {
 
 function enabledPill(enabled: boolean): React.JSX.Element {
   return (
-    <span className="visual-pill" data-sev={enabled ? "ok" : undefined}>
+    <Chip {...(enabled ? { severity: "ok" as const } : {})}>
       {enabled ? "✓ Enabled" : "— Off"}
-    </span>
+    </Chip>
   );
 }
 
@@ -107,14 +109,11 @@ const FLAGS_INVENTORY_COLUMNS: readonly DataTableColumn<FlagsFlagSummary>[] = [
             <span className="product-cell-primary">{f.defaultOffReason}</span>
           )}
           {f.reviewBy === undefined ? null : (
-            <span
-              className="visual-pill"
-              data-sev={overdue ? "error" : "warning"}
-            >
+            <Chip severity={overdue ? "error" : "warning"}>
               {overdue
                 ? `✕ Overdue (${f.reviewBy})`
                 : `! Review by ${f.reviewBy}`}
-            </span>
+            </Chip>
           )}
         </div>
       );
@@ -241,25 +240,26 @@ function FlagsServiceView({
               <MetricStrip metrics={kpis} />
               <div className="product-meter-card">
                 <StackedMeter
+                  block
                   label="Rollout mix across managed flags"
                   segments={[
                     {
                       key: "prod",
                       label: "Prod enabled",
                       value: flags.prodEnabledCount,
-                      color: "var(--ui-sev-ok)",
+                      severity: "ok",
                     },
                     {
                       key: "beta-only",
                       label: "Beta only",
                       value: betaOnly,
-                      color: "var(--ui-sev-info)",
+                      severity: "info",
                     },
                     {
                       key: "off",
                       label: "Default-off",
                       value: offBoth,
-                      color: "var(--ui-sev-warning)",
+                      severity: "warning",
                     },
                   ]}
                 />

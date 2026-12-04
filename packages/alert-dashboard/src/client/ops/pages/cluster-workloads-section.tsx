@@ -1,20 +1,22 @@
-import { Button } from "@shepherdjerred/console-ui";
+import {
+  Button,
+  DataTable,
+  type DataTableColumn,
+  Meter,
+  Chip,
+} from "@shepherdjerred/console-ui";
 import type {
   ClusterFacet,
   ClusterWorkload,
 } from "@shepherdjerred/ops-model/facets.ts";
-import { useId, useMemo, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { z } from "zod";
 
 import { useRange } from "#client/charts/use-range.ts";
 import { PageHeading, RangePicker } from "#client/ops/ops-ui.tsx";
 import { age } from "#client/time.ts";
-import {
-  BudgetMeter,
-  DataTable,
-  type DataTableColumn,
-} from "#client/visuals/index.ts";
+import { unitFormatter } from "#shared/ops-format";
 import type { SeriesRange } from "#shared/ops-schema";
 
 import {
@@ -22,7 +24,7 @@ import {
   ClusterOverviewStrip,
   ClusterStorageSection,
 } from "./cluster-storage-section.tsx";
-import { pillSeverity } from "#client/visuals/pill.ts";
+import { toneProps } from "#client/visuals/pill.ts";
 
 const ExplorerTabSchema = z.enum([
   "nodes",
@@ -38,10 +40,10 @@ function dbPill(
   text: string,
 ): React.JSX.Element {
   return (
-    <span className="visual-pill" data-sev={pillSeverity(tone)}>
+    <Chip {...toneProps(tone)}>
       <span aria-hidden="true">{glyph}</span>
       <span>{text}</span>
-    </span>
+    </Chip>
   );
 }
 
@@ -81,11 +83,12 @@ const DATABASE_COLUMNS: readonly DataTableColumn<
         "—"
       ) : (
         <div className="platform-inline-meter">
-          <BudgetMeter
+          <Meter
+            block
             label={`${r.name} PVC`}
             value={r.usedBytes}
             max={r.capacityBytes}
-            unit="bytes"
+            format={unitFormatter("bytes")}
           />
         </div>
       ),
@@ -229,12 +232,10 @@ export function ClusterExplorerBody(props: {
     includeRetainedPools: boolean,
   ) => ClusterWorkload[];
   readonly renderTabBar: (
-    baseId: string,
     active: ExplorerTab,
     onSelect: (next: ExplorerTab) => void,
   ) => ReactNode;
 }): React.JSX.Element {
-  const baseId = useId();
   const [range, setRange] = useRange("7d");
   const [params, setParams] = useSearchParams();
   const parsed = ExplorerTabSchema.safeParse(params.get("tab"));
@@ -252,14 +253,14 @@ export function ClusterExplorerBody(props: {
         <p className="lede">{`Cluster facet observed ${age(props.generatedAt)}${props.stale ? " · stale" : ""}.`}</p>
       )}
       <ClusterOverviewStrip cluster={props.cluster} />
-      {props.renderTabBar(`${baseId}-tab`, activeTab, (next) => {
+      {props.renderTabBar(activeTab, (next) => {
         const updated = new URLSearchParams(params);
         updated.set("tab", next);
         setParams(updated, { replace: true });
       })}
       <div
-        role="tabpanel"
-        aria-labelledby={`${baseId}-tab-${activeTab}`}
+        role="group"
+        aria-label="Cluster explorer view"
         className="platform-tabpanel"
       >
         <ClusterTabContent

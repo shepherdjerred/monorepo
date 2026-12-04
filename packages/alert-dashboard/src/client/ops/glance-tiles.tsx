@@ -1,4 +1,8 @@
-import { StatusGlyph } from "@shepherdjerred/console-ui";
+import {
+  FigureStrip,
+  type Figure,
+  type RenderLinkProps,
+} from "@shepherdjerred/console-ui";
 import {
   findMetric,
   findSection,
@@ -16,6 +20,7 @@ import { Link } from "react-router";
 
 import { WAITING_PATH } from "./attention-filter.ts";
 import { showAttentionPanel } from "./attention-panel.tsx";
+import { severeFigure } from "./figures.tsx";
 import {
   firingAlertSignals,
   firingAlertsHint,
@@ -40,57 +45,55 @@ function reading(section: Section, metricId: string): Reading {
       };
 }
 
-function Stat({
-  label,
-  value,
-  severity,
-  hint,
-  target,
-}: {
-  readonly label: string;
-  readonly value: string;
-  readonly severity: Severity;
-  readonly hint: string;
-  /** An in-app path, or another app's URL. */
-  readonly target:
-    | { readonly to: string; readonly onClick?: () => void }
-    | { readonly href: string };
-}): React.JSX.Element {
-  const external = "href" in target;
-  const content = (
-    <>
-      <span className="glance-label">
-        {label}
-        {external ? (
-          <ExternalLinkIcon className="glance-external" aria-hidden="true" />
-        ) : null}
-      </span>
-      <span className="glance-value">
-        <span className="glance-figure">{value}</span>
-        <StatusGlyph severity={severity} />
-      </span>
-      <span className="glance-hint">{hint}</span>
-    </>
-  );
-  return (
-    <li className="glance-cell" data-sev={severity}>
-      {external ? (
-        <a href={target.href} target="_blank" rel="noreferrer">
-          {content}
-        </a>
-      ) : (
-        <Link to={target.to} onClick={target.onClick}>
-          {content}
-        </Link>
-      )}
-    </li>
+/** Another app's URL, which opens in a new tab. */
+function isExternal(href: string): boolean {
+  return /^https?:/u.test(href);
+}
+
+/** Routes a figure's link in the app; another app's URL opens in a new tab. */
+function renderGlanceLink(props: RenderLinkProps): React.JSX.Element {
+  return isExternal(props.href) ? (
+    <a
+      href={props.href}
+      className={props.className}
+      target="_blank"
+      rel="noreferrer"
+    >
+      {props.children}
+    </a>
+  ) : (
+    <Link
+      to={props.href}
+      className={props.className}
+      onClick={props.href === WAITING_PATH ? showAttentionPanel : undefined}
+    >
+      {props.children}
+    </Link>
   );
 }
 
+/** One headline figure, linked to where the number is acted on. */
+function stat(
+  label: string,
+  { text, severity }: Reading,
+  hint: string,
+  href: string,
+): Figure {
+  const value = isExternal(href) ? (
+    <>
+      {text}
+      <ExternalLinkIcon className="figure-link-icon" aria-hidden="true" />
+    </>
+  ) : (
+    text
+  );
+  return severeFigure(label, value, severity, { hint, href });
+}
+
 /**
- * The headline numbers Home leads with, as one strip of figure cells. Each
- * cell states its severity as a glyph and word, and links to where the number
- * is acted on.
+ * The headline numbers Home leads with, as one figure strip. Each figure
+ * states its severity as a glyph and word, and links to where the number is
+ * acted on.
  */
 export function GlanceTiles({
   snapshot,
@@ -107,40 +110,41 @@ export function GlanceTiles({
     METRIC_IDS.trackerTriage,
   );
   return (
-    <ul className="glance-strip" aria-label="At a glance">
-      <Stat
-        label="Firing alerts"
-        value={firing.text}
-        severity={firingAlertsSeverity(firing.severity, alerts)}
-        hint={firingAlertsHint(
-          firingAlertSignals(alerts).length,
-          critical.text,
-        )}
-        target={{ to: "/alerts" }}
-      />
-      {houseMetric === undefined ? null : (
-        <Stat
-          label="House"
-          value={formatValue(houseMetric.value, houseMetric.unit)}
-          severity="ok"
-          hint={houseMetric.value === 0 ? "all caught up" : "home & pet care"}
-          target={{ to: "/house" }}
-        />
-      )}
-      <Stat
-        label="Waiting on you"
-        value={String(needsMe.length)}
-        severity={waitingSeverity(needsMe)}
-        hint="Next action is yours"
-        target={{ to: WAITING_PATH, onClick: showAttentionPanel }}
-      />
-      <Stat
-        label="Tracker triage"
-        value={triage.text}
-        severity={triage.severity}
-        hint="Issues to triage"
-        target={{ href: APP_HOSTS.tracker }}
-      />
-    </ul>
+    <FigureStrip
+      layout="wrap"
+      label="At a glance"
+      renderLink={renderGlanceLink}
+      figures={[
+        stat(
+          "Firing alerts",
+          {
+            text: firing.text,
+            severity: firingAlertsSeverity(firing.severity, alerts),
+          },
+          firingAlertsHint(firingAlertSignals(alerts).length, critical.text),
+          "/alerts",
+        ),
+        ...(houseMetric === undefined
+          ? []
+          : [
+              stat(
+                "House",
+                {
+                  text: formatValue(houseMetric.value, houseMetric.unit),
+                  severity: "ok",
+                },
+                houseMetric.value === 0 ? "all caught up" : "home & pet care",
+                "/house",
+              ),
+            ]),
+        stat(
+          "Waiting on you",
+          { text: String(needsMe.length), severity: waitingSeverity(needsMe) },
+          "Next action is yours",
+          WAITING_PATH,
+        ),
+        stat("Tracker triage", triage, "Issues to triage", APP_HOSTS.tracker),
+      ]}
+    />
   );
 }

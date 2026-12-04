@@ -1,4 +1,4 @@
-import { Tabs } from "@shepherdjerred/console-ui";
+import { Section as SectionBlock, Tabs } from "@shepherdjerred/console-ui";
 import { needsMeSignals } from "@shepherdjerred/ops-model/assemble.ts";
 import { actionableSignals } from "@shepherdjerred/ops-model/signals/signal-groups.ts";
 import type {
@@ -81,21 +81,15 @@ export function AttentionPanel({
   const [filter] = useAttentionFilter();
   const signals = attentionLists(snapshot)[filter];
   return (
-    <section
-      className="home-section attention-panel"
+    <SectionBlock
       id={PANEL_ID}
-      aria-labelledby="attention-heading"
+      title="Needs attention"
+      count={
+        filter === "all"
+          ? `${String(signals.length)} to act on`
+          : `${String(signals.length)} waiting on you`
+      }
     >
-      <header className="ui-section-head">
-        <h2 className="ui-section-title" id="attention-heading">
-          Needs attention
-        </h2>
-        <span className="ui-count">
-          {filter === "all"
-            ? `${String(signals.length)} to act on`
-            : `${String(signals.length)} waiting on you`}
-        </span>
-      </header>
       {/* Keyed so a list expanded under one filter starts capped under the other. */}
       <SignalList
         key={filter}
@@ -106,6 +100,6 @@ export function AttentionPanel({
         area={areaTitle}
         cap={ATTENTION_CAP}
       />
-    </section>
+    </SectionBlock>
   );
 }

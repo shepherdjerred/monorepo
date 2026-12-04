@@ -1,4 +1,9 @@
-import { Section } from "@shepherdjerred/console-ui";
+import {
+  FigureStrip,
+  DataTable,
+  type DataTableColumn,
+  Section,
+} from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import type {
   BugsinkTopIssue,
@@ -22,9 +27,8 @@ import {
   tableCol,
   WORKLOAD_COLUMNS,
 } from "#client/ops/pages/cluster-page.tsx";
-import { kpiCard } from "#client/ops/pages/cluster-storage-section.tsx";
+import { kpiFigure } from "#client/ops/figures.tsx";
 import { age } from "#client/time.ts";
-import { DataTable, type DataTableColumn } from "#client/visuals/index.ts";
 import { formatValue } from "#shared/ops-format";
 import type { SeriesRange, ServiceDetail } from "#shared/ops-schema";
 import "#styles/platform.css";
@@ -129,26 +133,29 @@ function TemporalServiceView({
       <FacetStatus state={temporalState} label="Temporal data" />
       <Section title="Temporal control plane & schedules">
         {summary === undefined ? null : (
-          <div className="platform-kpi-grid">
-            {kpiCard(
-              "Total schedules",
-              String(summary.total),
-              "Declarative fleet",
-            )}
-            {kpiCard("Active", String(summary.active), "Running on cadence")}
-            {kpiCard(
-              "Paused",
-              String(summary.paused),
-              "Explicitly paused",
-              "info",
-            )}
-            {kpiCard(
-              "Failing",
-              String(summary.failing),
-              "Recent workflow failures",
-              summary.failing > 0 ? "error" : "ok",
-            )}
-          </div>
+          <FigureStrip
+            layout="wrap"
+            figures={[
+              kpiFigure(
+                "Total schedules",
+                String(summary.total),
+                "Declarative fleet",
+              ),
+              kpiFigure("Active", String(summary.active), "Running on cadence"),
+              kpiFigure(
+                "Paused",
+                String(summary.paused),
+                "Explicitly paused",
+                "info",
+              ),
+              kpiFigure(
+                "Failing",
+                String(summary.failing),
+                "Recent workflow failures",
+                summary.failing > 0 ? "error" : "ok",
+              ),
+            ]}
+          />
         )}
         <SeriesChart
           preset="temporal-schedules-by-state"

@@ -132,7 +132,7 @@ describe("TheStormPage", () => {
     // Synthesized ts-mc.net analytics & funnel
     expect(html).toContain("ts-mc.net community traffic");
     expect(html).toContain("The Storm player activation:");
-    expect(html).toContain("visual-sparkline");
+    expect(html).toContain("ui-sparkline");
 
     // Required 4 SeriesChart panels
     expect(html).toContain("Online players by edition");

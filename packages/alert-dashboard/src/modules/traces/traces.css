@@ -6,10 +6,6 @@
   min-width: 0;
 }
 
-.traces-kpi-grid {
-  margin-bottom: 0;
-}
-
 /* ---- Filter Bar & Responsive Table ---- */
 .traces-sub {
   margin: 0;
@@ -440,4 +436,8 @@
   .traces-decisions-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.traces-s3-key {
+  overflow-wrap: anywhere;
 }

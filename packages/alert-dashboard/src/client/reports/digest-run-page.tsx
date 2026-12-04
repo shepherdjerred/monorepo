@@ -1,5 +1,5 @@
-import { Section, State } from "@shepherdjerred/console-ui";
-import { pillSeverity } from "#client/visuals/pill.ts";
+import { Section, State, Chip } from "@shepherdjerred/console-ui";
+import { toneProps } from "#client/visuals/pill.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import {
@@ -56,27 +56,27 @@ export function DigestRunBody({
       />
 
       <div className="rep-heading-badges">
-        <span className="visual-pill" data-sev={pillSeverity(statusMeta.tone)}>
-          {statusMeta.label}
-        </span>
+        <Chip {...toneProps(statusMeta.tone)}>{statusMeta.label}</Chip>
         {detail.skipReason === undefined ? null : (
-          <span className="visual-pill">{detail.skipReason}</span>
+          <Chip>{detail.skipReason}</Chip>
         )}
-        <code className="rep-mailbox-chip">{detail.periodKey}</code>
-        <code className="rep-mailbox-chip">{detail.mailboxTo}</code>
+        <Chip>
+          <code className="ui-mono">{detail.periodKey}</code>
+        </Chip>
+        <Chip>
+          <code className="ui-mono">{detail.mailboxTo}</code>
+        </Chip>
       </div>
 
       <DetailViewTabs
         ariaLabel="Digest detail view"
-        idPrefix="digest-view"
         viewMode={viewMode}
         onSelect={setView}
       />
 
       <div
-        role="tabpanel"
-        id={`digest-view-panel-${viewMode}`}
-        aria-labelledby={`digest-view-tab-${viewMode}`}
+        role="group"
+        aria-label="Digest detail content"
         className="rep-detail-page"
       >
         {viewMode === "email" ? (

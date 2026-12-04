@@ -1,5 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { expect, test, type Page } from "@playwright/test";
+import { figure } from "./helpers.ts";
 
 import {
   volumeSnapshotResponse,
@@ -207,10 +208,7 @@ for (const variant of VARIANTS) {
     expect(box?.y).toBeLessThan(MAX_AREAS_TOP);
     // The count metric is `ok` in one variant and `error` in the other; a
     // critical alert fires in both, so the tile is an error in both.
-    const firing = page
-      .getByRole("list", { name: "At a glance" })
-      .getByRole("listitem")
-      .filter({ hasText: "Firing alerts" });
+    const firing = figure(page.getByLabel("At a glance"), "Firing alerts");
     await expect(firing).toHaveAttribute("data-sev", "error");
     await expect(firing).toContainText("Error");
   });

@@ -1,5 +1,12 @@
-import type { ReactNode } from "react";
-import { SEVERITY_ICON } from "@shepherdjerred/console-ui/components/status-glyph.tsx";
+import type { ReactElement, ReactNode } from "react";
+import {
+  plainLink,
+  type RenderLinkProps,
+} from "@shepherdjerred/console-ui/components/link.tsx";
+import {
+  SEVERITY_ICON,
+  SEVERITY_LABEL,
+} from "@shepherdjerred/console-ui/components/status-glyph.tsx";
 import type { Severity } from "@shepherdjerred/console-ui/tokens.ts";
 
 export type Figure = {
@@ -12,7 +19,10 @@ export type Figure = {
    * say what the figure measures.
    */
   readonly severity?: Severity;
-  /** Makes the figure a link to the list it counts. */
+  /**
+   * Makes the whole cell a link to the list it counts (the figure is the
+   * link; its cell is the click target).
+   */
   readonly href?: string;
 };
 
@@ -25,6 +35,8 @@ export type FigureStripProps = {
    * sidebar breakpoint; `wrap` fits as many 168px cells as the width allows.
    */
   readonly layout?: "row" | "wrap";
+  /** Renders each linked figure, e.g. `(props) => <Link to={props.href} {...props} />`. */
+  readonly renderLink?: (props: RenderLinkProps) => ReactElement;
 };
 
 const GLYPH_SEVERITIES: ReadonlySet<Severity> = new Set([
@@ -33,7 +45,13 @@ const GLYPH_SEVERITIES: ReadonlySet<Severity> = new Set([
   "unknown",
 ]);
 
-function FigureValue({ figure }: { readonly figure: Figure }): ReactNode {
+function FigureValue({
+  figure,
+  renderLink,
+}: {
+  readonly figure: Figure;
+  readonly renderLink: (props: RenderLinkProps) => ReactElement;
+}): ReactNode {
   const severity = figure.severity;
   const Icon =
     severity !== undefined && GLYPH_SEVERITIES.has(severity)
@@ -45,14 +63,20 @@ function FigureValue({ figure }: { readonly figure: Figure }): ReactNode {
         <Icon className="ui-glyph-icon" aria-hidden="true" />
       )}
       {figure.value}
+      {Icon === undefined || severity === undefined ? null : (
+        <span className="ui-sr-only"> {SEVERITY_LABEL[severity]}</span>
+      )}
     </>
   );
   return figure.href === undefined ? (
     <span className="ui-strip-figure">{content}</span>
   ) : (
-    <a className="ui-strip-figure" href={figure.href}>
-      {content}
-    </a>
+    renderLink({
+      href: figure.href,
+      className: "ui-strip-figure",
+      "aria-current": undefined,
+      children: content,
+    })
   );
 }
 
@@ -61,6 +85,7 @@ export function FigureStrip({
   figures,
   label,
   layout = "row",
+  renderLink = plainLink,
 }: FigureStripProps): React.JSX.Element {
   return (
     <dl
@@ -76,7 +101,7 @@ export function FigureStrip({
         >
           <dt className="ui-strip-label">{figure.label}</dt>
           <dd className="ui-strip-value">
-            <FigureValue figure={figure} />
+            <FigureValue figure={figure} renderLink={renderLink} />
             {figure.hint === undefined ? null : (
               <span className="ui-strip-hint">{figure.hint}</span>
             )}

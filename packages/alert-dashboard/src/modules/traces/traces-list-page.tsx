@@ -229,10 +229,9 @@ export function TracesListPage(): React.JSX.Element {
             <>
               <StaleNotice errors={meta.errors} />
 
-              <EngKpiStrip className="traces-kpi-grid" items={kpis} />
+              <EngKpiStrip items={kpis} />
 
               <UrlTabBar
-                baseId={`${baseId}-source`}
                 label="Trace storage source"
                 tabs={SOURCE_TABS}
                 labels={SOURCE_TAB_LABELS}

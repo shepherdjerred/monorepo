@@ -1,4 +1,4 @@
-import { State, StatusGlyph } from "@shepherdjerred/console-ui";
+import { FigureStrip, State } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { Severity } from "@shepherdjerred/ops-model/severity.ts";
@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router";
 
+import { severeFigure } from "#client/ops/figures.tsx";
 import { PageHeading } from "#client/ops/ops-ui.tsx";
 import { StaleNotice } from "#client/stale-notice.tsx";
 import type {
@@ -94,29 +95,18 @@ export type EngKpiStripItem = {
 };
 
 export function EngKpiStrip({
-  className,
   items,
 }: {
-  readonly className?: string | undefined;
   readonly items: readonly EngKpiStripItem[];
 }): React.JSX.Element {
   return (
-    <div
-      className={`eng-kpi-grid${className === undefined ? "" : ` ${className}`}`}
-    >
-      {items.map((kpi) => (
-        <div key={kpi.label} className="eng-kpi-card" data-sev={kpi.sev}>
-          <div className="eng-kpi-top">
-            <span className="eng-kpi-label">{kpi.label}</span>
-            {kpi.sev === "ok" || kpi.sev === "info" ? null : (
-              <StatusGlyph severity={kpi.sev} />
-            )}
-          </div>
-          <strong className="eng-kpi-value">{kpi.val}</strong>
-          <span className="eng-kpi-hint">{kpi.hint}</span>
-        </div>
-      ))}
-    </div>
+    <FigureStrip
+      layout="wrap"
+      label="Key figures"
+      figures={items.map((kpi) =>
+        severeFigure(kpi.label, kpi.val, kpi.sev, { hint: kpi.hint }),
+      )}
+    />
   );
 }
 
@@ -186,7 +176,7 @@ export function ReportsPage(): React.JSX.Element {
           return (
             <>
               <StaleNotice errors={meta.errors} />
-              <EngKpiStrip className="rep-kpi-grid" items={kpis} />
+              <EngKpiStrip items={kpis} />
 
               <ScheduleMatrix
                 schedules={overviewData.schedules}

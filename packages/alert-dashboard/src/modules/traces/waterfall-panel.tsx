@@ -1,4 +1,4 @@
-import { Section, State, StatusGlyph } from "@shepherdjerred/console-ui";
+import { Section, State, StatusGlyph, Chip } from "@shepherdjerred/console-ui";
 import type {
   ArchiveEnvelopeRefView,
   WaterfallSpan,
@@ -97,15 +97,9 @@ export function WaterfallInspector({
                     }}
                   >
                     <span>{span.name}</span>
-                    {span.isLlmSpan ? (
-                      <span className="visual-pill" data-sev="info">
-                        LLM
-                      </span>
-                    ) : null}
+                    {span.isLlmSpan ? <Chip severity="info">LLM</Chip> : null}
                     {span.status === "error" ? (
-                      <span className="visual-pill" data-sev="error">
-                        ERR
-                      </span>
+                      <Chip severity="error">ERR</Chip>
                     ) : null}
                   </span>
                   <span className="traces-wf-track" aria-hidden="true">
@@ -247,11 +241,11 @@ export function ArchiveAttributesPanel({
                     <td data-label="Service">
                       <div className="traces-pill-wrap">
                         <span className="mono">{ref.service}</span>
-                        <span className="visual-pill">{ref.provider}</span>
+                        <Chip>{ref.provider}</Chip>
                       </div>
                     </td>
                     <td data-label="S3 key">
-                      <code className="rep-mailbox-chip">
+                      <code className="ui-mono traces-s3-key">
                         {ref.s3Bucket === null
                           ? ref.s3Key
                           : `s3://${ref.s3Bucket}/${ref.s3Key}`}

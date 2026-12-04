@@ -1,3 +1,11 @@
+import {
+  DataTable,
+  Section as SectionBlock,
+  Sparkline,
+  StackedMeter,
+  type DataTableColumn,
+  Chip,
+} from "@shepherdjerred/console-ui";
 import type {
   PostHogFacet,
   PostHogFunnel,
@@ -8,14 +16,8 @@ import type {
 import { useMemo, type ReactNode } from "react";
 
 import { ServiceLink, services } from "#client/ops/ops-ui.tsx";
-import {
-  DataTable,
-  Sparkline,
-  StackedMeter,
-  type DataTableColumn,
-} from "#client/visuals/index.ts";
 import { formatValue } from "#shared/ops-format";
-import { pillSeverity } from "#client/visuals/pill.ts";
+import { toneProps } from "#client/visuals/pill.ts";
 
 type LcpClassification = {
   readonly label: "Good" | "Needs improvement" | "Poor" | "No data";
@@ -41,25 +43,23 @@ function FunnelCard({
     <article className="product-funnel-card" aria-label={funnel.name}>
       <header className="product-funnel-head">
         <h3>{funnel.name}</h3>
-        <span
-          className="visual-pill"
-          data-sev="info"
-        >{`${String(overall7d)}% 7d conversion`}</span>
+        <Chip severity="info">{`${String(overall7d)}% 7d conversion`}</Chip>
       </header>
       <StackedMeter
+        block
         label="7d entry outcome"
         segments={[
           {
             key: "converted",
             label: "Completed funnel",
             value: final7d,
-            color: "var(--ui-sev-ok)",
+            severity: "ok",
           },
           {
             key: "dropoff",
             label: "Drop-off",
             value: Math.max(0, entry7d - final7d),
-            color: "var(--ui-sev-unknown)",
+            severity: "unknown",
           },
         ]}
       />
@@ -152,12 +152,7 @@ function buildSiteColumns(
       "7d trend",
       (site) => (
         <div className="product-trend-cell">
-          <Sparkline
-            values={site.dailySeries7d}
-            width={84}
-            height={22}
-            tone="neutral"
-          />
+          <Sparkline values={site.dailySeries7d} width={84} height={22} />
           <span className="product-trend-count">
             {site.pageviews24h.toLocaleString("en-US")}
           </span>
@@ -189,10 +184,10 @@ function buildSiteColumns(
                 ? "—"
                 : `${String(Math.round(site.p75LcpMs))} ms`}
             </span>
-            <span className="visual-pill" data-sev={pillSeverity(badge.tone)}>
+            <Chip {...toneProps(badge.tone)}>
               <span aria-hidden="true">{badge.glyph}</span>
               {badge.label}
-            </span>
+            </Chip>
           </div>
         );
       },
@@ -299,10 +294,7 @@ export function ProductPostHogSections({
   return (
     <>
       {posthog.funnels.length === 0 ? null : (
-        <section aria-labelledby="product-funnels-heading">
-          <h2 className="block-heading" id="product-funnels-heading">
-            Conversion funnels
-          </h2>
+        <SectionBlock title="Conversion funnels">
           <div className="product-funnel-grid">
             {posthog.funnels.map((funnel) => (
               <FunnelCard
@@ -312,12 +304,9 @@ export function ProductPostHogSections({
               />
             ))}
           </div>
-        </section>
+        </SectionBlock>
       )}
-      <section aria-labelledby="product-sites-heading">
-        <h2 className="block-heading" id="product-sites-heading">
-          Site traffic & Core Web Vitals
-        </h2>
+      <SectionBlock title="Site traffic & Core Web Vitals">
         <DataTable
           caption="PostHog sites traffic and Core Web Vitals"
           hideCaption
@@ -332,11 +321,8 @@ export function ProductPostHogSections({
           initialCap={20}
           emptyMessage="No PostHog sites reported."
         />
-      </section>
-      <section aria-labelledby="product-pages-referrers-heading">
-        <h2 className="block-heading" id="product-pages-referrers-heading">
-          Top pages & external referrers
-        </h2>
+      </SectionBlock>
+      <SectionBlock title="Top pages & external referrers">
         <div className="product-split-grid">
           <DataTable
             caption="Top pages (24h)"
@@ -357,7 +343,7 @@ export function ProductPostHogSections({
             emptyMessage="No external referrers recorded in the last 24h."
           />
         </div>
-      </section>
+      </SectionBlock>
     </>
   );
 }

@@ -1,3 +1,8 @@
+import {
+  DataTable,
+  type DataTableColumn,
+  Chip,
+} from "@shepherdjerred/console-ui";
 import { Temporal } from "@js-temporal/polyfill";
 import {
   ciRunKey,
@@ -10,8 +15,7 @@ import {
 import { ExternalLinkIcon } from "lucide-react";
 
 import { formatInstant } from "#client/time.ts";
-import { DataTable, type DataTableColumn } from "#client/visuals/index.ts";
-import { pillSeverity, type PillTone } from "#client/visuals/pill.ts";
+import { toneProps, type PillTone } from "#client/visuals/pill.ts";
 
 type ActiveRow = {
   readonly key: string;
@@ -72,12 +76,9 @@ function stateLabel(state: string): string {
 
 function StatePill({ state }: { readonly state: string }): React.JSX.Element {
   return (
-    <span
-      className="visual-pill"
-      data-sev={pillSeverity(STATE_LABELS[state]?.[1] ?? "neutral")}
-    >
+    <Chip {...toneProps(STATE_LABELS[state]?.[1] ?? "neutral")}>
       {stateLabel(state)}
-    </span>
+    </Chip>
   );
 }
 

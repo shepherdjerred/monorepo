@@ -1,3 +1,4 @@
+import { Chip } from "@shepherdjerred/console-ui";
 import type { RenovateCandidateEnrichment } from "@shepherdjerred/ops-model/facets.ts";
 
 import { ExtLink } from "./renovate-helpers.tsx";
@@ -39,7 +40,7 @@ function ReleaseNotesPackage({
             {`${current.length === 0 ? "Unpinned" : current} → ${target}`}
           </code>
         )}
-        <span className="visual-pill">{EVIDENCE_STATE[state]}</span>
+        <Chip>{EVIDENCE_STATE[state]}</Chip>
       </p>
       {running === null || running === undefined ? null : (
         <p>

@@ -1,5 +1,12 @@
-import { Section, StatusGlyph } from "@shepherdjerred/console-ui";
-import { pillSeverity } from "#client/visuals/pill.ts";
+import {
+  DataTable,
+  type DataTableColumn,
+  Section,
+  StatusGlyph,
+  Chip,
+  Tabs,
+} from "@shepherdjerred/console-ui";
+import { toneProps } from "#client/visuals/pill.ts";
 import type {
   ReportCheckV1,
   ReportEnvelopeV1,
@@ -8,8 +15,6 @@ import type {
 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
 import { ExternalLinkIcon } from "lucide-react";
 import { useMemo, useState } from "react";
-
-import { DataTable, type DataTableColumn } from "#client/visuals/index.ts";
 
 export type FindingStateFilter =
   "all" | "active" | "observing" | "recovered" | "suppressed";
@@ -66,18 +71,13 @@ function RemediationHeader({
         <h2 className="rep-panel-title">Remediation &amp; next steps</h2>
         {rem === undefined ? null : (
           <>
-            <span className="visual-pill" data-sev="info">
-              {rem.outcome}
-            </span>
+            <Chip severity="info">{rem.outcome}</Chip>
             {rem.autoMergeEnabled === undefined ? null : (
-              <span
-                className="visual-pill"
-                data-sev={pillSeverity(rem.autoMergeEnabled ? "ok" : "warning")}
-              >
+              <Chip {...toneProps(rem.autoMergeEnabled ? "ok" : "warning")}>
                 {rem.autoMergeEnabled
                   ? "Auto-merge enabled"
                   : "Awaiting human review"}
-              </span>
+              </Chip>
             )}
           </>
         )}
@@ -139,9 +139,9 @@ function RemediationMetaBlock({
         <div className="eng-pill-row">
           <span className="rep-cell-sub">Changed files:</span>
           {rem.changedFiles.map((file) => (
-            <code key={file} className="visual-branch-chip">
-              {file}
-            </code>
+            <Chip key={file}>
+              <code className="ui-mono">{file}</code>
+            </Chip>
           ))}
         </div>
       )}
@@ -265,51 +265,33 @@ export function FindingsExplorer(p: {
     <Section
       title="Findings"
       count={`${String(filtered.length)} / ${String(findings.length)}`}
-      actions={
-        findings.length === 0 ? undefined : (
-          <div className="rep-filter-pills">
-            <div
-              className="rep-filter-pills"
-              role="group"
-              aria-label="Filter findings by state"
-            >
-              {FINDING_STATES.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className={`rep-chip-btn${stateFilter === opt.id ? " rep-chip-btn-active" : ""}`}
-                  aria-pressed={stateFilter === opt.id}
-                  onClick={() => {
-                    setStateFilter(opt.id);
-                  }}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-            <div
-              className="rep-filter-pills"
-              role="group"
-              aria-label="Filter findings by severity"
-            >
-              {FINDING_SEVERITIES.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className={`rep-chip-btn${sevFilter === opt.id ? " rep-chip-btn-active" : ""}`}
-                  aria-pressed={sevFilter === opt.id}
-                  onClick={() => {
-                    setSevFilter(opt.id);
-                  }}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )
-      }
     >
+      {findings.length === 0 ? null : (
+        <div className="ui-toolbar">
+          <div className="tabs-scroll">
+            <Tabs
+              label="Filter findings by state"
+              value={stateFilter}
+              onChange={setStateFilter}
+              options={FINDING_STATES.map((opt) => ({
+                value: opt.id,
+                label: opt.label,
+              }))}
+            />
+          </div>
+          <div className="tabs-scroll">
+            <Tabs
+              label="Filter findings by severity"
+              value={sevFilter}
+              onChange={setSevFilter}
+              options={FINDING_SEVERITIES.map((opt) => ({
+                value: opt.id,
+                label: opt.label,
+              }))}
+            />
+          </div>
+        </div>
+      )}
       {findings.length === 0 ? (
         <p className="rep-panel-sub rep-section-body">
           Zero findings recorded for this report run.
@@ -332,11 +314,11 @@ export function FindingsExplorer(p: {
                     <StatusGlyph
                       severity={findingSeverityToOps(finding.severity)}
                     />
-                    <span className="visual-pill">{state}</span>
+                    <Chip>{state}</Chip>
                     {finding.section === undefined ? null : (
-                      <code className="rep-mailbox-chip">
-                        {finding.section}
-                      </code>
+                      <Chip>
+                        <code className="ui-mono">{finding.section}</code>
+                      </Chip>
                     )}
                   </div>
                   <ReceiptChips
@@ -380,12 +362,9 @@ export function ChecksBreakdown(p: {
         header: "Requirement",
         sortValue: (check) => (check.required ? 1 : 0),
         render: (check) => (
-          <span
-            className="visual-pill"
-            data-sev={pillSeverity(check.required ? "info" : "neutral")}
-          >
+          <Chip {...toneProps(check.required ? "info" : "neutral")}>
             {check.required ? "Required" : "Optional"}
-          </span>
+          </Chip>
         ),
       },
       {
@@ -393,9 +372,8 @@ export function ChecksBreakdown(p: {
         header: "Status",
         sortValue: (check) => check.status,
         render: (check) => (
-          <span
-            className="visual-pill"
-            data-sev={pillSeverity(
+          <Chip
+            {...toneProps(
               check.status === "passed"
                 ? "ok"
                 : check.status === "failed"
@@ -404,7 +382,7 @@ export function ChecksBreakdown(p: {
             )}
           >
             {check.status}
-          </span>
+          </Chip>
         ),
       },
       {
@@ -427,10 +405,7 @@ export function ChecksBreakdown(p: {
   );
 
   return (
-    <section className="rep-feed-section" aria-labelledby="rep-checks-heading">
-      <h2 className="block-heading" id="rep-checks-heading">
-        Checks breakdown <span className="eng-tab-count">{checks.length}</span>
-      </h2>
+    <Section title="Checks breakdown" count={checks.length}>
       <DataTable
         caption="Report verification checks"
         hideCaption
@@ -441,6 +416,6 @@ export function ChecksBreakdown(p: {
         initialCap={25}
         emptyMessage="No checks recorded."
       />
-    </section>
+    </Section>
   );
 }

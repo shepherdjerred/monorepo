@@ -128,13 +128,14 @@ export function ReviewPage(): React.JSX.Element {
           )}
         </LoadingBlock>
       </div>
-      <h2 className="block-heading">Trends</h2>
-      <div className="chart-grid">
-        <SeriesChart preset="prs-merged" range="90d" />
-        <SeriesChart preset="alerts-firing" range="30d" />
-        <SeriesChart preset="ai-cost-by-source" range="30d" />
-        <SeriesChart preset="bugsink-unresolved" range="90d" />
-      </div>
+      <Section title="Trends">
+        <div className="chart-grid">
+          <SeriesChart preset="prs-merged" range="90d" />
+          <SeriesChart preset="alerts-firing" range="30d" />
+          <SeriesChart preset="ai-cost-by-source" range="30d" />
+          <SeriesChart preset="bugsink-unresolved" range="90d" />
+        </div>
+      </Section>
       {/* The top block already reports loading and failure. */}
       <LoadingBlock
         values={{ report }}

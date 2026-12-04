@@ -1,4 +1,4 @@
-import { Button } from "@shepherdjerred/console-ui";
+import { Button, Section as SectionBlock } from "@shepherdjerred/console-ui";
 import { allSignals } from "@shepherdjerred/ops-model/assemble.ts";
 import type {
   Signal,
@@ -28,13 +28,11 @@ export function NewSinceLastVisit({
     (signal) => newIds.has(signal.id) && signal.severity !== "ok",
   );
   return (
-    <section className="home-section" aria-labelledby="new-heading">
-      <header className="ui-section-head">
-        <h2 className="ui-section-title" id="new-heading">
-          New since last visit <span className="ui-count">{fresh.length}</span>
-        </h2>
+    <SectionBlock
+      title="New since last visit"
+      count={fresh.length}
+      actions={
         <Button
-          className="section-action"
           disabled={fresh.length === 0 || markSeen.isPending}
           onClick={() => {
             markSeen.mutate(allSignals(snapshot).map((signal) => signal.id));
@@ -42,7 +40,8 @@ export function NewSinceLastVisit({
         >
           <CheckCheckIcon aria-hidden="true" /> Mark all seen
         </Button>
-      </header>
+      }
+    >
       {markSeen.isError ? (
         <p className="inline-error" role="alert">
           Could not save. Try again.
@@ -55,6 +54,6 @@ export function NewSinceLastVisit({
         area={areaTitle}
         cap={5}
       />
-    </section>
+    </SectionBlock>
   );
 }

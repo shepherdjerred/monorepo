@@ -6,6 +6,11 @@ export type StackedMeterSegment = {
   readonly value: number;
   /** The segment's colour; segments without one take the series order. */
   readonly severity?: Severity | undefined;
+  /**
+   * A semantic tone that is not a severity (the accent), for a segment that
+   * means something other than good or bad. Wins over `severity`.
+   */
+  readonly tone?: "accent" | undefined;
 };
 
 export type StackedMeterProps = {
@@ -52,6 +57,7 @@ export function normalizeSegments(segments: readonly StackedMeterSegment[]): {
         label: segment.label,
         value,
         tone:
+          segment.tone ??
           segment.severity ??
           SEGMENT_SERIES[index % SEGMENT_SERIES.length] ??
           "accent",
