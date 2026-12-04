@@ -499,6 +499,8 @@
       "entry": [
         "src/**/*.test.ts",
         "scripts/**/*.ts",
+        // The Renovate verification Job invokes this source by path.
+        "src/activities/renovate/native-verification/runner.ts",
         "src/workflows/media/fixtures/cleanup-before-input.ts",
         "src/workflows/media/fixtures/cleanup-before-observation.ts",
         "src/workflows/infra/fixtures/bugsink-before-retirement.ts"

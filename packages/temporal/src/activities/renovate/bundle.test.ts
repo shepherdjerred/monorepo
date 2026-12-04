@@ -11,7 +11,12 @@ import { actualPinFile, expectedPinFile } from "./bundle-pins.ts";
 import { hasManualOnlyTarget } from "./manual-only.ts";
 import { canBundleTogether, targetArtifactPaths } from "./bundle-policy.ts";
 import { sandboxBundleVerification } from "./bundle-sandbox.ts";
-import { missingVerification, readBundleDiff } from "./bundle-verify.ts";
+import { missingVerification } from "./bundle-verification-plan.ts";
+import {
+  inspectProposedRenovateBundle,
+  readBundleDiff,
+  verifyPreparedRenovateBundleOffline,
+} from "./bundle-verify.ts";
 import {
   executeRenovateBundle,
   proposeRenovateBundle,
@@ -444,6 +449,55 @@ describe("Renovate independent verification", () => {
 });
 
 describe("Renovate bundle executor", () => {
+  test("checks the exact staged proposal before offline verification with a read-only Git index", async ({
+    onTestFinished,
+  }) => {
+    const { deps, verification } = sandboxRepo();
+    const workspace = await createScratchWorkspace("native-verification-test");
+    onTestFinished(workspace.cleanup);
+    const { repoDir, tempDir } = workspace;
+    await deps.cloneRepo(repoDir);
+    const baseSha = await runCommand(["git", "rev-parse", "HEAD"], {
+      cwd: repoDir,
+    });
+    await editPins(repoDir, ["first"]);
+    const input = {
+      repoDir,
+      tempDir,
+      baseSha,
+      candidates: [candidate()],
+      reservedPaths: new Set<string>(),
+      trackedPaths: new Set(["bun.lock", samplePath]),
+      commandRunner: deps.commandRunner,
+    };
+    const expected = await inspectProposedRenovateBundle(input);
+    const offlineInput = {
+      ...input,
+      expected,
+      bunCacheDir: `${tempDir}/verification-cache`,
+      commandRunner: (
+        args: string[],
+        options: Parameters<typeof runCommand>[1],
+      ) => {
+        expect(args).not.toContain("reset");
+        expect(args).not.toContain("-N");
+        return deps.commandRunner(args, options);
+      },
+    };
+    await expect(
+      verifyPreparedRenovateBundleOffline({
+        ...offlineInput,
+        expected: { ...expected, patch: `${expected.patch}\n` },
+      }),
+    ).rejects.toThrow("different proposal patch");
+    expect(verification).toEqual([]);
+    const verified = await verifyPreparedRenovateBundleOffline(offlineInput);
+    expect(verified.patch).toBe(expected.patch);
+    expect(verification[0]).toBe(
+      "bun install --frozen-lockfile --ignore-scripts --offline",
+    );
+  });
+
   test("prepares an isolated proposal without executing affected build or test commands", async () => {
     const { deps, verification } = sandboxRepo();
     const { bundle, result } = await proposeRenovateBundle(

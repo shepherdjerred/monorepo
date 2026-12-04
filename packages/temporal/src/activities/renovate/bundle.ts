@@ -29,12 +29,12 @@ import {
 } from "./bundle-policy.ts";
 import {
   inspectProposedRenovateBundle,
-  missingVerification,
   readCommittedPinFile,
   verifyPreparedRenovateBundle,
   type PreparedBundleEvidence,
   type ProposedBundleEvidence,
 } from "./bundle-verify.ts";
+import { missingVerification } from "./bundle-verification-plan.ts";
 
 const CALL_SITE = "renovate-bundle";
 const REPO_URL = "https://github.com/shepherdjerred/monorepo.git";
