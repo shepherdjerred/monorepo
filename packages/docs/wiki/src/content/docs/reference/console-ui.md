@@ -72,7 +72,8 @@ queries use range syntax on these two numbers only.
 | ≤ 600px | Panel loses its margin, border and radius; gutter narrows to 16px; header bars wrap; `data-stack` tables become label/value lines; the palette fills the top of the screen |
 
 `SIDEBAR_QUERY` (`(width > 900px)`) is the query scripts watch; the drawer
-closes when it starts matching.
+closes when it starts matching. `ROW_HEIGHTS` gives scripts the `head-row`,
+`group-row` and `row` sizes in pixels, for a virtual list's estimates.
 
 ## Theme selection
 
@@ -173,6 +174,11 @@ fade out.
 | A person or agent              | `Avatar` (16, 20, 24px), `ActorChip`                                                                 |
 | Keyboard shortcuts, help       | `createShortcutRegistry`, `ShortcutSheet`, `KeyHint`                                                 |
 | Search and multi-step commands | `CommandPaletteCommands` in a `CommandPalette`                                                       |
+
+`Popover`'s `onOpenChange(open, details)` names the reason and can cancel
+it, so Escape can step back inside the panel (Tracker's filter goes from a
+field's values back to the fields); `initialFocus` names the element that
+takes focus on opening.
 
 There is no tooltip.
 
@@ -343,10 +349,24 @@ font path of its own.
 `createCommandPaletteStore()` creates the open state and binds ⌘K and Ctrl+K
 on the document. `CommandPalette` draws the modal dialog and
 `CommandPaletteSearch` its combobox and grouped listbox; the app supplies
-`sections` of `{ id, label, detail?, description?, icon, hint?, checked? }`
+`sections` of `{ id, label, detail?, description?, icon, hint?, checked?, href? }`
 items and an `onSelect` that runs after the dialog has closed and returned
-focus. A section heading may repeat; an IME's confirming Enter never picks. `ConsoleShell` adds the
+focus. An item with `href` (a record such as an issue) is a link: a plain
+click or Enter chooses it, while ⌘ or Ctrl click, Shift click and the middle
+button open it in a new tab or window. A section heading may repeat; an
+IME's confirming Enter never picks. `ConsoleShell` adds the
 search button to the sidebar and the top bar when given the store.
+
+`CommandPaletteCommands` is a ready body for the same dialog:
+
+| Behaviour     | Contract                                                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Static        | `sections`, filtered by every typed word in `label`, `detail` and `keywords`; or a function of the query                                          |
+| Server search | `loadSections(query, signal)`, debounced (180ms), aborted when superseded, listed after the static sections                                       |
+| Status        | "Searching…" while loading; `errorText` when the load fails                                                                                       |
+| Steps         | A command with `step` opens a nested list; the breadcrumb sits before the input; Backspace on an empty query, Escape and the back button leave it |
+| Running       | `run(context)` after the palette closes; `stay` runs at once and keeps it open                                                                    |
+| Recent        | `createRecentCommands({ key })` keeps the last five run ids in `localStorage`; shown first while nothing is typed                                 |
 
 ## Data table contract
 
@@ -366,20 +386,9 @@ search button to the sidebar and the top bar when given the store.
 | Keys         | With `keyboardNavigation`, j and k move the current row (`data-current`, `aria-current`) and Enter or `o` calls `onRowOpen`, except while typing.                                                                   |
 | Phone        | The table scrolls sideways; `stack` turns rows into label/value lines.                                                                                                                                              |
 
+`FilterBar`'s `count.more` reads a total that is only what has loaded so far
+as "100+ issues". `BulkBar`'s actions wrap between the count and Clear
+selection, on a line of their own on a phone, and toasts stack above the bar.
+
 `Timeline` shows times in Pacific (`America/Los_Angeles`) as a mono 24-hour
 clock, with the exact time and zone on hover.
-`sections` of `{ id, label, detail?, icon, checked?, hint? }` items and an
-`onSelect` that runs after the dialog has closed and returned focus.
-`ConsoleShell` adds the search button to the sidebar and the top bar when
-given the store.
-
-`CommandPaletteCommands` is a ready body for the same dialog:
-
-| Behaviour     | Contract                                                                                                                                          |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Static        | `sections`, filtered by every typed word in `label`, `detail` and `keywords`; or a function of the query                                          |
-| Server search | `loadSections(query, signal)`, debounced (180ms), aborted when superseded, listed after the static sections                                       |
-| Status        | "Searching…" while loading; `errorText` when the load fails                                                                                       |
-| Steps         | A command with `step` opens a nested list; the breadcrumb sits before the input; Backspace on an empty query, Escape and the back button leave it |
-| Running       | `run(context)` after the palette closes; `stay` runs at once and keeps it open                                                                    |
-| Recent        | `createRecentCommands({ key })` keeps the last five run ids in `localStorage`; shown first while nothing is typed                                 |

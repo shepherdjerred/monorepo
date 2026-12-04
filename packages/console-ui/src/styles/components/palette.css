@@ -72,6 +72,7 @@
     background: transparent;
     color: var(--ui-ink);
     text-align: left;
+    text-decoration: none;
     cursor: pointer;
   }
   .ui-palette-option[aria-selected="true"] {

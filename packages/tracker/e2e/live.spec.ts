@@ -27,6 +27,13 @@ const stream = "**/api/events/stream";
 const indicator = (page: Page) =>
   page.locator(".live-indicator").filter({ visible: true });
 
+/**
+ * The announcement of the live connection. A list page also has the
+ * toolbar's count and the bulk bar's selection as statuses.
+ */
+const liveStatus = (page: Page) =>
+  page.getByRole("status").filter({ hasText: /^Live updates/u });
+
 /** A second browser session against the same server. */
 async function otherSession(browser: Browser, info: TestInfo) {
   const { baseURL } = info.project.use;
@@ -180,10 +187,8 @@ test("a dropped stream shows Reconnecting… and recovers", async ({ page }) => 
   });
   await page.goto("/issues");
   await expect(indicator(page)).toHaveText("Reconnecting…");
-  await expect(page.getByRole("status")).toHaveText(
-    "Live updates lost. Reconnecting…",
-  );
+  await expect(liveStatus(page)).toHaveText("Live updates lost. Reconnecting…");
   await page.unroute(stream);
   await expect(indicator(page)).toHaveText("Live");
-  await expect(page.getByRole("status")).toHaveText("Live updates restored.");
+  await expect(liveStatus(page)).toHaveText("Live updates restored.");
 });

@@ -94,9 +94,6 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.bulk-clear-count {
-  display: none;
-}
 /* Without a keyboard, key hints are noise. */
 @media (pointer: coarse) {
   .picker-number,
@@ -282,124 +279,10 @@
   border: 1px dashed var(--ui-muted);
   border-radius: 50%;
 }
-.row-check {
-  flex: none;
-  margin: 0;
-  width: 15px;
-  height: 15px;
-  opacity: 0;
-}
-.issue-row:hover .row-check,
-.row-check:checked,
-.issue-list-frame[data-selecting="true"] .row-check {
-  opacity: 1;
-}
-.issue-row[data-selected="true"],
-.issue-row[data-selected="true"]:hover {
-  background: var(--accent-soft);
-}
 .board-card[data-selected="true"] {
   border-color: var(--ui-accent);
   background: var(--accent-soft);
 }
-/* Group headers are rows of the window; the sticky copy follows the top. */
-.issue-list-frame {
-  position: relative;
-}
-.group-row {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  border-bottom: 1px solid var(--ui-line);
-  background: var(--ui-bg);
-}
-.group-sticky {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  height: 0;
-}
-.group-sticky .group-heading {
-  background: var(--ui-bg);
-  border-bottom: 1px solid var(--ui-line);
-  box-shadow: 0 1px 0 var(--ui-line);
-}
-.group-heading {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 38px;
-  padding: 0 22px 0 12px;
-}
-.group-heading h3 {
-  flex: 1;
-  min-width: 0;
-  font-size: 12px;
-}
-.group-toggle {
-  display: inline-flex;
-  gap: 8px;
-  padding: 4px 6px;
-  border: 0;
-  background: transparent;
-  font-size: 12px;
-  font-weight: 600;
-}
-.group-toggle:hover {
-  background: var(--ui-hover);
-}
-.group-chevron {
-  color: var(--ui-muted);
-  transform: rotate(90deg);
-}
-.group-heading[data-collapsed="true"] .group-chevron {
-  transform: none;
-}
-.group-heading[data-empty="true"] {
-  min-height: 30px;
-  opacity: 0.7;
-}
-.group-heading[data-empty="true"] .group-toggle {
-  font-weight: 500;
-}
-.group-create {
-  width: 26px;
-  height: 26px;
-}
-/* The bulk bar floats above the list, clear of the phone's navigation. */
-.bulk-bar {
-  position: fixed;
-  left: calc(232px + (100vw - 232px) / 2);
-  bottom: 20px;
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  max-width: calc(100vw - 232px - 32px);
-  overflow-x: auto;
-  padding: 4px 4px 4px 12px;
-  border: 1px solid var(--ui-line);
-  border-radius: 8px;
-  background: var(--ui-panel);
-  box-shadow: var(--shadow-menu);
-  transform: translateX(-50%);
-}
-/* A picker keeps its width; the bar scrolls sideways on a phone. */
-.bulk-pick {
-  display: inline-flex;
-  flex: none;
-}
-.bulk-count {
-  margin-right: 8px;
-  white-space: nowrap;
-  font-size: 12px;
-  color: var(--ui-muted);
-}
-.bulk-count strong {
-  color: var(--ui-ink);
-}
-.bulk-action,
 .toolbar-button {
   display: inline-flex;
   align-items: center;
@@ -415,14 +298,6 @@
   font-weight: 500;
   white-space: nowrap;
 }
-.bulk-action svg {
-  color: var(--ui-muted);
-}
-.bulk-danger,
-.bulk-danger svg {
-  color: var(--ui-sev-error-text);
-}
-.bulk-action:hover,
 .toolbar-button:hover {
   background: var(--ui-hover);
 }
@@ -437,96 +312,6 @@
 .toolbar-button[data-popup-open] {
   background: var(--ui-hover);
   color: var(--ui-ink);
-}
-.filter-bar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-width: 0;
-}
-.filter-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.filter-chip {
-  display: inline-flex;
-  align-items: stretch;
-  border: 1px solid var(--ui-line);
-  border-radius: 6px;
-  background: var(--ui-head);
-  font-size: 12px;
-}
-.filter-chip-body {
-  gap: 5px;
-  min-height: 28px;
-  padding: 3px 8px;
-  border: 0;
-  border-radius: 6px 0 0 6px;
-  background: transparent;
-  font-weight: 400;
-}
-.chip-subject {
-  color: var(--ui-muted);
-}
-.chip-verb {
-  color: var(--ui-muted);
-}
-.chip-values {
-  font-weight: 500;
-  max-width: 260px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.filter-chip-remove {
-  min-width: 26px;
-  padding: 0 6px;
-  border: 0;
-  border-left: 1px solid var(--ui-line);
-  border-radius: 0 6px 6px 0;
-  background: transparent;
-  color: var(--ui-muted);
-}
-.filter-chip-remove:hover,
-.filter-chip-body:hover {
-  background: var(--ui-hover);
-  color: var(--ui-ink);
-}
-.filter-popover {
-  width: 290px;
-  padding: 0;
-}
-.command-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--ui-line-soft);
-  color: var(--ui-muted);
-}
-.command-search input,
-.command-search input:focus-visible {
-  border: 0;
-  border-radius: 0;
-  outline: none;
-  box-shadow: none;
-}
-.command-search input {
-  flex: 1;
-  padding: 8px 0;
-  background: transparent;
-  font-size: 12.5px;
-}
-.command-items {
-  max-height: 300px;
-  overflow-y: auto;
-  padding: 4px;
 }
 /* A row may be a label or a div (Ordering holds two controls). */
 .display-row {
@@ -689,12 +474,10 @@
   .picker-popup {
     max-width: calc(100vw - 16px);
   }
-  .search-picker,
-  .filter-popover {
+  .search-picker {
     width: calc(100vw - 16px);
   }
-  .picker-search,
-  .command-search input {
+  .picker-search {
     min-height: 44px;
     font-size: 16px;
   }
@@ -709,53 +492,8 @@
     min-height: 36px;
     min-width: 32px;
   }
-  .bulk-bar {
-    left: 8px;
-    right: 8px;
-    bottom: calc(16px + env(safe-area-inset-bottom));
-    max-width: none;
-    overflow-x: auto;
-    transform: none;
-    padding: 4px 6px;
-  }
-  .bulk-action {
-    min-height: 44px;
-    min-width: 44px;
-    justify-content: center;
-  }
-  .bulk-count {
-    display: none;
-  }
-  .bulk-clear {
-    order: -1;
-    gap: 2px;
-    width: auto;
-    padding: 0 8px;
-  }
-  .bulk-clear-count {
-    display: inline;
-    font-weight: 600;
-    color: var(--ui-ink);
-  }
-  .bulk-bar .option-label,
-  .bulk-action > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .toolbar-button,
-  #team-picker {
+  .toolbar-button {
     min-height: 40px;
-  }
-  .filter-chip-body,
-  .filter-chip-remove {
-    min-height: 36px;
-  }
-  .group-heading {
-    padding: 0 12px 0 6px;
   }
 }
 .issue-search-input {

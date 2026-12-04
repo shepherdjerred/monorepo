@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide } from "lucide-react";
-import { Select } from "@shepherdjerred/console-ui";
+import { Button, Select } from "@shepherdjerred/console-ui";
 import {
   boardSortOptions,
   searchSortOptions,
@@ -81,10 +81,8 @@ export function SortControl({ board }: { board: boolean }) {
         }}
       />
       {selectedValue !== "board" && selectedValue !== "relevance" && (
-        <button
-          type="button"
+        <Button
           id="sort-direction"
-          className="toolbar-button sort-dir-button"
           aria-label={`Sort direction: ${dirSummary}`}
           onClick={() => {
             const nextDir = oppositeSortDirection(activeDir);
@@ -103,11 +101,11 @@ export function SortControl({ board }: { board: boolean }) {
           }}
         >
           {activeDir === "desc" ? (
-            <ArrowDownWideNarrow size={14} aria-hidden="true" />
+            <ArrowDownWideNarrow aria-hidden="true" />
           ) : (
-            <ArrowUpNarrowWide size={14} aria-hidden="true" />
+            <ArrowUpNarrowWide aria-hidden="true" />
           )}
-        </button>
+        </Button>
       )}
       <span className="sr-only" aria-live="polite" aria-atomic="true">
         {announcement}

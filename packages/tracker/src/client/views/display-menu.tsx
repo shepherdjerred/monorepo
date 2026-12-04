@@ -4,7 +4,7 @@ import {
   ArrowUpNarrowWide,
   SlidersHorizontal,
 } from "lucide-react";
-import { Popover, Select } from "@shepherdjerred/console-ui";
+import { Button, Popover, Select } from "@shepherdjerred/console-ui";
 import {
   boardSortOptions,
   groupOptions,
@@ -54,10 +54,10 @@ export function DisplayMenu({ board }: { board: boolean }) {
       title="Display"
       align="end"
       trigger={
-        <button type="button" id="display-button" className="toolbar-button">
-          <SlidersHorizontal size={14} aria-hidden="true" />
-          <span>Display</span>
-        </button>
+        <Button id="display-button">
+          <SlidersHorizontal aria-hidden="true" />
+          Display
+        </Button>
       }
     >
       {!board && (
@@ -103,10 +103,8 @@ export function DisplayMenu({ board }: { board: boolean }) {
             }}
           />
           {selectedSort !== "board" && selectedSort !== "relevance" && (
-            <button
-              type="button"
+            <Button
               id="display-sort-direction"
-              className="toolbar-button sort-dir-button"
               aria-label={`Ordering direction: ${sortDirectionSummary(activeSort, activeDir)}`}
               onClick={() => {
                 const nextDir = oppositeSortDirection(activeDir);
@@ -118,11 +116,11 @@ export function DisplayMenu({ board }: { board: boolean }) {
               }}
             >
               {activeDir === "desc" ? (
-                <ArrowDownWideNarrow size={14} aria-hidden="true" />
+                <ArrowDownWideNarrow aria-hidden="true" />
               ) : (
-                <ArrowUpNarrowWide size={14} aria-hidden="true" />
+                <ArrowUpNarrowWide aria-hidden="true" />
               )}
-            </button>
+            </Button>
           )}
         </div>
       </div>

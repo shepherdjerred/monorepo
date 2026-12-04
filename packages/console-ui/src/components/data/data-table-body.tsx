@@ -5,6 +5,7 @@ import {
   type Virtualizer,
 } from "@tanstack/react-virtual";
 import type { Row, RowData } from "@tanstack/react-table";
+import { ROW_HEIGHTS } from "@shepherdjerred/console-ui/tokens.ts";
 import type { DataTableFeatures } from "@shepherdjerred/console-ui/components/data/data-table-features.ts";
 import type { DisplayItem } from "@shepherdjerred/console-ui/components/data/data-table-model.ts";
 import {
@@ -26,7 +27,11 @@ export type BodyProps<T extends RowData> = {
 };
 
 /** Estimated heights: the row tokens, and a few lines for a detail. */
-const ESTIMATE = { group: 32, row: 36, detail: 120 } as const;
+const ESTIMATE = {
+  group: ROW_HEIGHTS.group,
+  row: ROW_HEIGHTS.row,
+  detail: 120,
+} as const;
 const OVERSCAN = 12;
 
 function EmptyBody({

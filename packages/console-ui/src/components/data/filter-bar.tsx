@@ -6,16 +6,21 @@ export type CountNoun = { readonly one: string; readonly other: string };
 
 const ROWS: CountNoun = { one: "row", other: "rows" };
 
-/** "143 alerts" when nothing is hidden, otherwise "12 of 143 alerts". */
+/**
+ * "143 alerts" when nothing is hidden, otherwise "12 of 143 alerts". With
+ * `more`, the total is only what has loaded so far: "100+ issues".
+ */
 export function describeCount(
   shown: number,
   total: number,
   noun: CountNoun = ROWS,
+  more = false,
 ): string {
-  const word = total === 1 ? noun.one : noun.other;
+  const word = total === 1 && !more ? noun.one : noun.other;
+  const all = `${String(total)}${more ? "+" : ""}`;
   return shown === total
-    ? `${String(total)} ${word}`
-    : `${String(shown)} of ${String(total)} ${word}`;
+    ? `${all} ${word}`
+    : `${String(shown)} of ${all} ${word}`;
 }
 
 export type FilterState = {
@@ -42,6 +47,8 @@ export type FilterBarSearch = {
   /** Accessible name, e.g. "Filter alerts". */
   readonly label: string;
   readonly placeholder?: string | undefined;
+  /** The input's `id`, e.g. for a `/` shortcut that focuses it. */
+  readonly id?: string | undefined;
 };
 
 export type FilterBarProps = {
@@ -54,6 +61,8 @@ export type FilterBarProps = {
         readonly shown: number;
         readonly total: number;
         readonly noun?: CountNoun | undefined;
+        /** More rows exist than have loaded; the total reads "100+". */
+        readonly more?: boolean | undefined;
       }
     | undefined;
   /** Shows "Clear filters" while true (see `filtersActive`). */
@@ -81,6 +90,7 @@ export function FilterBar({
         <SearchField
           label={search.label}
           placeholder={search.placeholder ?? "Filter…"}
+          {...(search.id === undefined ? {} : { id: search.id })}
           value={search.value}
           onChange={(event) => {
             search.onChange(event.currentTarget.value);
@@ -92,7 +102,7 @@ export function FilterBar({
       )}
       {count === undefined ? null : (
         <span className="ui-filterbar-count" role="status">
-          {describeCount(count.shown, count.total, count.noun)}
+          {describeCount(count.shown, count.total, count.noun, count.more)}
         </span>
       )}
       {active && onClear !== undefined ? (

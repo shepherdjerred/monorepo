@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Outlet,
@@ -280,10 +280,6 @@ export function Shell() {
     teamKey,
   };
   const actions = shellActions(shellState);
-  const loaded = useMemo(
-    () => issues.items.map(({ identifier }) => identifier),
-    [issues.items],
-  );
   const onKeyDown = useShortcuts(
     (key) => actions[key]?.() ?? false,
     overlay !== undefined,
@@ -441,12 +437,7 @@ export function Shell() {
       />
       <IdentityModal open={overlay === "identity"} onClose={closeOverlay} />
       {context !== undefined && (
-        <ControlsLayer
-          bootstrap={context.bootstrap}
-          teamKey={context.teamKey}
-          scope={scope}
-          loaded={loaded}
-        />
+        <ControlsLayer bootstrap={context.bootstrap} scope={scope} />
       )}
       <ToastProvider />
       <LiveAnnouncer />

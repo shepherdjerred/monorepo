@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import tokensJson from "@shepherdjerred/console-ui/tokens.json" with { type: "json" };
 import {
   BREAKPOINTS,
+  ROW_HEIGHTS,
   SIDEBAR_QUERY,
   renderTokensCss,
   tokens,
@@ -40,6 +41,12 @@ describe("tokens.json", () => {
     expect(BREAKPOINTS).toEqual({ phone: 600, sidebar: 900 });
     expect(SIDEBAR_QUERY).toBe("(width > 900px)");
     expect(renderTokensCss()).toContain("@media (width <= 600px)");
+  });
+
+  test("row heights reach scripts as the same pixels the stylesheet draws", () => {
+    expect(ROW_HEIGHTS).toEqual({ head: 30, group: 32, row: 36 });
+    expect(renderTokensCss()).toContain("--ui-row: 36px;");
+    expect(renderTokensCss()).toContain("--ui-group-row: 32px;");
   });
 
   test("every value is a six-digit hex colour, which emails can inline", () => {

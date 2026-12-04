@@ -111,3 +111,24 @@ test("Enter that confirms an IME conversion neither saves a title nor picks a pa
   await search.press("Enter");
   await expect(page).toHaveURL(/\/board/u);
 });
+
+test("⌘ or Ctrl click on a palette issue opens it in a new tab", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/issues");
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByLabel("Search issues and commands").fill("reconciliaton");
+  const option = page.getByRole("option", {
+    name: /Investigate worker restart during reconciliation/u,
+  });
+  await expect(option).toHaveAttribute("href", /^\/issues\/AI-\d+$/u);
+  const opened = context.waitForEvent("page");
+  await option.click({ modifiers: ["ControlOrMeta"] });
+  const tab = await opened;
+  await tab.waitForLoadState();
+  expect(new URL(tab.url()).pathname).toMatch(/^\/issues\/AI-\d+$/u);
+  // The palette stays open where the reader was.
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await tab.close();
+});

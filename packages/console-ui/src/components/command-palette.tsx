@@ -36,7 +36,24 @@ export type CommandPaletteItem = {
   readonly checked?: boolean;
   /** The keys that run the same command elsewhere, e.g. `"g i"`. */
   readonly hint?: string;
+  /**
+   * Where the option leads, for a record such as an issue. The option is
+   * then a link: a plain click or Enter still chooses it, while ⌘ or Ctrl
+   * click, Shift click and the middle button open it in a new tab or window.
+   */
+  readonly href?: string;
 };
+
+/** A primary-button click with no modifier: choose, rather than open elsewhere. */
+function isPlainClick(event: React.MouseEvent): boolean {
+  return (
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
+}
 
 /**
  * Lets the search inside a palette take Escape for "back" while a step is
@@ -202,6 +219,80 @@ export type CommandPaletteSearchProps<Item extends CommandPaletteItem> = {
   /** Changing it puts the highlight back on the first option, e.g. per step. */
   readonly listKey?: string;
 };
+
+/**
+ * One result row. An item with `href` is a link, so the browser's own
+ * ways of opening it elsewhere work; a plain click chooses it as a button
+ * row does.
+ */
+function PaletteOption({
+  item,
+  id,
+  selected,
+  highlight,
+  choose,
+}: {
+  readonly item: CommandPaletteItem;
+  readonly id: string;
+  readonly selected: boolean;
+  readonly highlight: () => void;
+  readonly choose: () => void;
+}): React.JSX.Element {
+  const content = (
+    <>
+      <SlotIcon icon={item.icon} className="ui-palette-icon" />
+      {item.description === undefined ? (
+        <span className="ui-palette-label">{item.label}</span>
+      ) : (
+        <span className="ui-palette-text">
+          <span className="ui-palette-label">{item.label}</span>
+          <span className="ui-palette-description">
+            <span className="ui-sr-only">. </span>
+            {item.description}
+          </span>
+        </span>
+      )}
+      {item.detail === undefined ? null : (
+        <span className="ui-palette-detail">{item.detail}</span>
+      )}
+      {item.hint === undefined ? null : <KeyHint keys={item.hint} decorative />}
+      {item.checked === true ? (
+        <CheckIcon className="ui-palette-check" aria-label="Current" />
+      ) : null}
+    </>
+  );
+  return item.href === undefined ? (
+    <button
+      id={id}
+      type="button"
+      role="option"
+      tabIndex={-1}
+      aria-selected={selected}
+      className="ui-palette-option"
+      onMouseMove={highlight}
+      onClick={choose}
+    >
+      {content}
+    </button>
+  ) : (
+    <a
+      id={id}
+      href={item.href}
+      role="option"
+      tabIndex={-1}
+      aria-selected={selected}
+      className="ui-palette-option"
+      onMouseMove={highlight}
+      onClick={(event) => {
+        if (!isPlainClick(event)) return;
+        event.preventDefault();
+        choose();
+      }}
+    >
+      {content}
+    </a>
+  );
+}
 
 /** The back button and the step titles, before the input. */
 function PaletteCrumbs({
@@ -376,46 +467,18 @@ export function CommandPaletteSearch<Item extends CommandPaletteItem>({
             {section.items.map((item, position) => {
               const itemIndex = (starts[sectionIndex] ?? 0) + position;
               return (
-                <button
+                <PaletteOption
                   key={item.id}
+                  item={item}
                   id={optionId(itemIndex)}
-                  type="button"
-                  role="option"
-                  tabIndex={-1}
-                  aria-selected={itemIndex === active}
-                  className="ui-palette-option"
-                  onMouseMove={() => {
+                  selected={itemIndex === active}
+                  highlight={() => {
                     setSelected(itemIndex);
                   }}
-                  onClick={() => {
+                  choose={() => {
                     choose(item);
                   }}
-                >
-                  <SlotIcon icon={item.icon} className="ui-palette-icon" />
-                  {item.description === undefined ? (
-                    <span className="ui-palette-label">{item.label}</span>
-                  ) : (
-                    <span className="ui-palette-text">
-                      <span className="ui-palette-label">{item.label}</span>
-                      <span className="ui-palette-description">
-                        <span className="ui-sr-only">. </span>
-                        {item.description}
-                      </span>
-                    </span>
-                  )}
-                  {item.detail === undefined ? null : (
-                    <span className="ui-palette-detail">{item.detail}</span>
-                  )}
-                  {item.hint === undefined ? null : (
-                    <KeyHint keys={item.hint} decorative />
-                  )}
-                  {item.checked === true ? (
-                    <CheckIcon
-                      className="ui-palette-check"
-                      aria-label="Current"
-                    />
-                  ) : null}
-                </button>
+                />
               );
             })}
           </div>

@@ -25,8 +25,9 @@ test("a long list is windowed, pages in on scroll and keeps its place", async ({
   const rows = list.getByRole("listitem");
   await expect(rows.first()).toBeVisible();
   // One page is loaded and only a window of it is in the document.
-  const heading = page.getByRole("heading", { name: /All issues/u });
-  await expect(heading).toContainText("100+");
+  // The toolbar counts what has loaded; "+" says more pages exist.
+  const count = page.getByRole("status").filter({ hasText: / issues$/u });
+  await expect(count).toContainText("100+");
   expect(await rows.count()).toBeLessThan(60);
   await expect(rows.first()).toHaveAttribute("aria-posinset", "1");
   await expect(rows.first()).toHaveAttribute("aria-setsize", "-1");
@@ -36,9 +37,9 @@ test("a long list is windowed, pages in on scroll and keeps its place", async ({
     await page.evaluate(() => {
       globalThis.scrollTo(0, globalThis.document.documentElement.scrollHeight);
     });
-    await expect(heading).toContainText(String(total), { timeout: 1000 });
+    await expect(count).toContainText(String(total), { timeout: 1000 });
   }).toPass();
-  await expect(heading).not.toContainText("+");
+  await expect(count).not.toContainText("+");
   await page.evaluate(() => {
     globalThis.scrollTo(0, globalThis.document.documentElement.scrollHeight);
   });
@@ -136,7 +137,7 @@ test("a long list is windowed, pages in on scroll and keeps its place", async ({
   await expect(rows.first()).toBeVisible();
   await page.reload();
   await expect(target).toBeInViewport();
-  await expect(heading).toContainText(String(total));
+  await expect(count).toContainText(String(total));
   await expectRestored();
 
   if (info.project.name === "mobile") {
@@ -150,7 +151,7 @@ test("a long list is windowed, pages in on scroll and keeps its place", async ({
   for (let step = 1; step <= 104; step += 1) {
     if (step === 101) {
       // Reaching the end of the first page has paged the second one in.
-      await expect(heading).toContainText("200+");
+      await expect(count).toContainText("200+");
     }
     await page.keyboard.press("j");
     await expect(list.locator("li", { has: focused })).toHaveAttribute(

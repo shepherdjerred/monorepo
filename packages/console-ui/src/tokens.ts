@@ -39,6 +39,29 @@ export const BREAKPOINTS: Readonly<{ phone: number; sidebar: number }> =
 /** Matches while the sidebar shows, i.e. above the `sidebar` breakpoint. */
 export const SIDEBAR_QUERY = `(width > ${String(BREAKPOINTS.sidebar)}px)`;
 
+function pixels(value: string): number {
+  const match = /^(\d+)px$/u.exec(value);
+  if (match?.[1] === undefined) {
+    throw new Error(`Expected a pixel size, got ${value}`);
+  }
+  return Number(match[1]);
+}
+
+/**
+ * The list row heights in CSS pixels (`--ui-head-row`, `--ui-group-row`,
+ * `--ui-row`), for scripts that must know a row's height before it is
+ * drawn, such as a virtual list's size estimates.
+ */
+export const ROW_HEIGHTS: Readonly<{
+  head: number;
+  group: number;
+  row: number;
+}> = {
+  head: pixels(tokensJson.scale["head-row"]),
+  group: pixels(tokensJson.scale["group-row"]),
+  row: pixels(tokensJson.scale.row),
+};
+
 export function cssVariable(name: TokenName): `--ui-${TokenName}` {
   return `--ui-${name}`;
 }

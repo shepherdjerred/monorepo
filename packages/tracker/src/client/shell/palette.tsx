@@ -123,11 +123,16 @@ function entrySections(
   return sections;
 }
 
-function issueOption(issue: IssueResult): Option {
+/**
+ * An issue to open, or to pick inside a step. An issue to open links to its
+ * page, so ⌘ or Ctrl click opens it in a new tab.
+ */
+function issueOption(issue: IssueResult, opens: boolean): Option {
   return {
     kind: "issue",
     identifier: issue.identifier,
     id: `issue:${issue.id}`,
+    ...(opens ? { href: `/issues/${issue.identifier}` } : {}),
     label: issue.title,
     detail: issue.identifier,
     icon:
@@ -147,6 +152,7 @@ function forumOption(thread: ForumResult): Option {
     kind: "forum",
     identifier: thread.identifier,
     id: `forum:${thread.id}`,
+    href: `/forum/${thread.identifier}`,
     label: thread.title,
     detail: thread.identifier,
     icon: MessagesSquare,
@@ -191,7 +197,9 @@ function PaletteSearch(props: PaletteProps) {
       : [
           {
             heading: searching ? "Issues" : "Recent issues",
-            items: issues.map((issue) => issueOption(issue)),
+            items: issues.map((issue) =>
+              issueOption(issue, step?.issues === undefined),
+            ),
           },
         ]),
     ...(forumThreads.length === 0

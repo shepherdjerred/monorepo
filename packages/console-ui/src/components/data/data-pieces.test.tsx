@@ -48,6 +48,13 @@ describe("FilterBar", () => {
     );
   });
 
+  test("reads a total that is only what has loaded so far as N+", () => {
+    const issues = { one: "issue", other: "issues" };
+    expect(describeCount(100, 100, issues, true)).toBe("100+ issues");
+    expect(describeCount(1, 1, issues, true)).toBe("1+ issues");
+    expect(describeCount(40, 100, issues, true)).toBe("40 of 100+ issues");
+  });
+
   test("is active while a search is typed or a filter is off its default", () => {
     expect(filtersActive({})).toBe(false);
     expect(filtersActive({ search: "  " })).toBe(false);
@@ -63,7 +70,12 @@ describe("FilterBar", () => {
   test("renders search, filters, a live count, clear and end controls", () => {
     const html = renderToStaticMarkup(
       <FilterBar
-        search={{ value: "hub", onChange: noop, label: "Filter alerts" }}
+        search={{
+          value: "hub",
+          onChange: noop,
+          label: "Filter alerts",
+          id: "alert-search",
+        }}
         filters={<span>tabs</span>}
         count={{ shown: 3, total: 9 }}
         active
@@ -74,6 +86,7 @@ describe("FilterBar", () => {
     expect(html).toContain('<div class="ui-toolbar ui-filterbar">');
     expect(html).toContain('<span class="ui-sr-only">Filter alerts</span>');
     expect(html).toContain('value="hub"');
+    expect(html).toContain('id="alert-search"');
     expect(html).toContain(
       '<div class="ui-filterbar-filters"><span>tabs</span>',
     );
@@ -106,7 +119,7 @@ describe("BulkBar", () => {
       '<span class="ui-sr-only" role="status">3 selected</span>',
     );
     expect(html).toContain(
-      '<div class="ui-bulkbar" role="region" aria-label="Bulk actions">',
+      '<div class="ui-bulkbar" role="region" aria-label="Bulk actions" data-toasts-above="">',
     );
     expect(html).toContain("Silence");
     expect(html).toContain("Clear selection");
