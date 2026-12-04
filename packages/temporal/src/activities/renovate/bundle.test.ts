@@ -14,6 +14,7 @@ import { sandboxBundleVerification } from "./bundle-sandbox.ts";
 import { missingVerification, readBundleDiff } from "./bundle-verify.ts";
 import {
   executeRenovateBundle,
+  proposeRenovateBundle,
   type VerifiedRenovateBundle,
 } from "./bundle.ts";
 
@@ -443,6 +444,22 @@ describe("Renovate independent verification", () => {
 });
 
 describe("Renovate bundle executor", () => {
+  test("prepares an isolated proposal without executing affected build or test commands", async () => {
+    const { deps, verification } = sandboxRepo();
+    const { bundle, result } = await proposeRenovateBundle(
+      { candidates: [candidate()] },
+      {
+        ...deps,
+        runBundleTurn: ({ repoDir }) => editPins(repoDir, ["first"]),
+      },
+    );
+    expect(result.candidateIds).toEqual(["first"]);
+    expect(result.publication).toBeUndefined();
+    expect(bundle?.changedFiles).toEqual(["bun.lock", samplePath]);
+    expect(bundle?.patch).toContain('"first":"^2.0.0"');
+    expect(bundle).not.toHaveProperty("verificationSummary");
+    expect(verification).toEqual([]);
+  });
   test("refuses a direct bundle request containing a XenForo target", async () => {
     const xenforo = candidate("xenforo", {
       ...target("xenforo"),

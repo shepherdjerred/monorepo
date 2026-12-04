@@ -34,6 +34,7 @@ import {
 import { temporalFeatureFlagEnvironment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/feature-flags.ts";
 import { llmArchiveEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-archive-env.ts";
 import { createTemporalPromotionWorker } from "./promotion-worker.ts";
+import { createTemporalRenovateProposalWorker } from "./renovate-proposal-worker.ts";
 import {
   telemetryEnv,
   bugsinkEnv,
@@ -103,6 +104,10 @@ export function createTemporalWorkerDeployment(
     onePasswordItem.name,
   );
   const promotionDeployment = createTemporalPromotionWorker(chart, {
+    serverServiceName: props.serverServiceName,
+    temporalSecret: secret,
+  });
+  createTemporalRenovateProposalWorker(chart, {
     serverServiceName: props.serverServiceName,
     temporalSecret: secret,
   });

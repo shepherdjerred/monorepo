@@ -397,6 +397,7 @@ export const runOpsCiDashboardTimings = opsCiDashboard.runOpsCiDashboardTimings;
 export const runRenovateDeltaEnrichment = () => _runRenovateDeltaEnrichment();
 export const runDailyRenovateRanking = renovate.runDailyRenovateRanking;
 export const runRenovateBundleDispatch = renovate.runRenovateBundleDispatch;
+export const runRenovateProposalCanary = renovate.runRenovateProposalCanary;
 export async function runLlmArchiveIndex(
   input: LlmArchiveIndexWorkflowInput = {},
 ): Promise<SyncLlmArchiveIndexResult> {
