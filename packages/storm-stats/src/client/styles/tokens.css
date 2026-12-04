@@ -2,9 +2,14 @@
 
    Surface, text, border and accent tokens alias the shared Storm palette
    (storm-theme catalog.json), which storm-theme/browser sets as --storm-*
-   properties on <html> together with html.style.colorScheme. The Activity
-   Index groups, danger, gold and purple stay semantic light/dark pairs that
-   resolve through light-dark() against that color-scheme. */
+   properties on <html> together with html.style.colorScheme.
+
+   The Activity Index groups, danger, gold and purple are semantic light/dark
+   pairs keyed on the data-storm-mode attribute storm-theme sets on <html>.
+   They are declared per mode instead of with light-dark(): Chrome does not
+   re-resolve light-dark() inside custom properties on :root when the
+   color-scheme changes at runtime, so the pills kept the old mode's colors.
+   Before the adapter runs, the OS preference picks the pair. */
 :root {
   --bg-panel: var(--storm-content-bg);
   --bg-subtle: var(--storm-content-alt-bg);
@@ -25,25 +30,64 @@
   --cyan: var(--storm-text-color-muted);
   --focus-ring: var(--storm-focus-color);
 
-  --group-regular-fg: light-dark(#086146, #6ee7b7);
-  --group-regular-bg: light-dark(#d6f5ea, #0f3529);
-  --group-active-fg: light-dark(#055a8c, #7dd3fc);
-  --group-active-bg: light-dark(#d8effc, #0f2f44);
-  --group-irregular-fg: light-dark(#874d00, #fcd34d);
-  --group-irregular-bg: light-dark(#fdecc8, #38280c);
-  --group-inactive-fg: light-dark(#475663, #b0c1ce);
-  --group-inactive-bg: light-dark(#e5eaee, #343c44);
-  --danger-fg: light-dark(#a61b1b, #fca5a5);
-  --danger-bg: light-dark(#fee4e2, #3b1819);
-  --gold-fg: light-dark(#825300, #fcd34d);
-  --gold-bg: light-dark(#fef0c7, #36280d);
-  --purple-fg: light-dark(#5925dc, #c4b5fd);
-  --purple-bg: light-dark(#ebe9fe, #271c47);
-
   --font-mono:
     ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
   --radius-sm: 3px;
   --radius-md: var(--storm-border-radius);
 
   accent-color: var(--storm-control-color);
+}
+
+:root,
+html[data-storm-mode="light"] {
+  --group-regular-fg: #086146;
+  --group-regular-bg: #d6f5ea;
+  --group-active-fg: #055a8c;
+  --group-active-bg: #d8effc;
+  --group-irregular-fg: #874d00;
+  --group-irregular-bg: #fdecc8;
+  --group-inactive-fg: #475663;
+  --group-inactive-bg: #e5eaee;
+  --danger-fg: #a61b1b;
+  --danger-bg: #fee4e2;
+  --gold-fg: #825300;
+  --gold-bg: #fef0c7;
+  --purple-fg: #5925dc;
+  --purple-bg: #ebe9fe;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-storm-mode]) {
+    --group-regular-fg: #6ee7b7;
+    --group-regular-bg: #0f3529;
+    --group-active-fg: #7dd3fc;
+    --group-active-bg: #0f2f44;
+    --group-irregular-fg: #fcd34d;
+    --group-irregular-bg: #38280c;
+    --group-inactive-fg: #b0c1ce;
+    --group-inactive-bg: #343c44;
+    --danger-fg: #fca5a5;
+    --danger-bg: #3b1819;
+    --gold-fg: #fcd34d;
+    --gold-bg: #36280d;
+    --purple-fg: #c4b5fd;
+    --purple-bg: #271c47;
+  }
+}
+
+html[data-storm-mode="dark"] {
+  --group-regular-fg: #6ee7b7;
+  --group-regular-bg: #0f3529;
+  --group-active-fg: #7dd3fc;
+  --group-active-bg: #0f2f44;
+  --group-irregular-fg: #fcd34d;
+  --group-irregular-bg: #38280c;
+  --group-inactive-fg: #b0c1ce;
+  --group-inactive-bg: #343c44;
+  --danger-fg: #fca5a5;
+  --danger-bg: #3b1819;
+  --gold-fg: #fcd34d;
+  --gold-bg: #36280d;
+  --purple-fg: #c4b5fd;
+  --purple-bg: #271c47;
 }

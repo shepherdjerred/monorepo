@@ -8,6 +8,7 @@ import {
 } from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
 import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
 import {
+  formatCount,
   formatDecimal,
   formatInt,
   formatPercent,
@@ -170,8 +171,8 @@ function PvpContent({ data }: { readonly data: PvpOverviewResponse }) {
         <div className="panel-header">
           <h2>Recent Kills &amp; Combat Feed</h2>
           <span className="panel-subtitle">
-            Latest {formatInt(data.recentKills.length)} combat events across The
-            Storm
+            Latest {formatCount(data.recentKills.length, "combat event")} across
+            The Storm
           </span>
         </div>
         <CombatFeedTable
@@ -276,7 +277,7 @@ function WeaponsSection({
           key: item.weapon,
           label: formatTitleIdentifier(item.weapon),
           sharePercent: item.sharePercent,
-          detail: `${formatInt(item.kills)} kills`,
+          detail: formatCount(item.kills, "kill"),
         }))}
       />
 

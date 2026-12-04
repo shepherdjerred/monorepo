@@ -1,5 +1,10 @@
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 
+/** The tab panel id paired with a tab button id, for aria-controls. */
+export function tabPanelDomId(tabDomId: string): string {
+  return `${tabDomId}-panel`;
+}
+
 export type TabDescriptor<K extends string> = {
   readonly id: K;
   readonly tabDomId: string;
@@ -78,6 +83,7 @@ export function TabListBar<K extends string>({
             type="button"
             role="tab"
             id={tab.tabDomId}
+            aria-controls={tabPanelDomId(tab.tabDomId)}
             aria-selected={selected}
             tabIndex={selected ? 0 : -1}
             onClick={(event) => {
@@ -115,7 +121,9 @@ export function SearchableTabPanel({
   return (
     <div
       role="tabpanel"
+      id={tabPanelDomId(tabDomId)}
       aria-labelledby={tabDomId}
+      tabIndex={0}
       hidden={active ? undefined : true}
     >
       <div className="tabpanel-inner">{children}</div>

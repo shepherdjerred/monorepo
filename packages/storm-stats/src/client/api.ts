@@ -1,6 +1,7 @@
 import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
 import { createContext, useContext } from "react";
 import {
+  keepPreviousData,
   useQuery,
   useQueryClient,
   type QueryClient,
@@ -50,6 +51,11 @@ export class ApiError extends Error {
 }
 
 export type ApiAccess = "viewer" | "staff" | "public";
+
+/** True when an API request failed because the record does not exist. */
+export function isNotFoundError(error: unknown): boolean {
+  return error instanceof ApiError && error.httpStatus === 404;
+}
 export function projectApiQuery<T>(
   query: {
     readonly data: QueryOutcome<T> | undefined;
@@ -145,21 +151,36 @@ export function apiQueryOptions<T>(
   };
 }
 
+export type ApiQueryOptions = {
+  /** Overrides the ViewerRoleContext role in the query key. */
+  readonly viewerRole?: ViewerRole | undefined;
+  /**
+   * Keep showing the previous URL's data while the next one loads, for sorted
+   * and paginated views whose URL changes on every sort or page step.
+   */
+  readonly keepPreviousData?: boolean;
+};
+
 export function useApiQuery<T>(
   url: string | null,
   schema: z.ZodType<T>,
   access: ApiAccess = "public",
-  viewerRole?: ViewerRole,
+  options: ApiQueryOptions = {},
 ) {
   const client = useQueryClient();
   const contextRole = useContext(ViewerRoleContext);
-  const role = viewerRole ?? contextRole;
+  const role = options.viewerRole ?? contextRole;
   const query = useQuery({
     ...apiQueryOptions(client, url, schema, role),
     ...(access === "staff" ? { gcTime: 0 } : {}),
+    ...(options.keepPreviousData === true
+      ? { placeholderData: keepPreviousData }
+      : {}),
   });
   return {
     state: projectApiQuery(query, access),
+    /** The shown data belongs to the previous URL while the next one loads. */
+    isPlaceholderData: query.isPlaceholderData,
     refetch: () => {
       void query.refetch();
     },

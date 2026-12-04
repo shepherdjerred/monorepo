@@ -8,7 +8,7 @@ import {
 import { useApiQuery, ViewerRoleContext } from "./api.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Loaded } from "@shepherdjerred/loaded";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { formatInt } from "./format.ts";
 import { LiveAnnouncerProvider } from "./live-announcer.tsx";
 import {
@@ -57,7 +57,7 @@ function StormShell({ placeSectionNav }: AppProps) {
     viewer === undefined || publicBlocked ? null : "/api/v1/overview",
     ServerOverviewResponseSchema,
     "public",
-    viewer?.role,
+    { viewerRole: viewer?.role },
   );
 
   return (
@@ -167,9 +167,51 @@ function SectionNav({
   readonly liveOverview: ServerOverviewResponse | undefined;
 }) {
   const isOnline = liveOverview !== undefined && liveOverview.onlineNow > 0;
+  const navRef = useRef<HTMLElement>(null);
+  const currentHref = [...PUBLIC_SECTIONS, ...STAFF_SECTIONS].find((link) =>
+    link.current(route),
+  )?.href;
+
+  // Phones scroll the sub-nav sideways; keep the current section in view. The
+  // scroller is moved directly so the window itself never scrolls, and again
+  // when it resizes (the live player count beside it loads later).
+  useEffect(() => {
+    const scroller = navRef.current;
+    if (scroller === null) {
+      return;
+    }
+    const revealCurrent = (): void => {
+      const link = scroller.querySelector<HTMLElement>('[aria-current="page"]');
+      if (link === null) {
+        return;
+      }
+      const linkRect = link.getBoundingClientRect();
+      const linkStart =
+        linkRect.left -
+        scroller.getBoundingClientRect().left +
+        scroller.scrollLeft;
+      const linkEnd = linkStart + linkRect.width;
+      if (linkStart < scroller.scrollLeft) {
+        scroller.scrollLeft = linkStart;
+      } else if (linkEnd > scroller.scrollLeft + scroller.clientWidth) {
+        scroller.scrollLeft = linkEnd - scroller.clientWidth;
+      }
+    };
+    revealCurrent();
+    const observer = new ResizeObserver(revealCurrent);
+    observer.observe(scroller);
+    return () => {
+      observer.disconnect();
+    };
+  }, [currentHref, isStaff]);
+
   return (
     <div className="section-nav stormSiteInner">
-      <nav aria-label="Primary" className="section-nav-scroll">
+      <nav
+        ref={navRef}
+        aria-label="Stats sections"
+        className="section-nav-scroll"
+      >
         <SectionLinks links={PUBLIC_SECTIONS} route={route} />
         {isStaff ? (
           <div className="section-nav-staff">

@@ -7,7 +7,7 @@ import {
   PlayersPagination,
   type PageListItem,
 } from "./views/players-pagination.tsx";
-import { PlayersDirectoryTable } from "./views/players-view.tsx";
+import { PlayersDirectoryTable } from "./views/players-directory-table.tsx";
 
 function summarize(items: readonly PageListItem[]): string {
   return items
@@ -120,7 +120,7 @@ describe("players directory table cells", () => {
     pingAvgMs: null,
   };
 
-  test("shows the camp suffix, compact K/D and gold crystals tag", () => {
+  test("shows the camp suffix, kills-first PvP cell and gold crystals tag", () => {
     const html = renderToStaticMarkup(
       <PlayersDirectoryTable
         rows={[row]}
@@ -131,11 +131,44 @@ describe("players directory table cells", () => {
       />,
     );
     expect(html).toContain('Altaria <span class="players-muted">(Camp)</span>');
-    expect(html).toContain('<span class="players-kd-ratio">3.00</span>');
-    expect(html).toContain('<span class="players-kd-split">9/3</span>');
+    // The PvP column sorts by kills, so kills lead and K/D is secondary.
+    expect(html).toContain("<span>PvP Kills</span>");
+    expect(html).not.toContain("PvP K/D");
+    expect(html).toContain('<span class="players-kd-ratio">9</span>');
+    expect(html).toContain('<span class="players-kd-split">K/D 3.00</span>');
     expect(html).toContain('<span class="pill pill-gold">1,234</span>');
     expect(html.match(/<th scope="col"/gu)).toHaveLength(11);
     expect(html.match(/<th scope="col"[^>]*><button/gu)).toHaveLength(9);
-    expect(html).not.toContain("Join Address");
+    expect(html).not.toContain("Network");
+  });
+
+  test("the staff query cohort trims progression columns and merges network", () => {
+    const html = renderToStaticMarkup(
+      <PlayersDirectoryTable
+        rows={[
+          {
+            ...row,
+            staff: {
+              countryCode: "US",
+              countryName: "United States",
+              lastJoinAddress: "play.ts-mc.net",
+              bouncesCount: 2,
+            },
+          },
+        ]}
+        caption="Matched query cohort (1 player)"
+        isStaff
+        cohort
+        directionFor={vi.fn()}
+        onSort={vi.fn()}
+      />,
+    );
+    expect(html).not.toContain("Crystals");
+    expect(html).not.toContain("Skill Power");
+    expect(html).not.toContain("PvP Kills");
+    expect(html).toContain(
+      '<div class="mono-code panel-subtitle">play.ts-mc.net</div>',
+    );
+    expect(html.match(/<th scope="col"/gu)).toHaveLength(10);
   });
 });
