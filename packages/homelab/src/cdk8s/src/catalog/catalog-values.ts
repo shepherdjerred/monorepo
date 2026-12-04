@@ -169,3 +169,41 @@ export function splitUpstreamValues(
       ),
   };
 }
+
+/** One Kustomize image override: `<name>=<image>`. */
+const KUSTOMIZE_IMAGE_OVERRIDE = /^([a-z0-9]+(?:[._/-][a-z0-9]+)*)=(\S+)$/u;
+
+/**
+ * A Git source's Kustomize image overrides as artifact parameters: each must
+ * pin an image the reviewed table binds under `kustomize.images.<name>`, and
+ * the deployment renders the selected artifact in place of the literal.
+ */
+export function kustomizeImageParameters(
+  application: string,
+  images: readonly string[],
+): Record<string, ArtifactParameter> {
+  const acquired = ACQUIRED_IMAGE_PARAMETERS[application] ?? {};
+  const parameters: Record<string, ArtifactParameter> = {};
+  for (const image of images) {
+    const [, name] = KUSTOMIZE_IMAGE_OVERRIDE.exec(image) ?? [];
+    if (name === undefined)
+      throw new Error(
+        `${application} Kustomize image ${image} is not <name>=<image>`,
+      );
+    const parameter = `kustomize.images.${name}`;
+    const component = acquired[parameter];
+    if (component === undefined)
+      throw new Error(
+        `${application} Kustomize image ${name} pins an image without a component`,
+      );
+    parameters[parameter] = { component, format: "reference" };
+  }
+  const unused = Object.keys(acquired).filter(
+    (parameter) => parameters[parameter] === undefined,
+  );
+  if (unused.length > 0)
+    throw new Error(
+      `${application} acquired image parameters match no value: ${unused.join(", ")}`,
+    );
+  return parameters;
+}

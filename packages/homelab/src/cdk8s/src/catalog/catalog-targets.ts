@@ -148,15 +148,20 @@ export const IMAGE_PARAMETER_COMPONENTS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Upstream-chart values that pin an acquired image. C2 keeps the pin out of
- * the configuration revision, so each becomes an artifact parameter bound to
- * an acquired image component. Keys are Helm parameter paths.
+ * Upstream-chart values, and Git-sourced Kustomize image overrides, that pin
+ * an acquired image. C2 keeps the pin out of the configuration revision, so
+ * each becomes an artifact parameter bound to an acquired image component.
+ * Keys are Helm parameter paths, or `kustomize.images.<name>` for a Git
+ * source.
  */
 export const ACQUIRED_IMAGE_PARAMETERS: Readonly<
   Record<string, Readonly<Record<string, string>>>
 > = {
   prometheus: {
     "grafana.imageRenderer.image.tag": "image:grafana-image-renderer",
+  },
+  "cloudflare-operator": {
+    "kustomize.images.controller": "image:cloudflare-operator",
   },
   "mc-router": { "image.tag": "image:mc-router" },
   "minecraft-tsmc": {

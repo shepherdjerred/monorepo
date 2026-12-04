@@ -66,6 +66,7 @@ const ApplicationManifestSchema = z.object({
         repoURL: z.string(),
         path: z.string(),
         targetRevision: z.string(),
+        kustomize: z.strictObject({ images: z.array(z.string()) }).optional(),
       }),
     ]),
     syncPolicy: z
