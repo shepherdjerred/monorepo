@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
-	"io"
 )
 
 // ZFSStream is a durable description of an actual offsite send stream.
@@ -40,13 +39,8 @@ func ParseZFSHeader(data []byte) (string, string, error) {
 func (c *Conn) ReadZFSStream(volume, schedule, backup string) (ZFSStream, error) {
 	key := c.GenerateRemoteFileWithSchd(volume, schedule, backup)
 	var stream ZFSStream
-	reader, err := c.bucket.NewRangeReader(c.ctx, key, 0, 312, nil)
+	data, err := c.readHeader(key, 312)
 	if err != nil {
-		return stream, err
-	}
-	defer reader.Close()
-	data := make([]byte, 312)
-	if _, err := io.ReadFull(reader, data); err != nil {
 		return stream, err
 	}
 	to, from, err := ParseZFSHeader(data)

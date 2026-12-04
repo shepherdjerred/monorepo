@@ -51,7 +51,11 @@ func (b *restoreInterruptedBody) Close() error {
 // connection produces the actual GoCloud-wrapped UnexpectedEOF from production.
 func s3RestoreFixture(t *testing.T, mode string) (*rangeRestoreReader, *[]string) {
 	t.Helper()
-	data := strings.Repeat("abcdefgh", 256)
+	return s3RestoreFixtureWith(t, mode, strings.Repeat("abcdefgh", 256))
+}
+
+func s3RestoreFixtureWith(t *testing.T, mode, data string) (*rangeRestoreReader, *[]string) {
+	t.Helper()
 	requests := []string{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
 		w.Header().Set("ETag", `"immutable"`)

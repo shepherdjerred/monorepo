@@ -89,6 +89,8 @@ func safeErrorKind(err error) string {
 }
 func streamFailure(kind string, err error) error { return &cloudStreamError{kind, err} }
 
+// A negative expected count is an age stream's: its length is unknown until
+// the authenticated final chunk, so only that EOF fixes the count.
 func (s *Server) restoreRead(c *Client, reader io.Reader, expected int64) error {
 	c.expectedBytes = expected
 	n, readErr := reader.Read(c.buffer)
@@ -97,7 +99,7 @@ func (s *Server) restoreRead(c *Client, reader io.Reader, expected int64) error 
 	}
 	if n > 0 {
 		c.readBytes += int64(n)
-		if c.readBytes > expected {
+		if expected >= 0 && c.readBytes > expected {
 			return streamFailure("excess-cloud-bytes", nil)
 		}
 		if sendErr := s.SendData(c, n); sendErr != nil {
@@ -105,6 +107,10 @@ func (s *Server) restoreRead(c *Client, reader io.Reader, expected int64) error 
 		}
 	}
 	if readErr == io.EOF {
+		if expected < 0 {
+			expected = c.readBytes
+			c.expectedBytes = expected
+		}
 		if c.readBytes != expected || c.sentBytes != expected {
 			return streamFailure("early-eof", io.ErrUnexpectedEOF)
 		}

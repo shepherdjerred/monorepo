@@ -1,0 +1,57 @@
+diff --git a/pkg/clouduploader/conn.go b/pkg/clouduploader/conn.go
+--- a/pkg/clouduploader/conn.go
++++ b/pkg/clouduploader/conn.go
+@@ -108,0 +109,3 @@
++
++	// age encrypts this location's streams; nil for a plaintext location
++	age *ageKey
+@@ -272,0 +276,6 @@
++	key, err := loadAgeKey(config)
++	if err != nil {
++		return err
++	}
++	c.age = key
++
+@@ -289 +298 @@
+-		w, err := c.bucket.NewWriter(c.ctx, c.file, &blob.WriterOptions{BufferSize: int(c.partSize), ContentType: "application/octet-stream"})
++		w, err := c.newBackupStream()
+@@ -301 +310 @@
+-		r, err := c.newRestoreReader()
++		r, err := c.newRestoreStream()
+@@ -320 +329 @@
+-		w := (*blob.Writer)(rw)
++		w := (*backupStream)(rw)
+@@ -323 +332 @@
+-		r := (*rangeRestoreReader)(rw)
++		r := (*restoreStream)(rw)
+diff --git a/pkg/clouduploader/server.go b/pkg/clouduploader/server.go
+--- a/pkg/clouduploader/server.go
++++ b/pkg/clouduploader/server.go
+@@ -26 +25,0 @@
+-	"gocloud.dev/blob"
+@@ -199 +198 @@
+-	var writer *blob.Writer
++	var writer *backupStream
+@@ -205 +204 @@
+-	writer = (*blob.Writer)(c.file)
++	writer = (*backupStream)(c.file)
+@@ -232,2 +231,2 @@
+-	reader := (*rangeRestoreReader)(c.file)
+-	return s.restoreRead(c, reader, reader.Size())
++	reader := (*restoreStream)(c.file)
++	return s.restoreRead(c, reader, reader.Expected())
+diff --git a/pkg/clouduploader/server_utils.go b/pkg/clouduploader/server_utils.go
+--- a/pkg/clouduploader/server_utils.go
++++ b/pkg/clouduploader/server_utils.go
+@@ -26 +25,0 @@
+-	"gocloud.dev/blob"
+@@ -161 +160 @@
+-func (s *Server) GetReadWriter(bwriter *blob.Writer, breader *rangeRestoreReader, opType ServerOperation) (ReadWriter, error) {
++func (s *Server) GetReadWriter(bwriter *backupStream, breader *restoreStream, opType ServerOperation) (ReadWriter, error) {
+diff --git a/velero-blockstore-openebs/main.go b/velero-blockstore-openebs/main.go
+--- a/velero-blockstore-openebs/main.go
++++ b/velero-blockstore-openebs/main.go
+@@ -19,0 +20 @@
++	cloud "github.com/openebs/velero-plugin/pkg/clouduploader"
+@@ -31,0 +33 @@
++		RegisterObjectStore(cloud.AgeObjectStoreName, cloud.NewAgeObjectStore).

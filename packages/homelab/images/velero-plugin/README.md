@@ -43,6 +43,44 @@ completed stream in the configured bucket, the next backup is a full, so the
 first backup after a move starts a chain where it can be restored. Once the
 family has streams there, a previous backup missing from it still fails.
 
+## Client-side encryption
+
+Backblaze negotiates only classical TLS key exchange, so a location's bytes
+must be ciphertext before they leave the pod, and no key may cross that link.
+`encryption.patch` and `age_stream.go` add that with
+[age](https://age-encryption.org) (`filippo.io/age` v1.3.2): ChaCha20-Poly1305
+in 64 KiB chunks under a 256-bit file key per object, wrapped by an scrypt
+passphrase. The passphrase comes from `VELERO_BACKUP_AGE_PASSPHRASE`, which the
+Velero server sets from 1Password and its plugins inherit; it must be at least
+64 characters. It is machine-generated, so scrypt runs at work factor 2^10 and
+decryption refuses any other factor.
+
+A snapshot location with `encryption: age` writes every ZFS stream as an age
+file. A restore decrypts above the resumable, ETag-pinned range reader, so a
+resume reopens at the exact ciphertext offset. An age stream's length is
+unknown until its final chunk authenticates; completion requires that EOF, an
+object read to its full size, and equal plaintext read and sent counts. A
+truncated, extended or altered stream fails the transfer. Lineage and the
+expiry sweep decrypt the first chunk to read each stream's `DRR_BEGIN` record.
+A location without `encryption` reads and writes plaintext; such locations
+hold only backups taken before encryption, under another path prefix. An
+encrypted location never reads a plaintext object as a fallback.
+
+The `.zfsvol` and `.chain.json` beside each stream stay plaintext: a
+ZFSVolume's spec and GUIDs, no volume data.
+
+The same binary registers the object store `sjer.red/age-s3` for Velero's
+backup storage location. It writes every object (backup tarballs, which hold
+the backed-up Secrets, logs and results) as an age file over the same S3
+settings as the snapshot locations, so the expiry sweep still sees one bucket
+and endpoint. Keys, sizes and listings stay visible to Backblaze. It refuses
+`CreateSignedURL`, because a signed URL would hand the Velero CLI ciphertext:
+`velero backup logs` and `describe --details` fail for encrypted backups. Read
+the Backup or Restore resource and the server log instead.
+
+For disaster recovery without the plugin, `age -d` decrypts any stream or
+object with the passphrase from 1Password item `velero-backup-encryption`.
+
 ## Expiry sweep
 
 Velero calls `DeleteSnapshot` once per volume when it deletes a backup. The
