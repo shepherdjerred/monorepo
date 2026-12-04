@@ -85,17 +85,17 @@ export function IssueDetail({
 }
 
 /**
- * The title as a growing text field. An undo, a conflict or another session
- * can change the title underneath; text being typed stays, and the new
- * title lands under it.
+ * The title as a growing text field, in an `<h2>`: the header bar holds the
+ * page's `<h1>` (the identifier, read with this title), and the peek's
+ * dialog names itself. An undo, a conflict or another session can change
+ * the title underneath; text being typed stays, and the new title lands
+ * under it.
  */
 function IssueTitle({
   issue,
-  peek,
   disabled,
 }: {
   issue: IssueDetailData;
-  peek: boolean;
   disabled: boolean;
 }) {
   const [title, setTitle] = useState(issue.title);
@@ -107,9 +107,8 @@ function IssueTitle({
       setTitle(issue.title);
     }
   }
-  const TitleHeading = peek ? "h2" : "h1";
   return (
-    <TitleHeading className="detail-title-heading">
+    <h2 className="detail-title-heading">
       <textarea
         className="detail-title"
         rows={1}
@@ -144,7 +143,7 @@ function IssueTitle({
           }
         }}
       />
-    </TitleHeading>
+    </h2>
   );
 }
 
@@ -395,7 +394,7 @@ function IssueContent({
       <div className="detail-grid">
         <div className="issue-main">
           <div className="detail-head">
-            <IssueTitle issue={issue} peek={peek} disabled={disabled} />
+            <IssueTitle issue={issue} disabled={disabled} />
             <IssueDescription issue={issue} disabled={disabled} />
           </div>
           <IssueAttachments files={issue.attachments} />

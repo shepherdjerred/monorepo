@@ -98,8 +98,10 @@ Views, Teams and Projects groups, and a footer with identity, settings,
 shortcuts and the theme row. At 900px and below the same navigation moves
 into the shell's phone top bar and drawer, and New issue moves into the top
 bar. Every page starts with a `HeaderBar` (title, live indicator, New issue);
-the issue and forum thread pages draw their own `<h1>`, so their header
-title is plain text. Banners, empty and error states and the shell's
+its title is the page's one `<h1>`. On an issue that is the identifier,
+read with the issue's title, and the editable title below is an `<h2>`; the
+forum thread page still draws its own `<h1>`, so its header title is plain
+text. Banners, empty and error states and the shell's
 buttons are console-ui's `Banner`, `State` and `Button`.
 
 A list or board view's toolbar is console-ui's `FilterBar`: the search box

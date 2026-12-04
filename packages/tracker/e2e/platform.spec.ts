@@ -124,9 +124,14 @@ test("each page names itself in the document title and has one top heading", asy
     "AI-1 · Polish the issue creation flow — Tracker",
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  // The header bar's h1 is the identifier, read with the title; the
+  // editable title is the page's first h2.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "AI-1: Polish the issue creation flow",
+  );
   await expect(
     page
-      .getByRole("heading", { level: 1 })
+      .getByRole("heading", { level: 2 })
       .getByLabel("Issue title", { exact: true }),
   ).toHaveValue("Polish the issue creation flow");
   await expect(page.locator("time[datetime]").first()).toHaveAttribute(

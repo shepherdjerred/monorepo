@@ -106,27 +106,39 @@ function pageHeading(route: RouteInfo, data: BootstrapData | undefined) {
 }
 
 /**
- * The header bar above every page: its title, the live indicator and New
- * issue. The issue and forum thread pages draw their own `<h1>` (the
- * title), so there the bar's title is plain text and the page keeps one.
+ * The header bar above every page: its `<h1>`, the live indicator and New
+ * issue. On an issue the `<h1>` is the identifier, read with the issue's
+ * title; the editable title below it is the page's first `<h2>`. The forum
+ * thread page still draws its own `<h1>`, so there the bar's title is plain
+ * text.
  */
 function PageHeader({
   heading,
+  issueTitle,
   route,
   writesEnabled,
   newIssue,
 }: {
   heading: string;
+  /** The open issue's title, once it has loaded. */
+  issueTitle: string | undefined;
   route: RouteInfo;
   writesEnabled: boolean;
   newIssue: () => void;
 }) {
   return (
     <HeaderBar
-      title={heading}
-      titleAs={
-        route.view === "issue" || route.view === "forum-thread" ? "p" : "h1"
+      title={
+        issueTitle !== undefined && route.view === "issue" ? (
+          <>
+            {heading}
+            <span className="ui-sr-only">: {issueTitle}</span>
+          </>
+        ) : (
+          heading
+        )
       }
+      titleAs={route.view === "forum-thread" ? "p" : "h1"}
       // Live sits with the actions, so on a phone it shares the title's row.
       actions={
         <>
@@ -345,6 +357,7 @@ export function Shell() {
       >
         <PageHeader
           heading={heading}
+          issueTitle={pageIssue.data?.title}
           route={route}
           writesEnabled={data?.writesEnabled === true}
           newIssue={newIssue}
