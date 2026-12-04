@@ -4,7 +4,6 @@ import {
   ActivityGroupSchema,
   PlatformSchema,
   PlayersDirectoryResponseSchema,
-  type PlayerDirectoryRow,
   type PlayerSortField,
   type ViewerRole,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
@@ -13,10 +12,10 @@ import {
   useApiQuery,
 } from "@shepherdjerred/storm-stats/client/api.ts";
 import {
-  formatDurationMs,
+  activityGroupLabel,
+  formatCount,
   formatInt,
-  formatKdr,
-  formatRelativeTime,
+  formatPlatform,
 } from "@shepherdjerred/storm-stats/client/format.ts";
 import { useAnnounce } from "@shepherdjerred/storm-stats/client/live-announcer.tsx";
 import {
@@ -29,16 +28,10 @@ import {
   formatSortAnnouncement,
   type SortDirection,
 } from "@shepherdjerred/storm-stats/client/sort.ts";
-import {
-  ActivityGroupBadge,
-  PlatformBadge,
-  PlayerIdentityLink,
-  renderQueryGate,
-} from "@shepherdjerred/storm-stats/client/components/brand.tsx";
-import {
-  ResponsiveTable,
-  SortableTh,
-} from "@shepherdjerred/storm-stats/client/components/sortable-table.tsx";
+import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
+import { SpaLink } from "@shepherdjerred/storm-stats/client/components/spa-link.tsx";
+import { StatsGlossary } from "@shepherdjerred/storm-stats/client/components/glossary.tsx";
+import { PlayersDirectoryTable } from "@shepherdjerred/storm-stats/client/views/players-directory-table.tsx";
 import { PlayersPagination } from "@shepherdjerred/storm-stats/client/views/players-pagination.tsx";
 import "@shepherdjerred/storm-stats/client/styles/players.css";
 
@@ -65,6 +58,7 @@ export function PlayersView({
     apiUrl,
     PlayersDirectoryResponseSchema,
     viewerRole === "staff" ? "staff" : "public",
+    { keepPreviousData: true },
   );
   const announce = useAnnounce();
 
@@ -111,17 +105,13 @@ export function PlayersView({
           <p className="page-subtitle">
             Every Java and Bedrock player who has joined The Storm.
           </p>
+          <StatsGlossary showSkillPower />
         </div>
-        {query.state.status === "done" || query.state.status === "degraded" ? (
-          <p className="page-meta">
-            {formatInt(query.state.data.total)} matched
-          </p>
-        ) : null}
       </div>
 
       <PlayersFilterBar key={formKey} initial={queryParams} />
 
-      {renderQueryGate(query, "Loading players…", (data) => {
+      {renderQueryGate(query, "Loading players…", (data, { stale }) => {
         const totalPages = Math.max(1, Math.ceil(data.total / data.pageSize));
         const startIdx =
           data.total === 0 ? 0 : (data.page - 1) * data.pageSize + 1;
@@ -130,35 +120,30 @@ export function PlayersView({
 
         return (
           <section
-            className="panel players-results"
+            className={
+              stale
+                ? "panel players-results query-results-stale"
+                : "panel players-results"
+            }
             aria-labelledby="players-results-heading"
+            aria-busy={stale}
           >
             <div className="panel-header">
               <h2 id="players-results-heading">
-                {formatInt(data.total)} {noun}
+                {formatCount(data.total, "player")}
               </h2>
-              {data.items.length > 0 ? (
-                <span className="panel-subtitle">
-                  Showing {formatInt(startIdx)}–{formatInt(endIdx)}
-                </span>
-              ) : null}
-            </div>
-
-            {totalPages > 1 ? (
-              <div className="players-results-bar players-results-bar-top">
+              {totalPages > 1 ? (
                 <PlayersPagination
                   label="Pagination, top"
                   page={data.page}
                   totalPages={totalPages}
                   queryParams={queryParams}
                 />
-              </div>
-            ) : null}
+              ) : null}
+            </div>
 
             {data.items.length === 0 ? (
-              <p className="players-empty">
-                No players matched the active search and filter criteria.
-              </p>
+              <PlayersEmptyState query={queryParams} />
             ) : (
               <PlayersDirectoryTable
                 rows={data.items}
@@ -319,165 +304,40 @@ function PlayersFilterBar({
   );
 }
 
-function TownCell({ row }: { readonly row: PlayerDirectoryRow }) {
-  if (row.townName === null) {
-    return <span className="players-muted">—</span>;
+function activeFilterLabels(query: PlayersRouteQuery): readonly string[] {
+  const labels: string[] = [];
+  if (query.q.length > 0) {
+    labels.push(`Name or UUID “${query.q}”`);
+  }
+  if (query.group !== "all") {
+    labels.push(`Activity group: ${activityGroupLabel(query.group)}`);
+  }
+  if (query.platform !== "all") {
+    labels.push(`Platform: ${formatPlatform(query.platform)}`);
+  }
+  return labels;
+}
+
+function PlayersEmptyState({ query }: { readonly query: PlayersRouteQuery }) {
+  const filters = activeFilterLabels(query);
+  if (filters.length === 0) {
+    return (
+      <p className="players-empty">No players have joined The Storm yet.</p>
+    );
   }
   return (
-    <span>
-      {row.townName}
-      {row.townKind === "camp" ? (
-        <>
-          {" "}
-          <span className="players-muted">(Camp)</span>
-        </>
-      ) : null}
-    </span>
-  );
-}
-
-function PvpCell({ row }: { readonly row: PlayerDirectoryRow }) {
-  return (
-    <span className="players-kd">
-      <span className="players-kd-ratio">
-        {formatKdr(row.pvpKills, row.pvpDeaths)}
-      </span>{" "}
-      <span className="players-kd-split">
-        {formatInt(row.pvpKills)}/{formatInt(row.pvpDeaths)}
-      </span>
-    </span>
-  );
-}
-
-const DIRECTORY_COLUMNS: readonly {
-  readonly label: string;
-  readonly sort?: PlayerSortField;
-  readonly numeric?: boolean;
-}[] = [
-  { label: "Player", sort: "name" },
-  { label: "Activity", sort: "activityIndex" },
-  { label: "Active Playtime", sort: "activePlaytime", numeric: true },
-  { label: "Connected", sort: "connectedPlaytime", numeric: true },
-  { label: "Sessions", sort: "sessions", numeric: true },
-  { label: "Town" },
-  { label: "Crystals", sort: "crystals", numeric: true },
-  { label: "Skill Power", sort: "powerLevel", numeric: true },
-  { label: "PvP K/D", sort: "pvpKills", numeric: true },
-  { label: "Platform" },
-  { label: "Last Seen", sort: "lastSeen" },
-];
-
-export function PlayersDirectoryTable({
-  rows,
-  caption,
-  isStaff,
-  directionFor,
-  onSort,
-}: {
-  readonly rows: readonly PlayerDirectoryRow[];
-  readonly caption: string;
-  readonly isStaff: boolean;
-  readonly directionFor: (field: PlayerSortField) => SortDirection | undefined;
-  readonly onSort: (field: PlayerSortField, label: string) => void;
-}) {
-  return (
-    <ResponsiveTable caption={caption}>
-      <thead>
-        <tr>
-          {DIRECTORY_COLUMNS.map(({ label, sort, numeric }) =>
-            sort === undefined ? (
-              <th key={label} scope="col">
-                {label}
-              </th>
-            ) : (
-              <SortableTh
-                key={label}
-                label={label}
-                numeric={numeric}
-                direction={directionFor(sort)}
-                onActivate={() => {
-                  onSort(sort, label);
-                }}
-              />
-            ),
-          )}
-          {isStaff ? (
-            <>
-              <th scope="col">Country</th>
-              <th scope="col">Join Address</th>
-              <th scope="col" className="num-col">
-                Bounces
-              </th>
-            </>
-          ) : null}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.uuid}>
-            <th scope="row">
-              <PlayerIdentityLink
-                uuid={row.uuid}
-                name={row.name}
-                nickname={row.nickname}
-              />
-            </th>
-            <td data-label="Activity">
-              <ActivityGroupBadge
-                group={row.activityGroup}
-                index={row.activityIndex}
-              />
-            </td>
-            <td data-label="Active Playtime" className="num-col">
-              <strong>{formatDurationMs(row.activeMs)}</strong>
-            </td>
-            <td data-label="Connected" className="num-col">
-              {formatDurationMs(row.connectedMs)}
-            </td>
-            <td data-label="Sessions" className="num-col">
-              {formatInt(row.sessionsCount)}
-            </td>
-            <td data-label="Town">
-              <TownCell row={row} />
-            </td>
-            <td data-label="Crystals" className="num-col">
-              <span className="pill pill-gold">{formatInt(row.crystals)}</span>
-            </td>
-            <td data-label="Skill Power" className="num-col">
-              {formatInt(row.powerLevel)}
-            </td>
-            <td data-label="PvP K/D" className="num-col">
-              <PvpCell row={row} />
-            </td>
-            <td data-label="Platform">
-              <PlatformBadge
-                platform={row.platform}
-                version={row.clientVersion}
-              />
-            </td>
-            <td data-label="Last Seen">
-              {row.online ? (
-                <span className="pill pill-regular">Online now</span>
-              ) : (
-                formatRelativeTime(row.lastSeenAt)
-              )}
-            </td>
-            {isStaff ? (
-              <>
-                <td data-label="Country">
-                  {row.staff?.countryName ?? row.staff?.countryCode ?? "—"}
-                </td>
-                <td data-label="Join Address" className="mono">
-                  {row.staff?.lastJoinAddress ?? "—"}
-                </td>
-                <td data-label="Bounces" className="num-col">
-                  {formatInt(row.staff?.bouncesCount ?? 0)}
-                </td>
-              </>
-            ) : null}
-          </tr>
+    <div className="players-empty">
+      <p>No players match these filters:</p>
+      <ul className="players-empty-filters">
+        {filters.map((label) => (
+          <li key={label}>{label}</li>
         ))}
-      </tbody>
-    </ResponsiveTable>
+      </ul>
+      <p>
+        <SpaLink href="/players" className="btn">
+          Clear filters
+        </SpaLink>
+      </p>
+    </div>
   );
 }

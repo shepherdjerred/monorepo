@@ -69,29 +69,50 @@ html[data-storm-surface="stats"] .stormSiteSubNav {
   min-block-size: 34px;
 }
 
+/* Like the forum's section links: 12px bold, the first label lined up with
+   the content edge (the scroller starts one link-padding to its left). The
+   local/scroll background pair shades whichever edge still has links beyond
+   it, so phones show that the row scrolls. */
 .section-nav-scroll {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  align-items: stretch;
+  gap: 8px;
   flex: 1 1 auto;
   min-inline-size: 0;
+  align-self: stretch;
+  margin-inline-start: -8px;
   overflow-x: auto;
+  scrollbar-width: none;
+  background:
+    linear-gradient(to right, var(--storm-sub-nav-bg) 30%, transparent) left /
+      28px 100% no-repeat local,
+    linear-gradient(to left, var(--storm-sub-nav-bg) 30%, transparent) right /
+      28px 100% no-repeat local,
+    linear-gradient(to right, #00000059, transparent) left / 14px 100% no-repeat
+      scroll,
+    linear-gradient(to left, #00000059, transparent) right / 14px 100% no-repeat
+      scroll;
 }
 
 .section-nav-links {
   display: flex;
-  gap: 2px;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 html[data-storm-surface="stats"] .stormSiteHeader .section-nav a {
-  display: block;
-  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  block-size: 100%;
+  min-block-size: 33px;
+  padding: 8px;
   color: var(--storm-sub-nav-text-color);
+  font-size: 12px;
+  font-weight: bold;
   text-decoration: none;
-  text-shadow: 0 1px #00000040;
+  text-shadow: 0 1px #00000059;
   white-space: nowrap;
 }
 
@@ -101,35 +122,53 @@ html[data-storm-surface="stats"] .stormSiteHeader .section-nav a:hover {
   text-decoration: underline;
 }
 
+/* The scroller clips overflow, so the focus ring sits inside the link. */
+html[data-storm-surface="stats"] .stormSiteHeader .section-nav a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+/* The chrome bar colours: >= 4.8:1 in every theme and mode, where the old
+   darkening overlay fell to 3.9:1 on Classic light's pale sub-nav. */
 html[data-storm-surface="stats"]
   .stormSiteHeader
   .section-nav
   a[aria-current="page"] {
-  background: #00000033;
-  box-shadow: inset 0 -2px var(--storm-sub-nav-text-color);
+  color: var(--storm-chrome-text-color);
+  background: var(--storm-chrome-bg);
+  text-decoration: none;
 }
 
 .section-nav-staff {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding-inline-start: 10px;
+  gap: 4px;
+  padding-inline-start: 8px;
   border-inline-start: 1px solid #ffffff40;
 }
 
+/* Forum user-banner style: small, sentence case, a quiet outlined tag. */
 .staff-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 1px 6px;
+  padding: 1px 5px;
+  border: 1px solid var(--storm-border-color);
   border-radius: var(--radius-sm);
-  background: var(--purple-bg);
-  color: var(--purple-fg);
+  background: var(--storm-content-highlight-bg);
+  color: var(--storm-text-color-feature);
   font-size: 11px;
-  font-weight: bold;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-weight: normal;
+  line-height: 1.5;
   white-space: nowrap;
+}
+
+/* In the sub-nav bar the badge takes the bar's own ink. */
+.section-nav .staff-badge {
+  border-color: currentColor;
+  background: transparent;
+  color: var(--storm-sub-nav-text-color);
+  opacity: 0.9;
 }
 
 .section-nav-status {
@@ -237,13 +276,34 @@ html[data-storm-surface="stats"]
   margin-block-end: 10px;
 }
 
+/* The forum's .block-header: 14px regular weight on the major-heading
+   colour, shaded lighter toward the top in light mode and darker toward the
+   top in dark mode. Both ends keep the heading ink at >= 5.9:1. */
 .panel > .panel-header {
+  --panel-header-shade: color-mix(
+    in srgb,
+    var(--storm-major-heading-bg),
+    #fff 55%
+  );
+
   margin: -12px -12px 12px;
   padding: 9px 12px;
   color: var(--storm-major-heading-text-color);
-  background: var(--storm-major-heading-bg);
-  border-block-end: 1px solid var(--border);
+  background: linear-gradient(
+    0deg,
+    var(--storm-major-heading-bg),
+    var(--panel-header-shade)
+  );
+  border-block-end: 1px solid var(--border-light);
   border-radius: calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px) 0 0;
+}
+
+html[data-storm-mode="dark"] .panel > .panel-header {
+  --panel-header-shade: color-mix(
+    in srgb,
+    var(--storm-major-heading-bg),
+    #000 20%
+  );
 }
 
 .panel-header :is(h2, h3) {
@@ -255,6 +315,7 @@ html[data-storm-surface="stats"]
 
 .panel > .panel-header :is(h2, h3) {
   color: inherit;
+  font-weight: normal;
 }
 
 .panel-subtitle {
@@ -264,7 +325,6 @@ html[data-storm-surface="stats"]
 
 .panel > .panel-header .panel-subtitle {
   color: var(--storm-major-heading-text-color);
-  opacity: 0.85;
 }
 
 /* KPI blocks */
@@ -272,6 +332,12 @@ html[data-storm-surface="stats"]
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 12px;
+}
+
+/* Six cards (the bounce categories) fill whole rows instead of leaving the
+   last one alone: 3 x 2, then 2 x 3 on phones. */
+.kpi-grid:has(> :nth-child(6):last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .kpi-card {
@@ -311,61 +377,84 @@ html[data-storm-surface="stats"]
   color: var(--text-muted);
 }
 
-/* Pills: small forum-style tags */
+/* Pills: small forum-style tags. Every pill is a neutral outlined tag
+   (status, platform, role, counts); colour is kept for Activity Index group
+   badges (.pill-group) and for real warnings. */
 .pill {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 1px 6px;
+  padding: 0 5px;
+  border: 1px solid var(--storm-border-color);
   border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--storm-text-color-muted);
   font-size: 11px;
-  font-weight: bold;
+  font-weight: normal;
   line-height: 1.5;
   white-space: nowrap;
 }
 
-.pill-regular {
+.pill-group {
+  border-color: transparent;
+  font-weight: bold;
+}
+
+.pill-group.pill-regular {
   background: var(--group-regular-bg);
   color: var(--group-regular-fg);
 }
 
-.pill-active {
+.pill-group.pill-active {
   background: var(--group-active-bg);
   color: var(--group-active-fg);
 }
 
-.pill-irregular {
+.pill-group.pill-irregular {
   background: var(--group-irregular-bg);
   color: var(--group-irregular-fg);
 }
 
-.pill-inactive {
+.pill-group.pill-inactive {
   background: var(--group-inactive-bg);
   color: var(--group-inactive-fg);
 }
 
+/* Danger stays red for bans, kicks and similar warnings, but not for a
+   combat type, a kill count or a repeated summary-card label. */
 .pill-danger {
+  border-color: transparent;
   background: var(--danger-bg);
   color: var(--danger-fg);
+  font-weight: bold;
 }
 
-.pill-gold {
-  background: var(--gold-bg);
-  color: var(--gold-fg);
+td[data-label="Type"] > .pill-danger,
+.kpi-label > .pill-danger {
+  border-color: var(--storm-border-color);
+  background: transparent;
+  color: var(--storm-text-color-muted);
+  font-weight: normal;
 }
 
-.pill-purple {
-  background: var(--purple-bg);
-  color: var(--purple-fg);
+/* Inside number columns a pill is just the number. */
+.data-table .num-col .pill {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
 }
 
-.pill-neutral {
-  background: var(--bg-subtle);
-  color: var(--text-secondary);
-  box-shadow: inset 0 0 0 1px var(--border-light);
-}
-
+/* Ordinary figures stay in the body font; columns line up through tabular
+   digits. Only machine identifiers (UUIDs, IPs, hostnames) use monospace. */
 .mono {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.mono-code {
   font-family: var(--font-mono);
   font-size: 0.9em;
 }
@@ -409,13 +498,20 @@ html[data-storm-surface="stats"]
 }
 
 @media (max-width: 650px) {
+  .kpi-grid:has(> :nth-child(6):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .section-nav {
-    gap: 8px;
-    padding-inline: 4px;
+    gap: 6px;
+  }
+
+  .section-nav-scroll {
+    margin-inline-start: -6px;
   }
 
   html[data-storm-surface="stats"] .stormSiteHeader .section-nav a {
-    padding-inline: 7px;
+    padding-inline: 6px;
   }
 
   /* Keep the count; the dot and position carry the label on small screens. */

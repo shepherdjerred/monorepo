@@ -1,4 +1,3 @@
-import { Swords, Trophy } from "lucide-react";
 import type { GameplayOverviewResponse } from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
 import {
   formatArenaLabel,
@@ -65,14 +64,7 @@ export function RwfLeaderboardCard({
   return (
     <div className="panel">
       <div className="panel-header">
-        <h2>
-          <Swords
-            size={17}
-            aria-hidden="true"
-            style={{ verticalAlign: "-3px" }}
-          />{" "}
-          Search and Destroy
-        </h2>
+        <h2>Search and Destroy</h2>
       </div>
       {sortedRows.length === 0 ? (
         <p className="panel-subtitle">
@@ -127,14 +119,7 @@ export function MobArenaCard({ rows }: { readonly rows: readonly ArenaRow[] }) {
   return (
     <div className="panel">
       <div className="panel-header">
-        <h2>
-          <Trophy
-            size={17}
-            aria-hidden="true"
-            style={{ verticalAlign: "-3px" }}
-          />{" "}
-          Mob Arena Best Wave Records
-        </h2>
+        <h2>Mob Arena Best Wave Records</h2>
       </div>
       {sortedRows.length === 0 ? (
         <p className="panel-subtitle">No Mob Arena wave records yet.</p>

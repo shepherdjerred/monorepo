@@ -1,22 +1,60 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type { DailyActivityPoint } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   formatCalendarDayLabel,
+  formatCount,
   formatHours,
   formatInt,
 } from "@shepherdjerred/storm-stats/client/format.ts";
 import { ResponsiveTable } from "./sortable-table.tsx";
 
-const SVG_WIDTH = 760;
+/* The SVG is drawn at its rendered width (one viewBox unit = one CSS pixel),
+   so axis labels keep their font size instead of shrinking with the chart. */
+const DEFAULT_SVG_WIDTH = 760;
+const MIN_SVG_WIDTH = 240;
 const SVG_HEIGHT = 220;
-const PAD_LEFT = 42;
+const PAD_LEFT = 46;
 const PAD_RIGHT = 14;
 const PAD_TOP = 14;
 const PAD_BOTTOM = 28;
-const PLOT_WIDTH = SVG_WIDTH - PAD_LEFT - PAD_RIGHT;
 const PLOT_HEIGHT = SVG_HEIGHT - PAD_TOP - PAD_BOTTOM;
+const AXIS_FONT_SIZE = 12;
+
+/* Series colours come from the Storm palette: the theme accent, and the
+   emphasized text ink, which stays distinct from every theme accent (OKLab
+   CVD ΔE >= 15.8) and at >= 14:1 against the panel in both modes. */
+const SERIES_PRIMARY = "var(--accent)";
+const SERIES_SECONDARY = "var(--text-emphasized)";
 
 const Y_GRID_RATIOS = [0, 0.5, 1] as const;
+
+function useChartWidth(): readonly [
+  (node: HTMLDivElement | null) => void,
+  number,
+] {
+  const [width, setWidth] = useState(DEFAULT_SVG_WIDTH);
+  const ref = useCallback((node: HTMLDivElement | null) => {
+    if (node === null) {
+      return;
+    }
+    const observer = new ResizeObserver((entries) => {
+      const measured = entries[0]?.contentRect.width ?? DEFAULT_SVG_WIDTH;
+      setWidth(Math.max(MIN_SVG_WIDTH, Math.round(measured)));
+    });
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+  return [ref, width] as const;
+}
+
+function tickAnchor(index: number, count: number): "start" | "middle" | "end" {
+  if (index === 0) {
+    return "start";
+  }
+  return index === count - 1 ? "end" : "middle";
+}
 
 function ChartCaption({
   caption,
@@ -49,8 +87,10 @@ function ChartCaption({
 }
 
 function ChartYAxisGrid({
+  width,
   formatTick,
 }: {
+  readonly width: number;
   readonly formatTick: (ratio: number) => string;
 }) {
   return (
@@ -61,7 +101,7 @@ function ChartYAxisGrid({
           <g key={ratio}>
             <line
               x1={PAD_LEFT}
-              x2={SVG_WIDTH - PAD_RIGHT}
+              x2={width - PAD_RIGHT}
               y1={y}
               y2={y}
               stroke="var(--border)"
@@ -71,7 +111,7 @@ function ChartYAxisGrid({
               x={PAD_LEFT - 6}
               y={y + 4}
               textAnchor="end"
-              fontSize="11"
+              fontSize={AXIS_FONT_SIZE}
               fill="var(--text-muted)"
             >
               {formatTick(ratio)}
@@ -91,6 +131,7 @@ export function DailyPlayersChart({
   readonly caption: string;
 }) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [wrapRef, svgWidth] = useChartWidth();
 
   if (points.length === 0) {
     return <p className="panel-subtitle">No daily player history available.</p>;
@@ -105,16 +146,17 @@ export function DailyPlayersChart({
   const lastPoint = points.at(-1);
   const selected =
     activeIndex === null ? lastPoint : (points[activeIndex] ?? lastPoint);
-  const slotWidth = PLOT_WIDTH / points.length;
+  const plotWidth = svgWidth - PAD_LEFT - PAD_RIGHT;
+  const slotWidth = plotWidth / points.length;
   const barWidth = Math.max(2, Math.min(18, slotWidth * 0.68));
 
   return (
     <figure className="chart-figure">
       <ChartCaption
         caption={caption}
-        firstColor="var(--accent)"
+        firstColor={SERIES_PRIMARY}
         firstLabel="Returning"
-        secondColor="var(--gold-fg)"
+        secondColor={SERIES_SECONDARY}
         secondLabel="New Players"
       />
 
@@ -125,18 +167,19 @@ export function DailyPlayersChart({
             <strong>{formatInt(selected.uniquePlayers)}</strong> unique (
             {formatInt(selected.returningPlayers)} returning ·{" "}
             {formatInt(selected.newPlayers)} new) ·{" "}
-            {formatInt(selected.sessions)} sessions
+            {formatCount(selected.sessions, "session")}
           </span>
         </div>
       )}
 
-      <div className="chart-svg-wrap">
+      <div className="chart-svg-wrap" ref={wrapRef}>
         <svg
           aria-hidden="true"
-          viewBox={`0 0 ${String(SVG_WIDTH)} ${String(SVG_HEIGHT)}`}
+          viewBox={`0 0 ${String(svgWidth)} ${String(SVG_HEIGHT)}`}
           className="chart-svg"
         >
           <ChartYAxisGrid
+            width={svgWidth}
             formatTick={(ratio) => formatInt(Math.round(maxPlayers * ratio))}
           />
 
@@ -173,7 +216,7 @@ export function DailyPlayersChart({
                     width={barWidth}
                     height={returningH}
                     rx={1.5}
-                    fill="var(--accent)"
+                    fill={SERIES_PRIMARY}
                   />
                 ) : null}
                 {newH > 0 ? (
@@ -183,15 +226,23 @@ export function DailyPlayersChart({
                     width={barWidth}
                     height={newH}
                     rx={1.5}
-                    fill="var(--gold-fg)"
+                    fill={SERIES_SECONDARY}
+                    stroke="var(--bg-panel)"
+                    strokeWidth={1}
                   />
                 ) : null}
                 {showTick ? (
                   <text
-                    x={x + barWidth / 2}
+                    x={
+                      index === 0
+                        ? x
+                        : index === points.length - 1
+                          ? x + barWidth
+                          : x + barWidth / 2
+                    }
                     y={SVG_HEIGHT - 8}
-                    textAnchor="middle"
-                    fontSize="11"
+                    textAnchor={tickAnchor(index, points.length)}
+                    fontSize={AXIS_FONT_SIZE}
                     fill="var(--text-muted)"
                   >
                     {formatCalendarDayLabel(point.day)}
@@ -216,6 +267,7 @@ export function DailyPlaytimeChart({
   readonly caption: string;
 }) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [wrapRef, svgWidth] = useChartWidth();
 
   if (points.length === 0) {
     return (
@@ -230,8 +282,8 @@ export function DailyPlaytimeChart({
   const lastPoint = points.at(-1);
   const selected =
     activeIndex === null ? lastPoint : (points[activeIndex] ?? lastPoint);
-  const stepX =
-    points.length > 1 ? PLOT_WIDTH / (points.length - 1) : PLOT_WIDTH;
+  const plotWidth = svgWidth - PAD_LEFT - PAD_RIGHT;
+  const stepX = points.length > 1 ? plotWidth / (points.length - 1) : plotWidth;
 
   const connectedCoords = points.map((point, index) => {
     const x = PAD_LEFT + index * stepX;
@@ -252,9 +304,9 @@ export function DailyPlaytimeChart({
     <figure className="chart-figure">
       <ChartCaption
         caption={caption}
-        firstColor="var(--cyan)"
+        firstColor={SERIES_SECONDARY}
         firstLabel="Connected Hours"
-        secondColor="var(--accent)"
+        secondColor={SERIES_PRIMARY}
         secondLabel="Active Hours"
       />
 
@@ -268,33 +320,38 @@ export function DailyPlaytimeChart({
         </div>
       )}
 
-      <div className="chart-svg-wrap">
+      <div className="chart-svg-wrap" ref={wrapRef}>
         <svg
           aria-hidden="true"
-          viewBox={`0 0 ${String(SVG_WIDTH)} ${String(SVG_HEIGHT)}`}
+          viewBox={`0 0 ${String(svgWidth)} ${String(SVG_HEIGHT)}`}
           className="chart-svg"
         >
           <ChartYAxisGrid
+            width={svgWidth}
             formatTick={(ratio) => formatHours(maxHours * ratio)}
           />
 
-          <polygon points={connectedArea} fill="var(--cyan)" opacity="0.18" />
+          <polygon
+            points={connectedArea}
+            fill={SERIES_SECONDARY}
+            opacity="0.1"
+          />
           <polyline
             points={connectedCoords.join(" ")}
             fill="none"
-            stroke="var(--cyan)"
+            stroke={SERIES_SECONDARY}
             strokeWidth="2"
           />
-          <polygon points={activeArea} fill="var(--accent)" opacity="0.28" />
+          <polygon points={activeArea} fill={SERIES_PRIMARY} opacity="0.28" />
           <polyline
             points={activeCoords.join(" ")}
             fill="none"
-            stroke="var(--accent)"
+            stroke={SERIES_PRIMARY}
             strokeWidth="2.4"
           />
 
           {points.map((point, index) => {
-            const slotW = PLOT_WIDTH / points.length;
+            const slotW = plotWidth / points.length;
             return (
               <rect
                 key={point.day}
@@ -330,7 +387,7 @@ function DailyTabularSummary({
       <summary>
         <span className="panel-subtitle">
           View daily tabular figures (latest {formatInt(recentSlice.length)} of{" "}
-          {formatInt(points.length)} days)
+          {formatCount(points.length, "day")})
         </span>
       </summary>
       <div style={{ padding: "0.65rem" }}>

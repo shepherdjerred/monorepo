@@ -10,6 +10,7 @@ import {
 import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
 import {
   formatBounceCategory,
+  formatCount,
   formatDateTime,
   formatInt,
   formatRelativeTime,
@@ -74,7 +75,7 @@ export function StaffBouncesView() {
         </div>
         <span className="staff-badge">
           <ShieldAlert size={14} aria-hidden="true" />
-          <span>STAFF · TAILNET</span>
+          <span>Staff · Tailnet</span>
         </span>
       </div>
 
@@ -113,13 +114,14 @@ function BouncesContent({ data }: { readonly data: StaffBouncesResponse }) {
           return (
             <div key={category} className="kpi-card">
               <div className="kpi-label">
-                <span>{formatBounceCategory(category)}</span>
-                <span className={categoryPillClass(category)}>{category}</span>
+                <span className={categoryPillClass(category)}>
+                  {formatBounceCategory(category)}
+                </span>
               </div>
               <div className="kpi-value">{formatInt(summary.count)}</div>
               <div className="kpi-detail">
-                <strong>{formatInt(summary.uniquePlayers)}</strong> unique
-                players affected
+                <strong>{formatInt(summary.uniquePlayers)}</strong> unique{" "}
+                {summary.uniquePlayers === 1 ? "player" : "players"} affected
               </div>
             </div>
           );
@@ -130,8 +132,7 @@ function BouncesContent({ data }: { readonly data: StaffBouncesResponse }) {
         <div className="panel-header">
           <h2>Recent Connection Bounces</h2>
           <span className="panel-subtitle">
-            Latest {formatInt(sortedRows.length)} rejected or kicked login
-            events
+            Latest {formatCount(sortedRows.length, "rejected or kicked login")}
           </span>
         </div>
 
@@ -191,7 +192,7 @@ function BouncesContent({ data }: { readonly data: StaffBouncesResponse }) {
                   <td data-label="Reason">
                     {row.reason.length === 0 ? "—" : row.reason}
                   </td>
-                  <td data-label="Join Address" className="mono">
+                  <td data-label="Join Address" className="mono-code">
                     {row.joinAddress ?? "—"}
                   </td>
                 </tr>
