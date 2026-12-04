@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Loaded } from "@shepherdjerred/loaded";
 import type { z } from "zod";
 import type { MediaUser } from "#shared/contract.ts";
 import type { LibraryPageSchema } from "#shared/household/library.ts";
@@ -117,9 +118,12 @@ export function useHomeReads(user: MediaUser) {
   });
   const added = useCursorList(libraryRead(ADDED_VIEW));
   // The Calendar's own read, for the week instead of a month.
-  const calendar = useCursorList(
+  const calendar = useQuery(
     calendarRead({ kind: "all", status: "all" }, weekFrom(today)),
   );
+  const calendarResult = Loaded.fromQueryOutcome(calendar);
+  const calendarFailure =
+    calendarResult.status === "error" ? calendarResult.errors[0].error : null;
   const removals = useQuery({ ...REMOVALS_READ, select: leavingTitles });
 
   const checks = interestChecks(interests.items, requests.data ?? [], user.id);
@@ -177,11 +181,16 @@ export function useHomeReads(user: MediaUser) {
       retry: added.retry,
     } satisfies Read<LibraryItem>,
     week: {
-      items: thisWeek(calendar.items, today),
+      items: thisWeek(Loaded.getOrElse(calendarResult, []), today),
       today,
-      pending: calendar.pending,
-      error: calendar.items.length === 0 ? calendar.error : null,
-      retry: calendar.retry,
+      pending: calendarResult.status === "loading",
+      error:
+        calendarFailure === null || calendarFailure instanceof Error
+          ? calendarFailure
+          : new Error(Loaded.messageOf(calendarFailure)),
+      retry: () => {
+        void calendar.refetch({ cancelRefetch: false });
+      },
     } satisfies Read<WeekDay> & { today: string },
     leaving: {
       // Every title that is leaving: the section shows the soonest few.

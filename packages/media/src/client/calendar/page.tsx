@@ -1,11 +1,13 @@
 import { useId } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { CalendarXIcon, SearchXIcon } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { PageTitle } from "#client/components.tsx";
+import { Notice, PageTitle } from "#client/components.tsx";
 import { classNames } from "#client/ui/class-names.ts";
 import { Segmented } from "#client/ui/segmented.tsx";
 import { EmptyState, ErrorState } from "#client/ui/states.tsx";
-import { useCursorList } from "#client/ui/use-cursor-list.ts";
 import { useMediaQuery } from "#client/ui/use-media-query.ts";
 import { Agenda } from "./agenda.tsx";
 import styles from "./calendar.module.css";
@@ -115,6 +117,10 @@ function Undated({ releases }: { releases: ReleaseDays }) {
   );
 }
 
+function noReleases(releases: ReleaseDays): boolean {
+  return releases.days.size === 0 && releases.undated.length === 0;
+}
+
 /**
  * The household's calendar: the episodes of series it follows as they air,
  * and the cinema, digital and disc dates of its films. The address selects
@@ -153,18 +159,24 @@ export function CalendarPage() {
     return search(calendarViewOnDay(next, day));
   }
 
-  const calendar = useCursorList(calendarRead(view, range));
+  const calendar = useQuery(calendarRead(view, range));
+  const placeholder = calendar.isPlaceholderData;
+  const retry = () => {
+    void calendar.refetch({ cancelRefetch: false });
+  };
   // While another period loads, the previous answer is still held; only the
   // part of it that belongs to the days now on screen is shown.
-  const releases = releaseDays(
-    calendar.items.filter(
-      (event) => event.date === null || inRange(event.date),
-    ),
+  const periodReleases = Loaded.flatMap(
+    Loaded.fromQueryOutcome(calendar),
+    (events) => {
+      const days = releaseDays(
+        events.filter((event) => event.date === null || inRange(event.date)),
+      );
+      return placeholder && layout !== "week" && noReleases(days)
+        ? Loaded.loading()
+        : Loaded.done(days);
+    },
   );
-  const nothing = releases.days.size === 0 && releases.undated.length === 0;
-  const loading =
-    calendar.pending || (layout !== "week" && calendar.stale && nothing);
-
   function show(next: CalendarView, day: CivilDate | null = null) {
     void navigate(
       { search: search(next), hash: day === null ? "" : dayAnchor(day) },
@@ -172,23 +184,10 @@ export function CalendarPage() {
     );
   }
 
-  function content() {
-    if (calendar.error !== null) {
-      return (
-        <ErrorState
-          error={calendar.error}
-          what="The calendar"
-          onRetry={calendar.retry}
-        />
-      );
-    }
-    if (loading) {
-      return (
-        <CalendarSkeleton month={view.month} week={view.week} grid={grid} />
-      );
-    }
+  function content(releases: ReleaseDays) {
+    const nothing = noReleases(releases);
     const empty =
-      nothing && !calendar.stale ? (
+      nothing && !placeholder ? (
         <NothingScheduled
           view={view}
           clearedSearch={search({ ...view, kind: "all", status: "all" })}
@@ -204,7 +203,7 @@ export function CalendarPage() {
             today={today}
             marked={marked}
             releases={releases}
-            busy={calendar.stale}
+            busy={placeholder}
             labelledBy={periodHeading}
             agendaAddress={(date) => ({
               search: search({
@@ -225,7 +224,7 @@ export function CalendarPage() {
             today={today}
             marked={marked}
             releases={releases}
-            busy={calendar.stale}
+            busy={placeholder}
           />
         )}
         {empty}
@@ -263,7 +262,44 @@ export function CalendarPage() {
         search={search}
         onChange={show}
       />
-      {content()}
+      <LoadingBlock
+        values={{ releases: periodReleases }}
+        fallback={
+          <CalendarSkeleton month={view.month} week={view.week} grid={grid} />
+        }
+        delayMs={0}
+        minDurationMs={0}
+        renderError={([{ error }]) => (
+          <ErrorState
+            error={
+              error instanceof Error
+                ? error
+                : new Error(Loaded.messageOf(error))
+            }
+            what="The calendar"
+            onRetry={retry}
+          />
+        )}
+      >
+        {({ releases }, meta) => (
+          <>
+            {meta.errors.length > 0 && (
+              <Notice>
+                The last refresh failed. Showing the last known calendar.{" "}
+                <button
+                  className="button"
+                  type="button"
+                  onClick={retry}
+                  disabled={meta.fetching}
+                >
+                  Try again
+                </button>
+              </Notice>
+            )}
+            {content(releases)}
+          </>
+        )}
+      </LoadingBlock>
     </>
   );
 }

@@ -1,9 +1,11 @@
+import { queryOptions } from "@tanstack/react-query";
+import type { QueryOutcome } from "@shepherdjerred/loaded";
 import {
   CalendarPageSchema,
   type CalendarEvent,
 } from "#shared/household/calendar.ts";
-import { readApi } from "#client/api.ts";
-import type { CursorPage } from "#client/ui/use-cursor-list.ts";
+import { ApiError, readApi } from "#client/api.ts";
+import { readEveryPage } from "#client/ui/use-cursor-list.ts";
 import type { CivilDate } from "./dates.ts";
 import { calendarReadPath, type CalendarView } from "./view.ts";
 
@@ -19,15 +21,29 @@ export function calendarRead(
   filters: Pick<CalendarView, "kind" | "status">,
   range: { from: CivilDate; to: CivilDate },
 ) {
-  return {
+  return queryOptions({
     queryKey: ["calendar", range.from, range.to, filters.kind, filters.status],
-    paging: "all",
-    read: async (cursor: string | null): Promise<CursorPage<CalendarEvent>> => {
-      const page = await readApi(
-        calendarReadPath(filters, range, cursor),
-        CalendarPageSchema,
-      );
-      return { items: page.events, nextCursor: page.nextCursor };
+    queryFn: async (): Promise<QueryOutcome<readonly CalendarEvent[]>> => {
+      try {
+        const page = await readEveryPage(async (cursor) => {
+          const answer = await readApi(
+            calendarReadPath(filters, range, cursor),
+            CalendarPageSchema,
+          );
+          return { items: answer.events, nextCursor: answer.nextCursor };
+        });
+        return { kind: "data", value: page.items };
+      } catch (error) {
+        if (
+          error instanceof ApiError &&
+          (error.status === 401 || error.status === 403)
+        ) {
+          return { kind: "unavailable", error };
+        }
+        throw error;
+      }
     },
-  } as const;
+    placeholderData: (previous) =>
+      previous?.kind === "data" ? previous : undefined,
+  });
 }

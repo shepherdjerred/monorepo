@@ -111,7 +111,9 @@ test("today is marked on the month grid", async ({
   baseURL,
 }) => {
   await openAt(browserPage, baseURL, page("member", "/calendar?view=month"));
-  const fills = await browserPage
+  const grid = browserPage.getByRole("grid");
+  await expect(grid).toBeVisible();
+  const fills = await grid
     .locator('[class*="cellNumeral"]')
     .evaluateAll((numerals) =>
       numerals.map(

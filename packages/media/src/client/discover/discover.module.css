@@ -6,6 +6,22 @@
     margin-top: var(--space-6);
   }
 
+  .more,
+  .refresh {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  .refresh {
+    display: flex;
+  }
+
+  .more button[aria-disabled="true"] {
+    cursor: wait;
+    opacity: 0.55;
+  }
+
   /* The way back from one feed to all of them, above its heading. */
   .back {
     align-self: flex-start;

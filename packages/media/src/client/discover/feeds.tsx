@@ -1,12 +1,18 @@
 import { CompassIcon } from "lucide-react";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { CatalogFeed } from "#shared/catalog/contract.ts";
 import { FEED_COPY } from "#client/presentation/catalog.ts";
 import { PosterRail, PosterRailStandIn } from "#client/ui/poster-rail.tsx";
 import { Section } from "#client/ui/section.tsx";
 import { PosterRailSkeleton } from "#client/ui/skeleton.tsx";
-import { EmptyState, ErrorState } from "#client/ui/states.tsx";
+import { EmptyState } from "#client/ui/states.tsx";
 import { useCatalogList, type CatalogList } from "./catalog-list.ts";
-import { AccessNotice, CatalogCard } from "./titles.tsx";
+import {
+  AccessNotice,
+  CatalogCard,
+  CatalogFailure,
+  CatalogRefreshNotice,
+} from "./titles.tsx";
 import { FEED_ORDER, feedAddress } from "./view.ts";
 
 /** A row shows a feed's first page; "See all" has the rest. */
@@ -27,24 +33,18 @@ function useFeeds(): Record<CatalogFeed, CatalogList> {
   };
 }
 
-function failed(list: CatalogList): boolean {
-  return list.error !== null && list.entries.length === 0;
-}
-
 /** The read succeeded and the feed has nothing on it. */
-function answeredEmpty(list: CatalogList): boolean {
-  return !list.pending && list.error === null && list.entries.length === 0;
+function answeredEmpty({ state }: CatalogList): boolean {
+  return state.status === "done" && state.data.entries.length === 0;
 }
 
 function FeedRow({ feed, list }: { feed: CatalogFeed; list: CatalogList }) {
   const { title } = FEED_COPY[feed];
-  const loading = list.pending && list.error === null;
-  // A feed with nothing in it is not worth a heading.
-  if (!loading && !failed(list) && list.entries.length === 0) return null;
+  if (answeredEmpty(list)) return null;
   return (
     <Section
       title={title}
-      {...(failed(list)
+      {...(list.state.status === "error"
         ? {}
         : {
             link: {
@@ -54,21 +54,39 @@ function FeedRow({ feed, list }: { feed: CatalogFeed; list: CatalogList }) {
             },
           })}
     >
-      {loading && <PosterRailSkeleton label={`Loading ${title}`} />}
-      {list.error !== null && failed(list) && (
-        <PosterRailStandIn>
-          <ErrorState error={list.error} what={title} onRetry={list.retry} />
-        </PosterRailStandIn>
-      )}
-      {list.entries.length > 0 && (
-        <PosterRail label={title}>
-          {list.entries.slice(0, ROW_LENGTH).map(({ key, entry }) => (
-            <li key={key}>
-              <CatalogCard entry={entry} headingLevel={3} layout="rail" />
-            </li>
-          ))}
-        </PosterRail>
-      )}
+      <LoadingBlock
+        values={{ feed: list.state }}
+        fallback={<PosterRailSkeleton label={`Loading ${title}`} />}
+        delayMs={0}
+        minDurationMs={0}
+        renderError={([{ error }]) => (
+          <PosterRailStandIn>
+            <CatalogFailure
+              error={error}
+              what={title}
+              onRetry={list.retry}
+              headingLevel={3}
+            />
+          </PosterRailStandIn>
+        )}
+      >
+        {({ feed: { entries } }, meta) => (
+          <>
+            {meta.errors.length > 0 && !list.nextPageFailed && (
+              <CatalogRefreshNotice list={list} />
+            )}
+            {entries.length > 0 && (
+              <PosterRail label={title}>
+                {entries.slice(0, ROW_LENGTH).map(({ key, entry }) => (
+                  <li key={key}>
+                    <CatalogCard entry={entry} headingLevel={3} layout="rail" />
+                  </li>
+                ))}
+              </PosterRail>
+            )}
+          </>
+        )}
+      </LoadingBlock>
     </Section>
   );
 }
@@ -77,12 +95,15 @@ function FeedRow({ feed, list }: { feed: CatalogFeed; list: CatalogList }) {
 export function DiscoverFeeds() {
   const feeds = useFeeds();
   const lists = FEED_ORDER.map((feed) => feeds[feed]);
-  const firstError = lists[0]?.error ?? null;
+  const first = feeds[FEED_ORDER[0]].state;
   // The catalog itself is down: one explanation, not one in every row.
-  if (firstError !== null && lists.every((list) => failed(list))) {
+  if (
+    first.status === "error" &&
+    lists.every((list) => list.state.status === "error")
+  ) {
     return (
-      <ErrorState
-        error={firstError}
+      <CatalogFailure
+        error={first.errors[0].error}
         what="Discover"
         onRetry={() => {
           for (const list of lists) list.retry();

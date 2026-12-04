@@ -1000,9 +1000,9 @@ address that names no feed opens `/discover`.
 
 A row is the first page of its feed in a `PosterRail`; "See all" opens the feed.
 A grid loads one catalog page (20 titles) at a time, up to the five the API
-offers. Both read through `useCatalogList`, which follows page numbers with
-`useCursorList` and shares one cache entry per feed between the row and the
-grid.
+offers. `useCatalogList` follows page numbers with `useInfiniteQuery` and
+shares one cache entry per viewer and feed between the row and the grid. Each
+rail and grid renders its own `LoadingBlock`.
 
 Each card is one link: to `/media/:id` for a title the household has (`library`
 carries its `mediaId`), otherwise to `/catalog/:kind/:id`. The request itself is
@@ -1023,16 +1023,17 @@ A title that is not out yet shows the day it arrives in place of its year.
 
 When any page read answers `libraryAccess: "stale"`, the page says once, above
 the titles, that Media could not confirm the reader's Plex access, and offers
-"Check again", which re-reads every catalog list. The access is the page's own
-(`useCursorList` keeps every page as it was answered, in `pages`), so it is said
-over a search or a feed that came back with no titles too. Each title also keeps
-the access of the page it arrived on, because a later page can come back stale
-after an earlier one was current.
+"Check again", which re-reads every catalog list. Query retains the access of
+each page, including a page with no titles. Each title also keeps the access of
+the page it arrived on, because a later page can come back stale after an
+earlier one was current.
 
-A feed that answers 502 `catalog_unavailable` fails in its own row, in the room
-its rail would have taken, with "Try again"; the other rows and search are
-separate reads and keep working. When every feed fails the page explains it
-once instead of five times.
+A feed that initially answers 502 `catalog_unavailable` shows "Try again" in
+the space reserved for its rail. The other rows and search stay usable. When
+every feed fails to load, the page shows one retry for all five. A failed
+refresh keeps the last known results visible with a retry, and a failed page
+append retries the same page. An access denial hides the list until a read
+succeeds.
 
 ### Library page and client primitives
 
@@ -1318,7 +1319,7 @@ listed under "Date not announced" without assigning it to a day.
 Agenda reads the month itself, Month reads the whole Sunday-to-Saturday weeks
 around it, and Week reads exactly one Sunday-to-Saturday range. Week shows all
 seven days in a grid on wide screens and as a list on narrow screens.
-`useCursorList` with `paging: "all"` loads each range in full.
+Calendar and Home share a Query read that follows every cursor before publishing a range.
 
 The Month and Week grids have one Tab stop (`calendar/month-grid.tsx`).
 Left and Right move a day. In Month, Up and Down move a week. Home and End go

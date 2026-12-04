@@ -15,13 +15,19 @@ import { DISCOVER_PATH, feedFromSlug, readSearch } from "./view.ts";
 const cx = classNames(styles);
 
 /** What a screen reader hears as the results under a search change. */
-function resultsSummary(query: string, list: CatalogList): string {
-  if (list.pending || list.stale) return `Searching for “${query}”`;
-  if (list.error !== null) return "";
-  const count = list.entries.length;
+function resultsSummary(
+  query: string,
+  { state, placeholder, hasMore, nextPageFailed }: CatalogList,
+): string {
+  if (placeholder || state.status === "loading")
+    return `Searching for “${query}”`;
+  if (state.status === "error") return "";
+  const count = state.data.entries.length;
   if (count === 0) return `No titles match “${query}”`;
   const titles = count === 1 ? "1 title" : `${String(count)} titles`;
-  return list.hasMore ? `${titles} shown, more to load` : `${titles} shown`;
+  return hasMore && (nextPageFailed || state.status === "done")
+    ? `${titles} shown, more to load`
+    : `${titles} shown`;
 }
 
 function SearchResults({ query }: { query: string }) {
