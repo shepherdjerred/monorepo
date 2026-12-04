@@ -1,0 +1,4 @@
+apiVersion: v1alpha1
+kind: UserVolumeConfig
+name: ci-ram-pool
+volumeType: directory

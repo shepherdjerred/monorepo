@@ -12,13 +12,14 @@ own taints. The K8s side of the contract lives in `src/cdk8s/src/misc/nodes.ts`.
 
 ## Patches
 
-| File                    | What                                                 | Delta vs torvalds                                                                                                                       |
-| ----------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `patches/image.yaml`    | install pin, disk serial, hostname, ZFS params       | AMD schematic; no RAPL caps (105W eco in BIOS is the AMD equivalent); ZFS dirty-data and txg module parameters (see "SSD write tuning") |
-| `patches/kubelet.yaml`  | reservations, eviction, pids cap, cgroup enforcement | systemReserved 24Gi (torvalds: 18Gi), kubeReserved 4Gi (no etcd)                                                                        |
-| `patches/sysctls.yaml`  | kptr_restrict, panic_on_rcu_stall, vm.dirty_*        | adds page-cache writeback tuning for the disposable OS disk (see "SSD write tuning")                                                    |
-| `patches/watchdog.yaml` | hardware watchdog                                    | `sp5100_tco` (AMD) instead of `iTCO_wdt` — **live-verify before arming, see file**                                                      |
-| `patches/certsans.yaml` | Talos API certificate SANs                           | adds Liskov's canonical Tailscale FQDN                                                                                                  |
+| File                              | What                                                 | Delta vs torvalds                                                                                                                       |
+| --------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `patches/image.yaml`              | install pin, disk serial, hostname, ZFS params       | AMD schematic; no RAPL caps (105W eco in BIOS is the AMD equivalent); ZFS dirty-data and txg module parameters (see "SSD write tuning") |
+| `patches/kubelet.yaml`            | reservations, eviction, pids cap, cgroup enforcement | systemReserved 24Gi (torvalds: 18Gi), kubeReserved 4Gi (no etcd)                                                                        |
+| `patches/sysctls.yaml`            | kptr_restrict, panic_on_rcu_stall, vm.dirty_*        | adds page-cache writeback tuning for the disposable OS disk (see "SSD write tuning")                                                    |
+| `patches/watchdog.yaml`           | hardware watchdog                                    | `sp5100_tco` (AMD) instead of `iTCO_wdt` — **live-verify before arming, see file**                                                      |
+| `patches/certsans.yaml`           | Talos API certificate SANs                           | adds Liskov's canonical Tailscale FQDN                                                                                                  |
+| `patches/ci-ram-pool-volume.yaml` | `/var/mnt/ci-ram-pool` directory user volume         | liskov only: the RAM workspace pool's mount point (see "RAM workspace pool volume"); Talos 1.13 rejects the `directory` volume type     |
 
 Tailscale: create a real `patches/tailscale.yaml` from
 `patches/tailscale.example.yaml` with a fresh auth key (gitignored, never
@@ -46,6 +47,7 @@ committed).
      --config-patch @patches/certsans.yaml \
      --config-patch @patches/kubelet.yaml \
      --config-patch @patches/sysctls.yaml \
+     --config-patch @patches/ci-ram-pool-volume.yaml \
      --config-patch @patches/tailscale.yaml
    talosctl apply-config --insecure -n <maintenance-ip> -f liskov-worker.yaml
    ```
@@ -218,3 +220,41 @@ talosctl -n liskov read /sys/fs/cgroup/system/memory.peak
 talosctl -n liskov read /sys/fs/cgroup/podruntime/memory.max
 talosctl -n liskov read /sys/fs/cgroup/podruntime/memory.peak
 ```
+
+## RAM workspace pool volume
+
+`patches/ci-ram-pool-volume.yaml` declares the `ci-ram-pool` user volume with
+`volumeType: directory`. Talos creates the directory `/var/mnt/ci-ram-pool` on
+EPHEMERAL at every boot; it is empty and holds nothing on disk. It is the
+mount point for the RAM workspace pool's tmpfs (`zfspv-pool-ram`). kubelet sees
+`/var/mnt` read-only, so a pod cannot create the directory itself: a
+`DirectoryOrCreate` hostPath fails with `FailedMount … read-only file system`.
+The pool's pod mounts it as hostPath `Directory`, so it fails loudly on a node
+without this volume. Talos 1.13 rejects the `directory` volume type; it needs
+1.14 or later.
+
+### Apply the user volume
+
+The volume must be on liskov before the pool's DaemonSet rolls out. Apply it
+with the same discipline as any liskov `apply-config` (see "SSD write
+tuning"): check `toolkit ci load`, apply between pipelines, and treat the apply
+as a possible CI disruption.
+
+```bash
+# Changed lines only: the diff's context comes from the live config, which
+# holds secrets such as the Tailscale auth key.
+talosctl -n liskov -e <control-plane-endpoint> patch machineconfig \
+  --patch @packages/homelab/src/talos/liskov/patches/ci-ram-pool-volume.yaml \
+  --mode=no-reboot --dry-run 2>&1 | grep -E '^(\+[^+]|-[^-])'
+# Expected: only the added UserVolumeConfig lines (+apiVersion, +kind, +name, +volumeType).
+talosctl -n liskov -e <control-plane-endpoint> patch machineconfig \
+  --patch @packages/homelab/src/talos/liskov/patches/ci-ram-pool-volume.yaml \
+  --mode=no-reboot
+talosctl -n liskov -e <control-plane-endpoint> get volumestatus | grep ci-ram-pool
+talosctl -n liskov -e <control-plane-endpoint> ls -l /var/mnt
+talosctl -n liskov -e <control-plane-endpoint> get services   # containerd, cri and kubelet last-change times
+```
+
+Expected: the `ci-ram-pool` volume `ready`, and the `ci-ram-pool` directory
+under `/var/mnt`. If a service restarted, restart any pipeline that ended
+`killed` with `toolkit woodpecker pipeline start <repo> <number>`.
