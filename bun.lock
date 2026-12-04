@@ -70,6 +70,7 @@
         "@vitest/coverage-istanbul": "catalog:",
         "eslint": "^10.7.0",
         "jiti": "^2.7.0",
+        "jsdom": "^31.0.1",
         "typescript": "catalog:",
         "vite": "catalog:",
         "vitest": "catalog:",

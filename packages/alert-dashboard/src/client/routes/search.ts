@@ -89,7 +89,6 @@ export const reportsSearch = zodSearch({
   hasPr: searchText.pipe(z.literal("1")),
   q: searchText,
 });
-export type ReportsSearch = ReturnType<typeof reportsSearch>;
 
 export const DetailViewModeSchema = z.enum(["inspector", "email"]);
 export type DetailViewMode = z.infer<typeof DetailViewModeSchema>;
@@ -139,7 +138,6 @@ export const tracesSearch = zodSearch({
   subjectId: searchText,
   q: searchText,
 });
-export type TracesSearch = ReturnType<typeof tracesSearch>;
 
 export const TRACE_DETAIL_TABS = [
   "trajectory",
