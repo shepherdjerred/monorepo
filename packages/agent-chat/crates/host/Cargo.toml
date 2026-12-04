@@ -1,0 +1,42 @@
+[package]
+name = "agent-chat-host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+agent-chat-client = { path = "../client" }
+agent-chat-protocol.workspace = true
+agent-chat-providers.workspace = true
+anyhow = "1"
+axum = "0.8"
+axum-server = { version = "0.9", features = ["tls-rustls-no-provider"] }
+clap = { version = "4", features = ["derive"] }
+dirs.workspace = true
+fs2 = "0.4"
+hex.workspace = true
+hostname = "0.4"
+rcgen = "0.14"
+reqwest = { workspace = true, features = ["rustls", "json"] }
+rusqlite.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "sync", "time", "process", "io-util"] }
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "ansi"] }
+uuid.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+nix = { version = "0.32", default-features = false, features = ["user"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_TaskScheduler", "Win32_System_Variant"] }
+windows-permissions = "0.2.4"
+windows-sys = { version = "0.61", features = ["Win32_Security", "Win32_Storage_FileSystem"] }

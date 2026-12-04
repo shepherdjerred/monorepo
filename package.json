@@ -96,6 +96,7 @@
     "vitest": "5.1.2"
   },
   "workspaces": [
+    "packages/agent-chat",
     "packages/alert-dashboard",
     "packages/architecture",
     "packages/arcade",
