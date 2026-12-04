@@ -72,7 +72,7 @@ export function StaffBouncesView() {
             and kicks on The Storm.
           </p>
         </div>
-        <span className="staff-banner-badge">
+        <span className="staff-badge">
           <ShieldAlert size={14} aria-hidden="true" />
           <span>STAFF · TAILNET</span>
         </span>

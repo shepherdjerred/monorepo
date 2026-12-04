@@ -279,7 +279,7 @@ export function getRoutePageTitle(route: AppRoute): string {
 }
 
 export function formatDocumentTitle(pageTitle: string): string {
-  return `${pageTitle} · The Storm Analytics`;
+  return `${pageTitle} · The Storm Stats`;
 }
 
 const HAS_BROWSER_LOCATION = "location" in globalThis;
