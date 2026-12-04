@@ -216,7 +216,7 @@ func TestCombinedBackupEventsDrainBeforeClose(t *testing.T) {
 				t.Fatal(err)
 			}
 			c, peer := socketClient(t)
-			c.file = ReadWriter(writer)
+			c.file = ReadWriter(plainBackupStream(writer))
 			s := &Server{OpType: OpBackup, Log: streamLogger(), cl: &Conn{Log: streamLogger()}}
 			event, epfd := registeredEvent(t, s, c, mask)
 			if _, err := syscall.Write(peer, []byte("final-buffer")); err != nil {
@@ -245,7 +245,7 @@ func TestRestoreHangupCannotManufactureCompletion(t *testing.T) {
 			t.Fatal(err)
 		}
 		c, _ := socketClient(t)
-		c.file = ReadWriter(&rangeRestoreReader{reader: reader, size: reader.Size()})
+		c.file = ReadWriter(plainRestoreStream(&rangeRestoreReader{reader: reader, size: reader.Size()}))
 		s := &Server{OpType: OpRestore, Log: streamLogger(), cl: &Conn{Log: streamLogger()}}
 		event, epfd := registeredEvent(t, s, c, mask)
 		s.dispatchClientEvent(event, epfd)
@@ -265,7 +265,7 @@ func TestCombinedRestoreReadyAndHalfClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	c, _ := socketClient(t)
-	c.file = ReadWriter(&rangeRestoreReader{reader: reader, size: reader.Size()})
+	c.file = ReadWriter(plainRestoreStream(&rangeRestoreReader{reader: reader, size: reader.Size()}))
 	s := &Server{OpType: OpRestore, Log: streamLogger(), cl: &Conn{Log: streamLogger()}}
 	event, epfd := registeredEvent(t, s, c, syscall.EPOLLIN|syscall.EPOLLOUT|syscall.EPOLLRDHUP)
 	s.dispatchClientEvent(event, epfd)
@@ -334,7 +334,7 @@ func TestCloudCloseFailureCannotCountSuccessfulBackup(t *testing.T) {
 		t.Fatal(err)
 	}
 	c, _ := socketClient(t)
-	c.file = ReadWriter(writer)
+	c.file = ReadWriter(plainBackupStream(writer))
 	c.status = TransferStatusDone
 	s := &Server{OpType: OpBackup, Log: streamLogger(), cl: &Conn{Log: streamLogger()}}
 	event, epfd := registeredEvent(t, s, c, syscall.EPOLLIN)
