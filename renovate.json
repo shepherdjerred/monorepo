@@ -384,6 +384,11 @@
       "allowedVersions": "<1.14.1 || >=1.14.3 <1.15"
     },
     {
+      "description": "adyanth/cloudflare-operator v0.14.0 removed the controller image mapping from config/manager/kustomization.yaml, so the config/default Application source renders the unpullable placeholder image controller:latest. Delivery Git sources cannot carry a kustomize image override (AI-735). Hold below 0.14 until that override or a pinned manifest source exists.",
+      "matchPackageNames": ["adyanth/cloudflare-operator"],
+      "allowedVersions": "<0.14.0"
+    },
+    {
       "description": "Renovate's gradle manager extracts the jacoco and pmd Gradle tool versions as deps whose `version` variable resolves to the plugin's own version in gradle.properties, proposing nonsense bumps such as jacoco 0.8.16 that would rewrite it. The real pins live in libs.versions.toml, tracked through the jacoco-agent and pmd-java catalog libraries.",
       "matchManagers": ["gradle"],
       "matchDepNames": ["jacoco", "pmd"],
