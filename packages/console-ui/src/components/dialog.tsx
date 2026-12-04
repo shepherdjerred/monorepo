@@ -43,6 +43,27 @@ export type DialogProps = {
 };
 
 /**
+ * Where a closing controlled dialog sends focus: back to the element that
+ * had it when the dialog opened. Nowhere new when focus has meanwhile
+ * moved to an element outside the dialog (the app or the user put it
+ * there while the dialog faded out, and pulling it back would lose a key
+ * press), or when nothing had focus (the page itself, not its first link).
+ */
+export function closingFocus(
+  opener: Element | null,
+  active: Element | null,
+  popup: Element | null,
+): HTMLElement | boolean {
+  const body = active?.ownerDocument.body;
+  const movedAway =
+    active instanceof HTMLElement &&
+    active !== body &&
+    popup?.contains(active) !== true;
+  if (movedAway || opener === body) return false;
+  return opener instanceof HTMLElement && opener.isConnected ? opener : true;
+}
+
+/**
  * A modal dialog (Base UI): backdrop, a 15px title row with a close button,
  * the body, and actions. Focus is trapped while open and returns to the
  * trigger on close; a controlled dialog returns it to the element that
@@ -61,6 +82,7 @@ export function Dialog({
   children,
 }: DialogProps): React.JSX.Element {
   const opener = useRef<Element | null>(null);
+  const popup = useRef<HTMLDivElement>(null);
   // Remember focus before Base UI moves it into the popup. Only a controlled
   // dialog needs this: with a trigger, Base UI returns focus to the trigger.
   useLayoutEffect(() => {
@@ -74,16 +96,17 @@ export function Dialog({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Backdrop className="ui-backdrop" />
         <DialogPrimitive.Popup
+          ref={popup}
           className="ui-dialog"
           data-size={size}
           finalFocus={
             finalFocus ??
-            (() => {
-              const element = opener.current;
-              return element instanceof HTMLElement && element.isConnected
-                ? element
-                : true;
-            })
+            (() =>
+              closingFocus(
+                opener.current,
+                document.activeElement,
+                popup.current,
+              ))
           }
         >
           <div className="ui-dialog-head">
