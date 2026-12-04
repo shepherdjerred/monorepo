@@ -121,12 +121,14 @@ function fixture(candidates: RankedRenovateUpdate[]) {
     createRecoveredPullRequest: recover,
     openWorkPaths: async () => new Set(),
   };
-  const published = vi.fn(
-    async (input: { beforePush?: (sha: string) => Promise<void> }) => {
-      await input.beforePush?.(HEAD);
-      pr = PR;
-      return { commitHash: HEAD, prUrl: PR.url };
-    },
+  const published = vi.fn(async (input: Parameters<OpenPr>[0]) => {
+    await input.beforePush?.(HEAD);
+    pr = PR;
+    return { commitHash: HEAD, prUrl: PR.url };
+  });
+  const withPublicationCheckout = vi.fn<WithPublicationCheckout>(
+    async (_input, publish) =>
+      publish({ repoDir: "publication-repo", tempDir: "publication-tmp" }),
   );
   return {
     deps: {
@@ -137,6 +139,7 @@ function fixture(candidates: RankedRenovateUpdate[]) {
       hasReceipt: vi.fn(async () => false),
       now: () => now,
       openPr: published,
+      withPublicationCheckout,
       verifyCommit: vi.fn(async () => {
         await Promise.resolve();
       }),
@@ -175,9 +178,15 @@ function plannedPublication(update: RankedRenovateUpdate): Publication {
   };
 }
 
-type Execute = NonNullable<
-  NonNullable<Parameters<typeof dispatchRenovateBundle>[1]>["execute"]
+type DispatchDependencies = NonNullable<
+  Parameters<typeof dispatchRenovateBundle>[1]
 >;
+type Execute = NonNullable<DispatchDependencies["execute"]>;
+type OpenPr = NonNullable<DispatchDependencies["openPr"]>;
+type WithPublicationCheckout = NonNullable<
+  DispatchDependencies["withPublicationCheckout"]
+>;
+const PATCH = "fixture patch\n";
 function executor(): ReturnType<typeof vi.fn<Execute>> {
   return vi.fn<Execute>(async (input, publish) => {
     const chosen = input.candidates[0];
@@ -188,8 +197,7 @@ function executor(): ReturnType<typeof vi.fn<Execute>> {
       candidateIds: [chosen.id],
       changedFiles: chosen.targets.map(({ filePath }) => filePath),
       diffSha256: chosen.id,
-      repoDir: "repo",
-      tempDir: "tmp",
+      patch: PATCH,
       signal: new AbortController().signal,
       demo: "Verified before/after pins",
       verificationSummary: "Checks passed",
@@ -313,6 +321,7 @@ describe("Renovate dispatch", () => {
       "low",
     ]);
     expect(deps.github).not.toHaveBeenCalled();
+    expect(deps.withPublicationCheckout).not.toHaveBeenCalled();
     expect(deps.store.writeDispatch).not.toHaveBeenCalled();
   });
 
@@ -327,6 +336,24 @@ describe("Renovate dispatch", () => {
     expect(execute).not.toHaveBeenCalled();
     await dispatchRenovateBundle({}, { ...deps, execute });
     expect(state().dispositions["alpha"]?.status).toBe("published");
+    expect(deps.withPublicationCheckout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        baseSha: MAIN,
+        patch: PATCH,
+        diffSha256: "alpha",
+      }),
+      expect.any(Function),
+    );
+    expect(deps.openPr).toHaveBeenCalledWith(
+      expect.objectContaining({
+        repoDir: "publication-repo",
+        tempDir: "publication-tmp",
+      }),
+    );
+    expect(deps.verifyCommit).toHaveBeenCalledWith(
+      expect.objectContaining({ repoDir: "publication-repo" }),
+      HEAD,
+    );
     await dispatchRenovateBundle({}, { ...deps, execute });
     expect(state().dispositions["beta"]?.reason).toContain("acknowledge");
     expect(deps.hasReceipt).toHaveBeenCalledWith(PR.number, HEAD);
@@ -341,6 +368,32 @@ describe("Renovate dispatch", () => {
     expect(observe.mock.calls[0]?.[0].candidates.map(({ id }) => id)).toEqual([
       "beta",
     ]);
+  });
+
+  test("queues a bundle when its clean publication checkout finds a newer main", async () => {
+    const { deps, state } = fixture([candidate("alpha")]);
+    deps.withPublicationCheckout.mockResolvedValueOnce(undefined);
+    await dispatchRenovateBundle({}, { ...deps, execute: executor() });
+    expect(state().dispositions["alpha"]).toMatchObject({
+      status: "queued",
+      reason: expect.stringContaining("Main changed"),
+    });
+    expect(state().publications).toEqual({});
+    expect(deps.openPr).not.toHaveBeenCalled();
+  });
+
+  test("does not journal or push when new open work reserves a verified file", async () => {
+    const update = candidate("alpha");
+    const { deps, github, state } = fixture([update]);
+    const occupied = new Set(update.targets.map(({ filePath }) => filePath));
+    vi.spyOn(github, "openWorkPaths")
+      .mockResolvedValueOnce(new Set())
+      .mockResolvedValueOnce(new Set())
+      .mockResolvedValueOnce(occupied);
+    await expect(
+      dispatchRenovateBundle({}, { ...deps, execute: executor() }),
+    ).rejects.toThrow("Dependency bundle admission changed before push");
+    expect(state().publications).toEqual({});
   });
 
   test("recovers a pushed branch after ambiguous failure without pushing it again", async () => {

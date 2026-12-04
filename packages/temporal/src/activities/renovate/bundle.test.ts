@@ -1,3 +1,4 @@
+import { access } from "node:fs/promises";
 import { describe, expect, test, vi } from "vitest";
 import {
   isRenovateUpdateEligible,
@@ -394,7 +395,7 @@ describe("Renovate independent verification", () => {
       expect(first).not.toContain(globMatch);
       await Bun.write(`${repoDir}/${file}`, "export const route = 3;\n");
       const after = await readBundleDiff(repoDir, [file], runCommand);
-      expect(after).toContain("+export const route = 3;");
+      expect(after).toMatch(/\+export const route = 3;\n$/u);
       expect(after).not.toBe(first);
     } finally {
       await workspace.cleanup();
@@ -458,13 +459,23 @@ describe("Renovate bundle executor", () => {
     expect(createWorkspace).not.toHaveBeenCalled();
     expect(publish).not.toHaveBeenCalled();
   });
-  test("publishes independently checked pins while the disposable checkout still exists", async () => {
+  test("passes the verified patch to publication after cleaning the disposable checkout", async () => {
     const { deps, verification } = sandboxRepo();
+    let proposalDir: string | undefined;
     const publish = vi.fn(async (bundle: VerifiedRenovateBundle) => {
-      expect(await Bun.file(`${bundle.repoDir}/${samplePath}`).exists()).toBe(
-        true,
-      );
+      if (proposalDir === undefined)
+        throw new Error("Missing proposal checkout");
+      await expect(access(proposalDir)).rejects.toMatchObject({
+        code: "ENOENT",
+      });
       expect(bundle.changedFiles).toEqual(["bun.lock", samplePath]);
+      expect(bundle.patch).toContain(
+        `diff --git a/${samplePath} b/${samplePath}`,
+      );
+      expect(bundle.patch).toContain('"first":"^2.0.0"');
+      expect(bundle.diffSha256).toBe(
+        new Bun.CryptoHasher("sha256").update(bundle.patch).digest("hex"),
+      );
       expect(bundle.demo).toContain("^1.0.0");
       expect(bundle.demo).toContain("^2.0.0");
       return {
@@ -479,7 +490,10 @@ describe("Renovate bundle executor", () => {
       publish,
       {
         ...deps,
-        runBundleTurn: ({ repoDir }) => editPins(repoDir, ["first", "second"]),
+        runBundleTurn: ({ repoDir }) => {
+          proposalDir = repoDir;
+          return editPins(repoDir, ["first", "second"]);
+        },
       },
     );
     expect(result).toMatchObject({
