@@ -1,23 +1,20 @@
 import type { Chart } from "cdk8s";
 import { Duration, Size } from "cdk8s";
-import { Cpu, EnvValue, Job, Secret, Volume } from "cdk8s-plus-31";
+import { Cpu, EnvValue, Job, Secret } from "cdk8s-plus-31";
 import { TEMPORAL_SCHEMA_MIGRATION_ACTIVE_DEADLINE_SECONDS } from "@shepherdjerred/homelab/cdk8s/src/temporal-release-budgets.ts";
 import { withCommonProps } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
+import { TEMPORAL_POSTGRES_TLS_SERVER_NAME } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/temporal-db-tls.ts";
 import {
-  TEMPORAL_POSTGRES_TLS_CA_FILE,
-  TEMPORAL_POSTGRES_TLS_SECRET,
-  TEMPORAL_POSTGRES_TLS_SERVER_NAME,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/temporal-db-tls.ts";
+  HOMELAB_CA_BUNDLE_FILE,
+  homelabCaBundleVolume,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
 const POSTGRES_SECRET_NAME =
   "temporal.temporal-postgresql.credentials.postgresql.acid.zalan.do";
-const POSTGRES_TLS_DIRECTORY = "/etc/temporal/postgres-tls";
-// Trust the stable CA (see temporal-db-tls.ts), not the rotating leaf's own
-// tls.crt — this Job is short-lived and re-reads the mounted secret fresh on
-// every run, but a leaf rotation between runs would still make tls.crt
-// untrustworthy the moment cert-manager regenerates it.
-const POSTGRES_TLS_CA_FILE_PATH = `${POSTGRES_TLS_DIRECTORY}/${TEMPORAL_POSTGRES_TLS_CA_FILE}`;
+const POSTGRES_TLS_DIRECTORY = "/etc/temporal/homelab-ca";
+// Trust the cluster CA bundle (cluster-pki.ts), never a leaf or one CA copy.
+const POSTGRES_TLS_CA_FILE_PATH = `${POSTGRES_TLS_DIRECTORY}/${HOMELAB_CA_BUNDLE_FILE}`;
 
 const SCHEMA_MIGRATION_SCRIPT = String.raw`
 set -eu -o pipefail
@@ -73,15 +70,10 @@ export function createTemporalSchemaMigrationJob(chart: Chart) {
     "temporal-schema-postgres-secret",
     POSTGRES_SECRET_NAME,
   );
-  const tlsVolume = Volume.fromSecret(
+  const tlsVolume = homelabCaBundleVolume(
     chart,
-    "temporal-schema-postgres-tls-volume",
-    Secret.fromSecretName(
-      chart,
-      "temporal-schema-postgres-tls-secret",
-      TEMPORAL_POSTGRES_TLS_SECRET,
-    ),
-    { name: "postgres-tls" },
+    "temporal-schema-homelab-ca-volume",
+    "postgres-ca",
   );
 
   const job = new Job(chart, "temporal-schema-migration", {

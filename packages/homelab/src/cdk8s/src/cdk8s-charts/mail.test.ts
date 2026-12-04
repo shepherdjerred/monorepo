@@ -8,12 +8,12 @@ import { resetProbeRegistry } from "@shepherdjerred/homelab/cdk8s/src/misc/probe
 import { createPrometheusApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/prometheus.ts";
 import { createCertManagerApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cert-manager.ts";
 import {
-  HOMELAB_CLUSTER_CA_FILE,
+  HOMELAB_CA_BUNDLE,
+  HOMELAB_CA_BUNDLE_FILE,
   HOMELAB_CLUSTER_ISSUER_NAME,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts";
 import {
   ALERTMANAGER_MAIL_SMTP_CA_MOUNT_PATH,
-  ALERTMANAGER_MAIL_SMTP_CA_SECRET,
   MAIL_SMTP_DNS_NAMES,
   MAIL_SMTP_TLS_MOUNT_PATH,
   MAIL_SMTP_TLS_SECRET,
@@ -272,12 +272,8 @@ describe("Alertmanager mail SMTP TLS", () => {
       find("ClusterIssuer", HOMELAB_CLUSTER_ISSUER_NAME)?.metadata,
     ).not.toHaveProperty("namespace");
 
-    const trust = find("Certificate", ALERTMANAGER_MAIL_SMTP_CA_SECRET);
-    expect(trust?.metadata).toMatchObject({ namespace: "prometheus" });
-    expect(trust?.spec).toMatchObject({
-      secretName: ALERTMANAGER_MAIL_SMTP_CA_SECRET,
-      issuerRef: { name: "homelab-ca-issuer", kind: "ClusterIssuer" },
-    });
+    // Alertmanager trusts the cluster bundle, not a placeholder leaf's ca.crt.
+    expect(find("Certificate", "alertmanager-mail-smtp-ca")).toBeUndefined();
 
     const prometheusApp = find("Application", "prometheus");
     const alertmanager = z
@@ -294,7 +290,7 @@ describe("Alertmanager mail SMTP TLS", () => {
                     ),
                     smtp_tls_config: z.object({
                       ca_file: z.literal(
-                        `${ALERTMANAGER_MAIL_SMTP_CA_MOUNT_PATH}/${HOMELAB_CLUSTER_CA_FILE}`,
+                        `${ALERTMANAGER_MAIL_SMTP_CA_MOUNT_PATH}/${HOMELAB_CA_BUNDLE_FILE}`,
                       ),
                       server_name: z.literal(MAIL_SMTP_TLS_SERVER_NAME),
                       insecure_skip_verify: z.literal(false),
@@ -303,6 +299,7 @@ describe("Alertmanager mail SMTP TLS", () => {
                 }),
                 alertmanagerSpec: z.object({
                   secrets: z.array(z.string()),
+                  configMaps: z.array(z.string()),
                 }),
               }),
             }),
@@ -311,11 +308,14 @@ describe("Alertmanager mail SMTP TLS", () => {
       })
       .parse(prometheusApp?.spec).source.helm.valuesObject.alertmanager;
 
-    expect(alertmanager.alertmanagerSpec.secrets).toEqual(
-      expect.arrayContaining([
-        "alertmanager-mail-smtp",
-        ALERTMANAGER_MAIL_SMTP_CA_SECRET,
-      ]),
+    expect(alertmanager.alertmanagerSpec.secrets).toContain(
+      "alertmanager-mail-smtp",
+    );
+    expect(alertmanager.alertmanagerSpec.configMaps).toEqual([
+      HOMELAB_CA_BUNDLE,
+    ]);
+    expect(ALERTMANAGER_MAIL_SMTP_CA_MOUNT_PATH).toBe(
+      "/etc/alertmanager/configmaps/homelab-ca-bundle",
     );
   }, 60_000);
 });

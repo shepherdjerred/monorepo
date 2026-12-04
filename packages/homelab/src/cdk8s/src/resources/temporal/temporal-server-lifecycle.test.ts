@@ -146,21 +146,21 @@ describe("Temporal server lifecycle", () => {
     expect(command).not.toContain("disable-host-verification");
     expect(container.securityContext.readOnlyRootFilesystem).toBe(true);
 
-    // Must trust the stable CA (ca.crt), not the rotating leaf's own
-    // certificate (tls.crt) — trusting the leaf would work until its next
-    // cert-manager renewal, then silently fail.
+    // Must trust the cluster CA bundle, never a leaf or a single CA copy:
+    // a CA rotation would otherwise strand the job until it is re-rendered.
     const caFileEnv = container.env?.find(
       (entry) => entry.name === "POSTGRES_TLS_CA_FILE",
     );
-    expect(caFileEnv?.value).toBe("/etc/temporal/postgres-tls/ca.crt");
+    expect(caFileEnv?.value).toBe("/etc/temporal/homelab-ca/ca.crt");
   });
 
   // The invariant nothing asserted, and which a PreSync migration violated:
   // ArgoCD runs PreSync as a whole phase before the Sync phase applies any
   // ordinary resource, so a hook may only depend on ordinary resources that
-  // share its phase and sort earlier by wave. The migration mounts
-  // `temporal-postgresql-tls`, talks to the database, and is covered by its own
-  // egress policy — all three are ordinary Sync-phase resources.
+  // share its phase and sort earlier by wave. The migration talks to the
+  // database and is covered by its own egress policy, both ordinary
+  // Sync-phase resources; it trusts the cluster CA bundle, which
+  // cluster-platform (a prerequisite of temporal/prod) distributes.
   test("orders the schema migration after everything it needs and before the server", () => {
     const phase = (kind: string, name: string) =>
       findResource(kind, name).metadata.annotations?.[
@@ -195,14 +195,13 @@ describe("Temporal server lifecycle", () => {
       for (const [kind, name] of database)
         expect(() => findResource(kind, name)).toThrow(`Missing ${kind}`);
 
-    // The secret the migration mounts is the one that Certificate issues.
-    const certificate = z
-      .object({ spec: z.object({ secretName: z.string() }).loose() })
-      .parse(findIn(databaseResources(), "Certificate", "temporal-postgresql"));
-    expect(certificate.spec.secretName).toBe("temporal-postgresql-tls");
-    expect(
-      JSON.stringify(findResource("Job", "temporal-schema-migration")),
-    ).toContain("temporal-postgresql-tls");
+    // The migration trusts the bundle and never mounts the server's leaf
+    // secret, which holds PostgreSQL's private key.
+    const migration = JSON.stringify(
+      findResource("Job", "temporal-schema-migration"),
+    );
+    expect(migration).toContain('"name":"homelab-ca-bundle"');
+    expect(migration).not.toContain("temporal-postgresql-tls");
 
     // And the server must not boot against an unmigrated schema.
     expect(phase("Deployment", "temporal-temporal-server")).toBe("Sync");
@@ -245,7 +244,7 @@ describe("Temporal server lifecycle", () => {
     expect(container.securityContext.readOnlyRootFilesystem).toBe(true);
     expect(container.volumeMounts).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ mountPath: "/etc/temporal/postgres-tls" }),
+        expect.objectContaining({ mountPath: "/etc/temporal/homelab-ca" }),
         expect.objectContaining({ mountPath: "/etc/temporal/config" }),
       ]),
     );

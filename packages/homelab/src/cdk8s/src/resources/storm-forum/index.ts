@@ -21,7 +21,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { TailscaleIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
 import { createCloudflareTunnelBinding } from "@shepherdjerred/homelab/cdk8s/src/misc/cloudflare-tunnel.ts";
-import { createHomelabIssuedCertificate } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts";
+import { HOMELAB_CA_BUNDLE_VOLUME_SOURCE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts";
 import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { TEMPORAL_CLUSTER_ADDRESS } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { createForumDatabase } from "./database.ts";
@@ -77,13 +77,6 @@ export function createStormForumChart(
     release.storageSlot ?? "primary",
   );
   createForumDatabase(chart, secret.name, storage.database.claim.name);
-  createHomelabIssuedCertificate(chart, "smtp-ca", {
-    name: "storm-forum-smtp-ca",
-    namespace,
-    secretName: "storm-forum-smtp-ca",
-    commonName: "storm-forum-smtp-ca",
-    dnsNames: [`storm-forum.${namespace}.svc.cluster.local`],
-  });
   new KubeServiceAccount(chart, "worker-account", {
     metadata: { name: "storm-forum-worker" },
     automountServiceAccountToken: false,
@@ -101,6 +94,9 @@ export function createStormForumChart(
     { name: "application", mountPath: "/app/forum" },
     { name: "files", mountPath: "/var/lib/storm-forum" },
     { name: "tmp", mountPath: "/tmp" },
+    // PHP's openssl.cafile (runtime/php.ini) reads the cluster CA bundle on
+    // every STARTTLS handshake, so a root change needs no restart.
+    { name: "smtp-ca", mountPath: "/etc/storm-forum/smtp-ca", readOnly: true },
   ];
   const base: Container = {
     name: "php",
@@ -143,14 +139,7 @@ export function createStormForumChart(
           ...bootstrap,
           ...credentials(["BUNDLE_ACCESS_KEY", "BUNDLE_SECRET_KEY"]),
         ],
-        volumeMounts: [
-          ...sharedMounts,
-          {
-            name: "smtp-ca",
-            mountPath: "/etc/storm-forum/smtp-ca",
-            readOnly: true,
-          },
-        ],
+        volumeMounts: sharedMounts,
       },
     ],
     containers: [],
@@ -162,13 +151,7 @@ export function createStormForumChart(
         persistentVolumeClaim: { claimName: storage.files.claim.name },
       },
       { name: "configuration", configMap: { name: configuration.name } },
-      {
-        name: "smtp-ca",
-        secret: {
-          secretName: "storm-forum-smtp-ca",
-          items: [{ key: "ca.crt", path: "ca.crt" }],
-        },
-      },
+      { name: "smtp-ca", ...HOMELAB_CA_BUNDLE_VOLUME_SOURCE },
       {
         name: "kubernetes",
         projected: {

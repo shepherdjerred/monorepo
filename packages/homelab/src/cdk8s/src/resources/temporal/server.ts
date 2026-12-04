@@ -22,7 +22,7 @@ import { authenticatedGatewayContainerDefaults } from "@shepherdjerred/homelab/c
 import { ServiceMonitorSpecEndpointsMetricRelabelingsAction } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com.ts";
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
 import { TailscaleIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
-import { TEMPORAL_POSTGRES_TLS_SECRET } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/temporal-db-tls.ts";
+import { homelabCaBundleVolume } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cluster-pki.ts";
 import {
   TEMPORAL_SERVER_CONFIG_DIRECTORY,
   TEMPORAL_SERVER_CONFIG_PATH,
@@ -79,15 +79,10 @@ export function createTemporalServerDeployment(
     },
   });
 
-  const postgresTlsVolume = Volume.fromSecret(
+  const postgresTlsVolume = homelabCaBundleVolume(
     chart,
-    "temporal-server-postgres-tls-volume",
-    Secret.fromSecretName(
-      chart,
-      "temporal-server-postgres-tls-secret",
-      TEMPORAL_POSTGRES_TLS_SECRET,
-    ),
-    { name: "postgres-tls" },
+    "temporal-server-homelab-ca-volume",
+    "postgres-ca",
   );
   const configVolume = Volume.fromEmptyDir(
     chart,

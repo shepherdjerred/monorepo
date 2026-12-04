@@ -362,11 +362,14 @@ describe("rendered Alerts receiver", () => {
     );
     expect(renderedApps).toContain("smtp_require_tls: true");
     expect(renderedApps).toContain(
-      "ca_file: /etc/alertmanager/secrets/alertmanager-mail-smtp-ca/ca.crt",
+      "ca_file: /etc/alertmanager/configmaps/homelab-ca-bundle/ca.crt",
     );
     expect(renderedApps).toContain("server_name: mail.mail.svc.cluster.local");
     expect(renderedApps).toContain("insecure_skip_verify: false");
-    expect(renderedApps).toContain("- alertmanager-mail-smtp-ca");
+    expect(renderedApps).toContain(
+      "configMaps:\n              - homelab-ca-bundle",
+    );
+    expect(renderedApps).not.toContain("alertmanager-mail-smtp-ca");
     expect(renderedApps).not.toContain("claude@sjer.red");
     expect(renderedApps).not.toContain("smtp_require_tls: false");
     expect(renderedApps).not.toMatch(/smtp_auth_password:\s+[^_]/u);
