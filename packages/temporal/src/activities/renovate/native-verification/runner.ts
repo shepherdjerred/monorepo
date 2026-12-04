@@ -1,4 +1,5 @@
-import { cp, mkdir, writeFile } from "node:fs/promises";
+import { cp, mkdir, unlink, writeFile } from "node:fs/promises";
+import { RENOVATE_VERIFICATION_ACQUISITION_GIT_DIR } from "homelab/src/renovate-verification-policy.ts";
 import { rootInstallWithoutHooks } from "#activities/bot-clone.ts";
 import { isolatedRemediationCommandEnv } from "#activities/remediation/codex-pr-remediation-git.ts";
 import {
@@ -50,6 +51,11 @@ async function isolatedCommands(
     TMPDIR: tmp,
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_NOSYSTEM: "1",
+    // fsGroup makes the dedicated metadata volume writable to acquisition
+    // but leaves its root owned by the node. Trust only this exact checkout.
+    GIT_CONFIG_COUNT: "1",
+    GIT_CONFIG_KEY_0: "safe.directory",
+    GIT_CONFIG_VALUE_0: repoDir,
     GIT_TERMINAL_PROMPT: "0",
     GIT_OPTIONAL_LOCKS: "0",
     GOTOOLCHAIN: "local",
@@ -100,7 +106,15 @@ async function checkoutRequest(
 ): Promise<void> {
   await mkdir(repoDir, { recursive: true });
   const options = { cwd: repoDir };
-  await git(["git", "init", "--template="], options);
+  await git(
+    [
+      "git",
+      "init",
+      "--template=",
+      `--separate-git-dir=${RENOVATE_VERIFICATION_ACQUISITION_GIT_DIR}`,
+    ],
+    options,
+  );
   await git(["git", "config", "core.hooksPath", "/dev/null"], options);
   await git(
     ["git", "fetch", "--no-tags", "--depth", "1", repoUrl, request.baseSha],
@@ -155,6 +169,9 @@ async function acquire(request: RenovateVerificationRequest): Promise<void> {
     await commands(acquisition, { cwd });
   }
   await cleanIgnoredAgentArtifacts(input);
+  // The verifier mounts the same metadata read-only at this path. Removing
+  // the gitdir pointer lets the runtime create its mount point in our checkout.
+  await unlink(`${repoDir}/.git`);
 }
 
 async function verify(request: RenovateVerificationRequest): Promise<void> {

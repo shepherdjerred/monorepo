@@ -204,6 +204,7 @@ describe("Renovate native verification", () => {
         "variables.pod.ephemeralContainers",
         "variables.pod.hostPID",
         "variables.pod.hostNetwork",
+        'm.mountPath == "/git" && (!has(m.readOnly) || !m.readOnly)',
         'm.mountPath == "/workspace/monorepo/.git" && has(m.readOnly) && m.readOnly',
         'm.mountPath == "/acquired-cache" && has(m.readOnly) && m.readOnly',
         "!has(variables.verify.securityContext.capabilities.add)",

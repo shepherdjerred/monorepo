@@ -92,8 +92,10 @@ const receipt = {
 function containerStatus(name: string, message?: string): V1ContainerStatus {
   return model(V1ContainerStatus, {
     name,
-    image: runnerImage,
-    imageID: `containerd://sha256:${"e".repeat(64)}`,
+    // Containerd can report a bare image config digest separately from the
+    // requested registry digest it records as the runtime image ID.
+    image: `sha256:${"e".repeat(64)}`,
+    imageID: runnerImage,
     ready: false,
     restartCount: 0,
     state: model(V1ContainerState, {
@@ -251,7 +253,7 @@ describe("Renovate native verification Job", () => {
           name: "fetch",
           securityContext: { runAsUser: 1000, capabilities: { drop: ["ALL"] } },
           volumeMounts: expect.arrayContaining([
-            { name: "git", mountPath: "/workspace/monorepo/.git" },
+            { name: "git", mountPath: "/git" },
             { name: "cache", mountPath: "/cache" },
           ]),
         },
@@ -287,7 +289,9 @@ describe("Renovate native verification Job", () => {
       pod?.containers[0]?.securityContext?.capabilities?.add,
     ).toBeUndefined();
   });
+});
 
+describe("Renovate native verification receipt", () => {
   test("adopts the same Job and proves the one owned Pod's receipt", async () => {
     const { clients, runtime } = fixture();
     const onSubmitted = vi.fn(() => Promise.resolve());
@@ -317,6 +321,29 @@ describe("Renovate native verification Job", () => {
   });
 
   test.each([
+    `containerd://sha256:${"f".repeat(64)}`,
+    `docker-pullable://shepherdjerred/temporal-worker@sha256:${"f".repeat(64)}`,
+  ])(
+    "accepts successful stages sharing runtime image ID %s",
+    async (imageId) => {
+      const { clients, runtime } = fixture((job) => {
+        const pod = successfulPod(job);
+        for (const stage of [
+          ...(pod.status?.initContainerStatuses ?? []),
+          ...(pod.status?.containerStatuses ?? []),
+        ]) {
+          stage.image = runnerImage;
+          stage.imageID = imageId;
+        }
+        return [pod];
+      });
+      await expect(
+        runRenovateVerificationJob(request, runtime, clients),
+      ).resolves.toEqual(receipt);
+    },
+  );
+
+  test.each([
     [
       "missing seal",
       (pod: V1Pod) => {
@@ -324,11 +351,58 @@ describe("Renovate native verification Job", () => {
       },
     ],
     [
-      "wrong image",
+      "a different runtime digest",
       (pod: V1Pod) => {
         const stage = pod.status?.containerStatuses?.[0];
         if (stage !== undefined)
           stage.imageID = `containerd://sha256:${"f".repeat(64)}`;
+      },
+    ],
+    [
+      "a conflicting status image repository",
+      (pod: V1Pod) => {
+        const stage = pod.status?.initContainerStatuses?.[0];
+        if (stage !== undefined)
+          stage.image = runnerImage.replace("temporal-worker", "other-worker");
+      },
+    ],
+    [
+      "a conflicting image ID repository with the same digest",
+      (pod: V1Pod) => {
+        const stage = pod.status?.initContainerStatuses?.[1];
+        if (stage !== undefined)
+          stage.imageID = runnerImage.replace(
+            "temporal-worker",
+            "other-worker",
+          );
+      },
+    ],
+    [
+      "a malformed bare status image",
+      (pod: V1Pod) => {
+        const stage = pod.status?.containerStatuses?.[0];
+        if (stage !== undefined) stage.image = "sha256:bad";
+      },
+    ],
+    [
+      "a malformed runtime image ID",
+      (pod: V1Pod) => {
+        const stage = pod.status?.containerStatuses?.[0];
+        if (stage !== undefined) stage.imageID = `arbitrary://${runnerImage}`;
+      },
+    ],
+    [
+      "a restarted stage",
+      (pod: V1Pod) => {
+        const stage = pod.status?.initContainerStatuses?.[0];
+        if (stage !== undefined) stage.restartCount = 1;
+      },
+    ],
+    [
+      "a failed stage",
+      (pod: V1Pod) => {
+        const state = pod.status?.initContainerStatuses?.[1]?.state?.terminated;
+        if (state !== undefined) state.exitCode = 1;
       },
     ],
     [
@@ -362,7 +436,9 @@ describe("Renovate native verification Job", () => {
       runRenovateVerificationJob(request, runtime, clients),
     ).rejects.toMatchObject({ code: "receipt" });
   });
+});
 
+describe("Renovate native verification Job identity", () => {
   test("refuses an existing Job whose security policy differs from the request", async () => {
     const { clients, runtime } = fixture();
     const expected = renovateVerificationJobManifest(request, operationId);

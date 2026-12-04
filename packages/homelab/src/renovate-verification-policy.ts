@@ -20,6 +20,7 @@ export const RENOVATE_VERIFICATION_CONTAINERS = {
 export const RENOVATE_VERIFICATION_RUNNER =
   "/app/packages/temporal/src/activities/renovate/native-verification/runner.ts";
 export const RENOVATE_VERIFICATION_WORKING_DIR = "/app/packages/temporal";
+export const RENOVATE_VERIFICATION_ACQUISITION_GIT_DIR = "/git";
 export const RENOVATE_VERIFICATION_VOLUMES = {
   request: "request",
   workspace: "workspace",
@@ -35,7 +36,7 @@ export const RENOVATE_VERIFICATION_MOUNTS = {
   fetch: [
     { name: "request", mountPath: "/request", readOnly: true },
     { name: "workspace", mountPath: "/workspace" },
-    { name: "git", mountPath: "/workspace/monorepo/.git" },
+    { name: "git", mountPath: RENOVATE_VERIFICATION_ACQUISITION_GIT_DIR },
     { name: "cache", mountPath: "/cache" },
   ],
   verify: [
