@@ -116,6 +116,7 @@ function modelSyncTarget(
     application: recipe.application.name,
     stage,
     applySafetyStage,
+    recipe,
     ...(helm === null
       ? {}
       : {

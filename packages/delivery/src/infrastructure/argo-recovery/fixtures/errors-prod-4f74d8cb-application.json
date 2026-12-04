@@ -1,0 +1,518 @@
+{
+  "apiVersion": "argoproj.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "annotations": {
+      "argocd.argoproj.io/hydrate": "hard",
+      "argocd.argoproj.io/hydrate-timestamp": "2026-12-03T17:12:35.792953883Z",
+      "argocd.argoproj.io/sync-options": "Prune=false",
+      "ci.sjer.red/application-lifecycle": "retain",
+      "delivery.shepherdjerred.com/environment": "errors/prod"
+    },
+    "creationTimestamp": "2026-11-26T07:55:41Z",
+    "generation": 7814,
+    "labels": {
+      "ci.sjer.red/managed-application": "true"
+    },
+    "name": "errors",
+    "namespace": "argocd",
+    "resourceVersion": "340351495",
+    "uid": "c3b77c14-b597-4005-9e08-d283ed256cdc"
+  },
+  "spec": {
+    "destination": {
+      "namespace": "errors",
+      "server": "https://kubernetes.default.svc"
+    },
+    "project": "workloads",
+    "revisionHistoryLimit": 5,
+    "source": {
+      "chart": "errors",
+      "helm": {
+        "parameters": [
+          {
+            "forceString": true,
+            "name": "delivery.images.errors",
+            "value": "docker.io/shepherdjerred/errors@sha256:71eaac3973d86d92343b66b663ebca893a9e1af76205baac2b139e457f17908e"
+          }
+        ]
+      },
+      "repoURL": "https://charts.tailnet-1a49.ts.net",
+      "targetRevision": "2.0.0-1020261"
+    },
+    "syncPolicy": {
+      "automated": {
+        "enabled": false
+      },
+      "syncOptions": ["CreateNamespace=true"]
+    }
+  },
+  "status": {
+    "controllerNamespace": "argocd",
+    "health": {
+      "lastTransitionTime": "2026-12-04T13:33:18Z",
+      "status": "Healthy"
+    },
+    "history": [
+      {
+        "deployStartedAt": "2026-11-29T10:56:18Z",
+        "deployedAt": "2026-11-29T10:56:18Z",
+        "id": 47,
+        "initiatedBy": {
+          "username": "delivery"
+        },
+        "revision": "2.0.0-1020261",
+        "source": {
+          "chart": "errors",
+          "helm": {
+            "parameters": [
+              {
+                "forceString": true,
+                "name": "delivery.images.errors",
+                "value": "docker.io/shepherdjerred/errors@sha256:c683a39332c28c7c5513e1da703e00c823a7d2fd02b64bbf515d9bfad4d27e17"
+              }
+            ]
+          },
+          "repoURL": "https://charts.tailnet-1a49.ts.net",
+          "targetRevision": "2.0.0-1020261"
+        }
+      },
+      {
+        "deployStartedAt": "2026-11-29T20:02:20Z",
+        "deployedAt": "2026-11-29T20:02:21Z",
+        "id": 48,
+        "initiatedBy": {
+          "username": "delivery"
+        },
+        "revision": "2.0.0-1020261",
+        "source": {
+          "chart": "errors",
+          "helm": {
+            "parameters": [
+              {
+                "forceString": true,
+                "name": "delivery.images.errors",
+                "value": "docker.io/shepherdjerred/errors@sha256:5e2796052ce7e1144ccb3e2dfc1bed7ebc4a0d3c01af956814abce6101059e98"
+              }
+            ]
+          },
+          "repoURL": "https://charts.tailnet-1a49.ts.net",
+          "targetRevision": "2.0.0-1020261"
+        }
+      },
+      {
+        "deployStartedAt": "2026-11-30T00:00:54Z",
+        "deployedAt": "2026-11-30T00:00:55Z",
+        "id": 49,
+        "initiatedBy": {
+          "username": "delivery"
+        },
+        "revision": "2.0.0-1020261",
+        "source": {
+          "chart": "errors",
+          "helm": {
+            "parameters": [
+              {
+                "forceString": true,
+                "name": "delivery.images.errors",
+                "value": "docker.io/shepherdjerred/errors@sha256:8427a5a03bcb3a38d65da8a162b31c39a5aad9db79820d32bde9a544fe77be96"
+              }
+            ]
+          },
+          "repoURL": "https://charts.tailnet-1a49.ts.net",
+          "targetRevision": "2.0.0-1020261"
+        }
+      },
+      {
+        "deployStartedAt": "2026-11-30T04:37:40Z",
+        "deployedAt": "2026-11-30T04:37:40Z",
+        "id": 50,
+        "initiatedBy": {
+          "username": "delivery"
+        },
+        "revision": "2.0.0-1020261",
+        "source": {
+          "chart": "errors",
+          "helm": {
+            "parameters": [
+              {
+                "forceString": true,
+                "name": "delivery.images.errors",
+                "value": "docker.io/shepherdjerred/errors@sha256:9593fc1a1ade19cb199395fa3aa84a70b8eb4b54adac7f85487b7db3f24c3993"
+              }
+            ]
+          },
+          "repoURL": "https://charts.tailnet-1a49.ts.net",
+          "targetRevision": "2.0.0-1020261"
+        }
+      },
+      {
+        "deployStartedAt": "2026-12-01T04:10:51Z",
+        "deployedAt": "2026-12-01T04:10:51Z",
+        "id": 51,
+        "initiatedBy": {
+          "username": "delivery"
+        },
+        "revision": "2.0.0-1020261",
+        "source": {
+          "chart": "errors",
+          "helm": {
+            "parameters": [
+              {
+                "forceString": true,
+                "name": "delivery.images.errors",
+                "value": "docker.io/shepherdjerred/errors@sha256:92e4f8de1c1f6e6516adeaf568ebe2fb5d169ef8fa1c7c324a634d3abbd87135"
+              }
+            ]
+          },
+          "repoURL": "https://charts.tailnet-1a49.ts.net",
+          "targetRevision": "2.0.0-1020261"
+        }
+      }
+    ],
+    "operationState": {
+      "finishedAt": "2026-12-01T04:10:51Z",
+      "message": "successfully synced (all tasks run)",
+      "operation": {
+        "info": [
+          {
+            "name": "ci.sjer.red/request-id",
+            "value": "53efd796-b4ef-4f49-8f2b-f7834ae1f448"
+          },
+          {
+            "name": "ci.sjer.red/operation-id",
+            "value": "3bebec6c-acd4-4d6f-bb5e-7b4e4cb866cf"
+          },
+          {
+            "name": "ci.sjer.red/revision",
+            "value": "2.0.0-1020261"
+          }
+        ],
+        "initiatedBy": {
+          "username": "delivery"
+        },
+        "retry": {},
+        "sync": {
+          "revision": "2.0.0-1020261",
+          "source": {
+            "chart": "errors",
+            "helm": {
+              "parameters": [
+                {
+                  "forceString": true,
+                  "name": "delivery.images.errors",
+                  "value": "docker.io/shepherdjerred/errors@sha256:92e4f8de1c1f6e6516adeaf568ebe2fb5d169ef8fa1c7c324a634d3abbd87135"
+                }
+              ]
+            },
+            "repoURL": "https://charts.tailnet-1a49.ts.net",
+            "targetRevision": "2.0.0-1020261"
+          },
+          "syncOptions": ["CreateNamespace=true"]
+        }
+      },
+      "phase": "Succeeded",
+      "startedAt": "2026-12-01T04:10:51Z",
+      "syncResult": {
+        "resources": [
+          {
+            "group": "",
+            "hookPhase": "Running",
+            "kind": "Namespace",
+            "message": "namespace/errors unchanged",
+            "name": "errors",
+            "namespace": "errors",
+            "status": "Synced",
+            "syncPhase": "Sync",
+            "version": "v1"
+          },
+          {
+            "group": "networking.k8s.io",
+            "hookPhase": "Running",
+            "kind": "NetworkPolicy",
+            "message": "networkpolicy.networking.k8s.io/errors-pg-netpol unchanged",
+            "name": "errors-pg-netpol",
+            "namespace": "errors",
+            "status": "Synced",
+            "syncPhase": "Sync",
+            "version": "v1"
+          },
+          {
+            "group": "networking.k8s.io",
+            "hookPhase": "Running",
+            "kind": "NetworkPolicy",
+            "message": "networkpolicy.networking.k8s.io/errors-app-netpol unchanged",
+            "name": "errors-app-netpol",
+            "namespace": "errors",
+            "status": "Synced",
+            "syncPhase": "Sync",
+            "version": "v1"
+          },
+          {
+            "group": "",
+            "hookPhase": "Running",
+            "kind": "Service",
+            "message": "service/errors configured",
+            "name": "errors",
+            "namespace": "errors",
+            "status": "Synced",
+            "syncPhase": "Sync",
+            "version": "v1"
+          },
+          {
+            "group": "",
+            "hookPhase": "Running",
+            "kind": "Service",
+            "message": "service/errors-ingest configured",
+            "name": "errors-ingest",
+            "namespace": "errors",
+            "status": "Synced",
+            "syncPhase": "Sync",
+            "version": "v1"
+          },
+          {
+            "group": "apps",
+            "hookPhase": "Running",
+            "images": [
+              "docker.io/shepherdjerred/errors@sha256:92e4f8de1c1f6e6516adeaf568ebe2fb5d169ef8fa1c7c324a634d3abbd87135"
+            ],
+            "kind": "Deployment",
+            "message": "deployment.apps/errors configured",
+            "name": "errors",
+            "namespace": "errors",
+            "status": "Synced",
+            "syncPhase": "Sync",
+            "version": "v1"
+          },
+          {
+            "group": "networking.k8s.io",
+            "hookPhase": "Running",
+            "kind": "Ingress",
+            "message": "ingress.networking.k8s.io/errors-errors-ingress-ingress unchanged",
+            "name": "errors-errors-ingress-ingress",
+            "namespace": "errors",
+            "status": "Synced",
+            "syncPhase": "Sync",
+            "version": "v1"
+          },
+          {
+            "group": "onepassword.com",
+            "hookPhase": "Running",
+            "kind": "OnePasswordItem",
+            "message": "onepassworditem.onepassword.com/dockerhub-pull-errors unchanged",
+            "name": "dockerhub-pull-errors",
+            "namespace": "errors",
+            "status": "Synced",
+            "syncPhase": "Sync",
+            "version": "v1"
+          },
+          {
+            "group": "onepassword.com",
+            "hookPhase": "Running",
+            "kind": "OnePasswordItem",
+            "message": "onepassworditem.onepassword.com/errors-auth unchanged",
+            "name": "errors-auth",
+            "namespace": "errors",
+            "status": "Synced",
+            "syncPhase": "Sync",
+            "version": "v1"
+          },
+          {
+            "group": "networking.cfargotunnel.com",
+            "hookPhase": "Running",
+            "kind": "TunnelBinding",
+            "message": "tunnelbinding.networking.cfargotunnel.com/errors-errors-bugsink-cf-tunnel unchanged",
+            "name": "errors-errors-bugsink-cf-tunnel",
+            "namespace": "errors",
+            "status": "Synced",
+            "syncPhase": "Sync",
+            "version": "v1alpha1"
+          },
+          {
+            "group": "networking.cfargotunnel.com",
+            "hookPhase": "Running",
+            "kind": "TunnelBinding",
+            "message": "tunnelbinding.networking.cfargotunnel.com/errors-errors-cf-tunnel unchanged",
+            "name": "errors-errors-cf-tunnel",
+            "namespace": "errors",
+            "status": "Synced",
+            "syncPhase": "Sync",
+            "version": "v1alpha1"
+          },
+          {
+            "group": "acid.zalan.do",
+            "hookPhase": "Running",
+            "kind": "postgresql",
+            "message": "postgresql.acid.zalan.do/errors-postgresql unchanged",
+            "name": "errors-postgresql",
+            "namespace": "errors",
+            "status": "Synced",
+            "syncPhase": "Sync",
+            "version": "v1"
+          },
+          {
+            "group": "monitoring.coreos.com",
+            "hookPhase": "Running",
+            "kind": "ServiceMonitor",
+            "message": "servicemonitor.monitoring.coreos.com/errors-service-monitor unchanged",
+            "name": "errors-service-monitor",
+            "namespace": "errors",
+            "status": "Synced",
+            "syncPhase": "Sync",
+            "version": "v1"
+          }
+        ],
+        "revision": "2.0.0-1020261",
+        "source": {
+          "chart": "errors",
+          "helm": {
+            "parameters": [
+              {
+                "forceString": true,
+                "name": "delivery.images.errors",
+                "value": "docker.io/shepherdjerred/errors@sha256:92e4f8de1c1f6e6516adeaf568ebe2fb5d169ef8fa1c7c324a634d3abbd87135"
+              }
+            ]
+          },
+          "repoURL": "https://charts.tailnet-1a49.ts.net",
+          "targetRevision": "2.0.0-1020261"
+        }
+      }
+    },
+    "reconciledAt": "2026-12-04T16:51:31Z",
+    "resourceHealthSource": "appTree",
+    "resources": [
+      {
+        "kind": "Namespace",
+        "name": "errors",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "kind": "Service",
+        "name": "errors",
+        "namespace": "errors",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "kind": "Service",
+        "name": "errors-ingest",
+        "namespace": "errors",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "acid.zalan.do",
+        "kind": "postgresql",
+        "name": "errors-postgresql",
+        "namespace": "errors",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "apps",
+        "kind": "Deployment",
+        "name": "errors",
+        "namespace": "errors",
+        "status": "OutOfSync",
+        "version": "v1"
+      },
+      {
+        "group": "monitoring.coreos.com",
+        "kind": "ServiceMonitor",
+        "name": "errors-service-monitor",
+        "namespace": "errors",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "networking.cfargotunnel.com",
+        "kind": "TunnelBinding",
+        "name": "errors-errors-bugsink-cf-tunnel",
+        "namespace": "errors",
+        "status": "Synced",
+        "version": "v1alpha1"
+      },
+      {
+        "group": "networking.cfargotunnel.com",
+        "kind": "TunnelBinding",
+        "name": "errors-errors-cf-tunnel",
+        "namespace": "errors",
+        "status": "Synced",
+        "version": "v1alpha1"
+      },
+      {
+        "group": "networking.k8s.io",
+        "kind": "Ingress",
+        "name": "errors-errors-ingress-ingress",
+        "namespace": "errors",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "networking.k8s.io",
+        "kind": "NetworkPolicy",
+        "name": "errors-app-netpol",
+        "namespace": "errors",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "networking.k8s.io",
+        "kind": "NetworkPolicy",
+        "name": "errors-pg-netpol",
+        "namespace": "errors",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "onepassword.com",
+        "kind": "OnePasswordItem",
+        "name": "dockerhub-pull-errors",
+        "namespace": "errors",
+        "status": "Synced",
+        "version": "v1"
+      },
+      {
+        "group": "onepassword.com",
+        "kind": "OnePasswordItem",
+        "name": "errors-auth",
+        "namespace": "errors",
+        "status": "Synced",
+        "version": "v1"
+      }
+    ],
+    "sourceHydrator": {},
+    "sourceType": "Helm",
+    "summary": {
+      "images": [
+        "docker.io/shepherdjerred/errors@sha256:92e4f8de1c1f6e6516adeaf568ebe2fb5d169ef8fa1c7c324a634d3abbd87135"
+      ]
+    },
+    "sync": {
+      "comparedTo": {
+        "destination": {
+          "namespace": "errors",
+          "server": "https://kubernetes.default.svc"
+        },
+        "source": {
+          "chart": "errors",
+          "helm": {
+            "parameters": [
+              {
+                "forceString": true,
+                "name": "delivery.images.errors",
+                "value": "docker.io/shepherdjerred/errors@sha256:71eaac3973d86d92343b66b663ebca893a9e1af76205baac2b139e457f17908e"
+              }
+            ]
+          },
+          "repoURL": "https://charts.tailnet-1a49.ts.net",
+          "targetRevision": "2.0.0-1020261"
+        }
+      },
+      "revision": "2.0.0-1020261",
+      "status": "OutOfSync"
+    }
+  }
+}
