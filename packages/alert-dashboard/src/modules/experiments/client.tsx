@@ -6,23 +6,29 @@ import { fetchReportsJson } from "#client/reports/reports-api.ts";
 
 const API = "/api/experiments";
 
-const ListPage = queryComponent("hub-experiments:ListPage", async () => {
-  const { ExperimentsListPage } =
-    await import("@shepherdjerred/experiments/browser/list");
-  return { default: () => <ExperimentsListPage api={API} /> };
+// The pages, each in its own chunk, served at `/experiments` by the route tree.
+
+export const ListPage = queryComponent("hub-experiments:ListPage", async () => {
+  const page = await import("@shepherdjerred/experiments/browser/list");
+  return { default: () => <page.ExperimentsListPage api={API} /> };
 });
 
-const NewPage = queryComponent("hub-experiments:NewPage", async () => {
-  const { NewExperimentPage } =
-    await import("@shepherdjerred/experiments/browser/draft");
-  return { default: () => <NewExperimentPage api={API} /> };
+export const NewPage = queryComponent("hub-experiments:NewPage", async () => {
+  const page = await import("@shepherdjerred/experiments/browser/draft");
+  return { default: () => <page.NewExperimentPage api={API} /> };
 });
 
-const DetailPage = queryComponent("hub-experiments:DetailPage", async () => {
-  const { ExperimentDetailPage } =
-    await import("@shepherdjerred/experiments/browser/detail");
-  return { default: () => <ExperimentDetailPage api={API} /> };
-});
+export const DetailPage = queryComponent(
+  "hub-experiments:DetailPage",
+  async () => {
+    const page = await import("@shepherdjerred/experiments/browser/detail");
+    return {
+      default: ({ id }: { readonly id: string }) => (
+        <page.ExperimentDetailPage api={API} id={id} />
+      ),
+    };
+  },
+);
 
 const search: ModuleSearch = async (query, signal) => {
   const value = query.trim();
@@ -49,11 +55,6 @@ export const experimentsClientModule: ClientModule = {
   title: "Experiments",
   icon: FlaskConicalIcon,
   basePath: "/experiments",
-  routes: [
-    { path: "", page: ListPage },
-    { path: "new", page: NewPage },
-    { path: ":id", page: DetailPage },
-  ],
   nav: [
     { label: "Experiments", group: "Ops", icon: FlaskConicalIcon, path: "" },
   ],

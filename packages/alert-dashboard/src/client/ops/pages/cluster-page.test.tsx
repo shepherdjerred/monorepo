@@ -5,7 +5,7 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router";
+import { TestRouter } from "@shepherdjerred/console-client/testing";
 import { describe, expect, it, vi } from "vitest";
 
 import type { OpsFacetResponse, ServiceDetail } from "#shared/ops-schema";
@@ -157,11 +157,7 @@ function renderClusterAt(
     createElement(
       QueryClientProvider,
       { client },
-      createElement(
-        MemoryRouter,
-        { initialEntries: [entry] },
-        createElement(ClusterPage),
-      ),
+      createElement(TestRouter, { url: entry }, createElement(ClusterPage)),
     ),
   );
 }
@@ -276,8 +272,8 @@ describe("Platform service views & UniversalServiceTelemetry", () => {
         QueryClientProvider,
         { client },
         createElement(
-          MemoryRouter,
-          { initialEntries: ["/services/networking"] },
+          TestRouter,
+          { url: "/services/networking" },
           renderPlatformServiceView("networking", "7d"),
         ),
       ),
@@ -292,8 +288,8 @@ describe("Platform service views & UniversalServiceTelemetry", () => {
         QueryClientProvider,
         { client },
         createElement(
-          MemoryRouter,
-          { initialEntries: ["/services/observability?tab=tempo"] },
+          TestRouter,
+          { url: "/services/observability?tab=tempo" },
           renderPlatformServiceView("observability", "7d"),
         ),
       ),
@@ -306,8 +302,8 @@ describe("Platform service views & UniversalServiceTelemetry", () => {
         QueryClientProvider,
         { client },
         createElement(
-          MemoryRouter,
-          { initialEntries: ["/services/temporal"] },
+          TestRouter,
+          { url: "/services/temporal" },
           renderPlatformServiceView("temporal", "7d"),
         ),
       ),
@@ -329,8 +325,8 @@ describe("Platform service views & UniversalServiceTelemetry", () => {
           QueryClientProvider,
           { client },
           createElement(
-            MemoryRouter,
-            { initialEntries: [`/services/${viewId}`] },
+            TestRouter,
+            { url: `/services/${viewId}` },
             renderPlatformServiceView(viewId, "7d"),
           ),
         ),
@@ -357,8 +353,8 @@ describe("Platform service views & UniversalServiceTelemetry", () => {
         QueryClientProvider,
         { client },
         createElement(
-          MemoryRouter,
-          { initialEntries: ["/services/networking"] },
+          TestRouter,
+          { url: "/services/networking" },
           renderPlatformServiceView("networking", "7d"),
         ),
       ),
@@ -397,8 +393,8 @@ describe("Platform service views & UniversalServiceTelemetry", () => {
         QueryClientProvider,
         { client },
         createElement(
-          MemoryRouter,
-          null,
+          TestRouter,
+          {},
           createElement(UniversalServiceTelemetry, { detail, range: "7d" }),
         ),
       ),
@@ -413,8 +409,8 @@ describe("Platform service views & UniversalServiceTelemetry", () => {
         QueryClientProvider,
         { client },
         createElement(
-          MemoryRouter,
-          { initialEntries: ["/services"] },
+          TestRouter,
+          { url: "/services" },
           createElement(ServicesPage),
         ),
       ),

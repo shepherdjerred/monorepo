@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router";
+import { TestRouter } from "@shepherdjerred/console-client/testing";
 import { describe, expect, it, vi } from "vitest";
 
 import type { OpsFacetResponse, OpsFacetsResponse } from "#shared/ops-schema";
@@ -81,9 +81,9 @@ describe("FlowEnrichment", () => {
     });
     const html = renderToStaticMarkup(
       <QueryClientProvider client={emptyClient}>
-        <MemoryRouter>
+        <TestRouter>
           <FlowEnrichment />
-        </MemoryRouter>
+        </TestRouter>
       </QueryClientProvider>,
     );
     expect(html).toBe("");
@@ -93,9 +93,9 @@ describe("FlowEnrichment", () => {
     const client = makeClientWithFacets();
     const html = renderToStaticMarkup(
       <QueryClientProvider client={client}>
-        <MemoryRouter>
+        <TestRouter>
           <FlowEnrichment />
-        </MemoryRouter>
+        </TestRouter>
       </QueryClientProvider>,
     );
 
@@ -133,7 +133,7 @@ describe("renderEngineeringServiceView", () => {
     const wrap = (id: string) =>
       renderToStaticMarkup(
         <QueryClientProvider client={client}>
-          <MemoryRouter>{renderEngineeringServiceView(id, "7d")}</MemoryRouter>
+          <TestRouter>{renderEngineeringServiceView(id, "7d")}</TestRouter>
         </QueryClientProvider>,
       );
 

@@ -4,7 +4,7 @@ import {
   type AppSwitcherEntry,
 } from "@shepherdjerred/console-ui";
 import { CONSOLE_LINKS } from "@shepherdjerred/ops-model/tool-links.ts";
-import { NavLink } from "react-router";
+import { consoleRouterLink } from "@shepherdjerred/console-client";
 
 import type { ResolvedNavGroup } from "./platform/module.ts";
 
@@ -17,11 +17,15 @@ export const SWITCHER_APPS: readonly AppSwitcherEntry[] = CONSOLE_LINKS.map(
 );
 export const CURRENT_APP = { label: "Hub", mark: "H" } as const;
 
+const homeLink = consoleRouterLink({ exact: true });
+const sectionLink = consoleRouterLink();
+
 /**
  * One labelled list per group, drawn by the shared sidebar components, in the
  * sidebar and (with `close`) in the phone drawer. The group names are
  * paragraphs, not headings, so they stay out of the page's heading outline.
- * `NavLink` marks the current page with `aria-current`.
+ * The router link marks the current page, or its detail page, with
+ * `aria-current`; Home only when it is the page itself.
  */
 export function NavGroups({
   groups,
@@ -40,14 +44,12 @@ export function NavGroups({
               href={item.to}
               label={item.label}
               icon={item.icon}
-              renderLink={({ href, ...props }) => (
-                <NavLink
-                  to={href}
-                  end={href === "/"}
-                  {...(close === undefined ? {} : { onClick: close })}
-                  {...props}
-                />
-              )}
+              renderLink={(props) =>
+                (props.href === "/" ? homeLink : sectionLink)({
+                  ...props,
+                  ...(close === undefined ? {} : { onClick: close }),
+                })
+              }
             />
           ))}
         </SidebarGroup>

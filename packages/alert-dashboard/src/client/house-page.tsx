@@ -1,6 +1,6 @@
 import { ButtonLink, State } from "@shepherdjerred/console-ui";
 import { HistoryIcon } from "lucide-react";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 
 import { AlertStateAndOpenedCells } from "./alert-table.tsx";
 import {
@@ -53,10 +53,10 @@ export function HouseTable({
                 <ChorePriority severity={alert.severity} />
               </td>
               <td data-label="Chore / item" data-wrap>
-                <Link className="alert-link" to={`/alerts/${alert.id}`}>
+                <RouterLink className="alert-link" href={`/alerts/${alert.id}`}>
                   <strong>{alert.summary}</strong>
                   <span className="mono">{alert.alertname}</span>
-                </Link>
+                </RouterLink>
               </td>
               <td data-label="Device / area" data-wrap>
                 {houseDeviceArea(alert.labels)}
@@ -80,7 +80,7 @@ export function HousePage(): React.JSX.Element {
       errorText="Could not load house chores."
       refreshAriaLabel="Refresh chores"
       headerActionsPrefix={
-        <ButtonLink render={<Link to="/history?scope=house" />}>
+        <ButtonLink render={<RouterLink href="/history?scope=house" />}>
           <HistoryIcon aria-hidden="true" /> Chore history
         </ButtonLink>
       }
@@ -94,6 +94,7 @@ export function HousePage(): React.JSX.Element {
       renderFilterPrefix={(params, searchValue, update) => (
         <>
           <SearchBox
+            key={searchValue}
             initialValue={searchValue}
             srLabel="Search chores"
             placeholder="Search chore, device, item…"
@@ -105,7 +106,7 @@ export function HousePage(): React.JSX.Element {
             {(control) => (
               <select
                 {...control}
-                value={params.get("severity") ?? ""}
+                value={params.severity ?? ""}
                 onChange={(event) => {
                   update("severity", event.currentTarget.value);
                 }}

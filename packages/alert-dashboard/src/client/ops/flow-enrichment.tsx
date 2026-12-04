@@ -19,7 +19,7 @@ import type {
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLinkIcon } from "lucide-react";
 import { useId } from "react";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 
 import { ListToggle } from "./capped-list.tsx";
 import { facetsQuery } from "./ops-api.ts";
@@ -244,9 +244,9 @@ function GitHubStacksPanel({
             label="Re-reviews saved 7d"
             value={codeReview.outcomes7d.priorRound}
           />
-          <Link className="eng-ext-link" to="/monorepo#code-review">
+          <RouterLink className="eng-ext-link" href="/monorepo#code-review">
             Code review pool
-          </Link>
+          </RouterLink>
         </div>
       )}
       <div className="eng-rate-limits">

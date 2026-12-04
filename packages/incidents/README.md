@@ -12,13 +12,14 @@ another shared service.
 
 ## Exports
 
-| Subpath         | Contents                                                                                               | Consumers                              |
-| --------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------- |
-| `./contract`    | Zod wire schemas and enums: read models, command inputs, signal batches, stream frames, error data     | `toolkit incident`, Temporal, Hub UI   |
-| `./router`      | `IncidentsRouter`, the tRPC router type (type-only)                                                    | typed tRPC clients                     |
-| `./alert-rules` | `INCIDENT_ALERTNAMES`, `INCIDENT_ALERT_RULES`, `INCIDENT_ALERT_RECEIVER`, `INCIDENT_ALERTMANAGER_PATH` | the homelab Alertmanager route         |
-| `./hub-server`  | `createIncidentsHubServer(options)` and `createIncidentsFixtureHubServer(options?)`                    | Hub's `src/modules/incidents/` adapter |
-| `./hub-client`  | `incidentsHubClient`, structurally a Hub `ClientModule`                                                | Hub's `src/modules/incidents/` adapter |
+| Subpath         | Contents                                                                                               | Consumers                                             |
+| --------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| `./contract`    | Zod wire schemas and enums: read models, command inputs, signal batches, stream frames, error data     | `toolkit incident`, Temporal, Hub UI                  |
+| `./router`      | `IncidentsRouter`, the tRPC router type (type-only)                                                    | typed tRPC clients                                    |
+| `./alert-rules` | `INCIDENT_ALERTNAMES`, `INCIDENT_ALERT_RULES`, `INCIDENT_ALERT_RECEIVER`, `INCIDENT_ALERTMANAGER_PATH` | the homelab Alertmanager route                        |
+| `./hub-server`  | `createIncidentsHubServer(options)` and `createIncidentsFixtureHubServer(options?)`                    | Hub's `src/modules/incidents/` adapter                |
+| `./hub-client`  | `incidentsHubClient`, structurally a Hub `ClientModule`, and `IncidentsPages`, the lazily loaded pages | Hub's `src/modules/incidents/` adapter and route tree |
+| `./hub-search`  | `incidentListSearch`, the list views' `zodSearch` (`?kind=`, `?state=`, `?system=`), and `ALL_KINDS`   | Hub's route tree                                      |
 
 `IncidentsRouter` lives in its own subpath because `./contract` is the
 `shared` layer, which may not import the server layer, even for types.

@@ -12,7 +12,6 @@ import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ExternalLinkIcon } from "lucide-react";
 import { useMemo } from "react";
-import { useParams } from "react-router";
 import { z } from "zod";
 
 import { occurrencePreviewRange } from "./preview-range.ts";
@@ -441,9 +440,12 @@ function AlertDetailContent({
   );
 }
 
-export function AlertDetailPage(): React.JSX.Element {
-  const route = useParams();
-  const id = AlertOccurrenceIdSchema.safeParse(route["id"]);
+export function AlertDetailPage({
+  id: rawId,
+}: {
+  readonly id: string;
+}): React.JSX.Element {
+  const id = AlertOccurrenceIdSchema.safeParse(rawId);
   if (id.success) return <AlertDetailContent id={id.data} />;
   return (
     <main>

@@ -1,7 +1,12 @@
 import { Button, State } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { skipToken, useInfiniteQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router";
+import {
+  RouterLink,
+  useRouteSearch,
+  useSearchUpdate,
+  type SearchPatch,
+} from "@shepherdjerred/console-client";
 
 import { StaleNotice } from "./stale-notice.tsx";
 import { formatInstant } from "./time.ts";
@@ -14,6 +19,7 @@ import {
 } from "#shared/schema";
 import { AlertSeverity, LEDGER_TONE } from "./ledger-severity.tsx";
 import { PageHeading } from "./ops/ops-ui.tsx";
+import { historySearch, type HistorySearch } from "./routes/search.ts";
 
 const SCOPE_OPTIONS = [
   ["ops", "Ops"],
@@ -31,32 +37,29 @@ export const HISTORY_FILTER_KEYS = [
 ] as const;
 
 function nonEmptyParam(
-  params: URLSearchParams,
-  key: string,
+  params: HistorySearch,
+  key: keyof HistorySearch,
 ): string | undefined {
-  const value = params.get(key);
-  return value === null || value === "" ? undefined : value;
+  const value = params[key];
+  return value === undefined || value === "" ? undefined : value;
 }
 
-export function hasActiveHistoryFilters(params: URLSearchParams): boolean {
+export function hasActiveHistoryFilters(params: HistorySearch): boolean {
   return HISTORY_FILTER_KEYS.some(
     (key) => nonEmptyParam(params, key) !== undefined,
   );
 }
 
-export function clearHistoryFilterParams(
-  params: URLSearchParams,
-): URLSearchParams {
-  const next = new URLSearchParams(params);
-  for (const key of HISTORY_FILTER_KEYS) next.delete(key);
-  return next;
+/** The search change that clears every filter; the scope stays. */
+export function clearHistoryFilterParams(): SearchPatch {
+  return Object.fromEntries(HISTORY_FILTER_KEYS.map((key) => [key, undefined]));
 }
 
-export function historyInput(params: URLSearchParams) {
-  const rawScope = params.get("scope");
+export function historyInput(params: HistorySearch) {
+  const rawScope = params.scope;
   return EventListInputSchema.safeParse({
     limit: 100,
-    scope: rawScope === null || rawScope === "" ? "ops" : rawScope,
+    scope: rawScope === undefined || rawScope === "" ? "ops" : rawScope,
     type: nonEmptyParam(params, "type"),
     severity: nonEmptyParam(params, "severity"),
     from: nonEmptyParam(params, "from"),
@@ -66,9 +69,11 @@ export function historyInput(params: URLSearchParams) {
   });
 }
 
-function scopeHref(params: URLSearchParams, scope: string): string {
-  const next = new URLSearchParams(params);
-  next.set("scope", scope);
+function scopeHref(params: HistorySearch, scope: string): string {
+  const next = new URLSearchParams();
+  for (const [key, value] of Object.entries({ ...params, scope })) {
+    if (value !== undefined) next.set(key, value);
+  }
   return `/history?${next.toString()}`;
 }
 
@@ -77,8 +82,8 @@ export function HistoryFilters({
   onUpdate,
   onClear,
 }: {
-  readonly params: URLSearchParams;
-  readonly onUpdate: (key: string, value: string) => void;
+  readonly params: HistorySearch;
+  readonly onUpdate: (key: keyof HistorySearch, value: string) => void;
   readonly onClear: () => void;
 }): React.JSX.Element {
   const filtered = hasActiveHistoryFilters(params);
@@ -88,7 +93,7 @@ export function HistoryFilters({
         {(control) => (
           <select
             {...control}
-            value={params.get("type") ?? ""}
+            value={params.type ?? ""}
             onChange={(event) => {
               onUpdate("type", event.currentTarget.value);
             }}
@@ -106,7 +111,7 @@ export function HistoryFilters({
         {(control) => (
           <select
             {...control}
-            value={params.get("severity") ?? ""}
+            value={params.severity ?? ""}
             onChange={(event) => {
               onUpdate("severity", event.currentTarget.value);
             }}
@@ -125,8 +130,8 @@ export function HistoryFilters({
           <input
             {...control}
             className={`${control.className} history-instant`}
-            defaultValue={params.get("from") ?? ""}
-            key={`from-${params.get("from") ?? ""}`}
+            defaultValue={params.from ?? ""}
+            key={`from-${params.from ?? ""}`}
             onBlur={(event) => {
               onUpdate("from", event.currentTarget.value);
             }}
@@ -139,8 +144,8 @@ export function HistoryFilters({
           <input
             {...control}
             className={`${control.className} history-instant`}
-            defaultValue={params.get("to") ?? ""}
-            key={`to-${params.get("to") ?? ""}`}
+            defaultValue={params.to ?? ""}
+            key={`to-${params.to ?? ""}`}
             onBlur={(event) => {
               onUpdate("to", event.currentTarget.value);
             }}
@@ -153,7 +158,7 @@ export function HistoryFilters({
           <input
             {...control}
             className={`${control.className} history-text`}
-            value={params.get("alertname") ?? ""}
+            value={params.alertname ?? ""}
             onChange={(event) => {
               onUpdate("alertname", event.currentTarget.value);
             }}
@@ -165,7 +170,7 @@ export function HistoryFilters({
           <input
             {...control}
             className={`${control.className} history-text`}
-            value={params.get("namespace") ?? ""}
+            value={params.namespace ?? ""}
             onChange={(event) => {
               onUpdate("namespace", event.currentTarget.value);
             }}
@@ -183,9 +188,11 @@ export function HistoryFilters({
 
 export function HistoryPage(): React.JSX.Element {
   const trpc = useTRPC();
-  const [params, setParams] = useSearchParams();
-  const rawScope = params.get("scope");
-  const activeScope = rawScope === null || rawScope === "" ? "ops" : rawScope;
+  const params = useRouteSearch(historySearch);
+  const updateSearch = useSearchUpdate();
+  const rawScope = params.scope;
+  const activeScope =
+    rawScope === undefined || rawScope === "" ? "ops" : rawScope;
   const input = historyInput(params);
   const events = useInfiniteQuery(
     trpc.events.list.infiniteQueryOptions(
@@ -198,11 +205,8 @@ export function HistoryPage(): React.JSX.Element {
     Loaded.map(eventsValue, (data) => data.pages.flatMap((page) => page.items)),
     [],
   );
-  const update = (key: string, value: string): void => {
-    const next = new URLSearchParams(params);
-    if (value === "") next.delete(key);
-    else next.set(key, value);
-    setParams(next);
+  const update = (key: keyof HistorySearch, value: string): void => {
+    updateSearch({ [key]: value === "" ? undefined : value });
   };
   return (
     <main className="ledger">
@@ -217,18 +221,18 @@ export function HistoryPage(): React.JSX.Element {
       <section className="ledger-list" aria-label="History list">
         <nav className="scope-switch" aria-label="History scope">
           {SCOPE_OPTIONS.map(([scope, label]) => (
-            <Link
+            <RouterLink
               key={scope}
-              to={scopeHref(params, scope)}
+              href={scopeHref(params, scope)}
               aria-current={activeScope === scope ? "page" : undefined}
             >
               {label}
-            </Link>
+            </RouterLink>
           ))}
         </nav>
         <HistoryFilters
           onClear={() => {
-            setParams(clearHistoryFilterParams(params));
+            updateSearch(clearHistoryFilterParams());
           }}
           onUpdate={update}
           params={params}
@@ -272,9 +276,9 @@ export function HistoryPage(): React.JSX.Element {
                           {event.type.replaceAll("_", " ")}
                         </td>
                         <th scope="row" data-label="Alert" data-wrap>
-                          <Link to={`/alerts/${event.occurrenceId}`}>
+                          <RouterLink href={`/alerts/${event.occurrenceId}`}>
                             {event.alert.alertname}
-                          </Link>
+                          </RouterLink>
                         </th>
                         <td
                           className="history-summary"

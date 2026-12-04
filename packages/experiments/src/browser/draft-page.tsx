@@ -3,7 +3,8 @@ import { Loaded } from "@shepherdjerred/loaded/index.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
 import type { SubmitEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
+import { useNavigate } from "@tanstack/react-router";
 
 import type { Experiment } from "@shepherdjerred/experiments/contract";
 import { experimentListQuery, useExperimentMutation } from "./api.ts";
@@ -49,7 +50,7 @@ export function DraftForm({
         },
         {
           onSuccess: (record) => {
-            void navigate(experimentPath(record.id), { replace: true });
+            void navigate({ href: experimentPath(record.id), replace: true });
           },
         },
       );
@@ -110,7 +111,9 @@ export function DraftForm({
         <Button type="submit" variant="primary" disabled={mutation.isPending}>
           {experiment === undefined ? "Save draft" : "Save changes"}
         </Button>
-        {experiment === undefined && <Link to={EXPERIMENTS_PATH}>Cancel</Link>}
+        {experiment === undefined && (
+          <RouterLink href={EXPERIMENTS_PATH}>Cancel</RouterLink>
+        )}
         {onCancel !== undefined && (
           <Button
             type="button"
@@ -136,7 +139,7 @@ export function NewExperimentPage({ api }: { readonly api: string }) {
 
   return (
     <main id="main" className="experiments-page">
-      <HeaderBar title="New experiment" focusOnMount />
+      <HeaderBar title="New experiment" titleId="main-heading" focusOnMount />
       <Section title="Draft experiment">
         <LoadingBlock
           values={{ access }}

@@ -1,20 +1,21 @@
-import { useSearchParams } from "react-router";
+import {
+  useRouteSearch,
+  useSearchUpdate,
+} from "@shepherdjerred/console-client";
 
-import { SeriesRangeSchema, type SeriesRange } from "#shared/ops-schema";
+import { rangeSearch } from "#client/routes/search.ts";
+import type { SeriesRange } from "#shared/ops-schema";
 
-/** The chart range lives in the URL so a view can be bookmarked. */
+/** The chart range lives in the URL (`?range=`) so a view can be bookmarked. */
 export function useRange(
   fallback: SeriesRange,
 ): [SeriesRange, (range: SeriesRange) => void] {
-  const [params, setParams] = useSearchParams();
-  const parsed = SeriesRangeSchema.safeParse(params.get("range"));
-  const range = parsed.success ? parsed.data : fallback;
+  const { range } = useRouteSearch(rangeSearch);
+  const update = useSearchUpdate();
   return [
-    range,
+    range ?? fallback,
     (next) => {
-      const updated = new URLSearchParams(params);
-      updated.set("range", next);
-      setParams(updated, { replace: true });
+      update({ range: next }, { replace: true });
     },
   ];
 }

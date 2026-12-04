@@ -20,7 +20,7 @@ import type {
   SnapshotResponse,
 } from "@shepherdjerred/ops-model/snapshot.ts";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 
 import { SeriesChart } from "#client/charts/series-chart.tsx";
 import { useRange } from "#client/charts/use-range.ts";
@@ -151,7 +151,10 @@ function StormServiceCards({
         const severity = worstSeverity(own.map((signal) => signal.severity));
         return (
           <li key={serviceId}>
-            <Link className="service-card" to={`/services/${serviceId}`}>
+            <RouterLink
+              className="service-card"
+              href={`/services/${serviceId}`}
+            >
               <strong>{service?.title ?? serviceId}</strong>
               <StatusGlyph severity={severity} />
               <span className="service-sub">
@@ -159,7 +162,7 @@ function StormServiceCards({
                   ? "No active signals"
                   : `${String(own.length)} signal${own.length === 1 ? "" : "s"}`}
               </span>
-            </Link>
+            </RouterLink>
           </li>
         );
       })}
@@ -278,14 +281,16 @@ export function TheStormPageView({
         <StatusGlyph severity={overallSeverity} />
       </PageHeading>
       <nav className="storm-quick-links" aria-label="The Storm quick links">
-        <ButtonLink render={<Link to="/promotion" />}>Promotion</ButtonLink>
-        <ButtonLink render={<Link to="/services/minecraft" />}>
+        <ButtonLink render={<RouterLink href="/promotion" />}>
+          Promotion
+        </ButtonLink>
+        <ButtonLink render={<RouterLink href="/services/minecraft" />}>
           Minecraft service
         </ButtonLink>
-        <ButtonLink render={<Link to="/services/storm-brain" />}>
+        <ButtonLink render={<RouterLink href="/services/storm-brain" />}>
           Storm Brain
         </ButtonLink>
-        <ButtonLink render={<Link to="/services/storm-forum" />}>
+        <ButtonLink render={<RouterLink href="/services/storm-forum" />}>
           Storm Forum
         </ButtonLink>
         <ExternalLinkButton

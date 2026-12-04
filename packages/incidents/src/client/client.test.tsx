@@ -1,7 +1,6 @@
 import { Loaded } from "@shepherdjerred/loaded/index.ts";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router";
+import { renderWithRouter } from "@shepherdjerred/console-client/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import type { Command } from "#shared/contract.ts";
@@ -18,12 +17,8 @@ import { CommandPanel, type RunCommand } from "#client/detail-command.tsx";
 import { declareInput, DuplicateNotice } from "#client/declare-page.tsx";
 import { HomeCardView } from "#client/home-card.tsx";
 import { incidentsPaletteSearch } from "#client/hub-client.tsx";
-import {
-  ALL_KINDS,
-  IncidentTable,
-  listFigures,
-  listFilter,
-} from "#client/list-page.tsx";
+import { IncidentTable, listFigures, listFilter } from "#client/list-page.tsx";
+import { ALL_KINDS } from "#client/list-search.ts";
 import {
   actorRecord,
   detail,
@@ -37,8 +32,7 @@ import {
 } from "#client/test-records.ts";
 import { errorMessage } from "#client/ui.tsx";
 
-const render = (node: ReactNode): string =>
-  renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>);
+const render = (node: ReactNode): string => renderWithRouter(node);
 
 const unusedRun: RunCommand = () =>
   Promise.reject(new Error("static renders never run commands"));
@@ -196,31 +190,31 @@ describe("incident list", () => {
   });
 
   it("layers valid search params over the view's filter and ignores unknown values", () => {
-    expect(listFilter("open", new URLSearchParams("system=delivery"))).toEqual({
+    expect(listFilter("open", { system: "delivery" })).toEqual({
       state: "open",
       limit: 200,
       system: "delivery",
     });
     expect(
-      listFilter(
-        "history",
-        new URLSearchParams("kind=maintenance&system=nope"),
-      ),
+      listFilter("history", { kind: "maintenance", system: "nope" }),
     ).toEqual({ state: "resolved", limit: 200, kind: "maintenance" });
   });
 
   it("lets All kinds clear the Maintenance view's kind", () => {
-    expect(listFilter("maintenance", new URLSearchParams())).toEqual({
+    expect(listFilter("maintenance", {})).toEqual({
       state: "open",
       limit: 200,
       kind: "maintenance",
     });
-    expect(
-      listFilter("maintenance", new URLSearchParams(`kind=${ALL_KINDS}`)),
-    ).toEqual({ state: "open", limit: 200 });
-    expect(
-      listFilter("maintenance", new URLSearchParams("kind=incident")),
-    ).toEqual({ state: "open", limit: 200, kind: "incident" });
+    expect(listFilter("maintenance", { kind: ALL_KINDS })).toEqual({
+      state: "open",
+      limit: 200,
+    });
+    expect(listFilter("maintenance", { kind: "incident" })).toEqual({
+      state: "open",
+      limit: 200,
+      kind: "incident",
+    });
   });
 
   it("counts an incident whose dispatch lease lapsed as unowned", () => {

@@ -9,10 +9,15 @@ import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { PlusIcon } from "lucide-react";
 import { useDeferredValue } from "react";
-import { Link, useSearchParams } from "react-router";
+import {
+  RouterLink,
+  useRouteSearch,
+  useSearchUpdate,
+} from "@shepherdjerred/console-client";
 
 import type { ExperimentSummary } from "@shepherdjerred/experiments/contract";
 import { experimentListQuery, type ExperimentView } from "./api.ts";
+import { experimentsListSearch } from "./search.ts";
 import {
   EXPERIMENTS_PATH,
   NEW_EXPERIMENT_PATH,
@@ -56,7 +61,9 @@ function ExperimentTable({
           {items.map((item) => (
             <tr key={item.id}>
               <th scope="row" data-label="Experiment">
-                <Link to={experimentPath(item.id)}>{item.title}</Link>
+                <RouterLink href={experimentPath(item.id)}>
+                  {item.title}
+                </RouterLink>
               </th>
               <td data-label="Owner">{item.owner}</td>
               <td data-label="Status">
@@ -74,10 +81,10 @@ function ExperimentTable({
 }
 
 export function ExperimentsListPage({ api }: { readonly api: string }) {
-  const [params, setParams] = useSearchParams();
-  const view =
-    VIEWS.find((option) => option.value === params.get("view"))?.value ?? "all";
-  const query = params.get("q") ?? "";
+  const params = useRouteSearch(experimentsListSearch);
+  const update = useSearchUpdate();
+  const view: ExperimentView = params.view ?? "all";
+  const query = params.q ?? "";
   const search = useDeferredValue(query.trim());
   const listQuery = useQuery(experimentListQuery(api, view, search));
   const list = Loaded.fromQueryOutcome(listQuery);
@@ -92,25 +99,31 @@ export function ExperimentsListPage({ api }: { readonly api: string }) {
     value: string,
     replace = false,
   ): void {
-    const next = new URLSearchParams(params);
-    if (value === "" || (name === "view" && value === "all")) next.delete(name);
-    else next.set(name, value);
-    setParams(next, { replace });
+    update(
+      {
+        [name]:
+          value === "" || (name === "view" && value === "all")
+            ? undefined
+            : value,
+      },
+      { replace },
+    );
   }
 
   return (
     <main id="main" className="experiments-page">
       <HeaderBar
+        titleId="main-heading"
         title="Experiments"
         actions={
           canCreate ? (
-            <Link
+            <RouterLink
               className="ui-btn"
               data-variant="primary"
-              to={NEW_EXPERIMENT_PATH}
+              href={NEW_EXPERIMENT_PATH}
             >
               <PlusIcon aria-hidden="true" /> New experiment
-            </Link>
+            </RouterLink>
           ) : undefined
         }
       />

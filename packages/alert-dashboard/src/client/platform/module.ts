@@ -3,9 +3,10 @@ import type { ComponentType } from "react";
 
 /**
  * The client half of a module: a self-contained area of the app with its own
- * pages, navigation, commands, search, and Home cards. The composition root
- * (`src/client/modules.ts`) lists every module; the router, the shell, the
- * command palette, and Home are all driven from that list.
+ * navigation, commands, search, and Home cards. The composition root
+ * (`src/client/modules.ts`) lists every module; the shell, the command
+ * palette, and Home are driven from that list. A module's pages are routes in
+ * the static route tree (`src/client/router.tsx`) under its `basePath`.
  */
 export type ClientModule = {
   /** Stable kebab-case identity, shared with the module's server half. */
@@ -13,23 +14,14 @@ export type ClientModule = {
   readonly title: string;
   readonly icon: LucideIcon;
   /**
-   * URL prefix every route and nav entry of the module sits under: `""` for
+   * URL prefix every page and nav entry of the module sits under: `""` for
    * the core module, `/<segment>` for every other module.
    */
   readonly basePath: string;
-  readonly routes: readonly ModuleRoute[];
   readonly nav: readonly ModuleNavItem[];
   readonly commands?: readonly ModuleCommand[];
   readonly search?: ModuleSearch;
   readonly homeCards?: readonly ModuleHomeCard[];
-};
-
-export type ModuleRoute = {
-  /** Relative to the module's `basePath`; `""` is the module's index page. */
-  readonly path: string;
-  readonly page: ComponentType;
-  /** `bare` renders the page without the app shell. Defaults to `shell`. */
-  readonly chrome?: "shell" | "bare";
 };
 
 export type ModuleNavItem = {
@@ -46,13 +38,14 @@ export type ModuleNavItem = {
    */
   readonly group?: string;
   readonly icon: LucideIcon;
-  /** Relative to the module's `basePath`, like a route path. */
+  /** Relative to the module's `basePath`; `""` is the module's index page. */
   readonly path: string;
   /** Extra words the command palette matches besides the label and group. */
   readonly keywords?: readonly string[];
 };
 
 export type ModuleCommandContext = {
+  /** Opens an in-app href; a query string and fragment are kept. */
   readonly navigate: (to: string) => void;
 };
 
@@ -96,14 +89,6 @@ export type ModuleHomeCard = {
   readonly card: ComponentType;
 };
 
-export type ResolvedRoute = {
-  readonly moduleId: string;
-  /** Absolute route pattern, such as `/services/:id`. */
-  readonly path: string;
-  readonly page: ComponentType;
-  readonly chrome: "shell" | "bare";
-};
-
 export type ResolvedNavItem = {
   readonly moduleId: string;
   readonly label: string;
@@ -122,7 +107,6 @@ export type ResolvedNavGroup = {
 
 export type ModuleRegistry = {
   readonly modules: readonly ClientModule[];
-  readonly routes: readonly ResolvedRoute[];
   /** Every nav entry in declaration order; the command palette lists these. */
   readonly nav: readonly ResolvedNavItem[];
   /** The same entries under their group headings, in first-appearance order. */
@@ -188,48 +172,37 @@ function checkRelativePath(module: ClientModule, path: string): void {
 }
 
 /**
- * Validate a module list and flatten it into absolute routes and nav entries.
- * A broken composition fails at startup rather than as a route that silently
- * shadows another or a nav link that leads nowhere.
+ * Validate a module list and flatten its nav entries into absolute links. A
+ * broken composition fails at startup rather than as a nav link that leads
+ * nowhere; `checkNavTargets` then holds every entry to the route tree.
  */
 export function resolveModules(
   modules: readonly ClientModule[],
 ): ModuleRegistry {
   const seenIds = new Set<string>();
   for (const module of modules) checkIdentity(module, seenIds);
-  const routes = resolveRoutes(modules);
-  checkBasePaths(modules, routes);
-  const nav = resolveNav(modules, routes);
-  return { modules, routes, nav, navGroups: groupNav(nav) };
+  checkBasePaths(modules);
+  const nav = resolveNav(modules);
+  return { modules, nav, navGroups: groupNav(nav) };
 }
 
-function resolveRoutes(modules: readonly ClientModule[]): ResolvedRoute[] {
-  const owners = new Map<string, string>();
-  return modules.flatMap((module) =>
-    module.routes.map((route) => {
-      checkRelativePath(module, route.path);
-      const path = modulePath(module.basePath, route.path);
-      const owner = owners.get(path);
-      if (owner !== undefined)
-        throw new Error(
-          `Route "${path}" is declared by both "${owner}" and "${module.id}"`,
-        );
-      owners.set(path, module.id);
-      return {
-        moduleId: module.id,
-        path,
-        page: route.page,
-        chrome: route.chrome ?? "shell",
-      };
-    }),
-  );
+/**
+ * Every nav entry must open a page the route tree serves. `routePaths` is
+ * every path the tree declares (`/services/$id` style).
+ */
+export function checkNavTargets(
+  registry: ModuleRegistry,
+  routePaths: ReadonlySet<string>,
+): void {
+  for (const item of registry.nav) {
+    if (!routePaths.has(item.to))
+      throw new Error(
+        `Nav entry "${item.to}" of "${item.moduleId}" points at no declared route`,
+      );
+  }
 }
 
-function resolveNav(
-  modules: readonly ClientModule[],
-  routes: readonly ResolvedRoute[],
-): ResolvedNavItem[] {
-  const routePaths = new Set(routes.map((route) => route.path));
+function resolveNav(modules: readonly ClientModule[]): ResolvedNavItem[] {
   const owners = new Map<string, string>();
   return modules.flatMap((module) =>
     module.nav.map((item) => {
@@ -240,10 +213,6 @@ function resolveNav(
           `Module "${module.id}" nav entry "${item.label}" has a blank group`,
         );
       const to = modulePath(module.basePath, item.path);
-      if (!routePaths.has(to))
-        throw new Error(
-          `Nav entry "${to}" of "${module.id}" points at no declared route`,
-        );
       const owner = owners.get(to);
       if (owner !== undefined)
         throw new Error(
@@ -273,14 +242,8 @@ function groupNav(nav: readonly ResolvedNavItem[]): ResolvedNavGroup[] {
   return [...groups].map(([label, items]) => ({ label, items }));
 }
 
-/**
- * A module's basePath owns its whole first segment, so a core route under the
- * same segment would be split between two modules.
- */
-function checkBasePaths(
-  modules: readonly ClientModule[],
-  routes: readonly ResolvedRoute[],
-): void {
+/** A module's basePath owns its whole first segment; no two modules share one. */
+function checkBasePaths(modules: readonly ClientModule[]): void {
   const basePathOwners = new Map<string, string>();
   for (const module of modules) {
     if (module.id === CORE_MODULE_ID) continue;
@@ -290,12 +253,5 @@ function checkBasePaths(
         `basePath "${module.basePath}" is claimed by both "${owner}" and "${module.id}"`,
       );
     basePathOwners.set(module.basePath, module.id);
-  }
-  for (const route of routes) {
-    const owner = basePathOwners.get(`/${firstSegment(route.path)}`);
-    if (owner !== undefined && owner !== route.moduleId)
-      throw new Error(
-        `Route "${route.path}" of "${route.moduleId}" sits under the basePath of "${owner}"`,
-      );
   }
 }

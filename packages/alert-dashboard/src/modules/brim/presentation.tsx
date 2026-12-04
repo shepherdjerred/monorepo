@@ -1,7 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { Section } from "@shepherdjerred/console-ui";
 import { type ReactNode } from "react";
-import { NavLink } from "react-router";
+import { Link } from "@tanstack/react-router";
 
 import { PageHeading } from "#client/ops/ops-ui.tsx";
 import { formatInstant } from "#client/time.ts";
@@ -58,6 +58,14 @@ export function ReadingStatus({ status }: { readonly status: BrimStatus }) {
   );
 }
 
+/** Brim's views; a session and its requests sit under Sessions. */
+const BRIM_VIEWS = [
+  { to: "/brim", label: "Overview" },
+  { to: "/brim/usage", label: "Usage" },
+  { to: "/brim/sessions", label: "Sessions" },
+  { to: "/brim/priorities", label: "Herdr priorities" },
+] as const;
+
 export function BrimPage({
   title,
   children,
@@ -70,12 +78,17 @@ export function BrimPage({
       <title>{`${title} · Hub`}</title>
       <PageHeading title={title} />
       <nav aria-label="Brim views" className="brim-nav">
-        <NavLink to="/brim" end>
-          Overview
-        </NavLink>
-        <NavLink to="/brim/usage">Usage</NavLink>
-        <NavLink to="/brim/sessions">Sessions</NavLink>
-        <NavLink to="/brim/priorities">Herdr priorities</NavLink>
+        {BRIM_VIEWS.map((view) => (
+          <Link
+            key={view.to}
+            to={view.to}
+            activeOptions={{ exact: view.to === "/brim", includeSearch: false }}
+            // No `active` class: the current view is styled by `aria-current`.
+            activeProps={{}}
+          >
+            {view.label}
+          </Link>
+        ))}
       </nav>
       {children}
     </main>

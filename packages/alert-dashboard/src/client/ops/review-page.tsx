@@ -2,7 +2,10 @@ import { Section, State, Tabs } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router";
+import {
+  useRouteSearch,
+  useSearchUpdate,
+} from "@shepherdjerred/console-client";
 import {
   DigestKindSchema,
   type DigestKind,
@@ -19,6 +22,7 @@ import {
 import { SignalList } from "./signal-list.tsx";
 import { SeriesChart } from "#client/charts/series-chart.tsx";
 import { StaleNotice } from "#client/stale-notice.tsx";
+import { reviewSearch } from "#client/routes/search.ts";
 import { formatInstant } from "#client/time.ts";
 import type { DigestReport } from "#shared/ops-schema";
 
@@ -92,9 +96,8 @@ function ReviewLists({
  * when it lands.
  */
 export function ReviewPage(): React.JSX.Element {
-  const [params, setParams] = useSearchParams();
-  const parsed = DigestKindSchema.safeParse(params.get("kind"));
-  const kind: DigestKind = parsed.success ? parsed.data : "weekly";
+  const kind: DigestKind = useRouteSearch(reviewSearch).kind ?? "weekly";
+  const update = useSearchUpdate();
   const report = Loaded.fromQuery(useQuery(reviewQuery(kind)));
   return (
     <main>
@@ -105,7 +108,7 @@ export function ReviewPage(): React.JSX.Element {
           options={PERIOD_OPTIONS}
           value={kind}
           onChange={(option) => {
-            setParams({ kind: option }, { replace: true });
+            update({ kind: option }, { replace: true });
           }}
         />
       </PageHeading>

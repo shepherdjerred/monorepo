@@ -1,6 +1,4 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router";
+import { renderWithRouter } from "@shepherdjerred/console-client/testing";
 import { describe, expect, it } from "vitest";
 
 import { AlertTable, partitionAlertsByGroup } from "./alert-table.tsx";
@@ -9,6 +7,7 @@ import {
   shouldShowWatchdog,
   watchdogToggleLabel,
 } from "./dashboard-page.tsx";
+import { alertsSearch } from "./routes/search.ts";
 import { AlertViewSchema, type AlertView } from "#shared/schema";
 
 function makeAlert(
@@ -40,9 +39,7 @@ function makeAlert(
 }
 
 function renderTable(alerts: readonly AlertView[]): string {
-  return renderToStaticMarkup(
-    createElement(MemoryRouter, null, createElement(AlertTable, { alerts })),
-  );
+  return renderWithRouter(<AlertTable alerts={alerts} />);
 }
 
 describe("Watchdog filtering", () => {
@@ -52,7 +49,7 @@ describe("Watchdog filtering", () => {
       severity: "unknown",
     });
     const disk = makeAlert(2, { alertname: "DiskFull", severity: "warning" });
-    const params = new URLSearchParams();
+    const params = alertsSearch({});
 
     expect(shouldShowWatchdog(params)).toBe(false);
     const filtered = filterWatchdogAlerts([watchdog, disk], params);
@@ -77,7 +74,9 @@ describe("Watchdog filtering", () => {
       "q=watchdog",
       "severity=unknown",
     ]) {
-      const params = new URLSearchParams(query);
+      const params = alertsSearch(
+        Object.fromEntries(new URLSearchParams(query)),
+      );
       expect(shouldShowWatchdog(params)).toBe(true);
       const filtered = filterWatchdogAlerts([watchdog], params);
       expect(filtered.visibleAlerts).toHaveLength(1);

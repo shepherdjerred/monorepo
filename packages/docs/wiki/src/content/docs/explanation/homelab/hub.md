@@ -50,13 +50,25 @@ find.
 Hub pays that cost once. A tool becomes a module with a client half and a
 server half. The
 [client contract](https://github.com/shepherdjerred/monorepo/blob/main/packages/alert-dashboard/src/client/platform/module.ts)
-declares routes, navigation, commands, search, and Home cards. The
+declares navigation, commands, search, and Home cards. The
 [server contract](https://github.com/shepherdjerred/monorepo/blob/main/packages/alert-dashboard/src/server/platform/module.ts)
-mounts everything under `/api/<id>`. The router, the navigation, the palette,
-and Home are all generated from one
+mounts everything under `/api/<id>`. The navigation, the palette, and Home are
+generated from one
 [composition root](https://github.com/shepherdjerred/monorepo/blob/main/packages/alert-dashboard/src/client/modules.ts).
 A new module is therefore findable from the palette as soon as it is
 registered.
+
+The pages themselves are one static
+[route tree](https://github.com/shepherdjerred/monorepo/blob/main/packages/alert-dashboard/src/client/router.tsx),
+written out rather than assembled from the module list at start-up. Each route
+names its page and the search parameters it reads, validated with Zod, so a
+bookmark with a bad value falls back to the page's default instead of reaching
+the page as raw text. Hub started by building its routes from the modules;
+that kept a module's routes beside its navigation, but no route or URL
+parameter was typed and the router could not be checked as a whole. The
+consoles now share one router standard
+([console stack](/reference/console-stack/)), and the router refuses at
+start-up any navigation entry that opens no route.
 
 The navigation is a sidebar of named groups, not one menu per module. Each
 navigation entry names its group, and entries from different modules can share

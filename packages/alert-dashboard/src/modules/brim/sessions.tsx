@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState, type SubmitEvent } from "react";
-import { Link, useParams } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 
 import { providerLabel } from "#client/ops/ai-labels.ts";
 
@@ -178,9 +178,9 @@ export function BrimSessionsPage() {
                 {latest.sessions.map((session) => (
                   <tr key={session.id}>
                     <th scope="row">
-                      <Link to={`/brim/sessions/${String(session.id)}`}>
+                      <RouterLink href={`/brim/sessions/${String(session.id)}`}>
                         {sessionLabel(session)}
-                      </Link>
+                      </RouterLink>
                       {session.workspace === null ? null : (
                         <small>{session.workspace}</small>
                       )}
@@ -239,11 +239,11 @@ function SessionRequests({ sessionId }: { readonly sessionId: string }) {
               {data.captures.map((row) => (
                 <tr key={row.id}>
                   <th scope="row">
-                    <Link
-                      to={`/brim/sessions/${sessionId}/requests/${String(row.id)}`}
+                    <RouterLink
+                      href={`/brim/sessions/${sessionId}/requests/${String(row.id)}`}
                     >
                       {dateLabel(row.startedAt)}
-                    </Link>
+                    </RouterLink>
                     <small>{row.model ?? row.cli}</small>
                   </th>
                   <td>{row.warmup ? "Warm-up" : row.status}</td>
@@ -283,7 +283,7 @@ function SessionView({ sessionId }: { readonly sessionId: string }) {
       title={data === undefined ? "Brim session" : sessionLabel(data.session)}
     >
       <div className="brim-back">
-        <Link to="/brim/sessions">All sessions</Link>
+        <RouterLink href="/brim/sessions">All sessions</RouterLink>
       </div>
       {data === undefined ? (
         <BrimQueryState label="session" error={query.error} />
@@ -344,9 +344,8 @@ function SessionView({ sessionId }: { readonly sessionId: string }) {
   );
 }
 
-export function BrimSessionPage() {
-  const { sessionId } = useParams();
-  if (sessionId === undefined || !/^[1-9]\d*$/u.test(sessionId)) {
+export function BrimSessionPage({ sessionId }: { readonly sessionId: string }) {
+  if (!/^[1-9]\d*$/u.test(sessionId)) {
     return (
       <BrimPage title="Brim session">
         <p className="brim-message">Invalid session identifier.</p>

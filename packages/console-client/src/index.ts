@@ -15,3 +15,12 @@ export {
   type ConsoleRouterLinkOptions,
   type FocusTargets,
 } from "./router.tsx";
+export {
+  RouterLink,
+  routerHrefLink,
+  useRouteSearch,
+  useSearchUpdate,
+  type RouterLinkProps,
+  type SearchPatch,
+  type SearchUpdateOptions,
+} from "./navigation.tsx";

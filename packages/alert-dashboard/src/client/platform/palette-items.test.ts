@@ -4,10 +4,6 @@ import { describe, expect, it } from "vitest";
 import { resolveModules, type ClientModule } from "./module.ts";
 import { paletteSections, searchableModules } from "./palette-items.ts";
 
-function Page(): null {
-  return null;
-}
-
 function runNothing(): void {
   // A command with no effect.
 }
@@ -17,10 +13,6 @@ const notes: ClientModule = {
   title: "Notes",
   icon: GaugeIcon,
   basePath: "/notes",
-  routes: [
-    { path: "", page: Page },
-    { path: "archive", page: Page },
-  ],
   nav: [
     { label: "Notes", icon: GaugeIcon, path: "" },
     {
@@ -47,7 +39,6 @@ const journal: ClientModule = {
   title: "Journal",
   icon: GaugeIcon,
   basePath: "/journal",
-  routes: [{ path: "", page: Page }],
   nav: [{ label: "Journal", icon: GaugeIcon, path: "" }],
 };
 const registry = resolveModules([notes, journal]);

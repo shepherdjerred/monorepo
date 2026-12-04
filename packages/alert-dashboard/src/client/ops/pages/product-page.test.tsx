@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FacetByKey, FacetKey } from "@shepherdjerred/ops-model/facets.ts";
 import type { SnapshotResponse } from "@shepherdjerred/ops-model/snapshot.ts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router";
+import { TestRouter } from "@shepherdjerred/console-client/testing";
 import { describe, expect, it, vi } from "vitest";
 
 import { opsKeys } from "#client/ops/ops-api.ts";
@@ -58,7 +58,7 @@ function renderWithQueryClient(
   seed(queryClient);
   return renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[initialEntry]}>{node}</MemoryRouter>
+      <TestRouter url={initialEntry}>{node}</TestRouter>
     </QueryClientProvider>,
   );
 }

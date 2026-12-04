@@ -16,11 +16,20 @@ import {
 } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLinkIcon } from "lucide-react";
-import { useLocation, useParams, useSearchParams } from "react-router";
+import {
+  useRouteSearch,
+  useSearchUpdate,
+} from "@shepherdjerred/console-client";
+import { useLocation } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { HubBackLink } from "#client/back-link.tsx";
 import { PageHeading } from "#client/ops/ops-ui.tsx";
+import {
+  TRACE_DETAIL_TABS,
+  traceDetailSearch,
+  type TraceDetailTab,
+} from "#client/routes/search.ts";
 import { UrlTabBar } from "#client/ops/pages/cluster-page.tsx";
 import { isReportsNotFound } from "#client/reports/reports-api.ts";
 import { EngKpiStrip } from "#client/reports/reports-page.tsx";
@@ -40,18 +49,14 @@ import {
   WaterfallInspector,
 } from "./waterfall-panel.tsx";
 
-const DETAIL_TABS = ["trajectory", "waterfall", "archive"] as const;
-type DetailTab = (typeof DETAIL_TABS)[number];
+const DETAIL_TABS = TRACE_DETAIL_TABS;
+type DetailTab = TraceDetailTab;
 
 const DETAIL_TAB_LABELS: Readonly<Record<DetailTab, string>> = {
   trajectory: "Trajectory",
   waterfall: "Waterfall",
   archive: "Archive & attributes",
 };
-
-function parseDetailTab(raw: string | null): DetailTab {
-  return raw === "waterfall" || raw === "archive" ? raw : "trajectory";
-}
 
 function buildDetailKpis(detail: TraceDetail): readonly {
   readonly label: string;
@@ -126,10 +131,10 @@ function TraceDetailBody({
 }: {
   readonly detail: TraceDetail;
 }): React.JSX.Element {
-  const location = useLocation();
-  const [params, setParams] = useSearchParams();
-  const activeTab = parseDetailTab(params.get("tab"));
-  const backHref = resolveBackTracesHref(location.state);
+  const historyState = useLocation({ select: (location) => location.state });
+  const activeTab = useRouteSearch(traceDetailSearch).tab ?? "trajectory";
+  const update = useSearchUpdate();
+  const backHref = resolveBackTracesHref(historyState);
 
   const lokiUrl = grafanaLokiTraceExploreUrl({
     grafanaUrl: TOOL_HOSTS.grafana,
@@ -210,13 +215,10 @@ function TraceDetailBody({
         labels={DETAIL_TAB_LABELS}
         active={activeTab}
         onSelect={(next) => {
-          const updated = new URLSearchParams(params);
-          if (next === "trajectory") {
-            updated.delete("tab");
-          } else {
-            updated.set("tab", next);
-          }
-          setParams(updated, { replace: true });
+          update(
+            { tab: next === "trajectory" ? undefined : next },
+            { replace: true },
+          );
         }}
       />
 
@@ -284,10 +286,13 @@ function TraceDetailLoader({
   );
 }
 
-export function TraceDetailPage(): React.JSX.Element {
-  const params = useParams();
-  const traceId = params["traceId"]?.trim();
-  if (traceId === undefined || traceId.length === 0) {
+export function TraceDetailPage({
+  traceId: rawTraceId,
+}: {
+  readonly traceId: string;
+}): React.JSX.Element {
+  const traceId = rawTraceId.trim();
+  if (traceId.length === 0) {
     return (
       <main className="eng-page traces-detail-page">
         <title>Trace not found · Hub</title>

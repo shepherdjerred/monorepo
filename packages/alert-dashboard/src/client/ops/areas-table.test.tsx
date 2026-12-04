@@ -1,7 +1,7 @@
 import type { SnapshotResponse } from "@shepherdjerred/ops-model/snapshot.ts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router";
+import { TestRouter } from "@shepherdjerred/console-client/testing";
 import { describe, expect, it } from "vitest";
 
 import { AreasTable } from "./areas-table.tsx";
@@ -11,7 +11,7 @@ const NOW = "2026-08-08T12:00:00Z";
 
 function render(snapshot: SnapshotResponse): string {
   return renderToStaticMarkup(
-    createElement(MemoryRouter, null, createElement(AreasTable, { snapshot })),
+    createElement(TestRouter, {}, createElement(AreasTable, { snapshot })),
   );
 }
 

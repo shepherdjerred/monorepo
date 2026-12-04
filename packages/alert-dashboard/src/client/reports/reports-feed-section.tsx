@@ -16,7 +16,7 @@ import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { ReportVerdictSchema } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
 import { ExternalLinkIcon, XIcon } from "lucide-react";
 import { useId, useMemo } from "react";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 
 import { StaleNotice } from "#client/stale-notice.tsx";
 import { age } from "#client/time.ts";
@@ -81,9 +81,9 @@ const FEED_COLUMNS: readonly DataTableColumn<ReportFeedItem>[] = [
     sortValue: (item) => item.subject,
     render: (item) => (
       <div className="rep-subject-cell">
-        <Link className="rep-feed-subject-link" to={item.href}>
+        <RouterLink className="rep-feed-subject-link" href={item.href}>
           {item.subject}
-        </Link>
+        </RouterLink>
         <p className="eng-summary-clamp rep-feed-headline">{item.headline}</p>
       </div>
     ),
@@ -136,9 +136,9 @@ const FEED_COLUMNS: readonly DataTableColumn<ReportFeedItem>[] = [
     header: "Action",
     render: (item) =>
       item.prUrl === undefined ? (
-        <Link className="rep-inspect-link mono" to={item.href}>
+        <RouterLink className="rep-inspect-link mono" href={item.href}>
           Inspect
-        </Link>
+        </RouterLink>
       ) : (
         <a
           className="eng-ext-link"

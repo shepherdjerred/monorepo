@@ -1,8 +1,14 @@
 import { Section, Tabs } from "@shepherdjerred/console-ui";
 import { useState } from "react";
-import { useSearchParams } from "react-router";
+import {
+  useRouteSearch,
+  useSearchUpdate,
+} from "@shepherdjerred/console-client";
 
-import { parseDetailViewMode, type DetailViewMode } from "./reports-format.ts";
+import {
+  reportDetailSearch,
+  type DetailViewMode,
+} from "#client/routes/search.ts";
 
 const DETAIL_VIEW_TABS: readonly {
   readonly id: DetailViewMode;
@@ -16,16 +22,13 @@ export function useDetailViewMode(): {
   readonly viewMode: DetailViewMode;
   readonly setView: (next: DetailViewMode) => void;
 } {
-  const [params, setParams] = useSearchParams();
-  const viewMode = parseDetailViewMode(params.get("view"));
+  const viewMode = useRouteSearch(reportDetailSearch).view ?? "inspector";
+  const update = useSearchUpdate();
   const setView = (next: DetailViewMode) => {
-    const updated = new URLSearchParams(params);
-    if (next === "inspector") {
-      updated.delete("view");
-    } else {
-      updated.set("view", next);
-    }
-    setParams(updated, { replace: true });
+    update(
+      { view: next === "inspector" ? undefined : next },
+      { replace: true },
+    );
   };
   return { viewMode, setView };
 }

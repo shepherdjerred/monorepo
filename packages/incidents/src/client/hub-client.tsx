@@ -1,8 +1,9 @@
 /**
  * `@shepherdjerred/incidents/hub-client`: the Hub client module. The object
  * is structurally a Hub `ClientModule`; Hub's adapter checks it with
- * `satisfies`, so this package never imports alert-dashboard. Pages load
- * lazily, each in its own chunk.
+ * `satisfies`, so this package never imports alert-dashboard. Its pages are
+ * `IncidentsPages`, which Hub's route tree serves under `/incidents`; each
+ * loads lazily, in its own chunk.
  */
 import { State } from "@shepherdjerred/console-ui";
 import {
@@ -56,6 +57,15 @@ const DeclareIncidentPage = queryComponent(
     return { default: module.DeclareIncidentPage };
   },
 );
+/** The pages Hub's route tree serves at `/incidents`. */
+export const IncidentsPages = {
+  OpenIncidentsPage,
+  MaintenancePage,
+  IncidentHistoryPage,
+  IncidentDetailPage,
+  DeclareIncidentPage,
+};
+
 const IncidentsHomeCard = queryComponent(
   "incidents:IncidentsHomeCard",
   async () => {
@@ -124,13 +134,6 @@ export const incidentsHubClient = {
   title: "Incidents",
   icon: SirenIcon,
   basePath: INCIDENTS_BASE_PATH,
-  routes: [
-    { path: "", page: OpenIncidentsPage },
-    { path: "maintenance", page: MaintenancePage },
-    { path: "history", page: IncidentHistoryPage },
-    { path: "new", page: DeclareIncidentPage },
-    { path: ":ref", page: IncidentDetailPage },
-  ],
   // One sidebar row: Hub keeps every sidebar link on screen at 1280x720,
   // and core already owns "Maintenance" and "History". The list pages link
   // their three views, and the palette has a command for each.

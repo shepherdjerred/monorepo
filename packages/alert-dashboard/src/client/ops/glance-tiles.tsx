@@ -16,7 +16,7 @@ import type {
 } from "@shepherdjerred/ops-model/snapshot.ts";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { ExternalLinkIcon } from "lucide-react";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 
 import { WAITING_PATH } from "./attention-filter.ts";
 import { showAttentionPanel } from "./attention-panel.tsx";
@@ -62,13 +62,13 @@ function renderGlanceLink(props: RenderLinkProps): React.JSX.Element {
       {props.children}
     </a>
   ) : (
-    <Link
-      to={props.href}
+    <RouterLink
+      href={props.href}
       className={props.className}
       onClick={props.href === WAITING_PATH ? showAttentionPanel : undefined}
     >
       {props.children}
-    </Link>
+    </RouterLink>
   );
 }
 

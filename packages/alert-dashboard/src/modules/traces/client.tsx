@@ -12,12 +12,15 @@ import type {
 } from "#client/platform/module.ts";
 import { fetchReportsJson } from "#client/reports/reports-api.ts";
 
-const TracesListPage = queryComponent("hub-traces:TracesListPage", async () => {
-  const mod = await import("./traces-list-page.tsx");
-  return { default: mod.TracesListPage };
-});
+export const TracesListPage = queryComponent(
+  "hub-traces:TracesListPage",
+  async () => {
+    const mod = await import("./traces-list-page.tsx");
+    return { default: mod.TracesListPage };
+  },
+);
 
-const TraceDetailPage = queryComponent(
+export const TraceDetailPage = queryComponent(
   "hub-traces:TraceDetailPage",
   async () => {
     const mod = await import("./trace-detail-page.tsx");
@@ -79,10 +82,6 @@ export const tracesClientModule: ClientModule = {
   title: "Traces",
   icon: WaypointsIcon,
   basePath: "/traces",
-  routes: [
-    { path: "", page: TracesListPage },
-    { path: ":traceId", page: TraceDetailPage },
-  ],
   nav: [
     {
       label: "Traces",

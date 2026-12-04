@@ -11,7 +11,7 @@ import { toneProps } from "#client/visuals/pill.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 
 import { HubBackLink } from "#client/back-link.tsx";
 import { PageHeading } from "#client/ops/ops-ui.tsx";
@@ -39,9 +39,12 @@ const OCCURRENCE_COLUMNS: readonly DataTableColumn<IncidentMailOccurrence>[] = [
     sortValue: (occ) => occ.alertname,
     render: (occ) => (
       <div className="eng-pkg-cell">
-        <Link className="rep-feed-subject-link mono" to={`/alerts/${occ.id}`}>
+        <RouterLink
+          className="rep-feed-subject-link mono"
+          href={`/alerts/${occ.id}`}
+        >
           {occ.alertname}
-        </Link>
+        </RouterLink>
         <span className="rep-cell-sub mono">{occ.id}</span>
       </div>
     ),
@@ -229,10 +232,13 @@ function IncidentMailLoader({
   );
 }
 
-export function IncidentMailPage(): React.JSX.Element {
-  const params = useParams();
-  const id = params["id"]?.trim();
-  if (id === undefined || id.length === 0) {
+export function IncidentMailPage({
+  id: rawId,
+}: {
+  readonly id: string;
+}): React.JSX.Element {
+  const id = rawId.trim();
+  if (id.length === 0) {
     return (
       <main>
         <title>Incident mail not found · Hub</title>

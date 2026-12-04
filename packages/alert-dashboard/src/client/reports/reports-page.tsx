@@ -3,11 +3,15 @@ import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { Severity } from "@shepherdjerred/ops-model/severity.ts";
 import { useQuery } from "@tanstack/react-query";
+import {
+  useRouteSearch,
+  useSearchUpdate,
+} from "@shepherdjerred/console-client";
 import { useCallback, useMemo } from "react";
-import { useSearchParams } from "react-router";
 
 import { severeFigure } from "#client/ops/figures.tsx";
 import { PageHeading } from "#client/ops/ops-ui.tsx";
+import { reportsSearch } from "#client/routes/search.ts";
 import { StaleNotice } from "#client/stale-notice.tsx";
 import type {
   ReportsFeedQueryInput,
@@ -75,16 +79,9 @@ export function buildReportsKpis(kpis: ReportsKpis): readonly {
   ];
 }
 
-function setOrDelete(
-  params: URLSearchParams,
-  key: string,
-  value: string | undefined,
-): void {
-  if (value === undefined || value.length === 0) {
-    params.delete(key);
-  } else {
-    params.set(key, value);
-  }
+/** A filter value for the URL: an empty one removes the key. */
+function orUnset(value: string | undefined): string | undefined {
+  return value === undefined || value.length === 0 ? undefined : value;
 }
 
 export type EngKpiStripItem = {
@@ -111,49 +108,49 @@ export function EngKpiStrip({
 }
 
 export function ReportsPage(): React.JSX.Element {
-  const [params, setParams] = useSearchParams();
-  const feedQuery = useMemo(() => parseReportsFeedParams(params), [params]);
+  const search = useRouteSearch(reportsSearch);
+  const update = useSearchUpdate();
+  const feedQuery = useMemo(() => parseReportsFeedParams(search), [search]);
 
   const overview = Loaded.fromQuery(useQuery(reportsOverviewQuery()));
   const feed = Loaded.fromQuery(useQuery(reportsFeedQuery(feedQuery)));
 
   const updateQuery = useCallback(
     (patch: Partial<ReportsFeedQueryInput>) => {
-      const next = new URLSearchParams(params);
-      if ("tab" in patch) {
-        setOrDelete(next, "tab", patch.tab === "all" ? undefined : patch.tab);
-      }
-      if ("scheduleId" in patch) {
-        setOrDelete(next, "scheduleId", patch.scheduleId);
-      }
-      if ("mailbox" in patch) {
-        setOrDelete(next, "mailbox", patch.mailbox);
-      }
-      if ("verdict" in patch) {
-        setOrDelete(next, "verdict", patch.verdict);
-      }
-      if ("delivery" in patch) {
-        setOrDelete(next, "delivery", patch.delivery);
-      }
-      if ("hasPr" in patch) {
-        setOrDelete(next, "hasPr", patch.hasPr);
-      }
-      if ("q" in patch) {
-        setOrDelete(next, "q", patch.q);
-      }
-      setParams(next, { replace: true });
+      update(
+        {
+          ...("tab" in patch
+            ? { tab: patch.tab === "all" ? undefined : patch.tab }
+            : {}),
+          ...("scheduleId" in patch
+            ? { scheduleId: orUnset(patch.scheduleId) }
+            : {}),
+          ...("mailbox" in patch ? { mailbox: orUnset(patch.mailbox) } : {}),
+          ...("verdict" in patch ? { verdict: patch.verdict } : {}),
+          ...("delivery" in patch ? { delivery: patch.delivery } : {}),
+          ...("hasPr" in patch ? { hasPr: patch.hasPr } : {}),
+          ...("q" in patch ? { q: orUnset(patch.q) } : {}),
+        },
+        { replace: true },
+      );
     },
-    [params, setParams],
+    [update],
   );
 
+  // Every filter goes; the tab stays.
   const resetFilters = useCallback(() => {
-    const next = new URLSearchParams();
-    const currentTab = params.get("tab");
-    if (currentTab !== null && currentTab !== "all") {
-      next.set("tab", currentTab);
-    }
-    setParams(next, { replace: true });
-  }, [params, setParams]);
+    update(
+      {
+        scheduleId: undefined,
+        mailbox: undefined,
+        verdict: undefined,
+        delivery: undefined,
+        hasPr: undefined,
+        q: undefined,
+      },
+      { replace: true },
+    );
+  }, [update]);
 
   return (
     <main className="eng-page rep-page">
@@ -197,7 +194,7 @@ export function ReportsPage(): React.JSX.Element {
 
               <ReportsFeedSection
                 feed={feed}
-                searchInput={params.get("q") ?? ""}
+                searchInput={search.q ?? ""}
                 query={feedQuery}
                 onUpdateQuery={updateQuery}
                 onResetFilters={resetFilters}

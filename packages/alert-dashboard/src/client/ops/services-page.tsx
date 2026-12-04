@@ -20,7 +20,7 @@ import type {
 } from "@shepherdjerred/ops-model/snapshot.ts";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 
 import { facetsQuery } from "./ops-api.ts";
 import {
@@ -308,9 +308,9 @@ function ServiceGrid({
               <ul className="service-grid">
                 {group.map(({ service, ownSignals, severity }) => (
                   <li key={service.id}>
-                    <Link
+                    <RouterLink
                       className="service-card"
-                      to={`/services/${service.id}`}
+                      href={`/services/${service.id}`}
                     >
                       <strong>{service.title}</strong>
                       <StatusGlyph severity={severity} />
@@ -320,7 +320,7 @@ function ServiceGrid({
                           : `${String(ownSignals.length)} signal${ownSignals.length === 1 ? "" : "s"}`}
                       </span>
                       <ServiceSummaryChips service={service} facets={facets} />
-                    </Link>
+                    </RouterLink>
                   </li>
                 ))}
               </ul>

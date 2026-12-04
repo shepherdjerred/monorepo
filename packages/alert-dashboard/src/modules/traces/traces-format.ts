@@ -1,13 +1,12 @@
 import { Temporal } from "@js-temporal/polyfill";
 import {
-  TraceRangeSchema,
-  TraceStatusFilterSchema,
   type TraceRange,
   type TraceSource,
   type TraceStatusFilter,
   type TracesSearchQuery,
 } from "@shepherdjerred/llm-observability/llm-traces";
 
+import { tracesSearch } from "#client/routes/search.ts";
 import { age } from "#client/time.ts";
 
 export const TEMPO_RANGES: readonly TraceRange[] = [
@@ -83,28 +82,26 @@ export function prettyPrintJson(raw: string): string {
   }
 }
 
-function parseOptionalParam(
-  params: URLSearchParams,
-  key: string,
-): string | undefined {
-  const val = params.get(key)?.trim();
+function nonEmpty(value: string | undefined): string | undefined {
+  const val = value?.trim();
   return val === undefined || val === "" ? undefined : val;
 }
 
-export function parseTracesUrlState(params: URLSearchParams): {
+/** The source and search query for the URL's search (`tracesSearch`). */
+export function parseTracesUrlState(search: Record<string, unknown>): {
   readonly source: TraceSource;
   readonly query: TracesSearchQuery;
 } {
-  const rawRange = parseOptionalParam(params, "range");
-  const rawSource = parseOptionalParam(params, "source");
+  const params = tracesSearch(search);
+  const rawRange = params.range;
+  const rawSource = params.source;
   const source: TraceSource =
     rawSource === "archive" || rawRange === "90d" || rawRange === "365d"
       ? "archive"
       : "tempo";
 
   const defaultRange: TraceRange = source === "archive" ? "365d" : "24h";
-  const parsedRange = TraceRangeSchema.safeParse(rawRange);
-  let range: TraceRange = parsedRange.success ? parsedRange.data : defaultRange;
+  let range: TraceRange = rawRange ?? defaultRange;
   if (source === "tempo" && (range === "90d" || range === "365d")) {
     range = "30d";
   }
@@ -112,19 +109,14 @@ export function parseTracesUrlState(params: URLSearchParams): {
     range = "24h";
   }
 
-  const parsedStatus = TraceStatusFilterSchema.safeParse(
-    parseOptionalParam(params, "status"),
-  );
-  const status: TraceStatusFilter = parsedStatus.success
-    ? parsedStatus.data
-    : "all";
+  const status: TraceStatusFilter = params.status ?? "all";
 
-  const service = parseOptionalParam(params, "service");
-  const workload = parseOptionalParam(params, "workload");
-  const provider = parseOptionalParam(params, "provider");
-  const model = parseOptionalParam(params, "model");
-  const subjectId = parseOptionalParam(params, "subjectId");
-  const q = parseOptionalParam(params, "q");
+  const service = nonEmpty(params.service);
+  const workload = nonEmpty(params.workload);
+  const provider = nonEmpty(params.provider);
+  const model = nonEmpty(params.model);
+  const subjectId = nonEmpty(params.subjectId);
+  const q = nonEmpty(params.q);
 
   return {
     source,

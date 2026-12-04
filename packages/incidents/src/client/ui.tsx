@@ -17,7 +17,7 @@ import {
 } from "@shepherdjerred/console-ui";
 import type { LucideIcon } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
-import { Link } from "react-router";
+import { routerHrefLink } from "@shepherdjerred/console-client";
 import type {
   ActorInput,
   Command,
@@ -187,6 +187,8 @@ export function IncidentsHeading({
   return (
     <HeaderBar
       title={title}
+      // Focus lands on the title after a navigation (Hub's router).
+      titleId="main-heading"
       {...(meta === undefined ? {} : { meta })}
       {...(tabs === undefined ? {} : { tabs })}
       {...(lead === undefined ? {} : { lead })}
@@ -201,7 +203,7 @@ export function IncidentsBackLink(): React.JSX.Element {
     <BackLink
       href={INCIDENTS_BASE_PATH}
       label="Incidents"
-      renderLink={({ href, ...props }) => <Link to={href} {...props} />}
+      renderLink={routerHrefLink}
     />
   );
 }

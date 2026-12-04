@@ -9,7 +9,7 @@ import type {
   SectionId,
   SnapshotResponse,
 } from "@shepherdjerred/ops-model/snapshot.ts";
-import { Link } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
 
 import { formatValue } from "#shared/ops-format";
 
@@ -172,7 +172,7 @@ export function AreasTable({
                     {page === undefined ? (
                       section.title
                     ) : (
-                      <Link to={page}>{section.title}</Link>
+                      <RouterLink href={page}>{section.title}</RouterLink>
                     )}
                     {failedSources.length === 0 ? null : (
                       <span className="area-note">

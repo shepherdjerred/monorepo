@@ -17,7 +17,8 @@ import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { UsersRoundIcon } from "lucide-react";
 import { useCallback, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { RouterLink } from "@shepherdjerred/console-client";
+import { useNavigate } from "@tanstack/react-router";
 import {
   INCIDENT_SYSTEMS,
   IncidentKindSchema,
@@ -132,7 +133,9 @@ export function DuplicateNotice({
               <UsersRoundIcon aria-hidden="true" />
               Join it instead
             </Button>
-            <ButtonLink render={<Link to={incidentPath(existing.number)} />}>
+            <ButtonLink
+              render={<RouterLink href={incidentPath(existing.number)} />}
+            >
               Open {existing.identifier}
             </ButtonLink>
           </>
@@ -142,7 +145,9 @@ export function DuplicateNotice({
           {existing.identifier} already covers{" "}
           {duplicate.systems.map((system) => systemLabel(system)).join(", ")}
         </h2>
-        <Link to={incidentPath(existing.number)}>{existing.title}</Link>
+        <RouterLink href={incidentPath(existing.number)}>
+          {existing.title}
+        </RouterLink>
         <br />
         One open incident holds each system, so agents coordinate on a single
         owner. Join it as affected instead of declaring another.
@@ -248,7 +253,7 @@ function DeclareIncidentForm({
         declareInput(new FormData(form), actor),
       );
       await queryClient.invalidateQueries({ queryKey: incidentsKeys.all });
-      void navigate(incidentPath(created.number));
+      void navigate({ href: incidentPath(created.number) });
     } catch (error_: unknown) {
       if (
         error_ instanceof IncidentsApiError &&
@@ -269,7 +274,7 @@ function DeclareIncidentForm({
         ref: existing.identifier,
       });
       await queryClient.invalidateQueries({ queryKey: incidentsKeys.all });
-      void navigate(incidentPath(existing.number));
+      void navigate({ href: incidentPath(existing.number) });
     } catch (error_: unknown) {
       setError(errorMessage(error_));
     } finally {

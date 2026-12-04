@@ -1,22 +1,15 @@
 import { Temporal } from "@js-temporal/polyfill";
-import {
-  ReportVerdictSchema,
-  type ReportVerdict,
-} from "@shepherdjerred/ops-model/reports/report-envelope.ts";
+import type { ReportVerdict } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
 import type { AutomationMode } from "@shepherdjerred/ops-model/reports/schedule-catalog.ts";
 import type { Severity } from "@shepherdjerred/ops-model/severity.ts";
-import { z } from "zod";
-
-import {
-  ReportFeedDeliveryStatusSchema,
-  ReportsFeedTabSchema,
-  type DigestRunDetailStatus,
-  type IncidentMailStatus,
-  type ReportFeedDeliveryStatus,
-  type ReportsFeedQueryInput,
-  type ReportsFeedTab,
-  type ScheduleDayCell,
-  type ScheduleFreshness,
+import { reportsSearch } from "#client/routes/search.ts";
+import type {
+  DigestRunDetailStatus,
+  IncidentMailStatus,
+  ReportFeedDeliveryStatus,
+  ReportsFeedQueryInput,
+  ScheduleDayCell,
+  ScheduleFreshness,
 } from "#shared/reports-schema";
 
 export const PACIFIC_TZ = "America/Los_Angeles";
@@ -38,31 +31,22 @@ export const SCHEDULE_MAILBOXES = [
   "digests@sjer.red",
 ] as const;
 
-const DetailViewModeSchema = z.enum(["inspector", "email"]);
-export type DetailViewMode = z.infer<typeof DetailViewModeSchema>;
-
-export function parseDetailViewMode(raw: string | null): DetailViewMode {
-  const parsed = DetailViewModeSchema.safeParse(raw);
-  return parsed.success ? parsed.data : "inspector";
-}
-
-export function parseReportsTab(raw: string | null): ReportsFeedTab {
-  const parsed = ReportsFeedTabSchema.safeParse(raw);
-  return parsed.success ? parsed.data : "all";
-}
-
+/** The feed query for the URL's search; a value that does not parse is left out. */
 export function parseReportsFeedParams(
-  params: URLSearchParams,
+  search: Record<string, unknown>,
 ): ReportsFeedQueryInput {
-  const tab = parseReportsTab(params.get("tab"));
-  const scheduleRaw = params.get("scheduleId")?.trim();
-  const mailboxRaw = params.get("mailbox")?.trim();
-  const verdictParsed = ReportVerdictSchema.safeParse(params.get("verdict"));
-  const deliveryParsed = ReportFeedDeliveryStatusSchema.safeParse(
-    params.get("delivery"),
-  );
-  const hasPr = params.get("hasPr") === "1" ? ("1" as const) : undefined;
-  const qRaw = params.get("q")?.trim();
+  const {
+    tab = "all",
+    scheduleId,
+    mailbox,
+    verdict,
+    delivery,
+    hasPr,
+    q,
+  } = reportsSearch(search);
+  const scheduleRaw = scheduleId?.trim();
+  const mailboxRaw = mailbox?.trim();
+  const qRaw = q?.trim();
 
   return {
     tab,
@@ -72,8 +56,8 @@ export function parseReportsFeedParams(
     ...(mailboxRaw !== undefined && mailboxRaw.length > 0
       ? { mailbox: mailboxRaw }
       : {}),
-    ...(verdictParsed.success ? { verdict: verdictParsed.data } : {}),
-    ...(deliveryParsed.success ? { delivery: deliveryParsed.data } : {}),
+    ...(verdict === undefined ? {} : { verdict }),
+    ...(delivery === undefined ? {} : { delivery }),
     ...(hasPr === undefined ? {} : { hasPr }),
     ...(qRaw !== undefined && qRaw.length > 0 ? { q: qRaw } : {}),
   };

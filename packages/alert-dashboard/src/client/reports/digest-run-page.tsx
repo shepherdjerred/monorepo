@@ -7,7 +7,6 @@ import {
   type DigestKind,
 } from "@shepherdjerred/ops-model/digest.ts";
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "react-router";
 
 import { HubBackLink } from "#client/back-link.tsx";
 import {
@@ -193,15 +192,16 @@ function DigestRunLoader(p: {
   );
 }
 
-export function DigestRunPage(): React.JSX.Element {
-  const params = useParams();
-  const kindParsed = DigestKindSchema.safeParse(params["kind"]);
-  const periodKey = params["periodKey"]?.trim();
-  if (
-    periodKey === undefined ||
-    periodKey.length === 0 ||
-    !kindParsed.success
-  ) {
+export function DigestRunPage({
+  kind,
+  periodKey: rawPeriodKey,
+}: {
+  readonly kind: string;
+  readonly periodKey: string;
+}): React.JSX.Element {
+  const kindParsed = DigestKindSchema.safeParse(kind);
+  const periodKey = rawPeriodKey.trim();
+  if (periodKey.length === 0 || !kindParsed.success) {
     return (
       <main>
         <title>Digest not found · Hub</title>

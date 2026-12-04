@@ -8,19 +8,23 @@ import {
   hasActiveHistoryFilters,
   historyInput,
 } from "./history-page.tsx";
+import { historySearch } from "./routes/search.ts";
 
 describe("HistoryPage filter controls", () => {
   it("parses URL search params and detects active filters", () => {
-    const empty = new URLSearchParams();
+    const empty = historySearch({});
     expect(hasActiveHistoryFilters(empty)).toBe(false);
     expect(historyInput(empty)).toMatchObject({
       success: true,
       data: { limit: 100 },
     });
 
-    const filtered = new URLSearchParams(
-      "type=opened&severity=critical&namespace=temporal&keep=1",
-    );
+    const filtered = historySearch({
+      type: "opened",
+      severity: "critical",
+      namespace: "temporal",
+      scope: "house",
+    });
     expect(hasActiveHistoryFilters(filtered)).toBe(true);
     expect(historyInput(filtered)).toMatchObject({
       success: true,
@@ -32,16 +36,16 @@ describe("HistoryPage filter controls", () => {
       },
     });
 
-    const cleared = clearHistoryFilterParams(filtered);
+    const cleared = { ...filtered, ...clearHistoryFilterParams() };
     expect(hasActiveHistoryFilters(cleared)).toBe(false);
-    expect(cleared.get("keep")).toBe("1");
+    expect(cleared.scope).toBe("house");
   });
 
   it("renders Clear filters button only when filtered", () => {
     const noop = vi.fn();
     const unfilteredHtml = renderToStaticMarkup(
       createElement(HistoryFilters, {
-        params: new URLSearchParams(),
+        params: historySearch({}),
         onUpdate: noop,
         onClear: noop,
       }),
@@ -50,7 +54,7 @@ describe("HistoryPage filter controls", () => {
 
     const filteredHtml = renderToStaticMarkup(
       createElement(HistoryFilters, {
-        params: new URLSearchParams("severity=warning&type=resolved"),
+        params: historySearch({ severity: "warning", type: "resolved" }),
         onUpdate: noop,
         onClear: noop,
       }),
