@@ -57,6 +57,12 @@ export const BootstrapSchema = z
     ARGOCD_SERVER_URL: z.url().default("https://argocd.sjer.red"),
     ARGOCD_RECOVERY_TOKEN: z.string().min(1).optional(),
     DELIVERY_GH_TOKEN: z.string().min(1).optional(),
+    // Provision separately in 1Password; absence keeps image-refresh signing closed.
+    DELIVERY_IMAGE_REFRESH_SIGNING_KEY: z.string().min(1).optional(),
+    DELIVERY_IMAGE_REFRESH_REGISTRY_USERNAME: z.string().min(1).optional(),
+    DELIVERY_IMAGE_REFRESH_REGISTRY_TOKEN: z.string().min(1).optional(),
+    DELIVERY_IMAGE_REFRESH_TLS_DIR: z.string().min(1).optional(),
+    FLAGS_URL: z.url().optional(),
     DELIVERY_FORUM_S3_ACCESS_KEY_ID: z.string().min(1).optional(),
     DELIVERY_FORUM_S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
     DELIVERY_FORUM_OBSERVATION_TOKEN: z.string().min(1).optional(),
@@ -83,6 +89,15 @@ export const BootstrapSchema = z
       .default("production"),
   })
   .superRefine((value, context) => {
+    if (
+      (value.DELIVERY_IMAGE_REFRESH_REGISTRY_USERNAME === undefined) !==
+      (value.DELIVERY_IMAGE_REFRESH_REGISTRY_TOKEN === undefined)
+    )
+      context.addIssue({
+        code: "custom",
+        message:
+          "Image refresh read-only registry credentials must be provisioned together",
+      });
     const trmnl = [
       value.DELIVERY_TRMNL_S3_ACCESS_KEY_ID,
       value.DELIVERY_TRMNL_S3_SECRET_ACCESS_KEY,

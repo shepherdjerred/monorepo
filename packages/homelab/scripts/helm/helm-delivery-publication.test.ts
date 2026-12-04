@@ -240,7 +240,6 @@ test("actual active API and control-plane archives lint and render without packa
     path.join(tmpdir(), "delivery-chart-values-"),
   );
   const cdk = new URL("../../src/cdk8s/", import.meta.url).pathname;
-  const image = `docker.io/shepherdjerred/delivery@sha256:${"a".repeat(64)}`;
   const selectedImage = `docker.io/shepherdjerred/delivery@sha256:${"b".repeat(64)}`;
   try {
     execFileSync(
@@ -251,14 +250,18 @@ test("actual active API and control-plane archives lint and render without packa
         import { createDeliveryChart } from "./src/cdk8s-charts/platform/delivery.ts";
         import { createDeliveryControlPlaneChart } from "./src/cdk8s-charts/platform/delivery-control-plane.ts";
         import { applyOrdinaryDeliveryImageBindings } from "./src/ordinary-delivery-image-bindings.ts";
+        import { deliveryActivation, deliveryExecutorActivation } from "./src/resources/delivery/activation.ts";
+        import { prepareDockerHubPullSecrets, attachDockerHubPullSecrets } from "./src/dockerhub-pull-secrets.ts";
+        import { applyApplicationReleasePolicy } from "./src/application-release-policy.ts";
         const app = new App({outdir: process.argv[1]});
-        const activation = {image: process.argv[2], serviceItemId: "validation-service", executorItemId: "validation-executor", argocdItemId: "validation-argo", platformRegistryItemId: "validation-registry", platformArgocdItemId: "validation-platform"};
-        createDeliveryChart(app, activation);
-        createDeliveryControlPlaneChart(app, activation);
+        createDeliveryChart(app, deliveryActivation());
+        createDeliveryControlPlaneChart(app, deliveryExecutorActivation());
+        prepareDockerHubPullSecrets(app);
         applyOrdinaryDeliveryImageBindings(app);
+        attachDockerHubPullSecrets(app);
+        applyApplicationReleasePolicy(app);
         app.synth();`,
         directory,
-        image,
       ],
       { cwd: cdk, timeout: 30_000 },
     );

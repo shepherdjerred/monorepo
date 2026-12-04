@@ -90,6 +90,43 @@ retaining build then verifies only after the build it borrowed from, and fails
 if that one fails ([B2](packages/delivery/docs/model.md#44-build)). An
 artifact never qualifies on the strength of a build that did not.
 
+## Why an OS package refresh has its own identity
+
+Operating-system package repositories can change without a Git change. A
+cached image build would otherwise keep the old packages. The
+[image refresh workflow](packages/temporal/src/workflows/index.ts)
+requests cold rebuilds from an independently verified main push whose ancestry
+on current `main` is proved. It retains the exact source and qualified artifact
+inventory in a Delivery intent for each service.
+
+The rebuild runs in a constrained Job, not a general manual CI pipeline. A
+trusted init container verifies Delivery's signed frozen input before the
+repository checkout runs. Delivery independently checks the bound Job and
+Pod, the final image digests and scan evidence before composing a verified
+build ([Delivery server](packages/delivery/src/server/app.ts)).
+Services are processed sequentially. Settlement checks the service's live,
+accepted, desired and observed images as well as pending CI and in-flight or
+manual selections. A conflicting selection supersedes that service instead of
+being overwritten; the Workflow reports it blocked and continues to the next
+service. A main advance alone does not require restarting the rebuild.
+An ambiguous Job stays owned until it can be observed; absence is not proof
+that creation or publication did not happen.
+
+The verifier itself is a separately qualified CI image. Its optional reference
+is propagated through durable Delivery recomposition to the services that
+consume it, then through their frozen Helm selections to the runner and
+admission policy. Recomposition waits for conflicting target activity or a
+manual selection to clear. Until the qualified reference reaches those
+services, the protected refresh resources remain inactive; repository source
+does not by itself prove a live rollout.
+
+Each final first-party image digest, including a retained unchanged image, is
+scanned for high and critical OS vulnerabilities on `linux/amd64`. A missing
+OS package database is recorded separately from a clean result. The
+[scan](packages/delivery/README.md) fails when its database or image
+cannot be read. Findings are advisory and do not themselves fail the Job.
+Other architectures and third-party images require separate evidence.
+
 ## Why an approval binds what will change
 
 An approval is one decision per deployment, bound to its frozen selection

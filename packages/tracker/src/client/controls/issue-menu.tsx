@@ -249,6 +249,7 @@ export function IssueContextMenu({
     <ContextMenu
       className={className}
       targets="[data-row-issue]"
+      exclude=".drag-handle"
       open={open}
       label={
         issues.length === 1

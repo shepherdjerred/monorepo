@@ -41,6 +41,8 @@ async function ciBuild(
   builds += 1;
   const id = `build-${String(builds)}`;
   await cluster.database.build.create({
+    // This fixture intentionally stops before later Build columns exist.
+    select: { id: true },
     data: {
       id,
       requestId: `ci/1/${String(options.pipelineNumber)}/${id}`,

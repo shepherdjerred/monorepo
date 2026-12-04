@@ -100,6 +100,7 @@ export function qualifiedBuildWhere(
     status: "verified",
     OR: [
       { sourceKind: "ci", repositoryId },
+      { sourceKind: "image-refresh", repositoryId },
       // Acquisitions carry the acquiring pipeline (B3); older rows have none.
       {
         sourceKind: "upstream",

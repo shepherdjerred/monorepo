@@ -43,12 +43,14 @@ describe("refreshRenovateRanking", () => {
       warnings: [],
       candidates: [],
     };
-    dependencies.collect.mockResolvedValueOnce(ranking);
+    const artifact = { status: "matched" };
+    dependencies.collect.mockResolvedValueOnce({ snapshot: ranking, artifact });
+    dependencies.writeRanking.mockResolvedValueOnce(ranking);
 
     await expect(
       renovateAutomationActivities.refreshRenovateRanking(),
     ).resolves.toMatchObject({ total: 0, baseSha: ranking.baseSha });
-    expect(dependencies.writeRanking).toHaveBeenCalledWith(ranking);
+    expect(dependencies.writeRanking).toHaveBeenCalledWith(ranking, artifact);
     expect(dependencies.writeRanking).toHaveBeenCalledBefore(
       dependencies.writeScanAttempt,
     );

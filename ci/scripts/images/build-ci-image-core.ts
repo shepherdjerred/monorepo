@@ -8,6 +8,7 @@ const REPO_ROOT = new URL("../../..", import.meta.url).pathname.replace(
 export type CiImageName =
   | "ci-base"
   | "ci-playwright"
+  | "ci-image-refresh-verifier"
   | "windows-cross-compiler"
   | "windows-cross-compiler-winui";
 
@@ -23,6 +24,8 @@ export type CiImageDefinition = {
   readonly target?: string;
   /** Build platform; the builder's native platform when absent. */
   readonly platform?: string;
+  /** Public key is a tracked source input, not an ambient secret. */
+  readonly imageRefreshPublicKeyFile?: string;
 };
 
 const WINDOWS_CROSS_COMPILER_ROOT = "packages/windows-cross-compiler";
@@ -90,6 +93,25 @@ export function ciImageDefinition(name: string): CiImageDefinition {
           ".mise.toml",
           "mise.lock",
         ],
+      };
+    case "ci-image-refresh-verifier":
+      return {
+        name,
+        repository: "docker.io/shepherdjerred/ci-base",
+        dockerfile: "ci/ci-image/Dockerfile",
+        digestFile: "ci/ci-image/image-refresh-verifier/DIGEST",
+        stateFile: "ci/ci-image/image-refresh-verifier/STATE.json",
+        branch: "chore/ci-image-refresh-verifier-pin-pending",
+        sourceFiles: [
+          ...ciImageDefinition("ci-base").sourceFiles,
+          "ci/ci-image/image-refresh-verifier.mjs",
+          "ci/ci-image/image-refresh-run.mjs",
+          "ci/ci-image/image-refresh-run.sh",
+          "ci/ci-image/IMAGE_REFRESH_PUBLIC_KEY.pem",
+        ],
+        target: "image-refresh-verifier",
+        platform: "linux/amd64",
+        imageRefreshPublicKeyFile: "ci/ci-image/IMAGE_REFRESH_PUBLIC_KEY.pem",
       };
     case "windows-cross-compiler":
     case "windows-cross-compiler-winui":
@@ -185,16 +207,26 @@ export function ciImageBuildCommand(
     dockerfile,
     ...(target === undefined ? [] : ["--target", target]),
     ...(platform === undefined ? [] : ["--platform", platform]),
-    ...(["ci-base", "ci-playwright"].includes(definition.name)
+    ...(["ci-base", "ci-playwright", "ci-image-refresh-verifier"].includes(
+      definition.name,
+    )
       ? [
           "--secret",
           ["id=github-download-token", "env=GITHUB_DOWNLOAD_TOKEN"].join(","),
         ]
       : []),
+    ...(definition.imageRefreshPublicKeyFile === undefined
+      ? []
+      : [
+          "--secret",
+          `id=image_refresh_public_key,src=${definition.imageRefreshPublicKeyFile}`,
+          "--build-arg",
+          `IMAGE_REFRESH_INPUT_FINGERPRINT=${sourceFingerprint}`,
+        ]),
     "--cache-from",
-    `type=registry,ref=${image}:buildcache`,
+    `type=registry,ref=${image}:${definition.imageRefreshPublicKeyFile === undefined ? "buildcache" : "image-refresh-verifier-buildcache"}`,
     "--cache-to",
-    `type=registry,ref=${image}:buildcache,mode=max,image-manifest=true`,
+    `type=registry,ref=${image}:${definition.imageRefreshPublicKeyFile === undefined ? "buildcache" : "image-refresh-verifier-buildcache"},mode=max,image-manifest=true`,
     "--metadata-file",
     metadataFile,
     ...ciImageTags(image, sourceFingerprint),

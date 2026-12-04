@@ -104,6 +104,7 @@ if ! rg -Fq 'bash ci/scripts/swiftlint/bootstrap.sh' "$TOOLCHAIN" ||
 fi
 bash "${SCRIPT_DIR}/swiftlint/verify-capabilities.test.sh"
 bash "${SCRIPT_DIR}/swiftlint/verify-runtime-libraries.test.sh"
+python3 "${SCRIPT_DIR}/swiftlint/runtime-dependencies.test.py"
 bash "${SCRIPT_DIR}/swiftlint/install-runtime.test.sh"
 bash "${SCRIPT_DIR}/swiftlint/extract-source.test.sh"
 python3 "${SCRIPT_DIR}/swiftlint/validate-inputs.py" "${SCRIPT_DIR}/../.."

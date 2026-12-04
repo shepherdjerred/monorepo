@@ -7,6 +7,7 @@ import type { Delivery } from "./delivery.ts";
 import { id, type Transaction } from "./delivery-data.ts";
 import type { Database } from "./database.ts";
 import { composeVerifiedBuild } from "./composition/verified-build.ts";
+import { enqueueQualifiedReferences } from "./composition/qualified-references.ts";
 
 type BuildRow = Prisma.BuildGetPayload<object>;
 export type QualifyPendingBuild = (
@@ -206,7 +207,10 @@ export async function qualify(
       });
       if (status !== "verified") return { status };
       await requireQualifiedReferences(tx, build);
-      if (build.sourceKind === "ci") await composeVerifiedBuild(tx, build);
+      if (build.sourceKind === "ci" || build.sourceKind === "image-refresh")
+        await composeVerifiedBuild(tx, build);
+      if (build.sourceKind === "ci")
+        await enqueueQualifiedReferences(tx, build);
       return { status };
     });
   } catch (error) {

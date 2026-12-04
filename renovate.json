@@ -25,6 +25,141 @@
   },
   "customManagers": [
     {
+      "customType": "regex",
+      "description": "The migration regex oracle pins the exact .NET runtime used to produce compatibility evidence; treat updates as review reminders.",
+      "managerFilePatterns": [
+        "packages/media/scripts/regex-oracle/RegexOracle.csproj"
+      ],
+      "matchStrings": [
+        "<RuntimeFrameworkVersion>(?<currentValue>[0-9]+[.][0-9]+[.][0-9]+)</RuntimeFrameworkVersion>"
+      ],
+      "depNameTemplate": "dotnet-runtime",
+      "datasourceTemplate": "dotnet-version",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "macOS plugin-git binary: track the release version only; refresh its asset SHA-256 manually.",
+      "managerFilePatterns": ["packages/version-catalog/src/catalog.json"],
+      "matchStrings": [
+        "\"name\":\\s*\"woodpecker-ci/plugin-git\",[\\s\\S]{0,250}?\"value\":\\s*\"(?<currentValue>[0-9]+[.][0-9]+[.][0-9]+)@sha256:[a-f0-9]{64}\""
+      ],
+      "depNameTemplate": "woodpecker-ci/plugin-git",
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "Glitter Boys launcher release reminders; refresh the complete asset URL, byte count and SHA-256 manually when changing a release.",
+      "managerFilePatterns": ["packages/glitter-boys-launcher/catalog.json"],
+      "matchStrings": [
+        "https://github[.]com/(?<depName>iw4x/launcher|Ezz-lol/boiii-free)/releases/download/(?<currentValue>v[0-9][A-Za-z0-9.-]*)/[^\"]+"
+      ],
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "loose"
+    },
+    {
+      "customType": "regex",
+      "description": "Citizens Jenkins build is a manual upgrade hint; refresh production, harness and Gradle pins, checksums and Paper acceptance together.",
+      "managerFilePatterns": ["packages/the-storm/server/plugins.json"],
+      "matchStrings": [
+        "\"name\":\\s*\"Citizens\",\\s*\"version\":\\s*\"[0-9.]+-b(?<currentValue>[0-9]+)\""
+      ],
+      "depNameTemplate": "the-storm/citizens-build",
+      "datasourceTemplate": "custom.storm-citizens",
+      "versioningTemplate": "regex:^(?<major>\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Paper release line; coordinate a line change with the build datasource and all server and harness pins.",
+      "managerFilePatterns": ["packages/the-storm/server/plugins.json"],
+      "matchStrings": [
+        "\"paper\":\\s*\\{\\s*\"version\":\\s*\"(?<currentValue>[0-9]+[.][0-9]+)-[0-9]+\""
+      ],
+      "depNameTemplate": "the-storm/paper-line",
+      "datasourceTemplate": "custom.storm-paper-lines",
+      "versioningTemplate": "loose"
+    },
+    {
+      "customType": "regex",
+      "description": "Geyser release line; coordinate line changes with the build datasource and server and harness pins.",
+      "managerFilePatterns": ["packages/the-storm/server/plugins.json"],
+      "matchStrings": [
+        "\"name\":\\s*\"Geyser-Spigot\",\\s*\"version\":\\s*\"(?<currentValue>[0-9.]+) build [0-9]+\""
+      ],
+      "depNameTemplate": "the-storm/geyser-line",
+      "datasourceTemplate": "custom.storm-geyser-lines",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "Floodgate release line; coordinate line changes with the build datasource and server and harness pins.",
+      "managerFilePatterns": ["packages/the-storm/server/plugins.json"],
+      "matchStrings": [
+        "\"name\":\\s*\"floodgate\",\\s*\"version\":\\s*\"(?<currentValue>[0-9.]+) build [0-9]+\""
+      ],
+      "depNameTemplate": "the-storm/floodgate-line",
+      "datasourceTemplate": "custom.storm-floodgate-lines",
+      "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "description": "Floodgate production build; update artifact URL, checksum, file and harness mirrors manually before installation.",
+      "managerFilePatterns": ["packages/the-storm/server/plugins.json"],
+      "matchStrings": [
+        "\"name\":\\s*\"floodgate\",\\s*\"version\":\\s*\"(?<currentValue>[0-9.]+ build [0-9]+)\""
+      ],
+      "depNameTemplate": "the-storm/floodgate",
+      "datasourceTemplate": "custom.storm-floodgate",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+) build (?<build>\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Geyser production build; update artifact URL, checksum, file and harness mirrors manually before installation.",
+      "managerFilePatterns": ["packages/the-storm/server/plugins.json"],
+      "matchStrings": [
+        "\"name\":\\s*\"Geyser-Spigot\",\\s*\"version\":\\s*\"(?<currentValue>[0-9.]+ build [0-9]+)\""
+      ],
+      "depNameTemplate": "the-storm/geyser",
+      "datasourceTemplate": "custom.storm-geyser",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+) build (?<build>\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Paper production build. A dashboard update is a hint: refresh the URL, checksum, file and mirrored harness pins and run Paper acceptance together. The datasource follows the current 26.3 line; a line migration needs a coordinated change.",
+      "managerFilePatterns": ["packages/the-storm/server/plugins.json"],
+      "matchStrings": [
+        "\"paper\":\\s*\\{\\s*\"version\":\\s*\"(?<currentValue>[0-9]+[.][0-9]+-[0-9]+)\""
+      ],
+      "depNameTemplate": "the-storm/paper",
+      "datasourceTemplate": "custom.storm-paper",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)-(?<build>\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "CoreProtect patron releases are a manual reminder: acquire the licensed plugin and refresh its private mirror, filename and checksum together.",
+      "managerFilePatterns": ["packages/the-storm/server/plugins.json"],
+      "matchStrings": [
+        "\\\"name\\\":\\s*\\\"CoreProtect\\\",\\s*\\\"version\\\":\\s*\\\"(?<currentValue>[0-9]+[.][0-9]+)\\\""
+      ],
+      "depNameTemplate": "the-storm/coreprotect",
+      "datasourceTemplate": "custom.storm-coreprotect",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "XenForo releases are a dashboard reminder only: acquire the licensed release, rebuild the private bundle and styles, and implement the explicit migration before upgrading.",
+      "managerFilePatterns": [
+        "packages/ops-model/src/forum-bundle-policy.json"
+      ],
+      "matchStrings": [
+        "\"xenforoVersion\":\\s*\"(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)\""
+      ],
+      "depNameTemplate": "xenforo",
+      "datasourceTemplate": "custom.xenforo",
+      "versioningTemplate": "semver"
+    },
+    {
       "customType": "jsonata",
       "description": "Root Bun workspace catalog (package.json `catalog`). The ten first-party consoles, console-ui and ops-model reference these as `catalog:`, which Renovate's npm manager does not read, so this manager is the only thing that bumps them. Half upgrade: Mend-hosted Renovate cannot run `bun install`, so a human refreshes bun.lock on the branch; `bun install --frozen-lockfile` fails until then.",
       "fileFormat": "json",
@@ -62,6 +197,9 @@
         "ci/scripts/toolchain.sh",
         "packages/tasks-for-obsidian/ios/ci_scripts/**",
         "packages/dotfiles/dot_local/bin/executable_cf",
+        "packages/dotfiles/install.sh",
+        "packages/dotfiles/install_macos.sh",
+        "packages/dotfiles/run_once_after_install-sublime-package-control.sh.tmpl",
         "packages/fonts/patch-berkeley-mono.py",
         "packages/toolkit/src/lib/brim/capture/engine.ts",
         "scripts/**/*.ts",
@@ -124,6 +262,89 @@
       "datasourceTemplate": "git-refs",
       "depNameTemplate": "redlib-source",
       "packageNameTemplate": "https://github.com/redlib-org/redlib",
+      "currentValueTemplate": "main"
+    },
+    {
+      "customType": "regex",
+      "description": "Track the Homebrew installer commit in both workstation bootstraps.",
+      "managerFilePatterns": [
+        "packages/dotfiles/install.sh",
+        "packages/dotfiles/install_macos.sh"
+      ],
+      "matchStrings": [
+        "HOMEBREW_INSTALL_COMMIT=\"(?<currentDigest>[a-f0-9]{40})\""
+      ],
+      "datasourceTemplate": "git-refs",
+      "depNameTemplate": "Homebrew/install",
+      "packageNameTemplate": "https://github.com/Homebrew/install",
+      "currentValueTemplate": "main"
+    },
+    {
+      "customType": "regex",
+      "description": "Track the Catppuccin bat theme source commit in both workstation installers.",
+      "managerFilePatterns": [
+        "packages/dotfiles/install.sh",
+        "packages/dotfiles/install_macos.sh"
+      ],
+      "matchStrings": [
+        "CATPPUCCIN_BAT_COMMIT=\"(?<currentDigest>[a-f0-9]{40})\""
+      ],
+      "datasourceTemplate": "git-refs",
+      "depNameTemplate": "catppuccin/bat",
+      "packageNameTemplate": "https://github.com/catppuccin/bat",
+      "currentValueTemplate": "main"
+    },
+    {
+      "customType": "regex",
+      "description": "Track the Catppuccin Sublime Text theme source commit.",
+      "managerFilePatterns": [
+        "packages/dotfiles/run_once_after_install-sublime-package-control.sh.tmpl"
+      ],
+      "matchStrings": [
+        "CATPPUCCIN_SUBLIME_COMMIT=\"(?<currentDigest>[a-f0-9]{40})\""
+      ],
+      "datasourceTemplate": "git-refs",
+      "depNameTemplate": "catppuccin/sublime-text",
+      "packageNameTemplate": "https://github.com/catppuccin/sublime-text",
+      "currentValueTemplate": "main"
+    },
+    {
+      "customType": "regex",
+      "description": "Track Fisher plugins whose default branch is main.",
+      "managerFilePatterns": [
+        "packages/dotfiles/private_dot_config/private_fish/fish_plugins"
+      ],
+      "matchStrings": [
+        "(?m)^(?<depName>jorgebucaran/(?:fisher|autopair[.]fish))@(?<currentDigest>[a-f0-9]{40})$"
+      ],
+      "datasourceTemplate": "git-refs",
+      "packageNameTemplate": "https://github.com/{{{depName}}}",
+      "currentValueTemplate": "main"
+    },
+    {
+      "customType": "regex",
+      "description": "Track Fisher plugins whose default branch is master.",
+      "managerFilePatterns": [
+        "packages/dotfiles/private_dot_config/private_fish/fish_plugins"
+      ],
+      "matchStrings": [
+        "(?m)^(?<depName>(?:jhillyerd/plugin-git|gazorby/fish-abbreviation-tips|franciscolourenco/done|nickeb96/puffer-fish))@(?<currentDigest>[a-f0-9]{40})$"
+      ],
+      "datasourceTemplate": "git-refs",
+      "packageNameTemplate": "https://github.com/{{{depName}}}",
+      "currentValueTemplate": "master"
+    },
+    {
+      "customType": "regex",
+      "description": "Keep the Fisher bootstrap commit aligned with its plugin pin.",
+      "managerFilePatterns": [
+        "packages/dotfiles/install.sh",
+        "packages/dotfiles/install_macos.sh"
+      ],
+      "matchStrings": ["FISHER_COMMIT=\"(?<currentDigest>[a-f0-9]{40})\""],
+      "datasourceTemplate": "git-refs",
+      "depNameTemplate": "jorgebucaran/fisher",
+      "packageNameTemplate": "https://github.com/jorgebucaran/fisher",
       "currentValueTemplate": "main"
     },
     {
@@ -200,6 +421,69 @@
     }
   ],
   "customDatasources": {
+    "unmined": {
+      "defaultRegistryUrlTemplate": "https://unmined.net/category/releases/releases-dev/feed/",
+      "format": "plain",
+      "transformTemplates": [
+        "{\"releases\": [releases.($match(version, /<title>uNmINeD ([0-9]+\\.[0-9]+\\.[0-9]+)-dev<\\/title>/).groups[0]).{\"version\": $}]}"
+      ]
+    },
+    "storm-citizens": {
+      "defaultRegistryUrlTemplate": "https://ci.citizensnpcs.co/job/Citizens2/lastSuccessfulBuild/buildNumber",
+      "format": "plain"
+    },
+    "storm-paper-lines": {
+      "defaultRegistryUrlTemplate": "https://fill.papermc.io/v3/projects/paper",
+      "format": "json",
+      "transformTemplates": [
+        "{\"releases\": [$keys(versions).{\"version\": $}]}"
+      ]
+    },
+    "storm-geyser-lines": {
+      "defaultRegistryUrlTemplate": "https://download.geysermc.org/v2/projects/geyser",
+      "format": "json",
+      "transformTemplates": ["{\"releases\": [versions.{\"version\": $}]}"]
+    },
+    "storm-floodgate-lines": {
+      "defaultRegistryUrlTemplate": "https://download.geysermc.org/v2/projects/floodgate",
+      "format": "json",
+      "transformTemplates": ["{\"releases\": [versions.{\"version\": $}]}"]
+    },
+    "storm-floodgate": {
+      "defaultRegistryUrlTemplate": "https://download.geysermc.org/v2/projects/floodgate/versions/2.2.5",
+      "format": "json",
+      "transformTemplates": [
+        "{\"releases\": [builds.{\"version\": \"2.2.5 build \" & $string($)}]}"
+      ]
+    },
+    "storm-geyser": {
+      "defaultRegistryUrlTemplate": "https://download.geysermc.org/v2/projects/geyser/versions/2.12.1",
+      "format": "json",
+      "transformTemplates": [
+        "{\"releases\": [builds.{\"version\": \"2.12.1 build \" & $string($)}]}"
+      ]
+    },
+    "storm-paper": {
+      "defaultRegistryUrlTemplate": "https://fill.papermc.io/v3/projects/paper/versions/26.3/builds",
+      "format": "json",
+      "transformTemplates": [
+        "{\"releases\": [$[channel = \"STABLE\"].{\"version\": \"26.3-\" & $string(id)}]}"
+      ]
+    },
+    "storm-coreprotect": {
+      "defaultRegistryUrlTemplate": "https://www.patreon.com/coreprotect/sitemap",
+      "format": "plain",
+      "transformTemplates": [
+        "{\"releases\": [releases.($match(version, />CoreProtect v([0-9]+[.][0-9]+) \\[/).groups[0]).{\"version\": $}]}"
+      ]
+    },
+    "xenforo": {
+      "defaultRegistryUrlTemplate": "https://xenforo.com/community/forums/announcements/index.rss",
+      "format": "plain",
+      "transformTemplates": [
+        "{\"releases\": [releases.($match(version, /<title>XenForo (?:&amp; Add-ons )?([0-9]+\\.[0-9]+\\.[0-9]+)(?: (?:and |&amp; )?Add-ons)? Released(?: \\([^<]*\\))?<\\/title>/).groups[0]).{\"version\": $}]}"
+      ]
+    },
     "modrinth": {
       "defaultRegistryUrlTemplate": "https://api.modrinth.com/v2/project/{{packageName}}/version?include_changelog=false",
       "format": "json",
@@ -209,6 +493,71 @@
     }
   },
   "packageRules": [
+    {
+      "matchDepNames": [
+        "git-ecosystem/git-credential-manager",
+        "sublimehq/package_control"
+      ],
+      "prBodyNotes": [
+        "Manual update required: refresh the upstream release asset checksums and verify both installer paths."
+      ]
+    },
+    {
+      "description": "These custom release feeds lack timestamps, so strict release-age filtering otherwise prevents dashboard updates indefinitely.",
+      "matchDatasources": [
+        "custom.xenforo",
+        "custom.storm-citizens",
+        "custom.storm-coreprotect",
+        "custom.storm-floodgate",
+        "custom.storm-floodgate-lines",
+        "custom.storm-geyser",
+        "custom.storm-geyser-lines",
+        "custom.storm-paper",
+        "custom.storm-paper-lines"
+      ],
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "matchFileNames": [
+        "packages/media/scripts/regex-oracle/RegexOracle.csproj"
+      ],
+      "matchDepNames": ["dotnet-runtime"],
+      "prBodyNotes": [
+        "Manual review required: this runtime is part of the migration oracle's reproducibility contract. Review and regenerate the corresponding regex observations, provenance and documented runtime identity together."
+      ]
+    },
+    {
+      "matchPackageNames": ["unmined/unmined-cli"],
+      "minimumReleaseAge": "0 days",
+      "prBodyNotes": [
+        "Release announcements can be platform-specific. Confirm the macOS ARM64 CLI exists, then refresh its archive URL and SHA-256 and verify the renderer before use."
+      ]
+    },
+    {
+      "matchFileNames": ["packages/glitter-boys-launcher/catalog.json"],
+      "matchDatasources": ["github-releases"],
+      "prBodyNotes": [
+        "This is a manual update reminder: verify the asset filename, update the full download URL and refresh the byte count and SHA-256 together."
+      ]
+    },
+    {
+      "matchDepNames": ["bluemap/archive-cli"],
+      "prBodyNotes": [
+        "Manual upgrade required: coordinate the archive renderer and webapp, refresh checksums, and prepare the immutable overview release."
+      ]
+    },
+    {
+      "matchDepNames": ["woodpecker-ci/plugin-git"],
+      "prBodyNotes": [
+        "Manual upgrade required: refresh the darwin-arm64 binary SHA-256 in the catalog before deploying the macOS agent."
+      ]
+    },
+    {
+      "matchDatasources": ["custom.xenforo"],
+      "prBodyNotes": [
+        "Manual upgrade required: download the licensed XenForo release, rebuild and publish the private bundle and styles, and implement and verify the version migration. Security updates that do not change the version require separate monitoring."
+      ]
+    },
     {
       "matchDatasources": ["docker"],
       "pinDigests": true
@@ -553,9 +902,13 @@
       ]
     },
     {
-      "description": "The Temporal worker's Trivy binary moves with the catalog Trivy image.",
+      "description": "Keep the Temporal worker binary, refresh verifier image, and catalog Trivy image together.",
       "groupName": "Trivy",
-      "matchPackageNames": ["aquasecurity/trivy", "aquasec/trivy"]
+      "matchPackageNames": [
+        "aquasecurity/trivy",
+        "aquasec/trivy",
+        "docker.io/aquasec/trivy"
+      ]
     },
     {
       "description": "The Semgrep image label points at a private repository. Semgrep publishes the matching CLI release notes in its public repository.",

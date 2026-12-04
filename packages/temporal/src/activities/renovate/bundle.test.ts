@@ -159,6 +159,9 @@ describe("Renovate exact bundle pins", () => {
       "ryanoasis/nerd-fonts",
       "realm/SwiftLint",
       "ffsubsync",
+      "git-ecosystem/git-credential-manager",
+      "sublimehq/package_control",
+      "Homebrew/install",
     ].map((name) => [name, "github-releases", samplePath]),
     ["docker.io/library/swift", "docker", "ci/ci-image/Dockerfile"],
     ["argo-cd", "helm", samplePath],
@@ -171,6 +174,7 @@ describe("Renovate exact bundle pins", () => {
   });
 
   test("does not hold unrelated updates", () => {
+    expect(hasManualOnlyTarget(candidate())).toBe(false);
     expect(
       hasManualOnlyTarget(
         candidate("other-plugin", {
@@ -195,7 +199,9 @@ describe("Renovate exact bundle pins", () => {
       ),
     ).toBe(false);
   });
+});
 
+describe("Renovate exact bundle pin verification", () => {
   test("verifies the exact dependency keys without accepting a changed test gate", () => {
     const baseline = JSON.stringify(baseManifest);
     const expected = expectedPinFile(samplePath, baseline, [target()]);

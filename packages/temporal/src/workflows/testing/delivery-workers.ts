@@ -4,6 +4,7 @@ import { TASK_QUEUES } from "#shared/task-queues.ts";
 
 export function quietDispatchActivities() {
   return {
+    reconcileQualifiedReferences: () => ({ processed: 0, waiting: 0 }),
     dispatchDeliveryWorkerRecoveries: () => Promise.resolve(),
     dispatchDeliveryMinecraftRecoveries: () => Promise.resolve(),
     qualifyDeliveryForumBundles: () => Promise.resolve(),

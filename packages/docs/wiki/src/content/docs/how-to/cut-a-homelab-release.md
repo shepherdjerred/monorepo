@@ -298,6 +298,47 @@ The alarmed set revision is skipped by automatic selection until a newer
 eligible one exists ([D3](packages/delivery/docs/model.md#412-deployment)). An
 explicit `toolkit deploy start` of it is still accepted.
 
+## Inspect an OS package image refresh
+
+Use this procedure when the weekly refresh fails or stops making progress.
+
+1. Inspect the schedule and find its Workflow Execution:
+
+   ```bash
+   toolkit temporal --namespace prod schedule describe --schedule-id image-os-package-refresh-weekly
+   toolkit temporal --namespace prod workflow list --query "WorkflowType = 'runImageRefreshWorkflow'" --limit 20
+   ```
+
+2. Describe the execution and read its `imageRefresh` memo. It names the
+   intent and, after binding, the exact Job and UID:
+
+   ```bash
+   toolkit temporal --namespace prod workflow describe --workflow-id WORKFLOW_ID
+   ```
+
+3. Inspect that Job and its verifier and stage logs:
+
+   ```bash
+   kubectl -n delivery-image-refresh-jobs get job JOB_NAME -o yaml
+   kubectl -n delivery-image-refresh-jobs logs job/JOB_NAME -c verify
+   kubectl -n delivery-image-refresh-jobs logs job/JOB_NAME -c stage
+   ```
+
+   The stage log reports advisory high and critical OS vulnerability findings
+   by immutable first-party image digest. A missing OS package database is not
+   a clean scan. The scan covers `linux/amd64`; check other platforms and
+   third-party images separately.
+
+4. Compare the Job UID, source revision and intent state with Delivery's
+   [image refresh routes](/reference/delivery-model/#routes). A later
+   occurrence reattaches to an active bound Job. Services are processed one at
+   a time; a superseded or failed service is reported blocked while later
+   services continue. Inspect the blocked service's source and settlement
+   state, including pending CI and changed image selections, before retrying.
+   An ambiguous unbound intent remains fenced; do not recreate or delete its
+   Job to force a retry. Reconcile the original request and its native Job
+   evidence first.
+
 ## Recover a deployment that requires recovery
 
 A deployment ends `recovery-required` after an ambiguous effect, an expired

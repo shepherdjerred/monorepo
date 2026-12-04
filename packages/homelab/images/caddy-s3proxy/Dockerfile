@@ -13,6 +13,7 @@
 # for large downloads. The build tests full and partial HTTP response framing.
 
 # renovate: datasource=docker depName=caddy
+ARG SMOKE_SOURCE=runtime
 FROM caddy:2.11.9-builder-alpine@sha256:86e132d1d6db8850352b2dbc15f82a4cb25363ac305ee41e11405873e5931f37 AS builder
 
 # xcaddy --with module for the S3 proxy plugin. The fork keeps the upstream
@@ -42,7 +43,7 @@ RUN setcap -r /usr/bin/caddy
 
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 
-FROM runtime AS smoke
+FROM ${SMOKE_SOURCE} AS smoke
 # Alpine base: busybox ash supports pipefail, so a failing `caddy list-modules`
 # fails the smoke check instead of being masked by grep.
 SHELL ["/bin/ash", "-o", "pipefail", "-c"]

@@ -41,8 +41,11 @@ async function collectAndSaveRanking(
   startedAt: Date,
 ) {
   try {
-    const ranking = await rankRenovateUpdates(startedAt);
-    await store.writeRanking(ranking);
+    const collected = await rankRenovateUpdates(startedAt);
+    const ranking = await store.writeRanking(
+      collected.snapshot,
+      collected.artifact,
+    );
     return ranking;
   } catch (error: unknown) {
     // Runner diagnostics may contain registry authentication details. The

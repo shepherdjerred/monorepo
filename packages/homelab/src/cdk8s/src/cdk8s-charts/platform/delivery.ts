@@ -22,11 +22,26 @@ import {
   withCommonProps,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
-import type { DeliveryActivation } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/activation.ts";
+import {
+  imageRefreshBoundaryActivation,
+  type DeliveryActivation,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/activation.ts";
 import { createDeliveryNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/network-policy.ts";
 import { createDeliveryMonitoring } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/monitoring.ts";
 import { deliveryForumEnvironment } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/forum-bootstrap.ts";
 import { deliveryTrmnlEnvironment } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/trmnl-bootstrap.ts";
+import {
+  deliveryImageRefreshSignerEnvironment,
+  deliveryImageRefreshRegistryReaderEnvironment,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/image-refresh-signer.ts";
+import {
+  createDeliveryImageRefreshTls,
+  IMAGE_REFRESH_TLS_PORT,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/image-refresh-tls.ts";
+import {
+  attachImageRefreshReader,
+  attachImageRefreshRunnerTrust,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/image-refresh-reader.ts";
 import { attachNativeForumReader } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/forum/native-reader.ts";
 import { attachDeliveryRecoveryReaders } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/recovery-readers.ts";
 import { TailscaleIngress } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale.ts";
@@ -34,6 +49,29 @@ import { createDeliveryIngressObserver } from "@shepherdjerred/homelab/cdk8s/src
 import { DELIVERY_TAILSCALE_INGRESS } from "@shepherdjerred/ops-model/delivery-ingress.ts";
 import { flagsEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { DELIVERY_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+
+function imageRefreshCapability(chart: Chart, activation: DeliveryActivation) {
+  if (imageRefreshBoundaryActivation(activation) === undefined) return;
+  const tls = createDeliveryImageRefreshTls(chart);
+  return {
+    ...tls,
+    environment: {
+      ...tls.environment,
+      ...deliveryImageRefreshSignerEnvironment(chart, activation),
+      ...deliveryImageRefreshRegistryReaderEnvironment(chart, activation),
+    },
+  };
+}
+
+function attachImageRefreshCapability(
+  deployment: Deployment,
+  activation: DeliveryActivation,
+) {
+  const imageRefresh = imageRefreshBoundaryActivation(activation);
+  if (imageRefresh === undefined) return;
+  attachImageRefreshReader(deployment);
+  attachImageRefreshRunnerTrust(deployment, imageRefresh.runnerImage);
+}
 
 export function createDeliveryChart(
   app: App,
@@ -112,6 +150,7 @@ export function createDeliveryChart(
   const mounts = [
     { path: "/tmp", volume: Volume.fromEmptyDir(chart, "tmp", "tmp") },
   ];
+  const imageRefreshTls = imageRefreshCapability(chart, activation);
   deployment.addInitContainer(
     withCommonProps({
       name: "migrate",
@@ -132,9 +171,15 @@ export function createDeliveryChart(
       image: selectedImage,
       command: ["bun", "src/server/index.ts"],
       securityContext,
-      volumeMounts: mounts,
+      volumeMounts:
+        imageRefreshTls === undefined
+          ? mounts
+          : [...mounts, imageRefreshTls.mount],
       ports: [
         { name: DELIVERY_ENDPOINT.portName, number: DELIVERY_ENDPOINT.port },
+        ...(imageRefreshTls === undefined
+          ? []
+          : [{ name: "refresh-tls", number: IMAGE_REFRESH_TLS_PORT }]),
       ],
       resources: {
         cpu: { request: Cpu.millis(50), limit: Cpu.millis(500) },
@@ -158,6 +203,7 @@ export function createDeliveryChart(
         ...dbEnv,
         ...deliveryForumEnvironment(chart, activation),
         ...deliveryTrmnlEnvironment(chart, activation),
+        ...imageRefreshTls?.environment,
         HOST: EnvValue.fromValue("0.0.0.0"),
         PORT: EnvValue.fromValue(String(DELIVERY_ENDPOINT.port)),
         HOME: EnvValue.fromValue("/tmp"),
@@ -204,6 +250,7 @@ export function createDeliveryChart(
   );
   setRevisionHistoryLimit(deployment);
   attachDeliveryRecoveryReaders(deployment);
+  attachImageRefreshCapability(deployment, activation);
   if (
     activation.forumReaderItemId !== undefined &&
     activation.forumObserverItemId !== undefined
@@ -214,6 +261,13 @@ export function createDeliveryChart(
     selector: deployment,
     ports: [{ name: DELIVERY_ENDPOINT.portName, port: DELIVERY_ENDPOINT.port }],
   });
+  if (imageRefreshTls !== undefined) {
+    new Service(chart, "image-refresh-attestation-service", {
+      metadata: { name: "delivery-attestation" },
+      selector: deployment,
+      ports: [{ name: "refresh-tls", port: IMAGE_REFRESH_TLS_PORT }],
+    });
+  }
   new TailscaleIngress(chart, "operator-ingress", {
     metadata: { name: DELIVERY_TAILSCALE_INGRESS.name },
     host: tailnetService("delivery"),
@@ -221,7 +275,7 @@ export function createDeliveryChart(
     port: DELIVERY_ENDPOINT.port,
     probePath: "/healthz",
   });
-  createDeliveryNetworkPolicy(chart, database);
+  createDeliveryNetworkPolicy(chart, database, imageRefreshTls !== undefined);
   createDeliveryMonitoring(chart);
   return chart;
 }

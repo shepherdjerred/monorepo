@@ -1,4 +1,6 @@
 import { hostname } from "node:os";
+import { createPrivateKey } from "node:crypto";
+import { access } from "node:fs/promises";
 import {
   initFeatureFlags,
   shutdownFeatureFlags,
@@ -7,6 +9,8 @@ import { BootstrapSchema, behaviorConfig } from "#infrastructure/config.ts";
 import { createDatabase } from "#infrastructure/database.ts";
 import { Delivery } from "#infrastructure/delivery.ts";
 import { createQualifier } from "#infrastructure/qualification.ts";
+import { startImageRefreshTls } from "./image-refresh/image-refresh-tls.ts";
+import { imageRefreshAuthorizationHandler } from "./image-refresh/image-refresh-authorization.ts";
 import { createRecoveryInspector } from "#infrastructure/recovery.ts";
 import { createFirstReleaseNamespaceReader } from "#infrastructure/argo-recovery/first-release-native.ts";
 import { createWorkerJobsReader } from "#infrastructure/argo-recovery/test-stage-jobs.ts";
@@ -32,6 +36,11 @@ import { createEnrichment } from "#infrastructure/enrichment/enrichment.ts";
 import { createDrain } from "./drain.ts";
 import { createRequestLoad, MEMORY_WATCH_MS } from "./request-load.ts";
 import { createEndpointDrainObserver } from "#infrastructure/kubernetes/endpoint-reader.ts";
+import {
+  approvedImageRefreshRunner,
+  imageRefreshRegistryMode,
+} from "#infrastructure/image-refresh/image-refresh-config.ts";
+import { createImageRefreshServices } from "#infrastructure/image-refresh/image-refresh-services.ts";
 
 const bootstrap = BootstrapSchema.parse(Bun.env);
 await initFeatureFlags({
@@ -95,6 +104,45 @@ const drain = createDrain({
   unrouted: createEndpointDrainObserver(hostname()),
 });
 const load = createRequestLoad();
+const approvedRunner = await approvedImageRefreshRunner(
+  "/etc/delivery/image-refresh/runner-image",
+);
+const flagsUrl = bootstrap.FLAGS_URL;
+function signingKeyReady(key: string | undefined) {
+  if (key === undefined) return false;
+  try {
+    return createPrivateKey(key).asymmetricKeyType === "ed25519";
+  } catch {
+    return false;
+  }
+}
+const imageRefresh =
+  approvedRunner === undefined ||
+  flagsUrl === undefined ||
+  bootstrap.DELIVERY_IMAGE_REFRESH_SIGNING_KEY === undefined ||
+  !signingKeyReady(bootstrap.DELIVERY_IMAGE_REFRESH_SIGNING_KEY) ||
+  bootstrap.DELIVERY_IMAGE_REFRESH_REGISTRY_USERNAME === undefined ||
+  bootstrap.DELIVERY_IMAGE_REFRESH_REGISTRY_TOKEN === undefined ||
+  bootstrap.DELIVERY_IMAGE_REFRESH_TLS_DIR === undefined
+    ? undefined
+    : createImageRefreshServices({
+        delivery,
+        repositoryId: bootstrap.WOODPECKER_REPO_ID,
+        ciOrigin: bootstrap.WOODPECKER_URL,
+        ciToken: bootstrap.WOODPECKER_TOKEN,
+        githubToken: bootstrap.DELIVERY_GH_TOKEN,
+        approvedRunnerImage: approvedRunner,
+        signingKey: bootstrap.DELIVERY_IMAGE_REFRESH_SIGNING_KEY,
+        registryCredentials: {
+          username: bootstrap.DELIVERY_IMAGE_REFRESH_REGISTRY_USERNAME,
+          token: bootstrap.DELIVERY_IMAGE_REFRESH_REGISTRY_TOKEN,
+        },
+        kubernetesIdentityDirectory: "/var/run/delivery-image-refresh-reader",
+        registry: () => imageRefreshRegistryMode(flagsUrl),
+      });
+const imageRefreshListener: {
+  current: Awaited<ReturnType<typeof startImageRefreshTls>> | undefined;
+} = { current: undefined };
 // The pod was OOM-killed under bursts nothing logged (FM-184): name what is in
 // flight whenever resident memory is high.
 setInterval(() => {
@@ -103,6 +151,25 @@ setInterval(() => {
 const app = createApp({
   drain,
   load,
+  ...(imageRefresh === undefined ? {} : { imageRefresh: imageRefresh.routes }),
+  imageRefreshReady: async () => {
+    if (
+      imageRefresh === undefined ||
+      bootstrap.WOODPECKER_TOKEN === undefined ||
+      bootstrap.DELIVERY_GH_TOKEN === undefined ||
+      imageRefreshListener.current?.server.listening !== true
+    )
+      return false;
+    try {
+      await Promise.all([
+        access("/var/run/delivery-image-refresh-reader/token"),
+        access("/var/run/delivery-image-refresh-reader/ca.crt"),
+      ]);
+      return true;
+    } catch {
+      return false;
+    }
+  },
   delivery,
   workerRecoveryReaders: {
     readApplication,
@@ -160,11 +227,26 @@ const server = Bun.serve({
   idleTimeout: 60,
   fetch: app.fetch,
 });
+imageRefreshListener.current =
+  bootstrap.DELIVERY_IMAGE_REFRESH_TLS_DIR === undefined
+    ? undefined
+    : await startImageRefreshTls({
+        directory: bootstrap.DELIVERY_IMAGE_REFRESH_TLS_DIR,
+        port: 7354,
+        dispatch: imageRefreshAuthorizationHandler(imageRefresh?.authorize),
+        onRotationFailure: () => {
+          console.error(
+            "Image refresh TLS rotation failed; restarting Delivery",
+          );
+          process.exit(1);
+        },
+      });
 console.warn(`Delivery listening on ${String(server.port)}`);
 async function shutdown() {
   // Stop only once proxies have stopped routing here (drain.ts); a pod that
   // stops listening at once refuses its own rollout's readbacks.
   await drain.untilDrained();
+  await imageRefreshListener.current?.close();
   await server.stop();
   await changeFeed.stop();
   await database.$disconnect();

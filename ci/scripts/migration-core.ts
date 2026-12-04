@@ -2,6 +2,7 @@ import {
   ALL_IMAGE_TARGETS,
   INFRASTRUCTURE_IMAGE_TARGETS,
 } from "./images/image-targets.ts";
+import { parseStringArray } from "../../scripts/lib/json.ts";
 import { nativeLanePaths } from "./macos/macos-native-selection.ts";
 import {
   deployScripts,
@@ -91,21 +92,6 @@ export function expandTargets(selected: readonly string[]): string[] {
   const targets = [...selected].filter((target) => target !== "infra");
   if (selected.includes("infra")) targets.push(...INFRASTRUCTURE_IMAGE_TARGETS);
   return targets;
-}
-export function parseStringArray(
-  value: unknown,
-  description: string,
-): string[] {
-  if (!Array.isArray(value))
-    throw new TypeError(`${description} must be an array`);
-  const strings: string[] = [];
-  for (const item of value) {
-    if (typeof item !== "string") {
-      throw new TypeError(`${description} must only contain strings`);
-    }
-    strings.push(item);
-  }
-  return strings;
 }
 export function parseImageSelection(output: string): {
   readonly targets: string[];

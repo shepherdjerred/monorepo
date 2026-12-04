@@ -6,6 +6,7 @@ import type {
   RenovateTarget,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { z } from "zod";
+import { manualOnlyReason } from "./manual-only.ts";
 
 import {
   AgeConfigSchema,
@@ -203,6 +204,25 @@ function earlyBlocker(
     : null;
 }
 
+function installedVersionForLookup(
+  source: LookupDeclaration,
+  name: string,
+  lookupName: string,
+  currentVersion: string | null,
+): string | null {
+  const { dependency, filePath } = source;
+  return installedVersionFor({
+    ...dependency,
+    currentVersion,
+    bunVersion: source.resolveBunVersion?.({
+      ...dependency,
+      filePath,
+      packageName: name,
+      lookupName,
+    }),
+  });
+}
+
 function targetForLookup(
   source: LookupDeclaration,
   update: LookupUpdate,
@@ -221,16 +241,12 @@ function targetForLookup(
     return null;
   const currentVersion =
     dependency.currentVersion ?? update.currentVersion ?? null;
-  const installedVersion = installedVersionFor({
-    ...dependency,
+  const installedVersion = installedVersionForLookup(
+    source,
+    name,
+    lookupName,
     currentVersion,
-    bunVersion: source.resolveBunVersion?.({
-      ...dependency,
-      filePath,
-      packageName: name,
-      lookupName,
-    }),
-  });
+  );
   const sourceOverride = configuredReleaseSource(
     config,
     lookupName,
@@ -274,7 +290,8 @@ function targetForLookup(
       update,
       now,
     }),
-    blocker: earlyBlocker(dependency, update, lookupName),
+    blocker:
+      manualOnlyReason(target) ?? earlyBlocker(dependency, update, lookupName),
   };
 }
 
@@ -476,12 +493,8 @@ export function candidateId(
   branch: string,
   targets: readonly RenovateTarget[],
 ): string {
+  const keys = targets.map((target) => targetKey(target)).sort();
   return createHash("sha256")
-    .update(
-      JSON.stringify([
-        branch,
-        targets.map((target) => targetKey(target)).sort(),
-      ]),
-    )
+    .update(JSON.stringify([branch, keys]))
     .digest("hex");
 }

@@ -9,11 +9,27 @@ const PIPELINE = 700;
 /** A verified build of the fixture service in `PIPELINE`, with its artifacts registered. */
 async function verifiedBuild(
   name: string,
-  sourceKind: "upstream" | "ci",
+  sourceKind: "upstream" | "ci" | "image-refresh",
   components: string[],
-  selected: Record<string, string> = {},
+  options: { selected?: Record<string, string>; pipeline?: number } = {},
 ) {
+  const { selected = {}, pipeline = PIPELINE } = options;
   const db = context.cluster.database;
+  if (sourceKind === "image-refresh")
+    await db.imageRefreshIntent.create({
+      data: {
+        id: `intent-${name}`,
+        serviceId: context.fixture.environment.serviceId,
+        sourceRevision: "a".repeat(40),
+        sourceCiUrl: `https://woodpecker.sjer.red/repos/1/pipeline/${String(pipeline)}`,
+        requestedBy: "test",
+        sourcePipelineNumber: pipeline,
+        runnerImage: `docker.io/shepherdjerred/ci-base@sha256:${"a".repeat(64)}`,
+        catalogV2: false,
+        originalArtifacts: [],
+        targets: ["delivery"],
+      },
+    });
   const build = await db.build.create({
     data: {
       id: name,
@@ -24,10 +40,13 @@ async function verifiedBuild(
       status: "verified",
       verifiedAt: new Date(),
       repositoryId: 1,
-      pipelineNumber: PIPELINE,
+      pipelineNumber: pipeline,
+      ...(sourceKind === "image-refresh"
+        ? { imageRefreshIntentId: `intent-${name}` }
+        : {}),
       ciUrl:
         sourceKind === "ci"
-          ? `https://woodpecker.sjer.red/repos/1/pipeline/${String(PIPELINE)}`
+          ? `https://woodpecker.sjer.red/repos/1/pipeline/${String(pipeline)}`
           : null,
     },
   });
@@ -66,9 +85,11 @@ describe("order keys within one pipeline (B4, R4)", () => {
       "image:velero-plugin",
     ]);
     const grouped = await verifiedBuild("grouped-ci", "ci", ["image:server"], {
-      "chart:velero": "acquired-chart/chart:velero",
-      "image:velero-plugin": "acquired-plugin/image:velero-plugin",
-      "image:server": "grouped-ci/image:server",
+      selected: {
+        "chart:velero": "acquired-chart/chart:velero",
+        "image:velero-plugin": "acquired-plugin/image:velero-plugin",
+        "image:server": "grouped-ci/image:server",
+      },
     });
     const sets = [
       await compose(chart),
@@ -112,7 +133,7 @@ describe("order keys within one pipeline (B4, R4)", () => {
       "image:velero-plugin",
     ]);
     const grouped = await verifiedBuild("early-ci", "ci", ["image:server"], {
-      "image:server": "early-ci/image:server",
+      selected: { "image:server": "early-ci/image:server" },
     });
     const published = await compose(grouped);
     expect(published).not.toBeNull();
@@ -134,7 +155,7 @@ describe("order keys within one pipeline (B4, R4)", () => {
       component,
     ]);
     const retained = await verifiedBuild("grouped-ci", "ci", [], {
-      [component]: `${original.id}/${component}`,
+      selected: { [component]: `${original.id}/${component}` },
     });
 
     await compose(original);
@@ -147,5 +168,55 @@ describe("order keys within one pipeline (B4, R4)", () => {
         context.fixture.environment.serviceId,
       ),
     ).toMatchObject({ id: currentSet?.id });
+  });
+});
+
+describe("image refresh source ordering", () => {
+  test("a refresh of the same verified source follows its source publication", async () => {
+    const source = await verifiedBuild(
+      "refresh-source",
+      "ci",
+      ["image:server"],
+      { selected: { "image:server": "refresh-source/image:server" } },
+    );
+    const refresh = await verifiedBuild(
+      "refresh-result-v2",
+      "image-refresh",
+      ["image:server"],
+      { selected: { "image:server": "refresh-result-v2/image:server" } },
+    );
+    const sourceSet = await compose(source);
+    const refreshSet = await compose(refresh);
+    expect(sourceSet?.orderMajor).toBe(PIPELINE);
+    expect(refreshSet?.orderMajor).toBe(PIPELINE);
+    expect(refreshSet?.orderMinor).toBeGreaterThan(sourceSet?.orderMinor ?? 0);
+    const live = await liveSet(
+      context.cluster.database,
+      context.fixture.environment.serviceId,
+    );
+    expect(live?.id).toBe(refreshSet?.id);
+  });
+
+  test("a later verified main push supersedes an older refresh even if the refresh registers later", async () => {
+    const next = await verifiedBuild("newer-push", "ci", ["image:server"], {
+      selected: { "image:server": "newer-push/image:server" },
+      pipeline: PIPELINE + 1,
+    });
+    const refresh = await verifiedBuild(
+      "stale-refresh",
+      "image-refresh",
+      ["image:server"],
+      {
+        selected: { "image:server": "stale-refresh/image:server" },
+        pipeline: PIPELINE,
+      },
+    );
+    const nextSet = await compose(next);
+    expect(await compose(refresh)).toBeNull();
+    const live = await liveSet(
+      context.cluster.database,
+      context.fixture.environment.serviceId,
+    );
+    expect(live?.id).toBe(nextSet?.id);
   });
 });

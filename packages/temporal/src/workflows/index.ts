@@ -24,6 +24,10 @@ export const maintainStormForumWorkflow = (stage: ForumStage) =>
   stormForum.maintainStormForumWorkflow(stage);
 import { runWoodpeckerLogRetention as _runWoodpeckerLogRetention } from "./ci/woodpecker-retention.ts";
 import * as ciMaintenance from "./ci/maintenance.ts";
+import * as imageRefresh from "./ci/image-refresh.ts";
+export const runImageRefreshWorkflow = imageRefresh.runImageRefreshWorkflow;
+export const runImageRefreshServiceWorkflow =
+  imageRefresh.runImageRefreshServiceWorkflow;
 export const runCiMaintenanceTick = ciMaintenance.runCiMaintenanceTick;
 export const runCiMaintenanceCoordinator =
   ciMaintenance.runCiMaintenanceCoordinator;
@@ -266,32 +270,27 @@ export async function runScoutImageGcWorkflow(
 export async function runVeleroOrphanAuditWorkflow(): Promise<void> {
   return _runVeleroOrphanAuditWorkflow();
 }
-
 export async function runScoutDataDragonVersionCheck(
   reportTaskQueue?: string,
 ): Promise<DataDragonUpdateResult | undefined> {
   return _runScoutDataDragonUpdate("version-check", reportTaskQueue);
 }
-
 export async function runScoutDataDragonWeeklyRefresh(
   reportTaskQueue?: string,
 ): Promise<DataDragonUpdateResult | undefined> {
   return _runScoutDataDragonUpdate("weekly-refresh", reportTaskQueue);
 }
-
 export async function runScoutLanePriorsWeeklyRefresh(
   input: LanePriorWorkflowInput,
   reportTaskQueue?: string,
 ): Promise<LanePriorRefreshResult> {
   return _runScoutLanePriorsWeeklyRefresh(input, reportTaskQueue);
 }
-
 export async function runScoutChampionMetaRefresh(
   input: ChampionMetaWorkflowInput,
 ): Promise<ChampionMetaRefreshResult> {
   return _runScoutChampionMetaRefresh(input);
 }
-
 export async function runLlmCatalogRefresh(): Promise<LlmCatalogRefreshResult> {
   return _runLlmCatalogRefresh();
 }

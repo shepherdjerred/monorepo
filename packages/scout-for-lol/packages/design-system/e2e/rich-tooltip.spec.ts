@@ -224,8 +224,22 @@ test.describe("delegated", () => {
     await page.keyboard.press("Tab");
     await expect(layer(page, "Malignance")).toHaveCount(0);
     await expect(layer(page, "Ahri")).toBeVisible();
+
+    // Once the asynchronous fact loads, its abilities enter the tab order.
+    // Focus entering an ability keeps the parent open, rather than leaving it.
+    const ability = layer(page, "Ahri").getByRole("button", {
+      name: "Essence Theft",
+    });
+    await expect(ability).toBeVisible();
     await page.keyboard.press("Tab");
+    await expect(ability).toBeFocused();
+    await expect(layer(page, "Ahri")).toBeVisible();
+    await expect(layer(page, "Essence Theft")).toBeVisible();
+
+    // Returning focus to the other trigger hands the delegated layer back.
+    await item.focus();
     await expect(layer(page, "Ahri")).toHaveCount(0);
+    await expect(layer(page, "Malignance")).toBeVisible();
   });
 });
 

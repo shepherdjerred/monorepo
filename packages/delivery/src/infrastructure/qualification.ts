@@ -38,7 +38,7 @@ export function ciIdentity(
  * `author` are always present; either may be the empty string. The hub's CI
  * reader (`@shepherdjerred/ops-clients/woodpecker.ts`) requires the same two.
  */
-const PipelineSchema = z.object({
+export const PipelineSchema = z.object({
   number: z.number().int(),
   commit: z.string(),
   message: z.string(),
@@ -133,7 +133,7 @@ export function createQualifier(options: {
   };
 }
 
-async function fetchPipelineResponse(
+export async function fetchPipelineResponse(
   options: {
     origin: string;
     token: string | undefined;

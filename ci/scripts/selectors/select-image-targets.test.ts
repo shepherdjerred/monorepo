@@ -335,13 +335,21 @@ describe("selectImageTargets", () => {
       ]);
     }
   });
+});
 
+describe("selectImageTargets global inputs", () => {
   test("selects every image when bake, classification, or selector machinery changes", async () => {
     for (const path of [
       "docker-bake.json",
       "ci/scripts/images/bake-images.ts",
+      "ci/scripts/images/smoke/infrastructure-smoke.ts",
+      "ci/scripts/images/smoke/image-runtime-change.ts",
+      "ci/scripts/images/smoke/application-image-smoke.ts",
+      "scripts/lib/json.ts",
       "ci/scripts/images/image-targets.ts",
       "ci/scripts/images/live-version-catalog.ts",
+      "packages/ops-model/src/images/image-targets.ts",
+      "packages/ops-model/src/image-targets.json",
       "ci/scripts/migration-core.ts",
       "packages/woodpecker-config-extension/src/pipeline/lanes/artifacts.ts",
       "ci/scripts/images/production-bake-environment.ts",

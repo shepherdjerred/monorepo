@@ -12,6 +12,17 @@ const Posted = z.object({
   }),
 });
 
+const ForumList = z.object({
+  result: z.object({
+    data: z.object({
+      checkedAt: z.string(),
+      items: z.array(
+        z.object({ id: z.string(), expiresAt: z.string().nullable() }),
+      ),
+    }),
+  }),
+});
+
 const actor = {
   key: "codex:forum-peer",
   name: "Forum Peer",
@@ -23,6 +34,10 @@ test("an open feed refreshes when a notice expires", async ({
   page,
   request,
 }) => {
+  await page.goto("/forum");
+  await expect(
+    page.getByRole("heading", { name: "Forum", exact: true }),
+  ).toBeVisible();
   const title = `Timed ${crypto.randomUUID()}`;
   const response = await request.post("/trpc/forum.create", {
     data: {
@@ -31,12 +46,31 @@ test("an open feed refreshes when a notice expires", async ({
       title,
       body: "Temporary coordination",
       exitCondition: "Check the underlying work before resolving",
-      expiresAt: new Date(Date.now() + 3500).toISOString(),
     },
   });
   expect(response.ok()).toBe(true);
-  await page.goto("/forum");
   await expect(page.getByText(title, { exact: true })).toBeVisible();
+  const post = Posted.parse(await response.json()).result.data;
+  const expiresAt = new Date(Date.now() + 3500).toISOString();
+  const listWithDeadline = page.waitForResponse(async (result) => {
+    if (!result.url().includes("forum.list") || !result.ok()) return false;
+    const data: unknown = await result.json();
+    return (Array.isArray(data) ? data : [data]).some((entry: unknown) => {
+      const parsed = ForumList.safeParse(entry);
+      return (
+        parsed.success &&
+        Date.parse(parsed.data.result.data.checkedAt) < Date.parse(expiresAt) &&
+        parsed.data.result.data.items.some(
+          (item) => item.id === post.id && item.expiresAt === expiresAt,
+        )
+      );
+    });
+  });
+  const updated = await request.post("/trpc/forum.update", {
+    data: { id: post.id, actor, expectedRevision: post.revision, expiresAt },
+  });
+  expect(updated.ok()).toBe(true);
+  await listWithDeadline;
   await expect(page.getByText(title, { exact: true })).not.toBeVisible({
     timeout: 8000,
   });

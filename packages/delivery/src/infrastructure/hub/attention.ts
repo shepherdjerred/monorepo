@@ -121,6 +121,7 @@ const LATEST_BUILD_FIELDS = {
   repositoryId: true,
   pipelineNumber: true,
   registrationSequence: true,
+  imageRefreshIntentId: true,
   createdAt: true,
 } as const;
 

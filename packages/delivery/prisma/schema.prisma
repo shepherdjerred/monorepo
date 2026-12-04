@@ -43,18 +43,49 @@ model Build {
   platformChanges        Json?
   repositoryId           Int?
   pipelineNumber         Int?
+  imageRefreshIntentId   String?
+  imageRefreshIntent     ImageRefreshIntent?      @relation(fields: [imageRefreshIntentId], references: [id], onDelete: Restrict)
   /// Global registration order; the order key of an `attested` build (B4). Null only for rows older than the sequence.
   registrationSequence   Int?                     @default(dbgenerated("nextval('\"Build_registrationSequence_seq\"'::regclass)"))
   createdAt              DateTime                 @default(now())
   artifacts              Artifact[]
   selections             BuildArtifactSelection[]
   platformDeployments    Deployment[]             @relation("PlatformSource")
+  triggeredReferenceSets VersionSet[]            @relation("QualifiedReferenceTrigger")
+  qualifiedReferenceRequests QualifiedReferenceRecompose[]
 
   @@index([serviceId, createdAt])
   @@index([serviceId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([sourceRevision])
   @@index([createdAt(sort: Desc), id(sort: Desc)])
   @@index([serviceId, registrationSequence])
+}
+
+/// Single-flight authorization for a scheduled, exact-source image refresh.
+model ImageRefreshIntent {
+  id             String   @id
+  serviceId      String
+  sourceRevision String
+  sourceCiUrl    String
+  sourcePipelineNumber Int
+  runnerImage    String
+  catalogV2      Boolean
+  originalArtifacts Json
+  targets        String[]
+  jobNamespace   String?
+  jobName        String?
+  jobUid         String?  @unique
+  attestedPodUid String?
+  attestedPodName String?
+  scanReport Json?
+  specFingerprint String?
+  state          String   @default("requested")
+  requestedBy    String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  builds         Build[]
+
+  @@index([state])
 }
 
 model Artifact {
@@ -112,6 +143,9 @@ model VersionSet {
   /// The source environment's accepting deployment that triggered a tracking recomposition (R7).
   triggerDeploymentId String?
   triggerDeployment   Deployment?       @relation("TrackingTrigger", fields: [triggerDeploymentId], references: [id], onDelete: Restrict)
+  /// The independently qualified producer whose reference update triggered this set.
+  triggerBuildId      String?
+  triggerBuild        Build?            @relation("QualifiedReferenceTrigger", fields: [triggerBuildId], references: [id], onDelete: Restrict)
   /// Section 7: the v1 accepted set revision this one carries onto the catalog's component names and owners.
   migratedFromId      String?
   migratedFrom        VersionSet?       @relation("CatalogMigration", fields: [migratedFromId], references: [id], onDelete: Restrict)
@@ -121,6 +155,7 @@ model VersionSet {
 
   @@unique([serviceId, revision])
   @@unique([migratedFromId, serviceId])
+  @@unique([serviceId, triggerBuildId])
   @@index([serviceId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([serviceId, lineage, orderMajor, orderMinor], map: "VersionSet_serviceId_lineage_order_idx")
 }
@@ -490,6 +525,20 @@ model ComponentReference {
 
   @@id([serviceId, component])
   @@index([sourceServiceId, sourceComponent])
+}
+
+/// Durable retry of an optional pinned-reference update after source qualification.
+model QualifiedReferenceRecompose {
+  sourceBuildId  String
+  sourceBuild    Build @relation(fields: [sourceBuildId], references: [id], onDelete: Restrict)
+  targetServiceId String
+  state          String @default("pending")
+  attempts       Int @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@id([sourceBuildId, targetServiceId])
+  @@index([state, updatedAt])
 }
 
 model Request {

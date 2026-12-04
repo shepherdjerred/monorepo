@@ -5,13 +5,24 @@ set -euo pipefail
 # Install Package Control
 pc_dir="$HOME/Library/Application Support/Sublime Text/Installed Packages"
 mkdir -p "$pc_dir"
-curl -fsSL "https://packagecontrol.io/Package%20Control.sublime-package" -o "$pc_dir/Package Control.sublime-package"
+# renovate: datasource=github-releases depName=sublimehq/package_control
+PACKAGE_CONTROL_VERSION="4.2.8"
+# Refresh the upstream release asset checksum when changing PACKAGE_CONTROL_VERSION.
+PACKAGE_CONTROL_SHA256="8e146f33a48e7c42e4a2e93b0f3f9fe2282e7fcbbadd9b502fef85d15f055f83"
+pc_tmp="$(mktemp)"
+trap 'rm -f "$pc_tmp"' EXIT
+curl -fsSL "https://github.com/sublimehq/package_control/releases/download/${PACKAGE_CONTROL_VERSION}/Package.Control.sublime-package" -o "$pc_tmp"
+printf '%s  %s\n' "$PACKAGE_CONTROL_SHA256" "$pc_tmp" | shasum -a 256 --check --status
+mv "$pc_tmp" "$pc_dir/Package Control.sublime-package"
 
 # Install Catppuccin color schemes directly (Package Control may not auto-install on first run)
 cat_dir="$HOME/Library/Application Support/Sublime Text/Packages/Catppuccin"
 mkdir -p "$cat_dir"
 tmp="$(mktemp -d)"
-git clone --depth 1 https://github.com/catppuccin/sublime-text.git "$tmp" 2>/dev/null
+CATPPUCCIN_SUBLIME_COMMIT="3cbaf58c39d1b1fddb8d7d816ecd71977e542b7d"
+git -C "$tmp" init -q
+git -C "$tmp" fetch -q --depth 1 https://github.com/catppuccin/sublime-text.git "$CATPPUCCIN_SUBLIME_COMMIT"
+git -C "$tmp" checkout -q FETCH_HEAD
 cp "$tmp/build/"*.sublime-color-scheme "$cat_dir/"
 rm -rf "$tmp"
 {{- end -}}

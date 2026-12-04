@@ -94,6 +94,43 @@ function rows(
 }
 
 describe("ContextMenu with targets", () => {
+  test("leaves an excluded handle's context menu alone while preserving the row menu", () => {
+    const opened =
+      vi.fn<(open: boolean, details: ContextMenuOpenDetails) => void>();
+    const page = mount(
+      <ContextMenu
+        label="Actions"
+        targets="[data-row-id]"
+        exclude=".drag-handle"
+        onOpenChange={opened}
+        menu={<MenuItem>Copy ID</MenuItem>}
+      >
+        <div data-row-id="AI-1">
+          <button className="drag-handle">
+            <span>Drag</span>
+          </button>
+          <span>Issue</span>
+        </div>
+      </ContextMenu>,
+    );
+    const handleEvent = new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      page.querySelector(".drag-handle span")?.dispatchEvent(handleEvent);
+    });
+    expect(opened).not.toHaveBeenCalled();
+    expect(handleEvent.defaultPrevented).toBe(false);
+    const row = page.querySelector("[data-row-id]");
+    act(() => {
+      row?.dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+      );
+    });
+    expect(opened).toHaveBeenCalledWith(true, { target: row, touch: false });
+  });
+
   test("opens on a row and names it", () => {
     const opened =
       vi.fn<(open: boolean, details: ContextMenuOpenDetails) => void>();

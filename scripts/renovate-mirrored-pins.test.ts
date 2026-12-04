@@ -276,7 +276,7 @@ test("asks Modrinth for the Minecraft version each server runs", async () => {
     .object({
       customDatasources: z.record(
         z.string(),
-        z.object({ transformTemplates: z.array(z.string()) }),
+        z.object({ transformTemplates: z.array(z.string()).optional() }),
       ),
     })
     .parse(await Bun.file(`${root}/renovate.json`).json()).customDatasources;
@@ -529,17 +529,15 @@ test("leaves only catalog entries without a usable datasource unmanaged", async 
   );
   // Each records why in its notes.
   expect(unmanaged.map((entry) => entry.name)).toEqual([
-    "bluemap/archive-cli",
     "minecraft/archive-upgrader",
     "itzg/minecraft-server-java17-archive",
-    "unmined/unmined-cli",
     "woodpecker-ci/plugin-git",
   ]);
   for (const entry of unmanaged) {
     expect(entry.notes?.length, entry.name).toBeGreaterThan(0);
   }
 
-  // The tracked plugin-git image names its untracked macOS release twin.
+  // The tracked plugin-git image names its separately tracked macOS release twin.
   const config = await loadRenovateConfig();
   const twin = config.packageRules
     .filter((rule) => rule.matchDepNames?.includes("woodpeckerci/plugin-git"))

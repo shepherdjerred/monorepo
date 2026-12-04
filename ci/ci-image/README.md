@@ -47,3 +47,20 @@ Normal production image publication remains the repository's CI-image workflow:
 pin, and the existing main-push registration qualifies the pinned CI build
 through Delivery. A local export proves its recorded runtime only; it does not
 publish an image, update a pin, deploy a workload or prove a complete CI run.
+
+The `image-refresh-verifier` target is a separately qualified image for the
+protected OS package refresh Job. Its public Ed25519 verification key is
+`ci/ci-image/IMAGE_REFRESH_PUBLIC_KEY.pem`; its private signing key belongs
+only to Delivery's credential store. The public key and verifier sources enter
+the candidate fingerprint, and a changed fingerprint invalidates the key
+layer's BuildKit cache. The Job admission policy and Delivery's trusted runner
+record must agree on the exact qualified image digest. A matching image name
+alone is not sufficient. A key rotation requires a newly qualified verifier
+image and the corresponding Delivery signer change together.
+
+The verifier is an optional CI artifact during bootstrap. When both its
+`DIGEST` and `STATE.json` pin files are absent, CI can register the other CI
+images without it; a partially present pair is an error. Once the verifier is
+pinned and qualified, Delivery can propagate its immutable reference to the
+services that consume it. This describes the repository release path, not
+evidence that the runner has been qualified or deployed in a live cluster.

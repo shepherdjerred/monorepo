@@ -87,7 +87,9 @@ fi
 if ! command -v brew &>/dev/null; then
     log_info "Installing Homebrew"
     tmpfile="$(mktemp)"
-    retry 5 3 curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh -o "$tmpfile"
+    # Renovate tracks this source commit in both bootstrap scripts.
+    HOMEBREW_INSTALL_COMMIT="fd85e9884c1263aa12486391775880304aedf65c"
+    retry 5 3 curl -fsSL "https://raw.githubusercontent.com/Homebrew/install/${HOMEBREW_INSTALL_COMMIT}/install.sh" -o "$tmpfile"
     /bin/bash "$tmpfile"
     rm -f "$tmpfile"
     eval "$(/opt/homebrew/bin/brew shellenv)"
@@ -155,6 +157,7 @@ if command -v brew &>/dev/null; then
     # Woodpecker publishes no Homebrew formula, so its CLI is a pinned release
     # binary. `toolkit woodpecker` shells out to it. Assistant hosts run no
     # toolkit.
+    # renovate: datasource=github-releases depName=woodpecker-ci/woodpecker
     woodpecker_cli_version="3.21.0"
     if [ "${DOTFILES_PROFILE}" != "assistant-host" ] && [ ! -x "${HOME}/.local/bin/woodpecker-cli" ]; then
         log_info "Installing woodpecker-cli ${woodpecker_cli_version}"
@@ -280,7 +283,8 @@ fi
 # Install Fisher (fish plugin manager)
 if command -v fish &>/dev/null; then
     log_info "Installing Fisher and fish plugins"
-    fish -c "curl -fsSL https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish | source && fisher install jorgebucaran/fisher"
+    FISHER_COMMIT="791da644d33d392216f6b1a9b5fc1e470db6d7f2"
+    fish -c "curl -fsSL https://raw.githubusercontent.com/jorgebucaran/fisher/${FISHER_COMMIT}/functions/fisher.fish | source && fisher install jorgebucaran/fisher@${FISHER_COMMIT}"
     chezmoi apply --force --exclude templates && fish -c "fisher update"
     log_success "Fisher and plugins installed"
 else
@@ -361,10 +365,11 @@ if command -v bat &>/dev/null; then
     log_info "Installing bat Catppuccin themes"
     theme_dir="$(bat --config-dir)/themes"
     mkdir -p "${theme_dir}"
-    retry 3 3 curl -fsSL -o "${theme_dir}/Catppuccin Latte.tmTheme" https://github.com/catppuccin/bat/raw/main/themes/Catppuccin%20Latte.tmTheme
-    retry 3 3 curl -fsSL -o "${theme_dir}/Catppuccin Frappe.tmTheme" https://github.com/catppuccin/bat/raw/main/themes/Catppuccin%20Frappe.tmTheme
-    retry 3 3 curl -fsSL -o "${theme_dir}/Catppuccin Macchiato.tmTheme" https://github.com/catppuccin/bat/raw/main/themes/Catppuccin%20Macchiato.tmTheme
-    retry 3 3 curl -fsSL -o "${theme_dir}/Catppuccin Mocha.tmTheme" https://github.com/catppuccin/bat/raw/main/themes/Catppuccin%20Mocha.tmTheme
+    CATPPUCCIN_BAT_COMMIT="6810349b28055dce54076712fc05fc68da4b8ec0"
+    retry 3 3 curl -fsSL -o "${theme_dir}/Catppuccin Latte.tmTheme" "https://raw.githubusercontent.com/catppuccin/bat/${CATPPUCCIN_BAT_COMMIT}/themes/Catppuccin%20Latte.tmTheme"
+    retry 3 3 curl -fsSL -o "${theme_dir}/Catppuccin Frappe.tmTheme" "https://raw.githubusercontent.com/catppuccin/bat/${CATPPUCCIN_BAT_COMMIT}/themes/Catppuccin%20Frappe.tmTheme"
+    retry 3 3 curl -fsSL -o "${theme_dir}/Catppuccin Macchiato.tmTheme" "https://raw.githubusercontent.com/catppuccin/bat/${CATPPUCCIN_BAT_COMMIT}/themes/Catppuccin%20Macchiato.tmTheme"
+    retry 3 3 curl -fsSL -o "${theme_dir}/Catppuccin Mocha.tmTheme" "https://raw.githubusercontent.com/catppuccin/bat/${CATPPUCCIN_BAT_COMMIT}/themes/Catppuccin%20Mocha.tmTheme"
     bat cache --build || log_warn "bat cache rebuild failed"
     log_success "Bat themes installed"
 fi

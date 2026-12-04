@@ -77,12 +77,29 @@ test("board also supports desktop keyboard and mobile long-press touch", async (
     if (!onHandle) {
       throw new Error("Touch point is not on the move handle");
     }
+    // Advance the two competing long-press timers while the finger stays on
+    // the handle: dnd-kit lifts at 250ms and the issue menu opens at 500ms.
+    await page.clock.install();
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Input.dispatchTouchEvent", {
       type: "touchStart",
       touchPoints: [point],
     });
+    await page.clock.fastForward(250);
     await expect(card).toHaveClass(/dragging/u);
+    await page.clock.fastForward(500);
+    await page.clock.resume();
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          globalThis.requestAnimationFrame(() => {
+            resolve();
+          });
+        }),
+    );
+    await expect(page.getByRole("menu", { name: /Actions for/u })).toHaveCount(
+      0,
+    );
     const viewportWidth = page.viewportSize()?.width ?? 390;
     // Stay well inside `.board`'s 5% horizontal autoscroll bands (`x <= 19.5`
     // and `x >= 370.5` on 390px) whenever aiming at Todo, so aiming cannot
@@ -163,12 +180,14 @@ test("creates an issue, comments, votes, attaches and retains edit history", asy
 }, info) => {
   await page.goto("/issues");
   const title = `Acceptance ${info.project.name} ${String(Date.now())}`;
+  // The shortcut handler and create dialog depend on the mounted shell and
+  // its bootstrap data. The enabled button is the visible write-ready state.
+  const newIssue = page
+    .getByRole("button", { name: "New issue", exact: true })
+    .last();
+  await expect(newIssue).toBeEnabled();
   if (info.project.name === "desktop") await page.keyboard.press("c");
-  else
-    await page
-      .getByRole("button", { name: "New issue", exact: true })
-      .last()
-      .click();
+  else await newIssue.click();
   await page.getByLabel("Issue title", { exact: true }).fill(title);
   await page
     .getByPlaceholder("Add a description…")
@@ -251,6 +270,10 @@ test("palette searches typos, list peeks, themes and mobile layout work", async 
   page,
 }, info) => {
   await page.goto("/issues");
+  // The palette requires the mounted shell and its bootstrap data.
+  await expect(
+    page.getByRole("button", { name: "New issue", exact: true }).last(),
+  ).toBeEnabled();
   await page.keyboard.press("ControlOrMeta+k");
   await page.getByLabel("Search issues and commands").fill("reconciliaton");
   await expect(page.getByRole("dialog")).toContainText(

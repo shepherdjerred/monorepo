@@ -4,8 +4,10 @@ import { createDeliveryWorker } from "@shepherdjerred/homelab/cdk8s/src/resource
 import { createDeliveryWorkflowWorker } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/workflow-worker.ts";
 import {
   deliveryExecutorActivation,
+  imageRefreshBoundaryActivation,
   type DeliveryExecutorActivation,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/activation.ts";
+import { createImageRefreshBoundary } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/image-refresh-boundary.ts";
 
 /** Controller ownership is separate from the applications it deploys and rolls back. */
 export function createDeliveryControlPlaneChart(
@@ -22,6 +24,9 @@ export function createDeliveryControlPlaneChart(
     return chart;
   }
   createDeliveryWorker(chart, activation, "temporal-temporal-server-service");
+  const imageRefresh = imageRefreshBoundaryActivation(activation);
+  if (imageRefresh !== undefined)
+    createImageRefreshBoundary(chart, imageRefresh);
   createDeliveryWorkflowWorker(chart, "temporal-temporal-server-service");
   return chart;
 }

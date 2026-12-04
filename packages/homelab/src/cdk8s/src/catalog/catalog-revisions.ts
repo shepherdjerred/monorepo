@@ -278,6 +278,21 @@ function kubernetesRevisions(
     manifest,
     serviceId,
   );
+  if (
+    inputs.core.services
+      .find((service) => service.id === serviceId)
+      ?.components.some(
+        (component) =>
+          component.name === "image:ci-image-refresh-verifier" &&
+          component.optional === true,
+      ) === true
+  ) {
+    parameters["delivery.imageRefreshRunner"] = {
+      component: "image:ci-image-refresh-verifier",
+      format: "reference",
+      optional: true,
+    };
+  }
   const pipeline = registration?.pipeline;
   // A v1 parameter the rendered values do not carry (minecraft-tsmc's
   // `image.tag`) is Delivery-bound already; one the chart binds differently

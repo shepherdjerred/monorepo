@@ -1,0 +1,106 @@
+import { App, Chart } from "cdk8s";
+import { expect, test } from "vitest";
+import { imageRefreshJobManifest } from "@shepherdjerred/ops-model/image-refresh-job.ts";
+import {
+  createImageRefreshBoundary,
+  defaultedImageRefreshPodSpec,
+  imageRefreshBuildkitIngress,
+  imageRefreshPodSpecExpression,
+} from "./image-refresh-boundary.ts";
+
+const runnerImage = `docker.io/shepherdjerred/ci-base@sha256:${"a".repeat(64)}`;
+const intentId = "11111111-1111-4111-8111-111111111111";
+
+test("protected boundary requires exact qualified image and registered credential items", () => {
+  const chart = new Chart(new App(), "protected-refresh", {
+    namespace: "temporal",
+  });
+  expect(() =>
+    createImageRefreshBoundary(chart, {
+      runnerImage: "ci-base:latest",
+      registryItemId: "x",
+      pullItemId: "x",
+    }),
+  ).toThrow();
+  const valid = new Chart(new App(), "valid-refresh", {
+    namespace: "temporal",
+  });
+  createImageRefreshBoundary(valid, {
+    runnerImage,
+    registryItemId: "a".repeat(26),
+    pullItemId: "b".repeat(26),
+  });
+  const objects = valid.toJson();
+  expect(
+    objects.find(
+      (o) =>
+        o.kind === "Namespace" &&
+        o.metadata.name === "delivery-image-refresh-jobs",
+    ),
+  ).toBeDefined();
+  expect(
+    objects.find(
+      (o) =>
+        o.kind === "Role" &&
+        o.metadata.name === "delivery-image-refresh-controller",
+    ),
+  ).toMatchObject({
+    metadata: { namespace: "delivery-image-refresh-jobs" },
+    rules: expect.arrayContaining([
+      {
+        apiGroups: ["batch"],
+        resources: ["jobs"],
+        verbs: ["create", "delete", "get", "list", "patch"],
+      },
+    ]),
+  });
+  const guard = objects.find((o) => o.kind === "ValidatingAdmissionPolicy");
+  expect(guard).toMatchObject({ spec: { failurePolicy: "Fail" } });
+  const json = JSON.stringify(guard);
+  expect(json).toContain("dyn(object.spec.template.spec) ==");
+  expect(json).toContain("object.spec.template == oldObject.spec.template");
+  expect(json).toContain("/opt/image-refresh/verifier.mjs");
+  expect(json).toContain("/opt/image-refresh/run.sh");
+  expect(json).toContain(runnerImage);
+  expect(json).not.toContain("ci-base:latest");
+  expect(imageRefreshBuildkitIngress()).toMatchObject({
+    from: [
+      {
+        namespaceSelector: {
+          matchLabels: {
+            "kubernetes.io/metadata.name": "delivery-image-refresh-jobs",
+          },
+        },
+        podSelector: { matchLabels: { app: "delivery-image-refresh" } },
+      },
+    ],
+    ports: [{ protocol: "TCP" }],
+  });
+});
+
+test("admission compares the complete defaulted spec with the only variable bound to the intent annotation", () => {
+  const submitted = imageRefreshJobManifest({ intentId, runnerImage });
+  const expected = defaultedImageRefreshPodSpec(runnerImage);
+  expect(expected.containers[0]?.command).toEqual(
+    submitted.spec.template.spec.containers[0]?.command,
+  );
+  expect(expected.initContainers[0]?.env[0]?.value).toBe(intentId);
+  const expression = imageRefreshPodSpecExpression(runnerImage);
+  expect(expression).toContain(
+    'object.metadata.annotations["delivery.shepherdjerred.com/request"]',
+  );
+  expect(expression).not.toContain(intentId);
+  // Adding any extra container, volume, command, or environment value changes
+  // the full spec rather than silently passing a partial field allowlist.
+  const forged = structuredClone(expected);
+  forged.containers[0]?.env.push({
+    name: "EXTRA",
+    valueFrom: {
+      secretKeyRef: {
+        name: "delivery-image-refresh-registry",
+        key: "DOCKERHUB_PUBLISH_TOKEN",
+      },
+    },
+  });
+  expect(forged).not.toEqual(expected);
+});

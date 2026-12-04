@@ -36,7 +36,10 @@ import { createDeliveryControlPlaneChart } from "./cdk8s-charts/platform/deliver
 import { createClusterAdmissionChart } from "./cdk8s-charts/platform/cluster-admission.ts";
 import { createClusterPlatformChart } from "./cdk8s-charts/platform/cluster-platform.ts";
 import { createClusterObservabilityChart } from "./cdk8s-charts/platform/cluster-observability.ts";
-import { deliveryActivation } from "./resources/delivery/activation.ts";
+import {
+  deliveryActivation,
+  deliveryExecutorActivation,
+} from "./resources/delivery/activation.ts";
 import { transitionRendering } from "./release-configuration.ts";
 import { createCompanionCharts } from "./resources/companions/charts.ts";
 import { applyOrdinaryDeliveryImageBindings } from "./ordinary-delivery-image-bindings.ts";
@@ -67,7 +70,10 @@ import { createExperimentsChart } from "./cdk8s-charts/experiments.ts";
 /**
  * Sets up all charts for the application
  */
-export async function setupCharts(app: App): Promise<void> {
+export async function setupCharts(
+  app: App,
+  qualifiedImageRefreshRunner?: string,
+): Promise<void> {
   // The probe registry is process-global module state (see probe-registry.ts)
   // — reset it so each independent setupCharts() run (the test suite calls
   // this many times per process, once per App instance) starts clean.
@@ -85,7 +91,8 @@ export async function setupCharts(app: App): Promise<void> {
   // them; each owns its Namespace jointly with the application chart.
   createDeliveryDataChart(app);
   createTemporalDataChart(app);
-  createDeliveryChart(app, deliveryActivation());
+  const delivery = deliveryActivation(qualifiedImageRefreshRunner);
+  createDeliveryChart(app, delivery);
   createScoutChart(app, "beta");
   createScoutChart(app, "prod");
   createStarlightKarmaBotChart(app, "beta");
@@ -114,9 +121,12 @@ export async function setupCharts(app: App): Promise<void> {
   createTasknotesChart(app);
   createAlertDashboardChart(app);
   createTemporalChart(app);
-  createDeliveryControlPlaneChart(app);
+  createDeliveryControlPlaneChart(
+    app,
+    deliveryExecutorActivation(qualifiedImageRefreshRunner),
+  );
   createTrmnlDashboardChart(app);
-  createBuildkitdChart(app);
+  createBuildkitdChart(app, delivery);
   createStashChart(app);
   createStormBrainChart(app);
   createMcSandboxChart(app);

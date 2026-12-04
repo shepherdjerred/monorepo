@@ -16,7 +16,7 @@ import { renderedClaims } from "@shepherdjerred/homelab/cdk8s/src/testing/claim-
 import { PodSelectorSchema } from "@shepherdjerred/homelab/cdk8s/src/testing/pod-template-schema.ts";
 import { createWoodpeckerStepNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/step-network-policy.ts";
 import { transitionRendering } from "@shepherdjerred/homelab/cdk8s/src/release-configuration.ts";
-import { CI_NPM_CREDENTIALS_ITEM } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
+import { CI_NPM_CREDENTIALS_ITEM } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/ci-credential-items.ts";
 
 beforeEach(resetProbeRegistry);
 const activation = {
