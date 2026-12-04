@@ -1,0 +1,16 @@
+{
+  "kind": "argocd",
+  "application": "brim-service",
+  "chartRepository": "https://charts.tailnet-1a49.ts.net",
+  "chartName": "brim-service",
+  "chartComponent": "chart:brim-service",
+  "namespace": "brim-service",
+  "parameters": {},
+  "artifactParameters": {
+    "delivery.images.brim-service": "image:brim-service"
+  },
+  "verification": {
+    "url": "https://brim.tailnet-1a49.ts.net/healthz",
+    "expectedStatus": 200
+  }
+}

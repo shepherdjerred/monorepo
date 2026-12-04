@@ -76,7 +76,11 @@ test("every rendered Application and every catalog application has a reviewed re
       expect(applicationReleasePolicy(name)).toBeDefined();
   for (const [name, environment] of Object.entries(DELIVERY_ACTIVE_DELEGATIONS))
     expect(DELIVERY_DELEGATION_DEFINITIONS[name]).toBe(environment);
-  expect(Object.keys(DELIVERY_ACTIVE_DELEGATIONS)).toHaveLength(30);
+  expect(Object.keys(DELIVERY_ACTIVE_DELEGATIONS)).toHaveLength(31);
+  expect(DELIVERY_ACTIVE_DELEGATIONS).toHaveProperty(
+    "brim-service",
+    "brim-service/prod",
+  );
   expect(DELIVERY_ACTIVE_DELEGATIONS).toHaveProperty(
     "experiments",
     "experiments/prod",
