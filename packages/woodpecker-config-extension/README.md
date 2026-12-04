@@ -235,6 +235,14 @@ its step and nothing reads back the commit graph and pack index that automatic
 maintenance writes; setting them in the golden means every clone has them before
 its own first fetch.
 
+The golden's own `git gc` writes a commit graph of its complete history. Every
+checkout leaves its clone shallow, and Git neither writes nor reads a commit
+graph in a shallow repository, so the checkout deletes the clone's graph, and
+any graph a cached snapshot still carries, before its integrity check.
+Published snapshots therefore never carry one. A kept graph lists real parents
+for commits the shallow file cuts off, which `git fsck` reports as
+"commit-graph parent list for commit … is too long" (main pipeline #21686).
+
 Only steps whose workspace is a golden clone benefit: source-cache checkouts of
 work events (`woodpecker-source-cache-enabled`). Credentialless automation
 pipelines, non-work events and prepared-seed steps (performance pipelines) clear
