@@ -166,6 +166,15 @@ scheduled backups (6-hourly, daily, weekly and monthly) cover volumes. A
 continuous object copy covers SeaweedFS. There are no database WAL archives
 or application-level dumps.
 
+Backups are encrypted before they leave the cluster. Backblaze negotiates only
+classical TLS key exchange, so traffic recorded today could be decrypted by a
+future quantum computer; symmetric encryption with 256-bit keys is not exposed
+that way. The first-party Velero plugin writes every ZFS stream and every
+backup metadata object (which includes backed-up Secrets) as an
+[age](https://age-encryption.org) file, keyed from 1Password. Neither the
+plaintext nor the key crosses the Backblaze link. Server-side encryption with a
+customer key would not help: it sends the key over that same link.
+
 Object storage is SeaweedFS, which backs S3 buckets for Scout images, Glitter's
 corpus, LLM observability archives, and public PR artifacts.
 [`filer.backup`](https://github.com/shepherdjerred/monorepo/blob/main/packages/homelab/src/cdk8s/src/resources/argo-applications/storage/seaweedfs-backup.ts)

@@ -18,6 +18,35 @@ import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/app
 export const BACKBLAZE_VELERO_ITEM_ID = "i3upt4mhwczcau7ojyxfpw2s6e";
 
 /**
+ * The `velero-backup-encryption` item: the generated age passphrase
+ * (`passphrase`) that encrypts backup metadata and ZFS streams before they
+ * leave the cluster. Backblaze negotiates only classical TLS, so nothing
+ * readable, and no key, may cross that link. Losing it loses every
+ * encrypted backup.
+ */
+export const VELERO_BACKUP_ENCRYPTION_ITEM_ID = "mgqhxdrty3k5yrqk75oyfddbea";
+
+/**
+ * The first-party plugin's encrypting object store and the environment
+ * variable it and the ZFS snapshotter read the passphrase from
+ * (`images/velero-plugin/object_store.go`, `age_stream.go`).
+ */
+export const AGE_OBJECT_STORE_PROVIDER = "sjer.red/age-s3";
+export const AGE_PASSPHRASE_ENV = "VELERO_BACKUP_AGE_PASSPHRASE";
+
+/** The encrypted storage location every schedule writes to. */
+export const VELERO_STORAGE_LOCATION = "age";
+
+/**
+ * The plaintext storage location of backups taken before encryption. It is
+ * kept, not default, so those backups restore and expire by their TTL; drop
+ * it, with the legacy snapshot locations, once no Backup references it.
+ */
+export const LEGACY_VELERO_STORAGE_LOCATION = "default";
+
+const VELERO_BACKUP_ENCRYPTION_SECRET = "velero-backup-encryption";
+
+/**
  * Where Velero writes backup metadata and the openebs plugin writes ZFS
  * streams. Every storage and snapshot location must name the same bucket and
  * endpoint: the plugin's expiry sweep refuses to run otherwise. Backups taken
@@ -74,7 +103,45 @@ export function createVeleroResources(chart: Chart): OnePasswordItem {
       },
     },
   );
+  new OnePasswordItem(chart, "velero-backup-encryption-onepassword", {
+    spec: { itemPath: vaultItemPath(VELERO_BACKUP_ENCRYPTION_ITEM_ID) },
+    metadata: { name: VELERO_BACKUP_ENCRYPTION_SECRET, namespace: "velero" },
+  });
   return cloudCredentials;
+}
+
+const OBJECT_STORE_CONFIG = {
+  region: VELERO_OBJECT_STORE.region,
+  s3Url: VELERO_OBJECT_STORE.s3Url,
+  s3ForcePathStyle: "true",
+} as const;
+
+/**
+ * A ZFS snapshot location. Encrypted ones stream under `zfspv-age/`; the
+ * plaintext ones under `zfspv-incr/` hold only backups taken before
+ * encryption, and are kept for those to restore and expire.
+ */
+function zfsSnapshotLocation(
+  name: string,
+  incrementalCount: number,
+  encrypted: boolean,
+) {
+  return {
+    name,
+    provider: "openebs.io/zfspv-blockstore",
+    config: {
+      bucket: VELERO_OBJECT_STORE.bucket,
+      incrBackupCount: incrementalCount.toString(),
+      fullBackupPrefix: "zfspv-full",
+      backupPathPrefix: encrypted ? "zfspv-age" : "zfspv-incr",
+      namespace: "openebs",
+      provider: "aws",
+      ...OBJECT_STORE_CONFIG,
+      prefix: "torvalds/zfs/",
+      multiPartChunkSize: ZFS_STREAM_PART_SIZE.asString(),
+      ...(encrypted ? { encryption: "age" } : {}),
+    },
+  };
 }
 
 /**
@@ -107,7 +174,7 @@ export function createVeleroSchedules(chart: Chart): void {
               "velero.io/backup": "enabled",
             },
           },
-          storageLocation: "default",
+          storageLocation: VELERO_STORAGE_LOCATION,
           volumeSnapshotLocations: [scheduleConfig.snapshotLocation],
           ttl: scheduleConfig.ttl,
           metadata: {
@@ -151,56 +218,54 @@ export function createVeleroApp(chart: Chart) {
     configuration: {
       backupStorageLocation: [
         {
-          name: "default",
+          name: VELERO_STORAGE_LOCATION,
           bucket: VELERO_OBJECT_STORE.bucket,
           default: true,
+          provider: AGE_OBJECT_STORE_PROVIDER,
+          prefix: "torvalds/age/backups/",
+          config: OBJECT_STORE_CONFIG,
+        },
+        {
+          name: LEGACY_VELERO_STORAGE_LOCATION,
+          bucket: VELERO_OBJECT_STORE.bucket,
+          default: false,
           provider: "aws",
           // Deliberately a literal, NOT misc/nodes.ts's PROD_NODE_HOSTNAME:
           // this is a historical object prefix (cluster-global in practice),
           // kept so every bucket Velero has used shares one layout.
           prefix: "torvalds/backups/",
-          config: {
-            region: VELERO_OBJECT_STORE.region,
-            s3Url: VELERO_OBJECT_STORE.s3Url,
-            s3ForcePathStyle: "true",
-          },
+          config: OBJECT_STORE_CONFIG,
         },
       ],
       volumeSnapshotLocation: [
+        ...VELERO_SCHEDULES.map((schedule) =>
+          zfsSnapshotLocation(
+            schedule.snapshotLocation,
+            schedule.incrementalCount,
+            true,
+          ),
+        ),
+        zfsSnapshotLocation("zfspv-incr", 15, false),
+        ...VELERO_SCHEDULES.map((schedule) =>
+          zfsSnapshotLocation(
+            schedule.legacySnapshotLocation,
+            schedule.incrementalCount,
+            false,
+          ),
+        ),
+      ],
+      // The plugins run as the server's children and inherit this; it never
+      // reaches the node agent or any other pod.
+      extraEnvVars: [
         {
-          name: "zfspv-incr",
-          provider: "openebs.io/zfspv-blockstore",
-          config: {
-            bucket: VELERO_OBJECT_STORE.bucket,
-            incrBackupCount: "15", // number of incremental backups we want to have
-            fullBackupPrefix: "zfspv-full",
-            backupPathPrefix: "zfspv-incr",
-            namespace: "openebs",
-            provider: "aws",
-            region: VELERO_OBJECT_STORE.region,
-            s3Url: VELERO_OBJECT_STORE.s3Url,
-            s3ForcePathStyle: "true",
-            prefix: "torvalds/zfs/",
-            multiPartChunkSize: ZFS_STREAM_PART_SIZE.asString(),
+          name: AGE_PASSPHRASE_ENV,
+          valueFrom: {
+            secretKeyRef: {
+              name: VELERO_BACKUP_ENCRYPTION_SECRET,
+              key: "passphrase",
+            },
           },
         },
-        ...VELERO_SCHEDULES.map((schedule) => ({
-          name: schedule.snapshotLocation,
-          provider: "openebs.io/zfspv-blockstore",
-          config: {
-            bucket: VELERO_OBJECT_STORE.bucket,
-            incrBackupCount: schedule.incrementalCount.toString(),
-            fullBackupPrefix: "zfspv-full",
-            backupPathPrefix: "zfspv-incr",
-            namespace: "openebs",
-            provider: "aws",
-            region: VELERO_OBJECT_STORE.region,
-            s3Url: VELERO_OBJECT_STORE.s3Url,
-            s3ForcePathStyle: "true",
-            prefix: "torvalds/zfs/",
-            multiPartChunkSize: ZFS_STREAM_PART_SIZE.asString(),
-          },
-        })),
       ],
     },
     credentials: {

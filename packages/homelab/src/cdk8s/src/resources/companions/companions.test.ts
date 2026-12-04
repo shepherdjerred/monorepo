@@ -155,10 +155,15 @@ describe("companion charts under transition rendering", () => {
       }
   });
 
-  test("Velero's Schedules follow it, byte-identical, and its leading companion keeps only the credentials", () => {
+  test("Velero's Schedules follow it, byte-identical, and its leading companion keeps only the credentials and encryption key", () => {
     expect(
-      chartObjects("velero-companion").map((manifest) => manifest.kind),
-    ).toEqual(["OnePasswordItem"]);
+      chartObjects("velero-companion").map(
+        (manifest) => `${manifest.kind}/${manifest.metadata.name}`,
+      ),
+    ).toEqual([
+      "OnePasswordItem/cloud-credentials",
+      "OnePasswordItem/velero-backup-encryption",
+    ]);
     const schedules = chartObjects("velero-schedules");
     expect(new Set(schedules.map((manifest) => manifest.kind))).toEqual(
       new Set(["Schedule"]),
