@@ -13,7 +13,12 @@ import {
 import {
   BACKBLAZE_SEAWEEDFS_BACKUPS_ITEM_ID,
   createSeaweedfsBackup,
+  SEAWEEDFS_BACKUP_BUCKET,
   SEAWEEDFS_BACKUP_CONCURRENCY,
+  SEAWEEDFS_BACKUP_CRYPT_ADDRESS,
+  SEAWEEDFS_BACKUP_CRYPT_PREFIX,
+  SEAWEEDFS_BACKUP_CRYPT_SCRIPT,
+  SEAWEEDFS_BACKUP_ENCRYPTION_ITEM_ID,
   SEAWEEDFS_BACKUP_EXCLUDED_BUCKETS,
   SEAWEEDFS_BACKUP_REPLICATION_TOML,
   SEAWEEDFS_BACKUP_WAIT_FOR_FILER,
@@ -40,10 +45,28 @@ const ResourceSchema = z.object({
   spec: z.unknown().optional(),
 });
 
+const SidecarEnvSchema = z.object({
+  name: z.string(),
+  value: z.string().optional(),
+  valueFrom: z
+    .object({
+      secretKeyRef: z.object({ name: z.string(), key: z.string() }),
+    })
+    .optional(),
+});
+
 const DeploymentSpecSchema = z.object({
   replicas: z.number(),
   template: z.object({
     spec: z.object({
+      initContainers: z.array(
+        z.object({
+          image: z.string(),
+          restartPolicy: z.string(),
+          command: z.array(z.string()),
+          env: z.array(SidecarEnvSchema),
+        }),
+      ),
       containers: z.array(
         z.object({
           image: z.string(),
@@ -196,28 +219,80 @@ describe("SeaweedFS backup to Backblaze", () => {
     );
     expect(excluded).not.toContain("/buckets/brim-sessions");
 
-    const item = resources.find(
+    // filer.backup holds no Backblaze or crypt secret at all.
+    expect(container?.env.every((env) => env.valueFrom === undefined)).toBe(
+      true,
+    );
+  });
+});
+
+describe("SeaweedFS backup pod", () => {
+  test("only the loopback sidecar holds the Backblaze key and the crypt keys", () => {
+    const resources = synthesize();
+    const items = resources.filter(
       (resource) => resource.kind === "OnePasswordItem",
     );
-    expect(ItemSpecSchema.parse(item?.spec).itemPath).toContain(
-      BACKBLAZE_SEAWEEDFS_BACKUPS_ITEM_ID,
+    const itemName = (itemId: string) =>
+      items.find((item) =>
+        ItemSpecSchema.parse(item.spec).itemPath.endsWith(itemId),
+      )?.metadata.name;
+    const spec = DeploymentSpecSchema.parse(
+      resources.find((resource) => resource.kind === "Deployment")?.spec,
     );
-    const keys = Object.fromEntries(
-      (container?.env ?? []).map((env) => [
-        env.name,
-        env.valueFrom?.secretKeyRef,
-      ]),
+    expect(spec.template.spec.initContainers).toHaveLength(1);
+    const [sidecar] = spec.template.spec.initContainers;
+    expect(sidecar?.restartPolicy).toBe("Always");
+    expect(sidecar?.image).toMatch(/^rclone\/rclone:/u);
+    expect(sidecar?.command).toEqual([
+      "/bin/sh",
+      "-c",
+      SEAWEEDFS_BACKUP_CRYPT_SCRIPT,
+    ]);
+    expect(SEAWEEDFS_BACKUP_CRYPT_SCRIPT).toMatch(
+      /\nexec rclone serve s3 crypt: --addr 127\.0\.0\.1:18080 /u,
     );
-    expect(keys).toEqual({
-      WEED_SINK_S3_AWS_ACCESS_KEY_ID: {
-        name: item?.metadata.name,
+    const env = Object.fromEntries(
+      sidecar?.env.map((entry) => [
+        entry.name,
+        entry.valueFrom?.secretKeyRef ?? entry.value,
+      ]) ?? [],
+    );
+    expect(env).toMatchObject({
+      RCLONE_CONFIG_B2_ACCESS_KEY_ID: {
+        name: itemName(BACKBLAZE_SEAWEEDFS_BACKUPS_ITEM_ID),
         key: "B2_ACCESS_KEY_ID",
       },
-      WEED_SINK_S3_AWS_SECRET_ACCESS_KEY: {
-        name: item?.metadata.name,
+      RCLONE_CONFIG_B2_SECRET_ACCESS_KEY: {
+        name: itemName(BACKBLAZE_SEAWEEDFS_BACKUPS_ITEM_ID),
         key: "B2_SECRET_ACCESS_KEY",
       },
+      CRYPT_PASSWORD: {
+        name: itemName(SEAWEEDFS_BACKUP_ENCRYPTION_ITEM_ID),
+        key: "password",
+      },
+      CRYPT_SALT: {
+        name: itemName(SEAWEEDFS_BACKUP_ENCRYPTION_ITEM_ID),
+        key: "salt",
+      },
+      RCLONE_CONFIG_CRYPT_TYPE: "crypt",
+      RCLONE_CONFIG_CRYPT_REMOTE: `b2:${SEAWEEDFS_BACKUP_BUCKET}`,
+      RCLONE_CONFIG_B2_ENDPOINT: "https://s3.us-west-004.backblazeb2.com",
     });
+  });
+
+  test("the sink writes through the sidecar into the crypt/ prefix", () => {
+    const sink = Object.fromEntries(
+      SEAWEEDFS_BACKUP_REPLICATION_TOML.split("\n")
+        .filter((line) => line.includes(" = "))
+        .map((line) => line.split(" = ")),
+    );
+    expect(sink).toMatchObject({
+      endpoint: `"http://${SEAWEEDFS_BACKUP_CRYPT_ADDRESS}"`,
+      bucket: `"${SEAWEEDFS_BACKUP_CRYPT_PREFIX}"`,
+      directory: '"/"',
+    });
+    expect(SEAWEEDFS_BACKUP_CRYPT_ADDRESS).toMatch(/^127\.0\.0\.1:/u);
+    expect(SEAWEEDFS_BACKUP_REPLICATION_TOML).not.toContain("backblazeb2.com");
   });
 
   test("upload buffers stay well inside the memory limit", () => {
