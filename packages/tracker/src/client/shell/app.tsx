@@ -145,7 +145,7 @@ function PageHeader({
           }
         : {})}
       title={
-        recordTitle !== undefined && (route.view === "issue" || thread) ? (
+        recordTitle !== undefined && (thread || route.view === "issue") ? (
           <>
             {heading}
             <span className="ui-sr-only">: {recordTitle}</span>
