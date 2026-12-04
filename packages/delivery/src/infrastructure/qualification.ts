@@ -98,24 +98,11 @@ export function createQualifier(options: {
         "CI qualification credentials are not configured",
       );
     const ci = ciIdentity(build.ciUrl, options.origin, options.repositoryId);
-    const response = await fetchPipelineResponse(options, ci);
-    if (!response.ok)
-      throw new DeliveryError(
-        "PAUSED",
-        `CI qualification unavailable (${String(response.status)})`,
-      );
-    const raw: unknown = await response.json();
-    const pipeline = PipelineSchema.parse(raw);
-    if (
-      pipeline.number !== ci.pipelineNumber ||
-      pipeline.commit !== build.sourceRevision ||
-      pipeline.branch !== "main" ||
-      pipeline.event !== "push"
-    )
-      throw new DeliveryError(
-        "INVALID",
-        "Pipeline does not verify this exact main push revision",
-      );
+    const pipeline = await exactMainPushPipeline(
+      options,
+      ci,
+      build.sourceRevision,
+    );
     await options.recordSourceCommit({
       sourceRevision: pipeline.commit,
       message: pipeline.message,
@@ -133,15 +120,48 @@ export function createQualifier(options: {
   };
 }
 
+type PipelineReadOptions = {
+  origin: string;
+  token: string | undefined;
+  fetch?: (
+    input: string | URL | Request,
+    init?: RequestInit,
+  ) => Promise<Response>;
+};
+
+/**
+ * The Woodpecker pipeline, required to be the exact main push of
+ * `sourceRevision`: exact-main qualification's identity check. Its status is
+ * the caller's to judge; a pipeline still running is already a main push.
+ */
+export async function exactMainPushPipeline(
+  options: PipelineReadOptions,
+  ci: { repositoryId: number; pipelineNumber: number },
+  sourceRevision: string,
+): Promise<z.output<typeof PipelineSchema>> {
+  const response = await fetchPipelineResponse(options, ci);
+  if (!response.ok)
+    throw new DeliveryError(
+      "PAUSED",
+      `CI qualification unavailable (${String(response.status)})`,
+    );
+  const raw: unknown = await response.json();
+  const pipeline = PipelineSchema.parse(raw);
+  if (
+    pipeline.number !== ci.pipelineNumber ||
+    pipeline.commit !== sourceRevision ||
+    pipeline.branch !== "main" ||
+    pipeline.event !== "push"
+  )
+    throw new DeliveryError(
+      "INVALID",
+      "Pipeline does not verify this exact main push revision",
+    );
+  return pipeline;
+}
+
 async function fetchPipelineResponse(
-  options: {
-    origin: string;
-    token: string | undefined;
-    fetch?: (
-      input: string | URL | Request,
-      init?: RequestInit,
-    ) => Promise<Response>;
-  },
+  options: PipelineReadOptions,
   ci: { repositoryId: number; pipelineNumber: number },
 ): Promise<Response> {
   try {

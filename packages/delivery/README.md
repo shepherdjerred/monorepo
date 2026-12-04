@@ -1120,7 +1120,16 @@ declare `component: true` (`packages/version-catalog/src/catalog.json`), under
 the component name the catalog document uses (`catalogComponentName`: a chart
 by its name, an image by its repository basename, a GitHub source as
 `archive:<repository>`), for a service the catalog
-document declares as acquiring that component. An alias entry is pulled from
+document declares as acquiring that component. The catalog is the one the
+acquisition's own main revision commits to (B3), not the copy bundled into the
+API image, which lags main: the API requires Woodpecker to report the named
+pipeline as the exact main push of `sourceRevision`, then reads
+`packages/version-catalog/src/catalog.json` at that commit from GitHub. So a
+new component lands in one change with its acquiring service, and its main
+pipeline acquires it from the API that pipeline is about to replace. Only a
+catalog schema change needs an API that parses it to ship first. An
+acquisition without a pipeline (a producer older than that field) is held to
+the bundled catalog. An alias entry is pulled from
 and verified at its `packageName` repository. A chart
 entry is verified by bounded reads of the upstream index and archive against
 the index checksum; an image entry, or a chart served from an OCI registry
