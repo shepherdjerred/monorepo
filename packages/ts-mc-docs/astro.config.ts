@@ -51,6 +51,7 @@ export default defineConfig({
         ThemeProvider: "./src/components/ThemeProvider.astro",
         ThemeSelect: "./src/components/ThemeSelect.astro",
         PageFrame: "./src/components/PageFrame.astro",
+        SkipLink: "./src/components/SkipLink.astro",
         TwoColumnContent: "./src/components/TwoColumnContent.astro",
       },
       description: "Documentation for The Storm Minecraft server.",

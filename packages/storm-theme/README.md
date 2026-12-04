@@ -17,10 +17,13 @@ standalone sites. A standalone root is the site's own `.stormSiteHeader`; it may
 sync locally, shows the forum account when it syncs with the forum, and receives
 scenery, logos, and `theme-color` from the adapter. Standalone sites load
 `styles.css` then `site.css`, which owns the shared `.stormSite*` page frame,
-masthead, navigation, sidebar blocks, footer, and compact drawer.
-`startSiteHeader` from `./site-header` wires that header's sticky masthead,
-menus, and drawer; `onResize` reports the navigation height for site-specific
-offsets. The forum allows theme API requests from both standalone origins.
+masthead, navigation, sidebar blocks, footer, compact drawer, and the
+`.stormSkipLink` skip link. `startSiteHeader` from `./site-header` wires that
+header's sticky masthead, menus, and drawer. It publishes the sticky navigation
+height as `--storm-nav-height` on `<html>`, which `site.css` uses as scroll
+padding so focused and linked targets clear the header; `onResize` also reports
+that height for site-specific offsets. The forum allows theme API requests from
+both standalone origins.
 
 `renderCard` produces deterministic 1200×630 PNGs using Satori, Resvg, local fonts,
 and owned artwork. The public forum endpoint chooses the operator's calendar

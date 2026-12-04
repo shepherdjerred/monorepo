@@ -7,7 +7,8 @@ export type SiteHeaderOptions = {
 
 /**
  * Wires a standalone surface's `.stormSiteHeader`: the sticky masthead offset,
- * Escape and outside-click closing of its menus, and the compact drawer.
+ * the `--storm-nav-height` scroll padding, closing its menus on Escape, outside
+ * clicks, and focus leaving them, and the compact drawer.
  */
 export function startSiteHeader(
   header: HTMLElement,
@@ -19,20 +20,36 @@ export function startSiteHeader(
     if (!masthead) throw new Error("Missing Storm masthead");
     // The header's 3px top border scrolls away with the masthead.
     const mastheadHeight = masthead.getBoundingClientRect().height + 3;
+    const navigationHeight =
+      header.getBoundingClientRect().height - mastheadHeight;
     html.style.setProperty(
       "--storm-masthead-height",
       `${String(mastheadHeight)}px`,
     );
-    options.onResize?.(header.getBoundingClientRect().height - mastheadHeight);
+    html.style.setProperty(
+      "--storm-nav-height",
+      `${String(navigationHeight)}px`,
+    );
+    options.onResize?.(navigationHeight);
   }).observe(header);
-  header.addEventListener("keydown", (event) => {
+  // Header menus, not the drawer's in-place disclosures.
+  const openMenus = () =>
+    [...header.querySelectorAll<HTMLDetailsElement>("details[open]")].filter(
+      (menu) => !menu.closest(".stormSiteDrawer"),
+    );
+  document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-    const menu = target.closest("details");
-    if (menu instanceof HTMLDetailsElement) {
+    for (const menu of openMenus()) {
       menu.open = false;
       menu.querySelector("summary")?.focus();
+    }
+  });
+  header.addEventListener("focusout", (event) => {
+    const next = event.relatedTarget;
+    // Pointer interaction without a focus target is left to the click handler.
+    if (!(next instanceof Node)) return;
+    for (const menu of openMenus()) {
+      if (!menu.contains(next)) menu.open = false;
     }
   });
   document.addEventListener("click", (event) => {
@@ -127,11 +144,13 @@ function startDrawer(header: HTMLElement, sidebar: HTMLElement | null): void {
 }
 
 function trapFocus(drawer: HTMLDialogElement, event: KeyboardEvent): void {
+  // checkVisibility() also rejects links inside closed disclosures, which keep
+  // layout boxes under content-visibility: hidden.
   const controls = [
     ...drawer.querySelectorAll<HTMLElement>(
       'a[href], button:not([disabled]), summary, [tabindex="0"]',
     ),
-  ].filter((element) => element.getClientRects().length > 0);
+  ].filter((element) => element.checkVisibility());
   const first = controls[0];
   const last = controls.at(-1);
   if (last && event.shiftKey && document.activeElement === first) {
