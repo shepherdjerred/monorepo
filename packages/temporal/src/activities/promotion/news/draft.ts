@@ -1,14 +1,16 @@
 import { generateText, Output, type LanguageModelUsage } from "ai";
-import { z } from "zod/v4";
+import type { z } from "zod/v4";
 import { temporalLlmRuntime } from "#activities/agent/synthesis-runtime.ts";
-import { StormNewsDecisionSchema } from "#shared/promotion/news.ts";
+import {
+  StormNewsDecisionSchema,
+  StormNewsScreeningSchema,
+} from "#shared/promotion/news.ts";
 import { reservePromotionAi } from "#activities/promotion/control/budget.ts";
 import { promotionManifest } from "#activities/promotion/manifest.ts";
 import type { PromotionStore } from "#activities/promotion/store.ts";
 import type { readStormCommitHistory } from "./history.ts";
 
 type Commit = Awaited<ReturnType<typeof readStormCommitHistory>>[number];
-const ScreeningSchema = z.strictObject({ commits: z.array(z.hash("sha1")) });
 
 export function stormNewsDestinations() {
   return promotionManifest.targets.filter(
@@ -87,7 +89,7 @@ export async function draftStormNews(input: {
       files.slice(0, 12),
     ]);
     const result = await decide(
-      ScreeningSchema,
+      StormNewsScreeningSchema,
       [
         "Select commit IDs worth investigating as potentially meaningful Storm player news. Return an empty set if there is none. Only return IDs from the supplied batch.",
         JSON.stringify(manifest),
