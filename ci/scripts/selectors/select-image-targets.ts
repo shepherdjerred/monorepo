@@ -9,7 +9,6 @@
  */
 
 import {
-  manifestChangeIsGlobal,
   parseLockfile,
   closureFingerprint,
   closurePackageIds,
@@ -19,11 +18,16 @@ import type {
   FilePair,
   LockfilePair,
 } from "./select-image-targets-lockfile.ts";
+import {
+  manifestReasons,
+  rootManifestChange,
+} from "./select-image-targets-manifests.ts";
 
 import {
   loadWorkspaces,
+  NON_IMAGE_WORKSPACE_DIRS,
   pathMatchesPrefix,
-  targetClosureDirs,
+  targetInstallClosureDirs,
   workspaceSourceChanges,
 } from "./select-image-targets-workspaces.ts";
 import type { WorkspacePackage } from "./select-image-targets-workspaces.ts";
@@ -63,6 +67,15 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
     "temporal-worker": [
       "packages/toolkit/",
       "ci/scripts/images/harden-codex-launcher.ts",
+      // The runtime copies scripts/lib, and the Delivery Argo CD bundle
+      // imports it, although scripts/ is no image workspace.
+      "scripts/lib/",
+      // The build stage compiles with Scout's TypeScript base config, gates
+      // the Media regex SDK on the .mise.toml pin, and installs 7-Zip from its
+      // mise.lock artifact.
+      "packages/scout-for-lol/tsconfig.base.json",
+      ".mise.toml",
+      "mise.lock",
     ],
     // Arcade's native SpaghettiKart context is the Mario Kart Dockerfile's
     // spaghetti-builder stage, built from the pinned spaghetti-src inputs. Its
@@ -73,7 +86,18 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
       "packages/discord-plays-mario-kart/spaghetti-src/",
       "packages/discord-plays-pokemon/Dockerfile",
       "packages/discord-plays-pokemon/wasm-src/",
+      // The Emerald ABI gate (arcade-emerald-abi) builds the Pokemon frontend
+      // and runs vitest with the root config. Only its empty marker enters
+      // the image, but a change that breaks the gate must fail in its own PR.
+      "packages/discord-plays-pokemon/packages/frontend/",
+      "vitest.config.ts",
+      // The Pokemon agent's knowledge root ships in the runtime image.
+      "packages/discord-plays-pokemon/.agents/",
+      "packages/discord-plays-pokemon/AGENTS.md",
+      "packages/discord-plays-pokemon/knowledge/",
     ],
+    // golink's client build and runtime both copy the platform model.
+    golink: ["packages/homelab/src/platform-model.json"],
     infra: [
       "packages/homelab/src/domain-registry.json",
       "packages/homelab/src/domain-registry.ts",
@@ -95,7 +119,9 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
       "packages/the-storm/public-status.json",
       // The Dockerfile also reads these named contexts during plugin compilation.
       "packages/feature-flags/src/managed-flag-inventory.json",
+      "packages/mc-harness/src/protocol/evidence-contract.json",
       "packages/storm-brain/contracts/companion-chat.json",
+      "packages/storm-brain/contracts/content-moderation.json",
       // glitter-boys-launcher's context is its package; the image compiles the
       // Cargo workspace there.
       "packages/glitter-boys-launcher/.dockerignore",
@@ -103,6 +129,11 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
       "packages/glitter-boys-launcher/Cargo.toml",
       "packages/glitter-boys-launcher/Dockerfile",
       "packages/glitter-boys-launcher/crates/",
+      // launcher-core, which the service links, compiles these in with
+      // include_str!.
+      "packages/glitter-boys-launcher/catalog.json",
+      "packages/glitter-boys-launcher/prerequisites.json",
+      "packages/glitter-boys-launcher/release-profile.json",
     ],
   };
 
@@ -110,7 +141,8 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
 export type SelectorInputs = {
   lockfiles?: LockfilePair;
   rootPackageJson?: FilePair;
-  scriptsPackageJson?: FilePair;
+  /** Base/head of each changed tooling manifest (NON_IMAGE_WORKSPACE_DIRS). */
+  toolingPackageJsons?: Readonly<Record<string, FilePair>>;
 };
 
 function lockfileChangedTargets(
@@ -121,8 +153,11 @@ function lockfileChangedTargets(
   const base = parseLockfile(lockfiles.base);
   const head = parseLockfile(lockfiles.head);
   const changed = new Set<string>();
+  // The install closure: tooling workspaces' dependencies are installed into
+  // every image whose closure depends on them, though no image copies their
+  // source.
   for (const [target, owner] of Object.entries(IMAGE_TARGET_OWNERS)) {
-    const closureDirs = targetClosureDirs(target, owner, packages);
+    const closureDirs = targetInstallClosureDirs(target, owner, packages);
     const baseFp = closureFingerprint(closureDirs, base);
     const headFp = closureFingerprint(closureDirs, head);
     if (baseFp === null || headFp === null || baseFp !== headFp) {
@@ -192,30 +227,6 @@ function globalInputReason(changedPaths: readonly string[]): string | null {
     );
     if (prefix !== undefined) {
       return `global image input changed: ${path} (matches ${prefix})`;
-    }
-  }
-  return null;
-}
-
-// Root manifests: global unless the delta is confined to attributable keys
-// (repo tooling). The accompanying bun.lock change — if any — is attributed
-// by the closure fingerprints; the root workspace is in no image closure, so
-// a pure tooling bump correctly selects nothing. A missing pair fails open.
-function manifestGlobalReason(
-  changedPaths: readonly string[],
-  inputs?: SelectorInputs,
-): string | null {
-  const manifestPairs: readonly (readonly [string, FilePair | undefined])[] = [
-    ["package.json", inputs?.rootPackageJson],
-    ["scripts/package.json", inputs?.scriptsPackageJson],
-  ];
-  for (const [path, pair] of manifestPairs) {
-    if (!changedPaths.includes(path)) continue;
-    if (pair === undefined) {
-      return `${path} changed but base/head contents were unavailable (fail-open)`;
-    }
-    if (manifestChangeIsGlobal(pair)) {
-      return `${path} changed outside attributable keys (devDependencies/scripts)`;
     }
   }
   return null;
@@ -294,7 +305,7 @@ async function addPatchReasons(options: {
   const lock = parseLockfile(lockHead);
   const closureIds = new Map<string, Set<string>>();
   for (const [target, owner] of Object.entries(IMAGE_TARGET_OWNERS)) {
-    const dirs = targetClosureDirs(target, owner, packages);
+    const dirs = targetInstallClosureDirs(target, owner, packages);
     const ids = closurePackageIds(dirs, lock);
     if (ids === null) {
       throw new Error(`closure dirs missing from lockfile for ${target}`);
@@ -374,9 +385,12 @@ export async function selectImageTargetsWithReasons(
     return allTargetsResult(changedPaths, globalReason);
   }
 
-  const manifestReason = manifestGlobalReason(changedPaths, inputs);
-  if (manifestReason !== null) {
-    return allTargetsResult(changedPaths, manifestReason);
+  const rootManifest = rootManifestChange(
+    changedPaths,
+    inputs?.rootPackageJson,
+  );
+  if (rootManifest.globalReason !== null) {
+    return allTargetsResult(changedPaths, rootManifest.globalReason);
   }
 
   const packages = await loadWorkspaces(repoRoot);
@@ -384,6 +398,14 @@ export async function selectImageTargetsWithReasons(
   addClosureReasons(changedPaths, packages, reasons);
   addPrefixReasons(changedPaths, reasons);
   addSharedApplicationReasons(changedPaths, reasons);
+  for (const { target, reason } of manifestReasons({
+    changedPaths,
+    packages,
+    addedWorkspaces: rootManifest.addedWorkspaces,
+    toolingManifests: inputs?.toolingPackageJsons ?? {},
+  })) {
+    addReason(reasons, target, reason);
+  }
 
   const patchPaths = changedPaths.filter((path) => path.startsWith("patches/"));
   if (patchPaths.length > 0) {
@@ -506,12 +528,14 @@ async function main(): Promise<void> {
   if (changedPaths.includes("package.json")) {
     inputs.rootPackageJson = await changedFilePair(base, "package.json");
   }
-  if (changedPaths.includes("scripts/package.json")) {
-    inputs.scriptsPackageJson = await changedFilePair(
-      base,
-      "scripts/package.json",
-    );
+  const toolingPackageJsons: Record<string, FilePair> = {};
+  for (const dir of NON_IMAGE_WORKSPACE_DIRS) {
+    const manifest = `${dir}package.json`;
+    if (changedPaths.includes(manifest)) {
+      toolingPackageJsons[manifest] = await changedFilePair(base, manifest);
+    }
   }
+  inputs.toolingPackageJsons = toolingPackageJsons;
   const { targets, report } = await selectImageTargetsWithReasons(
     changedPaths,
     process.cwd(),
