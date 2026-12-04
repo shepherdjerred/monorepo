@@ -66,6 +66,22 @@
     gap: var(--ui-space-2);
     padding: var(--ui-space-4) var(--ui-gutter) 0;
   }
+  /*
+   * Inside content that already sits at the gutter (a dialog's body, a
+   * section's padded body, a disclosure's body, a timeline item, anything
+   * marked `.ui-inset`) the row drops its own side gutter, so its buttons
+   * end where the fields above them end.
+   */
+  :is(
+      .ui-dialog-body,
+      .ui-section-body,
+      .ui-disclosure-body,
+      .ui-timeline-body,
+      .ui-inset
+    )
+    .ui-form-actions {
+    padding-inline: 0;
+  }
   .ui-form-actions-status {
     margin-right: auto;
   }
