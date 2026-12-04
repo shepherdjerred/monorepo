@@ -2017,8 +2017,12 @@ For a native owner bump, the executor uses the existing listing's bump control
 and records acceptance, rejection or an explicit site cooldown. It does not need
 an independent historical eligibility proof before attempting the selected bump.
 Preview inspects that path and stops before the effect; it cannot prove acceptance.
-Reddit uses `old.reddit.com`. The caller supplies appropriate approved content,
-including substantive news when selecting a forum news action.
+Reddit replies use `old.reddit.com`. The standalone r/mcservers task opens
+the modern composer and qualifies the `SMP` flair while the composer is blank.
+Its scoped picker interaction verifies native keyboard focus before opening the
+picker. The existing account, challenge, and publication checks still apply.
+The caller supplies appropriate approved content, including substantive news
+when selecting a forum news action.
 
 The runner retains ownership locks and checks publishing configuration, pauses,
 stored deadlines, the manifest's minimum interval and its persisted 15–30 minute

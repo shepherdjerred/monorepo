@@ -1,5 +1,5 @@
 import { runInNewContext } from "node:vm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   assertRedditBrowserAccess,
   readRedditCommentReceipt,
@@ -11,6 +11,7 @@ import {
   type RedditPageReader,
 } from "./browser-reader.ts";
 import {
+  mcserversModernBrowserAccessScript,
   redditBrowserAccessScript,
   redditCommentReceiptScript,
   redditFeedPageScript,
@@ -18,9 +19,101 @@ import {
   redditThreadScript,
 } from "./browser-scripts.ts";
 import {
+  checkRedditAccountRead,
   RedditBrowserAccount,
   reportRedditBrowserFailure,
 } from "#activities/promotion/access/reddit-account.ts";
+
+describe("scoped modern r/mcservers access", () => {
+  const composer = "https://www.reddit.com/r/mcservers/submit/";
+  const post = "https://www.reddit.com/r/mcservers/comments/abc123/storm/";
+  function read(
+    url: string,
+    { signedIn = true, authorId = "t2_storm", widget = false } = {},
+  ) {
+    const ownAccount = { "logged-in-user-id": "t2_storm" };
+    return runInNewContext(mcserversModernBrowserAccessScript, {
+      location: new URL(url),
+      performance: { getEntriesByType: () => [] },
+      document: {
+        title: "Reddit fixture",
+        body: { innerText: "" },
+        querySelectorAll: () => [],
+        querySelector: (selector: string) => {
+          let attrs: Record<string, string> | undefined;
+          if (signedIn && selector.startsWith("shreddit-app"))
+            attrs = ownAccount;
+          if (url === composer && selector.startsWith("drafts-modal"))
+            attrs = { "prefixed-name": "u/the_storm_mc" };
+          if (url === composer && selector.startsWith("community-author-flair"))
+            attrs = { username: "the_storm_mc" };
+          if (
+            url === post &&
+            selector.startsWith('shreddit-post[id="t3_abc123"]')
+          )
+            attrs = { "author-id": authorId, author: "the_storm_mc" };
+          if (widget && selector.startsWith(".g-recaptcha")) return {};
+          return attrs === undefined
+            ? null
+            : { getAttribute: (key: string) => attrs?.[key] ?? null };
+        },
+      },
+    }) as unknown;
+  }
+
+  it("requires independent session identity for the composer and own exact post", () => {
+    for (const page of [composer, post]) {
+      expect(read(page)).toMatchObject({
+        oldReddit: false,
+        loggedInUsername: "the_storm_mc",
+      });
+      expect(read(page, { signedIn: false })).toMatchObject({
+        loggedInUsername: null,
+      });
+    }
+    expect(read(post, { authorId: "t2_other" })).toMatchObject({
+      loggedInUsername: null,
+    });
+  });
+
+  it("preserves composer verification and does not enable modern reads for outreach", async () => {
+    const options = {
+      signal: new AbortController().signal,
+      redditAccount: {
+        success: vi.fn(),
+        failure: vi.fn(),
+        stopComposer: vi.fn(),
+      },
+    };
+    const scan = vi.fn(async () => null);
+    const evaluate = vi.fn(async () => read(composer, { widget: true }));
+    await expect(
+      checkRedditAccountRead({
+        options,
+        targetId: "reddit-mcservers",
+        url: composer,
+        scan,
+        evaluate,
+      }),
+    ).rejects.toThrow("verification to submit in this composer");
+    expect(options.redditAccount.stopComposer).toHaveBeenCalledOnce();
+    expect(evaluate).toHaveBeenLastCalledWith(
+      mcserversModernBrowserAccessScript,
+    );
+    evaluate.mockResolvedValueOnce(read(composer));
+    await expect(
+      checkRedditAccountRead({
+        options,
+        targetId: "reddit-outreach-abc123",
+        url: composer,
+        scan,
+        evaluate,
+      }),
+    ).rejects.toThrow("Use Old Reddit");
+    expect(evaluate).toHaveBeenLastCalledWith(redditBrowserAccessScript);
+    expect(options.redditAccount.success).not.toHaveBeenCalled();
+  });
+});
 
 const community = "MinecraftServer";
 const feedUrl = `https://old.reddit.com/r/${community}/new/`;

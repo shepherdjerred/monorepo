@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { harness } from "./tool-test-support.ts";
+import { MCSERVERS_COMPOSER_URL } from "./reddit-discovery/browser-scripts.ts";
 
 describe("Reddit reply composer", () => {
   it("sends only the assigned content and refuses a second click even after successful transport", async () => {
@@ -38,6 +39,48 @@ describe("Reddit reply composer", () => {
 });
 
 describe("native pointer preflight", () => {
+  it("brokers the observed r/mcservers picker while preview keeps submit and arbitrary keys guarded", async () => {
+    const test = await harness(true, false, 80, {
+      targetId: "reddit-mcservers",
+    });
+    test.currentUrl.mockResolvedValue(MCSERVERS_COMPOSER_URL);
+    test.control.mockResolvedValueOnce({
+      ref: "e1",
+      role: "button",
+      tag: "button",
+      name: "Add flair and tags *",
+    });
+    test.attribute.mockResolvedValueOnce("button");
+    const focus = vi
+      .spyOn(test.browser, "hasFocusedMcserversFlair")
+      .mockResolvedValue(true);
+    const journal = vi.spyOn(test.journal, "beforeMutation");
+    await expect(
+      test.handle({ endpoint: "action", body: { kind: "click", ref: "e1" } }),
+    ).resolves.toEqual({ flairPickerActivated: true });
+    expect(focus).toHaveBeenCalledOnce();
+    expect(journal).not.toHaveBeenCalled();
+    expect(test.action.mock.calls).toEqual([
+      [{ kind: "focus", ref: "e1" }],
+      [{ kind: "press", key: "Enter" }],
+    ]);
+
+    await expect(
+      test.handle({
+        endpoint: "action",
+        body: { kind: "press", key: "Enter" },
+      }),
+    ).rejects.toThrow();
+    await expect(
+      test.handle({
+        endpoint: "action",
+        body: { kind: "click", ref: "e4", submit: true },
+      }),
+    ).rejects.toThrow();
+    expect(focus).toHaveBeenCalledOnce();
+    expect(test.action).toHaveBeenCalledTimes(2);
+  });
+
   it("rejects a model-supplied humanization override before native actions", async () => {
     const test = await harness(false);
     const beforeMutation = vi.spyOn(test.journal, "beforeMutation");

@@ -1,4 +1,5 @@
 import type { PromotionTarget } from "#shared/promotion/model.ts";
+import { MCSERVERS_COMPOSER_URL } from "#activities/promotion/reddit-discovery/browser-scripts.ts";
 import type { AccessibleNode } from "./browser-snapshot.ts";
 import type { PromotionTaskJournal } from "#activities/promotion/publication/task.ts";
 
@@ -62,6 +63,134 @@ export function isRedditFlairDisclosure(
     label.name === "Choose A Flair" &&
     node.depth !== undefined &&
     label.depth === node.depth - 1
+  );
+}
+
+const MCSERVERS_FLAIR_LABEL = "Add flair and tags *";
+
+function isMcserversFlairButton(node: AccessibleNode) {
+  return (
+    node.tag === "button" &&
+    node.role === "button" &&
+    node.name === MCSERVERS_FLAIR_LABEL &&
+    node.disabled !== true
+  );
+}
+
+/** Read the actual focused control, including focus retargeted to a shadow host. */
+export const mcserversFlairFocusScript = String.raw`(() => {
+  let focused = document.activeElement;
+  let inFlairModal = false;
+  while (focused?.shadowRoot?.activeElement) {
+    inFlairModal ||= focused.localName === "r-post-flairs-modal";
+    focused = focused.shadowRoot.activeElement;
+  }
+  if (
+    location.href !== ${JSON.stringify(MCSERVERS_COMPOSER_URL)} ||
+    focused?.localName !== "button" ||
+    focused.getAttribute("type") !== "button" ||
+    focused.disabled ||
+    !(inFlairModal || focused.closest("r-post-flairs-modal")) ||
+    focused.innerText.replace(/\s+/g, " ").trim() !== ${JSON.stringify(MCSERVERS_FLAIR_LABEL)}
+  ) return false;
+  let hasBlankTitle = false;
+  const roots = [document];
+  while (roots.length) {
+    for (const element of roots.pop().querySelectorAll("*")) {
+      if (element.shadowRoot) roots.push(element.shadowRoot);
+      if (!element.matches('textarea,[contenteditable="true"],[role="textbox"]') ||
+          !element.getClientRects().length) continue;
+      if ((element.value ?? element.innerText ?? "").trim() !== "") return false;
+      if (/title/i.test(element.getAttribute("aria-label") ?? element.getAttribute("placeholder") ?? element.name ?? "")) {
+        hasBlankTitle = true;
+      }
+    }
+  }
+  return hasBlankTitle;
+})()`;
+
+export function createMcserversFlairOpener(input: {
+  browser: Pick<
+    BrowserControls,
+    "accessibleControl" | "attribute" | "currentUrl"
+  > & {
+    controlState: (
+      ref: string,
+    ) => Promise<{ rendered: boolean; enabled: boolean }>;
+    hasFocusedMcserversFlair: () => Promise<boolean>;
+    action: (
+      operation:
+        { kind: "focus"; ref: string } | { kind: "press"; key: "Enter" },
+    ) => Promise<unknown>;
+  };
+  targetId: string;
+  reconciliation: boolean;
+}) {
+  const { browser, targetId, reconciliation } = input;
+  let activated = false;
+  return async (body: {
+    kind: string;
+    ref?: string | undefined;
+    submit?: boolean | undefined;
+    waitNav?: boolean | undefined;
+    credential?: string | undefined;
+  }) => {
+    const { ref } = body;
+    if (
+      ref === undefined ||
+      reconciliation ||
+      targetId !== "reddit-mcservers" ||
+      body.kind !== "click" ||
+      body.submit === true ||
+      body.waitNav === true ||
+      body.credential !== undefined ||
+      (await browser.currentUrl()) !== MCSERVERS_COMPOSER_URL ||
+      !isMcserversFlairButton(await browser.accessibleControl(ref))
+    )
+      return false;
+    if (activated)
+      throw new Error("The r/mcservers flair picker was already opened");
+    const { rendered, enabled } = await browser.controlState(ref);
+    if (
+      !rendered ||
+      !enabled ||
+      (await browser.attribute(ref, "type")) !== "button"
+    )
+      throw new Error("The r/mcservers flair picker is unavailable");
+    await browser.action({ kind: "focus", ref });
+    if (!(await browser.hasFocusedMcserversFlair()))
+      throw new Error(
+        "The r/mcservers flair button did not receive focus in a blank composer",
+      );
+    activated = true;
+    await browser.action({ kind: "press", key: "Enter" });
+    if ((await browser.currentUrl()) !== MCSERVERS_COMPOSER_URL)
+      throw new Error(
+        "The r/mcservers flair picker changed the composer route",
+      );
+    return true;
+  };
+}
+
+export async function isPromotionSearchAction(
+  browser: Pick<BrowserControls, "attribute">,
+  body: { kind: string; ref?: string | undefined; key?: string | undefined },
+) {
+  if (
+    body.ref === undefined ||
+    (body.kind === "press" && body.key !== "Enter") ||
+    !["fill", "type", "press"].includes(body.kind)
+  )
+    return false;
+  const type = await browser.attribute(body.ref, "type");
+  if (type === "search") return true;
+  const role = await browser.attribute(body.ref, "role");
+  return (
+    role === "searchbox" ||
+    (role === "combobox" &&
+      /\bsearch\b/i.test(
+        (await browser.attribute(body.ref, "aria-label")) ?? "",
+      ))
   );
 }
 
