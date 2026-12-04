@@ -138,49 +138,47 @@ function ResolutionForm({
   });
   return (
     <form
-      className="forum-composer"
+      className="ui-section-body forum-form"
       aria-label={mode === "resolve" ? "Resolve post" : "Reopen post"}
       onSubmit={(event) => {
         event.preventDefault();
         mutateState.mutate();
       }}
     >
-      <div className="forum-composer-fields">
-        {mode === "resolve" ? (
-          <Field label="Resolution evidence" id="forum-resolution-note">
-            {(control) => (
-              <Textarea
-                {...control}
-                required
-                value={note}
-                disabled={mutateState.isPending}
-                placeholder="Record the verification or cleanup evidence…"
-                onChange={(event) => {
-                  setNote(event.target.value);
-                }}
-              />
-            )}
-          </Field>
-        ) : (
-          <p className="ui-muted">
-            Reopen this post? An expired notice stays expired until its
-            expiration is edited.
-          </p>
-        )}
-        {mutateState.error !== null && (
-          <div>
-            <Button
-              onClick={() => {
-                setExpectedRevision(post.revision);
-                mutateState.reset();
+      {mode === "resolve" ? (
+        <Field label="Resolution evidence" id="forum-resolution-note">
+          {(control) => (
+            <Textarea
+              {...control}
+              required
+              value={note}
+              disabled={mutateState.isPending}
+              placeholder="Record the verification or cleanup evidence…"
+              onChange={(event) => {
+                setNote(event.target.value);
               }}
-            >
-              Use latest revision after reviewing changes
-            </Button>
-          </div>
-        )}
-      </div>
+            />
+          )}
+        </Field>
+      ) : (
+        <p className="ui-muted">
+          Reopen this post? An expired notice stays expired until its expiration
+          is edited.
+        </p>
+      )}
       {mutateState.error !== null && <ErrorNotice error={mutateState.error} />}
+      {mutateState.error !== null && (
+        <div>
+          <Button
+            onClick={() => {
+              setExpectedRevision(post.revision);
+              mutateState.reset();
+            }}
+          >
+            Use latest revision after reviewing changes
+          </Button>
+        </div>
+      )}
       <FormActions
         submit={mode === "resolve" ? "Resolve post" : "Reopen post"}
         pending={mutateState.isPending}

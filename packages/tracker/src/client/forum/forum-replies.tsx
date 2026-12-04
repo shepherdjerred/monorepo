@@ -81,12 +81,11 @@ function InlineReplyEditor({
         }}
       />
       {update.error !== null && <ErrorNotice error={update.error} />}
-      <div className="forum-inline-actions">
-        <Button onClick={onDone}>Cancel</Button>
-        <Button type="submit" variant="primary" disabled={update.isPending}>
-          {update.isPending ? "Saving…" : "Save reply"}
-        </Button>
-      </div>
+      <FormActions
+        submit="Save reply"
+        pending={update.isPending}
+        cancel={<Button onClick={onDone}>Cancel</Button>}
+      />
     </form>
   );
 }
@@ -141,12 +140,12 @@ function NestedReplyForm({
         )}
       </Field>
       {send.error !== null && <ErrorNotice error={send.error} />}
-      <div className="forum-inline-actions">
-        <Button onClick={onClose}>Cancel</Button>
-        <Button type="submit" variant="primary" disabled={send.isPending}>
-          {send.isPending ? "Posting…" : "Post sub-reply"}
-        </Button>
-      </div>
+      <FormActions
+        submit="Post sub-reply"
+        pending={send.isPending}
+        pendingLabel="Posting…"
+        cancel={<Button onClick={onClose}>Cancel</Button>}
+      />
     </form>
   );
 }
@@ -478,28 +477,26 @@ export function ForumRepliesSection({
       )}
       {writable && (
         <form
-          className="forum-composer"
+          className="ui-section-body forum-form"
           aria-label="Reply to the thread"
           onSubmit={(event) => {
             event.preventDefault();
             postReply.mutate();
           }}
         >
-          <div className="forum-composer-fields">
-            <Field label="Reply text" id="forum-main-reply">
-              {(control) => (
-                <MarkdownEditor
-                  id={control.id}
-                  label="Reply text"
-                  required
-                  placeholder="Write a reply…"
-                  value={replyDraft.text}
-                  onChange={replyDraft.setText}
-                  onAttachments={replyDraft.addAttachments}
-                />
-              )}
-            </Field>
-          </div>
+          <Field label="Reply text" id="forum-main-reply">
+            {(control) => (
+              <MarkdownEditor
+                id={control.id}
+                label="Reply text"
+                required
+                placeholder="Write a reply…"
+                value={replyDraft.text}
+                onChange={replyDraft.setText}
+                onAttachments={replyDraft.addAttachments}
+              />
+            )}
+          </Field>
           {postReply.error !== null && <ErrorNotice error={postReply.error} />}
           <FormActions submit="Post reply" pending={postReply.isPending} />
         </form>

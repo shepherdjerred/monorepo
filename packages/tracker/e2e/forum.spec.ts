@@ -116,11 +116,7 @@ test("creates discussions and shows expired notices in history without horizonta
   await form
     .getByLabel("Body", { exact: true })
     .fill("What evidence establishes a recovered build?");
-  // Save post sits in the dialog's actions row, after the form.
-  await page
-    .getByRole("dialog", { name: "New post" })
-    .getByRole("button", { name: "Save post", exact: true })
-    .click();
+  await form.getByRole("button", { name: "Save post", exact: true }).click();
 
   await expect(page).toHaveURL(/\/forum\/FM-\d+$/u);
   await expect(

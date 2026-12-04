@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { useIsMutating, useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type { ForumKind } from "#shared/forum.ts";
 import { IdentifierSchema } from "#shared/schema.ts";
 import { api } from "#client/data/api.ts";
@@ -8,7 +8,7 @@ import { useDraft } from "#client/data/use-draft.ts";
 import { useShell } from "#client/shell/shell-context.ts";
 import { MarkdownEditor } from "#client/ui/markdown.tsx";
 import { ErrorNotice } from "#client/ui/ui.tsx";
-import { Button, Dialog, DialogClose, Field } from "@shepherdjerred/console-ui";
+import { Button, Dialog, Field, FormActions } from "@shepherdjerred/console-ui";
 import {
   fromLocalDateTimeValue,
   toLocalDateTimeValue,
@@ -125,20 +125,16 @@ type PostFormProps = {
   created?: (createdPost: Post) => void;
 };
 
-const saveKey = (formId: string) => ["forum", "save-post", formId] as const;
-
 /**
- * New post or Edit post as a console-ui `Dialog`: the form in its body,
- * Cancel and Save post in its actions row. The form mounts while open, so
- * each opening starts from the post or the prefill.
+ * New post or Edit post as a console-ui `Dialog`. The form mounts while
+ * open, so each opening starts from the post or the prefill, and ends in
+ * its own `FormActions` row.
  */
 export function PostDialog({
   title,
   open,
   ...props
 }: PostFormProps & { title: string; open: boolean }) {
-  const formId = useId();
-  const saving = useIsMutating({ mutationKey: saveKey(formId) }) > 0;
   return (
     <Dialog
       title={title}
@@ -149,33 +145,13 @@ export function PostDialog({
         }
       }}
       size="lg"
-      actions={
-        <>
-          <DialogClose render={<Button />}>Cancel</DialogClose>
-          <Button
-            type="submit"
-            form={formId}
-            variant="primary"
-            disabled={saving}
-            aria-busy={saving ? true : undefined}
-          >
-            {saving ? "Saving…" : "Save post"}
-          </Button>
-        </>
-      }
     >
-      {open && <PostForm formId={formId} {...props} />}
+      {open && <PostForm {...props} />}
     </Dialog>
   );
 }
 
-function PostForm({
-  formId,
-  post,
-  prefill,
-  close,
-  created,
-}: PostFormProps & { formId: string }) {
+function PostForm({ post, prefill, close, created }: PostFormProps) {
   const baseId = useId();
   const { bootstrap } = useShell();
   const actor = useCurrentActor();
@@ -210,7 +186,6 @@ function PostForm({
   });
 
   const save = useMutation({
-    mutationKey: saveKey(formId),
     mutationFn: () => {
       const common = buildPostFields({
         kind,
@@ -252,7 +227,6 @@ function PostForm({
 
   return (
     <form
-      id={formId}
       className="forum-form"
       aria-label={isCreate ? "New forum post" : "Edit forum post"}
       onSubmit={(event) => {
@@ -360,6 +334,11 @@ function PostForm({
             </Button>
           </div>
         )}
+        <FormActions
+          submit="Save post"
+          pending={save.isPending}
+          cancel={<Button onClick={close}>Cancel</Button>}
+        />
       </fieldset>
     </form>
   );

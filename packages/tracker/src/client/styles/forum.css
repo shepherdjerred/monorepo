@@ -124,32 +124,6 @@
   }
 }
 
-/* A full-bleed form under a section (the reply box, resolving): its
-   fields at the gutter, then console-ui's FormActions row. */
-.forum-composer {
-  display: grid;
-  gap: var(--ui-space-2);
-  padding-bottom: var(--ui-space-4);
-}
-
-.forum-composer-fields {
-  display: grid;
-  gap: var(--ui-space-3);
-  padding: 0 var(--ui-gutter);
-
-  & .editor {
-    margin: 0;
-  }
-}
-
-/* Save and Cancel for an editor inside a reply. */
-.forum-inline-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--ui-space-2);
-}
-
 /* The post form's fieldset, which disables every field while saving. */
 .forum-fieldset {
   display: grid;

@@ -1,11 +1,11 @@
-import { useId, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import {
   Button,
   Dialog,
-  DialogClose,
   Field,
+  FormActions,
   Textarea,
 } from "@shepherdjerred/console-ui";
 import { IdentifierSchema, TeamKeySchema } from "#shared/schema.ts";
@@ -18,23 +18,16 @@ import { notify } from "#client/ui/toast.ts";
 import { ErrorNotice, TeamSelect } from "#client/ui/ui.tsx";
 import { useRefreshForum, type PostDetail } from "./data.ts";
 
-/**
- * A forum dialog whose form's submit sits in the dialog's actions row,
- * after Cancel.
- */
-function FormDialog({
+/** A forum dialog; the form inside it ends in its own `FormActions`. */
+function ForumDialog({
   title,
   open,
   onClose,
-  formId,
-  submit,
   children,
 }: {
   title: string;
   open: boolean;
   onClose: () => void;
-  formId: string;
-  submit: { label: string; pending: boolean; disabled?: boolean };
   children: ReactNode;
 }) {
   return (
@@ -47,20 +40,6 @@ function FormDialog({
         }
       }}
       size="lg"
-      actions={
-        <>
-          <DialogClose render={<Button />}>Cancel</DialogClose>
-          <Button
-            type="submit"
-            form={formId}
-            variant="primary"
-            disabled={submit.pending || submit.disabled === true}
-            aria-busy={submit.pending ? true : undefined}
-          >
-            {submit.label}
-          </Button>
-        </>
-      }
     >
       {children}
     </Dialog>
@@ -78,7 +57,6 @@ export function HandoffNoticeModal({
   post: PostDetail;
   bootstrap: BootstrapData;
 }) {
-  const formId = useId();
   const me = useCurrentActor();
   const refresh = useRefreshForum();
   const [targetMode, setTargetMode] = useState<string>(post.owner?.key ?? "");
@@ -117,19 +95,8 @@ export function HandoffNoticeModal({
   });
 
   return (
-    <FormDialog
-      title="Handoff notice"
-      open={open}
-      onClose={onClose}
-      formId={formId}
-      submit={{
-        label: handoff.isPending ? "Saving…" : "Save handoff",
-        pending: handoff.isPending,
-        disabled: targetMode === "__custom__" && customActorKey.trim() === "",
-      }}
-    >
+    <ForumDialog title="Handoff notice" open={open} onClose={onClose}>
       <form
-        id={formId}
         className="forum-form"
         onSubmit={(event) => {
           event.preventDefault();
@@ -186,8 +153,13 @@ export function HandoffNoticeModal({
           )}
         </Field>
         {handoff.error !== null && <ErrorNotice error={handoff.error} />}
+        <FormActions
+          submit="Save handoff"
+          pending={handoff.isPending}
+          cancel={<Button onClick={onClose}>Cancel</Button>}
+        />
       </form>
-    </FormDialog>
+    </ForumDialog>
   );
 }
 
@@ -200,8 +172,8 @@ export function LinkIssueModal({
   onClose: () => void;
   post: PostDetail;
 }) {
-  const formId = useId();
   const [target, setTarget] = useState("");
+  const [tried, setTried] = useState(false);
   const refresh = useRefreshForum();
   const normalized = target.trim().toUpperCase();
   const valid = IdentifierSchema.safeParse(normalized).success;
@@ -225,28 +197,26 @@ export function LinkIssueModal({
   });
 
   return (
-    <FormDialog
-      title="Link issue"
-      open={open}
-      onClose={onClose}
-      formId={formId}
-      submit={{
-        label: link.isPending ? "Linking…" : "Link issue",
-        pending: link.isPending,
-        disabled: !valid,
-      }}
-    >
+    <ForumDialog title="Link issue" open={open} onClose={onClose}>
       <form
-        id={formId}
         className="forum-form"
         onSubmit={(event) => {
           event.preventDefault();
+          setTried(true);
           if (valid) {
             link.mutate();
           }
         }}
       >
-        <Field label="Issue" id="forum-link-issue-input">
+        <Field
+          label="Issue"
+          id="forum-link-issue-input"
+          error={
+            tried && !valid
+              ? "Pick an issue, or type its identifier, such as AI-42."
+              : undefined
+          }
+        >
           {(control) => (
             <IssueSearchCombobox
               id={control.id}
@@ -259,8 +229,14 @@ export function LinkIssueModal({
           )}
         </Field>
         {link.error !== null && <ErrorNotice error={link.error} />}
+        <FormActions
+          submit="Link issue"
+          pending={link.isPending}
+          pendingLabel="Linking…"
+          cancel={<Button onClick={onClose}>Cancel</Button>}
+        />
       </form>
-    </FormDialog>
+    </ForumDialog>
   );
 }
 
@@ -294,7 +270,6 @@ export function PromoteToIssueModal({
   target: PromoteTarget;
   bootstrap: BootstrapData;
 }) {
-  const formId = useId();
   const navigate = useNavigate();
   const refresh = useRefreshForum();
   const isReply = target.replyId !== undefined;
@@ -343,19 +318,8 @@ export function PromoteToIssueModal({
   );
 
   return (
-    <FormDialog
-      title="Promote to issue"
-      open={open}
-      onClose={onClose}
-      formId={formId}
-      submit={{
-        label: promote.isPending ? "Creating…" : "Create issue",
-        pending: promote.isPending,
-        disabled: title.trim() === "",
-      }}
-    >
+    <ForumDialog title="Promote to issue" open={open} onClose={onClose}>
       <form
-        id={formId}
         className="forum-form"
         onSubmit={(event) => {
           event.preventDefault();
@@ -436,7 +400,13 @@ export function PromoteToIssueModal({
           )}
         </Field>
         {promote.error !== null && <ErrorNotice error={promote.error} />}
+        <FormActions
+          submit="Create issue"
+          pending={promote.isPending}
+          pendingLabel="Creating…"
+          cancel={<Button onClick={onClose}>Cancel</Button>}
+        />
       </form>
-    </FormDialog>
+    </ForumDialog>
   );
 }
