@@ -154,8 +154,14 @@ expect_bedrock() { # label: first-boot config and generated Floodgate key exist
     fail "$1: Geyser did not use Floodgate authentication"
   on_volume grep -qx '  port: 19132' /data/plugins/Geyser-Spigot/config.yml ||
     fail "$1: Geyser did not bind its Bedrock UDP port"
-  on_volume grep -qx '    broadcast-port: 30004' /data/plugins/Geyser-Spigot/config.yml ||
-    fail "$1: Geyser did not advertise the routed Bedrock port"
+  on_volume grep -qx '    broadcast-port: 19132' /data/plugins/Geyser-Spigot/config.yml ||
+    fail "$1: Geyser did not advertise the default Bedrock port"
+  on_volume grep -qx '  transport: both' /data/plugins/Geyser-Spigot/config.yml ||
+    fail "$1: Geyser is not speaking NetherNet beside RakNet"
+  on_volume grep -qx '  webrtc-port: 19133' /data/plugins/Geyser-Spigot/config.yml ||
+    fail "$1: Geyser NetherNet gameplay is not on UDP 19133"
+  on_volume grep -qx '      - ipv4.ddns.sjer.red:30005' /data/plugins/Geyser-Spigot/config.yml ||
+    fail "$1: Geyser is not advertising the public NetherNet address"
   on_volume test -s /data/plugins/floodgate/key.pem ||
     fail "$1: Floodgate did not create its runtime key"
 }

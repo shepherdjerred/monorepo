@@ -118,6 +118,27 @@ function expectOwnItem(secretName: string, itemId: string): void {
   ).toHaveLength(1);
 }
 
+function bedrockExtraPort(
+  protocol: "TCP" | "UDP",
+  port: number,
+  nodePort: number,
+  name: string,
+) {
+  return {
+    service: {
+      enabled: true,
+      type: "NodePort",
+      port,
+      nodePort,
+      externalTrafficPolicy: "Local",
+    },
+    protocol,
+    containerPort: port,
+    name,
+    ingress: { enabled: false },
+  };
+}
+
 function expectSecretEnv(
   envName: string,
   secretName: string,
@@ -295,26 +316,26 @@ describe("minecraft-tsmc runs The Storm's image", () => {
     expect(server["version"]).toBe(THE_STORM_PAPER_VERSION);
   });
 
-  test("exposes Bedrock UDP on its own NodePort", () => {
+  test("exposes Bedrock RakNet, signaling, and NetherNet gameplay", () => {
     const server = z
       .record(z.string(), z.unknown())
       .parse(tsmcValues()["minecraftServer"]);
     const ports = z
       .array(z.record(z.string(), z.unknown()))
       .parse(server["extraPorts"]);
-    expect(ports).toContainEqual({
-      service: {
-        enabled: true,
-        type: "NodePort",
-        port: 19_132,
-        nodePort: 30_004,
-        externalTrafficPolicy: "Local",
-      },
-      protocol: "UDP",
-      containerPort: 19_132,
-      name: "bedrock",
-      ingress: { enabled: false },
-    });
+    expect(ports).toEqual(
+      expect.arrayContaining([
+        bedrockExtraPort("UDP", 19_132, 30_004, "bedrock"),
+        bedrockExtraPort("TCP", 19_132, 30_004, "nether-signal"),
+        bedrockExtraPort("UDP", 19_133, 30_005, "bedrock-webrtc"),
+      ]),
+    );
+    // The itzg chart copies each name onto a Service port and a container
+    // port. Kubernetes rejects a port name longer than 15 characters.
+    for (const port of ports) {
+      const name = z.string().parse(port["name"]);
+      expect(name.length, name).toBeLessThanOrEqual(15);
+    }
   });
 });
 
@@ -364,6 +385,13 @@ describe("minecraft-tsmc image configuration", () => {
           address: z.string(),
           port: z.number(),
           "clone-remote-port": z.boolean(),
+          transport: z.string(),
+          "webrtc-port": z.number(),
+          signaling: z.object({
+            mode: z.string(),
+            "advertise-addresses": z.array(z.string()),
+            "stun-discovery": z.boolean(),
+          }),
         }),
         java: z.object({ "auth-type": z.string() }),
         advanced: z.object({
@@ -381,9 +409,16 @@ describe("minecraft-tsmc image configuration", () => {
       address: "0.0.0.0",
       port: 19_132,
       "clone-remote-port": false,
+      transport: "both",
+      "webrtc-port": 19_133,
+      signaling: {
+        mode: "builtin",
+        "advertise-addresses": ["ipv4.ddns.sjer.red:30005"],
+        "stun-discovery": false,
+      },
     });
     expect(geyser.java["auth-type"]).toBe("floodgate");
-    expect(geyser.advanced.bedrock["broadcast-port"]).toBe(30_004);
+    expect(geyser.advanced.bedrock["broadcast-port"]).toBe(19_132);
     expect(await dockerfile()).toContain(
       "COPY server/owned/plugins/ /plugins/",
     );

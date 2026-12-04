@@ -5,7 +5,7 @@ description: Build a town, trade, and explore The Storm on Minecraft Java and Be
 
 Welcome to The Storm, a Minecraft server where you can build, explore, and play with others. Whether you're new to Minecraft or have played for years, there's a place for you here. Java and Bedrock players share the same survival worlds.
 
-**Java:** `ts-mc.net` · **Bedrock:** `mc.ts-mc.net`, port `30004`.
+**Java:** `ts-mc.net` · **Bedrock:** `mc.ts-mc.net` (leave the port at `19132`).
 
 Start with [how to join](/join/), then follow [your first session](/getting-started/) to find a place to build and save a home. In game, `/guide` opens your welcome book. You don't need to register on a forum or finish a tutorial to play.
 

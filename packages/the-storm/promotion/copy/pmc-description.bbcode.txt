@@ -14,7 +14,7 @@ We're rebuilding from a quiet starting point and looking for our first regular p
 
 [B]Connect[/B]
 Java: [B]ts-mc.net[/B]
-Bedrock address: [B]mc.ts-mc.net:30004[/B]
+Bedrock address: [B]mc.ts-mc.net:19132[/B]
 
 Check the website for supported versions and current status.
 

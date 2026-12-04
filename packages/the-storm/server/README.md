@@ -271,7 +271,7 @@ Configuration belongs in these places:
 | `owned/plugins/TheStorm/*.yml`                             | Strict, typed gameplay configuration                                           |
 | `owned/plugins/TheStorm/{npcs,quests,shops,arena/arenas}/` | Content trees mirrored exactly on every boot                                   |
 | `owned/plugins/TheStorm/rwf/nav-manifest.json`             | Names each baked rwf navigation mesh by sha256; the image build downloads them |
-| `owned/plugins/Geyser-Spigot/config.yml`                   | Floodgate authentication and Bedrock ports from the first boot                 |
+| `owned/plugins/Geyser-Spigot/config.yml`                   | Floodgate authentication, NetherNet, and Bedrock ports                         |
 | `owned/plugins/BlueMap/core.conf`                          | Map bootstrap configuration                                                    |
 | `owned/plugins/Citizens/config.yml`                        | NPC tab-list and player-list defaults, overwritten on every boot               |
 | `owned/plugins/GrimAC/`                                    | Pinned upstream config and evidence-only punishment commands                   |
@@ -503,5 +503,12 @@ The checks cover jar cleanup, runtime database preservation, content delivery,
 patch application, all modules, and first-boot Geyser/Floodgate setup.
 
 Java connections through mc-router wake the server from zero replicas.
-Bedrock uses UDP 19132 in the pod and public port 30004; this direct UDP route
-requires the server to be awake first.
+Bedrock players enter `mc.ts-mc.net` and leave the port at 19132. Servers
+saved on port 30004 still connect. In the pod, UDP 19132 is RakNet and TCP
+19132 is NetherNet signaling, both published as NodePort 30004. NetherNet
+gameplay is UDP 19133, published as NodePort 30005. The router forwards
+public TCP and UDP 19132 and 30004 to that NodePort, plus UDP 30005.
+Geyser advertises gameplay as `ipv4.ddns.sjer.red:30005` so clients are not
+offered the IPv6 addresses on `mc.ts-mc.net`. This direct route requires
+the server to be awake first. Java on `ts-mc.net` already uses SRV and needs
+no typed port. Public TCP 25565 reaches the same mc-router NodePort as 30000.

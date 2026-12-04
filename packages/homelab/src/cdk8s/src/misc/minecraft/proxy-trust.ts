@@ -1,10 +1,8 @@
 import type { Chart } from "cdk8s";
-import {
-  IntOrString,
-  KubeNetworkPolicy,
-} from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
+import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import {
   tcp,
+  udp,
   nsPeer,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 
@@ -34,7 +32,13 @@ export function createMinecraftProxyTrust(
         {
           ports: [8123, 8100, 25_575, 25_580].map((port) => tcp(port)),
         },
-        { ports: [{ protocol: "UDP", port: IntOrString.fromNumber(19_132) }] },
+        {
+          // Bedrock from the internet. NodePort externalTrafficPolicy Local
+          // keeps the client address, so this rule has no peer restriction.
+          // UDP 19132 is RakNet. TCP 19132 is NetherNet signaling. UDP 19133
+          // is NetherNet gameplay.
+          ports: [udp(19_132), tcp(19_132), udp(19_133)],
+        },
       ],
     },
   });

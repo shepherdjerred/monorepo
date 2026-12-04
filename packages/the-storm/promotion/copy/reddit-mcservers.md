@@ -17,7 +17,7 @@ We're rebuilding from a quiet starting point and looking for our first regular p
 **Connect**
 
 - Java: `ts-mc.net`
-- Bedrock address: `mc.ts-mc.net:30004`
+- Bedrock address: `mc.ts-mc.net` (leave the port at `19132`)
 
 Check the website for supported versions, player guides, rules, and current status:
 [The Storm](https://join.ts-mc.net/)
