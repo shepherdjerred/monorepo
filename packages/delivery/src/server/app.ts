@@ -57,6 +57,7 @@ import { registerQualificationRoutes } from "./qualification-routes.ts";
 import { registerImageRefreshRoutes } from "./image-refresh/image-refresh-routes.ts";
 import type { ImageRefreshRouteDependencies } from "./image-refresh/image-refresh-routes.ts";
 import type { UpstreamFetch } from "#infrastructure/upstream-artifact.ts";
+import type { RevisionCatalogReader } from "#infrastructure/acquisition/revision-catalog.ts";
 import { registerOwnershipRoute } from "./ownership-route.ts";
 import { registerRecoveryRoute } from "./recovery-route.ts";
 import { registerHubRoutes, registerIntegrationRoutes } from "./hub-routes.ts";
@@ -82,6 +83,8 @@ type Options = {
   verifyForumBundle?: VerifyForumBundle;
   inspectForumBaseline?: InspectForumBaseline;
   upstreamFetch?: UpstreamFetch;
+  /** Reviews an acquisition against the catalog at its own main revision. */
+  revisionCatalog?: RevisionCatalogReader;
   changeFeed?: ChangeFeed;
   enrichment?: Enrichment;
   /** The process's shutdown drain; a draining API reports itself unready. */
@@ -254,6 +257,9 @@ export function createApp(options: Options) {
     ...(options.upstreamFetch === undefined
       ? {}
       : { transport: options.upstreamFetch }),
+    ...(options.revisionCatalog === undefined
+      ? {}
+      : { catalogAt: options.revisionCatalog }),
   });
   app.get("/api/v1/identity", (c) => c.json(c.get("principal")));
   app.get("/api/v1/overview", async (c) => c.json(await delivery.overview()));

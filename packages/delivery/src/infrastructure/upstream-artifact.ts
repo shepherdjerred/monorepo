@@ -51,12 +51,17 @@ import {
   verifySource,
   type SourceReview,
 } from "./upstream-source.ts";
+import type { RevisionCatalogReader } from "./acquisition/revision-catalog.ts";
 
 export type UpstreamFetch = (
   url: string | URL,
   init?: RequestInit,
 ) => Promise<Response>;
-/** Reviewed acquisition targets: the committed version catalog's component entries. */
+/**
+ * The version catalog's component entries as bundled into this image: the
+ * allowlist for an acquisition that names no pipeline. One that names its
+ * main pipeline is reviewed against the catalog at that revision instead.
+ */
 export const catalogComponents: readonly VersionCatalogEntry[] =
   componentEntries(parseVersionCatalog(rawCatalog));
 const MAX_BYTES = 16 * 1024 * 1024;
@@ -376,9 +381,29 @@ export async function findQualifiedArtifact(
 
 export type AcquisitionOptions = {
   transport?: UpstreamFetch;
-  /** Reviewed component entries; production uses the committed catalog. */
+  /** A fixed allowlist of reviewed component entries, for tests. */
   components?: readonly VersionCatalogEntry[];
+  /**
+   * The catalog at an acquisition's own main revision. Production reviews
+   * every acquisition that names its pipeline against it; one without a
+   * pipeline (a producer older than that field) uses the bundled catalog.
+   */
+  catalogAt?: RevisionCatalogReader;
 };
+
+/** The reviewed catalog an acquisition is held to; see `AcquisitionOptions`. */
+async function reviewedComponents(
+  input: Input,
+  options: AcquisitionOptions,
+): Promise<readonly VersionCatalogEntry[]> {
+  if (options.components !== undefined) return options.components;
+  if (input.pipeline === undefined || options.catalogAt === undefined)
+    return catalogComponents;
+  return options.catalogAt({
+    sourceRevision: input.sourceRevision,
+    pipeline: input.pipeline,
+  });
+}
 
 export async function acquireUpstreamArtifact(
   this: Delivery,
@@ -393,7 +418,7 @@ export async function acquireUpstreamArtifact(
     input,
     await this.database.service.findUnique({ where: { id: input.serviceId } }),
   );
-  const plan = reviewed(input, options.components ?? catalogComponents);
+  const plan = reviewed(input, await reviewedComponents(input, options));
   const { originKey } = plan;
   const buildId = await this.database.$transaction(async (tx) => {
     const prior = await request(tx, actor, {
