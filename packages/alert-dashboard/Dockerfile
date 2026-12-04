@@ -27,16 +27,13 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/alert-dashboard'
 
 FROM deps AS build
-# `@shepherdjerred/loaded`, the ops packages and `@shepherdjerred/console-ui`
-# export TypeScript source rather than a built dist, so having their
-# package.json present for the install is not enough — the client build has to
-# be able to read the files their export maps point at. console-ui is bundled
-# into the client, so the runtime stage below does not need it. Incidents is a
-# storage-backed module package: the client build bundles its pages, and its
-# Prisma client is generated here so the build sees the whole package.
+# The workspace packages below export TypeScript source. Vite follows their
+# export maps and bundles console-client and console-ui into the browser app.
+# The bundle includes Incidents pages, so generate its Prisma client here.
 COPY --parents \
   tsconfig.base.json \
   packages/alert-dashboard \
+  packages/console-client \
   packages/console-ui \
   packages/incidents \
   packages/eslint-config \
@@ -74,11 +71,13 @@ COPY --from=build --exclude=node_modules /app/packages/alert-dashboard /app/pack
 # the source here those symlinks dangle in the runtime image. The traces module
 # reads the LLM archive index through llm-observability, which in turn imports
 # llm-models and s3-signed-request from source.
+# Hub's Brim module uses Flags authentication, which imports console-server.
 # Prisma loads packages/incidents/prisma.config.ts with that package's
 # tsconfig, which extends the root base config; `prisma migrate deploy` in the
 # init container needs it too.
 COPY --parents \
   tsconfig.base.json \
+  packages/console-server \
   packages/loaded \
   packages/experiments/src \
   packages/flags \
