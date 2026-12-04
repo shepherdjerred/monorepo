@@ -712,7 +712,8 @@
         "tailscale",
         "cloudflare-tunnel",
         "cloudflare-operator",
-        "cert-manager"
+        "cert-manager",
+        "trust-manager"
       ],
       "charts": [
         "tailscale-companion",
@@ -725,7 +726,8 @@
         "cloudflare-operator": "upstream",
         "cloudflare-operator-companion": "inactive",
         "argocd-tunnel": "inactive",
-        "cert-manager": "upstream"
+        "cert-manager": "upstream",
+        "trust-manager": "upstream"
       },
       "images": [],
       "bootstrapImages": [],

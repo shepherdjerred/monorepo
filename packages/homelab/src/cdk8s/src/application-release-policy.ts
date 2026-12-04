@@ -67,6 +67,7 @@ const PROVIDER_APPLICATIONS = new Set([
   "openebs",
   "postgres-operator",
   "tailscale",
+  "trust-manager",
   "velero",
 ]);
 const ApplicationManifestSchema = z.object({

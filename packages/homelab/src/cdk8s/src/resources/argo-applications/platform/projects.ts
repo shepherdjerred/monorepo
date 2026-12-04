@@ -57,6 +57,7 @@ const CLUSTER_SCOPED_APPLICATIONS: ReadonlySet<string> = new Set([
   "promtail",
   "seaweedfs",
   "tailscale",
+  "trust-manager",
   "velero",
   // First-party charts rendering ClusterRole, ClusterTunnel or admission policies.
   "cloudflare-tunnel",
