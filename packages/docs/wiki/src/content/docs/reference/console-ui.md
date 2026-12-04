@@ -357,6 +357,17 @@ button open it in a new tab or window. A section heading may repeat; an
 IME's confirming Enter never picks. `ConsoleShell` adds the
 search button to the sidebar and the top bar when given the store.
 
+`CommandPaletteCommands` is a ready body for the same dialog:
+
+| Behaviour     | Contract                                                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Static        | `sections`, filtered by every typed word in `label`, `detail` and `keywords`; or a function of the query                                          |
+| Server search | `loadSections(query, signal)`, debounced (180ms), aborted when superseded, listed after the static sections                                       |
+| Status        | "Searching…" while loading; `errorText` when the load fails                                                                                       |
+| Steps         | A command with `step` opens a nested list; the breadcrumb sits before the input; Backspace on an empty query, Escape and the back button leave it |
+| Running       | `run(context)` after the palette closes; `stay` runs at once and keeps it open                                                                    |
+| Recent        | `createRecentCommands({ key })` keeps the last five run ids in `localStorage`; shown first while nothing is typed                                 |
+
 ## Data table contract
 
 `DataTable` is built on TanStack Table 9 and TanStack Virtual 3.
@@ -381,18 +392,3 @@ selection, on a line of their own on a phone, and toasts stack above the bar.
 
 `Timeline` shows times in Pacific (`America/Los_Angeles`) as a mono 24-hour
 clock, with the exact time and zone on hover.
-`sections` of `{ id, label, detail?, icon, checked?, hint? }` items and an
-`onSelect` that runs after the dialog has closed and returned focus.
-`ConsoleShell` adds the search button to the sidebar and the top bar when
-given the store.
-
-`CommandPaletteCommands` is a ready body for the same dialog:
-
-| Behaviour     | Contract                                                                                                                                          |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Static        | `sections`, filtered by every typed word in `label`, `detail` and `keywords`; or a function of the query                                          |
-| Server search | `loadSections(query, signal)`, debounced (180ms), aborted when superseded, listed after the static sections                                       |
-| Status        | "Searching…" while loading; `errorText` when the load fails                                                                                       |
-| Steps         | A command with `step` opens a nested list; the breadcrumb sits before the input; Backspace on an empty query, Escape and the back button leave it |
-| Running       | `run(context)` after the palette closes; `stay` runs at once and keeps it open                                                                    |
-| Recent        | `createRecentCommands({ key })` keeps the last five run ids in `localStorage`; shown first while nothing is typed                                 |

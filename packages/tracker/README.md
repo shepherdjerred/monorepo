@@ -130,11 +130,12 @@ moved onto `ops-theme` once on load (`src/client/ui/theme.ts`).
 
 ## Browser controls
 
-Status, priority, urgency, impact, effort, grouping and ordering use Chromium's
-customizable `<select>` (`appearance: base-select`) where the browser supports
-it and the same component renders a Base UI Select elsewhere. Assignee, labels
-and project use one Base UI Combobox, opened from the issue panel, list rows,
-board cards, the bulk bar or the New issue dialog; relation targets search
+Status, priority, urgency, impact, effort, grouping and ordering use
+console-ui's `Select`, a Base UI select in every browser (Chromium's
+customizable `<select>` is Limited Availability and is not used). Assignee,
+labels and project use Tracker's own anchored picker on a Base UI Combobox,
+opened from the issue panel, list rows, board cards, the bulk bar or the New
+issue dialog; relation targets search
 `search.query`. A list's layout lives in its URL with the filter parameters it
 always had: `group` (`status` by default, or `priority`, `urgency`, `impact`,
 `effort`, `project`, `assignee`, `due`, `none`), repeated `collapsed` group
