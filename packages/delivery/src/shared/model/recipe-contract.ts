@@ -64,13 +64,32 @@ export type HelmSource = z.infer<typeof HelmSourceSchema>;
 /**
  * A path in a Git repository (kustomize or plain manifests). Its revision is
  * never a literal (C2): an acquired archive component's version, the exact
- * commit, binds it.
+ * commit, binds it. Image pins are never literals either: a Kustomize
+ * directory's image comes from an artifact parameter under
+ * `KUSTOMIZE_IMAGE_PARAMETER_PREFIX`.
  */
 export const GitSourceSchema = z.strictObject({
   repoURL: HttpsUrlSchema,
   path: z.string().min(1),
 });
 export type GitSource = z.infer<typeof GitSourceSchema>;
+/**
+ * The artifact parameter path prefix a Git source binds a Kustomize image
+ * override under: `kustomize.images.controller` replaces the image the
+ * directory names `controller`.
+ */
+export const KUSTOMIZE_IMAGE_PARAMETER_PREFIX = "kustomize.images.";
+/** A Kustomize image name: the image a directory's manifests reference. */
+const KUSTOMIZE_IMAGE_NAME = /^[a-z0-9]+(?:[._/-][a-z0-9]+)*$/u;
+/**
+ * The Kustomize image name a Git source's artifact parameter overrides, or
+ * null when the path is not a Kustomize image override.
+ */
+export function kustomizeImageName(path: string): string | null {
+  if (!path.startsWith(KUSTOMIZE_IMAGE_PARAMETER_PREFIX)) return null;
+  const name = path.slice(KUSTOMIZE_IMAGE_PARAMETER_PREFIX.length);
+  return KUSTOMIZE_IMAGE_NAME.test(name) ? name : null;
+}
 /** The Helm form of an Application source, or null for a Git source. */
 export function helmSource(source: HelmSource | GitSource): HelmSource | null {
   const parsed = HelmSourceSchema.safeParse(source);
@@ -278,6 +297,21 @@ export function stepComponents(step: KubernetesStep): string[] {
   }
 }
 
+/** Parameter paths a Git source refuses: anything but a Kustomize image override bound as a complete reference. */
+function gitSourceParameterRefusals(recipe: {
+  application: { source: HelmSource | GitSource };
+  artifactParameters: Readonly<Record<string, ArtifactParameter>>;
+}): string[] {
+  const git = helmSource(recipe.application.source) === null;
+  return Object.entries(recipe.artifactParameters)
+    .filter(
+      ([path, parameter]) =>
+        git &&
+        (kustomizeImageName(path) === null || parameter.format !== "reference"),
+    )
+    .map(([path]) => path);
+}
+
 export const KubernetesApplicationRecipeSchema = z
   .strictObject({
     kind: z.literal("kubernetes-application"),
@@ -290,7 +324,11 @@ export const KubernetesApplicationRecipeSchema = z
       ChartComponentNameSchema,
       ArchiveComponentNameSchema,
     ]),
-    /** Helm value path to what fills it; rendered by the path's form. */
+    /**
+     * What fills each bound value, rendered by the path's form: a Helm value
+     * path for a Helm source, a `kustomize.images.<name>` override (a
+     * complete `reference`) for a Git source.
+     */
     artifactParameters: z
       .record(z.string().min(1), ArtifactParameterSchema)
       .default({}),
@@ -314,13 +352,13 @@ export const KubernetesApplicationRecipeSchema = z
           "A Helm source binds the chart component of its chart; a Git source binds an archive of its revision",
       });
     }
-    if (helm === null && Object.keys(recipe.artifactParameters).length > 0) {
+    for (const path of gitSourceParameterRefusals(recipe))
       context.addIssue({
         code: "custom",
-        path: ["artifactParameters"],
-        message: "Artifact parameters are Helm values; a Git source takes none",
+        path: ["artifactParameters", path],
+        message:
+          "A Git source takes no Helm values; it binds only kustomize.images.<name> overrides as a complete reference",
       });
-    }
     const kinds = recipe.steps.map((step) => step.kind);
     const safety = kinds.indexOf("apply-safety");
     const sync = kinds.indexOf("sync");

@@ -253,3 +253,72 @@ describe("renderApplication (T2)", () => {
     expect(bare.spec.source).not.toHaveProperty("helm");
   });
 });
+
+describe("renderApplication Kustomize image overrides", () => {
+  test("a Git source overrides Kustomize images with the selected artifacts", () => {
+    const commit = "82772f50b7cc98106d62d8d42cbcf6113bc1ab48";
+    const git = recipe({
+      application: {
+        name: "cloudflare-operator",
+        project: "cloudflare-operator",
+        destination: {
+          server: "https://kubernetes.default.svc",
+          namespace: "cloudflare-operator-system",
+        },
+        source: {
+          repoURL: "https://github.com/adyanth/cloudflare-operator.git",
+          path: "config/default",
+        },
+        lifecycle: "retain",
+      },
+      chartComponent: "archive:cloudflare-operator",
+      artifactParameters: {
+        "kustomize.images.controller": {
+          component: "image:cloudflare-operator-controller",
+          format: "reference",
+        },
+        "kustomize.images.busybox": {
+          component: "image:kubectl",
+          format: "reference",
+        },
+      },
+      steps: [
+        { kind: "apply-safety", instance: "application:cloudflare-operator" },
+        { kind: "sync", instance: "application:cloudflare-operator" },
+      ],
+    });
+    const rendered = renderApplication({
+      recipe: git,
+      environmentId: "cloudflare-operator/prod",
+      configuration: {},
+      artifacts: {
+        ...archive(commit),
+        "image:cloudflare-operator-controller": {
+          uri: "docker.io/adyanth/cloudflare-operator",
+          version: "0.14.0",
+          digest: digest("d"),
+        },
+        "image:kubectl": artifacts["image:kubectl"],
+      },
+    });
+    expect(rendered.spec.source).toEqual({
+      repoURL: "https://github.com/adyanth/cloudflare-operator.git",
+      path: "config/default",
+      targetRevision: commit,
+      kustomize: {
+        images: [
+          `busybox=docker.io/bitnami/kubectl@${digest("b")}`,
+          `controller=docker.io/adyanth/cloudflare-operator@${digest("d")}`,
+        ],
+      },
+    });
+    expect(() =>
+      renderApplication({
+        recipe: git,
+        environmentId: "cloudflare-operator/prod",
+        configuration: {},
+        artifacts: archive(commit),
+      }),
+    ).toThrow(/no artifact for image:cloudflare-operator-controller/u);
+  });
+});

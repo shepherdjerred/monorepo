@@ -1139,7 +1139,11 @@ resolves the tag to its commit on GitHub, requires that commit, and requires
 the commit's tarball to hash to the digest, and a later acquisition of the
 same original reuses it. A recipe whose Application has a Git source
 binds that archive's version, an exact commit, as `targetRevision`, so ArgoCD
-syncs only that commit. For charts and images, the artifact URI is the upstream location; nothing new is mirrored. The
+syncs only that commit. Its artifact parameters are Kustomize image overrides
+only: `kustomize.images.<name>` binds an image component as a complete
+reference, rendered as `kustomize.images` entries `<name>=<uri>@<digest>`, so
+an upstream directory that leaves a placeholder image (cloudflare-operator's
+`controller`) runs exactly the acquired digest. For charts and images, the artifact URI is the upstream location; nothing new is mirrored. The
 Minecraft chart stays mirrored into ChartMuseum because the registered
 `minecraft-tsmc` pipeline pulls it from there, and the server verifies mirror
 bytes against the upstream checksum as well. Existing mirrored rows are never
