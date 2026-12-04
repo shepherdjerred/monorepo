@@ -32,6 +32,7 @@ COPY --parents \
   packages/charts/vite.config.ts \
   packages/charts/index.html \
   packages/charts/client \
+  packages/console-client \
   packages/console-ui \
   packages/loaded \
   packages/ops-model \
