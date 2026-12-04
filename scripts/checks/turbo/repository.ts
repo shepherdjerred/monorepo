@@ -37,7 +37,13 @@ const SOURCE =
  */
 const DryRun = z.object({
   globalCacheInputs: z.object({ files: z.record(z.string(), z.string()) }),
-  tasks: z.array(z.looseObject({ taskId: z.string(), package: z.string() })),
+  tasks: z.array(
+    z.looseObject({
+      taskId: z.string(),
+      package: z.string(),
+      dependencies: z.array(z.string()),
+    }),
+  ),
 });
 const PackageTask = z.object({
   taskId: z.string(),
@@ -284,21 +290,66 @@ async function readRunSummary(file: string): Promise<unknown> {
   return { ...header, tasks };
 }
 
-/** A nested dry run of every checked task in the selected packages. */
-function dryRun(filters: readonly string[]): z.infer<typeof DryRun> {
+/**
+ * A nested dry run of `tasks` (by default every checked task) in the selected
+ * packages, with every task they depend on.
+ */
+function dryRun(
+  filters: readonly string[],
+  tasks: readonly string[] = CHECKED_TASKS,
+): z.infer<typeof DryRun> {
   // `--cache=local:` turns off both caches: the inventory needs no lookups.
   return DryRun.parse(
     JSON.parse(
       output([
         TURBO,
         "run",
-        ...CHECKED_TASKS,
+        ...tasks,
         ...filters,
         "--dry=json",
         "--cache=local:",
       ]),
     ),
   );
+}
+
+/** `run` plus the tasks of `extra` it does not already list. */
+function merged(
+  run: z.infer<typeof DryRun>,
+  extra: z.infer<typeof DryRun>,
+): z.infer<typeof DryRun> {
+  const seen = new Set(run.tasks.map((task) => task.taskId));
+  return {
+    globalCacheInputs: run.globalCacheInputs,
+    tasks: [
+      ...run.tasks,
+      ...extra.tasks.filter((task) => !seen.has(task.taskId)),
+    ],
+  };
+}
+
+/** Dependencies of the inventory's tasks that it does not list. */
+function unlisted(run: z.infer<typeof DryRun>): string[] {
+  const seen = new Set(run.tasks.map((task) => task.taskId));
+  return [
+    ...new Set(
+      run.tasks.flatMap((task) =>
+        task.dependencies.filter((dependency) => !seen.has(dependency)),
+      ),
+    ),
+  ];
+}
+
+/**
+ * A finished run's summary leaves out its transit tasks: those with no script,
+ * such as a package's `generate` that only orders its dependencies. Turbo
+ * still hashes their inputs into every dependent's hash, so a dry run of
+ * exactly those tasks (and what they depend on) puts them back, as the nested
+ * dry run already lists them.
+ */
+function withTransitTasks(run: z.infer<typeof DryRun>): z.infer<typeof DryRun> {
+  const missing = unlisted(run);
+  return missing.length === 0 ? run : merged(run, dryRun([], missing));
 }
 
 /** Workspaces a change since `base` can affect, as verify selects them. */
@@ -316,9 +367,10 @@ function affectedWorkspaces(
 }
 
 /**
- * The run's inventory, plus a dry run of any affected workspace with checked
- * scripts that the run left out (CI verify excludes a few site packages that
- * other lanes build), so every task whose verdict can change is checked.
+ * The run's inventory with its transit tasks, plus a dry run of any affected
+ * workspace with checked scripts that the run left out (CI verify excludes a
+ * few site packages that other lanes build), so every task whose verdict can
+ * change is checked.
  */
 function runInventory(
   sources: RepositoryModel,
@@ -333,16 +385,11 @@ function runInventory(
         CHECKED_TASKS.some((task) => task === script),
       ),
   );
-  if (missing.length === 0) return run;
-  const extra = dryRun(missing.map((name) => `--filter=${name}`));
-  const seen = new Set(run.tasks.map((task) => task.taskId));
-  return {
-    globalCacheInputs: run.globalCacheInputs,
-    tasks: [
-      ...run.tasks,
-      ...extra.tasks.filter((task) => !seen.has(task.taskId)),
-    ],
-  };
+  return withTransitTasks(
+    missing.length === 0
+      ? run
+      : merged(run, dryRun(missing.map((name) => `--filter=${name}`))),
+  );
 }
 
 /**
@@ -363,6 +410,12 @@ export async function withTasks(
           DryRun.parse(await readRunSummary(run.summaryFile)),
           run.base,
         );
+  // A dependency the inventory lacks would hide its hashed files.
+  const absent = unlisted(dry);
+  if (absent.length > 0)
+    throw new Error(
+      `Turbo's task inventory lacks dependencies it lists: ${absent.join(", ")}`,
+    );
   const packageTasks = dry.tasks
     .filter((task) => task.package !== "//")
     .map((task) => PackageTask.parse(task));
