@@ -158,19 +158,6 @@
       "component": true
     },
     {
-      "name": "trust-manager",
-      "category": "upstream",
-      "artifactType": "helm-chart",
-      "management": {
-        "managed": true,
-        "datasource": "helm",
-        "registryUrl": "https://charts.jetstack.io",
-        "versioning": "semver-coerced"
-      },
-      "value": "v0.26.0",
-      "component": true
-    },
-    {
       "name": "intel-device-plugins-operator",
       "category": "upstream",
       "artifactType": "helm-chart",

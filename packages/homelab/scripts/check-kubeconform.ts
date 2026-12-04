@@ -26,7 +26,6 @@ import path from "node:path";
 const SKIPPED_CRD_KINDS = [
   "AppProject",
   "Application",
-  "Bundle",
   "Certificate",
   "ClusterIssuer",
   "ClusterQueue",

@@ -10,7 +10,6 @@ import { createTailscaleApp } from "@shepherdjerred/homelab/cdk8s/src/resources/
 import { createIntelDevicePluginOperatorApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/intel-device-plugin-operator.ts";
 import { createIntelGpuDevicePluginApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/intel-gpu-device-plugin.ts";
 import { createCertManagerApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cert-manager.ts";
-import { createTrustManagerApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/trust-manager.ts";
 import { createCloudflareOperatorApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/networking/cloudflare-operator.ts";
 import { createNfdApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/nfd.ts";
 import { createMinecraftTsmcApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/games/minecraft-tsmc.ts";
@@ -113,7 +112,6 @@ export async function createAppsChart(app: App) {
   createIntelDevicePluginOperatorApp(chart);
   createIntelGpuDevicePluginApp(chart);
   createCertManagerApp(chart);
-  createTrustManagerApp(chart);
   createCloudflareOperatorApp(chart);
   createNfdApp(chart);
   createMcRouterApp(chart);

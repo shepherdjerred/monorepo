@@ -220,7 +220,6 @@ export const CLUSTER_SCOPED_ROOT_RESOURCE_KINDS: ReadonlySet<string> = new Set([
   "snapshot.storage.k8s.io/VolumeSnapshotClass",
   "storage.k8s.io/StorageClass",
   "tailscale.com/ProxyClass",
-  "trust.cert-manager.io/Bundle",
 ]);
 
 function isClusterScopedRootResource(

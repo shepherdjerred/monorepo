@@ -57,7 +57,6 @@ const CLUSTER_SCOPED_APPLICATIONS: ReadonlySet<string> = new Set([
   "promtail",
   "seaweedfs",
   "tailscale",
-  "trust-manager",
   "velero",
   // First-party charts rendering ClusterRole, ClusterTunnel or admission policies.
   "cloudflare-tunnel",
@@ -153,7 +152,6 @@ export const CLUSTER_SCOPED_KINDS: ReadonlySet<string> = new Set([
   "storage.k8s.io/StorageClass",
   "storage.k8s.io/VolumeAttachment",
   "tailscale.com/ProxyClass",
-  "trust.cert-manager.io/Bundle",
 ]);
 
 export type ClusterResource = { group: string; kind: string };

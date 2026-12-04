@@ -15,7 +15,6 @@ export const VersionMapSchema = z
     connect: z.string(),
     "argo-cd": z.string(),
     "cert-manager": z.string(),
-    "trust-manager": z.string(),
     "intel-device-plugins-operator": z.string(),
     "intel-device-plugins-gpu": z.string(),
     "node-feature-discovery": z.string(),
