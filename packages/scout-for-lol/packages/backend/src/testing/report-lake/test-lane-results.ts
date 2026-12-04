@@ -13,8 +13,7 @@ import { resolveLakeFiles } from "#src/reports/duckdb/lake.ts";
 /**
  * Test helper: publish `lane_results` for a test lake written by
  * `writeTestLake`, as a rebuild at the current schema would. Without this the
- * test lake models the migration's predecessor build, whose lane results are
- * gated.
+ * test lake has no `lane_results` files, so page reads answer `unavailable`.
  *
  * `derive: false` records the current schema but derives nothing: a rebuilt
  * lake whose `lane_results` holds no rows yet.

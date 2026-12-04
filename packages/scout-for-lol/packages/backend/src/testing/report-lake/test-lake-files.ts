@@ -27,7 +27,7 @@ export const EMPTY_TIMELINE_AND_LANE_FILES = {
   timelineParticipantFramesStaging: [],
   timelineCoverageParquet: [],
   timelineCoverageStaging: [],
-  laneResults: { status: "unavailable" },
+  laneResultsParquet: [],
   crawl: NO_CRAWL_LAKE_FILES,
   crawlTombstones: [],
 } satisfies Partial<LakeFiles>;

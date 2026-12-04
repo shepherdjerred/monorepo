@@ -16,20 +16,15 @@ import {
 } from "@scout-for-lol/data";
 import { resetConfigurationForTests } from "#src/configuration.ts";
 import {
-  reportLakeMigrationPending,
   runReportLakeFold,
   runReportLakeRebuild,
 } from "#src/report-lake/compactor.ts";
 import { readCurrentBuildDir } from "#src/report-lake/paths.ts";
-import {
-  LAKE_PREDECESSOR_SCHEMA_FINGERPRINT,
-  lakeSchemaFingerprint,
-} from "#src/report-lake/schema.ts";
+import { lakeSchemaFingerprint } from "#src/report-lake/schema.ts";
 import {
   writeMatchStagingFile,
   writeTimelineStagingFiles,
 } from "#src/report-lake/staging.ts";
-import { LANE_RESULTS_TABLE } from "#src/report-lake/lane-results/lane-result-columns.ts";
 import {
   matchObjectKey,
   timelineObjectKey,
@@ -38,10 +33,7 @@ import {
   fetchFullMatch,
   fetchTimelineCheckpointFrames,
 } from "#src/reports/duckdb/consumer/profile-lake-reads.ts";
-import {
-  fetchLaneResultsForMatches,
-  type LaneResultsRead,
-} from "#src/reports/duckdb/lake/lane-results-reads.ts";
+import { fetchLaneResultsForMatches } from "#src/reports/duckdb/lake/lane-results-reads.ts";
 import {
   buildRoleMatchups,
   LANE_DELTA_CHECKPOINT_MS,
@@ -52,8 +44,7 @@ import { createTestDatabase } from "#src/testing/test-database.ts";
 /**
  * `lane_results` through the real fold and rebuild tiers: a match folded
  * before its timeline, then the timeline folded, holds the same rows as one
- * rebuild from S3; and a lake published at the predecessor schema is migrated
- * by the next fold.
+ * rebuild from S3.
  */
 
 const { prisma } = createTestDatabase("lane-results-test");
@@ -182,20 +173,11 @@ async function makeLakeDir(): Promise<string> {
   return lakeDir;
 }
 
-async function readLane(
-  lakeDir: string,
-  match: RawMatch,
-): Promise<LaneResultsRead> {
+async function availableRows(lakeDir: string, match: RawMatch) {
   return await fetchLaneResultsForMatches({
     matchIds: [match.metadata.matchId],
     lakeDir,
   });
-}
-
-async function availableRows(lakeDir: string, match: RawMatch) {
-  const read = await readLane(lakeDir, match);
-  if (read.status === "unavailable") throw new Error("lane results gated");
-  return read.rows;
 }
 
 const ManifestSchema = z.looseObject({
@@ -209,30 +191,6 @@ async function publishedManifest(lakeDir: string) {
   return ManifestSchema.parse(
     await Bun.file(path.join(buildDir, "manifest.json")).json(),
   );
-}
-
-/**
- * Rewrite the published build into the predecessor's layout: no
- * `lane_results`, and a manifest naming that schema. This is the build Beta
- * and Prod have published when the migration deploys.
- */
-async function downgradeToPredecessor(lakeDir: string): Promise<string> {
-  const buildDir = await readCurrentBuildDir(lakeDir);
-  if (buildDir === undefined) throw new Error("no published build");
-  await rm(path.join(buildDir, LANE_RESULTS_TABLE), {
-    recursive: true,
-    force: true,
-  });
-  const manifestPath = path.join(buildDir, "manifest.json");
-  const manifest = z.looseObject({}).parse(await Bun.file(manifestPath).json());
-  await Bun.write(
-    manifestPath,
-    JSON.stringify({
-      ...manifest,
-      schemaFingerprint: LAKE_PREDECESSOR_SCHEMA_FINGERPRINT,
-    }),
-  );
-  return buildDir;
 }
 
 beforeEach(() => {
@@ -309,29 +267,5 @@ describe("lane_results through fold and rebuild", () => {
         .filter((row) => row.team_id === 100)
         .map((row) => row.gold_diff_at_15),
     ).toEqual(BLUE_LEAD_AT_15);
-  });
-
-  test("a predecessor-schema lake is unavailable until the next fold rebuilds it", async () => {
-    const match = await rankedRiftMatch();
-    seedS3Game(match, timelineFor(match));
-    const lakeDir = await makeLakeDir();
-    await runReportLakeRebuild({ prisma, lakeDir });
-    const before = await availableRows(lakeDir, match);
-    const predecessor = await downgradeToPredecessor(lakeDir);
-
-    expect(await readLane(lakeDir, match)).toEqual({ status: "unavailable" });
-    // Inline folders (boot, imports) see the pending migration and skip.
-    expect(await reportLakeMigrationPending(lakeDir)).toBe(true);
-
-    const migrated = await runReportLakeFold({ prisma, lakeDir });
-
-    expect(migrated.tier).toBe("rebuild");
-    expect(migrated.laneResultRows).toBe(10);
-    expect(await reportLakeMigrationPending(lakeDir)).toBe(false);
-    expect(await readCurrentBuildDir(lakeDir)).not.toBe(predecessor);
-    expect(await availableRows(lakeDir, match)).toEqual(before);
-    // The migration is one-time: the next fold is an ordinary fold.
-    const next = await runReportLakeFold({ prisma, lakeDir });
-    expect(next.tier).toBe("fold");
   });
 });

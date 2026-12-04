@@ -435,26 +435,23 @@ wire-only compatibility fields. Folds and rebuilds reject an incompatible
 published fingerprint before creating a candidate build; schema changes require
 an explicit migration rather than mixing old and new Parquet columns.
 
-A migration is one declared predecessor, never a bridge. The current one adds
-the derived `lane_results` table (schema epoch 3):
+A migration is one declared predecessor, never a bridge. No migration is in
+flight: the build accepts only its own fingerprint. A migration declares the
+one older fingerprint it accepts, and while it is in flight:
 
-- `LAKE_PREDECESSOR_SCHEMA_FINGERPRINT` (`report-lake/schema.ts`) names the
-  one older schema this build accepts. A test pins it to the current schema
-  minus `lane_results`.
 - A fold that finds that schema published runs a full rebuild instead, so no
   fold mixes layouts. The rebuild accepts the predecessor as the build it
   replaces, and any other fingerprint still throws.
 - Only the scheduled lake job runs that rebuild, under its heartbeats. The
   boot fold and initial-history publishing skip their inline fold while the
-  migration is pending (`reportLakeMigrationPending`). Otherwise the single
-  application pod, which uses a Recreate rollout, would stay unready for the
-  whole rebuild.
-- Until a stage publishes the rebuild, `buildLaneResultsSource`
-  (`reports/duckdb/lake/lane-results-source.ts`) answers `unavailable` for a build that is not at
-  the current fingerprint, and readers show that as "not yet available", not
-  as no lane games. No other read changes, so the lake stays available.
+  migration is pending. Otherwise the single application pod, which uses a
+  Recreate rollout, would stay unready for the whole rebuild.
+- No read names the new table or columns, so readers keep reading the
+  predecessor build and staging while the rebuild runs, and the lake stays
+  available.
 - After Beta and Prod each publish a build at the current fingerprint, one
-  follow-up deletes the predecessor and the gate together.
+  follow-up deletes the predecessor and the gate together. The table or
+  columns then become ordinary reads.
 
 `lane_results` holds one row per laner per tracked match that
 `buildRoleMatchups` can pair: the laner and same-role opponent (PUUID,

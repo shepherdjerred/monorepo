@@ -12,7 +12,7 @@ import {
 /**
  * How often each page entry was ahead at 15 minutes on one champion, over the
  * very games its record counts, or `undefined` while the published lake
- * predates `lane_results` (a state a page leaves out, never reads as zero).
+ * holds no `lane_results` rows (a state a page leaves out, never reads as zero).
  *
  * `games` are the entries' scoped games, one per entry and match; a lane row
  * counts for an entry only when it is on one of the entry's own accounts and

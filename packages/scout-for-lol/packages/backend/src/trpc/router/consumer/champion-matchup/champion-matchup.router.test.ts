@@ -320,10 +320,10 @@ describe("consumerChampion.matchup standings", () => {
 });
 
 describe("consumerChampion.matchup gating and access", () => {
-  test("is unavailable while the lake predates lane_results", async () => {
+  test("is unavailable while the lake holds no lane_results files", async () => {
     profileFeature.enable(guildId);
     await seedGroup();
-    // No derivation: the test lake models the migration's predecessor build.
+    // No derivation: the test lake has no lane_results files.
     await writeLobbies(groupGames());
     const result = await expectOneLakeSlot(
       async () => await caller().consumerChampion.matchup(ahriIntoSyndra),

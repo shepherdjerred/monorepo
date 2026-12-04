@@ -11,7 +11,6 @@ import type {
   TimelineParticipantFrameLakeRow,
 } from "@scout-for-lol/data";
 import {
-  LAKE_PREDECESSOR_SCHEMA_FINGERPRINT,
   lakeMonth,
   lakeSchemaFingerprint,
   lakeTimestamp,
@@ -239,12 +238,10 @@ async function derive(
 }
 
 async function laneRows(lakeDir: string): Promise<LaneResultReadRow[]> {
-  const read = await fetchLaneResultsForMatches({
+  return await fetchLaneResultsForMatches({
     matchIds: ALL_MATCHES,
     lakeDir,
   });
-  if (read.status === "unavailable") throw new Error("lane results gated");
-  return read.rows;
 }
 
 type LaneVerdict = {
@@ -482,20 +479,11 @@ describe("lane_results", () => {
     expect(await laneRows(folded)).toEqual(await laneRows(rebuilt));
   });
 
-  test("is unavailable until a build at the current schema publishes it", async () => {
+  test("a lake with nothing derived yet reads as no rows", async () => {
     const lakeDir = await fixtureLake({ lateTimeline: false });
-    // A build with no recorded schema, or the migration's predecessor.
-    expect(
-      await fetchLaneResultsForMatches({ matchIds: [ranked], lakeDir }),
-    ).toEqual({ status: "unavailable" });
-    await recordFingerprint(lakeDir, LAKE_PREDECESSOR_SCHEMA_FINGERPRINT);
-    expect(
-      await fetchLaneResultsForMatches({ matchIds: [ranked], lakeDir }),
-    ).toEqual({ status: "unavailable" });
-    // The current schema with nothing derived yet is available and empty.
     await recordFingerprint(lakeDir, lakeSchemaFingerprint());
     expect(
       await fetchLaneResultsForMatches({ matchIds: [ranked], lakeDir }),
-    ).toEqual({ status: "available", rows: [] });
+    ).toEqual([]);
   });
 });

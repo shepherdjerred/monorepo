@@ -99,7 +99,7 @@ describe("consumerChampion.compare ahead15", () => {
     });
   });
 
-  test("is null, not zero, while the lake predates lane_results", async () => {
+  test("is null, not zero, while the lake holds no lane_results files", async () => {
     profileFeature.enable(guildId);
     await seedGroup();
     await writeLobbies(groupGames());

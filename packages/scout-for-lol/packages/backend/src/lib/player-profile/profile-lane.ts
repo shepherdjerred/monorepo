@@ -11,7 +11,7 @@ import {
 
 /**
  * "Ahead at 15 minutes in 11 of 19 lane games" over the games the summary
- * covers. `unavailable` while the published lake predates `lane_results`.
+ * covers. `unavailable` while the published lake holds no `lane_results` rows.
  */
 export type ProfileLane =
   { status: "unavailable" } | ({ status: "available" } & AheadAt15);
