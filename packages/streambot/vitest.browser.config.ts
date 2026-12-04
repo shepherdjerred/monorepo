@@ -5,9 +5,9 @@ import { playwright } from "@vitest/browser-playwright";
 import packageJson from "./package.json" with { type: "json" };
 
 export default {
-  ...browserTestConfig(packageJson.name, playwright(), import.meta.dirname, [
-    "test/**/*.browser.test.{ts,tsx}",
-  ]),
+  ...browserTestConfig(packageJson.name, playwright(), import.meta.dirname, {
+    include: ["test/**/*.browser.test.{ts,tsx}"],
+  }),
   plugins: [react()],
   resolve: {
     alias: {

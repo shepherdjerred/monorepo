@@ -14,6 +14,7 @@
     "migrate:deploy": "prisma migrate deploy",
     "build": "vite build",
     "dev": "bun --watch src/index.ts",
+    "dev:fixture": "bun src/fixture-server.ts",
     "dev:client": "vite",
     "start": "bun src/index.ts",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src --exclude '**/*.integration.test.ts'",

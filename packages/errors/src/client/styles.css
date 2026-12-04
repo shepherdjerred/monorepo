@@ -16,16 +16,17 @@
 }
 
 /* An issue row: glyph, title and transaction, then chips, wrapping on a phone. */
+/* The cell is `data-wrap`, which supplies the padding and line wrapping. */
 .er-issue-cell {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
   min-width: 240px;
-  padding-block: 4px;
-  white-space: normal;
 }
+/* Beside the glyph, never below it; chips wrap under it when narrow. */
 .er-issue-main {
+  flex: 1 1 min(16rem, calc(100% - 24px));
   display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;

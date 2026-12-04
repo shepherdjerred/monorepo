@@ -130,6 +130,11 @@ export const PLAYWRIGHT_TARGETS: readonly PlaywrightTarget[] = [
     reportDirectory: "shepherdjerred__errors",
     task: "test:browser",
   },
+  {
+    package: "@shepherdjerred/console-audit",
+    reportDirectory: "shepherdjerred__console-audit",
+    task: "test:browser",
+  },
 ] as const;
 
 const ALL_TARGET_INPUTS = [
@@ -187,11 +192,29 @@ const SITE_ARTIFACT_TARGETS = new Set([
 ]);
 
 // Browser acceptance can start a service that the shipped client does not
-// import directly.
+// import directly. The console audit serves every console's built client
+// from its own server.
 const SYNTHETIC_WORKSPACE_DEPENDENCIES: Readonly<
   Record<string, readonly string[]>
 > = {
   "@shepherdjerred/tasknotes-web": ["tasknotes-server"],
+  "@shepherdjerred/console-audit": [
+    "@shepherdjerred/alert-dashboard",
+    "@shepherdjerred/charts",
+    "@shepherdjerred/ci-cache",
+    "@shepherdjerred/delivery",
+    "@shepherdjerred/errors",
+    "@shepherdjerred/feeds",
+    "@shepherdjerred/flags",
+    "@shepherdjerred/golink",
+    "@shepherdjerred/mail",
+    "@shepherdjerred/tracker",
+    "@shepherdjerred/artifacts",
+    "@shepherdjerred/experiments",
+    "@shepherdjerred/agents",
+    "@shepherdjerred/test-engine",
+    "@shepherdjerred/analytics",
+  ],
 };
 
 export type PlaywrightSelection = {
@@ -247,7 +270,10 @@ function addWorkspaceClosureReasons(
   const closure = dependencyClosure(target.package, packages);
   for (const dependency of SYNTHETIC_WORKSPACE_DEPENDENCIES[target.package] ??
     []) {
-    closure.add(dependency);
+    // A started service brings its own workspace dependencies.
+    for (const name of dependencyClosure(dependency, packages)) {
+      closure.add(name);
+    }
   }
   for (const dependency of closure) {
     const workspace = packages.get(dependency);
