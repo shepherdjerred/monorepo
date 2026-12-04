@@ -1,18 +1,22 @@
+import { z } from "zod";
 import { themeCatalog } from "./catalog.ts";
 import type { StormPreferences } from "./preferences.ts";
 
 type Theme = (typeof themeCatalog.themes)[number];
+/** The forum styles itself natively; the other surfaces are standalone sites. */
+export const SurfaceSchema = z.enum(["forum", "docs", "stats"]);
+export type Surface = z.infer<typeof SurfaceSchema>;
 
 export function applySurface(
   theme: Theme,
   mode: "light" | "dark",
-  docs: boolean,
+  surface: Surface,
   base: URL,
 ): void {
   const html = document.documentElement;
   html.dataset["stormTheme"] = theme.id;
   html.dataset["stormMode"] = mode;
-  html.dataset["stormSurface"] = docs ? "docs" : "forum";
+  html.dataset["stormSurface"] = surface;
   const palette = theme.palettes[mode];
   for (const [name, value] of Object.entries(palette))
     html.style.setProperty(
@@ -20,14 +24,14 @@ export function applySurface(
         name.replaceAll(/[A-Z]/g, (letter) => "-" + letter.toLowerCase()),
       value,
     );
-  if (docs) applyDocs(theme, mode, base);
+  if (surface !== "forum") applySite(theme, mode, base);
   for (const img of document.querySelectorAll<HTMLImageElement>(
     ".stormWelcome img",
   ))
     img.src = new URL(theme.contentLogos[mode], base).href;
 }
 
-function applyDocs(theme: Theme, mode: "light" | "dark", base: URL) {
+function applySite(theme: Theme, mode: "light" | "dark", base: URL) {
   const html = document.documentElement;
   html.dataset["theme"] = mode;
   html.style.colorScheme = mode;

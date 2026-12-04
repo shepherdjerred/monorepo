@@ -40,7 +40,11 @@ export default defineConfig({
     },
     sitemap(),
     starlight({
-      customCss: ["../storm-theme/src/styles.css", "./src/styles/custom.css"],
+      customCss: [
+        "../storm-theme/src/styles.css",
+        "../storm-theme/src/site.css",
+        "./src/styles/custom.css",
+      ],
       components: {
         Head: "./src/components/Head.astro",
         Header: "./src/components/Header.astro",
