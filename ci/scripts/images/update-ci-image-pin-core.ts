@@ -88,6 +88,11 @@ export const PLAYWRIGHT_PACKAGE_TARGETS = [
     section: "devDependencies",
     dependency: "playwright",
   },
+  {
+    path: "packages/console-audit/package.json",
+    section: "devDependencies",
+    dependency: "playwright",
+  },
 ] as const;
 
 export type CiImagePinState = {

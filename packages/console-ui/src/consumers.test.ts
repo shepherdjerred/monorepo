@@ -8,6 +8,8 @@ import { z } from "zod";
  * listed here with the reason it has no console client.
  */
 const EXEMPT: Readonly<Record<string, string>> = {
+  "@shepherdjerred/console-audit":
+    "The browser audit (check 5) imports console-ui's test helpers; it has no console client of its own to scan.",
   "@shepherdjerred/ops-model":
     "Reads tokens.json only, so its email palette test can match the console colours; it has no browser client.",
 };

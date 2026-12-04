@@ -1,0 +1,33 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // The audit serves every console's built client from its own fixture
+    // server, so it needs each client built and each server's Prisma client
+    // generated. CI cache's full build also compiles its Rust server, which
+    // the audit never starts, so it depends on the client build alone.
+    "test:browser": {
+      "dependsOn": [
+        "^build",
+        "@shepherdjerred/alert-dashboard#build",
+        "@shepherdjerred/charts#build",
+        "@shepherdjerred/ci-cache#build:client",
+        "@shepherdjerred/delivery#build",
+        "@shepherdjerred/errors#build",
+        "@shepherdjerred/errors#generate",
+        "@shepherdjerred/feeds#build",
+        "@shepherdjerred/flags#build",
+        "@shepherdjerred/golink#build",
+        "@shepherdjerred/golink#generate",
+        "@shepherdjerred/mail#build",
+        "@shepherdjerred/tracker#build"
+      ],
+      "passThroughEnv": [
+        "$TURBO_EXTENDS$",
+        "POSTGRES_BIN_DIR",
+        "LOCAL_TEST_PG_PORT",
+        "TEST_POSTGRES_DATA_ROOT"
+      ]
+    }
+  }
+}

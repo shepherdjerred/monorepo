@@ -442,6 +442,7 @@ describe("Playwright candidate promotion", () => {
       "packages/media/package.json",
       "packages/artifacts/package.json",
       "packages/console-ui/package.json",
+      "packages/console-audit/package.json",
       "bun.lock",
     ]);
     expect(ciImagePromotionFiles("ci-base")).toEqual([

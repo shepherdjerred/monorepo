@@ -331,7 +331,12 @@ function AlertDetailContent({
                     Lifecycle
                   </h2>
                 </header>
-                <div className="ui-table-scroll">
+                <div
+                  className="ui-table-scroll"
+                  role="region"
+                  aria-labelledby="lifecycle-heading"
+                  tabIndex={0}
+                >
                   <table
                     className="ui-table"
                     aria-labelledby="lifecycle-heading"
@@ -375,7 +380,12 @@ function AlertDetailContent({
                   been discovered by reconciliation.
                 </p>
               ) : (
-                <div className="ui-table-scroll">
+                <div
+                  className="ui-table-scroll"
+                  role="region"
+                  aria-labelledby="evidence-heading"
+                  tabIndex={0}
+                >
                   <table
                     className="ui-table"
                     aria-labelledby="evidence-heading"

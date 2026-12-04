@@ -1,6 +1,15 @@
 import path from "node:path";
 import { playwright } from "@vitest/browser-playwright";
 
+/** What a suite may add to the shared config. */
+export type BrowserTestOptions = {
+  /** Node-side setup files, e.g. one that starts servers and `provide`s URLs. */
+  readonly globalSetup?: readonly string[];
+  readonly testTimeout?: number;
+  /** Passed to the Playwright provider: launch and context options. */
+  readonly provider?: Parameters<typeof playwright>[0];
+};
+
 /**
  * The Vitest config for browser-mode tests (`src/**\/*.browser.test.{ts,tsx}`),
  * run in headless Chromium through Playwright. A package opts in with a
@@ -17,6 +26,7 @@ import { playwright } from "@vitest/browser-playwright";
 export function browserTestConfig(
   packageName: string,
   workspaceRoot: string = process.cwd(),
+  options: BrowserTestOptions = {},
 ): Record<string, unknown> {
   // Vitest runs under Bun; Knip only loads this file under Node to read it.
   const reportRoot =
@@ -29,6 +39,12 @@ export function browserTestConfig(
     test: {
       include: ["src/**/*.browser.test.{ts,tsx}"],
       env: { TZ: "UTC" },
+      ...(options.globalSetup === undefined
+        ? {}
+        : { globalSetup: [...options.globalSetup] }),
+      ...(options.testTimeout === undefined
+        ? {}
+        : { testTimeout: options.testTimeout }),
       reporters:
         reportRoot === undefined
           ? ["default"]
@@ -48,7 +64,7 @@ export function browserTestConfig(
       browser: {
         enabled: true,
         headless: true,
-        provider: playwright(),
+        provider: playwright(options.provider),
         instances: [{ browser: "chromium" }],
       },
     },

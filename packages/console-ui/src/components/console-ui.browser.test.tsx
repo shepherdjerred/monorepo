@@ -62,6 +62,16 @@ function Fixture(): React.JSX.Element {
                 <td>ok</td>
               </tr>
             </tbody>
+            <tbody>
+              <tr className="ui-table-group">
+                <th scope="colgroup" colSpan={2}>
+                  Resolved
+                </th>
+              </tr>
+              <tr className="ui-table-group">
+                <td colSpan={2}>Muted</td>
+              </tr>
+            </tbody>
           </table>
         </div>
       </main>
@@ -98,6 +108,14 @@ describe("console-ui computed styles", () => {
     expect(find(".ui-btn").getBoundingClientRect().height).toBe(28);
     expect(find(".ui-table thead th").getBoundingClientRect().height).toBe(30);
     expect(find(".ui-table tbody td").getBoundingClientRect().height).toBe(36);
+  });
+
+  test("draws group rows at 32px whether the heading is a th or a td", async () => {
+    await render(<Fixture />);
+    const heights = [...document.querySelectorAll(".ui-table-group > *")].map(
+      (cell) => cell.getBoundingClientRect().height,
+    );
+    expect(heights).toEqual([32, 32]);
   });
 
   test("never uppercases headers", async () => {
