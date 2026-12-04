@@ -44,6 +44,15 @@ test.each([
     expectedDelays: [1000],
   },
   {
+    name: "create-only conflict followed by a DNS resolution failure",
+    uploadExit: 254,
+    remoteBytes: "reviewed bytes",
+    readbackFailures: 1,
+    readbackError:
+      "download failed: s3://delivery-artifacts/example to /tmp/readback.tar AWS_IO_DNS_INVALID_NAME: Host name was invalid for dns resolution.",
+    expectedDelays: [1000],
+  },
+  {
     name: "recovered endpoint with mismatched bytes",
     uploadExit: 254,
     remoteBytes: "different bytes",
