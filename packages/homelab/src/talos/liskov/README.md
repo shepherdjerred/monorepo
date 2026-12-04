@@ -19,7 +19,7 @@ own taints. The K8s side of the contract lives in `src/cdk8s/src/misc/nodes.ts`.
 | `patches/sysctls.yaml`            | kptr_restrict, panic_on_rcu_stall, vm.dirty_*        | adds page-cache writeback tuning for the disposable OS disk (see "SSD write tuning")                                                    |
 | `patches/watchdog.yaml`           | hardware watchdog                                    | `sp5100_tco` (AMD) instead of `iTCO_wdt` — **live-verify before arming, see file**                                                      |
 | `patches/certsans.yaml`           | Talos API certificate SANs                           | adds Liskov's canonical Tailscale FQDN                                                                                                  |
-| `patches/ci-ram-pool-volume.yaml` | `/var/mnt/ci-ram-pool` directory user volume         | liskov only: the RAM workspace pool's mount point (see "RAM workspace pool volume"); Talos 1.13 rejects the `directory` volume type     |
+| `patches/ci-ram-pool-volume.yaml` | `/var/mnt/ci-ram-pool` directory user volume         | liskov only: the RAM workspace pool's mount point (see "RAM workspace pool volume"); validated against Talos 1.14.7                     |
 
 Tailscale: create a real `patches/tailscale.yaml` from
 `patches/tailscale.example.yaml` with a fresh auth key (gitignored, never
@@ -230,8 +230,7 @@ mount point for the RAM workspace pool's tmpfs (`zfspv-pool-ram`). kubelet sees
 `/var/mnt` read-only, so a pod cannot create the directory itself: a
 `DirectoryOrCreate` hostPath fails with `FailedMount … read-only file system`.
 The pool's pod mounts it as hostPath `Directory`, so it fails loudly on a node
-without this volume. Talos 1.13 rejects the `directory` volume type; it needs
-1.14 or later.
+without this volume. The patch was validated against Talos 1.14.7.
 
 ### Apply the user volume
 
