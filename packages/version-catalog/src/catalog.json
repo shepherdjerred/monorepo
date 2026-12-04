@@ -978,7 +978,7 @@
         "datasource": "github-releases",
         "versioning": "semver"
       },
-      "value": "v1.37.2"
+      "value": "v1.37.3"
     },
     {
       "name": "recyclarr",
@@ -1001,7 +1001,7 @@
         "datasource": "github-releases",
         "versioning": "semver"
       },
-      "value": "1.14.6"
+      "value": "1.14.7"
     },
     {
       "name": "siderolabs/installer-liskov",
@@ -1014,7 +1014,7 @@
         "versioning": "semver",
         "packageName": "metal-installer-secureboot/d953d04c966642907c1061252288cdc30189c2973f083de93355faac1e9d54cb"
       },
-      "value": "v1.14.6@sha256:c0ddc2f17d9d5ebfd1c8de27e44637ef61ebeba601ca1ac064cfb67f556d4add",
+      "value": "v1.14.7@sha256:da256665a44170bc93547b7dcff202062550a160a6d064578d7b338b6077bffb",
       "component": true
     },
     {
@@ -1028,7 +1028,7 @@
         "versioning": "semver",
         "packageName": "metal-installer-secureboot/4560d31e3c529f9808e0898c2804d25be14201992fe2792abd4a09618e0d39a9"
       },
-      "value": "v1.14.6@sha256:ffa2e340205a83491582cdf8bcc6d9d48bd8f4472515ea5754ea48967d09200c",
+      "value": "v1.14.7@sha256:6b98b590312ca65190373192c35c98a957631185b2fb387eacc8573af764d6a8",
       "component": true
     },
     {
@@ -1041,7 +1041,7 @@
         "registryUrl": "https://ghcr.io",
         "versioning": "semver"
       },
-      "value": "v1.37.2@sha256:d80d3843530cfae376a0814f73bcc4ac70e32bc157de777b38a90f33b82d1111",
+      "value": "v1.37.3@sha256:d837231da0e02845b07752a2d12d9bba5086afb8dc4850926862015dcdef8eea",
       "component": true
     },
     {

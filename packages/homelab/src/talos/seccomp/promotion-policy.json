@@ -5,7 +5,7 @@
       "profileName": "promotion-codex-01720-containerd-237-v1.json",
       "patch": "promotion-seccomp-codex-01720-containerd-237",
       "architecture": "amd64",
-      "talosVersion": "1.14.6",
+      "talosVersion": "1.14.7",
       "containerdVersion": "2.3.7",
       "codexVersion": "0.172.0",
       "bubblewrapVersion": "0.12.0",

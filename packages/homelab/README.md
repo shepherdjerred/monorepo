@@ -424,19 +424,25 @@ kubectl exec pod/shell -n maintenance -- \
 ### Upgrade Talos
 
 ```bash
-VERSION=v1.14.6
+# Pass each installer as a digest-only `name@sha256:...` reference. containerd
+# stores the pulled installer under name@digest, so the catalog's tag@digest
+# form fails the upgrade's store lookup ("not found in containerd store").
+# Derive both from the pinned node patches, which also hold the version.
+installer() {
+  grep -o 'factory.talos.dev/metal-installer[^ ]*' "packages/homelab/src/talos/$1/patches/image.yaml" |
+    sed -E 's/:v[0-9.]+@/@/'
+}
+
 # Upgrade the CI worker first. The short MagicDNS name is a direct worker
 # endpoint; a worker cannot proxy its own Talos request. Use the Torvalds
 # Tailscale FQDN for all control-plane operations.
 talosctl --endpoints liskov --nodes liskov upgrade \
-  --image factory.talos.dev/metal-installer-secureboot/d953d04c966642907c1061252288cdc30189c2973f083de93355faac1e9d54cb:$VERSION \
-  --drain=false
+  --image "$(installer liskov)" --drain=false
 
 # Torvalds is the single control plane and production node. Expect a brief
 # control-plane interruption while it reboots.
 talosctl --nodes torvalds.tailnet-1a49.ts.net upgrade \
-  --image factory.talos.dev/metal-installer-secureboot/4560d31e3c529f9808e0898c2804d25be14201992fe2792abd4a09618e0d39a9:$VERSION \
-  --drain=false
+  --image "$(installer torvalds)" --drain=false
 
 talosctl --endpoints liskov --nodes liskov version
 talosctl --nodes torvalds.tailnet-1a49.ts.net version
@@ -445,7 +451,7 @@ talosctl --nodes torvalds.tailnet-1a49.ts.net version
 ### Upgrade Kubernetes
 
 ```bash
-VERSION=1.37.2
+VERSION=1.37.3
 
 # `upgrade-k8s` discovers liskov by raw Tailscale IP, which does not match
 # its hostname-only Talos API certificate. Upgrade control-plane components,
@@ -486,6 +492,23 @@ kubectl -n kube-system get ds kube-proxy \
 # that the tailnet block is back; if it is not, sync cluster-platform.
 kubectl -n kube-system get configmap coredns \
   -o jsonpath='{.data.Corefile}' | grep -c '^tailnet-1a49.ts.net:53 {'
+
+# If cluster-platform's deployed chart does not own the Corefile yet, Argo CD
+# cannot restore it. Without the tailnet block, CI pods fail to resolve tailnet
+# hosts such as charts. Restore it before the kubelet updates by force-applying
+# the repository's ConfigMap from this checkout. The next cluster-platform
+# release takes the field back.
+(cd packages/homelab/src/cdk8s && bun -e '
+  import { App, Chart } from "cdk8s";
+  import { createCoreDnsCorefile } from "./src/resources/cluster-baseline/coredns.ts";
+  const app = new App();
+  createCoreDnsCorefile(new Chart(app, "coredns", { disableResourceNameHashes: true }));
+  process.stdout.write(app.synthYaml());') |
+  kubectl apply --server-side --force-conflicts \
+    --field-manager=upgrade-k8s-corefile-restore -f -
+# Both CoreDNS replicas log "Reloading complete" within about a minute; then
+# a tailnet name must resolve from a pod on each node.
+kubectl -n kube-system logs -l k8s-app=kube-dns --since=5m | grep -c 'Reloading complete'
 
 # Then update each kubelet through its hostname-authenticated Talos API.
 talosctl --namespace system --endpoints liskov --nodes liskov image pull \
