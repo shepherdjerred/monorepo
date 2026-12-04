@@ -3,7 +3,6 @@
 import type { ConnectHelmValues } from "./connect.types.ts";
 import type { ArgocdHelmValues } from "./argo-cd.types.ts";
 import type { CertmanagerHelmValues } from "./cert-manager.types.ts";
-import type { TrustmanagerHelmValues } from "./trust-manager.types.ts";
 import type { InteldevicepluginsoperatorHelmValues } from "./intel-device-plugins-operator.types.ts";
 import type { InteldevicepluginsgpuHelmValues } from "./intel-device-plugins-gpu.types.ts";
 import type { NodefeaturediscoveryHelmValues } from "./node-feature-discovery.types.ts";
@@ -28,7 +27,6 @@ export type HelmChartValuesMap = {
   connect: ConnectHelmValues;
   "argo-cd": ArgocdHelmValues;
   "cert-manager": CertmanagerHelmValues;
-  "trust-manager": TrustmanagerHelmValues;
   "intel-device-plugins-operator": InteldevicepluginsoperatorHelmValues;
   "intel-device-plugins-gpu": InteldevicepluginsgpuHelmValues;
   "node-feature-discovery": NodefeaturediscoveryHelmValues;
