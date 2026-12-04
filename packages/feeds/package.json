@@ -6,29 +6,41 @@
   "exports": {
     "./*": "./src/*"
   },
+  "imports": {
+    "#generated/*": "./generated/*"
+  },
   "scripts": {
     "build": "vite build",
     "dev": "vite",
+    "generate": "prisma generate",
+    "generate:unicode61": "bun src/server/search/generate-unicode61-table.ts",
+    "migrate:deploy": "prisma migrate deploy",
     "start": "bun src/index.ts",
-    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src --exclude '**/*.integration.test.ts'",
+    "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
     "lint": "bunx eslint --cache . --max-warnings=0"
   },
   "dependencies": {
     "@hono/bun": "catalog:",
+    "@prisma/adapter-pg": "catalog:",
+    "@prisma/client": "catalog:",
+    "@prisma/client-runtime-utils": "7.10.1",
     "@shepherdjerred/feature-flags": "workspace:*",
     "fast-xml-parser": "5.12.1",
     "hono": "catalog:",
     "htmlparser2": "^12.0.0",
+    "prisma": "catalog:",
     "sanitize-html": "^2.18.0",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/eslint-config": "workspace:*",
-    "@shepherdjerred/ops-model": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
+    "@shepherdjerred/ops-model": "workspace:*",
+    "@shepherdjerred/test-postgres": "workspace:*",
     "@tanstack/react-form": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@types/bun": "1.4.5",

@@ -646,5 +646,11 @@
     "name": "pgdata-artifacts-postgresql-0",
     "backup": "enabled",
     "reason": "Artifacts PostgreSQL database: boards, versions, threads and comments. The blobs live in the artifacts-blobs bucket, which SeaweedFS replicates to Backblaze."
+  },
+  {
+    "namespace": "feeds",
+    "name": "pgdata-feeds-postgresql-0",
+    "backup": "enabled",
+    "reason": "Feeds PostgreSQL database (subscriptions and read/starred entry state)"
   }
 ]
