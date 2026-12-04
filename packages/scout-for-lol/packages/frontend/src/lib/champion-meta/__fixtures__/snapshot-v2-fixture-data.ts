@@ -203,7 +203,13 @@ export type RoleSpec = {
   scaling: number;
 };
 
-export type ChampionSpec = { id: number; name: string; roles: RoleSpec[] };
+export type ChampionSpec = {
+  id: number;
+  name: string;
+  roles: RoleSpec[];
+  /** The champion's file has no lane figure, for its own slices or its matchups. */
+  noLane?: boolean;
+};
 
 export const CHAMPIONS: ChampionSpec[] = [
   {
@@ -232,6 +238,9 @@ export const CHAMPIONS: ChampionSpec[] = [
   {
     id: 84,
     name: "Akali",
+    // No lane data, and an interval whose upper end (49.8%) sits at the even
+    // mark: the two cases the public pages had drawn wrongly.
+    noLane: true,
     roles: [{ role: "MIDDLE", games: 6200, winRate: 0.486, scaling: -0.02 }],
   },
   {

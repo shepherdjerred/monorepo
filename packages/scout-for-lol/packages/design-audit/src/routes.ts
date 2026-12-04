@@ -50,6 +50,23 @@ const publicRoutes: AuditRoute[] = [
     authenticated: false,
     golden: true,
   },
+  // Akali in the fixture snapshot has no lane data anywhere and a likely range
+  // that ends beside the 50% mark: the champion page without its lane figures,
+  // and the matchup page whose tips have no lane panel to sit beside.
+  {
+    name: "champion-no-lane",
+    surface: "public",
+    path: "/champions/akali/middle/",
+    authenticated: false,
+    golden: true,
+  },
+  {
+    name: "matchup-no-lane",
+    surface: "public",
+    path: "/champions/akali/middle/vs/ahri/",
+    authenticated: false,
+    golden: true,
+  },
   {
     name: "privacy",
     surface: "public",

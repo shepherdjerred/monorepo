@@ -45,6 +45,40 @@ export const Range: Story = {
   },
 };
 
+/** A bound beside 50%: "50%, even" moves above the track instead of over "48.8%". */
+export const RangeBoundNearEven: Story = {
+  args: {
+    variant: "range",
+    value: 58.2,
+    even: true,
+    range: { low: 48.8, high: 67 },
+    domain: [47, 68],
+  },
+};
+
+export const RangeUpperBoundNearEven: Story = {
+  args: {
+    variant: "range",
+    value: 48.6,
+    even: true,
+    range: { low: 47.4, high: 49.8 },
+    domain: [46, 56],
+  },
+};
+
+/** A narrow track, as on a phone: the labels stay inside it. */
+export const RangeOnPhone: Story = {
+  parameters: { controls: { disable: true } },
+  decorators: [(story) => <div style={{ maxWidth: "18.5rem" }}>{story()}</div>],
+  args: {
+    variant: "range",
+    value: 58.2,
+    even: true,
+    range: { low: 48.8, high: 67 },
+    domain: [47, 68],
+  },
+};
+
 export const RangeBelowEven: Story = {
   args: { variant: "range", value: 43.1, even: true, domain: [30, 70] },
 };

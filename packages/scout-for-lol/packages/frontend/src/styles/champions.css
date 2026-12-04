@@ -319,6 +319,13 @@
   column-gap: 12px;
 }
 
+/* Without lane data the lane column is not rendered: two columns of figures
+   become one. */
+.champions-versus[data-lane="false"] .champions-vs-head,
+.champions-versus[data-lane="false"] .champions-vs {
+  grid-template-columns: 46px minmax(0, 1fr) 84px;
+}
+
 .champions-vs-head {
   align-items: end;
   padding: 0 4px 0 0;
@@ -727,6 +734,11 @@ a.champions-vs:hover .scout-face {
   .champions-vs {
     grid-template-columns: 40px minmax(0, 1fr) 72px 72px;
     column-gap: 10px;
+  }
+
+  .champions-versus[data-lane="false"] .champions-vs-head,
+  .champions-versus[data-lane="false"] .champions-vs {
+    grid-template-columns: 40px minmax(0, 1fr) 72px;
   }
 
   .champions-vs .scout-face {
