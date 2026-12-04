@@ -51,6 +51,19 @@ const workspaces = new Map<string, WorkspacePackage>([
     { dir: "packages/console-ui/", workspaceDependencies: [] },
   ],
   [
+    "@shepherdjerred/console-audit",
+    {
+      dir: "packages/console-audit/",
+      workspaceDependencies: ["@shepherdjerred/console-ui"],
+    },
+  ],
+  ...["charts", "ci-cache", "errors", "feeds", "flags", "golink", "mail"].map(
+    (name): [string, WorkspacePackage] => [
+      `@shepherdjerred/${name}`,
+      { dir: `packages/${name}/`, workspaceDependencies: [] },
+    ],
+  ),
+  [
     "@shepherdjerred/config",
     { dir: "packages/config/", workspaceDependencies: [] },
   ],
@@ -110,7 +123,7 @@ describe("Playwright target selection", () => {
   test.each([
     {
       changed: ["packages/delivery/src/client/app.tsx"],
-      primary: ["@shepherdjerred/delivery"],
+      primary: ["@shepherdjerred/delivery", "@shepherdjerred/console-audit"],
       media: [],
     },
     {
@@ -165,7 +178,7 @@ describe("Playwright target selection", () => {
           workspaces,
         ),
       ),
-    ).toEqual(["@shepherdjerred/delivery"]);
+    ).toEqual(["@shepherdjerred/delivery", "@shepherdjerred/console-audit"]);
   });
   test("selects Media browser acceptance for its client, fixtures, or dependencies", async () => {
     for (const changed of [
@@ -318,10 +331,27 @@ describe("Vitest browser-mode targets", () => {
       ".",
       workspaces,
     );
-    expect(packages(selection)).toEqual(["@shepherdjerred/console-ui"]);
+    // Every console renders console-ui, so the audit runs too.
+    expect(packages(selection)).toEqual([
+      "@shepherdjerred/console-ui",
+      "@shepherdjerred/console-audit",
+    ]);
     expect(selection.targets.map((target) => playwrightTask(target))).toEqual([
       "test:browser",
+      "test:browser",
     ]);
+  });
+
+  test("selects the console audit for a console it serves", async () => {
+    const selection = await selectPlaywrightTargets(
+      ["packages/errors/src/client/app.tsx"],
+      ".",
+      workspaces,
+    );
+    expect(packages(selection)).toEqual(["@shepherdjerred/console-audit"]);
+    expect(additionalPlaywrightInstallFilters(packages(selection))).toContain(
+      "@shepherdjerred/errors",
+    );
   });
 
   test("runs every other browser target as a Playwright project", () => {

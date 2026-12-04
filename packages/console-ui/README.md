@@ -167,6 +167,8 @@ Plain markup with classes: `ui-table` (with `ui-table-scroll`,
 `ui-table-group`, `ui-table-child`, `ui-table-empty`, `tr[data-current]`,
 `th[scope=row]`, `tfoot`, `caption`, `ui-num` for mono right-aligned figures,
 `ui-fill` plus `ui-truncate` for a cell that takes the rest of the width,
+`data-wrap` on a cell whose headline or error text may wrap (`DataTable`
+columns: `wrap: true`), so its row grows past 36px,
 `ui-row-link` for a whole-row link (in the row's first, lead cell), `ui-twist` for expand buttons,
 `data-sticky` for a sticky head, and `data-stack` for label/value lines on a
 phone using each cell's `data-label`), `ui-toolbar` and `ui-toolbar-end`,
@@ -365,6 +367,12 @@ components draw; the pairs are listed in the
    `tokens.json`).
 4. **`ConsoleShell`**: the frame is one component, so no console can drop
    the switcher, theme row, skip link or phone navigation.
+5. **The browser audit** ([`console-audit`](../console-audit/)): every
+   console's built client, served with its fixture data, opened in light and
+   dark at 1280px and 375px: one 15px `h1` in the header bar, Inter 13px, every
+   table a `ui-table` with 30px heads and 36px rows, a 228px sidebar, no
+   horizontal overflow and no serious axe violations. It also writes the
+   cross-app contact sheet.
 
 ## Rules for the stylesheet
 
@@ -408,10 +416,12 @@ Browser tests run in real Chromium through Vitest browser mode
 `src/testing/browser.ts` provides the shared helpers: `expectNoAxeViolations`
 (WCAG 2.2 AA tags, the set the Playwright suites use), `setTheme` for light and
 dark, `setViewport` with `VIEWPORTS` (375 and 1280), and
-`expectNoHorizontalOverflow`. A package opts in with a
-`vitest.browser.config.ts` that default-exports
-`browserTestConfig(packageJson.name)` from `src/testing/browser-config.ts` and
-a `test:browser` script.
+`expectNoHorizontalOverflow`. `axeViolations` and `setTheme` also take another
+document's axe engine and root, for a page in an iframe. A package opts in with
+a `vitest.browser.config.ts` that default-exports
+`browserTestConfig(packageJson.name)` from `src/testing/browser-config.ts`
+(its third argument adds a global setup, a test timeout or Playwright launch
+options) and a `test:browser` script.
 
 ```bash
 bunx playwright install chromium   # once per machine

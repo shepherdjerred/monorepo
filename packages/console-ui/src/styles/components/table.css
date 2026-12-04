@@ -95,8 +95,9 @@
     width: 100%;
     max-width: 0;
   }
-  .ui-table-group th,
-  .ui-table-group td {
+  /* Scoped by `.ui-table` so it outranks `.ui-table tbody th`: DataTable's
+     group heading is a `<th scope="colgroup">`. */
+  .ui-table .ui-table-group :is(th, td) {
     height: var(--ui-group-row);
     border-bottom: 1px solid var(--ui-line-soft);
     background: var(--ui-head);

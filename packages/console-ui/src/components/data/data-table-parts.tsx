@@ -215,6 +215,7 @@ function DataCells<T extends RowData>({
             scope="row"
             className={className || undefined}
             data-label={index === 0 ? undefined : column.header}
+            data-wrap={column.wrap === true ? "" : undefined}
           >
             {content}
           </th>
@@ -223,6 +224,7 @@ function DataCells<T extends RowData>({
             key={column.key}
             className={className || undefined}
             data-label={column.header}
+            data-wrap={column.wrap === true ? "" : undefined}
           >
             {content}
           </td>
