@@ -13,7 +13,7 @@ import { NdjsonFileWriter } from "#src/report-lake/ndjson-writer.ts";
 import { copyNdjsonToParquet } from "#src/report-lake/parquet/copy-ndjson.ts";
 import { createS3Client } from "#src/storage/s3-client.ts";
 import { readBuildFingerprint } from "#src/report-lake/build-manifest.ts";
-import { lakeSchemaStatus } from "#src/report-lake/schema.ts";
+import { lakeSchemaFingerprint } from "#src/report-lake/schema.ts";
 import {
   buildDirLaneResultInputs,
   writeLaneResultsParquet,
@@ -85,13 +85,9 @@ export async function rebuildReportLake(
     options.onProgress?.(progress);
   }
   const currentDir = await readCurrentBuildDir(lakeDir);
-  // A rebuild replaces a build at the current schema or at the one declared
-  // predecessor (see LAKE_PREDECESSOR_SCHEMA_FINGERPRINT). Readers keep using
-  // the published build and staging until CURRENT switches, so migrating
-  // from the predecessor never takes the lake offline.
   if (
     currentDir !== undefined &&
-    lakeSchemaStatus(await readBuildFingerprint(currentDir)) === "unknown"
+    (await readBuildFingerprint(currentDir)) !== lakeSchemaFingerprint()
   ) {
     throw new Error(
       "Published report lake has an unknown schema; refusing to rebuild before its physical layout is established",

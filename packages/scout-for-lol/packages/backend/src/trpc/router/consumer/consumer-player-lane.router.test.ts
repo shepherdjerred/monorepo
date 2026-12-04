@@ -65,7 +65,7 @@ describe("consumerPlayer.profileSummary lane", () => {
     expect(summary.lane).toEqual({ status: "available", games: 20, ahead: 10 });
   });
 
-  test("is unavailable, not zero, while the lake predates lane_results", async () => {
+  test("is unavailable, not zero, while the lake holds no lane_results files", async () => {
     profileFeature.enable(guildId);
     const { viewer } = await seedGroup();
     await writeLobbies(groupGames());

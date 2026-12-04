@@ -48,7 +48,7 @@ export type LakeChampionComparisonRow = z.infer<
   recent: LakeChampionRecentGame[];
   /**
    * Ahead at 15 minutes over the same games; `null` while the published lake
-   * predates `lane_results`, which is not the same as no lane games.
+   * holds no `lane_results` rows, which is not the same as no lane games.
    */
   ahead15: AheadAt15 | null;
 };

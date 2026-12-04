@@ -32,7 +32,7 @@ type ChampionRef = { championId: number; name: string };
  * The in-app Matchup page: how the viewer and their friends did with one
  * champion against another in a lane.
  *
- * `unavailable` while the published lake predates `lane_results`; the page
+ * `unavailable` while the published lake holds no `lane_results` rows; the page
  * states that lane data is not available yet instead of a record.
  */
 export type ChampionMatchup =

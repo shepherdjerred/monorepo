@@ -12,7 +12,7 @@ import type { ComparedPerson } from "#src/trpc/router/consumer/compare/compare-p
 
 /**
  * Each compared person's "ahead at 15 minutes" over the games their recent
- * form covers. `unavailable` while the published lake predates `lane_results`,
+ * form covers. `unavailable` while the published lake holds no `lane_results` rows,
  * which is never the same as two people with no lane games.
  */
 export type CompareLane =

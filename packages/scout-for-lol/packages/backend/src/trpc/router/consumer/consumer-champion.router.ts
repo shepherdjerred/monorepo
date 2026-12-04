@@ -106,7 +106,7 @@ type ComparisonRow = {
   winRate: number;
   /**
    * Ahead at 15 minutes over the same games, or `null` while the published
-   * lake predates `lane_results`. Only games with a 15:00 checkpoint count.
+   * lake holds no `lane_results` rows. Only games with a 15:00 checkpoint count.
    */
   ahead15: { games: number; ahead: number } | null;
   /** The newest games on the champion, newest first, at most 10. */

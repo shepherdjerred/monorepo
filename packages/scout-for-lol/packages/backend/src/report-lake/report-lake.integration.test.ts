@@ -954,12 +954,14 @@ describe("compactor idempotency and schema transitions", () => {
     }
   });
 
-  // e086a72a1a8176aa is the retired #4512 predecessor: no longer accepted.
+  // e086a72a1a8176aa (the #4512 participant-kind schema) and 0d22d548965ee58c
+  // (the lake before lane_results) are retired predecessors: not accepted.
   test.each([
     "stale-fingerprint",
     "c0d6dcb0944686f1",
     "1a45b23ce7f086cb",
     "e086a72a1a8176aa",
+    "0d22d548965ee58c",
   ])(
     "an incompatible schema %s is rejected before fold or rebuild",
     async (fingerprint) => {

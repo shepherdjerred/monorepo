@@ -126,16 +126,17 @@ cutover is not automatically safe to restore into this runtime: it must first
 be reconciled to the canonical storage contract.
 
 Physical schema fingerprints bind readers and replay datasets to their lake
-layout. A schema change is migrated by naming exactly one predecessor
-fingerprint. A fold that finds the predecessor published runs a full rebuild,
-because folding would mix two physical layouts. Reads of the new columns stay
-gated until Beta and Prod have both published a rebuild. Readers therefore
-keep using the predecessor build and staging while the rebuild runs, and no
-deployment has to cold-rebuild the lake. Writes arriving during the rebuild
-stay queryable in staging and are consumed by a later fold; cleanup only
-removes captured generations covered by the exact rebuilt source. A follow-up
-then deletes the predecessor and the gate together, so the allowance never
-becomes a bridge
+layout. No migration is in flight: folds and rebuilds accept only the current
+fingerprint and throw on any other. A schema change is migrated by naming
+exactly one predecessor fingerprint. A fold that finds the predecessor
+published runs a full rebuild, because folding would mix two physical layouts.
+Reads of the new table or columns stay gated until Beta and Prod have both
+published a rebuild. Readers therefore keep using the predecessor build and
+staging while the rebuild runs, and no deployment has to cold-rebuild the lake.
+Writes arriving during the rebuild stay queryable in staging and are consumed
+by a later fold; cleanup only removes captured generations covered by the exact
+rebuilt source. A follow-up then deletes the predecessor and the gate together,
+so the allowance never becomes a bridge
 ([schema.ts](https://github.com/shepherdjerred/monorepo/blob/main/packages/scout-for-lol/packages/backend/src/report-lake/schema.ts)).
 
 ## Writes: live ingest can recover staging; initial import cannot
@@ -511,10 +512,11 @@ timeline and again once it lands. Readers keep the newest derivation per laner
 one rebuild
 ([compactor.ts](https://github.com/shepherdjerred/monorepo/blob/main/packages/scout-for-lol/packages/backend/src/report-lake/compactor.ts)).
 
-Adding the table changed the schema fingerprint, so it is migrated like a
-column: the declared predecessor is the lake without `lane_results`, and the
-next scheduled fold rebuilds it. Until a stage has published that rebuild,
-`buildLaneResultsSource` answers "unavailable" rather than "no lane games"
+Adding the table changed the schema fingerprint, and Beta and Prod have both
+published the rebuild that derived it, so readers query `lane_results`
+directly. A published lake with no lane result files (no build yet, or no
+tracked lane games) reads as "lane data not available yet" on a page, never as
+no lane games
 ([reports/duckdb/lake](https://github.com/shepherdjerred/monorepo/tree/main/packages/scout-for-lol/packages/backend/src/reports/duckdb/lake)).
 
 Both tiers publish the same way: builds are immutable, and a `CURRENT` file
