@@ -14,12 +14,12 @@ explains the design.
 
 These exist once and are shared by every machine.
 
-| Piece                  | Where                                                                                       |
-| ---------------------- | ------------------------------------------------------------------------------------------- |
-| `brim-sessions` bucket | [SeaweedFS buckets](packages/homelab-cdktn/src/stacks/seaweedfs.ts), applied by CI          |
-| Scoped `brim-sync` key | `brim-sync` identity in `seaweedfs-s3-credentials`; keys in the `brim-sync-seaweedfs` item  |
-| age identity (secret)  | `brim-sync-age-identity` item in the homelab vault                                          |
-| age recipient (public) | `brimSyncRecipient` default in [toolkit config](packages/toolkit/src/lib/toolkit-config.ts) |
+| Piece                   | Where                                                                                                                                   |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `brim-sessions` bucket  | [SeaweedFS buckets](packages/homelab-cdktn/src/stacks/seaweedfs.ts), applied by CI                                                      |
+| Scoped `brim-sync` key  | `brim-sync` identity in `seaweedfs-s3-credentials`; keys in the `brim-sync-seaweedfs` item                                              |
+| age identities (secret) | `brim-sync-age-identity` item in the homelab vault: `hybrid-credential` (post-quantum) and `credential` (legacy X25519, until migrated) |
+| age recipient (public)  | `brimSyncRecipient` default in [toolkit config](packages/toolkit/src/lib/toolkit-config.ts)                                             |
 
 Confirm the bucket and key before connecting a machine. The listing should
 succeed and may be empty.
@@ -150,6 +150,20 @@ every copy in this order, or a pull restores what you removed.
 The off-site Backblaze copy keeps replaced objects for 30 days. Those copies
 were age-encrypted and expire on their own. A credential that reached a model
 provider in a session is still only made harmless by rotating it.
+
+## Re-encrypt the archive to the hybrid recipient
+
+New objects are encrypted to a hybrid post-quantum recipient (ML-KEM-768 +
+X25519). Objects written earlier are X25519-only until you rewrite them.
+
+1. Count them: `brim sync reencrypt --dry-run` prints how many objects use each
+   recipient kind.
+2. Rewrite them: `brim sync reencrypt`. Each object is replaced only after the
+   new copy opens with the hybrid identity alone and yields identical bytes. It
+   is safe to rerun.
+3. Rerun it once every machine runs a toolkit that encrypts to the hybrid
+   recipient, so no X25519 object remains, then drop the legacy identity line
+   from the `brim-sync-age-identity` item.
 
 ## When something fails
 

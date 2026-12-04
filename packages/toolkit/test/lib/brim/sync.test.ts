@@ -28,6 +28,7 @@ import { scanSourceFiles } from "#lib/brim/sync/scan.ts";
 import {
   brokeredS3Credentials,
   loadBrimSyncSettings,
+  resolveIdentityText,
 } from "#lib/brim/sync/settings.ts";
 import {
   CLAUDE_SESSION,
@@ -468,6 +469,23 @@ describe("brim sync S3 credentials", () => {
     } finally {
       Bun.env["BRIM_SYNC_S3_ACCESS_KEY_ID"] = previous.id;
       Bun.env["BRIM_SYNC_S3_SECRET_ACCESS_KEY"] = previous.secret;
+    }
+  });
+
+  test("the identity file joins the hybrid and legacy credentials, hybrid first", async () => {
+    const previous = {
+      legacy: Bun.env["BRIM_SYNC_AGE_IDENTITY"],
+      hybrid: Bun.env["BRIM_SYNC_AGE_HYBRID_IDENTITY"],
+    };
+    Bun.env["BRIM_SYNC_AGE_IDENTITY"] = "AGE-SECRET-KEY-1-LEGACY\n";
+    Bun.env["BRIM_SYNC_AGE_HYBRID_IDENTITY"] = "AGE-SECRET-KEY-PQ-1-HYBRID";
+    try {
+      await expect(resolveIdentityText()).resolves.toBe(
+        "AGE-SECRET-KEY-PQ-1-HYBRID\nAGE-SECRET-KEY-1-LEGACY",
+      );
+    } finally {
+      Bun.env["BRIM_SYNC_AGE_IDENTITY"] = previous.legacy;
+      Bun.env["BRIM_SYNC_AGE_HYBRID_IDENTITY"] = previous.hybrid;
     }
   });
 });

@@ -104,7 +104,7 @@ describe("toolkit config", () => {
   });
 
   test("brim sync settings resolve from the [brim.sync] table", async () => {
-    const recipient = `age1${"q".repeat(58)}`;
+    const recipient = `age1pq1${"q".repeat(60)}`;
     const config = await loadToolkitConfig({
       environment: { BRIM_SYNC_PULL_SINCE_DAYS: "7" },
       configPath: await configFile(
@@ -123,7 +123,9 @@ describe("toolkit config", () => {
       environment: {},
       configPath: await configFile(null),
     });
-    await expect(config.value("brimSyncRecipient")).resolves.toMatch(/^age1/);
+    await expect(config.value("brimSyncRecipient")).resolves.toMatch(
+      /^age1pq1/,
+    );
     await expect(config.value("brimSyncMachineId")).resolves.toBeNull();
     await expect(config.value("brimSyncPullSinceDays")).resolves.toBe(30);
     await expect(config.value("brimSyncS3Credentials")).resolves.toBe(

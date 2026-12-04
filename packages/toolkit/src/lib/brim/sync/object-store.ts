@@ -15,6 +15,8 @@ export type ObjectStore = {
   put: (key: string, body: Uint8Array) => Promise<void>;
   /** Resolves `null` for a missing key; every other failure throws. */
   get: (key: string) => Promise<Uint8Array | null>;
+  /** The first `bytes` bytes of an object; `null` for a missing key. */
+  head: (key: string, bytes: number) => Promise<Uint8Array | null>;
   /** Immediate child "directories" of `prefix`, without the prefix. */
   listChildren: (prefix: string) => Promise<string[]>;
   delete: (key: string) => Promise<void>;
@@ -92,6 +94,22 @@ export function createS3ObjectStore(
         throw error;
       }
     },
+    head: async (key, bytes) => {
+      const client = await clientPromise;
+      try {
+        const response = await client.send(
+          new GetObjectCommand({
+            Bucket,
+            Key: key,
+            Range: `bytes=0-${String(bytes - 1)}`,
+          }),
+        );
+        return (await response.Body?.transformToByteArray()) ?? null;
+      } catch (error: unknown) {
+        if (error instanceof NoSuchKey) return null;
+        throw error;
+      }
+    },
     listChildren: async (prefix) => {
       const { prefixes } = await list(prefix, "/");
       return prefixes.map((child) =>
@@ -121,6 +139,8 @@ export function createMemoryObjectStore(): ObjectStore & {
       return Promise.resolve();
     },
     get: (key) => Promise.resolve(objects.get(key) ?? null),
+    head: (key, bytes) =>
+      Promise.resolve(objects.get(key)?.slice(0, bytes) ?? null),
     listChildren: (prefix) => {
       const children = new Set<string>();
       for (const key of objects.keys()) {

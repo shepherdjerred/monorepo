@@ -1866,6 +1866,7 @@ brim sync pull [--all]    # mirror other machines (default: last 30 days)
 brim sync run             # push, then pull — what the LaunchAgent runs
 brim sync status [--json]
 brim sync redact [--dry-run]  # purge leaked credentials, then push
+brim sync reencrypt [--dry-run]  # rewrite X25519 objects to the hybrid recipient
 brim sync install         # macOS LaunchAgent, every 5 minutes
 ```
 
@@ -1897,11 +1898,22 @@ column stay on the machine, and nothing unredacted is written to disk. The
 Muse snapshot stores session paths relative to the Muse root so a mirror can
 resolve them. Each segment and
 the per-machine manifest are zstd-compressed and age-encrypted to
-`brimSyncRecipient`; object keys are opaque hashes. The manifest is the commit
+`brimSyncRecipient`, a hybrid post-quantum recipient (ML-KEM-768 + X25519,
+`age1pq1…`) so the stored ciphertext resists harvest-now-decrypt-later;
+X25519 recipients are refused for new objects. Pull,
+`reencrypt` and manifest adoption read the hybrid identity
+(`BRIM_SYNC_AGE_HYBRID_IDENTITY`, `AGE-SECRET-KEY-PQ-1…`) and, only until
+`brim sync reencrypt` has rewritten every older X25519 object, the legacy
+`BRIM_SYNC_AGE_IDENTITY`. `reencrypt` walks the whole bucket, skips objects already
+hybrid-only, rewrites the rest only after proving the new object opens with the
+hybrid identity alone and yields identical bytes, and skips (and reports) any
+object its owner rewrote mid-run. `--dry-run` prints the recipient census
+without writing; rerun it after every machine runs a hybrid-aware toolkit.
+Object keys are opaque hashes. The manifest is the commit
 point and is written last, so a crash resumes from the last commit. A file
 deleted locally stays in the archive. Push needs only the public recipient;
 pull, and adopting the remote manifest when `~/.toolkit/brim-sync/manifest.json`
-is lost, need the `BRIM_SYNC_AGE_IDENTITY` credential. The S3 keys come from
+is lost, need those identity credentials. The S3 keys come from
 the AWS profile's credentials file by default; with
 `brim.sync.s3.credentials = "broker"` they resolve at call time through the
 credential broker instead, so an agent host keeps no key file while the
@@ -2064,7 +2076,7 @@ header values and root paths containing the same text are preserved.
 | `discord`                                                                                                       | macOS Keychain / Windows DPAPI |
 | `scout ops` (`SCOUT_OPERATIONS_TOKEN_BETA`, `SCOUT_OPERATIONS_TOKEN_PROD`)                                      | 1Password service account      |
 | `flags --machine` (`FLAGS_MACHINE_TOKEN`)                                                                       | 1Password service account      |
-| `brim sync pull` (`BRIM_SYNC_AGE_IDENTITY`)                                                                     | 1Password service account      |
+| `brim sync pull` (`BRIM_SYNC_AGE_HYBRID_IDENTITY`, `BRIM_SYNC_AGE_IDENTITY`)                                    | 1Password service account      |
 | `brim sync` in broker mode (`BRIM_SYNC_S3_ACCESS_KEY_ID`, `BRIM_SYNC_S3_SECRET_ACCESS_KEY`)                     | 1Password service account      |
 
 The registry in `src/lib/credential-registry.ts` owns the variable names and
@@ -2556,7 +2568,7 @@ value or unparseable file is an error, not a fallback.
 | `BRIM_SYNC_BUCKET` / `brim.sync.bucket`                           | `brim-sessions`                                       |
 | `BRIM_SYNC_PROFILE` / `brim.sync.profile`                         | `brim-sync` (AWS profile)                             |
 | `BRIM_SYNC_S3_CREDENTIALS` / `brim.sync.s3.credentials`           | `profile` (`broker` on agent hosts)                   |
-| `BRIM_SYNC_RECIPIENT` / `brim.sync.recipient`                     | the archive's age public key                          |
+| `BRIM_SYNC_RECIPIENT` / `brim.sync.recipient`                     | the archive's age hybrid public key                   |
 | `BRIM_SYNC_PULL_SINCE_DAYS` / `brim.sync.pull.since.days`         | `30`                                                  |
 | `BRIM_CAPTURE_ENABLED` / `brim.capture.enabled`                   | `false`                                               |
 | `BRIM_CAPTURE_PORT` / `brim.capture.port`                         | `47821`                                               |

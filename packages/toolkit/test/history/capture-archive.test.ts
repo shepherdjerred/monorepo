@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { generateIdentity, identityToRecipient } from "age-encryption";
+import { generateHybridIdentity, identityToRecipient } from "age-encryption";
 import { expect, test } from "vitest";
 import { createOpener, createSealer } from "#lib/brim/sync/crypto.ts";
 import { createMemoryObjectStore } from "#lib/brim/sync/object-store.ts";
@@ -55,7 +55,7 @@ test("projects redacted captures, scopes mirrored requests by device, and republ
     await rm(directory, { recursive: true, force: true });
   });
   const store = createMemoryObjectStore();
-  const identity = await generateIdentity();
+  const identity = await generateHybridIdentity();
   const seal = createSealer(await identityToRecipient(identity));
 
   async function upload(machineId: string) {
