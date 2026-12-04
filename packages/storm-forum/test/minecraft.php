@@ -30,7 +30,7 @@ try {
         $check($failed, 'Invalid game progress was accepted');
     }
     file_put_contents($path, json_encode($source, JSON_THROW_ON_ERROR));
-    $check($status['connections']['java']['address'] === 'ts-mc.net' && $status['connections']['bedrock'] === ['host'=>'mc.ts-mc.net', 'port'=>30004], 'Connection metadata differs');
+    $check($status['connections']['java']['address'] === 'ts-mc.net' && $status['connections']['bedrock'] === ['host'=>'mc.ts-mc.net', 'port'=>19132], 'Connection metadata differs');
     $check(!str_contains(json_encode($status), 'svc.cluster.local'), 'Public response exposed internal metadata');
     $stale = MinecraftStatus::read($path, 1181);
     $check($stale['state'] === 'unavailable' && $stale['players'] === null && $stale['java']['state'] === 'unavailable' && $stale['java']['version'] === '26.2', 'Stale cache exposed live players or lost verified versions');

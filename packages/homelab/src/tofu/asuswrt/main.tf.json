@@ -81,6 +81,14 @@
         "protocol": "TCP",
         "provider": "asuswrt.router"
       },
+      "minecraft_java": {
+        "external_port": "25565",
+        "internal_ip": "192.168.1.81",
+        "internal_port": "30000",
+        "name": "Minecraft Java",
+        "protocol": "TCP",
+        "provider": "asuswrt.router"
+      },
       "minecraft_mc_router": {
         "external_port": "30000",
         "internal_ip": "192.168.1.81",
@@ -94,6 +102,38 @@
         "internal_ip": "192.168.1.81",
         "internal_port": "30004",
         "name": "The Storm Bedrock",
+        "protocol": "UDP",
+        "provider": "asuswrt.router"
+      },
+      "minecraft_tsmc_bedrock_default": {
+        "external_port": "19132",
+        "internal_ip": "192.168.1.81",
+        "internal_port": "30004",
+        "name": "The Storm Bedrock default",
+        "protocol": "UDP",
+        "provider": "asuswrt.router"
+      },
+      "minecraft_tsmc_bedrock_default_signaling": {
+        "external_port": "19132",
+        "internal_ip": "192.168.1.81",
+        "internal_port": "30004",
+        "name": "The Storm Bedrock default signaling",
+        "protocol": "TCP",
+        "provider": "asuswrt.router"
+      },
+      "minecraft_tsmc_bedrock_signaling": {
+        "external_port": "30004",
+        "internal_ip": "192.168.1.81",
+        "internal_port": "30004",
+        "name": "The Storm Bedrock signaling",
+        "protocol": "TCP",
+        "provider": "asuswrt.router"
+      },
+      "minecraft_tsmc_bedrock_webrtc": {
+        "external_port": "30005",
+        "internal_ip": "192.168.1.81",
+        "internal_port": "30005",
+        "name": "The Storm Bedrock WebRTC",
         "protocol": "UDP",
         "provider": "asuswrt.router"
       },

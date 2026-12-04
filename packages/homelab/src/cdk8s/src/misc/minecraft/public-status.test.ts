@@ -95,6 +95,13 @@ describe("private Minecraft status boundary", () => {
       ],
       ports: [{ protocol: "TCP", port: 25_565 }],
     });
+    expect(trustSpec.spec.ingress[2]).toEqual({
+      ports: [
+        { protocol: "UDP", port: 19_132 },
+        { protocol: "TCP", port: 19_132 },
+        { protocol: "UDP", port: 19_133 },
+      ],
+    });
   });
   it.each(["beta", "prod"] as const)(
     "allows %s status egress only on backend UDP",

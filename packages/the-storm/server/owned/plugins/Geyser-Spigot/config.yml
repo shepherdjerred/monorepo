@@ -19,11 +19,36 @@ bedrock:
 
   # The port that will Geyser will listen on for incoming Bedrock connections.
   # Since Minecraft: Bedrock Edition uses UDP, this port must allow UDP traffic.
+  # With transport "both", this UDP port stays RakNet. NetherNet signaling is
+  # TCP on the same port, and NetherNet gameplay is webrtc-port.
   port: 19132
 
   # Some hosting services change your Java port everytime you start the server and require the same port to be used for Bedrock.
   # This option makes the Bedrock port the same as the Java port every time you start the server.
   clone-remote-port: false
+
+  # Bedrock 26.60 and later join over NetherNet. A RakNet-only listener answers
+  # those clients with the Terracotta error. "both" keeps RakNet on this port
+  # for the forum status ping and publishes NetherNet beside it.
+  transport: both
+
+  # NetherNet gameplay UDP. Must differ from the RakNet port above.
+  # The router publishes this as UDP 30005; players do not type that port.
+  webrtc-port: 19133
+
+  # Built-in signaling is HTTP on TCP 19132. The router publishes that as
+  # TCP 19132, which is the port a blank Bedrock port field uses, and also
+  # as TCP 30004 for servers already saved on the old port.
+  signaling:
+    mode: builtin
+    # The pod has no public address. An empty list makes Geyser advertise its
+    # own addresses plus a STUN mapping, which mobile clients cannot reach.
+    # Geyser resolves this name when signaling starts and advertises every
+    # address. mc.ts-mc.net also has AAAA records, and the router forward is
+    # IPv4 only, so this is the IPv4-only DDNS name.
+    advertise-addresses:
+      - ipv4.ddns.sjer.red:30005
+    stun-discovery: false
 
 # Network settings for the Java server connection
 java:
@@ -198,9 +223,10 @@ advanced:
   # Advanced networking options for Geyser's Bedrock listener
   bedrock:
     # The port to broadcast to Bedrock clients with the MOTD that they should use to connect to the server.
-    # The router exposes NodePort 30004 and forwards to this pod's UDP 19132.
-    # DO NOT change this unless Geyser runs on a different port than the one that is used to connect.
-    broadcast-port: 30004
+    # This is the public port, not the pod port. 19132 is the Bedrock default,
+    # so a new server entry can leave the port field alone. NetherNet clients
+    # learn their gameplay address from signaling.advertise-addresses.
+    broadcast-port: 19132
 
     # How much to compress network traffic to the Bedrock client. The higher the number, the more CPU usage used, but
     # the smaller the bandwidth used. Does not have any effect below -1 or above 9. Set to -1 to disable.

@@ -70,8 +70,9 @@ export const MOJANG_TEXTURES_CIDR = "150.171.110.0/24";
  *   checks. These addresses cannot be listed ahead of time.
  * - TCP 80 to CoreProtect's and Mojang's texture addresses only.
  * - UDP 3478 and 19302 to public addresses: Geyser's NetherNet STUN
- *   discovery (`stun.cloudflare.com`, `stun.l.google.com`), which it keeps
- *   open from udp/19132 while the server runs.
+ *   discovery (`stun.cloudflare.com`, `stun.l.google.com`). The owned Geyser
+ *   config sets advertise-addresses and turns stun-discovery off, so this
+ *   path is idle unless that list is cleared.
  *
  * Inbound traffic is governed by `createMinecraftProxyTrust` and
  * `createMinecraftPublicStatus`. Replies to it are not new connections, so

@@ -10,15 +10,19 @@
 set -euo pipefail
 
 import_mario_kart=false
-case "${1:-}" in
-  "") ;;
-  --mario-kart-forwards-exist) import_mario_kart=true ;;
-  *) echo "Usage: $0 [--mario-kart-forwards-exist]" >&2; exit 1 ;;
-esac
-if [ "$#" -gt 1 ]; then
-  echo "Usage: $0 [--mario-kart-forwards-exist]" >&2
+import_storm_forwards=false
+usage() {
+  echo "Usage: $0 [--mario-kart-forwards-exist] [--storm-forwards-exist]" >&2
   exit 1
-fi
+}
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --mario-kart-forwards-exist) import_mario_kart=true ;;
+    --storm-forwards-exist) import_storm_forwards=true ;;
+    *) usage ;;
+  esac
+  shift
+done
 
 CHDIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$CHDIR/.."
@@ -37,6 +41,11 @@ asuswrt_dhcp_static_lease.lease_43	50:26:EF:28:F1:DE
 asuswrt_dhcp_static_lease.lease_173	50:26:EF:29:70:EE
 asuswrt_port_forward.plex	Plex
 asuswrt_port_forward.minecraft_mc_router	Minecraft mc-router
+asuswrt_port_forward.minecraft_java	Minecraft Java
+asuswrt_port_forward.minecraft_tsmc_bedrock_signaling	The Storm Bedrock signaling
+asuswrt_port_forward.minecraft_tsmc_bedrock_default	The Storm Bedrock default
+asuswrt_port_forward.minecraft_tsmc_bedrock_default_signaling	The Storm Bedrock default signaling
+asuswrt_port_forward.minecraft_tsmc_bedrock_webrtc	The Storm Bedrock WebRTC
 asuswrt_port_forward.mario_kart_http	Mario Kart HTTP
 asuswrt_port_forward.mario_kart_https	Mario Kart HTTPS
 asuswrt_wireless_network.wl0	0
@@ -67,6 +76,16 @@ while IFS=$'\t' read -r addr id; do
     asuswrt_port_forward.mario_kart_http|asuswrt_port_forward.mario_kart_https)
       if [ "$import_mario_kart" = false ]; then
         echo "skip   $addr (created by apply; use --mario-kart-forwards-exist to adopt)"
+        continue
+      fi
+      ;;
+    asuswrt_port_forward.minecraft_java|\
+    asuswrt_port_forward.minecraft_tsmc_bedrock_signaling|\
+    asuswrt_port_forward.minecraft_tsmc_bedrock_default|\
+    asuswrt_port_forward.minecraft_tsmc_bedrock_default_signaling|\
+    asuswrt_port_forward.minecraft_tsmc_bedrock_webrtc)
+      if [ "$import_storm_forwards" = false ]; then
+        echo "skip   $addr (created by apply; use --storm-forwards-exist to adopt)"
         continue
       fi
       ;;

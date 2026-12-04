@@ -23,7 +23,7 @@
     "bedrockPort": 19132,
     "connections": {
       "java": { "address": "ts-mc.net", "host": "mc.ts-mc.net", "port": 30000 },
-      "bedrock": { "host": "mc.ts-mc.net", "port": 30004 }
+      "bedrock": { "host": "mc.ts-mc.net", "port": 19132 }
     },
     "timeoutMs": 3000,
     "staleAfterSeconds": 180

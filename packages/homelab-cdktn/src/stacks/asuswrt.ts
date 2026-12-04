@@ -131,6 +131,17 @@ export class AsuswrtStack extends HomelabStack {
       internalIp: "192.168.1.81",
       internalPort: "30000",
     });
+    // Java clients that do not read the SRV record use TCP 25565.
+    // The cluster NodePort stays 30000, and the 30000 forward stays for
+    // saved addresses.
+    new PortForward(this, "minecraft_java", {
+      provider: router,
+      name: "Minecraft Java",
+      protocol: "TCP",
+      externalPort: "25565",
+      internalIp: "192.168.1.81",
+      internalPort: "30000",
+    });
     new PortForward(this, "minecraft_tsmc_bedrock", {
       provider: router,
       name: "The Storm Bedrock",
@@ -138,6 +149,42 @@ export class AsuswrtStack extends HomelabStack {
       externalPort: "30004",
       internalIp: "192.168.1.81",
       internalPort: "30004",
+    });
+    // NetherNet signaling for servers saved on port 30004.
+    new PortForward(this, "minecraft_tsmc_bedrock_signaling", {
+      provider: router,
+      name: "The Storm Bedrock signaling",
+      protocol: "TCP",
+      externalPort: "30004",
+      internalIp: "192.168.1.81",
+      internalPort: "30004",
+    });
+    // Bedrock has no SRV record. A blank port field is UDP 19132, and
+    // NetherNet signaling is TCP on that same port. Both reach NodePort 30004.
+    new PortForward(this, "minecraft_tsmc_bedrock_default", {
+      provider: router,
+      name: "The Storm Bedrock default",
+      protocol: "UDP",
+      externalPort: "19132",
+      internalIp: "192.168.1.81",
+      internalPort: "30004",
+    });
+    new PortForward(this, "minecraft_tsmc_bedrock_default_signaling", {
+      provider: router,
+      name: "The Storm Bedrock default signaling",
+      protocol: "TCP",
+      externalPort: "19132",
+      internalIp: "192.168.1.81",
+      internalPort: "30004",
+    });
+    // NetherNet gameplay. Clients learn this port from signaling.
+    new PortForward(this, "minecraft_tsmc_bedrock_webrtc", {
+      provider: router,
+      name: "The Storm Bedrock WebRTC",
+      protocol: "UDP",
+      externalPort: "30005",
+      internalIp: "192.168.1.81",
+      internalPort: "30005",
     });
 
     // Wireless. wpa_passphrase is intentionally omitted: it is write-only and

@@ -234,8 +234,10 @@ export function createMinecraftTsmcApp(chart: Chart) {
       extraPorts: [
         getMinecraftBlueMapPort(),
         {
-          // Bedrock UDP reaches Geyser directly; continuous availability means
-          // Bedrock players do not depend on a Java connection waking the server.
+          // RakNet UDP. The forum status ping and older server-list checks
+          // use this port. Bedrock 26.60 clients join through the TCP and
+          // WebRTC ports below. Continuous availability means Bedrock players
+          // do not depend on a Java connection waking the server.
           service: {
             enabled: true,
             type: "NodePort",
@@ -246,6 +248,40 @@ export function createMinecraftTsmcApp(chart: Chart) {
           protocol: "UDP",
           containerPort: 19_132,
           name: "bedrock",
+          ingress: { enabled: false },
+        },
+        {
+          // NetherNet signaling. The router publishes this NodePort as public
+          // TCP 19132 and, for saved servers, TCP 30004. The same NodePort
+          // number is free for TCP because the RakNet service is UDP.
+          // The chart uses this as a Kubernetes port name, which allows 15
+          // characters.
+          service: {
+            enabled: true,
+            type: "NodePort",
+            port: 19_132,
+            nodePort: 30_004,
+            externalTrafficPolicy: "Local",
+          },
+          protocol: "TCP",
+          containerPort: 19_132,
+          name: "nether-signal",
+          ingress: { enabled: false },
+        },
+        {
+          // NetherNet gameplay. Geyser tells clients to use the IPv4-only
+          // address ipv4.ddns.sjer.red:30005 after the signaling handshake.
+          // This port is not what players type.
+          service: {
+            enabled: true,
+            type: "NodePort",
+            port: 19_133,
+            nodePort: 30_005,
+            externalTrafficPolicy: "Local",
+          },
+          protocol: "UDP",
+          containerPort: 19_133,
+          name: "bedrock-webrtc",
           ingress: { enabled: false },
         },
         {
