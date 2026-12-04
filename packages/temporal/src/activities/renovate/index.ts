@@ -1,5 +1,10 @@
+import { RENOVATE_MAX_SCAN_AGE_MS } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { safeHeartbeat } from "#activities/agent/agent-task-runtime.ts";
+import { readLatestRenovateEnrichment } from "#activities/ops/renovate-delta/s3-cache.ts";
+import { MAX_OFFERED_CANDIDATES } from "./bundle-choice.ts";
+import type { RenovateBundleInput } from "./bundle.ts";
 import { dispatchRenovateBundle } from "./dispatch.ts";
+import { candidatesForDispatch } from "./dispatch-state.ts";
 import { rankRenovateUpdates } from "./ranking.ts";
 import { createRenovateStore } from "./store.ts";
 
@@ -33,6 +38,32 @@ export const renovateAutomationActivities = {
     } finally {
       clearInterval(heartbeat);
     }
+  },
+  async loadRenovateProposalCanary(): Promise<RenovateBundleInput | undefined> {
+    const store = createRenovateStore();
+    const now = Date.now();
+    const [snapshot, dispatch] = await Promise.all([
+      store.readRanking(),
+      store.readDispatch(),
+    ]);
+    if (
+      snapshot === undefined ||
+      now - Date.parse(snapshot.scannedAt) > RENOVATE_MAX_SCAN_AGE_MS
+    ) {
+      return undefined;
+    }
+    const candidates = candidatesForDispatch(snapshot, dispatch, now).slice(
+      0,
+      MAX_OFFERED_CANDIDATES,
+    );
+    const enrichment = await readLatestRenovateEnrichment(snapshot);
+    return {
+      candidates,
+      rankedBaseSha: snapshot.baseSha,
+      enrichmentByCandidate: Object.fromEntries(
+        candidates.map(({ id }) => [id, enrichment[id] ?? []]),
+      ),
+    };
   },
 };
 

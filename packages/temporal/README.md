@@ -2150,7 +2150,10 @@ runs offline.
 For worker cutover, trigger `renovate-ranking-daily` on the active workers and
 verify the resulting snapshot in Hub. Trigger `renovate-delta-enrichment` and
 verify a release-note summary against its linked evidence. Unpause ranking and
-enrichment after those Hub checks. Start
+enrichment after those Hub checks. To verify the isolated Codex worker can
+prepare a proposal, start `runRenovateProposalCanary` on `monorepo-workflows`.
+It reads the current ranked queue and returns the proposed pins, base, paths,
+and patch digest. Start
 `runRenovateBundleDispatch` on `monorepo-workflows` with
 `{"preview":true}` to validate a bundle without publishing it. Check that
 `temporal-renovate-publishing-enabled` resolves to `true` in the production

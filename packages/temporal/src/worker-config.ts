@@ -52,6 +52,7 @@ import {
   stormNewsAgentActivities,
   stormNewsControlActivities,
 } from "./activities/promotion/news/index.ts";
+import { renovateProposalActivities } from "#activities/renovate/proposal.ts";
 
 export type QueueWorkerRole =
   | "streambot"
@@ -69,6 +70,7 @@ export type QueueWorkerRole =
   | "media-network"
   | "media-files"
   | "repo"
+  | "renovate-proposal"
   | "reports"
   | "promotion"
   | "scout"
@@ -226,6 +228,13 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
     role: "repo",
     taskQueue: TASK_QUEUES.REPO_AUTOMATION,
     activities: repoActivities,
+    maxConcurrentActivityTaskExecutions: 1,
+  },
+  {
+    kind: "activity",
+    role: "renovate-proposal",
+    taskQueue: TASK_QUEUES.RENOVATE_PROPOSAL,
+    activities: renovateProposalActivities,
     maxConcurrentActivityTaskExecutions: 1,
   },
   {
