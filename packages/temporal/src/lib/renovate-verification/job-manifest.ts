@@ -343,15 +343,35 @@ export function containerDigest(
   status: V1ContainerStatus,
   image: string,
 ): string | undefined {
-  const reference = status.image.replace(/^docker-pullable:\/\//u, "");
-  const statusImage = reference.startsWith("docker.io/")
+  if (status.restartCount !== 0 || status.state?.terminated?.exitCode !== 0) {
+    return undefined;
+  }
+
+  // The observed Pod spec already establishes the exact requested image.
+  // Containerd can report a bare image config digest in status.image and a
+  // registry reference with a platform or index digest in status.imageID.
+  const digestPattern = /^sha256:[a-f0-9]{64}$/u;
+  if (
+    !digestPattern.test(status.image) &&
+    qualifyImageReference(status.image) !== image
+  ) {
+    return undefined;
+  }
+
+  const bareImageId = status.imageID.replace(/^containerd:\/\//u, "");
+  if (digestPattern.test(bareImageId)) return bareImageId;
+
+  const repository = image.slice(0, image.indexOf("@"));
+  const imageId = qualifyImageReference(status.imageID);
+  const prefix = `${repository}@`;
+  if (!imageId.startsWith(prefix)) return undefined;
+  const runtimeDigest = imageId.slice(prefix.length);
+  return digestPattern.test(runtimeDigest) ? runtimeDigest : undefined;
+}
+
+function qualifyImageReference(image: string): string {
+  const reference = image.replace(/^docker-pullable:\/\//u, "");
+  return reference.startsWith("docker.io/")
     ? reference
     : `docker.io/${reference}`;
-  // The runtime may report the native platform manifest digest for an OCI
-  // index. Kubelet's image field still carries the pinned requested reference.
-  return statusImage === image &&
-    status.restartCount === 0 &&
-    status.state?.terminated?.exitCode === 0
-    ? /sha256:[a-f0-9]{64}$/u.exec(status.imageID)?.[0]
-    : undefined;
 }
