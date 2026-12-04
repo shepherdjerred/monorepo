@@ -129,13 +129,17 @@ test("service catalog changes rebuild only the images that copy the catalog", as
     "tracker",
     "trmnl-dashboard",
   ]);
-  // Every image that installs ops-model's manifest also copies its source.
+  // Every image that installs ops-model's manifest also copies its source,
+  // except Media: it installs ops-model only through @shepherdjerred/mail
+  // (whose sender it uses) and copies none of ops-model, so a manifest change
+  // rebuilds it but a source or catalog change does not.
   // The LLM images no longer reach ops-model since llm-observability owns the
   // llm-traces schemas, and Scout no longer does since its Temporal package
   // moved from root-scripts to script-kit.
   const manifest = await select(["packages/ops-model/package.json"]);
   const source = await select(["packages/ops-model/src/catalog.ts"]);
-  expect(manifest).toEqual(source);
+  expect(source).not.toContain("media");
+  expect(manifest).toEqual([...source, "media"].sort());
   for (const target of [
     "arcade",
     "birmel",
