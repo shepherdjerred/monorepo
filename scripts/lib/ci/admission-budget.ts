@@ -1,5 +1,28 @@
 import { z } from "zod";
 
+const SUFFIXES: Readonly<Record<string, number>> = {
+  m: 1e-3,
+  "": 1,
+  k: 1e3,
+  M: 1e6,
+  G: 1e9,
+  T: 1e12,
+  Ki: 2 ** 10,
+  Mi: 2 ** 20,
+  Gi: 2 ** 30,
+  Ti: 2 ** 40,
+};
+
+/** A Kubernetes resource quantity, as a plain number of base units. */
+export function parseQuantity(quantity: string): number {
+  const match = /^(\d+(?:\.\d+)?)([A-Za-z]*)$/u.exec(quantity);
+  const multiplier = match?.[2] === undefined ? undefined : SUFFIXES[match[2]];
+  if (multiplier === undefined || match?.[1] === undefined) {
+    throw new Error(`unsupported resource quantity: ${quantity}`);
+  }
+  return Number(match[1]) * multiplier;
+}
+
 const Quota = z
   .object({
     cpu: z.string().min(1),
@@ -35,6 +58,20 @@ export const PooledAdmissionBudgetSchema = AdmissionBudgetSchema.extend({
   computeQuota: Quota,
   lightQuota: Quota,
   gateQuota: Quota,
+  /**
+   * Memory a node-level RAM workspace pool holds outside every container.
+   * Neither kubelet nor Kueue can see it, so the node budget charges it next
+   * to the queues; zero while liskov has no such pool.
+   */
+  ramPool: z.object({ memory: z.string().min(1) }).strict(),
+  /**
+   * How far every queue full at once, plus the requests resident outside
+   * Kueue and `ramPool`, may exceed liskov's allocatable capacity. A pod
+   * admitted past allocatable waits in the scheduler; CI pods never preempt.
+   */
+  nodeOvercommit: z
+    .object({ cpu: z.string().min(1), memory: z.string().min(1) })
+    .strict(),
   pools: z
     .object({
       pr: pool("default"),
