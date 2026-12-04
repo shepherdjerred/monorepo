@@ -2619,6 +2619,7 @@
       },
       "devDependencies": {
         "@shepherdjerred/eslint-config": "workspace:*",
+        "@shepherdjerred/storm-theme": "workspace:*",
         "@types/bun": "1.4.5",
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",

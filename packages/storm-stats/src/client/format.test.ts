@@ -107,6 +107,8 @@ describe("duration and numeric formatters", () => {
   test("maps domain enums and deterministic symmetric Minecraft avatars", () => {
     expect(formatPlatform("java", "26.3")).toBe("Java 26.3");
     expect(formatPlatform("bedrock")).toBe("Bedrock");
+    expect(formatPlatform("bedrock", "bedrock")).toBe("Bedrock");
+    expect(formatPlatform("bedrock", "1.21.130")).toBe("Bedrock 1.21.130");
     expect(formatWorldLabel("frontier")).toBe("Frontier");
     expect(formatWorldLabel("world")).toBe("Spawn (Main Map 1)");
     expect(formatWorldLabel("map2")).toBe("Main Map 2");
