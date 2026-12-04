@@ -86,6 +86,11 @@
   .ui-table thead .ui-num {
     font-family: inherit;
   }
+  /* A figure column's mono face is for the figure, not for a button or link in it. */
+  .ui-table .ui-num :is(button, a) {
+    font-family: var(--ui-font-sans);
+    font-variant-numeric: normal;
+  }
   /* Chips in a cell stay on the row's one line. */
   .ui-table :is(th, td) .ui-chips {
     flex-wrap: nowrap;

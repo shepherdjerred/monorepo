@@ -120,6 +120,15 @@ describe("HeaderBar", () => {
     expect(css).toContain(".ui-header-meta:not(:last-child)");
   });
 
+  test("keeps buttons and links in a figure column on the UI face", async () => {
+    const css = await Bun.file(
+      path.join(import.meta.dirname, "../styles/components/table.css"),
+    ).text();
+    expect(css).toMatch(
+      /\.ui-table \.ui-num :is\(button, a\) \{[^}]*font-family: var\(--ui-font-sans\);/,
+    );
+  });
+
   test("leaves a plain title out of the tab order", () => {
     expect(renderToStaticMarkup(<HeaderBar title="Home" />)).toContain(
       '<h1 class="ui-header-title">Home</h1>',
