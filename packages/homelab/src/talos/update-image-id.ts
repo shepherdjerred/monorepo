@@ -4,7 +4,6 @@ import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
-const readmeFile = join(scriptDir, "../../README.md");
 
 // One entry per node: schematic source → pinned installer reference. Every
 // node's pin is checked/updated; add new nodes here.
@@ -140,7 +139,7 @@ async function processNode(node: (typeof NODES)[number]): Promise<boolean> {
         "",
         "  bun packages/homelab/src/talos/update-image-id.ts",
         "",
-        "then commit the updated patch file(s) and README.md.",
+        "then commit the updated patch file(s).",
       ].join("\n"),
     );
     return false;
@@ -154,11 +153,6 @@ async function processNode(node: (typeof NODES)[number]): Promise<boolean> {
     patchContent.replaceAll(oldId, newId).replaceAll(oldDigest, newDigest),
   );
   console.log(`  Updated: ${node.patchFile}`);
-
-  // The repo README embeds torvalds' schematic id; replaceAll is a no-op for
-  // nodes whose id does not appear there.
-  const readmeContent = await Bun.file(readmeFile).text();
-  await Bun.write(readmeFile, readmeContent.replaceAll(oldId, newId));
 
   console.log(
     `[${node.name}] done! New image: ${IMAGE_REPO}/${newId}:${version}@${newDigest}`,
