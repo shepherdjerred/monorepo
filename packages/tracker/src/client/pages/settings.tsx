@@ -1,5 +1,14 @@
 import { useState, type CSSProperties } from "react";
-import { tokens, type ThemePreference } from "@shepherdjerred/console-ui";
+import {
+  Button,
+  DataTable,
+  Field,
+  FormActions,
+  Section,
+  Select,
+  tokens,
+  type ThemePreference,
+} from "@shepherdjerred/console-ui";
 import { flushSync } from "react-dom";
 import { useMutation } from "@tanstack/react-query";
 import type { BootstrapData } from "#client/data/api.ts";
@@ -19,7 +28,7 @@ import {
   useCurrentActor,
 } from "#client/data/identity.ts";
 import { ActorIdentityForm } from "#client/shell/navigation.tsx";
-import { ActorChip, Swatch, TeamSelect } from "#client/ui/ui.tsx";
+import { ActorChip, Swatch } from "#client/ui/ui.tsx";
 import { notify } from "#client/ui/toast.ts";
 import { trackerTheme } from "#client/ui/theme.ts";
 import { FeedbackSettings } from "#client/feedback/feedback-settings.tsx";
@@ -34,54 +43,53 @@ function IdentitySection({
 }) {
   const isJerred = actor.key === "human:jerred" && actor.kind === "human";
   return (
-    <section>
-      <h2>Your identity</h2>
-      <p className="muted">
-        Changes are attributed to this actor. Tracker is private to the tailnet
-        and does not use accounts.
-      </p>
-      <div className="identity-current settings-identity-current">
-        <ActorChip actor={actor} />
-        <code className="identifier">{actor.key}</code>
-      </div>
-      {(!isJerred || saved) && (
-        <div className="identity-presets settings-identity-presets">
-          {!isJerred && (
-            <button
-              type="button"
-              onClick={() => {
-                saveActor(
-                  ActorSchema.parse({
-                    key: "human:jerred",
-                    kind: "human",
-                    name: "Jerred",
-                  }),
-                );
-                notify("Identity saved");
-              }}
-            >
-              Claim Jerred (human:jerred)
-            </button>
-          )}
-          {saved && (
-            <button
-              type="button"
-              onClick={() => {
-                clearSavedActor();
-                notify("Using session identity");
-              }}
-            >
-              Use Unclaimed / Automation session
-            </button>
-          )}
+    <Section title="Your identity">
+      <div className="ui-section-body settings-body">
+        <p className="muted">
+          Changes are attributed to this actor. Tracker is private to the
+          tailnet and does not use accounts.
+        </p>
+        <div className="settings-identity-current">
+          <ActorChip actor={actor} />
+          <code>{actor.key}</code>
         </div>
-      )}
-      <ActorIdentityForm
-        key={`${actor.key}\u0000${actor.kind}\u0000${actor.name}`}
-        actor={actor}
-        idPrefix="settings-identity"
-      />
-    </section>
+        {(!isJerred || saved) && (
+          <div className="settings-actions">
+            {!isJerred && (
+              <Button
+                onClick={() => {
+                  saveActor(
+                    ActorSchema.parse({
+                      key: "human:jerred",
+                      kind: "human",
+                      name: "Jerred",
+                    }),
+                  );
+                  notify("Identity saved");
+                }}
+              >
+                Claim Jerred (human:jerred)
+              </Button>
+            )}
+            {saved && (
+              <Button
+                onClick={() => {
+                  clearSavedActor();
+                  notify("Using session identity");
+                }}
+              >
+                Use Unclaimed / Automation session
+              </Button>
+            )}
+          </div>
+        )}
+        <ActorIdentityForm
+          key={`${actor.key}\u0000${actor.kind}\u0000${actor.name}`}
+          actor={actor}
+          idPrefix="settings-identity"
+        />
+      </div>
+    </Section>
   );
 }
 
@@ -158,217 +166,293 @@ export function Settings({
       }
     },
   });
+  const team = bootstrap.teams.find((t) => t.key === teamKey);
+  const labels = bootstrap.labels.filter((l) => l.teamId === team?.id);
+  const states = bootstrap.states.filter((st) => st.teamId === team?.id);
   return (
-    <div className="settings-page">
-      <section>
-        <h2>Appearance</h2>
-        <p className="muted">Choose how Tracker looks on this device.</p>
-        <div className="theme-options">
-          {(["system", "light", "dark"] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={theme === value}
-              className={theme === value ? "selected" : ""}
-              onClick={(event) => {
-                // The new theme spreads from the button that chose it.
-                revealTheme(() => {
-                  flushSync(() => {
-                    trackerTheme.setThemePreference(value);
-                  });
-                }, originOf(event));
-              }}
-            >
-              <div
-                className={`theme-preview theme-${value}`}
-                style={previewStyle(value)}
-                aria-hidden="true"
+    <>
+      <Section title="Appearance">
+        <div className="ui-section-body settings-body">
+          <p className="muted">Choose how Tracker looks on this device.</p>
+          <div className="theme-options">
+            {(["system", "light", "dark"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={theme === value}
+                className={`theme-option${theme === value ? " selected" : ""}`}
+                onClick={(event) => {
+                  // The new theme spreads from the button that chose it.
+                  revealTheme(() => {
+                    flushSync(() => {
+                      trackerTheme.setThemePreference(value);
+                    });
+                  }, originOf(event));
+                }}
               >
-                <span />
-                <span />
-                <span />
-              </div>
-              {value[0]?.toUpperCase()}
-              {value.slice(1)}
-            </button>
-          ))}
+                <div
+                  className={`theme-preview theme-${value}`}
+                  style={previewStyle(value)}
+                  aria-hidden="true"
+                >
+                  <span className="theme-bar" />
+                  <span className="theme-bar" />
+                  <span className="theme-bar" />
+                </div>
+                {value[0]?.toUpperCase()}
+                {value.slice(1)}
+              </button>
+            ))}
+          </div>
         </div>
-      </section>
+      </Section>
       <FeedbackSettings />
       <IdentitySection
         key={`${actor.key}\u0000${actor.kind}\u0000${actor.name}`}
         actor={actor}
         saved={saved}
       />
-      <section>
-        <h2>Workspace</h2>
-        <div className="form-selects">
-          <label>
-            Team
-            <TeamSelect
-              teams={bootstrap.teams}
-              value={teamKey}
-              onChange={setTeam}
-            />
-          </label>
-          <label>
-            Color
-            <input
-              type="color"
-              value={color}
-              onChange={(e) => {
-                setColor(e.target.value);
-              }}
-            />
-          </label>
+      <Section title="Workspace">
+        <div className="ui-section-body settings-fields">
+          <Field label="Team" id="settings-team">
+            {(control) => (
+              <Select
+                id={control.id}
+                label="Team"
+                value={teamKey}
+                options={bootstrap.teams.map((t) => ({
+                  value: t.key,
+                  label: `${t.name} (${t.key})`,
+                }))}
+                onValueChange={setTeam}
+              />
+            )}
+          </Field>
+          <Field label="Color" id="settings-color">
+            {(control) => (
+              <input
+                {...control}
+                type="color"
+                value={color}
+                onChange={(e) => {
+                  setColor(e.target.value);
+                }}
+              />
+            )}
+          </Field>
         </div>
-        <h3>Labels</h3>
-        <div className="catalog-list">
-          {bootstrap.labels
-            .filter(
-              (l) =>
-                l.teamId === bootstrap.teams.find((t) => t.key === teamKey)?.id,
-            )
-            .map((l) => (
-              <div key={l.id}>
-                <span>
+      </Section>
+      <Section title="Labels" count={labels.length}>
+        <DataTable
+          caption="Labels"
+          hideCaption
+          stack
+          rows={labels}
+          rowKey={(l) => l.id}
+          emptyMessage="No labels."
+          columns={[
+            {
+              key: "name",
+              header: "Label",
+              fill: true,
+              render: (l) => (
+                <span className="cell-mark">
                   <Swatch color={l.color} />
                   {l.name}
                 </span>
-                <button
+              ),
+            },
+            {
+              key: "actions",
+              header: "Actions",
+              align: "right",
+              render: (l) => (
+                <Button
+                  variant="danger"
                   disabled={!bootstrap.writesEnabled}
-                  className="text-button danger"
+                  aria-label={`Delete label ${l.name}`}
                   onClick={() => {
                     void deleteLabel(teamKey, l);
                   }}
                 >
                   Delete
-                </button>
-              </div>
-            ))}
-        </div>
+                </Button>
+              ),
+            },
+          ]}
+        />
         <form
-          className="inline-form"
+          className="ui-section-body stack-form"
           onSubmit={(e) => {
             e.preventDefault();
             label.mutate();
           }}
         >
-          <input
-            aria-label="New label name"
-            placeholder="Label name"
-            required
-            value={labelName}
-            onChange={(e) => {
-              setLabelName(e.target.value);
-            }}
+          <Field label="New label name">
+            {(control) => (
+              <input
+                {...control}
+                placeholder="Label name"
+                required
+                value={labelName}
+                onChange={(e) => {
+                  setLabelName(e.target.value);
+                }}
+              />
+            )}
+          </Field>
+          <FormActions
+            submit="Create label"
+            pending={!bootstrap.writesEnabled || label.isPending}
+            pendingLabel={label.isPending ? "Creating…" : "Create label"}
           />
-          <button disabled={!bootstrap.writesEnabled || label.isPending}>
-            Create label
-          </button>
         </form>
-        <h3>Workflow states</h3>
-        <div className="catalog-list">
-          {bootstrap.states
-            .filter(
-              (s) =>
-                s.teamId === bootstrap.teams.find((t) => t.key === teamKey)?.id,
-            )
-            .map((s) => (
-              <div key={s.id}>
-                <span>
-                  <Swatch color={s.color} />
-                  {s.name}
+      </Section>
+      <Section title="Workflow states" count={states.length}>
+        <DataTable
+          caption="Workflow states"
+          hideCaption
+          stack
+          rows={states}
+          rowKey={(st) => st.id}
+          emptyMessage="No workflow states."
+          columns={[
+            {
+              key: "name",
+              header: "State",
+              fill: true,
+              render: (st) => (
+                <span className="cell-mark">
+                  <Swatch color={st.color} />
+                  {st.name}
                 </span>
-                <span className="muted">{s.type}</span>
-              </div>
-            ))}
-        </div>
+              ),
+            },
+            { key: "type", header: "Type", render: (st) => st.type },
+          ]}
+        />
         <form
-          className="inline-form"
+          className="ui-section-body stack-form"
           onSubmit={(e) => {
             e.preventDefault();
             state.mutate();
           }}
         >
-          <input
-            aria-label="New state name"
-            placeholder="State name"
-            required
-            value={stateName}
-            onChange={(e) => {
-              setStateName(e.target.value);
-            }}
+          <Field label="New state name">
+            {(control) => (
+              <input
+                {...control}
+                placeholder="State name"
+                required
+                value={stateName}
+                onChange={(e) => {
+                  setStateName(e.target.value);
+                }}
+              />
+            )}
+          </Field>
+          <Field label="State type" id="settings-state-type">
+            {(control) => (
+              <Select
+                id={control.id}
+                label="State type"
+                value={stateType}
+                options={StateTypeSchema.options.map((type) => ({
+                  value: type,
+                  label: type,
+                }))}
+                onValueChange={setStateType}
+              />
+            )}
+          </Field>
+          <FormActions
+            submit="Create state"
+            pending={!bootstrap.writesEnabled || state.isPending}
+            pendingLabel={state.isPending ? "Creating…" : "Create state"}
           />
-          <select
-            aria-label="State type"
-            value={stateType}
-            onChange={(e) => {
-              setStateType(e.target.value);
-            }}
-          >
-            {StateTypeSchema.options.map((type) => (
-              <option key={type}>{type}</option>
-            ))}
-          </select>
-          <button disabled={!bootstrap.writesEnabled || state.isPending}>
-            Create state
-          </button>
         </form>
-        <h3>Projects</h3>
-        <div className="catalog-list">
-          {bootstrap.projects.map((p) => (
-            <div key={p.id}>
-              <span>
-                <Swatch color={p.color} />
-                {p.name}
-                {p.archivedAt === null ? "" : " · archived"}
-              </span>
-              {p.archivedAt === null && (
-                <button
-                  disabled={!bootstrap.writesEnabled}
-                  className="text-button"
-                  onClick={() => {
-                    void archiveProject(p);
-                  }}
-                >
-                  Archive
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
+      </Section>
+      <Section title="Projects" count={bootstrap.projects.length}>
+        <DataTable
+          caption="Projects"
+          hideCaption
+          stack
+          rows={bootstrap.projects}
+          rowKey={(p) => p.id}
+          emptyMessage="No projects."
+          columns={[
+            {
+              key: "name",
+              header: "Project",
+              fill: true,
+              render: (p) => (
+                <span className="cell-mark">
+                  <Swatch color={p.color} />
+                  {p.name}
+                  {p.archivedAt === null ? "" : " · archived"}
+                </span>
+              ),
+            },
+            {
+              key: "actions",
+              header: "Actions",
+              align: "right",
+              render: (p) =>
+                p.archivedAt === null ? (
+                  <Button
+                    disabled={!bootstrap.writesEnabled}
+                    aria-label={`Archive project ${p.name}`}
+                    onClick={() => {
+                      void archiveProject(p);
+                    }}
+                  >
+                    Archive
+                  </Button>
+                ) : null,
+            },
+          ]}
+        />
         <form
-          className="inline-form"
+          className="ui-section-body stack-form"
           onSubmit={(e) => {
             e.preventDefault();
             project.mutate();
           }}
         >
-          <input
-            aria-label="Project name"
-            placeholder="Project name"
-            value={projectName}
-            onChange={(e) => {
-              setProjectName(e.target.value);
-            }}
-            required
+          <Field label="Project name">
+            {(control) => (
+              <input
+                {...control}
+                placeholder="Project name"
+                value={projectName}
+                onChange={(e) => {
+                  setProjectName(e.target.value);
+                }}
+                required
+              />
+            )}
+          </Field>
+          <Field label="Project slug" hint="Lowercase words joined by hyphens.">
+            {(control) => (
+              <input
+                {...control}
+                placeholder="project-slug"
+                pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                value={slug}
+                onChange={(e) => {
+                  setSlug(e.target.value);
+                }}
+                required
+              />
+            )}
+          </Field>
+          <FormActions
+            submit="Create project"
+            pending={!bootstrap.writesEnabled || project.isPending}
+            pendingLabel={project.isPending ? "Creating…" : "Create project"}
           />
-          <input
-            aria-label="Project slug"
-            placeholder="project-slug"
-            pattern="[a-z0-9]+(-[a-z0-9]+)*"
-            value={slug}
-            onChange={(e) => {
-              setSlug(e.target.value);
-            }}
-            required
-          />
-          <button disabled={!bootstrap.writesEnabled || project.isPending}>
-            Create project
-          </button>
         </form>
-      </section>
-    </div>
+      </Section>
+    </>
   );
 }

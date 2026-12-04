@@ -4,10 +4,16 @@ import { useSearchParams } from "react-router";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide } from "lucide-react";
 import { z } from "zod";
 import { api } from "#client/data/api.ts";
-import { Select, type PickerOption } from "@shepherdjerred/console-ui";
+import {
+  FigureStrip,
+  FilterBar,
+  Select,
+  type PickerOption,
+} from "@shepherdjerred/console-ui";
 import { ErrorNotice } from "#client/ui/ui.tsx";
 import { ActivitySkeleton } from "#client/ui/skeleton.tsx";
-import { ActivityList } from "#client/issues/activity.tsx";
+import { EventTimeline } from "./event-timeline.tsx";
+import { withSearchParam } from "./search-params.ts";
 
 const ActivitySortSchema = z.enum(["newest", "oldest"]);
 type ActivitySort = z.infer<typeof ActivitySortSchema>;
@@ -39,35 +45,55 @@ export function GlobalActivity() {
     }
     return sort === "newest" ? query.data : [...query.data].reverse();
   }, [query.data, sort]);
+  const figures = useMemo(() => {
+    const data = query.data ?? [];
+    return [
+      { label: "Events", value: data.length },
+      { label: "Actors", value: new Set(data.map((e) => e.actor.key)).size },
+      {
+        label: "Issues touched",
+        value: new Set(
+          data.flatMap((e) =>
+            e.issueIdentifier === null ? [] : [e.issueIdentifier],
+          ),
+        ).size,
+      },
+    ];
+  }, [query.data]);
 
   return (
-    <div className="reading-page">
-      <div className="collection-toolbar">
-        <span className="muted">Latest 100 workspace events</span>
-        <span className="spacer" />
-        <Select
-          id="activity-sort"
-          label="Sort activity"
-          value={sort}
-          options={activitySortOptions}
-          onValueChange={(value) => {
-            const nextSort = ActivitySortSchema.parse(value);
-            const next = new URLSearchParams(params);
-            if (nextSort === "newest") {
-              next.delete("sort");
-            } else {
-              next.set("sort", nextSort);
-            }
-            setParams(next, { preventScrollReset: true });
-          }}
-        />
-      </div>
+    <>
+      {query.data !== undefined && (
+        <FigureStrip label="Activity summary" figures={figures} />
+      )}
+      <FilterBar
+        end={
+          <Select
+            id="activity-sort"
+            label="Sort activity"
+            value={sort}
+            options={activitySortOptions}
+            onValueChange={(value) => {
+              setParams(
+                withSearchParam(
+                  params,
+                  "sort",
+                  ActivitySortSchema.parse(value),
+                  "newest",
+                ),
+                { preventScrollReset: true },
+              );
+            }}
+          />
+        }
+        filters={<span className="muted">Latest 100 workspace events</span>}
+      />
       {query.error !== null && <ErrorNotice error={query.error} />}
       {events === undefined ? (
         <ActivitySkeleton />
       ) : (
-        <ActivityList events={events} detailed />
+        <EventTimeline events={events} label="Workspace activity" />
       )}
-    </div>
+    </>
   );
 }
