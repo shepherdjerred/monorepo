@@ -6,6 +6,7 @@
       "runner": "vitest",
       "args": [
         "src",
+        "scripts/ensure-native-tools.test.ts",
         "--testTimeout",
         "60000",
         "--hookTimeout",

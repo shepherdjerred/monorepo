@@ -2199,7 +2199,10 @@ verify a release-note summary against its linked evidence. Unpause ranking and
 enrichment after those Hub checks. To verify the isolated Codex worker can
 prepare a proposal, start `runRenovateProposalCanary` on `monorepo-workflows`.
 It reads the current ranked queue and returns the proposed pins, base, paths,
-and patch digest. Start
+and patch digest. Pass `{"verify":true}` to run the same proposal through the
+native verifier and collect its exact patch and command receipt. The verifier
+prepares the checkout and dependency cache before sealing network egress for
+the build and test phase. Start
 `runRenovateBundleDispatch` on `monorepo-workflows` with
 `{"preview":true}` to validate a bundle without publishing it. Check that
 `temporal-renovate-publishing-enabled` resolves to `true` in the production

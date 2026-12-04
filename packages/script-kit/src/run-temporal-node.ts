@@ -1,6 +1,14 @@
 import { spawn } from "node:child_process";
+import { access, constants, stat } from "node:fs/promises";
 import path from "node:path";
 import { env } from "node:process";
+import { z } from "zod/v4";
+
+const MiseNodePin = z.object({
+  tools: z.object({
+    node: z.string().regex(/^\d+\.\d+\.\d+(?:-[\da-z.-]+)?$/iu),
+  }),
+});
 
 function signalProcessGroup(pid: number, signal: NodeJS.Signals | 0): boolean {
   if (pid <= 0) return false;
@@ -112,8 +120,65 @@ export async function runTemporalNodeCommand(input: {
   repositoryRoot: string;
   nodeArgs: readonly string[];
 }): Promise<void> {
+  const nodeExecutable = await resolveVerifiedNode(input.repositoryRoot);
+  process.exitCode = await spawnManagedProcessGroup(
+    [nodeExecutable, ...input.nodeArgs],
+    {
+      cwd: input.packageRoot,
+      env,
+    },
+  );
+}
+
+async function verifyPreinstalledNode(
+  repositoryRoot: string,
+  executable: string,
+): Promise<string> {
+  if (!path.isAbsolute(executable))
+    throw new Error(
+      "CI_PREINSTALLED_NODE must be an absolute executable path.",
+    );
+  try {
+    const details = await stat(executable);
+    if (!details.isFile()) throw new Error("Expected a regular file.");
+    await access(executable, constants.X_OK);
+  } catch (error: unknown) {
+    throw new Error("CI_PREINSTALLED_NODE must point to an executable file.", {
+      cause: error,
+    });
+  }
+
+  const pin = MiseNodePin.parse(
+    Bun.TOML.parse(
+      await Bun.file(path.join(repositoryRoot, ".mise.toml")).text(),
+    ),
+  ).tools.node;
+  const result = Bun.spawnSync([executable, "--version"], {
+    cwd: repositoryRoot,
+    stdout: "pipe",
+    stderr: "inherit",
+  });
+  if (result.exitCode !== 0) {
+    throw new Error(
+      "CI_PREINSTALLED_NODE --version did not complete successfully.",
+    );
+  }
+  if (new TextDecoder().decode(result.stdout).trim() !== `v${pin}`) {
+    throw new Error(
+      `CI_PREINSTALLED_NODE version must match Node ${pin} from .mise.toml.`,
+    );
+  }
+  return executable;
+}
+
+export async function resolveVerifiedNode(
+  repositoryRoot: string,
+  preinstalledNode = env["CI_PREINSTALLED_NODE"],
+): Promise<string> {
+  if (preinstalledNode !== undefined)
+    return await verifyPreinstalledNode(repositoryRoot, preinstalledNode);
   const result = Bun.spawnSync(["mise", "where", "node"], {
-    cwd: input.repositoryRoot,
+    cwd: repositoryRoot,
     stdout: "pipe",
     stderr: "inherit",
   });
@@ -131,11 +196,5 @@ export async function runTemporalNodeCommand(input: {
   if (!(await Bun.file(nodeExecutable).exists())) {
     throw new Error(`mise resolved Node without ${nodeExecutable}`);
   }
-  process.exitCode = await spawnManagedProcessGroup(
-    [nodeExecutable, ...input.nodeArgs],
-    {
-      cwd: input.packageRoot,
-      env,
-    },
-  );
+  return nodeExecutable;
 }
