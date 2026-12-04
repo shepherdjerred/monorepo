@@ -18,6 +18,20 @@
         "CARGO_PROFILE_TEST_DEBUG"
       ]
     },
+    // The web client alone, for the console audit, which serves it with its
+    // `?fixture=demo` data and never starts the Rust server.
+    "build:client": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!**/README.md",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+        "!target/**",
+        "!src/**"
+      ],
+      "outputs": ["dist/client/**"]
+    },
     "typecheck": {
       "dependsOn": ["^build", "^generate", "generate"],
       "inputs": ["$TURBO_DEFAULT$", "!target/**"],

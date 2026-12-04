@@ -1,5 +1,12 @@
 import path from "node:path";
 
+/** What a suite may add to the shared config. */
+export type BrowserTestOptions = {
+  /** Node-side setup files, e.g. one that starts servers and `provide`s URLs. */
+  readonly globalSetup?: readonly string[];
+  readonly testTimeout?: number;
+};
+
 /**
  * The Vitest config for browser-mode tests (`src/**\/*.browser.test.{ts,tsx}`),
  * run in headless Chromium through Playwright. A package opts in with a
@@ -22,6 +29,7 @@ export function browserTestConfig(
   provider: unknown,
   workspaceRoot: string = process.cwd(),
   include: readonly string[] = ["src/**/*.browser.test.{ts,tsx}"],
+  options: BrowserTestOptions = {},
 ): Record<string, unknown> {
   // Vitest runs under Bun; Knip only loads this file under Node to read it.
   const reportRoot =
@@ -37,6 +45,12 @@ export function browserTestConfig(
     test: {
       include: [...include],
       env: { TZ: "UTC" },
+      ...(options.globalSetup === undefined
+        ? {}
+        : { globalSetup: [...options.globalSetup] }),
+      ...(options.testTimeout === undefined
+        ? {}
+        : { testTimeout: options.testTimeout }),
       reporters:
         reportRoot === undefined
           ? ["default"]

@@ -61,6 +61,7 @@ export const PLAYWRIGHT_PACKAGE_TARGETS: readonly PlaywrightPackageTarget[] = [
     "packages/scout-for-lol/packages/design-system/package.json",
     "packages/scout-for-lol/packages/app/package.json",
     "packages/console-ui/package.json",
+    "packages/console-audit/package.json",
     "packages/test-engine/package.json",
     "packages/alert-dashboard/package.json",
     "packages/charts/package.json",

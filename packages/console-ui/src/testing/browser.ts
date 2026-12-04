@@ -39,11 +39,18 @@ export function formatViolations(violations: readonly axe.Result[]): string {
     .join("\n");
 }
 
-/** Runs axe with the WCAG 2.2 AA tag set and returns the violations. */
+/** The axe API; a page under test can carry its own copy (`axe.source`). */
+export type AxeEngine = Pick<typeof axe, "run">;
+
+/**
+ * Runs axe with the WCAG 2.2 AA tag set and returns the violations. Pass the
+ * engine loaded into another document (an app in an iframe) to audit that one.
+ */
 export async function axeViolations(
   context: Element = document.body,
+  engine: AxeEngine = axe,
 ): Promise<axe.Result[]> {
-  const results = await axe.run(context, {
+  const results = await engine.run(context, {
     runOnly: { type: "tag", values: [...WCAG_TAGS] },
   });
   return results.violations;
@@ -58,8 +65,11 @@ export async function expectNoAxeViolations(
 }
 
 /** Pins the theme the way the apps do: `data-theme` on the root element. */
-export function setTheme(theme: Theme): void {
-  document.documentElement.dataset["theme"] = theme;
+export function setTheme(
+  theme: Theme,
+  root: HTMLElement = document.documentElement,
+): void {
+  root.dataset["theme"] = theme;
 }
 
 /** Resizes the test iframe; layout is then computed at that width. */

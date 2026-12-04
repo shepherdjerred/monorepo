@@ -107,6 +107,8 @@ export function issueColumns({
     {
       key: "issue",
       header: "Issue",
+      // Error text: the title, its transaction and chips wrap onto lines.
+      wrap: true,
       render: (issue) => (
         <IssueCell issue={issue} showProject={projectInline} />
       ),
