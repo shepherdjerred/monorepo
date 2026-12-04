@@ -252,6 +252,35 @@ describe("Temporal worker role contracts", () => {
   });
 });
 
+describe("Renovate proposal activity isolation", () => {
+  it("registers the Renovate proposal Activity exclusively on its isolated worker", () => {
+    const role = "renovate-proposal";
+    expect(getWorkerRoleContract(role)).toMatchObject({
+      workers: [
+        {
+          kind: "activity",
+          role,
+          taskQueue: TASK_QUEUES.RENOVATE_PROPOSAL,
+          maxConcurrentActivityTaskExecutions: 1,
+        },
+      ],
+      runsGateway: false,
+      runsEventBridge: false,
+      restoresGlitterCorpusMetrics: false,
+    });
+    expect(activityNamesFor(role)).toEqual(["proposeRenovateBundle"]);
+    const owners = QUEUE_WORKER_DEFINITIONS.filter(
+      (definition) =>
+        definition.kind === "activity" &&
+        Object.hasOwn(definition.activities, "proposeRenovateBundle"),
+    );
+    expect(owners.map((definition) => definition.role)).toEqual([role]);
+    expect(queueActivities("repo", TASK_QUEUES.REPO_AUTOMATION)).toContain(
+      "loadRenovateProposalCanary",
+    );
+  });
+});
+
 describe("Ops activity isolation", () => {
   it("isolates lightweight Ops reads without multiplying heavy infra jobs", () => {
     const workers = getWorkerRoleContract("infra").workers;

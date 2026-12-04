@@ -93,6 +93,12 @@ describe("central Temporal execution metadata", () => {
           TASK_QUEUES.WORKFLOWS,
         ),
       ).toBe("agent");
+      expect(
+        executionDomainForWorkflow(
+          "runRenovateProposalCanary",
+          TASK_QUEUES.WORKFLOWS,
+        ),
+      ).toBe("repo");
     });
 
     test("falls back to the taskQueue mapping for an unlisted workflowType", () => {

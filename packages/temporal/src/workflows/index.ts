@@ -150,7 +150,7 @@ import {
   workerDeploymentCanaryWorkflow as workerDeploymentCanaryWorkflowImplementation,
   type WorkerDeploymentCanaryInput,
 } from "./worker-deployment-canary.ts";
-import { runLlmBilledCostReconciliation as _runLlmBilledCostReconciliation } from "./llm-billed-cost.ts";
+import { runLlmBilledCostReconciliation as reconcileLlmCosts } from "./llm-billed-cost.ts";
 import * as opsSnapshot from "./ops-snapshot.ts";
 import * as brim from "./ops/brim-archive.ts";
 import * as opsCiDashboard from "./ops/ci-dashboard.ts";
@@ -396,8 +396,7 @@ export async function runGlitterCorpusChannelOverlap(
 export const runGlitterCorpusDaily = () =>
   glitterCorpus.runGlitterCorpusDaily();
 
-export const runLlmBilledCostReconciliation = () =>
-  _runLlmBilledCostReconciliation();
+export const runLlmBilledCostReconciliation = () => reconcileLlmCosts();
 export const runOpsSnapshot = opsSnapshot.runOpsSnapshot;
 export const runBrimArchiveRefresh = () => brim.runBrimArchiveRefresh();
 export const runOpsCiDashboard = opsCiDashboard.runOpsCiDashboard;
@@ -405,6 +404,7 @@ export const runOpsCiDashboardTimings = opsCiDashboard.runOpsCiDashboardTimings;
 export const runRenovateDeltaEnrichment = () => _runRenovateDeltaEnrichment();
 export const runDailyRenovateRanking = renovate.runDailyRenovateRanking;
 export const runRenovateBundleDispatch = renovate.runRenovateBundleDispatch;
+export const runRenovateProposalCanary = renovate.runRenovateProposalCanary;
 export async function runLlmArchiveIndex(
   input: LlmArchiveIndexWorkflowInput = {},
 ): Promise<SyncLlmArchiveIndexResult> {
