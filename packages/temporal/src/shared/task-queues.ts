@@ -36,6 +36,8 @@ export const TASK_QUEUES = {
   REPO_AUTOMATION: "repo-automation",
   /** Prepare dependency patches in an isolated Codex worker. */
   RENOVATE_PROPOSAL: "renovate-proposal",
+  /** Coordinate credentialless native dependency verification Jobs. */
+  RENOVATE_VERIFICATION: "renovate-verification",
   /** Weighted round-robin PR code-review inspection, triggering, and status checks. */
   CODE_REVIEW: "monorepo-code-review",
   /** Scout refresh and competition workflows. */
@@ -98,6 +100,7 @@ export const TaskQueueSchema = z.enum([
   TASK_QUEUES.STORM_FORUM_PROD,
   TASK_QUEUES.REPO_AUTOMATION,
   TASK_QUEUES.RENOVATE_PROPOSAL,
+  TASK_QUEUES.RENOVATE_VERIFICATION,
   TASK_QUEUES.CODE_REVIEW,
   TASK_QUEUES.SCOUT,
   TASK_QUEUES.MAINTENANCE,

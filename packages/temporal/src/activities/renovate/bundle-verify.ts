@@ -20,18 +20,16 @@ import {
 } from "./bundle-pins.ts";
 import {
   allowScopedSourcePath,
-  bundleLanes,
   candidateReservedPaths,
   dependencyFields,
   isSafeBundlePath,
-  targetArtifactPaths,
-  type BundleLane,
 } from "./bundle-policy.ts";
 import {
   cleanIgnoredAgentArtifacts,
-  PYTHON_BUNDLE_CHECKS,
+  needsBundleRegistryAccess,
   sandboxBundleVerification,
 } from "./bundle-sandbox.ts";
+import { bundleVerificationCommands } from "./bundle-verification-plan.ts";
 
 const { posix } = nodePath;
 
@@ -41,8 +39,6 @@ type BundleRepository = {
   readonly trackedPaths: ReadonlySet<string>;
   readonly commandRunner: GitCommandRunner;
 };
-
-type VerificationCommand = { args: string[]; cwd: string };
 
 export type ProposedBundleEvidence = {
   changedFiles: string[];
@@ -59,8 +55,12 @@ type BundleVerificationInput = BundleRepository & {
   tempDir: string;
   candidates: readonly RankedRenovateUpdate[];
   reservedPaths: ReadonlySet<string>;
-  verificationSandbox: boolean;
 };
+
+type ExpectedProposal = Pick<ProposedBundleEvidence, "patch" | "changedFiles">;
+type VerificationMode =
+  | { kind: "local"; sandbox: boolean }
+  | { kind: "offline"; cacheDir: string; expected: ExpectedProposal };
 
 export async function readCommittedPinFile(
   repo: BundleRepository,
@@ -153,121 +153,6 @@ function includeDependentSourceRoots(
       if (typeof name === "string") dependencies.add(name);
     }
   } while (addedProject);
-}
-
-function cmd(cwd: string, ...args: string[]): VerificationCommand {
-  return { cwd, args };
-}
-
-function nativeVerificationCommands(
-  repo: BundleRepository,
-  lane: BundleLane,
-  targets: readonly RenovateTarget[],
-): VerificationCommand[] {
-  const root = repo.repoDir;
-  const files = new Set(
-    targets.flatMap((target) => targetArtifactPaths(target, repo.trackedPaths)),
-  );
-  const dirs = [...new Set([...files].map((file) => posix.dirname(file)))];
-  switch (lane) {
-    case "cargo":
-      return dirs.flatMap((dir) => [
-        cmd(`${root}/${dir}`, "cargo", "fetch", "--locked"),
-        cmd(
-          `${root}/${dir}`,
-          "cargo",
-          "test",
-          "--frozen",
-          "--workspace",
-          "--all-targets",
-        ),
-        cmd(
-          `${root}/${dir}`,
-          "cargo",
-          "clippy",
-          "--frozen",
-          "--workspace",
-          "--all-targets",
-          "--",
-          "-D",
-          "warnings",
-        ),
-      ]);
-    case "go":
-      return dirs.flatMap((dir) => [
-        cmd(`${root}/${dir}`, "go", "mod", "download"),
-        cmd(`${root}/${dir}`, "go", "test", "-mod=readonly", "./..."),
-        cmd(`${root}/${dir}`, "go", "vet", "-mod=readonly", "./..."),
-      ]);
-    case "python":
-      return dirs.flatMap((dir) =>
-        PYTHON_BUNDLE_CHECKS.map((check) => cmd(`${root}/${dir}`, ...check)),
-      );
-    case "dotnet": {
-      const solutions = [...repo.trackedPaths].filter(
-        (file) =>
-          /\.slnx?$/u.test(file) &&
-          dirs.some((dir) => {
-            const solutionDir = posix.dirname(file);
-            return (
-              solutionDir === "." ||
-              dir === solutionDir ||
-              dir.startsWith(`${solutionDir}/`)
-            );
-          }),
-      );
-      return solutions.flatMap((solution) => [
-        cmd(root, "dotnet", "restore", "--locked-mode", solution),
-        cmd(root, "dotnet", "test", "--no-restore", solution),
-      ]);
-    }
-    case "report":
-      return [
-        cmd(
-          `${root}/packages/scout-for-lol/packages/report`,
-          "bun",
-          "run",
-          "verify:visual-contract",
-        ),
-      ];
-    case "repo":
-      return [cmd(root, "bun", "run", "renovate-hints")];
-    case "bun":
-      return [];
-  }
-}
-
-function targetsInLane(
-  targets: readonly RenovateTarget[],
-  lane: BundleLane,
-): RenovateTarget[] {
-  return targets.filter((target) =>
-    bundleLanes({ targets: [target] }).has(lane),
-  );
-}
-
-export function missingVerification(
-  repo: BundleRepository,
-  candidate: RankedRenovateUpdate,
-  which: (command: string) => string | null,
-): string | undefined {
-  for (const lane of bundleLanes(candidate)) {
-    const commands = nativeVerificationCommands(
-      repo,
-      lane,
-      targetsInLane(candidate.targets, lane),
-    );
-    if (lane !== "bun" && commands.length === 0) {
-      return `No locked ${lane} verification project was found for the ranked pins.`;
-    }
-    for (const check of commands) {
-      const tool = check.args[0];
-      if (tool !== undefined && which(tool) === null) {
-        return `The repository worker does not have ${tool} for the required ${lane} verification.`;
-      }
-    }
-  }
-  return undefined;
 }
 
 async function assertExactTargets(
@@ -366,6 +251,14 @@ export async function readBundleDiff(
         { cwd: repoDir },
       );
   }
+  return readIndexedBundleDiff(repoDir, files, commandRunner);
+}
+
+function readIndexedBundleDiff(
+  repoDir: string,
+  files: readonly string[],
+  commandRunner: GitCommandRunner,
+): Promise<string> {
   return commandRunner(
     [
       "git",
@@ -379,7 +272,10 @@ export async function readBundleDiff(
   );
 }
 
-async function checkProposedChanges(input: BundleVerificationInput) {
+async function checkProposedChanges(
+  input: BundleVerificationInput,
+  readOnlyIndex: boolean,
+) {
   const targets = input.candidates.flatMap((candidate) => candidate.targets);
   const allowedFiles = new Set(
     input.candidates.flatMap((candidate) => [
@@ -388,9 +284,10 @@ async function checkProposedChanges(input: BundleVerificationInput) {
   );
   const sourceRoots = await allowedSourceRoots(input, targets, allowedFiles);
   // A mixed reset exposes changes even if the agent staged or committed them.
-  await input.commandRunner(["git", "reset", "--mixed", input.baseSha], {
-    cwd: input.repoDir,
-  });
+  if (!readOnlyIndex)
+    await input.commandRunner(["git", "reset", "--mixed", input.baseSha], {
+      cwd: input.repoDir,
+    });
   const changedFiles = await verifiedChangedFiles(
     input,
     allowedFiles,
@@ -398,7 +295,8 @@ async function checkProposedChanges(input: BundleVerificationInput) {
     input.reservedPaths,
   );
   await assertExactTargets(input, targets, changedFiles);
-  const patch = await readBundleDiff(
+  const readDiff = readOnlyIndex ? readIndexedBundleDiff : readBundleDiff;
+  const patch = await readDiff(
     input.repoDir,
     changedFiles,
     input.commandRunner,
@@ -424,52 +322,52 @@ function proposalEvidence(
 export async function inspectProposedRenovateBundle(
   input: BundleVerificationInput,
 ): Promise<ProposedBundleEvidence> {
-  const { targets, changedFiles, patch } = await checkProposedChanges(input);
+  const { targets, changedFiles, patch } = await checkProposedChanges(
+    input,
+    false,
+  );
   return proposalEvidence(targets, changedFiles, patch);
 }
 
-export async function verifyPreparedRenovateBundle(
+async function verifyBundle(
   input: BundleVerificationInput,
+  mode: VerificationMode,
 ): Promise<PreparedBundleEvidence> {
+  const offline = mode.kind === "offline";
   const {
     allowedFiles,
     sourceRoots,
     targets,
+    changedFiles,
     patch: beforeChecks,
-  } = await checkProposedChanges(input);
-  await cleanIgnoredAgentArtifacts(input);
-  const lanes = new Set(
-    input.candidates.flatMap((candidate) => [...bundleLanes(candidate)]),
-  );
-  const runCheck = input.verificationSandbox
-    ? sandboxBundleVerification(input)
-    : input.commandRunner;
+  } = await checkProposedChanges(input, offline);
+  if (
+    offline &&
+    (beforeChecks !== mode.expected.patch ||
+      changedFiles.toSorted().join("\0") !==
+        mode.expected.changedFiles.toSorted().join("\0"))
+  ) {
+    throw new Error("Offline verifier received a different proposal patch.");
+  }
+  if (!offline) await cleanIgnoredAgentArtifacts(input);
+  const runCheck =
+    mode.kind === "local" && mode.sandbox
+      ? sandboxBundleVerification(input)
+      : input.commandRunner;
   await rootInstallWithoutHooks(input.repoDir, (args, { cwd, env }) =>
-    runCheck(args, { cwd, ...(env === undefined ? {} : { env }) }),
+    offline
+      ? runCheck([...args, "--offline"], {
+          cwd,
+          env: { ...env, BUN_INSTALL_CACHE_DIR: mode.cacheDir },
+        })
+      : runCheck(args, { cwd, ...(env === undefined ? {} : { env }) }),
   );
   await assertRankedBunIntegrity(input, targets);
-  if (input.verificationSandbox)
+  if (offline || mode.sandbox)
     await assertInstalledBunVersions(input.repoDir, targets);
-  const commands = [
-    cmd(
-      input.repoDir,
-      "bunx",
-      "--no-install",
-      "turbo",
-      "run",
-      "build",
-      "typecheck",
-      "test",
-      "lint",
-      "test:extended",
-      "--filter=...[HEAD]",
-      "--continue",
-    ),
-    ...[...lanes].flatMap((lane) =>
-      nativeVerificationCommands(input, lane, targetsInLane(targets, lane)),
-    ),
-    cmd(input.repoDir, "git", "diff", "--check", input.baseSha),
-  ];
+  const commands = bundleVerificationCommands(input, offline).filter(
+    (check) => !offline || !needsBundleRegistryAccess(check.args),
+  );
   for (const check of commands) await runCheck(check.args, { cwd: check.cwd });
   const verifiedFiles = await verifiedChangedFiles(
     input,
@@ -477,19 +375,47 @@ export async function verifyPreparedRenovateBundle(
     sourceRoots,
     input.reservedPaths,
   );
-  const patch = await readBundleDiff(
+  const readDiff = offline ? readIndexedBundleDiff : readBundleDiff;
+  const patch = await readDiff(
     input.repoDir,
     verifiedFiles,
     input.commandRunner,
   );
-  if (patch !== beforeChecks)
+  if (
+    patch !== beforeChecks ||
+    changedFiles.join("\0") !== verifiedFiles.join("\0")
+  )
     throw new Error("Verification changed the prepared dependency diff.");
   return {
     ...proposalEvidence(targets, verifiedFiles, patch),
     verificationSummary: [
       "- Exact ranked pins and repository path scope verified.",
-      "- `bun install --frozen-lockfile --ignore-scripts` passed.",
+      offline
+        ? "- `bun install --offline --frozen-lockfile --ignore-scripts` passed."
+        : "- `bun install --frozen-lockfile --ignore-scripts` passed.",
       ...commands.map((check) => `- \`${check.args.join(" ")}\` passed.`),
     ].join("\n"),
   };
+}
+
+export function verifyPreparedRenovateBundle(
+  input: BundleVerificationInput & { verificationSandbox: boolean },
+): Promise<PreparedBundleEvidence> {
+  return verifyBundle(input, {
+    kind: "local",
+    sandbox: input.verificationSandbox,
+  });
+}
+
+export function verifyPreparedRenovateBundleOffline(
+  input: BundleVerificationInput & {
+    bunCacheDir: string;
+    expected: ExpectedProposal;
+  },
+): Promise<PreparedBundleEvidence> {
+  return verifyBundle(input, {
+    kind: "offline",
+    cacheDir: input.bunCacheDir,
+    expected: input.expected,
+  });
 }

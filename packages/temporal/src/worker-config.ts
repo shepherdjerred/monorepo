@@ -53,6 +53,7 @@ import {
   stormNewsControlActivities,
 } from "./activities/promotion/news/index.ts";
 import { renovateProposalActivities } from "#activities/renovate/proposal.ts";
+import { renovateVerificationActivities } from "#activities/renovate/native-verification/activity.ts";
 
 export type QueueWorkerRole =
   | "streambot"
@@ -235,6 +236,13 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
     role: "renovate-proposal",
     taskQueue: TASK_QUEUES.RENOVATE_PROPOSAL,
     activities: renovateProposalActivities,
+    maxConcurrentActivityTaskExecutions: 1,
+  },
+  {
+    kind: "activity",
+    role: "infra",
+    taskQueue: TASK_QUEUES.RENOVATE_VERIFICATION,
+    activities: renovateVerificationActivities,
     maxConcurrentActivityTaskExecutions: 1,
   },
   {

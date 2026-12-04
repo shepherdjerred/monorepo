@@ -54,6 +54,14 @@ RUN bun install --frozen-lockfile \
   --filter '@homelab/cdk8s' \
   --filter '@shepherdjerred/toolkit'
 
+# Seed the locked Temporal SDK's time-skipping server for offline verification.
+FROM deps AS renovate-test-server
+COPY --from=renovate-node /usr/local/bin/node /usr/local/bin/node
+WORKDIR /app/packages/temporal
+RUN mkdir -p /out/temporal-test-server \
+    && TMPDIR=/out/temporal-test-server node --input-type=module -e 'import { TestWorkflowEnvironment } from "@temporalio/testing"; const environment = await TestWorkflowEnvironment.createTimeSkipping(); await environment.teardown();' \
+    && test -x "$(find /out/temporal-test-server -type f -name 'temporal-test-server-sdk-typescript-*')"
+
 # ── build: gitignored artifacts (shared dist + compiled toolkit) ────────────
 # Toolkit needs the shared daemon helpers, MC protocol exports, and their
 # shared lighting schema and Tracker contract at compile time. Workspace
@@ -550,6 +558,7 @@ COPY --parents \
   packages/homelab/src/static-site-delivery-ownership.ts \
   packages/homelab/src/delivery-platform-grants.ts \
   packages/homelab/src/delivery-stage-admission.ts \
+  packages/homelab/src/renovate-verification-policy.ts \
   packages/homelab/scripts/tofu/tofu-stack-manifest.ts \
   packages/homelab/src/minecraft-delivery-receipt.schema.json \
   packages/homelab/scripts/canonical-json.ts \
@@ -586,6 +595,8 @@ COPY --from=build /app/packages/temporal/dist/delivery-argocd.js packages/tempor
 COPY --from=build /app/packages/media/generated packages/media/generated
 COPY --from=build /usr/local/bin/toolkit /usr/local/bin/toolkit
 COPY --from=media-regex-build /out/media-regex /opt/media-regex
+COPY --from=renovate-test-server /out/temporal-test-server /opt/renovate-test-server
+COPY .mise.toml /app/.mise.toml
 RUN ln -s /opt/media-regex/RegexOracle /usr/local/bin/RegexOracle
 
 # Verify the copied toolkit binary boots, then ensure the HA schema: the worker

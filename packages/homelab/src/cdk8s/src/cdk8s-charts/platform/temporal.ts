@@ -16,6 +16,7 @@ import { createTemporalServerDeployment } from "@shepherdjerred/homelab/cdk8s/sr
 import { createTemporalUiDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/ui.ts";
 import { createTemporalNamespaceInitJob } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/namespace-init.ts";
 import { createTemporalSchemaMigrationJob } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/schema-migration.ts";
+import { createRenovateVerification } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/renovate-verification/index.ts";
 import { createTemporalWorkerDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/worker.ts";
 import { createStreambotWorker } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/streambot-worker.ts";
 import { createTemporalAgentWorkerNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/agent-worker-network-policy.ts";
@@ -131,6 +132,7 @@ export function createTemporalChart(app: App) {
   createTemporalWorkerDeployment(chart, {
     serverServiceName: server.service.name,
   });
+  createRenovateVerification(chart);
   createTemporalAgentWorkerNetworkPolicy(chart);
   createStreambotWorker(chart, server.service.name);
 
