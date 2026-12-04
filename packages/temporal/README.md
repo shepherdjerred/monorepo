@@ -1188,6 +1188,23 @@ keys. `delete` mode deletes in batches of 1000 up to `…-max-deletes` per run, 
 in buckets matching `…-buckets`. See the
 [operator procedure](../docs/wiki/src/content/docs/how-to/enforce-seaweedfs-lifecycle-expiry.md).
 
+The `pq-key-exchange-probe` schedule (every 15 minutes, SKIP overlap) keeps
+post-quantum key exchange from regressing silently. One Activity on the infra
+queue completes a TLS handshake with every endpoint in
+`src/config/pq-probe-endpoints.ts` (the ten public zone apexes, `arcade.sjer.red`,
+the kube-apiserver, both Talos APIs, the mail broker's STARTTLS listener, one
+Spilo PostgreSQL cluster and Backblaze B2) and publishes the negotiated group as
+`pq_probe_*` metrics. Each endpoint is typed `post-quantum` or `classical`: the
+`PqKeyExchangeRegressed` and `PqKeyExchangeProbeFailed` alerts fire when a
+`post-quantum` endpoint negotiates a classical group or cannot be probed, and
+`PqKeyExchangeProbeStale` fires when the probe stops running. A `classical`
+endpoint (Spilo until AI-1265, B2 as a vendor) is recorded without alerting; flip
+its expectation in the same PR that fixes it. The Activity runs the pinned Node
+binary in the worker image (`node-probe.ts`), because Bun's `tls` returns an
+empty `getEphemeralKeyInfo()` and cannot report the group. The infra worker's
+`temporal-infra-pq-probe-netpol` and the mail and artifacts ingress rules admit
+only the handshake.
+
 The `llm-archive-index` schedule runs every 15 minutes in UTC (`SKIP` overlap,
 initially paused during candidate rollout), executing `runLlmArchiveIndex` on
 `monorepo-workflows` and `syncLlmArchiveIndex` on the serial `infra` queue. It

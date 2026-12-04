@@ -5,6 +5,7 @@ import {
   OTLP_GATEWAY_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { PROD_NODE_INTERNAL_IP } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
+import { CI_NODE_INTERNAL_IP } from "homelab/src/node-addresses.ts";
 import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/cluster-label.ts";
 
 /**
@@ -290,6 +291,18 @@ export const TALOS_API_PORT = 50_000;
 export function talosApiEgressRule() {
   return {
     to: [{ ipBlock: { cidr: `${PROD_NODE_INTERNAL_IP}/32` } }],
+    ports: [tcp(TALOS_API_PORT)],
+  };
+}
+
+/**
+ * The Talos machine API on the CI node, for the post-quantum key-exchange
+ * probe, which only completes a TLS handshake with it. talosctl never dials
+ * this address: it reaches liskov through the production node's proxy.
+ */
+export function talosCiNodeApiProbeEgressRule() {
+  return {
+    to: [{ ipBlock: { cidr: `${CI_NODE_INTERNAL_IP}/32` } }],
     ports: [tcp(TALOS_API_PORT)],
   };
 }

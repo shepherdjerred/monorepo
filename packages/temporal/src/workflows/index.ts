@@ -196,10 +196,10 @@ export async function runKometaWorkflow(): Promise<void> {
 }
 export const runMainVulnScanWorkflow = () =>
   runMainVulnScanWorkflowImplementation();
-export const runCiWorkspaceReaperWorkflow =
-  maintenanceWorkflows.runCiWorkspaceReaperWorkflow;
+export const runCiWorkspaceReaperWorkflow = maintenanceWorkflows.reaper;
 export const runTrackerAttachmentCleanup = maintenanceWorkflows.trackerCleanup;
 export const runSeaweedfsLifecycleEnforcer = maintenanceWorkflows.seaweedfs;
+export const runPqKeyExchangeProbe = maintenanceWorkflows.pqKeyExchange;
 export const runArtifactsCleanup = maintenanceWorkflows.artifactsCleanup;
 export const runLinkRotScanWorkflow = linkRotScan.runLinkRotScanWorkflow;
 export const runScheduleRehearsalWorkflow =

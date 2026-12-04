@@ -139,6 +139,7 @@ const prometheusRules: readonly [namespace: string, name: string][] = [
   ["prometheus", "errors"],
   ["seaweedfs", "seaweedfs"],
   ["prometheus", "mail"],
+  ["prometheus", "pq-key-exchange"],
   ["prometheus", "artifacts"],
   ["prometheus", "scout"],
   ["tasknotes", "tasknotes"],

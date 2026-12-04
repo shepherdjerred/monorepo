@@ -17,6 +17,7 @@ import {
   prometheusIngressRule,
   seaweedfsEgress,
   talosApiEgressRule,
+  talosCiNodeApiProbeEgressRule,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import {
   ALERTMANAGER_GATEWAY_PORT,
@@ -29,9 +30,11 @@ import {
   FEEDS_ENDPOINT,
   GOLINK_ENDPOINT,
   MAIL_API_ENDPOINT,
+  MAIL_SMTP_ENDPOINT,
   TRACKER_ENDPOINT,
   EXPERIMENTS_INTERNAL_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/cluster-label.ts";
 import { BRIM_SERVICE_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/brim-service/index.ts";
 import { experimentsHubConfig } from "@shepherdjerred/homelab/cdk8s/src/resources/experiments/index.ts";
 
@@ -292,6 +295,38 @@ export function createTemporalWorkerNetworkPolicies(
         {
           to: [nsPeer("tempo")],
           ports: [tcp(3200)],
+        },
+      ],
+    },
+  });
+
+  // The `pq-key-exchange-probe` Schedule completes one TLS handshake with each
+  // endpoint it audits and sends no request. Beyond the open 6443 and 443 rules
+  // that reach the API server and public hosts, that is liskov's Talos API
+  // (talosctl itself dials only torvalds, above), the mail broker's STARTTLS
+  // listener and one Spilo PostgreSQL cluster (all Spilo clusters share one
+  // image). The matching ingress rules live with mail and artifacts.
+  new KubeNetworkPolicy(chart, "temporal-infra-pq-probe-netpol", {
+    metadata: { name: "temporal-infra-pq-probe-netpol" },
+    spec: {
+      podSelector: { matchLabels: { component: "infra-worker" } },
+      policyTypes: ["Egress"],
+      egress: [
+        talosCiNodeApiProbeEgressRule(),
+        {
+          to: [MAIL_SMTP_ENDPOINT.peer()],
+          ports: [MAIL_SMTP_ENDPOINT.tcp()],
+        },
+        {
+          to: [
+            {
+              ...nsPeer("artifacts"),
+              podSelector: {
+                matchLabels: postgresClusterPodLabels("artifacts-postgresql"),
+              },
+            },
+          ],
+          ports: [tcp(5432)],
         },
       ],
     },

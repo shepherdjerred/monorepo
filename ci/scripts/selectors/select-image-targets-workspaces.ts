@@ -80,6 +80,7 @@ export const PARTIAL_WORKSPACE_SOURCE_INPUTS: Readonly<
       "packages/homelab/package.json",
       "packages/homelab/src/domain-registry.ts",
       "packages/homelab/src/domain-registry.json",
+      "packages/homelab/src/node-addresses.ts",
       "packages/homelab/scripts/**/*.ts",
       "packages/homelab/src/application-release-contract.ts",
       "packages/homelab/src/delivery-*.ts",
