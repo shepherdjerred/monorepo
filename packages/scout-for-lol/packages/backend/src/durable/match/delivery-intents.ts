@@ -47,30 +47,6 @@ export function postmatchDeliveryKeyPrefix(matchId: RiotMatchId): string {
   return `postmatch-discord:${matchId}`;
 }
 
-/**
- * The shared prefix of one match's SETTLEMENT announcement keys.
- *
- * Separate from the post-match report's prefix because they are different
- * decisions to notify about the same match: the report is owed to every
- * subscribed channel, the recap only to a guild whose pool actually settled
- * something a player can read. One key per (match, channel), so a guild that
- * settled twice for one match is a contradiction the key makes unrepresentable
- * rather than two recaps a user would receive.
- */
-export function settlementDeliveryKeyPrefix(matchId: RiotMatchId): string {
-  return `settlement-discord:${matchId}`;
-}
-
-/**
- * A late binding's earnings-only recap is a separate delivery decision from
- * the settlement recap the completed match pipeline may already have sent.
- */
-export function lateBindingEarningsDeliveryKeyPrefix(
-  matchId: RiotMatchId,
-): string {
-  return `late-earnings-discord:${matchId}`;
-}
-
 /** One channel's intent key under a delivery prefix. */
 export function deliveryIntentKey(
   keyPrefix: string,

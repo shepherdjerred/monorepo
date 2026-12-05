@@ -11,7 +11,6 @@ import {
   type VoiceAssistantManagerDeps,
 } from "#src/voice-assistant/manager.ts";
 import type { VoiceAssistantRuntime } from "#src/voice-assistant/runtime.ts";
-import type { ConnectionMode } from "#src/voice/voice-manager.ts";
 import { fakeLocalVoiceModels } from "#src/voice-assistant/test-helpers.ts";
 
 const OTHER_VOICE_CHANNEL = DiscordChannelIdSchema.parse("820785534500933109");
@@ -87,7 +86,7 @@ type Harness = {
    * post-connection one (`isJoinStillEligible`) independently.
    */
   queueGuildEnabledResult: (result: boolean | Error) => void;
-  fireConnectionLost: (guildId: DiscordGuildId, mode: ConnectionMode) => void;
+  fireConnectionLost: (guildId: DiscordGuildId) => void;
 };
 
 function managerHarness(options?: {
@@ -102,8 +101,7 @@ function managerHarness(options?: {
     humanCountsByChannel: Map<string, number | null>;
     guildEnabled: boolean;
     guildEnabledQueue: (boolean | Error)[];
-    connectionLost:
-      ((guildId: DiscordGuildId, mode: ConnectionMode) => void) | undefined;
+    connectionLost: ((guildId: DiscordGuildId) => void) | undefined;
   } = {
     wakeAccepted: undefined,
     defaultHumanCount: 1,
@@ -183,8 +181,8 @@ function managerHarness(options?: {
     queueGuildEnabledResult: (result) => {
       state.guildEnabledQueue.push(result);
     },
-    fireConnectionLost: (guildId, mode) => {
-      state.connectionLost?.(guildId, mode);
+    fireConnectionLost: (guildId) => {
+      state.connectionLost?.(guildId);
     },
   };
 }
@@ -294,19 +292,12 @@ describe("VoiceAssistantManager", () => {
     );
   });
 
-  test("an assistant connection loss ends the session without re-leaving", async () => {
+  test("connection loss ends the session without re-leaving", async () => {
     const h = managerHarness();
     await h.manager.join(GUILD, VOICE_CHANNEL);
-    h.fireConnectionLost(GUILD, "assistant");
+    h.fireConnectionLost(GUILD);
     expect(h.manager.isActive(GUILD)).toBe(false);
     expect(h.left).toEqual([]);
-  });
-
-  test("a playback connection loss never touches voice sessions", async () => {
-    const h = managerHarness();
-    await h.manager.join(GUILD, VOICE_CHANNEL);
-    h.fireConnectionLost(GUILD, "playback");
-    expect(h.manager.isActive(GUILD)).toBe(true);
   });
 
   test("concurrent joins serialize instead of stranding the first session", async () => {

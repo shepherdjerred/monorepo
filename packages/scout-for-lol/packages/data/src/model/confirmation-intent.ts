@@ -104,6 +104,12 @@ export const DareIntentPayloadSchema = z.discriminatedUnion(
 );
 export type DareIntentPayload = z.infer<typeof DareIntentPayloadSchema>;
 
+export const CreationIntentPayloadSchema = z.discriminatedUnion(
+  "kind",
+  creationIntentPayloadArms,
+);
+export type CreationIntentPayload = z.infer<typeof CreationIntentPayloadSchema>;
+
 /**
  * The payload of a confirmation intent: an actor-bound, single-use, expiring
  * row that a human confirms, at which point the real action executes.
@@ -145,11 +151,6 @@ export const CreationIntentKindSchema = z.enum([
   "report_update",
 ]);
 export type CreationIntentKind = z.infer<typeof CreationIntentKindSchema>;
-
-export type CreationIntentPayload = Extract<
-  ConfirmationIntentPayload,
-  { kind: CreationIntentKind }
->;
 
 /** Every kind a stored confirmation intent may carry. */
 export const ConfirmationIntentKindSchema = z.enum([
