@@ -1,6 +1,39 @@
 use super::*;
-use agent_chat_protocol::{ChatPatch, ControlAction, SessionOption, UpgradeWorker};
+use agent_chat_protocol::{
+    ActivityItem, ActivityKind, ChatPatch, ControlAction, SessionOption, UpgradeWorker,
+};
 use dialogs::{Dialog, ForkMode, ForkSource};
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(super) enum ActivitySection {
+    #[default]
+    Activity,
+    Agents,
+    Plan,
+    Changes,
+}
+
+impl ActivitySection {
+    const ALL: [Self; 4] = [Self::Activity, Self::Agents, Self::Plan, Self::Changes];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Activity => "Activity",
+            Self::Agents => "Agents",
+            Self::Plan => "Plan",
+            Self::Changes => "Changes",
+        }
+    }
+
+    fn includes(self, item: &ActivityItem) -> bool {
+        match self {
+            Self::Activity => true,
+            Self::Agents => item.kind == ActivityKind::Agent,
+            Self::Plan => item.kind == ActivityKind::Plan,
+            Self::Changes => !item.patches.is_empty() || item.turn_patch.is_some(),
+        }
+    }
+}
 
 impl Desktop {
     pub(super) fn session_caption(&self) -> String {
@@ -59,12 +92,15 @@ impl Desktop {
     }
 
     pub(super) fn focus_pane(&mut self, reverse: bool) {
+        let history_overlays = self.narrow && self.history_overlay;
+        let has_chat = self.chat_id().is_some();
+        let show_inspector = has_chat && self.inspector && !self.inbox && !self.finding;
         let available = [
-            self.history_visible() || self.history_overlay,
-            self.chat_id().is_some() || self.inbox,
-            true,
-            self.client.state.pending.is_some(),
-            self.inspector,
+            self.history_visible() || history_overlays,
+            !history_overlays && !show_inspector && (has_chat || self.inbox),
+            !history_overlays,
+            !history_overlays && has_chat && self.client.state.pending.is_some(),
+            !history_overlays && show_inspector,
         ];
         for _ in 0..available.len() {
             self.pane_focus = if reverse {
@@ -75,8 +111,13 @@ impl Desktop {
             if !available[self.pane_focus] {
                 continue;
             }
+            if super::geometry::focus_previous(self.pane_focus) {
+                break;
+            }
             let queued = match self.pane_focus {
                 0 => self.history_search.request_focus(),
+                1 if self.finding => self.find_focus.request_focus(),
+                1 if self.inbox => self.inbox_focus.request_focus(),
                 1 => self.scroll.request_focus(),
                 2 => self.compose.request_focus(),
                 3 if self
@@ -109,6 +150,8 @@ impl Desktop {
                 VirtualKey(0x75) if !ctrl && !alt => Msg::FocusPane(shift), // F6
                 VirtualKey::N if ctrl => Msg::New,
                 VirtualKey::L if ctrl => Msg::FocusComposer,
+                VirtualKey::K if ctrl => Msg::FocusHistory,
+                VirtualKey(0x32) if ctrl => Msg::Inbox,
                 VirtualKey::I if ctrl => Msg::Inspect,
                 VirtualKey::F if ctrl => Msg::Find,
                 VirtualKey::O if ctrl => Msg::Browse(true),
@@ -276,7 +319,7 @@ impl Desktop {
     }
 
     pub(super) fn inbox_view(&self, context: &ViewContext<Self>) -> View {
-        let mut items: Vec<View> = vec![TextBlock::new().text("Needs You").font_size(23.0).into()];
+        let mut items: Vec<View> = Vec::new();
         for host in self.client.attention_hosts() {
             for entry in host.entries.iter().filter(|entry| entry.needs_you()) {
                 let identity = host.source.identity.clone();
@@ -294,6 +337,7 @@ impl Desktop {
                         )
                         .horizontal_alignment(HorizontalAlignment::Stretch)
                         .horizontal_content_alignment(HorizontalAlignment::Left)
+                        .is_enabled(!self.client.busy)
                         .on_click(context.callback(move |()| {
                             Msg::OpenAttention(identity.clone(), id.clone(), sequence)
                         }))
@@ -301,14 +345,29 @@ impl Desktop {
                 );
             }
         }
-        if items.len() == 1 {
+        if items.is_empty() {
             items.push(
                 TextBlock::new()
                     .text("No conversations need a response.")
                     .into(),
             );
         }
-        StackPanel::new().spacing(12.0).children(items).into()
+        Grid::new()
+            .rows([GridLength::Auto, GridLength::STAR])
+            .row_spacing(12.0)
+            .children((
+                StackPanel::new().spacing(8.0).children((
+                    TextBlock::new().text("Needs You").font_size(23.0),
+                    Button::new()
+                        .element_ref(&self.inbox_focus)
+                        .content("Close Needs You")
+                        .on_click(context.callback(|()| Msg::Inbox)),
+                )),
+                ScrollView::new()
+                    .grid_row(1)
+                    .content(StackPanel::new().spacing(10.0).children(items)),
+            ))
+            .into()
     }
 
     pub(super) fn find_view(&self, context: &ViewContext<Self>) -> Grid {
@@ -371,18 +430,40 @@ impl Desktop {
     }
 
     pub(super) fn inspector_view(&self, context: &ViewContext<Self>) -> View {
-        let mut items: Vec<View> = vec![
-            Button::new()
-                .content("Close inspector")
-                .element_ref(&self.inspect_focus)
-                .on_click(context.callback(|()| Msg::Inspect))
-                .into(),
-        ];
+        let selected = ActivitySection::ALL
+            .iter()
+            .position(|section| *section == self.inspector_section);
+        let filters = ComboBox::new()
+            .automation_name("Activity section")
+            .items_source(ActivitySection::ALL.map(ActivitySection::label))
+            .selected_index(selected)
+            .on_selection_changed(context.callback(move |index: Option<usize>| {
+                index
+                    .filter(|i| Some(*i) != selected)
+                    .and_then(|i| ActivitySection::ALL.get(i))
+                    .map_or(Msg::FirstPickerUnchanged, |section| {
+                        Msg::InspectSection(*section)
+                    })
+            }));
+        let heading = StackPanel::new()
+            .orientation(Orientation::Horizontal)
+            .spacing(10.0)
+            .children((
+                Button::new()
+                    .content("Close inspector")
+                    .element_ref(&self.inspect_focus)
+                    .on_click(context.callback(|()| Msg::Inspect)),
+                filters,
+            ));
+        let mut items: Vec<View> = Vec::new();
         if let Some(worker) = &self.client.worker {
             let version = worker.worker_build.as_deref().unwrap_or("Unavailable");
             items.push(
                 TextBlock::new()
-                    .text(format!("Conversation worker {version}"))
+                    .text(format!(
+                        "Conversation worker {version}\nCoordinator {}",
+                        worker.coordinator_build
+                    ))
                     .text_wrapping(TextWrapping::Wrap)
                     .into(),
             );
@@ -406,20 +487,102 @@ impl Desktop {
                 );
             }
         }
-        for item in self.client.state.activity.iter().rev() {
-            items.push(
+        let activity = self
+            .client
+            .state
+            .activity
+            .iter()
+            .zip(&self.client.state.activity_sequences)
+            .rev()
+            .filter(|(item, _)| self.inspector_section.includes(item))
+            .map(|(item, sequence)| {
+                keyed(
+                    item.id.as_str(),
+                    self.activity_row(item, *sequence, context),
+                )
+            })
+            .collect::<Vec<_>>();
+        if activity.is_empty() {
+            items.push(TextBlock::new().text("No activity in this section.").into());
+        }
+        Grid::new()
+            .rows([GridLength::Auto, GridLength::STAR])
+            .row_spacing(12.0)
+            .children((
+                heading,
+                ScrollView::new()
+                    .grid_row(1)
+                    .content(StackPanel::new().spacing(12.0).children((
+                        StackPanel::new().spacing(8.0).children(items),
+                        StackPanel::new().spacing(8.0).keyed_children(activity),
+                    ))),
+            ))
+            .into()
+    }
+
+    fn activity_row(
+        &self,
+        item: &ActivityItem,
+        sequence: u64,
+        context: &ViewContext<Self>,
+    ) -> Expander {
+        let mut details: Vec<View> = vec![selectable_text(&item.body).into()];
+        for file in &item.patches {
+            details.push(
                 Expander::new()
-                    .header(item.title.as_str())
-                    .content(
-                        TextBlock::new()
-                            .text(&item.body)
-                            .text_wrapping(TextWrapping::Wrap)
-                            .is_text_selection_enabled(true),
-                    )
+                    .header(file.path.as_str())
+                    .content(selectable_text(&file.patch))
                     .into(),
             );
         }
-        StackPanel::new().spacing(8.0).children(items).into()
+        let turn_patch = item.turn_patch.as_ref().and_then(|patch| {
+            item.turn_id
+                .as_ref()
+                .and_then(|turn| self.client.state.turn_patches.get(turn))
+                .or(Some(patch))
+        });
+        if let Some(patch) = turn_patch {
+            details.push(
+                Expander::new()
+                    .header("Turn changes")
+                    .content(selectable_text(patch))
+                    .into(),
+            );
+        }
+        for operation in &item.actions {
+            let action = Action::Control {
+                control: ControlAction::Task {
+                    id: item.id.clone(),
+                    operation: operation.clone(),
+                },
+            };
+            details.push(
+                Button::new()
+                    .content(operation.as_str())
+                    .is_enabled(self.client.online && !self.client.busy)
+                    .on_click(context.callback(move |()| Msg::Action(action.clone())))
+                    .into(),
+            );
+        }
+        details.push(
+            Button::new()
+                .content("Show nearest conversation passage")
+                .is_enabled(!self.transcript.displayed.events.is_empty())
+                .on_click(context.callback(move |()| Msg::JumpToActivity(sequence)))
+                .into(),
+        );
+        let heading = if item.status.is_empty() {
+            item.title.clone()
+        } else {
+            format!("{} · {}", item.title, item.status)
+        };
+        Expander::new()
+            .header(
+                TextBlock::new()
+                    .text(heading)
+                    .text_wrapping(TextWrapping::Wrap),
+            )
+            .content(StackPanel::new().spacing(8.0).children(details))
     }
 
     pub(super) fn conversation_actions(
@@ -466,6 +629,7 @@ impl Desktop {
             actions.push(
                 Button::new()
                     .content("Review recovery")
+                    .element_ref(&self.recovery_focus)
                     .flyout_with(Flyout::rich(
                         StackPanel::new().spacing(8.0).children((
                             TextBlock::new()
@@ -760,6 +924,13 @@ impl Desktop {
             })
             .collect()
     }
+}
+
+fn selectable_text(text: &str) -> TextBlock {
+    TextBlock::new()
+        .text(text)
+        .text_wrapping(TextWrapping::Wrap)
+        .is_text_selection_enabled(true)
 }
 
 fn setting_value(option: &SessionOption) -> Option<&str> {

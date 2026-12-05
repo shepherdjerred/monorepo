@@ -34,6 +34,10 @@ pub struct FirstPrompt {
     pub provider_id: String,
     pub project: Option<FirstProject>,
     pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<String>,
     pub text: String,
     pub files: Vec<StagedAttachment>,
 }

@@ -72,6 +72,22 @@ fn claude_permission_snapshot_follows_the_provider() -> Result<()> {
 #[test]
 fn policy_selectors_honor_managed_codex_and_claude_restrictions() -> Result<()> {
     let mut c = fixture(Protocol::Codex);
+    let effects = c.codex_result("initialize", &json!({}))?;
+    let Some(Effect::Send(start)) = effects.last() else {
+        anyhow::bail!("Codex did not send thread/start");
+    };
+    assert_eq!(start["method"], "thread/start");
+    let params = start["params"]
+        .as_object()
+        .context("thread start options")?;
+    for key in [
+        "approvalPolicy",
+        "approvalsReviewer",
+        "sandbox",
+        "permissions",
+    ] {
+        assert!(!params.contains_key(key), "thread start overrides {key}");
+    }
     c.codex_result(
         "thread/start",
         &json!({"thread":{"id":"session"},"approvalPolicy":"on-request",

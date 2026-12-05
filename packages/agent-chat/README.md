@@ -143,6 +143,10 @@ Signing uses the repository's Windows Artifact Signing configuration. Omit `--si
 
 Add `--winui` to build the Rust WinUI client and include its private Windows App Runtime in the installer. Use an isolated profile to evaluate that build. The launcher can open the Win32 client in the same release with `AgentChat.exe --classic`. Supply the same `--profile-root` when opening an isolated profile.
 
+For clean-machine qualification, follow the fixture setup in `tests/windows/winui.ps1` on a dedicated Windows x64 test session. The harness checks the packaged XAML runtime, initial focus, scratch chat, approval, selection, and reopening the chat with its unsent draft and reading position. The script also lists the manual checks for Narrator, IME, live copy, text size, contrast, and mixed DPI.
+
+The WinUI transcript uses a checked-in Rust projection of the native text and layout interfaces. When upgrading the Windows App SDK used by Reactor, update the metadata version and hashes in `scripts/generate-winui-text.ps1`, then run it with PowerShell 7 to regenerate the projection. Normal builds use the checked-in source.
+
 For an isolated test installation, pass `--profile-root` with an absolute directory. Add `--project` and `--providers` to register a fixture workspace and provider configuration, and `--launch` to open its GUI. The installed `agent-chat-package.exe rollback` command restores the preceding release. Supply the same profile argument when operating on a test installation.
 
 ## Rust contributor checks

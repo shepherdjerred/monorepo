@@ -14,11 +14,6 @@ impl Wire {
         match method {
             "initialize" => {
                 let mut p = json!({"cwd":self.cwd});
-                if self.resume.is_none() {
-                    p["approvalPolicy"] = json!("on-request");
-                    p["approvalsReviewer"] = json!("user");
-                    p["sandbox"] = json!("workspace-write");
-                }
                 if let Some(model) = &self.model {
                     p["model"] = json!(model);
                 }

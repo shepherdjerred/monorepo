@@ -351,6 +351,8 @@ mod tests {
             provider_id: "codex".into(),
             project: None,
             title: "First prompt".into(),
+            model: None,
+            mode: None,
             text: "First prompt".into(),
             files: vec![file.clone()],
         };

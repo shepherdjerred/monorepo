@@ -39,6 +39,8 @@ struct References {
     code: Vec<CodeReference>,
     links: Vec<(String, String)>,
     preceding_code: usize,
+    paragraph_cursor: usize,
+    headings: Vec<(u32, f64)>,
 }
 
 #[derive(Clone)]
@@ -53,6 +55,7 @@ struct Baker {
     history: Arc<Vec<RichTextParagraph>>,
     completed_messages: usize,
     references: Arc<References>,
+    events: Arc<Vec<(u64, u32)>>,
 }
 
 struct Work {
@@ -60,6 +63,7 @@ struct Work {
     conversation: Conversation,
     active: bool,
     messages: Vec<Message>,
+    sequences: Vec<u64>,
 }
 
 pub(super) struct Baked {
@@ -70,6 +74,7 @@ pub(super) struct Baked {
     live_references: References,
     messages: Vec<Message>,
     boundary: Boundary,
+    events: Arc<Vec<(u64, u32)>>,
 }
 
 impl Baker {
@@ -81,6 +86,7 @@ impl Baker {
             self.conversation = Some(work.conversation);
             self.history = Arc::default();
             self.references = Arc::default();
+            self.events = Arc::default();
             self.completed_messages = 0;
         }
         let live_start = if work.active {
@@ -91,12 +97,14 @@ impl Baker {
         } else {
             messages.len()
         };
-        for message in messages
+        for (message, &sequence) in messages
             .iter()
+            .zip(&work.sequences)
             .take(live_start)
             .skip(self.completed_messages)
         {
             if message.role != Role::Tool {
+                Arc::make_mut(&mut self.events).push((sequence, self.history.len() as u32));
                 Arc::make_mut(&mut self.history).extend(render(
                     message.role,
                     &message.text,
@@ -107,14 +115,18 @@ impl Baker {
         self.completed_messages = live_start;
         let mut live_references = References {
             preceding_code: self.references.code.len(),
+            paragraph_cursor: self.history.len(),
             ..References::default()
         };
-        let streaming = messages
-            .iter()
-            .skip(live_start)
-            .filter(|message| message.role != Role::Tool)
-            .flat_map(|message| render(message.role, &message.text, &mut live_references))
-            .collect();
+        let mut events = self.events.clone();
+        let mut streaming = Vec::new();
+        for (message, &sequence) in messages.iter().zip(&work.sequences).skip(live_start) {
+            if message.role != Role::Tool {
+                Arc::make_mut(&mut events)
+                    .push((sequence, (self.history.len() + streaming.len()) as u32));
+                streaming.extend(render(message.role, &message.text, &mut live_references));
+            }
+        }
         Baked {
             generation: work.generation,
             history: self.history.clone(),
@@ -122,6 +134,7 @@ impl Baker {
             streaming,
             live_references,
             boundary: Boundary::at_end(messages),
+            events,
             messages: work.messages,
         }
     }
@@ -137,6 +150,7 @@ pub(super) struct Transcript {
     published: Option<Boundary>,
     interacting: Rc<Cell<bool>>,
     last: Option<Baked>,
+    pub(super) displayed: super::geometry::Document,
 }
 
 impl Transcript {
@@ -161,6 +175,7 @@ impl Transcript {
             published: None,
             interacting: Rc::new(Cell::new(false)),
             last: None,
+            displayed: Default::default(),
         }
     }
 
@@ -183,6 +198,7 @@ impl Transcript {
             self.published = None;
             self.interacting.set(false);
             self.last = None;
+            self.displayed = Default::default();
             self.applied = self.generation + 1;
         }
         self.key = Some(key);
@@ -195,6 +211,7 @@ impl Transcript {
                 TurnStatus::Running | TurnStatus::Waiting { .. }
             ),
             messages: client.state.messages.clone(),
+            sequences: client.message_sequences.clone(),
         });
     }
 
@@ -228,6 +245,18 @@ impl Transcript {
         } else {
             self.continuation = None;
             self.published = Some(last.boundary);
+            self.displayed = super::geometry::Document {
+                generation: last.generation,
+                events: last.events.clone(),
+                paragraphs: (last.history.len() + last.streaming.len()) as u32,
+                headings: last
+                    .references
+                    .headings
+                    .iter()
+                    .chain(&last.live_references.headings)
+                    .copied()
+                    .collect(),
+            };
             self.document = RichText::new(last.history.iter().chain(&last.streaming).cloned());
         }
     }
@@ -249,6 +278,7 @@ impl Transcript {
         let key_sender = context.sender();
         let key_selecting = self.interacting.clone();
         let document = Border::new()
+            .automation_id(format!("transcript-document-{}", self.displayed.generation))
             .on_pointer_pressed(windows_reactor::RoutedCallback::new(
                 move |position: windows_reactor::PointerEventInfo| {
                     if position.is_left_button_pressed {
@@ -371,6 +401,7 @@ fn rich_text(paragraphs: RichText) -> RichTextBlock {
 
 fn render(role: Role, text: &str, references: &mut References) -> Vec<RichTextParagraph> {
     if role != Role::Assistant {
+        references.paragraph_cursor += 3;
         return Vec::from(plain_message(role, text));
     }
     let mut paragraphs = vec![speaker(role)];
@@ -382,7 +413,19 @@ fn render(role: Role, text: &str, references: &mut References) -> Vec<RichTextPa
     let mut code: Option<String> = None;
     for event in Parser::new(text) {
         match event {
-            Event::Start(Tag::Strong | Tag::Heading { .. }) => bold += 1,
+            Event::Start(Tag::Strong) => bold += 1,
+            Event::Start(Tag::Heading { level, .. }) => {
+                bold += 1;
+                let size = match level {
+                    pulldown_cmark::HeadingLevel::H1 => 28.0,
+                    pulldown_cmark::HeadingLevel::H2 => 20.0,
+                    _ => 16.0,
+                };
+                references.headings.push((
+                    (references.paragraph_cursor + paragraphs.len()) as u32,
+                    size,
+                ));
+            }
             Event::End(TagEnd::Strong) => bold = bold.saturating_sub(1),
             Event::End(TagEnd::Heading(_)) => {
                 bold = bold.saturating_sub(1);
@@ -482,6 +525,7 @@ fn render(role: Role, text: &str, references: &mut References) -> Vec<RichTextPa
     }
     end_paragraph(&mut paragraphs, &mut inlines);
     paragraphs.push(RichTextParagraph::default());
+    references.paragraph_cursor += paragraphs.len();
     paragraphs
 }
 
@@ -524,6 +568,45 @@ fn end_paragraph(paragraphs: &mut Vec<RichTextParagraph>, inlines: &mut Vec<Rich
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn conversation_map_keeps_event_identity_across_stream_completion() {
+        let conversation = Conversation {
+            host: None,
+            chat: Some(ChatId("chat".into())),
+        };
+        let messages = vec![
+            Message {
+                role: Role::User,
+                text: "Hi".into(),
+            },
+            Message {
+                role: Role::Tool,
+                text: "work".into(),
+            },
+            Message {
+                role: Role::Assistant,
+                text: "## Answer\n\n🦀".into(),
+            },
+        ];
+        let mut baker = Baker::default();
+        let work = |active| Work {
+            generation: 1,
+            conversation: conversation.clone(),
+            active,
+            messages: messages.clone(),
+            sequences: vec![3, 5, 8],
+        };
+        let streamed = baker.render(work(true));
+        assert_eq!(&*streamed.events, &[(3, 0), (8, 3)]);
+        assert_eq!(streamed.live_references.headings, [(4, 20.0)]);
+        let completed = baker.render(work(false));
+        assert_eq!(completed.events, streamed.events);
+        assert_eq!(
+            completed.references.headings,
+            streamed.live_references.headings
+        );
+    }
 
     #[test]
     fn selection_continuation_does_not_duplicate_the_selected_assistant_prefix() {

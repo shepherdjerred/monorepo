@@ -689,8 +689,8 @@ impl Worker {
                     provider_id: prompt.provider_id,
                     title: prompt.title,
                     workspace: project.mode,
-                    model: None,
-                    mode: None,
+                    model: prompt.model,
+                    mode: prompt.mode,
                 },
             )
         } else {

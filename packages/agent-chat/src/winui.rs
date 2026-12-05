@@ -1,12 +1,14 @@
 //! Native WinUI chat window, backed by the shared Rust client worker.
 mod controls;
 mod dialogs;
+mod geometry;
 mod input;
+mod parity;
 mod transcript;
 
 use agent_chat_client::{
-    ClientProfile, ClientState, FirstDraft, FirstProject, FirstPrompt, HistoryQuery, Intent,
-    ReadingPosition, SavedWindow, Update,
+    ClientProfile, ClientState, FirstDraft, FirstProject, FirstPrompt, Intent, ReadingPosition,
+    SavedWindow, Update,
 };
 use agent_chat_protocol::{
     Action, ChatCommand, ChatEvent, ChatId, CommandId, DecisionId, Draft, PromptPart, TurnStatus,
@@ -43,6 +45,7 @@ pub(super) fn run(args: impl Iterator<Item = OsString>) -> ExitCode {
 }
 
 enum Msg {
+    Parity(parity::Event),
     Updates(Vec<Update>),
     Rendered(transcript::Baked),
     TranscriptInteraction(bool),
@@ -66,13 +69,18 @@ enum Msg {
     RemoveFirstAttachment(usize),
     ToggleHistory,
     Scrolled(ScrollViewMetrics),
+    LayoutTranscript,
     Jump,
     FocusComposer,
+    FocusHistory,
     ComposerFocus(bool),
     FocusPane(bool),
+    PaneFocus(usize),
     WindowSize(WindowSize),
     Action(Action),
     Inspect,
+    InspectSection(controls::ActivitySection),
+    JumpToActivity(u64),
     Recovery(bool),
     SelectHost(usize),
     HostSelectionUnchanged,
@@ -91,6 +99,7 @@ enum Msg {
 }
 
 struct Desktop {
+    parity: parity::Parity,
     profile: ClientProfile,
     client: ClientState,
     intents: Sender<Intent>,
@@ -99,20 +108,30 @@ struct Desktop {
     approval_focus: ElementRef<Button>,
     approval_input: ElementRef<TextBox>,
     inspect_focus: ElementRef<Button>,
+    inbox_focus: ElementRef<Button>,
+    recovery_focus: ElementRef<Button>,
     find_focus: ElementRef<TextBox>,
     pane_focus: usize,
     composer_focused: bool,
     window_height: f64,
     narrow: bool,
     history_overlay: bool,
+    focus_history_generation: usize,
     inspector: bool,
+    inspector_section: controls::ActivitySection,
     inbox: bool,
+    opening_attention: Option<ChatId>,
+    attention_target: Option<(ChatId, u64)>,
     finding: bool,
     find_query: String,
     scroll: ElementRef<ScrollView>,
     _scroll_observation: ElementObservation,
     metrics: ScrollViewMetrics,
     scroll_restore: Option<ReadingPosition>,
+    reading: Option<ReadingPosition>,
+    layout_revision: u64,
+    _root_observer: Option<windows_core::EventRevoker>,
+    surface: Option<(u64, geometry::Surface)>,
     follow: bool,
     show_history: bool,
     creating: bool,
@@ -171,7 +190,18 @@ impl Component for Desktop {
         let scroll_observation = scroll.observe_view(move |metrics| {
             _ = sender.send(Msg::Scrolled(metrics));
         });
+        let completion = context.completion();
+        let observer = geometry::observe_root(move |pane| {
+            _ = completion
+                .clone()
+                .complete_with(move || pane.map_or(Msg::LayoutTranscript, Msg::PaneFocus));
+        })
+        .map_err(|error| {
+            client.notice = format!("Could not track the native transcript: {error}");
+        })
+        .ok();
         Self {
+            parity: parity::Parity::default(),
             profile,
             client,
             intents,
@@ -180,20 +210,30 @@ impl Component for Desktop {
             approval_focus: ElementRef::new(),
             approval_input: ElementRef::new(),
             inspect_focus: ElementRef::new(),
+            inbox_focus: ElementRef::new(),
+            recovery_focus: ElementRef::new(),
             find_focus: ElementRef::new(),
             pane_focus: 2,
             composer_focused: false,
             window_height: 640.0,
             narrow: false,
             history_overlay: false,
+            focus_history_generation: 0,
             inspector: false,
+            inspector_section: controls::ActivitySection::Activity,
             inbox: false,
+            opening_attention: None,
+            attention_target: None,
             finding: false,
             find_query: String::new(),
             scroll,
             _scroll_observation: scroll_observation,
             metrics: ScrollViewMetrics::default(),
             scroll_restore: None,
+            reading: None,
+            layout_revision: 0,
+            _root_observer: observer,
+            surface: None,
             follow: true,
             show_history: true,
             creating,
@@ -222,6 +262,7 @@ impl Component for Desktop {
 
     fn update(&mut self, message: Msg, context: &ComponentContext<Self>) {
         match message {
+            Msg::Parity(event) => self.parity_update(event),
             Msg::Updates(updates) => {
                 for update in updates {
                     self.dialog_update(&update, context);
@@ -229,7 +270,13 @@ impl Component for Desktop {
                 }
                 self.transcript.update(&self.client);
             }
-            Msg::Rendered(baked) => self.transcript.apply(baked),
+            Msg::Rendered(baked) => {
+                let old = self.transcript.displayed.generation;
+                self.transcript.apply(baked);
+                if old != self.transcript.displayed.generation {
+                    self.retain_reading();
+                }
+            }
             Msg::TranscriptInteraction(active) => {
                 self.transcript.interaction_changed(active);
                 if active {
@@ -257,11 +304,7 @@ impl Component for Desktop {
             }
             Msg::Search(text) => {
                 self.search = text.to_string();
-                self.dispatch(Intent::Search(HistoryQuery {
-                    query: self.search.clone(),
-                    archived: self.archived,
-                    ..HistoryQuery::default()
-                }));
+                self.search_history();
             }
             Msg::Select(id) => {
                 self.checkpoint();
@@ -282,7 +325,12 @@ impl Component for Desktop {
             Msg::ToggleWorktree => self.worktree = !self.worktree,
             Msg::New => {
                 self.checkpoint();
+                self.reset_initial_chat_choices();
                 self.creating = true;
+                self.inbox = false;
+                self.inspector = false;
+                self.finding = false;
+                self.history_overlay = false;
                 self.project = None;
                 self.client.draft.clone_from(&self.new_chat_draft.text);
                 _ = self.compose.request_focus();
@@ -351,15 +399,23 @@ impl Component for Desktop {
                 }
             }
             Msg::Scrolled(metrics) => self.scrolled(metrics),
+            Msg::LayoutTranscript => self.layout_transcript(true),
             Msg::Jump => {
                 self.transcript.interaction_changed(false);
                 self.follow = true;
+                self.scroll_restore = None;
+                self.reading = None;
                 self.scroll_to(self.metrics.extent_height);
             }
             Msg::Action(action) => self.action(action),
             Msg::FocusComposer => {
                 self.pane_focus = 2;
                 _ = self.compose.request_focus();
+            }
+            Msg::FocusHistory => {
+                self.show_history = true;
+                self.history_overlay = self.narrow;
+                self.focus_history_generation += 1;
             }
             Msg::ComposerFocus(focused) => {
                 self.composer_focused = focused;
@@ -368,7 +424,9 @@ impl Component for Desktop {
                 }
             }
             Msg::FocusPane(reverse) => self.focus_pane(reverse),
+            Msg::PaneFocus(pane) => self.pane_focus = pane,
             Msg::WindowSize(size) => {
+                self.retain_reading();
                 self.narrow = size.width < 760.0;
                 self.window_height = size.height;
                 if !self.narrow {
@@ -380,8 +438,21 @@ impl Component for Desktop {
                 if self.inspector
                     && let Some(id) = self.chat_id()
                 {
+                    self.inbox = false;
+                    self.finding = false;
                     self.dispatch(Intent::InspectWorker(id));
                 }
+            }
+            Msg::InspectSection(section) => self.inspector_section = section,
+            Msg::JumpToActivity(sequence) => {
+                self.inspector = false;
+                self.follow = false;
+                self.scroll_restore = Some(ReadingPosition::Event {
+                    sequence,
+                    utf16_offset: 0,
+                    vertical_offset: 0.0,
+                });
+                self.layout_revision += 1;
             }
             Msg::Recovery(confirmed) => {
                 if confirmed
@@ -394,20 +465,28 @@ impl Component for Desktop {
             Msg::SelectHost(index) => {
                 self.checkpoint();
                 self.inbox = false;
+                self.reset_initial_chat_choices();
+                self.reset_history_filters();
+                self.search.clear();
+                self.archived = false;
                 self.dispatch(Intent::SelectHost(index));
             }
             Msg::HostSelectionUnchanged => {}
             Msg::Inbox => {
                 self.inbox = !self.inbox;
                 if self.inbox {
+                    self.history_overlay = false;
+                    self.inspector = false;
+                    self.finding = false;
                     self.dispatch(Intent::RefreshAttention);
                 }
             }
             Msg::OpenAttention(host, chat, seq) => {
-                self.checkpoint();
-                self.inbox = false;
-                self.history_overlay = false;
-                self.dispatch(Intent::OpenAttention(host, chat, seq));
+                if !self.client.busy {
+                    self.checkpoint();
+                    self.opening_attention = Some(chat.clone());
+                    self.dispatch(Intent::OpenAttention(host, chat, seq));
+                }
             }
             Msg::RemoveAttachment(index) => {
                 if index < self.client.draft_parts.len() {
@@ -438,11 +517,7 @@ impl Component for Desktop {
             Msg::Dispatch(intent) => self.dispatch(intent),
             Msg::ToggleArchived => {
                 self.archived = !self.archived;
-                self.dispatch(Intent::Search(HistoryQuery {
-                    query: self.search.clone(),
-                    archived: self.archived,
-                    ..HistoryQuery::default()
-                }));
+                self.search_history();
             }
             Msg::Previewed(Ok(())) => {}
             Msg::Previewed(Err(error)) => self.client.notice = error,
@@ -475,16 +550,33 @@ impl Component for Desktop {
             ))
             .grid_column(1);
         let history_visible = self.history_visible();
-        let history: View = if history_visible {
-            self.history(context).into()
-        } else {
-            Grid::new().into()
-        };
         context.window_title("Agent Chat");
         context.on_window_size(context.callback(Msg::WindowSize));
+        let layout = (
+            self.transcript.displayed.generation,
+            self.layout_revision,
+            self.inspector,
+            self.inbox,
+            self.finding,
+            self.history_overlay,
+            history_visible,
+        );
+        let sender = context.sender();
+        context.use_effect("arrange-transcript", layout, move || {
+            _ = sender.send(Msg::LayoutTranscript);
+            None
+        });
         let compose = self.compose.clone();
         context.use_effect("focus-composer-on-mount", (), move || {
             _ = compose.request_focus();
+            None
+        });
+        let generation = self.focus_history_generation;
+        let history_search = self.history_search.clone();
+        context.use_effect("focus-history", generation, move || {
+            if generation != 0 {
+                _ = history_search.request_focus();
+            }
             None
         });
         let find = self.find_focus.clone();
@@ -495,6 +587,45 @@ impl Component for Desktop {
             }
             None
         });
+        let attention_focus = self.attention_target.as_ref().and_then(|(chat, sequence)| {
+            if self.client.busy || self.chat_id().as_ref() != Some(chat) {
+                return None;
+            }
+            if self.client.state.pending_sequence == Some(*sequence) {
+                let written = self
+                    .client
+                    .state
+                    .pending
+                    .as_ref()
+                    .is_some_and(|item| item.accepts_text);
+                Some((chat.clone(), *sequence, written, false))
+            } else if self.client.state.recovery_sequence == Some(*sequence) {
+                Some((chat.clone(), *sequence, false, true))
+            } else {
+                None
+            }
+        });
+        let choice = self.approval_focus.clone();
+        let reply = self.approval_input.clone();
+        let recovery = self.recovery_focus.clone();
+        context.use_effect("focus-attention", attention_focus.clone(), move || {
+            if let Some((_, _, written, needs_recovery)) = &attention_focus {
+                if *needs_recovery {
+                    _ = recovery.request_focus();
+                } else if *written {
+                    _ = reply.request_focus();
+                } else {
+                    _ = choice.request_focus();
+                }
+            }
+            None
+        });
+        let history_pane = || {
+            Border::new()
+                .automation_id("chat-pane-0")
+                .on_got_focus(context.callback(|_| Msg::PaneFocus(0)))
+                .content(self.history(context))
+        };
         let grid = if self.narrow && self.history_overlay {
             Grid::new()
                 .rows([GridLength::Auto, GridLength::STAR])
@@ -503,9 +634,14 @@ impl Component for Desktop {
                         .content("Back to conversation")
                         .margin(12.0)
                         .on_click(context.callback(|()| Msg::ToggleHistory)),
-                    self.history(context).grid_row(1),
+                    history_pane().grid_row(1),
                 ))
         } else {
+            let history: View = if history_visible {
+                history_pane().into()
+            } else {
+                Grid::new().into()
+            };
             Grid::new()
                 .columns([
                     GridLength::Pixel(if history_visible { 250.0 } else { 0.0 }),
@@ -514,6 +650,7 @@ impl Component for Desktop {
                 .children((history, content))
         };
         Border::new()
+            .automation_id("agent-chat-window")
             .on_preview_key_down(self.window_keys(context))
             .content(grid)
             .into()
@@ -607,7 +744,9 @@ impl Desktop {
                 available.next().is_none().then_some(first)
             });
         let Some(agent) = agent else {
-            self.client.notice = if host.providers.iter().any(|provider| provider.available) {
+            let has_agents = host.providers.iter().any(|provider| provider.available);
+            self.request_agent_choice(has_agents);
+            self.client.notice = if has_agents {
                 "Choose an agent for this conversation.".into()
             } else {
                 "Set up and sign in to an agent on this host. Your draft is saved.".into()
@@ -621,19 +760,25 @@ impl Desktop {
         let Some(host) = self.client.host_identity.clone() else {
             return;
         };
-        let title: String = text
-            .lines()
-            .find(|line| !line.trim().is_empty())
-            .map_or("New conversation", str::trim)
-            .chars()
-            .take(100)
-            .collect();
+        let options = self.initial_chat_choices();
+        let title = if options.title.is_empty() {
+            text.lines()
+                .find(|line| !line.trim().is_empty())
+                .map_or("New conversation", str::trim)
+                .chars()
+                .take(100)
+                .collect()
+        } else {
+            options.title
+        };
         let request = FirstPrompt {
             host,
             creation_id: CommandId::new(),
             submission_id: CommandId::new(),
             provider_id: agent.id.clone(),
             title,
+            model: options.model,
+            mode: options.mode,
             project: project.map(|project| FirstProject {
                 id: project.id.clone(),
                 mode: if self.worktree {
@@ -647,6 +792,7 @@ impl Desktop {
         };
         self.agent = Some(request.provider_id.clone());
         self.pending_first = Some(request);
+        self.reset_initial_chat_choices();
         self.retry_first();
     }
 
@@ -669,6 +815,20 @@ impl Desktop {
     }
 
     fn apply(&mut self, update: Update) {
+        match &update {
+            Update::Open(chat) if self.opening_attention.as_ref() == Some(&chat.id) => {
+                self.creating = false;
+                self.inbox = false;
+                self.history_overlay = false;
+                self.inspector = false;
+                self.finding = false;
+            }
+            Update::RevealAttention(chat, sequence) => {
+                self.attention_target = Some((chat.clone(), *sequence));
+            }
+            Update::Finished => self.opening_attention = None,
+            _ => {}
+        }
         if let Update::FirstPromptRejected(id) = &update
             && self
                 .pending_first
@@ -715,8 +875,12 @@ impl Desktop {
             }
             _ => None,
         };
-        if let Update::Restore { reading, .. } = &update {
+        if let Update::Restore { chat, reading, .. } = &update
+            && self.chat_id().as_ref() == Some(chat)
+        {
             self.scroll_restore = Some(reading.clone());
+            self.follow = matches!(reading, ReadingPosition::Latest);
+            self.layout_revision += 1;
         }
         if entered_first {
             let prompt = self.pending_first.take();
@@ -761,6 +925,8 @@ impl Desktop {
             self.client.draft_parts.clear();
         } else if new_chat {
             self.follow = true;
+            self.reading = None;
+            self.scroll_restore = None;
         }
         if sent && let Some(submitted) = self.submitted_revision.take() {
             if submitted != self.draft_revision {
@@ -823,20 +989,11 @@ impl Desktop {
             && let Some(host) = self.client.host_identity.clone()
         {
             let draft = self.draft();
-            let reading = if self.follow {
-                ReadingPosition::Latest
-            } else {
-                ReadingPosition::Event {
-                    sequence: self
-                        .client
-                        .message_sequences
-                        .first()
-                        .copied()
-                        .unwrap_or_default(),
-                    utf16_offset: 0,
-                    vertical_offset: self.metrics.vertical_offset,
-                }
-            };
+            let reading = self
+                .scroll_restore
+                .clone()
+                .or_else(|| self.reading.clone())
+                .unwrap_or(ReadingPosition::Latest);
             let _ = self.profile.save_window(&SavedWindow {
                 host,
                 chat: self.chat_id(),
@@ -850,28 +1007,76 @@ impl Desktop {
         _ = self.scroll.request_scroll_to(0.0, offset, false, |_| {});
     }
 
-    fn scrolled(&mut self, metrics: ScrollViewMetrics) {
-        let expanded = metrics.extent_height > self.metrics.extent_height;
-        if expanded {
-            if let Some(reading) = self.scroll_restore.take() {
-                if let ReadingPosition::Event {
-                    vertical_offset, ..
-                } = reading
-                {
-                    self.follow = false;
-                    self.scroll_to(vertical_offset);
-                } else {
-                    self.follow = true;
+    fn retain_reading(&mut self) {
+        if !self.follow && self.scroll_restore.is_none() {
+            self.scroll_restore.clone_from(&self.reading);
+        }
+    }
+
+    fn layout_transcript(&mut self, rebind: bool) {
+        if self.inspector || self.finding || self.inbox || self.history_overlay {
+            self.surface = None;
+            return;
+        }
+        let doc = &self.transcript.displayed;
+        if rebind
+            || self
+                .surface
+                .as_ref()
+                .is_none_or(|(generation, _)| *generation != doc.generation)
+        {
+            self.surface = geometry::Surface::locate(doc).and_then(|surface| {
+                surface.arrange(doc)?;
+                Some((doc.generation, surface))
+            });
+        }
+        let Some((_, surface)) = &self.surface else {
+            return;
+        };
+        let Some((current, limit)) = surface.scroll_range() else {
+            return;
+        };
+        if let Some(request) = &self.scroll_restore {
+            let target = match request {
+                ReadingPosition::Latest => limit,
+                _ => {
+                    let Some(y) = surface.target(doc, request, current) else {
+                        return;
+                    };
+                    y.clamp(0.0, limit)
                 }
+            };
+            self.follow = matches!(request, ReadingPosition::Latest);
+            if (target - current).abs() > 0.75 {
+                self.scroll_to(target);
+                return; // A view-change notification confirms that the request was applied.
             }
-            if self.follow && !self.transcript.is_interacting() {
-                self.scroll_to(metrics.extent_height);
-            }
-        } else if !self.transcript.is_interacting() {
+            self.scroll_restore = None;
+        } else if self.follow && !self.transcript.is_interacting() && (limit - current).abs() > 0.75
+        {
+            self.scroll_to(limit);
+            return;
+        }
+        self.reading = if self.follow {
+            None
+        } else {
+            surface.capture(doc).or_else(|| self.reading.clone())
+        };
+    }
+
+    fn scrolled(&mut self, metrics: ScrollViewMetrics) {
+        let reflow = metrics.viewport_width != self.metrics.viewport_width
+            || metrics.viewport_height != self.metrics.viewport_height
+            || metrics.extent_height != self.metrics.extent_height;
+        if reflow {
+            self.retain_reading();
+        }
+        if !reflow && self.scroll_restore.is_none() && !self.transcript.is_interacting() {
             self.follow =
                 metrics.extent_height - metrics.viewport_height - metrics.vertical_offset < 24.0;
         }
         self.metrics = metrics;
+        self.layout_transcript(false);
     }
 }
 
@@ -909,7 +1114,7 @@ impl Desktop {
                     .into()
             })
             .collect();
-        if items.is_empty() && self.search.is_empty() && !self.archived {
+        if items.is_empty() && self.search.is_empty() && !self.archived && !self.filters_active() {
             items.extend(self.client.chats.iter().map(|chat| {
                 Button::new()
                     .content(chat.title.as_str())
@@ -951,7 +1156,9 @@ impl Desktop {
                         .placeholder_text("Search chats")
                         .element_ref(&self.history_search)
                         .automation_name("Search chats")
+                        .text(&self.search)
                         .on_text_changed(context.callback(Msg::Search)),
+                    self.history_filters(context),
                     self.host_picker(context),
                     self.host_actions(context),
                     Button::new()
@@ -1012,14 +1219,22 @@ impl Desktop {
     }
 
     fn transcript_view(&self, has_chat: bool, context: &ViewContext<Self>) -> Grid {
-        if self.finding && has_chat {
-            return self.find_view(context).grid_row(1);
+        let panel: Option<(View, usize)> = if self.inbox {
+            Some((self.inbox_view(context), 1))
+        } else if self.finding && has_chat {
+            Some((self.find_view(context).into(), 1))
+        } else if self.inspector && has_chat {
+            Some((self.inspector_view(context), 4))
+        } else {
+            None
+        };
+        if let Some((panel, pane)) = panel {
+            return Grid::new().grid_row(1).children((Border::new()
+                .automation_id(format!("chat-pane-{pane}"))
+                .on_got_focus(context.callback(move |_| Msg::PaneFocus(pane)))
+                .content(panel),));
         }
-        let body: View = if self.inspector && has_chat {
-            self.inspector_view(context)
-        } else if self.inbox {
-            self.inbox_view(context)
-        } else if has_chat {
+        let body: View = if has_chat {
             self.transcript.view(context)
         } else {
             TextBlock::new()
@@ -1030,11 +1245,17 @@ impl Desktop {
                 .into()
         };
         let mut children: Vec<View> = vec![
-            ScrollView::new()
-                .element_ref(&self.scroll)
-                .horizontal_scroll_bar_visibility(ScrollingScrollBarVisibility::Hidden)
-                .content(body)
-                .automation_name("Conversation")
+            Border::new()
+                .automation_id("chat-pane-1")
+                .on_got_focus(context.callback(|_| Msg::PaneFocus(1)))
+                .content(
+                    ScrollView::new()
+                        .element_ref(&self.scroll)
+                        .horizontal_scroll_bar_visibility(ScrollingScrollBarVisibility::Hidden)
+                        .content(body)
+                        .automation_id("conversation-scroll")
+                        .automation_name("Conversation"),
+                )
                 .into(),
         ];
         if has_chat && !self.follow && !self.inbox && !self.inspector {
@@ -1064,7 +1285,8 @@ impl Desktop {
                 .on_click(context.callback(|()| Msg::PasteImage))
                 .into(),
         ];
-        if has_chat {
+        if let Some(chat) = self.chat_id() {
+            actions.push(self.workspace_button(chat, context));
             self.conversation_actions(context, &mut actions);
             if self.active() && self.client.state.capabilities.steer {
                 actions.push(
@@ -1114,6 +1336,7 @@ impl Desktop {
                 );
             }
             if self.project.is_some() {
+                actions.push(self.initial_chat_options(context));
                 actions.push(
                     Button::new()
                         .content(if self.worktree {
@@ -1136,20 +1359,25 @@ impl Desktop {
                 .and_then(|id| ready.iter().position(|p| &p.id == id))
                 .or_else(|| (ready.len() == 1).then_some(0));
             let ids: Vec<_> = ready.iter().map(|provider| provider.id.clone()).collect();
-            actions.push(
-                ComboBox::new()
-                    .automation_name("Agent")
-                    .placeholder_text("Choose agent")
-                    .items_source(ready.iter().map(|provider| provider.name.as_str()))
-                    .selected_index(selected)
-                    .on_selection_changed(context.callback(move |index: Option<usize>| {
-                        index
-                            .filter(|i| Some(*i) != selected)
-                            .and_then(|i| ids.get(i))
-                            .map_or(Msg::FirstPickerUnchanged, |id| Msg::PickAgent(id.clone()))
-                    }))
-                    .into(),
-            );
+            if ready.is_empty() {
+                actions.push(self.agent_setup(&host.name, context));
+            } else {
+                actions.push(
+                    ComboBox::new()
+                        .automation_name("Agent")
+                        .element_ref(&self.parity.agent_picker)
+                        .placeholder_text("Choose agent")
+                        .items_source(ready.iter().map(|provider| provider.name.as_str()))
+                        .selected_index(selected)
+                        .on_selection_changed(context.callback(move |index: Option<usize>| {
+                            index
+                                .filter(|i| Some(*i) != selected)
+                                .and_then(|i| ids.get(i))
+                                .map_or(Msg::FirstPickerUnchanged, |id| Msg::PickAgent(id.clone()))
+                        }))
+                        .into(),
+                );
+            }
         }
         let first_pending = !has_chat && self.pending_first.is_some();
         if self.client.retry || !self.client.online || first_pending {
@@ -1203,42 +1431,50 @@ impl Desktop {
                 .collect()
         };
 
-        StackPanel::new().grid_row(2).spacing(8.0).children((
-            self.approval(has_chat, context),
-            self.queue_view(has_chat, context),
-            StackPanel::new()
-                .orientation(Orientation::Horizontal)
-                .spacing(6.0)
-                .children(staged),
-            Border::new()
-                .on_got_focus(context.callback(|_| Msg::ComposerFocus(true)))
-                .on_lost_focus(context.callback(|_| Msg::ComposerFocus(false)))
-                .content(
-                    TextBox::new()
-                        .element_ref(&self.compose)
-                        .automation_id("message")
-                        .automation_name("Message")
-                        .accepts_return(true)
-                        .text_wrapping(TextWrapping::Wrap)
-                        .placeholder_text("Message")
-                        .min_height(72.0)
-                        .max_height(200.0)
-                        .text(&self.client.draft)
-                        .on_text_changed(context.callback(Msg::Draft)),
-                ),
-            Grid::new()
-                .columns([GridLength::STAR, GridLength::Auto])
-                .column_spacing(8.0)
-                .children((
-                    ScrollView::new().content(
-                        StackPanel::new()
-                            .orientation(Orientation::Horizontal)
-                            .spacing(8.0)
-                            .children(actions),
+        StackPanel::new()
+            .automation_id("chat-pane-2")
+            .grid_row(2)
+            .spacing(8.0)
+            .children((
+                Border::new()
+                    .automation_id("chat-pane-3")
+                    .on_got_focus(context.callback(|_| Msg::PaneFocus(3)))
+                    .content(self.approval(has_chat, context)),
+                self.queue_view(has_chat, context),
+                self.workspace_files(context),
+                StackPanel::new()
+                    .orientation(Orientation::Horizontal)
+                    .spacing(6.0)
+                    .children(staged),
+                Border::new()
+                    .on_got_focus(context.callback(|_| Msg::ComposerFocus(true)))
+                    .on_lost_focus(context.callback(|_| Msg::ComposerFocus(false)))
+                    .content(
+                        TextBox::new()
+                            .element_ref(&self.compose)
+                            .automation_id("message")
+                            .automation_name("Message")
+                            .accepts_return(true)
+                            .text_wrapping(TextWrapping::Wrap)
+                            .placeholder_text("Message")
+                            .min_height(72.0)
+                            .max_height(200.0)
+                            .text(&self.client.draft)
+                            .on_text_changed(context.callback(Msg::Draft)),
                     ),
-                    send,
-                )),
-        ))
+                Grid::new()
+                    .columns([GridLength::STAR, GridLength::Auto])
+                    .column_spacing(8.0)
+                    .children((
+                        ScrollView::new().content(
+                            StackPanel::new()
+                                .orientation(Orientation::Horizontal)
+                                .spacing(8.0)
+                                .children(actions),
+                        ),
+                        send,
+                    )),
+            ))
     }
 
     fn approval(&self, has_chat: bool, context: &ViewContext<Self>) -> View {
