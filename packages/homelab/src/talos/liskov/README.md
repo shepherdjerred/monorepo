@@ -196,7 +196,7 @@ under normal CI load; the targets are under 0.3 TB/day on `nvme0n1` and under
 Prometheus slab/ARC data supports the 24Gi `systemReserved` value. Kubernetes
 currently reports approximately 91.5Gi of allocatable memory on liskov. CI pods
 are admitted by Kueue against the budget in
-`src/cdk8s/src/misc/ci-admission-budget.json` (74Gi memory / 24 CPU), beside Delivery's separate 8Gi / 2 CPU Job reserve, and the
+`src/cdk8s/src/misc/ci-admission-budget.json` (74Gi memory / 26 CPU), beside Delivery's separate 8Gi / 2 CPU Job reserve, and the
 Woodpecker agent's workflow cap is the count backstop. Keep watching liskov's
 available-memory and eviction signals before raising either limit; see
 [Why CI jobs queue instead of failing](../../../../docs/wiki/src/content/docs/explanation/homelab/ci-admission.md).

@@ -2,13 +2,13 @@ import { describe, expect, test } from "vitest";
 
 import {
   admissionBudgetViolations,
-  parseQuantity,
   pooledAdmissionBudgetViolations,
   type AdmissionBudget,
   type AdmissionStep,
   StepSchema,
 } from "./check-ci-admission-budget.ts";
 import {
+  parseQuantity,
   PooledAdmissionBudgetSchema as PooledBudgetSchema,
   queueWorkflows,
 } from "../../lib/ci/admission-budget.ts";
@@ -236,7 +236,7 @@ describe("pooled CI admission budget", () => {
       [],
     );
     expect(budget.quota).toEqual({
-      cpu: "24",
+      cpu: "26",
       memory: "74Gi",
       "ephemeral-storage": "68Gi",
     });
