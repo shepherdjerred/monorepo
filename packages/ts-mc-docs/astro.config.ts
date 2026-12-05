@@ -40,13 +40,18 @@ export default defineConfig({
     },
     sitemap(),
     starlight({
-      customCss: ["../storm-theme/src/styles.css", "./src/styles/custom.css"],
+      customCss: [
+        "../storm-theme/src/styles.css",
+        "../storm-theme/src/site.css",
+        "./src/styles/custom.css",
+      ],
       components: {
         Head: "./src/components/Head.astro",
         Header: "./src/components/Header.astro",
         ThemeProvider: "./src/components/ThemeProvider.astro",
         ThemeSelect: "./src/components/ThemeSelect.astro",
         PageFrame: "./src/components/PageFrame.astro",
+        SkipLink: "./src/components/SkipLink.astro",
         TwoColumnContent: "./src/components/TwoColumnContent.astro",
       },
       description: "Documentation for The Storm Minecraft server.",
