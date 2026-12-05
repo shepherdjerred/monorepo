@@ -107,7 +107,7 @@ it("includes charges from both UTC months in a Pacific spending day", async () =
   );
   expect(charges).toHaveLength(2);
 });
-it("stops new paid work when previous usage is unknown", async () => {
+it("allows new paid work when previous usage is unknown", async () => {
   const store = memoryPromotionStore();
   await reservePromotionAi(store, "one", {
     model: "gpt-5.6-luna",
@@ -118,7 +118,7 @@ it("stops new paid work when previous usage is unknown", async () => {
       model: "gpt-5.6-luna",
       dailySpendUsd: 5,
     }),
-  ).rejects.toThrow("unknown");
+  ).resolves.toBeTypeOf("function");
 });
 it("loads full and short approved variants without shell processing", async () => {
   const variants = await approvedDiscordCopy();

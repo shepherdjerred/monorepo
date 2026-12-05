@@ -21,7 +21,9 @@ it("renders old v1 unknown usage conservatively and distinguishes a new reviewed
   const legacy = renderToStaticMarkup(
     createElement(PromotionSpendSummary, { spend: parsed }),
   );
-  expect(legacy).toContain("1 require accounting before another run");
+  expect(legacy).toContain(
+    "1 records still have unknown exact cost (1 unallocated).",
+  );
   expect(legacy).not.toContain("additionally allocated");
   const allocated = PromotionOverviewSchema.shape.spend.parse({
     ...old,
@@ -32,6 +34,6 @@ it("renders old v1 unknown usage conservatively and distinguishes a new reviewed
     createElement(PromotionSpendSummary, { spend: allocated }),
   );
   expect(modern).toContain("$0.049 additionally allocated to the AI budget");
-  expect(modern).toContain("unknown exact cost; 0 require accounting");
+  expect(modern).toContain("unknown exact cost (0 unallocated).");
   expect(modern).not.toContain("billed");
 });

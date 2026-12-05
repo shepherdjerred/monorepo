@@ -2018,8 +2018,8 @@ require historical model evidence. Apply uses the plan's ledger ETag and row
 digest and computed audit identity for one audited CAS. A changed price requires
 a new reviewed plan. It preserves `chargedUsd: null` and exact usage as
 unknown, while counting the conservative allocation against the existing budget.
-Unallocated unknown entries still block execution. This control command never
-starts an agent or publishes a promotion.
+Unallocated unknown entries are surfaced in spend summaries without blocking
+execution. This control command never starts an agent or publishes a promotion.
 
 For a native owner bump, the executor uses the existing listing's bump control
 and records acceptance, rejection or an explicit site cooldown. It does not need
