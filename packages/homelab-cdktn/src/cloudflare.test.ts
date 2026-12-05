@@ -59,8 +59,8 @@ describe("cloudflare stack", () => {
       ),
     ).toEqual({
       cloudflare_ct_alerting: 10,
-      // 86 application records and 208 of the ten baselines.
-      cloudflare_dns_record: 294,
+      // 87 application records and 208 of the ten baselines.
+      cloudflare_dns_record: 295,
       cloudflare_managed_transforms: 1,
       cloudflare_r2_bucket: 4,
       cloudflare_r2_bucket_lifecycle: 4,
