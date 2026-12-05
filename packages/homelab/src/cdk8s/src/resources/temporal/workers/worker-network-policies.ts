@@ -24,6 +24,7 @@ import {
   PROMETHEUS_GATEWAY_PORT,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/monitoring-auth-gateways.ts";
 import {
+  ANALYTICS_ADMIN_ENDPOINT,
   ARTIFACTS_ENDPOINT,
   BRIM_ENDPOINT,
   ERRORS_ADMIN_ENDPOINT,
@@ -256,6 +257,10 @@ export function createTemporalWorkerNetworkPolicies(
         monitoringEgress(PROMETHEUS_GATEWAY_PORT),
         { ports: [tcp(7341)] },
         { to: [TRACKER_ENDPOINT.peer()], ports: [TRACKER_ENDPOINT.tcp()] },
+        {
+          to: [ANALYTICS_ADMIN_ENDPOINT.peer()],
+          ports: [ANALYTICS_ADMIN_ENDPOINT.tcp()],
+        },
         ...(experimentsHubConfig.active
           ? [
               {

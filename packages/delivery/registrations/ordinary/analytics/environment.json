@@ -1,0 +1,10 @@
+{
+  "id": "analytics/prod",
+  "serviceId": "analytics",
+  "name": "prod",
+  "application": "analytics",
+  "pipelineRevisionId": "analytics/prod/1",
+  "configurationRevision": "analytics/prod/1",
+  "configuration": {},
+  "automatic": true
+}

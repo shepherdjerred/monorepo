@@ -73,6 +73,7 @@ describe("deployed registry derived from the service catalog", () => {
     ).toEqual(
       [
         "alert-dashboard default shepherdjerred/alert-dashboard alert-dashboard",
+        "analytics default shepherdjerred/analytics analytics",
         "arcade default shepherdjerred/arcade arcade",
         "artifacts default shepherdjerred/artifacts artifacts",
         "charts default shepherdjerred/charts charts",

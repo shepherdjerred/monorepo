@@ -640,5 +640,11 @@
     "name": "pgdata-feeds-postgresql-0",
     "backup": "enabled",
     "reason": "Feeds PostgreSQL database (subscriptions and read/starred entry state)"
+  },
+  {
+    "namespace": "analytics",
+    "name": "pgdata-analytics-postgresql-0",
+    "backup": "enabled",
+    "reason": "Analytics PostgreSQL database"
   }
 ]

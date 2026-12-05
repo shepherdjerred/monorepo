@@ -4,9 +4,13 @@ import {
   Cpu,
   DeploymentStrategy,
   EnvValue,
+  type ISecret,
   Pods,
+  Secret,
   Service,
 } from "cdk8s-plus-31";
+import { publicHostname, tailnetService } from "homelab/src/platform-model.ts";
+import { createCloudflareTunnelBinding } from "@shepherdjerred/homelab/cdk8s/src/misc/cloudflare-tunnel.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import {
   ANALYTICS_ADMIN_ENDPOINT,
@@ -27,6 +31,7 @@ import {
   otlpEgress,
   prometheusIngressRule,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { OTLP_GATEWAY_BASE_URL } from "@shepherdjerred/homelab/cdk8s/src/misc/otlp.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
@@ -36,9 +41,10 @@ import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/version
  * service is a reviewed change of its own: see the wiki how-to "Add a hosted
  * service".
  */
-export const ANALYTICS_ACTIVE = false;
+export const ANALYTICS_ACTIVE = true;
 
 const ANALYTICS_UID = 1000;
+const ANALYTICS_INTERNAL_AUTH_ITEM = "analytics-internal-auth";
 
 function buildAnalyticsMigrateContainer(
   dbEnv: Record<string, EnvValue>,
@@ -58,6 +64,7 @@ function buildAnalyticsMigrateContainer(
 
 function buildAnalyticsServerContainer(
   dbEnv: Record<string, EnvValue>,
+  authSecret: ISecret,
 ): FirstPartyServerContainer {
   const runtimeEnv: Record<string, EnvValue> = {
     // Bun writes runtime state under $HOME; the root filesystem is
@@ -68,6 +75,10 @@ function buildAnalyticsServerContainer(
     ANALYTICS_INGEST_PORT: EnvValue.fromValue(
       String(ANALYTICS_INGEST_ENDPOINT.port),
     ),
+    ANALYTICS_INTERNAL_TOKEN: EnvValue.fromSecretValue({
+      secret: authSecret,
+      key: "ANALYTICS_INTERNAL_TOKEN",
+    }),
     OTEL_EXPORTER_OTLP_ENDPOINT: EnvValue.fromValue(OTLP_GATEWAY_BASE_URL),
     ENVIRONMENT: EnvValue.fromValue("production"),
     ...dbEnv,
@@ -101,24 +112,29 @@ export function createAnalyticsDeployment(
       automountServiceAccountToken: false,
       securityContext: { fsGroup: ANALYTICS_UID },
     },
-    containers: () => ({
-      init: [buildAnalyticsMigrateContainer(database.env)],
-      server: buildAnalyticsServerContainer(database.env),
-    }),
+    containers: () => {
+      const authItem = onePasswordSecret(
+        chart,
+        "analytics-internal-auth",
+        ANALYTICS_INTERNAL_AUTH_ITEM,
+      );
+      const authSecret = Secret.fromSecretName(
+        chart,
+        "analytics-internal-auth-secret",
+        authItem.name,
+      );
+      return {
+        init: [buildAnalyticsMigrateContainer(database.env)],
+        server: buildAnalyticsServerContainer(database.env, authSecret),
+      };
+    },
     serviceName: ANALYTICS_ADMIN_ENDPOINT.service,
     tailscale: {
       probePath: "/readyz",
       hosts: [
         {
           id: "analytics-ingress",
-          // A prepared service renders nothing, so the platform model cannot
-          // declare its tailnet name yet. Activation declares "analytics" in
-          // platform-model.json and replaces this with tailnetService("analytics").
-          host: {
-            host: "analytics",
-            namespace: "analytics",
-            exposure: "ingress",
-          },
+          host: tailnetService("analytics"),
         },
       ],
     },
@@ -160,7 +176,7 @@ export function createAnalyticsDeployment(
     number: ANALYTICS_INGEST_ENDPOINT.port,
   });
 
-  new Service(chart, "analytics-ingest-service", {
+  const ingestService = new Service(chart, "analytics-ingest-service", {
     metadata: { name: ANALYTICS_INGEST_ENDPOINT.service },
     selector: Pods.select(chart, "analytics-ingest-selector", {
       labels: { app: ANALYTICS_INGEST_ENDPOINT.app },
@@ -171,6 +187,14 @@ export function createAnalyticsDeployment(
         name: ANALYTICS_INGEST_ENDPOINT.portName,
       },
     ],
+  });
+
+  createCloudflareTunnelBinding(chart, "analytics-cf-tunnel", {
+    hostname: publicHostname("t.sjer.red"),
+    serviceName: ingestService.name,
+    port: ANALYTICS_INGEST_ENDPOINT.port,
+    probePath: "/healthz",
+    publicProbePath: "/healthz",
   });
 
   return webService;

@@ -1,6 +1,7 @@
 import { Token } from "cdktn";
 import type { TerraformStack } from "cdktn";
 import { DnsRecord } from "#generated/providers/cloudflare/dns-record/index.ts";
+import { ManagedTransforms } from "#generated/providers/cloudflare/managed-transforms/index.ts";
 import { ZoneSetting } from "#generated/providers/cloudflare/zone-setting/index.ts";
 import type { Zone } from "#generated/providers/cloudflare/zone/index.ts";
 import published from "#src/stacks/cloudflare/published-txt-records.json" with { type: "json" };
@@ -119,5 +120,14 @@ function settings(stack: TerraformStack, zone: Zone): void {
     zoneId: zone.id,
     settingId: "fonts",
     value: Token.asAny("off"),
+  });
+
+  // First-party analytics (`t.sjer.red`) derives visitor city and region from
+  // Cloudflare's CF-IPCity / CF-Region request headers instead of GeoIP lookup.
+  new ManagedTransforms(stack, "sjer_red_managed_transforms", {
+    zoneId: zone.id,
+    managedRequestHeaders: [
+      { id: "add_visitor_location_headers", enabled: true },
+    ],
   });
 }

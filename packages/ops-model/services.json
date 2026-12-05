@@ -5,6 +5,7 @@
     "tasknotes": "tasknotes-server/prod",
     "tracker": "tracker/prod",
     "experiments": "experiments/prod",
+    "analytics": "analytics/prod",
     "feeds": "feeds/prod",
     "errors": "errors/prod",
     "artifacts": "artifacts/prod",
@@ -947,14 +948,25 @@
     },
     {
       "id": "analytics",
-      "rootReleaseExclusions": { "analytics": "inactive" },
-      "images": ["analytics"],
-      "charts": ["analytics"],
       "title": "Analytics",
       "kind": "product",
       "package": "analytics",
+      "aliases": [],
       "namespaces": ["analytics"],
-      "argoApps": []
+      "argoApps": ["analytics"],
+      "charts": [],
+      "images": ["analytics"],
+      "bootstrapImages": [],
+      "bugsinkProjects": [],
+      "analyticsSites": [],
+      "grafanaDashboards": [],
+      "deploy": [
+        {
+          "name": "default",
+          "versionKey": "shepherdjerred/analytics",
+          "argoApp": "analytics"
+        }
+      ]
     }
   ]
 }

@@ -1,6 +1,7 @@
 import { EnvValue, type ISecret } from "cdk8s-plus-31";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import {
+  ANALYTICS_ADMIN_ENDPOINT,
   EXPERIMENTS_INTERNAL_ENDPOINT,
   GOLINK_ENDPOINT,
   TRACKER_ENDPOINT,
@@ -14,7 +15,10 @@ import { experimentsHubConfig } from "@shepherdjerred/homelab/cdk8s/src/resource
  * Bugsink, Woodpecker, GitHub App, and talosconfig access come from the
  * homelab-audit environment the infra worker already carries.
  */
-export function opsSnapshotEnv(secret: ISecret): Record<string, EnvValue> {
+export function opsSnapshotEnv(
+  secret: ISecret,
+  analyticsAuthSecret: ISecret,
+): Record<string, EnvValue> {
   return {
     OPS_DASHBOARD_URL: EnvValue.fromValue(
       "http://alert-dashboard-alert-dashboard-service.alert-dashboard:7341",
@@ -31,6 +35,11 @@ export function opsSnapshotEnv(secret: ISecret): Record<string, EnvValue> {
     }),
     TRACKER_URL: EnvValue.fromValue(TRACKER_ENDPOINT.url),
     TRACKER_PUBLIC_URL: EnvValue.fromValue(tailnetService("tracker").origin),
+    ANALYTICS_URL: EnvValue.fromValue(ANALYTICS_ADMIN_ENDPOINT.url),
+    ANALYTICS_INTERNAL_TOKEN: EnvValue.fromSecretValue({
+      secret: analyticsAuthSecret,
+      key: "ANALYTICS_INTERNAL_TOKEN",
+    }),
     ...(experimentsHubConfig.active
       ? {
           EXPERIMENTS_INTERNAL_URL: EnvValue.fromValue(

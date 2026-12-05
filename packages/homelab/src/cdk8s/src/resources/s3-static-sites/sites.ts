@@ -31,11 +31,11 @@ import { seaweedfsS3 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/
  */
 const scoutCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://j.sjer.red https://s.pinimg.com https://www.redditstatic.com",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://j.sjer.red https://t.sjer.red https://s.pinimg.com https://www.redditstatic.com",
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' https://cdn.discordapp.com https://ddragon.leagueoflegends.com https://ct.pinterest.com data: blob:",
-  "connect-src 'self' https://j.sjer.red https://logging.sjer.red https://bugsink.sjer.red https://ct.pinterest.com https://pixel-config.reddit.com https://events.reddit.com",
+  "connect-src 'self' https://j.sjer.red https://t.sjer.red https://logging.sjer.red https://bugsink.sjer.red https://ct.pinterest.com https://pixel-config.reddit.com https://events.reddit.com",
   "frame-src https://ct.pinterest.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -90,11 +90,11 @@ const storybookCsp = [
  */
 const wikiCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://j.sjer.red",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://j.sjer.red https://t.sjer.red",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self' https://j.sjer.red",
+  "connect-src 'self' https://j.sjer.red https://t.sjer.red",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -124,11 +124,11 @@ const glitterBoysCsp = [
  */
 const tsMcDocsCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://j.sjer.red",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://j.sjer.red https://t.sjer.red",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' https://ts-mc.net data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self' https://j.sjer.red https://ts-mc.net",
+  "connect-src 'self' https://j.sjer.red https://t.sjer.red https://ts-mc.net",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -145,11 +145,11 @@ const tsMcDocsCsp = [
  */
 const landingPagesCsp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://j.sjer.red https://s.pinimg.com",
+  "script-src 'self' 'unsafe-inline' https://j.sjer.red https://t.sjer.red https://s.pinimg.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' https://ct.pinterest.com data:",
   "font-src 'self'",
-  "connect-src 'self' https://j.sjer.red https://ct.pinterest.com",
+  "connect-src 'self' https://j.sjer.red https://t.sjer.red https://ct.pinterest.com",
   "frame-src https://ct.pinterest.com",
   "worker-src 'self' blob:",
   "object-src 'none'",

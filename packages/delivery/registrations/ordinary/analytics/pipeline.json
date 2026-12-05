@@ -1,0 +1,16 @@
+{
+  "kind": "argocd",
+  "application": "analytics",
+  "chartRepository": "https://charts.tailnet-1a49.ts.net",
+  "chartName": "analytics",
+  "chartComponent": "chart:analytics",
+  "namespace": "analytics",
+  "parameters": {},
+  "artifactParameters": {
+    "delivery.images.analytics": "image:analytics"
+  },
+  "verification": {
+    "url": "https://analytics.tailnet-1a49.ts.net/readyz",
+    "expectedStatus": 200
+  }
+}
