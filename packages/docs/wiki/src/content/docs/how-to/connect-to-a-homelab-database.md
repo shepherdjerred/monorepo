@@ -119,4 +119,5 @@ local PostgreSQL install.
 - [Cut a homelab release](/how-to/cut-a-homelab-release/)
 - [Pause or debug a schedule](/how-to/pause-or-debug-a-schedule/)
 - [Temporal PostgreSQL's TLS identity](/explanation/temporal/postgresql-tls-identity/)
+- [Why each app gets its own PostgreSQL cluster](/explanation/homelab/one-postgresql-per-app/)
 - [Upgrade a homelab PostgreSQL major version](/how-to/upgrade-a-homelab-postgresql-major-version/)

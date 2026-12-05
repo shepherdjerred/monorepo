@@ -168,6 +168,8 @@ guessed them would be a default nobody chose.
   its exceptions.
 - [About the homelab](/explanation/homelab/overview/) covers the topology these
   workloads run on.
+- [Why each app gets its own PostgreSQL cluster](/explanation/homelab/one-postgresql-per-app/)
+  explains why stateful services use dedicated clusters instead of a shared one.
 - [Why releases are shaped this way](/explanation/homelab/release-safety/)
   explains what activation hands to Delivery.
 - [Why module boundaries are a lint gate](/explanation/architecture-enforcement/)
