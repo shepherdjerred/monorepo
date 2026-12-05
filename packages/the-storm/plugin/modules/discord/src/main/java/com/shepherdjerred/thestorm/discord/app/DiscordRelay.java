@@ -98,7 +98,7 @@ public final class DiscordRelay {
         .render(
             Map.of(
                 "channel",
-                DiscordText.forDiscord(line.channel().key().displayName()),
+                DiscordText.forDiscord(line.channel().displayName()),
                 "player",
                 player,
                 "message",
