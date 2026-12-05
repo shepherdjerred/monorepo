@@ -33,7 +33,7 @@ bedrock:
   transport: both
 
   # NetherNet gameplay UDP. Must differ from the RakNet port above.
-  # The router publishes this as UDP 30005; players do not type that port.
+  # The router publishes this as UDP 19133; players do not type that port.
   webrtc-port: 19133
 
   # Built-in signaling is HTTP on TCP 19132. The router publishes that as
@@ -47,7 +47,7 @@ bedrock:
     # address. mc.ts-mc.net also has AAAA records, and the router forward is
     # IPv4 only, so this is the IPv4-only DDNS name.
     advertise-addresses:
-      - ipv4.ddns.sjer.red:30005
+      - ipv4.ddns.sjer.red:19133
     stun-discovery: false
 
 # Network settings for the Java server connection

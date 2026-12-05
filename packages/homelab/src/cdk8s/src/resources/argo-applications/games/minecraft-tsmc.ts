@@ -270,7 +270,7 @@ export function createMinecraftTsmcApp(chart: Chart) {
         },
         {
           // NetherNet gameplay. Geyser tells clients to use the IPv4-only
-          // address ipv4.ddns.sjer.red:30005 after the signaling handshake.
+          // address ipv4.ddns.sjer.red:19133 after the signaling handshake.
           // This port is not what players type.
           service: {
             enabled: true,

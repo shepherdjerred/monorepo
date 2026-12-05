@@ -413,7 +413,7 @@ describe("minecraft-tsmc image configuration", () => {
       "webrtc-port": 19_133,
       signaling: {
         mode: "builtin",
-        "advertise-addresses": ["ipv4.ddns.sjer.red:30005"],
+        "advertise-addresses": ["ipv4.ddns.sjer.red:19133"],
         "stun-discovery": false,
       },
     });
