@@ -77,7 +77,7 @@ First-party release versions do not produce Git catalog edits. The
 [image producer](https://github.com/shepherdjerred/monorepo/blob/main/ci/scripts/images/bake-images.ts)
 publishes immutable candidates and preserves original qualified artifacts for
 unchanged recipes. Preservation depends on reproducible application images.
-Each [install stage](https://github.com/shepherdjerred/monorepo/blob/53d083600b88a245fd1230fb8e5d49063ae20735/packages/birmel/Dockerfile)
+Each [install stage](https://github.com/shepherdjerred/monorepo/blob/main/packages/streambot/Dockerfile)
 copies only its workspace closure's manifests, as projected by
 [`workspace-manifests.ts`](https://github.com/shepherdjerred/monorepo/blob/53d083600b88a245fd1230fb8e5d49063ae20735/ci/scripts/images/workspace-manifests.ts).
 An edit to an unrelated package therefore leaves the install and every later

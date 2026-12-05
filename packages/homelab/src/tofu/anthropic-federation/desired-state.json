@@ -16,12 +16,6 @@
     "max_jwt_lifetime_seconds": 3600
   },
   "anthropic_federation_workloads": {
-    "birmel-prod": {
-      "workspace_key": "prod",
-      "namespace": "birmel",
-      "token_lifetime_seconds": 1200,
-      "onepassword_item_title": "llm-anthropic-federation-birmel-prod"
-    },
     "scout-beta": {
       "workspace_key": "beta",
       "namespace": "scout-beta",

@@ -248,7 +248,7 @@ async function rehearseGlitterContextRefresh(repoDir: string): Promise<void> {
     );
   }
   if (
-    isAllowedGlitterContextRefreshPath("packages/birmel/package.json") ||
+    isAllowedGlitterContextRefreshPath("packages/temporal/package.json") ||
     !isAllowedGlitterContextRefreshPath(
       "packages/glitter-context/data/style-cards/virmel_style.json",
     )

@@ -249,13 +249,13 @@ describe("overview grid record", () => {
       record({
         services: [
           { id: "arcade", lifecycle: "active" },
-          { id: "birmel", lifecycle: "retired" },
+          { id: "feeds", lifecycle: "retired" },
           { id: "tracker", lifecycle: "removed" },
         ],
         environments: [
           environment("arcade/prod"),
           environment("arcade/beta", { lifecycle: "retired" }),
-          environment("birmel/prod"),
+          environment("feeds/prod"),
         ],
         latest: new Map([
           [
@@ -277,17 +277,17 @@ describe("overview grid record", () => {
     const input = record({
       services: [
         ...active("arcade", "outside-the-catalog"),
-        { id: "birmel", lifecycle: "retired" },
+        { id: "feeds", lifecycle: "retired" },
       ],
       environments: [
         environment("arcade/prod"),
-        environment("birmel/prod"),
+        environment("feeds/prod"),
         environment("outside-the-catalog/prod"),
         environment("arcade/old", { lifecycle: "retired" }),
       ],
       latest: new Map([
         stopped("live", "arcade/prod"),
-        stopped("retired-service", "birmel/prod"),
+        stopped("retired-service", "feeds/prod"),
         stopped("undeclared", "outside-the-catalog/prod"),
         stopped("retired-environment", "arcade/old"),
       ]),
@@ -443,16 +443,16 @@ describe("overview grid record", () => {
   });
 });
 
-/** The attention of Birmel prod with its newest deployment queued this many minutes ago. */
+/** The attention of Feeds prod with its newest deployment queued this many minutes ago. */
 function queued(minutes: number, startedAt: Date | null = null) {
   return buildGrid(
     record({
-      services: active("birmel"),
-      environments: [environment("birmel/prod")],
+      services: active("feeds"),
+      environments: [environment("feeds/prod")],
       latest: new Map([
         [
-          "birmel/prod",
-          deployment("waiting", "birmel/prod", {
+          "feeds/prod",
+          deployment("waiting", "feeds/prod", {
             status: "queued",
             createdAt: new Date(at(10).getTime() - minutes * 60_000),
             startedAt,
@@ -551,12 +551,12 @@ describe("overview grid queued attention", () => {
     expect(queued(50)).toEqual([
       {
         kind: "queued",
-        title: "Birmel prod deployment is still queued",
+        title: "Feeds prod deployment is still queued",
         detail:
           "The deploy of r275 has started no stage since it was requested, more than 15 minutes ago.",
         at: new Date(at(10).getTime() - 50 * 60_000).toISOString(),
         target: { kind: "deployment", id: "waiting" },
-        serviceId: "birmel",
+        serviceId: "feeds",
       },
     ]);
     expect(queued(QUEUED_ATTENTION_MINUTES)).toHaveLength(1);
@@ -713,7 +713,7 @@ describe("overview grid attention", () => {
   it("orders attention newest first and names the service and environment", () => {
     const grid = buildGrid(
       record({
-        services: active("scout-for-lol", "arcade", "nfd", "birmel"),
+        services: active("scout-for-lol", "arcade", "nfd", "feeds"),
         environments: [
           environment("scout-for-lol/prod"),
           environment("arcade/prod"),
@@ -765,7 +765,7 @@ describe("overview grid attention", () => {
         ]),
         builds: new Map([
           [
-            "birmel",
+            "feeds",
             {
               id: "build",
               status: "failed",
@@ -790,7 +790,7 @@ describe("overview grid attention", () => {
     ).toEqual([
       ["recovery", "Node feature discovery prod requires recovery", "nfd"],
       ["approval", "Scout for LoL prod awaits approval", "scout-for-lol"],
-      ["build_failed", "Birmel build failed qualification", "birmel"],
+      ["build_failed", "Feeds build failed qualification", "feeds"],
       ["failed", "Arcade prod deployment failed", "arcade"],
     ]);
     // No page lists a service the catalog does not declare, so none names its

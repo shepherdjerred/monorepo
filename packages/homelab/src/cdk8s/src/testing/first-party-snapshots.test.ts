@@ -12,9 +12,9 @@ import versions from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
 /**
  * Rendered-manifest snapshots for one representative service of each shape:
- * first-party web services (tracker, trmnl-dashboard, alert-dashboard), a
- * first-party bot (birmel), and a LinuxServer app inside a shared namespace
- * chart (sonarr), each with its Argo Application.
+ * first-party web services (tracker, trmnl-dashboard, alert-dashboard) and a
+ * LinuxServer app inside a shared namespace chart (sonarr), each with its Argo
+ * Application.
  *
  * They exist to show the blast radius of a shared-construct change in review:
  * a refactor that claims to be output-identical must leave every file here
@@ -54,7 +54,6 @@ const TARGETS: readonly SnapshotTarget[] = [
     chart: "alert-dashboard",
     application: "alert-dashboard",
   },
-  { name: "birmel", chart: "birmel", application: "birmel" },
   {
     name: "sonarr",
     chart: "media",

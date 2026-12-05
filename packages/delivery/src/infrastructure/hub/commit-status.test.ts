@@ -611,7 +611,7 @@ describe("groupByEnvironment", () => {
         ["beta", "live"],
         ["prod", "live"],
       ]),
-      changed("birmel", [["prod", "deploying"]]),
+      changed("feeds", [["prod", "deploying"]]),
       changed("tracker", [
         ["prod", "failed"],
         ["sandbox", "superseded"],
@@ -630,7 +630,7 @@ describe("groupByEnvironment", () => {
     });
     expect(prod?.members.map((member) => member.serviceId)).toEqual([
       "tracker",
-      "birmel",
+      "feeds",
       "arcade",
     ]);
     expect(groups[1]).toMatchObject({ verdict: "deployed", liveCount: 1 });

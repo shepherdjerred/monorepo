@@ -83,7 +83,7 @@ export function createPinchtabDeployment(chart: Chart) {
   deployment.addInitContainer(
     withCommonProps({
       name: "install-browser-firewall",
-      image: firstPartyImageRecipe("birmel"),
+      image: firstPartyImageRecipe("temporal-worker"),
       command: ["/bin/sh", "-c"],
       args: [
         `set -eu
@@ -124,8 +124,8 @@ ip6tables -L OUTPUT -n`,
     }),
   );
 
-  // Shared "PinchTab" 1Password item (also synced into the birmel namespace).
-  // Single source of truth for the bearer token used by both pinchtab and birmel.
+  // Shared "PinchTab" 1Password item (also synced into client namespaces).
+  // Single source of truth for the bearer token used by pinchtab and its clients.
   const onePasswordItem = new OnePasswordItem(chart, "pinchtab-1p", {
     spec: {
       itemPath: vaultItemPath("t2dgtdx47yd2gegad6zeelzylu"),
@@ -311,7 +311,7 @@ ip6tables -L OUTPUT -n`,
   setRevisionHistoryLimit(deployment);
 
   // Service name + namespace must resolve to pinchtab.pinchtab.svc.cluster.local,
-  // which is the PINCHTAB_BASE_URL birmel already points at.
+  // which is the PINCHTAB_BASE_URL clients point at.
   const service = new Service(chart, "pinchtab-service", {
     metadata: {
       name: PINCHTAB_ENDPOINT.service,

@@ -273,7 +273,7 @@ describe("commit status", () => {
 
   test("a commit whose pipeline passed for some services takes no other commit's releases", async () => {
     const failed = await publish("golink", sha("9"), 1100, "failed");
-    await publish("birmel", sha("9"), 1100, "verified");
+    await publish("feeds", sha("9"), 1100, "verified");
     await publish("golink", sha("1"), 1101, "verified");
     await publish("arcade", sha("1"), 1101, "verified");
     const status = await commitStatus(context.cluster.database, sha("9"));

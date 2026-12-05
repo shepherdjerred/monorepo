@@ -172,6 +172,10 @@ describe("dockerhub", () => {
         from: 'docker_hub_repository.image["obsidian-headless"]',
         to: "docker_hub_repository.retired_obsidian_headless",
       },
+      {
+        from: 'docker_hub_repository.image["birmel"]',
+        to: "docker_hub_repository.retired_birmel",
+      },
     ]);
     expect(dockerhub.removed).toEqual([
       {
@@ -184,6 +188,10 @@ describe("dockerhub", () => {
       },
       {
         from: "docker_hub_repository.retired_obsidian_headless",
+        lifecycle: { destroy: false },
+      },
+      {
+        from: "docker_hub_repository.retired_birmel",
         lifecycle: { destroy: false },
       },
     ]);

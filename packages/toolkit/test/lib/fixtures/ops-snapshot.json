@@ -153,21 +153,21 @@
       "metrics": [],
       "signals": [
         {
-          "id": "argocd:app:birmel",
+          "id": "argocd:app:streambot",
           "source": "argocd",
           "section": "platform",
-          "service": "birmel",
+          "service": "streambot",
           "kind": "argo-app",
           "severity": "warning",
           "needsMe": false,
-          "title": "birmel OutOfSync",
+          "title": "streambot OutOfSync",
           "since": "2026-09-24T11:30:00.000Z",
           "attributes": {},
           "links": [
             {
               "kind": "argocd",
               "label": "Argo CD",
-              "url": "https://argocd.tailnet-1a49.ts.net/applications/birmel"
+              "url": "https://argocd.tailnet-1a49.ts.net/applications/streambot"
             }
           ]
         }

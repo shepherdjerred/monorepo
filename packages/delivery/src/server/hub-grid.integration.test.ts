@@ -85,7 +85,7 @@ describe("hub grid", () => {
   test("lists every active service under its catalog group, including a v2-only one", async () => {
     await registerWithEnvironment("nfd", "prod");
     await cluster.database.service.update({
-      where: { id: "birmel" },
+      where: { id: "starlight-karma-bot" },
       data: { lifecycle: "retired" },
     });
     const overview = await grid();
@@ -96,7 +96,7 @@ describe("hub grid", () => {
       [
         ...index.services
           .map((entry) => entry.id)
-          .filter((id) => id !== "birmel"),
+          .filter((id) => id !== "starlight-karma-bot"),
         "nfd",
       ].toSorted(),
     );

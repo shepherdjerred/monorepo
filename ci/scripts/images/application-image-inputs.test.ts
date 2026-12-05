@@ -15,9 +15,11 @@ async function read(path: string): Promise<string> {
 describe("application image inputs", () => {
   test("exports final-image registry cache while keeping cache imports", () => {
     const cache =
-      "type=registry,ref=docker.io/shepherdjerred/birmel:buildcache";
-    const local = renderBakeConfig().target["birmel"];
-    const exporting = renderBakeConfig({ PUSH_CACHE: "true" }).target["birmel"];
+      "type=registry,ref=docker.io/shepherdjerred/streambot:buildcache";
+    const local = renderBakeConfig().target["streambot"];
+    const exporting = renderBakeConfig({ PUSH_CACHE: "true" }).target[
+      "streambot"
+    ];
     expect(local?.["cache-from"]).toEqual([cache]);
     expect(exporting?.["cache-from"]).toEqual([cache]);
     expect(local?.["cache-to"]).toEqual([]);
@@ -26,17 +28,19 @@ describe("application image inputs", () => {
     ]);
   });
   test("publishes immutable candidate tags without mutable latest aliases", () => {
-    expect(renderBakeConfig().target["birmel"]?.tags).toEqual(["birmel:dev"]);
+    expect(renderBakeConfig().target["streambot"]?.tags).toEqual([
+      "streambot:dev",
+    ]);
     const bake = renderBakeConfig({ PUSH_IMAGES: "true", GIT_SHA: "commit" });
-    expect(bake.target["birmel"]?.tags).toEqual([
-      "docker.io/shepherdjerred/birmel:candidate-commit",
+    expect(bake.target["streambot"]?.tags).toEqual([
+      "docker.io/shepherdjerred/streambot:candidate-commit",
     ]);
   });
 
   test("pins and verifies yt-dlp release assets for both architectures", async () => {
-    // Birmel dropped its music stack, so streambot is the only image that
-    // still downloads a yt-dlp binary. The loop stays so a second consumer is
-    // checked for pin drift the moment one is added back.
+    // Streambot is currently the only image that downloads a yt-dlp binary.
+    // The loop stays so a second consumer is checked for pin drift the moment
+    // one is added.
     const versions: string[] = [];
     for (const path of ["packages/streambot/Dockerfile"]) {
       const dockerfile = await read(path);
@@ -123,7 +127,9 @@ describe("application image inputs", () => {
     }
     expect(missing).toEqual([]);
   });
+});
 
+describe("application image runtime and smoke contracts", () => {
   test("ships the local in-image smoke harness with fallback Bun binary for pure-Rust images", async () => {
     const dockerfile = await read("ci/application-image-smoke.Dockerfile");
     expect(dockerfile).toContain(

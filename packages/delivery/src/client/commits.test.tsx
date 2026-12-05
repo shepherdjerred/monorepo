@@ -111,7 +111,7 @@ describe("commit statement", () => {
       commitStatement(
         status({
           verdict: "build_failed",
-          failedBuilds: [build("birmel", "failed", "Birmel")],
+          failedBuilds: [build("feeds", "failed", "Feeds")],
         }),
       ),
     ).toBe("CI failed, so nothing from this commit was published.");
@@ -172,12 +172,12 @@ describe("commit statement", () => {
       commitStatement(
         status({
           verdict: "recovery_required",
-          failedBuilds: [build("birmel", "failed", "Birmel")],
+          failedBuilds: [build("feeds", "failed", "Feeds")],
           changed: [changed("media", "recovery_required")],
         }),
       ),
     ).toBe(
-      "The changed service needs an operator to recover its environment: MEDIA prod. CI failed for Birmel, so Delivery published nothing for it.",
+      "The changed service needs an operator to recover its environment: MEDIA prod. CI failed for Feeds, so Delivery published nothing for it.",
     );
   });
 
@@ -606,11 +606,11 @@ describe("commit row notes", () => {
     // With nothing failing, every other state that holds services back.
     expect(
       blockerNotes([
-        { service: "Birmel", environment: "prod", state: "manual" },
+        { service: "Feeds", environment: "prod", state: "manual" },
         { service: "Golink", environment: "prod", state: "not_started" },
       ]),
     ).toEqual([
-      "Birmel / prod: needs manual release",
+      "Feeds / prod: needs manual release",
       "Golink / prod: not started",
     ]);
   });

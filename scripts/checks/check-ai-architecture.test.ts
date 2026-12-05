@@ -175,7 +175,7 @@ describe("AI architecture guard", () => {
     expect(
       findAiArchitectureViolations([
         {
-          path: "packages/homelab/src/cdk8s/src/resources/birmel/index.ts",
+          path: "packages/homelab/src/cdk8s/src/resources/storm-brain/index.ts",
           contents: "ANTHROPIC_API_KEY: EnvValue.fromSecretValue(secret)",
         },
       ]).map(({ rule }) => rule),
@@ -186,7 +186,7 @@ describe("AI architecture guard", () => {
     expect(
       findAiArchitectureViolations([
         {
-          path: "packages/birmel/.env.example",
+          path: "packages/app/.env.example",
           contents: "# ANTHROPIC_API_KEY=",
         },
         {

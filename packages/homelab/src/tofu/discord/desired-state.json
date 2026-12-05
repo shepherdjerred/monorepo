@@ -2,13 +2,6 @@
   "$schema": "../platform-desired-state.schema.json",
   "platform": "discord",
   "discord_bots": {
-    "birmel": {
-      "application_name": "Birmel",
-      "expected_application_id": "1452172134498701455",
-      "vault_item_id": "w5c27dzybxor3j6dzl7lub2soe",
-      "description": "the invisibility booster must be faulty",
-      "tags": []
-    },
     "starlight-beta": {
       "application_name": "Starlight Beta",
       "expected_application_id": "1092616671388254248",

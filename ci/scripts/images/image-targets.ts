@@ -15,7 +15,6 @@ export const IMAGE_TARGET_REGISTRY: Readonly<
   delivery: { owner: "@shepherdjerred/delivery" },
   golink: { owner: "@shepherdjerred/golink" },
   media: { owner: "@shepherdjerred/media" },
-  birmel: { owner: "@shepherdjerred/birmel" },
   "tasknotes-server": { owner: "tasknotes-server" },
   "starlight-karma-bot": {
     owner: "starlight-karma-bot",

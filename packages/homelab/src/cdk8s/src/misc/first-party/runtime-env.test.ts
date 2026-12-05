@@ -108,11 +108,11 @@ describe("telemetryEnv", () => {
   test("serviceNameFirst declares the service name before the endpoint", () => {
     expect(
       render(() =>
-        telemetryEnv({ serviceName: "birmel", serviceNameFirst: true }),
+        telemetryEnv({ serviceName: "tracker", serviceNameFirst: true }),
       ),
     ).toEqual([
       "TELEMETRY_ENABLED=true",
-      "TELEMETRY_SERVICE_NAME=birmel",
+      "TELEMETRY_SERVICE_NAME=tracker",
       endpoint,
     ]);
   });

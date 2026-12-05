@@ -56,11 +56,21 @@ describe("google", () => {
     expect(Object.keys(output)).toEqual(["google_gemini_spend_caps"]);
   });
 
-  test("declares no import, moved or removed block", () => {
+  test("declares no import block and retires birmel-prod without destroying the project", () => {
     const configuration = google();
     expect(configuration.import).toBeUndefined();
-    expect(configuration.moved).toBeUndefined();
-    expect(configuration.removed).toBeUndefined();
+    expect(configuration.moved).toEqual([
+      {
+        from: 'google_project.workload["birmel-prod"]',
+        to: "google_project.retired_birmel_prod",
+      },
+    ]);
+    expect(configuration.removed).toEqual([
+      {
+        from: "google_project.retired_birmel_prod",
+        lifecycle: { destroy: false },
+      },
+    ]);
   });
 
   test("keys each resource by the map its instances were created from", () => {

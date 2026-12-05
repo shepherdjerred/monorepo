@@ -10,7 +10,6 @@ export const MANAGED_NAMESPACES = [
   "woodpecker",
   "justin",
   "scout",
-  "birmel",
   "streambot",
   "starlight-karma-bot",
   "trmnl-dashboard",
@@ -240,46 +239,6 @@ export const SCOUT_FLAG_KEYS = [
 ] as const;
 
 export type ScoutFlagKey = (typeof SCOUT_FLAG_KEYS)[number];
-
-export const BIRMEL_BOOLEAN_FLAG_KEYS = [
-  "birmel-activity-tracking-enabled",
-  "birmel-birthdays-enabled",
-  "birmel-daily-posts-enabled",
-  "birmel-elections-enabled",
-  "birmel-llm-decisions-enabled",
-  "birmel-persona-enabled",
-  "birmel-responder-enabled",
-] as const;
-
-export type BirmelBooleanFlagKey = (typeof BIRMEL_BOOLEAN_FLAG_KEYS)[number];
-
-export const BIRMEL_VARIANT_FLAG_KEYS = [
-  "birmel-agent-auxiliary-timeout-ms",
-  "birmel-agent-max-steps",
-  "birmel-agent-response-timeout-ms",
-  "birmel-llm-classifier-model",
-  "birmel-llm-decisions-model",
-  "birmel-llm-decisions-threshold",
-  "birmel-llm-embedding-model",
-  "birmel-llm-image-model",
-  "birmel-llm-max-output-tokens",
-  "birmel-llm-memory-model",
-  "birmel-llm-model",
-  "birmel-llm-reasoning-effort",
-  "birmel-persona-style-model",
-  "birmel-responder-engagement-window-ms",
-  "birmel-responder-transcript-max-messages",
-  "birmel-responder-transcript-window-ms",
-] as const;
-
-export type BirmelVariantFlagKey = (typeof BIRMEL_VARIANT_FLAG_KEYS)[number];
-
-export const BIRMEL_FLAG_KEYS = [
-  ...BIRMEL_BOOLEAN_FLAG_KEYS,
-  ...BIRMEL_VARIANT_FLAG_KEYS,
-] as const;
-
-export type BirmelFlagKey = (typeof BIRMEL_FLAG_KEYS)[number];
 
 export const STREAMBOT_BOOLEAN_FLAG_KEYS = [
   "player-card-enabled",
@@ -638,7 +597,6 @@ export const MANAGED_FLAG_KEYS = [
   ...WOODPECKER_FLAG_KEYS,
   ...JUSTIN_FLAG_KEYS,
   ...SCOUT_FLAG_KEYS,
-  ...BIRMEL_FLAG_KEYS,
   ...STREAMBOT_FLAG_KEYS,
   ...STARLIGHT_KARMA_BOT_FLAG_KEYS,
   ...TRMNL_DASHBOARD_FLAG_KEYS,
@@ -663,7 +621,6 @@ export const MANAGED_BOOLEAN_FLAG_KEYS = [
   ...WOODPECKER_BOOLEAN_FLAG_KEYS,
   ...JUSTIN_BOOLEAN_FLAG_KEYS,
   ...SCOUT_BOOLEAN_FLAG_KEYS,
-  ...BIRMEL_BOOLEAN_FLAG_KEYS,
   ...STREAMBOT_BOOLEAN_FLAG_KEYS,
   ...STARLIGHT_KARMA_BOT_BOOLEAN_FLAG_KEYS,
   ...TRMNL_DASHBOARD_BOOLEAN_FLAG_KEYS,
@@ -688,7 +645,6 @@ export const MANAGED_VARIANT_FLAG_KEYS = [
   ...WOODPECKER_VARIANT_FLAG_KEYS,
   ...JUSTIN_VARIANT_FLAG_KEYS,
   ...SCOUT_VARIANT_FLAG_KEYS,
-  ...BIRMEL_VARIANT_FLAG_KEYS,
   ...STREAMBOT_VARIANT_FLAG_KEYS,
   ...STARLIGHT_KARMA_BOT_VARIANT_FLAG_KEYS,
   ...TRMNL_DASHBOARD_VARIANT_FLAG_KEYS,

@@ -18,7 +18,6 @@ export const ZFS_NVME_UNCOMPRESSED_CLAIMS: ReadonlySet<string> = new Set([
   "arcade/arcade-edge-data",
   "arcade/arcade-goal-auth",
   "arcade/arcade-saves",
-  "birmel/birmel-pvc",
   "home/eufy-security-ws-pvc",
   "home/homeassistant-pvc",
   "home/scrypted-pvc",

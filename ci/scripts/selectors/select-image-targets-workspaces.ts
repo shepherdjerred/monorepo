@@ -71,7 +71,6 @@ export const PARTIAL_WORKSPACE_SOURCE_INPUTS: Readonly<
   Record<string, Readonly<Record<string, readonly string[]>>>
 > = {
   arcade: OPS_MODEL_MANIFEST_ONLY,
-  birmel: OPS_MODEL_MANIFEST_ONLY,
   media: {
     ...OPS_MODEL_MANIFEST_ONLY,
     ...MAIL_SENDER_SOURCES,

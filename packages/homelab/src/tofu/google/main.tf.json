@@ -9,6 +9,12 @@
     "project_services": "${toset([\"apikeys.googleapis.com\",\"cloudquotas.googleapis.com\",\"generativelanguage.googleapis.com\",\"monitoring.googleapis.com\"])}",
     "workload_services": "${{ for pair in setproduct(keys(var.google_workloads), local.project_services) : \"${pair[0]}/${pair[1]}\" => { workload = pair[0], service = pair[1] } }}"
   },
+  "moved": [
+    {
+      "from": "google_project.workload[\"birmel-prod\"]",
+      "to": "google_project.retired_birmel_prod"
+    }
+  ],
   "output": {
     "google_gemini_spend_caps": {
       "description": "Per-workload project and the AI Studio spend cap to set by hand",
@@ -24,6 +30,12 @@
     ],
     "onepassword": [{}]
   },
+  "removed": [
+    {
+      "from": "google_project.retired_birmel_prod",
+      "lifecycle": { "destroy": false }
+    }
+  ],
   "resource": {
     "google_apikeys_key": {
       "gemini": {

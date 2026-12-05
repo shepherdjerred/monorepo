@@ -303,7 +303,6 @@ describe("ManagedFlagInventorySchema", () => {
       "woodpecker",
       "justin",
       "scout",
-      "birmel",
       "streambot",
       "starlight-karma-bot",
       "trmnl-dashboard",

@@ -65,7 +65,7 @@ test("v2 publication excludes retired recipes even when selected or missing", ()
     publicationOwners("v2", { core }),
   );
   expect(targets).not.toContain("arcade");
-  expect(targets).toContain("birmel");
+  expect(targets).toContain("streambot");
   expect(targets).toContain("the-storm-server");
   expect(publicationTargets([], new Map(), publicationOwners("v1"))).toContain(
     "arcade",
@@ -284,11 +284,11 @@ async function wrongSourceLabelExecutor(): Promise<BuildxCommandResult> {
 test("grants caddyfile read access to smoke and push bakes", () => {
   expect(
     caddyfileEntitlementArguments(
-      ["birmel", "caddy-s3proxy"],
+      ["streambot", "caddy-s3proxy"],
       "/tmp/caddyfile.generated",
     ),
   ).toEqual(["--allow", "fs.read=/tmp/caddyfile.generated"]);
-  expect(caddyfileEntitlementArguments(["birmel"])).toEqual([]);
+  expect(caddyfileEntitlementArguments(["streambot"])).toEqual([]);
   expect(() => caddyfileEntitlementArguments(["caddy-s3proxy"])).toThrow(
     "CADDYFILE_SMOKE_PATH is required for caddy-s3proxy",
   );
@@ -328,7 +328,7 @@ test("expands the infra group into invokable targets", () => {
 
 test("shares its full-build target universe with the image selector", () => {
   expect(knownImageTargets).toEqual(ALL_IMAGE_TARGETS);
-  expect(knownImageTargets).toContain("birmel");
+  expect(knownImageTargets).toContain("streambot");
   expect(knownImageTargets).not.toContain("glitter-boys-launcher");
 });
 
@@ -360,7 +360,7 @@ test("runs the default application candidate smoke check", async () => {
   const commands: string[][] = [];
   await pushImages(
     {
-      targets: ["birmel"],
+      targets: ["streambot"],
       commit: "commit",
       buildNumber: "42",
       contractHash: "contract",
@@ -374,7 +374,7 @@ test("runs the default application candidate smoke check", async () => {
       readRetainableImages: async () => new Map(),
       getManifestDigest: async () => digest,
       verifyPrivateRepositories: async (targets) => {
-        expect(targets).toEqual(["birmel"]);
+        expect(targets).toEqual(["streambot"]);
         expect(commands).toEqual([]);
       },
       verifyRegistryAccess: () => Promise.resolve(),
@@ -435,7 +435,7 @@ test("validates external JSON arrays", () => {
   );
 });
 test("fails open when image selection output is malformed", () => {
-  for (const output of ["not-json", "{}", '["birmel", 42]']) {
+  for (const output of ["not-json", "{}", '["streambot", 42]']) {
     const result = parseImageSelection(output);
     expect(result.targets).toEqual(knownImageTargets);
     expect(result.fallbackReason).toContain("malformed output");
@@ -546,13 +546,13 @@ test("selects affected image targets from the merge base", async () => {
     commands.push([...command]);
     return command.includes("merge-base")
       ? commandResult(0, "base-commit\n")
-      : commandResult(0, '["birmel"]\n');
+      : commandResult(0, '["streambot"]\n');
   };
 
   expect(
     await selectedTargets({ affected: true, push: false }, "current", executor),
   ).toEqual({
-    targets: ["birmel"],
+    targets: ["streambot"],
     fallbackReason: "",
   });
   expect(commands[1]).toEqual([
@@ -607,7 +607,7 @@ test("builds every known image target for the fixed CI I/O corpus", async () => 
   const commands: string[][] = [];
   const executor: CommandExecutor = async (command) => {
     commands.push([...command]);
-    return commandResult(0, '["birmel"]');
+    return commandResult(0, '["streambot"]');
   };
 
   expect(
@@ -946,7 +946,7 @@ test("smokes only changed exact candidates, reuses identical runtime fingerprint
   }[] = [];
   const catalog = qualifiedInventory([
     {
-      name: "shepherdjerred/birmel",
+      name: "shepherdjerred/streambot",
       value: `2.0.0-1@${pinned}`,
     },
     {
@@ -976,7 +976,7 @@ test("smokes only changed exact candidates, reuses identical runtime fingerprint
 
   await pushImages(
     {
-      targets: ["birmel", "scout-for-lol", "starlight-karma-bot"],
+      targets: ["streambot", "scout-for-lol", "starlight-karma-bot"],
       commit: "commit",
       buildNumber: "42",
       contractHash: "contract",
@@ -1028,43 +1028,43 @@ test("smokes only changed exact candidates, reuses identical runtime fingerprint
     "-",
   ]);
   expect(inputs[0]).toContain(
-    '"docker.io/shepherdjerred/birmel:candidate-commit"',
+    '"docker.io/shepherdjerred/streambot:candidate-commit"',
   );
   expect(inputs[0]).toContain('"type=image,rewrite-timestamp=true"');
   expect(commands.some((command) => command.includes("imagetools"))).toBe(true);
   expect(manifestReferences).toEqual([
-    "docker.io/shepherdjerred/birmel:candidate-commit",
+    "docker.io/shepherdjerred/streambot:candidate-commit",
     "docker.io/shepherdjerred/scout-for-lol:candidate-commit",
     "docker.io/shepherdjerred/starlight-karma-bot:candidate-commit",
   ]);
   expect(events.filter((event) => event.startsWith("public:"))).toEqual([
-    `public:birmel:${digest}`,
+    `public:streambot:${digest}`,
     `public:scout-for-lol:${digest}`,
     `public:starlight-karma-bot:${digest}`,
   ]);
   expect(events.filter((event) => event.startsWith("source:"))).toEqual([
-    `source:docker.io/shepherdjerred/birmel@${digest}`,
+    `source:docker.io/shepherdjerred/streambot@${digest}`,
     `source:docker.io/shepherdjerred/scout-for-lol@${digest}`,
     `source:docker.io/shepherdjerred/starlight-karma-bot@${digest}`,
   ]);
   expect(events[0]).toBe(
-    "resolve:docker.io/shepherdjerred/birmel:candidate-commit",
+    "resolve:docker.io/shepherdjerred/streambot:candidate-commit",
   );
-  expect(events[1]).toBe(`public:birmel:${digest}`);
-  expect(events[2]).toBe(`source:docker.io/shepherdjerred/birmel@${digest}`);
+  expect(events[1]).toBe(`public:streambot:${digest}`);
+  expect(events[2]).toBe(`source:docker.io/shepherdjerred/streambot@${digest}`);
   // Classification precedes the exact-digest smoke: the candidate and its pin
   // are fingerprinted first, and only a changed candidate is smoked.
   expect(events[3]).toBe(
-    `fingerprint:docker.io/shepherdjerred/birmel@${digest}`,
+    `fingerprint:docker.io/shepherdjerred/streambot@${digest}`,
   );
   expect(events[4]).toBe(
-    `fingerprint:docker.io/shepherdjerred/birmel@${pinned}`,
+    `fingerprint:docker.io/shepherdjerred/streambot@${pinned}`,
   );
   expect(events[5]).toBe(
-    `smoke:birmel:docker.io/shepherdjerred/birmel@${digest}`,
+    `smoke:streambot:docker.io/shepherdjerred/streambot@${digest}`,
   );
   expect(events.filter((event) => event.startsWith("smoke:"))).toEqual([
-    `smoke:birmel:docker.io/shepherdjerred/birmel@${digest}`,
+    `smoke:streambot:docker.io/shepherdjerred/streambot@${digest}`,
     `smoke:starlight-karma-bot:docker.io/shepherdjerred/starlight-karma-bot@${digest}`,
   ]);
   expect(
@@ -1116,7 +1116,7 @@ test("smokes only changed exact candidates, reuses identical runtime fingerprint
   expect(deliveryWrites).toEqual([
     {
       digests: {
-        "shepherdjerred/birmel": digest,
+        "shepherdjerred/streambot": digest,
         "shepherdjerred/starlight-karma-bot": digest,
       },
       retained: [catalog.get("scout-for-lol")],
@@ -1124,7 +1124,7 @@ test("smokes only changed exact candidates, reuses identical runtime fingerprint
   ]);
   expect(deliveryWrites[0]?.retained[0]?.digest).toBe(pinned);
   expect(JSON.parse(writes[0]?.contents ?? "")).toEqual([
-    { image: "birmel", outcome: "bumped" },
+    { image: "streambot", outcome: "bumped" },
     { image: "scout-for-lol", outcome: "content-unchanged" },
     {
       image: "starlight-karma-bot",
@@ -1142,7 +1142,7 @@ test("keeps an exact candidate fingerprint propagation miss transient", async ()
   await expect(
     pushImages(
       {
-        targets: ["birmel"],
+        targets: ["streambot"],
         commit: "commit",
         buildNumber: "42",
         contractHash: "contract",
@@ -1153,7 +1153,7 @@ test("keeps an exact candidate fingerprint propagation miss transient", async ()
         readRetainableImages: async () =>
           qualifiedInventory([
             {
-              name: "shepherdjerred/birmel",
+              name: "shepherdjerred/streambot",
               value: `2.0.0-1@${pinned}`,
             },
           ]),
@@ -1223,7 +1223,7 @@ test("retains every qualified original when no selected candidate changed conten
   const digest = `sha256:${"b".repeat(64)}`;
   const pinned = `sha256:${"a".repeat(64)}`;
   const catalog = qualifiedInventory([
-    { name: "shepherdjerred/birmel", value: `2.0.0-1@${pinned}` },
+    { name: "shepherdjerred/streambot", value: `2.0.0-1@${pinned}` },
     { name: "shepherdjerred/scout-for-lol", value: `2.0.0-2@${pinned}` },
     { name: "shepherdjerred/starlight-karma-bot", value: `2.0.0-3@${pinned}` },
   ]);
@@ -1274,14 +1274,14 @@ test("retains every qualified original when no selected candidate changed conten
     {
       digests: {},
       retained: [
-        catalog.get("birmel"),
+        catalog.get("streambot"),
         catalog.get("scout-for-lol"),
         catalog.get("starlight-karma-bot"),
       ],
     },
   ]);
   expect(deliveryWrites[0]?.retained.map((entry) => entry.id)).toEqual([
-    "original/birmel",
+    "original/streambot",
     "original/scout-for-lol",
     "original/starlight-karma-bot",
   ]);
@@ -1297,7 +1297,7 @@ test("a changed exact-smoke harness boots every retained application original", 
   const digest = `sha256:${"b".repeat(64)}`;
   const pinned = `sha256:${"a".repeat(64)}`;
   const catalog = qualifiedInventory([
-    { name: "shepherdjerred/birmel", value: `2.0.0-1@${pinned}` },
+    { name: "shepherdjerred/streambot", value: `2.0.0-1@${pinned}` },
     { name: "shepherdjerred/scout-for-lol", value: `2.0.0-2@${pinned}` },
     { name: "shepherdjerred/redlib", value: `2.0.0-3@${pinned}` },
   ]);
@@ -1309,7 +1309,7 @@ test("a changed exact-smoke harness boots every retained application original", 
 
   await pushImages(
     {
-      targets: ["birmel", "scout-for-lol", "redlib"],
+      targets: ["streambot", "scout-for-lol", "redlib"],
       commit: "commit",
       buildNumber: "42",
       contractHash: "contract",
@@ -1323,9 +1323,9 @@ test("a changed exact-smoke harness boots every retained application original", 
       verifyPrivateRepositories: () => Promise.resolve(),
       verifyRegistryAccess: () => Promise.resolve(),
       verifySourceLabel: () => Promise.resolve(),
-      // birmel changed; scout and redlib rebuilt byte-identical runtimes.
+      // streambot changed; scout and redlib rebuilt byte-identical runtimes.
       getRuntimeFingerprint: async (image) =>
-        image.includes("birmel") && image.endsWith(digest) ? "new" : "same",
+        image.includes("streambot") && image.endsWith(digest) ? "new" : "same",
       smokeCandidate: async (target, image) => {
         smoked.push(`${target}:${image}`);
       },
@@ -1339,12 +1339,12 @@ test("a changed exact-smoke harness boots every retained application original", 
   // The changed candidate and the retained application original both meet
   // the new harness; infrastructure has no exact-digest smoke.
   expect(smoked).toEqual([
-    `birmel:docker.io/shepherdjerred/birmel@${digest}`,
+    `streambot:docker.io/shepherdjerred/streambot@${digest}`,
     `scout-for-lol:docker.io/shepherdjerred/scout-for-lol@${pinned}`,
   ]);
   expect(deliveryWrites).toEqual([
     {
-      digests: { "shepherdjerred/birmel": digest },
+      digests: { "shepherdjerred/streambot": digest },
       retained: [catalog.get("scout-for-lol"), catalog.get("redlib")],
     },
   ]);
@@ -1382,7 +1382,7 @@ test("writes a deterministic full-build fallback report", async () => {
   const writes: { path: string; contents: string }[] = [];
 
   await writeFallbackReport(
-    ["birmel", "scout-for-lol"],
+    ["streambot", "scout-for-lol"],
     "selector failed",
     async (path, contents) => {
       writes.push({ path, contents });
@@ -1396,7 +1396,7 @@ test("writes a deterministic full-build fallback report", async () => {
     mode: "all",
     globalReason: "selector failed",
     targets: {
-      birmel: ["selector failed"],
+      streambot: ["selector failed"],
       "scout-for-lol": ["selector failed"],
     },
   });

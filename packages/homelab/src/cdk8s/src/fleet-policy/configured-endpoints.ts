@@ -97,14 +97,6 @@ export type CodeDefaultEndpoint = {
  */
 export const CODE_DEFAULT_ENDPOINTS: readonly CodeDefaultEndpoint[] = [
   {
-    image: "birmel",
-    env: "LOKI_OTLP_ENDPOINT",
-    value: LOKI_OTLP_LOGS,
-    source: "packages/birmel/src/observability/tracing.ts",
-    // `config.telemetry.enabled` defaults to true.
-    enabled: (env) => env.get("TELEMETRY_ENABLED") !== "false",
-  },
-  {
     image: "streambot",
     env: "LOKI_OTLP_ENDPOINT",
     value: LOKI_OTLP_LOGS,

@@ -251,7 +251,6 @@ function createVitestConfig(
   );
 
   const setupFilesByWorkspace: Readonly<Record<string, readonly string[]>> = {
-    "packages/birmel": [path.join(workspaceRoot, "tests/setup.ts")],
     "packages/streambot": [path.join(workspaceRoot, "test/setup.ts")],
     "packages/cooklang-for-obsidian": [
       path.join(workspaceRoot, "test/setup.ts"),
@@ -267,17 +266,10 @@ function createVitestConfig(
   const setupFiles = [...(setupFilesByWorkspace[workspace] ?? [])];
 
   const coverageThresholds =
-    workspace === "packages/birmel"
-      ? {
-          // Bun's 50% threshold counted the test implementation in coverage.
-          // Vitest always excludes discovered test files, so 40% retains a
-          // stricter production-code-only floor than the previous Bun result.
-          lines: 40,
-        }
-      : workspace === "packages/scout-for-lol" ||
-          workspace === "packages/scout-for-lol/packages/backend"
-        ? { lines: 70, functions: 70 }
-        : undefined;
+    workspace === "packages/scout-for-lol" ||
+    workspace === "packages/scout-for-lol/packages/backend"
+      ? { lines: 70, functions: 70 }
+      : undefined;
 
   const coverageExclusions =
     workspace === "packages/scout-for-lol"
@@ -388,9 +380,6 @@ function createVitestConfig(
       ...(workspace === "packages/tracker"
         ? { globalSetup: [path.join(workspaceRoot, "vitest.global-setup.ts")] }
         : {}),
-      ...(env["BIRMEL_VITEST_HARNESS"] === undefined
-        ? {}
-        : { include: [env["BIRMEL_VITEST_HARNESS"]] }),
       ...(workspace === "scripts"
         ? {
             include: [
@@ -402,17 +391,6 @@ function createVitestConfig(
               "../packages/ops-model/src/delivery-catalog/publication-owners.test.ts",
               // ...and on the catalog document's shape, which the registry reads.
               "../packages/ops-model/src/catalog-document.test.ts",
-            ],
-          }
-        : {}),
-      ...(workspace === "packages/birmel"
-        ? {
-            fileParallelism: false,
-            globalSetup: [
-              path.join(
-                workspaceRoot,
-                "src/agent-tools/tools/automation/test-setup.ts",
-              ),
             ],
           }
         : {}),

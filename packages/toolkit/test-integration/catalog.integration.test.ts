@@ -53,7 +53,9 @@ describe("deployed service registry", () => {
     expect(prod?.variant?.argoApp).toBe("scout-prod");
 
     expect(resolveServiceSelector("scout-beta")?.variant?.name).toBe("beta");
-    expect(resolveServiceSelector("birmel")?.service.alias).toBe("birmel");
+    expect(resolveServiceSelector("streambot")?.service.alias).toBe(
+      "streambot",
+    );
     expect(resolveServiceSelector("not-a-service")).toBeNull();
   });
 });

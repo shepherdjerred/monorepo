@@ -159,7 +159,9 @@ describe("URL selection", () => {
   });
 
   test("a namespace the model does not expose has nothing to request", () => {
-    expect(selectNamespaceUrls({ ...base, namespace: "birmel" })).toEqual({
+    expect(
+      selectNamespaceUrls({ ...base, namespace: "starlight-karma-bot-prod" }),
+    ).toEqual({
       checks: [],
       unchecked: [],
     });
@@ -190,7 +192,7 @@ describe("probes of a namespace", () => {
   test("are those labelled with it and those targeting its public hostnames", () => {
     expect(jobs("trmnl")).toEqual(["trmnl-internal", "trmnl-public"]);
     expect(jobs("sites")).toEqual(["site-root", "site-docs"]);
-    expect(jobs("birmel")).toEqual([]);
+    expect(jobs("starlight-karma-bot-prod")).toEqual([]);
   });
 });
 

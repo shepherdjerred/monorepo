@@ -160,15 +160,15 @@ test("an environment shows the accepted release apart from a newer request, each
 }) => {
   await openOverview(page);
   const grid = await api(page, "/api/v1/hub/grid", HubGridSchema);
-  const birmel = grid.groups
+  const feeds = grid.groups
     .flatMap((group) => group.services)
-    .find((service) => service.id === "birmel")?.environments[0];
-  if (birmel?.request === null || birmel?.request === undefined)
-    throw new Error("Birmel prod's queued request fixture required");
-  const accepted = `r${String(birmel.acceptedRevision)}`;
-  const queued = `r${String(birmel.request.revision)}`;
+    .find((service) => service.id === "feeds")?.environments[0];
+  if (feeds?.request === null || feeds?.request === undefined)
+    throw new Error("Feeds prod's queued request fixture required");
+  const accepted = `r${String(feeds.acceptedRevision)}`;
+  const queued = `r${String(feeds.request.revision)}`;
   expect(accepted).not.toBe(queued);
-  const chip = serviceRow(page, "Birmel").getByRole("link", { name: /^prod / });
+  const chip = serviceRow(page, "Feeds").getByRole("link", { name: /^prod / });
   // The accepted release with its own status and age, then the newer request's own number and status.
   await expect(chip).toHaveAccessibleName(
     new RegExp(`^prod accepted ${accepted} .+ ${queued} queued$`, "u"),
@@ -185,13 +185,13 @@ test("an environment shows the accepted release apart from a newer request, each
   const attention = page.getByRole("region", { name: "Needs attention" });
   const item = attention
     .getByRole("listitem")
-    .filter({ hasText: "Birmel prod deployment is still queued" });
+    .filter({ hasText: "Feeds prod deployment is still queued" });
   await expect(item).toContainText(
     `The deploy of ${queued} has started no stage since it was requested, more than 15 minutes ago.`,
   );
   await expect(
-    item.getByRole("link", { name: "Birmel prod deployment is still queued" }),
-  ).toHaveAttribute("href", "/deployments/birmel-queued");
+    item.getByRole("link", { name: "Feeds prod deployment is still queued" }),
+  ).toHaveAttribute("href", "/deployments/feeds-queued");
   await expectNoHorizontalOverflow(page);
 });
 

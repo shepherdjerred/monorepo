@@ -114,12 +114,6 @@
     "reason": "Dedicated private beta recovery slot; production volumes remain backed up"
   },
   {
-    "namespace": "birmel",
-    "name": "birmel-pvc",
-    "backup": "enabled",
-    "reason": "Discord bot application state"
-  },
-  {
     "namespace": "alert-dashboard",
     "name": "alert-dashboard-data",
     "backup": "enabled",

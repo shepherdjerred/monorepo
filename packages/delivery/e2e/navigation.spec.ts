@@ -107,7 +107,7 @@ test("commits show their title and author, and page to older ones", async ({
   await expect(page).toHaveURL(/\/commits\?cursor=/u);
   await expect(
     recent.getByRole("link", {
-      name: "01c0ffe feat(birmel): add the voice session store",
+      name: "01c0ffe feat(feeds): add the feed cursor store",
     }),
   ).toBeVisible();
   await expect(recent.getByRole("link", { name: /^aaaaaaa/u })).toHaveCount(0);

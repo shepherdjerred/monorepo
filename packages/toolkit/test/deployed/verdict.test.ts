@@ -39,7 +39,7 @@ describe("computeVerdict ladder", () => {
 
   test("commit in image, argo chart ≥ pin, no digest match → SYNCED", () => {
     const argo: ArgoStatus = {
-      app: "birmel",
+      app: "streambot",
       syncStatus: "Synced",
       healthStatus: "Healthy",
       revision: "2.0.0-3668",

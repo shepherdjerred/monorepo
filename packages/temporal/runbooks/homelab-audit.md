@@ -547,7 +547,6 @@ observability, ingress, or child-resource signal.
 | `alloy-gateway`                | `alloy-gateway`                | Gateway deployment and OTLP metrics ingress proxy ready; Prometheus receives the pushed OTLP series; sustained export errors are Red for pushed metrics.                                                                               |
 | `apps`                         | `argocd`                       | Root app is synced; generated monitoring rules, probes, ingress, and tunnel bindings exist; any child app missing from the inventory is Red.                                                                                           |
 | `argocd`                       | `argocd`                       | Controller, repo-server, server, Redis, ApplicationSet, notifications, and Dex ready; `argocd_app_info` present; `ArgoAppMissing` / `ArgoAppNotSynced` alerts explain any app drift.                                                   |
-| `birmel`                       | `birmel`                       | Deployment ready; OAuth Tailscale ingress proxy ready; Bugsink has no new/high-volume `birmel` issues; Loki shows normal bot activity and no sustained tool or Discord API failures.                                                   |
 | `blackbox-exporter`            | `prometheus`                   | Blackbox exporter deployment ready; `probe_success` data exists for static-site probes; `StaticSiteProbeAbsent` is Red for covered sites.                                                                                              |
 | `errors`                       | `errors`                       | Web/ingest app and PostgreSQL ready; run Section 9 issue/release checks; `ErrorsDown`, `ErrorsPostgreSQLNotReady`, or PVC critical alerts are Red.                                                                                     |
 | `woodpecker`                   | `woodpecker`                   | Server, agent, config extension, and Postgres ready; connected agents exist when pipelines are pending; large Error/NotReady step pod buildup is Yellow unless current pipelines are blocked, then Red.                                |
@@ -603,7 +602,7 @@ observability, ingress, or child-resource signal.
 
 Some apps intentionally have no app-native metrics. For these, the matrix uses
 workload readiness, logs, ingress response, Bugsink, and dependency checks:
-`birmel`, `golink`, `redlib`,
+`golink`, `redlib`,
 `starlight-karma-bot-*`, `syncthing`, and idle game servers.
 Report them as Green only after the row-specific non-metric check passes.
 

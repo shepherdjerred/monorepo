@@ -21,8 +21,6 @@ test("keeps LLM recording and runtime alert coverage together", () => {
   expect(serialized).toContain("llm:cost_usd:rate5m");
   expect(serialized).toContain("llm:request_duration:p95_5m");
   expect(serialized).toContain("LlmStructuredOutputExhausted");
-  expect(serialized).toContain("birmel_admission_classifier_total");
-  expect(serialized).toContain("birmel_memory_extraction_total");
 
   // Every gateway-era signal is gone with the gateway: its metrics are no
   // longer emitted, so a surviving rule would sit silently at zero.
@@ -34,16 +32,6 @@ test("keeps LLM recording and runtime alert coverage together", () => {
     "openai_usage_reconciliation_last_success_timestamp_seconds",
   ]) {
     expect(serialized.toLowerCase()).not.toContain(retired.toLowerCase());
-  }
-
-  for (const alertName of [
-    "BirmelAdmissionClassifierErrors",
-    "BirmelMemoryExtractionErrors",
-  ]) {
-    expect(alertNamed(alertName)?.labels).toEqual({
-      severity: "warning",
-      category: "llm",
-    });
   }
 });
 

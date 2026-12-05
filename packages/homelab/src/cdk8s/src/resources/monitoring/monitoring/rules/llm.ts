@@ -216,30 +216,6 @@ export function getLlmRuleGroups(): PrometheusRuleSpecGroups[] {
             ),
           },
         },
-        {
-          alert: "BirmelAdmissionClassifierErrors",
-          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            'sum(increase(birmel_admission_classifier_total{outcome="error"}[15m])) > 0',
-          ),
-          labels: { severity: "warning", category: "llm" },
-          annotations: {
-            summary: "Birmel message admission classifier is failing",
-            description:
-              "Birmel failed to classify at least one ambiguous follow-up message in the last 15 minutes, causing those messages to be ignored while direct mentions and replies still work. Inspect Birmel traces and logs for LLM provider or structured-output errors.",
-          },
-        },
-        {
-          alert: "BirmelMemoryExtractionErrors",
-          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            'sum(increase(birmel_memory_extraction_total{outcome="error"}[15m])) > 0',
-          ),
-          labels: { severity: "warning", category: "llm" },
-          annotations: {
-            summary: "Birmel conversation memory extraction is failing",
-            description:
-              "Birmel failed to extract conversation memories after at least one delivered Discord reply in the last 15 minutes, degrading long-term memory continuity while live replies still succeed. Inspect the memory extraction trace span and Birmel logs for provider or schema validation errors.",
-          },
-        },
       ],
     },
   ];

@@ -154,7 +154,6 @@ const PROVIDER_CREDENTIAL_WIRING_PATHS = new Set([
   // Wires the per-workload Gemini key and Anthropic federation identifiers
   // that the operator-applied OpenTofu stacks write to 1Password.
   "packages/homelab/src/cdk8s/src/misc/llm-provider-credentials.ts",
-  "packages/homelab/src/cdk8s/src/resources/birmel/index.ts",
   "packages/homelab/src/cdk8s/src/resources/temporal/workers/operations-workers.ts",
   "packages/homelab/src/cdk8s/src/resources/temporal/workers/worker.ts",
   "packages/scout-for-lol/dev-web.env.tpl",
@@ -164,8 +163,6 @@ const PROVIDER_CREDENTIAL_WIRING_PATHS = new Set([
   // Operator CLIs document the key they read through providerCredentialsFromEnv.
   "packages/monarch/scripts/match-emails.ts",
   "packages/temporal/scripts/glitter/run-glitter-context-refresh-local.ts",
-  // Browser automation test harness seeds a placeholder for config parsing.
-  "packages/birmel/src/agent-tools/tools/automation/test-setup.ts",
 ]);
 
 // Codex SDK runs and the release refiner authenticate with their own OpenAI

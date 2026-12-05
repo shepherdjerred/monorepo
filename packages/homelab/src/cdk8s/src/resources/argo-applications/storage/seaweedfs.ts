@@ -108,7 +108,7 @@ export function createSeaweedfsResources(chart: Chart): void {
   // on the public Cloudflare tunnel: the state bucket (homelab-tofu-state) and
   // llm-archive live on this gateway, and the only public consumer was an
   // out-of-cluster S3 client. In-cluster consumers (Caddy static sites, scout,
-  // birmel, pokemon) use the in-cluster Service endpoint; public asset serving
+  // temporal) use the in-cluster Service endpoint; public asset serving
   // (public.sjer.red) goes through the Caddy s3proxy, not this S3 API.
   //
   // All out-of-cluster S3 consumers have been migrated to the tailnet hostname:

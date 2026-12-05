@@ -75,7 +75,7 @@ export function resolveServiceSelector(
     return variant == null ? null : { service, variant };
   }
 
-  // Whole-string service match (covers "scout", "birmel", "tasknotes-server").
+  // Whole-string service match (covers "scout", "streambot", "tasknotes-server").
   const direct = findService(selector);
   if (direct != null) {
     return { service: direct, variant: null };

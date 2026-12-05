@@ -150,5 +150,12 @@ export class DockerhubStack extends HomelabStack {
       from: 'docker_hub_repository.image["obsidian-headless"]',
       as: "docker_hub_repository.retired_obsidian_headless",
     });
+
+    // Birmel was retired; OpenTofu forgets the repository instead of planning a
+    // destroy that `prevent_destroy` would refuse.
+    retire(this, {
+      from: 'docker_hub_repository.image["birmel"]',
+      as: "docker_hub_repository.retired_birmel",
+    });
   }
 }

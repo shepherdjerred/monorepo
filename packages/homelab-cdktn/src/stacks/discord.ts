@@ -12,14 +12,13 @@ import { DataDiscordCurrentApplication } from "#generated/providers/discord/data
 import { DiscordProvider } from "#generated/providers/discord/provider/index.ts";
 import { encryptStateAndPlans } from "#src/encryption.ts";
 import { HomelabStack, pinnedProviderVersion } from "#src/homelab-stack.ts";
-import { adopt } from "#src/state-migrations.ts";
+import { adopt, forget } from "#src/state-migrations.ts";
 
 /**
- * The six bot applications, by their key in `discord/desired-state.json`.
+ * The five bot applications, by their key in `discord/desired-state.json`.
  * A provider alias, and so each address, is the key with underscores.
  */
 export const DISCORD_BOTS = [
-  "birmel",
   "starlight-beta",
   "starlight-prod",
   "scout-beta",
@@ -68,7 +67,7 @@ export class DiscordStack extends HomelabStack {
         Op.eq(Fn.lengthOf(Fn.setsubtract(expected, declared)), 0),
       ),
       errorMessage:
-        "discord_bots must contain exactly the six statically configured bot applications.",
+        "discord_bots must contain exactly the five statically configured bot applications.",
     });
 
     const tokens = new TerraformVariable(this, "discord_bot_tokens", {
@@ -139,6 +138,17 @@ export class DiscordStack extends HomelabStack {
       settings.addOverride("tags", `\${local.discord_bots["${bot}"].tags}`);
       adopt(settings, "self");
     }
+
+    // Step 1 of two-step declarative removal for the retired Birmel bot: keep
+    // the `discord.birmel` provider alias while OpenTofu forgets
+    // `discord_application_settings.birmel` on `tofu-discord/prod` apply. A
+    // follow-up change drops this provider alias, the `removed` block, and the
+    // `DISCORD_BIRMEL_BOT_TOKEN` grant once state no longer holds Birmel.
+    new DiscordProvider(this, "discord_birmel", {
+      alias: "birmel",
+      botToken: Token.asString(Fn.lookupNested(tokens.value, ["birmel"])),
+    });
+    forget(this, "discord_application_settings.birmel");
 
     new TerraformOutput(this, "discord_application_ids", {
       description: "Application IDs verified from each configured bot token",

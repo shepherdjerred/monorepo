@@ -114,7 +114,7 @@ describe("ops summary rendering", () => {
     );
     expect(output).toContain("Top attention (3 of 3):");
     expect(output.indexOf("KubePodCrashLooping")).toBeLessThan(
-      output.indexOf("birmel OutOfSync"),
+      output.indexOf("streambot OutOfSync"),
     );
   });
 
@@ -136,7 +136,7 @@ describe("ops summary rendering", () => {
       section: undefined,
     });
     expect(needsMe).toContain("PR #3070 awaiting your review");
-    expect(needsMe).not.toContain("birmel OutOfSync");
+    expect(needsMe).not.toContain("streambot OutOfSync");
 
     const ai = formatOpsSummary(fresh, { needsMe: false, section: "ai" });
     expect(ai).toContain("API spend MTD: $42.50");

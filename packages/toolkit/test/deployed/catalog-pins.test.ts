@@ -19,7 +19,7 @@ const SAMPLE = JSON.stringify({
   entries: [
     entry("argo-cd", "9.5.14", "helm-chart"),
     entry(
-      "shepherdjerred/birmel",
+      "shepherdjerred/streambot",
       "2.0.0-3637@sha256:7b7dcd2c5d50dfdd44a961cfe07af01425189b7feb1f3761f04af769bfbbd554",
     ),
     entry(
@@ -41,9 +41,9 @@ describe("parseCatalogPins", () => {
   test("extracts only first-party 2.0.0-<build> pins", () => {
     const pins = parseCatalogPins(SAMPLE);
     expect([...pins.keys()].toSorted()).toEqual([
-      "shepherdjerred/birmel",
       "shepherdjerred/scout-for-lol/beta",
       "shepherdjerred/scout-for-lol/prod",
+      "shepherdjerred/streambot",
     ]);
   });
 

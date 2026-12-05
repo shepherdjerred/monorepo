@@ -4,7 +4,6 @@ import { createAppsChart } from "./cdk8s-charts/apps.ts";
 import { createScoutChart } from "./cdk8s-charts/scout.ts";
 import { createStarlightKarmaBotChart } from "./cdk8s-charts/starlight-karma-bot.ts";
 import { createRedlibChart } from "./cdk8s-charts/media/redlib.ts";
-import { createBirmelChart } from "./cdk8s-charts/birmel.ts";
 import { createCloudflareTunnelChart } from "./cdk8s-charts/platform/cloudflare-tunnel.ts";
 import { createMediaChart } from "./cdk8s-charts/media/media.ts";
 import { createHomeChart } from "./cdk8s-charts/home.ts";
@@ -99,7 +98,6 @@ export async function setupCharts(app: App): Promise<void> {
   createGlitterBoysLauncherChart(app);
 
   // New namespace charts
-  createBirmelChart(app);
   createCloudflareTunnelChart(app);
 
   // Torvalds namespace charts (separate apps for easier future migration)

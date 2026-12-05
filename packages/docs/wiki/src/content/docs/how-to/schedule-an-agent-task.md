@@ -21,15 +21,15 @@ work in `source.note`.
 <!-- temporal-agent-task
 {
   "contractVersion": 2,
-  "title": "Recheck Birmel post-deploy metrics",
+  "title": "Recheck Scout post-deploy metrics",
   "provider": "codex",
   "mode": "report-only",
   "runAt": "2026-05-31T09:00:00-07:00",
   "repo": { "fullName": "shepherdjerred/monorepo", "ref": "main" },
   "checks": [
-    { "id": "post-deploy-metrics", "label": "Post-deploy metrics", "required": true, "evidenceRequirement": "Every current Birmel target reports up=1.", "evidenceCollectors": [{ "id": "birmel-up", "kind": "prometheus", "query": "up{namespace=\"birmel\"}", "expectation": { "kind": "numeric", "operator": "eq", "threshold": 1, "quantifier": "all" } }] }
+    { "id": "post-deploy-metrics", "label": "Post-deploy metrics", "required": true, "evidenceRequirement": "Every current Scout target reports up=1.", "evidenceCollectors": [{ "id": "scout-up", "kind": "prometheus", "query": "up{namespace=\"scout-prod\"}", "expectation": { "kind": "numeric", "operator": "eq", "threshold": 1, "quantifier": "all" } }] }
   ],
-  "source": { "note": "Birmel post-deploy follow-up in Tracker" },
+  "source": { "note": "Scout post-deploy follow-up in Tracker" },
   "prompt": "Pull the metrics from the Post-deploy verification section. Email whether each check is green or still red, with links/evidence."
 }
 -->

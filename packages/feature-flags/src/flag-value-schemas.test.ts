@@ -156,9 +156,9 @@ describe("flagValueSchemas", () => {
 
   test("encodes canonically", () => {
     expect(encodeVariantValue("delivery-lease-seconds", 900)).toBe("900");
-    expect(encodeVariantValue("birmel-llm-decisions-threshold", 0.25)).toBe(
-      "0.25",
-    );
+    expect(
+      encodeVariantValue("scout-participant-crawl-utilisation-target", 0.25),
+    ).toBe("0.25");
     expect(
       encodeVariantValue("delivery-operator-logins", ["a@example.com"]),
     ).toBe('["a@example.com"]');
@@ -181,7 +181,7 @@ describe("flagValueSchemas", () => {
     ["media-shared-discord-channel-id", "general", ""],
     ["media-email-sender", "not-an-email", ""],
     ["storm-forum-season", "monsoon", ""],
-    ["birmel-llm-model", " gpt-6-luna", ""],
+    ["scout-report-ai-model", " gpt-6-luna", ""],
     ["scout-riot-budget-mode", "block", ""],
     ["scout-participant-crawl-utilisation-target", "1.5", ""],
     ["scout-participant-crawl-utilisation-target", "-0.1", ""],
@@ -349,13 +349,6 @@ describe("model-id routes", () => {
   };
   const DECISIONS: ModelRoute = { kind: "native", endpoint: "decisions" };
   const expectedRoutes: Record<string, ModelRoute> = {
-    "birmel-llm-model": TOOLS_LANGUAGE,
-    "birmel-llm-classifier-model": STRUCTURED_LANGUAGE,
-    "birmel-llm-decisions-model": DECISIONS,
-    "birmel-llm-embedding-model": { kind: "native", endpoint: "embedding" },
-    "birmel-llm-image-model": { kind: "native", endpoint: "image" },
-    "birmel-llm-memory-model": STRUCTURED_LANGUAGE,
-    "birmel-persona-style-model": { kind: "native", endpoint: "language" },
     "scout-explore-model": {
       kind: "native",
       endpoint: "language",

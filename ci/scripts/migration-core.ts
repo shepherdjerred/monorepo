@@ -193,7 +193,6 @@ export const lanePaths: Readonly<Record<string, readonly string[]>> = {
     "packages/alert-dashboard",
     "packages/tracker",
     "packages/delivery",
-    "packages/birmel",
     "packages/sjer.red",
     "packages/astro-opengraph-images",
     "packages/webring",

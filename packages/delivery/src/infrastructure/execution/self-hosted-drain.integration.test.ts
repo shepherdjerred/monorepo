@@ -186,7 +186,7 @@ test("ordinary queued claims pause for an admissible queued self-hosted release 
     testExecutor,
   );
 
-  // 4. Queue both a self-hosted release (delivery-control-plane/prod) and a new ordinary release (birmel/prod).
+  // 4. Queue both a self-hosted release (delivery-control-plane/prod) and a new ordinary release (feeds/prod).
   const controlPlaneEnv = await registerNamedApp(
     "delivery-control-plane",
     "delivery-control-plane",
@@ -203,7 +203,7 @@ test("ordinary queued claims pause for an admissible queued self-hosted release 
     testOperator,
   );
 
-  const ordinaryEnv = await registerNamedApp("birmel", "birmel", {
+  const ordinaryEnv = await registerNamedApp("feeds", "feeds", {
     pipelineNumber: 94,
   });
   const queuedOrdinary = await context.delivery.createDeployment(

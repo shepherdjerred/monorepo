@@ -358,13 +358,13 @@ test(
   async () => {
     const { required, missingSources } = await requiredInputs();
     expect(missingSources).toEqual([]);
-    // The walk sees real copies: Delivery ships the service catalog, Birmel
+    // The walk sees real copies: Delivery ships the service catalog, Streambot
     // never copies it, and Temporal's runtime copies scripts/lib.
     expect(
       required.get("delivery")?.has("packages/ops-model/services.json"),
     ).toBe(true);
     expect(
-      required.get("birmel")?.has("packages/ops-model/services.json"),
+      required.get("streambot")?.has("packages/ops-model/services.json"),
     ).toBe(false);
     expect(required.get("temporal-worker")?.has("scripts/lib/run.ts")).toBe(
       true,

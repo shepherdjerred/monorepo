@@ -170,4 +170,3 @@ PR and valid generation summary.
 ## Related
 
 - [Temporal workflow inventory](/reference/temporal-workflows/) — the Glitter workflows
-- [Birmel](/explanation/birmel/) — what the context is for

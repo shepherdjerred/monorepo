@@ -222,7 +222,11 @@ const documents: Readonly<
   "scout/beta": {
     id: "scout/beta",
     revision: 2,
-    flags: [{ type: "variant", key: "budget", value: "500" }],
+    flags: [
+      { type: "variant", key: "budget", value: "500" },
+      { type: "variant", key: "scout-report-ai-model", value: "gpt-5.5" },
+      { type: "variant", key: "scout-explore-model", value: "my-local-model" },
+    ],
   },
   "golink/prod": {
     id: "golink/prod",
@@ -241,18 +245,12 @@ const documents: Readonly<
       { type: "variant", key: "delivery-executor-concurrency", value: "8" },
     ],
   },
-  "birmel/prod": {
-    id: "birmel/prod",
+  "storm/prod": {
+    id: "storm/prod",
     revision: 3,
     flags: [
-      { type: "variant", key: "birmel-llm-model", value: "gpt-6.1-sol" },
-      { type: "variant", key: "birmel-llm-classifier-model", value: "gpt-5.5" },
-      {
-        type: "variant",
-        key: "birmel-llm-memory-model",
-        value: "my-local-model",
-      },
-      { type: "variant", key: "birmel-llm-reasoning-effort", value: "medium" },
+      { type: "variant", key: "storm-brain-model", value: "gpt-6.1-sol" },
+      { type: "variant", key: "storm-forum-season", value: "winter" },
     ],
   },
 };
@@ -864,24 +862,39 @@ const modelNotice = (page: Page) =>
 
 test("an enum value is picked from a closed select", async () => {
   stubApi();
-  const page = await mount("/birmel/prod/birmel-llm-reasoning-effort");
+  const page = await mount("/storm/prod/storm-forum-season");
   const select = picker(page, "Value");
-  expect(shown(select)).toBe("medium");
+  expect(shown(select)).toBe("winter");
   expect(select.getAttribute("aria-invalid")).toBeNull();
   await openPicker(select);
-  expect(optionTexts()).toEqual(["minimal", "low", "medium", "high"]);
+  expect(optionTexts()).toEqual([
+    "auto",
+    "normal",
+    "spring",
+    "summer",
+    "autumn",
+    "winter",
+    "newyear",
+    "valentines",
+    "easter",
+    "midsummer",
+    "harvest",
+    "halloween",
+    "thanksgiving",
+    "christmas",
+  ]);
   expect(page.container.querySelector("main form input[type=text]")).toBeNull();
 
-  await choosePicker(select, "high");
-  expect(shown(picker(page, "Value"))).toBe("high");
+  await choosePicker(select, "summer");
+  expect(shown(picker(page, "Value"))).toBe("summer");
   expect(review(page).disabled).toBe(false);
   await click(modeButton(page, "JSON"));
-  expect(jsonEditor(page).value).toBe('"high"');
+  expect(jsonEditor(page).value).toBe('"summer"');
 });
 
 test("a model flag picks a routable catalog model from a grouped select", async () => {
   stubApi();
-  const page = await mount("/birmel/prod/birmel-llm-model");
+  const page = await mount("/storm/prod/storm-brain-model");
   const select = picker(page, "Model");
   expect(shown(select)).toBe("GPT-6.1 Sol · gpt-6.1-sol");
   await openPicker(select);
@@ -913,7 +926,7 @@ test("a model flag picks a routable catalog model from a grouped select", async 
 
 test("Custom reveals a model id field and warns about models the catalog lacks", async () => {
   stubApi();
-  const page = await mount("/birmel/prod/birmel-llm-model");
+  const page = await mount("/storm/prod/storm-brain-model");
   await choosePicker(picker(page, "Model"), CUSTOM);
   const input = customInput(page);
   if (input === null) throw new Error("Custom did not reveal the id field");
@@ -956,7 +969,7 @@ test("Custom reveals a model id field and warns about models the catalog lacks",
 
 test("a stored model outside the catalog opens on Custom with a notice", async () => {
   stubApi();
-  const page = await mount("/birmel/prod/birmel-llm-memory-model");
+  const page = await mount("/scout/beta/scout-explore-model");
   expect(shown(picker(page, "Model"))).toBe(CUSTOM);
   expect(customInput(page)?.value).toBe("my-local-model");
   expect(modelNotice(page)?.textContent).toContain(
@@ -966,7 +979,7 @@ test("a stored model outside the catalog opens on Custom with a notice", async (
 
 test("a deprecated catalog model is selected with a deprecation notice", async () => {
   stubApi();
-  const page = await mount("/birmel/prod/birmel-llm-classifier-model");
+  const page = await mount("/scout/beta/scout-report-ai-model");
   expect(shown(picker(page, "Model"))).toContain("gpt-5.5");
   expect(picker(page, "Model").getAttribute("aria-describedby")).toBe(
     page.query("[data-model-notice]").id,

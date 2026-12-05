@@ -2,7 +2,6 @@
   "$schema": "./services.schema.json",
   "deliveryDelegations": {
     "arcade": "arcade/prod",
-    "birmel": "birmel/prod",
     "tasknotes": "tasknotes-server/prod",
     "tracker": "tracker/prod",
     "experiments": "experiments/prod",
@@ -113,28 +112,6 @@
           "name": "prod",
           "versionKey": "shepherdjerred/scout-for-lol/prod",
           "argoApp": "scout-prod"
-        }
-      ]
-    },
-    {
-      "id": "birmel",
-      "title": "Birmel",
-      "kind": "product",
-      "package": "birmel",
-      "aliases": [],
-      "namespaces": ["birmel"],
-      "argoApps": ["birmel"],
-      "charts": [],
-      "images": ["birmel"],
-      "bootstrapImages": [],
-      "bugsinkProjects": ["birmel"],
-      "analyticsSites": [],
-      "grafanaDashboards": [],
-      "deploy": [
-        {
-          "name": "default",
-          "versionKey": "shepherdjerred/birmel",
-          "argoApp": "birmel"
         }
       ]
     },

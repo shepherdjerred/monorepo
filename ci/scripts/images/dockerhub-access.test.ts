@@ -18,7 +18,7 @@ const publisher = {
 test("checks exact private repository metadata with one publisher exchange", async () => {
   const calls: string[] = [];
   await ensurePrivateDockerHubRepositories(
-    ["artifacts", "macos-cross-compiler", "birmel"],
+    ["artifacts", "macos-cross-compiler", "streambot"],
     publisher,
     async (url, options) => {
       const { hostname, pathname } = new URL(url);
@@ -48,7 +48,7 @@ test("checks exact private repository metadata with one publisher exchange", asy
   expect(calls).toEqual([
     "/v2/auth/token",
     "/v2/namespaces/shepherdjerred/repositories/artifacts",
-    "/v2/namespaces/shepherdjerred/repositories/birmel",
+    "/v2/namespaces/shepherdjerred/repositories/streambot",
   ]);
 });
 
@@ -68,7 +68,7 @@ test.each([
     () =>
       Response.json({
         namespace: "shepherdjerred",
-        name: "birmel",
+        name: "streambot",
         is_private: true,
       }),
   ],
@@ -87,7 +87,7 @@ test.each([
 
 test("accepts a private image only when anonymous manifest access is denied", async () => {
   const requested: string[] = [];
-  await ensureDockerHubAccess("birmel", digest, {
+  await ensureDockerHubAccess("streambot", digest, {
     ...noWait,
     fetcher: async (url, init) => {
       requested.push(String(url));
@@ -99,21 +99,23 @@ test("accepts a private image only when anonymous manifest access is denied", as
     },
   });
   expect(requested).toEqual([
-    "https://auth.docker.io/token?service=registry.docker.io&scope=repository%3Ashepherdjerred%2Fbirmel%3Apull",
-    `https://registry-1.docker.io/v2/shepherdjerred/birmel/manifests/${digest}`,
+    "https://auth.docker.io/token?service=registry.docker.io&scope=repository%3Ashepherdjerred%2Fstreambot%3Apull",
+    `https://registry-1.docker.io/v2/shepherdjerred/streambot/manifests/${digest}`,
   ]);
 });
 
 test("fails closed when a private image becomes public", async () => {
   await expect(
-    ensureDockerHubAccess("birmel", digest, {
+    ensureDockerHubAccess("streambot", digest, {
       ...noWait,
       fetcher: async (url) =>
         isToken(url)
           ? Response.json({ token: "anonymous-fixture" })
           : Response.json({}),
     }),
-  ).rejects.toThrow("Private Docker Hub image birmel is anonymously pullable");
+  ).rejects.toThrow(
+    "Private Docker Hub image streambot is anonymously pullable",
+  );
 });
 
 test.each([
@@ -158,7 +160,7 @@ test.each([408, 429, 500, 503])(
   "preserves transient registry status %s",
   async (status) => {
     await expect(
-      ensureDockerHubAccess("birmel", digest, {
+      ensureDockerHubAccess("streambot", digest, {
         ...noWait,
         fetcher: async () => new Response(null, { status }),
       }),
@@ -167,7 +169,7 @@ test.each([408, 429, 500, 503])(
 );
 
 test("does not include arbitrary transport diagnostics in errors", async () => {
-  const failure: unknown = await ensureDockerHubAccess("birmel", digest, {
+  const failure: unknown = await ensureDockerHubAccess("streambot", digest, {
     ...noWait,
     fetcher: async () => {
       throw new Error("credential-bearing-fixture");
@@ -192,7 +194,7 @@ test("rejects unknown repositories and malformed digests before sending requests
     ensureDockerHubAccess("unknown", digest, options),
   ).rejects.toThrow("Unregistered image");
   await expect(
-    ensureDockerHubAccess("birmel", "latest", options),
+    ensureDockerHubAccess("streambot", "latest", options),
   ).rejects.toThrow("Invalid image digest");
   expect(requests).toBe(0);
 });
@@ -201,7 +203,7 @@ test.each([{}, { token: "" }])(
   "rejects an unusable anonymous token body",
   async (body) => {
     await expect(
-      ensureDockerHubAccess("birmel", digest, {
+      ensureDockerHubAccess("streambot", digest, {
         ...noWait,
         fetcher: async () => Response.json(body),
       }),

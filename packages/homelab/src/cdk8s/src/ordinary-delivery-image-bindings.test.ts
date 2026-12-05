@@ -47,7 +47,7 @@ test("Arcade rejects an unpinned shared dependency", () => {
 
 test("the Arcade dependency grant does not extend to another application", () => {
   const { app } = edge(
-    "birmel",
+    "starlight-karma-bot-prod",
     "docker.io/shepherdjerred/caddy-s3proxy:delivery-recipe",
   );
   expect(() => applyOrdinaryDeliveryImageBindings(app)).toThrow(

@@ -36,7 +36,7 @@ Each successful call logs one JSON record carrying `workload`, `provider`,
 toolkit loki query '{namespace="scout-beta"} |= "llm.provider.response"' --since 24h --limit 200
 ```
 
-Namespaces are `scout-beta`, `birmel`, and `temporal`. A record whose `traceId` is
+Namespaces are `scout-beta`, `scout-prod`, and `temporal`. A record whose `traceId` is
 null was made outside an active attribution span and cannot be attributed — that is
 a bug in the call site, not a gap in this procedure.
 
