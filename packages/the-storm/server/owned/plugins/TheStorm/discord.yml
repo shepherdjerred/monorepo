@@ -40,6 +40,7 @@ milestones:
 # to hide that too.
 messages:
   chat: "**{player}**: {message}"
+  channelChat: "[{channel}] **{player}**: {message}"
   join: "**{player}** joined the server"
   leave: "**{player}** left the server"
   death: "{message}"
@@ -55,6 +56,14 @@ messages:
   ticketReopened: "Ticket #{id} [{server}] reopened"
   ticketTriaged: "Ticket #{id} [{server}] triaged [{priority}]: {evidence}"
   rwfLobbyOpened: "**{player}** opened a Search and Destroy lobby. Join with `/rwf join` on ts-mc.net"
+  rwfStarted: "Search and Destroy began on **{map}**: {players}"
+  rwfDeath: "S&D: {message}"
+  rwfKillstreak: "S&D: **{player}** is on a killstreak of **{kills}**!"
+  rwfKillstreakReward: "S&D: **{player}** is on a killstreak of **{kills}** ({reward})!"
+  rwfBombArmed: "S&D: **{players}** armed {target}!"
+  rwfBombDefused: "S&D: **{players}** defused {target}!"
+  rwfBombExploded: "S&D: **{team}**'s {bomb} exploded!"
+  rwfLastManStanding: "S&D: **{player}** is last man standing for **{team}**!"
   rwfWon: "Search and Destroy on **{map}**: **{team}** won in {duration}. GG {winners}"
   rwfDraw: "Search and Destroy on **{map}** ended in a draw after {duration}: {players}"
   arenaLobbyOpened: "**{player}** opened the **{arena}** Mob Arena. Join with `/arena join` on ts-mc.net"

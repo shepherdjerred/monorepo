@@ -1,8 +1,9 @@
 package com.shepherdjerred.thestorm.chat.app;
 
+import java.util.Set;
 import java.util.function.Consumer;
 
-/** Global chat, for bridges such as Discord. */
+/** Relayed chat, for bridges such as Discord and moderation watchers. */
 public interface GlobalChat {
 
   /**
@@ -12,6 +13,20 @@ public interface GlobalChat {
    * the Bukkit API.
    */
   Subscription subscribe(Consumer<ChatLine> listener);
+
+  /**
+   * Delivers every non-emote player line in {@code channels} to {@code listener}, plus relayed
+   * external lines when {@link ChatChannel#GLOBAL} is included. Threading rules match {@link
+   * #subscribe(Consumer)}.
+   */
+  default Subscription subscribe(Set<ChatChannel> channels, Consumer<ChatLine> listener) {
+    var allowed = Set.copyOf(channels);
+    return subscribe(line -> {
+      if (allowed.contains(line.channel())) {
+        listener.accept(line);
+      }
+    });
+  }
 
   /**
    * Shows a message from outside the game in Global, rendered with the configured external format.

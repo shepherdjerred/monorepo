@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.rwf.adapter.discord;
 
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
+import com.shepherdjerred.thestorm.discord.app.RwfDeathEvent;
 import com.shepherdjerred.thestorm.discord.app.RwfMatchResult;
 import com.shepherdjerred.thestorm.rwf.app.MatchHeadlines;
 import com.shepherdjerred.thestorm.rwf.app.MatchNotification;
@@ -28,7 +29,7 @@ public final class RwfDiscordPosts {
 
   public void accept(MatchNotification notification) {
     try {
-      headlines.accept(notification).ifPresent(this::post);
+      headlines.accept(notification).forEach(this::post);
       relay.onActivity("rwf", MatchHeadlines.activity(notification.after()));
     } catch (RuntimeException e) {
       logger.error(Component.text("rwf: posting a match to Discord failed"), e);
@@ -38,6 +39,20 @@ public final class RwfDiscordPosts {
   private void post(MatchHeadlines.Headline headline) {
     switch (headline) {
       case MatchHeadlines.Headline.LobbyOpened(var player) -> relay.onRwfLobbyOpened(player);
+      case MatchHeadlines.Headline.Started(var mapId, var players) ->
+          relay.onRwfMatchStarted(mapName(mapId), players);
+      case MatchHeadlines.Headline.Death(var template, var victim, var killer) ->
+          relay.onRwfDeath(new RwfDeathEvent(template, victim, killer));
+      case MatchHeadlines.Headline.Killstreak(var player, var kills, var reward) ->
+          relay.onRwfKillstreak(player, kills, reward);
+      case MatchHeadlines.Headline.BombArmed(var players, var owner, var nuke) ->
+          relay.onRwfBombArmed(players, nuke ? "a nuke" : owner.orElseThrow() + "'s bomb");
+      case MatchHeadlines.Headline.BombDefused(var players, var owner, var nuke) ->
+          relay.onRwfBombDefused(players, nuke ? owner.orElseThrow() + "'s nuke" : "their bomb");
+      case MatchHeadlines.Headline.BombExploded(var team, var nuke) ->
+          relay.onRwfBombExploded(team, nuke);
+      case MatchHeadlines.Headline.LastManStanding(var player, var team) ->
+          relay.onRwfLastManStanding(player, team);
       case MatchHeadlines.Headline.Finished finished ->
           relay.onRwfMatchEnded(
               new RwfMatchResult(

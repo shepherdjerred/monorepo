@@ -1,20 +1,20 @@
 package com.shepherdjerred.thestorm.chat.app;
 
-import com.shepherdjerred.thestorm.chat.domain.ChannelKey;
 import com.shepherdjerred.thestorm.chat.domain.ChatText;
 import java.time.InstantSource;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
-/** The {@link GlobalChat} port: fans Global lines out to bridges and shows relayed lines. */
+/** The {@link GlobalChat} port: fans player chat out to bridges and shows relayed lines. */
 public final class GlobalChatHub implements GlobalChat {
 
   private final ChatService service;
   private final ChatOutput output;
   private final InstantSource time;
   private final Consumer<RuntimeException> listenerFailures;
-  private final List<Consumer<ChatLine>> listeners = new CopyOnWriteArrayList<>();
+  private final List<Entry> listeners = new CopyOnWriteArrayList<>();
 
   /**
    * @param listenerFailures told when a listener throws; the other listeners still run and the
@@ -33,8 +33,14 @@ public final class GlobalChatHub implements GlobalChat {
 
   @Override
   public Subscription subscribe(Consumer<ChatLine> listener) {
-    listeners.add(listener);
-    return () -> listeners.remove(listener);
+    return subscribe(Set.of(ChatChannel.GLOBAL), listener);
+  }
+
+  @Override
+  public Subscription subscribe(Set<ChatChannel> channels, Consumer<ChatLine> listener) {
+    var entry = new Entry(Set.copyOf(channels), listener);
+    listeners.add(entry);
+    return () -> listeners.remove(entry);
   }
 
   @Override
@@ -54,9 +60,12 @@ public final class GlobalChatHub implements GlobalChat {
             cleaned));
   }
 
-  /** Tells listeners about a delivered player message, if it was in Global. Emotes stay in game. */
+  /**
+   * Tells listeners about a delivered player message in their subscribed channels. Emotes stay in
+   * game.
+   */
   public void published(OutgoingLine line) {
-    if (line.channel() != ChannelKey.GLOBAL || line.emote()) {
+    if (line.emote()) {
       return;
     }
     var publication =
@@ -70,16 +79,22 @@ public final class GlobalChatHub implements GlobalChat {
                 .map(com.shepherdjerred.thestorm.core.safety.ContentPublication.Context::screened)
                 .orElse(false),
             publication.flatMap(
-                com.shepherdjerred.thestorm.core.safety.ContentPublication.Context::submissionId)));
+                com.shepherdjerred.thestorm.core.safety.ContentPublication.Context::submissionId),
+            ChatChannel.of(line.channel())));
   }
 
   private void notify(ChatLine line) {
-    for (var listener : listeners) {
+    for (var entry : listeners) {
+      if (!entry.channels().contains(line.channel())) {
+        continue;
+      }
       try {
-        listener.accept(line);
+        entry.listener().accept(line);
       } catch (RuntimeException e) {
         listenerFailures.accept(e);
       }
     }
   }
+
+  private record Entry(Set<ChatChannel> channels, Consumer<ChatLine> listener) {}
 }

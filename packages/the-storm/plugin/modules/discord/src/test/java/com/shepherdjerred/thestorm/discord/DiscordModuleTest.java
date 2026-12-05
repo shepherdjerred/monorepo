@@ -24,6 +24,7 @@ final class DiscordModuleTest {
           200,
           new DiscordMessages(
               "{player}: {message}",
+              "[{channel}] {player}: {message}",
               "{player} joined",
               "{player} left",
               "{message}",
@@ -39,6 +40,14 @@ final class DiscordModuleTest {
               "Ticket #{id} [{server}] reopened",
               "Ticket #{id} [{server}] triaged [{priority}]: {evidence}",
               "**{player}** opened a Search and Destroy lobby",
+              "Search and Destroy began on **{map}**: {players}",
+              "S&D: {message}",
+              "S&D: **{player}** is on a killstreak of **{kills}**!",
+              "S&D: **{player}** is on a killstreak of **{kills}** ({reward})!",
+              "S&D: **{players}** armed {target}!",
+              "S&D: **{players}** defused {target}!",
+              "S&D: **{team}**'s {bomb} exploded!",
+              "S&D: **{player}** is last man standing for **{team}**!",
               "{map}: **{team}** won in {duration}. GG {winners}",
               "{map}: draw after {duration}: {players}",
               "**{player}** opened {arena}",
@@ -81,5 +90,41 @@ final class DiscordModuleTest {
 
     assertThat(credentials.channelId()).isEqualTo(42);
     assertThat(new DiscordModule().id()).isEqualTo("discord");
+  }
+
+  @Test
+  void relaysPublicAndMatchChannelsOnlyAndSkipsVanishedPlayers() {
+    assertThat(DiscordModule.RELAYED_CHANNELS)
+        .containsExactlyInAnyOrder(
+            com.shepherdjerred.thestorm.chat.app.ChatChannel.GLOBAL,
+            com.shepherdjerred.thestorm.chat.app.ChatChannel.WAR,
+            com.shepherdjerred.thestorm.chat.app.ChatChannel.TEAM,
+            com.shepherdjerred.thestorm.chat.app.ChatChannel.DEAD);
+
+    var hidden = java.util.UUID.randomUUID();
+    var visible = java.util.UUID.randomUUID();
+    var relayed = new java.util.ArrayList<String>();
+    var guarded = DiscordModule.guardingHidden(line -> relayed.add(line.text()));
+    com.shepherdjerred.thestorm.core.players.PlayerVisibility.restore(hidden, true);
+    try {
+      guarded.accept(
+          new com.shepherdjerred.thestorm.chat.app.ChatLine(
+              java.time.Instant.EPOCH,
+              new com.shepherdjerred.thestorm.chat.app.ChatAuthor.InGame(hidden, "Ghost"),
+              "secret"));
+      guarded.accept(
+          new com.shepherdjerred.thestorm.chat.app.ChatLine(
+              java.time.Instant.EPOCH,
+              new com.shepherdjerred.thestorm.chat.app.ChatAuthor.InGame(visible, "Alice"),
+              "hello from lobby"));
+      guarded.accept(
+          new com.shepherdjerred.thestorm.chat.app.ChatLine(
+              java.time.Instant.EPOCH,
+              new com.shepherdjerred.thestorm.chat.app.ChatAuthor.External("D", "Dave"),
+              "from discord"));
+      assertThat(relayed).containsExactly("hello from lobby", "from discord");
+    } finally {
+      com.shepherdjerred.thestorm.core.players.PlayerVisibility.restore(hidden, false);
+    }
   }
 }

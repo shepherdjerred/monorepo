@@ -10,7 +10,7 @@ Chat channels let you talk to the whole server or a smaller group. Use `/channel
 
 Use `/msg <player> <message>` for a private message to an online player and `/r <message>` to reply. `/ignore <player>` hides a player's chat; `/unignore <player>` reverses it. Hiding a channel changes what you see, not which channel you send to.
 
-Global chat is also relayed to [Discord](/discord/). Choose a private message when you want to address one player, and avoid sharing sensitive information in chat or mail. Staff cannot be ignored.
+Global, War, Team, and Dead chat are also relayed to [Discord](/discord/). Choose a private message or Town chat when you want a private conversation, and avoid sharing sensitive information in chat or mail. Staff cannot be ignored.
 
 ## Mail
 

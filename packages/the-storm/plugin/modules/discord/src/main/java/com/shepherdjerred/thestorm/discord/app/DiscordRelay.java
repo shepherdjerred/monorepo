@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.discord.app;
 
 import com.shepherdjerred.thestorm.chat.app.ChatAuthor;
+import com.shepherdjerred.thestorm.chat.app.ChatChannel;
 import com.shepherdjerred.thestorm.chat.app.ChatLine;
 import com.shepherdjerred.thestorm.chat.app.GlobalChat;
 import com.shepherdjerred.thestorm.core.result.Result;
@@ -18,12 +19,14 @@ import java.time.Instant;
 import java.time.InstantSource;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -64,22 +67,13 @@ public final class DiscordRelay {
     this.accounts = accounts;
   }
 
-  /** Posts a Global line to Discord, unless it came from outside the game (such as Discord). */
+  /**
+   * Posts a relayed chat line to Discord, unless it came from outside the game (such as Discord).
+   */
   public void onChatLine(ChatLine line) {
     switch (line.author()) {
       case ChatAuthor.InGame(var _, var name) -> {
-        var rendered =
-            DiscordText.truncate(
-                config
-                    .messages()
-                    .chatTemplate()
-                    .render(
-                        Map.of(
-                            "player",
-                            DiscordText.forDiscord(name),
-                            "message",
-                            DiscordText.forDiscord(line.text()))),
-                DiscordText.DISCORD_LIMIT);
+        var rendered = DiscordText.truncate(renderChatLine(line, name), DiscordText.DISCORD_LIMIT);
         if (line.submissionId().isPresent()) {
           gateway.postTracked(line.submissionId().orElseThrow(), rendered);
         } else {
@@ -90,6 +84,25 @@ public final class DiscordRelay {
         // Relayed lines are already visible where they came from.
       }
     }
+  }
+
+  private String renderChatLine(ChatLine line, String name) {
+    var player = DiscordText.forDiscord(name);
+    var message = DiscordText.forDiscord(line.text());
+    if (line.channel() == ChatChannel.GLOBAL) {
+      return config.messages().chatTemplate().render(Map.of("player", player, "message", message));
+    }
+    return config
+        .messages()
+        .channelChatTemplate()
+        .render(
+            Map.of(
+                "channel",
+                DiscordText.forDiscord(line.channel().key().displayName()),
+                "player",
+                player,
+                "message",
+                message));
   }
 
   /** Retracts a relayed Global chat message from Discord if tracked or still in flight. */
@@ -512,6 +525,131 @@ public final class DiscordRelay {
     var mentions = String.join(" ", ping.roles().stream().map(role -> "<@&" + role + ">").toList());
     gateway.ping(
         DiscordText.truncate(mentions + " " + text, DiscordText.DISCORD_LIMIT), ping.roles());
+  }
+
+  private static final Pattern DEATH_TOKEN = Pattern.compile("%Killed%|%Killer%");
+
+  /** Posts that a Search and Destroy match with humans began on {@code map}. */
+  public void onRwfMatchStarted(String map, List<String> players) {
+    post(
+        config
+            .messages()
+            .rwfStartedTemplate()
+            .render(Map.of("map", DiscordText.forDiscord(map), "players", names(players))));
+  }
+
+  /** Posts a human-involved Search and Destroy kill or death. */
+  public void onRwfDeath(RwfDeathEvent death) {
+    post(config.messages().rwfDeathTemplate().render(Map.of("message", formatRwfDeath(death))));
+  }
+
+  /** Posts a human Search and Destroy killstreak of 3+. */
+  public void onRwfKillstreak(String player, int kills, Optional<String> reward) {
+    var escapedPlayer = DiscordText.forDiscord(player);
+    var count = Integer.toString(kills);
+    var rendered =
+        reward
+            .map(title ->
+                config
+                    .messages()
+                    .rwfKillstreakRewardTemplate()
+                    .render(
+                        Map.of(
+                            "player",
+                            escapedPlayer,
+                            "kills",
+                            count,
+                            "reward",
+                            DiscordText.forDiscord(title))))
+            .orElseGet(() ->
+                config
+                    .messages()
+                    .rwfKillstreakTemplate()
+                    .render(Map.of("player", escapedPlayer, "kills", count)));
+    post(rendered);
+  }
+
+  /** Posts that one or more humans armed a Search and Destroy bomb or nuke. */
+  public void onRwfBombArmed(List<String> players, String target) {
+    post(
+        config
+            .messages()
+            .rwfBombArmedTemplate()
+            .render(Map.of("players", names(players), "target", DiscordText.forDiscord(target))));
+  }
+
+  /** Posts that one or more humans defused a Search and Destroy bomb or nuke. */
+  public void onRwfBombDefused(List<String> players, String target) {
+    post(
+        config
+            .messages()
+            .rwfBombDefusedTemplate()
+            .render(Map.of("players", names(players), "target", DiscordText.forDiscord(target))));
+  }
+
+  /** Posts that a human-involved Search and Destroy bomb or nuke exploded. */
+  public void onRwfBombExploded(String team, boolean nuke) {
+    post(
+        config
+            .messages()
+            .rwfBombExplodedTemplate()
+            .render(Map.of("team", DiscordText.forDiscord(team), "bomb", nuke ? "nuke" : "bomb")));
+  }
+
+  /** Posts that a human is the last combatant standing for their team. */
+  public void onRwfLastManStanding(String player, String team) {
+    post(
+        config
+            .messages()
+            .rwfLastManStandingTemplate()
+            .render(
+                Map.of(
+                    "player", DiscordText.forDiscord(player),
+                    "team", DiscordText.forDiscord(team))));
+  }
+
+  private static String formatRwfDeath(RwfDeathEvent death) {
+    var out = new StringBuilder();
+    var matcher = DEATH_TOKEN.matcher(death.template());
+    var cursor = 0;
+    var killerMentioned = false;
+    while (matcher.find()) {
+      appendEscapedSegment(out, death.template().substring(cursor, matcher.start()));
+      if ("%Killed%".equals(matcher.group())) {
+        out.append("**").append(DiscordText.forDiscord(death.victim())).append("**");
+      } else {
+        killerMentioned = true;
+        out.append("**").append(DiscordText.forDiscord(death.killer().orElse("?"))).append("**");
+      }
+      cursor = matcher.end();
+    }
+    appendEscapedSegment(out, death.template().substring(cursor));
+    if (death.killer().isPresent() && !killerMentioned) {
+      out.append(" (by **")
+          .append(DiscordText.forDiscord(death.killer().orElseThrow()))
+          .append("**)");
+    }
+    return out.toString();
+  }
+
+  private static void appendEscapedSegment(StringBuilder out, String segment) {
+    if (segment.isEmpty()) {
+      return;
+    }
+    var leadingSpace = Character.isWhitespace(segment.charAt(0));
+    var trailingSpace = Character.isWhitespace(segment.charAt(segment.length() - 1));
+    var escaped = DiscordText.forDiscord(segment);
+    if (escaped.isEmpty()) {
+      out.append(' ');
+      return;
+    }
+    if (leadingSpace) {
+      out.append(' ');
+    }
+    out.append(escaped);
+    if (trailingSpace) {
+      out.append(' ');
+    }
   }
 
   /** Posts a Search and Destroy result. */
