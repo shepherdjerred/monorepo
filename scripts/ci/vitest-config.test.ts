@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { z } from "zod";
 import defaultVitestConfig from "../../vitest.config.ts";
 
-const { createVitestConfig } = defaultVitestConfig;
+const { createVitestConfig, replaceBunImportMetaDir } = defaultVitestConfig;
 
 describe("vitest.config.ts", () => {
   let directory = "";
@@ -239,5 +239,132 @@ describe("vitest.config.ts default export and CI scratch root", () => {
       expect(candidate).not.toContain("node_modules/.vitest-cache");
     }
     expect(temporalCi.cacheDir).not.toBe(mediaCi.cacheDir);
+  });
+});
+
+describe("replaceBunImportMetaDir", () => {
+  const filename = "/repo/packages/demo/src/example.test.ts";
+  const dirJson = JSON.stringify("/repo/packages/demo/src");
+  const fileJson = JSON.stringify(filename);
+
+  test("replaces import.meta.dir, import.meta.dirname, and import.meta.path across expression boundaries", () => {
+    const input = [
+      "const a = import.meta.dir;",
+      "const b = import.meta.dirname;",
+      "const c = import.meta.path;",
+      "const d = path.join(import.meta.dir, import.meta.dirname, import.meta.path);",
+      "const e = import.meta.dir.length + import.meta.path",
+    ].join("\n");
+
+    expect(replaceBunImportMetaDir(input, filename)).toBe(
+      [
+        `const a = ${dirJson};`,
+        `const b = ${dirJson};`,
+        `const c = ${fileJson};`,
+        `const d = path.join(${dirJson}, ${dirJson}, ${fileJson});`,
+        `const e = ${dirJson}.length + ${fileJson}`,
+      ].join("\n"),
+    );
+  });
+
+  test("replaces template interpolations including filenames with regex replacement tokens", () => {
+    const dollarFile = "/repo/packages/$&demo/src/file.test.ts";
+    const dollarDirJson = JSON.stringify("/repo/packages/$&demo/src");
+    const dollarFileJson = JSON.stringify(dollarFile);
+    // Split the literal so Vitest's own bun-import-meta transform does not
+    // rewrite this test fixture before the test runs.
+    const meta = "import.meta";
+    const input = `const s = \`\${${meta}.dir}/\${${meta}.dirname}/\${${meta}.path}\`;`;
+
+    expect(replaceBunImportMetaDir(input, dollarFile)).toBe(
+      `const s = \`\${${dollarDirJson}}/\${${dollarDirJson}}/\${${dollarFileJson}}\`;`,
+    );
+  });
+
+  test("does not match extended property names or unrelated import.meta properties", () => {
+    const input = [
+      "const a = import.meta.dirnameFoo;",
+      "const b = import.meta.dir_name;",
+      "const c = import.meta.dir2;",
+      "const d = import.meta.pathName;",
+      "const e = import.meta.path_1;",
+      "const f = import.meta.url;",
+    ].join("\n");
+
+    expect(replaceBunImportMetaDir(input, filename)).toBe(input);
+  });
+
+  test("preserves strings, template literals, escapes, and comments without rewriting inside them", () => {
+    const input = [
+      "// import.meta.dir in line comment",
+      "/* import.meta.dirname and import.meta.path in block comment */",
+      "/*/ import.meta.dir still inside block comment */",
+      'const s1 = "import.meta.dir \\" import.meta.dirname";',
+      "const s2 = 'import.meta.path \\' import.meta.dir';",
+      "const s3 = `import.meta.dir literal`;",
+      'const afterEscapedSlash = "\\\\" + import.meta.dir;',
+      "const trailing = import.meta.path; // import.meta.dir at eof without newline",
+    ].join("\n");
+
+    expect(replaceBunImportMetaDir(input, filename)).toBe(
+      [
+        "// import.meta.dir in line comment",
+        "/* import.meta.dirname and import.meta.path in block comment */",
+        "/*/ import.meta.dir still inside block comment */",
+        'const s1 = "import.meta.dir \\" import.meta.dirname";',
+        "const s2 = 'import.meta.path \\' import.meta.dir';",
+        "const s3 = `import.meta.dir literal`;",
+        String.raw`const afterEscapedSlash = "\\" + ${dirJson};`,
+        `const trailing = ${fileJson}; // import.meta.dir at eof without newline`,
+      ].join("\n"),
+    );
+  });
+
+  test("handles unclosed block comments and trailing backslash escapes at EOF", () => {
+    const unclosedBlock = "const a = import.meta.dir; /* import.meta.path";
+    expect(replaceBunImportMetaDir(unclosedBlock, filename)).toBe(
+      `const a = ${dirJson}; /* import.meta.path`,
+    );
+
+    const trailingBackslash = 'const a = import.meta.dir; const b = "\\';
+    expect(replaceBunImportMetaDir(trailingBackslash, filename)).toBe(
+      `const a = ${dirJson}; const b = "\\`,
+    );
+  });
+
+  test("transforms a 60 KB synthetic file in linear time while preserving comments and literals", () => {
+    const filler =
+      'const row = { label: "import.meta.dir", value: foo(1, 2) }; // import.meta.path\n';
+    const body = filler.repeat(750);
+    const input = `const head = import.meta.dir;\n${body}const tail = import.meta.path;\n`;
+    expect(input.length).toBeGreaterThan(50_000);
+
+    const started = performance.now();
+    const transformed = replaceBunImportMetaDir(input, filename);
+    const elapsedMs = performance.now() - started;
+
+    expect(transformed).toBe(
+      `const head = ${dirJson};\n${body}const tail = ${fileJson};\n`,
+    );
+    expect(elapsedMs).toBeLessThan(200);
+  });
+
+  test("bun-import-meta plugin strips query suffixes and skips virtual modules", () => {
+    const config = createVitestConfig({ mode: "test", command: "serve" });
+    const plugin = config.plugins.find(
+      (entry) => entry.name === "bun-import-meta",
+    );
+    expect(plugin).toBeDefined();
+    if (plugin === undefined || !("transform" in plugin)) {
+      throw new Error("bun-import-meta plugin missing transform hook");
+    }
+
+    expect(plugin.transform("const x = import.meta.dir;", "\0virtual")).toBe(
+      undefined,
+    );
+    expect(plugin.transform("const x = 1;", filename)).toBe(undefined);
+    expect(
+      plugin.transform("const x = import.meta.dir;", `${filename}?v=123`),
+    ).toBe(`const x = ${dirJson};`);
   });
 });

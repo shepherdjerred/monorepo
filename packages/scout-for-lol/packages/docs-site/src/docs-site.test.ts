@@ -6,6 +6,7 @@ import { SCOUTQL_FUNCTIONS } from "@scout-for-lol/data/model/scoutql/catalog/cat
 import { SCOUTQL_CHART_OPTION_NAMES } from "@scout-for-lol/data/model/scoutql/editor/render-options.ts";
 import { SCOUTQL_IDIOMS } from "@scout-for-lol/data/model/scoutql/editor/scoutql-idioms.ts";
 import { ALL_PERMISSIONS } from "@scout-for-lol/data/model/permissions/catalog.ts";
+import { DIST } from "./test-dist.ts";
 
 /**
  * These assertions run against the built site (`bun run build` precedes
@@ -14,7 +15,6 @@ import { ALL_PERMISSIONS } from "@scout-for-lol/data/model/permissions/catalog.t
  * and the reference tables rendered from `@scout-for-lol/data`.
  */
 
-const DIST = new URL("../dist", import.meta.url).pathname;
 const BASE = "/docs/";
 
 const htmlRelativePaths = [

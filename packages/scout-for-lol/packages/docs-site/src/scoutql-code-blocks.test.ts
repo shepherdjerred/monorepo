@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import path from "node:path";
 import { scoutThemes } from "@scout-for-lol/design-system/themes";
+import { DIST } from "./test-dist.ts";
 
 /**
  * Like `docs-site.test.ts`, these assertions run against the built site
@@ -13,8 +14,6 @@ import { scoutThemes } from "@scout-for-lol/design-system/themes";
  * break: they quietly fall back to unstyled plaintext, which is exactly the
  * kind of regression nobody notices. This is the tripwire.
  */
-
-const DIST = new URL("../dist", import.meta.url).pathname;
 
 async function page(route: string): Promise<string> {
   const file = Bun.file(path.join(DIST, route, "index.html"));
