@@ -1,6 +1,7 @@
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { promotionConfig } from "#config/promotion.ts";
+import { PromotionUrlScopeError } from "#shared/promotion/model.ts";
 import {
   DEFAULT_REDDIT_OUTREACH_SETTINGS,
   redditOutreachConfig,
@@ -421,58 +422,76 @@ describe("Reddit outreach dataset persistence", () => {
 });
 
 describe("Reddit outreach sweep audit records", () => {
-  it("audits a scanner-blocked thread and continues to an eligible post", async () => {
-    const blocked = listing("flagged");
-    const next = listing("eligible");
-    const browser = browserFixture([blocked, next]);
-    browser.readThread.mockRejectedValueOnce(
-      new PromotionSnapshotBlocked(blocked.url, "#siteTable"),
-    );
-    vi.mocked(executeRedditOutreachReply).mockResolvedValueOnce({
-      postId: next.id,
-      status: "verified",
-      summary: "Verified reply fixture",
-    });
+  it.each([
+    {
+      obstruction: "scanner-blocked",
+      error: (url: string) => new PromotionSnapshotBlocked(url, "#siteTable"),
+      reason: "PinchTab content scanner blocked #siteTable",
+    },
+    {
+      obstruction: "out-of-scope",
+      error: () =>
+        new PromotionUrlScopeError("Promotion URL outside target scope"),
+      reason: "Reddit thread was outside its allowed URL scope",
+    },
+  ])(
+    "audits a $obstruction thread and continues to an eligible post",
+    async ({ error, reason }) => {
+      const blocked = listing("flagged");
+      const next = listing("eligible");
+      const browser = browserFixture([blocked, next]);
+      const blockedRead = error(blocked.url);
+      browser.readThread.mockRejectedValueOnce(blockedRead);
+      vi.mocked(executeRedditOutreachReply).mockResolvedValueOnce({
+        postId: next.id,
+        status: "verified",
+        summary: "Verified reply fixture",
+      });
 
-    const summary = await runSweep();
+      const summary = await runSweep();
 
-    expect(summary).toMatchObject({
-      stopReason: "exhausted",
-      assessed: 1,
-      metrics: { draftsPrepared: 1, reasons: { "publish-verified": 1 } },
-      failureCategory: "browser",
-      failures: [
-        {
-          subreddit,
-          reason: `PinchTab content scanner blocked #siteTable at ${blocked.url}`,
-        },
-      ],
-      coverage: [
-        { found: 2, scored: 1, skipped: 1, pending: 0, complete: true },
-      ],
-    });
-    expect(screenRedditBatch).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        items: [{ post: thread(next), rules: "Replies welcome" }],
-      }),
-    );
-    expect(draftRedditInvite).toHaveBeenCalledTimes(1);
-    expect(executeRedditOutreachReply).toHaveBeenCalledTimes(1);
-    expect(
-      await readRedditSweepPostPage(promotionStore(), summary.occurrenceId, 0),
-    ).toMatchObject({
-      status: "available",
-      posts: [
-        {
-          id: blocked.id,
-          score: null,
-          result: "skipped",
-          reason: "PinchTab content scanner blocked #siteTable",
-        },
-        { id: next.id, score: 0.9, result: "publish-verified" },
-      ],
-    });
-  });
+      expect(summary).toMatchObject({
+        stopReason: "exhausted",
+        assessed: 1,
+        metrics: { draftsPrepared: 1, reasons: { "publish-verified": 1 } },
+        failureCategory: "browser",
+        failures: [
+          {
+            subreddit,
+            reason: blockedRead.message,
+          },
+        ],
+        coverage: [
+          { found: 2, scored: 1, skipped: 1, pending: 0, complete: true },
+        ],
+      });
+      expect(screenRedditBatch).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          items: [{ post: thread(next), rules: "Replies welcome" }],
+        }),
+      );
+      expect(draftRedditInvite).toHaveBeenCalledTimes(1);
+      expect(executeRedditOutreachReply).toHaveBeenCalledTimes(1);
+      expect(
+        await readRedditSweepPostPage(
+          promotionStore(),
+          summary.occurrenceId,
+          0,
+        ),
+      ).toMatchObject({
+        status: "available",
+        posts: [
+          {
+            id: blocked.id,
+            score: null,
+            result: "skipped",
+            reason,
+          },
+          { id: next.id, score: 0.9, result: "publish-verified" },
+        ],
+      });
+    },
+  );
 
   it("audits a disabled production sweep without opening the browser", async () => {
     const settings = await redditOutreachConfig();

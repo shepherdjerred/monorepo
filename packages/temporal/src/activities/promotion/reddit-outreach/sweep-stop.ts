@@ -1,6 +1,7 @@
 import { S3ServiceException } from "@aws-sdk/client-s3";
 import type { RedditOutreachFailureCategory } from "@shepherdjerred/ops-model/promotion/reddit-outreach.ts";
 import { z } from "zod/v4";
+import { PromotionUrlScopeError } from "#shared/promotion/model.ts";
 import { PromotionSnapshotBlocked } from "#activities/promotion/access/browser-snapshot.ts";
 import { RedditBrowserReadError } from "#activities/promotion/reddit-discovery/browser-reader.ts";
 import { DecisionHttpError } from "#activities/promotion/reddit-discovery/decisions.ts";
@@ -21,6 +22,14 @@ export function readRedditDecisionsBackoff(store: PromotionStore) {
   return store.read(DECISIONS_BACKOFF_KEY, BackoffSchema);
 }
 
+export function redditThreadReadBlockedReason(error: unknown) {
+  if (error instanceof PromotionSnapshotBlocked)
+    return `PinchTab content scanner blocked ${error.selector ?? "the thread"}`;
+  if (error instanceof PromotionUrlScopeError)
+    return "Reddit thread was outside its allowed URL scope";
+  return null;
+}
+
 async function recordDecisionsBackoff(
   store: PromotionStore,
   retryAt: string | null,
@@ -35,7 +44,7 @@ function failureCategory(error: unknown): RedditOutreachFailureCategory {
   if (error instanceof DecisionHttpError) return "decisions";
   if (
     error instanceof RedditBrowserReadError ||
-    error instanceof PromotionSnapshotBlocked
+    redditThreadReadBlockedReason(error) !== null
   )
     return "browser";
   return error instanceof S3ServiceException ||

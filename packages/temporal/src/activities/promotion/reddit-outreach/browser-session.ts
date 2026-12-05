@@ -15,7 +15,7 @@ import type { RedditDatasetArchive } from "./dataset.ts";
 import {
   recordRedditAccountFailure,
   recordRedditAccountSuccess,
-  withRedditPromotionAccount,
+  withRedditPromotionAccountRead,
 } from "./ownership.ts";
 import { redditReplyTarget } from "./index.ts";
 
@@ -81,7 +81,11 @@ export function createRedditOutreachBrowser(input: {
     };
     return owned
       ? await run()
-      : await withRedditPromotionAccount(input.store, input.occurrenceId, run);
+      : await withRedditPromotionAccountRead(
+          input.store,
+          input.occurrenceId,
+          run,
+        );
   }
 
   return {

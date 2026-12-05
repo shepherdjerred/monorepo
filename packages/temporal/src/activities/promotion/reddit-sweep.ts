@@ -11,7 +11,6 @@ import {
 } from "#config/reddit-outreach.ts";
 import { REDDIT_OUTREACH_INTERVAL_MS } from "#shared/promotion/cadence.ts";
 import { promotionConfig } from "#config/promotion.ts";
-import { PromotionSnapshotBlocked } from "./access/browser-snapshot.ts";
 import { promotionStore, type PromotionStore } from "./store.ts";
 import { eligibleRedditRequest } from "./reddit-discovery/index.ts";
 import {
@@ -40,7 +39,10 @@ import {
   type SweepSummary,
 } from "./reddit-outreach/sweep-audit.ts";
 import { publishCandidate } from "./reddit-outreach/sweep-publication.ts";
-import { recheckLoggedOutRedditAccount } from "./reddit-outreach/ownership.ts";
+import {
+  recheckLoggedOutRedditAccount,
+  recoverClosedRedditRead,
+} from "./reddit-outreach/ownership.ts";
 import { verifyRedditPromotionFeed } from "./reddit-outreach/restore-account.ts";
 import {
   countDecisionRejections,
@@ -51,6 +53,7 @@ import {
   readRedditDecisionsBackoff,
   recordSweepFailure,
   recordSweepStop,
+  redditThreadReadBlockedReason,
 } from "./reddit-outreach/sweep-stop.ts";
 
 const OUTREACH_SWEEP_BUDGET_MS = 13 * 60_000;
@@ -206,7 +209,8 @@ export async function runRedditOutreachSweep(input: SweepInput) {
       recordSweepFailure(summary, "browser cleanup", error, "browser");
     },
   });
-  if (!summary.preview)
+  if (!summary.preview) {
+    await recoverClosedRedditRead(store, signal);
     await recheckLoggedOutRedditAccount({
       store,
       owner: summary.occurrenceId,
@@ -219,6 +223,7 @@ export async function runRedditOutreachSweep(input: SweepInput) {
           browser.beforeRedditNavigation,
         ),
     });
+  }
   const services = { ...input, browser, dataset };
   const rules = new Map<string, string>();
   const coverage = new Map<string, RedditOutreachCoverage>();
@@ -412,9 +417,10 @@ async function assessThread(
   try {
     post = await browser.readThread(listing);
   } catch (error) {
-    if (!(error instanceof PromotionSnapshotBlocked)) throw error;
+    const reason = redditThreadReadBlockedReason(error);
+    if (reason === null) throw error;
     audit.result = "skipped";
-    audit.reason = `PinchTab content scanner blocked ${error.selector ?? "the thread"}`;
+    audit.reason = reason;
     recordSweepFailure(summary, listing.subreddit, error);
     return "skipped";
   }

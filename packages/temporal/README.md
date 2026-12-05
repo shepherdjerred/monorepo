@@ -1590,9 +1590,9 @@ incomplete window can also have unread pages and resumes at its checkpoint.
 Completed windows reach the time cutoff or the end of the feed.
 Run details also let operators open the observed posts and see each Reddit
 link, fit score when available, outcome, and recorded reason.
-A PinchTab content block on an individual thread records the blocked page and
-selector in the audit. The thread is skipped without a score or reply, and the
-sweep continues with the remaining posts.
+A PinchTab content block or an out-of-scope URL on an individual thread is
+recorded in the audit. The sweep skips that thread and continues with the
+remaining posts.
 
 The private SeaweedFS Reddit dataset is rooted at
 `s3://llm-archive/storm/promotion/v1/prod/reddit-outreach/dataset/v1/`.
@@ -1628,8 +1628,11 @@ presents a security challenge, restore the signed-in profile, then start
 `restoreStormRedditAccount` on
 `monorepo-workflows` in `prod` with `{ "reason": "..." }`. It verifies a
 signed-in read before clearing the hold.
-A crashed owner is retained for inspection, rather than
-being expired while a remote write might still settle. Comment verification
+A sweep can release an abandoned browser read after Temporal confirms that
+the exact owning execution closed. It releases only the recorded read owner
+and preserves account holds and cooldowns. A crashed publishing owner or an
+older owner without a recorded operation stays held for inspection while a
+remote write might still settle. Comment verification
 requires the exact author, parent post, content and creation time on a public
 comment permalink; the author's signed-in view is insufficient. Sweep audits
 and reply receipts live under `storm/promotion/v1/prod/reddit-outreach/` and feed
