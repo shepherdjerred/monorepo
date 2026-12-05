@@ -1,7 +1,7 @@
 # The Storm server image
 
 `minecraft-tsmc` runs `docker.io/shepherdjerred/the-storm-server`: pinned,
-pre-patched Paper, TheStorm, the MCBridge agent bridge, twelve supporting
+pre-patched Paper, TheStorm, the MCBridge agent bridge, thirteen supporting
 plugins, and repository-owned configuration. The image builds through `docker-bake.json`;
 CI publishes immutable artifacts and Delivery records accepted selections in PostgreSQL.
 Publish and qualify the candidate, complete any required stopped-volume maintenance,
@@ -208,8 +208,8 @@ server logs the failure and those protections remain until a successful restart;
 repair the storage issue before restarting.
 
 The supporting plugins are LuckPerms, WorldEdit, CoreProtect, BlueMap, Chunky,
-Geyser-Spigot, floodgate, Multiverse-Core, ViaVersion, ViaBackwards, and
-Citizens, and GrimAC. `plugins.json` is the authority for their versions, artifact URLs,
+Geyser-Spigot, floodgate, BedrockSkinFixer, Multiverse-Core, ViaVersion,
+ViaBackwards, Citizens, and GrimAC. `plugins.json` is the authority for their versions, artifact URLs,
 and hashes. CoreProtect 25.1 is unpublished, so the image downloads it from
 `https://public.sjer.red/the-storm/plugins/CoreProtect-25.1.jar`. That object
 sits outside `pr/assets/` and the public bucket keeps it. Compile stays on the
@@ -504,6 +504,27 @@ on NodePort 30004. NetherNet
 gameplay is UDP 19133, published as NodePort 30005. The router forwards
 public TCP and UDP 19132 and 30004 to that NodePort, plus UDP 19133.
 UDP 30005 still reaches the same NodePort until that forward is removed.
+Chat signing: Bedrock players have no Mojang chat-signing key, so the
+image sets `ENFORCE_SECURE_PROFILE=FALSE` (itzg writes
+`enforce-secure-profile=false` into `server.properties` on every boot).
+With Paper's default `true`, Floodgate players join but cannot chat
+("missing profile public key"). Java players with a key still sign
+their messages; TheStorm's channel renderer re-renders each line, so
+Java clients show those lines as unsigned/modified rather than
+Mojang-verified — normal for custom chat, and moderation is TheStorm's
+own Safety pipeline, not Mojang chat reporting.
+
+Bedrock skins reach Java players through the GeyserMC Global API:
+Floodgate applies the converted skin, and BedrockSkinFixer re-fetches it
+from `https://api.geysermc.org/v2/skin/<xuid>` shortly after join (with
+retries, and again on an operator's `/skinfix [player]`) and applies it
+through Paper's profile API, so a Bedrock player whose skin Floodgate
+left as the default Steve/Alex is seen with their own skin on Java.
+Players linked to a Java account keep their Java skin. The fetch is
+HTTPS on port 443, which the namespace egress policy already allows to
+public addresses. Character Creator parts beyond the standard 64×64
+skin cannot be represented on Java and are dropped by the converter.
+
 Geyser advertises gameplay as `ipv4.ddns.sjer.red:19133` so clients are not
 offered the IPv6 addresses on `mc.ts-mc.net`. This direct route requires
 the server to be awake first. Java on `ts-mc.net` uses an SRV record for TCP

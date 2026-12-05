@@ -78,6 +78,13 @@
       "file": "Geyser-Spigot-2.12.1-b1295.jar"
     },
     {
+      "name": "BedrockSkinFixer",
+      "version": "1.0",
+      "url": "https://hangarcdn.papermc.io/plugins/kubotan/BedrockSkinFixer/versions/1.0/PAPER/BedrockSkinFixer-1.0.jar",
+      "sha256": "0285dd325506de10685403a557fd467ed3b8353de52e899834485c62789e04c9",
+      "file": "BedrockSkinFixer-1.0.jar"
+    },
+    {
       "name": "LuckPerms",
       "version": "5.5.71",
       "url": "https://cdn.modrinth.com/data/Vebnzrzj/versions/b0mk8uS6/LuckPerms-Bukkit-5.5.71.jar",
