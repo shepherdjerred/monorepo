@@ -65,8 +65,10 @@ listing what is left.
   for the intended audience is part of done.
 - A deployment progressing through the normal release path does not keep the
   chat open; say which acceptance layers remain.
-- Open the final report with a verdict — `Done — safe to close.` or
-  `Not done: <item> (owner: me|Jerred).` — then give plan versus delivered, PR
+- Open the final report with a verdict: `Done — safe to close.` only when no
+  pending work remains (never while an open/unmerged PR, pending CI/review, or
+  work awaiting merge authorization exists), otherwise
+  `Not done: <item> (owner: me|Jerred).` Then give plan versus delivered, PR
   states, verified acceptance layers, Tracker issues filed or upvoted, and
   anything still running.
 
