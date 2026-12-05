@@ -2733,6 +2733,7 @@
     "alert-dashboard-email-to",
     "storm-brain-conversation-enabled",
     "storm-brain-conversation-model",
-    "the-storm-companions-enabled"
+    "the-storm-companions-enabled",
+    "the-storm-rwfbots-bonding-enabled"
   ]
 }
