@@ -5,6 +5,7 @@ import { parseCatalog } from "@shepherdjerred/ops-model/catalog.ts";
 import { environmentService } from "@shepherdjerred/ops-model/catalog-document-shape.ts";
 import { CATALOG_CORE, firstPartyOwner } from "./core.ts";
 import { serviceCatalogView } from "./ops-view.ts";
+import imageRepositoryAliases from "@shepherdjerred/ops-model/image-repository-aliases.json" with { type: "json" };
 
 /** First-party Docker Hub repositories (`@shepherdjerred/version-catalog`). */
 const imageRegistry = z
@@ -43,6 +44,21 @@ function componentsOf(serviceId: string): string[] | undefined {
 }
 
 describe("catalog core", () => {
+  test("image repository aliases identify real first-party artifacts and repositories", () => {
+    for (const [component, repository] of Object.entries(
+      imageRepositoryAliases,
+    )) {
+      expect(firstPartyOwner(`image:${component}`), component).toBeDefined();
+      expect(
+        imageRegistry.images.some((image) => image.name === repository),
+        repository,
+      ).toBe(true);
+      expect(firstPartyOwner(`image:${component}`)?.group).toBe(
+        firstPartyOwner(`image:${repository}`)?.group,
+      );
+    }
+  });
+
   test("the derived ops view equals services.json, so its consumers render the same bytes", () => {
     const { $schema: _schema, ...file } = parseCatalog(rawServices);
     expect(serviceCatalogView(CATALOG_CORE)).toStrictEqual(file);

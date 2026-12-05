@@ -1,5 +1,5 @@
 {
-  "id": "buildkitd/prod/2",
+  "id": "buildkitd/prod/3",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -27,7 +27,13 @@
       "lifecycle": "retain"
     },
     "chartComponent": "chart:buildkitd",
-    "artifactParameters": {},
+    "artifactParameters": {
+      "delivery.imageRefreshRunner": {
+        "component": "image:ci-image-refresh-verifier",
+        "format": "reference",
+        "optional": true
+      }
+    },
     "runner": { "service": "ci", "component": "image:ci-base" },
     "steps": [
       {
