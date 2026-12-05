@@ -9,12 +9,11 @@ import {
 } from "#src/components/friendly-page.tsx";
 import { ProfileView } from "#src/components/player-profile/profile-view.tsx";
 import { track } from "#src/lib/analytics.ts";
+import { feedRows, splitClimb } from "#src/lib/player/player-feed.ts";
 import {
-  feedRows,
   playerHistoryInput,
-  splitClimb,
-} from "#src/lib/player/player-feed.ts";
-import { playerSummaryInput } from "#src/lib/player/player-page.ts";
+  playerSummaryInput,
+} from "#src/lib/player/player-history-input.ts";
 import { useOlderGames } from "#src/lib/player/use-older-games.ts";
 import { usePlayerPageUrlState } from "#src/lib/player/use-player-page-url-state.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";

@@ -8,7 +8,7 @@ import {
 } from "@scout-for-lol/domain/identity/brands.ts";
 import { NotificationAttemptNonceSchema } from "@scout-for-lol/domain/notifications/intent.ts";
 import { DiscordChannelIdSchema } from "@scout-for-lol/domain/identity/discord.ts";
-import { ReportRunIdSchema } from "#src/model/reports/report.ts";
+import { ReportRunIdSchema } from "#src/model/core/identifiers.ts";
 
 /**
  * The confirmation-intent arms that operate the durable match pipeline.

@@ -2,15 +2,12 @@ import {
   type DiscordChannelId,
   DEFAULT_REPORT_CRON,
 } from "@scout-for-lol/data";
-import { useQuery } from "@tanstack/react-query";
-import { Loaded } from "@shepherdjerred/loaded";
-import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
 import { formOptions } from "@tanstack/react-form";
 import type { z } from "zod";
 import { Link } from "react-router";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@scout-for-lol/design-system/components/button";
-import { ErrorPanel } from "#src/components/chrome/route-error-panel.tsx";
 import {
   ChannelSelectControl,
   type ChannelAvailability,
@@ -39,45 +36,18 @@ import {
 import { ReportFormValueSchema } from "#src/lib/form-schemas.ts";
 
 /** Keep Monaco out of the main bundle until the editor is visible. */
-function ReportQueryEditorField(props: {
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const query = useQuery({
-    queryKey: ["scout", "report-query-editor"],
-    queryFn: () => import("#src/components/report/report-query-editor.tsx"),
-    staleTime: Infinity,
-    gcTime: Infinity,
-    retry: false,
-  });
-  return (
-    <LoadingBlock
-      values={{ editorModule: Loaded.fromQuery(query) }}
-      fallback={
-        <div
-          role="status"
-          className="flex h-[180px] items-center justify-center rounded-md border border-border text-sm text-scout-subtle"
-        >
-          Loading editor…
-        </div>
-      }
-      renderError={(errors) => (
-        <ErrorPanel
-          title="Unable to load the ScoutQL editor"
-          detail={Loaded.messageOf(errors[0].error)}
-          onRetry={() => {
-            void query.refetch();
-          }}
-        />
-      )}
+const ReportQueryEditorField = queryComponent(
+  "scout:report-query-editor",
+  () => import("#src/components/report/report-query-editor.tsx"),
+  () => (
+    <div
+      role="status"
+      className="flex h-[180px] items-center justify-center rounded-md border border-border text-sm text-scout-subtle"
     >
-      {({ editorModule }) => {
-        const Editor = editorModule.default;
-        return <Editor {...props} />;
-      }}
-    </LoadingBlock>
-  );
-}
+      Loading editor…
+    </div>
+  ),
+);
 
 export type ReportFormState = z.input<typeof ReportFormValueSchema>;
 

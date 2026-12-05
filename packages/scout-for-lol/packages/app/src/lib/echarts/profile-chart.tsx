@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import * as echarts from "echarts";
+import type { EChartsOption } from "echarts";
+import * as echarts from "#src/lib/echarts/echarts.ts";
 import { useScoutTheme } from "@scout-for-lol/design-system/runtime";
 import { scoutThemes } from "@scout-for-lol/design-system/themes";
 import {
@@ -14,7 +15,7 @@ import {
 export function profileChartChrome(
   title: string,
   tooltip?: { formatter: (items: unknown) => string },
-): Pick<echarts.EChartsOption, "textStyle" | "title" | "tooltip"> {
+): Pick<EChartsOption, "textStyle" | "title" | "tooltip"> {
   return {
     textStyle: { fontFamily: VISUALIZATION_BODY_FONT },
     title: {
@@ -37,7 +38,7 @@ export function profileChartChrome(
 
 export function ProfileEchartsHost(props: {
   title: string;
-  option: echarts.EChartsOption;
+  option: EChartsOption;
   revision: unknown;
 }) {
   const theme = useScoutTheme();

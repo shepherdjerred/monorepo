@@ -43,3 +43,13 @@ export const RiotTagLineSchema = z
   .min(1)
   .max(5)
   .brand<"RiotTagLine">();
+
+export type ReportId = z.infer<typeof ReportIdSchema>;
+export const ReportIdSchema = z.number().int().positive().brand("ReportId");
+
+export type ReportRunId = z.infer<typeof ReportRunIdSchema>;
+export const ReportRunIdSchema = z
+  .number()
+  .int()
+  .positive()
+  .brand("ReportRunId");

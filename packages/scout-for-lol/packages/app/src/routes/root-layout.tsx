@@ -26,13 +26,22 @@ import {
   docsOrigin,
   marketingOrigin,
 } from "#src/lib/routes/surface-origins.ts";
-import { AppNavigation } from "#src/components/chrome/app-navigation.tsx";
+import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
 import {
   resolveAppShellMode,
   shouldRenderGlobalFooter,
 } from "#src/lib/routes/app-navigation.ts";
 import { ExploreRunsProvider } from "#src/components/explore/explore-runs-provider.tsx";
 import { useRoutePresentation } from "#src/hooks/use-route-presentation.ts";
+
+const AppNavigation = queryComponent<Record<string, never>>(
+  "scout:app-navigation",
+  () =>
+    import("#src/components/chrome/app-navigation.tsx").then((m) => ({
+      default: m.AppNavigation,
+    })),
+  () => null,
+);
 
 /**
  * Top-level chrome shared by every route (login included): the contract

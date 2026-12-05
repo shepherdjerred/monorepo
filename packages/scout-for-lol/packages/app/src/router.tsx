@@ -6,70 +6,69 @@ import {
 } from "react-router";
 import { SCOUT_GUILD_PAGES } from "@scout-for-lol/data";
 import { Login } from "#src/routes/login.tsx";
-import { AccountSettings } from "#src/routes/settings.tsx";
-import { HomeLanding } from "#src/routes/home-landing.tsx";
-import { ManageServers } from "#src/routes/manage-servers.tsx";
-import { GuildSubscriptions } from "#src/routes/guild/guild-subscriptions.tsx";
-import { GuildAudit } from "#src/routes/guild/guild-audit.tsx";
-import { GuildAccess } from "#src/routes/guild/guild-access.tsx";
-import { CustomsHistory } from "#src/routes/customs-history.tsx";
-import {
-  GuildPermissionsGate,
-  GuildSectionIndex,
-  GuildWorkspace,
-} from "#src/routes/guild/guild-workspace.tsx";
-import { PlayerList } from "#src/routes/players/player-list.tsx";
-import { PlayerDetail } from "#src/routes/players/player-detail.tsx";
-import { CompetitionList } from "#src/routes/competitions/competition-list.tsx";
-import { CompetitionDetail } from "#src/routes/competitions/competition-detail.tsx";
-import { CompetitionForm } from "#src/routes/competitions/competition-form.tsx";
-import { ReportList } from "#src/routes/reports/report-list.tsx";
-import { ReportDetail } from "#src/routes/reports/report-detail.tsx";
-import { ReportForm } from "#src/routes/reports/report-form.tsx";
-import { ReportHelp } from "#src/routes/reports/report-help.tsx";
-import { Explore } from "#src/routes/explore.tsx";
-import { ExploreShared } from "#src/routes/explore-shared.tsx";
-import { ConsumerPlayers } from "#src/routes/consumer/consumer-players.tsx";
-import { ConsumerPlayerProfile } from "#src/routes/consumer/consumer-player-profile.tsx";
-import { ConsumerChampion } from "#src/routes/consumer/consumer-champion.tsx";
-import { ConsumerCompare } from "#src/routes/consumer/consumer-compare.tsx";
-import { ConsumerMatchup } from "#src/routes/consumer/consumer-matchup.tsx";
-import { ConsumerLive } from "#src/routes/consumer/consumer-live.tsx";
-import { ConsumerLiveGame } from "#src/routes/consumer/consumer-live-game.tsx";
-import { ConsumerServer } from "#src/routes/consumer/consumer-server.tsx";
-import { ConsumerChampions } from "#src/routes/consumer/consumer-champions.tsx";
-import { ConsumerMatch } from "#src/routes/consumer/consumer-match.tsx";
-import { ExploreMatch } from "#src/routes/explore-match.tsx";
-import {
-  ConsumerGuildWorkspace,
-  ConsumerWorkspace,
-} from "#src/routes/consumer/consumer-workspace.tsx";
-import { DaresWorkspace } from "#src/routes/dares/dares-workspace.tsx";
-import { Dares } from "#src/routes/dares/dares.tsx";
-import { DaresSettings } from "#src/routes/dares/dares-settings.tsx";
-import { OnboardingWizard } from "#src/routes/onboarding-wizard.tsx";
-import { InstallLanding } from "#src/routes/install-landing.tsx";
-import { OperationsMatches } from "#src/routes/operations/operations-matches.tsx";
-import { OperationsInbox } from "#src/routes/operations/operations-inbox.tsx";
-import { Feedback } from "#src/routes/feedback.tsx";
-import { OperationsWorkspace } from "#src/routes/operations/operations-workspace.tsx";
 import { RequireSession } from "#src/routes/require-session.tsx";
 import { RootLayout } from "#src/routes/root-layout.tsx";
-import { HallOfFame, HallPicker } from "#src/routes/hall-of-fame.tsx";
-import { HallSettings } from "#src/routes/hall-settings.tsx";
-import { ChallengeCatalog } from "#src/routes/challenges/challenge-catalog.tsx";
-import { ChallengeTemplate } from "#src/routes/challenges/challenge-template.tsx";
-import { ChallengeDraft } from "#src/routes/challenges/challenge-draft.tsx";
-import { ChallengeRun } from "#src/routes/challenges/challenge-run.tsx";
-import { ConsumerClash } from "#src/routes/consumer/consumer-clash.tsx";
-import { DuelOverview } from "#src/routes/competitions/duel-overview.tsx";
-import { DuelEvent } from "#src/routes/competitions/duel-event.tsx";
-import { DuelSeries } from "#src/routes/competitions/duel-series.tsx";
-import { DuelStandings } from "#src/routes/competitions/duel-standings.tsx";
-import { DuelHeadToHead } from "#src/routes/competitions/duel-head-to-head.tsx";
+import {
+  AccountSettings,
+  ChallengeCatalog,
+  ChallengeDraft,
+  ChallengeRun,
+  ChallengeTemplate,
+  CompetitionDetail,
+  CompetitionForm,
+  CompetitionList,
+  ConsumerChampion,
+  ConsumerChampions,
+  ConsumerClash,
+  ConsumerCompare,
+  ConsumerGuildWorkspace,
+  ConsumerLive,
+  ConsumerLiveGame,
+  ConsumerMatch,
+  ConsumerMatchup,
+  ConsumerPlayerProfile,
+  ConsumerPlayers,
+  ConsumerServer,
+  ConsumerWorkspace,
+  CustomsHistory,
+  Dares,
+  DaresSettings,
+  DaresWorkspace,
+  DuelEvent,
+  DuelHeadToHead,
+  DuelOverview,
+  DuelSeries,
+  DuelStandings,
+  Explore,
+  ExploreMatch,
+  ExploreShared,
+  Feedback,
+  GuildAccess,
+  GuildAudit,
+  GuildPermissionsGate,
+  GuildSectionIndex,
+  GuildSubscriptions,
+  GuildWorkspace,
+  HallOfFame,
+  HallPicker,
+  HallSettings,
+  HomeLanding,
+  InstallLanding,
+  ManageServers,
+  OnboardingWizard,
+  OperationsInbox,
+  OperationsMatches,
+  OperationsWorkspace,
+  PlayerDetail,
+  PlayerList,
+  ReportDetail,
+  ReportForm,
+  ReportHelp,
+  ReportList,
+  ScoutClientHistory,
+  ScoutClientPairing,
+} from "#src/routes/lazy-routes.ts";
 import { RouteErrorPanel } from "#src/components/chrome/route-error-panel.tsx";
-import { ScoutClientPairing } from "#src/routes/scout-client-pairing.tsx";
-import { ScoutClientHistory } from "#src/routes/scout-client/scout-client-history.tsx";
 import { GUILD_ACTION_ROUTE_PERMISSIONS } from "#src/lib/player/guild-route-permissions.ts";
 import {
   accessLoader,

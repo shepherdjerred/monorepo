@@ -23,15 +23,7 @@ export const REPORT_ACTIVE_LIMIT_PER_SERVER = 3;
 export const REPORT_ACTIVE_LIMIT_PER_OWNER_PER_SERVER = 2;
 export const DEFAULT_REPORT_CRON = "0 0 * * 0";
 
-export type ReportId = z.infer<typeof ReportIdSchema>;
-export const ReportIdSchema = z.number().int().positive().brand("ReportId");
-
-export type ReportRunId = z.infer<typeof ReportRunIdSchema>;
-export const ReportRunIdSchema = z
-  .number()
-  .int()
-  .positive()
-  .brand("ReportRunId");
+import type { ReportId } from "#src/model/core/identifiers.ts";
 
 /**
  * The set of visualizations a report can produce. Formerly stored as the

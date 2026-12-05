@@ -10,8 +10,10 @@ import {
 } from "@scout-for-lol/data";
 import { championScopeInput } from "#src/lib/champions/champion-pages.ts";
 import { parsePlayerPageFilters } from "#src/lib/player/page-filters.ts";
-import { playerHistoryInput } from "#src/lib/player/player-feed.ts";
-import { playerSummaryInput } from "#src/lib/player/player-page.ts";
+import {
+  playerHistoryInput,
+  playerSummaryInput,
+} from "#src/lib/player/player-history-input.ts";
 import { parsePlayerProfileFilters } from "#src/lib/player/player-profile-filters.ts";
 import { ConsumerMatchupParamsSchema } from "#src/lib/routes/route-params.ts";
 import { queryClient } from "#src/lib/query/query-client.ts";

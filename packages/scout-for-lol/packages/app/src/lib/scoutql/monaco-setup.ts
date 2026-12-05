@@ -1,21 +1,17 @@
-// `monaco-editor` (the package root → `editor.main`) registers the full set of
-// editor contributions (suggest, hover, find, folding, …) and re-exports the
-// typed `monaco` namespace via the canonical `"."` package export. The leaner
-// `edcore.main` / `editor.api` ESM subpaths were used previously to avoid
-// bundling built-in language services, but those paths are no longer resolvable
-// under TypeScript 6 `moduleResolution: bundler` (the `"./*": "./*"` wildcard
-// export confuses the resolver). Language-service workers (TS/CSS/HTML/JSON) are
-// not loaded unless those language IDs are activated on a model.
-import * as monaco from "monaco-editor";
+// Bundle only Monaco's core editor API and standard editor contributions
+// (suggest, hover, parameter hints, formatting, code actions, semantic tokens,
+// find, folding, …) plus the base editor worker. Built-in language definitions
+// and TS/CSS/HTML/JSON language services/workers are omitted because ScoutQL
+// is a custom language whose providers run on the main thread.
+import * as monaco from "monaco-editor/editor/editor.api.js";
+// `internal/common/workers.js` side-effect-imports the standard editor
+// contributions and registers their services before the first editor mounts.
+import "monaco-editor/internal/common/workers.js";
 import { loader } from "@monaco-editor/react";
 import EditorWorker from "monaco-editor/editor/editor.worker.js?worker";
 
 // Bundle Monaco locally. The default @monaco-editor/react loader fetches Monaco
-// from a CDN, which the app's CSP (script-src / connect-src 'self') blocks. Only
-// the base editor worker is needed — scoutql is a custom language with no TS/JSON
-// language services. The canonical monaco-editor import above brings in
-// `declare global { var MonacoEnvironment: Environment | undefined }`, so we
-// can assign through globalThis directly without an intersection-type cast.
+// from a CDN, which the app's CSP (script-src / connect-src 'self') blocks.
 globalThis.MonacoEnvironment = {
   getWorker: () => new EditorWorker(),
 };
