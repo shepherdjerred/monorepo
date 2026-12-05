@@ -717,6 +717,18 @@ describe("Red Warfare Search and Destroy rollout", () => {
       expect(flag?.rollouts).toEqual([]);
     }
   });
+
+  test("enables bot-player bonding globally in beta and production", () => {
+    assertGloballyEnabledBooleanFlag(
+      "the-storm",
+      "the-storm-rwfbots-bonding-enabled",
+      {
+        owner: "the-storm",
+        namespace: "the-storm",
+        source: "the-storm-rwfbots-bonding",
+      },
+    );
+  });
 });
 
 describe("durable iMessage ingress rollout", () => {

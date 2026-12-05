@@ -436,6 +436,7 @@ export const THE_STORM_BOOLEAN_FLAG_KEYS = [
   "the-storm-rwf-killstreaks-enabled",
   "the-storm-rwfbots-chat-enabled",
   "the-storm-rwfbots-learning-enabled",
+  "the-storm-rwfbots-bonding-enabled",
   "the-storm-rwf-candidate-visits-enabled",
   "the-storm-rwf-host-settings-enabled",
   "the-storm-rwf-match-flow-enabled",
