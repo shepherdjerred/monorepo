@@ -166,9 +166,11 @@ test.each([
   ["woodpecker", "woodpecker-source-cache-enabled"],
   ["woodpecker", "woodpecker-maintenance-lanes-enabled"],
   ["woodpecker", "woodpecker-ram-scratch-enabled"],
+  ["woodpecker", "woodpecker-ram-workspace-enabled"],
   ["woodpecker", "woodpecker-bun-copyfile-enabled"],
   ["temporal", "ci-maintenance-dispatch-enabled"],
   ["temporal", "ci-workspace-golden-refresh-enabled"],
+  ["temporal", "ci-workspace-golden-ram-enabled"],
 ] as const)(
   "production enables %s/%s with a complete override",
   (namespace, key) => {
@@ -196,3 +198,23 @@ test.each([
     });
   },
 );
+
+function prodFlag(namespace: "temporal" | "woodpecker", key: string) {
+  return materializeManagedNamespaceEnvironment(
+    managedFlagInventory,
+    "prod",
+    namespace,
+  ).find((flag) => flag.key === key);
+}
+
+test("production seeds the RAM golden workspace exactly when it routes RAM workspaces", () => {
+  // Temporal reads only temporal/prod, so the RAM golden seed has its own
+  // switch beside woodpecker-ram-workspace-enabled; they must not disagree.
+  const seed = prodFlag("temporal", "ci-workspace-golden-ram-enabled");
+  const routing = prodFlag("woodpecker", "woodpecker-ram-workspace-enabled");
+  expect(seed).toBeDefined();
+  expect(seed?.default).toBe(routing?.default);
+  expect(seed?.rollouts).toEqual(routing?.rollouts);
+  expect(seed?.rules).toEqual(routing?.rules);
+  expect(seed?.thresholdRollouts).toEqual(routing?.thresholdRollouts);
+});

@@ -7,6 +7,7 @@ import {
 } from "./ci-workspace-golden.ts";
 import {
   ensureGoldenRamClaim,
+  inspectGoldenRam,
   planGoldenRamCandidate,
   publishGoldenRamSnapshot,
   type CiRamGoldenClient,
@@ -135,6 +136,41 @@ test("a RAM seed is a candidate only with an NVMe golden and an ONLINE pool", ()
     { state: "ready", poolGuid: undefined },
   ])
     expect(planGoldenRamCandidate(SOURCE, NVME, route)).toBeNull();
+});
+
+test("the RAM seed is offered only while RAM workspaces are enabled, and the cluster is not read otherwise", async () => {
+  const reads: string[] = [];
+  const cluster = () => ({
+    nvmeSnapshot: () => {
+      reads.push("nvme");
+      return Promise.resolve(NVME);
+    },
+    route: () => {
+      reads.push("route");
+      return Promise.resolve({ state: "ready", poolGuid: POOL_A });
+    },
+  });
+  await expect(
+    inspectGoldenRam(SOURCE, () => Promise.resolve(false), cluster),
+  ).resolves.toBeNull();
+  expect(reads).toEqual([]);
+  await expect(
+    inspectGoldenRam(SOURCE, () => Promise.resolve(true), cluster),
+  ).resolves.toEqual({
+    kind: "workspace-golden-ram",
+    source: SOURCE,
+    fingerprint: `${NVME}@${POOL_A}`,
+    frozen: false,
+  });
+  expect(reads.toSorted()).toEqual(["nvme", "route"]);
+  // A failing flag read fails the inspection instead of guessing.
+  await expect(
+    inspectGoldenRam(
+      SOURCE,
+      () => Promise.reject(new Error("invalid flag value")),
+      cluster,
+    ),
+  ).rejects.toThrow("invalid flag value");
 });
 
 const fingerprint = (nvme: string, poolGuid: string) =>

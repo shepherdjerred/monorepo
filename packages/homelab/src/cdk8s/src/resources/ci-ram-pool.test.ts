@@ -5,7 +5,11 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { CI_ADMISSION_BUDGET } from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
-import { CI_RAM_POOL } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
+import {
+  CI_RAM_POOL,
+  CI_RAM_WORKSPACE_VOLUME_SIZE,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
+import { getCiRamPoolRuleGroups } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/storage/ci-ram-pool.ts";
 import {
   CI_RAM_POOL_DIR,
   CI_RAM_POOL_MOUNT,
@@ -597,5 +601,31 @@ describe("RAM pool reconcile", () => {
     expect(result.stderr).toContain(
       "FATAL: zfspv-pool-ram is FAULTED after reconciling",
     );
+  });
+});
+
+describe("RAM workspace ENOSPC explanation", () => {
+  /**
+   * The step-exit script runs with nothing but sh, so it spells out the pool,
+   * the workspace quota and the alert. They must stay these.
+   */
+  it("names this pool, the RAM workspace quota and the pool's space alert", async () => {
+    const script = await Bun.file(
+      path.resolve(
+        import.meta.dirname,
+        "../../../../../../ci/scripts/ram-workspace-enospc.sh",
+      ),
+    ).text();
+    expect(script).toContain(`${CI_RAM_POOL}/*) ;;`);
+    expect(script).toContain(
+      `left on ${CI_RAM_POOL} (workspace quota ${CI_RAM_WORKSPACE_VOLUME_SIZE})`,
+    );
+    const alerts = getCiRamPoolRuleGroups().flatMap((group) =>
+      (group.rules ?? []).flatMap((rule) =>
+        rule.alert === undefined ? [] : [rule.alert],
+      ),
+    );
+    expect(alerts).toContain("CIRamPoolSpaceLow");
+    expect(script).toContain("CIRamPoolSpaceLow tracks the pool");
   });
 });

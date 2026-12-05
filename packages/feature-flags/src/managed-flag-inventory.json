@@ -1424,6 +1424,27 @@
       ]
     },
     {
+      "key": "ci-workspace-golden-ram-enabled",
+      "owner": "platform",
+      "namespace": "temporal",
+      "source": "ci-maintenance",
+      "purpose": "Seed and snapshot the RAM pool's golden workspace that RAM workspace claims clone. Temporal's side of woodpecker-ram-workspace-enabled, which Temporal cannot read from its own Flags deployment; keep the two on together.",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": [],
+      "defaultOffExceptions": [
+        {
+          "environment": "beta",
+          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
+          "issue": "AI-442",
+          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
+          "reviewBy": "2026-12-07"
+        }
+      ]
+    },
+    {
       "key": "woodpecker-source-incremental-enabled",
       "owner": "platform",
       "namespace": "woodpecker",
@@ -1587,6 +1608,42 @@
       "namespace": "woodpecker",
       "source": "woodpecker-performance",
       "purpose": "Mount bounded RAM scratch on ordinary verify and browser execution pods; owner verify canaries also benchmark it.",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [
+        {
+          "segmentKey": "woodpecker-performance-beta",
+          "segmentOperator": "OR_SEGMENT_OPERATOR",
+          "matchType": "ALL_SEGMENT_MATCH_TYPE",
+          "constraints": [
+            {
+              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
+              "property": "stage",
+              "operator": "eq",
+              "value": "beta"
+            }
+          ],
+          "result": true
+        }
+      ],
+      "rules": [],
+      "thresholdRollouts": [],
+      "defaultOffExceptions": [
+        {
+          "environment": "beta",
+          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
+          "issue": "AI-442",
+          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
+          "reviewBy": "2026-12-07"
+        }
+      ]
+    },
+    {
+      "key": "woodpecker-ram-workspace-enabled",
+      "owner": "platform",
+      "namespace": "woodpecker",
+      "source": "woodpecker-performance",
+      "purpose": "Route the verify, sites, scout-site-archives and tofu-validate workspaces to liskov's RAM workspace pool through the pr-ram and main-ram agents.",
       "type": "boolean",
       "default": false,
       "rollouts": [
@@ -5856,6 +5913,14 @@
           "thresholdRollouts": []
         },
         {
+          "key": "woodpecker-ram-workspace-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
           "key": "woodpecker-bun-copyfile-enabled",
           "type": "boolean",
           "default": true,
@@ -5912,6 +5977,14 @@
         },
         {
           "key": "ci-workspace-golden-refresh-enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "ci-workspace-golden-ram-enabled",
           "type": "boolean",
           "default": true,
           "rollouts": [],

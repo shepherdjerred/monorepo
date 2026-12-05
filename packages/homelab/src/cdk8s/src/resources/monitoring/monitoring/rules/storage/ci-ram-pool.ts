@@ -1,7 +1,10 @@
 import type { PrometheusRuleSpecGroups } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import { PrometheusRuleSpecGroupsRulesExpr } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import { CI_NODE_HOSTNAME } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
-import { CI_RAM_POOL } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
+import {
+  CI_RAM_POOL,
+  CI_RAM_WORKSPACE_VOLUME_SIZE,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
 import {
   CI_RAM_POOL_DIR,
   ciRamPoolMemoryGib,
@@ -94,6 +97,24 @@ export const CI_RAM_WORKSPACE_UNAVAILABLE_EXPR = `(${degradedClaims(UNAVAILABLE_
  * routing policy keeps applying the last route it saw, however stale.
  */
 export const CI_RAM_ROUTE_STALE_EXPR = `changes(kube_configmap_metadata_resource_version{namespace="${WOODPECKER_CI_NAMESPACE}",configmap="${CI_WORKSPACE_ROUTE_CONFIG_MAP}"}[5m]) == 0`;
+/**
+ * A RAM workspace, or the RAM golden claim, has used this share of its quota,
+ * the claim size. The worst measured full-graph verify uses about 87% of it
+ * (11.2 GB of 12Gi), and the golden's quota also counts its retained
+ * snapshots, so crossing it says the repository is outgrowing the RAM quota
+ * before full-graph verifies start failing with ENOSPC on it.
+ */
+export const CI_RAM_WORKSPACE_QUOTA_SHARE = 0.85;
+const ramWorkspaceQuotaBytes = (() => {
+  const match = /^(\d+)Gi$/u.exec(CI_RAM_WORKSPACE_VOLUME_SIZE);
+  if (match?.[1] === undefined)
+    throw new Error(
+      `The RAM workspace size must be whole Gi: ${CI_RAM_WORKSPACE_VOLUME_SIZE}`,
+    );
+  return Number(match[1]) * 1024 ** 3;
+})();
+/** The largest dataset on the RAM pool, never the pool's root, against its quota. */
+export const CI_RAM_WORKSPACE_NEAR_QUOTA_EXPR = `max by (node) (zfs_dataset_used_bytes{node="${CI_NODE_HOSTNAME}",dataset_name=~"${CI_RAM_POOL}/.+"}) > ${String(Math.round(ramWorkspaceQuotaBytes * CI_RAM_WORKSPACE_QUOTA_SHARE))}`;
 export const CI_RAM_POOL_UNDERSIZED_EXPR = `${CI_RAM_ROUTE_SHARE_6H}{state="full"} > ${String(CI_RAM_POOL_UNDERSIZED_FULL_SHARE)} and on() sum(${CI_RAM_ROUTE_CLAIMS_6H}) >= ${String(CI_RAM_ROUTE_MIN_CLAIMS_6H)}`;
 
 export function getCiRamPoolRuleGroups(): PrometheusRuleSpecGroups[] {
@@ -156,6 +177,19 @@ export function getCiRamPoolRuleGroups(): PrometheusRuleSpecGroups[] {
           annotations: {
             summary: "The RAM workspace pool is too small for the CI mix",
             description: `Over the last 6h, more than ${String(CI_RAM_POOL_UNDERSIZED_FULL_SHARE * 100)}% of RAM workspace claims went to NVMe because the pool was full; about 15% is expected at the measured mix. Either large runs have become more common or more lanes share the pool. Review ci_workspace:ram_route_share:ratio6h beside the CI pool writer budgets, then the pool's size (resources/ci-ram-pool.ts) against its compute-quota carve (ci-admission-budget.json ramPool).`,
+          },
+        },
+        {
+          alert: "CIRamWorkspaceNearQuota",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            CI_RAM_WORKSPACE_NEAR_QUOTA_EXPR,
+          ),
+          for: "2m",
+          // Recorded in the Alerts ledger without email: a growth trend.
+          labels: { severity: "warning", category: "ci-capacity" },
+          annotations: {
+            summary: "A RAM workspace is near its quota",
+            description: `A dataset on the RAM workspace pool has used more than ${String(CI_RAM_WORKSPACE_QUOTA_SHARE * 100)}% of its ${CI_RAM_WORKSPACE_VOLUME_SIZE} quota. RAM workspaces are capped at the claim size (NVMe workspaces have 32Gi), so a workflow that keeps growing will fail with ENOSPC on the RAM pool first; the RAM golden claim's quota also counts its retained snapshots. Check zfs_dataset_used_bytes for zfspv-pool-ram datasets: a verify near the cap means the RAM workspace size (CI_RAM_WORKSPACE_VOLUME_SIZE in misc/storage/storage-classes.ts) and the pool's sizing in resources/ci-ram-pool.ts need revisiting together; a golden near it means its snapshots are pinned by long-lived clones.`,
           },
         },
         {
