@@ -241,6 +241,12 @@
       "title": "Experiments",
       "kind": "product",
       "package": "experiments"
+    },
+    {
+      "id": "analytics",
+      "title": "Analytics",
+      "kind": "product",
+      "package": "analytics"
     }
   ],
   "services": [
@@ -2787,6 +2793,34 @@
             "argoApp": "experiments"
           }
         ]
+      }
+    },
+    {
+      "id": "analytics",
+      "title": "Analytics",
+      "package": "analytics",
+      "lifecycle": "active",
+      "selfHosted": false,
+      "group": "analytics",
+      "components": [
+        {
+          "name": "image:analytics",
+          "producer": "first-party"
+        },
+        {
+          "name": "chart:analytics",
+          "producer": "first-party"
+        }
+      ],
+      "ops": {
+        "kind": "product",
+        "namespaces": ["analytics"]
+      },
+      "legacy": {
+        "rootReleaseExclusions": {
+          "analytics": "inactive"
+        },
+        "charts": ["analytics"]
       }
     }
   ],

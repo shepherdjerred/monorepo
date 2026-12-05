@@ -49,6 +49,7 @@ export const IMAGE_TARGET_REGISTRY: Readonly<
   "brim-service": { owner: "@shepherdjerred/brim-service" },
   artifacts: { owner: "@shepherdjerred/artifacts" },
   experiments: { owner: "@shepherdjerred/experiments" },
+  analytics: { owner: "@shepherdjerred/analytics" },
 } as const satisfies Readonly<Record<string, ImageTargetRegistration>>;
 
 export const IMAGE_TARGET_OWNERS: Readonly<Record<string, string>> =

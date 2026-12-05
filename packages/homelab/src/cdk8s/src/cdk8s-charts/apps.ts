@@ -87,6 +87,8 @@ import { createBrimServiceApp } from "@shepherdjerred/homelab/cdk8s/src/resource
 import { createArtifactsApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/artifacts.ts";
 import { createExperimentsApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/experiments/index.ts";
 
+import { createAnalyticsApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/analytics.ts";
+
 export async function createAppsChart(app: App) {
   const chart = new Chart(app, "apps", {
     namespace: "argocd",
@@ -190,6 +192,8 @@ export async function createAppsChart(app: App) {
   createBrimServiceApp(chart);
   createArtifactsApp(chart);
   createExperimentsApp(chart);
+
+  createAnalyticsApp(chart);
 
   // ArgoCD AppProject
   createProject(chart);

@@ -1,0 +1,171 @@
+import { PostHogFacetSchema } from "@shepherdjerred/ops-model/facets.ts";
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { seedAnalyticsFixture } from "#infrastructure/memory/fixture-seed.ts";
+import { createInMemoryAnalyticsRepository } from "#infrastructure/memory/in-memory-repository.ts";
+import { createAdminServer } from "./admin-app.ts";
+
+const TrpcResultEnvelopeSchema = z.object({
+  result: z.object({ data: z.unknown() }),
+});
+
+async function trpcQuery(
+  app: { request: (path: string) => Response | Promise<Response> },
+  procedure: string,
+  input?: unknown,
+): Promise<{ readonly status: number; readonly body: unknown }> {
+  const qs =
+    input === undefined
+      ? ""
+      : `?input=${encodeURIComponent(JSON.stringify(input))}`;
+  const res = await app.request(`/trpc/${procedure}${qs}`);
+  return { status: res.status, body: await res.json() };
+}
+
+describe("analytics admin app (HTTP + tRPC)", () => {
+  it("serves /healthz, /readyz, /metrics, and all tRPC procedures without leaking write tokens", async () => {
+    const repo = createInMemoryAnalyticsRepository();
+    await seedAnalyticsFixture(repo);
+    const server = createAdminServer({
+      repo,
+      internalToken: "super-secret-internal-token",
+    });
+
+    const health = await server.app.request("/healthz");
+    expect(health.status).toBe(200);
+    const ready = await server.app.request("/readyz");
+    expect(ready.status).toBe(200);
+
+    const metricsRes = await server.app.request("/metrics");
+    expect(metricsRes.status).toBe(200);
+    expect(await metricsRes.text()).toContain("analytics_ingest_events_total");
+
+    const sitesRes = await trpcQuery(server.app, "sites");
+    expect(sitesRes.status).toBe(200);
+    const serializedSites = JSON.stringify(sitesRes.body);
+    expect(serializedSites).toContain("scout-prod");
+    expect(serializedSites).not.toContain("writeToken");
+    expect(serializedSites).not.toContain("fixture-token");
+
+    const facetRes = await trpcQuery(server.app, "opsFacet");
+    expect(facetRes.status).toBe(200);
+    const facetEnvelope = TrpcResultEnvelopeSchema.parse(facetRes.body);
+    expect(
+      PostHogFacetSchema.parse(facetEnvelope.result.data).totalPageviews24h,
+    ).toBeGreaterThan(0);
+
+    const dashListRes = await trpcQuery(server.app, "dashboardList");
+    expect(dashListRes.status).toBe(200);
+    const dashListEnvelope = TrpcResultEnvelopeSchema.parse(dashListRes.body);
+    expect(
+      z.array(z.unknown()).parse(dashListEnvelope.result.data),
+    ).toHaveLength(6);
+
+    const stormRes = await trpcQuery(server.app, "dashboard", {
+      id: "storm-product",
+      stage: "prod",
+    });
+    expect(stormRes.status).toBe(200);
+
+    const overviewRes = await trpcQuery(server.app, "overview", {
+      days: 7,
+      stage: "prod",
+    });
+    expect(overviewRes.status).toBe(200);
+
+    const sqlOk = await server.app.request("/trpc/sql", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        query: "SELECT site_key, hostname FROM public_sites",
+        limit: 5,
+      }),
+    });
+    expect(sqlOk.status).toBe(200);
+
+    const sqlBad = await server.app.request("/trpc/sql", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: "DROP TABLE events" }),
+    });
+    expect(sqlBad.status).toBe(400);
+  });
+
+  it("protects /api/v1/internal/pinterest-sync and /api/v1/internal/maintenance with bearer auth", async () => {
+    const repo = createInMemoryAnalyticsRepository();
+    const server = createAdminServer({
+      repo,
+      internalToken: "test-internal-bearer",
+    });
+
+    const unauth = await server.app.request("/api/v1/internal/pinterest-sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ entities: [], dailyMetrics: [] }),
+    });
+    expect(unauth.status).toBe(401);
+
+    const wrongToken = await server.app.request(
+      "/api/v1/internal/maintenance",
+      {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer wrong-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({}),
+      },
+    );
+    expect(wrongToken.status).toBe(401);
+
+    const syncOk = await server.app.request("/api/v1/internal/pinterest-sync", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer test-internal-bearer",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        entities: [
+          {
+            entityType: "campaign",
+            entityId: "c1",
+            name: "Scout Ads",
+            status: "ACTIVE",
+            utmCampaign: "scout-q4",
+          },
+        ],
+        dailyMetrics: [
+          {
+            day: "2026-12-05",
+            entityType: "campaign",
+            entityId: "c1",
+            impressions: 500,
+            clicks: 20,
+            outboundClicks: 15,
+            spendMicros: 2_500_000,
+            conversions: 1,
+          },
+        ],
+      }),
+    });
+    expect(syncOk.status).toBe(200);
+    expect(await syncOk.json()).toEqual({
+      entitiesUpserted: 1,
+      metricsUpserted: 1,
+    });
+
+    const maintOk = await server.app.request("/api/v1/internal/maintenance", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer test-internal-bearer",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        monthsAhead: 4,
+        retentionMonths: 13,
+        rollupDays: 7,
+      }),
+    });
+    expect(maintOk.status).toBe(200);
+  });
+});

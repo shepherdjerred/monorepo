@@ -1,0 +1,33 @@
+{
+  "$schema": "../../scripts/ci-tests.schema.json",
+  "package": "@shepherdjerred/analytics",
+  "steps": [
+    {
+      "runner": "vitest",
+      "args": [
+        "src/shared",
+        "src/domain",
+        "src/infrastructure/memory/in-memory-repository.test.ts",
+        "src/server",
+        "src/client",
+        "src/architecture-boundaries.test.ts",
+        "--testTimeout",
+        "30000",
+        "--hookTimeout",
+        "30000"
+      ]
+    },
+    {
+      "runner": "vitest",
+      "name": "postgres-integration",
+      "tier": "extended",
+      "args": [
+        "src/infrastructure/postgres.integration.test.ts",
+        "--testTimeout",
+        "60000",
+        "--hookTimeout",
+        "60000"
+      ]
+    }
+  ]
+}

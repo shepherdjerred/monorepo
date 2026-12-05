@@ -1,0 +1,232 @@
+import { z } from "zod";
+
+export const DEFAULT_ADMIN_PORT = 7460;
+export const DEFAULT_INGEST_PORT = 7461;
+export const DEFAULT_PUBLIC_INGEST_ORIGIN = "https://j.sjer.red";
+export const DEFAULT_TAILNET_CONSOLE_ORIGIN =
+  "https://analytics.tailnet-1a49.ts.net";
+export const MAX_CAPTURE_BODY_BYTES = 256 * 1024;
+export const MAX_EVENTS_PER_BATCH = 500;
+export const MAX_SQL_ROWS = 1000;
+
+export const EventPropertiesSchema = z.record(z.string(), z.unknown());
+export type EventProperties = z.infer<typeof EventPropertiesSchema>;
+
+export const AnalyticsSiteConfigEntrySchema = z.object({
+  key: z.string().min(1),
+  hostname: z.string().min(1),
+  aliases: z.array(z.string().min(1)).optional(),
+  sessionReplay: z.boolean().optional(),
+  marketing: z
+    .object({
+      pinterestTagId: z.string().optional(),
+      redditPixelId: z.string().optional(),
+    })
+    .optional(),
+});
+export type AnalyticsSiteConfigEntry = z.infer<
+  typeof AnalyticsSiteConfigEntrySchema
+>;
+
+export const AnalyticsSitesConfigSchema = z.object({
+  provider: z.string().optional(),
+  projectToken: z.string().optional(),
+  apiHost: z.string().optional(),
+  assetHost: z.string().optional(),
+  proxyHost: z.string().optional(),
+  sites: z.array(AnalyticsSiteConfigEntrySchema),
+});
+export type AnalyticsSitesConfig = z.infer<typeof AnalyticsSitesConfigSchema>;
+
+/** Native /v1/capture wire event. */
+export const NativeCaptureEventSchema = z.object({
+  event: z.string().min(1).max(128),
+  distinctId: z.string().min(1).max(256).optional(),
+  distinct_id: z.string().min(1).max(256).optional(),
+  sessionId: z.string().min(1).max(128).optional(),
+  session_id: z.string().min(1).max(128).optional(),
+  insertId: z.string().min(1).max(128).optional(),
+  insert_id: z.string().min(1).max(128).optional(),
+  event_id: z.string().min(1).max(128).optional(),
+  timestamp: z.union([z.string(), z.number()]).optional(),
+  siteKey: z.string().min(1).max(64).optional(),
+  site_key: z.string().min(1).max(64).optional(),
+  stage: z.string().min(1).max(32).optional(),
+  source: z.string().min(1).max(32).optional(),
+  host: z.string().max(255).optional(),
+  pathname: z.string().max(2048).optional(),
+  referrer: z.string().max(2048).optional(),
+  referrerDomain: z.string().max(255).optional(),
+  utmSource: z.string().max(128).optional(),
+  utmMedium: z.string().max(128).optional(),
+  utmCampaign: z.string().max(128).optional(),
+  utmContent: z.string().max(128).optional(),
+  guildId: z.string().max(128).optional(),
+  lcpMs: z.number().nonnegative().optional(),
+  inpMs: z.number().nonnegative().optional(),
+  cls: z.number().nonnegative().optional(),
+  fcpMs: z.number().nonnegative().optional(),
+  dwellMs: z.number().int().nonnegative().optional(),
+  maxScrollPct: z.number().int().min(0).max(100).optional(),
+  disableGeoip: z.boolean().optional(),
+  properties: EventPropertiesSchema.optional(),
+  $set: EventPropertiesSchema.optional(),
+  $set_once: EventPropertiesSchema.optional(),
+});
+export type NativeCaptureEvent = z.infer<typeof NativeCaptureEventSchema>;
+
+export const NativeCaptureRequestSchema = z.union([
+  z.object({
+    siteKey: z.string().min(1).max(64).optional(),
+    site_key: z.string().min(1).max(64).optional(),
+    token: z.string().min(1).max(256).optional(),
+    api_key: z.string().min(1).max(256).optional(),
+    events: z.array(NativeCaptureEventSchema).min(1).max(MAX_EVENTS_PER_BATCH),
+  }),
+  NativeCaptureEventSchema.extend({
+    token: z.string().min(1).max(256).optional(),
+    api_key: z.string().min(1).max(256).optional(),
+  }),
+]);
+export type NativeCaptureRequest = z.infer<typeof NativeCaptureRequestSchema>;
+
+/** PostHog-compatible /batch/ and /capture/ event. */
+export const PostHogWireEventSchema = z.object({
+  event: z.string().min(1).max(128),
+  distinct_id: z.string().min(1).max(256).optional(),
+  timestamp: z.union([z.string(), z.number()]).optional(),
+  uuid: z.string().max(128).optional(),
+  properties: EventPropertiesSchema.optional(),
+  $set: EventPropertiesSchema.optional(),
+  $set_once: EventPropertiesSchema.optional(),
+});
+export type PostHogWireEvent = z.infer<typeof PostHogWireEventSchema>;
+
+export const PostHogBatchRequestSchema = z.object({
+  api_key: z.string().min(1).max(256).optional(),
+  token: z.string().min(1).max(256).optional(),
+  batch: z.array(PostHogWireEventSchema).min(1).max(MAX_EVENTS_PER_BATCH),
+});
+export type PostHogBatchRequest = z.infer<typeof PostHogBatchRequestSchema>;
+
+export const PostHogCaptureRequestSchema = PostHogWireEventSchema.extend({
+  api_key: z.string().min(1).max(256).optional(),
+  token: z.string().min(1).max(256).optional(),
+});
+export type PostHogCaptureRequest = z.infer<typeof PostHogCaptureRequestSchema>;
+
+/** Pinterest Ads sync payload posted by Temporal. */
+export const PinterestEntityInputSchema = z.object({
+  entityType: z.enum(["campaign", "ad_group", "ad"]),
+  entityId: z.string().min(1).max(128),
+  parentId: z.string().max(128).nullable().optional(),
+  name: z.string().min(1).max(256),
+  status: z.string().min(1).max(64),
+  objectiveType: z.string().max(64).nullable().optional(),
+  utmCampaign: z.string().max(128).nullable().optional(),
+  utmContent: z.string().max(128).nullable().optional(),
+  metadata: EventPropertiesSchema.optional(),
+});
+export type PinterestEntityInput = z.infer<typeof PinterestEntityInputSchema>;
+
+export const PinterestDailyMetricInputSchema = z.object({
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+  entityType: z.enum(["campaign", "ad_group", "ad"]),
+  entityId: z.string().min(1).max(128),
+  impressions: z.number().int().nonnegative(),
+  clicks: z.number().int().nonnegative(),
+  outboundClicks: z.number().int().nonnegative().default(0),
+  spendMicros: z.number().int().nonnegative(),
+  conversions: z.number().int().nonnegative().default(0),
+  ctr: z.number().nonnegative().nullable().optional(),
+  cpcMicros: z.number().int().nonnegative().nullable().optional(),
+});
+export type PinterestDailyMetricInput = z.infer<
+  typeof PinterestDailyMetricInputSchema
+>;
+
+export const PinterestSyncPayloadSchema = z.object({
+  entities: z.array(PinterestEntityInputSchema).max(5000).default([]),
+  dailyMetrics: z
+    .array(PinterestDailyMetricInputSchema)
+    .max(20_000)
+    .default([]),
+});
+export type PinterestSyncPayload = z.infer<typeof PinterestSyncPayloadSchema>;
+
+export const PinterestSyncResultSchema = z.object({
+  entitiesUpserted: z.number().int().nonnegative(),
+  metricsUpserted: z.number().int().nonnegative(),
+});
+export type PinterestSyncResult = z.infer<typeof PinterestSyncResultSchema>;
+
+export const MaintenanceRequestSchema = z.object({
+  monthsAhead: z.number().int().min(1).max(12).default(4),
+  retentionMonths: z.number().int().min(1).max(60).default(13),
+  rollupDays: z.number().int().min(1).max(90).default(7),
+});
+export type MaintenanceRequest = z.infer<typeof MaintenanceRequestSchema>;
+
+export const MaintenanceResultSchema = z.object({
+  partitionsCreated: z.number().int().nonnegative(),
+  partitionsDropped: z.array(z.string()),
+  rollupsRefreshed: z.number().int().nonnegative(),
+});
+export type MaintenanceResult = z.infer<typeof MaintenanceResultSchema>;
+
+/** Pinterest Ads attribution. */
+export const PinterestAttributionInputSchema = z
+  .object({
+    days: z.number().int().min(1).max(365).default(30),
+    campaignId: z.string().min(1).max(128).optional(),
+  })
+  .default({ days: 30 });
+export type PinterestAttributionInput = z.infer<
+  typeof PinterestAttributionInputSchema
+>;
+
+const NonNegativeIntSchema = z.number().int().nonnegative();
+
+const PinterestAttributionMetricsSchema = z.object({
+  impressions: NonNegativeIntSchema,
+  clicks: NonNegativeIntSchema,
+  outboundClicks: NonNegativeIntSchema,
+  spendUsd: z.number().nonnegative(),
+  sessions: NonNegativeIntSchema,
+  getStartedClicks: NonNegativeIntSchema,
+  guildInstalls: NonNegativeIntSchema,
+});
+
+export const PinterestCampaignRowSchema =
+  PinterestAttributionMetricsSchema.extend({
+    entityId: z.string(),
+    name: z.string(),
+    status: z.string(),
+    utmCampaign: z.string().nullable(),
+    conversions: NonNegativeIntSchema,
+    ctr: z.number().nullable(),
+    cpcUsd: z.number().nullable(),
+    pageviews: NonNegativeIntSchema,
+    costPerInstallUsd: z.number().nullable(),
+  });
+export type PinterestCampaignRow = z.infer<typeof PinterestCampaignRowSchema>;
+
+export const PinterestDailyRowSchema = PinterestAttributionMetricsSchema.extend(
+  {
+    day: z.string(),
+  },
+);
+export type PinterestDailyRow = z.infer<typeof PinterestDailyRowSchema>;
+
+export const PinterestAttributionOutputSchema = z.object({
+  windowDays: z.number().int().positive(),
+  summary: PinterestAttributionMetricsSchema.extend({
+    blendedCpcUsd: z.number().nullable(),
+    blendedCpiUsd: z.number().nullable(),
+  }),
+  campaigns: z.array(PinterestCampaignRowSchema),
+  daily: z.array(PinterestDailyRowSchema),
+});
+export type PinterestAttributionOutput = z.infer<
+  typeof PinterestAttributionOutputSchema
+>;

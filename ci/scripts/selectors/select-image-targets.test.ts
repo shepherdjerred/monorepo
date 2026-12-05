@@ -114,6 +114,7 @@ test("service catalog changes rebuild only the images that copy the catalog", as
   // image whose Dockerfile copies ops-model.
   expect(await select(["packages/ops-model/services.json"])).toEqual([
     "alert-dashboard",
+    "analytics",
     "artifacts",
     "brim-service",
     "charts",

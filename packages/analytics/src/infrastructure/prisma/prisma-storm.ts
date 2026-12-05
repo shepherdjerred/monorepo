@@ -1,0 +1,208 @@
+import type { Pool } from "pg";
+import { toNumber } from "./prisma-sql-helpers.ts";
+import type { StormProductStats } from "#infrastructure/repository.ts";
+import { DAY_MS } from "#infrastructure/time-helpers.ts";
+
+export async function prismaGetStormProductStats(
+  pool: Pool,
+  days: number,
+  stage: string,
+  now = new Date(),
+): Promise<StormProductStats> {
+  const start = new Date(now.getTime() - days * DAY_MS);
+  const stormWhere = `
+    "occurred_at" >= $1 AND "occurred_at" <= $2
+    AND "source" = 'minecraft'
+    AND "site_key" = 'ts-mc'
+    AND "stage" = $3
+    AND "event" IN (
+      'storm_session_started',
+      'storm_playtime_recorded',
+      'storm_feature_interacted',
+      'storm_session_ended'
+    )`;
+
+  const [
+    activeRes,
+    newRetRes,
+    playtimeRes,
+    modesRes,
+    sessionsRes,
+    firstSessionsRes,
+    featuresRes,
+  ] = await Promise.all([
+    pool.query<{
+      daily_players: string;
+      weekly_players: string;
+      monthly_players: string;
+    }>(
+      `SELECT
+         COUNT(DISTINCT CASE WHEN "occurred_at" >= $2::timestamptz - INTERVAL '1 day' THEN "distinct_id" END) AS daily_players,
+         COUNT(DISTINCT CASE WHEN "occurred_at" >= $2::timestamptz - INTERVAL '7 days' THEN "distinct_id" END) AS weekly_players,
+         COUNT(DISTINCT CASE WHEN "occurred_at" >= $2::timestamptz - INTERVAL '30 days' THEN "distinct_id" END) AS monthly_players
+       FROM "resolved_events"
+       WHERE ${stormWhere}`,
+      [start, now, stage],
+    ),
+    pool.query<{ day: string; new_players: string; returning_players: string }>(
+      `WITH ev AS (
+         SELECT
+           "distinct_id",
+           ("occurred_at" AT TIME ZONE 'America/Los_Angeles')::date AS day,
+           CASE
+             WHEN NULLIF("properties"->>'first_seen_at', '') IS NOT NULL
+             THEN ((("properties"->>'first_seen_at')::timestamptz) AT TIME ZONE 'America/Los_Angeles')::date
+             ELSE NULL
+           END AS first_day
+         FROM "resolved_events"
+         WHERE ${stormWhere}
+       )
+       SELECT
+         to_char(day, 'YYYY-MM-DD') AS day,
+         COUNT(DISTINCT CASE WHEN first_day = day THEN "distinct_id" END) AS new_players,
+         COUNT(DISTINCT CASE WHEN first_day < day THEN "distinct_id" END) AS returning_players
+       FROM ev
+       GROUP BY day
+       ORDER BY day ASC`,
+      [start, now, stage],
+    ),
+    pool.query<{
+      day: string;
+      connected_hours: number | null;
+      active_hours: number | null;
+    }>(
+      `SELECT
+         to_char(("occurred_at" AT TIME ZONE 'America/Los_Angeles')::date, 'YYYY-MM-DD') AS day,
+         SUM(COALESCE(NULLIF("properties"->>'connected_ms', '')::double precision, 0)) / 3600000.0 AS connected_hours,
+         SUM(COALESCE(NULLIF("properties"->>'active_ms', '')::double precision, 0)) / 3600000.0 AS active_hours
+       FROM "resolved_events"
+       WHERE ${stormWhere} AND "event" = 'storm_playtime_recorded'
+       GROUP BY day
+       ORDER BY day ASC`,
+      [start, now, stage],
+    ),
+    pool.query<{
+      mode: string;
+      connected_hours: number | null;
+      active_hours: number | null;
+      unique_players: string;
+    }>(
+      `SELECT
+         COALESCE("properties"->>'mode', 'unknown') AS mode,
+         SUM(COALESCE(NULLIF("properties"->>'connected_ms', '')::double precision, 0)) / 3600000.0 AS connected_hours,
+         SUM(COALESCE(NULLIF("properties"->>'active_ms', '')::double precision, 0)) / 3600000.0 AS active_hours,
+         COUNT(DISTINCT "distinct_id") AS unique_players
+       FROM "resolved_events"
+       WHERE ${stormWhere} AND "event" = 'storm_playtime_recorded'
+       GROUP BY mode
+       ORDER BY connected_hours DESC`,
+      [start, now, stage],
+    ),
+    pool.query<{
+      sessions: string;
+      mean_connected_minutes: number | null;
+      mean_active_minutes: number | null;
+    }>(
+      `SELECT
+         COUNT(*) AS sessions,
+         AVG(COALESCE(NULLIF("properties"->>'connected_ms', '')::double precision, 0)) / 60000.0 AS mean_connected_minutes,
+         AVG(COALESCE(NULLIF("properties"->>'active_ms', '')::double precision, 0)) / 60000.0 AS mean_active_minutes
+       FROM "resolved_events"
+       WHERE ${stormWhere} AND "event" = 'storm_session_ended'`,
+      [start, now, stage],
+    ),
+    pool.query<{
+      completed_first_sessions: string;
+      mean_active_minutes: number | null;
+      reached_ten_active_minutes: string;
+    }>(
+      `WITH measured AS (
+         SELECT "distinct_id", "session_id", "event", "occurred_at", "properties"
+         FROM "resolved_events"
+         WHERE ${stormWhere}
+       ),
+       first_sessions AS (
+         SELECT DISTINCT ON ("distinct_id")
+           "distinct_id",
+           "session_id" AS first_session_id
+         FROM measured
+         WHERE "event" = 'storm_session_started'
+           AND "session_id" IS NOT NULL
+           AND NULLIF("properties"->>'first_seen_at', '') IS NOT NULL
+           AND ("occurred_at" AT TIME ZONE 'America/Los_Angeles')::date =
+               ((("properties"->>'first_seen_at')::timestamptz) AT TIME ZONE 'America/Los_Angeles')::date
+         ORDER BY "distinct_id", "occurred_at" ASC
+       )
+       SELECT
+         COUNT(*) AS completed_first_sessions,
+         AVG(COALESCE(NULLIF(m."properties"->>'active_ms', '')::double precision, 0)) / 60000.0 AS mean_active_minutes,
+         COUNT(*) FILTER (WHERE COALESCE(NULLIF(m."properties"->>'active_ms', '')::double precision, 0) >= 600000) AS reached_ten_active_minutes
+       FROM measured m
+       INNER JOIN first_sessions fs
+         ON m."distinct_id" = fs."distinct_id"
+         AND m."session_id" = fs.first_session_id
+       WHERE m."event" = 'storm_session_ended'`,
+      [start, now, stage],
+    ),
+    pool.query<{
+      feature: string;
+      action: string;
+      interactions: string;
+      unique_players: string;
+    }>(
+      `SELECT
+         COALESCE("properties"->>'feature', 'unknown') AS feature,
+         COALESCE("properties"->>'action', 'unknown') AS action,
+         COUNT(*) AS interactions,
+         COUNT(DISTINCT "distinct_id") AS unique_players
+       FROM "resolved_events"
+       WHERE ${stormWhere} AND "event" = 'storm_feature_interacted'
+       GROUP BY feature, action
+       ORDER BY unique_players DESC, interactions DESC`,
+      [start, now, stage],
+    ),
+  ]);
+
+  const activeRow = activeRes.rows[0];
+  const sessRow = sessionsRes.rows[0];
+  const firstRow = firstSessionsRes.rows[0];
+  return {
+    activePlayers: {
+      dailyPlayers: toNumber(activeRow?.daily_players),
+      weeklyPlayers: toNumber(activeRow?.weekly_players),
+      monthlyPlayers: toNumber(activeRow?.monthly_players),
+    },
+    dailyNewReturning: newRetRes.rows.map((r) => ({
+      day: r.day,
+      newPlayers: toNumber(r.new_players),
+      returningPlayers: toNumber(r.returning_players),
+    })),
+    dailyPlaytime: playtimeRes.rows.map((r) => ({
+      day: r.day,
+      connectedHours: toNumber(r.connected_hours),
+      activeHours: toNumber(r.active_hours),
+    })),
+    playtimeByMode: modesRes.rows.map((r) => ({
+      mode: r.mode,
+      connectedHours: toNumber(r.connected_hours),
+      activeHours: toNumber(r.active_hours),
+      uniquePlayers: toNumber(r.unique_players),
+    })),
+    completedSessions: {
+      sessions: toNumber(sessRow?.sessions),
+      meanConnectedMinutes: toNumber(sessRow?.mean_connected_minutes),
+      meanActiveMinutes: toNumber(sessRow?.mean_active_minutes),
+    },
+    firstSessions: {
+      completedFirstSessions: toNumber(firstRow?.completed_first_sessions),
+      meanActiveMinutes: toNumber(firstRow?.mean_active_minutes),
+      reachedTenActiveMinutes: toNumber(firstRow?.reached_ten_active_minutes),
+    },
+    features: featuresRes.rows.map((r) => ({
+      feature: r.feature,
+      action: r.action,
+      interactions: toNumber(r.interactions),
+      uniquePlayers: toNumber(r.unique_players),
+    })),
+  };
+}

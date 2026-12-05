@@ -944,6 +944,17 @@
           "argoApp": "experiments"
         }
       ]
+    },
+    {
+      "id": "analytics",
+      "rootReleaseExclusions": { "analytics": "inactive" },
+      "images": ["analytics"],
+      "charts": ["analytics"],
+      "title": "Analytics",
+      "kind": "product",
+      "package": "analytics",
+      "namespaces": ["analytics"],
+      "argoApps": []
     }
   ]
 }

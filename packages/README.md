@@ -8,6 +8,8 @@ hold only scoped invariants that agents must keep in context.
 | Package                                                         | Description                                                                                               |
 | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | [alert-dashboard](alert-dashboard/)                             | Hub — snapshot overview, alert ledger, digest email, Grafana previews                                     |
+| [analytics](analytics/)                                         | First-party web & product analytics console, public ingest, UX friction timelines, and Pinterest sync     |
+| [analytics-client](analytics-client/)                           | Lightweight first-party browser (`/t.js`, ESM) and Node/Bun analytics SDK                                 |
 | [arcade](arcade/)                                               | Multi-game Discord arcade with dedicated streaming accounts, browser controllers, and per-game statistics |
 | [artifacts](artifacts/)                                         | Agent artifact review service: two-host isolated content, boards, threaded feedback, and `wait` delivery  |
 | [tracker](tracker/)                                             | Issue tracker — teams, projects, board, session actors, votes, attachments and audit history              |

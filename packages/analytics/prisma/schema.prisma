@@ -1,0 +1,130 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  runtime      = "bun"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Site {
+  siteKey    String   @id @map("site_key")
+  hostname   String
+  aliases    String[] @default([])
+  writeToken String   @map("write_token")
+  enabled    Boolean  @default(true)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("sites")
+}
+
+model Person {
+  id          String             @id @default(uuid()) @db.Uuid
+  properties  Json               @default("{}")
+  firstSeenAt DateTime           @default(now()) @map("first_seen_at") @db.Timestamptz(6)
+  lastSeenAt  DateTime           @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  distinctIds PersonDistinctId[]
+
+  @@map("persons")
+}
+
+model PersonDistinctId {
+  distinctId String   @id @map("distinct_id")
+  personId   String   @map("person_id") @db.Uuid
+  person     Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([personId], map: "person_distinct_ids_person_id_idx")
+  @@map("person_distinct_ids")
+}
+
+model Event {
+  id             String   @default(uuid()) @db.Uuid
+  occurredAt     DateTime @map("occurred_at") @db.Timestamptz(6)
+  receivedAt     DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
+  insertId       String?  @map("insert_id")
+  siteKey        String   @map("site_key")
+  stage          String   @default("prod")
+  source         String   @default("web")
+  event          String
+  distinctId     String   @map("distinct_id")
+  sessionId      String?  @map("session_id")
+  host           String?
+  pathname       String?
+  referrerDomain String?  @map("referrer_domain")
+  utmSource      String?  @map("utm_source")
+  utmMedium      String?  @map("utm_medium")
+  utmCampaign    String?  @map("utm_campaign")
+  utmContent     String?  @map("utm_content")
+  guildId        String?  @map("guild_id")
+  countryCode    String?  @map("country_code")
+  city           String?
+  browser        String?
+  os             String?
+  deviceType     String?  @map("device_type")
+  lcpMs          Float?   @map("lcp_ms")
+  inpMs          Float?   @map("inp_ms")
+  cls            Float?
+  fcpMs          Float?   @map("fcp_ms")
+  dwellMs        Int?     @map("dwell_ms")
+  maxScrollPct   Int?     @map("max_scroll_pct")
+  properties     Json     @default("{}")
+
+  @@id([id, occurredAt])
+  @@map("events")
+}
+
+model DailySiteRollup {
+  day            DateTime @db.Date
+  siteKey        String   @map("site_key")
+  host           String
+  pageviews      Int      @default(0)
+  uniqueVisitors Int      @default(0) @map("unique_visitors")
+  sessions       Int      @default(0)
+  rageclicks     Int      @default(0)
+  deadClicks     Int      @default(0) @map("dead_clicks")
+  exceptions     Int      @default(0)
+  p75LcpMs       Float?   @map("p75_lcp_ms")
+  p75InpMs       Float?   @map("p75_inp_ms")
+  p75Cls         Float?   @map("p75_cls")
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@id([day, siteKey, host])
+  @@map("daily_site_rollups")
+}
+
+model PinterestEntity {
+  entityType    String   @map("entity_type")
+  entityId      String   @map("entity_id")
+  parentId      String?  @map("parent_id")
+  name          String
+  status        String
+  objectiveType String?  @map("objective_type")
+  utmCampaign   String?  @map("utm_campaign")
+  utmContent    String?  @map("utm_content")
+  metadata      Json     @default("{}")
+  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@id([entityType, entityId])
+  @@map("pinterest_entities")
+}
+
+model PinterestDailyMetric {
+  day            DateTime @db.Date
+  entityType     String   @map("entity_type")
+  entityId       String   @map("entity_id")
+  impressions    Int      @default(0)
+  clicks         Int      @default(0)
+  outboundClicks Int      @default(0) @map("outbound_clicks")
+  spendMicros    BigInt   @default(0) @map("spend_micros")
+  conversions    Int      @default(0)
+  ctr            Float?
+  cpcMicros      BigInt?  @map("cpc_micros")
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@id([day, entityType, entityId])
+  @@map("pinterest_daily_metrics")
+}
