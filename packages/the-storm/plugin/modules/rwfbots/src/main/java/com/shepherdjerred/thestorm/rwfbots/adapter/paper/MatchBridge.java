@@ -74,7 +74,8 @@ public final class MatchBridge implements Consumer<MatchNotification> {
       com.shepherdjerred.thestorm.rwf.app.MatchView view,
       com.shepherdjerred.thestorm.rwf.app.MatchSummons summons,
       com.shepherdjerred.thestorm.rwf.app.NameTags nameTags,
-      com.shepherdjerred.thestorm.rwf.app.MatchCrates crates) {}
+      com.shepherdjerred.thestorm.rwf.app.MatchCrates crates,
+      BondRuntime bonds) {}
 
   public MatchBridge(Parts parts) {
     this.parts = parts;
@@ -97,7 +98,7 @@ public final class MatchBridge implements Consumer<MatchNotification> {
     var transition = Transition.of(notification);
     change(transition.change(), transition.after());
     for (var effect : transition.effects()) {
-      effect(effect);
+      effect(effect, transition.after());
     }
     phase(transition.after());
   }
@@ -121,6 +122,8 @@ public final class MatchBridge implements Consumer<MatchNotification> {
               .bot(left.uuid())
               .flatMap(BotBody::profile)
               .ifPresent(p -> parts.loop().unregister(p.id()));
+      case Transition.Change.Damaged damaged ->
+          parts.bonds().onDamaged(damaged.victim(), damaged.attacker());
       case Transition.Change.KitPicked _,
           Transition.Change.Ticked _,
           Transition.Change.ForceStarted _,
@@ -131,7 +134,6 @@ public final class MatchBridge implements Consumer<MatchNotification> {
           Transition.Change.MapFailed _,
           Transition.Change.BallotOpened _,
           Transition.Change.Voted _,
-          Transition.Change.Damaged _,
           Transition.Change.Operated _ -> {}
     }
   }
@@ -153,6 +155,7 @@ public final class MatchBridge implements Consumer<MatchNotification> {
                   parts
                       .logger()
                       .warn("rwfbots: {} could not pick kit {}: {}", bot.name(), kit, refusal));
+          parts.bonds().onLobbyJoined(uuid, after);
         });
   }
 
@@ -181,9 +184,11 @@ public final class MatchBridge implements Consumer<MatchNotification> {
     died.killer()
         .flatMap(parts.roster()::bot)
         .ifPresent(killer -> killer.tally(killer.tally().kill()));
+    parts.bonds().onDied(died.victim(), died.killer());
   }
 
   private void clicked(Transition.Change.BombClicked click, MatchState after) {
+    parts.bonds().onBombClicked(click.uuid(), click.bombId());
     after
         .bomb(click.bombId())
         .ifPresent(bomb ->
@@ -194,7 +199,7 @@ public final class MatchBridge implements Consumer<MatchNotification> {
                     new Location(parts.world(), bomb.x() + 0.5, bomb.y() + 0.5, bomb.z() + 0.5)));
   }
 
-  private void effect(Transition.Effect effect) {
+  private void effect(Transition.Effect effect, MatchState after) {
     switch (effect) {
       case Transition.Effect.Teleported teleported -> bump(teleported.uuid());
       case Transition.Effect.Spectating spectating -> bump(spectating.uuid());
@@ -204,7 +209,7 @@ public final class MatchBridge implements Consumer<MatchNotification> {
               .bot(restored.uuid())
               .flatMap(BotBody::profile)
               .ifPresent(profile -> parts.loop().unregister(profile.id()));
-      case Transition.Effect.StatRecorded stat -> stat(stat);
+      case Transition.Effect.StatRecorded stat -> stat(stat, after);
       case Transition.Effect.Killed killed -> killed.victims().forEach(this::killed);
       case Transition.Effect.Equipped _,
           Transition.Effect.Frozen _,
@@ -212,17 +217,18 @@ public final class MatchBridge implements Consumer<MatchNotification> {
     }
   }
 
-  private void stat(Transition.Effect.StatRecorded stat) {
-    parts
-        .roster()
-        .bot(stat.uuid())
-        .ifPresent(bot -> {
-          switch (stat.stat()) {
-            case "Armed" -> bot.tally(bot.tally().plant());
-            case "Defused" -> bot.tally(bot.tally().defuse());
-            default -> {}
-          }
-        });
+  private void stat(Transition.Effect.StatRecorded stat, MatchState after) {
+    switch (stat.stat()) {
+      case "Armed" -> {
+        parts.roster().bot(stat.uuid()).ifPresent(bot -> bot.tally(bot.tally().plant()));
+        parts.bonds().onObjectiveCompleted(stat.uuid(), true, after);
+      }
+      case "Defused" -> {
+        parts.roster().bot(stat.uuid()).ifPresent(bot -> bot.tally(bot.tally().defuse()));
+        parts.bonds().onObjectiveCompleted(stat.uuid(), false, after);
+      }
+      default -> {}
+    }
   }
 
   private void bump(UUID uuid) {
@@ -298,6 +304,7 @@ public final class MatchBridge implements Consumer<MatchNotification> {
       bot.profile(profile, ThinkLoop.seed(seed, profile.id().value(), 0));
       parts.loop().register(profile);
     }
+    parts.bonds().beginMatch(after, ids);
     if (!parts.roster().harness().active(after.matchId()))
       parts
           .learning()
@@ -330,12 +337,15 @@ public final class MatchBridge implements Consumer<MatchNotification> {
   }
 
   private void ended(MatchState after) {
+    var shouldSettle =
+        after.phase() == MatchState.Phase.ENDED
+            && !parts.roster().harness().controlled(after.matchId());
+    parts.bonds().endMatch(after, shouldSettle);
     parts.learning().end();
     parts.loop().endMatch();
     parts.roster().session(null);
     parts.traces().ifPresent(traces -> logFailure(traces.end(), "close the trace file"));
-    if (after.phase() == MatchState.Phase.ENDED
-        && !parts.roster().harness().controlled(after.matchId())) {
+    if (shouldSettle) {
       settle(after);
     }
   }

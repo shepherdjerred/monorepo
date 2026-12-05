@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.rwfbots.adapter.content;
 
 import com.shepherdjerred.thestorm.rwfbots.app.Governor;
 import com.shepherdjerred.thestorm.rwfbots.app.ThinkRates;
+import com.shepherdjerred.thestorm.rwfbots.domain.bond.BondSettings;
 import com.shepherdjerred.thestorm.rwfbots.domain.chat.ChatSettings;
 import com.shepherdjerred.thestorm.rwfbots.domain.difficulty.Lever;
 import com.shepherdjerred.thestorm.rwfbots.domain.personality.Lines;
@@ -27,6 +28,7 @@ import java.util.regex.Pattern;
  * @param awareness the ray budget per think job
  * @param traces decision trace recording
  * @param chat what bots say in the match world
+ * @param bonding bot-player bonding settings and rollout flag cadence
  */
 public record RwfBotsConfig(
     Think think,
@@ -35,7 +37,8 @@ public record RwfBotsConfig(
     Draft draft,
     Awareness awareness,
     Traces traces,
-    Chat chat) {
+    Chat chat,
+    Bonding bonding) {
 
   public RwfBotsConfig {
     levers = Map.copyOf(levers);
@@ -49,8 +52,9 @@ public record RwfBotsConfig(
     for (var key : levers.keySet()) {
       Lever.byKey(key);
     }
-    // Builds the chat settings once so a bad chat section fails at load.
+    // Builds the chat and bonding settings once so a bad section fails at load.
     var _ = chat.toSettings();
+    var _ = bonding.toSettings();
   }
 
   /**
@@ -296,6 +300,51 @@ public record RwfBotsConfig(
           Voice.Verbosity.QUIET, quiet,
           Voice.Verbosity.NORMAL, normal,
           Voice.Verbosity.CHATTY, chatty);
+    }
+  }
+
+  /**
+   * Bot-player bonding; also gated by the managed flag {@code the-storm-rwfbots-bonding-enabled}.
+   *
+   * @param enabled whether bonding is enabled at all; when false the flag is never evaluated
+   * @param flagRefreshSeconds how often the flag is evaluated again
+   * @param proximityRadius distance in blocks for proximity aura, shared kill bursts and fuse bonus
+   * @param standRadius distance in blocks within which allied kills count toward a shared stand
+   * @param standDecaySeconds seconds without an enemy kill before an active stand seals
+   * @param assistWindowSeconds seconds within which both damaging an enemy counts as an assist
+   * @param saveWindowSeconds seconds within which killing a partner's attacker counts as a save
+   * @param saveHealthThreshold maximum remaining HP of the saved partner to count as a clutch save
+   * @param maxReturningSlots maximum returning bonded bots prioritized per match draft
+   * @param maxMemoriesPerPair maximum episodic memories retained per player-personality pair
+   */
+  public record Bonding(
+      boolean enabled,
+      int flagRefreshSeconds,
+      double proximityRadius,
+      double standRadius,
+      int standDecaySeconds,
+      int assistWindowSeconds,
+      int saveWindowSeconds,
+      double saveHealthThreshold,
+      int maxReturningSlots,
+      int maxMemoriesPerPair) {
+
+    public Bonding {
+      if (flagRefreshSeconds < 1) {
+        throw new IllegalArgumentException("bonding.flagRefreshSeconds must be at least 1");
+      }
+    }
+
+    public BondSettings toSettings() {
+      return new BondSettings(
+          proximityRadius,
+          standRadius,
+          standDecaySeconds,
+          assistWindowSeconds,
+          saveWindowSeconds,
+          saveHealthThreshold,
+          maxReturningSlots,
+          maxMemoriesPerPair);
     }
   }
 

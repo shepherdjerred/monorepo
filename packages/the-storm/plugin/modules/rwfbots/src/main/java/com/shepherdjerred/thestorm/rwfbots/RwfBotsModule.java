@@ -7,13 +7,17 @@ import com.shepherdjerred.thestorm.rwfbots.adapter.content.NavFiles;
 import com.shepherdjerred.thestorm.rwfbots.adapter.content.NavResources;
 import com.shepherdjerred.thestorm.rwfbots.adapter.content.PersonalityFiles;
 import com.shepherdjerred.thestorm.rwfbots.adapter.content.RwfBotsConfig;
+import com.shepherdjerred.thestorm.rwfbots.adapter.db.JooqBondStore;
 import com.shepherdjerred.thestorm.rwfbots.adapter.db.JooqPersonalityStatsStore;
 import com.shepherdjerred.thestorm.rwfbots.adapter.inference.AcceptedModels;
 import com.shepherdjerred.thestorm.rwfbots.adapter.inference.DiagnosticModels;
 import com.shepherdjerred.thestorm.rwfbots.adapter.paper.Bodies;
 import com.shepherdjerred.thestorm.rwfbots.adapter.paper.RwfBotsPaper;
+import com.shepherdjerred.thestorm.rwfbots.adapter.remote.FlagsBondingGate;
 import com.shepherdjerred.thestorm.rwfbots.adapter.remote.FlagsChatGate;
 import com.shepherdjerred.thestorm.rwfbots.adapter.remote.FlagsLearningGate;
+import com.shepherdjerred.thestorm.rwfbots.app.BondCache;
+import com.shepherdjerred.thestorm.rwfbots.app.BondingGate;
 import com.shepherdjerred.thestorm.rwfbots.app.ChatGate;
 import com.shepherdjerred.thestorm.rwfbots.app.NavCatalog;
 import com.shepherdjerred.thestorm.rwfbots.app.StatsCache;
@@ -54,10 +58,12 @@ public final class RwfBotsModule implements StormModule {
       Optional<World> lobbyWorld,
       Optional<Supplier<long[]>> tickTimes,
       Optional<ChatGate> chatGate,
-      Optional<LearningGate> learningGate) {
+      Optional<LearningGate> learningGate,
+      Optional<BondingGate> bondingGate) {
 
     public static Hooks production() {
       return new Hooks(
+          Optional.empty(),
           Optional.empty(),
           Optional.empty(),
           Optional.empty(),
@@ -88,10 +94,6 @@ public final class RwfBotsModule implements StormModule {
 
   @Override
   public void enable(ModuleContext context) {
-    context
-        .services()
-        .require(com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class)
-        .stateless(id());
     var models =
         new DiagnosticModels(
             new DiagnosticModels.Parts(
@@ -127,6 +129,28 @@ public final class RwfBotsModule implements StormModule {
                   }
                 },
                 context.scheduler().mainThread());
+    var bondStore = new JooqBondStore(context.database());
+    var bondCache = new BondCache();
+    context
+        .services()
+        .require(com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class)
+        .register(
+            id(),
+            player ->
+                bondStore.deleteForPlayer(player).thenRun(() -> bondCache.evictPlayer(player)));
+    var _ =
+        bondStore
+            .loadAll()
+            .whenCompleteAsync(
+                (records, failure) -> {
+                  if (failure != null) {
+                    context.logger().error("rwfbots: could not read bond records", failure);
+                  } else {
+                    bondCache.load(records);
+                    context.logger().info("rwfbots: {} bond records loaded", records.size());
+                  }
+                },
+                context.scheduler().mainThread());
     var bodies = hooks.bodies().map(make -> make.apply(context)).orElseGet(() -> citizens(context));
     var world = hooks.world().orElseGet(() -> rwfWorld(context, RwfWorldName.Worlds::maps));
     var lobbyWorld =
@@ -156,6 +180,10 @@ public final class RwfBotsModule implements StormModule {
         config.chat().enabled()
             ? hooks.chatGate().orElseGet(() -> flagsChatGate(context, world))
             : ChatGate.closed();
+    var bondingGate =
+        config.bonding().enabled()
+            ? hooks.bondingGate().orElseGet(() -> flagsBondingGate(context, world))
+            : BondingGate.closed();
     paper =
         RwfBotsPaper.start(
             context,
@@ -165,6 +193,9 @@ public final class RwfBotsModule implements StormModule {
                 nav,
                 stats,
                 store,
+                bondCache,
+                bondStore,
+                bondingGate,
                 bodies,
                 world,
                 lobbyWorld,
@@ -198,6 +229,20 @@ public final class RwfBotsModule implements StormModule {
         uuid -> {},
         new com.shepherdjerred.thestorm.rwfbots.adapter.paper.SnapshotCapture.Capabilities(
             view::noFallUntil, context.time()));
+  }
+
+  private static BondingGate flagsBondingGate(ModuleContext context, World world) {
+    var base = Optional.ofNullable(System.getenv("FLAGS_URL")).filter(v -> !v.isBlank());
+    var deployment =
+        Optional.ofNullable(System.getenv("FLAGS_DEPLOYMENT")).filter(v -> !v.isBlank());
+    if (base.isEmpty() || deployment.isEmpty()) {
+      context
+          .logger()
+          .info("rwfbots: bonding flag bootstrap absent; bonding stays open by default");
+      return BondingGate.open();
+    }
+    return new FlagsBondingGate(
+        URI.create(base.orElseThrow()), deployment.orElseThrow(), world.getName());
   }
 
   /** The managed chat flag from the environment; closed, with a warning, when Flags is unset. */

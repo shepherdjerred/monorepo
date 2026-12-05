@@ -69,7 +69,7 @@ final class LobbyChatTest {
     var hello = director.on(new ChatMoment.HumanSaid(ALICE, "heyyy all"), lobby(List.of()), T0);
     var chat =
         director.on(
-            new ChatMoment.HumanSaid(ALICE, "what kit is best?"),
+            new ChatMoment.HumanSaid(ALICE, "cool map today"),
             lobby(List.of()),
             T0.plusSeconds(30));
 

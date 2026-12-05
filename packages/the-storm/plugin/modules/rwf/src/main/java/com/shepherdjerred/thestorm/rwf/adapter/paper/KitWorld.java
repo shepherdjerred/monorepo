@@ -169,7 +169,7 @@ final class KitWorld {
           var computed =
               KitCombat.damage(
                   hit, Optional.empty(), side.orElseThrow(), runner.match().random(runner.now()));
-          var dealt = PaperKitResistance.apply(victim, computed, damage.cause());
+          var dealt = runner.incomingDamage(victim, computed, damage.cause());
           tracker.hit(victim, dealt, damage.by().map(CombatantId::uuid), damage.cause());
           Harm.take(victim, dealt);
         });

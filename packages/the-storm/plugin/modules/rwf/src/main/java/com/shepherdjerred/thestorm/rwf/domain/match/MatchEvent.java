@@ -265,8 +265,22 @@ public sealed interface MatchEvent {
    * @param id who
    * @param bombId which bomb
    * @param now when
+   * @param bonusSeconds extra seconds shaved off the attempt when this combatant joins it
    */
-  record BombClicked(CombatantId id, String bombId, Instant now) implements MatchEvent {}
+  record BombClicked(CombatantId id, String bombId, Instant now, int bonusSeconds)
+      implements MatchEvent {
+
+    public BombClicked {
+      if (bonusSeconds < 0) {
+        throw new IllegalArgumentException("bonusSeconds must not be negative: " + bonusSeconds);
+      }
+    }
+
+    /** A click with no extra bonus seconds beyond the fuse itself. */
+    public BombClicked(CombatantId id, String bombId, Instant now) {
+      this(id, bombId, now, 0);
+    }
+  }
 
   /**
    * A combatant is holding right-click on a bomb with the Bomb Fuse. Each sample continues the
@@ -275,8 +289,22 @@ public sealed interface MatchEvent {
    * @param id who
    * @param bombId which bomb
    * @param now when
+   * @param bonusSeconds extra seconds shaved off the attempt when this combatant joins it
    */
-  record BombHeld(CombatantId id, String bombId, Instant now) implements MatchEvent {}
+  record BombHeld(CombatantId id, String bombId, Instant now, int bonusSeconds)
+      implements MatchEvent {
+
+    public BombHeld {
+      if (bonusSeconds < 0) {
+        throw new IllegalArgumentException("bonusSeconds must not be negative: " + bonusSeconds);
+      }
+    }
+
+    /** A hold sample with no extra bonus seconds beyond the fuse itself. */
+    public BombHeld(CombatantId id, String bombId, Instant now) {
+      this(id, bombId, now, 0);
+    }
+  }
 
   /**
    * A combatant turned their head: their whole-degree yaw or pitch changed. Clears Red Warfare's

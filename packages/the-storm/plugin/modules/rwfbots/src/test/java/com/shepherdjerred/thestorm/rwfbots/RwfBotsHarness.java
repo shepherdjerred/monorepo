@@ -127,6 +127,7 @@ public final class RwfBotsHarness implements AutoCloseable {
 
   public final AtomicBoolean learningFlag = new AtomicBoolean(false);
   public final AtomicInteger learningEvaluations = new AtomicInteger();
+  public final AtomicBoolean bondingFlag = new AtomicBoolean(true);
 
   private RwfBotsHarness(ServerMock server, WorldMock world, StormDatabase database) {
     this.server = server;
@@ -158,6 +159,16 @@ public final class RwfBotsHarness implements AutoCloseable {
                         learningEvaluations.incrementAndGet();
                         return CompletableFuture.completedFuture(
                             new Decision(learningFlag.get(), Source.FLAGS));
+                      }
+
+                      @Override
+                      public void close() {}
+                    }),
+                Optional.of(
+                    new com.shepherdjerred.thestorm.rwfbots.app.BondingGate() {
+                      @Override
+                      public CompletableFuture<Boolean> enabled() {
+                        return CompletableFuture.completedFuture(bondingFlag.get());
                       }
 
                       @Override
@@ -311,6 +322,11 @@ public final class RwfBotsHarness implements AutoCloseable {
   /** Human viewer with the fixture's supported full-cube line-of-sight contract. */
   public PlayerMock player(String name) {
     return com.shepherdjerred.thestorm.rwfbots.testing.SightPlayers.add(server, name);
+  }
+
+  /** Human viewer with a fixed UUID, for cross-restart persistence tests. */
+  public PlayerMock player(String name, UUID uuid) {
+    return com.shepherdjerred.thestorm.rwfbots.testing.SightPlayers.add(server, name, uuid);
   }
 
   public BotRoster roster() {

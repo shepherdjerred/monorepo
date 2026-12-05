@@ -76,6 +76,7 @@ public final class BotTicker {
   private final com.shepherdjerred.thestorm.rwf.app.ObservationSource observations;
   private final com.shepherdjerred.thestorm.rwfbots.app.learning.MatchLearning learning;
   private final TacticalObservations tactical;
+  private final BondRuntime bonds;
   private final ComponentLogger logger;
   private boolean inLobby;
   private final ThinkStats staleness = new ThinkStats();
@@ -127,6 +128,7 @@ public final class BotTicker {
       com.shepherdjerred.thestorm.rwf.app.ObservationSource observations,
       com.shepherdjerred.thestorm.rwfbots.app.learning.MatchLearning learning,
       TacticalObservations tactical,
+      BondRuntime bonds,
       ComponentLogger logger) {}
 
   public BotTicker(Parts parts) {
@@ -142,6 +144,7 @@ public final class BotTicker {
     this.observations = parts.observations();
     this.learning = parts.learning();
     this.tactical = parts.tactical();
+    this.bonds = parts.bonds();
     this.logger = parts.logger();
   }
 
@@ -202,6 +205,7 @@ public final class BotTicker {
     var match = session.orElseThrow();
     settleLandings();
     var snapshot = match.capture().capture(tick, state.orElseThrow());
+    bonds.onTick(snapshot, match.ids());
     chat.ifPresent(talk -> talk.tick(Optional.of(snapshot)));
     var clouds = tactical.capture(loop, state.orElseThrow(), tick);
     roster.harness().captureTick(match.matchId(), tick);
@@ -319,15 +323,7 @@ public final class BotTicker {
     input = freshTarget(input, match.nav().grid());
     input = obscureTarget(input, frame.clouds());
     input = roster.harness().input(match.matchId(), input, match.nav());
-    var context =
-        new ReflexContext(
-            match.nav(),
-            profile.levers(),
-            PaperLoadouts.available(
-                bot.loadout(self.orElseThrow().kit()), roster.bodies().entity(bot.uuid())),
-            roster.harness().controlled(match.matchId())
-                ? ReflexContext.Habits.NONE
-                : ReflexContext.Habits.of(profile.archetype(), profile.quirks()));
+    var context = reflexContext(bot, profile, self.orElseThrow(), match);
     roster.bodies().entity(bot.uuid()).ifPresent(CrateGear::equip);
     if (communicating(bot, input, match)) return;
     var step = Reflex.tick(bot.reflex(), input, context, bot.random());
@@ -365,6 +361,22 @@ public final class BotTicker {
         commands,
         new BodyDriver.Navigation(match.ids(), tick, Optional.of(match.nav().graph().bounds())));
     driver.shutDoorBehind(bot, escape(input, percept, bot));
+  }
+
+  private ReflexContext reflexContext(
+      BotBody bot, BotProfile profile, CombatantView self, MatchSession match) {
+    var controlled = roster.harness().controlled(match.matchId());
+    var levers =
+        controlled ? profile.levers() : bonds.effectiveLevers(bot.uuid(), profile.levers());
+    var habits =
+        controlled
+            ? ReflexContext.Habits.NONE
+            : ReflexContext.Habits.of(profile.archetype(), profile.quirks());
+    return new ReflexContext(
+        match.nav(),
+        levers,
+        PaperLoadouts.available(bot.loadout(self.kit()), roster.bodies().entity(bot.uuid())),
+        habits);
   }
 
   /**

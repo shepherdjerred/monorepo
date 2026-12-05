@@ -83,6 +83,8 @@ public final class ThinkLoop {
   private final AtomicBoolean running = new AtomicBoolean();
   private final AtomicInteger generation = new AtomicInteger();
   private final ConcurrentHashMap<CombatantId, BotProfile> profiles = new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<CombatantId, Map<CombatantId, Double>> buddyAffinities =
+      new ConcurrentHashMap<>();
   private final ConcurrentHashMap<CombatantId, Integer> epochs = new ConcurrentHashMap<>();
   private final Set<CombatantId> replans = ConcurrentHashMap.newKeySet();
   private final Set<CombatantId> abandons = ConcurrentHashMap.newKeySet();
@@ -147,6 +149,7 @@ public final class ThinkLoop {
     deliveredReports.clear();
     callouts.clear();
     profiles.clear();
+    buddyAffinities.clear();
     epochs.clear();
     replans.clear();
     abandons.clear();
@@ -195,6 +198,7 @@ public final class ThinkLoop {
     callouts.clear();
     match = null;
     profiles.clear();
+    buddyAffinities.clear();
     epochs.clear();
     replans.clear();
     abandons.clear();
@@ -255,9 +259,19 @@ public final class ThinkLoop {
 
   public void unregister(CombatantId bot) {
     profiles.remove(bot);
+    buddyAffinities.remove(bot);
     epochs.remove(bot);
     replans.remove(bot);
     abandons.remove(bot);
+  }
+
+  /** Replaces per-bot buddy-slot affinity bonuses toward human teammates for this match. */
+  public void buddyAffinities(Map<CombatantId, Map<CombatantId, Double>> affinities) {
+    var copied = TeamBrain.TeamSituation.copyBuddyAffinities(affinities);
+    for (var entry : copied.entrySet()) {
+      buddyAffinities.put(entry.getKey(), entry.getValue());
+    }
+    buddyAffinities.keySet().removeIf(id -> !copied.containsKey(id));
   }
 
   public Optional<BotProfile> profile(CombatantId bot) {
@@ -983,12 +997,17 @@ public final class ThinkLoop {
         return new PendingTeam(unchanged, Optional.empty());
       }
       var current = cycle.current();
+      var affinities =
+          buddyAffinities.isEmpty()
+              ? Map.<CombatantId, Map<CombatantId, Double>>of()
+              : Map.copyOf(buddyAffinities);
       return new PendingTeam(
           unchanged,
           Optional.of(
               TeamBrain.prepare(
                   team.board,
-                  new TeamBrain.TeamSituation(current.nav(), snapshot, views, members))));
+                  new TeamBrain.TeamSituation(
+                      current.nav(), snapshot, views, members, affinities))));
     }
 
     private boolean retakeInvalidated(Team team, WorldSnapshot snapshot) {

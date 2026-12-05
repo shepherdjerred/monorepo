@@ -1319,14 +1319,32 @@ final class MatchRunner implements MatchView, MatchEvents {
     return admission.snapshotRefusal(player, retry);
   }
 
+  /**
+   * Final incoming damage on {@code victim} for {@code type}: applies potion Resistance and any
+   * optional combat modifier (clamped to {@code [0.5, 1.0]}).
+   */
+  double incomingDamage(Player victim, double damage, AttackType type) {
+    var resisted = PaperKitResistance.apply(victim, damage, type);
+    var multiplier =
+        Math.clamp(
+            parts.bots().combatModifiers().incomingDamageMultiplier(victim.getUniqueId()),
+            0.5,
+            1.0);
+    return resisted * multiplier;
+  }
+
   /** A member right-clicked a bomb while holding the fuse. A tap earns a slice of the clock. */
   Optional<MatchError> clickBomb(CombatantId id, String bombId) {
-    return handle(new MatchEvent.BombClicked(id, bombId, now()));
+    var bonus =
+        Math.clamp(parts.bots().combatModifiers().bonusFuseSeconds(id.uuid(), bombId), 0, 3);
+    return handle(new MatchEvent.BombClicked(id, bombId, now(), bonus));
   }
 
   /** A member is still holding right-click on the bomb. Holding earns the clock in full. */
   private void holdBomb(CombatantId id, String bombId) {
-    handle(new MatchEvent.BombHeld(id, bombId, now()));
+    var bonus =
+        Math.clamp(parts.bots().combatModifiers().bonusFuseSeconds(id.uuid(), bombId), 0, 3);
+    handle(new MatchEvent.BombHeld(id, bombId, now(), bonus));
   }
 
   /**

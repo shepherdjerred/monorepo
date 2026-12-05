@@ -215,7 +215,7 @@ final class Napalm {
     var random = runner.match().random(runner.now());
     var hit = DamageFormula.Hit.of(KitAttacks.NAPALM, amount, KitFactory.armor(victim));
     var damage =
-        PaperKitResistance.apply(
+        runner.incomingDamage(
             victim,
             KitCombat.damage(hit, Optional.empty(), side.orElseThrow(), random),
             KitAttacks.NAPALM);
