@@ -39,7 +39,7 @@ describe("projectDeploymentFlags", () => {
     ).toEqual({ kind: "value", value: false });
     expect(evaluateString(prodFlags, "scout-explore-model")).toEqual({
       kind: "value",
-      value: "gpt-5.6-luna",
+      value: "gpt-6-luna",
     });
 
     const betaFlags = projectDeploymentById("scout/beta");
