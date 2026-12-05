@@ -3,15 +3,16 @@ import hashlib
 import io
 import tarfile
 import unittest
+from typing import BinaryIO
 from unittest.mock import patch
 
-from verify_forum_assembly_layers import COPY_FORUM, IGNORED_CONTENT, layer_entries
+from verify_forum_assembly_layers import COPY_FORUM, IGNORED_CONTENT, LayerDescriptor, LayerEntries, layer_entries
 
 README = "opt/storm-forum/README.md"
 HISTORY = "opt/storm-forum/assets/history/example.json"
 
 
-def read_layer(items, *, corrupt_diff_id=False):
+def read_layer(items: list[tuple[str, bytes, int]], *, corrupt_diff_id: bool = False) -> LayerEntries:
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w") as archive:
         for path, body, mode in items:
@@ -21,14 +22,17 @@ def read_layer(items, *, corrupt_diff_id=False):
             archive.addfile(member, io.BytesIO(body))
     raw = buffer.getvalue()
     compressed = gzip.compress(raw)
-    descriptor = {
+    descriptor: LayerDescriptor = {
         "size": len(compressed),
         "digest": f"sha256:{hashlib.sha256(compressed).hexdigest()}",
         "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
     }
     expected = hashlib.sha256(raw if not corrupt_diff_id else b"other").hexdigest()
-    with patch("verify_forum_assembly_layers.subprocess.run") as command:
-        command.side_effect = lambda *args, **kwargs: kwargs["stdout"].write(compressed)
+
+    def write_blob(*_args: object, stdout: BinaryIO, **_options: object) -> None:
+        stdout.write(compressed)
+
+    with patch("verify_forum_assembly_layers.subprocess.run", side_effect=write_blob):
         return layer_entries("example.invalid/forum", descriptor, f"sha256:{expected}", IGNORED_CONTENT[COPY_FORUM])
 
 

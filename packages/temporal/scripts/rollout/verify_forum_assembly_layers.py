@@ -9,7 +9,9 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+from collections.abc import Mapping
 from pathlib import PurePosixPath
+from typing import TypedDict
 
 COPY_DEPENDENCIES = "COPY /app/packages /app/packages # buildkit"
 COPY_FORUM = "COPY packages/storm-forum /opt/storm-forum"
@@ -34,10 +36,41 @@ REVIEWED_ASSEMBLY = {
 }
 MAX_COMPRESSED = 64 * 1024 * 1024
 MAX_EXPANDED = 128 * 1024 * 1024
+EntryMetadata = tuple[bytes, int, int, int, str, str, str, int | float, Mapping[str, str]]
+LayerEntries = dict[str, tuple[EntryMetadata, str | None]]
 
 
-def entries(archive, ignored):
-    result = {}
+class LayerDescriptor(TypedDict):
+    size: int
+    digest: str
+    mediaType: str
+
+
+class ImageReference(TypedDict):
+    uri: str
+    digest: str
+
+
+class ImageLayers(TypedDict):
+    diffIds: list[str]
+
+
+class CandidateLayers(ImageLayers):
+    commands: list[str]
+
+
+class ProofInput(TypedDict):
+    images: list[ImageReference]
+    candidate: CandidateLayers
+    prior: ImageLayers
+
+
+class ImageManifest(TypedDict):
+    layers: list[LayerDescriptor]
+
+
+def entries(archive: tarfile.TarFile, ignored: frozenset[str]) -> LayerEntries:
+    result: LayerEntries = {}
     for member in archive:
         name = member.name
         path = PurePosixPath(name)
@@ -54,8 +87,14 @@ def entries(archive, ignored):
             raise ValueError("Forum assembly layer has unexpected tar entries")
         body = None
         if member.isfile() and name not in ignored:
-            with archive.extractfile(member) as source:
-                body = hashlib.file_digest(source, "sha256").hexdigest()
+            source = archive.extractfile(member)
+            if source is None:
+                raise ValueError("Forum assembly layer omitted regular file contents")
+            digest = hashlib.sha256()
+            with source:
+                while chunk := source.read(1024 * 1024):
+                    digest.update(chunk)
+            body = digest.hexdigest()
         metadata = (
             member.type,
             member.mode,
@@ -71,7 +110,7 @@ def entries(archive, ignored):
     return result
 
 
-def layer_entries(uri, descriptor, diff_id, ignored):
+def layer_entries(uri: str, descriptor: LayerDescriptor, diff_id: str, ignored: frozenset[str]) -> LayerEntries:
     size = descriptor["size"]
     if (
         type(size) is not int
@@ -111,13 +150,13 @@ def layer_entries(uri, descriptor, diff_id, ignored):
             return entries(archive, ignored)
 
 
-def prove(architecture, images, candidate, prior):
+def prove(architecture: str, images: list[ImageReference], candidate: CandidateLayers, prior: ImageLayers) -> None:
     resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_EXPANDED, MAX_EXPANDED))
     selections = (candidate, prior)
-    descriptors = []
+    descriptors: list[list[LayerDescriptor]] = []
     for image, selection in zip(images, selections, strict=True):
         reference = f"{image['uri']}@{image['digest']}"
-        manifest = json.loads(
+        manifest: ImageManifest = json.loads(
             subprocess.check_output(
                 ["crane", "manifest", "--platform", f"linux/{architecture}", reference],
                 timeout=30,
@@ -150,7 +189,8 @@ def prove(architecture, images, candidate, prior):
 
 if __name__ == "__main__":
     try:
-        prove(sys.argv[1], **json.loads(sys.argv[2]))
+        proof: ProofInput = json.loads(sys.argv[2])
+        prove(sys.argv[1], **proof)
     except (ValueError, OSError, KeyError, tarfile.TarError, subprocess.SubprocessError) as error:
         raise SystemExit(f"Forum assembly layer proof refused: {error}") from error
     print("Forum assembly layers verified")
