@@ -12,6 +12,7 @@ import {
   publicationOwners,
   type PublicationOwners,
 } from "@shepherdjerred/ops-model/delivery-catalog/publication-owners.ts";
+import { parseArgs } from "node:util";
 import { z } from "zod";
 import { readRequiredHandoff, writeJsonHandoff } from "../lib/ci/ci-handoff.ts";
 import {
@@ -64,8 +65,14 @@ export function siteArchivePublications(
 }
 
 async function main(): Promise<void> {
-  if (Bun.argv.length > 2)
-    throw new Error("write-site-archive-handoff.ts accepts no arguments");
+  // Accept retired `--catalog-v2` as a no-op until the post-#5686
+  // woodpecker-config-extension image rolls out and stops emitting it.
+  parseArgs({
+    args: Bun.argv.slice(2),
+    strict: true,
+    allowPositionals: false,
+    options: { "catalog-v2": { type: "boolean", default: false } },
+  });
   const owners = publicationOwners();
   const rawScout: unknown = JSON.parse(
     await readRequiredHandoff("scout-site-artifacts"),
