@@ -23,7 +23,37 @@ export function subRecipeStageKey(index: number, key: string): string {
 /** The stage a human approval of a model tofu deployment's saved plan settles. */
 export const PLAN_APPROVAL_STAGE_KEY = "approve/plan";
 
+/** The approve step's stage, which runs while a saved plan waits on its decision. */
+export const APPROVE_STEP_KEY = stepStageKey("step", "approve");
+
+/** The attestation step's stage, which runs while an operator-run deployment waits on attestations. */
+export const ATTESTATION_STEP_KEY = stepStageKey("step", "attestation");
+
 /** The stage an operator attestation of a declared operator-run stage settles. */
 export function attestationStageKey(stage: string): string {
   return `attest/${stage}`;
+}
+
+/**
+ * Pure mirror of `AWAITING_HUMAN_GATE`: a running deployment parked solely on
+ * a human saved-plan decision or an operator-run attestation gate, with no
+ * active in-cluster step running.
+ */
+export function isAwaitingHumanGate(detail: {
+  status: string;
+  stages: readonly { key: string; status: string }[];
+}): boolean {
+  if (detail.status !== "running") return false;
+  const runningKeys = detail.stages
+    .filter((stage) => stage.status === "running")
+    .map((stage) => stage.key);
+  if (runningKeys.length !== 1) return false;
+  const [only] = runningKeys;
+  if (only === ATTESTATION_STEP_KEY) return true;
+  if (only !== APPROVE_STEP_KEY) return false;
+  return !detail.stages.some(
+    (stage) =>
+      stage.key === PLAN_APPROVAL_STAGE_KEY &&
+      (stage.status === "succeeded" || stage.status === "failed"),
+  );
 }

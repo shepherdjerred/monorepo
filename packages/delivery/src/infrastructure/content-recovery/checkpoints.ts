@@ -5,6 +5,7 @@ import type { Delivery } from "#infrastructure/delivery.ts";
 import { audit, fingerprint } from "#infrastructure/delivery-records.ts";
 import { pendingDeliveryObservations } from "#infrastructure/delivery-data.ts";
 import { holdPlatformLock } from "#infrastructure/platform/lifecycle.ts";
+import { AWAITING_HUMAN_GATE } from "#infrastructure/selection/views.ts";
 import { deliveryOperationId } from "#shared/operation-id.ts";
 import {
   ContentRecoveryIntentSchema,
@@ -114,8 +115,13 @@ export async function recordContentRecoveryBarrier(
         barrierRestoredAt: null,
       },
     });
+    // Human-gated running deployments have no active in-cluster step (AI-572, AI-1339).
     const running = await tx.deployment.count({
-      where: { id: { not: row.id }, status: "running" },
+      where: {
+        id: { not: row.id },
+        status: "running",
+        NOT: AWAITING_HUMAN_GATE,
+      },
     });
     if (
       other !== 0 ||

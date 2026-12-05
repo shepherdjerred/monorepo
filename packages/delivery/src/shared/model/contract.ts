@@ -66,6 +66,13 @@ export function recipeComponents(definition: RecipeDefinition): string[] {
   return bindings.recipeComponents(definition);
 }
 export const PLAN_APPROVAL_STAGE_KEY = stageKeys.PLAN_APPROVAL_STAGE_KEY;
+export const APPROVE_STEP_KEY = stageKeys.APPROVE_STEP_KEY;
+export const ATTESTATION_STEP_KEY = stageKeys.ATTESTATION_STEP_KEY;
+export function isAwaitingHumanGate(
+  detail: Parameters<typeof stageKeys.isAwaitingHumanGate>[0],
+): boolean {
+  return stageKeys.isAwaitingHumanGate(detail);
+}
 export function stepStageKey(prefix: "step" | "test", name: string): string {
   return stageKeys.stepStageKey(prefix, name);
 }

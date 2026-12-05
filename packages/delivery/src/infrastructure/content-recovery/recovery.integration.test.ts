@@ -367,3 +367,77 @@ test("stale, foreign, missing and mutated native observations retain all ownersh
   ).toBe(1);
   expect(await scope.cluster.database.platformLock.count()).toBe(1);
 });
+
+test("content recovery barrier ignores human-gated deployments (AI-1339) while refusing active running releases and blocking deferred apply", async () => {
+  const other = await scope.delivery.createDeployment(
+    scope.input("barrier/human-gated"),
+    testOperator,
+  );
+  await scope.delivery.claim(other.id, testExecutor);
+  // Active running deployment without a human gate still blocks the barrier.
+  await expect(
+    scope.delivery.recordContentRecoveryBarrier(
+      fixture.intent.id,
+      contentBarrier,
+      testExecutor,
+    ),
+  ).rejects.toMatchObject({ code: "BUSY" });
+
+  // Parking the deployment solely on step-approve (AWAITING_PLAN_DECISION) allows the barrier.
+  await scope.delivery.stage(
+    other.id,
+    {
+      key: "step-approve",
+      status: "running",
+      operationId: `${other.id}:approve`,
+      message: "Waiting for human saved-plan decision",
+      evidence: [],
+    },
+    testExecutor,
+  );
+  await scope.delivery.recordContentRecoveryBarrier(
+    fixture.intent.id,
+    contentBarrier,
+    testExecutor,
+  );
+  const globalOwner =
+    await scope.cluster.database.platformLock.findUniqueOrThrow({
+      where: { id: "platform" },
+    });
+  expect(globalOwner.deploymentId).toBe(fixture.failed.id);
+});
+
+test("content recovery barrier refuses when a human-gated deployment already has a decided approve/plan stage", async () => {
+  const other = await scope.delivery.createDeployment(
+    scope.input("barrier/decided-plan"),
+    testOperator,
+  );
+  await scope.delivery.claim(other.id, testExecutor);
+  await scope.cluster.database.stage.createMany({
+    data: [
+      {
+        id: crypto.randomUUID(),
+        deploymentId: other.id,
+        key: "step-approve",
+        status: "running",
+        operationId: `${other.id}:approve`,
+        message: "step-approve: running",
+      },
+      {
+        id: crypto.randomUUID(),
+        deploymentId: other.id,
+        key: "approve/plan",
+        status: "succeeded",
+        operationId: "sha256:plan",
+        message: "Approved by operator",
+      },
+    ],
+  });
+  await expect(
+    scope.delivery.recordContentRecoveryBarrier(
+      fixture.intent.id,
+      contentBarrier,
+      testExecutor,
+    ),
+  ).rejects.toMatchObject({ code: "BUSY" });
+});
