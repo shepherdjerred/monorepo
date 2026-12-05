@@ -171,6 +171,9 @@ export function inMemoryLiveEvents(
         return false;
       }
       if (input.event !== undefined && e.event !== input.event) return false;
+      if (input.guildId !== undefined && e.guildId !== input.guildId) {
+        return false;
+      }
       if (input.distinctId !== undefined && e.distinctId !== input.distinctId) {
         return false;
       }
@@ -195,6 +198,7 @@ export function inMemoryLiveEvents(
       event: e.event,
       distinctId: e.distinctId,
       personId: resolvePersonId(store, e.distinctId),
+      guildId: e.guildId,
       sessionId: e.sessionId,
       host: e.host,
       pathname: e.pathname,

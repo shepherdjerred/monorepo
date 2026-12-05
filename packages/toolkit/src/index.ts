@@ -76,6 +76,7 @@ Monorepo workflows:
   scout ops <ACTION>           Operate Scout's durable pipeline without a browser
   promotion <ACTION> [TARGET]  Operate The Storm promotion agents and posting history
   errors <SUBCOMMAND>          Query and triage first-party error tracking
+  analytics <SUBCOMMAND>       Query first-party analytics, dashboards, friction, and SQL
   flags <COMMAND>              Read and apply deployment flag documents
   discord <SUBCOMMAND>         Use the local Discord session daemon
   mc <SUBCOMMAND>              Drive Minecraft sandboxes (WorldEdit, console, snapshots)
@@ -176,6 +177,13 @@ const SUBCOMMAND_HANDLERS = new Map<string, () => Promise<SubcommandHandler>>([
     "errors",
     () =>
       import("./handlers/errors/index.ts").then((m) => m.handleErrorsCommand),
+  ],
+  [
+    "analytics",
+    () =>
+      import("./handlers/analytics/index.ts").then(
+        (m) => m.handleAnalyticsCommand,
+      ),
   ],
   [
     "flags",

@@ -398,6 +398,7 @@ export const LiveEventsInputSchema = z
   .object({
     siteKey: z.string().min(1).max(64).optional(),
     event: z.string().min(1).max(128).optional(),
+    guildId: z.string().min(1).max(128).optional(),
     distinctId: z.string().min(1).max(256).optional(),
     sessionId: z.string().min(1).max(128).optional(),
     stage: StageFilterSchema.default("prod"),
@@ -417,6 +418,7 @@ export const LiveEventItemSchema = z.object({
   event: z.string(),
   distinctId: z.string(),
   personId: z.string(),
+  guildId: z.string().nullable(),
   sessionId: z.string().nullable(),
   host: z.string().nullable(),
   pathname: z.string().nullable(),
