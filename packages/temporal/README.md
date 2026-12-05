@@ -1590,9 +1590,9 @@ incomplete window can also have unread pages and resumes at its checkpoint.
 Completed windows reach the time cutoff or the end of the feed.
 Run details also let operators open the observed posts and see each Reddit
 link, fit score when available, outcome, and recorded reason.
-A PinchTab content block on an individual thread records the blocked page and
-selector in the audit. The thread is skipped without a score or reply, and the
-sweep continues with the remaining posts.
+A PinchTab content block or an out-of-scope URL on an individual thread is
+recorded in the audit. The sweep skips that thread and continues with the
+remaining posts.
 
 The private SeaweedFS Reddit dataset is rooted at
 `s3://llm-archive/storm/promotion/v1/prod/reddit-outreach/dataset/v1/`.

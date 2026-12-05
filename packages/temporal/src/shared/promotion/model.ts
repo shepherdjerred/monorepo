@@ -347,6 +347,8 @@ export const PromotionAgentResultSchema = z.strictObject({
   summary: z.string().min(1),
 });
 
+export class PromotionUrlScopeError extends Error {}
+
 export function assertPromotionUrl(
   target: PromotionTarget,
   address: string,
@@ -359,7 +361,7 @@ export function assertPromotionUrl(
     url.port !== "" ||
     !target.hosts.includes(url.hostname)
   )
-    throw new Error("Promotion URL outside target scope");
+    throw new PromotionUrlScopeError("Promotion URL outside target scope");
   if (
     target.id.startsWith("reddit-") &&
     !url.pathname
@@ -369,7 +371,9 @@ export function assertPromotionUrl(
       url.pathname.startsWith(prefix),
     )
   )
-    throw new Error("Reddit URL outside target community or account history");
+    throw new PromotionUrlScopeError(
+      "Reddit URL outside target community or account history",
+    );
   return url;
 }
 

@@ -11,7 +11,6 @@ import {
 } from "#config/reddit-outreach.ts";
 import { REDDIT_OUTREACH_INTERVAL_MS } from "#shared/promotion/cadence.ts";
 import { promotionConfig } from "#config/promotion.ts";
-import { PromotionSnapshotBlocked } from "./access/browser-snapshot.ts";
 import { promotionStore, type PromotionStore } from "./store.ts";
 import { eligibleRedditRequest } from "./reddit-discovery/index.ts";
 import {
@@ -54,6 +53,7 @@ import {
   readRedditDecisionsBackoff,
   recordSweepFailure,
   recordSweepStop,
+  redditThreadReadBlockedReason,
 } from "./reddit-outreach/sweep-stop.ts";
 
 const OUTREACH_SWEEP_BUDGET_MS = 13 * 60_000;
@@ -417,9 +417,10 @@ async function assessThread(
   try {
     post = await browser.readThread(listing);
   } catch (error) {
-    if (!(error instanceof PromotionSnapshotBlocked)) throw error;
+    const reason = redditThreadReadBlockedReason(error);
+    if (reason === null) throw error;
     audit.result = "skipped";
-    audit.reason = `PinchTab content scanner blocked ${error.selector ?? "the thread"}`;
+    audit.reason = reason;
     recordSweepFailure(summary, listing.subreddit, error);
     return "skipped";
   }
