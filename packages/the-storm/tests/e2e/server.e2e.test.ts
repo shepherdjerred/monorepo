@@ -155,6 +155,64 @@ describe("disposable Paper 26.3 server", () => {
       expect(quitName).toBe(username);
     }
   });
+
+  test("joining and /motd show clickable site and Discord links alongside server links", async ({
+    server,
+  }) => {
+    const arrival: string[] = [];
+    const systemPackets: unknown[] = [];
+    const linkPackets: unknown[] = [];
+    const visitor = await connectBot({
+      host: server.host,
+      port: server.gamePort,
+      username: `motd_${randomBytes(3).toString("hex")}`,
+      onMessage: (line) => {
+        arrival.push(line);
+      },
+      prepare: (client) => {
+        client._client.on("packet", (data: unknown, meta: { name: string }) => {
+          if (meta.name === "system_chat") {
+            systemPackets.push(data);
+          }
+          if (meta.name === "server_links") {
+            linkPackets.push(data);
+          }
+        });
+      },
+    });
+    try {
+      await waitUntil("join MOTD delivered", () =>
+        arrival.includes("[The Storm]: Discord: https://discord.gg/TvTCcWnYUT"),
+      );
+      expect(arrival).toContain("[The Storm]: Site: https://ts-mc.net/");
+      expect(arrival).toContain(
+        "[The Storm]: Discord: https://discord.gg/TvTCcWnYUT",
+      );
+      const chatPayload = JSON.stringify(systemPackets);
+      expect(chatPayload).toContain("open_url");
+      expect(chatPayload).toContain("https://ts-mc.net/");
+      expect(chatPayload).toContain("https://discord.gg/TvTCcWnYUT");
+      expect(linkPackets.length).toBeGreaterThan(0);
+      const linksPayload = JSON.stringify(linkPackets);
+      expect(linksPayload).toContain("Website");
+      expect(linksPayload).toContain("https://ts-mc.net/");
+      expect(linksPayload).toContain("Discord");
+      expect(linksPayload).toContain("https://discord.gg/TvTCcWnYUT");
+
+      const siteAgain = waitForMessage(
+        visitor,
+        /^\[The Storm\]: Site: https:\/\/ts-mc\.net\/$/u,
+      );
+      const discordAgain = waitForMessage(
+        visitor,
+        /^\[The Storm\]: Discord: https:\/\/discord\.gg\/TvTCcWnYUT$/u,
+      );
+      visitor.chat("/motd");
+      await Promise.all([siteAgain, discordAgain]);
+    } finally {
+      await disconnectBot(visitor);
+    }
+  });
 });
 
 describe("multi-player flows", () => {

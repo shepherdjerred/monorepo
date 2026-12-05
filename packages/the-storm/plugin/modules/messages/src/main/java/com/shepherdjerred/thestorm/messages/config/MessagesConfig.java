@@ -8,11 +8,13 @@ import com.shepherdjerred.thestorm.messages.domain.DeathCatalog;
 import com.shepherdjerred.thestorm.messages.domain.DeathCause;
 import com.shepherdjerred.thestorm.messages.domain.DeathSpamLimiter;
 import com.shepherdjerred.thestorm.messages.domain.TemplatePool;
+import java.net.URI;
 import java.time.Duration;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -22,18 +24,32 @@ import java.util.Map;
  *
  * @param deaths death messages and death-spam limits
  * @param motd server-list messages, shown in rotation, one per ping
+ * @param joinMotd chat lines shown to human players on join and on {@code /motd}
+ * @param serverLinks Pause-menu server links shown to Java 1.21+ clients
  * @param announcements periodic tips and ads
  * @param tab the tab list header and footer
  * @param commands commands hidden from players
  */
 public record MessagesConfig(
-    Deaths deaths, List<Motd> motd, Announcements announcements, Tab tab, Commands commands) {
+    Deaths deaths,
+    List<Motd> motd,
+    List<String> joinMotd,
+    List<ServerLink> serverLinks,
+    Announcements announcements,
+    Tab tab,
+    Commands commands) {
 
   public MessagesConfig {
     motd = List.copyOf(motd);
     if (motd.isEmpty()) {
       throw new IllegalArgumentException("motd must list at least one message");
     }
+    joinMotd = List.copyOf(joinMotd);
+    if (joinMotd.isEmpty()) {
+      throw new IllegalArgumentException("joinMotd must list at least one line");
+    }
+    joinMotd.forEach(line -> requireText(line, "joinMotd"));
+    serverLinks = List.copyOf(serverLinks);
   }
 
   /** Death messages and their validated catalog. */
@@ -208,6 +224,34 @@ public record MessagesConfig(
     public Motd {
       requireText(top, "motd top");
       requireText(bottom, "motd bottom");
+    }
+  }
+
+  /**
+   * One Pause-menu server link.
+   *
+   * @param label the display label (MiniMessage)
+   * @param url the {@code http} or {@code https} destination URL
+   */
+  public record ServerLink(String label, String url) {
+
+    public ServerLink {
+      requireText(label, "serverLinks.label");
+      requireText(url, "serverLinks.url");
+      var parsed = URI.create(url);
+      var scheme = parsed.getScheme();
+      if (scheme == null
+          || (!"http".equals(scheme.toLowerCase(Locale.ROOT))
+              && !"https".equals(scheme.toLowerCase(Locale.ROOT)))
+          || parsed.getHost() == null
+          || parsed.getHost().isBlank()) {
+        throw new IllegalArgumentException("serverLinks.url must be an http(s) URL: " + url);
+      }
+    }
+
+    /** The validated destination URI. */
+    public URI uri() {
+      return URI.create(url);
     }
   }
 
