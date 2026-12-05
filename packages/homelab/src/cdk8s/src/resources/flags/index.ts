@@ -41,7 +41,6 @@ const CONSUMER_NAMESPACES = [
   "starlight-karma-bot-prod",
   "scout-beta",
   "scout-prod",
-  "birmel",
   "temporal",
   "trmnl-dashboard",
   "alert-dashboard",

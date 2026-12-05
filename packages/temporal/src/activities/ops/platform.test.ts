@@ -134,9 +134,9 @@ describe("alerts", () => {
         {
           ...alert(
             {
-              alertname: "BirmelDown",
+              alertname: "TrmnlDown",
               severity: "critical",
-              namespace: "birmel",
+              namespace: "trmnl-dashboard",
             },
             45,
           ),
@@ -150,7 +150,7 @@ describe("alerts", () => {
     expect(
       result.signals.map((s) => [s.id, s.severity, s.needsMe, s.service]),
     ).toEqual([
-      ["alerts:BirmelDown:birmel", "error", true, "birmel"],
+      ["alerts:TrmnlDown:trmnl-dashboard", "error", true, "trmnl-dashboard"],
       ["alerts:DiskFilling:-", "warning", false, undefined],
     ]);
     expect(result.metrics.map((m) => [m.id, m.value, m.severity])).toEqual([
@@ -243,7 +243,7 @@ describe("alerts household split and grouping", () => {
           {
             alertname: "WorkflowFailed",
             severity: "warning",
-            namespace: "birmel",
+            namespace: "trmnl-dashboard",
           },
           5,
         ),
@@ -268,7 +268,7 @@ describe("alerts household split and grouping", () => {
         "WorkflowFailed summary (×3)",
       ],
       [
-        "alerts:WorkflowFailed:birmel",
+        "alerts:WorkflowFailed:trmnl-dashboard",
         "warning",
         false,
         1,
@@ -348,8 +348,8 @@ describe("alerts.firing severity", () => {
 
 function pod(overrides: Partial<PodStatus>): PodStatus {
   return {
-    namespace: "birmel",
-    name: "birmel-abc",
+    namespace: "trmnl-dashboard",
+    name: "trmnl-dashboard-abc",
     phase: "Running",
     createdAt: minutesAgo(60),
     ownerKind: "ReplicaSet",
@@ -410,7 +410,7 @@ describe("kubernetes", () => {
     );
     expect(result.signals.map((s) => [s.id, s.severity])).toEqual([
       ["kubernetes:node:liskov", "error"],
-      ["kubernetes:pod:birmel/birmel-abc", "error"],
+      ["kubernetes:pod:trmnl-dashboard/trmnl-dashboard-abc", "error"],
     ]);
     expect(result.metrics.find((m) => m.id === "nodes.ready")).toMatchObject({
       value: 1,
@@ -424,9 +424,9 @@ describe("kubernetes", () => {
 
 function app(overrides: Partial<ArgoApplication>): ArgoApplication {
   return {
-    name: "birmel",
+    name: "trmnl-dashboard",
     project: "default",
-    destinationNamespace: "birmel",
+    destinationNamespace: "trmnl-dashboard",
     sync: "Synced",
     health: "Healthy",
     revision: "0123456789abcdef0123456789abcdef01234567",
@@ -525,7 +525,7 @@ describe("argocd", () => {
       new Date(minutesAgo(20)),
     );
     updateOutOfSyncSince(tracker, [app({ sync: "OutOfSync" })], now);
-    expect(tracker.get("birmel")?.toISOString()).toBe(minutesAgo(20));
+    expect(tracker.get("trmnl-dashboard")?.toISOString()).toBe(minutesAgo(20));
     const result = mapArgoApplications(
       [
         app({
@@ -552,16 +552,16 @@ describe("argocd", () => {
     );
     expect(result.signals).toHaveLength(1);
     expect(result.signals[0]).toMatchObject({
-      id: "argocd:app:birmel",
+      id: "argocd:app:trmnl-dashboard",
       severity: "warning",
-      service: "birmel",
+      service: "trmnl-dashboard",
       since: minutesAgo(20),
     });
     expect(result.changes.map((c) => c.externalId)).toEqual([
-      "birmel:deploy:2",
+      "trmnl-dashboard:deploy:2",
     ]);
     expect(result.signals[0]?.links?.[0]?.url).toBe(
-      "https://argocd.tailnet-1a49.ts.net/applications/argocd/birmel",
+      "https://argocd.tailnet-1a49.ts.net/applications/argocd/trmnl-dashboard",
     );
     updateOutOfSyncSince(tracker, [app({})], now);
     expect(tracker.size).toBe(0);

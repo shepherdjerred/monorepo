@@ -567,11 +567,6 @@
     },
     {
       "bucket": "llm-archive",
-      "namespace": "birmel",
-      "env": "LLM_ARCHIVE_S3_BUCKET"
-    },
-    {
-      "bucket": "llm-archive",
       "namespace": "scout-beta",
       "env": "LLM_ARCHIVE_S3_BUCKET"
     },

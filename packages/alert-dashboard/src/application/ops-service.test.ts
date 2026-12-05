@@ -233,9 +233,12 @@ describe("service detail join", () => {
 
   it("filters the timeline by service and time", async () => {
     const { fixture } = await ingested();
-    const birmel = await fixture.ops.changes({ service: "birmel", limit: 10 });
-    expect(birmel.map((change) => change.title)).toEqual([
-      "birmel deployed 2.14.0",
+    const trmnl = await fixture.ops.changes({
+      service: "trmnl-dashboard",
+      limit: 10,
+    });
+    expect(trmnl.map((change) => change.title)).toEqual([
+      "trmnl-dashboard deployed 2.14.0",
     ]);
     const recent = await fixture.ops.changes({
       since: InstantTextSchema.parse("2026-09-24T10:00:00Z"),

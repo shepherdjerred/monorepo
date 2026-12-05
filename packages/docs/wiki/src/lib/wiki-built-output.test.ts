@@ -27,7 +27,7 @@ async function attributes(
 describe("published wiki artifacts", () => {
   test("retains the original legacy route contract", () => {
     expect(wikiRedirects).toMatchObject({
-      "/birmel": "/explanation/birmel/",
+      "/birmel": "/explanation/homelab/overview/",
       "/homelab/releases": "/explanation/homelab/release-safety/",
       "/how-this-wiki-works": "/explanation/how-this-wiki-works/",
       "/pr-fleet-controller": "/explanation/pr-fleet-authority-boundary/",

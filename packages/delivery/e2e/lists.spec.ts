@@ -238,9 +238,9 @@ test("a list that continues says it shows the newest rows, not a total", async (
   await expect(main.getByRole("status")).toHaveText(
     `Showing the ${String(builds)} newest builds. Older ones are on the next page.`,
   );
-  // Birmel has three seeded deployments and no spec changes them.
+  // Feeds has three seeded deployments and no spec changes them.
   // Other services gain deployments that stay in the shared history.
-  await page.goto("/deployments?environment=birmel%2Fprod");
+  await page.goto("/deployments?environment=feeds%2Fprod");
   const deploymentRows = main.locator("table tbody tr");
   await expect(deploymentRows).toHaveCount(3);
   await expect(main.getByRole("link", { name: "Older" })).toHaveCount(0);

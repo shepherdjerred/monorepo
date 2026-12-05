@@ -26,13 +26,13 @@ describe("mapTraces", () => {
     const result = mapTraces(
       {
         traces: [
-          trace("a", "birmel", 300),
-          trace("b", "birmel", 900),
+          trace("a", "trmnl-dashboard", 300),
+          trace("b", "trmnl-dashboard", 900),
           trace("c", "openai", 400),
         ],
         truncated: false,
       },
-      { traces: [trace("d", "birmel", 7000)], truncated: false },
+      { traces: [trace("d", "trmnl-dashboard", 7000)], truncated: false },
       context,
     );
 
@@ -47,10 +47,10 @@ describe("mapTraces", () => {
       ]),
     ).toEqual([
       [
-        "traces:error-traces:birmel",
+        "traces:error-traces:trmnl-dashboard",
         "error-traces",
-        "birmel",
-        "birmel: 2 error traces in 1h",
+        "trmnl-dashboard",
+        "trmnl-dashboard: 2 error traces in 1h",
         900,
         "b",
       ],
@@ -63,10 +63,10 @@ describe("mapTraces", () => {
         "c",
       ],
       [
-        "traces:slow-traces:birmel",
+        "traces:slow-traces:trmnl-dashboard",
         "slow-traces",
-        "birmel",
-        "birmel: 1 slow trace in 1h",
+        "trmnl-dashboard",
+        "trmnl-dashboard: 1 slow trace in 1h",
         7000,
         "d",
       ],
@@ -87,7 +87,8 @@ describe("mapTraces", () => {
         queries: [
           {
             queryType: "traceql",
-            query: '{ resource.service.name = "birmel" && status = error }',
+            query:
+              '{ resource.service.name = "trmnl-dashboard" && status = error }',
           },
         ],
       },
@@ -100,11 +101,13 @@ describe("mapTraces", () => {
 
   test("a full result page is reported as a lower bound", () => {
     const result = mapTraces(
-      { traces: [trace("a", "birmel", 10)], truncated: true },
+      { traces: [trace("a", "trmnl-dashboard", 10)], truncated: true },
       { traces: [], truncated: false },
       context,
     );
-    expect(result.signals[0]?.title).toBe("birmel: ≥1 error trace in 1h");
+    expect(result.signals[0]?.title).toBe(
+      "trmnl-dashboard: ≥1 error trace in 1h",
+    );
     expect(result.metrics[0]?.label).toBe("Error traces (1h, ≥)");
   });
 

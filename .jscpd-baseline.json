@@ -24,102 +24,6 @@
       "clones": 1,
       "tokens": 116
     },
-    "packages/birmel/scripts/generate-prisma.ts|packages/starlight-karma-bot/scripts/generate-prisma.ts": {
-      "clones": 1,
-      "tokens": 599
-    },
-    "packages/birmel/scripts/smoke.ts|packages/starlight-karma-bot/scripts/smoke.ts": {
-      "clones": 1,
-      "tokens": 127
-    },
-    "packages/birmel/scripts/smoke.ts|packages/tasknotes-server/scripts/smoke.ts": {
-      "clones": 1,
-      "tokens": 142
-    },
-    "packages/birmel/scripts/smoke.ts|packages/temporal/scripts/smoke.ts": {
-      "clones": 1,
-      "tokens": 127
-    },
-    "packages/birmel/src/agent-runtime/contracts.ts|packages/birmel/src/agent-runtime/memory-extraction.ts": {
-      "clones": 1,
-      "tokens": 91
-    },
-    "packages/birmel/src/agent-runtime/contracts.ts|packages/birmel/src/memory/schemas.ts": {
-      "clones": 1,
-      "tokens": 89
-    },
-    "packages/birmel/src/agent-tools/tools/discord/actions/poll-actions.ts|packages/birmel/src/discord/polls/helpers.ts": {
-      "clones": 1,
-      "tokens": 87
-    },
-    "packages/birmel/src/agent-tools/tools/discord/actions/thread-actions.ts|packages/birmel/src/agent-tools/tools/discord/actions/thread-actions.ts": {
-      "clones": 1,
-      "tokens": 73
-    },
-    "packages/birmel/src/agent-tools/tools/elections/candidate-stats.ts|packages/birmel/src/agent-tools/tools/elections/election-actions.ts": {
-      "clones": 1,
-      "tokens": 83
-    },
-    "packages/birmel/src/database/index.ts|packages/discord-plays-mario-kart/packages/backend/src/database/index.ts": {
-      "clones": 1,
-      "tokens": 89
-    },
-    "packages/birmel/src/database/index.ts|packages/starlight-karma-bot/src/db/index.ts": {
-      "clones": 1,
-      "tokens": 89
-    },
-    "packages/birmel/src/discord/polls/helpers.ts|packages/birmel/src/discord/polls/helpers.ts": {
-      "clones": 1,
-      "tokens": 86
-    },
-    "packages/birmel/src/health/server.ts|packages/starlight-karma-bot/src/server/index.ts": {
-      "clones": 1,
-      "tokens": 93
-    },
-    "packages/birmel/src/observability/logs.integration.test.ts|packages/birmel/src/observability/tracing.integration.test.ts": {
-      "clones": 1,
-      "tokens": 128
-    },
-    "packages/birmel/src/observability/logs.integration.test.ts|packages/temporal/src/observability/logs.integration.test.ts": {
-      "clones": 2,
-      "tokens": 202
-    },
-    "packages/birmel/src/observability/tracing.integration.test.ts|packages/temporal/src/observability/tracing.integration.test.ts": {
-      "clones": 1,
-      "tokens": 110
-    },
-    "packages/birmel/tests/context/context-bundle.test.ts|packages/birmel/tests/context/context-bundle.test.ts": {
-      "clones": 1,
-      "tokens": 103
-    },
-    "packages/birmel/tests/database/migrations.test.ts|packages/discord-plays-pokemon/packages/backend/src/goal/benchmark/benchmark-run.ts": {
-      "clones": 1,
-      "tokens": 76
-    },
-    "packages/birmel/tests/flow/turn-flow.test.ts|packages/birmel/tests/flow/turn-flow.test.ts": {
-      "clones": 1,
-      "tokens": 72
-    },
-    "packages/birmel/tests/jobs/durable-job-recovery.test.ts|packages/birmel/tests/jobs/durable-job-recovery.test.ts": {
-      "clones": 1,
-      "tokens": 78
-    },
-    "packages/birmel/tests/jobs/durable-jobs.test.ts|packages/birmel/tests/jobs/durable-jobs.test.ts": {
-      "clones": 3,
-      "tokens": 225
-    },
-    "packages/birmel/tests/jobs/job-effect-resolution.test.ts|packages/birmel/tests/jobs/job-effect-resolution.test.ts": {
-      "clones": 3,
-      "tokens": 225
-    },
-    "packages/birmel/tests/runtime/tools.test.ts|packages/birmel/tests/runtime/tools.test.ts": {
-      "clones": 1,
-      "tokens": 73
-    },
-    "packages/birmel/tests/sessions/session-runtime.test.ts|packages/birmel/tests/sessions/session-runtime.test.ts": {
-      "clones": 1,
-      "tokens": 87
-    },
     "packages/code-review/src/github-review-threads.ts|packages/code-review/src/github-review-threads.ts": {
       "clones": 1,
       "tokens": 88
@@ -151,6 +55,10 @@
     "packages/discord-plays-mario-kart/packages/backend/src/config/schema.ts|packages/discord-plays-pokemon/packages/backend/src/config/schema.ts": {
       "clones": 1,
       "tokens": 81
+    },
+    "packages/discord-plays-mario-kart/packages/backend/src/database/index.ts|packages/starlight-karma-bot/src/db/index.ts": {
+      "clones": 1,
+      "tokens": 89
     },
     "packages/discord-plays-mario-kart/packages/backend/src/discord/slashCommands/commands/screenshot.ts|packages/discord-plays-pokemon/packages/backend/src/discord/slashCommands/commands/screenshot.ts": {
       "clones": 2,
@@ -2369,8 +2277,12 @@
       "tokens": 97
     },
     "packages/starlight-karma-bot/scripts/smoke.ts|packages/tasknotes-server/scripts/smoke.ts": {
+      "clones": 2,
+      "tokens": 197
+    },
+    "packages/starlight-karma-bot/scripts/smoke.ts|packages/temporal/scripts/smoke.ts": {
       "clones": 1,
-      "tokens": 72
+      "tokens": 125
     },
     "packages/streambot/e2e/run.ts|packages/streambot/e2e/voice-recovery.ts": {
       "clones": 1,
@@ -2420,9 +2332,13 @@
       "clones": 2,
       "tokens": 154
     },
+    "packages/tasknotes-server/scripts/smoke.ts|packages/temporal/scripts/smoke.ts": {
+      "clones": 1,
+      "tokens": 71
+    },
     "packages/tasknotes-server/scripts/smoke.ts|packages/trmnl-dashboard/scripts/smoke.ts": {
       "clones": 3,
-      "tokens": 340
+      "tokens": 355
     },
     "packages/temporal/src/activities/agent/agent-task-env.ts|packages/temporal/src/activities/agent/agent-task-env.ts": {
       "clones": 1,

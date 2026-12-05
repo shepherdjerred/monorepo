@@ -154,15 +154,15 @@ function signals(now: Temporal.Instant): SignalInput[] {
       ],
     },
     {
-      id: "bugsink:birmel:1882",
+      id: "bugsink:trmnl-dashboard:1882",
       source: "bugsink",
       section: "errors",
-      service: "birmel",
+      service: "trmnl-dashboard",
       kind: "bugsink-issue",
       severity: "warning",
       needsMe: false,
       title: "TypeError: Cannot read properties of undefined (reading 'guild')",
-      detail: "birmel · 14 events in 24h · new",
+      detail: "trmnl-dashboard · 14 events in 24h · new",
       since: ago(now, 6),
       links: [
         {
@@ -417,10 +417,10 @@ function changes(now: Temporal.Instant): ChangeEventInput[] {
     },
     {
       source: "argocd",
-      externalId: "birmel:77",
+      externalId: "trmnl-dashboard:77",
       kind: "deploy",
-      service: "birmel",
-      title: "birmel deployed 2.14.0",
+      service: "trmnl-dashboard",
+      title: "trmnl-dashboard deployed 2.14.0",
       occurredAt: ago(now, 7),
       severity: "info",
     },

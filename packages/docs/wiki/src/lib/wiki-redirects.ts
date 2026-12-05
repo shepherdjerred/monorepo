@@ -2,7 +2,8 @@
 export const wikiRedirects = {
   "/how-to/run-the-linear-agent-queue/": "/how-to/run-the-tracker-agent-queue/",
   "/explanation/linear-agent-queue/": "/explanation/tracker-agent-queue/",
-  "/birmel": "/explanation/birmel/",
+  "/birmel": "/explanation/homelab/overview/",
+  "/explanation/birmel/": "/explanation/homelab/overview/",
   "/homelab/alerts": "/explanation/homelab/alerts/",
   // Two hops collapsed into one: the pre-Diátaxis route and the
   // Buildkite-named canonical route both land on the current page.

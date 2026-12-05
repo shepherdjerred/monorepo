@@ -95,13 +95,6 @@ afterAll(async () => {
 // (src/resources/cluster-baseline/request-overcommit.ts).
 const AUDITED_PERSISTENT_RESERVATIONS = new Map<string, ContainerResources>([
   [
-    "birmel/main",
-    {
-      requests: { cpu: "50m", memory: "224Mi" },
-      limits: { memory: "2048Mi" },
-    },
-  ],
-  [
     "buildkitd/buildkitd",
     {
       requests: { cpu: "500m", memory: "5120Mi" },

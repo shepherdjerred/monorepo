@@ -7,7 +7,6 @@ import {
   FLAGS_MANAGEMENT_URL,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { createArcadeChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/games/arcade.ts";
-import { createBirmelChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/birmel.ts";
 import { createMediaChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/media/media.ts";
 import { createScoutChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/scout.ts";
 import { createStarlightKarmaBotChart } from "@shepherdjerred/homelab/cdk8s/src/cdk8s-charts/starlight-karma-bot.ts";
@@ -134,12 +133,6 @@ describe("First-party Flags consumer deployments", () => {
       createChart: (app: App) => createStarlightKarmaBotChart(app, "prod"),
     },
     {
-      name: "Birmel",
-      deployment: "birmel/prod",
-      count: 1,
-      createChart: (app: App) => createBirmelChart(app),
-    },
-    {
       name: "Streambot",
       deployment: "streambot/prod",
       count: 1,
@@ -203,7 +196,6 @@ describe("First-party Flags consumer deployments", () => {
       (app: App) => createScoutChart(app, "prod"),
       (app: App) => createStarlightKarmaBotChart(app, "beta"),
       (app: App) => createStarlightKarmaBotChart(app, "prod"),
-      (app: App) => createBirmelChart(app),
       (app: App) =>
         createMediaChart(app, "docker.io/shepherdjerred/media:delivery-recipe"),
       (app: App) => createTrmnlDashboardChart(app),

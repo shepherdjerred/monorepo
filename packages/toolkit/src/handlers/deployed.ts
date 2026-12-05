@@ -10,7 +10,7 @@ Usage:
 Selector:
   (none)                 HEAD — auto-detect affected k8s services
   <commit-ish>           a SHA/ref (be49fdd3, HEAD~3) — services it affects
-  <service>              e.g. scout, birmel, streambot — all its variants,
+  <service>              e.g. scout, streambot, starlight-karma-bot — all its variants,
                            defaulting --commit to the latest commit for that pkg
   <service>/<variant>    e.g. scout/prod, scout/beta — just that product
 
@@ -25,7 +25,7 @@ Examples:
   toolkit deployed                       # is HEAD deployed?
   toolkit deployed scout                 # is scout's latest commit live (beta+prod)?
   toolkit deployed scout/prod            # ...just prod
-  toolkit deployed birmel --commit abc123
+  toolkit deployed streambot --commit abc123
   toolkit deployed be49fdd3              # which services does this commit affect, live?
 `;
 

@@ -1,8 +1,0 @@
-# Test data - keep directories but ignore contents
-data/*
-!data/.gitkeep
-data/screenshots/*
-!data/screenshots/.gitkeep
-
-# Generated Prisma client — codegen output, never committed.
-generated/

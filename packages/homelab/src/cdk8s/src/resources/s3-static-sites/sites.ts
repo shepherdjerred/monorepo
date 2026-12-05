@@ -357,6 +357,6 @@ export const staticSites: StaticSiteConfig[] = platformModel.staticSites.map(
 // out to Cloudflare and back. That hairpin doubled latency, made internal serving
 // depend on Cloudflare being up, and is a SigV4-behind-a-reverse-proxy hazard
 // (intermittent `SignatureDoesNotMatch` 403s → broken assets that need a refresh).
-// This matches the canonical internal endpoint used by scout/birmel/pokemon.
+// This matches the canonical internal endpoint used by scout and temporal.
 export const S3_ENDPOINT = seaweedfsS3.endpoint;
 export const S3_CREDENTIALS_SECRET_NAME = "seaweedfs-s3-credentials";

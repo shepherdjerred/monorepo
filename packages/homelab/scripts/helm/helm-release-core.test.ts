@@ -20,7 +20,6 @@ test("release pruning is limited to charts with intentional resource removal", (
   expect(
     [
       "arcade",
-      "birmel",
       "media",
       "s3-static-sites",
       "scout-beta",
@@ -33,7 +32,6 @@ test("release pruning is limited to charts with intentional resource removal", (
     ].filter(releasePrunesChart),
   ).toEqual([
     "arcade",
-    "birmel",
     "media",
     "s3-static-sites",
     "scout-beta",

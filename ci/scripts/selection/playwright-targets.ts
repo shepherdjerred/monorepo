@@ -122,11 +122,10 @@ const SITE_ARTIFACT_TARGETS = new Set([
 ]);
 
 // Browser acceptance can start a service that the shipped client does not
-// import. Scout generation also has an edge to Birmel's Prisma setup.
+// import directly.
 const SYNTHETIC_WORKSPACE_DEPENDENCIES: Readonly<
   Record<string, readonly string[]>
 > = {
-  "@scout-for-lol/app": ["@shepherdjerred/birmel"],
   "@shepherdjerred/tasknotes-web": ["tasknotes-server"],
 };
 

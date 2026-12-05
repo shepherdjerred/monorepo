@@ -145,16 +145,6 @@ export const retiredFlagDeclarations = [
   },
   {
     environment: "beta",
-    namespace: "birmel",
-    key: "birmel-image-generation-enabled",
-  },
-  {
-    environment: "prod",
-    namespace: "birmel",
-    key: "birmel-image-generation-enabled",
-  },
-  {
-    environment: "beta",
     namespace: "trmnl-dashboard",
     key: "pet-dashboard-enabled",
   },

@@ -32,7 +32,6 @@ const readStack = useSynthesizedApp();
 const discord = () => readStack("discord", ConfigurationSchema);
 
 const ALIASES = [
-  "birmel",
   "starlight_beta",
   "starlight_prod",
   "scout_beta",
@@ -51,11 +50,10 @@ describe("discord", () => {
     );
   });
 
-  test("keeps one aliased provider per bot, authenticated by that bot's token", () => {
+  test("keeps one aliased provider per bot, plus the retained birmel alias during retirement", () => {
     const { provider, terraform } = discord();
     expect(Object.keys(provider)).toEqual(["discord"]);
     expect(provider["discord"]).toEqual([
-      { alias: "birmel", bot_token: "${var.discord_bot_tokens.birmel}" },
       {
         alias: "starlight_beta",
         bot_token: '${var.discord_bot_tokens["starlight-beta"]}',
@@ -73,6 +71,7 @@ describe("discord", () => {
         bot_token: '${var.discord_bot_tokens["scout-prod"]}',
       },
       { alias: "minecraft", bot_token: "${var.discord_bot_tokens.minecraft}" },
+      { alias: "birmel", bot_token: "${var.discord_bot_tokens.birmel}" },
     ]);
     // The provider is published only on the Terraform registry, so its host
     // is spelled out; the lock file records this address and constraint.
@@ -124,7 +123,7 @@ describe("discord", () => {
     }
   });
 
-  test("keeps the six self imports, the output and no moved or removed block", () => {
+  test("keeps the five self imports, the output, no moved block and the birmel removed block", () => {
     const configuration = discord();
     expect(configuration.import).toEqual(
       ALIASES.map((alias) => ({
@@ -144,7 +143,12 @@ describe("discord", () => {
       },
     });
     expect(configuration.moved).toBeUndefined();
-    expect(configuration.removed).toBeUndefined();
+    expect(configuration.removed).toEqual([
+      {
+        from: "discord_application_settings.birmel",
+        lifecycle: { destroy: false },
+      },
+    ]);
   });
 
   test("keeps the variables, the local and the encryption its state was written with", () => {
@@ -165,7 +169,7 @@ describe("discord", () => {
       validation: [
         {
           error_message:
-            "discord_bots must contain exactly the six statically configured bot applications.",
+            "discord_bots must contain exactly the five statically configured bot applications.",
         },
       ],
     });

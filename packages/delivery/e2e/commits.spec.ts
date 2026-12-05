@@ -30,7 +30,7 @@ async function openCommit(page: Page, position: number) {
 test("a commit says deploying only once a deployment that carries it is claimed, and queued before", async ({
   page,
 }) => {
-  // Birmel prod has the next release queued: that commit is on its way, but
+  // Feeds prod has the next release queued: that commit is on its way, but
   // no executor has claimed the deployment, as the Overview also says.
   const queued = await openCommit(page, QUEUED_POSITION);
   await expect(queued.locator("[data-page-header]")).toContainText("Queued");
@@ -40,7 +40,7 @@ test("a commit says deploying only once a deployment that carries it is claimed,
   const service = page.getByRole("region", { name: /^By service/u });
   await expect(
     service.getByRole("link", { name: "queued prod" }),
-  ).toHaveAttribute("href", "/deployments/birmel-queued");
+  ).toHaveAttribute("href", "/deployments/feeds-queued");
 
   // Nothing was asked for the newest one: it waits on a manual release, and
   // the pill and the page name that instead of saying "deploying" or "not
@@ -51,11 +51,11 @@ test("a commit says deploying only once a deployment that carries it is claimed,
   await expect(header).not.toContainText("Not released");
   await expect(header).not.toContainText("Deploying");
   await expect(header).toContainText(
-    "The changed service needs a manual release: Birmel prod.",
+    "The changed service needs a manual release: Feeds prod.",
   );
   await expect(
     service.getByRole("link", { name: "needs manual release prod" }),
-  ).toHaveAttribute("href", "/environments/birmel/prod");
+  ).toHaveAttribute("href", "/environments/feeds/prod");
 
   // By environment reads as a heading, one sentence and a row per service,
   // not a run of glyphs and labels.
@@ -68,9 +68,9 @@ test("a commit says deploying only once a deployment that carries it is claimed,
   );
   await expect(
     byEnvironment.getByRole("link", {
-      name: "Birmel: needs manual release",
+      name: "Feeds: needs manual release",
     }),
-  ).toHaveAttribute("href", "/environments/birmel/prod");
+  ).toHaveAttribute("href", "/environments/feeds/prod");
 
   // The accepted one is live.
   const accepted = await openCommit(page, ACCEPTED_POSITION);
@@ -87,11 +87,11 @@ test("the list row names the environment that is blocking it", async ({
   await expect(statusIn(unreleased).first()).toHaveText(
     /Needs manual release/u,
   );
-  await expect(unreleased).toContainText("Birmel / prod: needs manual release");
+  await expect(unreleased).toContainText("Feeds / prod: needs manual release");
   await expect(unreleased).not.toContainText("Deploying");
   await expectNoHorizontalOverflow(page);
   await expect(await findRow(page, QUEUED_POSITION)).toContainText(
-    "Birmel / prod: queued",
+    "Feeds / prod: queued",
   );
   // The service whose CI failed is named, not counted.
   await expect(await findRow(page, PARTIAL_FAILURE_POSITION)).toContainText(
@@ -143,15 +143,15 @@ test("a commit whose whole pipeline failed stands where the next passing commit'
   const carrier = historySha(PIPELINE_CARRIER_POSITION).slice(0, 7);
   const main = await openCommit(page, PIPELINE_FAILURE_POSITION);
   const header = main.locator("[data-page-header]");
-  // Its change ships in the carrier's Birmel release, which waits on a
+  // Its change ships in the carrier's Feeds release, which waits on a
   // manual release: never "not released" while that release carries it.
   await expect(statusIn(header).first()).toHaveText(/Needs manual release/u);
   await expect(header).toContainText(
-    `The changed service needs a manual release: Birmel prod. Not built on its own; included in ${carrier} (whose build of CI (Woodpecker) passed).`,
+    `The changed service needs a manual release: Feeds prod. Not built on its own; included in ${carrier} (whose build of CI (Woodpecker) passed).`,
   );
   const service = page.getByRole("region", { name: /^By service/u });
   await expect(service.getByRole("rowheader")).toHaveCount(1);
-  await expect(service.getByRole("rowheader")).toContainText("Birmel");
+  await expect(service.getByRole("rowheader")).toContainText("Feeds");
   await expect(service.getByRole("link", { name: carrier })).toBeVisible();
   await expect(service).not.toContainText("CI (Woodpecker)");
   await expect(service).not.toContainText("No newer release carries it yet");
@@ -176,7 +176,7 @@ test("a commit whose whole pipeline failed stands where the next passing commit'
   await expect(row).toContainText(
     `Not built on its own; included in ${carrier} (whose build of CI (Woodpecker) passed)`,
   );
-  await expect(row).toContainText("Birmel / prod: needs manual release");
+  await expect(row).toContainText("Feeds / prod: needs manual release");
   await expectNoHorizontalOverflow(page);
 });
 
@@ -234,7 +234,7 @@ test("a commit whose CI failed for one service says its other change is live thr
     "href",
     `https://woodpecker.sjer.red/repos/1/pipeline/${pipeline}`,
   );
-  // Its Birmel release ran in prod, then a newer release of a new lineage
+  // Its Feeds release ran in prod, then a newer release of a new lineage
   // replaced it; that release still carries the change.
   const service = page.getByRole("region", { name: /^By service/u });
   // The row names its own release and says so: superseded by the accepted
@@ -256,20 +256,20 @@ test("a commit whose failed CI a newer passing commit includes says where its ch
   page,
 }) => {
   const carrier = historySha(FAILED_POSITION + 1).slice(0, 7);
-  // The next commit kept Birmel's image and composed nothing; the first
+  // The next commit kept Feeds's image and composed nothing; the first
   // later release, the accepted one, is what carries the change to prod.
   const release = historySha(ACCEPTED_POSITION).slice(0, 7);
   const row = await findRow(page, FAILED_POSITION);
   await expect(statusIn(row).first()).toHaveText(/Deployed/u);
   await expect(row).toContainText(
-    `Not built on its own; included in ${carrier} (whose build of Birmel passed)`,
+    `Not built on its own; included in ${carrier} (whose build of Feeds passed)`,
   );
   await expect(row).not.toContainText("CI failed");
 
   const main = await openCommit(page, FAILED_POSITION);
   const header = main.locator("[data-page-header]");
   await expect(header).toContainText(
-    `Not built on its own; included in ${carrier} (whose build of Birmel passed).`,
+    `Not built on its own; included in ${carrier} (whose build of Feeds passed).`,
   );
   const service = page.getByRole("region", { name: /^By service/u });
   await expect(service.getByRole("link", { name: release })).toBeVisible();
@@ -281,10 +281,10 @@ test("a commit whose failed CI a newer passing commit includes says where its ch
   const included = page.getByRole("region", {
     name: "Included in a newer commit",
   });
-  await expect(included).toContainText("Birmel");
+  await expect(included).toContainText("Feeds");
   // Nothing else was built on this commit: the whole commit was carried.
   await expect(included).toContainText(
-    "CI failed for Birmel on this commit, so it was not built on its own.",
+    "CI failed for Feeds on this commit, so it was not built on its own.",
   );
   await included.getByRole("link", { name: carrier }).click();
   await expect(
@@ -302,10 +302,10 @@ test("a carried CI failure does not outrank what actually blocks the commit", as
   await expect(statusIn(header).first()).toHaveText(/Needs manual release/u);
   // The real blocker leads; the carried failure follows.
   await expect(header).toContainText(
-    `The changed service needs a manual release: Birmel prod. Built on its own for 2 services (1 changed); 1 service (Golink) was built by a later commit: included in ${carrier} (whose build of Golink passed).`,
+    `The changed service needs a manual release: Feeds prod. Built on its own for 2 services (1 changed); 1 service (Golink) was built by a later commit: included in ${carrier} (whose build of Golink passed).`,
   );
   // The detail section names only the service CI failed for and agrees with
-  // the header: the commit built Birmel itself.
+  // the header: the commit built Feeds itself.
   const included = page.getByRole("region", {
     name: "Included in a newer commit",
   });
@@ -318,7 +318,7 @@ test("a carried CI failure does not outrank what actually blocks the commit", as
   await expect(service).not.toContainText("Golink");
   const row = await findRow(page, CARRIED_FAILURE_POSITION);
   await expect(statusIn(row).first()).toHaveText(/Needs manual release/u);
-  await expect(row).toContainText("Birmel / prod: needs manual release");
+  await expect(row).toContainText("Feeds / prod: needs manual release");
   // Only Golink went through the carrier; the row says what the commit built itself.
   await expect(row).toContainText(
     `Built on its own for 2 services (1 changed); 1 service (Golink) was built by a later commit: included in ${carrier} (whose build of Golink passed)`,

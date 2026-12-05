@@ -491,7 +491,7 @@ describe("attention panel", () => {
     );
     expect(
       renderWithRouter(
-        <AttentionPanel items={[{ ...attention("birmel"), kind: "queued" }]} />,
+        <AttentionPanel items={[{ ...attention("feeds"), kind: "queued" }]} />,
       ),
     ).toContain(
       '<span class="ui-chip" data-kind="tag" data-sev="warning">Queued</span>',

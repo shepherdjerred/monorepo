@@ -124,9 +124,9 @@ export function otlpEgress() {
 
 /**
  * OTLP/HTTP logs to Loki's gateway (`loki-gateway.loki/otlp/v1/logs`). The
- * Service publishes port 80; the policy names the gateway pods' 8080. Birmel,
- * Streambot and the Temporal worker image send logs here by default whenever
- * telemetry is on.
+ * Service publishes port 80; the policy names the gateway pods' 8080. Streambot
+ * and the Temporal worker image send logs here by default whenever telemetry is
+ * on.
  */
 export function lokiOtlpEgress() {
   return {

@@ -37,9 +37,6 @@
       ],
       "project": ["src/**/*.ts", "test/**/*.ts"]
     },
-    "packages/birmel": {
-      "project": ["src/**/*.ts", "prisma/**/*.prisma"]
-    },
     "packages/delivery": {
       "entry": ["playwright.config.ts", "e2e/**/*.ts"]
     },

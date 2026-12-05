@@ -76,7 +76,7 @@ export async function scanPods(): Promise<PodScanResult> {
   return cache;
 }
 
-/** Pods whose image references the given versionKey (e.g. "shepherdjerred/birmel"). */
+/** Pods whose image references the given versionKey (e.g. "shepherdjerred/streambot"). */
 export function podsForVersionKey(
   pods: RunningPod[],
   versionKey: string,

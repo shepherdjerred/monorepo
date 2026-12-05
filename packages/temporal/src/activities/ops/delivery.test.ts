@@ -24,7 +24,7 @@ function daysAgo(days: number): string {
 function pr(overrides: Partial<OpenPullRequest>): OpenPullRequest {
   return {
     number: 1,
-    title: "feat(birmel): add a thing",
+    title: "feat(trmnl-dashboard): add a thing",
     url: "https://github.com/shepherdjerred/monorepo/pull/1",
     author: { login: "derrej", kind: "user" },
     draft: false,
@@ -144,7 +144,7 @@ describe("github", () => {
         merged30d: [
           {
             number: 5,
-            title: "feat(birmel): merged",
+            title: "feat(trmnl-dashboard): merged",
             url: "https://github.com/shepherdjerred/monorepo/pull/5",
             author: undefined,
             createdAt: daysAgo(1.5),
@@ -171,7 +171,7 @@ describe("github", () => {
       context,
     );
     expect(result.signals.map((s) => [s.id, s.needsMe, s.service])).toEqual([
-      ["github:pr:1", true, "birmel"],
+      ["github:pr:1", true, "trmnl-dashboard"],
     ]);
     const metrics = Object.fromEntries(
       result.metrics.map((m) => [m.id, m.value]),
@@ -185,7 +185,7 @@ describe("github", () => {
     expect(
       result.changes.map((c) => [c.kind, c.externalId, c.service]),
     ).toEqual([
-      ["merge", "pr:5", "birmel"],
+      ["merge", "pr:5", "trmnl-dashboard"],
       ["image-bump", "commit:abc", undefined],
     ]);
   });
@@ -335,7 +335,7 @@ describe("renovate", () => {
       kind: "renovate-pr",
       severity: "warning",
       needsMe: false,
-      title: "#9 feat(birmel): add a thing",
+      title: "#9 feat(trmnl-dashboard): add a thing",
       since: daysAgo(8),
       attributes: { checks: "FAILURE", mergeable: "MERGEABLE" },
       links: [

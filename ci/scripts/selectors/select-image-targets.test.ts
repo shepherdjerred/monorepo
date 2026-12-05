@@ -142,7 +142,6 @@ test("service catalog changes rebuild only the images that copy the catalog", as
   expect(manifest).toEqual([...source, "media"].sort());
   for (const target of [
     "arcade",
-    "birmel",
     "scout-for-lol",
     "storm-brain",
     "streambot",
@@ -334,7 +333,7 @@ describe("selectImageTargets", () => {
       const result = await selectWithReasons([path]);
       expect(result.targets).toEqual(APPLICATION_IMAGE_TARGETS);
       expect(result.targets).not.toContain("infra");
-      expect(result.report.targets["birmel"]).toEqual([
+      expect(result.report.targets["streambot"]).toEqual([
         `shared application image input: ${path} (matches ${path})`,
       ]);
     }
@@ -376,7 +375,9 @@ describe("selectImageTargets", () => {
   test("attributes a workspace package.json to its closure, not ALL images", async () => {
     // resume is in no image closure — its manifest alone builds nothing.
     expect(await select(["packages/resume/package.json"])).toEqual([]);
-    expect(await select(["packages/birmel/package.json"])).toEqual(["birmel"]);
+    expect(await select(["packages/starlight-karma-bot/package.json"])).toEqual(
+      ["starlight-karma-bot"],
+    );
   });
 
   test("selects Scout and Temporal's build for Scout's shared base TypeScript config", async () => {
@@ -457,7 +458,7 @@ describe("inputs outside workspace closures", () => {
     ).toEqual(await select(["packages/version-catalog/src/catalog.json"]));
     expect(
       await select(["packages/version-catalog/src/image-registry.json"]),
-    ).not.toContain("birmel");
+    ).not.toContain("starlight-karma-bot");
     // The CI toolchain refresh lane rebuilds only the extension it lives in.
     expect(
       await select([
@@ -565,8 +566,8 @@ describe("lockfile attribution", () => {
 
   test("a real direct-dep resolution change selects only its closures", async () => {
     const real = await Bun.file(`${REPO_ROOT}/bun.lock`).text();
-    // Mutate the resolved discord.js entry's integrity — birmel's closure
-    // contains it; resume/sjer.red-class targets must stay unselected.
+    // Mutate the resolved discord.js entry's integrity — starlight-karma-bot's
+    // closure contains it; resume/sjer.red-class targets must stay unselected.
     const entry =
       /"discord\.js": \["discord\.js@[^"]+", [^\n]*"(sha512-[^"]+)"\]/;
     const match = entry.exec(real);
@@ -576,7 +577,7 @@ describe("lockfile attribution", () => {
     const targets = await select(["bun.lock"], {
       lockfiles: { base: real, head: mutated },
     });
-    expect(targets).toContain("birmel");
+    expect(targets).toContain("starlight-karma-bot");
     expect(targets).not.toEqual(ALL_IMAGE_TARGETS);
   });
 

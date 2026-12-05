@@ -13,8 +13,6 @@ target/
 .env.*
 !.env.example
 .claude/settings.local.json
-packages/birmel/data/
-packages/birmel/prisma/data/
 
 # macOS metadata
 .DS_Store

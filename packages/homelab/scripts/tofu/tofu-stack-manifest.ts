@@ -196,6 +196,8 @@ export const STACK_MANIFEST: Readonly<Record<TofuStack, StackDefinition>> = {
     secretObject: {
       target: "TF_VAR_discord_bot_tokens",
       entries: {
+        // Retained for step 1 of Birmel's Discord stack retirement; remove after
+        // `tofu-discord/prod` applies the `forget()` block.
         birmel: "DISCORD_BIRMEL_BOT_TOKEN",
         "starlight-beta": "DISCORD_STARLIGHT_BETA_BOT_TOKEN",
         "starlight-prod": "DISCORD_STARLIGHT_PROD_BOT_TOKEN",

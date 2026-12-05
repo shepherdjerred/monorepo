@@ -35,6 +35,8 @@ export const DELIVERY_PLATFORM_ITEMS = {
   // DOCKERHUB_USERNAME, the repository-scoped DOCKERHUB_MANAGEMENT_TOKEN PAT and
   // the stack's state passphrase; never the account login dockerhub-tokens needs.
   "dockerhub-tofu-credentials": { itemId: "w7ix43s3kakrjd5zjemaszm4v4" },
+  // Retained for step 1 of Birmel's Discord stack retirement; remove after
+  // `tofu-discord/prod` applies the `forget()` block.
   "discord-birmel-credentials": { itemId: "w5c27dzybxor3j6dzl7lub2soe" },
   "discord-starlight-beta-credentials": {
     itemId: "tdxe6cq7ozhv7cesfvnlkl5gh4",
@@ -63,6 +65,8 @@ const providerSecrets: Readonly<Record<string, Secret>> = {
   dockerhub: "dockerhub-tofu-credentials",
 };
 const discord: Readonly<Record<string, Secret>> = {
+  // Retained for step 1 of Birmel's Discord stack retirement; remove after
+  // `tofu-discord/prod` applies the `forget()` block.
   DISCORD_BIRMEL_BOT_TOKEN: "discord-birmel-credentials",
   DISCORD_STARLIGHT_BETA_BOT_TOKEN: "discord-starlight-beta-credentials",
   DISCORD_STARLIGHT_PROD_BOT_TOKEN: "discord-starlight-prod-credentials",

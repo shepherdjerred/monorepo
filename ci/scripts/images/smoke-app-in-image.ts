@@ -207,31 +207,6 @@ const commands: Record<string, SmokeCommand> = {
       PORT: "18794",
     },
   },
-  birmel: {
-    command: [
-      "set -eu",
-      "cd /app/packages/birmel",
-      // The sandbox executes Python directly and JavaScript/TypeScript with
-      // Bun. Missing either runtime is a broken advertised capability.
-      "bun --version",
-      "python3 --version",
-      "set +e",
-      'output="$(timeout 30s bun run scripts/start.ts 2>&1)"',
-      "status=$?",
-      String.raw`printf '%s\n' "$output"`,
-      String.raw`[ "$status" -eq 124 ] || printf "%s\n" "$output" | grep -iE "` +
-        discordAuthPattern +
-        '"',
-    ].join("\n"),
-    env: {
-      DISCORD_TOKEN: "smoke-test-dummy",
-      DISCORD_CLIENT_ID: "1".repeat(18),
-      OPENAI_API_KEY: "smoke-test-dummy",
-      DATABASE_URL: "file:/tmp/smoke-test.db",
-      FEATURE_FLAGS_MODE: "disabled",
-      TELEMETRY_ENABLED: "false",
-    },
-  },
   "starlight-karma-bot": {
     command: [
       "set -eu",

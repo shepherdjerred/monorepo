@@ -1,5 +1,5 @@
 {
-  "id": "pinchtab/prod/2",
+  "id": "pinchtab/prod/3",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -28,8 +28,8 @@
     },
     "chartComponent": "chart:pinchtab",
     "artifactParameters": {
-      "delivery.dependencies.birmel": {
-        "component": "image:birmel",
+      "delivery.dependencies.temporal-worker": {
+        "component": "image:temporal-worker",
         "format": "reference"
       }
     },

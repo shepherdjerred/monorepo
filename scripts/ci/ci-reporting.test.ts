@@ -640,11 +640,11 @@ describe("CI reporting manifest", () => {
   });
 
   test("test:ci preserves package-specific test hashing inputs", async () => {
-    const birmel = await Bun.file(
-      path.join(repositoryRoot, "packages/birmel/turbo.json"),
+    const tsMcDocs = await Bun.file(
+      path.join(repositoryRoot, "packages/ts-mc-docs/turbo.json"),
     ).text();
-    expect(birmel).toContain(
-      '"test:ci": {\n      "env": ["NODE_ENV"],\n      "inputs": ["$TURBO_EXTENDS$", ".env.test"]\n    }',
+    expect(tsMcDocs).toContain(
+      '"test:ci": {\n      "inputs": [\n        "$TURBO_EXTENDS$",\n        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"\n      ]\n    }',
     );
   });
 });

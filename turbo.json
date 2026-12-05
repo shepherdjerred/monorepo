@@ -100,7 +100,7 @@
     "@shepherdjerred/statically-typed#test:ci": {
       "dependsOn": ["build"]
     },
-    // Local codegen only (Prisma: birmel, scout backend, dpmk backend).
+    // Local codegen only (Prisma: scout backend, dpmk backend, starlight-karma-bot, etc.).
     // Live-credential codegen lives in generate:live and is NEVER in a
     // default chain (temporal → live Home Assistant, helm-types → chart repos).
     "generate": {
@@ -553,7 +553,6 @@
         "@shepherdjerred/incidents#generate",
         "@shepherdjerred/tracker#generate",
         "@shepherdjerred/media#generate",
-        "@shepherdjerred/birmel#generate",
         "@discord-plays-mario-kart/backend#generate",
         "@scout-for-lol/backend#generate",
         "starlight-karma-bot#generate",

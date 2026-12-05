@@ -110,7 +110,7 @@ manifests, not traffic.
 An endpoint that comes from a Secret is invisible, because synthesis never
 sees the value. So is an endpoint the application builds in code without a
 declaration, or reads from a database row, or follows from a redirect. A
-default such as Birmel's Loki logs URL is visible only once it is declared in
+default such as Streambot's Loki logs URL is visible only once it is declared in
 [`configured-endpoints.ts`](packages/homelab/src/cdk8s/src/fleet-policy/configured-endpoints.ts),
 whose test also checks the value is still in the named source file. Address rules are only partly
 checked, since no pod or node address exists at synthesis time. The tests

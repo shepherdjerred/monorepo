@@ -438,13 +438,13 @@ test("fails retirement if readback still shows the retired key", async () => {
 });
 
 test("create-missing inserts absent keys without overwriting existing targeting", async () => {
-  const birmel = selectFlagDeployments({ deploymentFilter: "birmel/prod" })[0];
-  if (birmel === undefined) throw new Error("birmel/prod missing");
-  const server = createFakeFlagsServer({ deployments: [birmel] });
-  const doc = server.store.get("birmel/prod");
-  const firstFlag = doc?.flags[0];
+  const storm = selectFlagDeployments({ deploymentFilter: "storm/prod" })[0];
+  if (storm === undefined) throw new Error("storm/prod missing");
+  const server = createFakeFlagsServer({ deployments: [storm] });
+  const doc = server.store.get("storm/prod");
+  const firstFlag = doc?.flags.find((flag) => flag.type === "boolean");
   if (doc === undefined || firstFlag?.type !== "boolean") {
-    throw new Error("expected birmel boolean flag");
+    throw new Error("expected storm boolean flag");
   }
   doc.flags = [{ ...firstFlag, default: !firstFlag.default }];
   const fetcher = createFlagsMachineFetcher(
@@ -456,7 +456,7 @@ test("create-missing inserts absent keys without overwriting existing targeting"
   const created = await applyMissingDeploymentFlags({
     url: "https://flags.example.test",
     fetcher,
-    deployments: [birmel],
+    deployments: [storm],
   });
   expect(created[0]?.createdFlags.length).toBeGreaterThan(0);
   expect(doc.flags.find((f) => f.key === firstFlag.key)).toMatchObject({

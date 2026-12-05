@@ -786,12 +786,12 @@ spec:
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: birmel
+  name: tracker
 spec:
   destination:
-    namespace: birmel
+    namespace: tracker
   source:
-    chart: birmel
+    chart: tracker
     repoURL: https://charts.tailnet-1a49.ts.net
     targetRevision: ~2.0.0-0
 ---

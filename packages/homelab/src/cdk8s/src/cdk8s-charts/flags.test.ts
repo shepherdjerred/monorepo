@@ -219,7 +219,6 @@ test("an activated service scopes network policy ingress and egress", () => {
             "starlight-karma-bot-prod",
             "scout-beta",
             "scout-prod",
-            "birmel",
             "temporal",
             "trmnl-dashboard",
             "alert-dashboard",

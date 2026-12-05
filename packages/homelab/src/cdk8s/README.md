@@ -155,9 +155,9 @@ receives the Deployment and runs before the data claim, so 1Password items,
 extra claims and Services created inside it keep their place in the rendered
 chart; `.deployment`, `.container`, `.service`, `.serviceMonitor`, `.policies`
 and `.dataVolume` remain reachable for JSON patches and anything else it does
-not model. `birmel`, both `starlight-karma-bot` stages, `streambot` and
-`arcade` use it. The two constructs share their container and NetworkPolicy
-types through `src/misc/first-party/workload-parts.ts`.
+not model. Both `starlight-karma-bot` stages, `streambot` and `arcade` use it.
+The two constructs share their container and NetworkPolicy types through
+`src/misc/first-party/workload-parts.ts`.
 
 ## Temporal workers
 

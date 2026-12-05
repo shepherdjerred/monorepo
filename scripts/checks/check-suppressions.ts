@@ -52,8 +52,6 @@ const EXCLUDED_FILES = [
   "packages/better-skill-capped/src/router.tsx",
   // Same TanStack Router Register declaration merge in Delivery's client.
   "packages/delivery/src/client/router.tsx",
-  // Intentional: Zod-validated discord.js Channel stub (60+ properties impractical to mock)
-  "packages/birmel/tests/agent-tools/tools/discord/channel-resolver.test.ts",
   // Intentional: Sentry SDK ErrorBoundary class types incompatible with React 19
   "packages/discord-plays-pokemon/packages/frontend/src/main.tsx",
   // Intentional: Sentry SDK ErrorBoundary class types incompatible with React 19 (same issue as Pokemon)

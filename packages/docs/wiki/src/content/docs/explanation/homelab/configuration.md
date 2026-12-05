@@ -140,8 +140,7 @@ and
   StatefulSet, and ready proxy Pod IP, with same-origin enforcement on browser
   writes. Automation uses the brokered `FLAGS_MACHINE_TOKEN` from the
   `flags-auth` 1Password item.
-- **Capability grants stay in Git.** birmel's `TRUSTED_USER_IDS` gates shell
-  execution, repository writes, and agent tools. Streambot's
+- **Capability grants stay in Git.** Streambot's
   `VOICE_CAPTURE_ENABLED` decides whether human audio is persisted to S3. The
   test is blast radius, not fail-open versus fail-closed: guild feature
   allowlists belong in Flags, whereas grants that widen host or data capability

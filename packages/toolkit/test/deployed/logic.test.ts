@@ -81,7 +81,7 @@ describe("podsForVersionKey (imageID matching, gotcha #5/#6)", () => {
     const pods = [
       pod(
         "sha256:3d11a728",
-        "docker.io/shepherdjerred/birmel@sha256:7b7dcd2c",
+        "docker.io/shepherdjerred/streambot@sha256:7b7dcd2c",
         "sha256:7b7dcd2c",
       ),
       pod(
@@ -90,7 +90,7 @@ describe("podsForVersionKey (imageID matching, gotcha #5/#6)", () => {
         "sha256:dead",
       ),
     ];
-    const matched = podsForVersionKey(pods, "shepherdjerred/birmel");
+    const matched = podsForVersionKey(pods, "shepherdjerred/streambot");
     expect(matched.length).toBe(1);
     expect(matched[0]?.digest).toBe("sha256:7b7dcd2c");
   });

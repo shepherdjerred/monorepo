@@ -26,12 +26,6 @@
       "aliases": ["scout"]
     },
     {
-      "id": "birmel",
-      "title": "Birmel",
-      "kind": "product",
-      "package": "birmel"
-    },
-    {
       "id": "tasknotes-server",
       "title": "TaskNotes",
       "kind": "product",
@@ -386,39 +380,6 @@
             "name": "prod",
             "versionKey": "shepherdjerred/scout-for-lol/prod",
             "argoApp": "scout-prod"
-          }
-        ]
-      }
-    },
-    {
-      "id": "birmel",
-      "title": "Birmel",
-      "package": "birmel",
-      "lifecycle": "active",
-      "selfHosted": false,
-      "group": "birmel",
-      "components": [
-        {
-          "name": "image:birmel",
-          "producer": "first-party"
-        },
-        {
-          "name": "chart:birmel",
-          "producer": "first-party"
-        }
-      ],
-      "ops": {
-        "kind": "product",
-        "namespaces": ["birmel"],
-        "argoApps": ["birmel"],
-        "bugsinkProjects": ["birmel"]
-      },
-      "legacy": {
-        "deploy": [
-          {
-            "name": "default",
-            "versionKey": "shepherdjerred/birmel",
-            "argoApp": "birmel"
           }
         ]
       }
@@ -1422,13 +1383,13 @@
           "producer": "first-party"
         },
         {
-          "name": "image:birmel",
+          "name": "image:temporal-worker",
           "producer": "reference",
           "source": {
-            "service": "birmel",
-            "component": "image:birmel",
+            "service": "temporal",
+            "component": "image:temporal-worker",
             "mode": "tracking",
-            "environment": "birmel/prod"
+            "environment": "temporal/prod"
           }
         }
       ],
@@ -2872,14 +2833,6 @@
       "configurationRevisionId": "scout-prod/3"
     },
     {
-      "id": "birmel/prod",
-      "role": "durable",
-      "approvalPolicy": "none",
-      "automatic": true,
-      "recipeRevisionId": "birmel/prod/3",
-      "configurationRevisionId": "birmel/prod/1"
-    },
-    {
       "id": "tasknotes-server/prod",
       "role": "durable",
       "approvalPolicy": "none",
@@ -3278,7 +3231,7 @@
       "role": "durable",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "pinchtab/prod/2",
+      "recipeRevisionId": "pinchtab/prod/3",
       "configurationRevisionId": "pinchtab/prod/1"
     },
     {
@@ -3287,7 +3240,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "argocd/prod/2",
-      "configurationRevisionId": "argocd/prod/25"
+      "configurationRevisionId": "argocd/prod/27"
     },
     {
       "id": "tofu-anthropic/prod",
@@ -3303,7 +3256,7 @@
       "approvalPolicy": "none",
       "automatic": false,
       "recipeRevisionId": "tofu-anthropic-federation/prod/1",
-      "configurationRevisionId": "tofu-anthropic-federation/prod/1"
+      "configurationRevisionId": "tofu-anthropic-federation/prod/2"
     },
     {
       "id": "tofu-argocd/prod",
@@ -3359,7 +3312,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-discord/prod/1",
-      "configurationRevisionId": "tofu-discord/prod/2"
+      "configurationRevisionId": "tofu-discord/prod/3"
     },
     {
       "id": "tofu-dockerhub/prod",
@@ -3391,7 +3344,7 @@
       "approvalPolicy": "none",
       "automatic": false,
       "recipeRevisionId": "tofu-google/prod/1",
-      "configurationRevisionId": "tofu-google/prod/2"
+      "configurationRevisionId": "tofu-google/prod/3"
     },
     {
       "id": "tofu-openai/prod",
@@ -3399,7 +3352,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-openai/prod/1",
-      "configurationRevisionId": "tofu-openai/prod/6"
+      "configurationRevisionId": "tofu-openai/prod/7"
     },
     {
       "id": "tofu-posthog/prod",
@@ -3773,41 +3726,6 @@
     },
     {
       "dependent": "better-skill-capped/prod",
-      "prerequisite": "tofu-seaweedfs/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "birmel/prod",
-      "prerequisite": "1password/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "birmel/prod",
-      "prerequisite": "argocd/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "birmel/prod",
-      "prerequisite": "cluster-admission/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "birmel/prod",
-      "prerequisite": "cluster-platform/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "birmel/prod",
-      "prerequisite": "openebs/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "birmel/prod",
-      "prerequisite": "prometheus/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "birmel/prod",
       "prerequisite": "tofu-seaweedfs/prod",
       "rule": "any-accepted"
     },
@@ -4598,11 +4516,6 @@
     },
     {
       "dependent": "pinchtab/prod",
-      "prerequisite": "birmel/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "pinchtab/prod",
       "prerequisite": "cluster-admission/prod",
       "rule": "any-accepted"
     },
@@ -4614,6 +4527,11 @@
     {
       "dependent": "pinchtab/prod",
       "prerequisite": "openebs/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "pinchtab/prod",
+      "prerequisite": "temporal/prod",
       "rule": "any-accepted"
     },
     {
@@ -5550,7 +5468,6 @@
   "legacy": {
     "deliveryDelegations": {
       "arcade": "arcade/prod",
-      "birmel": "birmel/prod",
       "tasknotes": "tasknotes-server/prod",
       "tracker": "tracker/prod",
       "experiments": "experiments/prod",

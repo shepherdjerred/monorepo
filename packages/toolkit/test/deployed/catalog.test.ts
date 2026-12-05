@@ -10,7 +10,6 @@ import {
  * version keys.
  */
 const LEGACY_SELECTORS: Record<string, readonly string[]> = {
-  birmel: ["shepherdjerred/birmel"],
   "tasknotes-server": ["shepherdjerred/tasknotes-server"],
   tasknotes: ["shepherdjerred/tasknotes-server"],
   "scout-for-lol": [
@@ -76,7 +75,6 @@ describe("deployed registry derived from the service catalog", () => {
         "alert-dashboard default shepherdjerred/alert-dashboard alert-dashboard",
         "arcade default shepherdjerred/arcade arcade",
         "artifacts default shepherdjerred/artifacts artifacts",
-        "birmel default shepherdjerred/birmel birmel",
         "charts default shepherdjerred/charts charts",
         "ci-cache default shepherdjerred/ci-cache ci-cache",
         "errors default shepherdjerred/errors errors",
@@ -114,6 +112,7 @@ describe("deployed registry derived from the service catalog", () => {
     "freshrss",
     "phoenix",
     "bugsink",
+    "birmel",
   ])("does not advertise retired workload %s", (selector) => {
     expect(resolveServiceSelector(selector)).toBeNull();
   });

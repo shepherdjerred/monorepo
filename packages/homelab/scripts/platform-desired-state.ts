@@ -204,7 +204,6 @@ const anthropicDesiredState = z.strictObject({
 });
 
 const DISCORD_BOTS = [
-  "birmel",
   "starlight-beta",
   "starlight-prod",
   "scout-beta",
@@ -238,7 +237,7 @@ const discordDesiredState = z.strictObject({
       ) {
         ctx.addIssue({
           code: "custom",
-          message: "discord_bots must contain exactly the six configured bots",
+          message: "discord_bots must contain exactly the five configured bots",
         });
       }
     }),

@@ -391,16 +391,11 @@
     },
     // Branding writes data-package imports as text; it executes only its
     // local logger. Application builds belong on the consuming build task.
-    // The birmel edge is NOT a real dependency: it serializes this prisma
-    // generate against birmel's so two concurrent runs don't race Prisma's
-    // shared engine/download cache (same synthetic edge the old setup.ts DAG
-    // carried; observed flaky at -c 4 without it).
     // The hash-scoped test-template database on the shared local Postgres is
     // not a turbo output: the first createTestDatabase call in a test process
     // rebuilds it whenever its content hash (migrations + SEASONS + harness)
     // changes.
     "generate": {
-      "dependsOn": ["@shepherdjerred/birmel#generate"],
       "inputs": [
         "prisma/schema.prisma",
         "prisma.config.ts",

@@ -35,7 +35,6 @@ import { createStarlightKarmaBotBetaApp } from "@shepherdjerred/homelab/cdk8s/sr
 import { createStarlightKarmaBotProdApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/starlight-karma-bot-prod.ts";
 import { createProject } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/project.ts";
 import { createRedlibApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/media/redlib.ts";
-import { createBirmelApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/birmel.ts";
 import { createCloudflareTunnelApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/networking/cloudflare-tunnel.ts";
 import { createMediaApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/media/media.ts";
 import { createHomeApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/home.ts";
@@ -146,7 +145,6 @@ export async function createAppsChart(app: App) {
   createS3StaticSitesApp(chart);
 
   // New namespace apps
-  createBirmelApp(chart);
   createCloudflareTunnelApp(chart);
 
   // Service apps with dedicated namespaces

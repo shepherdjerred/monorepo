@@ -136,9 +136,6 @@ export const CONTAINERS_ALLOWING_PRIVILEGE_ESCALATION: ReadonlySet<string> =
  * `RuntimeDefault` baseline; hardening PRs remove entries service by service.
  */
 export const CONTAINERS_WITHOUT_SECCOMP: ReadonlySet<string> = new Set([
-  "birmel/birmel/code-sandbox",
-  "birmel/birmel/install-code-sandbox-firewall",
-  "birmel/birmel/main",
   "buildkitd/buildkitd/binfmt",
   "buildkitd/buildkitd/buildkitd",
   "delivery/delivery/delivery",

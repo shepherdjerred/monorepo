@@ -34,7 +34,6 @@ const NonNegativeIntSchema = z.number().int().nonnegative();
  * `runtime.decide` for decisions, `createCodexConfig` or the Claude Agent SDK
  * for agent chat.
  */
-const LANGUAGE_MODEL = modelIdFor({ kind: "native", endpoint: "language" });
 const TOOL_LANGUAGE_MODEL = modelIdFor({
   kind: "native",
   endpoint: "language",
@@ -201,32 +200,6 @@ export const flagValueSchemas = {
 
   // storm forum (`storm-forum/src/config.ts`)
   "storm-forum-season": variantString(z.enum(STORM_SEASONS)),
-
-  // birmel (`birmel/src/config/dynamic.ts`)
-  "birmel-agent-auxiliary-timeout-ms": variantNumber(PositiveIntSchema),
-  "birmel-agent-max-steps": variantNumber(z.number().int().min(1).max(24)),
-  "birmel-agent-response-timeout-ms": variantNumber(PositiveIntSchema),
-  "birmel-llm-classifier-model": variantString(STRUCTURED_LANGUAGE_MODEL),
-  "birmel-llm-decisions-model": variantString(DECISIONS_MODEL),
-  "birmel-llm-decisions-threshold": variantNumber(z.number().min(0).max(1)),
-  "birmel-llm-embedding-model": variantString(
-    modelIdFor({ kind: "native", endpoint: "embedding" }),
-  ),
-  "birmel-llm-image-model": variantString(
-    modelIdFor({ kind: "native", endpoint: "image" }),
-  ),
-  "birmel-llm-max-output-tokens": variantNumber(PositiveIntSchema),
-  "birmel-llm-memory-model": variantString(STRUCTURED_LANGUAGE_MODEL),
-  "birmel-llm-model": variantString(TOOL_LANGUAGE_MODEL),
-  "birmel-llm-reasoning-effort": variantString(
-    z.enum(["minimal", "low", "medium", "high"]),
-  ),
-  "birmel-persona-style-model": variantString(LANGUAGE_MODEL),
-  "birmel-responder-engagement-window-ms": variantNumber(PositiveIntSchema),
-  "birmel-responder-transcript-max-messages": variantNumber(
-    z.number().int().min(1).max(50),
-  ),
-  "birmel-responder-transcript-window-ms": variantNumber(PositiveIntSchema),
 
   // scout (`scout-for-lol/packages/backend/src/config/dynamic.ts`)
   /** Empty denies every guild deliberately. */

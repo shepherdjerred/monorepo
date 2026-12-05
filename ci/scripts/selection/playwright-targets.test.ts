@@ -81,10 +81,6 @@ const workspaces = new Map<string, WorkspacePackage>([
     },
   ],
   [
-    "@shepherdjerred/birmel",
-    { dir: "packages/birmel/", workspaceDependencies: [] },
-  ],
-  [
     "@scout-for-lol/design-system",
     {
       dir: "packages/scout-for-lol/packages/design-system/",
@@ -211,21 +207,9 @@ describe("Playwright target selection", () => {
         ),
       ),
     ).toEqual(["@scout-for-lol/app"]);
-    expect(additionalPlaywrightInstallFilters(["@scout-for-lol/app"])).toEqual([
-      "@shepherdjerred/birmel",
-    ]);
-  });
-
-  test("selects the app when its synthetic Prisma prerequisite changes", async () => {
-    expect(
-      packages(
-        await selectPlaywrightTargets(
-          ["packages/birmel/src/index.ts"],
-          ".",
-          workspaces,
-        ),
-      ),
-    ).toEqual(["@scout-for-lol/app"]);
+    expect(additionalPlaywrightInstallFilters(["@scout-for-lol/app"])).toEqual(
+      [],
+    );
     expect(additionalPlaywrightInstallFilters(["sjer.red"])).toEqual([]);
   });
 

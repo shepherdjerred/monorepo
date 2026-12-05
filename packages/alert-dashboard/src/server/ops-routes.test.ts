@@ -265,10 +265,10 @@ describe("ops read routes", () => {
     expect(changes.items.map((item) => item.kind)).toEqual(["sync"]);
 
     const detail = ServiceDetailSchema.parse(
-      await readJson(app.request("/api/v1/ops/services/birmel")),
+      await readJson(app.request("/api/v1/ops/services/trmnl-dashboard")),
     );
     expect(detail.signals.map((signal) => signal.id)).toEqual([
-      "bugsink:birmel:1882",
+      "bugsink:trmnl-dashboard:1882",
     ]);
     expect(detail.links.map((link) => link.kind)).toContain("profiles");
     const missing = await app.request("/api/v1/ops/services/nope");

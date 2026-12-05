@@ -45,7 +45,6 @@
         { "name": "arcade", "visibility": "private" },
         { "name": "alert-dashboard", "visibility": "private" },
         { "name": "artifacts", "visibility": "private" },
-        { "name": "birmel", "visibility": "private" },
         { "name": "brim-service", "visibility": "private" },
         { "name": "caddy-s3proxy", "visibility": "private" },
         { "name": "charts", "visibility": "private" },
@@ -97,6 +96,10 @@
     {
       "from": "docker_hub_repository.image[\"obsidian-headless\"]",
       "to": "docker_hub_repository.retired_obsidian_headless"
+    },
+    {
+      "from": "docker_hub_repository.image[\"birmel\"]",
+      "to": "docker_hub_repository.retired_birmel"
     }
   ],
   "provider": { "docker": [{}] },
@@ -111,6 +114,10 @@
     },
     {
       "from": "docker_hub_repository.retired_obsidian_headless",
+      "lifecycle": { "destroy": false }
+    },
+    {
+      "from": "docker_hub_repository.retired_birmel",
       "lifecycle": { "destroy": false }
     }
   ],

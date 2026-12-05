@@ -18,6 +18,7 @@ import { OnepasswordProvider } from "#generated/providers/onepassword/provider/i
 import { encryptStateAndPlans } from "#src/encryption.ts";
 import { HomelabStack } from "#src/homelab-stack.ts";
 import { onePasswordWrite } from "#src/onepassword.ts";
+import { retire } from "#src/state-migrations.ts";
 
 const GEMINI_API = "generativelanguage.googleapis.com";
 
@@ -327,6 +328,14 @@ export class GoogleStack extends HomelabStack {
         "Per-workload project and the AI Studio spend cap to set by hand",
       value:
         "${{ for key, project in google_project.workload : key => { project_id = project.project_id, ai_studio_spend_cap_usd = var.google_workloads[key].ai_studio_spend_cap_usd, onepassword_item_title = onepassword_item.gemini[key].title } }}",
+    });
+
+    // Birmel was retired. Its GCP project carries deletion_policy = "PREVENT",
+    // so OpenTofu forgets the project while destroying its key, service account,
+    // budget, quota preference, and 1Password item on operator apply.
+    retire(this, {
+      from: 'google_project.workload["birmel-prod"]',
+      as: "google_project.retired_birmel_prod",
     });
   }
 }

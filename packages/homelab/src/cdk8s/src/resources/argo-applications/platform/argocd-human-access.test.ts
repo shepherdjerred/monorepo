@@ -96,7 +96,7 @@ describe("human ArgoCD access", () => {
     WORKSTATION_ARGOCD_ACCOUNT,
     HOMELAB_AUDIT_ARGOCD_ACCOUNT,
   ];
-  const objects = ["cluster/arcade", "workloads/birmel", "default/apps"];
+  const objects = ["cluster/arcade", "workloads/tracker", "default/apps"];
 
   test.each(
     accounts.flatMap((account) =>

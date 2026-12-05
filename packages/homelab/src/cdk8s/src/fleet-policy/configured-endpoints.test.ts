@@ -154,21 +154,25 @@ describe("blockedConfiguredConnections", () => {
 const REPOSITORY_ROOT = fileURLToPath(
   new URL("../../../../../../", import.meta.url),
 );
-const BIRMEL_IMAGE =
-  '{{ required `Delivery requires image:birmel` (get (get (.Values.delivery | default dict) "images" | default dict) "birmel") }}';
+const STREAMBOT_IMAGE =
+  '{{ required `Delivery requires image:streambot` (get (get (.Values.delivery | default dict) "images" | default dict) "streambot") }}';
 const LOKI = "loki/loki-gateway:80";
 
-/** A Birmel container: an image with a declared Loki logs default. */
-function birmel(
-  env: Readonly<Record<string, string>> = {},
+const DEFAULT_STREAMBOT_ENV: Readonly<Record<string, string>> = {
+  TELEMETRY_ENABLED: "true",
+};
+
+/** A Streambot container: an image with a declared Loki logs default. */
+function streambot(
+  env: Readonly<Record<string, string>> = DEFAULT_STREAMBOT_ENV,
   spec: Partial<FleetContainerSpec> = {},
 ): FleetWorkload {
-  const base = workload("birmel", "birmel", 8080, env);
+  const base = workload("media", "streambot", 8080, env);
   return {
     ...base,
     containers: base.containers.map((container) => ({
       ...container,
-      spec: { ...container.spec, image: BIRMEL_IMAGE, ...spec },
+      spec: { ...container.spec, image: STREAMBOT_IMAGE, ...spec },
     })),
   };
 }
@@ -181,17 +185,21 @@ function targetsOf(client: FleetWorkload) {
 
 describe("code default endpoints", () => {
   test("an image's default counts as configured while its env leaves it unset", () => {
-    expect(targetsOf(birmel())).toEqual([
+    expect(targetsOf(streambot())).toEqual([
       ["LOKI_OTLP_ENDPOINT (code default)", LOKI],
     ]);
   });
 
   test.each([
-    ["the env sets the variable", birmel({ LOKI_OTLP_ENDPOINT: "off" })],
-    ["the code path is off", birmel({ TELEMETRY_ENABLED: "false" })],
+    [
+      "the env sets the variable",
+      streambot({ TELEMETRY_ENABLED: "true", LOKI_OTLP_ENDPOINT: "off" }),
+    ],
+    ["the code path is off", streambot({ TELEMETRY_ENABLED: "false" })],
+    ["the code path is unset", streambot({})],
     [
       "the container overrides the image's command",
-      birmel({}, { command: ["/bin/sh", "-c"] }),
+      streambot({ TELEMETRY_ENABLED: "true" }, { command: ["/bin/sh", "-c"] }),
     ],
   ])("no default applies when %s", (_, client) => {
     expect(targetsOf(client)).toEqual([]);
@@ -199,9 +207,9 @@ describe("code default endpoints", () => {
 
   test("an egress policy that leaves out the default's destination blocks it", () => {
     const fleet = fleetOf({
-      workloads: [birmel()],
+      workloads: [streambot()],
       networkPolicies: [
-        policy("birmel", "birmel", {
+        policy("media", "streambot", {
           egress: [
             { peers: [namespacePeer("alloy-gateway")], ports: [tcpPort(4318)] },
           ],
@@ -209,7 +217,7 @@ describe("code default endpoints", () => {
       ],
     });
     expect(blockedConfiguredConnections(fleet)).toEqual([
-      `birmel/birmel -> ${LOKI} (egress)`,
+      `media/streambot -> ${LOKI} (egress)`,
     ]);
   });
 

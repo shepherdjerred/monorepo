@@ -237,9 +237,9 @@ export const HISTORICAL_REPLAY_CASES: readonly ReplayCase[] = [
     id: "disjoint-05",
     kind: "disjoint",
     prLabel: "tasknotes-server sync",
-    mainLabel: "birmel discord agent",
+    mainLabel: "starlight-karma-bot discord bot",
     prFiles: [modified("packages/tasknotes-server/src/server.ts")],
-    mainFiles: [modified("packages/birmel/src/index.ts")],
+    mainFiles: [modified("packages/starlight-karma-bot/src/index.ts")],
   },
   {
     id: "disjoint-06",

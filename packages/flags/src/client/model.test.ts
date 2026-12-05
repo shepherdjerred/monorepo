@@ -351,8 +351,8 @@ test("enum and const keys get a closed list in schema order", () => {
     "thanksgiving",
     "christmas",
   ]);
-  expect(choicesOf("birmel-llm-reasoning-effort")?.values).toEqual(
-    ["minimal", "low", "medium", "high"].map((value) => ({
+  expect(choicesOf("scout-riot-budget-mode")?.values).toEqual(
+    ["observe", "enforce"].map((value) => ({
       value,
       label: value,
     })),
@@ -374,7 +374,7 @@ test("free-form and JSON keys have no choices", () => {
 });
 
 test("model keys list routable catalog models, current first, then by name", () => {
-  const values = modelValues("birmel-llm-model");
+  const values = modelValues("scout-report-ai-model");
   const order = { current: 0, preview: 1, deprecated: 2 };
   for (const [index, choice] of values.entries()) {
     const previous = values[index - 1];
@@ -403,24 +403,31 @@ test("model choices exclude pricing-only entries and follow the key's route", ()
     .map((entry) => entry.id);
   expect(pricingOnly.length).toBeGreaterThan(0);
   for (const key of [
-    "birmel-llm-model",
+    "scout-report-ai-model",
     "scout-explore-model",
     "temporal-agent-chat-imessage-codex-model",
     "temporal-agent-chat-imessage-claude-model",
   ])
     for (const id of pricingOnly) expect(ids(key)).not.toContain(id);
 
-  expect(ids("birmel-llm-embedding-model")).toEqual(["text-embedding-3-small"]);
-  expect(ids("birmel-llm-decisions-model")).toEqual(["gpt-6-luna"]);
+  expect(
+    modelChoices({ kind: "native", endpoint: "embedding" }).map(
+      (choice) => choice.value,
+    ),
+  ).toEqual(["text-embedding-3-small"]);
   expect(ids("storm-brain-decisions-model")).toEqual(["gpt-6-luna"]);
   // Current before preview, whatever the names.
-  expect(ids("birmel-llm-image-model")).toEqual([
+  expect(
+    modelChoices({ kind: "native", endpoint: "image" }).map(
+      (choice) => choice.value,
+    ),
+  ).toEqual([
     "gemini-2.5-flash-image",
     "gemini-3-pro-image-preview",
     "gemini-3.1-flash-image-preview",
   ]);
-  expect(ids("birmel-llm-model")).not.toContain("text-embedding-3-small");
-  expect(ids("birmel-llm-model")).toContain("claude-opus-5");
+  expect(ids("scout-report-ai-model")).not.toContain("text-embedding-3-small");
+  expect(ids("scout-report-ai-model")).toContain("claude-opus-5");
 
   for (const id of ids("temporal-agent-chat-imessage-codex-model"))
     expect(catalog.get(id)?.routes.codexSdk).toBeDefined();

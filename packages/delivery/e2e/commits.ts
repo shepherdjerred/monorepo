@@ -6,15 +6,15 @@ import { testExecutor, testOperator, testPublisher } from "#testing/seed.ts";
 // source capture all go through Delivery's own operations.
 
 /** A service no other seed deploys, so its history changes no other page's newest state. */
-const SERVICE = "birmel";
+const SERVICE = "feeds";
 const FIRST_PIPELINE = 301;
 
 /** The commit whose CI failed: its title must show all the same. */
 export const FAILED_COMMIT_TITLE =
-  "fix(birmel): reconnect to voice after a gateway resume";
+  "fix(feeds): retry conditional GET after a gateway reset";
 /** A title with one unbreakable token, to prove a narrow row wraps instead of scrolling. */
 export const LONG_COMMIT_TITLE =
-  "refactor(birmel): replace packages/birmel/src/voice/reallyLongGeneratedIdentifierNameThatNeverBreaksOnItsOwnAcrossTheWholeRow.ts with a typed session store (#4104)";
+  "refactor(feeds): replace packages/feeds/src/poller/reallyLongGeneratedIdentifierNameThatNeverBreaksOnItsOwnAcrossTheWholeRow.ts with a typed cursor store (#4104)";
 
 /**
  * Oldest first. A null title is a commit Delivery saw before it captured
@@ -24,79 +24,79 @@ const HISTORY: {
   title: string | null;
   author: string;
   /**
-   * `failed`: Birmel's build failed CI. `pipeline_failed`: the whole
-   * pipeline failed before it published Birmel, so only CI's own build of
+   * `failed`: Feeds's build failed CI. `pipeline_failed`: the whole
+   * pipeline failed before it published Feeds, so only CI's own build of
    * the commit exists, and it failed.
    */
   outcome?: "failed" | "pipeline_failed";
 }[] = [
   {
-    title: "feat(birmel): add the voice session store",
+    title: "feat(feeds): add the feed cursor store",
     author: "shepherdjerred",
   },
   {
-    title: "chore(deps): update dependency discord.js to v14.19.3",
+    title: "chore(deps): update dependency fast-xml-parser to v5.2.0",
     author: "renovate[bot]",
   },
   { title: null, author: "shepherdjerred" },
   {
-    title: "fix(birmel): keep the music queue across reconnects (#4071)",
+    title: "fix(feeds): keep unread counts across reconnects (#4071)",
     author: "shepherdjerred",
   },
   {
-    title: "feat(birmel): announce the next track in the channel topic",
+    title: "feat(feeds): surface stale feeds in the console header",
     author: "shepherdjerred",
   },
   {
-    title: "docs(birmel): explain the voice permission model",
+    title: "docs(feeds): explain the reader API token model",
     author: "shepherdjerred",
   },
   { title: FAILED_COMMIT_TITLE, author: "shepherdjerred", outcome: "failed" },
   {
-    title: "fix(birmel): retry voice reconnects with backoff (#4082)",
+    title: "fix(feeds): retry feed polls with backoff (#4082)",
     author: "shepherdjerred",
   },
   {
-    title: "chore(deps): update dependency @discordjs/voice to v0.19.1",
+    title: "chore(deps): update dependency better-sqlite3 to v11.9.1",
     author: "renovate[bot]",
   },
   {
-    title: "test(birmel): cover the queue's shuffle order",
+    title: "test(feeds): cover the item deduplication order",
     author: "shepherdjerred",
   },
   {
-    title: "perf(birmel): cache resolved track metadata",
+    title: "perf(feeds): cache parsed feed metadata",
     author: "shepherdjerred",
   },
   { title: LONG_COMMIT_TITLE, author: "shepherdjerred" },
   {
-    title: "feat(birmel): add a /skip vote threshold",
+    title: "feat(feeds): add a per-feed poll interval override",
     author: "shepherdjerred",
   },
   { title: "chore(deps): lock file maintenance", author: "renovate[bot]" },
   {
-    title: "fix(birmel): stop double-posting the now-playing embed",
+    title: "fix(feeds): stop duplicating entries on atom redirects",
     author: "shepherdjerred",
   },
   {
-    title: "ci(birmel): split the image build from the chart package",
+    title: "ci(feeds): split the image build from the chart package",
     author: "shepherdjerred",
     outcome: "pipeline_failed",
   },
   {
-    title: "feat(birmel): remember each guild's volume",
+    title: "feat(feeds): remember each folder's collapse state",
     author: "shepherdjerred",
   },
   {
-    title: "fix(birmel): handle a stage channel without speakers (#4131)",
+    title: "fix(feeds): handle an RSS channel without pubDate (#4131)",
     author: "shepherdjerred",
   },
   {
-    title: "chore(birmel): drop the unused lavalink client",
+    title: "chore(feeds): drop the unused opml v1 parser",
     author: "shepherdjerred",
   },
   {
-    title: "feat(birmel): show queue length in the status line",
+    title: "feat(feeds): show unread count in the status line",
     author: "shepherdjerred",
   },
 ];
@@ -111,13 +111,13 @@ export const historySha = (position: number) => revision(position + 1);
 /** The Woodpecker pipeline that built the history commit at a position. */
 export const historyPipeline = (position: number) => FIRST_PIPELINE + position;
 
-/** The commit whose only build, Birmel's, failed CI; the next commit's passed. */
+/** The commit whose only build, Feeds's, failed CI; the next commit's passed. */
 export const FAILED_POSITION = HISTORY.findIndex(
   (commit) => commit.outcome === "failed",
 );
 
 /**
- * Birmel ships a new image every fourth commit. Its prod environment, which
+ * Feeds ships a new image every fourth commit. Its prod environment, which
  * needs a manual release, accepted the third, has the fourth queued with no
  * stage started, and has never been asked for the fifth.
  */
@@ -127,17 +127,17 @@ export const UNRELEASED_POSITION = 16;
 /** How long ago the fourth was queued: past the overview's attention threshold. */
 export const QUEUED_MINUTES = 50;
 /**
- * A commit whose CI failed for one service while Birmel's change from it is
+ * A commit whose CI failed for one service while Feeds's change from it is
  * live through the newer accepted release.
  */
 export const PARTIAL_FAILURE_POSITION = 4;
 export const PARTIAL_FAILURE_REASON = `archive:arcade-client requires exact image:arcade digest sha256:${"c".repeat(64)}`;
 
-/** The lineage Birmel's sets had before a component-list change. */
+/** The lineage Feeds's sets had before a component-list change. */
 const PREVIOUS_LINEAGE = "0".repeat(64);
 
 /**
- * A commit whose CI failed for Golink while Birmel's change from it waits on
+ * A commit whose CI failed for Golink while Feeds's change from it waits on
  * a manual release in prod. The next commit's Golink build passed, so that
  * failure held nothing back: the commit's headline is the manual release.
  * Golink has no environment in the harness, so its passing build deploys
@@ -148,8 +148,8 @@ export const CARRIER_POSITION = UNRELEASED_POSITION + 1;
 
 /**
  * A commit whose whole pipeline failed: CI published only its own build of
- * the commit, which failed, and nothing for Birmel. The next commit's
- * pipeline passed and released Birmel, so this commit's change ships in that
+ * the commit, which failed, and nothing for Feeds. The next commit's
+ * pipeline passed and released Feeds, so this commit's change ships in that
  * release, which waits on a manual release in prod.
  */
 export const PIPELINE_FAILURE_POSITION = HISTORY.findIndex(
@@ -232,29 +232,26 @@ const OTHERS: Record<number, OtherBuild[]> = {
 };
 
 /**
- * Give Birmel a prod environment and record where its history stands there:
+ * Give Feeds a prod environment and record where its history stands there:
  * the release of `ACCEPTED_POSITION` accepted, the one of `QUEUED_POSITION`
  * queued `QUEUED_MINUTES` ago with no stage started, and nothing asked for
  * `UNRELEASED_POSITION`. The environment is not enabled for dispatch, so the
  * queued deployment stays queued. Deployments are written as records,
  * dated in the past, so they sort behind every other seed's.
  */
-export async function seedBirmelRelease(
-  delivery: Delivery,
-  database: Database,
-) {
+export async function seedFeedsRelease(delivery: Delivery, database: Database) {
   await delivery.registerPipeline(
-    "birmel/1",
-    { kind: "manual", reason: "Browser fixture: Birmel releases by hand" },
+    "feeds/1",
+    { kind: "manual", reason: "Browser fixture: Feeds releases by hand" },
     testOperator,
   );
   const environment = await delivery.registerEnvironment(
     {
-      id: "birmel/prod",
+      id: "feeds/prod",
       serviceId: SERVICE,
       name: "prod",
-      pipelineRevisionId: "birmel/1",
-      configurationRevision: "birmel/config/1",
+      pipelineRevisionId: "feeds/1",
+      configurationRevision: "feeds/config/1",
       configuration: {},
       automatic: false,
     },
@@ -276,7 +273,7 @@ export async function seedBirmelRelease(
     );
     const set = sets.find((entry) => entry.qualifiedBuildId === build?.id);
     if (set === undefined)
-      throw new Error(`Birmel's commit ${String(position)} composed no set`);
+      throw new Error(`Feeds's commit ${String(position)} composed no set`);
     return set;
   };
   const now = Date.now();
@@ -313,7 +310,7 @@ export async function seedBirmelRelease(
   // list change started a new lineage: every set before the accepted one
   // belongs to the previous lineage, so only the newer set's place in main's
   // history says the accepted release still carries that change.
-  await record("birmel-first", PARTIAL_FAILURE_POSITION, "succeeded", 240);
+  await record("feeds-first", PARTIAL_FAILURE_POSITION, "succeeded", 240);
   await database.versionSet.updateMany({
     where: {
       id: {
@@ -323,7 +320,7 @@ export async function seedBirmelRelease(
     data: { lineage: PREVIOUS_LINEAGE },
   });
   const accepted = await record(
-    "birmel-accepted",
+    "feeds-accepted",
     ACCEPTED_POSITION,
     "succeeded",
     180,
@@ -335,7 +332,7 @@ export async function seedBirmelRelease(
       acceptedDeploymentId: accepted.id,
     },
   });
-  await record("birmel-queued", QUEUED_POSITION, "queued", QUEUED_MINUTES);
+  await record("feeds-queued", QUEUED_POSITION, "queued", QUEUED_MINUTES);
   // Nothing was asked for the newest set.
   setOf(UNRELEASED_POSITION);
 }
@@ -351,7 +348,7 @@ async function publishOthers(delivery: Delivery, position: number) {
 }
 
 /**
- * A history commit whose pipeline failed before it published Birmel: CI's
+ * A history commit whose pipeline failed before it published Feeds: CI's
  * own failed build, and the commit's title, are all Delivery holds.
  */
 async function seedPipelineFailure(
@@ -386,7 +383,7 @@ export const UNCAPTURED_POSITION = HISTORY.findIndex(
   (commit) => commit.title === null,
 );
 /** What Woodpecker's stored pipeline says about that commit. */
-export const STORED_PIPELINE_TITLE = "fix(birmel): keep the queue on resume";
+export const STORED_PIPELINE_TITLE = "fix(feeds): keep cursors on resume";
 export const STORED_PIPELINE_AUTHOR = "pipeline-author";
 
 /**
@@ -451,7 +448,7 @@ export async function seedCommitHistory(delivery: Delivery) {
                 id: artifactId,
                 component: "server",
                 kind: "image",
-                uri: "docker.io/shepherdjerred/birmel",
+                uri: "docker.io/shepherdjerred/feeds",
                 version: `2.${tag}.0`,
                 digest: `sha256:${sourceRevision}${"0".repeat(24)}`,
               },
