@@ -145,83 +145,142 @@ function vitestMaxWorkers(value: string | undefined): number {
   return workers;
 }
 
+const IMPORT_META_PREFIX = "import.meta.";
+const CHAR_SLASH = 47;
+const CHAR_STAR = 42;
+const CHAR_DOUBLE_QUOTE = 34;
+const CHAR_SINGLE_QUOTE = 39;
+const CHAR_BACKTICK = 96;
+const CHAR_BACKSLASH = 92;
+const CHAR_LOWER_I = 105;
+
+function isAsciiWordChar(charCode: number): boolean {
+  return (
+    (charCode >= 48 && charCode <= 57) ||
+    (charCode >= 65 && charCode <= 90) ||
+    charCode === 95 ||
+    (charCode >= 97 && charCode <= 122)
+  );
+}
+
+function matchBunImportMetaProperty(
+  code: string,
+  index: number,
+  directory: string,
+  filePath: string,
+): { readonly length: number; readonly replacement: string } | undefined {
+  if (!code.startsWith(IMPORT_META_PREFIX, index)) return undefined;
+  const propStart = index + IMPORT_META_PREFIX.length;
+  if (
+    code.startsWith("dirname", propStart) &&
+    !isAsciiWordChar(code.charCodeAt(propStart + 7))
+  ) {
+    return {
+      length: IMPORT_META_PREFIX.length + 7,
+      replacement: directory,
+    };
+  }
+  if (
+    code.startsWith("dir", propStart) &&
+    !isAsciiWordChar(code.charCodeAt(propStart + 3))
+  ) {
+    return {
+      length: IMPORT_META_PREFIX.length + 3,
+      replacement: directory,
+    };
+  }
+  if (
+    code.startsWith("path", propStart) &&
+    !isAsciiWordChar(code.charCodeAt(propStart + 4))
+  ) {
+    return {
+      length: IMPORT_META_PREFIX.length + 4,
+      replacement: filePath,
+    };
+  }
+  return undefined;
+}
+
+function skipQuotedLiteral(
+  code: string,
+  startIndex: number,
+  quoteCode: number,
+): number {
+  let index = startIndex + 1;
+  while (index < code.length) {
+    const current = code.charCodeAt(index);
+    index += 1;
+    if (current === CHAR_BACKSLASH) {
+      index += 1;
+    } else if (current === quoteCode) {
+      break;
+    }
+  }
+  return index;
+}
+
 function replaceBunImportMetaDir(code: string, filename: string): string {
   const directory = JSON.stringify(path.dirname(filename));
   const filePath = JSON.stringify(filename);
-  code = code.replaceAll(
-    /\$\{import\.meta\.(?:dirname|dir)\}/g,
-    `\${${directory}}`,
-  );
-  code = code.replaceAll(/\$\{import\.meta\.path\}/g, `\${${filePath}}`);
-  let output = "";
+  if (code.includes("${import.meta.")) {
+    code = code.replaceAll(
+      /\$\{import\.meta\.(?:dirname|dir)\}/g,
+      () => `\${${directory}}`,
+    );
+    code = code.replaceAll(
+      /\$\{import\.meta\.path\}/g,
+      () => `\${${filePath}}`,
+    );
+  }
+
+  const parts: string[] = [];
+  let chunkStart = 0;
   let index = 0;
-  let quote: '"' | "'" | "`" | undefined;
-  let lineComment = false;
-  let blockComment = false;
-  while (index < code.length) {
-    const character = code[index];
-    const next = code[index + 1];
-    if (lineComment) {
-      output += character;
-      index += 1;
-      if (character === "\n") lineComment = false;
-      continue;
-    }
-    if (blockComment) {
-      output += character;
-      index += 1;
-      if (character === "*" && next === "/") {
-        output += next;
-        index += 1;
-        blockComment = false;
+  const length = code.length;
+
+  while (index < length) {
+    const charCode = code.charCodeAt(index);
+    if (charCode === CHAR_SLASH) {
+      const next = code.charCodeAt(index + 1);
+      if (next === CHAR_SLASH) {
+        const newlineIndex = code.indexOf("\n", index + 2);
+        if (newlineIndex === -1) break;
+        index = newlineIndex + 1;
+        continue;
       }
-      continue;
-    }
-    if (quote !== undefined) {
-      output += character;
-      index += 1;
-      if (character === "\\") {
-        output += code[index] ?? "";
-        index += 1;
-      } else if (character === quote) {
-        quote = undefined;
+      if (next === CHAR_STAR) {
+        const endIndex = code.indexOf("*/", index + 2);
+        if (endIndex === -1) break;
+        index = endIndex + 2;
+        continue;
       }
+    } else if (
+      charCode === CHAR_DOUBLE_QUOTE ||
+      charCode === CHAR_SINGLE_QUOTE ||
+      charCode === CHAR_BACKTICK
+    ) {
+      index = skipQuotedLiteral(code, index, charCode);
       continue;
+    } else if (charCode === CHAR_LOWER_I) {
+      const matched = matchBunImportMetaProperty(
+        code,
+        index,
+        directory,
+        filePath,
+      );
+      if (matched !== undefined) {
+        parts.push(code.slice(chunkStart, index), matched.replacement);
+        index += matched.length;
+        chunkStart = index;
+        continue;
+      }
     }
-    if (character === "/" && next === "/") {
-      output += "//";
-      index += 2;
-      lineComment = true;
-      continue;
-    }
-    if (character === "/" && next === "*") {
-      output += "/*";
-      index += 2;
-      blockComment = true;
-      continue;
-    }
-    if (character === '"' || character === "'" || character === "`") {
-      output += character;
-      index += 1;
-      quote = character;
-      continue;
-    }
-    const match = /^import\.meta\.(?:dirname|dir)\b/.exec(code.slice(index));
-    if (match !== null) {
-      output += directory;
-      index += match[0].length;
-      continue;
-    }
-    const pathMatch = /^import\.meta\.path\b/.exec(code.slice(index));
-    if (pathMatch !== null) {
-      output += filePath;
-      index += pathMatch[0].length;
-      continue;
-    }
-    output += character;
     index += 1;
   }
-  return output;
+
+  if (parts.length === 0) return code;
+  parts.push(code.slice(chunkStart));
+  return parts.join("");
 }
 
 function createVitestConfig(
@@ -424,7 +483,7 @@ const defaultVitestConfig = Object.assign(
     mode: env["NODE_ENV"] ?? "test",
     command: "serve",
   }),
-  { createVitestConfig },
+  { createVitestConfig, replaceBunImportMetaDir },
 );
 
 export default defaultVitestConfig;

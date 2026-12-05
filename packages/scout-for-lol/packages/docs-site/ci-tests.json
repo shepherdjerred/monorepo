@@ -8,7 +8,14 @@
     {
       "runner": "command",
       "name": "build",
-      "command": ["bun", "run", "build"]
+      "command": [
+        "bun",
+        "--no-install",
+        "astro",
+        "build",
+        "--outDir",
+        "node_modules/.astro-beta-dist"
+      ]
     },
     {
       "runner": "vitest",

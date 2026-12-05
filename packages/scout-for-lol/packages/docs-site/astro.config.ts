@@ -144,6 +144,10 @@ export default defineConfig({
   site: siteOrigin,
   trailingSlash: "always",
   vite: {
+    // Keep Vite's dep-optimization cache per flavor alongside Astro's cacheDir
+    // so concurrent prod `build` and beta `test:ci` builds never race on
+    // `node_modules/.vite/deps`.
+    cacheDir: `./node_modules/.vite-${flavor}/`,
     plugins: [scoutAssetsPlugin()],
     server: {
       proxy: {

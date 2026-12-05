@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import path from "node:path";
-
-const DIST = new URL("../dist", import.meta.url).pathname;
+import { DIST } from "./test-dist.ts";
 
 const htmlRelativePaths = [
   ...new Bun.Glob("**/*.html").scanSync({ cwd: DIST, onlyFiles: true }),
