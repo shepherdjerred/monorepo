@@ -275,6 +275,94 @@ describe("Temporal workflow outcome rules", () => {
   });
 });
 
+describe("TemporalCheckAndSkipNeverExecuted", () => {
+  test("excludes benign reconcileRoborock settle skips and honors born-at-1 executions via recency gauge", async () => {
+    const outcomeGroup = getTemporalRuleGroups().find(
+      (group) => group.name === "temporal-workflow-outcomes",
+    );
+    if (outcomeGroup?.rules === undefined) {
+      throw new Error("Missing temporal-workflow-outcomes rule group");
+    }
+
+    const roborockExpr = outcomeGroup.rules.find((rule) => {
+      const expression = rule.expr.value;
+      return (
+        typeof expression === "string" &&
+        expression.includes('workflow="reconcileRoborock"')
+      );
+    })?.expr.value;
+    if (typeof roborockExpr !== "string") {
+      throw new TypeError("Missing reconcileRoborock outcome rule");
+    }
+    expect(roborockExpr).toContain('reason!~"all-available"');
+
+    const fallbackExpr = outcomeGroup.rules.find((rule) => {
+      const expression = rule.expr.value;
+      return (
+        typeof expression === "string" && expression.includes("workflow!~")
+      );
+    })?.expr.value;
+    if (typeof fallbackExpr !== "string") {
+      throw new TypeError("Missing fallback outcome rule");
+    }
+    expect(fallbackExpr).toContain("reconcileRoborock");
+
+    await runPromtoolFixture({
+      evaluation_interval: "1h",
+      tests: [
+        {
+          interval: "1h",
+          input_series: [
+            // Normal reconcileRoborock self-recoveries within 3m settle window: ignored.
+            {
+              series:
+                'temporal_workflow_outcome_total{workflow="reconcileRoborock",outcome="skipped",reason="all-available"}',
+              values: "0 1 2 3 4 5 6 7 8 9 10",
+            },
+            // Unconfigured workflow skipped >5 times, but executed ONCE on a fresh
+            // pod (counter born at 1 -> increase == 0) with a recent recency gauge.
+            {
+              series:
+                'temporal_workflow_outcome_total{workflow="customCheck",outcome="skipped",reason="stuck"}',
+              values: "0 1 2 3 4 5 6 7 8 9 10",
+            },
+            {
+              series:
+                'temporal_workflow_outcome_total{workflow="customCheck",outcome="executed",reason="ran"}',
+              values: "_ _ _ _ 1 1 1 1 1 1 1",
+            },
+            {
+              series:
+                'temporal_workflow_outcome_last_timestamp_seconds{workflow="customCheck",outcome="executed",reason="ran"}',
+              values: "_ _ _ _ 14400 14400 14400 14400 14400 14400 14400",
+            },
+            // Unconfigured workflow skipped >5 times whose last execution is stale
+            // (>5d before eval_time=10h): alerts.
+            {
+              series:
+                'temporal_workflow_outcome_total{workflow="staleCheck",outcome="skipped",reason="stuck"}',
+              values: "0 1 2 3 4 5 6 7 8 9 10",
+            },
+            {
+              series:
+                'temporal_workflow_outcome_last_timestamp_seconds{workflow="staleCheck",outcome="executed",reason="ran"}',
+              values: "-500000x11",
+            },
+          ],
+          promql_expr_test: [
+            { expr: roborockExpr, eval_time: "10h", exp_samples: [] },
+            {
+              expr: `count(${fallbackExpr})`,
+              eval_time: "10h",
+              exp_samples: [{ labels: "{}", value: 1 }],
+            },
+          ],
+        },
+      ],
+    });
+  });
+});
+
 describe("TemporalWorkflowTasksFailing", () => {
   test("excludes benign UnhandledCommand and transient first-attempt failures while alerting on retries", async () => {
     const expr = findFailureRule("TemporalWorkflowTasksFailing");

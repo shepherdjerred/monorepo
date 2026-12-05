@@ -44,7 +44,18 @@ const CHECK_AND_SKIP_WORKFLOWS: {
   },
   { workflow: "goodMorningWakeUp", benignSkipReasons: ["no-one-home"] },
   { workflow: "goodMorningGetUp", benignSkipReasons: ["no-one-home"] },
+  // reconcileRoborock debounces transient unavailable blips with a 3-minute
+  // settle window and intentionally skips when all vacuums recover on their own.
+  { workflow: "reconcileRoborock", benignSkipReasons: ["all-available"] },
 ];
+
+// A single execution on a fresh worker pod is born at 1, so increase(...[5d])
+// evaluates to 0. Checking the recency gauge alongside the counter prevents
+// infrequent workflows (e.g. reconcileRoborock) from falsely alerting after a
+// real execution.
+function executedWithinFiveDays(selector: string): string {
+  return `(sum by (workflow) (increase(temporal_workflow_outcome_total{${selector}outcome="executed"}[5d])) > 0 or (time() - max by (workflow) (max_over_time(temporal_workflow_outcome_last_timestamp_seconds{${selector}outcome="executed"}[5d])) < 5 * 86400))`;
+}
 
 // Builds the reason-aware "skipped for 5d, never executed" rules: one tailored
 // rule per configured workflow (benign reasons excluded) plus a generic
@@ -65,7 +76,7 @@ function buildCheckAndSkipOutcomeRules(): PrometheusRule[] {
           ),
         },
         expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-          `sum by (workflow) (increase(temporal_workflow_outcome_total{workflow="${workflow}",outcome="skipped",reason!~"${benign}"}[5d])) > 5\nunless on (workflow)\n  sum by (workflow) (increase(temporal_workflow_outcome_total{workflow="${workflow}",outcome="executed"}[5d])) > 0`,
+          `sum by (workflow) (increase(temporal_workflow_outcome_total{workflow="${workflow}",outcome="skipped",reason!~"${benign}"}[5d])) > 5\nunless on (workflow)\n  ${executedWithinFiveDays(`workflow="${workflow}",`)}`,
         ),
         for: "1h",
         labels: {
@@ -93,7 +104,7 @@ function buildCheckAndSkipOutcomeRules(): PrometheusRule[] {
       ),
     },
     expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-      `sum by (workflow) (increase(temporal_workflow_outcome_total{${fallbackSelector}outcome="skipped"}[5d])) > 5\nunless on (workflow)\n  sum by (workflow) (increase(temporal_workflow_outcome_total{${fallbackSelector}outcome="executed"}[5d])) > 0`,
+      `sum by (workflow) (increase(temporal_workflow_outcome_total{${fallbackSelector}outcome="skipped"}[5d])) > 5\nunless on (workflow)\n  ${executedWithinFiveDays(fallbackSelector)}`,
     ),
     for: "1h",
     labels: {
