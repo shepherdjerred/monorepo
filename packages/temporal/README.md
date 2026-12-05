@@ -601,8 +601,13 @@ repair. When the original Forum release container never reached migration and
 the previously accepted deployment still serves, use `--action inspect-prior`
 with the same intent. It requires exact terminal Job evidence, the original
 accepted source in Argo CD history, and two matching read-only observations of
-the prior runtime and its storage. Ambiguous, partial, or changed mutations
-keep quarantine held.
+the prior runtime and its storage. An archive connection refusal or DNS lookup
+failure can prove the original init stopped before unpacking. If a subsequent
+repair assembled the image before refusing a missing journal, the inspector
+also checks the native image layers. A comparison of differing layers requires
+`crane` and Python 3.11 or later on the operator host. It verifies the immutable
+layers and the reviewed assembly implementation without extracting image files.
+Ambiguous, partial, or changed mutations keep quarantine held.
 
 Fresh native readback and the original PostgreSQL generation and lock
 release quarantine while preserving the failed result and last acceptance.

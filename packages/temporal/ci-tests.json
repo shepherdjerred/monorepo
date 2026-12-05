@@ -9,6 +9,15 @@
       "command": ["bun", "run", "scripts/homelab/ensure-ha-schema.ts"]
     },
     {
+      "runner": "command",
+      "name": "forum-assembly-layer-proof",
+      "command": [
+        "python3",
+        "-B",
+        "scripts/rollout/verify_forum_assembly_layers_test.py"
+      ]
+    },
+    {
       "runner": "vitest",
       "args": [
         "src/activities",

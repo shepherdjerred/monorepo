@@ -185,7 +185,7 @@ function releasePod(
 }
 
 function receiptsFixture(
-  scenario: "original" | "repair" | "ran" | "other-error",
+  scenario: "original" | "repair" | "ran" | "other-error" | "dns" | "s3-denied",
   additionalResponse?: (url: URL) => Response | undefined,
 ) {
   const original = failedRelease();
@@ -252,6 +252,12 @@ function receiptsFixture(
     jobs.set(name, repair);
     pods.set(name, releasePod(repair, "repair"));
   }
+  const s3Error =
+    scenario === "dns"
+      ? "DNSResolveFailed"
+      : scenario === "s3-denied"
+        ? "AccessDenied"
+        : "ConnectionRefused";
   const kube = useKubernetesFixture((request) => {
     const url = new URL(request.url);
     const response = additionalResponse?.(url);
@@ -262,7 +268,7 @@ function receiptsFixture(
           ? scenario === "other-error"
             ? "error: migration started then failed"
             : `${missingJournal}\n`
-          : `S3Error:\npath: "${bundlePath}",\ncode: "ConnectionRefused",`,
+          : `S3Error:\n path: "${bundlePath}",\n code: "${s3Error}"`,
       );
     }
     if (url.pathname.endsWith("/pods")) {
@@ -283,6 +289,12 @@ function receiptsFixture(
 
 test.each([
   { scenario: "original", failed: false, expected: undefined },
+  { scenario: "dns", failed: false, expected: undefined },
+  {
+    scenario: "s3-denied",
+    failed: true,
+    expected: "does not prove a pre-unpack archive connection or DNS failure",
+  },
   {
     scenario: "repair",
     failed: false,
@@ -588,7 +600,11 @@ test.each([
   },
 );
 
-function configuration(artifact: ArtifactVersion, lastLayer: string) {
+function configuration(
+  artifact: ArtifactVersion,
+  lastLayer: string,
+  packageLayer = digest("a"),
+) {
   return {
     os: "linux",
     architecture: "amd64",
@@ -598,7 +614,7 @@ function configuration(artifact: ArtifactVersion, lastLayer: string) {
     },
     rootfs: {
       type: "layers",
-      diff_ids: [artifact.digest, digest("a"), lastLayer],
+      diff_ids: [artifact.digest, packageLayer, lastLayer],
     },
     history: [
       { created_by: "earlier filesystem layer" },
@@ -614,23 +630,42 @@ test.each([
     scenario: "matching",
     repairedArch: "amd64",
     priorLayer: "b",
+    priorPackage: "a",
     error: undefined,
+  },
+  {
+    scenario: "package layer changed with independent proof",
+    repairedArch: "amd64",
+    priorLayer: "b",
+    priorPackage: "c",
+    proof: "Forum assembly layers verified",
+    error: undefined,
+  },
+  {
+    scenario: "package layer changed without proof",
+    repairedArch: "amd64",
+    priorLayer: "b",
+    priorPackage: "c",
+    proof: "",
+    error: "did not return proof",
   },
   {
     scenario: "later layer changed",
     repairedArch: "amd64",
     priorLayer: "d",
+    priorPackage: "a",
     error: "different packaged history",
   },
   {
     scenario: "mismatched nodes",
     repairedArch: "arm64",
     priorLayer: "b",
+    priorPackage: "a",
     error: "different native architectures",
   },
 ])(
   "compares the full packaged layer suffix on actual nodes ($scenario)",
-  async ({ repairedArch, priorLayer, error }) => {
+  async ({ repairedArch, priorLayer, priorPackage, proof, error }) => {
     const { config, stop } = useKubernetesFixture((request) =>
       Response.json({
         status: {
@@ -652,6 +687,15 @@ test.each([
         { pod, image },
         { node: "prior-node", image: priorImage },
         async (argv) => {
+          if (argv[0] === "python3") {
+            expect(proof).toBeDefined();
+            expect(argv[2]).toBe("amd64");
+            expect(JSON.parse(argv[3] ?? "")).toMatchObject({
+              candidate: { diffIds: [image.digest, digest("a"), digest("b")] },
+              prior: { diffIds: [priorImage.digest, digest("c"), digest("b")] },
+            });
+            return { stdout: proof ?? "", stderr: "" };
+          }
           const inspectedPrior = argv.includes(priorReference);
           const inspected = inspectedPrior ? priorImage : image;
           return {
@@ -659,6 +703,7 @@ test.each([
               configuration(
                 inspected,
                 digest(inspectedPrior ? priorLayer : "b"),
+                digest(inspectedPrior ? priorPackage : "a"),
               ),
             ),
             stderr: "",

@@ -146,15 +146,19 @@ async function requireOriginalNeverStarted(
       "Original Forum release may have entered its migration process",
     );
   const initialLog = await logs(core, initial, "assemble");
-  if (
-    !initialLog.includes("S3Error:") ||
-    !initialLog.includes('code: "ConnectionRefused"') ||
-    !initialLog.includes(
-      `path: "releases/${current.bundle.digest.slice(7)}.zip"`,
-    )
-  )
+  const lines = initialLog.split("\n").map((line) => line.trim());
+  const archivePath = `path: "releases/${current.bundle.digest.slice(7)}.zip",`;
+  const archiveError = lines.some(
+    (line, index) =>
+      line === archivePath &&
+      lines[index - 1]?.startsWith("S3Error:") === true &&
+      /^code: "(?:ConnectionRefused|DNSResolveFailed)",?$/u.test(
+        lines[index + 1] ?? "",
+      ),
+  );
+  if (!archiveError)
     throw new Error(
-      "Original Forum assembly does not prove a pre-unpack archive connection refusal",
+      "Original Forum assembly does not prove a pre-unpack archive connection or DNS failure",
     );
 }
 
@@ -271,6 +275,7 @@ export async function requireForumPreMigration(
 const LayerConfiguration = z.object({
   os: z.literal("linux"),
   architecture: z.string(),
+  config: z.looseObject({ Env: z.array(z.string()) }),
   rootfs: z.object({ type: z.literal("layers"), diff_ids: z.array(Digest) }),
   history: z.array(
     z.object({ created_by: z.string(), empty_layer: z.boolean().optional() }),
@@ -305,8 +310,18 @@ function assemblyLayers(raw: unknown, architecture: string) {
     throw new Error(
       "Forum image lacks its uniquely paired packaged history layer",
     );
-  // A later filesystem layer could overwrite the packaged history.
-  return image.rootfs.diff_ids.slice(index);
+  return {
+    index,
+    commands: layers.map(({ created_by: createdBy }) => createdBy),
+    diffIds: image.rootfs.diff_ids,
+    runtimeConfig: {
+      ...image.config,
+      // Forum's build and source identifiers are labels for provenance.
+      Env: image.config.Env.filter(
+        (env) => !/^(?:VERSION|GIT_SHA)=/u.test(env),
+      ),
+    },
+  };
 }
 
 export async function requireSameForumAssemblyLayers(
@@ -336,32 +351,62 @@ export async function requireSameForumAssemblyLayers(
     throw new Error(
       "Forum repair and accepted web Pod ran on different native architectures",
     );
-  const layers = await Promise.all(
-    [repaired.image, serving.image].map(async (image) => {
-      const inspected = await command([
-        "docker",
-        "buildx",
-        "imagetools",
-        "inspect",
-        `${image.uri}@${image.digest}`,
-        "--format",
-        "{{json .Image}}",
-      ]);
-      const raw: unknown = JSON.parse(inspected.stdout);
-      if (
-        !forumImageProvesRelease(
-          ociImageConfigurations(raw),
-          image.sourceRevision,
-        )
+  const inspect = async (image: ArtifactVersion) => {
+    const inspected = await command([
+      "docker",
+      "buildx",
+      "imagetools",
+      "inspect",
+      `${image.uri}@${image.digest}`,
+      "--format",
+      "{{json .Image}}",
+    ]);
+    const raw: unknown = JSON.parse(inspected.stdout);
+    if (
+      !forumImageProvesRelease(
+        ociImageConfigurations(raw),
+        image.sourceRevision,
       )
-        throw new Error(
-          "Forum assembly image lacks its source identity or reviewed ABI",
-        );
-      return assemblyLayers(raw, architecture);
-    }),
-  );
-  if (canonicalJson(layers[0]) !== canonicalJson(layers[1]))
+    )
+      throw new Error(
+        "Forum assembly image lacks its source identity or reviewed ABI",
+      );
+    return assemblyLayers(raw, architecture);
+  };
+  const [candidate, prior] = await Promise.all([
+    inspect(repaired.image),
+    inspect(serving.image),
+  ]);
+  // A later filesystem layer could overwrite the packaged history.
+  if (
+    canonicalJson(candidate.diffIds.slice(candidate.index)) ===
+    canonicalJson(prior.diffIds.slice(prior.index))
+  )
+    return;
+  if (
+    candidate.index !== prior.index ||
+    canonicalJson(candidate.runtimeConfig) !==
+      canonicalJson(prior.runtimeConfig) ||
+    canonicalJson(candidate.commands) !== canonicalJson(prior.commands) ||
+    canonicalJson(candidate.diffIds.slice(candidate.index + 1)) !==
+      canonicalJson(prior.diffIds.slice(prior.index + 1))
+  )
     throw new Error(
       "Forum successful repair init may have copied different packaged history",
     );
+  const proof = await command([
+    "python3",
+    `${import.meta.dir}/verify_forum_assembly_layers.py`,
+    architecture,
+    JSON.stringify({
+      images: [repaired.image, serving.image].map(({ uri, digest }) => ({
+        uri,
+        digest,
+      })),
+      candidate: { commands: candidate.commands, diffIds: candidate.diffIds },
+      prior: { diffIds: prior.diffIds },
+    }),
+  ]);
+  if (proof.stdout.trim() !== "Forum assembly layers verified")
+    throw new Error("Forum assembly layer comparison did not return proof");
 }
