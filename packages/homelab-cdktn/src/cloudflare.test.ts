@@ -383,6 +383,12 @@ describe("cloudflare records and redirects", () => {
     expect(records?.["ts_mc_net_srv_minecraft_join"]).toMatchObject({
       name: "_minecraft._tcp.join",
       type: "SRV",
+      data: { port: 25_565, target: "mc.ts-mc.net" },
+    });
+    expect(records?.["ts_mc_net_srv_minecraft"]).toMatchObject({
+      name: "_minecraft._tcp",
+      type: "SRV",
+      data: { port: 25_565, target: "mc.ts-mc.net" },
     });
   });
 

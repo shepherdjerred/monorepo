@@ -40,15 +40,14 @@ asuswrt_dhcp_static_lease.lease_90	4C:B9:EA:97:90:5A
 asuswrt_dhcp_static_lease.lease_43	50:26:EF:28:F1:DE
 asuswrt_dhcp_static_lease.lease_173	50:26:EF:29:70:EE
 asuswrt_port_forward.plex	Plex
-asuswrt_port_forward.minecraft_mc_router	Minecraft mc-router
 asuswrt_port_forward.minecraft_java	Minecraft Java
 asuswrt_port_forward.minecraft_tsmc_bedrock_signaling	The Storm Bedrock signaling
 asuswrt_port_forward.minecraft_tsmc_bedrock_default	The Storm Bedrock default
 asuswrt_port_forward.minecraft_tsmc_bedrock_default_signaling	The Storm Bedrock default signaling
 asuswrt_port_forward.minecraft_tsmc_bedrock_webrtc	The Storm Bedrock WebRTC
 asuswrt_port_forward.minecraft_tsmc_bedrock_gameplay	The Storm Bedrock gameplay
-asuswrt_port_forward.mario_kart_http	Mario Kart HTTP
-asuswrt_port_forward.mario_kart_https	Mario Kart HTTPS
+asuswrt_port_forward.mario_kart_http	Arcade HTTP
+asuswrt_port_forward.mario_kart_https	Arcade HTTPS
 asuswrt_wireless_network.wl0	0
 asuswrt_wireless_network.wl1	1
 asuswrt_system.ax88u	system

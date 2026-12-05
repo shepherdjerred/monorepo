@@ -22,7 +22,7 @@ export const SessionSchema = z.strictObject({
   reason: z.string().min(1).optional(),
   socket: z.string().min(1),
   artifacts: z.string().min(1),
-  server: z.string().regex(/^(?:127\.0\.0\.1:\d+|mc\.ts-mc\.net:30000)$/u),
+  server: z.string().regex(/^(?:127\.0\.0\.1:\d+|mc\.ts-mc\.net:25565)$/u),
   control: z.string().min(1),
 });
 export type Session = z.infer<typeof SessionSchema>;
@@ -124,7 +124,7 @@ async function harnessRequest(
   if (
     session.client === undefined ||
     session.reason === undefined ||
-    session.server !== "mc.ts-mc.net:30000"
+    session.server !== "mc.ts-mc.net:25565"
   )
     throw new Error("Invalid harness session");
   const transport = new CaptureTransport("live", session.reason);

@@ -4555,7 +4555,7 @@
       },
       "ts_mc_net_srv_minecraft": {
         "data": {
-          "port": 30000,
+          "port": 25565,
           "priority": 0,
           "target": "mc.ts-mc.net",
           "weight": 5
@@ -4568,7 +4568,7 @@
       },
       "ts_mc_net_srv_minecraft_join": {
         "data": {
-          "port": 30000,
+          "port": 25565,
           "priority": 0,
           "target": "mc.ts-mc.net",
           "weight": 5

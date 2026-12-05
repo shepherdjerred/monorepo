@@ -32,13 +32,15 @@ State still lives in the shared SeaweedFS S3 backend (`asuswrt/terraform.tfstate
 so it is durable and shared.
 
 The Storm's public Minecraft ports are the edition defaults, forwarded to the
-existing NodePorts. Java is 25565/TCP and the older 30000/TCP, both to NodePort 30000. Bedrock is 19132/TCP, 19132/UDP, 30004/TCP, and 30004/UDP, all to
-NodePort 30004. 19132 is the port a blank Bedrock field uses. 30004 stays for
-saved servers. TCP on those ports is NetherNet signaling and UDP 19132 or
-30004 is RakNet. Gameplay is 30005/UDP, which players do not type. It is
-advertised on the IPv4-only name `ipv4.ddns.sjer.red` because these forwards
-are IPv4. This router stack is local-run only, so a source release alone does
-not activate a new public port.
+existing NodePorts. Java is 25565/TCP to NodePort 30000. The `ts-mc.net` SRV
+uses that same public port. Bedrock is 19132/TCP, 19132/UDP, 30004/TCP, and
+30004/UDP, all to NodePort 30004. 19132 is the port a blank Bedrock field uses.
+30004 stays for saved servers until 14 days pass with no connections to it.
+TCP on those ports is NetherNet signaling and UDP 19132 or 30004 is RakNet.
+Gameplay is advertised as UDP 19133 on the IPv4-only name `ipv4.ddns.sjer.red`
+and forwarded to NodePort 30005. Public UDP 30005 still reaches that NodePort
+from the previous advertise address. These forwards are IPv4. This router
+stack is local-run only, so a source release alone does not change a live port.
 
 ## Provider install (filesystem mirror)
 

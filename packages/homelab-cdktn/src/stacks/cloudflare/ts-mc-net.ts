@@ -32,7 +32,7 @@ export function tsMcNet(stack: TerraformStack, zone: Zone): void {
   const minecraft = {
     priority: 0,
     weight: 5,
-    port: 30_000,
+    port: 25_565,
     target: "mc.ts-mc.net",
   };
   srvRecords(stack, zone, {

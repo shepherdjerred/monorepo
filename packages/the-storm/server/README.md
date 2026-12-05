@@ -506,5 +506,5 @@ public TCP and UDP 19132 and 30004 to that NodePort, plus UDP 19133.
 UDP 30005 still reaches the same NodePort until that forward is removed.
 Geyser advertises gameplay as `ipv4.ddns.sjer.red:19133` so clients are not
 offered the IPv6 addresses on `mc.ts-mc.net`. This direct route requires
-the server to be awake first. Java on `ts-mc.net` already uses SRV and needs
-no typed port. Public TCP 25565 reaches the same mc-router NodePort as 30000.
+the server to be awake first. Java on `ts-mc.net` uses an SRV record for TCP
+25565 and needs no typed port. That public port reaches mc-router NodePort 30000. There is no public TCP 30000 forward.
