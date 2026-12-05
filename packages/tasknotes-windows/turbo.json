@@ -21,7 +21,7 @@
       ],
       "inputs": [
         "$TURBO_ROOT$/LICENSE",
-        "scripts/{generate-notices,prepare-notices,prepared-notice-inputs,generate-nuget-notices,nuget-license-provenance,mise,dotnet}.ts",
+        "scripts/{generate-notices,prepare-notices,prepared-notice-inputs,generate-nuget-notices,nuget-license-provenance,mise,toolchain,dotnet}.ts",
         "scripts/cross-build.sh",
         "scripts/license-texts/**",
         "src/**/packages.lock.json",

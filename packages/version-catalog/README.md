@@ -6,6 +6,12 @@ values. PostgreSQL owns selected first-party releases and retained worker
 routing. Image reuse reads original qualified artifacts from Delivery; it
 does not infer deployment state from this catalog.
 
+`catalog.json` is outside this package's Turbo build hash, so a version bump
+re-runs only the tasks that read it. A package that imports
+`@shepherdjerred/version-catalog/catalog.json`, or opens the file by path, adds
+`$TURBO_ROOT$/packages/version-catalog/src/catalog.json` to the inputs of each
+task that sees it; `bun run check-unhashed-reads` fails until it does.
+
 `image-registry.json` owns first-party Docker Hub repository names and
 visibility. Its JSON Schema is the language-neutral contract; the
 `image-registry` export validates that contract and exposes

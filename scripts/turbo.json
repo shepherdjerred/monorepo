@@ -12,10 +12,12 @@
         "@shepherdjerred/ops-model#build",
         "@shepherdjerred/version-catalog#build"
       ],
+      // No helper imports a test, so lib tests stay out of consumers' hashes.
       "inputs": [
         "package.json",
         "types/**",
         "lib/**",
+        "!lib/**/*.test.ts",
         "$TURBO_ROOT$/ci/scripts/images/image-targets.ts"
       ]
     },
@@ -24,17 +26,29 @@
     "generate": {
       "inputs": ["package.json"]
     },
+    // lib/ci/upstream-source-publication.ts and the Delivery publisher import
+    // the version catalog, and tests read it by path; the version-catalog
+    // build hash leaves it out, so these tasks hash it themselves.
     "typecheck": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/ci/scripts/**/*.ts"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/ci/scripts/**/*.ts",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
+      ]
     },
     "lint": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/ci/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/ci/**",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
+      ]
     },
     "test": {
       "inputs": [
         "$TURBO_ROOT$/vitest.config.ts",
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/ci/scripts/**",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
         // The repository-wide manifest tests read every workspace's entry.
         "$TURBO_ROOT$/packages/**/ci-tests.json",
         // renovate-config.test.ts extracts the OpenTofu provider pins.

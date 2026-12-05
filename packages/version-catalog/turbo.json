@@ -3,16 +3,21 @@
   "extends": ["//"],
   "tasks": {
     // A build's hash reaches every dependent's typecheck, lint and test tasks
-    // through ^build. The CI manifest is read only by the test runner, which
-    // hashes it as a test:ci input. catalog.json, image-registry.json and
-    // schema.json are imported or exported and stay in the hash.
+    // through ^build. `bun build ./src/index.ts` never imports catalog.json,
+    // and most dependents use only the schema and image-registry modules, so
+    // a version bump stays out of that hash. Every task that reads the catalog
+    // (by import, or by path from tests and scripts) lists
+    // "$TURBO_ROOT$/packages/version-catalog/src/catalog.json" in its own
+    // inputs; `bun run check-unhashed-reads` fails on a reader that does not.
+    // image-registry.json and schema.json are imported or exported and stay
+    // in the hash.
     "build": {
-      "inputs": ["$TURBO_EXTENDS$", "!ci-tests.json"]
+      "inputs": ["$TURBO_EXTENDS$", "!src/catalog.json"]
     },
     // `generate` has no script here, but dependents order after it (^generate),
     // so its hash carries the same inputs as build.
     "generate": {
-      "inputs": ["$TURBO_EXTENDS$", "!ci-tests.json"]
+      "inputs": ["$TURBO_EXTENDS$", "!src/catalog.json"]
     }
   }
 }
