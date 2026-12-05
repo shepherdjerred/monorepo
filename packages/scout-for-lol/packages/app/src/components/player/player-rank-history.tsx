@@ -1,4 +1,4 @@
-import { format as echartsFormat } from "echarts";
+import { format as echartsFormat } from "echarts/core";
 import { useState, type ReactNode } from "react";
 import { z } from "zod";
 import {

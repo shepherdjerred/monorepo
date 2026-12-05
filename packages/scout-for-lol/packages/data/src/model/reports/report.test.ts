@@ -7,15 +7,17 @@ import {
   REPORT_QUERY_MAX_LENGTH,
   DEFAULT_RENDER_SPEC,
   ReportCreateInputSchema,
-  ReportIdSchema,
   ReportMaxRowsSchema,
   ReportOutputFormatSchema,
   ReportRenderSpecSchema,
-  ReportRunIdSchema,
   ReportRunStatusSchema,
   ReportRunTriggerSchema,
   ReportSystemSourceSchema,
 } from "#src/model/reports/report.ts";
+import {
+  ReportIdSchema,
+  ReportRunIdSchema,
+} from "#src/model/core/identifiers.ts";
 
 describe("Report branded IDs", () => {
   test("accept valid positive IDs", () => {

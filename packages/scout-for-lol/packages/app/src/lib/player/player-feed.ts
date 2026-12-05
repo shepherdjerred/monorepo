@@ -9,6 +9,7 @@ import { SCOUT_RANKS } from "@scout-for-lol/design-system/assets";
 import type { GameResult } from "@scout-for-lol/design-system/domain/profile/result-strip";
 import { relativeWhen } from "#src/lib/format/relative-time.ts";
 import type { HistoryCursor } from "#src/lib/player/older-games.ts";
+import { playerHistoryInput } from "#src/lib/player/player-history-input.ts";
 import { multiKillLabel } from "#src/lib/player/player-page.ts";
 import type { PlayerProfileFilters } from "#src/lib/player/player-profile-filters.ts";
 import { rankName, rankParts } from "#src/lib/player/rank-parts.ts";
@@ -18,22 +19,7 @@ export type HistoryEntry =
   RouterOutputs["consumerPlayer"]["matchHistory"]["entries"][number];
 export type RankHistory = RouterOutputs["consumerPlayer"]["rankHistory"];
 
-/** Games the feed reads, and how many it shows before "See all games". */
-export const FEED_LIMIT = 20;
 export const FEED_PREVIEW = 6;
-
-/** What `matchHistory` reads: the newest games under the page's filters. */
-export function playerHistoryInput(
-  playerId: PlayerId,
-  filters: PlayerProfileFilters,
-) {
-  return {
-    playerId,
-    limit: FEED_LIMIT,
-    games: filters.games,
-    ...(filters.queues === undefined ? {} : { queues: filters.queues }),
-  };
-}
 
 /** What `matchHistory` reads behind the games a cursor has already passed. */
 export function olderGamesInput(

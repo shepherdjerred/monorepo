@@ -4,7 +4,7 @@ import type {
   VisualizationSnapshot,
 } from "@scout-for-lol/data";
 import type * as echarts from "echarts";
-import { format as echartsFormat } from "echarts";
+import { format as echartsFormat } from "echarts/core";
 import { pointTooltipText } from "#src/html/visualization-tooltip.ts";
 import {
   formatSeriesValue,

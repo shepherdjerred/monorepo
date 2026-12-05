@@ -13,9 +13,9 @@ import {
 } from "#src/model/riot/league-account.ts";
 import {
   ReportCreateInputSchema,
-  ReportIdSchema,
   ReportUpdateInputSchema,
 } from "#src/model/reports/report.ts";
+import { ReportIdSchema } from "#src/model/core/identifiers.ts";
 import { SubscriptionFilterSpecSchema } from "#src/model/core/subscription-filter.ts";
 import {
   operationsIntentPayloadArms,

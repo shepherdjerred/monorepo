@@ -7,10 +7,10 @@ import {
   heroRank,
   latelyLines,
   multiKillLabel,
-  playerSummaryInput,
   playsWith,
   stickers,
 } from "#src/lib/player/player-page.ts";
+import { playerSummaryInput } from "#src/lib/player/player-history-input.ts";
 import {
   matchId,
   NOW_MS,

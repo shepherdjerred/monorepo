@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
 import {
   feedRows,
-  playerHistoryInput,
   queueLabel,
   splitClimb,
   type RankHistory,
 } from "#src/lib/player/player-feed.ts";
+import { playerHistoryInput } from "#src/lib/player/player-history-input.ts";
 import {
   historyEntry,
   matchId,

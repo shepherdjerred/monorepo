@@ -9,11 +9,11 @@ import {
   type HistoryPage,
   type OlderGames,
 } from "#src/lib/player/older-games.ts";
+import { olderGamesInput } from "#src/lib/player/player-feed.ts";
 import {
   FEED_LIMIT,
-  olderGamesInput,
   playerHistoryInput,
-} from "#src/lib/player/player-feed.ts";
+} from "#src/lib/player/player-history-input.ts";
 import {
   historyEntry,
   matchId,

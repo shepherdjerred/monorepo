@@ -3,7 +3,7 @@ import type {
   VisualizationSnapshot,
 } from "@scout-for-lol/data";
 import { evidenceGames, isLowSampleGameCount } from "@scout-for-lol/data";
-import { format as echartsFormat } from "echarts";
+import { format as echartsFormat } from "echarts/core";
 import {
   formatPercent,
   formatSeriesAbsoluteDelta,

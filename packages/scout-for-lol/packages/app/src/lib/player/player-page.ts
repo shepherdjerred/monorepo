@@ -2,7 +2,6 @@ import {
   laneToString,
   type DiscordGuildId,
   parseLane,
-  type PlayerId,
   type Rank,
   type RiotMatchId,
 } from "@scout-for-lol/data";
@@ -10,7 +9,6 @@ import type { GameResult } from "@scout-for-lol/design-system/domain/profile/res
 import { tallyDots } from "#src/lib/format/tally-dots.ts";
 import { wholePercent } from "#src/lib/format/percent.ts";
 import { streakPhrase, wonOfLast } from "#src/lib/player/form-text.ts";
-import type { PlayerProfileFilters } from "#src/lib/player/player-profile-filters.ts";
 import {
   rankName,
   rankParts,
@@ -29,18 +27,6 @@ const MAIN_SHARE_PERCENT = 50;
 const HERO_CHAMPIONS = 3;
 /** The fewest kills in one fight that earn a highlight: a triple kill. */
 const MULTI_KILL_HIGHLIGHT = 3;
-
-/** What `profileSummary` reads: the page's filters for one player. */
-export function playerSummaryInput(
-  playerId: PlayerId,
-  filters: PlayerProfileFilters,
-) {
-  return {
-    playerId,
-    games: filters.games,
-    ...(filters.queues === undefined ? {} : { queues: filters.queues }),
-  };
-}
 
 export type LatelyLines = {
   lead: string;

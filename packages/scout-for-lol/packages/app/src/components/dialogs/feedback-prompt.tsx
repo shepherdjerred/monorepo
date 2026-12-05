@@ -10,6 +10,7 @@ import {
   markFeedbackSubmitted,
 } from "#src/lib/feedback-storage.ts";
 import { STALE_TIME_SLOW_LIST } from "#src/lib/query/stale-times.ts";
+import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
 import {
   Dialog,
   DialogContent,
@@ -17,7 +18,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@scout-for-lol/design-system/components/overlays/dialog";
-import { FeedbackForm } from "#src/components/feedback-form.tsx";
+
+const FeedbackForm = queryComponent<{
+  onSubmitted: () => void;
+  onCancel: () => void;
+  page?: string;
+}>("scout:feedback-form", () =>
+  import("#src/components/feedback-form.tsx").then((m) => ({
+    default: m.FeedbackForm,
+  })),
+);
 
 /** Days a user must have been signed up before we ask anything. */
 const MIN_ACCOUNT_AGE_DAYS = 7;
