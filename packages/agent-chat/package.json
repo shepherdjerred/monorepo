@@ -1,0 +1,15 @@
+{
+  "name": "@shepherdjerred/agent-chat",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "mise exec rust sccache -- cargo build --workspace --locked",
+    "typecheck": "mise exec rust sccache -- cargo check --workspace --all-targets --all-features --locked",
+    "lint": "mise exec rust -- cargo fmt --all -- --check && mise exec rust sccache -- cargo clippy --workspace --all-targets --all-features --locked -- -D warnings && bun run docs && mise exec github:EmbarkStudios/cargo-deny -- cargo-deny check advisories licenses sources",
+    "test": "mise exec rust sccache -- cargo test --workspace --all-features --locked",
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
+    "docs": "RUSTDOCFLAGS='-D warnings' mise exec rust -- cargo doc --workspace --no-deps --locked",
+    "format": "mise exec rust -- cargo fmt --all -- --check",
+    "format:write": "mise exec rust -- cargo fmt --all"
+  }
+}
