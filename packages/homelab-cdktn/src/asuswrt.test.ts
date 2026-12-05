@@ -25,11 +25,14 @@ const asuswrt = () => readStack("asuswrt", ConfigurationSchema);
 /** Every address of the stack's state, with the device alias that owns it. */
 const ADDRESSES = {
   "asuswrt_dhcp_static_lease.ax88u_ap": "router",
+  "asuswrt_dhcp_static_lease.jerred_desktop": "router",
   "asuswrt_dhcp_static_lease.lease_173": "router",
   "asuswrt_dhcp_static_lease.lease_43": "router",
   "asuswrt_dhcp_static_lease.lease_61": "router",
   "asuswrt_dhcp_static_lease.lease_90": "router",
   "asuswrt_dhcp_static_lease.plex_host": "router",
+  "asuswrt_port_forward.iw4x_tcp": "router",
+  "asuswrt_port_forward.iw4x_udp": "router",
   "asuswrt_port_forward.mario_kart_http": "router",
   "asuswrt_port_forward.mario_kart_https": "router",
   "asuswrt_port_forward.minecraft_java": "router",

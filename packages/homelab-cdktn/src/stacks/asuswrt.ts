@@ -97,6 +97,12 @@ export class AsuswrtStack extends HomelabStack {
       mac: "50:26:EF:29:70:EE",
       ip: "192.168.1.173",
     });
+    new DhcpStaticLease(this, "jerred_desktop", {
+      provider: router,
+      mac: "60:CF:84:79:0A:C7",
+      ip: "192.168.1.170",
+      hostname: "Jerred-Desktop",
+    });
 
     // Port forwards, all to the Kubernetes node.
     new PortForward(this, "mario_kart_http", {
@@ -179,6 +185,25 @@ export class AsuswrtStack extends HomelabStack {
       externalPort: "19133",
       internalIp: "192.168.1.81",
       internalPort: "30005",
+    });
+    // IW4x dedicated server on Jerred-Desktop. Port 28961 avoids colliding
+    // with a local IW4x client binding default 28960 on the same host; TCP
+    // serves IW4x's built-in HTTP mod/usermap downloads.
+    new PortForward(this, "iw4x_udp", {
+      provider: router,
+      name: "IW4x UDP",
+      protocol: "UDP",
+      externalPort: "28961",
+      internalIp: "192.168.1.170",
+      internalPort: "28961",
+    });
+    new PortForward(this, "iw4x_tcp", {
+      provider: router,
+      name: "IW4x TCP",
+      protocol: "TCP",
+      externalPort: "28961",
+      internalIp: "192.168.1.170",
+      internalPort: "28961",
     });
 
     // Wireless. wpa_passphrase is intentionally omitted: it is write-only and
