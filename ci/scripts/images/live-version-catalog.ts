@@ -41,13 +41,12 @@ export function currentPipelineNumber(
  * before this pipeline. A pipeline that starts before the previous one
  * qualifies still compares against, and retains, that pipeline's images (B2);
  * Delivery verifies the retaining build only after the original's build.
- * Images are looked up under the registry's owners (v1 until the window's
- * catalog flip).
+ * Images are looked up under their Delivery catalog owners.
  */
 export async function readRetainableImages(
   read?: RetainableImageReader,
   beforePipeline = currentPipelineNumber(),
-  owners: PublicationOwners = publicationOwners("v1"),
+  owners: PublicationOwners = publicationOwners(),
 ): Promise<QualifiedImageInventory> {
   let reader = read;
   if (reader === undefined) {

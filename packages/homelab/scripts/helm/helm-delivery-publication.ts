@@ -197,35 +197,6 @@ export function bindChartImageDependencies(
     .join("---\n");
 }
 
-/**
- * The producer image digests helm-push freezes into chart bytes. Before the
- * window's catalog flip, v1 binds each chart's Delivery dependencies (Arcade,
- * Temporal, Flags) and mc-sandbox's Storm allowlist from them. Under the v2
- * catalog (`woodpecker-delivery-catalog-v2-enabled`) a deployment parameter
- * is the only source of a first-party image, so helm-push freezes none and
- * each chart keeps its `required` Delivery templates.
- */
-export async function chartImageInputs(
-  options: { readonly dryRun: boolean; readonly catalogV2: boolean },
-  resolve: () => Promise<Readonly<Record<string, string>>>,
-): Promise<Readonly<Record<string, string>> | undefined> {
-  return options.dryRun || options.catalogV2 ? undefined : resolve();
-}
-
-export async function bindGeneratedDependencies(
-  directory: string,
-  images: Readonly<Record<string, string>> | undefined,
-) {
-  if (images === undefined) return;
-  for await (const name of new Bun.Glob("*.k8s.yaml").scan(directory)) {
-    const file = path.join(directory, name);
-    await Bun.write(
-      file,
-      bindChartImageDependencies(await Bun.file(file).text(), images),
-    );
-  }
-}
-
 export type ChartPlanningClient = Pick<
   DeliveryClient,
   "latestRetainableArtifact"
@@ -382,7 +353,7 @@ export type ChartPlanningOptions = {
   readonly client?: ChartPlanningClient;
   /** This producer's main pipeline; Delivery bases come only from earlier ones. */
   readonly pipelineNumber?: number;
-  /** The registry that owns each chart's qualified base; v1 until the window's catalog flip. */
+  /** The Delivery catalog owners that map each chart to its qualified base. */
   readonly owners?: PublicationOwners;
 };
 
@@ -397,9 +368,9 @@ export async function deliveryChartBase(
   client: ChartPlanningClient,
   name: string,
   beforePipeline: number,
-  owners: PublicationOwners = publicationOwners("v1"),
+  owners: PublicationOwners = publicationOwners(),
 ): Promise<ChartPlanningBase | undefined> {
-  // A chart the registry no longer registers (v2's apps) has no base.
+  // A chart the catalog does not register (`apps`) has no base.
   const owner = owners.chart(name);
   if (owner === undefined) return undefined;
   let artifact: ArtifactVersion;

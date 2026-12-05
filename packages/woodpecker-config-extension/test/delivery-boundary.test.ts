@@ -77,16 +77,9 @@ test("static, Scout and OpenTofu producers always publish immutable archives, in
     images: TEST_IMAGES,
     changedBase: "base",
   });
-  // OpenTofu archives exist only once the window flips the catalog flag.
-  const catalogV2 = buildPipelineSteps({
-    images: TEST_IMAGES,
-    changedBase: "base",
-    deliveryCatalogV2: true,
-  });
   expect(graph.some((step) => step.key === "delivery-publish")).toBe(false);
-  expect(graph.some((step) => step.key === "tofu-archives")).toBe(false);
   for (const key of ["sites", "scout-site-archives", "tofu-archives"]) {
-    const producer = catalogV2.find((step) => step.key === key);
+    const producer = graph.find((step) => step.key === key);
     expect(producer?.defaultBranchOnly).toBe(true);
     expect(
       producer?.secrets
@@ -150,9 +143,10 @@ test("artifact publication preserves build gates and has no deployment-acceptanc
       "sites",
       "scout-site-archives",
       "trmnl-plugin-archives",
+      "tofu-archives",
+      "npm-package-archives",
     ]),
   );
-  expect(publication?.dependsOn).not.toContain("tofu-archives");
   expect(publication?.commands).toContain(
     "bun --no-install scripts/ci/publish-delivery.ts --static-archives",
   );
@@ -170,51 +164,6 @@ test("artifact publication preserves build gates and has no deployment-acceptanc
   expect(publication?.defaultBranchOnly).toBe(true);
 });
 
-test.each(["ci-base", "ci-playwright"])(
-  "the %s refresh registers its pushed image as a ci service build with the publisher identity",
-  (image) => {
-    const refresh = steps().find((step) => step.key === `${image}-refresh`);
-    if (refresh === undefined) throw new Error(`${image} refresh missing`);
-    expect(refresh.defaultBranchOnly).toBe(true);
-    expect(refresh.environment?.["DELIVERY_URL"]).toBe(
-      "http://delivery.delivery.svc.cluster.local:7353",
-    );
-    expect(
-      refresh.secrets?.filter(
-        (grant) => grant.secret === "ci-delivery-credentials",
-      ),
-    ).toEqual([
-      {
-        secret: "ci-delivery-credentials",
-        key: "DELIVERY_PUBLISHER_TOKEN",
-        env: "DELIVERY_API_TOKEN",
-      },
-    ]);
-    // The publisher login reads the pushed image back; no reader identity.
-    expect(
-      refresh.secrets?.some(
-        (grant) => grant.env === "DOCKERHUB_READ_CONFIG_JSON",
-      ),
-    ).toBe(false);
-    expect(refresh.commands).toContain(
-      "ci/scripts/bun-install.sh --frozen-lockfile --filter '@shepherdjerred/root-scripts' --production",
-    );
-    const pin = refresh.commands.indexOf(
-      `bun --no-install ci/scripts/images/update-ci-image-pin.ts --candidate ${image}-candidate.json --outcome-out ${image}-promotion.json`,
-    );
-    expect(pin).toBeGreaterThan(0);
-    expect(refresh.commands[pin + 1]).toBe(
-      `bun --no-install ci/scripts/images/register-ci-image-build.ts --candidate ${image}-candidate.json --promotion ${image}-promotion.json`,
-    );
-  },
-);
-
-const catalogV2Steps = () =>
-  buildPipelineSteps({
-    images: TEST_IMAGES,
-    changedBase: "base",
-    deliveryCatalogV2: true,
-  });
 function holders(graph: readonly CiStep[], env: string): string[] {
   return graph
     .filter((step) => step.secrets?.some((grant) => grant.env === env))
@@ -222,13 +171,11 @@ function holders(graph: readonly CiStep[], env: string): string[] {
     .toSorted();
 }
 
-describe("the v2 catalog's ci service", () => {
+describe("the ci service registration", () => {
   test.each(["ci-base", "ci-playwright"])(
     "the %s refresh builds and pins without a Delivery identity",
     (image) => {
-      const refresh = catalogV2Steps().find(
-        (step) => step.key === `${image}-refresh`,
-      );
+      const refresh = steps().find((step) => step.key === `${image}-refresh`);
       if (refresh === undefined) throw new Error(`${image} refresh missing`);
       expect(refresh.environment?.["DELIVERY_URL"]).toBeUndefined();
       expect(refresh.secrets?.map((grant) => grant.secret)).not.toContain(
@@ -244,7 +191,10 @@ describe("the v2 catalog's ci service", () => {
   );
 
   test("every main push registers ci from its pins with the publisher and registry reader identities", () => {
-    const graph = catalogV2Steps();
+    const graph = buildPipelineSteps({
+      images: TEST_IMAGES,
+      changedBase: "base",
+    });
     const register = graph.find((step) => step.key === "ci-images-register");
     if (register === undefined) throw new Error("ci registration missing");
     expect(register.defaultBranchOnly).toBe(true);
@@ -296,61 +246,7 @@ describe("the v2 catalog's ci service", () => {
       }).some((step) => step.key === "ci-images-register"),
     ).toBe(false);
   });
-
-  test("the v1 graph has no pin registration step", () => {
-    expect(steps().some((step) => step.key === "ci-images-register")).toBe(
-      false,
-    );
-  });
 });
-
-test.each([false, true])(
-  "chart publication checks fresh content-unchanged Storm artifacts (fresh=%s)",
-  async (fresh) => {
-    const chart = steps().find((step) => step.key === "helm-push");
-    if (chart === undefined) throw new Error("Helm producer missing");
-    const gateEnd = chart.commands.findIndex((command) =>
-      command.startsWith("MISE_TOOLCHAIN_SCOPE="),
-    );
-    expect(gateEnd).toBeGreaterThan(1);
-    const child = Bun.spawn(
-      [
-        "bash",
-        "-eu",
-        "-c",
-        [
-          'bun() { case "$2" in',
-          'scripts/ci/read-ci-handoff.ts) if [ "$3" = delivery-image-digests ]; then printf "%s" "$FRESH_IMAGE_DIGESTS"; else printf "{}"; fi ;;',
-          "ci/scripts/selectors/ci-changed.ts) return 1 ;;",
-          "*) return 2 ;; esac; }",
-          ...chart.commands.slice(1, gateEnd),
-          String.raw`printf 'helm-publication-requested\n'`,
-        ].join("\n"),
-      ],
-      {
-        env: {
-          FRESH_IMAGE_DIGESTS: JSON.stringify(
-            fresh
-              ? {
-                  "shepherdjerred/the-storm-server": `sha256:${"a".repeat(64)}`,
-                }
-              : {},
-          ),
-        },
-        stdout: "pipe",
-        stderr: "pipe",
-      },
-    );
-    const [status, output, error] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
-    expect(error).toBe("");
-    expect(status).toBe(0);
-    expect(output).toBe(fresh ? "helm-publication-requested\n" : "");
-  },
-);
 
 test("every emitted dependency exists and the full graph is acyclic", () => {
   const graph = steps();

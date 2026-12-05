@@ -15,7 +15,6 @@ import path from "node:path";
 import { DeliveryClientError } from "@shepherdjerred/delivery/client";
 import { ArtifactVersionSchema } from "@shepherdjerred/delivery/contract";
 import type { ArtifactVersion } from "@shepherdjerred/delivery/contract";
-import { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
 import { publicationOwners } from "@shepherdjerred/ops-model/delivery-catalog/publication-owners.ts";
 import {
   ChartPublicationSchema,
@@ -360,7 +359,7 @@ function qualified(
   return ArtifactVersionSchema.parse({
     id: `ci/1/30/chart/${name}`,
     buildId: `ci/1/30/${name}`,
-    serviceId: new ServiceIndex().byChart(name)?.id,
+    serviceId: publicationOwners().chart(name) ?? "gitops",
     component: `chart:${name}`,
     kind: "chart",
     uri: `https://charts.tailnet-1a49.ts.net/charts/${name}-${qualifiedVersion}.tgz`,
@@ -368,7 +367,10 @@ function qualified(
     version: qualifiedVersion,
     sourceRevision: "b".repeat(40),
     createdAt: "2026-10-17T10:00:00.000Z",
-    contentFingerprint: fingerprintOf(name),
+    contentFingerprint:
+      "contentFingerprint" in overrides
+        ? overrides["contentFingerprint"]
+        : fingerprintOf(name),
     ...overrides,
   });
 }
@@ -417,31 +419,33 @@ async function plan(options: Partial<Parameters<typeof planningBases>[1]>) {
 test("an unchanged chart is retained against Delivery's qualified artifact instead of republished", async () => {
   const client = catalogClient({
     arcade: qualified("arcade"),
-    apps: qualified("apps"),
+    apps: () => {
+      throw new Error("apps has no Delivery owner");
+    },
   });
   const { bases, plan: result } = await plan({ client });
-  expect(result.publishOrder).toEqual([]);
-  expect(client.queries).toEqual(
-    inputs.map((input) => ({
-      serviceId: new ServiceIndex().byChart(input.name)?.id,
-      component: `chart:${input.name}`,
+  expect(result.publishOrder).toEqual(["apps"]);
+  expect(client.queries).toEqual([
+    {
+      serviceId: "arcade",
+      component: "chart:arcade",
       kind: "chart",
       beforePipeline: 42,
-    })),
-  );
+    },
+  ]);
   const publication = receipt();
   await retainCurrentProducerArchives(publication, bases, result, version);
   retainDeliveryChartBases(publication, bases, result, version);
   expect(publication.charts).toEqual([]);
-  expect(publication.retained).toEqual(
-    inputs.map((input) => ({
-      name: input.name,
+  expect(publication.retained).toEqual([
+    {
+      name: "arcade",
       revision: qualifiedVersion,
       digest,
-      artifactId: `ci/1/30/chart/${input.name}`,
-      contentFingerprint: input.fingerprint,
-    })),
-  );
+      artifactId: "ci/1/30/chart/arcade",
+      contentFingerprint: fingerprints.arcade,
+    },
+  ]);
   expect(ChartPublicationSchema.parse(publication)).toEqual(publication);
 });
 
@@ -467,19 +471,19 @@ test("back-to-back pipelines retain the previous pipeline's pending charts befor
     },
   };
   const { bases, plan: result } = await plan({ client });
-  expect(result.publishOrder).toEqual([]);
+  expect(result.publishOrder).toEqual(["apps"]);
   const publication = receipt();
   retainDeliveryChartBases(publication, bases, result, version);
-  expect(publication.retained.map((entry) => entry.artifactId)).toEqual(
-    inputs.map((input) => `ci/1/41/chart/${input.name}`),
-  );
-  expect(publication.retained.map((entry) => entry.revision)).toEqual(
-    inputs.map(() => "2.0.0-1000041"),
-  );
+  expect(publication.retained.map((entry) => entry.artifactId)).toEqual([
+    "ci/1/41/chart/arcade",
+  ]);
+  expect(publication.retained.map((entry) => entry.revision)).toEqual([
+    "2.0.0-1000041",
+  ]);
   // Comparing against the stale qualified chart republished identical bytes.
   const stale = await plan({ client, pipelineNumber: 41 });
   expect(stale.plan.publishOrder).toEqual(["arcade", "apps"]);
-  expect(queries).toHaveLength(inputs.length * 2);
+  expect(queries).toHaveLength(2);
 });
 
 test("changed content publishes the leaf and forces the coordinating apps chart", async () => {
@@ -548,22 +552,41 @@ test("a retry compares against this producer's own ChartMuseum archive and recor
     fingerprint: fingerprints.arcade,
     digest,
   };
+  const trackerFingerprint = `sha256:${"9".repeat(64)}`;
+  const retryInputs: ChartInput[] = [
+    ...inputs,
+    {
+      name: "tracker",
+      fingerprint: trackerFingerprint,
+      chartDirectory: "/unused",
+      manifestPath: "/unused",
+    },
+  ];
   const downloads: string[] = [];
-  const client = catalogClient({ arcade: unexpected, apps: qualified("apps") });
-  const { bases, plan: result } = await plan({
-    client,
+  const client = catalogClient({
+    arcade: unexpected,
+    tracker: qualified("tracker", { contentFingerprint: trackerFingerprint }),
+  });
+  const bases = await planningBases(retryInputs, {
+    version,
+    dryRun: false,
+    deliveryCatalog: true,
     inventory: new Map([
       ["arcade", { version }],
+      ["tracker", { version: "2.0.0-1000041" }],
       ["apps", { version: "2.0.0-1000041" }],
     ]),
     archive: async (name) => {
       downloads.push(name);
       return archive;
     },
+    client,
+    pipelineNumber: 42,
   });
+  const result = planCharts(retryInputs, bases);
   expect(downloads).toEqual(["arcade"]);
   expect(client.queries).toHaveLength(1);
-  expect(result.publishOrder).toEqual([]);
+  expect(result.publishOrder).toEqual(["apps"]);
   const publication = receipt();
   await retainCurrentProducerArchives(publication, bases, result, version);
   retainDeliveryChartBases(publication, bases, result, version);
@@ -575,7 +598,7 @@ test("a retry compares against this producer's own ChartMuseum archive and recor
       contentFingerprint: fingerprints.arcade,
     },
   ]);
-  expect(publication.retained.map((chart) => chart.name)).toEqual(["apps"]);
+  expect(publication.retained.map((chart) => chart.name)).toEqual(["tracker"]);
   expect(ChartPublicationSchema.parse(publication)).toEqual(publication);
   expect(() =>
     validateChartProducerVersion(publication, "1000042"),
@@ -775,14 +798,14 @@ test("without the Delivery catalog the base is ChartMuseum's newest archive", as
   expect(result.publishOrder).toEqual(["apps"]);
 });
 
-test("after the catalog flip, bases come from the v2 owner and apps has none", async () => {
+test("bases come from the Delivery catalog owner and apps has none", async () => {
   const client = catalogClient({
     arcade: qualified("arcade"),
     apps: () => {
-      throw new Error("v2 no longer registers the root chart");
+      throw new Error("the catalog does not register the root chart");
     },
   });
-  const { bases } = await plan({ client, owners: publicationOwners("v2") });
+  const { bases } = await plan({ client, owners: publicationOwners() });
   expect(client.queries).toEqual([
     {
       serviceId: "arcade",

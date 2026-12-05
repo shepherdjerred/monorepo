@@ -2593,14 +2593,6 @@
         "count": 1
       }
     ],
-    "woodpecker-delivery-catalog-v2-enabled": [
-      {
-        "package": "@shepherdjerred/woodpecker-config-extension",
-        "file": "packages/woodpecker-config-extension/src/delivery-config.ts",
-        "kind": "call-argument",
-        "count": 1
-      }
-    ],
     "woodpecker-delivery-publication-enabled": [
       {
         "package": "@shepherdjerred/woodpecker-config-extension",
@@ -2720,5 +2712,8 @@
       }
     ]
   },
-  "unreferenced": ["scout_durable_orchestration_enabled"]
+  "unreferenced": [
+    "scout_durable_orchestration_enabled",
+    "woodpecker-delivery-catalog-v2-enabled"
+  ]
 }

@@ -334,8 +334,6 @@ describe("Delivery infrastructure", () => {
         operator: "In",
         values: [
           "images",
-          "ci-base-refresh",
-          "ci-playwright-refresh",
           "ci-images-register",
           "helm-push",
           "delivery-publish",
@@ -548,7 +546,7 @@ describe("Delivery execution and service bootstrap", () => {
         .every((port) => port.port === 7353),
     ).toBe(true);
     expect(JSON.stringify(spec.ingress)).toContain(
-      '"values":["images","ci-base-refresh","ci-playwright-refresh","ci-images-register","helm-push","delivery-publish","scout-site-archives","trmnl-plugin-archives"]',
+      '"values":["images","ci-images-register","helm-push","delivery-publish","scout-site-archives","trmnl-plugin-archives"]',
     );
     expect(JSON.stringify(spec.ingress)).toContain(
       '"kubernetes.io/metadata.name":"woodpecker-ci"',

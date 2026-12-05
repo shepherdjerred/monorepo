@@ -33,15 +33,15 @@ test("the archive producer freezes every stack on every main push with no plan, 
 });
 
 test("registration waits for the archive producer and pull requests never reach it", () => {
-  const publication = deliveryPublicationSteps(
-    TEST_IMAGES,
-    true,
-    true,
-    true,
-  ).find((step) => step.key === "delivery-publish");
+  const publication = deliveryPublicationSteps(TEST_IMAGES, true, true).find(
+    (step) => step.key === "delivery-publish",
+  );
   expect(publication?.dependsOn).toContain("tofu-archives");
   expect(publication?.commands).toContain(
-    "bun --no-install scripts/ci/publish-delivery.ts --static-archives --catalog-v2",
+    "bun --no-install scripts/ci/publish-delivery.ts --static-archives",
+  );
+  expect(publication?.commands).toContain(
+    "ci/scripts/bun-install.sh --frozen-lockfile --filter '@shepherdjerred/root-scripts' --filter homelab --production",
   );
   // GitHub source acquisitions store their commit tarballs in the archive bucket.
   expect(
@@ -52,7 +52,7 @@ test("registration waits for the archive producer and pull requests never reach 
     "DELIVERY_ARCHIVE_PUBLISHER_ACCESS_KEY_ID",
     "DELIVERY_ARCHIVE_PUBLISHER_SECRET_ACCESS_KEY",
   ]);
-  const steps = testPipelineSteps(true);
+  const steps = testPipelineSteps();
   const main = selectSteps(steps, {
     event: "push",
     branch: "main",
@@ -67,70 +67,32 @@ test("registration waits for the archive producer and pull requests never reach 
     changedFiles: [],
   }).map((step) => step.key);
   expect(pullRequest).not.toContain("tofu-archives");
-});
-
-test("before the window's catalog flip, main builds no archives and publication registers v1 owners", () => {
-  const publication = deliveryPublicationSteps(TEST_IMAGES, true, true).find(
-    (step) => step.key === "delivery-publish",
-  );
-  expect(publication?.dependsOn).not.toContain("tofu-archives");
-  expect(publication?.commands).toContain(
-    "bun --no-install scripts/ci/publish-delivery.ts --static-archives",
-  );
-  expect(publication?.commands).toContain(
-    "ci/scripts/bun-install.sh --frozen-lockfile --filter '@shepherdjerred/root-scripts' --filter homelab --production",
-  );
-  expect(
-    publication?.secrets?.some(
-      (grant) => grant.secret === "ci-delivery-archive-credentials",
-    ),
-  ).toBe(false);
-  const steps = testPipelineSteps(false);
-  expect(steps.map((step) => step.key)).not.toContain("tofu-archives");
   const commands = steps.flatMap((step) => step.commands).join("\n");
   expect(commands).not.toContain("--catalog-v2");
-  expect(
-    testPipelineSteps(true)
-      .filter((step) =>
-        step.commands.some((command) => command.includes("--catalog-v2")),
-      )
-      .map((step) => step.key)
-      .sort(),
-  ).toEqual(["helm-push", "images", "scout-site-archives", "sites"]);
 });
 
-function siteProducerCommands(catalogV2: boolean): string[] {
-  return testPipelineSteps(catalogV2)
+test("both site producers run without legacy catalog flags", () => {
+  const siteCommands = testPipelineSteps()
     .flatMap((step) => step.commands)
     .filter((command) =>
       /deploy-site\.ts|publish-scout-site-archives\.ts/u.test(command),
     );
-}
-
-test("the catalog flag names every site archive's component in both site producers", () => {
-  const on = siteProducerCommands(true);
-  const off = siteProducerCommands(false);
-  expect(on.length).toBeGreaterThan(1);
-  expect(on.length).toBe(off.length);
-  for (const command of on) expect(command).toContain("--catalog-v2");
-  for (const command of off) expect(command).not.toContain("--catalog-v2");
-  expect(on).toContain(
-    "bun --no-install scripts/release/publish-scout-site-archives.ts --catalog-v2 .delivery-artifacts/scout-release/state.json",
+  expect(siteCommands.length).toBeGreaterThan(1);
+  for (const command of siteCommands)
+    expect(command).not.toContain("--catalog-v2");
+  expect(siteCommands).toContain(
+    "bun --no-install scripts/release/publish-scout-site-archives.ts .delivery-artifacts/scout-release/state.json",
   );
 });
 
-function helmPushCommands(catalogV2: boolean): string {
-  return (
-    testPipelineSteps(catalogV2)
+test("every main pipeline plans charts directly against Delivery catalog bases", () => {
+  const helmPushCommands =
+    testPipelineSteps()
       .find((step) => step.key === "helm-push")
-      ?.commands.join("\n") ?? ""
+      ?.commands.join("\n") ?? "";
+  expect(helmPushCommands).not.toContain("charts_requested");
+  expect(helmPushCommands).toContain(
+    'helm-push.ts "$CI_RELEASE_NUMBER" --delivery-catalog',
   );
-}
-
-test("under the catalog flag every main pipeline plans charts, so the companions publish at the flip", () => {
-  expect(helmPushCommands(false)).toContain("charts_requested");
-  expect(helmPushCommands(true)).not.toContain("charts_requested");
-  expect(helmPushCommands(true)).toContain(
-    'helm-push.ts "$CI_RELEASE_NUMBER" --delivery-catalog --catalog-v2',
-  );
+  expect(helmPushCommands).not.toContain("--catalog-v2");
 });

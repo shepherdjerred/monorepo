@@ -125,11 +125,6 @@ export function verifyCommands(options: {
 
 export type PipelineInputs = {
   readonly deliveryPublication?: boolean;
-  /**
-   * Register under the Delivery v2 catalog's owners: Tofu archives, per-site
-   * services and upstream acquisition. Off reproduces v1 (WP4 deletes it).
-   */
-  readonly deliveryCatalogV2?: boolean;
   readonly images: CiImages;
   /**
    * Newest commit on the default branch whose pipeline succeeded, or undefined
@@ -149,7 +144,6 @@ export type PipelineInputs = {
 
 export function buildPipelineSteps({
   deliveryPublication = false,
-  deliveryCatalogV2 = false,
   images,
   changedBase = "",
   verifyBase = changedBase,
@@ -199,20 +193,14 @@ export function buildPipelineSteps({
     ...resumeSteps(images),
     ...trmnlSteps(images),
     ...tofuValidationSteps(images),
-    ...(deliveryCatalogV2
-      ? [...tofuArchiveSteps(images), ...npmPackageArchiveSteps(images)]
-      : []),
+    ...tofuArchiveSteps(images),
+    ...npmPackageArchiveSteps(images),
     ...playwrightSteps(images, changedBase),
-    ...artifactPublicationSteps(images, sharedEnvironment, deliveryCatalogV2),
-    ...deliveryPublicationSteps(
-      images,
-      deliveryPublication,
-      true,
-      deliveryCatalogV2,
-    ),
-    ...ciImageSteps(images, deliveryCatalogV2),
-    ...scoutSteps(images, deliveryCatalogV2),
-    ...siteSteps(images, deliveryCatalogV2),
+    ...artifactPublicationSteps(images, sharedEnvironment),
+    ...deliveryPublicationSteps(images, deliveryPublication, true),
+    ...ciImageSteps(images),
+    ...scoutSteps(images),
+    ...siteSteps(images),
     // Native lanes are paused until the Mac agent runs in the GUI audit
     // session. The lane definitions stay in macos.ts for restoration.
     ...observabilityE2eSteps(images),

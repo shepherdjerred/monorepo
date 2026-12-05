@@ -5,14 +5,9 @@ import type {
   ArtifactVersion,
 } from "@shepherdjerred/delivery/contract";
 import {
-  SERVICE_CATALOG,
-  ServiceIndex,
-} from "@shepherdjerred/ops-model/catalog.ts";
-import {
   CATALOG_CORE,
   type CatalogCore,
 } from "@shepherdjerred/ops-model/delivery-catalog/core.ts";
-import type { OwnerRegistry } from "@shepherdjerred/ops-model/delivery-catalog/publication-owners.ts";
 import {
   catalogComponentName,
   componentEntries,
@@ -49,18 +44,11 @@ export type UpstreamProducer = {
   sourceRevision: string;
 };
 export type ComponentArtifactOptions = {
-  /**
-   * v1 registers each component under its services.json owner; v2 under every
-   * catalog service that acquires it. v1 until the window's catalog flip.
-   */
-  registry?: OwnerRegistry;
-  /** The catalog document v2 reads acquiring services from. */
+  /** The catalog document acquiring services are read from. */
   core?: CatalogCore;
   credentials: () => { username: string; password: string };
   mirror?: typeof acquireUpstreamChart;
   transport?: ChartTransport;
-  /** Delivery service owning each upstream image component; images have no catalog index. */
-  imageOwners?: Record<string, string>;
   /** GitHub reads for a source acquisition: its tag's commit and that commit's tarball. */
   sourceTransport?: SourceTransport;
   /** The token for GitHub's API, read only when a source is acquired. */
@@ -88,28 +76,6 @@ export type UpstreamClient = Pick<
   "latestQualifiedArtifact" | "acquireUpstreamArtifact"
 > &
   Partial<Pick<DeliveryClient, "findQualifiedArtifact">>;
-
-/**
- * The version-catalog entries v1 acquires: only the Minecraft chart. Every
- * other `component: true` entry is acquired from the window's catalog flip
- * on; WP4 deletes this with the v1 path.
- */
-const V1_ACQUIRED_ENTRIES: ReadonlySet<string> = new Set([
-  "helm-chart:minecraft",
-]);
-
-/** The catalog as v1 acquires it: the other component entries stay unacquired. */
-export function v1AcquisitionCatalog(catalog: VersionCatalog): VersionCatalog {
-  return {
-    ...catalog,
-    entries: catalog.entries.map((entry) =>
-      entry.component === true &&
-      !V1_ACQUIRED_ENTRIES.has(`${entry.artifactType}:${entry.name}`)
-        ? { ...entry, component: false }
-        : entry,
-    ),
-  };
-}
 
 /** One intent per active catalog service that acquires the entry's component (S4). */
 function catalogIntents(
@@ -207,42 +173,6 @@ function imageIdentity(
     component: `image:${entry.name}`,
     kind: "image",
   };
-}
-
-function chartIntent(entry: VersionCatalogEntry): UpstreamIntent {
-  const owner = new ServiceIndex(SERVICE_CATALOG).byChart(entry.name);
-  if (owner === undefined)
-    throw new Error(`Chart ${entry.name} requires a service catalog owner`);
-  return { ...chartIdentity(entry), serviceId: owner.id };
-}
-
-function imageIntent(
-  entry: VersionCatalogEntry,
-  imageOwners: Record<string, string> | undefined,
-): UpstreamIntent {
-  const serviceId = imageOwners?.[entry.name];
-  if (serviceId === undefined)
-    throw new Error(
-      `Upstream image ${entry.name} has no Delivery owner; declare it in imageOwners`,
-    );
-  return { ...imageIdentity(entry), serviceId };
-}
-
-function componentIntent(
-  entry: VersionCatalogEntry,
-  options: ComponentArtifactOptions,
-): UpstreamIntent {
-  switch (entry.artifactType) {
-    case "helm-chart":
-      return chartIntent(entry);
-    case "image":
-      return imageIntent(entry, options.imageOwners);
-    case "package":
-    case "source":
-      throw new Error(
-        `Component ${entry.name} is a ${entry.artifactType}, which Delivery cannot acquire`,
-      );
-  }
 }
 
 /** Reuse the original qualified pin; upstream availability is needed only for a new acquisition. */
@@ -356,12 +286,10 @@ export async function componentArtifactsForPublication(
   producer: UpstreamProducer,
   options: ComponentArtifactOptions,
 ): Promise<ArtifactVersion[]> {
-  const v2 = options.registry === "v2";
+  const core = options.core ?? CATALOG_CORE;
   const artifacts: ArtifactVersion[] = [];
   for (const entry of componentEntries(catalog)) {
-    const intents = v2
-      ? catalogIntents(entry, options.core ?? CATALOG_CORE)
-      : [componentIntent(entry, options)];
+    const intents = catalogIntents(entry, core);
     artifacts.push(
       ...(await componentArtifacts(client, producer, options, intents)),
     );
@@ -375,7 +303,6 @@ async function componentArtifacts(
   options: ComponentArtifactOptions,
   intents: readonly UpstreamIntent[],
 ): Promise<ArtifactVersion[]> {
-  const v2 = options.registry === "v2";
   const artifacts: ArtifactVersion[] = [];
   let acquired: AcquireUpstreamArtifact["artifact"] | undefined;
   let source: Awaited<ReturnType<typeof prepareSource>> | undefined;
@@ -405,7 +332,6 @@ async function componentArtifacts(
       await registerAcquisition(client, producer, {
         intent,
         acquired,
-        v2,
       }),
     );
   }
@@ -432,31 +358,25 @@ async function registerAcquisition(
   {
     intent,
     acquired,
-    v2,
   }: {
     intent: UpstreamIntent;
     acquired: AcquireUpstreamArtifact["artifact"];
-    v2: boolean;
   },
 ): Promise<ArtifactVersion> {
   const pipeline = `ci/${String(producer.repositoryId)}/${String(producer.pipelineNumber)}`;
   const request: AcquireUpstreamArtifact = {
-    requestId: v2
-      ? `${pipeline}/acquire/${intent.serviceId}/${intent.name}/${intent.version}`
-      : `${pipeline}/acquire/${intent.name}/${intent.version}`,
+    requestId: `${pipeline}/acquire/${intent.serviceId}/${intent.name}/${intent.version}`,
     serviceId: intent.serviceId,
     sourceRevision: producer.sourceRevision,
     pipeline: {
       repositoryId: producer.repositoryId,
       pipelineNumber: producer.pipelineNumber,
     },
-    artifact: v2
-      ? {
-          ...acquired,
-          id: acquisitionArtifactId(intent, acquired.digest),
-          component: intent.component,
-        }
-      : acquired,
+    artifact: {
+      ...acquired,
+      id: acquisitionArtifactId(intent, acquired.digest),
+      component: intent.component,
+    },
   };
   const result = await client.acquireUpstreamArtifact(request);
   if (result.status !== "verified")

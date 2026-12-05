@@ -171,7 +171,7 @@ describe("registration of npm channel tarballs", () => {
     capturedAt: "2026-10-22T00:00:00.000Z",
     digests: {},
     charts: [],
-    owners: publicationOwners("v2"),
+    owners: publicationOwners(),
   };
   const noReads = {
     inspectImage: async () => {

@@ -3,16 +3,8 @@ import {
   type GeneratedStep,
 } from "./ci-env-generated.ts";
 
-/**
- * Every pipeline graph the generator can emit, as `dump-steps.ts` arguments.
- * The v2 catalog flag adds producer steps (OpenTofu and npm archives) that
- * must meet the same grant contract and admission budget before the window
- * turns it on.
- */
-export const CHECKED_STEP_GRAPHS: readonly (readonly string[])[] = [
-  [],
-  ["--delivery-catalog-v2"],
-];
+/** Every pipeline graph the generator emits, as `dump-steps.ts` arguments. */
+export const CHECKED_STEP_GRAPHS: readonly (readonly string[])[] = [[]];
 
 /**
  * Read the generated CI graph from outside the generator.

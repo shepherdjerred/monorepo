@@ -74,15 +74,11 @@ describe("explicit static archive publication", () => {
   test("strict options default to catalog-only and reject unknown inputs", () => {
     expect(parsePublicationOptions([])).toEqual({
       staticArchives: false,
-      catalogV2: false,
     });
     expect(parsePublicationOptions(["--static-archives"])).toEqual({
       staticArchives: true,
-      catalogV2: false,
     });
-    expect(
-      parsePublicationOptions(["--static-archives", "--catalog-v2"]),
-    ).toEqual({ staticArchives: true, catalogV2: true });
+    expect(() => parsePublicationOptions(["--catalog-v2"])).toThrow();
     expect(() => parsePublicationOptions(["--archives"])).toThrow();
     expect(() => parsePublicationOptions(["unexpected"])).toThrow();
   });
@@ -440,10 +436,7 @@ test("an unchanged chart becomes a retained reference of its owning service", as
       build.artifacts,
       build.retainedArtifactIds,
     ]),
-  ).toEqual([
-    ["gitops", [], [retainedApps.artifactId]],
-    ["arcade", [], [retainedArcade.artifactId]],
-  ]);
+  ).toEqual([["arcade", [], [retainedArcade.artifactId]]]);
   await expect(
     buildPublications(
       {
@@ -454,7 +447,7 @@ test("an unchanged chart becomes a retained reference of its owning service", as
       },
       noChartReads,
     ),
-  ).rejects.toThrow("service catalog owner");
+  ).rejects.toThrow("first-party catalog owner");
   await expect(
     buildPublications(
       {
@@ -716,7 +709,7 @@ describe("immutable CI artifact publication", () => {
         },
         dependencies,
       ),
-    ).rejects.toThrow("service catalog owner");
+    ).rejects.toThrow("first-party catalog owner");
     await expect(
       buildPublications(
         {
@@ -733,7 +726,7 @@ describe("immutable CI artifact publication", () => {
         },
         dependencies,
       ),
-    ).rejects.toThrow("service catalog owner");
+    ).rejects.toThrow("first-party catalog owner");
     await expect(
       buildPublications(
         {
@@ -881,13 +874,13 @@ function publishedChart(name: string) {
   };
 }
 
-async function buildOwners(registry: "v1" | "v2") {
+async function buildOwners() {
   const builds = await buildPublications(
     {
       ...ci,
       digests: { "shepherdjerred/woodpecker-config-extension": indexDigest },
       charts: [publishedChart("woodpecker"), publishedChart("apps")],
-      owners: publicationOwners(registry),
+      owners: publicationOwners(),
     },
     {
       inspectImage: async () => index,
@@ -904,17 +897,9 @@ async function buildOwners(registry: "v1" | "v2") {
   );
 }
 
-describe("build owners before and after the window's catalog flip", () => {
-  test("v1 keeps the services.json groups and registers the root chart", async () => {
-    expect(await buildOwners("v1")).toEqual({
-      "image:woodpecker-config-extension": "ci",
-      "chart:woodpecker": "ci",
-      "chart:apps": "gitops",
-    });
-  });
-
-  test("v2 registers under the catalog's first-party owners and drops apps", async () => {
-    expect(await buildOwners("v2")).toEqual({
+describe("Delivery catalog build owners", () => {
+  test("registers under the catalog's first-party owners and drops apps", async () => {
+    expect(await buildOwners()).toEqual({
       "image:woodpecker-config-extension": "woodpecker",
       "chart:woodpecker": "woodpecker",
     });

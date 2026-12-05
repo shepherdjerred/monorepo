@@ -15,11 +15,10 @@ import { readRequiredHandoff, writeJsonHandoff } from "../lib/ci/ci-handoff.ts";
 import { scoutArchiveRequirements } from "../lib/scout/scout-delivery-backend.ts";
 import { requireEnv } from "../lib/run.ts";
 
-const { values, positionals } = parseArgs({
+const { positionals } = parseArgs({
   args: Bun.argv.slice(2),
   strict: true,
   allowPositionals: true,
-  options: { "catalog-v2": { type: "boolean", default: false } },
 });
 const [file] = positionals;
 if (file === undefined || positionals.length !== 1)
@@ -61,7 +60,6 @@ try {
       bucket,
       source,
       metadataDirectory: scratch,
-      registry: values["catalog-v2"] ? "v2" : "v1",
       requires,
     });
     const raw: unknown = await Bun.file(

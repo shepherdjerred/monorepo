@@ -38,17 +38,13 @@ type RefreshLane = {
 };
 
 /**
- * Rebuild a family of toolchain images and pin each result. Under the v1
- * catalog the step also registers each promoted result as a Delivery build of
- * the `ci` service. Under the v2 catalog `ci` registers from the committed
- * pins instead (`ciServiceRegistrationStep`), so the refresh holds no
- * Delivery identity.
+ * Rebuild a family of toolchain images and pin each result. The `ci` service
+ * registers from the committed pins (`ciServiceRegistrationStep`), so the
+ * refresh lane holds no Delivery identity.
  *
- * The build, the pin and the registration are one step on purpose: an image
- * pushed but never pinned is invisible to every later build, and a pin written
- * for an image that failed to push would break every lane at once. The
- * registration needs the installed root-scripts closure (the Delivery client),
- * which the build and pin scripts do not.
+ * The build and pin are one step on purpose: an image pushed but never pinned
+ * is invisible to every later build, and a pin written for an image that
+ * failed to push would break every lane at once.
  *
  * `lane` names the changed-path selector that decides whether anything needs
  * rebuilding; `names` are the images built from it, in order.
@@ -56,28 +52,19 @@ type RefreshLane = {
 function refreshStep(
   images: CiImages,
   { lane, names, timeoutMinutes }: RefreshLane,
-  registers: boolean,
 ): CiStep {
   return {
     key: `${lane}-refresh`,
     label: `refresh ${lane} image${names.length > 1 ? "s" : ""}`,
     image: images.base,
-    ...(registers ? { environment: { DELIVERY_URL } } : {}),
     commands: [
       `if ! bun --no-install ci/scripts/selectors/ci-changed.ts ${lane}; then exit 0; fi`,
       "MISE_TOOLCHAIN_SCOPE=automation . ci/scripts/toolchain.sh",
       "ci/scripts/bun-install.sh --frozen-lockfile --filter '@shepherdjerred/root-scripts' --production",
-      // The publisher login pushes the image and, under v1, reads it back for
-      // registration.
       DOCKERHUB_PUBLISH_LOGIN,
       ...names.flatMap((name) => [
         `bun --no-install ci/scripts/images/build-ci-image.ts --image ${name} --candidate-out ${name}-candidate.json`,
         `bun --no-install ci/scripts/images/update-ci-image-pin.ts --candidate ${name}-candidate.json --outcome-out ${name}-promotion.json`,
-        ...(registers
-          ? [
-              `bun --no-install ci/scripts/images/register-ci-image-build.ts --candidate ${name}-candidate.json --promotion ${name}-promotion.json`,
-            ]
-          : []),
       ]),
     ],
     dependsOn: ["verify"],
@@ -85,17 +72,12 @@ function refreshStep(
     resources: IMAGE_ORCHESTRATION_TIER,
     defaultBranchOnly: true,
     concurrency: { limit: 1, group: `${lane}-refresh` },
-    secrets: [
-      GITHUB_DOWNLOAD,
-      ...DOCKERHUB_PUBLISH,
-      ...GITHUB_APP,
-      ...(registers ? [DELIVERY_PUBLISHER] : []),
-    ],
+    secrets: [GITHUB_DOWNLOAD, ...DOCKERHUB_PUBLISH, ...GITHUB_APP],
   };
 }
 
 /**
- * Register the `ci` service from the images this commit pins (v2 catalog).
+ * Register the `ci` service from the images this commit pins.
  *
  * It runs in every main push pipeline rather than inside the refresh lane:
  * production refreshes run as manual maintenance pipelines, which the
@@ -126,12 +108,10 @@ function ciServiceRegistrationStep(images: CiImages): CiStep {
   };
 }
 
-export function ciImageSteps(images: CiImages, catalogV2 = false): CiStep[] {
+export function ciImageSteps(images: CiImages): CiStep[] {
   const refreshes = [
     { lane: "ci-base", names: ["ci-base"], timeoutMinutes: 60 },
     { lane: "ci-playwright", names: ["ci-playwright"], timeoutMinutes: 60 },
-  ].map((lane) => refreshStep(images, lane, !catalogV2));
-  return catalogV2
-    ? [...refreshes, ciServiceRegistrationStep(images)]
-    : refreshes;
+  ].map((lane) => refreshStep(images, lane));
+  return [...refreshes, ciServiceRegistrationStep(images)];
 }

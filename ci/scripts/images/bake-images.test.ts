@@ -50,7 +50,7 @@ import {
 import { ArtifactVersionSchema } from "../../../packages/delivery/src/shared/artifact-contract.ts";
 import type { ArtifactVersion } from "../../../packages/delivery/src/shared/contract.ts";
 
-test("v2 publication excludes retired recipes even when selected or missing", () => {
+test("publication excludes retired recipes even when selected or missing", () => {
   const core: CatalogCore = {
     ...CATALOG_CORE,
     services: CATALOG_CORE.services.map((service) =>
@@ -62,12 +62,12 @@ test("v2 publication excludes retired recipes even when selected or missing", ()
   const targets = publicationTargets(
     ["arcade", "infra"],
     new Map(),
-    publicationOwners("v2", { core }),
+    publicationOwners({ core }),
   );
   expect(targets).not.toContain("arcade");
   expect(targets).toContain("streambot");
   expect(targets).toContain("the-storm-server");
-  expect(publicationTargets([], new Map(), publicationOwners("v1"))).toContain(
+  expect(publicationTargets([], new Map(), publicationOwners())).toContain(
     "arcade",
   );
 });
@@ -416,13 +416,12 @@ test("only accepts documented flags", () => {
   expect(parseBakeArguments(["--affected"])).toEqual({
     affected: true,
     push: false,
-    catalogV2: false,
   });
-  expect(parseBakeArguments(["--push", "--catalog-v2"])).toEqual({
+  expect(parseBakeArguments(["--push"])).toEqual({
     affected: false,
     push: true,
-    catalogV2: true,
   });
+  expect(() => parseBakeArguments(["--catalog-v2"])).toThrow("Unknown");
   expect(() => parseBakeArguments(["--unknown"])).toThrow("Unknown");
   expect(knownImageTargets).toContain("scout-for-lol");
 });

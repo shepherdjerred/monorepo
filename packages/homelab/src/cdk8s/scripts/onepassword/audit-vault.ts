@@ -84,25 +84,18 @@ async function trackedReferences(coverage: AuditCoverage) {
 }
 
 async function generatedPipelineManifests(): Promise<unknown[]> {
-  const manifests: unknown[] = [];
-  for (const graph of [[], ["--delivery-catalog-v2"]]) {
-    const raw = parsePrivateJson(
-      await capturedRead(
-        [
-          "bun",
-          "packages/woodpecker-config-extension/src/dump-steps.ts",
-          "--include-canaries",
-          ...graph,
-        ],
-        "evaluated CI grants",
-      ),
-      z.unknown(),
-    );
-    manifests.push(
-      ...pipelineGrantManifests(raw, graph.length === 0 ? "ci" : "ci-v2"),
-    );
-  }
-  return manifests;
+  const raw = parsePrivateJson(
+    await capturedRead(
+      [
+        "bun",
+        "packages/woodpecker-config-extension/src/dump-steps.ts",
+        "--include-canaries",
+      ],
+      "evaluated CI grants",
+    ),
+    z.unknown(),
+  );
+  return pipelineGrantManifests(raw, "ci");
 }
 
 async function brokerReferences(): Promise<AuditReference[]> {

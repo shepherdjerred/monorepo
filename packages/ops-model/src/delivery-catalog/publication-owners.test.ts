@@ -5,28 +5,15 @@ import {
 } from "@shepherdjerred/ops-model/delivery-catalog/core.ts";
 import { publicationOwners } from "@shepherdjerred/ops-model/delivery-catalog/publication-owners.ts";
 
-test.each(["v1", "v2"] as const)(
-  "%s retains one media chart and application image owner",
-  (registry) => {
-    const owners = publicationOwners(registry);
-    expect(owners.image("media")).toBe("streambot");
-    expect(owners.image("streambot")).toBe("streambot");
-    expect(owners.chart("media")).toBe("streambot");
-  },
-);
-
-test("v1 names services.json groups until the window's catalog flip", () => {
-  const owners = publicationOwners("v1");
-  expect(owners.chart("woodpecker")).toBe("ci");
-  expect(owners.chart("apps")).toBe("gitops");
-  expect(owners.image("woodpecker-config-extension")).toBe("ci");
-  expect(owners.owns("static-sites")).toBe(true);
-  expect(owners.owns("sjer-red")).toBe(false);
-  expect(() => owners.chart("not-a-chart")).toThrow("service catalog owner");
+test("retains one media chart and application image owner", () => {
+  const owners = publicationOwners();
+  expect(owners.image("media")).toBe("streambot");
+  expect(owners.image("streambot")).toBe("streambot");
+  expect(owners.chart("media")).toBe("streambot");
 });
 
-test("v2 names the catalog's first-party owners and no longer registers apps", () => {
-  const owners = publicationOwners("v2");
+test("names the catalog's first-party owners and does not register apps", () => {
+  const owners = publicationOwners();
   expect(owners.chart("woodpecker")).toBe("woodpecker");
   expect(owners.chart("velero-companion")).toBe("velero");
   expect(owners.chart("storm-forum-beta")).toBe("storm-forum");
@@ -42,7 +29,7 @@ test("v2 names the catalog's first-party owners and no longer registers apps", (
   );
 });
 
-test("v2 keeps a retired service's builds unregistered and its images inactive", () => {
+test("keeps a retired service's builds unregistered and its images inactive", () => {
   const core: CatalogCore = {
     ...CATALOG_CORE,
     services: CATALOG_CORE.services.map((service) =>
@@ -51,7 +38,7 @@ test("v2 keeps a retired service's builds unregistered and its images inactive",
         : service,
     ),
   };
-  const owners = publicationOwners("v2", { core });
+  const owners = publicationOwners({ core });
   expect(owners.image("arcade")).toBe("arcade");
   expect(owners.imageActive("arcade")).toBe(false);
   expect(owners.chart("arcade")).toBeUndefined();

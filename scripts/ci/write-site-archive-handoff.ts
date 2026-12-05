@@ -2,20 +2,16 @@
 /**
  * Combine every static producer's receipts into the `site-artifacts` handoff.
  *
- * Until the window's catalog flip every independent `site:<bucket>` archive
- * registers under v1's shared static-sites service. Under the v2 catalog each
- * independent site registers under its own Delivery service, derived from the
- * archive's `archive:<bucket>` component and checked against the catalog
- * document here, so a bucket without an owner or a producer still naming v1
- * components fails in the producing step. Scout's receipts keep their
- * combined-deployment owner.
+ * Each independent site registers under its own Delivery service, derived from
+ * the archive's `archive:<bucket>` component and checked against the catalog
+ * document here, so a bucket without an owner fails in the producing step.
+ * Scout's receipts keep their combined-deployment owner.
  */
 import { ArtifactInputSchema } from "@shepherdjerred/delivery/contract";
 import {
   publicationOwners,
   type PublicationOwners,
 } from "@shepherdjerred/ops-model/delivery-catalog/publication-owners.ts";
-import { parseArgs } from "node:util";
 import { z } from "zod";
 import { readRequiredHandoff, writeJsonHandoff } from "../lib/ci/ci-handoff.ts";
 import {
@@ -32,13 +28,6 @@ const ScoutPublicationSchema = z
     artifact: ArtifactInputSchema,
   })
   .strict();
-/** v1 accepted Scout receipts under either owner (WP4 deletes it). */
-const V1ScoutPublicationSchema = z
-  .object({
-    serviceId: z.enum(["static-sites", "scout-for-lol"]),
-    artifact: ArtifactInputSchema,
-  })
-  .strict();
 
 export type SiteArchivePublication = {
   serviceId: string;
@@ -48,21 +37,8 @@ export type SiteArchivePublication = {
 export function siteArchivePublications(
   scout: unknown,
   archives: readonly unknown[],
-  owners: PublicationOwners = publicationOwners("v1"),
+  owners: PublicationOwners = publicationOwners(),
 ): SiteArchivePublication[] {
-  if (owners.registry === "v1") {
-    // Until the window's catalog flip, every independent site registers under
-    // v1's shared static-sites service.
-    const publications: SiteArchivePublication[] = z
-      .array(V1ScoutPublicationSchema)
-      .parse(scout);
-    for (const raw of archives)
-      publications.push({
-        serviceId: "static-sites",
-        artifact: ArtifactInputSchema.parse(raw),
-      });
-    return publications;
-  }
   const publications: SiteArchivePublication[] = z
     .array(ScoutPublicationSchema)
     .parse(scout);
@@ -88,13 +64,9 @@ export function siteArchivePublications(
 }
 
 async function main(): Promise<void> {
-  const { values } = parseArgs({
-    args: Bun.argv.slice(2),
-    strict: true,
-    allowPositionals: false,
-    options: { "catalog-v2": { type: "boolean", default: false } },
-  });
-  const owners = publicationOwners(values["catalog-v2"] ? "v2" : "v1");
+  if (Bun.argv.length > 2)
+    throw new Error("write-site-archive-handoff.ts accepts no arguments");
+  const owners = publicationOwners();
   const rawScout: unknown = JSON.parse(
     await readRequiredHandoff("scout-site-artifacts"),
   );

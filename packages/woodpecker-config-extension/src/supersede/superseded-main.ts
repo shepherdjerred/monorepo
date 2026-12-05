@@ -45,24 +45,21 @@ function dependsOnVerify(
 function buildWorkflowPartition() {
   const publication = new Set<string>();
   const prePublication = new Set<string>();
-  for (const deliveryCatalogV2 of [false, true]) {
-    const steps = buildPipelineSteps({
-      deliveryPublication: true,
-      deliveryCatalogV2,
-      images: PLACEHOLDER_IMAGES,
-      changedBase: "",
-      imageReleaseBase: "",
-    });
-    const stepByKey = new Map(steps.map((step) => [step.key, step]));
-    for (const step of steps) {
-      if (
-        step.defaultBranchOnly === true &&
-        dependsOnVerify(step.key, stepByKey)
-      ) {
-        publication.add(step.key);
-      } else {
-        prePublication.add(step.key);
-      }
+  const steps = buildPipelineSteps({
+    deliveryPublication: true,
+    images: PLACEHOLDER_IMAGES,
+    changedBase: "",
+    imageReleaseBase: "",
+  });
+  const stepByKey = new Map(steps.map((step) => [step.key, step]));
+  for (const step of steps) {
+    if (
+      step.defaultBranchOnly === true &&
+      dependsOnVerify(step.key, stepByKey)
+    ) {
+      publication.add(step.key);
+    } else {
+      prePublication.add(step.key);
     }
   }
   return { publication, prePublication };

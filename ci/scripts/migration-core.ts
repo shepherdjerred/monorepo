@@ -72,19 +72,16 @@ export function fixedCorpusLaneMetadata(
 export function parseBakeArguments(rawArguments: readonly string[]): {
   readonly affected: boolean;
   readonly push: boolean;
-  /** Look up retained images under the Delivery v2 catalog's owners. */
-  readonly catalogV2: boolean;
 } {
   const flags = new Set(rawArguments);
   for (const argument of flags) {
-    if (!["--affected", "--push", "--catalog-v2"].includes(argument)) {
+    if (!["--affected", "--push"].includes(argument)) {
       throw new Error(`Unknown argument: ${argument}`);
     }
   }
   return {
     affected: flags.has("--affected"),
     push: flags.has("--push"),
-    catalogV2: flags.has("--catalog-v2"),
   };
 }
 export function expandTargets(selected: readonly string[]): string[] {
@@ -149,7 +146,6 @@ export const globalPaths = [
   "scripts/lib/ci/ci-environment.ts",
   "scripts/lib/json.ts",
   "scripts/ci/publish-delivery.ts",
-  "scripts/lib/ci/delivery-platform-publication.ts",
   "scripts/lib/ci/delivery-forum-publication.ts",
   "scripts/lib/ci/delivery-publication-handoffs.ts",
   "scripts/lib/ci/delivery-tofu-publication.ts",
@@ -331,7 +327,6 @@ export const lanePaths: Readonly<Record<string, readonly string[]>> = {
     "packages/version-catalog/src/image-registry.json",
     "ci/scripts/images/update-ci-image-pin-core.ts",
     "ci/scripts/images/ci-image-promotion-outcome.ts",
-    "ci/scripts/images/register-ci-image-build.ts",
     "ci/scripts/images/ci-build-context.ts",
     "scripts/lib/ci/image-runtime-digests.ts",
     "ci/scripts/images/update-ci-image-pin-github.ts",
@@ -356,7 +351,6 @@ export const lanePaths: Readonly<Record<string, readonly string[]>> = {
     "packages/version-catalog/src/image-registry.json",
     "ci/scripts/images/update-ci-image-pin-core.ts",
     "ci/scripts/images/ci-image-promotion-outcome.ts",
-    "ci/scripts/images/register-ci-image-build.ts",
     "ci/scripts/images/ci-build-context.ts",
     "scripts/lib/ci/image-runtime-digests.ts",
     "ci/scripts/images/update-ci-image-pin-github.ts",
