@@ -146,7 +146,7 @@ final class Sacrifices {
             attackerSide,
             sacSide.orElseThrow(),
             random);
-    var dealt = PaperKitResistance.apply(sac, computed, attack);
+    var dealt = runner.incomingDamage(sac, computed, attack);
     tracker.hit(sac, dealt, meant.credit(), attack);
     Harm.take(sac, dealt);
     attacker.ifPresent(a -> runner.kits().hit(a, sac, attack, dealt));

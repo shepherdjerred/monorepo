@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
+import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.schedule.PaperScheduler;
 import com.shepherdjerred.thestorm.core.world.AuditedBlockChanges;
 import com.shepherdjerred.thestorm.rwf.RwfHarness.CountingChunks;
@@ -57,7 +58,8 @@ final class TerrainTest {
                 new com.shepherdjerred.thestorm.rwf.app.TacticalReportLog(
                     InstantSource.fixed(Instant.EPOCH)),
                 new com.shepherdjerred.thestorm.core.players.PlayerVisibilityControl(plugin),
-                new com.shepherdjerred.thestorm.core.world.SealedWorlds()));
+                new com.shepherdjerred.thestorm.core.world.SealedWorlds(),
+                new Services()));
     var terrain =
         new Terrain(
             context,
@@ -106,7 +108,8 @@ final class TerrainTest {
                 new com.shepherdjerred.thestorm.rwf.app.TacticalReportLog(
                     InstantSource.fixed(Instant.EPOCH)),
                 new com.shepherdjerred.thestorm.core.players.PlayerVisibilityControl(plugin),
-                new com.shepherdjerred.thestorm.core.world.SealedWorlds()));
+                new com.shepherdjerred.thestorm.core.world.SealedWorlds(),
+                new Services()));
     var terrain =
         new Terrain(
             context,

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.rwfbots.domain.chat;
 
+import com.shepherdjerred.thestorm.rwfbots.domain.chat.ExpandedChatLines.HumanIntent;
 import com.shepherdjerred.thestorm.rwfbots.domain.personality.Lines;
 import com.shepherdjerred.thestorm.rwfbots.domain.personality.Lines.Moment;
 import com.shepherdjerred.thestorm.rwfbots.domain.personality.Lines.Placeholder;
@@ -13,6 +14,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -78,6 +80,22 @@ public final class ChatDirector {
   /** A candidate that passed its roll, with the line it drew. */
   private record Pick(Candidate candidate, String line) {}
 
+  /** One generated line ready to schedule directly without reading from a personality pool. */
+  private record DirectLine(ChatScene.Member member, Moment moment, String text) {}
+
+  /** Context for replying to a classified human intent in lobby or live chat. */
+  private record IntentReply(ChatMoment.HumanSaid said, HumanIntent intent, String humanName) {}
+
+  /** Whether {@code text} directly mentions any bot in {@code scene} by name. */
+  public static boolean mentionsAnyBot(ChatScene scene, String text) {
+    for (var member : scene.members()) {
+      if (member.bot().isPresent() && mentions(text, member.name())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** What the bots say about {@code moment}, given the match {@code scene} after it, in order. */
   public List<Utterance> on(ChatMoment moment, ChatScene scene, Instant now) {
     return on(moment, scene, now, Speakers.ANYONE);
@@ -107,74 +125,388 @@ public final class ChatDirector {
    * quiet until the round ends; an opening greet, lobby chat, and win or loss lines still happen.
    */
   public List<Utterance> on(ChatMoment moment, ChatScene scene, Instant now, Speakers speakers) {
-    var idleSpeaker = speakers.idle();
-    var safeSpeaker = speakers.safe();
-    if (ended) {
+    if (ended && !allowedAfterEnd(moment)) {
       return List.of();
     }
-    this.safeSpeaker = safeSpeaker;
+    this.safeSpeaker = speakers.safe();
     this.speaking = scene;
-    this.gateRound =
-        switch (moment) {
-          case ChatMoment.Started _,
-              ChatMoment.Died _,
-              ChatMoment.Planted _,
-              ChatMoment.Defused _,
-              ChatMoment.Idle _ ->
-              !scene.teams().isEmpty();
-          case ChatMoment.Ended _,
-              ChatMoment.Arrived _,
-              ChatMoment.HumanSaid _,
-              ChatMoment.CountdownCall _ ->
-              false;
-        };
+    this.gateRound = gateRound(moment, scene);
     prune(now);
-    var lines = new ArrayList<Utterance>();
-    switch (moment) {
-      case ChatMoment.Started _ ->
-          lines.addAll(speak(everyBot(scene, Moment.GREET, Optional.empty()), true, now));
-      case ChatMoment.Died died -> {
-        diedAt.put(died.victim(), now);
-        died.killer().ifPresent(killer -> lastKilledBy.put(died.victim(), killer));
-        lines.addAll(speak(died(died, scene), false, now));
-      }
-      case ChatMoment.Planted planted ->
-          lines.addAll(
-              speak(
-                  worker(
-                      required(scene, planted.planter()),
-                      Moment.ON_PLANT,
-                      planted.bomb(),
-                      new Chattiness.Context(false, planted.nuke())),
-                  false,
-                  now));
-      case ChatMoment.Defused defused ->
-          lines.addAll(
-              speak(
-                  worker(
-                      required(scene, defused.defuser()),
-                      Moment.ON_DEFUSE,
-                      defused.bomb(),
-                      Chattiness.Context.PLAIN),
-                  false,
-                  now));
-      case ChatMoment.Ended end -> {
-        ended = true;
-        if (end.winner().isPresent()) {
-          lines.addAll(speak(everyBot(scene, Moment.ON_WIN, end.winner()), true, now));
-        }
-        return List.copyOf(lines);
-      }
-      case ChatMoment.Idle _ -> {
-        lines.addAll(idle(scene, now, idleSpeaker));
-      }
-      case ChatMoment.Arrived arrived ->
-          lines.addAll(speak(lobbyBot(required(scene, arrived.bot()), Moment.GREET), false, now));
-      case ChatMoment.HumanSaid said -> lines.addAll(speak(replies(scene, said), false, now));
-      case ChatMoment.CountdownCall _ ->
-          lines.addAll(speak(lobbyBots(scene, Moment.LOBBY), false, now));
+    return List.copyOf(dispatch(moment, scene, now, speakers.idle()));
+  }
+
+  private static boolean allowedAfterEnd(ChatMoment moment) {
+    return moment instanceof ChatMoment.BondEvent event && matchEndBond(event.kind());
+  }
+
+  private static boolean matchEndBond(BondLines.Kind kind) {
+    return kind == BondLines.Kind.MEMORY_FORMED || kind == BondLines.Kind.LEVEL_UP;
+  }
+
+  private static boolean gateRound(ChatMoment moment, ChatScene scene) {
+    if (scene.teams().isEmpty()) {
+      return false;
     }
-    return List.copyOf(lines);
+    return switch (moment) {
+      case ChatMoment.Started _,
+          ChatMoment.Died _,
+          ChatMoment.Planted _,
+          ChatMoment.Defused _,
+          ChatMoment.Idle _,
+          ChatMoment.HumanSaid _,
+          ChatMoment.TeammateSaved _,
+          ChatMoment.MultiKill _,
+          ChatMoment.FuseUrgent _ ->
+          true;
+      case ChatMoment.BondEvent event -> !matchEndBond(event.kind());
+      case ChatMoment.Ended _,
+          ChatMoment.Arrived _,
+          ChatMoment.CountdownCall _,
+          ChatMoment.BondReunion _ ->
+          false;
+    };
+  }
+
+  private List<Utterance> dispatch(
+      ChatMoment moment, ChatScene scene, Instant now, Predicate<UUID> idleSpeaker) {
+    return switch (moment) {
+      case ChatMoment.Started _ ->
+          speak(everyBot(scene, Moment.GREET, Optional.empty()), true, now);
+      case ChatMoment.Died died -> onDied(died, scene, now);
+      case ChatMoment.Planted planted -> onPlanted(planted, scene, now);
+      case ChatMoment.Defused defused -> onDefused(defused, scene, now);
+      case ChatMoment.Ended end -> onEnded(end, scene, now);
+      case ChatMoment.Idle _ -> idle(scene, now, idleSpeaker);
+      case ChatMoment.Arrived arrived ->
+          speak(lobbyBot(required(scene, arrived.bot()), Moment.GREET), false, now);
+      case ChatMoment.HumanSaid said -> humanSaid(said, scene, now);
+      case ChatMoment.CountdownCall _ -> speak(lobbyBots(scene, Moment.LOBBY), false, now);
+      case ChatMoment.BondReunion reunion -> bondReunion(reunion, scene, now);
+      case ChatMoment.BondEvent event -> bondEvent(event, scene, now);
+      case ChatMoment.TeammateSaved saved -> teammateSaved(saved, scene, now);
+      case ChatMoment.MultiKill multi -> multiKill(multi, scene, now);
+      case ChatMoment.FuseUrgent fuse -> fuseUrgent(fuse, scene, now);
+    };
+  }
+
+  private List<Utterance> onDied(ChatMoment.Died died, ChatScene scene, Instant now) {
+    diedAt.put(died.victim(), now);
+    died.killer().ifPresent(killer -> lastKilledBy.put(died.victim(), killer));
+    return speak(died(died, scene), false, now);
+  }
+
+  private List<Utterance> onPlanted(ChatMoment.Planted planted, ChatScene scene, Instant now) {
+    return speak(
+        worker(
+            required(scene, planted.planter()),
+            Moment.ON_PLANT,
+            planted.bomb(),
+            new Chattiness.Context(false, planted.nuke())),
+        false,
+        now);
+  }
+
+  private List<Utterance> onDefused(ChatMoment.Defused defused, ChatScene scene, Instant now) {
+    return speak(
+        worker(
+            required(scene, defused.defuser()),
+            Moment.ON_DEFUSE,
+            defused.bomb(),
+            Chattiness.Context.PLAIN),
+        false,
+        now);
+  }
+
+  private List<Utterance> onEnded(ChatMoment.Ended end, ChatScene scene, Instant now) {
+    ended = true;
+    if (end.winner().isEmpty()) {
+      return List.of();
+    }
+    return speak(everyBot(scene, Moment.ON_WIN, end.winner()), true, now);
+  }
+
+  private List<Utterance> bondReunion(
+      ChatMoment.BondReunion reunion, ChatScene scene, Instant now) {
+    var botMember = scene.member(reunion.bot());
+    if (botMember.isEmpty() || botMember.orElseThrow().bot().isEmpty()) {
+      return List.of();
+    }
+    var member = botMember.orElseThrow();
+    var bot = member.bot().orElseThrow();
+    var humanName = scene.member(reunion.human()).map(ChatScene.Member::name).orElse("friend");
+    var kind = reunion.sameTeam() ? BondLines.Kind.ALLY_REUNION : BondLines.Kind.ENEMY_REUNION;
+    var prompt =
+        new BondLines.Prompt(
+            kind,
+            humanName,
+            reunion.mapName(),
+            0,
+            member.team().orElse(""),
+            reunion.level(),
+            reunion.memory());
+    var moment =
+        reunion.sameTeam() && member.team().isPresent() ? Moment.ON_LAST_ALIVE : Moment.GREET;
+    return drawFresh(member.uuid(), BondLines.candidates(bot, prompt))
+        .flatMap(text -> scheduleDirect(new DirectLine(member, moment, text), now))
+        .map(List::of)
+        .orElseGet(List::of);
+  }
+
+  private List<Utterance> bondEvent(ChatMoment.BondEvent event, ChatScene scene, Instant now) {
+    var botMember = scene.member(event.bot());
+    if (botMember.isEmpty() || botMember.orElseThrow().bot().isEmpty()) {
+      return List.of();
+    }
+    var member = botMember.orElseThrow();
+    var endBond = matchEndBond(event.kind());
+    var deathLine = event.kind() == BondLines.Kind.RIVAL_DEATH;
+    if (!endBond && !deathLine && !admittedMember(member)) {
+      return List.of();
+    }
+    if (!endBond && !eligibleDirect(member, now, deathLine)) {
+      return List.of();
+    }
+    var bot = member.bot().orElseThrow();
+    var humanName = scene.member(event.human()).map(ChatScene.Member::name).orElse("friend");
+    var prompt =
+        new BondLines.Prompt(
+            event.kind(),
+            humanName,
+            event.mapName(),
+            event.count(),
+            member.team().orElse(""),
+            event.level(),
+            event.memory());
+    var moment = bondMoment(event.kind(), member.team().isPresent());
+    return drawFresh(member.uuid(), BondLines.candidates(bot, prompt))
+        .flatMap(text -> scheduleDirect(new DirectLine(member, moment, text), now))
+        .map(List::of)
+        .orElseGet(List::of);
+  }
+
+  private static Moment bondMoment(BondLines.Kind kind, boolean hasTeam) {
+    return switch (kind) {
+      case SHARED_HOLD, CLUTCH_SAVE_BOT_SAVED_HUMAN, CLUTCH_SAVE_HUMAN_SAVED_BOT, CO_OBJECTIVE ->
+          Moment.ON_LAST_ALIVE;
+      case ALLY_REUNION -> hasTeam ? Moment.ON_LAST_ALIVE : Moment.GREET;
+      case ENEMY_REUNION -> Moment.GREET;
+      case RIVAL_KILL -> Moment.ON_KILL;
+      case RIVAL_DEATH -> Moment.ON_DEATH;
+      case MEMORY_FORMED, LEVEL_UP -> Moment.ON_WIN;
+    };
+  }
+
+  private List<Utterance> teammateSaved(
+      ChatMoment.TeammateSaved saved, ChatScene scene, Instant now) {
+    var savedMember = scene.member(saved.saved());
+    var saverMember = scene.member(saved.saver());
+    if (savedMember.isEmpty()
+        || savedMember.orElseThrow().bot().isEmpty()
+        || saverMember.isEmpty()) {
+      return List.of();
+    }
+    var member = savedMember.orElseThrow();
+    if (!admittedMember(member) || !eligibleDirect(member, now, false)) {
+      return List.of();
+    }
+    var bot = member.bot().orElseThrow();
+    var saverName = saverMember.orElseThrow().name();
+    return drawFresh(member.uuid(), ExpandedChatLines.teammateSavedCandidates(bot, saverName))
+        .flatMap(text -> scheduleDirect(new DirectLine(member, Moment.ON_LAST_ALIVE, text), now))
+        .map(List::of)
+        .orElseGet(List::of);
+  }
+
+  private List<Utterance> multiKill(ChatMoment.MultiKill multi, ChatScene scene, Instant now) {
+    var killerMember = scene.member(multi.killer());
+    if (killerMember.isEmpty() || killerMember.orElseThrow().team().isEmpty()) {
+      return List.of();
+    }
+    var killer = killerMember.orElseThrow();
+    var team = killer.team().orElseThrow();
+    var candidates =
+        scene.members().stream()
+            .filter(member -> !member.uuid().equals(killer.uuid()))
+            .filter(member -> member.bot().isPresent() && member.alive())
+            .filter(member -> member.team().filter(team::equals).isPresent())
+            .filter(this::admittedMember)
+            .filter(member -> eligibleDirect(member, now, false))
+            .toList();
+    if (candidates.isEmpty()) {
+      return List.of();
+    }
+    var speaker = candidates.get(random.nextInt(candidates.size()));
+    var bot = speaker.bot().orElseThrow();
+    var moment = multi.streak() >= 5 ? Moment.ON_KILL : Moment.ON_LAST_ALIVE;
+    return drawFresh(
+            speaker.uuid(),
+            ExpandedChatLines.multiKillCandidates(bot, killer.name(), multi.streak()))
+        .flatMap(text -> scheduleDirect(new DirectLine(speaker, moment, text), now))
+        .map(List::of)
+        .orElseGet(List::of);
+  }
+
+  private List<Utterance> fuseUrgent(ChatMoment.FuseUrgent fuse, ChatScene scene, Instant now) {
+    var candidates =
+        scene.members().stream()
+            .filter(member -> member.bot().isPresent() && member.alive())
+            .filter(
+                member -> member.team().filter(team -> teamMatches(team, fuse.team())).isPresent())
+            .filter(this::admittedMember)
+            .filter(member -> eligibleDirect(member, now, false))
+            .toList();
+    if (candidates.isEmpty()) {
+      return List.of();
+    }
+    var speaker = candidates.get(random.nextInt(candidates.size()));
+    var bot = speaker.bot().orElseThrow();
+    return drawFresh(
+            speaker.uuid(),
+            ExpandedChatLines.fuseUrgentCandidates(bot, fuse.bomb(), fuse.secondsLeft()))
+        .flatMap(text -> scheduleDirect(new DirectLine(speaker, Moment.ON_LAST_ALIVE, text), now))
+        .map(List::of)
+        .orElseGet(List::of);
+  }
+
+  private static boolean teamMatches(String displayTeam, String target) {
+    var normalizedDisplay = displayTeam.toLowerCase(Locale.ROOT);
+    var normalizedTarget = target.toLowerCase(Locale.ROOT);
+    return normalizedDisplay.equals(normalizedTarget)
+        || normalizedDisplay.equals(normalizedTarget + " team");
+  }
+
+  private List<Utterance> humanSaid(ChatMoment.HumanSaid said, ChatScene scene, Instant now) {
+    var mentioned = mentionedBots(said, scene);
+    if (!mentioned.isEmpty()) {
+      return replyToMention(said, mentioned, scene, now);
+    }
+    var inLobby = scene.teams().isEmpty();
+    var intent = ExpandedChatLines.classify(said.text(), false);
+    if (intent == HumanIntent.GREETING && inLobby) {
+      return speak(replies(scene, said.human(), Moment.GREET), false, now);
+    }
+    if (intent == HumanIntent.OTHER) {
+      return inLobby ? speak(replies(scene, said.human(), Moment.LOBBY), false, now) : List.of();
+    }
+    var humanName = scene.member(said.human()).map(ChatScene.Member::name).orElse("friend");
+    return replyToIntent(new IntentReply(said, intent, humanName), scene, now);
+  }
+
+  private List<ChatScene.Member> mentionedBots(ChatMoment.HumanSaid said, ChatScene scene) {
+    var humanTeam = scene.member(said.human()).flatMap(ChatScene.Member::team);
+    return scene.members().stream()
+        .filter(member -> !member.uuid().equals(said.human()))
+        .filter(member -> member.bot().isPresent())
+        .filter(
+            member -> !said.teamChannel() || humanTeam.isEmpty() || member.team().equals(humanTeam))
+        .filter(member -> mentions(said.text(), member.name()))
+        .toList();
+  }
+
+  private List<Utterance> replyToMention(
+      ChatMoment.HumanSaid said, List<ChatScene.Member> mentioned, ChatScene scene, Instant now) {
+    var inLobby = scene.teams().isEmpty();
+    var eligible =
+        mentioned.stream()
+            .filter(member -> inLobby || member.alive())
+            .filter(this::admittedMember)
+            .toList();
+    if (eligible.isEmpty()) {
+      return List.of();
+    }
+    var speaker = pickBot(eligible, said.bondedBots());
+    var bot = speaker.bot().orElseThrow();
+    var humanName = scene.member(said.human()).map(ChatScene.Member::name).orElse("friend");
+    var bonded = said.bondedBots().contains(speaker.uuid());
+    var context = new ExpandedChatLines.ReplyContext(HumanIntent.DIRECT_MENTION, humanName, bonded);
+    var moment =
+        said.teamChannel() && speaker.team().isPresent() ? Moment.ON_LAST_ALIVE : Moment.GREET;
+    return drawFresh(speaker.uuid(), ExpandedChatLines.replyCandidates(bot, context))
+        .flatMap(text -> scheduleDirect(new DirectLine(speaker, moment, text), now))
+        .map(List::of)
+        .orElseGet(List::of);
+  }
+
+  private List<Utterance> replyToIntent(IntentReply reply, ChatScene scene, Instant now) {
+    var said = reply.said();
+    var inLobby = scene.teams().isEmpty();
+    var humanTeam = scene.member(said.human()).flatMap(ChatScene.Member::team);
+    var eligible =
+        scene.members().stream()
+            .filter(member -> !member.uuid().equals(said.human()))
+            .filter(member -> member.bot().isPresent())
+            .filter(member ->
+                inLobby
+                    || !said.teamChannel()
+                    || humanTeam.isEmpty()
+                    || member.team().equals(humanTeam))
+            .filter(this::admittedMember)
+            .filter(member -> eligibleDirect(member, now, false))
+            .toList();
+    if (eligible.isEmpty()) {
+      return List.of();
+    }
+    var speaker = pickBot(eligible, said.bondedBots());
+    var bot = speaker.bot().orElseThrow();
+    var bonded = said.bondedBots().contains(speaker.uuid());
+    var context = new ExpandedChatLines.ReplyContext(reply.intent(), reply.humanName(), bonded);
+    var moment =
+        said.teamChannel() && speaker.team().isPresent()
+            ? Moment.ON_LAST_ALIVE
+            : reply.intent() == HumanIntent.GREETING ? Moment.GREET : Moment.LOBBY;
+    return drawFresh(speaker.uuid(), ExpandedChatLines.replyCandidates(bot, context))
+        .flatMap(text -> scheduleDirect(new DirectLine(speaker, moment, text), now))
+        .map(List::of)
+        .orElseGet(List::of);
+  }
+
+  private ChatScene.Member pickBot(List<ChatScene.Member> candidates, Set<UUID> preferred) {
+    if (!preferred.isEmpty()) {
+      var bonded = candidates.stream().filter(member -> preferred.contains(member.uuid())).toList();
+      if (!bonded.isEmpty()) {
+        return bonded.get(random.nextInt(bonded.size()));
+      }
+    }
+    return candidates.get(random.nextInt(candidates.size()));
+  }
+
+  private boolean admittedMember(ChatScene.Member member) {
+    if (!gateRound) {
+      return true;
+    }
+    if (lastOfTeam(member)) {
+      return false;
+    }
+    return safeSpeaker.test(member.uuid());
+  }
+
+  private boolean eligibleDirect(ChatScene.Member member, Instant now, boolean allowDead) {
+    if (!allowDead && member.team().isPresent() && !member.alive()) {
+      var died = diedAt.get(member.uuid());
+      if (died == null || now.isAfter(died.plus(settings.recentDeath()))) {
+        return false;
+      }
+    }
+    var last = lastSpoke.get(member.uuid());
+    return last == null || !now.isBefore(last.plus(settings.botCooldown()));
+  }
+
+  private Optional<String> drawFresh(UUID speaker, List<String> candidates) {
+    var used = said.getOrDefault(speaker, Set.of());
+    var open = candidates.stream().filter(line -> !used.contains(line)).toList();
+    if (open.isEmpty()) {
+      return Optional.empty();
+    }
+    return Optional.of(open.get(random.nextInt(open.size())));
+  }
+
+  private static boolean mentions(String text, String name) {
+    if (text.isBlank() || name.isBlank()) {
+      return false;
+    }
+    return Pattern.compile("(?i)(?<![A-Za-z0-9_])" + Pattern.quote(name) + "(?![A-Za-z0-9_])")
+        .matcher(text)
+        .find();
   }
 
   private List<Utterance> idle(ChatScene scene, Instant now, Predicate<UUID> idleSpeaker) {
@@ -327,11 +659,10 @@ public final class ChatDirector {
     return candidates;
   }
 
-  /** One bot answers a human: a greet for a greeting, small talk otherwise. */
-  private static List<Candidate> replies(ChatScene scene, ChatMoment.HumanSaid said) {
-    var moment = GREETING.matcher(said.text()).matches() ? Moment.GREET : Moment.LOBBY;
+  /** One bot answers a human from {@code moment}'s pool in the lobby. */
+  private static List<Candidate> replies(ChatScene scene, UUID human, Moment moment) {
     return lobbyBots(scene, moment).stream()
-        .filter(candidate -> !candidate.member().uuid().equals(said.human()))
+        .filter(candidate -> !candidate.member().uuid().equals(human))
         .toList();
   }
 
@@ -433,6 +764,49 @@ public final class ChatDirector {
 
   /** Times the line under the global limit and commits it, or drops it when it would be stale. */
   private Optional<Utterance> schedule(Candidate candidate, String template, Instant now) {
+    var slot = reserveSlot(now);
+    if (slot.isEmpty()) {
+      return Optional.empty();
+    }
+    var at = slot.orElseThrow();
+    var member = candidate.member();
+    spoken.addLast(at);
+    lastSpoke.put(member.uuid(), at);
+    said.computeIfAbsent(member.uuid(), uuid -> new HashSet<>()).add(template);
+    return Optional.of(
+        new Utterance(
+            member.uuid(),
+            member.name(),
+            member.team(),
+            candidate.moment(),
+            template,
+            fill(template, candidate.values()),
+            at));
+  }
+
+  /** Times a generated line under the global limit and records it so it never repeats. */
+  private Optional<Utterance> scheduleDirect(DirectLine line, Instant now) {
+    var slot = reserveSlot(now);
+    if (slot.isEmpty()) {
+      return Optional.empty();
+    }
+    var at = slot.orElseThrow();
+    var member = line.member();
+    spoken.addLast(at);
+    lastSpoke.put(member.uuid(), at);
+    said.computeIfAbsent(member.uuid(), uuid -> new HashSet<>()).add(line.text());
+    return Optional.of(
+        new Utterance(
+            member.uuid(),
+            member.name(),
+            member.team(),
+            line.moment(),
+            line.text(),
+            line.text(),
+            at));
+  }
+
+  private Optional<Instant> reserveSlot(Instant now) {
     var at = now.plus(reaction());
     var previous = spoken.peekLast();
     if (previous != null && at.isBefore(previous.plus(settings.minGap()))) {
@@ -450,19 +824,7 @@ public final class ChatDirector {
     if (at.isAfter(now.plus(settings.maxDelay()))) {
       return Optional.empty();
     }
-    var member = candidate.member();
-    spoken.addLast(at);
-    lastSpoke.put(member.uuid(), at);
-    said.computeIfAbsent(member.uuid(), uuid -> new HashSet<>()).add(template);
-    return Optional.of(
-        new Utterance(
-            member.uuid(),
-            member.name(),
-            member.team(),
-            candidate.moment(),
-            template,
-            fill(template, candidate.values()),
-            at));
+    return Optional.of(at);
   }
 
   /** {@code template} with each placeholder replaced by its value. */

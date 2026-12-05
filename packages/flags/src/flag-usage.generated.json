@@ -2395,6 +2395,14 @@
         "count": 1
       }
     ],
+    "the-storm-rwfbots-bonding-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/modules/rwfbots/src/main/java/com/shepherdjerred/thestorm/rwfbots/adapter/remote/FlagsBondingGate.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
     "the-storm-rwfbots-chat-enabled": [
       {
         "package": "@shepherdjerred/the-storm",
@@ -2714,7 +2722,6 @@
   },
   "unreferenced": [
     "scout_durable_orchestration_enabled",
-    "the-storm-rwfbots-bonding-enabled",
     "woodpecker-delivery-catalog-v2-enabled"
   ]
 }

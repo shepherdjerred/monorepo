@@ -53,7 +53,7 @@ final class KitBridge {
     if (victimSide.isEmpty()) {
       return DamageFormula.finalDamage(base);
     }
-    return PaperKitResistance.apply(
+    return runner.incomingDamage(
         victim,
         KitCombat.damage(
             base, attackerSide, victimSide.orElseThrow(), runner.match().random(runner.now())),

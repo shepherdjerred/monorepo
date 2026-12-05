@@ -372,7 +372,7 @@ final class Summons implements MatchSummons {
     }
     var hit = DamageFormula.Hit.of(AttackType.MELEE, raw, KitFactory.armor(player));
     var damage =
-        PaperKitResistance.apply(
+        runner.incomingDamage(
             player,
             KitCombat.damage(hit, Optional.of(KITLESS), side.orElseThrow(), random),
             AttackType.MELEE);

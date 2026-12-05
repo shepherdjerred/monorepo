@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.rwfbots.app.Director;
 import com.shepherdjerred.thestorm.rwfbots.app.Governor;
 import com.shepherdjerred.thestorm.rwfbots.app.NavCatalog;
 import com.shepherdjerred.thestorm.rwfbots.app.StatsCache;
+import com.shepherdjerred.thestorm.rwfbots.domain.director.Draft;
 import com.shepherdjerred.thestorm.rwfbots.domain.director.Rating;
 import com.shepherdjerred.thestorm.rwfbots.domain.personality.PersonalityCatalog;
 import com.shepherdjerred.thestorm.rwfbots.domain.personality.Quirk;
@@ -49,6 +50,11 @@ public final class Roster implements BotBodies {
   private @Nullable MatchSession session;
   private final com.shepherdjerred.thestorm.rwfbots.app.CombatHarness harness =
       new com.shepherdjerred.thestorm.rwfbots.app.CombatHarness();
+  private Optional<BondRuntime> bonds = Optional.empty();
+
+  public void bonding(BondRuntime runtime) {
+    this.bonds = Optional.of(runtime);
+  }
 
   public com.shepherdjerred.thestorm.rwfbots.app.CombatHarness harness() {
     return harness;
@@ -119,12 +125,22 @@ public final class Roster implements BotBodies {
       return List.of();
     }
     var wanted = Math.max(0, slots - parts.governor().draftReduction());
-    var humans = state.orElseThrow().combatants().stream().filter(f -> !f.bot()).count();
+    var humanUuids =
+        state.orElseThrow().combatants().stream()
+            .filter(f -> !f.bot())
+            .map(MatchState.Fighter::uuid)
+            .toList();
+    var returning =
+        harness.controlled(matchId)
+            ? Draft.Returning.NONE
+            : new Draft.Returning(
+                bonds.map(b -> b.returningWeights(humanUuids)).orElseGet(Map::of),
+                bonds.map(BondRuntime::maxReturningSlots).orElse(0));
     var request =
         new Director.Request(
             parts.personalities(),
             parts.stats().ratings(),
-            Collections.nCopies((int) humans, Rating.DEFAULT),
+            Collections.nCopies(humanUuids.size(), Rating.DEFAULT),
             wanted,
             reservedNames(),
             offered(parts.config().draft().availableKits()),
@@ -137,6 +153,7 @@ public final class Roster implements BotBodies {
             .orElseGet(() ->
                 Director.pick(
                     request,
+                    returning,
                     parts
                         .view()
                         .experience(matchId)

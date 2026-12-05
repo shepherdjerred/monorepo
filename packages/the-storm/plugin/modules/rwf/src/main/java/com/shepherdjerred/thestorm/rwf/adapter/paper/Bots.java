@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.rwf.adapter.paper;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.rwf.app.BotDraftRequest;
 import com.shepherdjerred.thestorm.rwf.app.BotRoster;
+import com.shepherdjerred.thestorm.rwf.app.CombatModifiers;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.CombatantId;
 import java.util.List;
 import java.util.Optional;
@@ -24,6 +25,10 @@ final class Bots {
 
   Optional<BotRoster> roster() {
     return services.find(BotRoster.class);
+  }
+
+  CombatModifiers combatModifiers() {
+    return services.find(CombatModifiers.class).orElse(CombatModifiers.NONE);
   }
 
   /** Up to {@code slots} bots for {@code matchId}; none without a provider. */

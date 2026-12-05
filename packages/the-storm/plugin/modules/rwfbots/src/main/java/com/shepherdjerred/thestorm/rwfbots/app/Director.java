@@ -45,6 +45,7 @@ public final class Director {
    * @param excludedNames in-game names reserved by online humans or drafted bots, any case
    * @param availableKits the kits the match can hand out
    * @param teamCount how many teams the map fields
+   * @param rangedShare minimum expected share of ranged kits across drafted bots, in [0, 1)
    */
   public record Request(
       PersonalityCatalog catalog,
@@ -125,6 +126,10 @@ public final class Director {
   }
 
   public static Pick pick(Request request, RandomGenerator random) {
+    return pick(request, Draft.Returning.NONE, random);
+  }
+
+  public static Pick pick(Request request, Draft.Returning returning, RandomGenerator random) {
     var pool = request.pool();
     var count = Math.min(request.slots(), pool.size());
     if (count == 0) {
@@ -133,7 +138,10 @@ public final class Director {
     List<Personality> best = List.of();
     var bestSpread = Double.POSITIVE_INFINITY;
     for (var attempt = 0; attempt < CANDIDATE_DRAFTS; attempt++) {
-      var drafted = Draft.draft(request.catalog(), request.excludedNames(), count, random);
+      var drafted =
+          Draft.draft(
+              new Draft.Request(request.catalog(), request.excludedNames(), count, returning),
+              random);
       var spread = spread(request, drafted);
       if (spread < bestSpread) {
         bestSpread = spread;
@@ -165,8 +173,17 @@ public final class Director {
       Request request,
       com.shepherdjerred.thestorm.rwf.app.MatchExperiences.Frozen experience,
       RandomGenerator random) {
+    return pick(request, Draft.Returning.NONE, experience, random);
+  }
+
+  /** A fixed difficulty draft with returning-face weighting for bonded personalities. */
+  public static Pick pick(
+      Request request,
+      Draft.Returning returning,
+      com.shepherdjerred.thestorm.rwf.app.MatchExperiences.Frozen experience,
+      RandomGenerator random) {
     // Reuse the proven balanced personality/kit draft, but do not use its human-win skill shift.
-    var picked = pick(request, random);
+    var picked = pick(request, returning, random);
     return new Pick(
         picked.bots().stream()
             .map(bot ->

@@ -33,10 +33,13 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.bukkit.World;
@@ -81,9 +84,15 @@ public final class BotChat implements Consumer<MatchNotification>, BodyActivity 
 
   static final int SPEAK_HURT_TICKS = 15;
 
+  /** Armed bomb fuse threshold in seconds at which defending bots call out urgency once. */
+  static final int FUSE_URGENT_SECONDS = 15;
+
   private final Parts parts;
   private final Map<String, String> teamsByName = new HashMap<>();
   private final Map<UUID, Speech> speeches = new HashMap<>();
+  private final Map<UUID, Integer> killStreaks = new HashMap<>();
+  private final Set<String> urgentBombsCalled = new HashSet<>();
+  private Function<UUID, Set<UUID>> bondedBotsForHuman = human -> Set.of();
   private SpeechControl limits = new SpeechControl();
   private CalloutLog said = new CalloutLog();
   private Optional<ThinkLoop> thinking = Optional.empty();
@@ -163,6 +172,23 @@ public final class BotChat implements Consumer<MatchNotification>, BodyActivity 
   public void compose(ThinkLoop loop, org.bukkit.plugin.Plugin owner) {
     thinking = Optional.of(loop);
     plugin = Optional.of(owner);
+  }
+
+  /** Supplies live bot UUIDs currently bonded with a given human speaker. */
+  public void bondedBots(Function<UUID, Set<UUID>> supplier) {
+    this.bondedBotsForHuman = Objects.requireNonNull(supplier);
+  }
+
+  /** Feeds an external chat moment (bond reunion, bond event, or save) to the director. */
+  public void moment(ChatMoment moment) {
+    var state = previous;
+    if (!enabled || closed || state == null) {
+      return;
+    }
+    var now = parts.time().instant();
+    director(state, now)
+        .on(moment, scene(state), now, new ChatDirector.Speakers(uuid -> true, this::safeToSpeak))
+        .forEach(line -> say(line, now));
   }
 
   @Override
@@ -515,8 +541,11 @@ public final class BotChat implements Consumer<MatchNotification>, BodyActivity 
       return;
     }
     if (!before.matchId().equals(after.matchId())
-        || (before.phase() != after.phase() && after.phase() != MatchState.Phase.COUNTDOWN))
+        || (before.phase() != after.phase() && after.phase() != MatchState.Phase.COUNTDOWN)) {
       clearSpeech();
+      killStreaks.clear();
+      urgentBombsCalled.clear();
+    }
     after.combatants().stream()
         .filter(fighter -> !fighter.alive())
         .filter(fighter ->
@@ -524,23 +553,81 @@ public final class BotChat implements Consumer<MatchNotification>, BodyActivity 
         .forEach(fighter -> cancel(fighter.uuid()));
     var now = parts.time().instant();
     var lines = new ArrayList<Utterance>();
-    for (var moment : ChatMoments.of(before, transition)) {
-      lines.addAll(
-          director(after, now)
-              .on(
-                  moment,
-                  scene(after),
-                  now,
-                  new ChatDirector.Speakers(uuid -> true, this::safeToSpeak)));
+    var currentScene = scene(after);
+    var speakers = new ChatDirector.Speakers(uuid -> true, this::safeToSpeak);
+    var moments = ChatMoments.of(before, transition);
+    for (var moment : moments) {
+      lines.addAll(director(after, now).on(moment, currentScene, now, speakers));
+      trackKillStreak(moment)
+          .ifPresent(
+              multi -> lines.addAll(director(after, now).on(multi, currentScene, now, speakers)));
+    }
+    for (var urgent : urgentFuseMoments(after)) {
+      lines.addAll(director(after, now).on(urgent, currentScene, now, speakers));
     }
     if (after.phase() == MatchState.Phase.RESETTING) {
       clearSpeech();
+      killStreaks.clear();
+      urgentBombsCalled.clear();
       limits = new SpeechControl();
       said = new CalloutLog();
       director = null;
       directorMatch = null;
     }
     lines.forEach(line -> say(line, now));
+  }
+
+  private Optional<ChatMoment.MultiKill> trackKillStreak(ChatMoment moment) {
+    if (!(moment instanceof ChatMoment.Died died)) {
+      return Optional.empty();
+    }
+    killStreaks.remove(died.victim());
+    if (died.killer().isEmpty()) {
+      return Optional.empty();
+    }
+    var killer = died.killer().orElseThrow();
+    var streak = killStreaks.merge(killer, 1, Integer::sum);
+    if (streak == 3 || streak == 5) {
+      return Optional.of(new ChatMoment.MultiKill(killer, streak));
+    }
+    return Optional.empty();
+  }
+
+  private List<ChatMoment.FuseUrgent> urgentFuseMoments(MatchState state) {
+    if (state.phase() != MatchState.Phase.LIVE) {
+      return List.of();
+    }
+    var out = new ArrayList<ChatMoment.FuseUrgent>();
+    for (var bomb : state.bombs()) {
+      if (bomb.status() instanceof MatchState.Status.Armed armed) {
+        if (armed.remainingSeconds() > 0
+            && armed.remainingSeconds() <= FUSE_URGENT_SECONDS
+            && urgentBombsCalled.add(bomb.id())) {
+          addUrgentBomb(out, state, bomb, armed.remainingSeconds());
+        }
+      } else if (bomb.status() instanceof MatchState.Status.Idle) {
+        urgentBombsCalled.remove(bomb.id());
+      }
+    }
+    return out;
+  }
+
+  private static void addUrgentBomb(
+      List<ChatMoment.FuseUrgent> out, MatchState state, MatchState.Bomb bomb, int secondsLeft) {
+    var bombName = ChatMoments.bombName(bomb);
+    if (!bomb.nuke()) {
+      bomb.team()
+          .ifPresent(owner ->
+              out.add(
+                  new ChatMoment.FuseUrgent(ChatMoments.teamName(owner), bombName, secondsLeft)));
+      return;
+    }
+    var arming = bomb.team();
+    for (var team : state.teams()) {
+      if (arming.filter(team::equals).isEmpty()) {
+        out.add(new ChatMoment.FuseUrgent(ChatMoments.teamName(team), bombName, secondsLeft));
+      }
+    }
   }
 
   /** The match's director, made the first time the match (its lobby, or its start) needs one. */
@@ -561,22 +648,49 @@ public final class BotChat implements Consumer<MatchNotification>, BodyActivity 
   }
 
   /**
-   * A human said {@code text} in chat; when they wait in this match's lobby, one bot may answer.
-   * Called on the main thread.
+   * A human said {@code text} in Global chat; when they wait in this match's lobby or directly
+   * mention a bot live, a bot may answer. Called on the main thread.
    */
   public void heard(UUID human, String text) {
+    heard(human, false, text);
+  }
+
+  /**
+   * A human said {@code text} in Global or Team chat. In the lobby or countdown bots may reply as
+   * usual; during a live match bots reply to Team chat or direct mentions in Global, gated through
+   * {@link #safeToSpeak}. Called on the main thread.
+   */
+  public void heard(UUID human, boolean teamChannel, String text) {
     var state = previous;
-    if (closed || state == null || !lobby(state)) {
+    if (closed || state == null) {
       return;
     }
     var speaker = state.combatant(human);
     if (speaker.isEmpty() || speaker.orElseThrow().bot()) {
       return;
     }
+    var currentScene = scene(state);
+    if (!canAnswerHuman(state, currentScene, teamChannel, text)) {
+      return;
+    }
     var now = parts.time().instant();
+    var bonded = bondedBotsForHuman.apply(human);
     director(state, now)
-        .on(new ChatMoment.HumanSaid(human, text), scene(state), now)
+        .on(
+            new ChatMoment.HumanSaid(human, text, teamChannel, bonded),
+            currentScene,
+            now,
+            new ChatDirector.Speakers(uuid -> true, this::safeToSpeak))
         .forEach(line -> say(line, now));
+  }
+
+  private static boolean canAnswerHuman(
+      MatchState state, ChatScene scene, boolean teamChannel, String text) {
+    if (lobby(state)) {
+      return true;
+    }
+    return state.phase() == MatchState.Phase.LIVE
+        && (teamChannel || ChatDirector.mentionsAnyBot(scene, text));
   }
 
   private static boolean lobby(MatchState state) {
@@ -763,6 +877,8 @@ public final class BotChat implements Consumer<MatchNotification>, BodyActivity 
       clock = null;
     }
     clearSpeech();
+    killStreaks.clear();
+    urgentBombsCalled.clear();
     thinking.ifPresent(loop -> loop.composedCommunication(false));
     director = null;
     directorMatch = null;
