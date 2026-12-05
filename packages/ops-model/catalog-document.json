@@ -3300,7 +3300,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "argocd/prod/2",
-      "configurationRevisionId": "argocd/prod/26"
+      "configurationRevisionId": "argocd/prod/27"
     },
     {
       "id": "tofu-anthropic/prod",
