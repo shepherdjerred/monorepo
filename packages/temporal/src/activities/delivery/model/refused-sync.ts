@@ -21,6 +21,7 @@ import { alertDashboardSyncPrunes } from "#lib/delivery/alert-dashboard/prune.ts
 import { serviceProbesSyncPrunes } from "#lib/delivery/service-probes/prune.ts";
 import { clusterObservabilitySyncPrunes } from "#lib/delivery/cluster-observability/prune.ts";
 import { renderedRelease } from "#lib/delivery/retired-route-prune.ts";
+import { enforcementStagingSyncPrunes } from "#lib/delivery/network-policy/enforcement-staging-sync-prune.ts";
 import { recordStage } from "./stages.ts";
 import { minecraftSyncFence } from "./minecraft-upgrade.ts";
 import { forumSyncPrune } from "./forum-bundle.ts";
@@ -106,7 +107,8 @@ export async function syncPruneDecision(
   // A forum release replaces the prior release's terminal migration Job;
   // Hub's release removes its retired alerts and ops Ingresses; service-probes
   // removes retired Probe CRs; a worker release removes the hosts earlier
-  // retirements scaled to zero.
+  // retirements scaled to zero; any release removes a retired, inert
+  // enforcement-staging NetworkPolicy when it is the only obsolete resource.
   const applicationPrune = (await forumSyncPrune(current, recipe, argoRequest))
     ? true
     : await credentialSyncPrunes(
@@ -122,7 +124,8 @@ export async function syncPruneDecision(
     (await alertDashboardSyncPrunes(release, argoRequest)) ||
     (await serviceProbesSyncPrunes(release, argoRequest)) ||
     (await clusterObservabilitySyncPrunes(release, argoRequest)) ||
-    (await workerSyncPrunes(current, rendered, argoRequest))
+    (await workerSyncPrunes(current, rendered, argoRequest)) ||
+    (await enforcementStagingSyncPrunes(release, argoRequest))
   );
 }
 
