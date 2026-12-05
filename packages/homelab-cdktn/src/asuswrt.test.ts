@@ -33,7 +33,6 @@ const ADDRESSES = {
   "asuswrt_port_forward.mario_kart_http": "router",
   "asuswrt_port_forward.mario_kart_https": "router",
   "asuswrt_port_forward.minecraft_java": "router",
-  "asuswrt_port_forward.minecraft_mc_router": "router",
   "asuswrt_port_forward.minecraft_tsmc_bedrock": "router",
   "asuswrt_port_forward.minecraft_tsmc_bedrock_default": "router",
   "asuswrt_port_forward.minecraft_tsmc_bedrock_default_signaling": "router",

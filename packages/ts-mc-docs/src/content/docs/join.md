@@ -16,7 +16,7 @@ Choose the instructions for your edition below. If you aren't sure which edition
 
 ![The Java multiplayer screen with The Storm in the server list and the Join Server and Add Server buttons below.](/screenshots/java-multiplayer-list.webp)
 
-Java discovers the port automatically. If your client cannot resolve the address, enter **`mc.ts-mc.net`** and leave the port at **`25565`**. An older saved server on port **`30000`** still connects.
+Java discovers the port automatically. If your client cannot resolve the address, enter **`mc.ts-mc.net`** and leave the port at **`25565`**.
 
 ## Bedrock Edition
 

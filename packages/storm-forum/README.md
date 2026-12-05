@@ -250,7 +250,7 @@ runtime release as well as the Minecraft image; publishing the forum image alone
 does not advance the production release inventory.
 
 Java players can use `ts-mc.net` through SRV discovery, or `mc.ts-mc.net` on
-the default port 25565. `mc.ts-mc.net:30000` still connects. Bedrock uses
+the default port 25565. Bedrock uses
 `mc.ts-mc.net` with the default port `19132`. Saved entries on `30004` still
 connect. The website apex is not the Bedrock game endpoint. Production remains running so either edition can
 join without a wake-up delay. Cached versions remain labelled as last verified

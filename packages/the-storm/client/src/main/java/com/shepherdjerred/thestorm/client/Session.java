@@ -23,7 +23,7 @@ record Session(Path socket, Path artifacts, String server) {
     }
     if (live) {
       var target = Protocol.text(node, "target", 16);
-      var expected = Map.of("live", "ts-mc.net:25565", "capture", "mc.ts-mc.net:30000").get(target);
+      var expected = Map.of("live", "ts-mc.net:25565", "capture", "mc.ts-mc.net:25565").get(target);
       if (!server.equals(expected)) {
         throw new IllegalArgumentException("Live sessions require the The Storm production server");
       }

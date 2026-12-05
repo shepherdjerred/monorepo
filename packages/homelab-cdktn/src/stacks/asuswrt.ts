@@ -101,7 +101,7 @@ export class AsuswrtStack extends HomelabStack {
     // Port forwards, all to the Kubernetes node.
     new PortForward(this, "mario_kart_http", {
       provider: router,
-      name: "Mario Kart HTTP",
+      name: "Arcade HTTP",
       protocol: "TCP",
       externalPort: "80",
       internalIp: "192.168.1.81",
@@ -109,7 +109,7 @@ export class AsuswrtStack extends HomelabStack {
     });
     new PortForward(this, "mario_kart_https", {
       provider: router,
-      name: "Mario Kart HTTPS",
+      name: "Arcade HTTPS",
       protocol: "TCP",
       externalPort: "443",
       internalIp: "192.168.1.81",
@@ -123,17 +123,9 @@ export class AsuswrtStack extends HomelabStack {
       internalIp: "192.168.1.81",
       internalPort: "32400",
     });
-    new PortForward(this, "minecraft_mc_router", {
-      provider: router,
-      name: "Minecraft mc-router",
-      protocol: "TCP",
-      externalPort: "30000",
-      internalIp: "192.168.1.81",
-      internalPort: "30000",
-    });
-    // Java clients that do not read the SRV record use TCP 25565.
-    // The cluster NodePort stays 30000, and the 30000 forward stays for
-    // saved addresses.
+    // Java's public port is TCP 25565, including the ts-mc.net SRV.
+    // The cluster NodePort stays 30000; the router translates 25565 to it.
+    // There is no public TCP 30000 forward.
     new PortForward(this, "minecraft_java", {
       provider: router,
       name: "Minecraft Java",
@@ -150,7 +142,8 @@ export class AsuswrtStack extends HomelabStack {
       internalIp: "192.168.1.81",
       internalPort: "30004",
     });
-    // NetherNet signaling for servers saved on port 30004.
+    // Saved servers on public 30004. Remove both 30004 forwards after 14 days
+    // with no connections to that port. NetherNet signaling is the TCP half.
     new PortForward(this, "minecraft_tsmc_bedrock_signaling", {
       provider: router,
       name: "The Storm Bedrock signaling",
@@ -177,8 +170,8 @@ export class AsuswrtStack extends HomelabStack {
       internalIp: "192.168.1.81",
       internalPort: "30004",
     });
-    // NetherNet gameplay. Clients learn this port from signaling.
-    // 30005 stays until the running image advertises 19133.
+    // Previous gameplay advertise port. Current joins learn UDP 19133 instead.
+    // This forward remains until it is explicitly removed.
     new PortForward(this, "minecraft_tsmc_bedrock_webrtc", {
       provider: router,
       name: "The Storm Bedrock WebRTC",

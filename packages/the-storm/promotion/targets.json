@@ -192,7 +192,7 @@
       "action": "pending",
       "content": "directory",
       "minimumIntervalSeconds": 0,
-      "notes": "Owner sign-in and Java 26.3 selection verified. On 2026-11-29 the native crossplay connection check rejected Java port 30000 and Bedrock port 30004. The next submission uses Java port 25565 and Bedrock port 19132 after those forwards exist. Saved players can still connect on 30000 and 30004."
+      "notes": "Owner sign-in and Java 26.3 selection verified. On 2026-11-29 the native crossplay connection check rejected Java port 30000 and Bedrock port 30004. Submit Java port 25565 and Bedrock port 19132. Public TCP 30000 is not forwarded. Saved Bedrock servers on 30004 still connect."
     },
     {
       "id": "best-minecraft-servers",

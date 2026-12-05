@@ -71,7 +71,7 @@ async function main(): Promise<void> {
   const session = await readSession(
     z.string().min(1).parse(parsed.values.session),
   );
-  if (action === "stop" && session.server === "mc.ts-mc.net:30000") {
+  if (action === "stop" && session.server === "mc.ts-mc.net:25565") {
     await request(session, "shutdown");
     return;
   }

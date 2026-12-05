@@ -11,7 +11,7 @@ adopts existing device configuration into OpenTofu state.
 | Argument                      | Behavior                                                                                                                | Requirement                                 |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
 | None                          | Import existing configuration. Skip Mario Kart and Storm forwards that apply creates when they are missing from state.  | Use before those rules exist on the router. |
-| `--mario-kart-forwards-exist` | Also adopt the Mario Kart HTTP and HTTPS forwards when missing from state.                                              | Both rules already exist on the router.     |
+| `--mario-kart-forwards-exist` | Also adopt the Arcade HTTP and HTTPS forwards when missing from state.                                                  | Both rules already exist on the router.     |
 | `--storm-forwards-exist`      | Also adopt the Java 25565 forward and the Bedrock signaling, default-port, and WebRTC forwards when missing from state. | Those rules already exist on the router.    |
 
 ## Common behavior

@@ -20,7 +20,7 @@ it("follows the native game after Prism forwards launch and refuses to signal a 
     bootstrap: {
       socket: path.join(directory, "client.sock"),
       artifacts: directory,
-      server: "mc.ts-mc.net:30000",
+      server: "mc.ts-mc.net:25565",
     },
     gameDir: directory,
     username: "XiguaJerred",
@@ -98,7 +98,7 @@ it("fails fast with an actionable diagnostic when Prism stalls in EnsureAvailabl
       bootstrap: {
         socket: path.join(directory, "client.sock"),
         artifacts: directory,
-        server: "mc.ts-mc.net:30000",
+        server: "mc.ts-mc.net:25565",
       },
       gameDir: directory,
       username: "XiguaJerred",
