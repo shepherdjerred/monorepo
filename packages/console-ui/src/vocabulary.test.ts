@@ -11,8 +11,7 @@ import { BREAKPOINTS } from "@shepherdjerred/console-ui/tokens.ts";
 /**
  * Check 1: the shared stylesheet speaks one vocabulary. Sentence case,
  * tokenised type, weights, radii, layers and colours, and one breakpoint
- * set. The deprecated page kit (`page.css`) is held to a frozen allowlist
- * instead and is deleted in K1.
+ * set.
  */
 
 const styles = path.join(import.meta.dirname, "styles");
@@ -124,19 +123,6 @@ describe("the shared stylesheet", () => {
     expect(imported.toSorted((a, b) => a.localeCompare(b))).toEqual(
       componentSheets,
     );
-  });
-
-  test("the deprecated page kit only shrinks (frozen allowlist)", async () => {
-    const css = await Bun.file(path.join(styles, "page.css")).text();
-    expect(countByRule(vocabularyFindings(css))).toEqual({
-      clamp: 1,
-      "font-size": 13,
-      "font-weight": 10,
-      "letter-spacing": 6,
-      "media-range-syntax": 1,
-      radius: 11,
-      "text-transform": 4,
-    });
   });
 
   test("the checks catch the old vocabulary", () => {

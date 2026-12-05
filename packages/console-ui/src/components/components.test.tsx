@@ -1,10 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import {
-  HouseIcon,
-  MinusIcon,
-  RefreshCwIcon,
-  TerminalIcon,
-} from "lucide-react";
+import { HouseIcon, RefreshCwIcon, TerminalIcon } from "lucide-react";
 import { describe, expect, test } from "vitest";
 import { AppSwitcher } from "@shepherdjerred/console-ui/components/shell/app-switcher.tsx";
 import { Button } from "@shepherdjerred/console-ui/components/button.tsx";
@@ -21,7 +16,6 @@ import { FigureStrip } from "@shepherdjerred/console-ui/components/figure-strip.
 import { HeaderBar } from "@shepherdjerred/console-ui/components/header-bar.tsx";
 import { IconButton } from "@shepherdjerred/console-ui/components/icon-button.tsx";
 import { Meter } from "@shepherdjerred/console-ui/components/meter.tsx";
-import { SeverityBadge } from "@shepherdjerred/console-ui/components/page-kit/severity-badge.tsx";
 import { ShellFrame } from "@shepherdjerred/console-ui/components/shell/shell-frame.tsx";
 import {
   Sidebar,
@@ -414,43 +408,6 @@ describe("ThemeRow", () => {
     expect(html).toContain(
       '<span class="ui-nav-text">Theme</span> <span class="ui-nav-count">dark</span>',
     );
-  });
-});
-
-describe("SeverityBadge", () => {
-  test.each([
-    ["ok", "OK"],
-    ["info", "Info"],
-    ["unknown", "Unknown"],
-    ["warning", "Warning"],
-    ["error", "Error"],
-  ] as const)("%s shows a hidden glyph and the word %s", (severity, word) => {
-    const html = renderToStaticMarkup(<SeverityBadge severity={severity} />);
-    expect(html).toMatch(
-      new RegExp(
-        `^<span class="ui-badge" data-sev="${severity}"><svg[^>]*class="[^"]*ui-badge-icon"[^>]*aria-hidden="true"`,
-      ),
-    );
-    expect(html).toMatch(new RegExp(`</svg>${word}</span>$`));
-  });
-
-  test("takes a glyph of its own and keeps the severity colour", () => {
-    const html = renderToStaticMarkup(
-      <SeverityBadge severity="unknown" label="Off" icon={MinusIcon} />,
-    );
-    expect(html).toMatch(/^<span class="ui-badge" data-sev="unknown"><svg/);
-    expect(html).toContain("lucide-minus");
-    expect(html).toMatch(/<\/svg>Off<\/span>$/);
-  });
-
-  test("renames and enlarges", () => {
-    const html = renderToStaticMarkup(
-      <SeverityBadge severity="error" label="Critical" size="large" />,
-    );
-    expect(html).toMatch(
-      /^<span class="ui-badge ui-badge-large" data-sev="error">/,
-    );
-    expect(html).toMatch(/<\/svg>Critical<\/span>$/);
   });
 });
 
