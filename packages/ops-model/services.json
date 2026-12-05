@@ -3,6 +3,7 @@
   "deliveryDelegations": {
     "arcade": "arcade/prod",
     "birmel": "birmel/prod",
+    "brim-service": "brim-service/prod",
     "tasknotes": "tasknotes-server/prod",
     "tracker": "tracker/prod",
     "experiments": "experiments/prod",
@@ -921,14 +922,20 @@
     },
     {
       "id": "brim-service",
-      "rootReleaseExclusions": { "brim-service": "inactive" },
       "images": ["brim-service"],
       "charts": ["brim-service"],
       "title": "Brim",
       "kind": "product",
       "package": "brim-service",
       "namespaces": ["brim-service"],
-      "argoApps": []
+      "argoApps": ["brim-service"],
+      "deploy": [
+        {
+          "name": "default",
+          "versionKey": "shepherdjerred/brim-service",
+          "argoApp": "brim-service"
+        }
+      ]
     },
     {
       "id": "artifacts",

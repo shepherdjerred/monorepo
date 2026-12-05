@@ -2755,13 +2755,18 @@
       ],
       "ops": {
         "kind": "product",
-        "namespaces": ["brim-service"]
+        "namespaces": ["brim-service"],
+        "argoApps": ["brim-service"]
       },
       "legacy": {
-        "rootReleaseExclusions": {
-          "brim-service": "inactive"
-        },
-        "charts": ["brim-service"]
+        "charts": ["brim-service"],
+        "deploy": [
+          {
+            "name": "default",
+            "versionKey": "shepherdjerred/brim-service",
+            "argoApp": "brim-service"
+          }
+        ]
       }
     },
     {
@@ -2845,6 +2850,14 @@
       "automatic": false,
       "recipeRevisionId": "delivery-data/prod/2",
       "configurationRevisionId": "delivery-data/prod/1"
+    },
+    {
+      "id": "brim-service/prod",
+      "role": "durable",
+      "approvalPolicy": "none",
+      "automatic": true,
+      "recipeRevisionId": "brim-service/prod/2",
+      "configurationRevisionId": "brim-service/prod/1"
     },
     {
       "id": "arcade/prod",
@@ -3287,7 +3300,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "argocd/prod/2",
-      "configurationRevisionId": "argocd/prod/25"
+      "configurationRevisionId": "argocd/prod/27"
     },
     {
       "id": "tofu-anthropic/prod",
@@ -3819,6 +3832,41 @@
     {
       "dependent": "blackbox-exporter/prod",
       "prerequisite": "cluster-admission/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "brim-service/prod",
+      "prerequisite": "1password/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "brim-service/prod",
+      "prerequisite": "argocd/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "brim-service/prod",
+      "prerequisite": "cluster-admission/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "brim-service/prod",
+      "prerequisite": "cluster-platform/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "brim-service/prod",
+      "prerequisite": "openebs/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "brim-service/prod",
+      "prerequisite": "prometheus/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "brim-service/prod",
+      "prerequisite": "tofu-seaweedfs/prod",
       "rule": "any-accepted"
     },
     {
@@ -5551,6 +5599,7 @@
     "deliveryDelegations": {
       "arcade": "arcade/prod",
       "birmel": "birmel/prod",
+      "brim-service": "brim-service/prod",
       "tasknotes": "tasknotes-server/prod",
       "tracker": "tracker/prod",
       "experiments": "experiments/prod",

@@ -15,6 +15,7 @@ export type TailscaleIngressObserverOptions = {
   readonly ingressName: string;
   readonly proxyNamespace: string;
   readonly mountPath: string;
+  readonly additionalMountPaths?: readonly string[];
 };
 
 /**
@@ -76,7 +77,8 @@ export function createTailscaleIngressObserver(
       },
     );
   }
-  ApiObject.of(deployment).addJsonPatch(
+  const deploymentObject = ApiObject.of(deployment);
+  deploymentObject.addJsonPatch(
     JsonPatch.add("/spec/template/spec/serviceAccountName", account.name),
     JsonPatch.add("/spec/template/spec/volumes/-", {
       name: "ingress-observer",
@@ -93,11 +95,18 @@ export function createTailscaleIngressObserver(
         ],
       },
     }),
-    JsonPatch.add("/spec/template/spec/containers/0/volumeMounts/-", {
-      name: "ingress-observer",
-      mountPath: options.mountPath,
-      readOnly: true,
-    }),
   );
+  for (const mountPath of [
+    options.mountPath,
+    ...(options.additionalMountPaths ?? []),
+  ]) {
+    deploymentObject.addJsonPatch(
+      JsonPatch.add("/spec/template/spec/containers/0/volumeMounts/-", {
+        name: "ingress-observer",
+        mountPath,
+        readOnly: true,
+      }),
+    );
+  }
   return account;
 }

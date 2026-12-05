@@ -239,6 +239,17 @@ spec:
               value: /var/run/hub-experiments-ingress
             - name: HUB_EXPERIMENTS_OPERATOR_LOGINS
               value: shepherdjerred@gmail.com
+            - name: BRIM_API_URL
+              value: http://brim-service.brim-service.svc.cluster.local:7458
+            - name: BRIM_HUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: BRIM_HUB_TOKEN
+                  name: alert-dashboard-alert-dashboard-1p
+            - name: BRIM_INGRESS_IDENTITY_DIR
+              value: /var/run/brim-hub-ingress
+            - name: BRIM_OPERATOR_LOGINS
+              value: shepherdjerred@gmail.com
           image: '{{ required `Delivery requires image:alert-dashboard` (get (get (.Values.delivery | default dict) "images" | default dict) "alert-dashboard") }}'
           imagePullPolicy: Always
           livenessProbe:
@@ -290,6 +301,9 @@ spec:
               name: pvc-alert-dashboard-data
             - mountPath: /tmp
               name: tmp
+            - mountPath: /var/run/brim-hub-ingress
+              name: ingress-observer
+              readOnly: true
             - mountPath: /var/run/hub-experiments-ingress
               name: ingress-observer
               readOnly: true
@@ -391,7 +405,7 @@ spec:
         fsGroup: 1000
         fsGroupChangePolicy: Always
         runAsNonRoot: true
-      serviceAccountName: hub-experiments-ingress-observer
+      serviceAccountName: brim-hub-ingress-observer
       setHostnameAsFQDN: false
       shareProcessNamespace: false
       terminationGracePeriodSeconds: 30
@@ -622,6 +636,16 @@ spec:
           podSelector:
             matchLabels:
               app: experiments
+    - ports:
+        - port: 7458
+          protocol: TCP
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: brim-service
+          podSelector:
+            matchLabels:
+              app: brim-service
   ingress:
     - from:
         - namespaceSelector:
@@ -657,14 +681,14 @@ spec:
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: hub-experiments-ingress-observer
+  name: brim-hub-ingress-observer
   namespace: alert-dashboard
 automountServiceAccountToken: false
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: hub-experiments-ingress-observer
+  name: brim-hub-ingress-observer
   namespace: alert-dashboard
 rules:
   - apiGroups:
@@ -679,21 +703,21 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: hub-experiments-ingress-observer
+  name: brim-hub-ingress-observer
   namespace: alert-dashboard
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: hub-experiments-ingress-observer
+  name: brim-hub-ingress-observer
 subjects:
   - kind: ServiceAccount
-    name: hub-experiments-ingress-observer
+    name: brim-hub-ingress-observer
     namespace: alert-dashboard
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: hub-experiments-ingress-observer
+  name: brim-hub-ingress-observer
   namespace: tailscale
 rules:
   - apiGroups:
@@ -712,15 +736,15 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: hub-experiments-ingress-observer
+  name: brim-hub-ingress-observer
   namespace: tailscale
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: hub-experiments-ingress-observer
+  name: brim-hub-ingress-observer
 subjects:
   - kind: ServiceAccount
-    name: hub-experiments-ingress-observer
+    name: brim-hub-ingress-observer
     namespace: alert-dashboard
 ---
 apiVersion: onepassword.com/v1

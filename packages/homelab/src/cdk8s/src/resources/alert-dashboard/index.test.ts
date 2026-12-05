@@ -124,11 +124,19 @@ test("Brim uses a projected token and read-only ingress observation after activa
     automountServiceAccountToken: false,
     serviceAccountName: "brim-hub-ingress-observer",
   });
+  expect(
+    pod.volumes.filter((volume) => volume.name === "ingress-observer"),
+  ).toHaveLength(1);
   expect(pod.containers[0]).toMatchObject({
     volumeMounts: expect.arrayContaining([
       {
         name: "ingress-observer",
         mountPath: "/var/run/brim-hub-ingress",
+        readOnly: true,
+      },
+      {
+        name: "ingress-observer",
+        mountPath: "/var/run/hub-experiments-ingress",
         readOnly: true,
       },
     ]),
@@ -175,11 +183,22 @@ test("Brim uses a projected token and read-only ingress observation after activa
   resetProbeRegistry();
 });
 
-test("the prepared Hub deployment has no Brim credentials", () => {
+test("the Hub deployment is wired to the Brim archive API", () => {
   const pod = synthesizeDeployment().spec.template.spec;
-  expect(
-    pod.containers[0]?.env?.some(({ name }) => name.startsWith("BRIM_")),
-  ).toBe(false);
+  expect(pod.containers[0]?.env).toEqual(
+    expect.arrayContaining([
+      {
+        name: "BRIM_API_URL",
+        value: "http://brim-service.brim-service.svc.cluster.local:7458",
+      },
+      {
+        name: "BRIM_HUB_TOKEN",
+        valueFrom: {
+          secretKeyRef: expect.objectContaining({ key: "BRIM_HUB_TOKEN" }),
+        },
+      },
+    ]),
+  );
 });
 
 const IngressSchema = z.object({
