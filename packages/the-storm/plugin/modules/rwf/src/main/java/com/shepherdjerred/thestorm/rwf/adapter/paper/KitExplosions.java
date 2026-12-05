@@ -152,7 +152,7 @@ final class KitExplosions {
     var computed =
         KitCombat.damage(
             hit, attackerSide, victimSide.orElseThrow(), runner.match().random(runner.now()));
-    var damage = PaperKitResistance.apply(victim, computed, cause);
+    var damage = runner.incomingDamage(victim, computed, cause);
     if (damage <= 0) {
       return;
     }

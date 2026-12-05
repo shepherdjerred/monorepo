@@ -124,8 +124,8 @@ public record Bomb(BombSite site, BombState state) {
 
   private static ArmAttempt apply(ArmAttempt attempt, BombClick click, boolean holding) {
     return holding
-        ? attempt.hold(click.clicker(), click.fuse(), click.now())
-        : attempt.tap(click.clicker(), click.fuse(), click.now());
+        ? attempt.hold(click.clicker(), click.fuse(), click.bonusSeconds(), click.now())
+        : attempt.tap(click.clicker(), click.fuse(), click.bonusSeconds(), click.now());
   }
 
   /** A tick: lapsed attempts drop, finished ones take effect, and an armed fuse burns. */

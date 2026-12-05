@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.rwf.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.compute.ComputePool;
+import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.core.world.BlockChanges;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
@@ -31,6 +32,7 @@ final class PaperContext {
   private final com.shepherdjerred.thestorm.rwf.app.TacticalReports tacticalReports;
   private final com.shepherdjerred.thestorm.core.players.PlayerVisibilityControl visibility;
   private final SealedWorlds sealed;
+  private final Services services;
 
   /**
    * What the context is made of.
@@ -56,7 +58,8 @@ final class PaperContext {
       com.shepherdjerred.thestorm.rwf.app.BattleSounds battleSounds,
       com.shepherdjerred.thestorm.rwf.app.TacticalReports tacticalReports,
       com.shepherdjerred.thestorm.core.players.PlayerVisibilityControl visibility,
-      SealedWorlds sealed) {}
+      SealedWorlds sealed,
+      Services services) {}
 
   PaperContext(Parts parts) {
     this.plugin = parts.plugin();
@@ -72,6 +75,7 @@ final class PaperContext {
     this.tacticalReports = parts.tacticalReports();
     this.visibility = parts.visibility();
     this.sealed = parts.sealed();
+    this.services = parts.services();
     this.activity =
         new com.shepherdjerred.thestorm.core.analytics.GameActivity(
             parts.analytics(),
@@ -88,6 +92,10 @@ final class PaperContext {
 
   SealedWorlds sealed() {
     return sealed;
+  }
+
+  Services services() {
+    return services;
   }
 
   com.shepherdjerred.thestorm.rwf.app.BattleSounds battleSounds() {

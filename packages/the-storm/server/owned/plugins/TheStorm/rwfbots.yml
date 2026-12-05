@@ -179,3 +179,20 @@ chat:
   maxDelayMillis: 5000
   recentDeathSeconds: 8
   tauntEverySeconds: 45
+
+# Bot-player bonding: persistent relationships, milestones, episodic memories,
+# proximity auras, and returning squadmate draft priority. Also gated by the
+# managed flag the-storm-rwfbots-bonding-enabled (catalog the-storm), evaluated
+# off the main thread every flagRefreshSeconds. With enabled false the flag is
+# never evaluated and bonding stays off.
+bonding:
+  enabled: true
+  flagRefreshSeconds: 30
+  proximityRadius: 12.0
+  standRadius: 16.0
+  standDecaySeconds: 25
+  assistWindowSeconds: 8
+  saveWindowSeconds: 5
+  saveHealthThreshold: 6.0
+  maxReturningSlots: 2
+  maxMemoriesPerPair: 5

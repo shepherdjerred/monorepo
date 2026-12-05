@@ -192,7 +192,8 @@ public final class RwfPaper {
                     .services()
                     .require(
                         com.shepherdjerred.thestorm.core.players.PlayerVisibilityControl.class),
-                sealed));
+                sealed,
+                module.services()));
     var keys = new Keys(module.plugin());
     var kits = KitFactory.build(keys, content.kits());
     var experiences = new com.shepherdjerred.thestorm.rwf.app.MatchExperiences(config.experience());

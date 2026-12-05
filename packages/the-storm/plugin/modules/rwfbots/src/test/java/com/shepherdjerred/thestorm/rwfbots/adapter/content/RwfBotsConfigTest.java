@@ -104,4 +104,47 @@ final class RwfBotsConfigTest {
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("shout");
   }
+
+  @Test
+  void theShippedBondingSectionLoads() {
+    var bonding = ConfigFiles.load(shipped(), RwfBotsConfig.class).bonding();
+
+    assertThat(bonding.enabled()).isTrue();
+    assertThat(bonding.flagRefreshSeconds()).isEqualTo(30);
+    var settings = bonding.toSettings();
+    assertThat(settings.proximityRadius()).isEqualTo(12.0);
+    assertThat(settings.standRadius()).isEqualTo(16.0);
+    assertThat(settings.standDecaySeconds()).isEqualTo(25);
+    assertThat(settings.assistWindowSeconds()).isEqualTo(8);
+    assertThat(settings.saveWindowSeconds()).isEqualTo(5);
+    assertThat(settings.saveHealthThreshold()).isEqualTo(6.0);
+    assertThat(settings.maxReturningSlots()).isEqualTo(2);
+    assertThat(settings.maxMemoriesPerPair()).isEqualTo(5);
+  }
+
+  @Test
+  void anInvalidBondingThresholdIsRefusedAtLoad() throws IOException {
+    var yaml =
+        Files.readString(shipped())
+            .replace("  saveHealthThreshold: 6.0", "  saveHealthThreshold: 25.0");
+    var file = directory.resolve("rwfbots.yml");
+    Files.writeString(file, yaml);
+
+    assertThatThrownBy(() -> ConfigFiles.load(file, RwfBotsConfig.class))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("saveHealthThreshold");
+  }
+
+  @Test
+  void aBondingSectionWithAnUnknownKeyIsRefused() throws IOException {
+    var yaml =
+        Files.readString(shipped())
+            .replace("  maxMemoriesPerPair: 5", "  maxMemoriesPerPair: 5\n  auraColor: gold");
+    var file = directory.resolve("rwfbots.yml");
+    Files.writeString(file, yaml);
+
+    assertThatThrownBy(() -> ConfigFiles.load(file, RwfBotsConfig.class))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("auraColor");
+  }
 }

@@ -12,15 +12,19 @@ public final class SightPlayers {
   private SightPlayers() {}
 
   public static PlayerMock add(ServerMock server, String name) {
-    var player = new SightPlayer(server, name);
+    return add(server, name, java.util.UUID.randomUUID());
+  }
+
+  public static PlayerMock add(ServerMock server, String name, java.util.UUID uuid) {
+    var player = new SightPlayer(server, name, uuid);
     server.addPlayer(player);
     return player;
   }
 
   private static final class SightPlayer
       extends com.shepherdjerred.thestorm.rwfbots.adapter.paper.TraversalPlayerMock {
-    SightPlayer(ServerMock server, String name) {
-      super(server, name, java.util.UUID.randomUUID());
+    SightPlayer(ServerMock server, String name, java.util.UUID uuid) {
+      super(server, name, uuid);
     }
 
     @Override
