@@ -507,8 +507,9 @@ Bedrock players enter `mc.ts-mc.net` and leave the port at 19132. Servers
 saved on port 30004 still connect. In the pod, UDP 19132 is RakNet and TCP
 19132 is NetherNet signaling, both published as NodePort 30004. NetherNet
 gameplay is UDP 19133, published as NodePort 30005. The router forwards
-public TCP and UDP 19132 and 30004 to that NodePort, plus UDP 30005.
-Geyser advertises gameplay as `ipv4.ddns.sjer.red:30005` so clients are not
+public TCP and UDP 19132 and 30004 to that NodePort, plus UDP 19133.
+UDP 30005 still reaches the same NodePort until that forward is removed.
+Geyser advertises gameplay as `ipv4.ddns.sjer.red:19133` so clients are not
 offered the IPv6 addresses on `mc.ts-mc.net`. This direct route requires
 the server to be awake first. Java on `ts-mc.net` already uses SRV and needs
 no typed port. Public TCP 25565 reaches the same mc-router NodePort as 30000.
