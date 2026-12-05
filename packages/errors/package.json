@@ -50,7 +50,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@sentry/bun": "11.18.0",
+    "@sentry/bun": "^11.18.0",
     "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/bugsink-config": "workspace:*",
     "@shepherdjerred/console-ui": "workspace:*",
