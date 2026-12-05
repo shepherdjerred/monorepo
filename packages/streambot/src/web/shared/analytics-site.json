@@ -1,6 +1,6 @@
 {
   "projectToken": "phc_uHgQEjvzAfgawsBscWRWKdynJ2bFtpPAECMEwoLWSSXh",
-  "proxyHost": "https://j.sjer.red",
+  "ingestHost": "https://t.sjer.red",
   "siteKey": "streambot",
   "hostname": "streambot.sjer.red"
 }

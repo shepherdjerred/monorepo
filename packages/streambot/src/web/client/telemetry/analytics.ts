@@ -1,26 +1,29 @@
-import type { PostHog } from "posthog-js";
+import type {
+  AnalyticsBrowserClient,
+  createAnalyticsBrowserClient,
+} from "@shepherdjerred/analytics-client/browser";
 import { ANALYTICS_SITE } from "@shepherdjerred/streambot/web/shared/analytics-site.ts";
 import type { TelemetryEvent } from "./events.ts";
-import { analyticsConfig } from "./posthog-config.ts";
+import { analyticsConfig } from "./analytics-config.ts";
 import { productionHost, trackingAllowed } from "./privacy.ts";
 
 /**
- * Product analytics for the web remote, backed by PostHog through the managed `j.sjer.red` proxy.
+ * Product analytics for the web remote, backed by our first-party ingest at `https://t.sjer.red`.
  *
- * The SDK is loaded only on the registered production host, for a signed-in viewer whose
- * `/api/me` carries an `analyticsId` (the
- * server's usage-analytics flag is on) and whose browser sends neither Do Not Track nor Global
- * Privacy Control; otherwise nothing is downloaded and nothing is sent. The distinct id is that
- * random `analyticsId`, the same one the server's usage events use, never a Discord id.
+ * The client is loaded only on the registered production host, for a signed-in viewer whose
+ * `/api/me` carries an `analyticsId` (the server's usage-analytics flag is on) and whose browser
+ * sends neither Do Not Track nor Global Privacy Control; otherwise nothing is loaded and nothing
+ * is sent. The distinct id is that random `analyticsId`, the same one the server's usage events
+ * use, never a Discord id.
  */
 
 type Pending = Pick<TelemetryEvent, "event" | "properties">;
-/** Events held while the SDK downloads; a few seconds of clicks at most. */
+/** Events held while the client module loads; a few seconds of clicks at most. */
 const MAX_PENDING = 50;
 type State =
   | { readonly status: "off" }
   | { readonly status: "loading"; readonly queue: Pending[] }
-  | { readonly status: "on"; readonly client: PostHog };
+  | { readonly status: "on"; readonly client: AnalyticsBrowserClient };
 
 let state: State = { status: "off" };
 
@@ -34,35 +37,28 @@ function browserAllowsTracking(): boolean {
 
 async function load(analyticsId: string, queue: Pending[]): Promise<void> {
   const siteOrigin = location.origin;
-  let posthog: PostHog;
+  let createClient: typeof createAnalyticsBrowserClient;
   try {
-    ({ default: posthog } = await import("posthog-js"));
+    ({ createAnalyticsBrowserClient: createClient } =
+      await import("@shepherdjerred/analytics-client/browser"));
   } catch {
     // The chunk is first-party; a failed download means the page is going away or offline.
     state = { status: "off" };
     return;
   }
-  posthog.init(ANALYTICS_SITE.projectToken, {
-    ...analyticsConfig(analyticsId, siteOrigin),
-    loaded: (instance) => {
-      instance.register({
-        site_key: ANALYTICS_SITE.siteKey,
-        site_hostname: ANALYTICS_SITE.hostname,
-      });
-    },
-  });
+  const client = createClient(analyticsConfig(analyticsId, siteOrigin));
   // Bootstrap only applies to a browser with no stored identity. A browser that still holds
   // another viewer's identity is reset first so two people never merge into one.
-  if (posthog.get_distinct_id() !== analyticsId) {
-    if (posthog._isIdentified()) posthog.reset();
-    posthog.identify(analyticsId);
+  if (client.getDistinctId() !== analyticsId) {
+    if (client.isIdentified()) client.reset();
+    client.identify(analyticsId);
   }
-  state = { status: "on", client: posthog };
+  state = { status: "on", client };
   for (const pending of queue)
-    posthog.capture(pending.event, pending.properties);
+    client.capture(pending.event, pending.properties);
 }
 
-/** Loads PostHog for this viewer once, when the browser allows it. */
+/** Loads first-party analytics for this viewer once, when the browser allows it. */
 export function startAnalytics(analyticsId: string): void {
   if (
     state.status !== "off" ||
@@ -75,7 +71,7 @@ export function startAnalytics(analyticsId: string): void {
   void load(analyticsId, queue);
 }
 
-/** Sends one event; held while the SDK downloads, dropped when analytics is off. */
+/** Sends one event; held while the client loads, dropped when analytics is off. */
 export function capture(telemetry: TelemetryEvent): void {
   switch (state.status) {
     case "off":

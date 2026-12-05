@@ -25,7 +25,7 @@ const RegistrySchema = z.looseObject({
     z.looseObject({
       hostname: z.string(),
       aliases: z.array(z.string()).optional(),
-      sessionReplay: z.boolean(),
+      sessionReplay: z.boolean().optional().default(true),
     }),
   ),
 });
@@ -308,7 +308,7 @@ describe("posthog", () => {
       heatmaps_opt_in: true,
       project_id: PROJECT,
       recording_domains: sites
-        .filter((site) => site.sessionReplay)
+        .filter((site) => site.sessionReplay ?? true)
         .flatMap((site) => origins(site)),
       session_recording_opt_in: true,
       test_account_filters:

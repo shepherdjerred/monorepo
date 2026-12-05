@@ -79,3 +79,57 @@ export async function fetchJson<T extends z.ZodType>(
 export function bearer(token: string): Record<string, string> {
   return { authorization: `Bearer ${token}` };
 }
+
+/** Validate an HTTP(S) service base URL without credentials, query, or fragment. */
+export function serviceBaseUrl(serviceName: string, value: string): string {
+  const url = new URL(value);
+  if (
+    !["http:", "https:"].includes(url.protocol) ||
+    url.username !== "" ||
+    url.password !== "" ||
+    url.search !== "" ||
+    url.hash !== ""
+  ) {
+    throw new Error(
+      `${serviceName} requires an HTTP(S) base URL without credentials, query or fragment`,
+    );
+  }
+  return url.toString().replace(/\/$/u, "");
+}
+
+type TrpcRequestInit = Omit<RequestInit, "signal"> & {
+  signal?: AbortSignal | null | undefined;
+};
+
+/**
+ * Wrap `fetch` for `@trpc/client` `httpLink`, enforcing a timeout and turning
+ * non-2xx HTTP responses into body-free `UpstreamError`s.
+ */
+export function createTrpcFetch(
+  upstream: string,
+  fetchImpl: Fetch = fetch,
+  timeoutMs = 20_000,
+) {
+  return async (input: string | URL, init?: TrpcRequestInit) => {
+    const response = await fetchImpl(input, {
+      ...init,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new UpstreamError(
+        upstream,
+        `HTTP ${String(response.status)}`,
+        response.status,
+      );
+    }
+    return {
+      status: response.status,
+      ok: response.ok,
+      headers: response.headers,
+      json: (): Promise<unknown> => response.json(),
+      text: () => response.text(),
+      body: null,
+    };
+  };
+}

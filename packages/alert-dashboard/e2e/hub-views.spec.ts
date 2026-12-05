@@ -101,7 +101,7 @@ test("/product renders the 14-site PostHog table with sparklines, funnels, and c
   ).toBeVisible();
 
   const sitesTable = page.getByRole("table", {
-    name: "PostHog sites traffic and Core Web Vitals",
+    name: "Analytics sites traffic and Core Web Vitals",
   });
   const rows = sitesTable.locator("tbody tr");
   await expect(rows).toHaveCount(14);

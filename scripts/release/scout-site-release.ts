@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 
 import { optionalEnv, run } from "../lib/run.ts";
 import {
-  readScoutPostHogSite,
+  readScoutAnalyticsSite,
   requireMarketingIdentifiers,
 } from "../lib/scout/scout-analytics-config.ts";
 import {
@@ -37,6 +37,7 @@ const RELEASE_INPUT_PATHS = [
   "patches",
   "turbo.json",
   "packages/scout-for-lol",
+  "packages/analytics-client",
   "packages/astro-opengraph-images",
   "packages/llm-models",
   "packages/glitter-context",
@@ -58,7 +59,7 @@ async function marketingIdentifiers(): Promise<{
   pinterestTagId: string;
   redditPixelId: string;
 }> {
-  const prodSite = await readScoutPostHogSite(repoRoot(), "prod");
+  const prodSite = await readScoutAnalyticsSite(repoRoot(), "prod");
   return requireMarketingIdentifiers(prodSite);
 }
 
@@ -116,7 +117,7 @@ export function computeReleaseInputDigest(inputs: {
       backendImageDigest: inputs.backendImageDigest,
       sourceInputsDigest: inputs.sourceInputsDigest,
       contractHash: inputs.contractHash,
-      analyticsProvider: "posthog-cloud-us",
+      analyticsProvider: "first-party",
       pinterestTagId: inputs.pinterestTagId,
       redditPixelId: inputs.redditPixelId,
     }),
@@ -158,7 +159,7 @@ async function buildSite(
     );
   }
   const identity = siteReleaseIdentity(state);
-  const posthogSite = await readScoutPostHogSite(repoRoot(), flavor);
+  const analyticsSite = await readScoutAnalyticsSite(repoRoot(), flavor);
   const env: Record<string, string> = {
     // Bugsink and the archive keep `identity` (scout-site@sha256:…), the
     // content-addressed id. No build number or commit is baked in: the
@@ -167,18 +168,16 @@ async function buildSite(
     VITE_BUGSINK_RELEASE: identity,
     PUBLIC_BUGSINK_RELEASE: identity,
     VITE_CONTRACT_HASH: await contractHash(),
-    VITE_POSTHOG_PROJECT_TOKEN: posthogSite.projectToken,
-    VITE_POSTHOG_API_HOST: posthogSite.proxyHost,
-    VITE_POSTHOG_ASSET_HOST: posthogSite.proxyHost,
-    VITE_POSTHOG_SITE_KEY: posthogSite.key,
-    VITE_POSTHOG_SITE_DOMAIN: posthogSite.domain,
-    VITE_POSTHOG_SESSION_REPLAY: String(posthogSite.sessionReplay),
-    PUBLIC_POSTHOG_PROJECT_TOKEN: posthogSite.projectToken,
-    PUBLIC_POSTHOG_API_HOST: posthogSite.proxyHost,
-    PUBLIC_POSTHOG_ASSET_HOST: posthogSite.proxyHost,
-    PUBLIC_POSTHOG_SITE_KEY: posthogSite.key,
-    PUBLIC_POSTHOG_SITE_DOMAIN: posthogSite.domain,
-    PUBLIC_POSTHOG_SESSION_REPLAY: String(posthogSite.sessionReplay),
+    VITE_ANALYTICS_PROJECT_TOKEN: analyticsSite.projectToken,
+    VITE_ANALYTICS_INGEST_HOST: analyticsSite.ingestHost,
+    VITE_ANALYTICS_SITE_KEY: analyticsSite.key,
+    VITE_ANALYTICS_SITE_DOMAIN: analyticsSite.domain,
+    VITE_ANALYTICS_CAPTURE_FRICTION: String(analyticsSite.captureFriction),
+    PUBLIC_ANALYTICS_PROJECT_TOKEN: analyticsSite.projectToken,
+    PUBLIC_ANALYTICS_INGEST_HOST: analyticsSite.ingestHost,
+    PUBLIC_ANALYTICS_SITE_KEY: analyticsSite.key,
+    PUBLIC_ANALYTICS_SITE_DOMAIN: analyticsSite.domain,
+    PUBLIC_ANALYTICS_CAPTURE_FRICTION: String(analyticsSite.captureFriction),
     PUBLIC_DOCS_SITE_ORIGIN:
       flavor === "prod"
         ? "https://scout-for-lol.com"

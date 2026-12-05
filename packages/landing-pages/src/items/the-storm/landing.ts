@@ -1,8 +1,8 @@
-// `/posthog.js` installs its queueing stub before this module runs, unless DNT
-// or a blocker stopped it; every call tolerates its absence.
+// First-party `/t.js` attaches `window.sjAnalytics`, unless DNT, GPC, or a
+// blocker stopped it; every call tolerates its absence.
 declare global {
   interface Window {
-    posthog?: { capture: (event: string, properties?: object) => void };
+    sjAnalytics?: { capture: (event: string, properties?: object) => void };
   }
 }
 
@@ -80,7 +80,7 @@ for (const choice of choices) {
     throw new Error(`Unknown edition: ${String(edition)}`);
   choice.addEventListener("click", () => {
     select(edition);
-    window.posthog?.capture("storm_edition_selected", { edition });
+    window.sjAnalytics?.capture("storm_edition_selected", { edition });
   });
 }
 
@@ -115,7 +115,7 @@ copyButton.addEventListener("click", () => {
   navigator.clipboard.writeText(addressFor(edition)).then(
     () => {
       flash("copied!", "copied");
-      window.posthog?.capture("storm_server_address_copied", {
+      window.sjAnalytics?.capture("storm_server_address_copied", {
         edition,
         field: "address",
       });
@@ -136,14 +136,14 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>(
   const { track, placement } = link.dataset;
   link.addEventListener("click", () => {
     if (track === "discord") {
-      window.posthog?.capture("storm_discord_clicked", { placement });
+      window.sjAnalytics?.capture("storm_discord_clicked", { placement });
       document.dispatchEvent(new CustomEvent("storm:discord-clicked"));
     } else if (track === "docs") {
-      window.posthog?.capture("storm_docs_clicked", { placement });
+      window.sjAnalytics?.capture("storm_docs_clicked", { placement });
     } else if (track === "console") {
-      window.posthog?.capture("storm_console_steps_clicked", { placement });
+      window.sjAnalytics?.capture("storm_console_steps_clicked", { placement });
     } else if (track === "section") {
-      window.posthog?.capture("storm_join_steps_clicked", { placement });
+      window.sjAnalytics?.capture("storm_join_steps_clicked", { placement });
     } else {
       throw new Error(`Unknown tracked link: ${String(track)}`);
     }

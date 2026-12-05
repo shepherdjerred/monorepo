@@ -131,11 +131,34 @@ describe("product", () => {
       service: "scout-for-lol",
       title: "scout-prod: 105 pageviews (24h)",
       detail: "Top: / (80)",
+      links: [
+        {
+          kind: "posthog",
+          label: "Web analytics",
+          url: "https://analytics.tailnet-1a49.ts.net/dashboards/website-metrics?siteKey=scout-prod",
+        },
+      ],
     });
     expect(
       result.signals.find((s) => s.id === "posthog:site:resume")?.title,
     ).toBe("resume: 0 pageviews (24h)");
     expect(result.metrics[0]?.value).toBe(105);
+
+    const legacy = mapPostHog(
+      [{ siteKey: "scout-prod", host: "scout-for-lol.com", pageviews: 10 }],
+      [],
+      context,
+      { firstPartyAnalytics: false },
+    );
+    expect(
+      legacy.signals.find((s) => s.id === "posthog:site:scout-prod")?.links,
+    ).toEqual([
+      {
+        kind: "posthog",
+        label: "Web analytics",
+        url: "https://us.posthog.com/project/549883/web",
+      },
+    ]);
   });
 });
 

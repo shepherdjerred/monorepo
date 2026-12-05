@@ -1,9 +1,10 @@
 import { DiscordGuildIdSchema } from "@scout-for-lol/data";
 import { afterEach, describe, expect, test } from "vitest";
-import type { CaptureOptions } from "posthog-js";
+import type { CaptureOptions } from "@shepherdjerred/analytics-client/shared";
 import {
   analyticsMeta,
   analyticsPrivacySettings,
+  getSessionId,
   identifyUser,
   resetIdentity,
   setAnalyticsForTesting,
@@ -43,11 +44,10 @@ type IdentityCall =
 
 const TEST_CONFIG: AnalyticsConfig = {
   projectToken: "phc_test",
-  apiHost: "https://j.sjer.red",
-  assetHost: "https://j.sjer.red",
+  ingestHost: "https://t.sjer.red",
   siteKey: "scout-beta",
   siteDomain: "beta.scout-for-lol.com",
-  sessionReplay: true,
+  captureFriction: true,
 };
 
 /** Identity calls from the most recent `installClient`/`installDisabledClient`. */
@@ -87,6 +87,7 @@ function install(config: AnalyticsConfig | undefined): CapturedEvent[] {
       },
       isIdentified: () => identified,
       getDistinctId: () => distinctId,
+      getSessionId: () => "session-1",
       optInCapturing() {
         identityCalls.push({ kind: "opt_in" });
       },
@@ -239,33 +240,30 @@ describe("normalizePath", () => {
 });
 
 describe("privacy settings", () => {
-  test("uses durable persistence, person profiles, and Scout replay", () => {
+  test("uses first-party privacy-safe capture defaults and opt-out gate", () => {
     const settings = analyticsPrivacySettings(TEST_CONFIG);
     expect(settings).toEqual({
-      autocapture: true,
-      capture_pageview: false,
-      capture_pageleave: true,
-      capture_heatmaps: true,
-      capture_dead_clicks: true,
-      capture_performance: { web_vitals: true, network_timing: true },
-      respect_dnt: true,
-      person_profiles: "always",
-      mask_all_text: true,
-      mask_all_element_attributes: true,
-      session_recording: { maskAllInputs: true, maskTextSelector: "*" },
-      disable_session_recording: false,
+      capturePageview: false,
+      capturePageleave: true,
+      captureWebVitals: true,
+      captureFriction: true,
+      respectDnt: true,
+      respectGpc: true,
+      optOutByDefault: true,
     });
-    // A `persistence` override is what previously reset the distinct id on
-    // every page load; the absence of the key is the fix, so assert it.
-    expect(settings).not.toHaveProperty("persistence");
-    expect(settings).not.toHaveProperty("cookieless_mode");
   });
 
-  test("disables replay when the site registry says false", () => {
+  test("disables friction signals when the site registry says false", () => {
     expect(
-      analyticsPrivacySettings({ ...TEST_CONFIG, sessionReplay: false })
-        .disable_session_recording,
-    ).toBe(true);
+      analyticsPrivacySettings({ ...TEST_CONFIG, captureFriction: false })
+        .captureFriction,
+    ).toBe(false);
+  });
+
+  test("exposes active session id when analytics client is installed", () => {
+    expect(getSessionId()).toBeUndefined();
+    installClient();
+    expect(getSessionId()).toBe("session-1");
   });
 });
 
@@ -753,11 +751,11 @@ describe("navigation capture", () => {
     expect(calls[0]?.event).toBe("bot_install_click");
   });
 
-  test("uses PostHog's immediate beacon transport before programmatic navigation", async () => {
+  test("uses immediate beacon transport before programmatic navigation", async () => {
     const calls = installClient();
     await trackAndFlush("sign_out");
     expect(calls[0]?.options).toEqual({
-      send_instantly: true,
+      sendInstantly: true,
       transport: "sendBeacon",
     });
   });

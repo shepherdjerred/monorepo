@@ -8,6 +8,7 @@ import {
   tcp,
   udp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+import { ANALYTICS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { BRAIN_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/storm-brain/index.ts";
 import { STORM_STATS_INGEST_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/storm-stats/index.ts";
 
@@ -63,11 +64,12 @@ export const MOJANG_TEXTURES_CIDR = "150.171.110.0/24";
  *
  * - Cluster DNS.
  * - Flags evaluation (`FLAGS_URL`), for gameplay and rollout flags.
+ * - First-party analytics ingest (`POSTHOG_API_HOST`), for game session and activity events.
  * - storm-stats ingest (`STORM_STATS_INGEST_URL`), for the stats outbox.
  * - storm-brain (`brainUrl` in the safety and agent configs).
  * - TCP 443 to public addresses: Mojang session and profile services, Xbox
- *   and Geyser for Bedrock players, Discord, PostHog, and plugin update
- *   checks. These addresses cannot be listed ahead of time.
+ *   and Geyser for Bedrock players, Discord, and plugin update checks. These
+ *   addresses cannot be listed ahead of time.
  * - TCP 80 to CoreProtect's and Mojang's texture addresses only.
  * - UDP 3478 and 19302 to public addresses: Geyser's NetherNet STUN
  *   discovery (`stun.cloudflare.com`, `stun.l.google.com`). The owned Geyser
@@ -87,6 +89,10 @@ export function createMinecraftTsmcEgress(chart: Chart): KubeNetworkPolicy {
       egress: [
         dnsEgressRule(),
         flagsEgress(),
+        {
+          to: [ANALYTICS_INGEST_ENDPOINT.peer()],
+          ports: [ANALYTICS_INGEST_ENDPOINT.tcp()],
+        },
         {
           to: [nsPeer("storm-stats")],
           ports: [tcp(STORM_STATS_INGEST_PORT)],

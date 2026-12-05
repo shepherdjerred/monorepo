@@ -61,7 +61,7 @@
 <xf:title>The Storm</xf:title>
 <xf:h1 hidden="true" />
 <xf:css src="storm_forum.less" />
-<script defer src="{{ base_url('styles/storm/posthog.js') }}"></script>
+<script defer src="{{ base_url('styles/storm/analytics.js') }}"></script>
 <script defer src="{{ base_url('styles/storm/pinterest.js') }}"></script>
 <section class="stormWelcome stormJoin">
   <img src="{{ base_url('styles/storm/logo.svg') }}" alt="The Storm" width="270" height="83" />
@@ -114,8 +114,8 @@
   <template type="public" title="storm_tracking_privacy" version_id="4010770" version_string="4.1.7"><![CDATA[
 <section aria-labelledby="storm-tracking-privacy-heading">
 <h2 id="storm-tracking-privacy-heading">Website analytics and Pinterest ads</h2>
-<p>On our homepage, we use PostHog for website analytics and Pinterest's tag to measure visits and interest in joining after people see our ads. These tools can receive page URLs, referral and campaign information, browser and device details, IP addresses, and cookie identifiers. A successful server-address copy is recorded as interest in joining; it does not tell us that you connected to Minecraft.</p>
-<p>PostHog masks page text and form inputs in homepage recordings. Our address-copy conversion code sends the edition, event type, and a random event identifier, without an email address or player name. Pinterest's tag is skipped when your browser sends Do Not Track or Global Privacy Control. PostHog respects Do Not Track. You can also use browser privacy settings and content blockers to limit this tracking.</p>
+<p>On our homepage, we use our own self-hosted website analytics and Pinterest's tag to measure visits and interest in joining after people see our ads. These tools can receive page URLs, referral and campaign information, browser and device details, IP addresses, and cookie identifiers. A successful server-address copy is recorded as interest in joining; it does not tell us that you connected to Minecraft.</p>
+<p>Our website analytics do not record session replays or page text. Our address-copy conversion code sends the edition, event type, and a random event identifier, without an email address or player name. Both our website analytics and Pinterest's tag are skipped when your browser sends Do Not Track or Global Privacy Control. You can also use browser privacy settings and content blockers to limit this tracking.</p>
 </section>
   ]]></template>
   <template type="public" title="storm_forum.less" version_id="4010570" version_string="4.1.5"><![CDATA[

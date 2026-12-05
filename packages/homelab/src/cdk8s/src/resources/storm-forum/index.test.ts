@@ -141,6 +141,7 @@ describe("forum isolation and release resources", () => {
     expect(nginxConf).toContain("add_header Content-Security-Policy ");
     expect(nginxConf).toContain("https://challenges.cloudflare.com");
     expect(nginxConf).toContain("https://j.sjer.red");
+    expect(nginxConf).toContain("https://t.sjer.red");
     expect(nginxConf).toContain("https://s.pinimg.com");
   });
   it("keeps staging private, password protected, and installs only through an explicit Job", () => {

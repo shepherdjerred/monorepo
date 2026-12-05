@@ -23,6 +23,7 @@ export const TOOL_HOSTS = {
  */
 export const APP_HOSTS = {
   hub: "https://hub.tailnet-1a49.ts.net",
+  analytics: "https://analytics.tailnet-1a49.ts.net",
   tracker: "https://tracker.tailnet-1a49.ts.net",
   artifacts: "https://artifacts.tailnet-1a49.ts.net",
   delivery: "https://delivery.tailnet-1a49.ts.net",
@@ -64,6 +65,12 @@ export type ConsoleLink = {
  */
 export const CONSOLE_LINKS: readonly ConsoleLink[] = [
   { id: "hub", label: "Hub", url: APP_HOSTS.hub, group: "Apps" },
+  {
+    id: "analytics",
+    label: "Analytics",
+    url: APP_HOSTS.analytics,
+    group: "Apps",
+  },
   {
     id: "artifacts",
     label: "Artifacts",
@@ -210,6 +217,44 @@ export function bugsinkLink(): Link {
     kind: "bugsink",
     label: "Errors",
     url: url(APP_HOSTS.errors, ""),
+  };
+}
+
+export function analyticsUrl(path = ""): string {
+  return url(APP_HOSTS.analytics, path);
+}
+
+export function analyticsDashboardUrl(
+  dashboardId: string,
+  siteKey?: string,
+): string {
+  const target = new URL(
+    `dashboards/${encodeURIComponent(dashboardId)}`,
+    `${APP_HOSTS.analytics}/`,
+  );
+  if (siteKey !== undefined && siteKey !== "") {
+    target.searchParams.set("siteKey", siteKey);
+  }
+  return target.toString();
+}
+
+export function analyticsSiteUrl(siteKey?: string): string {
+  return analyticsDashboardUrl("website-metrics", siteKey);
+}
+
+export function analyticsEventsUrl(siteKey?: string): string {
+  const target = new URL("events", `${APP_HOSTS.analytics}/`);
+  if (siteKey !== undefined && siteKey !== "") {
+    target.searchParams.set("siteKey", siteKey);
+  }
+  return target.toString();
+}
+
+export function analyticsLink(label = "Analytics", path = ""): Link {
+  return {
+    kind: "posthog",
+    label,
+    url: analyticsUrl(path),
   };
 }
 

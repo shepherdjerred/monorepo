@@ -6,7 +6,7 @@ import { createScoutDeployment } from "@shepherdjerred/homelab/cdk8s/src/resourc
 
 const RegistrySchema = z.object({
   projectToken: z.string(),
-  apiHost: z.string(),
+  internalIngestUrl: z.string(),
   sites: z.array(z.object({ key: z.string(), hostname: z.string() })),
 });
 
@@ -27,7 +27,7 @@ const DeploymentSchema = z.object({
   }),
 });
 
-describe("Scout PostHog deployment configuration", () => {
+describe("Scout analytics deployment configuration", () => {
   test.each(["beta", "prod"] as const)(
     "synthesizes registry values for %s",
     (stage) => {
@@ -57,7 +57,7 @@ describe("Scout PostHog deployment configuration", () => {
 
       expect(site).toBeDefined();
       expect(env.get("POSTHOG_PROJECT_TOKEN")).toBe(registry.projectToken);
-      expect(env.get("POSTHOG_API_HOST")).toBe(registry.apiHost);
+      expect(env.get("POSTHOG_API_HOST")).toBe(registry.internalIngestUrl);
       expect(env.get("POSTHOG_SITE_KEY")).toBe(site?.key);
       expect(env.get("POSTHOG_SITE_HOSTNAME")).toBe(site?.hostname);
       // Scout is PostgreSQL-only in every stage: the SQLite fallback is gone.

@@ -1,4 +1,5 @@
-import posthog, { type CaptureOptions } from "posthog-js";
+import { createAnalyticsBrowserClient } from "@shepherdjerred/analytics-client/browser";
+import type { CaptureOptions } from "@shepherdjerred/analytics-client/shared";
 import { z } from "zod";
 import {
   ANALYTICS_EVENT_NAMES,
@@ -8,39 +9,36 @@ import {
 import { normalizePath } from "#src/lib/analytics-path.ts";
 
 /**
- * Product analytics for the Scout SPA, backed by PostHog Cloud.
+ * Product analytics for the Scout SPA, backed by our first-party ingest service.
  *
  * The production and beta release builds inject a public project token and a
- * per-host site identity. Local builds omit every PostHog variable, so the
- * adapter no-ops. Persistence is PostHog's default (cookie + localStorage) so a
+ * per-host site identity. Local builds omit every analytics variable, so the
+ * adapter no-ops. Persistence uses first-party cookie + localStorage so a
  * visitor keeps one distinct id across reloads and the Discord OAuth redirect;
- * `identify` then binds that id to the signed-in user. Do Not Track is still
- * honoured, so DNT browsers send nothing at all.
+ * `identify` then binds that id to the signed-in user. Do Not Track and Global
+ * Privacy Control are honoured, so opted-out browsers send nothing at all.
  */
 const OptionalEnvSchema = z.object({
-  VITE_POSTHOG_PROJECT_TOKEN: z.string().optional(),
-  VITE_POSTHOG_API_HOST: z.string().optional(),
-  VITE_POSTHOG_ASSET_HOST: z.string().optional(),
-  VITE_POSTHOG_SITE_KEY: z.string().optional(),
-  VITE_POSTHOG_SITE_DOMAIN: z.string().optional(),
-  VITE_POSTHOG_SESSION_REPLAY: z.string().optional(),
+  VITE_ANALYTICS_PROJECT_TOKEN: z.string().optional(),
+  VITE_ANALYTICS_INGEST_HOST: z.string().optional(),
+  VITE_ANALYTICS_SITE_KEY: z.string().optional(),
+  VITE_ANALYTICS_SITE_DOMAIN: z.string().optional(),
+  VITE_ANALYTICS_CAPTURE_FRICTION: z.string().optional(),
 });
 const RequiredEnvSchema = z.object({
-  VITE_POSTHOG_PROJECT_TOKEN: z.string().regex(/^phc_[A-Za-z0-9]+$/),
-  VITE_POSTHOG_API_HOST: z.literal("https://j.sjer.red"),
-  VITE_POSTHOG_ASSET_HOST: z.literal("https://j.sjer.red"),
-  VITE_POSTHOG_SITE_KEY: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-  VITE_POSTHOG_SITE_DOMAIN: z.string().min(1),
-  VITE_POSTHOG_SESSION_REPLAY: z.enum(["true", "false"]),
+  VITE_ANALYTICS_PROJECT_TOKEN: z.string().regex(/^phc_[A-Za-z0-9]+$/),
+  VITE_ANALYTICS_INGEST_HOST: z.literal("https://t.sjer.red"),
+  VITE_ANALYTICS_SITE_KEY: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  VITE_ANALYTICS_SITE_DOMAIN: z.string().min(1),
+  VITE_ANALYTICS_CAPTURE_FRICTION: z.enum(["true", "false"]),
 });
 
 export type AnalyticsConfig = {
   projectToken: string;
-  apiHost: "https://j.sjer.red";
-  assetHost: "https://j.sjer.red";
+  ingestHost: "https://t.sjer.red";
   siteKey: string;
   siteDomain: string;
-  sessionReplay: boolean;
+  captureFriction: boolean;
 };
 
 function readConfig(): AnalyticsConfig | undefined {
@@ -50,63 +48,64 @@ function readConfig(): AnalyticsConfig | undefined {
   }
   const env = RequiredEnvSchema.parse(optional);
   return {
-    projectToken: env.VITE_POSTHOG_PROJECT_TOKEN,
-    apiHost: env.VITE_POSTHOG_API_HOST,
-    assetHost: env.VITE_POSTHOG_ASSET_HOST,
-    siteKey: env.VITE_POSTHOG_SITE_KEY,
-    siteDomain: env.VITE_POSTHOG_SITE_DOMAIN,
-    sessionReplay: env.VITE_POSTHOG_SESSION_REPLAY === "true",
+    projectToken: env.VITE_ANALYTICS_PROJECT_TOKEN,
+    ingestHost: env.VITE_ANALYTICS_INGEST_HOST,
+    siteKey: env.VITE_ANALYTICS_SITE_KEY,
+    siteDomain: env.VITE_ANALYTICS_SITE_DOMAIN,
+    captureFriction: env.VITE_ANALYTICS_CAPTURE_FRICTION === "true",
   };
 }
 
 const BASENAME = "/app";
 
-type PostHogProperties = Record<string, string | number | boolean>;
+type AnalyticsEventProperties = Record<string, string | number | boolean>;
 type CaptureEvent = (
   event: string,
-  properties?: PostHogProperties,
+  properties?: AnalyticsEventProperties,
   options?: CaptureOptions,
 ) => void;
 
 /**
- * The PostHog surface this module uses, injected as one object so identity
- * calls are as testable as captures — see `setAnalyticsForTesting`.
+ * The analytics client surface this module uses, injected as one object so
+ * identity calls are as testable as captures — see `setAnalyticsForTesting`.
  */
 type AnalyticsClient = {
   capture: CaptureEvent;
   identify: (distinctId: string) => void;
   reset: () => void;
-  /** Whether PostHog currently holds an identified (not anonymous) person. */
+  /** Whether the client currently holds an identified (not anonymous) person. */
   isIdentified: () => boolean;
-  /** The distinct id PostHog currently holds, identified or anonymous. */
+  /** The distinct id the client currently holds, identified or anonymous. */
   getDistinctId: () => string;
-  /** Lift the opt-out PostHog is initialised with. */
+  /** The current sliding session id, if initialized. */
+  getSessionId?: () => string;
+  /** Lift the opt-out the client is initialised with. */
   optInCapturing: () => void;
-  /** Close the gate, overriding any opt-in this browser has stored. */
+  /** Close the gate, overriding any opt-in. */
   optOutCapturing: () => void;
-  register: (properties: PostHogProperties) => void;
-  registerForSession: (properties: PostHogProperties) => void;
+  register: (properties: AnalyticsEventProperties) => void;
+  registerForSession: (properties: AnalyticsEventProperties) => void;
   unregisterForSession: (property: string) => void;
 };
 
 /** Super property carrying the active Discord guild. */
 const GUILD_PROPERTY = "guild_id";
 
-// Deliberately no module-level "who is identified" variable. PostHog's own
+// Deliberately no module-level "who is identified" variable. The client's own
 // persisted state is the single source of truth, because it is the only one
 // that survives a full-page navigation — the OAuth round trip, a hard reload,
 // a restored tab. A module variable is always empty on the next page load
-// while PostHog still holds the previous person, and every identity bug in
+// while storage still holds the previous person, and every identity bug in
 // this file has been some version of those two disagreeing.
 let config = readConfig();
 let client: AnalyticsClient | undefined;
 let initialized = false;
 
-// PostHog starts opted out (see `initAnalytics`), so nothing — not autocapture,
-// not a pageview — leaves the browser until the gate below opens. This flag is
-// our own record of whether the gate has opened, which `resetPersistedIdentity`
-// needs; PostHog's consent state is not a safe thing to infer it from, because
-// `reset()` silently clears consent back to the opted-out default.
+// The client starts opted out (see `initAnalytics`), so nothing — not friction
+// listeners, not a pageview — leaves the browser until the gate below opens.
+// This flag is our own record of whether the gate has opened, which
+// `resetPersistedIdentity` needs because `reset()` restores the opted-out
+// default.
 let captureEnabled = false;
 
 // The route whose analytics context has settled, or undefined when none has.
@@ -128,82 +127,46 @@ export function setAnalyticsForTesting(
 }
 
 export function analyticsPrivacySettings(activeConfig: AnalyticsConfig): {
-  autocapture: true;
-  capture_pageview: false;
-  capture_pageleave: true;
-  capture_heatmaps: true;
-  capture_dead_clicks: true;
-  capture_performance: { web_vitals: true; network_timing: true };
-  respect_dnt: true;
-  person_profiles: "always";
-  mask_all_text: true;
-  mask_all_element_attributes: true;
-  session_recording: { maskAllInputs: true; maskTextSelector: "*" };
-  disable_session_recording: boolean;
+  capturePageview: false;
+  capturePageleave: true;
+  captureWebVitals: true;
+  captureFriction: boolean;
+  respectDnt: true;
+  respectGpc: true;
+  optOutByDefault: true;
 } {
   return {
-    autocapture: true,
     // The SPA captures pageviews itself so every URL passes through
-    // `normalizePath` before it reaches PostHog.
-    capture_pageview: false,
-    capture_pageleave: true,
-    capture_heatmaps: true,
-    capture_dead_clicks: true,
-    capture_performance: { web_vitals: true, network_timing: true },
-    respect_dnt: true,
-    person_profiles: "always",
-    // Autocapture collects element `textContent` and attributes on its own, and
-    // `maskTextSelector` below governs session replay only — it does nothing for
-    // autocapture properties. The workspace renders player aliases as link text
-    // and guild/player paths in `href`, so without these two flags every click
-    // attached an alias and a URL to a durable person profile, which is exactly
-    // what the bounded property registry forbids. Click and interaction counts
-    // survive; only the identifying payload is dropped.
-    mask_all_text: true,
-    mask_all_element_attributes: true,
-    // `person_profiles: "always"` ties every recording to an identified person,
-    // and the workspace renders guild names, Discord display names, Riot
-    // accounts, player aliases, and channel names as ordinary text — none of
-    // which `maskAllInputs` covers, since it masks form values only. Masking
-    // every text node keeps replay useful for layout, navigation, and rage or
-    // dead clicks without turning it into a per-person record of who plays
-    // with whom. A per-component allowlist was rejected: it fails open the
-    // first time a new screen renders a name, which is the failure mode that
-    // matters most here.
-    session_recording: { maskAllInputs: true, maskTextSelector: "*" },
-    disable_session_recording: !activeConfig.sessionReplay,
+    // `normalizePath` before leaving the browser.
+    capturePageview: false,
+    capturePageleave: true,
+    captureWebVitals: true,
+    // Privacy-safe UX friction signals ($rageclick, $dead_click) emit only
+    // `{ tag, role?, track_id? }` and never read DOM text or attributes.
+    captureFriction: activeConfig.captureFriction,
+    respectDnt: true,
+    respectGpc: true,
+    optOutByDefault: true,
   };
 }
 
-/** Load PostHog with anonymous in-memory persistence and normalized URLs. */
+/** Initialize the first-party analytics browser client with normalized URLs. */
 export function initAnalytics(): void {
   if (initialized || config === undefined) return;
   if (typeof document === "undefined") return;
   initialized = true;
   const activeConfig = config;
-  posthog.init(activeConfig.projectToken, {
-    api_host: activeConfig.apiHost,
-    asset_host: activeConfig.assetHost,
-    ui_host: "https://us.posthog.com",
-    defaults: "2026-05-30",
-    // Nothing is captured until `startAnalyticsCapture` opens the gate. This is
-    // the only lever that also holds back autocapture, which begins the moment
-    // PostHog initialises and therefore cannot be fixed by ordering a
-    // `capture()` call later. See `startAnalyticsCapture` for what has to be
-    // true first.
-    //
-    // This flag alone is not enough — it is only consulted when the browser has
-    // no stored consent decision, and the explicit `opt_out_capturing()` below
-    // is what actually closes the gate on a return visit. It stays because it
-    // covers the very first load, before any decision exists.
-    opt_out_capturing_by_default: true,
-    // Opting out must not take browser storage with it: the distinct id lives
-    // there, and losing it per page load is the unique-visitor regression this
-    // whole change set exists to fix. The default is already `false`; it is
-    // written out because flipping it would silently undo that fix.
-    opt_out_persistence_by_default: false,
+  const browserClient = createAnalyticsBrowserClient({
+    siteKey: activeConfig.siteKey,
+    writeToken: activeConfig.projectToken,
+    ingestHost: activeConfig.ingestHost,
+    allowedHosts: [activeConfig.siteDomain],
+    initialProperties: {
+      site_key: activeConfig.siteKey,
+      site_hostname: activeConfig.siteDomain,
+    },
     ...analyticsPrivacySettings(activeConfig),
-    before_send(event) {
+    beforeSend(event) {
       const currentUrl: unknown = event.properties["$current_url"];
       if (typeof currentUrl === "string") {
         const location = normalizedEventLocation(activeConfig, currentUrl);
@@ -212,90 +175,69 @@ export function initAnalytics(): void {
       }
       return event;
     },
-    loaded(instance) {
-      instance.register({
-        site_key: activeConfig.siteKey,
-        site_hostname: activeConfig.siteDomain,
-      });
-    },
   });
   client = {
     capture: (event, properties, options) => {
-      posthog.capture(event, properties, options);
+      browserClient.capture(event, properties, options);
     },
     identify: (distinctId) => {
-      posthog.identify(distinctId);
+      browserClient.identify(distinctId);
     },
     reset: () => {
-      posthog.reset();
+      browserClient.reset();
     },
-    isIdentified: () => posthog._isIdentified(),
-    getDistinctId: () => posthog.get_distinct_id(),
+    isIdentified: () => browserClient.isIdentified(),
+    getDistinctId: () => browserClient.getDistinctId(),
+    getSessionId: () => browserClient.getSessionId(),
     optInCapturing: () => {
-      // `captureEventName: false` because opting in is our own gate opening,
-      // not a consent action the user took that is worth an event.
-      posthog.opt_in_capturing({ captureEventName: false });
+      browserClient.optInCapturing();
     },
     optOutCapturing: () => {
-      posthog.opt_out_capturing();
+      browserClient.optOutCapturing();
     },
     register: (properties) => {
-      posthog.register(properties);
+      browserClient.register(properties);
     },
     registerForSession: (properties) => {
-      posthog.register_for_session(properties);
+      browserClient.registerForSession(properties);
     },
     unregisterForSession: (property) => {
-      posthog.unregister_for_session(property);
+      browserClient.unregisterForSession(property);
     },
   };
-  // `register_for_session` survives a full-page navigation in the same tab.
+  // `registerForSession` survives a full-page navigation in the same tab.
   // React never gets to run the previous workspace's cleanup in that case, so
   // clear the old guild before any context-free route can reopen capture.
   client.unregisterForSession(GUILD_PROPERTY);
-  // Close the gate explicitly, every initialisation.
-  //
-  // `opt_out_capturing_by_default` is consulted only when the browser has no
-  // stored consent decision. The first visit that reaches the gate persists an
-  // opt-in, so on every later cold load PostHog honours that stored opt-in and
-  // begins capturing immediately — which would leave the gate doing nothing for
-  // exactly the returning visitors it exists to protect, the ones carrying a
-  // persisted identity and guild that may both be stale.
   client.optOutCapturing();
 }
 
 /**
- * Bind the session to the signed-in user, deciding entirely from the identity
- * PostHog has persisted.
- *
- * Three cases, and the middle one is the reason this reads persisted state:
- *
- * - Already this person: do nothing, so repeated renders emit no redundant
- *   `$identify`.
- * - A **different** person: reset first. Switching accounts does not require a
- *   logout — signing in again from `/login` while an old session is still valid
- *   just overwrites the cookie — and after that full-page return, identifying
- *   straight over the top would alias the two accounts into one person.
- * - Anonymous: identify, which is the merge that gives a signed-in person their
- *   pre-login activity.
- *
- * Takes the server's opaque `analyticsUserId`, never a Discord snowflake. The
- * distinct id is the durable join key for a person's events and recordings, so
- * a Discord id here would make all of it addressable by Discord account — and
- * the analytics registry forbids sending Discord user ids in the first place.
+ * Returns the active analytics session id for error-tracker correlation, or
+ * `undefined` when analytics is disabled or blocked.
  */
+export function getSessionId(): string | undefined {
+  const sessionId = client?.getSessionId?.();
+  return sessionId !== undefined && sessionId.length > 0
+    ? sessionId
+    : undefined;
+}
+
 /**
- * `posthog.reset()` clears consent along with the person, returning the
- * instance to its configured default — and our default is opted **out**. A
- * reset after the gate has opened therefore stops capture permanently and
- * silently, for the life of that browser. Every reset goes through here so the
- * re-opt-in cannot be forgotten at a call site.
+ * `reset()` returns the instance to its configured `optOutByDefault: true`
+ * state. A reset after the gate has opened therefore stops capture permanently
+ * unless re-opened. Every reset goes through here so re-opt-in is guaranteed.
  */
 function resetPersistedIdentity(activeClient: AnalyticsClient): void {
   activeClient.reset();
   if (captureEnabled) activeClient.optInCapturing();
 }
 
+/**
+ * Bind the session to the signed-in user, deciding entirely from persisted
+ * identity state. Takes the server's opaque `analyticsUserId`, never a Discord
+ * snowflake.
+ */
 export function identifyUser(analyticsUserId: string): void {
   const activeClient = client;
   if (activeClient === undefined) return;
@@ -308,13 +250,8 @@ export function identifyUser(analyticsUserId: string): void {
 
 /**
  * Drop the identified person so a shared browser never merges two users.
- *
- * Safe to call on every anonymous render: `_isIdentified` reads PostHog's
- * persisted user state, so this resets exactly when an identity is still
- * attached — after an explicit sign-out and equally after an expired or revoked
- * cookie, where no logout handler ever runs. Resetting unconditionally would
- * mint a fresh distinct id for ordinary anonymous visitors, which is the
- * unique-visitor regression durable persistence exists to prevent.
+ * Safe to call on every anonymous render: only resets when an identity is
+ * attached, preserving anonymous visitors' durable distinct ids.
  */
 export function resetIdentity(): void {
   const activeClient = client;
@@ -324,14 +261,8 @@ export function resetIdentity(): void {
 }
 
 /**
- * Reconcile PostHog's identity with what the server says about this visitor.
- * This is the single place that decides, so every route goes through one rule.
- *
+ * Reconcile analytics identity with what the server says about this visitor.
  * `sessionResolved` must be true **only** for a successful session response.
- * Loading and failure are both "we do not know yet", and neither is anonymous:
- * session queries run with retries disabled, so treating a transient error as
- * a signed-out answer would reset a live identity and leave the rest of the
- * visit anonymous even though the cookie is still valid.
  */
 export function syncAnalyticsIdentity(session: {
   sessionResolved: boolean;
@@ -348,12 +279,6 @@ export function syncAnalyticsIdentity(session: {
 /**
  * The part of a path whose analytics context must resolve before this route may
  * emit anything, or undefined when the route carries no context beyond identity.
- *
- * The guild workspace and the Dares workspace both register the guild
- * super property so their events attribute to the server whose economy they
- * acted on. A future route that registers its own property belongs here too —
- * that is what keeps the gate one rule rather than a race rediscovered per
- * screen.
  */
 export function analyticsContextRoute(pathname: string): string | undefined {
   return (
@@ -381,16 +306,8 @@ function notifyContextListeners(): void {
 }
 
 /**
- * Attach the active guild to every subsequent event, autocapture and pageviews
- * included, and mark this route's context settled so the gate may open.
- *
- * Session-scoped, not durable: the clearing side of this lives in a React
- * effect cleanup, which a hard navigation or a closed tab never runs. A durable
- * super property would then survive in localStorage and attribute a later,
- * unrelated visit to the guild the user happened to leave open.
- *
- * `guildId` is undefined when access resolved but was denied — a settled answer,
- * not a pending one, so the route becomes ready with no guild attached.
+ * Attach the active guild to every subsequent event and mark this route's
+ * context settled so the gate may open.
  */
 export function resolveGuildContext(
   routeKey: string,
@@ -412,13 +329,9 @@ export function clearGuildContext(): void {
 }
 
 /**
- * Open the gate PostHog was initialised closed on.
- *
- * Callers must only reach this once identity has been reconciled and the
- * route's own context is attached, because everything before it is dropped
- * rather than mis-attributed — that is the trade this gate makes. Dropping a
- * handful of pre-consent autocapture events is the price of never recording a
- * pageview against the previous account or a guild the viewer cannot see.
+ * Open the gate analytics was initialised closed on. Callers must only reach
+ * this once identity has been reconciled and the route's own context is
+ * attached.
  */
 export function startAnalyticsCapture(): void {
   if (client === undefined || captureEnabled) return;
@@ -474,7 +387,7 @@ function analyticsReady(): boolean {
 export function trackPageview(path: string): void {
   if (config === undefined || client === undefined) return;
   const normalizedPath = normalizePath(path);
-  const properties: PostHogProperties = {
+  const properties: AnalyticsEventProperties = {
     $current_url: pageUrl(config.siteDomain, normalizedPath),
     $pathname: `${BASENAME}${normalizedPath}`,
     $host: config.siteDomain,
@@ -487,7 +400,7 @@ export function trackPageview(path: string): void {
 
 function eventProperties(
   props?: AnalyticsProps,
-): PostHogProperties | undefined {
+): AnalyticsEventProperties | undefined {
   if (config === undefined) return undefined;
   const url = currentEventUrl();
   return {
@@ -531,7 +444,7 @@ function emitThenFlush(
   const properties = eventProperties(props);
   if (client !== undefined && properties !== undefined) {
     client.capture(event, properties, {
-      send_instantly: true,
+      sendInstantly: true,
       transport: "sendBeacon",
     });
   }

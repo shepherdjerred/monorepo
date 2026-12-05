@@ -156,6 +156,10 @@ describe("ProductPage", () => {
     expect(html).toContain("Poor");
     expect(html).toContain("Good");
     expect(html).toContain("Copy CSV");
+    expect(html).toContain('href="https://analytics.tailnet-1a49.ts.net"');
+    expect(html).toContain(
+      'href="https://analytics.tailnet-1a49.ts.net/dashboards/website-metrics"',
+    );
 
     // Top pages & external referrers compact DataTables
     expect(html).toContain("/blog/homelab-talos-zfs");
@@ -163,7 +167,7 @@ describe("ProductPage", () => {
     expect(html).toContain("discord.com");
   });
 
-  it("renders an informative empty state when the PostHog facet has not been ingested yet", () => {
+  it("renders an informative empty state when the analytics facet has not been ingested yet", () => {
     const html = renderWithQueryClient(<ProductPage />, (client) => {
       client.setQueryData(opsKeys.snapshot(), buildSnapshotResponse());
       client.setQueryData(
@@ -172,7 +176,7 @@ describe("ProductPage", () => {
       );
     });
 
-    expect(html).toContain("No PostHog analytics facet has been ingested yet.");
+    expect(html).toContain("No analytics facet has been ingested yet.");
     expect(html).toContain("Pageviews by site (24h rolling)");
   });
 });
@@ -290,6 +294,9 @@ describe("renderProductServiceView (Flags, Bugsink, Golink, Scout)", () => {
     expect(html).toContain("scout.sjer.red");
     expect(html).toContain("beta.scout.sjer.red");
     expect(html).toContain("Scout Discord onboarding");
+    expect(html).toContain(
+      'href="https://analytics.tailnet-1a49.ts.net/dashboards/scout-growth"',
+    );
     expect(html).toContain("RiotUpstreamTimeoutError");
   });
 });

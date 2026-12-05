@@ -13,9 +13,14 @@ import type {
   PostHogTopPage,
   PostHogTopReferrer,
 } from "@shepherdjerred/ops-model/facets.ts";
+import { analyticsDashboardUrl } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useMemo, type ReactNode } from "react";
 
-import { ServiceLink, services } from "#client/ops/ops-ui.tsx";
+import {
+  ExternalLinkButton,
+  ServiceLink,
+  services,
+} from "#client/ops/ops-ui.tsx";
 import { formatValue } from "#shared/ops-format";
 import { toneProps } from "#client/visuals/pill.ts";
 
@@ -306,9 +311,20 @@ export function ProductPostHogSections({
           </div>
         </SectionBlock>
       )}
-      <SectionBlock title="Site traffic & Core Web Vitals">
+      <SectionBlock
+        title="Site traffic & Core Web Vitals"
+        actions={
+          <ExternalLinkButton
+            link={{
+              kind: "posthog",
+              label: "Website Metrics",
+              url: analyticsDashboardUrl("website-metrics"),
+            }}
+          />
+        }
+      >
         <DataTable
-          caption="PostHog sites traffic and Core Web Vitals"
+          caption="Analytics sites traffic and Core Web Vitals"
           hideCaption
           rows={posthog.sites}
           rowKey={(site) => site.host}
@@ -317,9 +333,9 @@ export function ProductPostHogSections({
           defaultSort={{ key: "trend", direction: "descending" }}
           searchPlaceholder="Filter sites or hosts…"
           searchText={(site) => `${site.host} ${site.siteKey ?? ""}`}
-          exportFilename="posthog-sites"
+          exportFilename="analytics-sites"
           initialCap={20}
-          emptyMessage="No PostHog sites reported."
+          emptyMessage="No analytics sites reported."
         />
       </SectionBlock>
       <SectionBlock title="Top pages & external referrers">

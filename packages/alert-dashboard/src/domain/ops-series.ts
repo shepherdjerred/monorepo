@@ -217,21 +217,21 @@ export const SERIES_PRESETS: Record<SeriesPresetId, SeriesPreset> = {
     { legendLabel: "health_status", name: "apps" },
   ),
 
-  // Product / PostHog / Gaming / Media
+  // Product / Analytics / Gaming / Media
   "posthog-pageviews-by-site": single(
-    "PostHog pageviews (24h) by site",
+    "Analytics pageviews (24h) by site",
     "count",
     "sum by (site) (posthog_site_pageviews_24h)",
     { legendLabel: "site", name: "pageviews" },
   ),
   "posthog-dau-by-site": single(
-    "PostHog daily active users by site",
+    "Analytics daily active users by site",
     "count",
     "sum by (site) (posthog_site_dau_24h)",
     { legendLabel: "site", name: "dau" },
   ),
   "posthog-lcp-p75": single(
-    "PostHog p75 LCP by site",
+    "Analytics p75 LCP by site",
     "ms",
     "max by (site) (posthog_site_lcp_p75_ms)",
     { legendLabel: "site", name: "p75 lcp" },
