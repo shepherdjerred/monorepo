@@ -1,7 +1,4 @@
-import type {
-  DiscordGuildId,
-  DiscordAccountId,
-} from "@scout-for-lol/domain/identity/discord.ts";
+import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
@@ -200,45 +197,6 @@ function guildProfileDisplay(
   };
 }
 
-type HomePlayer = {
-  id: number;
-  alias: string;
-  serverId: DiscordGuildId;
-  discordId: DiscordAccountId | null;
-  accounts: {
-    riotGameName: string | null;
-    riotTagLine: string | null;
-    region: string;
-    lastMatchTime: Date | null;
-  }[];
-};
-
-function latestMatch(player: HomePlayer): Date | null {
-  return player.accounts.reduce<Date | null>((latest, account) => {
-    if (account.lastMatchTime === null) return latest;
-    return latest === null || account.lastMatchTime > latest
-      ? account.lastMatchTime
-      : latest;
-  }, null);
-}
-
-function homePlayer(
-  player: HomePlayer,
-  guilds: { id: DiscordGuildId; name: string; icon: string | null }[],
-) {
-  return {
-    playerId: player.id,
-    alias: player.alias,
-    guild: guildDisplay(guilds, player.serverId),
-    lastMatchTime: latestMatch(player),
-    accounts: player.accounts.map((account) => ({
-      gameName: account.riotGameName,
-      tagLine: account.riotTagLine,
-      region: account.region,
-    })),
-  };
-}
-
 export const consumerPlayerRouter = router({
   status: protectedProcedure
     .input(ConsumerPlayerStatusInput)
@@ -279,62 +237,6 @@ export const consumerPlayerRouter = router({
         viewerDiscordId: ctx.user.discordId,
       });
     }),
-
-  // Deprecated: replaced by `roster`. Kept, untouched, until the app's Players
-  // page switches over; then it is removed. (A `@deprecated` tag would fail
-  // the app's lint for as long as it still calls this.)
-  home: protectedProcedure.query(async ({ ctx }) => {
-    const guilds = await assertConsumerPlayerScope(ctx.user);
-    const guildIds = guilds.map((guild) =>
-      DiscordGuildIdSchema.parse(guild.id),
-    );
-    const players = await prisma.player.findMany({
-      where: { serverId: { in: guildIds } },
-      select: {
-        id: true,
-        alias: true,
-        serverId: true,
-        discordId: true,
-        accounts: {
-          select: {
-            riotGameName: true,
-            riotTagLine: true,
-            region: true,
-            lastMatchTime: true,
-          },
-        },
-      },
-    });
-    const yourProfiles = players
-      .filter((player) => player.discordId === ctx.user.discordId)
-      .toSorted((left, right) => {
-        const recent =
-          (latestMatch(right)?.getTime() ?? 0) -
-          (latestMatch(left)?.getTime() ?? 0);
-        return recent === 0 ? left.alias.localeCompare(right.alias) : recent;
-      })
-      .map((player) => homePlayer(player, guilds));
-    const recentPlayers = players
-      .filter(
-        (player) =>
-          player.discordId !== ctx.user.discordId &&
-          latestMatch(player) !== null,
-      )
-      .toSorted((left, right) => {
-        const leftMatch = latestMatch(left);
-        const rightMatch = latestMatch(right);
-        if (leftMatch === null || rightMatch === null) {
-          throw new Error("Recently active player is missing activity");
-        }
-        const recent = rightMatch.getTime() - leftMatch.getTime();
-        if (recent !== 0) return recent;
-        const alias = left.alias.localeCompare(right.alias);
-        return alias === 0 ? left.id - right.id : alias;
-      })
-      .slice(0, 6)
-      .map((player) => homePlayer(player, guilds));
-    return { yourProfiles, recentPlayers };
-  }),
 
   search: protectedProcedure
     .input(SearchInput)

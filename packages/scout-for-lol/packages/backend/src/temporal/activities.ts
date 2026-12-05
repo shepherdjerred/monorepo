@@ -7,7 +7,6 @@ import { PermanentImportError } from "#src/league/initial-history/errors.ts";
 import { createScoutBackgroundActivities } from "#src/temporal/background-activities.ts";
 import { runBackgroundJobByKind } from "#src/temporal/background-jobs.ts";
 import { createScoutLakeActivities } from "#src/temporal/lake/lake-activities.ts";
-import { withOrchestrationProducer } from "#src/temporal/orchestration-cutover.ts";
 import { createRealtimeActivities } from "#src/temporal/realtime-activities.ts";
 import { temporalWorkRetired } from "#src/temporal/work-features.ts";
 import { Context } from "@temporalio/activity";
@@ -231,15 +230,7 @@ function createBackgroundActivities(): ScoutTemporalActivityGroups["background"]
       }
       const nonSupportInput = NonSupportBackgroundJobInputSchema.parse(input);
       await heartbeatWhile({ kind: input.kind, phase: "running" }, () =>
-        [
-          "competition-refresh",
-          "competition-scheduled-updates",
-          "outreach",
-        ].includes(input.kind)
-          ? withOrchestrationProducer(async () => {
-              await runBackgroundJobByKind(nonSupportInput);
-            })
-          : runBackgroundJobByKind(nonSupportInput),
+        runBackgroundJobByKind(nonSupportInput),
       );
       Context.current().heartbeat({ kind: input.kind, phase: "complete" });
     },

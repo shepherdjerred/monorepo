@@ -1,5 +1,4 @@
-import type { DiscordChannelId } from "@scout-for-lol/domain/identity/discord.ts";
-import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import type {
   CompetitionCriteria,
   LeaguePuuid,
@@ -13,36 +12,10 @@ import {
   createCompetitionPlayerFixture,
   resetCompetitionFixtures,
 } from "#src/testing/competition-fixtures.ts";
-
-let sendShouldFail = false;
-let sentMessages: { channelId: DiscordChannelId; content: string }[] = [];
-
-class ChannelSendError extends Error {
-  constructor(
-    message: string,
-    public readonly channelId: DiscordChannelId,
-    public readonly permissionError: boolean,
-    public readonly originalError?: unknown,
-  ) {
-    super(message);
-    this.name = "ChannelSendError";
-  }
-}
-
-vi.doMock("../../discord/channel.js", () => ({
-  send: (message: string, channelId: DiscordChannelId) => {
-    if (sendShouldFail) {
-      return Promise.reject(new Error("temporary discord failure"));
-    }
-    sentMessages.push({ channelId, content: message });
-    return Promise.resolve({ id: "mock-message-id" });
-  },
-  ChannelSendError,
-}));
+import { handleCompetitionStarts } from "./lifecycle.ts";
 
 // Create a test database
 const { prisma } = createTestDatabase("lifecycle-test");
-const { handleCompetitionStarts } = await import("./lifecycle.js");
 const mostSoloGamesCriteria: CompetitionCriteria = {
   type: "MOST_GAMES_PLAYED",
   queues: ["solo"],
@@ -128,8 +101,8 @@ async function createStartedCompetition(startDate: Date, endDate: Date) {
 }
 
 beforeEach(async () => {
-  sendShouldFail = false;
-  sentMessages = [];
+  await prisma.matchNotificationIntent.deleteMany();
+  await prisma.scoutWorkflowStart.deleteMany();
   await resetCompetitionFixtures(prisma);
 });
 afterAll(async () => {
@@ -211,8 +184,8 @@ describe("Competition Lifecycle - Query for Starting", () => {
   });
 });
 
-describe("Competition Lifecycle - Start Retry Semantics", () => {
-  test("does not mark start processed when start notification fails", async () => {
+describe("Competition Lifecycle - Durable Start Queueing", () => {
+  test("queues one durable start announcement and is idempotent on repeat runs", async () => {
     const criteria = mostSoloGamesCriteria;
     const now = new Date("2025-01-15T12:00:00Z");
     const startDate = new Date("2025-01-15T10:00:00Z");
@@ -229,25 +202,15 @@ describe("Competition Lifecycle - Start Retry Semantics", () => {
     );
     await addTestParticipant(competitionId, playerId);
 
-    sendShouldFail = true;
+    await handleCompetitionStarts(prisma, now);
     await handleCompetitionStarts(prisma, now);
 
-    const afterFailure = await prisma.competition.findUniqueOrThrow({
+    const afterStart = await prisma.competition.findUniqueOrThrow({
       where: { id: competitionId },
     });
-    expect(afterFailure.startProcessedAt).toBeNull();
-    expect(afterFailure.startNotifiedAt).toBeNull();
-
-    sendShouldFail = false;
-    await handleCompetitionStarts(prisma, now);
-
-    const afterRetry = await prisma.competition.findUniqueOrThrow({
-      where: { id: competitionId },
-    });
-    expect(afterRetry.startProcessedAt).toEqual(now);
-    expect(afterRetry.startNotifiedAt).toEqual(now);
-    expect(afterRetry.startNotificationMessageId).toBe("mock-message-id");
-    expect(sentMessages).toHaveLength(1);
+    expect(afterStart.startProcessedAt).toEqual(now);
+    expect(await prisma.matchNotificationIntent.count()).toBe(1);
+    expect(await prisma.scoutWorkflowStart.count()).toBe(1);
   });
 });
 

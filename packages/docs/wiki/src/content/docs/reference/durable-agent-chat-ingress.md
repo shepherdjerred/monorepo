@@ -207,7 +207,7 @@ and [Discord delivery Activity](https://github.com/shepherdjerred/monorepo/blob/
 | Outage boundary   | Durability follows gateway receipt; Photon can exhaust its finite ingress retries; no history reconciliation                               |
 | Inspection        | `photonConversationState` query, child execution history, `photon_webhook_total`, `photon_delivery_total`                                  |
 | Rollback          | Disabled admission acknowledges new deliveries without dispatch; accepted commands finish                                                  |
-| Retired connector | BlueBubbles has no bootstrap, credential grant, Activity poller, or admission flags; its closed Workflow histories remain replayable       |
+| Retired connector | BlueBubbles has been removed (no bootstrap, credential grant, Activity poller, admission flags, or Workflow definitions)                   |
 
 Source: [Temporal package contract](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/README.md),
 [gateway mount](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/event-bridge/agent-task-api.ts),

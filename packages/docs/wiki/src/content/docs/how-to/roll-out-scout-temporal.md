@@ -239,38 +239,6 @@ proves they are drained.
 4. Refresh the report's run history and verify the delivery result. Retain the
    operation's audit record and Discord evidence for the investigated attempt.
 
-## Activate durable product producers
-
-1. Release compatible Workflow registrations, Activity workers, and the
-   database migration before changing the producer flag. Keep
-   `scout_durable_orchestration_enabled` false during this release.
-2. Verify the five-queue canary above against the deployed bundle. Check the
-   announcement follow-up gauge. A missing gauge or a negative value fails
-   this check.
-3. Record the pause state and note for competition refresh, competition
-   scheduled updates and outreach Schedules.
-   Pause active affected Schedules and wait for their old Activities to finish.
-   Preserve Schedules already paused by an operator.
-4. Enable the producer flag in `scout/beta` through the
-   [Flags operator workflow](/how-to/check-flag-inventory/). Activation
-   waits for requests already using the legacy path. Resume only Schedules
-   paused by this procedure, restoring their recorded state.
-5. Exercise nonempty competition, weekly, and outreach cases in the existing
-   beta guild.
-   Interrupt an Activity after a persisted checkpoint and verify resumption.
-   Confirm frozen content, stable IDs, S3 attachments, and delivery bookkeeping.
-6. Once the beta checks pass, repeat them and the cutover in production.
-   Preserve production's existing feature availability. A migration flag does
-   not enable Dares or other beta features in production.
-7. Retire compatibility code only after old-name starts have stopped, affected
-   open executions have drained, and open-run replay passes. Roll an
-   idle dispatcher with its rollover Signal; let its active child finish.
-   Record the last affected close time and exact deployed builds in the PR.
-
-If cutover fails, disable the producer flag and inspect committed work. After
-activation, flag rollback pauses new production; it does not restore direct
-sends. Keep compatible consumers running so committed work can complete.
-
 ## Repeat in production
 
 Promote the accepted beta version set to `scout-for-lol/prod` through Delivery

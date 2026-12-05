@@ -9,7 +9,6 @@ import {
   ApplicationFailure,
   WorkflowExecutionAlreadyStartedError,
 } from "@temporalio/common";
-import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import type { ScoutStage } from "#src/contracts.ts";
 import type { ScoutPrematchGameRef } from "#src/pipeline-contracts.ts";
 import {
@@ -215,11 +214,10 @@ export async function scoutPrematchGameWorkflow(
   // `deprecatePatch` keeps the marker here so a rollback to a bundle that
   // still gates on it replays this history.
   deprecatePatch(SCOUT_PREMATCH_DELIVERY_PATCH);
-  if (observedSomething && !patched("scout-free-dares-v1")) {
-    await openGameMarkets(activities, {
-      stage: input.stage,
-      riotMatchId,
-    });
+  // The free-Dares patch retired the market-opening step; every retained
+  // history recorded this marker, so `deprecatePatch` preserves replay.
+  if (observedSomething) {
+    deprecatePatch("scout-free-dares-v1");
   }
   const { notifications } = await startMatchFanOutChildren(
     input.stage,
@@ -288,23 +286,6 @@ async function recordLiveRosterForm(input: {
     if (isCancellation(error)) throw error;
     log.error("Live roster recent form failed; the capture stands", {
       gameRef: `${input.gameRef.platform}_${input.gameRef.gameId}`,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
-}
-
-/** Preserve the Activity command order of retained prematch histories. */
-async function openGameMarkets(
-  activities: ReturnType<typeof realtimePipelineActivities>,
-  ref: { stage: ScoutStage; riotMatchId: RiotMatchId },
-): Promise<void> {
-  setWorkflowPhase("**Phase:** completing the retained prematch step");
-  try {
-    await activities.openPrematchMarkets(ref);
-  } catch (error) {
-    if (isCancellation(error)) throw error;
-    log.error("Retained prematch step failed; proceeding to announcement", {
-      riotMatchId: ref.riotMatchId,
       error: error instanceof Error ? error.message : String(error),
     });
   }

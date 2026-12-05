@@ -9,7 +9,6 @@ import { scoutTaskQueues } from "#src/identifiers.ts";
 import {
   createScoutPrematchStore,
   scoutPrematchActivityStubs,
-  scoutPrematchBackgroundStubs,
   GAME_REF,
 } from "./prematch.test-fixtures.ts";
 import { createScoutWorkerPool } from "./worker-pool.test-fixtures.ts";
@@ -64,11 +63,11 @@ async function bundleWithGateOff(
   }
 }
 
-async function startLegacyGame(
-  legacyBundle: Awaited<ReturnType<typeof bundleWorkflowCode>>,
-  workflowId: string,
-  options: { background: boolean },
-) {
+test("replays a prematch history recorded before the live roster step existed", async () => {
+  const legacyBundle = await bundleWithGateOff(
+    String.raw`patched\(\s*SCOUT_PREMATCH_LIVE_ROSTER_PATCH\s*\)`,
+    "Expected the live roster patch boundary",
+  );
   const store = createScoutPrematchStore();
   await pool.start(
     await Worker.create({
@@ -84,20 +83,13 @@ async function startLegacyGame(
       activities: scoutPrematchActivityStubs(store),
     }),
   );
-  if (options.background) {
-    await pool.start(
-      await Worker.create({
-        connection: environment.nativeConnection,
-        taskQueue: scoutTaskQueues("dev").background,
-        activities: scoutPrematchBackgroundStubs(store),
-      }),
-    );
-  }
+  // No background worker is started: the release this models never asked for
+  // one, and a run that did would hang rather than finish.
   const handle = await environment.client.workflow.start(
     "scoutPrematchGameWorkflow",
     {
       taskQueue: scoutTaskQueues("dev").workflow,
-      workflowId,
+      workflowId: "retained-prematch-before-live-roster",
       args: [
         scoutPrematchGameInputCodec.serialize({
           stage: "dev",
@@ -107,37 +99,7 @@ async function startLegacyGame(
     },
   );
   await handle.result();
-  return { store, history: await handle.fetchHistory() };
-}
-
-test("replays a retained prematch history that issued the retired market Activity", async () => {
-  const legacyBundle = await bundleWithGateOff(
-    String.raw`patched\(\s*["']scout-free-dares-v1["']\s*\)`,
-    "Expected the free-Dare patch boundary",
-  );
-  // The legacy bundle is the current code with one gate forced off, so it
-  // still runs the live-roster step and needs its queue served.
-  const { store, history } = await startLegacyGame(
-    legacyBundle,
-    "retained-prematch-market-command",
-    { background: true },
-  );
-  expect(store.calls).toContain("openPrematchMarkets");
-  await Worker.runReplayHistory({ workflowsPath }, history);
-}, 120_000);
-
-test("replays a prematch history recorded before the live roster step existed", async () => {
-  const legacyBundle = await bundleWithGateOff(
-    String.raw`patched\(\s*SCOUT_PREMATCH_LIVE_ROSTER_PATCH\s*\)`,
-    "Expected the live roster patch boundary",
-  );
-  // No background worker is started: the release this models never asked for
-  // one, and a run that did would hang rather than finish.
-  const { store, history } = await startLegacyGame(
-    legacyBundle,
-    "retained-prematch-before-live-roster",
-    { background: false },
-  );
+  const history = await handle.fetchHistory();
   expect(store.rosterReads).toEqual([]);
   expect(JSON.stringify(history)).not.toContain("recordLiveRosterRecentForm");
   await Worker.runReplayHistory({ workflowsPath }, history);

@@ -12,7 +12,6 @@
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { DiscordGuildIdSchema, type DiscordGuildId } from "@scout-for-lol/data";
 import { runOutreach } from "#src/league/tasks/outreach/index.ts";
-import { mockClient } from "#src/testing/discord-mocks.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import { testAccountId, testGuildId } from "#src/testing/test-ids.ts";
 
@@ -20,14 +19,6 @@ const { prisma } = createTestDatabase("outreach-membership");
 
 const stillInstalled = testGuildId("721");
 const alreadyRemoved = testGuildId("722");
-
-/** Empty cache, never ready — exactly what a gatewayless role's client is. */
-function gatewaylessClient() {
-  return mockClient({
-    isReady: () => false,
-    guilds: { cache: new Map() },
-  });
-}
 
 async function seedInstall(
   serverId: DiscordGuildId,
@@ -63,7 +54,7 @@ describe("outreach membership", () => {
     await seedInstall(alreadyRemoved);
     const asked: string[] = [];
 
-    await runOutreach(gatewaylessClient(), {
+    await runOutreach({
       dryRun: true,
       db: prisma,
       isInstalled: (guildId) => {
@@ -85,7 +76,7 @@ describe("outreach membership", () => {
     await seedInstall(alreadyRemoved);
     const considered: string[] = [];
 
-    await runOutreach(gatewaylessClient(), {
+    await runOutreach({
       dryRun: true,
       db: prisma,
       isInstalled: (guildId) => {
@@ -100,7 +91,7 @@ describe("outreach membership", () => {
   test("no installs means no membership questions", async () => {
     const asked: string[] = [];
 
-    await runOutreach(gatewaylessClient(), {
+    await runOutreach({
       dryRun: true,
       db: prisma,
       isInstalled: (guildId) => {
@@ -116,7 +107,7 @@ describe("outreach membership", () => {
     await seedInstall(stillInstalled, { analyticsLifecycleTracked: false });
     const asked: string[] = [];
 
-    await runOutreach(gatewaylessClient(), {
+    await runOutreach({
       dryRun: true,
       db: prisma,
       isInstalled: (guildId) => {

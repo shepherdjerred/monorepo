@@ -1,8 +1,15 @@
-import { proxyActivities, setHandler } from "@temporalio/workflow";
+import {
+  proxyActivities,
+  setHandler,
+  workflowInfo,
+} from "@temporalio/workflow";
+import type { z } from "zod/v4";
 import {
   AGENT_CHAT_COMMAND_WAIT_TIMEOUT_MS,
+  AGENT_CHAT_INGRESS_ADMISSION_TIMEOUT_MS,
   AGENT_CHAT_INGRESS_MAX_ATTEMPTS,
   AGENT_CHAT_INGRESS_WAIT_TIMEOUT_MS,
+  AgentChatTurnResultSchema,
 } from "#shared/agent/agent-chat.ts";
 import { PreparedImessageCommandSchema } from "#shared/agent/agent-chat-imessage.ts";
 import type { HttpAgentChatActivities } from "#shared/agent/agent-chat-http.ts";
@@ -13,7 +20,6 @@ import {
   type PhotonActivities,
 } from "#shared/agent/agent-chat-photon.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-import { imessageReplyContent } from "#workflows/imessage/reply-content.ts";
 
 const preparation = proxyActivities<
   Pick<PhotonActivities, "preparePhotonCommand">
@@ -37,6 +43,27 @@ const delivery = proxyActivities<
   retry: { maximumAttempts: 1 },
 });
 
+async function photonReplyContent(
+  prepared: z.infer<typeof PreparedImessageCommandSchema>,
+): Promise<string> {
+  if (prepared.kind === "message") return prepared.content;
+  try {
+    const providerStartDeadline = new Date(
+      workflowInfo().startTime.getTime() +
+        AGENT_CHAT_INGRESS_ADMISSION_TIMEOUT_MS,
+    ).toISOString();
+    const result = AgentChatTurnResultSchema.parse(
+      await execution.executeHttpAgentChatCommand({
+        command: prepared.command,
+        providerStartDeadline,
+      }),
+    );
+    return result.finalText;
+  } catch {
+    return "The durable agent chat request failed. Check its Temporal execution; it will not automatically repeat provider effects.";
+  }
+}
+
 export async function photonAgentChatWorkflow(
   rawCommand: PhotonCommand,
 ): Promise<void> {
@@ -45,7 +72,7 @@ export async function photonAgentChatWorkflow(
   const prepared = PreparedImessageCommandSchema.parse(
     await preparation.preparePhotonCommand(command),
   );
-  const content = await imessageReplyContent(prepared, execution);
+  const content = await photonReplyContent(prepared);
   await delivery.deliverPhotonResponse({
     messageId: command.messageId,
     spaceId: command.spaceId,

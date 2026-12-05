@@ -11,10 +11,6 @@ import {
   productAnnouncementOf,
 } from "#src/temporal/notification/product/announcement.ts";
 import { repairProductAnnouncementFollowUps } from "#src/temporal/notification/product/follow-up.ts";
-import {
-  orchestrationMode,
-  withOrchestrationProducer,
-} from "#src/temporal/orchestration-cutover.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import { testAccountId, testGuildId } from "#src/testing/test-ids.ts";
 import { IsoInstantSchema } from "@scout-for-lol/domain/identity/brands.ts";
@@ -31,70 +27,12 @@ beforeEach(async () => {
   await db.matchNotificationIntent.deleteMany();
   await db.scoutWorkflowStart.deleteMany();
   await db.dmAuditLog.deleteMany();
-  await db.scoutOrchestrationCutover.deleteMany();
 });
 afterAll(async () => {
   await db.$disconnect();
 });
 
 describe("durable product announcements", () => {
-  test("activation drains an in-flight legacy producer before any durable producer can enter", async () => {
-    const events: string[] = [];
-    let release: (() => void) | undefined;
-    let entered: (() => void) | undefined;
-    const ready = new Promise<void>((resolve) => {
-      entered = resolve;
-    });
-    const legacy = withOrchestrationProducer(
-      async () => {
-        expect(await orchestrationMode(db, async () => true)).toBe("legacy");
-        entered?.();
-        await new Promise<void>((resolve) => {
-          release = resolve;
-        });
-        events.push("legacy-finished");
-      },
-      db,
-      async () => false,
-    );
-    await ready;
-    const durable = withOrchestrationProducer(
-      async () => {
-        events.push("durable-entered");
-        expect(await orchestrationMode(db, async () => false)).toBe("durable");
-      },
-      db,
-      async () => true,
-    );
-    await vi.waitFor(async () => {
-      const [row] = await db.$queryRaw<
-        { waiting: number }[]
-      >`SELECT count(*)::int AS waiting FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND classid = hashtext('scout-v2-effect')::oid AND objid = hashtext('scout-temporal-durability-v1')::oid`;
-      expect(row?.waiting).toBe(1);
-    });
-    expect(await db.scoutOrchestrationCutover.count()).toBe(0);
-    if (release === undefined)
-      throw new Error("Expected a legacy producer awaiting release");
-    release();
-    await Promise.all([legacy, durable]);
-    expect(events).toEqual(["legacy-finished", "durable-entered"]);
-    expect(
-      await withOrchestrationProducer(
-        async () => await orchestrationMode(db),
-        db,
-        async () => false,
-      ),
-    ).toBe("paused");
-  });
-
-  test("cutover is monotonic: disabling the flag pauses rather than restoring direct sends", async () => {
-    expect(await orchestrationMode(db, async () => false)).toBe("legacy");
-    expect(await orchestrationMode(db, async () => true)).toBe("durable");
-    expect(await orchestrationMode(db, async () => true)).toBe("durable");
-    expect(await orchestrationMode(db, async () => false)).toBe("paused");
-    expect(await db.scoutOrchestrationCutover.count()).toBe(1);
-  });
-
   test("a failed occurrence commit cannot strand a reservation or a start request", async () => {
     await expect(
       db.$transaction(async (tx) => {

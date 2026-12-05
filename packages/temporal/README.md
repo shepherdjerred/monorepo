@@ -1398,8 +1398,8 @@ retry window during an ingress outage, requiring the sender to resend.
 Inspect `photonConversationState` for pending commands and ordering. Gateway
 metrics `photon_webhook_total` and `photon_delivery_total` expose bounded outcome
 labels without message bodies. Disabling admission lets accepted work settle.
-BlueBubbles has no bootstrap, credentials, Activity poller, or admission flags.
-Its Workflow definitions remain only for replay of closed histories.
+BlueBubbles has been removed (no bootstrap, credentials, Activity poller,
+admission flags, or Workflow definitions).
 
 The pinned Spectrum 12.16.0 packages have declaration-only Bun patches. Core's
 optional generic fields admit `undefined` with `exactOptionalPropertyTypes`;

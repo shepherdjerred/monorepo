@@ -29,7 +29,6 @@
  * that route managed 1 delivery out of 15 attempts.
  */
 
-import { type Client } from "discord.js";
 import {
   DiscordAccountIdSchema,
   DiscordGuildIdSchema,
@@ -37,9 +36,7 @@ import {
 } from "@scout-for-lol/data/index.ts";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
 import { readOutreachState } from "#src/discord/utils/outreach-state.ts";
-import { sendDM } from "#src/discord/utils/dm.ts";
 import type { DmKind } from "#src/discord/utils/dm-contracts.ts";
-import { orchestrationMode } from "#src/temporal/orchestration-cutover.ts";
 import { queueOutreachAnnouncement } from "#src/league/tasks/outreach/durable-announcement.ts";
 import { NON_CORE_MESSAGE_BUDGET } from "#src/discord/utils/message-budget.ts";
 import { truncateDiscordMessage } from "#src/discord/utils/message.ts";
@@ -220,7 +217,6 @@ async function readGuildState(
  *   real fire, because the failure mode is messaging real people.
  */
 export async function runOutreach(
-  client: Client,
   options: {
     dryRun?: boolean;
     /**
@@ -236,8 +232,6 @@ export async function runOutreach(
 ): Promise<void> {
   const dryRun = options.dryRun ?? false;
   const db = options.db ?? prisma;
-  const mode = dryRun ? "legacy" : await orchestrationMode(db);
-  if (mode === "paused") return;
   const isInstalled =
     options.isInstalled ??
     (async (guildId: DiscordGuildId) => await isScoutInstalledInGuild(guildId));
@@ -254,7 +248,7 @@ export async function runOutreach(
     where: { analyticsLifecycleTracked: true, removedAt: null },
   });
 
-  const delivered = { sent: 0, queued: 0 };
+  let queued = 0;
   let skipped = 0;
 
   for (const install of installs) {
@@ -308,52 +302,21 @@ export async function runOutreach(
       continue;
     }
 
-    if (mode === "durable") {
-      const status = await queueOutreachAnnouncement(db, {
-        guildId,
-        recipientId: DiscordAccountIdSchema.parse(install.addedByDiscordId),
-        serverName: install.serverName,
-        installedAt: install.installedAt,
-        stage: plan.stage,
-        kind: plan.kind,
-        message: plan.message,
-        occurredAt: now,
-      });
-      recordOutreachDelivery(delivered, plan.stage, status);
-      continue;
-    }
-
-    const status = await sendDM({
-      client,
-      userId: DiscordAccountIdSchema.parse(install.addedByDiscordId),
-      message: plan.message,
-      kind: plan.kind,
+    const status = await queueOutreachAnnouncement(db, {
       guildId,
-      budget: {
-        guildId,
-        serverName: install.serverName,
-        installedAt: install.installedAt,
-        ladderStage: plan.stage,
-      },
+      recipientId: DiscordAccountIdSchema.parse(install.addedByDiscordId),
+      serverName: install.serverName,
+      installedAt: install.installedAt,
+      stage: plan.stage,
+      kind: plan.kind,
+      message: plan.message,
+      occurredAt: now,
     });
-
-    recordOutreachDelivery(delivered, plan.stage, status);
-    logger.info(
-      `[Outreach] Stage ${plan.stage.toString()} (${plan.kind}) to ${install.addedByDiscordId} for ${install.serverName}: ${status}`,
-    );
+    outreachMessagesTotal.inc({ stage: plan.stage.toString(), status });
+    if (status === "queued") queued += 1;
   }
 
   logger.info(
-    `[Outreach] ✅ Completed in ${(Date.now() - startTime).toString()}ms — ${installs.length.toString()} guild(s) evaluated, ${delivered.sent.toString()} sent, ${delivered.queued.toString()} queued, ${skipped.toString()} skipped`,
+    `[Outreach] ✅ Completed in ${(Date.now() - startTime).toString()}ms — ${installs.length.toString()} guild(s) evaluated, ${queued.toString()} queued, ${skipped.toString()} skipped`,
   );
-}
-
-function recordOutreachDelivery(
-  counts: { sent: number; queued: number },
-  stage: number,
-  status: string,
-): void {
-  outreachMessagesTotal.inc({ stage: stage.toString(), status });
-  if (status === "sent") counts.sent++;
-  if (status === "queued") counts.queued++;
 }

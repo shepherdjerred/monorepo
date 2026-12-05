@@ -427,7 +427,7 @@ describe("V2 prematch delivery", () => {
     prematchIntentKeyOf(GAME_REF, channelId),
   );
 
-  test("starts one notification child per minted intent without opening markets", async () => {
+  test("starts one notification child per minted intent", async () => {
     const store = createScoutPrematchStore();
     await startPrematchWorkers(store);
 
@@ -442,8 +442,6 @@ describe("V2 prematch delivery", () => {
       );
     }
     expect(store.delivered.toSorted()).toEqual(keys.toSorted());
-    // The pool stood before either child was started.
-    expect(store.calls).not.toContain("openPrematchMarkets");
   }, 90_000);
 
   test("delivers each intent once across a v1 → V2 flip and a second capture", async () => {
@@ -469,23 +467,6 @@ describe("V2 prematch delivery", () => {
     // One child read, for the one intent V2 owed: nobody was told twice.
     expect(store.childReads).toEqual([v2Key]);
   }, 90_000);
-
-  test("repeated captures never schedule the retired Activity", async () => {
-    const store = createScoutPrematchStore();
-    await startPrematchWorkers(store);
-    await captureGame("prematch-delivery-repeat-1");
-    await captureGame("prematch-delivery-repeat-2");
-    expect(store.calls).not.toContain("openPrematchMarkets");
-  }, 90_000);
-
-  test("opens no market for a game that ended before the capture ran", async () => {
-    const store = createScoutPrematchStore({ live: false });
-    await startPrematchWorkers(store);
-
-    await captureGame("prematch-delivery-ended");
-
-    expect(store.calls).not.toContain("openPrematchMarkets");
-  }, 60_000);
 
   test("the delivery patch id is the one recorded histories will name", () => {
     expect(SCOUT_PREMATCH_DELIVERY_PATCH).toBe("scout-v2-prematch-delivery");

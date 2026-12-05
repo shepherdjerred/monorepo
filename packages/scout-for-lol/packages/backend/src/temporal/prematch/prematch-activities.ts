@@ -25,7 +25,6 @@ export type ScoutPrematchActivities = Pick<
   | "discoverPrematchGames"
   | "archivePrematchSnapshot"
   | "planPrematchFanOut"
-  | "openPrematchMarkets"
   | "runPrematchMaintenance"
 >;
 
@@ -49,13 +48,6 @@ export function createScoutPrematchActivities(): ScoutPrematchActivities {
           return await archivePrematchSnapshot(input);
         },
       ),
-    // Wire-only alias for retained histories. New Workflows skip this command.
-    openPrematchMarkets: () =>
-      Promise.resolve({
-        guard: { outcome: "already-applied" },
-        fact: { outcome: "already-applied" },
-        effects: 0,
-      }),
     planPrematchFanOut: async (input) =>
       await heartbeatWhile(
         {
