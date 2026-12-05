@@ -40,7 +40,10 @@ import {
   type SweepSummary,
 } from "./reddit-outreach/sweep-audit.ts";
 import { publishCandidate } from "./reddit-outreach/sweep-publication.ts";
-import { recheckLoggedOutRedditAccount } from "./reddit-outreach/ownership.ts";
+import {
+  recheckLoggedOutRedditAccount,
+  recoverClosedRedditRead,
+} from "./reddit-outreach/ownership.ts";
 import { verifyRedditPromotionFeed } from "./reddit-outreach/restore-account.ts";
 import {
   countDecisionRejections,
@@ -206,7 +209,8 @@ export async function runRedditOutreachSweep(input: SweepInput) {
       recordSweepFailure(summary, "browser cleanup", error, "browser");
     },
   });
-  if (!summary.preview)
+  if (!summary.preview) {
+    await recoverClosedRedditRead(store, signal);
     await recheckLoggedOutRedditAccount({
       store,
       owner: summary.occurrenceId,
@@ -219,6 +223,7 @@ export async function runRedditOutreachSweep(input: SweepInput) {
           browser.beforeRedditNavigation,
         ),
     });
+  }
   const services = { ...input, browser, dataset };
   const rules = new Map<string, string>();
   const coverage = new Map<string, RedditOutreachCoverage>();

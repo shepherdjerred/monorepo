@@ -1,4 +1,7 @@
+import { Context } from "@temporalio/activity";
 import { z } from "zod/v4";
+import { createTemporalReadClient } from "#client";
+import { parseTemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 import type { PromotionStore } from "#activities/promotion/store.ts";
 import { RedditBrowserReadError } from "#activities/promotion/reddit-discovery/browser-reader.ts";
 
@@ -10,6 +13,7 @@ export const RedditAccountStateSchema = z.strictObject({
   lastFailureAt: z.iso.datetime().nullable().default(null),
 });
 const ACCOUNT_KEY = "reddit-outreach/account.json";
+const READ_OWNER_SUFFIX = "/read";
 const SESSION_RECHECK_KEY = "reddit-outreach/session-recheck-at.json";
 const SessionRecheckAtSchema = z.iso.datetime();
 const REDDIT_SESSION_RECHECK_MS = 30 * 60_000;
@@ -172,6 +176,75 @@ export async function withRedditPromotionAccount<T>(
   } finally {
     await releaseRedditPromotionAccount(store, owner);
   }
+}
+
+/** Only operations that cannot submit a Reddit post or reply use this owner. */
+export function withRedditPromotionAccountRead<T>(
+  store: PromotionStore,
+  occurrenceId: string,
+  read: () => Promise<T>,
+): Promise<T> {
+  return withRedditPromotionAccount(
+    store,
+    `${occurrenceId}${READ_OWNER_SUFFIX}`,
+    read,
+  );
+}
+
+export async function reconcileClosedRedditReadOwner(
+  store: PromotionStore,
+  ownerClosed: (workflowId: string, runId: string) => Promise<boolean>,
+): Promise<string | null> {
+  const current = await store.read(ACCOUNT_KEY, RedditAccountStateSchema);
+  if (current === undefined) return null;
+  const { owner } = current.value;
+  if (owner?.endsWith(READ_OWNER_SUFFIX) !== true) return null;
+  const execution = owner.slice(0, -READ_OWNER_SUFFIX.length);
+  const separator = execution.lastIndexOf("/");
+  const runId = z.uuid().safeParse(execution.slice(separator + 1));
+  if (separator <= 0 || !runId.success) return null;
+  if (!(await ownerClosed(execution.slice(0, separator), runId.data)))
+    return null;
+
+  return (await store.put(
+    ACCOUNT_KEY,
+    { ...current.value, owner: null },
+    current.etag,
+  ))
+    ? owner
+    : null;
+}
+
+export async function recoverClosedRedditRead(
+  store: PromotionStore,
+  signal: AbortSignal,
+) {
+  const context = Context.current();
+  const owner = await reconcileClosedRedditReadOwner(
+    store,
+    async (workflowId, runId) => {
+      const lookupSignal = AbortSignal.any([signal, AbortSignal.timeout(4000)]);
+      try {
+        const client = await createTemporalReadClient(
+          parseTemporalNamespace(context.info.namespace),
+          { connectTimeout: 4000 },
+        );
+        const execution = await client.connection.withAbortSignal(
+          lookupSignal,
+          () => client.workflow.getHandle(workflowId, runId).describe(),
+        );
+        return execution.closeTime !== undefined;
+      } catch {
+        context.log.warn("Could not verify a Reddit read owner", {
+          workflowId,
+          runId,
+        });
+        return false;
+      }
+    },
+  );
+  if (owner !== null)
+    context.log.info("Released a closed Reddit read owner", { owner });
 }
 
 async function releaseRedditPromotionAccount(

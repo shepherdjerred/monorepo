@@ -4,11 +4,99 @@ import { RedditBrowserReadError } from "#activities/promotion/reddit-discovery/b
 import {
   readRedditPromotionAccount,
   recheckLoggedOutRedditAccount,
+  reconcileClosedRedditReadOwner,
   recordRedditAccountFailure,
   recordRedditAccountSuccess,
   restoreRedditPromotionAccount,
   withRedditPromotionAccount,
+  withRedditPromotionAccountRead,
 } from "./ownership.ts";
+
+describe("closed Reddit read owners", () => {
+  const key = "reddit-outreach/account.json";
+  const workflowId = "the-storm-reddit-outreach-workflow-2026-12-04T05:05:00Z";
+  const runId = "01a23f71-125e-7ee2-8b9e-8a15aa98a7ed";
+  const occurrenceId = `${workflowId}/${runId}`;
+  const readOwner = `${occurrenceId}/read`;
+
+  it("marks a read and releases its ownership on normal exit", async () => {
+    const store = memoryPromotionStore();
+    await withRedditPromotionAccountRead(store, occurrenceId, async () => {
+      expect(await readRedditPromotionAccount(store)).toMatchObject({
+        owner: readOwner,
+      });
+    });
+    expect(await readRedditPromotionAccount(store)).toMatchObject({
+      owner: null,
+    });
+  });
+
+  it("releases a proven closed read owner while preserving the existing hold", async () => {
+    const store = memoryPromotionStore();
+    await store.put(key, { owner: readOwner, hold: "challenge" }, undefined);
+    const closed = vi.fn(async () => true);
+    expect(await reconcileClosedRedditReadOwner(store, closed)).toBe(readOwner);
+    expect(closed).toHaveBeenCalledExactlyOnceWith(workflowId, runId);
+    expect(await readRedditPromotionAccount(store)).toMatchObject({
+      owner: null,
+      hold: "challenge",
+    });
+  });
+
+  it("retains active reads and owners whose operation was not marked read-only", async () => {
+    const readStore = memoryPromotionStore();
+    await readStore.put(key, { owner: readOwner }, undefined);
+    expect(
+      await reconcileClosedRedditReadOwner(readStore, async () => false),
+    ).toBeNull();
+    expect(await readRedditPromotionAccount(readStore)).toMatchObject({
+      owner: readOwner,
+    });
+
+    const writeStore = memoryPromotionStore();
+    await writeStore.put(key, { owner: occurrenceId }, undefined);
+    const closed = vi.fn(async () => true);
+    expect(await reconcileClosedRedditReadOwner(writeStore, closed)).toBeNull();
+    expect(closed).not.toHaveBeenCalled();
+    expect(await readRedditPromotionAccount(writeStore)).toMatchObject({
+      owner: occurrenceId,
+    });
+  });
+
+  it("keeps a record changed while the closed execution is being checked", async () => {
+    const store = memoryPromotionStore();
+    await store.put(key, { owner: readOwner }, undefined);
+    const released = await reconcileClosedRedditReadOwner(store, async () => {
+      await recordRedditAccountFailure(store, { kind: "challenge" });
+      return true;
+    });
+    expect(released).toBeNull();
+    expect(await readRedditPromotionAccount(store)).toMatchObject({
+      owner: readOwner,
+      hold: "challenge",
+    });
+  });
+
+  it("stops an old read from completing if its ownership was reclaimed", async () => {
+    const store = memoryPromotionStore();
+    const started = Promise.withResolvers<undefined>();
+    const finish = Promise.withResolvers<undefined>();
+    const read = withRedditPromotionAccountRead(store, occurrenceId, () => {
+      started.resolve(undefined);
+      return finish.promise;
+    });
+    await started.promise;
+    const stopped = expect(read).rejects.toThrow("ownership changed");
+    await reconcileClosedRedditReadOwner(store, async () => true);
+    await withRedditPromotionAccount(store, "new-publisher", async () => {
+      finish.resolve(undefined);
+      await stopped;
+      expect(await readRedditPromotionAccount(store)).toMatchObject({
+        owner: "new-publisher",
+      });
+    });
+  });
+});
 
 describe("shared Reddit account availability", () => {
   it("blocks the next job after a rate-limited browser read and honors its deadline", async () => {

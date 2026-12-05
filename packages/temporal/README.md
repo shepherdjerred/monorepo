@@ -1628,8 +1628,11 @@ presents a security challenge, restore the signed-in profile, then start
 `restoreStormRedditAccount` on
 `monorepo-workflows` in `prod` with `{ "reason": "..." }`. It verifies a
 signed-in read before clearing the hold.
-A crashed owner is retained for inspection, rather than
-being expired while a remote write might still settle. Comment verification
+A sweep can release an abandoned browser read after Temporal confirms that
+the exact owning execution closed. It releases only the recorded read owner
+and preserves account holds and cooldowns. A crashed publishing owner or an
+older owner without a recorded operation stays held for inspection while a
+remote write might still settle. Comment verification
 requires the exact author, parent post, content and creation time on a public
 comment permalink; the author's signed-in view is insufficient. Sweep audits
 and reply receipts live under `storm/promotion/v1/prod/reddit-outreach/` and feed
