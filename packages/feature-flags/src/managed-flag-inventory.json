@@ -3867,6 +3867,18 @@
       ]
     },
     {
+      "key": "the-storm-rwfbots-bonding-enabled",
+      "owner": "the-storm",
+      "namespace": "the-storm",
+      "source": "the-storm-rwfbots-bonding",
+      "purpose": "Enables persistent bot-player bonding memory, relationship progression, and bonding-aware chat in Red Warfare",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "the-storm-rwf-candidate-visits-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",
