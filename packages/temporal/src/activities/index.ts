@@ -4,6 +4,7 @@ import { dnsAuditActivities } from "./homelab/dns-audit.ts";
 import { pqProbeActivities } from "./infra/pq-probe/activities.ts";
 import { siteHealthActivities } from "./infra/site-health/activities.ts";
 import { haActivities } from "./ha.ts";
+import { litterRobotMetricsActivities } from "./ha/litter-robot-metrics.ts";
 import { petCareAlertActivities } from "./pet-care-alerts.ts";
 import { homelabAuditActivities } from "./homelab/homelab-audit.ts";
 import { homelabAuditCollectorActivities } from "./homelab/homelab-audit-collectors.ts";
@@ -75,6 +76,7 @@ import { gitBackupActivities } from "./repo/git-backup.ts";
 
 export const homeActivities = {
   ...haActivities,
+  ...litterRobotMetricsActivities,
   ...weatherActivities,
   ...outcomeActivities,
 };
