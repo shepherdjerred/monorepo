@@ -1,6 +1,3 @@
-diff --git a/node_modules/typedoc/node_modules/markdown-it/.bun-tag-d3d9168e9f4ac51c b/.bun-tag-d3d9168e9f4ac51c
-new file mode 100644
-index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 diff --git a/lib/index.mjs b/lib/index.mjs
 index 482bf9eafa9b400b489d3c9eece82f9ed5b8e00c..9caaedbabc9b19c3dc7b9339454e7e6474166ba0 100644
 --- a/lib/index.mjs
