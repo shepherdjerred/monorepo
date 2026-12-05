@@ -316,9 +316,6 @@
     "packages/discord-plays-pokemon/packages/common": {
       "project": ["src/**/*.ts"]
     },
-    "packages/discord-plays-pokemon/packages/frontend": {
-      "project": ["src/**/*.{ts,tsx,css}", "*.ts"]
-    },
     "packages/discord-plays-pokemon": {
       "entry": ["scripts/**/*.ts"],
       "project": ["scripts/**/*.ts"]
@@ -334,10 +331,6 @@
     "packages/discord-plays-mario-kart/packages/common": {
       "entry": ["src/index.ts"],
       "project": ["src/**/*.ts"]
-    },
-    "packages/discord-plays-mario-kart/packages/frontend": {
-      "entry": ["src/**/*.test.ts"],
-      "project": ["src/**/*.{ts,tsx,css}", "*.ts"]
     },
     "packages/scout-for-lol/packages/backend": {
       "entry": ["src/**/*.test.ts", "scripts/**/*.ts"],

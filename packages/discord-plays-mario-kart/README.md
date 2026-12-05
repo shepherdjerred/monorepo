@@ -152,12 +152,11 @@ upstream CI. On Linux, they come from system packages.
 The input path — **browser keypress → Socket.IO → backend → engine → game** —
 is covered at three levels:
 
-| Level            | What it proves                                                                                                                                                                             | Where                                                                                         | CI?       |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- | --------- |
-| Frontend mapping | `KeyboardEvent.code` → the `PlayerInputState` the browser ships (KEYMAP / `computeState`, schema-valid)                                                                                    | [`frontend/src/input-map.test.ts`](./packages/frontend/src/input-map.test.ts)                 | ✅        |
-| Server plumbing  | a real Socket.IO client → `createSocket` (schema parse) → `handleRequest` → `emulator.setPlayerInput` with the right state; seat gating, schema rejection, release/disconnect clears input | [`backend/src/webserver/dispatch.test.ts`](./packages/backend/src/webserver/dispatch.test.ts) | ✅        |
-| Engine           | the bridge protocol, the engine's pacing, input-to-frame attribution, snapshots and screenshots against a fake game; process paths and dead-game handling against a fake binary            | [`backend/src/engine/spaghetti/`](./packages/backend/src/engine/spaghetti/)                   | ✅        |
-| Game effect      | input actually moves the running game (boots the real port + ROM; a steer shows in the latching frame, a hop shows on the browser canvas)                                                  | `e2e:native-latency`, `e2e:press-to-paint`                                                    | ⛔ manual |
+| Level           | What it proves                                                                                                                                                                             | Where                                                                                         | CI?       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- | --------- |
+| Server plumbing | a real Socket.IO client → `createSocket` (schema parse) → `handleRequest` → `emulator.setPlayerInput` with the right state; seat gating, schema rejection, release/disconnect clears input | [`backend/src/webserver/dispatch.test.ts`](./packages/backend/src/webserver/dispatch.test.ts) | ✅        |
+| Engine          | the bridge protocol, the engine's pacing, input-to-frame attribution, snapshots and screenshots against a fake game; process paths and dead-game handling against a fake binary            | [`backend/src/engine/spaghetti/`](./packages/backend/src/engine/spaghetti/)                   | ✅        |
+| Game effect     | input actually moves the running game (boots the real port + ROM; a steer shows in the latching frame, a hop shows on the browser canvas)                                                  | `e2e:native-latency`, `e2e:press-to-paint`                                                    | ⛔ manual |
 
 Run the automated tests from the repo root:
 
@@ -167,7 +166,7 @@ bunx turbo run test --filter='@discord-plays-mario-kart/*'
 
 (Don't use `bun run --filter '*' test` from this directory — the package root
 is itself the `discord-plays-mario-kart-scripts` workspace, so `'*'` pulls in
-that and other monorepo workspaces, not just backend/common/frontend.)
+that and other monorepo workspaces, not just backend/common.)
 
 ### Manual harness (needs a ROM + a local build)
 

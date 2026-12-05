@@ -374,7 +374,6 @@ test(
     for (const upstream of [
       "packages/discord-plays-mario-kart/spaghetti-src/",
       "packages/discord-plays-pokemon/wasm-src/",
-      "packages/discord-plays-pokemon/packages/frontend/",
     ]) {
       expect(
         arcade.some((path) => path.startsWith(upstream)),
