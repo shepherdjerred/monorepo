@@ -17,6 +17,8 @@ import {
   type RenovateBundleResult,
   type VerifiedRenovateBundle,
 } from "./bundle.ts";
+import { withRenovatePublicationCheckout } from "./bundle-publication-checkout.ts";
+import { BUNDLE_DIFF_OPTIONS } from "./bundle-verify.ts";
 import {
   candidatesForDispatch,
   createDispatchSave,
@@ -37,6 +39,12 @@ import { createRenovateStore, type DispatchRecord } from "./store.ts";
 import { hasManualOnlyTarget } from "./manual-only.ts";
 
 const log = createStructuredLogger("renovate.dispatch");
+const mainChangedReason =
+  "Main changed during verification. The bundle will be reverified.";
+
+type WithPublicationCheckout = typeof withRenovatePublicationCheckout<
+  Awaited<ReturnType<typeof openSeasonRefreshPr>>
+>;
 
 const DispatchInputSchema = z.strictObject({ preview: z.boolean().optional() });
 export type RenovateDispatchInput = z.infer<typeof DispatchInputSchema>;
@@ -48,6 +56,7 @@ type DispatchDependencies = {
   github?: () => Promise<RenovateGitHub>;
   execute?: typeof executeRenovateBundle;
   openPr?: typeof openSeasonRefreshPr;
+  withPublicationCheckout?: WithPublicationCheckout;
   verifyCommit?: typeof verifyCommittedBundle;
   hasRoom?: typeof woodpeckerAdmissionAvailable;
   hasReceipt?: typeof hasWoodpeckerReceipt;
@@ -100,22 +109,14 @@ function bundleMetadata(bundle: VerifiedRenovateBundle) {
 }
 
 async function verifyCommittedBundle(
-  bundle: VerifiedRenovateBundle,
+  bundle: Pick<VerifiedRenovateBundle, "baseSha" | "diffSha256" | "signal"> & {
+    repoDir: string;
+  },
   sha: string,
 ): Promise<void> {
   const diff = await runCommand(
-    [
-      "git",
-      "diff",
-      "--binary",
-      "--no-ext-diff",
-      "--no-textconv",
-      "--no-color",
-      bundle.baseSha,
-      sha,
-      "--",
-    ],
-    { cwd: bundle.repoDir, signal: bundle.signal },
+    ["git", "diff", ...BUNDLE_DIFF_OPTIONS, bundle.baseSha, sha, "--"],
+    { cwd: bundle.repoDir, signal: bundle.signal, trimStdout: false },
   );
   if (createHash("sha256").update(diff).digest("hex") !== bundle.diffSha256) {
     throw new Error(
@@ -145,6 +146,7 @@ type PublishContext = {
   github: RenovateGitHub;
   canPublish: () => Promise<boolean>;
   openPr: typeof openSeasonRefreshPr;
+  withPublicationCheckout: WithPublicationCheckout;
   verifyCommit: typeof verifyCommittedBundle;
 };
 
@@ -160,11 +162,7 @@ async function publishVerifiedBundle(
         "Publishing is paused or Woodpecker reached capacity during verification.",
     };
   if ((await github.branchHead(MAIN_BRANCH)) !== bundle.baseSha)
-    return {
-      status: "queued",
-      reason:
-        "Main changed during verification. The bundle will be reverified.",
-    };
+    return { status: "queued", reason: mainChangedReason };
   const open = await github.openWorkPaths();
   if (bundle.changedFiles.some((path) => open.has(path)))
     return {
@@ -178,36 +176,54 @@ async function publishVerifiedBundle(
       reason:
         "The exact bundle branch already exists. Inspect its publication receipt.",
     };
-  const opened = await ctx.openPr({
-    ...metadata,
-    commitBody: metadata.body,
-    repoDir: bundle.repoDir,
-    tempDir: bundle.tempDir,
-    files: bundle.changedFiles,
-    ghToken: github.token,
-    repoSlug: github.slug,
-    mainBranch: MAIN_BRANCH,
-    signal: bundle.signal,
-    beforePush: async (headSha) => {
-      await ctx.verifyCommit(bundle, headSha);
-      if (
-        !(await ctx.canPublish()) ||
-        (await github.branchHead(MAIN_BRANCH)) !== bundle.baseSha
-      ) {
-        throw new Error("Dependency bundle admission changed before push");
-      }
-      record.value.publications[metadata.branch] = {
-        ...metadata,
-        headSha,
-        baseSha: bundle.baseSha,
-        plannedAt: new Date(clock()).toISOString(),
-        files: [...bundle.changedFiles],
-        candidates: bundle.candidates,
-        woodpeckerSeen: false,
-      };
-      await save();
+  const { baseSha, patch, diffSha256, changedFiles, signal } = bundle;
+  const opened = await ctx.withPublicationCheckout(
+    {
+      baseSha,
+      patch,
+      diffSha256,
+      changedFiles,
+      repoUrl: `https://github.com/${github.slug}.git`,
+      signal,
     },
-  });
+    (checkout) =>
+      ctx.openPr({
+        ...metadata,
+        ...checkout,
+        commitBody: metadata.body,
+        files: changedFiles,
+        ghToken: github.token,
+        repoSlug: github.slug,
+        mainBranch: MAIN_BRANCH,
+        signal,
+        beforePush: async (headSha) => {
+          await ctx.verifyCommit(
+            { baseSha, diffSha256, signal, repoDir: checkout.repoDir },
+            headSha,
+          );
+          const currentOpen = await github.openWorkPaths();
+          if (
+            !(await ctx.canPublish()) ||
+            changedFiles.some((path) => currentOpen.has(path)) ||
+            (await github.branchHead(MAIN_BRANCH)) !== baseSha
+          ) {
+            throw new Error("Dependency bundle admission changed before push");
+          }
+          record.value.publications[metadata.branch] = {
+            ...metadata,
+            headSha,
+            baseSha,
+            plannedAt: new Date(clock()).toISOString(),
+            files: [...changedFiles],
+            candidates: bundle.candidates,
+            woodpeckerSeen: false,
+          };
+          await save();
+        },
+      }),
+  );
+  if (opened === undefined)
+    return { status: "queued", reason: mainChangedReason };
   const publication = record.value.publications[metadata.branch];
   if (publication?.headSha !== opened.commitHash)
     throw new Error("GitHub published without a matching bundle intent");
@@ -258,6 +274,8 @@ function dispatchServices(deps: DispatchDependencies) {
     connectGitHub: deps.github ?? createRenovateGitHub,
     execute: deps.execute ?? executeRenovateBundle,
     openPr: deps.openPr ?? openSeasonRefreshPr,
+    withPublicationCheckout:
+      deps.withPublicationCheckout ?? withRenovatePublicationCheckout,
     verifyCommit: deps.verifyCommit ?? verifyCommittedBundle,
     hasRoom: deps.hasRoom ?? woodpeckerAdmissionAvailable,
     hasReceipt: deps.hasReceipt ?? hasWoodpeckerReceipt,
@@ -276,6 +294,7 @@ export async function dispatchRenovateBundle(
     connectGitHub,
     execute,
     openPr,
+    withPublicationCheckout,
     verifyCommit,
     hasRoom,
     hasReceipt,
@@ -372,6 +391,7 @@ export async function dispatchRenovateBundle(
           github,
           canPublish,
           openPr,
+          withPublicationCheckout,
           verifyCommit,
         },
         bundle,
