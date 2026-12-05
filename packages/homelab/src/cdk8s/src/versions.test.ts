@@ -17,6 +17,8 @@ const DATASOURCES = new Set([
   "github-releases",
   "npm",
   "pypi",
+  // Renovate's configured uNmINeD release feed tracks the CLI package.
+  "custom.unmined",
 ]);
 const VERSIONING = new Set([
   "semver",

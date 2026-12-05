@@ -544,6 +544,14 @@ coalesces only queued, unapproved automatic requests. Cancellation, rejection or
 a monitor alarm suppresses that revision until a new eligible revision or explicit
 operator request.
 
+Optional pinned references allow a service to deploy before a producer has a
+qualified artifact. Qualification records durable reference-recomposition
+work; a reconciliation sweep also discovers an already-qualified producer
+after a reference is declared. It waits while a target has pending CI, an
+active or recovery-required deployment, or a manual accepted selection. Once
+safe, the target's automatic selection freezes the qualified immutable
+reference.
+
 Producers compare against the latest-retainable lookup instead, so a pipeline
 that starts before the previous one qualifies still retains that pipeline's
 unchanged images and charts by reference (B2). It returns the component of the
