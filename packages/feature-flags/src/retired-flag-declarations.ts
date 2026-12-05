@@ -1,4 +1,4 @@
-/** Audited unused Scout keys, retired only in the environments where they exist. */
+/** Audited unused keys, retired only in the active deployments where they exist. */
 export const retiredFlagDeclarations = [
   { environment: "beta", namespace: "scout", key: "ai_reviews_enabled" },
   { environment: "prod", namespace: "scout", key: "ai_reviews_enabled" },
@@ -33,16 +33,6 @@ export const retiredFlagDeclarations = [
     environment: "prod",
     namespace: "scout",
     key: "competition_builder_v2_enabled",
-  },
-  {
-    environment: "beta",
-    namespace: "temporal",
-    key: "temporal-agent-chat-imessage-enabled",
-  },
-  {
-    environment: "beta",
-    namespace: "temporal",
-    key: "temporal-agent-chat-imessage-owners",
   },
   {
     environment: "prod",
@@ -122,17 +112,7 @@ export const retiredFlagDeclarations = [
     key: "scout-report-lake-schema-upgrade-enabled",
   },
   // These flags became unconditional after their readers were removed. Retire
-  // the keys from both environments after the parent images are deployed.
-  {
-    environment: "beta",
-    namespace: "storm",
-    key: "storm-brain-classify-enabled",
-  },
-  {
-    environment: "beta",
-    namespace: "storm",
-    key: "storm-brain-triage-enabled",
-  },
+  // the keys from their active prod deployments after the parent images are deployed.
   {
     environment: "prod",
     namespace: "storm",
@@ -144,19 +124,9 @@ export const retiredFlagDeclarations = [
     key: "storm-brain-triage-enabled",
   },
   {
-    environment: "beta",
-    namespace: "trmnl-dashboard",
-    key: "pet-dashboard-enabled",
-  },
-  {
     environment: "prod",
     namespace: "trmnl-dashboard",
     key: "pet-dashboard-enabled",
-  },
-  {
-    environment: "beta",
-    namespace: "alert-dashboard",
-    key: "ops-digest-email-enabled",
   },
   {
     environment: "prod",
@@ -169,16 +139,9 @@ export const retiredFlagDeclarations = [
   { environment: "beta", namespace: "scout", key: "custom_nights_enabled" },
   { environment: "prod", namespace: "scout", key: "custom_nights_enabled" },
   // Tracker's one-time import endpoints were removed after the cutover, so the
-  // import window has no reader. It was a base inventory flag, so it exists in
-  // both environments.
-  { environment: "beta", namespace: "tracker", key: "tracker-imports-enabled" },
+  // import window has no reader.
   { environment: "prod", namespace: "tracker", key: "tracker-imports-enabled" },
   // Playlist links are enumerated without an application track cap.
-  {
-    environment: "beta",
-    namespace: "streambot",
-    key: "streambot-playlist-limit",
-  },
   {
     environment: "prod",
     namespace: "streambot",
@@ -233,5 +196,17 @@ export const retiredFlagDeclarations = [
     environment: "prod",
     namespace: "scout",
     key: "scout_support_report_action_enabled",
+  },
+  // Legacy single-sender alert email flags superseded by incident/digest pairs;
+  // no code readers remain.
+  {
+    environment: "prod",
+    namespace: "alert-dashboard",
+    key: "alert-dashboard-email-from",
+  },
+  {
+    environment: "prod",
+    namespace: "alert-dashboard",
+    key: "alert-dashboard-email-to",
   },
 ] as const;

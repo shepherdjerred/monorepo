@@ -1,5 +1,6 @@
 import inventory from "@shepherdjerred/feature-flags/managed-flag-inventory.json" with { type: "json" };
 import { z } from "zod";
+import { flagDeployments, type FlagDeployment } from "./deployments.ts";
 import { classifyManagedBoolean } from "./rollout-state.ts";
 import type { ManagedBooleanFlagKey } from "./managed-flag-keys.generated.ts";
 
@@ -387,25 +388,24 @@ export const managedFlagInventory = ManagedFlagInventorySchema.parse(inventory);
 /** Policy is checked in CI; parsing fixtures and observing expired reviews stays deterministic. */
 export function defaultOnPolicyViolations(
   value: ManagedFlagInventory,
+  deployments: readonly FlagDeployment[] = flagDeployments,
 ): string[] {
-  return value.environments.flatMap((environment) =>
-    value.namespaces.flatMap((namespace) =>
-      materializeManagedNamespaceEnvironment(
-        value,
-        environment.key,
-        namespace.key,
-      ).flatMap((flag) => {
-        if (flag.type !== "boolean" || classifyManagedBoolean(flag) === "on")
-          return [];
-        return flag.defaultOffExceptions?.some(
-          (e) => e.environment === environment.key,
-        ) === true
-          ? []
-          : [
-              `${environment.key}/${namespace.key}/${flag.key}: default-off behavior needs a tracked exception`,
-            ];
-      }),
-    ),
+  return deployments.flatMap((deployment) =>
+    materializeManagedNamespaceEnvironment(
+      value,
+      deployment.stage,
+      deployment.catalog,
+    ).flatMap((flag) => {
+      if (flag.type !== "boolean" || classifyManagedBoolean(flag) === "on")
+        return [];
+      return flag.defaultOffExceptions?.some(
+        (e) => e.environment === deployment.stage,
+      ) === true
+        ? []
+        : [
+            `${deployment.stage}/${deployment.catalog}/${flag.key}: default-off behavior needs a tracked exception`,
+          ];
+    }),
   );
 }
 

@@ -174,6 +174,7 @@ test("GET /v1/usage requires management auth, is not on the evaluation port, and
     kind: "config-flag-name",
     count: 1,
   });
-  expect(usage.static.unreferenced).toContain("alert-dashboard-email-from");
+  expect(usage.static.unreferenced).not.toContain("alert-dashboard-email-from");
+  expect(usage.static.unreferenced).not.toContain("alert-dashboard-email-to");
   expect(usage.static.flags["alert-dashboard-email-from"]).toBeUndefined();
 });

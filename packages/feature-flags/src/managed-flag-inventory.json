@@ -106,33 +106,9 @@
       "purpose": "Register immutable build artifacts with Delivery after its publisher credential and API are accepted.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "woodpecker-delivery-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "The declared Delivery cutover gate is retained pending its owning rollout; live enablements must not be overwritten from this declaration.",
-          "issue": "AI-442",
-          "enableWhen": "The Delivery owner reconciles accepted cutover evidence and the declaration with the current live state.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "woodpecker-delivery-catalog-v2-enabled",
@@ -190,33 +166,9 @@
       "purpose": "Enable Delivery state mutations after database and identity acceptance.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "delivery-writes-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "The declared Delivery cutover gate is retained pending its owning rollout; live enablements must not be overwritten from this declaration.",
-          "issue": "AI-442",
-          "enableWhen": "The Delivery owner reconciles accepted cutover evidence and the declaration with the current live state.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "delivery-enabled-environments",
@@ -286,13 +238,6 @@
       "purpose": "Enable personal Discord notifications after explicit operator provisioning.",
       "defaultOffExceptions": [
         {
-          "environment": "beta",
-          "reason": "Discord application provisioning and recipient-visible acceptance remain deferred by the owner; the deployed Media bootstrap omits Discord credentials.",
-          "issue": "AI-300",
-          "enableWhen": "The owner provisions the dedicated Discord application and credentials, verifies account linking and private recipient-visible delivery, and authorizes this environment's Discord rollout.",
-          "reviewBy": "2026-12-07"
-        },
-        {
           "environment": "prod",
           "reason": "Discord application provisioning and recipient-visible acceptance remain deferred by the owner; the deployed Media bootstrap omits Discord credentials.",
           "issue": "AI-300",
@@ -329,13 +274,6 @@
       "purpose": "Allow optional shared Discord availability announcements only after explicit operator configuration.",
       "defaultOffExceptions": [
         {
-          "environment": "beta",
-          "reason": "The optional shared Discord channel and dedicated bot are not provisioned or accepted; personal notification acceptance does not authorize shared publication.",
-          "issue": "AI-300",
-          "enableWhen": "The owner provisions the bot and explicit shared channel, accepts a non-personal availability announcement in that channel, and authorizes this environment's shared announcements.",
-          "reviewBy": "2026-12-07"
-        },
-        {
           "environment": "prod",
           "reason": "The optional shared Discord channel and dedicated bot are not provisioned or accepted; personal notification acceptance does not authorize shared publication.",
           "issue": "AI-300",
@@ -371,13 +309,6 @@
       "source": "media",
       "purpose": "Allow shared Discord upgrade announcements independently of availability announcements.",
       "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Optional shared upgrade announcements require a separate owner decision and channel acceptance; neither availability announcements nor implementation completion supplies that decision.",
-          "issue": "AI-300",
-          "enableWhen": "The owner accepts the configured shared channel and bot, explicitly opts into shared upgrade announcements, and verifies an upgrade announcement without personal information.",
-          "reviewBy": "2026-12-07"
-        },
         {
           "environment": "prod",
           "reason": "Optional shared upgrade announcements require a separate owner decision and channel acceptance; neither availability announcements nor implementation completion supplies that decision.",
@@ -493,13 +424,6 @@
       "purpose": "Collect informational filesystem capacity without granting storage or mutation authority.",
       "defaultOffExceptions": [
         {
-          "environment": "beta",
-          "reason": "The dedicated capacity schedule remains paused pending live verification of the actual worker mounts and informational observations; source availability is not mounted-worker acceptance.",
-          "issue": "AI-300",
-          "enableWhen": "The owner verifies capacity observations from the deployed Network and Files workers against their canonical mounts and enables the dedicated capacity schedule for this environment; observations grant no storage or mutation authority.",
-          "reviewBy": "2026-12-07"
-        },
-        {
           "environment": "prod",
           "reason": "The dedicated capacity schedule remains paused pending live verification of the actual worker mounts and informational observations; source availability is not mounted-worker acceptance.",
           "issue": "AI-300",
@@ -535,13 +459,6 @@
       "source": "media",
       "purpose": "Accept authenticated Plex event hints for current scoped watch observation without granting deletion authority.",
       "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "The deployed Plex event endpoint and authenticated server/library binding have not completed live watch-observation acceptance; implementation evidence does not establish that binding.",
-          "issue": "AI-300",
-          "enableWhen": "The owner verifies authenticated event ingress and exact current server/library and household identity mappings, confirms scoped watch observation, and authorizes event hints for this environment.",
-          "reviewBy": "2026-12-07"
-        },
         {
           "environment": "prod",
           "reason": "The deployed Plex event endpoint and authenticated server/library binding have not completed live watch-observation acceptance; implementation evidence does not establish that binding.",
@@ -579,13 +496,6 @@
       "purpose": "Allow source cleanup after verified seeding obligations and ownership checks.",
       "defaultOffExceptions": [
         {
-          "environment": "beta",
-          "reason": "Automatic source deletion awaits live acceptance of Media-created transfer ownership, tracker-specific seeding obligations and dependent publication coverage; existing torrents are explicitly excluded.",
-          "issue": "AI-300",
-          "enableWhen": "The owner accepts a real compliant Media-created seed cycle and exact source/dependency checks before authorizing source cleanup; no existing torrent is adopted or cleaned up.",
-          "reviewBy": "2026-12-07"
-        },
-        {
           "environment": "prod",
           "reason": "Automatic source deletion awaits live acceptance of Media-created transfer ownership, tracker-specific seeding obligations and dependent publication coverage; existing torrents are explicitly excluded.",
           "issue": "AI-300",
@@ -622,13 +532,6 @@
       "purpose": "Allow reversible library removal after fresh retention and notification checks.",
       "defaultOffExceptions": [
         {
-          "environment": "beta",
-          "reason": "Live ownership, Plex exclusion, current household watch evidence and recipient-visible warning delivery have not completed the separately authorized quarantine acceptance.",
-          "issue": "AI-300",
-          "enableWhen": "The owner accepts deployed ownership and Plex exclusion, fresh scoped watch and playback checks, personal warning/grace behavior and a real quarantine/restore journey, then authorizes quarantine.",
-          "reviewBy": "2026-12-07"
-        },
-        {
           "environment": "prod",
           "reason": "Live ownership, Plex exclusion, current household watch evidence and recipient-visible warning delivery have not completed the separately authorized quarantine acceptance.",
           "issue": "AI-300",
@@ -664,13 +567,6 @@
       "source": "media",
       "purpose": "Allow final quarantine purge after expiry and revalidation; independently disabled during recovery.",
       "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Irreversible purge remains gated until the separately authorized live recoverable-quarantine and restore-or-purge acceptance; source implementation is not deletion authorization.",
-          "issue": "AI-300",
-          "enableWhen": "The owner accepts a real recoverable quarantine and restoration, verifies expiry plus fresh ownership/hold/watch/notification protections, and explicitly authorizes final purge for this environment.",
-          "reviewBy": "2026-12-07"
-        },
         {
           "environment": "prod",
           "reason": "Irreversible purge remains gated until the separately authorized live recoverable-quarantine and restore-or-purge acceptance; source implementation is not deletion authorization.",
@@ -780,33 +676,9 @@
       "purpose": "Enable Arcade session creation after game and migration acceptance.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "arcade-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "environment",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "arcade_mkwii_enabled",
@@ -816,33 +688,9 @@
       "purpose": "Enable Mario Kart Wii after runtime and telemetry acceptance.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "arcade-mkwii-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "environment",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "arcade_melee_enabled",
@@ -852,33 +700,9 @@
       "purpose": "Enable Melee after runtime and telemetry acceptance.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "arcade-melee-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "environment",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "arcade_recordings_enabled",
@@ -900,33 +724,9 @@
       "purpose": "Enable Brawl after runtime and telemetry acceptance.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "arcade-brawl-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "environment",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "scout_durable_orchestration_enabled",
@@ -963,33 +763,9 @@
       "purpose": "Authorize native mutations per request; keep production read-only until final import acceptance.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "tracker-writes-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "tracker-telemetry-enabled",
@@ -999,33 +775,9 @@
       "purpose": "Enable tracker tracing at process startup.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "tracker-telemetry-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "tracker-live-updates-enabled",
@@ -1299,33 +1051,9 @@
       "purpose": "Separate release-note and CI-image maintenance from blocking main deployment.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "woodpecker-maintenance-manual-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "ci-maintenance-dispatch-enabled",
@@ -1337,16 +1065,7 @@
       "default": false,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "ci-extended-verify-dispatch-enabled",
@@ -1358,16 +1077,7 @@
       "default": false,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "ci-workspace-seed-refresh-enabled",
@@ -1381,13 +1091,6 @@
       "rules": [],
       "thresholdRollouts": [],
       "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "This experimental cache or automatic seed publisher remains excluded from the selected reader rollout.",
-          "issue": "AI-269",
-          "enableWhen": "Owner accepts current fleet runtime, physical-write and resource evidence under AI-269 before production promotion.",
-          "reviewBy": "2026-12-07"
-        },
         {
           "environment": "prod",
           "reason": "This experimental cache or automatic seed publisher remains excluded from the selected reader rollout.",
@@ -1407,16 +1110,7 @@
       "default": false,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "woodpecker-source-incremental-enabled",
@@ -1445,13 +1139,6 @@
       "rules": [],
       "thresholdRollouts": [],
       "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "This experimental cache or automatic seed publisher remains excluded from the selected reader rollout.",
-          "issue": "AI-269",
-          "enableWhen": "Owner accepts current fleet runtime, physical-write and resource evidence under AI-269 before production promotion.",
-          "reviewBy": "2026-12-07"
-        },
         {
           "environment": "prod",
           "reason": "This experimental cache or automatic seed publisher remains excluded from the selected reader rollout.",
@@ -1489,13 +1176,6 @@
       "thresholdRollouts": [],
       "defaultOffExceptions": [
         {
-          "environment": "beta",
-          "reason": "This experimental cache or automatic seed publisher remains excluded from the selected reader rollout.",
-          "issue": "AI-269",
-          "enableWhen": "Owner accepts current fleet runtime, physical-write and resource evidence under AI-269 before production promotion.",
-          "reviewBy": "2026-12-07"
-        },
-        {
           "environment": "prod",
           "reason": "This experimental cache or automatic seed publisher remains excluded from the selected reader rollout.",
           "issue": "AI-269",
@@ -1512,33 +1192,9 @@
       "purpose": "Reuse content-validated Prettier results within a CI trust domain.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "woodpecker-performance-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "woodpecker-gradle-seed-enabled",
@@ -1548,33 +1204,9 @@
       "purpose": "Read immutable Gradle dependency seeds with private writable homes.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "woodpecker-performance-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "woodpecker-ram-scratch-enabled",
@@ -1584,33 +1216,9 @@
       "purpose": "Mount bounded RAM scratch on ordinary verify and browser execution pods; owner verify canaries also benchmark it.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "woodpecker-performance-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "woodpecker-small-check-grouping-enabled",
@@ -1640,13 +1248,6 @@
       "thresholdRollouts": [],
       "defaultOffExceptions": [
         {
-          "environment": "beta",
-          "reason": "This experimental cache or automatic seed publisher remains excluded from the selected reader rollout.",
-          "issue": "AI-269",
-          "enableWhen": "Owner accepts current fleet runtime, physical-write and resource evidence under AI-269 before production promotion.",
-          "reviewBy": "2026-12-07"
-        },
-        {
           "environment": "prod",
           "reason": "This experimental cache or automatic seed publisher remains excluded from the selected reader rollout.",
           "issue": "AI-269",
@@ -1663,33 +1264,9 @@
       "purpose": "Materialize node_modules with Bun's copyfile backend so ZFS can clone blocks from the shared cache claim.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "woodpecker-performance-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "woodpecker-mise-shared-installs-enabled",
@@ -1699,33 +1276,9 @@
       "purpose": "Install tools a stale CI image lacks into the shared woodpecker-mise-installs claim instead of the container's writable layer on the CI node's OS disk.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "woodpecker-performance-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "woodpecker-extended-verify-enabled",
@@ -1737,16 +1290,7 @@
       "default": false,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "woodpecker-source-cache-enabled",
@@ -1756,33 +1300,9 @@
       "purpose": "Reuse verified shallow Git objects in trusted clone containers on Liskov.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "woodpecker-source-cache-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "storm-forum-registration-enabled",
@@ -1796,13 +1316,6 @@
       "rules": [],
       "thresholdRollouts": [],
       "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "The beta forum is a restored rehearsal copy and must not admit registrations.",
-          "issue": "AI-442",
-          "enableWhen": "An isolated registration-capable beta service replaces the restored rehearsal and passes acceptance.",
-          "reviewBy": "2026-12-07"
-        },
         {
           "environment": "prod",
           "reason": "Existing targeting is retained outside the owner-approved production rollout.",
@@ -1832,32 +1345,10 @@
       "purpose": "Enable Pacific-time seasonal appearance on The Storm production forum.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "storm-forum-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
       "thresholdRollouts": [],
       "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        },
         {
           "environment": "prod",
           "reason": "Existing targeting is retained outside the owner-approved production rollout.",
@@ -1891,13 +1382,6 @@
       "rules": [],
       "thresholdRollouts": [],
       "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Owner retains ticket-scoped authorization for autonomous delivery.",
-          "issue": "AI-442",
-          "enableWhen": "Owner explicitly authorizes additional curated tickets and autonomous-delivery acceptance passes.",
-          "reviewBy": "2026-12-07"
-        },
         {
           "environment": "prod",
           "reason": "Owner retains ticket-scoped authorization for autonomous delivery.",
@@ -2423,7 +1907,7 @@
       "source": "karma-dynamic",
       "purpose": "Select the emoji that awards karma.",
       "type": "variant",
-      "default": "\u2b50",
+      "default": "⭐",
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
@@ -2503,30 +1987,6 @@
       "purpose": "Enable incident email at process startup; coordinate with Alertmanager routing and restart the dashboard.",
       "type": "boolean",
       "default": true,
-      "rollouts": [],
-      "rules": [],
-      "thresholdRollouts": []
-    },
-    {
-      "key": "alert-dashboard-email-from",
-      "owner": "alert-dashboard",
-      "namespace": "alert-dashboard",
-      "source": "alert-dashboard",
-      "purpose": "Sender address for dashboard mail, resolved at startup.",
-      "type": "variant",
-      "default": "alerts@sjer.red",
-      "rollouts": [],
-      "rules": [],
-      "thresholdRollouts": []
-    },
-    {
-      "key": "alert-dashboard-email-to",
-      "owner": "alert-dashboard",
-      "namespace": "alert-dashboard",
-      "source": "alert-dashboard",
-      "purpose": "Recipient address for dashboard mail, resolved at startup.",
-      "type": "variant",
-      "default": "dependencies@sjer.red",
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
@@ -2695,33 +2155,9 @@
       "purpose": "Archive daily audit reports and email changed findings, recoveries, or seven-day actionable reminders; enable prod after acceptance.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "temporal-daily-report-notifications-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "trmnl-ha-presence-entities",
@@ -3302,16 +2738,7 @@
         }
       ],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "streambot-audio-dialog-downmix-enabled",
@@ -3400,16 +2827,7 @@
         }
       ],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "streambot-history-enabled",
@@ -3464,16 +2882,7 @@
         }
       ],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "streambot-idle-timeout-seconds",
@@ -3538,16 +2947,7 @@
         }
       ],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "streambot-numbered-channels-enabled",
@@ -3574,16 +2974,7 @@
         }
       ],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "streambot-music-catalog-enabled",
@@ -3811,16 +3202,7 @@
         }
       ],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "streambot-lol-autoplay-enabled",
@@ -3861,16 +3243,7 @@
         }
       ],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "streambot-sports-streaming-enabled",
@@ -3911,16 +3284,7 @@
         }
       ],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "streambot-subtitle-languages",
@@ -4119,16 +3483,7 @@
       "default": false,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "the-storm-beginners-luck-enabled",
@@ -4214,13 +3569,6 @@
       "rules": [],
       "thresholdRollouts": [],
       "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Owner retains detection without corrective actions pending legitimate custom-gameplay qualification.",
-          "issue": "AI-442",
-          "enableWhen": "Owner authorizes correction and native movement, abilities and legitimate gameplay compatibility pass.",
-          "reviewBy": "2026-12-07"
-        },
         {
           "environment": "prod",
           "reason": "Owner retains detection without corrective actions pending legitimate custom-gameplay qualification.",
@@ -4357,13 +3705,6 @@
       "thresholdRollouts": [],
       "defaultOffExceptions": [
         {
-          "environment": "beta",
-          "reason": "Irreversible log deletion remains outside the approved rollout.",
-          "issue": "AI-442",
-          "enableWhen": "Owner reviews the exact dry-run candidates and retention policy before authorizing deletion.",
-          "reviewBy": "2026-12-07"
-        },
-        {
           "environment": "prod",
           "reason": "Irreversible log deletion remains outside the approved rollout.",
           "issue": "AI-442",
@@ -4430,16 +3771,7 @@
       "default": false,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Promotion uses production outreach identities; no separate beta publishing consumer is authorized.",
-          "issue": "AI-365",
-          "enableWhen": "A separate beta consumer and its outreach scope are authorized and accepted; otherwise retain publishing off.",
-          "noDeployedConsumer": true
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "the-storm-promotion-settings",
@@ -4487,16 +3819,7 @@
       "default": false,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "Existing beta configuration is retained during a production-only rollout; a stored Flags projection is not a deployed beta service.",
-          "issue": "AI-442",
-          "enableWhen": "A real beta consumer and its rollout are authorized and accepted; otherwise retain the recorded targeting.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "the-storm-skylands-launch-enabled",
@@ -4570,13 +3893,6 @@
       "rules": [],
       "thresholdRollouts": [],
       "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "No accepted learned Trooper model has passed the bounded pilot gates.",
-          "issue": "AI-287",
-          "enableWhen": "The frozen model passes genuine demonstrations, win-rate, blind preference, parity, regression and load gates.",
-          "reviewBy": "2026-12-07"
-        },
         {
           "environment": "prod",
           "reason": "No accepted learned Trooper model has passed the bounded pilot gates.",
@@ -4914,23 +4230,7 @@
       "key": "beta",
       "overrides": [
         {
-          "key": "the-storm-beginners-luck-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
           "key": "scout_durable_orchestration_enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-analytics-enabled",
           "type": "boolean",
           "default": true,
           "rollouts": [],
@@ -4942,29 +4242,6 @@
           "type": "boolean",
           "default": true,
           "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "justin_autonomous_devex_enabled",
-          "type": "boolean",
-          "default": false,
-          "rollouts": [
-            {
-              "segmentKey": "justin-ai-104",
-              "segmentOperator": "OR_SEGMENT_OPERATOR",
-              "matchType": "ALL_SEGMENT_MATCH_TYPE",
-              "constraints": [
-                {
-                  "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-                  "property": "issue",
-                  "operator": "eq",
-                  "value": "AI-104"
-                }
-              ],
-              "result": true
-            }
-          ],
           "rules": [],
           "thresholdRollouts": []
         },
@@ -5034,14 +4311,6 @@
               "result": true
             }
           ],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-survival-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
           "rules": [],
           "thresholdRollouts": []
         },
@@ -5141,231 +4410,7 @@
           "thresholdRollouts": []
         },
         {
-          "key": "streambot-plex-posters-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "streambot-web-ui-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "temporal-agent-chat-photon-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-staff-tools-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-identity-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-content-safety-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-anticheat-corrections-enabled",
-          "type": "boolean",
-          "default": false,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-letters-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-ip-enforcement-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
           "key": "the-storm-companions-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-stargates-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-crier-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-merchant-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-shop-rentals-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-skylands-launch-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-rwf-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-rwf-kits-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-rwf-killstreaks-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-rwfbots-chat-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-rwfbots-learning-enabled",
-          "type": "boolean",
-          "default": false,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-rwf-candidate-visits-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-rwf-host-settings-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-rwf-match-flow-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-rwf-carry-over-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-rwf-death-feed-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-rwf-team-chat-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-rwf-spectator-tools-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-rwf-bomb-effects-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-rwf-stats-enabled",
           "type": "boolean",
           "default": true,
           "rollouts": [],
@@ -5376,37 +4421,6 @@
           "key": "scout-explore-quota-limits",
           "type": "variant",
           "default": "{\"userMinute\":12,\"userHour\":90,\"userDay\":300,\"userWeek\":900,\"globalHour\":360,\"globalDay\":1800,\"globalWeek\":6000}",
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "ci-workspace-seed-refresh-enabled",
-          "type": "boolean",
-          "default": false,
-          "rollouts": [
-            {
-              "segmentKey": "ci-workspace-seed-beta",
-              "segmentOperator": "OR_SEGMENT_OPERATOR",
-              "matchType": "ALL_SEGMENT_MATCH_TYPE",
-              "constraints": [
-                {
-                  "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-                  "property": "stage",
-                  "operator": "eq",
-                  "value": "beta"
-                }
-              ],
-              "result": true
-            }
-          ],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "temporal-agent-chat-photon-owners",
-          "type": "variant",
-          "default": "+19154335144",
           "rollouts": [],
           "rules": [],
           "thresholdRollouts": []

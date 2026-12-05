@@ -26,8 +26,8 @@ identifiers are never labels. `feature_flag_provider_info` identifies the
 configured deployment and is cleared at shutdown.
 
 The inventory schema validates exception metadata and rejects obsolete
-exceptions. `defaultOnPolicyViolations` enforces coverage for every environment
-in CI. Review expiry is monitored rather than making runtime parsing depend on
+exceptions. `defaultOnPolicyViolations` enforces coverage for every active
+deployment (`src/deployments.ts`) in CI. Review expiry is monitored rather than making runtime parsing depend on
 the wall clock. `classifyFlagBoolean` and `classifyManagedBoolean` preserve rule
 order and prove constant outcomes conservatively.
 

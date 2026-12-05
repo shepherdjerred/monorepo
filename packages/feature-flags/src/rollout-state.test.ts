@@ -257,10 +257,38 @@ describe("default-on governance", () => {
       }).success,
     ).toBe(false);
     expect(
-      defaultOnPolicyViolations({
-        ...ManagedFlagInventorySchema.parse(value),
-        flags: [baseline],
-      }),
+      defaultOnPolicyViolations(
+        {
+          ...ManagedFlagInventorySchema.parse(value),
+          flags: [baseline],
+        },
+        [{ id: "test/prod", catalog: "test", stage: "prod" }],
+      ),
     ).toHaveLength(1);
+    expect(
+      defaultOnPolicyViolations(
+        ManagedFlagInventorySchema.parse({
+          ...value,
+          environments: [
+            { key: "beta", overrides: [] },
+            {
+              key: "prod",
+              overrides: [
+                {
+                  key: "test",
+                  type: "boolean",
+                  default: true,
+                  rollouts: [],
+                  rules: [],
+                  thresholdRollouts: [],
+                },
+              ],
+            },
+          ],
+          flags: [baseline],
+        }),
+        [{ id: "test/prod", catalog: "test", stage: "prod" }],
+      ),
+    ).toEqual([]);
   });
 });

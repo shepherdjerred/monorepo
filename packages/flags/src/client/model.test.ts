@@ -367,7 +367,7 @@ test("free-form and JSON keys have no choices", () => {
   for (const key of [
     "delivery-enabled-environments",
     "delivery-executor-concurrency",
-    "alert-dashboard-email-to",
+    "alert-dashboard-incident-email-to",
   ])
     expect(choicesOf(key)).toBeUndefined();
   expect(valueKind(environments)).not.toHaveProperty("choices");

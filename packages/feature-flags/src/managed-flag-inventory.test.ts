@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { flagDeploymentForSelector } from "./deployments.ts";
 import { retiredFlagDeclarations } from "./retired-flag-declarations.ts";
 import {
   ManagedFlagInventorySchema,
@@ -35,6 +36,70 @@ test.each(["beta", "prod"])(
     expect(flags.some((flag) => flag.key === "dares_enabled")).toBe(true);
   },
 );
+
+test("every retiredFlagDeclarations entry targets an active deployment", () => {
+  for (const declaration of retiredFlagDeclarations) {
+    expect(
+      flagDeploymentForSelector(declaration.namespace, declaration.environment),
+    ).toBeDefined();
+  }
+});
+
+test("retires unused alert-dashboard email flags in alert-dashboard/prod only", () => {
+  const prodFlags = materializeManagedNamespaceEnvironment(
+    managedFlagInventory,
+    "prod",
+    "alert-dashboard",
+  );
+  for (const key of [
+    "alert-dashboard-email-from",
+    "alert-dashboard-email-to",
+  ]) {
+    expect(prodFlags.some((flag) => flag.key === key)).toBe(false);
+    expect(retiredFlagDeclarations).toContainEqual({
+      environment: "prod",
+      namespace: "alert-dashboard",
+      key,
+    });
+    expect(retiredFlagDeclarations).not.toContainEqual({
+      environment: "beta",
+      namespace: "alert-dashboard",
+      key,
+    });
+  }
+});
+
+test("prod-only namespaces carry no phantom beta overrides or exceptions outside tracked in-flight keys", () => {
+  // Owned by concurrent in-flight workstreams (PR #568x / FM-506); left untouched to avoid conflicts.
+  const inFlightKeys = new Set([
+    "woodpecker-delivery-catalog-v2-enabled",
+    "the-storm-companions-enabled",
+    "storm-brain-conversation-enabled",
+  ]);
+  const flagsByKey = new Map(
+    managedFlagInventory.flags.map((flag) => [flag.key, flag]),
+  );
+  const betaOverrides =
+    managedFlagInventory.environments.find((env) => env.key === "beta")
+      ?.overrides ?? [];
+  for (const override of betaOverrides) {
+    if (inFlightKeys.has(override.key)) continue;
+    const flag = flagsByKey.get(override.key);
+    expect(flag).toBeDefined();
+    if (flag === undefined) continue;
+    expect(flagDeploymentForSelector(flag.namespace, "beta")).toBeDefined();
+  }
+  for (const flag of managedFlagInventory.flags) {
+    if (flag.type !== "boolean" || inFlightKeys.has(flag.key)) continue;
+    if (flagDeploymentForSelector(flag.namespace, "beta") !== undefined) {
+      continue;
+    }
+    const betaExceptions = (flag.defaultOffExceptions ?? []).filter(
+      (exception) => exception.environment === "beta",
+    );
+    expect(betaExceptions).toEqual([]);
+  }
+});
 
 test.each(["beta", "prod"])(
   "retires the removed Scout report action flag in %s",
@@ -204,15 +269,13 @@ function verifySportsGuildRollout(): void {
   ).toBe(true);
 }
 
-function verifyRwfEnabledEnvironments(key: string): void {
-  for (const environment of ["beta", "prod"]) {
-    const flag = materializeManagedNamespaceEnvironment(
-      managedFlagInventory,
-      environment,
-      "the-storm",
-    ).find((candidate) => candidate.key === key);
-    expect(flag).toMatchObject({ default: true, rollouts: [] });
-  }
+function verifyRwfEnabledInProd(key: string): void {
+  const flag = materializeManagedNamespaceEnvironment(
+    managedFlagInventory,
+    "prod",
+    "the-storm",
+  ).find((candidate) => candidate.key === key);
+  expect(flag).toMatchObject({ default: true, rollouts: [] });
 }
 
 describe("ManagedFlagInventorySchema", () => {
@@ -240,15 +303,10 @@ describe("ManagedFlagInventorySchema", () => {
     verifySportsGuildRollout,
   );
 
-  test("enables Arcade in production while retaining beta targeting and safe defaults", () => {
+  test("enables Arcade in production while keeping safe base fallbacks", () => {
     const production = materializeManagedNamespaceEnvironment(
       managedFlagInventory,
       "prod",
-      "arcade",
-    );
-    const beta = materializeManagedNamespaceEnvironment(
-      managedFlagInventory,
-      "beta",
       "arcade",
     );
     expect(production).toHaveLength(5);
@@ -260,27 +318,16 @@ describe("ManagedFlagInventorySchema", () => {
         rules: [],
         thresholdRollouts: [],
       });
+      const declared = managedFlagInventory.flags.find(
+        ({ key }) => key === flag.key,
+      );
       if (flag.key === "arcade_recordings_enabled") {
-        expect(
-          managedFlagInventory.flags.find(({ key }) => key === flag.key)
-            ?.default,
-        ).toBe(true);
-        expect(beta.find(({ key }) => key === flag.key)).toMatchObject(flag);
+        expect(declared?.default).toBe(true);
         continue;
       }
-      expect(
-        managedFlagInventory.flags.find(({ key }) => key === flag.key)?.default,
-      ).toBe(false);
-      expect(beta.find(({ key }) => key === flag.key)).toMatchObject({
+      expect(declared).toMatchObject({
         default: false,
-        rollouts: [
-          {
-            result: true,
-            constraints: [
-              { property: "environment", operator: "eq", value: "beta" },
-            ],
-          },
-        ],
+        rollouts: [],
       });
     }
   });
@@ -562,35 +609,45 @@ describe("The Storm companion pilot rollout", () => {
     }
   });
 
-  test.each([
-    ["the-storm-ip-enforcement-enabled", "the-storm", false],
-    ["storm-brain-conversation-enabled", "storm", true],
-  ])(
-    "keeps the beta rollout and explicit production decision for %s",
-    (key, namespace, prodEnabled) => {
-      const declared = managedFlagInventory.flags.find(
-        (flag) => flag.key === key,
-      );
-      expect(declared).toMatchObject({ default: false, rollouts: [] });
+  test("keeps explicit production decision for the-storm-ip-enforcement-enabled", () => {
+    const key = "the-storm-ip-enforcement-enabled";
+    const declared = managedFlagInventory.flags.find(
+      (flag) => flag.key === key,
+    );
+    expect(declared).toMatchObject({ default: false, rollouts: [] });
 
-      const beta = materializeManagedNamespaceEnvironment(
-        managedFlagInventory,
-        "beta",
-        namespace,
-      ).find((flag) => flag.key === key);
-      expect(beta).toMatchObject({
-        default: true,
-        rollouts: [],
-      });
+    const prod = materializeManagedNamespaceEnvironment(
+      managedFlagInventory,
+      "prod",
+      "the-storm",
+    ).find((flag) => flag.key === key);
+    expect(prod).toMatchObject({ default: false, rollouts: [] });
+  });
 
-      const prod = materializeManagedNamespaceEnvironment(
-        managedFlagInventory,
-        "prod",
-        namespace,
-      ).find((flag) => flag.key === key);
-      expect(prod).toMatchObject({ default: prodEnabled, rollouts: [] });
-    },
-  );
+  test("keeps the beta rollout and explicit production decision for storm-brain-conversation-enabled", () => {
+    const key = "storm-brain-conversation-enabled";
+    const declared = managedFlagInventory.flags.find(
+      (flag) => flag.key === key,
+    );
+    expect(declared).toMatchObject({ default: false, rollouts: [] });
+
+    const beta = materializeManagedNamespaceEnvironment(
+      managedFlagInventory,
+      "beta",
+      "storm",
+    ).find((flag) => flag.key === key);
+    expect(beta).toMatchObject({
+      default: true,
+      rollouts: [],
+    });
+
+    const prod = materializeManagedNamespaceEnvironment(
+      managedFlagInventory,
+      "prod",
+      "storm",
+    ).find((flag) => flag.key === key);
+    expect(prod).toMatchObject({ default: true, rollouts: [] });
+  });
 });
 
 describe("The Storm production gameplay rollout", () => {
@@ -620,7 +677,7 @@ describe("The Storm production gameplay rollout", () => {
 });
 
 describe("Red Warfare Search and Destroy rollout", () => {
-  test("opens /rwf join in beta and production while the fallback stays off", () => {
+  test("opens /rwf join in production while the fallback stays off", () => {
     const key = "the-storm-rwf-enabled";
     expect(
       managedFlagInventory.flags.find((flag) => flag.key === key),
@@ -631,10 +688,10 @@ describe("Red Warfare Search and Destroy rollout", () => {
       rollouts: [],
     });
 
-    verifyRwfEnabledEnvironments(key);
+    verifyRwfEnabledInProd(key);
   });
 
-  test("lets bots talk in beta and production while the fallback stays silent", () => {
+  test("lets bots talk in production while the fallback stays silent", () => {
     const key = "the-storm-rwfbots-chat-enabled";
     expect(
       managedFlagInventory.flags.find((flag) => flag.key === key),
@@ -646,7 +703,7 @@ describe("Red Warfare Search and Destroy rollout", () => {
       rollouts: [],
     });
 
-    verifyRwfEnabledEnvironments(key);
+    verifyRwfEnabledInProd(key);
   });
 
   test("keeps learned Trooper control off until its accepted bundle is shipped", () => {
@@ -673,12 +730,7 @@ describe("Red Warfare Search and Destroy rollout", () => {
 });
 
 describe("durable iMessage ingress rollout", () => {
-  test("enables Photon and aligns the owner allowlist in both environments", () => {
-    const betaFlags = materializeManagedNamespaceEnvironment(
-      managedFlagInventory,
-      "beta",
-      "temporal",
-    );
+  test("enables Photon and aligns the owner allowlist in temporal/prod", () => {
     const prodFlags = materializeManagedNamespaceEnvironment(
       managedFlagInventory,
       "prod",
@@ -686,20 +738,10 @@ describe("durable iMessage ingress rollout", () => {
     );
 
     expect(
-      betaFlags.find(
-        (candidate) => candidate.key === "temporal-agent-chat-photon-enabled",
-      )?.default,
-    ).toBe(true);
-    expect(
       prodFlags.find(
         (candidate) => candidate.key === "temporal-agent-chat-photon-enabled",
       )?.default,
     ).toBe(true);
-    expect(
-      betaFlags.find(
-        (candidate) => candidate.key === "temporal-agent-chat-photon-owners",
-      )?.default,
-    ).toBe("+19154335144");
     expect(
       prodFlags.find(
         (candidate) => candidate.key === "temporal-agent-chat-photon-owners",
