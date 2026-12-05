@@ -111,7 +111,10 @@ function referencePatch(
       catalog.actors.find(({ key }) => key === change.assigneeKey),
       `actor ${change.assigneeKey}`,
     );
-    return { assignee, assigneeId: assignee.id };
+    return {
+      assignee: { ...assignee, firstMetadata: null, metadata: null },
+      assigneeId: assignee.id,
+    };
   }
   if (change.projectSlug === null) return { project: null, projectId: null };
   const project = required(

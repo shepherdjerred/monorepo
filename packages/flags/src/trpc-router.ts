@@ -205,7 +205,7 @@ export const flagsRouter = router({
       .query(({ ctx, input }) => {
         const found = ctx.store.flag(input.deployment, input.key);
         if (found !== undefined) return found;
-        if (ctx.store.document(input.deployment) === undefined) {
+        if (ctx.store.revision(input.deployment) === undefined) {
           throw unknownDeployment();
         }
         throw new TRPCError({ code: "NOT_FOUND", message: "FLAG_NOT_FOUND" });

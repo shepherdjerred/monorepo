@@ -1,7 +1,10 @@
 import { t, procedure, mutation } from "./rpc.ts";
 import { z } from "zod";
 import { forumRouter } from "./forum-router.ts";
-import { presentActor } from "#infrastructure/issue-repository.ts";
+import {
+  actorSummarySelect,
+  presentActor,
+} from "#infrastructure/issue-repository.ts";
 import {
   BulkUpdateIssuesSchema,
   ColorSchema,
@@ -136,7 +139,10 @@ export const appRouter = t.router({
         }),
         db.label.findMany({ orderBy: { name: "asc" } }),
         db.project.findMany({ orderBy: { name: "asc" } }),
-        db.actor.findMany({ orderBy: { name: "asc" } }),
+        db.actor.findMany({
+          select: actorSummarySelect,
+          orderBy: { name: "asc" },
+        }),
         ctx.writesEnabled(),
         ctx.liveUpdatesEnabled(),
       ]);
@@ -146,7 +152,7 @@ export const appRouter = t.router({
         states,
         labels,
         projects,
-        actors: actors.map((actor) => presentActor(actor)),
+        actors,
         views: await ctx.catalog.views.list(db),
         writesEnabled,
         liveUpdatesEnabled,

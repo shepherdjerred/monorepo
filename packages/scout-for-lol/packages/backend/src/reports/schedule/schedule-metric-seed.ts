@@ -1,8 +1,31 @@
-import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import { createLogger } from "#src/logger.ts";
 import { scoutScheduledReportLastSuccessTimestamp } from "#src/metrics/reports/report-runs.ts";
 
 const logger = createLogger("schedule-metric-seed");
+
+export type ScheduleMetricSeedClient = {
+  report: {
+    findMany: (args: {
+      where: { isEnabled: true };
+      select: { id: true; title: true; systemSource: true };
+    }) => PromiseLike<
+      readonly { id: number; title: string; systemSource: string | null }[]
+    >;
+  };
+  reportRun: {
+    groupBy: (args: {
+      by: ["reportId"];
+      where: {
+        reportId: { in: number[] };
+        trigger: "SCHEDULED";
+        status: "SUCCESS";
+      };
+      _max: { startedAt: true };
+    }) => PromiseLike<
+      readonly { reportId: number; _max: { startedAt: Date | null } }[]
+    >;
+  };
+};
 
 // Seed the per-report "last successful scheduled run" gauge from DB on
 // startup. Without this, the `ScoutScheduledReportMissed*` alerts can't fire
@@ -14,36 +37,45 @@ const logger = createLogger("schedule-metric-seed");
 // set to 0 (epoch) — `time() - 0` is huge, so the alert fires
 // immediately, which is the correct signal: the report is broken.
 export async function seedScheduledReportLastSuccessMetric(
-  prisma: ExtendedPrismaClient,
+  prisma: ScheduleMetricSeedClient,
 ): Promise<void> {
   const reports = await prisma.report.findMany({
     where: { isEnabled: true },
     select: { id: true, title: true, systemSource: true },
   });
-  let seededWithRun = 0;
-  let seededAsNeverRun = 0;
-  for (const report of reports) {
-    const lastSuccess = await prisma.reportRun.findFirst({
+  const lastSuccessByReportId = new Map<number, Date>();
+  if (reports.length > 0) {
+    const grouped = await prisma.reportRun.groupBy({
+      by: ["reportId"],
       where: {
-        reportId: report.id,
+        reportId: { in: reports.map((report) => report.id) },
         trigger: "SCHEDULED",
         status: "SUCCESS",
       },
-      orderBy: { startedAt: "desc" },
-      select: { startedAt: true },
+      _max: { startedAt: true },
     });
+    for (const row of grouped) {
+      if (row._max.startedAt !== null) {
+        lastSuccessByReportId.set(row.reportId, row._max.startedAt);
+      }
+    }
+  }
+  let seededWithRun = 0;
+  let seededAsNeverRun = 0;
+  for (const report of reports) {
+    const lastSuccessAt = lastSuccessByReportId.get(report.id);
     const labels = {
       report_id: report.id.toString(),
       system_source: report.systemSource ?? "USER",
       title: report.title,
     };
-    if (lastSuccess === null) {
+    if (lastSuccessAt === undefined) {
       scoutScheduledReportLastSuccessTimestamp.set(labels, 0);
       seededAsNeverRun++;
     } else {
       scoutScheduledReportLastSuccessTimestamp.set(
         labels,
-        lastSuccess.startedAt.getTime() / 1000,
+        lastSuccessAt.getTime() / 1000,
       );
       seededWithRun++;
     }

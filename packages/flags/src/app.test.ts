@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { z } from "zod";
 import type { FlagValue } from "@shepherdjerred/feature-flags/evaluate.ts";
 import { createFlagsEvaluationApp } from "./app.ts";
@@ -613,5 +613,56 @@ test("metrics serves Prometheus text before the SPA client fallback and shares c
     );
   } finally {
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("snapshot 304 short-circuits via revision without loading flags and refreshes after writes", async () => {
+  const { app, store } = harness();
+  const documentSpy = vi.spyOn(store, "document");
+  try {
+    // Even on a cold cache, a matching If-None-Match skips store.document() entirely.
+    const notModified = await app.request(
+      "/v1/deployments/scout/prod/snapshot",
+      {
+        headers: { "if-none-match": '"1"' },
+      },
+    );
+    expect(notModified.status).toBe(304);
+    expect(notModified.headers.get("etag")).toBe('"1"');
+    expect(documentSpy).not.toHaveBeenCalled();
+
+    // After a write advances the revision, the stale ETag returns 200 with updated flags.
+    const current = store.flag("scout/prod", "dares_enabled");
+    if (current?.flag.type !== "boolean") {
+      throw new Error("dares_enabled missing");
+    }
+    const applied = store.apply(
+      "scout/prod",
+      current.revision,
+      [{ ...current.flag, default: true }],
+      testActor,
+    );
+    expect(applied).toEqual({ ok: true, revision: 2 });
+
+    const refreshed = await app.request("/v1/deployments/scout/prod/snapshot", {
+      headers: { "if-none-match": '"1"' },
+    });
+    expect(refreshed.status).toBe(200);
+    expect(refreshed.headers.get("etag")).toBe('"2"');
+
+    // /v1/evaluate sees the updated value immediately.
+    const evaluated = await app.request("/v1/evaluate", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        deployment: "scout/prod",
+        key: "dares_enabled",
+      }),
+    });
+    expect(evaluated.status).toBe(200);
+    expect(await evaluated.json()).toEqual({ enabled: true });
+  } finally {
+    vi.restoreAllMocks();
+    store.close();
   }
 });

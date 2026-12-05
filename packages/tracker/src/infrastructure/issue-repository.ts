@@ -26,6 +26,15 @@ export const issueInclude = {
 export type IssueRecord = Prisma.IssueGetPayload<{
   include: typeof issueInclude;
 }>;
+export const actorSummarySelect = {
+  id: true,
+  key: true,
+  kind: true,
+  name: true,
+  firstSeenAt: true,
+  lastSeenAt: true,
+  seenCount: true,
+} satisfies Prisma.ActorSelect;
 export const presentActor = (actor: Actor) => ({
   ...actor,
   firstMetadata: actor.firstMetadata as unknown,

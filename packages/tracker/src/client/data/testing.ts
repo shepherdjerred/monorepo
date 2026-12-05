@@ -14,8 +14,6 @@ function actor(key: string, name: string): BootstrapData["actors"][number] {
     firstSeenAt: at,
     lastSeenAt: at,
     seenCount: 1,
-    firstMetadata: {},
-    metadata: {},
   };
 }
 
@@ -76,7 +74,11 @@ export function issueFixture(
   overrides: Partial<Issue> = {},
 ): Issue {
   const todo = found(workspaceFixture.states[0]);
-  const creator = found(workspaceFixture.actors[0]);
+  const creator = {
+    ...found(workspaceFixture.actors[0]),
+    firstMetadata: {},
+    metadata: {},
+  };
   return {
     id: `issue-${String(number)}`,
     teamId: team.id,
