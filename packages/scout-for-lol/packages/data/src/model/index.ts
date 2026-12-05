@@ -8,7 +8,6 @@ export * from "./operations/operations-intent.ts";
 export * from "./operations/operations-machine-api.ts";
 export * from "./core/calendar-date.ts";
 export * from "./core/discord.ts";
-export * from "./core/audio-source.ts";
 export * from "./riot/division.ts";
 export * from "./dares/dare-contract.ts";
 export * from "./dares/dare-domains.ts";

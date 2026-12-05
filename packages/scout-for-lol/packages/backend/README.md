@@ -1082,10 +1082,10 @@ deployment with no voice credential (`unavailable`). The credential is the
 `voiceAssistant` one Discord voice reads (`VOICE_OPENAI_API_KEY_FILE`, the
 `scout-openai` Secret), mounted on the app pods in beta and production. After
 the stream opens, a wake phrase the server did not hear, a spent allowance or
-quota, and a failed answer are `error` events. Transcription and speech are
-recorded in the Explore spend ledger by the length of audio, settled at once
-(`recordExploreAudioSpend`); a provider budget refusal is a `budget_exhausted`
-event.
+quota, and a failed answer are `error` events. Transcription and speech are held in the Explore spend ledger before the
+provider call and settled or released afterward (`reserveExploreAudio`,
+`settleExploreAudio`, `releaseExploreAudio`); a provider budget refusal is a
+`budget_exhausted` event.
 
 The post-game review is the one coach turn no client can start.
 `scoutCoachReviewWorkflow` (`packages/temporal`, started idempotently as
@@ -2405,9 +2405,8 @@ in every environment, so enabling voice is a flag flip rather than a redeploy.
 
 The guild `/scout` command is a per-guild merge: `ask` follows the Explore
 allowlist, `join`/`leave` follow the voice flag
-(`discord/commands/definitions.ts`). `VoiceManager` connections carry a mode:
-assistant sessions are undeafened and are never displaced by sound-engine
-alerts (alerts duck under assistant speech instead).
+(`discord/commands/definitions.ts`). `VoiceManager` manages undeafened
+voice-assistant connections directly per guild.
 
 Manual end-to-end probe (macOS, trained assets + `OPENAI_API_KEY` required, no
 Discord): `bun scripts/smoke/voice-probe.ts --list-devices`, then

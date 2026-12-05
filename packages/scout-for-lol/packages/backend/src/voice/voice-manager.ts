@@ -1,18 +1,8 @@
 /**
  * Voice Manager
  *
- * Manages Discord voice connections and audio playback. One connection per
- * guild, in one of two modes:
- *
- * - `"playback"` — the historical sound-engine mode: deafened, join-on-demand,
- *   alerts only.
- * - `"assistant"` — a Hey Scout session owns the connection: undeafened so the
- *   receiver works, entered only through `/scout join`, and never displaced by
- *   a playback request. Sound-engine alerts play into the assistant's channel
- *   instead of tearing it down.
- *
- * Leaving (manual `/scout leave`, auto-leave, or connection loss) clears the
- * mode, so the next playback join is deafened again.
+ * Manages Discord voice connections for Hey Scout voice-assistant sessions
+ * (one undeafened connection per guild).
  */
 
 import type {
@@ -21,24 +11,16 @@ import type {
 } from "@scout-for-lol/domain/identity/discord.ts";
 import {
   joinVoiceChannel,
-  createAudioPlayer,
-  createAudioResource,
-  AudioPlayerStatus,
   VoiceConnectionStatus,
   entersState,
   getVoiceConnection,
   type VoiceConnection,
-  type AudioPlayer,
 } from "@discordjs/voice";
 import type { Client } from "discord.js";
 import { createLogger } from "#src/logger.ts";
 import { enqueuePerKey } from "#src/utils/enqueue-per-key.ts";
-import type { SoundSource } from "@scout-for-lol/data";
-import { getAudioStream } from "#src/voice/audio-player.ts";
 
 const logger = createLogger("voice-manager");
-
-export type ConnectionMode = "playback" | "assistant";
 
 /**
  * What this manager needs from a live connection. `VoiceConnection` satisfies
@@ -47,7 +29,6 @@ export type ConnectionMode = "playback" | "assistant";
 export type VoiceManagerConnection = {
   readonly state: { readonly status: VoiceConnectionStatus };
   readonly destroy: () => void;
-  readonly subscribe: (player: AudioPlayer) => unknown;
 };
 
 /**
@@ -61,55 +42,27 @@ export type EstablishVoiceConnection<C extends VoiceManagerConnection> =
     client: Client;
     guildId: DiscordGuildId;
     channelId: DiscordChannelId;
-    selfDeaf: boolean;
     onConnectionLost: () => void;
   }) => Promise<C>;
 
 /**
- * Consulted before each sound-engine alert, and released once that alert's
- * playback fully ends (success, error, or timeout — every path). The
- * voice-assistant output arbiter installs one that waits for assistant
- * speech to finish and, while `release()` has not yet been called, holds the
- * connection reserved so a wake accepted mid-alert waits for the alert
- * instead of sending assistant packets concurrently with it. A Discord voice
- * connection carries one outbound Opus stream, so the two can never both be
- * sending at once in either direction. The multiplier exists for future
- * ducking; today's arbiter always returns 1.
- */
-export type PlaybackGate = (guildId: DiscordGuildId) => Promise<{
-  readonly volumeMultiplier: number;
-  readonly release: () => void;
-}>;
-
-/**
- * Manages voice connections and audio playback for Discord guilds
+ * Manages Discord voice connections per guild.
  */
 export class VoiceManager<C extends VoiceManagerConnection> {
   private client: Client | null = null;
   private readonly connections = new Map<DiscordGuildId, C>();
-  private readonly players = new Map<DiscordGuildId, AudioPlayer>();
-  private readonly modes = new Map<DiscordGuildId, ConnectionMode>();
   private readonly connectionLostListeners: ((
     guildId: DiscordGuildId,
-    mode: ConnectionMode,
   ) => void)[] = [];
-  private readonly playbackQueues = new Map<DiscordGuildId, Promise<unknown>>();
   /**
-   * Serializes `ensureConnected`/`joinChannel` per guild. Both read
-   * `this.connections`/`this.modes`, decide whether to establish a new
-   * connection, and (if so) await `establish()` before writing the result
-   * back — and `establish()` can take real network time. Without this queue,
-   * an alert's `ensureConnected` and an in-flight `/scout join` for a
-   * brand-new guild connection can both observe "nothing connected yet",
-   * both call `establish()`, and whichever resolves second silently
-   * overwrites the other's connection (leaking it, un-destroyed) instead of
-   * recognizing it should reuse what the first call just created.
+   * Serializes `joinChannel` per guild so concurrent joins cannot both
+   * observe the same pre-join state, call `establish()` in parallel, and
+   * leak whichever connection resolves first.
    */
   private readonly connectionQueues = new Map<
     DiscordGuildId,
     Promise<unknown>
   >();
-  private playbackGate: PlaybackGate | null = null;
 
   constructor(private readonly establish: EstablishVoiceConnection<C>) {}
 
@@ -129,76 +82,20 @@ export class VoiceManager<C extends VoiceManagerConnection> {
   }
 
   /** Notify when an established connection is lost (not on deliberate leaves). */
-  onConnectionLost(
-    listener: (guildId: DiscordGuildId, mode: ConnectionMode) => void,
-  ): void {
+  onConnectionLost(listener: (guildId: DiscordGuildId) => void): void {
     this.connectionLostListeners.push(listener);
-  }
-
-  /** Installed once by the voice-assistant wiring; null means no arbitration. */
-  setPlaybackGate(gate: PlaybackGate | null): void {
-    this.playbackGate = gate;
   }
 
   getConnection(guildId: DiscordGuildId): C | undefined {
     return this.connections.get(guildId);
   }
 
-  getConnectionMode(guildId: DiscordGuildId): ConnectionMode | undefined {
-    return this.modes.get(guildId);
-  }
-
   /**
-   * Ensure connected to a voice channel for playback.
-   *
-   * Coexistence policy: an active assistant connection is NEVER destroyed or
-   * displaced by a playback request — the alert plays into the assistant's
-   * channel, whichever channel was asked for. Only a missing or non-ready
-   * playback connection triggers a fresh join.
-   */
-  async ensureConnected(
-    guildId: DiscordGuildId,
-    channelId: DiscordChannelId,
-  ): Promise<C> {
-    if (!this.client) {
-      throw new Error("Discord client not initialized");
-    }
-    return await enqueuePerKey(
-      this.connectionQueues,
-      guildId,
-      async () => await this.ensureConnectedLocked(guildId, channelId),
-    );
-  }
-
-  private async ensureConnectedLocked(
-    guildId: DiscordGuildId,
-    channelId: DiscordChannelId,
-  ): Promise<C> {
-    const existingConnection = this.connections.get(guildId);
-    if (
-      existingConnection !== undefined &&
-      this.modes.get(guildId) === "assistant" &&
-      existingConnection.state.status !== VoiceConnectionStatus.Destroyed
-    ) {
-      return existingConnection;
-    }
-    return existingConnection?.state.status === VoiceConnectionStatus.Ready
-      ? existingConnection
-      : await this.joinChannelLocked(guildId, channelId, "playback");
-  }
-
-  /**
-   * Join a voice channel.
-   *
-   * A playback join while an assistant session owns the guild's connection
-   * returns the assistant connection untouched (see `ensureConnected`). An
-   * assistant join always replaces whatever exists — `/scout join` is an
-   * explicit user action and may move the bot between channels.
+   * Join a voice channel, replacing any existing connection for the guild.
    */
   async joinChannel(
     guildId: DiscordGuildId,
     channelId: DiscordChannelId,
-    mode: ConnectionMode = "playback",
   ): Promise<C> {
     if (!this.client) {
       throw new Error("Discord client not initialized");
@@ -206,30 +103,20 @@ export class VoiceManager<C extends VoiceManagerConnection> {
     return await enqueuePerKey(
       this.connectionQueues,
       guildId,
-      async () => await this.joinChannelLocked(guildId, channelId, mode),
+      async () => await this.joinChannelLocked(guildId, channelId),
     );
   }
 
   private async joinChannelLocked(
     guildId: DiscordGuildId,
     channelId: DiscordChannelId,
-    mode: ConnectionMode,
   ): Promise<C> {
     if (!this.client) {
       throw new Error("Discord client not initialized");
     }
 
-    const existingConnection = this.connections.get(guildId);
-    if (
-      existingConnection !== undefined &&
-      mode === "playback" &&
-      this.modes.get(guildId) === "assistant" &&
-      existingConnection.state.status !== VoiceConnectionStatus.Destroyed
-    ) {
-      return existingConnection;
-    }
-
     // Disconnect existing connection if any
+    const existingConnection = this.connections.get(guildId);
     if (existingConnection !== undefined) {
       existingConnection.destroy();
       this.forget(guildId);
@@ -239,144 +126,23 @@ export class VoiceManager<C extends VoiceManagerConnection> {
       client: this.client,
       guildId,
       channelId,
-      // The assistant must hear the channel; playback stays deafened so the
-      // sound-engine bot never receives anyone's audio.
-      selfDeaf: mode === "playback",
       onConnectionLost: () => {
         if (this.connections.get(guildId) !== connection) return;
-        const lostMode = this.modes.get(guildId) ?? "playback";
         this.forget(guildId);
         logger.warn(`Voice connection lost for guild ${guildId}`);
         for (const listener of this.connectionLostListeners) {
-          listener(guildId, lostMode);
+          listener(guildId);
         }
       },
     });
 
     this.connections.set(guildId, connection);
-    this.modes.set(guildId, mode);
-    logger.info(
-      `Joined voice channel ${channelId} in guild ${guildId} (${mode})`,
-    );
+    logger.info(`Joined voice channel ${channelId} in guild ${guildId}`);
     return connection;
   }
 
   /**
-   * Play a sound in a guild's voice channel.
-   *
-   * Alerts are serialized per guild: they share one `AudioPlayer`, and
-   * `player.play()` replaces the in-flight resource, so overlapping calls —
-   * including a batch released together by the playback gate — would truncate
-   * each other while every caller records success. Each queued alert consults
-   * the gate at its own turn, so one that reaches the head mid-reply still
-   * waits its own full duration before playing.
-   */
-  async playSound(
-    guildId: DiscordGuildId,
-    source: SoundSource,
-    volume = 1,
-  ): Promise<void> {
-    if (!this.connections.has(guildId)) {
-      throw new Error(`No voice connection for guild ${guildId}`);
-    }
-    await enqueuePerKey(this.playbackQueues, guildId, async () => {
-      await this.performPlaySound(guildId, source, volume);
-    });
-  }
-
-  private async performPlaySound(
-    guildId: DiscordGuildId,
-    source: SoundSource,
-    volume: number,
-  ): Promise<void> {
-    // Wait for an in-flight assistant reply to fall fully silent, and hold
-    // the connection reserved (via `gate.release()` below, called only once
-    // this alert's own playback fully ends) so a wake accepted while this
-    // alert is still playing waits for it instead of sending assistant
-    // packets concurrently with it — the two are never concurrent producers
-    // on the same connection (see VoiceOutputArbiter).
-    const gate = await this.playbackGate?.(guildId);
-    const effectiveVolume = volume * (gate?.volumeMultiplier ?? 1);
-
-    try {
-      await this.playResource(guildId, source, effectiveVolume);
-    } finally {
-      gate?.release();
-    }
-  }
-
-  private async playResource(
-    guildId: DiscordGuildId,
-    source: SoundSource,
-    effectiveVolume: number,
-  ): Promise<void> {
-    // Re-fetched AFTER the gate wait on purpose: `/scout leave`, auto-leave,
-    // a rejoin, or connection loss can destroy and replace the connection
-    // while the gate holds this alert, and a player subscribed to the
-    // captured stale object would play into nothing while the caller records
-    // the alert as delivered. `forget()` clears the player map with the
-    // connection, so this also never reuses a player bound to a dead one.
-    const connection = this.connections.get(guildId);
-    if (!connection) {
-      throw new Error(`No voice connection for guild ${guildId}`);
-    }
-
-    // Get or create audio player for this guild
-    let player = this.players.get(guildId);
-    if (!player) {
-      player = createAudioPlayer();
-      this.players.set(guildId, player);
-      connection.subscribe(player);
-
-      // Handle player state changes
-      player.on("error", (error) => {
-        logger.error("Audio player error:", error);
-      });
-    }
-
-    // Get audio stream based on source type
-    const stream = await getAudioStream(source);
-    const resource = createAudioResource(stream, {
-      inlineVolume: true,
-    });
-    resource.volume?.setVolume(effectiveVolume);
-
-    // Play the audio
-    player.play(resource);
-
-    // Wait for completion or error
-    const audioPlayer = player;
-    return new Promise((resolve, reject) => {
-      const onIdle = () => {
-        cleanup();
-        resolve();
-      };
-
-      const onError = (error: Error) => {
-        cleanup();
-        logger.error("Audio playback error:", error);
-        reject(error);
-      };
-
-      const cleanup = () => {
-        audioPlayer.off(AudioPlayerStatus.Idle, onIdle);
-        audioPlayer.off("error", onError);
-      };
-
-      audioPlayer.once(AudioPlayerStatus.Idle, onIdle);
-      audioPlayer.once("error", onError);
-
-      // Timeout after 60 seconds
-      setTimeout(() => {
-        cleanup();
-        resolve();
-      }, 60_000);
-    });
-  }
-
-  /**
-   * Leave a voice channel. Clears the guild's mode, so a later sound-engine
-   * join comes back deafened and playback-only.
+   * Leave a voice channel.
    */
   leaveChannel(guildId: DiscordGuildId): void {
     const connection = this.connections.get(guildId);
@@ -406,15 +172,13 @@ export class VoiceManager<C extends VoiceManagerConnection> {
 
   private forget(guildId: DiscordGuildId): void {
     this.connections.delete(guildId);
-    this.players.delete(guildId);
-    this.modes.delete(guildId);
   }
 }
 
 /** The production transport: discord.js channel fetch + @discordjs/voice join. */
 export const establishDiscordVoiceConnection: EstablishVoiceConnection<
   VoiceConnection
-> = async ({ client, guildId, channelId, selfDeaf, onConnectionLost }) => {
+> = async ({ client, guildId, channelId, onConnectionLost }) => {
   const channel = await client.channels.fetch(channelId);
   if (channel?.isVoiceBased() !== true) {
     throw new Error(`Channel ${channelId} is not a voice channel`);
@@ -432,7 +196,8 @@ export const establishDiscordVoiceConnection: EstablishVoiceConnection<
     channelId: voiceChannel.id,
     guildId: voiceChannel.guild.id,
     adapterCreator: voiceChannel.guild.voiceAdapterCreator,
-    selfDeaf,
+    // The assistant must hear the channel so its receiver works.
+    selfDeaf: false,
     selfMute: false,
   });
 

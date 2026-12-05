@@ -187,40 +187,6 @@ export function exploreAudioMicros(
   );
 }
 
-/**
- * Record a spoken turn's transcription or speech in the ledger Explore's text
- * spend uses, settled at once: the audio's length is known exactly, so there
- * is nothing to hold. The row counts toward the same monthly owner and global
- * totals, so a spoken turn spends the same allowance a typed one does.
- */
-export async function recordExploreAudioSpend(
-  input: {
-    ownerId: string;
-    runId: string;
-    model: ExploreAudioModel;
-    audioMs: number;
-    now?: Date;
-  },
-  database: Pick<Db, "exploreSpend"> = prisma,
-): Promise<number> {
-  const micros = exploreAudioMicros(input.model, input.audioMs);
-  const now = input.now ?? new Date();
-  await database.exploreSpend.create({
-    data: {
-      runId: input.runId,
-      ownerId: DiscordAccountIdSchema.parse(input.ownerId),
-      model: input.model,
-      month: now.toISOString().slice(0, 7),
-      reservedMicros: micros,
-      budgetMicros: micros,
-      state: "settled",
-      usage: JSON.stringify({ audioMs: Math.round(input.audioMs) }),
-      settledAt: now,
-    },
-  });
-  return micros;
-}
-
 /** An audio call's hold on the monthly allowance, taken before the provider is called. */
 export type ExploreAudioReservation = {
   readonly id: string;

@@ -1,8 +1,38 @@
 import type { ConfirmationIntent } from "#generated/prisma/client/index.js";
 import {
   ConfirmationIntentPayloadSchema,
+  CreationIntentPayloadSchema,
+  DareIntentPayloadSchema,
   type ConfirmationIntentPayload,
+  type CreationIntentPayload,
+  type DareIntentPayload,
 } from "@scout-for-lol/data";
+
+/**
+ * Narrow a parsed confirmation intent payload to a creation payload, or `null`.
+ *
+ * Uses `CreationIntentPayloadSchema` so callers do not hand-enumerate every
+ * `dare_*` or `ops_*` kind.
+ */
+export function asCreationIntentPayload(
+  payload: ConfirmationIntentPayload,
+): CreationIntentPayload | null {
+  const parsed = CreationIntentPayloadSchema.safeParse(payload);
+  return parsed.success ? parsed.data : null;
+}
+
+/**
+ * Narrow a parsed confirmation intent payload to a dare payload, or `null`.
+ *
+ * Uses `DareIntentPayloadSchema` so callers do not hand-enumerate every
+ * creation or `ops_*` kind.
+ */
+export function asDareIntentPayload(
+  payload: ConfirmationIntentPayload,
+): DareIntentPayload | null {
+  const parsed = DareIntentPayloadSchema.safeParse(payload);
+  return parsed.success ? parsed.data : null;
+}
 
 /**
  * Read an intent's stored payload, proving it agrees with the row's `kind`.
