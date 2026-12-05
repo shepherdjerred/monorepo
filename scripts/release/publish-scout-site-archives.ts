@@ -19,6 +19,11 @@ const { positionals } = parseArgs({
   args: Bun.argv.slice(2),
   strict: true,
   allowPositionals: true,
+  options: {
+    // Retired no-op accepted until the post-#5686 woodpecker-config-extension
+    // image rolls out and stops emitting it.
+    "catalog-v2": { type: "boolean", default: false },
+  },
 });
 const [file] = positionals;
 if (file === undefined || positionals.length !== 1)

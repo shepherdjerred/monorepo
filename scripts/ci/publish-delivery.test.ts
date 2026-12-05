@@ -78,7 +78,11 @@ describe("explicit static archive publication", () => {
     expect(parsePublicationOptions(["--static-archives"])).toEqual({
       staticArchives: true,
     });
-    expect(() => parsePublicationOptions(["--catalog-v2"])).toThrow();
+    expect(
+      parsePublicationOptions(["--static-archives", "--catalog-v2"]),
+    ).toEqual({
+      staticArchives: true,
+    });
     expect(() => parsePublicationOptions(["--archives"])).toThrow();
     expect(() => parsePublicationOptions(["unexpected"])).toThrow();
   });

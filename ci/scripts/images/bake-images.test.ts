@@ -421,7 +421,10 @@ test("only accepts documented flags", () => {
     affected: false,
     push: true,
   });
-  expect(() => parseBakeArguments(["--catalog-v2"])).toThrow("Unknown");
+  expect(parseBakeArguments(["--push", "--catalog-v2"])).toEqual({
+    affected: false,
+    push: true,
+  });
   expect(() => parseBakeArguments(["--unknown"])).toThrow("Unknown");
   expect(knownImageTargets).toContain("scout-for-lol");
 });
