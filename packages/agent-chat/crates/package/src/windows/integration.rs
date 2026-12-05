@@ -16,10 +16,13 @@ pub(super) fn path(path: &Path) -> Result<String> {
 }
 fn powershell() -> Result<Command> {
     let system = std::env::var_os("SystemRoot").context("Windows SystemRoot is missing")?;
-    let mut command =
-        Command::new(Path::new(&system).join(r"System32\WindowsPowerShell\v1.0\powershell.exe"));
+    let home = Path::new(&system).join(r"System32\WindowsPowerShell\v1.0");
+    let mut command = Command::new(home.join("powershell.exe"));
+    // PowerShell 7 can pass module paths whose manifests require a newer
+    // engine. Installer scripts only use the Windows PowerShell inbox modules.
     command
         .args(["-NoLogo", "-NoProfile", "-NonInteractive"])
+        .env("PSModulePath", home.join("Modules"))
         .creation_flags(0x0800_0000);
     Ok(command)
 }
@@ -153,4 +156,37 @@ pub(super) fn publish(
 pub(super) fn open_gui(layout: &Layout, target: &Installed) -> Result<()> {
     apply(layout, "open", target, None)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn child_uses_its_own_authenticode_module() -> Result<()> {
+        let mut shell = powershell()?;
+        let modules = Path::new(shell.get_program())
+            .parent()
+            .context("missing Windows PowerShell directory")?
+            .join("Modules");
+        let inherited = shell
+            .get_envs()
+            .find(|(name, _)| *name == "PSModulePath")
+            .and_then(|(_, value)| value);
+        assert_eq!(inherited, Some(modules.as_os_str()));
+        let output = shell
+            .args([
+                "-Command",
+                "$ErrorActionPreference = 'Stop'; (Get-Command Get-AuthenticodeSignature).Module.Path",
+            ])
+            .output()?;
+        ensure!(
+            output.status.success(),
+            "could not load the Authenticode module: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let path = String::from_utf8(output.stdout)?;
+        assert!(Path::new(path.trim()).starts_with(modules));
+        Ok(())
+    }
 }

@@ -46,6 +46,30 @@ fn patch_sources_preserve_scope_and_partial_acp_updates() -> Result<()> {
 }
 
 #[test]
+fn claude_permission_snapshot_follows_the_provider() -> Result<()> {
+    let mut w = fixture(Protocol::Claude);
+    w.rich.claude_cli_modes = ["manual", "auto", "plan"].map(str::to_owned).into();
+    let effective = |wire: &Wire| -> Result<String> {
+        Ok(wire
+            .rich
+            .caps
+            .options
+            .iter()
+            .find(|o| o.id == "mode")
+            .context("missing permission mode")?
+            .value
+            .clone())
+    };
+    w.claude_frame(&json!({"type":"control_response","response":{"request_id":"init","subtype":"success","response":{}}}))?;
+    assert_eq!(effective(&w)?, "");
+    w.claude_frame(&json!({"type":"control_response","response":{"request_id":"init","subtype":"success","response":{"current_permission_mode":"auto"}}}))?;
+    assert_eq!(effective(&w)?, "auto");
+    w.claude_frame(&json!({"type":"system","subtype":"init","permissionMode":"default"}))?;
+    assert_eq!(effective(&w)?, "manual");
+    Ok(())
+}
+
+#[test]
 fn policy_selectors_honor_managed_codex_and_claude_restrictions() -> Result<()> {
     let mut c = fixture(Protocol::Codex);
     c.codex_result(

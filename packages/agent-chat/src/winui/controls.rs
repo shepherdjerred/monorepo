@@ -1,8 +1,59 @@
 use super::*;
-use agent_chat_protocol::{ChatPatch, ControlAction, UpgradeWorker};
+use agent_chat_protocol::{ChatPatch, ControlAction, SessionOption, UpgradeWorker};
 use dialogs::{Dialog, ForkMode, ForkSource};
 
 impl Desktop {
+    pub(super) fn session_caption(&self) -> String {
+        let Some(provider) = self
+            .chat_id()
+            .and(self.client.selected.as_ref())
+            .map(|chat| chat.provider_id.as_str())
+            .or(self.agent.as_deref())
+        else {
+            return String::new();
+        };
+        let options = if self.chat_id().is_some() {
+            self.client.state.capabilities.options.as_slice()
+        } else {
+            &[]
+        };
+        let name = self
+            .client
+            .host
+            .as_ref()
+            .and_then(|host| host.providers.iter().find(|entry| entry.id == provider))
+            .map_or(provider, |entry| entry.name.as_str());
+        let mut caption = vec![name.to_owned()];
+        let setting = |id| options.iter().find(|option| option.id == id);
+        if let Some(model) = setting("model")
+            .or_else(|| {
+                options
+                    .iter()
+                    .find(|o| o.category.as_deref() == Some("model"))
+            })
+            .and_then(setting_value)
+        {
+            caption.push(model.to_owned());
+        }
+        let mode = if provider == "codex" {
+            setting("approvalPolicy").or_else(|| setting("permissions"))
+        } else {
+            setting("mode").or_else(|| {
+                options
+                    .iter()
+                    .find(|o| o.category.as_deref() == Some("mode"))
+            })
+        };
+        if let Some((option, value)) =
+            mode.and_then(|option| setting_value(option).map(|v| (option, v)))
+        {
+            caption.push(format!("{}: {value}", option.label));
+        } else {
+            caption.push("CLI default".into());
+        }
+        caption.join(" · ")
+    }
+
     pub(super) fn history_visible(&self) -> bool {
         self.show_history && !self.narrow
     }
@@ -28,6 +79,15 @@ impl Desktop {
                 0 => self.history_search.request_focus(),
                 1 => self.scroll.request_focus(),
                 2 => self.compose.request_focus(),
+                3 if self
+                    .client
+                    .state
+                    .pending
+                    .as_ref()
+                    .is_some_and(|request| request.accepts_text) =>
+                {
+                    self.approval_input.request_focus()
+                }
                 3 => self.approval_focus.request_focus(),
                 _ => self.inspect_focus.request_focus(),
             };
@@ -59,7 +119,8 @@ impl Desktop {
                         && !shift
                         && !ctrl
                         && !alt
-                        && !key.status.was_down =>
+                        && !key.status.was_down
+                        && !input::ime_is_composing() =>
                 {
                     Msg::Submit(false)
                 }
@@ -358,14 +419,6 @@ impl Desktop {
                     .into(),
             );
         }
-        for (index, code) in self.transcript.code_blocks().cloned().enumerate() {
-            items.push(
-                Button::new()
-                    .content(format!("Copy code block {}", index + 1))
-                    .on_click(context.callback(move |()| Msg::Copy(code.clone())))
-                    .into(),
-            );
-        }
         StackPanel::new().spacing(8.0).children(items).into()
     }
 
@@ -408,14 +461,6 @@ impl Desktop {
         }
         if let Some(settings) = self.session_settings(context) {
             actions.push(settings);
-        }
-        if let Some(code) = self.transcript.code_blocks().next_back().cloned() {
-            actions.push(
-                Button::new()
-                    .content("Copy latest code")
-                    .on_click(context.callback(move |()| Msg::Copy(code.clone())))
-                    .into(),
-            );
         }
         if self.client.state.recovery_sequence.is_some() {
             actions.push(
@@ -715,6 +760,16 @@ impl Desktop {
             })
             .collect()
     }
+}
+
+fn setting_value(option: &SessionOption) -> Option<&str> {
+    (!option.value.is_empty()).then(|| {
+        option
+            .choices
+            .iter()
+            .find(|choice| choice.id == option.value)
+            .map_or(option.value.as_str(), |choice| choice.label.as_str())
+    })
 }
 
 enum Preview {

@@ -648,7 +648,6 @@ impl Worker {
         if prompt.text.trim().is_empty() && prompt.files.is_empty() {
             return Err("Write a message or attach a file first.".into());
         }
-        let was_pending = self.profile.first_prompt()?.is_some();
         let allowed_files = 64 - usize::from(!prompt.text.trim().is_empty());
         let invalid_draft = if prompt.files.len() > allowed_files {
             Some("The first message has too many attachments.".to_owned())
@@ -662,13 +661,23 @@ impl Worker {
                 .map(|file| format!("Cannot open {}. Add the attachment again.", file.name))
         };
         if let Some(error) = invalid_draft {
-            if !was_pending {
+            if !self
+                .profile
+                .first_prompt()?
+                .is_some_and(|pending| pending == prompt)
+            {
                 self.tell(Update::FirstPromptRejected(prompt.submission_id));
             }
             return Err(error);
         }
         let api = session.api.clone();
-        self.profile.save_first_prompt(Some(&prompt))?;
+        let was_pending = match self.profile.begin_first_prompt(&prompt) {
+            Ok(was_pending) => was_pending,
+            Err(error) => {
+                self.tell(Update::FirstPromptRejected(prompt.submission_id));
+                return Err(error);
+            }
+        };
         self.retry = Some(Intent::StartChat(prompt.clone()));
         let chat: ChatSummary = if let Some(project) = prompt.project {
             api.post(
@@ -713,7 +722,7 @@ impl Worker {
         match api.command(&chat.id, &command) {
             Ok(_) => {}
             Err(crate::transport::CommandFailure::Rejected(error)) if !was_pending => {
-                self.profile.save_first_prompt(None)?;
+                self.profile.reject_first_prompt(&prompt.submission_id)?;
                 self.retry = None;
                 self.tell(Update::FirstPromptRejected(prompt.submission_id));
                 return Err(error);

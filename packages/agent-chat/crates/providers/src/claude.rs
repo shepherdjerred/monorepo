@@ -44,7 +44,7 @@ impl Wire {
                 )
             })
             .collect();
-        let mut current = self.mode.as_deref().unwrap_or("manual");
+        let mut current = self.mode.as_deref().unwrap_or("");
         if current == "default" && self.modes.iter().any(|v| v == "manual") {
             current = "manual";
         }

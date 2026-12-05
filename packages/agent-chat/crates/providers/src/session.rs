@@ -123,6 +123,20 @@ pub(super) fn launch_fork(
     )
 }
 
+fn claude_permissions(
+    cmd: &mut tokio::process::Command,
+    mode: Option<&str>,
+    switchable_bypass: bool,
+) {
+    cmd.args(["--permission-prompt-tool", "stdio"]);
+    if switchable_bypass {
+        cmd.arg("--allow-dangerously-skip-permissions");
+    }
+    if let Some(mode) = mode {
+        cmd.args(["--permission-mode", mode]);
+    }
+}
+
 fn launch_inner(
     program: Program,
     provider: &str,
@@ -155,9 +169,7 @@ fn launch_inner(
         }
         subscription_environment(cmd);
         if program.protocol == Protocol::Claude {
-            if switchable_bypass {
-                cmd.arg("--allow-dangerously-skip-permissions");
-            }
+            claude_permissions(cmd, mode, switchable_bypass);
             cmd.args([
                 "-p",
                 "--verbose",
@@ -166,10 +178,6 @@ fn launch_inner(
                 "--output-format",
                 "stream-json",
                 "--include-partial-messages",
-                "--permission-mode",
-                mode.unwrap_or("manual"),
-                "--permission-prompt-tool",
-                "stdio",
             ]);
             if let Some(model) = model {
                 cmd.arg("--model").arg(model);
@@ -336,6 +344,47 @@ async fn run(
                 let frame = serde_json::from_str(&line).context("invalid JSON on provider stdout")?;
                 effects = wire.frame(frame)?;
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::claude_permissions;
+    use std::ffi::OsStr;
+
+    #[test]
+    fn claude_keeps_stdio_approvals_with_native_and_explicit_modes() {
+        for (mode, switchable, expected) in [
+            (None, false, vec!["--permission-prompt-tool", "stdio"]),
+            (
+                None,
+                true,
+                vec![
+                    "--permission-prompt-tool",
+                    "stdio",
+                    "--allow-dangerously-skip-permissions",
+                ],
+            ),
+            (
+                Some("plan"),
+                false,
+                vec![
+                    "--permission-prompt-tool",
+                    "stdio",
+                    "--permission-mode",
+                    "plan",
+                ],
+            ),
+        ] {
+            let mut command = tokio::process::Command::new("claude");
+            claude_permissions(&mut command, mode, switchable);
+            assert!(
+                command
+                    .as_std()
+                    .get_args()
+                    .eq(expected.into_iter().map(OsStr::new))
+            );
         }
     }
 }

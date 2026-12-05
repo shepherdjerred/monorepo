@@ -64,9 +64,37 @@ impl ClientProfile {
         }
     }
 
-    /// Snapshot an in-flight first prompt before any network side effects.
-    pub fn save_first_prompt(&self, prompt: Option<&crate::FirstPrompt>) -> Result<(), String> {
-        self.save_client_json("first-prompt.json", &prompt)
+    /// Reserve an immutable first prompt before any network side effects.
+    /// True means an earlier attempt may already have reached the host.
+    pub(crate) fn begin_first_prompt(&self, prompt: &crate::FirstPrompt) -> Result<bool, String> {
+        let (directory, _lock) = self.lock_window()?;
+        if let Some(existing) = self.first_prompt()? {
+            return if &existing == prompt {
+                Ok(true)
+            } else {
+                Err("Another first message is awaiting confirmation in this profile.".into())
+            };
+        }
+        Self::write_client_json(&directory, "first-prompt.json", prompt)?;
+        Ok(false)
+    }
+
+    pub(crate) fn reject_first_prompt(
+        &self,
+        id: &agent_chat_protocol::CommandId,
+    ) -> Result<(), String> {
+        let (directory, _lock) = self.lock_window()?;
+        if self
+            .first_prompt()?
+            .is_some_and(|prompt| &prompt.submission_id == id)
+        {
+            Self::write_client_json(
+                &directory,
+                "first-prompt.json",
+                &Option::<crate::FirstPrompt>::None,
+            )?;
+        }
+        Ok(())
     }
 
     pub fn first_prompt(&self) -> Result<Option<crate::FirstPrompt>, String> {
@@ -315,7 +343,13 @@ mod tests {
             text: "First prompt".into(),
             files: vec![file.clone()],
         };
-        profile.save_first_prompt(Some(&prompt))?;
+        assert!(!profile.begin_first_prompt(&prompt)?);
+        assert!(profile.begin_first_prompt(&prompt)?);
+        let mut competing = prompt.clone();
+        competing.submission_id = agent_chat_protocol::CommandId::new();
+        competing.text = "A different first prompt".into();
+        assert!(profile.begin_first_prompt(&competing).is_err());
+        profile.reject_first_prompt(&competing.submission_id)?;
         let newer = crate::FirstDraft {
             text: "Next draft".into(),
             files: vec![],

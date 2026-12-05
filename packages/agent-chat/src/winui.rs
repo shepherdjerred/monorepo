@@ -1,6 +1,7 @@
 //! Native WinUI chat window, backed by the shared Rust client worker.
 mod controls;
 mod dialogs;
+mod input;
 mod transcript;
 
 use agent_chat_client::{
@@ -8,7 +9,7 @@ use agent_chat_client::{
     ReadingPosition, SavedWindow, Update,
 };
 use agent_chat_protocol::{
-    Action, ChatCommand, ChatId, CommandId, DecisionId, Draft, PromptPart, TurnStatus,
+    Action, ChatCommand, ChatEvent, ChatId, CommandId, DecisionId, Draft, PromptPart, TurnStatus,
     WorkspaceMode,
 };
 use std::{ffi::OsString, path::PathBuf, process::ExitCode, rc::Rc, sync::mpsc::Sender};
@@ -44,6 +45,7 @@ pub(super) fn run(args: impl Iterator<Item = OsString>) -> ExitCode {
 enum Msg {
     Updates(Vec<Update>),
     Rendered(transcript::Baked),
+    TranscriptInteraction(bool),
     Draft(Rc<str>),
     Reply(Rc<str>),
     Submit(bool),
@@ -95,10 +97,12 @@ struct Desktop {
     compose: ElementRef<TextBox>,
     history_search: ElementRef<TextBox>,
     approval_focus: ElementRef<Button>,
+    approval_input: ElementRef<TextBox>,
     inspect_focus: ElementRef<Button>,
     find_focus: ElementRef<TextBox>,
     pane_focus: usize,
     composer_focused: bool,
+    window_height: f64,
     narrow: bool,
     history_overlay: bool,
     inspector: bool,
@@ -174,10 +178,12 @@ impl Component for Desktop {
             compose,
             history_search: ElementRef::new(),
             approval_focus: ElementRef::new(),
+            approval_input: ElementRef::new(),
             inspect_focus: ElementRef::new(),
             find_focus: ElementRef::new(),
             pane_focus: 2,
             composer_focused: false,
+            window_height: 640.0,
             narrow: false,
             history_overlay: false,
             inspector: false,
@@ -224,6 +230,12 @@ impl Component for Desktop {
                 self.transcript.update(&self.client);
             }
             Msg::Rendered(baked) => self.transcript.apply(baked),
+            Msg::TranscriptInteraction(active) => {
+                self.transcript.interaction_changed(active);
+                if active {
+                    self.follow = false;
+                }
+            }
             Msg::Draft(text) => {
                 if self.client.draft != text.as_ref() {
                     self.draft_revision += 1;
@@ -340,6 +352,7 @@ impl Component for Desktop {
             }
             Msg::Scrolled(metrics) => self.scrolled(metrics),
             Msg::Jump => {
+                self.transcript.interaction_changed(false);
                 self.follow = true;
                 self.scroll_to(self.metrics.extent_height);
             }
@@ -357,6 +370,7 @@ impl Component for Desktop {
             Msg::FocusPane(reverse) => self.focus_pane(reverse),
             Msg::WindowSize(size) => {
                 self.narrow = size.width < 760.0;
+                self.window_height = size.height;
                 if !self.narrow {
                     self.history_overlay = false;
                 }
@@ -413,7 +427,7 @@ impl Component for Desktop {
             Msg::Copied(Ok(())) => {
                 _ = self
                     .compose
-                    .request_notification(AutomationNotification::new("Copied code"));
+                    .request_notification(AutomationNotification::new("Copied to clipboard"));
             }
             Msg::Dialog(dialog) => {
                 _ = context
@@ -679,6 +693,28 @@ impl Desktop {
             .as_ref()
             .map(|pending| pending.id.clone());
         let draft = self.client.draft.clone();
+        let sequence = self.client.sequence;
+        let announcement = match &update {
+            Update::Events { chat, records }
+                if Some(chat) == self.chat_id().as_ref()
+                    && self.active()
+                    && !self.client.restoring =>
+            {
+                records
+                    .iter()
+                    .rev()
+                    .filter(|record| record.sequence > sequence)
+                    .find_map(|record| match &record.event {
+                        ChatEvent::TurnFinished => Some("Agent finished."),
+                        ChatEvent::Interrupted { .. } | ChatEvent::DeliveryUnconfirmed { .. } => {
+                            Some("Agent reply interrupted. Review the conversation.")
+                        }
+                        _ => None,
+                    })
+                    .map(str::to_owned)
+            }
+            _ => None,
+        };
         if let Update::Restore { reading, .. } = &update {
             self.scroll_restore = Some(reading.clone());
         }
@@ -747,8 +783,19 @@ impl Desktop {
             if let Some(pending) = self.client.state.pending.as_ref() {
                 _ = self
                     .compose
-                    .request_notification(AutomationNotification::new(&pending.prompt));
+                    .request_notification(AutomationNotification::new(format!(
+                        "{}. {}",
+                        pending.kind.label(),
+                        pending.prompt
+                    )));
             }
+        }
+        if self.client.sequence > sequence
+            && let Some(message) = announcement
+        {
+            _ = self
+                .compose
+                .request_notification(AutomationNotification::new(message));
         }
     }
 
@@ -817,10 +864,10 @@ impl Desktop {
                     self.follow = true;
                 }
             }
-            if self.follow {
+            if self.follow && !self.transcript.is_interacting() {
                 self.scroll_to(metrics.extent_height);
             }
-        } else {
+        } else if !self.transcript.is_interacting() {
             self.follow =
                 metrics.extent_height - metrics.viewport_height - metrics.vertical_offset < 24.0;
         }
@@ -955,6 +1002,9 @@ impl Desktop {
                         .font_size(23.0)
                         .text_wrapping(TextWrapping::Wrap),
                     TextBlock::new()
+                        .text(self.session_caption())
+                        .text_wrapping(TextWrapping::Wrap),
+                    TextBlock::new()
                         .text(status)
                         .text_wrapping(TextWrapping::Wrap),
                 )),
@@ -970,7 +1020,7 @@ impl Desktop {
         } else if self.inbox {
             self.inbox_view(context)
         } else if has_chat {
-            self.transcript.view()
+            self.transcript.view(context)
         } else {
             TextBlock::new()
                 .text("Start a conversation")
@@ -1201,7 +1251,12 @@ impl Desktop {
             .enumerate()
             .map(|(i, option)| {
                 let button = Button::new()
-                    .content(option.label.as_str())
+                    .content(
+                        TextBlock::new()
+                            .text(&option.label)
+                            .text_wrapping(TextWrapping::Wrap),
+                    )
+                    .horizontal_alignment(HorizontalAlignment::Left)
                     .is_enabled(self.client.online && !self.client.busy)
                     .on_click(context.callback({
                         let request = request.id.clone();
@@ -1219,6 +1274,7 @@ impl Desktop {
         if request.accepts_text {
             controls.push(
                 TextBox::new()
+                    .element_ref(&self.approval_input)
                     .placeholder_text("Your answer")
                     .automation_name("Your answer")
                     .text(&self.reply)
@@ -1238,19 +1294,19 @@ impl Desktop {
                     .into(),
             );
         }
-        StackPanel::new()
-            .spacing(8.0)
-            .children((
-                TextBlock::new().text(request.kind.label()).font_size(18.0),
-                TextBlock::new()
-                    .text(&request.prompt)
-                    .text_wrapping(TextWrapping::Wrap)
-                    .is_text_selection_enabled(true),
-                StackPanel::new()
-                    .orientation(Orientation::Horizontal)
-                    .spacing(8.0)
-                    .children(controls),
-            ))
+        ScrollView::new()
+            .max_height((self.window_height * 0.36).clamp(90.0, 240.0))
+            .horizontal_scroll_bar_visibility(ScrollingScrollBarVisibility::Hidden)
+            .content(
+                StackPanel::new().spacing(8.0).children((
+                    TextBlock::new().text(request.kind.label()).font_size(18.0),
+                    TextBlock::new()
+                        .text(&request.prompt)
+                        .text_wrapping(TextWrapping::Wrap)
+                        .is_text_selection_enabled(true),
+                    StackPanel::new().spacing(8.0).children(controls),
+                )),
+            )
             .into()
     }
 }
