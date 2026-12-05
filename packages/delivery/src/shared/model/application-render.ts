@@ -1,5 +1,6 @@
 import { configurationDocument } from "@shepherdjerred/ops-model/catalog-document-shape.ts";
 import {
+  kustomizeImageName,
   renderArtifactParameter,
   type RecipeDefinition,
 } from "./recipe-contract.ts";
@@ -65,7 +66,17 @@ function source(
       throw new Error(
         `A Git source syncs an exact commit; ${recipe.chartComponent} has version ${revision}`,
       );
-    return { repoURL: body.repoURL, path: body.path, targetRevision: revision };
+    const images = kustomizeImages(recipe, artifacts);
+    // ArgoCD stores no empty `kustomize` object, so the readback of a source
+    // without overrides must not expect one.
+    return images.length === 0
+      ? { repoURL: body.repoURL, path: body.path, targetRevision: revision }
+      : {
+          repoURL: body.repoURL,
+          path: body.path,
+          targetRevision: revision,
+          kustomize: { images },
+        };
   }
   const values = helmValues(recipe, configuration, artifacts);
   const parameters = helmParameters(values.parameters);
@@ -86,6 +97,33 @@ function source(
         targetRevision: revision,
         helm,
       };
+}
+
+/**
+ * A Git source's Kustomize image overrides, `<name>=<reference>`, sorted by
+ * name: each replaces the image the directory names with the selected
+ * artifact, so an upstream directory that leaves a placeholder image (or
+ * pins a tag) syncs exactly the acquired digest.
+ */
+function kustomizeImages(
+  recipe: KubernetesRecipe,
+  artifacts: Readonly<Record<string, RenderArtifact>>,
+): string[] {
+  return Object.entries(recipe.artifactParameters)
+    .map(([path, parameter]) => {
+      const name = kustomizeImageName(path);
+      if (name === null)
+        throw new Error(`${path} is not a Kustomize image override`);
+      return {
+        name,
+        image: `${name}=${renderArtifactParameter(
+          parameter.format,
+          selected(artifacts, parameter.component),
+        )}`,
+      };
+    })
+    .toSorted((left, right) => left.name.localeCompare(right.name))
+    .map(({ image }) => image);
 }
 
 /**

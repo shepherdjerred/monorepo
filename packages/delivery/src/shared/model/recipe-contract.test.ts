@@ -379,6 +379,32 @@ describe("recipeFromPipeline", () => {
   });
 });
 
+/** The recipe these overrides make is refused with a matching issue. */
+function expectRefusal(overrides: Record<string, unknown>, message: RegExp) {
+  const result = KubernetesApplicationRecipeSchema.safeParse(
+    application(overrides),
+  );
+  expect(result.success).toBe(false);
+  expect(result.error?.issues.map((issue) => issue.message).join("\n")).toMatch(
+    message,
+  );
+}
+
+/** A Git-sourced Application bound to its archive, with these parameters. */
+function gitRecipe(artifactParameters: Record<string, unknown>) {
+  return {
+    application: {
+      ...applicationBody(),
+      source: {
+        repoURL: "https://github.com/adyanth/cloudflare-operator.git",
+        path: "config/default",
+      },
+    },
+    chartComponent: "archive:cloudflare-operator",
+    artifactParameters,
+  };
+}
+
 describe("RecipeDefinitionSchema", () => {
   test("accepts a kubernetes-application with a monitor over a bound image", () => {
     const recipe = KubernetesApplicationRecipeSchema.parse(
@@ -476,7 +502,7 @@ describe("RecipeDefinitionSchema", () => {
         },
         chartComponent: "archive:cloudflare-operator",
       },
-      /a Git source takes none/u,
+      /A Git source takes no Helm values/u,
     ],
     [
       "a sync policy, which is the adapter's decision (T4)",
@@ -546,13 +572,29 @@ describe("RecipeDefinitionSchema", () => {
       /roll out an image bound by artifactParameters/u,
     ],
   ])("refuses %s", (_name, overrides, message) => {
-    const result = KubernetesApplicationRecipeSchema.safeParse(
-      application(overrides),
-    );
-    expect(result.success).toBe(false);
-    expect(
-      result.error?.issues.map((issue) => issue.message).join("\n"),
-    ).toMatch(message);
+    expectRefusal(overrides, message);
+  });
+});
+
+describe("RecipeDefinitionSchema Git source image overrides", () => {
+  test.each([
+    [
+      "a Kustomize image override that is not a reference",
+      gitRecipe({
+        "kustomize.images.controller": {
+          component: "image:arcade",
+          format: "tag-digest",
+        },
+      }),
+    ],
+    [
+      "a Kustomize image override with no image name",
+      gitRecipe({
+        "kustomize.images.": { component: "image:arcade", format: "reference" },
+      }),
+    ],
+  ])("refuses %s", (_name, overrides) => {
+    expectRefusal(overrides, /A Git source takes no Helm values/u);
   });
 });
 
@@ -591,6 +633,27 @@ describe("RecipeDefinitionSchema source forms", () => {
       }),
     );
     expect(helmSource(git.application.source)).toBeNull();
+    const kustomize = KubernetesApplicationRecipeSchema.parse(
+      application({
+        application: {
+          ...applicationBody(),
+          source: {
+            repoURL: "https://github.com/adyanth/cloudflare-operator.git",
+            path: "config/default",
+          },
+        },
+        chartComponent: "archive:cloudflare-operator",
+        artifactParameters: {
+          "kustomize.images.controller": {
+            component: "image:cloudflare-operator-controller",
+            format: "reference",
+          },
+        },
+      }),
+    );
+    expect(recipeComponents(kustomize)).toContain(
+      "image:cloudflare-operator-controller",
+    );
     const sandbox = KubernetesApplicationRecipeSchema.parse(
       application({
         artifactParameters: {
