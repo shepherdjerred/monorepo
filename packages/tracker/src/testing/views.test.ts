@@ -89,6 +89,13 @@ it("creates, lists, updates, reorders and deletes views with an audit trail", as
   expect(await ids("SJ")).toEqual([mine.id, other.id]);
   const bootstrap = await api.meta.bootstrap();
   expect(bootstrap.views.map(({ id }) => id)).toEqual(await ids());
+  const bootstrapActor = bootstrap.actors.find(({ key }) => key === actor.key);
+  expect(bootstrapActor).toBeDefined();
+  expect(bootstrapActor).not.toHaveProperty("firstMetadata");
+  expect(bootstrapActor).not.toHaveProperty("metadata");
+  const fullActor = await api.actors.byKey({ key: actor.key });
+  expect(fullActor).toHaveProperty("firstMetadata");
+  expect(fullActor).toHaveProperty("metadata");
 
   const updated = await api.views.update({
     actor,

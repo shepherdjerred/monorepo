@@ -57,20 +57,26 @@ function reinsert<T extends { id: string }>(
 /** The signed-in actor as a comment author, before the server has said so. */
 function author(): Comment["author"] {
   const actor = currentActor();
-  const now = new Date().toISOString();
-  return (
-    workspace().actors.find(({ key }) => key === actor.key) ?? {
-      id: `optimistic-${actor.key}`,
-      key: actor.key,
-      kind: actor.kind,
-      name: actor.name,
-      firstSeenAt: now,
-      lastSeenAt: now,
-      seenCount: 0,
+  const existing = workspace().actors.find(({ key }) => key === actor.key);
+  if (existing !== undefined) {
+    return {
+      ...existing,
       firstMetadata: actor.metadata,
       metadata: actor.metadata,
-    }
-  );
+    };
+  }
+  const now = new Date().toISOString();
+  return {
+    id: `optimistic-${actor.key}`,
+    key: actor.key,
+    kind: actor.kind,
+    name: actor.name,
+    firstSeenAt: now,
+    lastSeenAt: now,
+    seenCount: 0,
+    firstMetadata: actor.metadata,
+    metadata: actor.metadata,
+  };
 }
 
 /** Post a comment; it joins the timeline at once. */

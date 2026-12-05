@@ -269,8 +269,6 @@ export function selfAssignee() {
                 firstSeenAt: now,
                 lastSeenAt: now,
                 seenCount: 0,
-                firstMetadata: actor.metadata,
-                metadata: actor.metadata,
               },
             ],
           },

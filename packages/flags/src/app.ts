@@ -117,15 +117,19 @@ function registerEvaluationRoutes<E extends Env>(
 ): void {
   app.get("/v1/deployments/:catalog/:stage/snapshot", (c) => {
     const id = deploymentId(c.req.param("catalog"), c.req.param("stage"));
-    const document = store.document(id);
-    if (document === undefined)
+    const revision = store.revision(id);
+    if (revision === undefined)
       return c.json({ error: "unknown deployment" }, 404);
-    const tag = etag(document.revision);
+    const tag = etag(revision);
     c.header("ETag", tag);
     if (c.req.header("if-none-match") === tag) {
       usage?.recordFetch(id, 304);
       return c.body(null, 304);
     }
+    const document = store.document(id);
+    if (document === undefined)
+      return c.json({ error: "unknown deployment" }, 404);
+    c.header("ETag", etag(document.revision));
     usage?.recordFetch(id, 200);
     return c.json({
       deployment: document.id,
@@ -255,7 +259,7 @@ function createRestApi(
     const found = store.flag(id, c.req.param("key"));
     if (found === undefined) {
       return c.json(
-        store.document(id) === undefined
+        store.revision(id) === undefined
           ? { error: "unknown deployment" }
           : { error: "FLAG_NOT_FOUND" },
         404,

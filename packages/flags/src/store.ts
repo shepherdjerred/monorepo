@@ -1,4 +1,4 @@
-import { Database } from "bun:sqlite";
+import { Database, type Statement } from "bun:sqlite";
 import { isDeepStrictEqual } from "node:util";
 import {
   flagDeployments,
@@ -58,6 +58,11 @@ type SummaryRow = {
   readonly flag_count: number;
 };
 
+type CachedDeployment = {
+  readonly document: DeploymentDocument;
+  readonly byKey: ReadonlyMap<string, FlagValue>;
+};
+
 function duplicateKey(
   flags: readonly { readonly key: string }[],
 ): string | undefined {
@@ -107,12 +112,21 @@ function parseFlag(body: string, key: string): FlagValue {
 export class FlagStore {
   /** Attributed write history; rows are written inside each write transaction. */
   readonly audit: FlagAuditLog;
+  private readonly documentCache = new Map<string, CachedDeployment>();
+  private readonly revisionQuery: Statement<RevisionRow, [string]>;
+  private readonly flagsQuery: Statement<BodyRow, [string]>;
 
   private constructor(
     private readonly db: Database,
     now: () => Date,
   ) {
     this.audit = new FlagAuditLog(db, now);
+    this.revisionQuery = db.query<RevisionRow, [string]>(
+      "SELECT revision FROM deployment WHERE id = ?",
+    );
+    this.flagsQuery = db.query<BodyRow, [string]>(
+      "SELECT key, body FROM flag WHERE deployment_id = ? ORDER BY key",
+    );
   }
 
   static open(
@@ -154,6 +168,7 @@ export class FlagStore {
   }
 
   close(): void {
+    this.documentCache.clear();
     this.db.close();
   }
 
@@ -184,7 +199,9 @@ export class FlagStore {
       }
       return true;
     });
-    return runTx();
+    const inserted = runTx();
+    if (inserted) this.documentCache.delete(id);
+    return inserted;
   }
 
   /**
@@ -251,30 +268,45 @@ export class FlagStore {
     }));
   }
 
-  document(id: string): DeploymentDocument | undefined {
-    const revision = this.db
-      .query<RevisionRow, [string]>(
-        "SELECT revision FROM deployment WHERE id = ?",
-      )
-      .get(id);
-    if (revision === null) return undefined;
-    return {
-      id,
-      revision: revision.revision,
-      flags: this.flags(id),
+  /** Current revision of a stored deployment via primary-key lookup only. */
+  revision(id: string): number | undefined {
+    const row = this.revisionQuery.get(id);
+    return row === null ? undefined : row.revision;
+  }
+
+  private cachedDeployment(id: string): CachedDeployment | undefined {
+    const revision = this.revision(id);
+    if (revision === undefined) {
+      this.documentCache.delete(id);
+      return undefined;
+    }
+    const cached = this.documentCache.get(id);
+    if (cached?.document.revision === revision) {
+      return cached;
+    }
+    const flags = this.flags(id);
+    const entry: CachedDeployment = {
+      document: { id, revision, flags },
+      byKey: new Map(flags.map((flag) => [flag.key, flag])),
     };
+    this.documentCache.set(id, entry);
+    return entry;
+  }
+
+  document(id: string): DeploymentDocument | undefined {
+    return this.cachedDeployment(id)?.document;
   }
 
   flag(
     id: string,
     key: string,
   ): { readonly revision: number; readonly flag: FlagValue } | undefined {
-    const document = this.document(id);
-    if (document === undefined) return undefined;
-    const flag = document.flags.find((candidate) => candidate.key === key);
+    const cached = this.cachedDeployment(id);
+    if (cached === undefined) return undefined;
+    const flag = cached.byKey.get(key);
     return flag === undefined
       ? undefined
-      : { revision: document.revision, flag };
+      : { revision: cached.document.revision, flag };
   }
 
   /**
@@ -323,9 +355,11 @@ export class FlagStore {
       return { kind: "written" as const, revision: expectedRevision + 1 };
     });
     const result = write();
-    return result.kind === "written"
-      ? { ok: true, revision: result.revision }
-      : revisionFailure(result);
+    if (result.kind === "written") {
+      this.documentCache.delete(id);
+      return { ok: true, revision: result.revision };
+    }
+    return revisionFailure(result);
   }
 
   /**
@@ -388,9 +422,11 @@ export class FlagStore {
     if (result.kind === "unknown") {
       return { ok: false, failure: { kind: "unknown-deployment" } };
     }
-    return result.kind === "unchanged"
-      ? { ok: true, revision: result.revision, created: [] }
-      : { ok: true, revision: result.revision, created: result.created };
+    if (result.kind === "unchanged") {
+      return { ok: true, revision: result.revision, created: [] };
+    }
+    this.documentCache.delete(id);
+    return { ok: true, revision: result.revision, created: result.created };
   }
 
   /**
@@ -441,9 +477,11 @@ export class FlagStore {
     if (result.kind === "missing") {
       return { ok: false, failure: { kind: "missing", keys: result.keys } };
     }
-    return result.kind === "retired"
-      ? { ok: true, revision: result.revision }
-      : revisionFailure(result);
+    if (result.kind === "retired") {
+      this.documentCache.delete(id);
+      return { ok: true, revision: result.revision };
+    }
+    return revisionFailure(result);
   }
 
   private gateRevision(
@@ -476,18 +514,16 @@ export class FlagStore {
   }
 
   evaluate(id: string, key: string, context: Readonly<Record<string, string>>) {
-    const document = this.document(id);
-    return document === undefined
-      ? { kind: "unknown-deployment" as const }
-      : evaluateBoolean(document.flags, key, context);
+    const cached = this.cachedDeployment(id);
+    if (cached === undefined) return { kind: "unknown-deployment" as const };
+    const flag = cached.byKey.get(key);
+    return flag === undefined
+      ? { kind: "missing" as const }
+      : evaluateBoolean([flag], key, context);
   }
 
   private flags(id: string): FlagValue[] {
-    const rows = this.db
-      .query<BodyRow, [string]>(
-        "SELECT key, body FROM flag WHERE deployment_id = ? ORDER BY key",
-      )
-      .all(id);
+    const rows = this.flagsQuery.all(id);
     return rows.map((row) => parseFlag(row.body, row.key));
   }
 }
