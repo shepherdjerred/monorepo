@@ -187,7 +187,6 @@ describe("flagValueSchemas", () => {
     ["scout-participant-crawl-utilisation-target", "-0.1", ""],
     ["scout-participant-crawl-utilisation-target", "half", ""],
     ["scout-client-minimum-version", "1.0", ""],
-    ["storm-brain-conversation-model", "gpt-6.1-sol", ""],
     ["temporal-email-sender", "Deps <deps@>", ""],
     ["trmnl-ha-presence-entities", "person.jerred:Jerred,", ""],
     ["explore-guild-allowlist", "123,abc", ""],

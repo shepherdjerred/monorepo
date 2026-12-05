@@ -2638,30 +2638,6 @@
       ]
     },
     {
-      "key": "storm-brain-conversation-enabled",
-      "owner": "storm",
-      "namespace": "storm",
-      "source": "storm-brain",
-      "purpose": "Enable bounded NPC conversation only; local survival never depends on the provider.",
-      "type": "boolean",
-      "default": false,
-      "rollouts": [],
-      "rules": [],
-      "thresholdRollouts": []
-    },
-    {
-      "key": "storm-brain-conversation-model",
-      "owner": "storm",
-      "namespace": "storm",
-      "source": "storm-brain",
-      "purpose": "Select the budgeted NPC conversational model.",
-      "type": "variant",
-      "default": "gpt-6-luna",
-      "rollouts": [],
-      "rules": [],
-      "thresholdRollouts": []
-    },
-    {
       "key": "storm-brain-decisions-model",
       "owner": "storm",
       "namespace": "storm",
@@ -3612,18 +3588,6 @@
       ]
     },
     {
-      "key": "the-storm-companions-enabled",
-      "owner": "the-storm",
-      "namespace": "the-storm",
-      "source": "the-storm-companions",
-      "purpose": "Enable the three Citizens survival companions during Pacific core hours with a human online.",
-      "type": "boolean",
-      "default": false,
-      "rollouts": [],
-      "rules": [],
-      "thresholdRollouts": []
-    },
-    {
       "key": "the-storm-stargates-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",
@@ -4402,22 +4366,6 @@
           "thresholdRollouts": []
         },
         {
-          "key": "storm-brain-conversation-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "the-storm-companions-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
           "key": "scout-explore-quota-limits",
           "type": "variant",
           "default": "{\"userMinute\":12,\"userHour\":90,\"userDay\":300,\"userWeek\":900,\"globalHour\":360,\"globalDay\":1800,\"globalWeek\":6000}",
@@ -5026,14 +4974,6 @@
           "thresholdRollouts": []
         },
         {
-          "key": "the-storm-companions-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
           "key": "the-storm-rwf-recording-archive-enabled",
           "type": "boolean",
           "default": true,
@@ -5168,14 +5108,6 @@
         },
         {
           "key": "scout-temporal-call-graph-tracing",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "storm-brain-conversation-enabled",
           "type": "boolean",
           "default": true,
           "rollouts": [],

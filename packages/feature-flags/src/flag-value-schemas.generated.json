@@ -534,14 +534,6 @@
       "enum": ["report", "delete"]
     }
   },
-  "storm-brain-conversation-model": {
-    "encoding": "string",
-    "schema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "string",
-      "const": "gpt-6-luna"
-    }
-  },
   "storm-brain-decisions-model": {
     "encoding": "string",
     "schema": {

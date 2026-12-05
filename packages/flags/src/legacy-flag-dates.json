@@ -386,14 +386,6 @@
       "date": "2026-10-04T23:00:39.000Z",
       "onOrBefore": false
     },
-    "storm-brain-conversation-enabled": {
-      "date": "2026-10-04T16:02:03.000Z",
-      "onOrBefore": false
-    },
-    "storm-brain-conversation-model": {
-      "date": "2026-10-04T16:02:03.000Z",
-      "onOrBefore": false
-    },
     "storm-brain-decisions-model": {
       "date": "2026-11-16T06:31:55.000Z",
       "onOrBefore": false
@@ -604,10 +596,6 @@
     },
     "the-storm-beginners-luck-enabled": {
       "date": "2026-10-16T20:49:44.000Z",
-      "onOrBefore": false
-    },
-    "the-storm-companions-enabled": {
-      "date": "2026-10-04T16:02:03.000Z",
       "onOrBefore": false
     },
     "the-storm-content-safety-enabled": {

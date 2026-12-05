@@ -291,7 +291,6 @@ export const flagValueSchemas = {
   "trmnl-ha-climate-entities": variantString(HomeAssistantEntitiesSchema),
 
   // storm brain (`storm-brain/src/config.ts`)
-  "storm-brain-conversation-model": variantString(z.literal("gpt-6-luna")),
   "storm-brain-decisions-model": variantString(DECISIONS_MODEL),
   "storm-brain-model": variantString(STRUCTURED_LANGUAGE_MODEL),
 
