@@ -3,11 +3,13 @@ package com.shepherdjerred.thestorm.messages;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
+import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.messages.adapter.grim.SystemChatListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.Announcer;
 import com.shepherdjerred.thestorm.messages.adapter.paper.CommandBlocklistListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.DeathMessageListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.MiniText;
+import com.shepherdjerred.thestorm.messages.adapter.paper.MotdCommand;
 import com.shepherdjerred.thestorm.messages.adapter.paper.MotdListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.PlayerPresentation;
 import com.shepherdjerred.thestorm.messages.adapter.paper.PreferenceStore;
@@ -22,17 +24,21 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import net.kyori.adventure.text.Component;
+import org.bukkit.ServerLinks;
 import org.bukkit.event.Listener;
+import org.jspecify.annotations.Nullable;
 
 /**
- * The Storm's voice: joke death messages with death-spam hiding, the rotating server-list MOTD,
- * tips and ads, the tab list, and a blocklist for commands that reveal the server's plugins.
- * Successor to stServerMessages.
+ * The Storm's voice: joke death messages with death-spam hiding, the rotating server-list MOTD, the
+ * join MOTD and {@code /motd}, Pause-menu server links, tips and ads, the tab list, and a blocklist
+ * for commands that reveal the server's plugins. Successor to stServerMessages.
  */
 public final class MessagesModule implements StormModule {
 
   private final List<Cancellable> announcers = new ArrayList<>();
   private final List<Runnable> subscriptions = new ArrayList<>();
+  private final List<ServerLinks.ServerLink> registeredLinks = new ArrayList<>();
+  private @Nullable ServerLinks serverLinks;
 
   @Override
   public String id() {
@@ -52,6 +58,10 @@ public final class MessagesModule implements StormModule {
 
     var deaths = config.deaths();
     var commands = config.commands();
+    var joinMotd =
+        MiniText.parseAll(config.joinMotd(), "joinMotd").stream()
+            .map(line -> HouseStyle.info("The Storm", line))
+            .toList();
     register(
         context,
         new PublicQueryListener(
@@ -74,11 +84,14 @@ public final class MessagesModule implements StormModule {
                 .toList()),
         new PlayerPresentation(
             MiniText.parse(config.tab().header(), "tab.header"),
-            MiniText.parse(config.tab().footer(), "tab.footer")),
+            MiniText.parse(config.tab().footer(), "tab.footer"),
+            joinMotd),
         new CommandBlocklistListener(
             commands.blocklist(),
             commands.staffBypassPermission(),
             MiniText.parse(commands.blockedMessage(), "commands.blockedMessage")));
+
+    registerServerLinks(context.plugin().getServer().getServerLinks(), config.serverLinks());
 
     var preferences = new PreferenceStore(context.plugin());
     if (context.plugin().getServer().getPluginManager().isPluginEnabled("GrimAC")) {
@@ -108,18 +121,41 @@ public final class MessagesModule implements StormModule {
 
     var announced = ads.messages().isEmpty() ? Set.of(Channel.TIPS) : Set.of(Channel.values());
     var toggles = new ToggleCommands(preferences, announced);
+    var motdCommand = new MotdCommand(joinMotd);
     context
         .lifecycle()
         .registerEventHandler(
-            LifecycleEvents.COMMANDS, event -> toggles.register(event.registrar()));
+            LifecycleEvents.COMMANDS,
+            event -> {
+              toggles.register(event.registrar());
+              motdCommand.register(event.registrar());
+            });
   }
 
   @Override
   public void disable() {
+    clearServerLinks();
     subscriptions.forEach(Runnable::run);
     subscriptions.clear();
     announcers.forEach(Cancellable::cancel);
     announcers.clear();
+  }
+
+  void registerServerLinks(ServerLinks target, List<MessagesConfig.ServerLink> links) {
+    clearServerLinks();
+    serverLinks = target;
+    for (var link : links) {
+      registeredLinks.add(
+          target.addLink(MiniText.parse(link.label(), "serverLinks.label"), link.uri()));
+    }
+  }
+
+  void clearServerLinks() {
+    if (serverLinks != null) {
+      registeredLinks.forEach(serverLinks::removeLink);
+      registeredLinks.clear();
+      serverLinks = null;
+    }
   }
 
   private void schedule(

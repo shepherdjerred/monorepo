@@ -1,6 +1,7 @@
-# Server messages: death jokes, the server-list MOTD, tips, ads, the tab list
-# and the command blocklist. Owned by the repository; the plugin never writes
-# it. Every key is required and unknown keys stop the module.
+# Server messages: death jokes, the server-list MOTD, the join MOTD (/motd),
+# Pause-menu server links, tips, ads, the tab list and the command blocklist.
+# Owned by the repository; the plugin never writes it. Every key is required
+# and unknown keys stop the module.
 #
 # Death messages are plain text. {player} is the player who died, {killer} the
 # mob or player that killed them, and {weapon} what the killing player held.
@@ -237,6 +238,19 @@ motd:
     bottom: "<gray>Find your first home. Your story starts here.</gray>"
   - top: "<#4DCCC4><bold>The Storm</bold></#4DCCC4> <dark_gray>//</dark_gray> <gray>Survival</gray>"
     bottom: "<gray>Found a town. Earn crystals. Don't dig straight down.</gray>"
+
+# Shown in chat when a human player joins and on /motd.
+# Each line is MiniMessage, rendered with the [The Storm] frame.
+joinMotd:
+  - "<gray>Site:</gray> <hover:show_text:'<gray>Open The Storm website</gray>'><click:open_url:'https://ts-mc.net/'><#4DCCC4><underlined>https://ts-mc.net/</underlined></#4DCCC4></click></hover>"
+  - "<gray>Discord:</gray> <hover:show_text:'<gray>Join The Storm Discord</gray>'><click:open_url:'https://discord.gg/TvTCcWnYUT'><#4DCCC4><underlined>https://discord.gg/TvTCcWnYUT</underlined></#4DCCC4></click></hover>"
+
+# Pause-menu Server Links (Java 1.21+). Each entry has a label and an http(s) URL.
+serverLinks:
+  - label: "Website"
+    url: "https://ts-mc.net/"
+  - label: "Discord"
+    url: "https://discord.gg/TvTCcWnYUT"
 
 announcements:
   tips:

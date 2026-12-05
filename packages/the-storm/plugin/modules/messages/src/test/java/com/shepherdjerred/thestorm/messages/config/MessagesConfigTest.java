@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.messages.config;
 
 import static java.util.stream.Collectors.toUnmodifiableSet;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
 import com.shepherdjerred.thestorm.core.config.Problem;
@@ -22,6 +23,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.SplittableRandom;
+import java.util.stream.Stream;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.entity.EntityType;
 import org.junit.jupiter.api.Test;
 
@@ -41,6 +45,12 @@ final class MessagesConfigTest {
     assertThat(config.announcements().ads().interval()).isEqualTo(Duration.ofMinutes(20));
     assertThat(config.announcements().tips().messages()).hasSizeGreaterThanOrEqualTo(15);
     assertThat(config.motd()).isNotEmpty();
+    assertThat(config.joinMotd()).isNotEmpty();
+    assertThat(config.serverLinks())
+        .extracting(MessagesConfig.ServerLink::label, MessagesConfig.ServerLink::url)
+        .containsExactly(
+            tuple("Website", "https://ts-mc.net/"),
+            tuple("Discord", "https://discord.gg/TvTCcWnYUT"));
     assertThat(config.commands().blocklist().blocksMessage("/bukkit:plugins")).isTrue();
     assertThat(config.commands().blocklist().blocksMessage("/help")).isFalse();
   }
@@ -84,12 +94,28 @@ final class MessagesConfigTest {
     var config = shipped();
     var texts = new ArrayList<String>();
     config.motd().forEach(motd -> texts.addAll(List.of(motd.top(), motd.bottom())));
+    texts.addAll(config.joinMotd());
+    config.serverLinks().forEach(link -> texts.add(link.label()));
     texts.addAll(config.announcements().tips().messages());
     texts.addAll(config.announcements().ads().messages());
     texts.addAll(List.of(config.tab().header(), config.tab().footer()));
     texts.add(config.commands().blockedMessage());
 
     assertThat(texts).allSatisfy(text -> assertThat(MiniText.parse(text, "test")).isNotNull());
+  }
+
+  @Test
+  void theShippedJoinMotdIncludesClickableSiteAndDiscordLinks() {
+    var urls =
+        shipped().joinMotd().stream()
+            .map(line -> MiniText.parse(line, "joinMotd"))
+            .flatMap(MessagesConfigTest::flatten)
+            .map(Component::clickEvent)
+            .filter(event -> event != null && event.action().equals(ClickEvent.Action.OPEN_URL))
+            .map(event -> ((ClickEvent.Payload.Text) event.payload()).value())
+            .toList();
+
+    assertThat(urls).containsExactly("https://ts-mc.net/", "https://discord.gg/TvTCcWnYUT");
   }
 
   @Test
@@ -194,8 +220,33 @@ final class MessagesConfigTest {
   }
 
   @Test
+  void rejectsEmptyJoinMotd() throws IOException {
+    var yaml =
+        shippedYaml()
+            .replaceFirst("(?s)joinMotd:\n.*?\n\n# Pause-menu", "joinMotd: []\n\n# Pause-menu");
+
+    assertThat(problems(yaml))
+        .singleElement()
+        .satisfies(p -> assertThat(p.message()).contains("joinMotd must list at least one line"));
+  }
+
+  @Test
+  void rejectsNonHttpServerLinkUrl() throws IOException {
+    var yaml = shippedYaml().replace("https://ts-mc.net/", "ftp://ts-mc.net/");
+
+    assertThat(problems(yaml))
+        .singleElement()
+        .satisfies(p -> assertThat(p.message()).contains("http(s) URL"));
+  }
+
+  @Test
   void rejectsUnknownKeys() throws IOException {
     assertThat(problems(shippedYaml() + "extra: true\n")).isNotEmpty();
+  }
+
+  private static Stream<Component> flatten(Component root) {
+    return Stream.concat(
+        Stream.of(root), root.children().stream().flatMap(MessagesConfigTest::flatten));
   }
 
   private static MessagesConfig shipped() {
