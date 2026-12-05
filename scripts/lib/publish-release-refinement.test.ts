@@ -12,6 +12,16 @@ const input = {
 };
 const pr = (isDraft: boolean, head = original) =>
   JSON.stringify([{ number: 42, isDraft, headRefOid: head }]);
+const queuedExecute = (responses: string[]) => {
+  const queue = [...responses];
+  return vi.fn().mockImplementation(() =>
+    Promise.resolve({
+      stdout: queue.shift() ?? "unexpected",
+      stderr: "",
+      exitCode: 0,
+    }),
+  );
+};
 test("ready release PRs get no writes", async () => {
   const execute = vi
     .fn()
@@ -22,14 +32,13 @@ test("ready release PRs get no writes", async () => {
 test.each([false, true])(
   "checks the draft again before body publication (ready=%s)",
   async (ready) => {
-    const responses = [pr(true), refined, "", pr(!ready, refined), ""];
-    const execute = vi.fn().mockImplementation(() =>
-      Promise.resolve({
-        stdout: responses.shift() ?? "unexpected",
-        stderr: "",
-        exitCode: 0,
-      }),
-    );
+    const execute = queuedExecute([
+      pr(true),
+      refined,
+      "",
+      pr(!ready, refined),
+      "",
+    ]);
     expect(await publishReleaseRefinement(input, execute)).toBe(
       ready ? "deferred" : "published",
     );
@@ -50,4 +59,73 @@ test("a moved draft fails before writing", async () => {
     "ready or changed",
   );
   expect(execute).toHaveBeenCalledTimes(1);
+});
+
+test("waits for GitHub PR headRefOid lag after push before editing body", async () => {
+  const execute = queuedExecute([
+    pr(true, original),
+    refined,
+    "",
+    pr(true, original),
+    pr(true, original),
+    pr(true, refined),
+    "",
+  ]);
+  const sleep = vi.fn().mockResolvedValue(undefined);
+  expect(
+    await publishReleaseRefinement(input, execute, {
+      sleep,
+      postPushPollAttempts: 5,
+      postPushPollDelayMs: 25,
+    }),
+  ).toBe("published");
+  expect(sleep).toHaveBeenCalledTimes(2);
+  expect(sleep).toHaveBeenCalledWith(25);
+  const commands = execute.mock.calls.map((call) =>
+    z.array(z.string()).parse(call[0]),
+  );
+  expect(commands.some((command) => command.includes("edit"))).toBe(true);
+});
+
+test("fails immediately if another commit replaces the draft PR head during post-push poll", async () => {
+  const concurrent = "c".repeat(40);
+  const execute = queuedExecute([
+    pr(true, original),
+    refined,
+    "",
+    pr(true, concurrent),
+  ]);
+  const sleep = vi.fn().mockResolvedValue(undefined);
+  await expect(
+    publishReleaseRefinement(input, execute, {
+      sleep,
+      postPushPollAttempts: 5,
+      postPushPollDelayMs: 25,
+    }),
+  ).rejects.toThrow(
+    `Release PR head moved to unexpected commit ${concurrent} during publication (expected ${refined})`,
+  );
+  expect(sleep).not.toHaveBeenCalled();
+});
+
+test("fails with a diagnostic if GitHub PR headRefOid stays stale past poll limit", async () => {
+  const execute = queuedExecute([
+    pr(true, original),
+    refined,
+    "",
+    pr(true, original),
+    pr(true, original),
+    pr(true, original),
+  ]);
+  const sleep = vi.fn().mockResolvedValue(undefined);
+  await expect(
+    publishReleaseRefinement(input, execute, {
+      sleep,
+      postPushPollAttempts: 3,
+      postPushPollDelayMs: 25,
+    }),
+  ).rejects.toThrow(
+    `Release PR headRefOid did not advance to pushed commit ${refined} after 3 polls (still ${original})`,
+  );
+  expect(sleep).toHaveBeenCalledTimes(2);
 });

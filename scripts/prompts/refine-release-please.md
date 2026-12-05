@@ -237,9 +237,13 @@ bun "$ci_root/scripts/release/publish-refinement.ts" \
 
 Only include `<details>` blocks for packages that were actually bumped.
 The publisher checks draft status and the expected head immediately before
-push, uses an exact lease, and checks again before editing the body. If it
-returns `deferred`, return `{"result":{"status":"deferred"}}`. Never run
-`git push` or a GitHub write yourself, and never retry an ambiguous write.
+push, uses an exact lease, waits for GitHub's PR head metadata to reflect the
+pushed commit, and checks draft status again before editing the body. Only
+return `{"result":{"status":"deferred"}}` if the publisher exits 0 and prints
+`{"status":"deferred"}` (meaning a human marked the PR ready). If the publisher
+exits non-zero, do not return `"deferred"` — terminate non-zero so CI surfaces
+the failure. Never run `git push` or a GitHub write yourself, and never retry
+an ambiguous write.
 
 ### 9. Return the structured result
 
