@@ -9,10 +9,10 @@ import {
   postgresBinaryPath,
   psqlMaintenance,
   readPostmasterPid,
-  runCommandSync,
   SHARED_PG_ROLES,
   sharedPostgresPort,
 } from "./index.ts";
+import { pgCtlServerRunning, runAsPostgresOwner } from "./postmaster.ts";
 
 const PROTECTED_PORTS = new Set([5471, 5472, 5600]);
 const activeClusters: string[] = [];
@@ -22,10 +22,13 @@ function stopClusterIfRunning(
   dataDir: string,
   mode: "fast" | "immediate" = "fast",
 ): void {
-  if (Bun.file(path.join(dataDir, "PG_VERSION")).size === 0) {
+  if (
+    Bun.file(path.join(dataDir, "PG_VERSION")).size === 0 ||
+    !pgCtlServerRunning(dataDir)
+  ) {
     return;
   }
-  runCommandSync([
+  const stopped = runAsPostgresOwner([
     postgresBinaryPath("pg_ctl"),
     "-D",
     dataDir,
@@ -36,6 +39,11 @@ function stopClusterIfRunning(
     "15",
     "stop",
   ]);
+  if (stopped.exitCode !== 0) {
+    throw new Error(
+      `pg_ctl stop failed for ${dataDir} (exit ${stopped.exitCode.toString()}): ${stopped.stderr}`,
+    );
+  }
 }
 
 afterEach(async () => {
@@ -195,6 +203,7 @@ describe("isolated cluster discovery, conflict diagnostics, and WAL recovery", (
     });
 
     stopClusterIfRunning(dataDir, "immediate");
+    expect(pgCtlServerRunning(dataDir)).toBe(false);
     await zeroOutWalSegments(dataDir);
 
     const recovered = ensureSharedPostgres(env);
@@ -257,6 +266,7 @@ describe("isolated cluster discovery, conflict diagnostics, and WAL recovery", (
     ).toBe("on");
 
     stopClusterIfRunning(dataDir, "immediate");
+    expect(pgCtlServerRunning(dataDir)).toBe(false);
     await zeroOutWalSegments(dataDir);
     const markerPath = path.join(dataDir, "DURABLE_MARKER_DO_NOT_WIPE");
     await Bun.write(markerPath, "keep-durable-data\n");
@@ -316,6 +326,7 @@ describe("UTC cluster timezone initialization and override", () => {
 
     // Simulate an already-initialized local cluster whose postgresql.conf had America/Los_Angeles
     stopClusterIfRunning(dataDir, "fast");
+    expect(pgCtlServerRunning(dataDir)).toBe(false);
     await Bun.write(
       confPath,
       `${initialConf}\ntimezone = 'America/Los_Angeles'\n`,
