@@ -49,7 +49,6 @@ const PRODUCTION_ALLOWED_FLAGS = [
   "clash_surface",
   "explore_on_demand_riot_enabled",
   "hall_of_fame_enabled",
-  "mvp_votes_enabled",
 ] as const;
 
 beforeEach(() => {
@@ -175,7 +174,6 @@ describe("production hard-disable policy", () => {
     resetConfigurationForTests();
 
     expect(getFlag("hall_of_fame_enabled", { server: MY_SERVER })).toBe(true);
-    expect(getFlag("mvp_votes_enabled", { server: MY_SERVER })).toBe(true);
     expect(getFlag("challenge_runs_enabled", { server: MY_SERVER })).toBe(true);
     expect(getFlag("clash_surface", { server: MY_SERVER })).toBe(true);
     expect(getFlag("ai_reports_unlimited", { user: ME })).toBe(true);
@@ -201,7 +199,6 @@ describe("production hard-disable policy", () => {
         clash_surface: true,
         explore_on_demand_riot_enabled: true,
         hall_of_fame_enabled: true,
-        mvp_votes_enabled: true,
       }),
     });
 

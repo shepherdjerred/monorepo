@@ -19,7 +19,6 @@ import rawSuggestions from "./explore-suggestions.json" with { type: "json" };
 
 export const SuggestionCategorySchema = z.enum([
   "dares",
-  "mvp_votes",
   "competitions",
   "hall_of_fame",
   "customs",
@@ -36,7 +35,6 @@ export type SuggestionCategory = z.infer<typeof SuggestionCategorySchema>;
 
 export const SuggestionConditionSchema = z.enum([
   "always",
-  "mvp_votes",
   "dares",
   "competitions",
   /**
@@ -65,7 +63,6 @@ export type ExploreSuggestion = z.infer<typeof ExploreSuggestionSchema>;
 export const PERSISTENT_EXPLORE_SUGGESTION = "What can you do?";
 
 export type ExploreFeatureContext = {
-  readonly mvpVotesEnabled?: boolean;
   readonly daresEnabled?: boolean;
   readonly competitionsEnabled?: boolean;
   readonly reportsEnabled?: boolean;
@@ -85,8 +82,6 @@ export function isSuggestionEligible(
   switch (suggestion.condition) {
     case "always":
       return true;
-    case "mvp_votes":
-      return context.mvpVotesEnabled ?? false;
     case "dares":
       return context.daresEnabled ?? false;
     case "competitions":

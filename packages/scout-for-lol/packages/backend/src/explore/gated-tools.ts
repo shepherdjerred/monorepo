@@ -10,10 +10,6 @@ import {
   createHallExploreTools,
   type HallExploreCapability,
 } from "#src/explore/tools/hall-tools.ts";
-import {
-  createMvpVotesExploreTools,
-  type MvpVotesExploreCapability,
-} from "#src/explore/tools/mvp-votes-tools.ts";
 import { createServerSetupTools } from "#src/explore/tools/server-setup-tools.ts";
 import type { ToolTracker } from "#src/reports/ai/scoutql-tools.ts";
 import type { DiscordAccountId, DiscordChannelId } from "@scout-for-lol/data";
@@ -26,7 +22,6 @@ import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
  */
 export function createGatedExploreTools(input: {
   dareCapability: DareExploreCapability | null;
-  mvpVotesCapability: MvpVotesExploreCapability | null;
   daresEnabled: boolean;
   challengesEnabled: boolean;
   creationCapability: CreationCapability | null;
@@ -38,12 +33,6 @@ export function createGatedExploreTools(input: {
   track: ToolTracker;
 }) {
   return {
-    ...(input.mvpVotesCapability === null
-      ? {}
-      : createMvpVotesExploreTools({
-          capability: input.mvpVotesCapability,
-          track: input.track,
-        })),
     ...(input.dareCapability === null || !input.daresEnabled
       ? {}
       : createDareExploreTools({

@@ -324,7 +324,6 @@ export async function runScenarios(
         challenges: false,
         creation: run.entry.guild.creationEnabled,
         riotHistory: false,
-        mvpVotes: false,
         clash: false,
         hallOfFame: false,
       })) {

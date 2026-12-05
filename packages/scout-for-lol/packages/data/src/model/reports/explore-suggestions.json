@@ -1,10 +1,5 @@
 [
   {
-    "prompt": "Who got the most community MVP votes this month?",
-    "category": "mvp_votes",
-    "condition": "mvp_votes"
-  },
-  {
     "prompt": "What dares are currently open?",
     "category": "dares",
     "condition": "dares"
@@ -690,7 +685,7 @@
     "condition": "always"
   },
   {
-    "prompt": "Which position receives the most post-game honors or MVP votes?",
+    "prompt": "Which position receives the most post-game honors?",
     "category": "roles",
     "condition": "always"
   },

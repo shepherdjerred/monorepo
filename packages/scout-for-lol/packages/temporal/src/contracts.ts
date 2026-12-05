@@ -206,14 +206,18 @@ export const SCOUT_BACKGROUND_JOB_KINDS_V1 = [
   "clash-snapshot",
 ] as const;
 
-/** Current producers and queue capability probes advertise only these jobs. */
-export const ScoutActiveBackgroundJobKindSchema = z.enum(
+/** Frozen capability inventory for v3-patched retained queue-canary histories. */
+export const SCOUT_BACKGROUND_JOB_KINDS_V3 =
   SCOUT_BACKGROUND_JOB_KINDS_V1.filter(
     (kind) =>
       kind !== "custom-nights-expiry" &&
       kind !== "bucks-reconciliation" &&
       kind !== "weekly-bucks-leaderboard",
-  ),
+  );
+
+/** Current producers and queue capability probes advertise only these jobs. */
+export const ScoutActiveBackgroundJobKindSchema = z.enum(
+  SCOUT_BACKGROUND_JOB_KINDS_V3.filter((kind) => kind !== "mvp-tally-refresh"),
 );
 /** Retained Workflow inputs still decode; retired Activities complete without effects. */
 export const ScoutBackgroundJobInputSchema = z.object({

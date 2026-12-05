@@ -42,13 +42,6 @@ import { testChannelId, testGuildId } from "#src/testing/test-ids.ts";
  * `match-effects.ts`) before the render in `backfillSilentPostmatchArtifact`
  * — the normal run's step this backfill deliberately leaves out — and
  * "renders and attests" fails on the intent count.
- *
- * v1's report generator runs for real on a Flex match with MVP votes enabled
- * for every destination, so it WOULD create a `MatchMvpContest`. Mutation
- * proof for the contest omission: drop `omitMvpVotes: true` from the
- * historical render in `postmatch-notification.ts`, and "creates no MVP
- * contest" fails on a real contest row (1, not 0) while "renders and attests"
- * fails on the attested components.
  */
 const { prisma } = createTestDatabase("scout-v2-silent-postmatch-backfill");
 
@@ -94,8 +87,8 @@ vi.mock("#src/discord/utils/channel.ts", () => ({
   asTextChannel: forbidden("discord/utils/channel.asTextChannel"),
 }));
 
-// A real Flex match, so v1's own generator runs end to end — the queue
-// community-MVP votes attach to — with only its expensive leaves stubbed.
+// A real Flex match, so v1's own generator runs end to end with only its
+// expensive leaves stubbed.
 vi.mock("#src/temporal/match/match-context.ts", () => ({
   resolveScoutObservedMatchContext: (riotMatchId: RiotMatchId) =>
     Promise.resolve({
@@ -135,11 +128,6 @@ vi.mock(
     };
   },
 );
-// Every destination guild has MVP votes on, so v1's generator WOULD create a
-// contest here; only the historical render's omission keeps it from doing so.
-vi.mock("#src/mvp-votes/eligibility.ts", () => ({
-  shouldAttachMvpVotes: () => Promise.resolve(true),
-}));
 vi.mock("#src/league/tasks/notification-filters.ts", () => ({
   resolvePostmatchDeliveryChannels: () =>
     Promise.resolve({
@@ -301,9 +289,6 @@ async function durableSideEffects(matchId: RiotMatchId) {
     renderReceipts: await prisma.matchProcessingReceipt.count({
       where: { riotMatchId: matchId, kind: "v2-notification-render-postmatch" },
     }),
-    mvpContests: await prisma.matchMvpContest.count({
-      where: { matchId },
-    }),
   };
 }
 
@@ -337,16 +322,13 @@ describe("a match the mint-less core finished", () => {
       artifact: "report",
       riotMatchId: matchId,
       image: { objectKey: `games/2026/09/22/${matchId}/report.png` },
-      // No vote controls on a report nobody will see.
       components: "inline-match-link",
     });
 
-    // And nothing that could ever announce it, nor an MVP contest that no
-    // message could be voted from.
+    // And nothing that could ever announce it.
     expect(await durableSideEffects(matchId)).toEqual({
       intents: 0,
       renderReceipts: 1,
-      mvpContests: 0,
     });
     expect(world.discordCalls).toEqual([]);
 
@@ -359,17 +341,6 @@ describe("a match the mint-less core finished", () => {
       where: { matchId },
     });
     expect(JSON.stringify(standing)).toBe(captured);
-  });
-
-  test("creates no MVP contest, though v1's generator would have", async () => {
-    const matchId = await seedMatch();
-
-    await backfillSilentPostmatchArtifact({
-      stage: STAGE,
-      riotMatchId: matchId,
-    });
-
-    expect(await prisma.matchMvpContest.count({ where: { matchId } })).toBe(0);
   });
 
   test("a rerun renders nothing, writes nothing, and says why", async () => {
@@ -438,7 +409,6 @@ describe("what the backfill refuses, before any effect", () => {
       expect(await durableSideEffects(matchId)).toEqual({
         intents: 0,
         renderReceipts: 0,
-        mvpContests: 0,
       });
     },
   );

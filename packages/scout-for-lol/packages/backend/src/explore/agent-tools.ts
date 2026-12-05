@@ -25,7 +25,6 @@ import { createGameStateTools } from "#src/explore/tools/game-state-tools.ts";
 import { type DareExploreCapability } from "#src/explore/tools/dare-capability.ts";
 import type { HallExploreCapability } from "#src/explore/tools/hall-tools.ts";
 import { createLeagueExploreTools } from "#src/explore/tools/league-tools.ts";
-import { type MvpVotesExploreCapability } from "#src/explore/tools/mvp-votes-tools.ts";
 import {
   createListMyServersTool,
   QueryServersSchema,
@@ -95,7 +94,6 @@ type ExploreToolsOptions = {
   state: RunState;
   skillOptions: ExploreSkillOptions;
   dareCapability: DareExploreCapability | null;
-  mvpVotesCapability: MvpVotesExploreCapability | null;
   daresEnabled: boolean;
   challengesEnabled: boolean;
   creationCapability: CreationCapability | null;
@@ -110,7 +108,6 @@ export function createExploreTools(options: ExploreToolsOptions) {
     state,
     skillOptions,
     dareCapability,
-    mvpVotesCapability,
     daresEnabled,
     challengesEnabled,
     creationCapability,
@@ -363,7 +360,6 @@ export function createExploreTools(options: ExploreToolsOptions) {
     load_skill: createLoadSkillTool({
       skills: enabledExploreSkills(skillOptions),
       context: {
-        mvpVotes: skillOptions.mvpVotes ?? null,
         surface: params.surface,
       },
       track,
@@ -388,7 +384,6 @@ export function createExploreTools(options: ExploreToolsOptions) {
     }),
     ...createGatedExploreTools({
       dareCapability,
-      mvpVotesCapability,
       daresEnabled,
       challengesEnabled,
       creationCapability,

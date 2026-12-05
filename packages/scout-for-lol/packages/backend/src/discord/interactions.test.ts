@@ -3,8 +3,7 @@ import {
   routeButton,
   type RoutableButtonInteraction,
 } from "#src/discord/interactions.ts";
-import { formatVoteButtonCustomId } from "#src/mvp-votes/custom-id.ts";
-import { DiscordAccountIdSchema, RiotMatchIdSchema } from "@scout-for-lol/data";
+import { DiscordAccountIdSchema } from "@scout-for-lol/data";
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import { describe, expect, test, vi } from "vitest";
 
@@ -77,18 +76,9 @@ describe("routeButton", () => {
     expect(calls).toEqual(["deferUpdate", "followUp"]);
   });
 
-  test("acknowledges malformed MVP vote IDs and routes valid ones", async () => {
-    const malformed = fakeInteraction("vote:1:z:NA1_1");
-    await routeButton(malformed.interaction);
-    expect(malformed.calls).toEqual(["deferUpdate"]);
-
-    const valid = fakeInteraction(
-      formatVoteButtonCustomId({
-        category: "ally",
-        matchId: RiotMatchIdSchema.parse("NA1_5000000042"),
-      }),
-    );
-    await routeButton(valid.interaction);
-    expect(valid.calls).toEqual(["deferReply", "editReply"]);
+  test("ignores legacy vote buttons cleanly with deferUpdate", async () => {
+    const legacy = fakeInteraction("vote:1:a:NA1_5000000042");
+    await routeButton(legacy.interaction);
+    expect(legacy.calls).toEqual(["deferUpdate"]);
   });
 });
