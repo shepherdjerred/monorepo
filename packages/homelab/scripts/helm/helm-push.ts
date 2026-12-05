@@ -32,13 +32,10 @@ import {
   stagedChartFingerprint,
   validateChartProducerVersion,
   chartValidationValues,
-  bindGeneratedDependencies,
-  chartImageInputs,
   type ChartMuseumRelease,
   type ChartPlanningBase,
   type ChartPlanningClient,
 } from "./helm-delivery-publication.ts";
-import { chartPublicationImages } from "@shepherdjerred/root-scripts/lib/image-pin-catalog.ts";
 import { createRetryingDeliveryFetch } from "@shepherdjerred/root-scripts/lib/delivery/retry-fetch.ts";
 import { requireEnv as requireEnvironment } from "@shepherdjerred/root-scripts/lib/run.ts";
 import {
@@ -57,8 +54,6 @@ import {
 import { repositoryChartInputs } from "./repository-chart-inputs.ts";
 import { publicationOwners } from "@shepherdjerred/ops-model/delivery-catalog/publication-owners.ts";
 import { validateHelmTemplate } from "./helm-template-validation.ts";
-
-const SYNTH_DIRECTORY = "src/cdk8s/dist";
 
 type StagedChart = {
   readonly archive: string;
@@ -166,7 +161,6 @@ function parseOptions(): {
   readonly buildNumber: string;
   readonly dryRun: boolean;
   readonly deliveryCatalog: boolean;
-  readonly catalogV2: boolean;
   readonly requested: ReadonlySet<string>;
 } {
   const args = Bun.argv.slice(2);
@@ -187,7 +181,6 @@ function parseOptions(): {
     dryRun,
     requested,
     deliveryCatalog: args.includes("--delivery-catalog"),
-    catalogV2: args.includes("--catalog-v2"),
   };
 }
 
@@ -207,7 +200,6 @@ function releasePlanningBases(
     readonly version: string;
     readonly dryRun: boolean;
     readonly deliveryCatalog: boolean;
-    readonly catalogV2: boolean;
     readonly inventory: ReadonlyMap<string, ChartMuseumRelease>;
     readonly temporaryDirectory: string;
     readonly pipelineNumber: number | undefined;
@@ -218,7 +210,7 @@ function releasePlanningBases(
     version: options.version,
     dryRun,
     deliveryCatalog,
-    owners: publicationOwners(options.catalogV2 ? "v2" : "v1"),
+    owners: publicationOwners(),
     inventory: options.inventory,
     ...(pipelineNumber === undefined ? {} : { pipelineNumber }),
     archive: (name) => {
@@ -373,32 +365,15 @@ async function writeReleaseArtifacts(
   );
 }
 
-async function publicationImages(dryRun: boolean, catalogV2: boolean) {
-  const images = await chartImageInputs({ dryRun, catalogV2 }, () =>
-    chartPublicationImages(undefined, undefined, publicationOwners("v1")),
-  );
-  if (images === undefined) delete Bun.env["HOMELAB_IMAGE_DIGESTS_JSON"];
-  else Bun.env["HOMELAB_IMAGE_DIGESTS_JSON"] = JSON.stringify(images);
-  return images;
-}
-
-async function synthesizeCharts(
-  root: string,
-  imageInputs: Readonly<Record<string, string>> | undefined,
-): Promise<ChartInput[]> {
+async function synthesizeCharts(root: string): Promise<ChartInput[]> {
   await runCommand(["bun", "--no-install", "run", "build"], {
     cwd: path.join(root, "src/cdk8s"),
   });
-  await bindGeneratedDependencies(
-    path.join(root, SYNTH_DIRECTORY),
-    imageInputs,
-  );
   return repositoryChartInputs(root);
 }
 
 async function main(): Promise<void> {
-  const { buildNumber, dryRun, requested, deliveryCatalog, catalogV2 } =
-    parseOptions();
+  const { buildNumber, dryRun, requested, deliveryCatalog } = parseOptions();
   const publication = dryRun
     ? undefined
     : ChartPublicationSchema.parse({
@@ -412,9 +387,9 @@ async function main(): Promise<void> {
   const version = `2.0.0-${buildNumber}`;
   validateChartProducerVersion(publication, buildNumber);
   const root = homelabRoot();
-  const imageInputs = await publicationImages(dryRun, catalogV2);
+  delete Bun.env["HOMELAB_IMAGE_DIGESTS_JSON"];
   delete Bun.env["HOMELAB_CHART_REVISIONS_JSON"];
-  const inputs = await synthesizeCharts(root, imageInputs);
+  const inputs = await synthesizeCharts(root);
   for (const chart of requested) {
     if (!inputs.some((input) => input.name === chart)) {
       throw new Error(`Unknown chart: ${chart}`);
@@ -430,7 +405,6 @@ async function main(): Promise<void> {
       version,
       dryRun,
       deliveryCatalog,
-      catalogV2,
       inventory,
       temporaryDirectory,
       pipelineNumber: publication?.pipelineNumber,
@@ -451,7 +425,7 @@ async function main(): Promise<void> {
       ),
     });
     Bun.env["HOMELAB_CHART_REVISIONS_JSON"] = JSON.stringify(revisions);
-    const releaseInputs = await synthesizeCharts(root, imageInputs);
+    const releaseInputs = await synthesizeCharts(root);
     const scoped =
       requested.size === 0
         ? releaseInputs

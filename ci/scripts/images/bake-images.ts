@@ -1,10 +1,7 @@
 import { rm } from "node:fs/promises";
 import { teeOutputTail } from "../reporting/command-output.ts";
 import { asRecord } from "../../../scripts/lib/json.ts";
-import {
-  setDeliveryCatalogRegistry,
-  setDeliveryDigestMetadata,
-} from "../../../scripts/lib/ci/image-publication-handoff.ts";
+import { setDeliveryDigestMetadata } from "../../../scripts/lib/ci/image-publication-handoff.ts";
 import {
   exactSmokeHarnessChanged,
   imageRuntimeFingerprint,
@@ -327,7 +324,7 @@ export async function pushImages(
     readonly executor?: CommandExecutor;
     readonly environment?: Readonly<Record<string, string | undefined>>;
     readonly readRetainableImages?: () => Promise<QualifiedImageInventory>;
-    /** The registry that owns each image; v1 until the window's catalog flip. */
+    /** The Delivery catalog owners that map each image to its service. */
     readonly owners?: PublicationOwners;
     readonly getManifestDigest?: (image: string) => Promise<string>;
     readonly verifyPrivateRepositories?: (
@@ -446,8 +443,7 @@ async function main(): Promise<void> {
     rm(pushOutcomes, { force: true }),
   ]);
 
-  const owners = publicationOwners(options.catalogV2 ? "v2" : "v1");
-  if (options.push) await setDeliveryCatalogRegistry(owners.registry);
+  const owners = publicationOwners();
   const originals = options.push
     ? await readRetainableImages(undefined, undefined, owners)
     : undefined;

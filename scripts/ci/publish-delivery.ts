@@ -31,10 +31,7 @@ import { createRetryingDeliveryFetch } from "../lib/delivery/retry-fetch.ts";
 import { requireEnv, run } from "../lib/run.ts";
 import rawCatalog from "@shepherdjerred/version-catalog/catalog.json";
 import { parseVersionCatalog } from "@shepherdjerred/version-catalog";
-import {
-  componentArtifactsForPublication,
-  v1AcquisitionCatalog,
-} from "../lib/ci/delivery-upstream-artifacts.ts";
+import { componentArtifactsForPublication } from "../lib/ci/delivery-upstream-artifacts.ts";
 import { attachForumPublication } from "../lib/ci/delivery-forum-publication.ts";
 import { imageRuntimeDigests } from "../lib/ci/image-runtime-digests.ts";
 import { PublicationLedger } from "../lib/ci/delivery-publication-ledger.ts";
@@ -43,10 +40,6 @@ import {
   TOFU_ARCHIVE_HANDOFF,
 } from "../lib/ci/delivery-tofu-publication.ts";
 import { readRequiredHandoff } from "../lib/ci/ci-handoff.ts";
-import {
-  DELIVERY_CATALOG_REGISTRY_HANDOFF,
-  parseDeliveryCatalogRegistry,
-} from "../lib/ci/image-publication-handoff.ts";
 import {
   NPM_PACKAGE_HANDOFF,
   parseNpmPackagePublications,
@@ -64,14 +57,14 @@ type PublicationInput = {
   charts: unknown;
   retainedCharts?: unknown;
   siteArtifacts?: unknown;
-  /** The npm channel packages' frozen tarballs; v2 catalog only. */
+  /** The npm channel packages' frozen tarballs. */
   packageArtifacts?: unknown;
   sourceRevision: string;
   ciUrl: string;
   pipelineNumber: number;
   repositoryId: number;
   capturedAt: string;
-  /** The registry that names each build's owner; v1 until the window's catalog flip. */
+  /** The Delivery catalog owners that map each build to its service. */
   owners?: PublicationOwners;
   chartPublication?: unknown;
   retainedArtifacts?: unknown;
@@ -242,7 +235,7 @@ export async function buildPublications(
   input: PublicationInput,
   dependencies: PublicationDependencies,
 ): Promise<PublishBuild[]> {
-  const owners = input.owners ?? publicationOwners("v1");
+  const owners = input.owners ?? publicationOwners();
   verifyChartProducer(input);
   const ledger = new PublicationLedger((serviceId) => owners.owns(serviceId));
   await addImagePublications(ledger, input, owners, dependencies);
@@ -251,7 +244,7 @@ export async function buildPublications(
     .array(SitePublicationSchema.strict())
     .parse(input.siteArtifacts ?? []))
     await addArchivePublication(ledger, site, owners, dependencies);
-  // npm channel tarballs, under the v2 catalog only (X12).
+  // npm channel tarballs (X12).
   for (const pkg of input.packageArtifacts === undefined
     ? []
     : parseNpmPackagePublications(input.packageArtifacts, input))
@@ -273,12 +266,10 @@ export function parsePublicationOptions(args: string[]) {
     allowPositionals: false,
     options: {
       "static-archives": { type: "boolean", default: false },
-      "catalog-v2": { type: "boolean", default: false },
     },
   });
   return {
     staticArchives: values["static-archives"],
-    catalogV2: values["catalog-v2"],
   };
 }
 
@@ -314,20 +305,14 @@ async function main() {
     headers: { Authorization: `Bearer ${requireEnv("DELIVERY_API_TOKEN")}` },
     fetch: createRetryingDeliveryFetch(),
   });
-  const owners = publicationOwners(options.catalogV2 ? "v2" : "v1");
-  const imageRegistry = parseDeliveryCatalogRegistry(
-    await readRequiredHandoff(DELIVERY_CATALOG_REGISTRY_HANDOFF),
-  );
-  if (imageRegistry !== owners.registry)
-    throw new Error("Image and Delivery publication catalog registries differ");
+  const owners = publicationOwners();
   const handoffs = await readPublicationHandoffs(options.staticArchives);
   const versionCatalog = parseVersionCatalog(rawCatalog);
   const components = await componentArtifactsForPublication(
     client,
-    options.catalogV2 ? versionCatalog : v1AcquisitionCatalog(versionCatalog),
+    versionCatalog,
     { repositoryId, pipelineNumber, sourceRevision },
     {
-      registry: owners.registry,
       credentials: () => ({
         username: requireEnv("CHARTMUSEUM_USERNAME"),
         password: requireEnv("CHARTMUSEUM_PASSWORD"),
@@ -338,9 +323,7 @@ async function main() {
   const publications = await buildPublications(
     {
       ...handoffs,
-      ...(options.catalogV2
-        ? { packageArtifacts: await packageArchiveHandoff() }
-        : {}),
+      packageArtifacts: await packageArchiveHandoff(),
       owners,
       retainedArtifacts: [...handoffs.retainedArtifacts, ...components],
       sourceRevision,
@@ -385,48 +368,12 @@ async function main() {
     ciUrl: requireEnv("CI_PIPELINE_URL"),
     capturedAt: new Date().toISOString(),
   };
-  // v2 registers every OpenTofu stack's frozen archive under its tofu-<stack>
-  // service. v1 releases the root and its stacks through the platform
-  // publication, as before the window's catalog flip.
-  let registered: PublishBuild[];
-  if (options.catalogV2) {
-    registered = attachTofuArchivePublications(
-      forumPublications,
-      await tofuArchiveHandoff(),
-      identity,
-    );
-  } else {
-    const legacyPlatform =
-      await import("../lib/ci/delivery-platform-publication.ts");
-    registered = await legacyPlatform.attachPlatformPublication(
-      forumPublications,
-      {
-        ...identity,
-        rootInventory: handoffs.rootInventory,
-        retainedCharts: handoffs.retainedCharts,
-        files: await legacyPlatform.platformSourceFiles(
-          sourceRevision,
-          Bun.env["CI_CHANGED_BASE"],
-        ),
-      },
-      async () => {
-        const artifact = await client.latestQualifiedArtifact({
-          serviceId: "gitops",
-          component: "chart:apps",
-          kind: "chart",
-        });
-        return artifact.id;
-      },
-      options.staticArchives
-        ? (bucket) =>
-            client.latestQualifiedArtifact({
-              serviceId: "static-sites",
-              component: `site:${bucket}`,
-              kind: "archive",
-            })
-        : undefined,
-    );
-  }
+  // Register every OpenTofu stack's frozen archive under its tofu-<stack> service.
+  const registered = attachTofuArchivePublications(
+    forumPublications,
+    await tofuArchiveHandoff(),
+    identity,
+  );
   for (const publication of registered) {
     const result = await client.publish(publication);
     console.log(

@@ -31,7 +31,7 @@ afterEach(async () => {
   await rm(scratch, { recursive: true });
 });
 
-async function publish(registry: "v1" | "v2") {
+async function publish() {
   const source = path.join(scratch, "dist");
   await Bun.write(path.join(source, "index.html"), "<p>site</p>\n");
   const metadataDirectory = path.join(scratch, "metadata");
@@ -39,7 +39,6 @@ async function publish(registry: "v1" | "v2") {
     bucket: "sjer-red",
     source,
     metadataDirectory,
-    registry,
   });
   const metadata: unknown = await Bun.file(
     path.join(metadataDirectory, "sjer-red.json"),
@@ -47,39 +46,26 @@ async function publish(registry: "v1" | "v2") {
   return metadata;
 }
 
-describe("static site archive publication under the catalog flag", () => {
-  test("with the flag off, registers the v1 `site:` component", async () => {
-    const metadata = await publish("v1");
+describe("static site archive publication", () => {
+  test("registers the `archive:` component the site recipes request", async () => {
+    const metadata = await publish();
     const [upload] = uploads;
     expect(upload).toBeDefined();
     expect(metadata).toMatchObject({
       id: "ci/1/42/site/sjer-red",
-      component: "site:sjer-red",
+      component: "archive:sjer-red",
       kind: "archive",
-      uri: upload?.uri,
+      uri: staticArchiveUri("sjer-red", upload?.digest ?? ""),
       digest: upload?.digest,
       version: "build-42",
     });
   });
 
-  test("with the flag on, registers the v2 `archive:` component the site recipes request", async () => {
-    const metadata = await publish("v2");
-    const [upload] = uploads;
-    expect(metadata).toMatchObject({
-      component: "archive:sjer-red",
-      kind: "archive",
-      uri: staticArchiveUri("sjer-red", upload?.digest ?? ""),
-    });
-  });
-
   test("names components only for valid buckets", () => {
-    expect(staticSiteComponent("scout-frontend", "v1")).toBe(
-      "site:scout-frontend",
-    );
-    expect(staticSiteComponent("scout-frontend", "v2")).toBe(
+    expect(staticSiteComponent("scout-frontend")).toBe(
       "archive:scout-frontend",
     );
-    expect(() => staticSiteComponent("Not A Bucket", "v2")).toThrow(
+    expect(() => staticSiteComponent("Not A Bucket")).toThrow(
       "Invalid static archive identity",
     );
   });

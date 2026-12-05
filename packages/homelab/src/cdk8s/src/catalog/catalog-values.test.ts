@@ -4,9 +4,7 @@ import type * as ReleaseConfiguration from "@shepherdjerred/homelab/cdk8s/src/re
 import { setupCharts } from "@shepherdjerred/homelab/cdk8s/src/setup-charts.ts";
 import { walkStrings } from "@shepherdjerred/homelab/cdk8s/src/catalog/catalog-applications.ts";
 import { chartImageParameters } from "@shepherdjerred/homelab/cdk8s/src/catalog/catalog-values.ts";
-import { chartImageInputs } from "homelab/scripts/helm/helm-delivery-publication.ts";
 
-// The catalog flag flips at window step 8, after transition rendering is on.
 vi.mock(
   "@shepherdjerred/homelab/cdk8s/src/release-configuration.ts",
   async (importOriginal) => ({
@@ -20,30 +18,13 @@ const FIRST_PARTY_DIGEST =
 const DEPENDENCY =
   /\(get \(get \(\.Values\.delivery \| default dict\) "dependencies" \| default dict\) "([a-z0-9.-]+)"\)/gu;
 
-async function unexpected(): Promise<Record<string, string>> {
-  throw new Error("The v2 catalog freezes no producer image");
-}
-
 let app: App;
 beforeAll(async () => {
   app = new App({ outdir: ".test-synth-catalog-values" });
   await setupCharts(app);
 });
 
-test("with the catalog flag on, helm-push resolves and freezes no producer image", async () => {
-  await expect(
-    chartImageInputs({ dryRun: false, catalogV2: true }, unexpected),
-  ).resolves.toBeUndefined();
-  const images = { "shepherdjerred/arcade": `sha256:${"a".repeat(64)}` };
-  await expect(
-    chartImageInputs({ dryRun: false, catalogV2: false }, () =>
-      Promise.resolve(images),
-    ),
-  ).resolves.toEqual(images);
-  expect(Bun.env["HOMELAB_IMAGE_DIGESTS_JSON"]).toBeUndefined();
-});
-
-test("with the catalog flag on, no chart carries a first-party image digest and each Delivery dependency is a recipe parameter", () => {
+test("no chart carries a first-party image digest and each Delivery dependency is a recipe parameter", () => {
   const dependent: string[] = [];
   for (const chart of app.charts) {
     const digests: string[] = [];

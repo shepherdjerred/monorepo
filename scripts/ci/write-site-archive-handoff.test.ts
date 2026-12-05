@@ -24,40 +24,19 @@ const scout = [
     }),
   },
 ];
-/** What a producer writes while the catalog flag is off. */
-function v1SiteArchive(bucket: string) {
+/** Legacy component name a producer must not emit. */
+function legacySiteArchive(bucket: string) {
   return siteArchive(bucket, { component: `site:${bucket}` });
 }
-const catalog = publicationOwners("v2");
+const catalog = publicationOwners();
 /** The catalog document as it would read without the sjer.red site service. */
-const withoutSjerRed = publicationOwners("v2", {
+const withoutSjerRed = publicationOwners({
   core: {
     ...CATALOG_CORE,
     services: CATALOG_CORE.services.filter(
       (service) => service.id !== "sjer-red",
     ),
   },
-});
-
-describe("v1 static site handoff, before the window's catalog flip", () => {
-  test("registers every independent archive under static-sites with its v1 site component", () => {
-    const v1Scout = {
-      serviceId: "scout-for-lol",
-      artifact: v1SiteArchive("scout-frontend"),
-    };
-    const publications = siteArchivePublications(
-      [v1Scout, { ...v1Scout, serviceId: "static-sites" }],
-      [v1SiteArchive("sjer-red"), v1SiteArchive("not-in-the-catalog")],
-    );
-    expect(
-      publications.map((entry) => [entry.serviceId, entry.artifact.component]),
-    ).toEqual([
-      ["scout-for-lol", "site:scout-frontend"],
-      ["static-sites", "site:scout-frontend"],
-      ["static-sites", "site:sjer-red"],
-      ["static-sites", "site:not-in-the-catalog"],
-    ]);
-  });
 });
 
 describe("static site handoff ownership", () => {
@@ -90,13 +69,13 @@ describe("static site handoff ownership", () => {
         catalog,
       ),
     ).toThrow("requires a site archive");
-    // A producer still naming v1 components cannot compose a v2 set.
+    // A producer naming legacy `site:` components cannot compose a catalog set.
     expect(() =>
-      siteArchivePublications(scout, [v1SiteArchive("sjer-red")], catalog),
+      siteArchivePublications(scout, [legacySiteArchive("sjer-red")], catalog),
     ).toThrow("requires a site archive, not site:sjer-red");
     expect(() =>
       siteArchivePublications(
-        [{ ...scout[0], artifact: v1SiteArchive("scout-frontend") }],
+        [{ ...scout[0], artifact: legacySiteArchive("scout-frontend") }],
         [],
         catalog,
       ),

@@ -362,13 +362,11 @@ async function generatedStepKeys(args: readonly string[]): Promise<string[]> {
 }
 
 describe("checked pipeline graphs", () => {
-  test("the grant contract covers the flag-on producers the window turns on", async () => {
-    expect(CHECKED_STEP_GRAPHS).toContainEqual(["--delivery-catalog-v2"]);
-    const flagOff = await generatedStepKeys([]);
-    const flagOn = await generatedStepKeys(["--delivery-catalog-v2"]);
+  test("the grant contract covers the Delivery archive producers", async () => {
+    expect(CHECKED_STEP_GRAPHS).toEqual([[]]);
+    const steps = await generatedStepKeys([]);
     for (const producer of ["tofu-archives", "npm-package-archives"]) {
-      expect(flagOn).toContain(producer);
-      expect(flagOff).not.toContain(producer);
+      expect(steps).toContain(producer);
     }
   }, 60_000);
 });

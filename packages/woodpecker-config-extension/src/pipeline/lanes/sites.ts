@@ -94,9 +94,8 @@ const PREBUILT_SITES = [
   { lane: "site-wiki", site: "wiki", artifact: "wiki-dist" },
 ] as const;
 
-function siteCommands(catalogV2: boolean): string[] {
-  // The catalog flag also names each archive's component (window step 8).
-  const archiveFlag = catalogV2 ? " --archive --catalog-v2" : " --archive";
+function siteCommands(): string[] {
+  const archiveFlag = " --archive";
   const lines: string[] = [
     ". ci/scripts/toolchain.sh",
     // Prebuilt-only deploys still call ci-artifact from the root scripts.
@@ -155,27 +154,22 @@ function siteCommands(catalogV2: boolean): string[] {
     "fi",
   );
 
-  lines.push(
-    `bun --no-install scripts/ci/write-site-archive-handoff.ts${catalogV2 ? " --catalog-v2" : ""}`,
-  );
+  lines.push("bun --no-install scripts/ci/write-site-archive-handoff.ts");
 
   return lines;
 }
 
 /**
- * npm and Obsidian publishing for changed packages. Under the v2 catalog
- * webring is a channel environment: its deployment publishes to npm, so CI
- * no longer builds or publishes it (X12).
+ * npm and Obsidian publishing for changed packages. webring is a Delivery
+ * channel environment whose deployment publishes to npm (X12), so CI does not
+ * build or publish it here.
  */
-function packagePublishCommands(catalogV2: boolean): string[] {
+function packagePublishCommands(): string[] {
   const npmPackages = [
     {
       filter: "astro-opengraph-images",
       directory: "packages/astro-opengraph-images",
     },
-    ...(catalogV2
-      ? []
-      : [{ filter: "webring", directory: "packages/webring" }]),
     {
       filter: "'@shepherdjerred/helm-types'",
       directory: "packages/homelab/src/helm-types",
@@ -224,13 +218,13 @@ function packagePublishCommands(catalogV2: boolean): string[] {
   ];
 }
 
-export function siteSteps(images: CiImages, catalogV2 = false): CiStep[] {
+export function siteSteps(images: CiImages): CiStep[] {
   return [
     {
       key: "sites",
       label: "publish site archives",
       image: images.base,
-      commands: siteCommands(catalogV2),
+      commands: siteCommands(),
       dependsOn: [
         "verify",
         "playwright-e2e",
@@ -248,7 +242,7 @@ export function siteSteps(images: CiImages, catalogV2 = false): CiStep[] {
       key: "publish",
       label: "publish packages",
       image: images.base,
-      commands: packagePublishCommands(catalogV2),
+      commands: packagePublishCommands(),
       dependsOn: ["verify", "release-please"],
       timeoutMinutes: 60,
       resources: VERIFY_TIER,

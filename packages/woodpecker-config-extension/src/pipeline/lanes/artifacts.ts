@@ -15,22 +15,9 @@ const smokePath = "/tmp/caddyfile.generated";
 const smokeVariable = "CADDYFILE_SMOKE_PATH";
 
 /** Build immutable candidates; Delivery independently qualifies and selects them. */
-function chartPublicationRequested(): string[] {
-  return [
-    'image_digests="$(bun --no-install scripts/ci/read-ci-handoff.ts delivery-image-digests)"',
-    "charts_requested=false",
-    "for selector in helm argocd tofu tofu-platforms; do",
-    '  if bun --no-install ci/scripts/selectors/ci-changed.ts "$selector"; then charts_requested=true; fi',
-    "done",
-    'if [ "$image_digests" != "{}" ]; then charts_requested=true; fi',
-    'if [ "$charts_requested" != "true" ]; then exit 0; fi',
-  ];
-}
-
 export function artifactPublicationSteps(
   images: CiImages,
   environment: Readonly<Record<string, string>>,
-  catalogV2 = false,
 ): CiStep[] {
   return [
     {
@@ -46,7 +33,7 @@ export function artifactPublicationSteps(
         "MISE_TOOLCHAIN_SCOPE=automation . ci/scripts/toolchain.sh",
         DOCKERHUB_PUBLISH_LOGIN,
         "bun --no-install scripts/ci/read-ci-handoff.ts caddyfile | jq -r . > /tmp/caddyfile.generated",
-        `${smokeVariable}=${smokePath} bun --no-install ci/scripts/images/bake-images.ts --push${catalogV2 ? " --catalog-v2" : ""}`,
+        `${smokeVariable}=${smokePath} bun --no-install ci/scripts/images/bake-images.ts --push`,
       ],
       dependsOn: ["verify"],
       timeoutMinutes: 60,
@@ -74,13 +61,9 @@ export function artifactPublicationSteps(
       },
       commands: [
         "ci/scripts/bun-install.sh --frozen-lockfile --filter '@shepherdjerred/root-scripts' --filter homelab --filter '@homelab/cdk8s' --production",
-        // Under the v2 catalog every main pipeline plans charts against their
-        // catalog owners' builds: a chart with none yet (each companion right
-        // after the flip) publishes, and an unchanged one retains its base.
-        ...(catalogV2 ? [] : chartPublicationRequested()),
         "MISE_TOOLCHAIN_SCOPE=deployment . ci/scripts/toolchain.sh",
         DOCKERHUB_PUBLISH_LOGIN,
-        `bun --no-install packages/homelab/scripts/helm/helm-push.ts "$CI_RELEASE_NUMBER" --delivery-catalog${catalogV2 ? " --catalog-v2" : ""}`,
+        'bun --no-install packages/homelab/scripts/helm/helm-push.ts "$CI_RELEASE_NUMBER" --delivery-catalog',
         "bun --no-install scripts/ci/write-ci-handoff.ts argocd-release-expected < argocd-release-expected.json",
         "bun --no-install scripts/ci/write-ci-handoff.ts helm-release-plan < helm-release-plan.json",
         "bun --no-install scripts/ci/write-ci-handoff.ts delivery-chart-publications < delivery-chart-publications.json",

@@ -58,7 +58,6 @@ function harness(
   const performance = lanes.performance;
   const app = createApp({
     deliveryPublicationEnabled: () => Promise.resolve(true),
-    deliveryCatalogV2Enabled: () => Promise.resolve(true),
     maintenanceEnabled: () => Promise.resolve(lanes.maintenance === true),
     extendedVerifyEnabled: () => Promise.resolve(lanes.extended === true),
     supersedeMainEnabled: () => Promise.resolve(lanes.supersedeMain === true),

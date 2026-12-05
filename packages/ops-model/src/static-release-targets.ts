@@ -24,9 +24,8 @@ export const STATIC_SITE_DESTINATIONS: Readonly<Record<string, string>> = {
 };
 
 /**
- * The v1 environment ids the running v1 Delivery and its producers use until
- * the window's catalog flip (`woodpecker-delivery-catalog-v2-enabled`). WP4
- * deletes this map with the v1 producer path.
+ * Historical v1 environment ids carried onto per-site catalog services;
+ * retained solely for `delivery-catalog/migration.ts` rename tables.
  */
 export const V1_STATIC_SITE_DESTINATIONS: Readonly<Record<string, string>> = {
   "statically-typed": "static-sites/statically-typed",

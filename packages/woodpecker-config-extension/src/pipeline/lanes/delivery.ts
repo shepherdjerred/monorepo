@@ -17,7 +17,6 @@ export function deliveryPublicationSteps(
   images: CiImages,
   enabled: boolean,
   staticArchives = false,
-  catalogV2 = false,
 ): CiStep[] {
   if (!enabled) return [];
   return [
@@ -28,7 +27,7 @@ export function deliveryPublicationSteps(
       commands: [
         "ci/scripts/bun-install.sh --frozen-lockfile --filter '@shepherdjerred/root-scripts' --filter homelab --production",
         DOCKERHUB_READ_LOGIN,
-        `bun --no-install scripts/ci/publish-delivery.ts${staticArchives ? " --static-archives" : ""}${catalogV2 ? " --catalog-v2" : ""}`,
+        `bun --no-install scripts/ci/publish-delivery.ts${staticArchives ? " --static-archives" : ""}`,
       ],
       environment: {
         DELIVERY_URL: "http://delivery.delivery.svc.cluster.local:7353",
@@ -38,7 +37,8 @@ export function deliveryPublicationSteps(
         "images",
         "helm-push",
         "trmnl-plugin-archives",
-        ...(catalogV2 ? ["tofu-archives", "npm-package-archives"] : []),
+        "tofu-archives",
+        "npm-package-archives",
         ...(staticArchives ? ["sites", "scout-site-archives"] : []),
       ],
       defaultBranchOnly: true,
@@ -55,9 +55,9 @@ export function deliveryPublicationSteps(
           "DELIVERY_PUBLISHER_TOKEN",
           "DELIVERY_API_TOKEN",
         ),
-        // Under the catalog, GitHub source acquisitions store their commit
-        // tarballs in the immutable artifact bucket.
-        ...(catalogV2 ? DELIVERY_ARCHIVE_KEYS : []),
+        // GitHub source acquisitions store their commit tarballs in the
+        // immutable artifact bucket.
+        ...DELIVERY_ARCHIVE_KEYS,
       ],
     },
   ];

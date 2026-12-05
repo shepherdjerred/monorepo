@@ -298,7 +298,7 @@ const grants = (steps: ReturnType<typeof allSteps>) =>
  */
 
 describe("what a pull request can reach", () => {
-  test("grants registry writes only to publishers and reads only to site extraction", () => {
+  test("grants registry writes only to publishers and reads only to site extraction and CI pin registration", () => {
     expect(credentialHolders("DOCKERHUB_PUBLISH_TOKEN")).toEqual([
       "ci-base-refresh",
       "ci-playwright-refresh",
@@ -306,6 +306,7 @@ describe("what a pull request can reach", () => {
       "images",
     ]);
     expect(credentialHolders("DOCKERHUB_READ_CONFIG_JSON")).toEqual([
+      "ci-images-register",
       "scout-site-archives",
     ]);
     for (const step of allSteps()) {

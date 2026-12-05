@@ -4,15 +4,9 @@ import {
   type VersionCatalog,
 } from "@shepherdjerred/version-catalog";
 import type { ArtifactVersion } from "@shepherdjerred/delivery/contract";
-import type { OwnerRegistry } from "@shepherdjerred/ops-model/delivery-catalog/publication-owners.ts";
 import rawCatalog from "@shepherdjerred/version-catalog/catalog.json";
 import { z } from "zod";
-import { readRequiredHandoff } from "./ci-handoff.ts";
 import { createRetryingDeliveryFetch } from "../delivery/retry-fetch.ts";
-import {
-  DELIVERY_CATALOG_REGISTRY_HANDOFF,
-  parseDeliveryCatalogRegistry,
-} from "./image-publication-handoff.ts";
 import { componentArtifactsForPublication } from "./delivery-upstream-artifacts.ts";
 import { requireEnv } from "../run.ts";
 
@@ -27,20 +21,15 @@ export function sourceOnlyCatalog(catalog: VersionCatalog): VersionCatalog {
 }
 
 export async function publishSourceComponents(
-  registry: OwnerRegistry,
   catalog: VersionCatalog,
   acquire: (sourceCatalog: VersionCatalog) => Promise<ArtifactVersion[]>,
 ): Promise<ArtifactVersion[]> {
-  return registry === "v1" ? [] : acquire(sourceOnlyCatalog(catalog));
+  return acquire(sourceOnlyCatalog(catalog));
 }
 
 /** Acquire upstream sources in the archive producer with its actual CI identity. */
 export async function publishUpstreamSources(): Promise<void> {
-  const registry = parseDeliveryCatalogRegistry(
-    await readRequiredHandoff(DELIVERY_CATALOG_REGISTRY_HANDOFF),
-  );
   const artifacts = await publishSourceComponents(
-    registry,
     parseVersionCatalog(rawCatalog),
     async (sources) => {
       const client = createDeliveryClient({
@@ -67,7 +56,6 @@ export async function publishUpstreamSources(): Promise<void> {
           sourceRevision: requireEnv("CI_COMMIT_SHA"),
         },
         {
-          registry: "v2",
           credentials: () => {
             throw new Error(
               "Source acquisition must not request chart credentials",

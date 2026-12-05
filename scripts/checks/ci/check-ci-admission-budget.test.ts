@@ -48,8 +48,8 @@ test("the admission graph includes bounded RAM scratch alongside ordinary workfl
   ).toEqual([]);
 });
 
-test("every pipeline graph, the flag-on producers included, fits the admission budget", async () => {
-  expect(CHECKED_STEP_GRAPHS).toContainEqual(["--delivery-catalog-v2"]);
+test("every pipeline graph, Delivery archive producers included, fits the admission budget", async () => {
+  expect(CHECKED_STEP_GRAPHS).toEqual([[]]);
   for (const graph of CHECKED_STEP_GRAPHS) {
     const generated = z
       .array(StepSchema)
@@ -60,10 +60,9 @@ test("every pipeline graph, the flag-on producers included, fits the admission b
         ),
       );
     const keys = new Set(generated.map((entry) => entry.key));
-    const flagOn = graph.includes("--delivery-catalog-v2");
     for (const producer of ["tofu-archives", "npm-package-archives"])
       expect(keys.has(producer), `${producer} in ${graph.join(" ")}`).toBe(
-        flagOn,
+        true,
       );
     expect(
       pooledAdmissionBudgetViolations(

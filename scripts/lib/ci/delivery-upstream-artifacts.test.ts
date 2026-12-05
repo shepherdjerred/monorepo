@@ -21,7 +21,6 @@ import {
   acquisitionArtifactId,
   componentArtifactsForPublication,
   MIRRORED_CHARTS,
-  v1AcquisitionCatalog,
 } from "./delivery-upstream-artifacts.ts";
 
 const repository = "https://itzg.github.io/minecraft-server-charts/";
@@ -46,9 +45,9 @@ const original = ArtifactVersionSchema.parse({
   },
 });
 const originalImage = ArtifactVersionSchema.parse({
-  id: "upstream/itzg/minecraft-server/original",
+  id: "upstream/minecraft/minecraft-server/original",
   serviceId: "minecraft",
-  component: "image:itzg/minecraft-server",
+  component: "image:minecraft-server",
   kind: "image",
   buildId: "upstream/original-image-build",
   version: "2026.1.0",
@@ -145,7 +144,6 @@ test("unchanged pins reuse original identities without credentials, upstream ava
     {
       credentials: unexpected,
       mirror: unexpected,
-      imageOwners: { "itzg/minecraft-server": "minecraft" },
     },
   );
   expect(selected).toEqual([original, originalImage]);
@@ -203,12 +201,12 @@ test("an absent or outdated chart is acquired once through this pipeline with th
   ]);
   expect(requests).toHaveLength(2);
   expect(requests[0]).toEqual({
-    requestId: "ci/1/42/acquire/minecraft/5.2.0",
+    requestId: "ci/1/42/acquire/minecraft/minecraft/5.2.0",
     serviceId: "minecraft",
     sourceRevision: producer.sourceRevision,
     pipeline: { repositoryId: 1, pipelineNumber: 42 },
     artifact: {
-      id: `upstream/minecraft/5.2.0/${"b".repeat(64)}`,
+      id: `upstream/minecraft/minecraft/5.2.0/${"b".repeat(64)}`,
       component: "chart:minecraft",
       kind: "chart",
       uri: original.uri,
@@ -257,11 +255,11 @@ async function chartTransport(name: string, version: string, mirror: boolean) {
 }
 
 test.each([
-  ["minecraft", true],
-  ["mc-router", false],
+  ["minecraft", "minecraft", true],
+  ["mc-router", "mc-router", false],
 ])(
   "a chart acquisition reads the catalog repository index through the injected transport (%s mirrored: %s)",
-  async (name, mirrored) => {
+  async (name, expectedServiceId, mirrored) => {
     const fixture = await chartTransport(name, "1.2.3", mirrored);
     const requests: AcquireUpstreamArtifact[] = [];
     const [selected] = await componentArtifactsForPublication(
@@ -288,9 +286,9 @@ test.each([
       producer,
       { credentials, transport: fixture.transport },
     );
-    expect(selected?.serviceId).toBe("minecraft");
+    expect(selected?.serviceId).toBe(expectedServiceId);
     expect(requests[0]?.artifact).toEqual({
-      id: `upstream/${name}/1.2.3/${fixture.digest.slice(7)}`,
+      id: `upstream/${expectedServiceId}/${name}/1.2.3/${fixture.digest.slice(7)}`,
       component: `chart:${name}`,
       kind: "chart",
       uri: mirrored
@@ -341,20 +339,19 @@ test("an image component is acquired from the catalog pin without any network ac
         credentials: unexpected,
         mirror: unexpected,
         transport: unexpected,
-        imageOwners: { "itzg/minecraft-server": "minecraft" },
       },
     );
     expect(selected?.digest).toBe(imageDigest);
   }
   expect(requests).toHaveLength(2);
   expect(requests[0]).toEqual({
-    requestId: "ci/1/42/acquire/itzg/minecraft-server/2026.1.0",
+    requestId: "ci/1/42/acquire/minecraft/itzg/minecraft-server/2026.1.0",
     serviceId: "minecraft",
     sourceRevision: producer.sourceRevision,
     pipeline: { repositoryId: 1, pipelineNumber: 42 },
     artifact: {
-      id: `upstream/itzg/minecraft-server/2026.1.0/${"e".repeat(64)}`,
-      component: "image:itzg/minecraft-server",
+      id: `upstream/minecraft/minecraft-server/2026.1.0/${"e".repeat(64)}`,
+      component: "image:minecraft-server",
       kind: "image",
       uri: "docker.io/itzg/minecraft-server",
       digest: imageDigest,
@@ -364,21 +361,7 @@ test("an image component is acquired from the catalog pin without any network ac
   });
 });
 
-test("an image component without a declared Delivery owner is refused before any request", async () => {
-  await expect(
-    componentArtifactsForPublication(
-      {
-        latestQualifiedArtifact: unexpected,
-        acquireUpstreamArtifact: unexpected,
-      },
-      catalog(minecraftImage),
-      producer,
-      { credentials: unexpected, imageOwners: { other: "minecraft" } },
-    ),
-  ).rejects.toThrow("itzg/minecraft-server has no Delivery owner");
-});
-
-test("a chart without a service catalog owner is refused", async () => {
+test("a chart without an acquiring catalog service is refused", async () => {
   await expect(
     componentArtifactsForPublication(
       {
@@ -389,7 +372,7 @@ test("a chart without a service catalog owner is refused", async () => {
       producer,
       { credentials: unexpected },
     ),
-  ).rejects.toThrow("unowned-chart requires a service catalog owner");
+  ).rejects.toThrow("has no acquiring catalog service");
 });
 
 test("a catalog outage, a corrupt original identity and an unverified acquisition fail instead of publishing around the contract", async () => {
@@ -439,7 +422,6 @@ test("a catalog outage, a corrupt original identity and an unverified acquisitio
       producer,
       {
         credentials: unexpected,
-        imageOwners: { "itzg/minecraft-server": "minecraft" },
       },
     ),
   ).rejects.toThrow("acquisition is pending");
@@ -485,15 +467,7 @@ const busybox: VersionCatalogEntry = {
   component: true,
 };
 
-test("v1 acquires only the Minecraft chart until the window's catalog flip", () => {
-  expect(
-    componentEntries(
-      v1AcquisitionCatalog(catalog(minecraftChart, minecraftImage, busybox)),
-    ).map((entry) => entry.name),
-  ).toEqual(["minecraft"]);
-});
-
-test("v2 acquires an OCI chart from its registry by digest, with no Helm index or mirror", async () => {
+test("acquires an OCI chart from its registry by digest, with no Helm index or mirror", async () => {
   const kueue = parseVersionCatalog(rawVersionCatalog).entries.find(
     (entry) => entry.name === "kueue",
   );
@@ -515,7 +489,6 @@ test("v2 acquires an OCI chart from its registry by digest, with no Helm index o
       credentials: unexpected,
       mirror: unexpected,
       transport: unexpected,
-      registry: "v2",
     },
   );
   const [pinnedVersion = "", digest = ""] = kueue.value.split("@");
@@ -538,7 +511,7 @@ test("v2 acquires an OCI chart from its registry by digest, with no Helm index o
   ]);
 });
 
-async function acquireV2(
+async function acquire(
   entry: VersionCatalogEntry,
   transport?: Parameters<
     typeof componentArtifactsForPublication
@@ -559,14 +532,13 @@ async function acquireV2(
     producer,
     {
       credentials,
-      registry: "v2",
       ...(transport === undefined ? {} : { transport }),
     },
   );
   return { requests, selected };
 }
 
-test("v2 registers one acquisition under every active catalog service that acquires the component", async () => {
+test("registers one acquisition under every active catalog service that acquires the component", async () => {
   const fixture = await chartTransport("alloy", "1.16.0", false);
   const alloyChart: VersionCatalogEntry = {
     name: "alloy",
@@ -581,7 +553,7 @@ test("v2 registers one acquisition under every active catalog service that acqui
     value: "1.16.0",
     component: true,
   };
-  const { requests, selected } = await acquireV2(alloyChart, fixture.transport);
+  const { requests, selected } = await acquire(alloyChart, fixture.transport);
   expect(
     selected.map((artifact) => [artifact.serviceId, artifact.component]),
   ).toEqual([
@@ -603,7 +575,6 @@ test("v2 registers one acquisition under every active catalog service that acqui
       producer,
       {
         credentials,
-        registry: "v2",
         core: {
           ...CATALOG_CORE,
           services: CATALOG_CORE.services.map((service) =>
@@ -623,12 +594,12 @@ test("v2 registers one acquisition under every active catalog service that acqui
       },
       catalog({ ...busybox, name: "library/not-in-the-catalog" }),
       producer,
-      { credentials, registry: "v2" },
+      { credentials },
     ),
   ).rejects.toThrow("has no acquiring catalog service");
 });
 
-test("v2 acquires an aliased image from its repository under the alias's component", async () => {
+test("acquires an aliased image from its repository under the alias's component", async () => {
   const aliasedImage: VersionCatalogEntry = {
     ...minecraftImage,
     management: {
@@ -639,7 +610,7 @@ test("v2 acquires an aliased image from its repository under the alias's compone
       packageName: "itzg/minecraft-server-upstream",
     },
   };
-  const { requests, selected } = await acquireV2(aliasedImage);
+  const { requests, selected } = await acquire(aliasedImage);
   expect(selected.map((artifact) => artifact.serviceId)).toEqual(["minecraft"]);
   expect(requests).toHaveLength(1);
   expect(requests[0]?.artifact.component).toBe("image:minecraft-server");
@@ -708,7 +679,6 @@ test("an independently qualified exact source can be reused before a complete ve
     producer,
     {
       credentials: unexpected,
-      registry: "v2",
       sourceTransport: async (url) =>
         new Response(
           url.startsWith("https://api.github.com/") ? sourceCommit : bytes,
@@ -719,7 +689,7 @@ test("an independently qualified exact source can be reused before a complete ve
   expect(selected).toEqual([exact]);
 });
 
-test("v2 acquires a GitHub source as the tarball of its tag's commit, stored by digest", async () => {
+test("acquires a GitHub source as the tarball of its tag's commit, stored by digest", async () => {
   if (cloudflareSource === undefined)
     throw new Error("cloudflare-operator source entry missing");
   const tarball = new TextEncoder().encode("commit tarball bytes");
@@ -746,7 +716,6 @@ test("v2 acquires a GitHub source as the tarball of its tag's commit, stored by 
       credentials: unexpected,
       mirror: unexpected,
       transport: unexpected,
-      registry: "v2",
       githubToken: () => "fixture-token",
       sourceTransport: async (url, init) => {
         reads.push({
@@ -822,7 +791,6 @@ test("an exact-source authorization error fails instead of uploading or register
       producer,
       {
         credentials: unexpected,
-        registry: "v2",
         sourceTransport: async (url) =>
           new Response(
             url.startsWith("https://api.github.com/") ? sourceCommit : "source",
@@ -848,7 +816,6 @@ test("an exact lookup returning a foreign artifact fails closed", async () => {
       producer,
       {
         credentials: unexpected,
-        registry: "v2",
         sourceTransport: async (url) =>
           new Response(
             url.startsWith("https://api.github.com/")
@@ -908,7 +875,6 @@ test("an acquired source is reused while its tag is pinned and acquired again wh
         sourceTransport: unexpected,
         publishArchive: unexpected,
         githubToken: unexpected,
-        registry: "v2",
       },
     ),
   ).resolves.toEqual([archived]);
@@ -927,7 +893,6 @@ test("an acquired source is reused while its tag is pinned and acquired again wh
     producer,
     {
       credentials: unexpected,
-      registry: "v2",
       sourceTransport: async (url) => {
         reads.push(url);
         return new Response(
@@ -952,7 +917,7 @@ test("an acquired source is reused while its tag is pinned and acquired again wh
   expect(() => acquiredSourceVersion("8".repeat(40))).toThrow("source commit");
 });
 
-test("v2 acquisition ids name the catalog component, so a Talos installer fits Delivery's identifier", () => {
+test("acquisition ids name the catalog component, so a Talos installer fits Delivery's identifier", () => {
   const digest = `sha256:${"a".repeat(64)}`;
   const id = acquisitionArtifactId(
     {

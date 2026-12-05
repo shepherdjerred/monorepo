@@ -9,11 +9,11 @@ import {
 } from "../../packages/delivery/src/shared/contract.ts";
 import {
   CANONICAL_IMAGE_TARGETS,
-  chartPublicationImages,
   imageIdentity,
   unbuiltImageOriginals,
   type QualifiedImageInventory,
 } from "../lib/image-pin-catalog.ts";
+import { publicationOwners } from "@shepherdjerred/ops-model/delivery-catalog/publication-owners.ts";
 import { readRetainableImages } from "../../ci/scripts/images/live-version-catalog.ts";
 import { DeliveryClientError } from "@shepherdjerred/delivery/client";
 import { DeliveryClientError as FocusedClientError } from "@shepherdjerred/delivery/client-error";
@@ -45,134 +45,29 @@ test("production metadata readers use the existing authenticated client and its 
     );
     paths.push(url.pathname);
     return Promise.resolve(
-      url.pathname === "/api/v1/overview"
-        ? Response.json({
-            environments: [],
-            deployments: [],
-            versionSets: [],
-            artifacts: [],
-          })
-        : Response.json(
-            {
-              error: {
-                code: "NOT_FOUND",
-                message: "No qualified original",
-                requestId: "test",
-              },
-            },
-            { status: 404 },
-          ),
+      Response.json(
+        {
+          error: {
+            code: "NOT_FOUND",
+            message: "No qualified original",
+            requestId: "test",
+          },
+        },
+        { status: 404 },
+      ),
     );
   });
   try {
+    const owners = publicationOwners();
+    const activeTargets = CANONICAL_IMAGE_TARGETS.filter((name) =>
+      owners.imageActive(name),
+    );
     expect(await readRetainableImages()).toEqual(new Map());
-    expect(paths).toHaveLength(CANONICAL_IMAGE_TARGETS.length);
+    expect(paths).toHaveLength(activeTargets.length);
     expect(new Set(paths)).toEqual(
       new Set(["/api/v1/artifacts/latest-retainable"]),
     );
     expect(new Set(searches)).toEqual(new Set(["43"]));
-    const fresh = Object.fromEntries(
-      CANONICAL_IMAGE_TARGETS.map((name) => [
-        `shepherdjerred/${name}`,
-        pinnedDigest,
-      ]),
-    );
-    expect(
-      await chartPublicationImages((key) =>
-        Promise.resolve(
-          JSON.stringify(key === "delivery-image-digests" ? fresh : []),
-        ),
-      ),
-    ).toEqual({
-      ...fresh,
-      "shepherdjerred/the-storm-server/candidate": pinnedDigest,
-    });
-    expect(paths.at(-1)).toBe("/api/v1/overview");
-  } finally {
-    vi.unstubAllGlobals();
-    vi.unstubAllEnvs();
-  }
-});
-
-test("chart publication reads only the overview and accepted-version fields it uses, so a Delivery server one contract behind answers", async () => {
-  vi.stubEnv("DELIVERY_URL", "https://delivery.example.invalid");
-  vi.stubEnv("DELIVERY_API_TOKEN", "synthetic-test-only");
-  const stormImage = imageIdentity("the-storm-server");
-  // The running server's shape: no declaredConfigurationId, lineage or orderKey,
-  // which the whole-document schemas require.
-  const acceptedImage = {
-    ...stormImage,
-    id: "ci/1/40/image/the-storm-server",
-    buildId: "ci/1/40/the-storm-server",
-    digest: pinnedDigest,
-    origin: { kind: "first-party" },
-  };
-  const serve = (version: unknown) => {
-    vi.stubGlobal("fetch", (input: string) => {
-      const url = new URL(input);
-      if (url.pathname === "/api/v1/overview")
-        return Promise.resolve(
-          Response.json({
-            environments: [
-              { id: "web/prod", acceptedVersionSetRevisionId: null },
-              { id: "minecraft/tsmc", acceptedVersionSetRevisionId: "rev-1" },
-            ],
-          }),
-        );
-      if (url.pathname === "/api/v1/versions/rev-1")
-        return Promise.resolve(Response.json(version));
-      throw new Error(`unexpected read ${url.pathname}`);
-    });
-  };
-  const read = (key: string) =>
-    Promise.resolve(
-      JSON.stringify(
-        key === "delivery-image-digests"
-          ? { "shepherdjerred/the-storm-server": pinnedDigest }
-          : [],
-      ),
-    );
-  try {
-    serve({
-      id: "rev-1",
-      revision: 1,
-      serviceId: stormImage.serviceId,
-      components: { "image:the-storm-server": acceptedImage },
-    });
-    expect(await chartPublicationImages(read)).toEqual({
-      "shepherdjerred/the-storm-server": pinnedDigest,
-      "shepherdjerred/the-storm-server/candidate": pinnedDigest,
-      "shepherdjerred/the-storm-server/accepted": pinnedDigest,
-    });
-    serve({
-      id: "rev-1",
-      revision: 1,
-      serviceId: stormImage.serviceId,
-      components: {
-        "image:the-storm-server": { ...acceptedImage, uri: "docker.io/other" },
-      },
-    });
-    await expect(chartPublicationImages(read)).rejects.toThrow(
-      "Accepted image the-storm-server differs from its canonical owner/component/repository",
-    );
-    serve({
-      id: "rev-1",
-      revision: 1,
-      serviceId: "someone-else",
-      components: { "image:the-storm-server": acceptedImage },
-    });
-    await expect(chartPublicationImages(read)).rejects.toThrow(
-      "Accepted Minecraft release owner differs",
-    );
-    serve({
-      id: "rev-1",
-      revision: 1,
-      serviceId: stormImage.serviceId,
-      components: {
-        "image:the-storm-server": { ...acceptedImage, digest: "sha256:short" },
-      },
-    });
-    await expect(chartPublicationImages(read)).rejects.toThrow();
   } finally {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();

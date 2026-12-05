@@ -6,7 +6,6 @@ import {
   imageIdentity,
   qualifiedImage,
   unbuiltImageOriginals,
-  chartPublicationImages,
 } from "../../../scripts/lib/image-pin-catalog.ts";
 import { publicationOwners } from "../../../packages/ops-model/src/delivery-catalog/publication-owners.ts";
 import {
@@ -18,109 +17,6 @@ import {
   ServiceIndex,
   SERVICE_CATALOG,
 } from "../../../packages/ops-model/src/catalog.ts";
-
-test("full fresh publication works before environment registration without inventing accepted state", async () => {
-  const fresh = Object.fromEntries(
-    CANONICAL_IMAGE_TARGETS.map((name) => [
-      `shepherdjerred/${name}`,
-      `sha256:${"d".repeat(64)}`,
-    ]),
-  );
-  const result = await chartPublicationImages(
-    (key) =>
-      Promise.resolve(
-        JSON.stringify(key === "delivery-image-digests" ? fresh : []),
-      ),
-    {
-      overview: () => Promise.resolve({ environments: [] }),
-      latestQualifiedArtifact: () => {
-        throw new Error(
-          "Fresh outputs must not require an earlier qualified image",
-        );
-      },
-      version: () => {
-        throw new Error("No accepted release exists");
-      },
-    },
-  );
-  expect(result).toEqual({
-    ...fresh,
-    "shepherdjerred/the-storm-server/candidate":
-      fresh["shepherdjerred/the-storm-server"],
-  });
-  expect(result).not.toHaveProperty("shepherdjerred/the-storm-server/accepted");
-});
-
-test("chart bytes reuse original dependencies while sandbox permissions freeze only actual candidate and accepted metadata", async () => {
-  const candidate = original("the-storm-server");
-  const accepted = {
-    ...candidate,
-    id: "minecraft/accepted/original",
-    digest: `sha256:${"c".repeat(64)}`,
-  };
-  const read = (key: string) =>
-    Promise.resolve(
-      key === "delivery-image-digests"
-        ? JSON.stringify({
-            "shepherdjerred/delivery": `sha256:${"d".repeat(64)}`,
-          })
-        : JSON.stringify([original("caddy-s3proxy")]),
-    );
-  const client = {
-    latestQualifiedArtifact: () => Promise.resolve(candidate),
-    overview: () =>
-      Promise.resolve({
-        environments: [
-          {
-            id: "minecraft/tsmc",
-            acceptedVersionSetRevisionId: "minecraft/accepted",
-          },
-        ],
-      }),
-    version: () =>
-      Promise.resolve({
-        serviceId: "minecraft",
-        components: { "image:the-storm-server": accepted },
-      }),
-  };
-  expect(await chartPublicationImages(read, client)).toEqual({
-    "shepherdjerred/delivery": `sha256:${"d".repeat(64)}`,
-    "shepherdjerred/caddy-s3proxy": original("caddy-s3proxy").digest,
-    "shepherdjerred/the-storm-server/candidate": candidate.digest,
-    "shepherdjerred/the-storm-server/accepted": accepted.digest,
-  });
-  const noAccepted = await chartPublicationImages(read, {
-    ...client,
-    overview: () =>
-      Promise.resolve({
-        environments: [
-          { id: "minecraft/tsmc", acceptedVersionSetRevisionId: null },
-        ],
-      }),
-  });
-  expect(noAccepted).not.toHaveProperty(
-    "shepherdjerred/the-storm-server/accepted",
-  );
-  await expect(
-    chartPublicationImages(
-      () => Promise.resolve(JSON.stringify({ unknown: "latest" })),
-      client,
-    ),
-  ).rejects.toThrow();
-  await expect(
-    chartPublicationImages(
-      (key) =>
-        Promise.resolve(
-          key === "delivery-image-digests"
-            ? JSON.stringify({
-                "shepherdjerred/caddy-s3proxy": candidate.digest,
-              })
-            : JSON.stringify([original("caddy-s3proxy")]),
-        ),
-      client,
-    ),
-  ).rejects.toThrow("overlap");
-});
 
 function original(name: string) {
   return ArtifactVersionSchema.parse({
@@ -162,7 +58,7 @@ test("all 31 canonical recipes have a fixed component/repository/owner without G
   });
   expect(CANONICAL_IMAGE_TARGETS).toContain("zfs-driver");
   expect(imageIdentity("zfs-driver")).toMatchObject({
-    serviceId: "storage",
+    serviceId: "zfs-driver",
     component: "image:zfs-driver",
     kind: "image",
     uri: "docker.io/shepherdjerred/zfs-driver",
@@ -194,8 +90,12 @@ test("root chart publication owns only its canonical undelegated charts", () => 
 });
 
 test("retainable inventory preserves each original artifact/build/source through no-target and partial publications", async () => {
+  const owners = publicationOwners();
+  const activeTargets = CANONICAL_IMAGE_TARGETS.filter((name) =>
+    owners.imageActive(name),
+  );
   const originals = new Map(
-    CANONICAL_IMAGE_TARGETS.map((name) => [name, original(name)]),
+    activeTargets.map((name) => [name, original(name)]),
   );
   const requested: string[] = [];
   const actual = await readRetainableImages(async (query) => {
@@ -209,7 +109,7 @@ test("retainable inventory preserves each original artifact/build/source through
     });
     return originals.get(name);
   }, 43);
-  expect(requested).toEqual(CANONICAL_IMAGE_TARGETS);
+  expect(requested).toEqual(activeTargets);
   expect(actual).toEqual(originals);
   expect(unbuiltImageOriginals(actual, [])).toEqual([...originals.values()]);
   expect(unbuiltImageOriginals(actual, ["delivery"])).toEqual(
@@ -217,10 +117,14 @@ test("retainable inventory preserves each original artifact/build/source through
       .filter(([name]) => name !== "delivery")
       .map(([, artifact]) => artifact),
   );
-  expect(includeMissingQualifiedImages([], actual)).toEqual([]);
+  expect(includeMissingQualifiedImages([], actual, activeTargets)).toEqual([]);
 });
 
 test("only404 absence selects new builds, including the fixed infra recipe group", async () => {
+  const owners = publicationOwners();
+  const activeTargets = CANONICAL_IMAGE_TARGETS.filter((name) =>
+    owners.imageActive(name),
+  );
   const originals = await readRetainableImages(async (query) => {
     const name = query.component.slice("image:".length);
     if (name === "delivery" || name === "redlib")
@@ -231,11 +135,9 @@ test("only404 absence selects new builds, including the fixed infra recipe group
       );
     return original(name);
   }, 43);
-  expect(includeMissingQualifiedImages(["tracker"], originals)).toEqual([
-    "delivery",
-    "infra",
-    "tracker",
-  ]);
+  expect(
+    includeMissingQualifiedImages(["tracker"], originals, activeTargets),
+  ).toEqual(["delivery", "infra", "tracker"]);
 });
 
 test.each([401, 403, 500])(
@@ -275,7 +177,7 @@ test("the base bound is this exact main pipeline number", () => {
     );
 });
 
-test("after the window's catalog flip, retained images are looked up under their v2 owners", async () => {
+test("retained images are looked up under their Delivery catalog owners", async () => {
   const queried: string[] = [];
   const inventory = await readRetainableImages(
     async (query) => {
@@ -283,18 +185,12 @@ test("after the window's catalog flip, retained images are looked up under their
       throw new DeliveryClientError(404, "NOT_FOUND", "No original");
     },
     43,
-    publicationOwners("v2"),
+    publicationOwners(),
   );
   expect(inventory.size).toBe(0);
   expect(queried).toContain("image:caddy-s3proxy=static-site-proxy");
   expect(queried).toContain("image:woodpecker-config-extension=woodpecker");
   expect(queried.some((entry) => entry.includes("discord-plays-"))).toBe(false);
-  expect(imageIdentity("redlib", publicationOwners("v2")).serviceId).toBe(
-    "redlib",
-  );
-  expect(imageIdentity("redlib").serviceId).toBe("self-hosted-apps");
-  expect(imageIdentity("golink", publicationOwners("v2")).serviceId).toBe(
-    "golink",
-  );
+  expect(imageIdentity("redlib").serviceId).toBe("redlib");
   expect(imageIdentity("golink").serviceId).toBe("golink");
 });

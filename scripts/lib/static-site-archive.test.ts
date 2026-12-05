@@ -286,13 +286,13 @@ else if (args[0] === 's3') await copyFile(process.env.FIXTURE_OBJECT, args[3]);
   },
 );
 
-test("a delegated bucket activates through its catalog environment or its v1 predecessor", () => {
+test("a delegated bucket activates only through its catalog environment", () => {
   expect(() =>
     assertStaticSiteDeliveryOwner("sjer-red", "sjer-red/prod"),
   ).not.toThrow();
   expect(() =>
     assertStaticSiteDeliveryOwner("sjer-red", "static-sites/sjer-red"),
-  ).not.toThrow();
+  ).toThrow("not delegated");
   expect(() =>
     assertStaticSiteDeliveryOwner("sjer-red", "resume/prod"),
   ).toThrow("not delegated");

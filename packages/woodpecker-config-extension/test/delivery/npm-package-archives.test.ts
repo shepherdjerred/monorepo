@@ -19,18 +19,17 @@ const TEST_IMAGES = {
   },
 };
 
-function testPipelineSteps(deliveryCatalogV2: boolean) {
+function testPipelineSteps() {
   return buildPipelineSteps({
     images: TEST_IMAGES,
     changedBase: "base",
     imageReleaseBase: "base",
-    deliveryCatalogV2,
   });
 }
 
-function publishCommands(catalogV2: boolean): string {
+function publishCommands(): string {
   return (
-    testPipelineSteps(catalogV2)
+    testPipelineSteps()
       .find((step) => step.key === "publish")
       ?.commands.join("\n") ?? ""
   );
@@ -56,15 +55,12 @@ test("the npm archive producer freezes channel tarballs on main with no npm cred
   ]);
 });
 
-test("under the v2 catalog registration waits for the tarballs, and pull requests never reach them", () => {
-  const publication = deliveryPublicationSteps(
-    TEST_IMAGES,
-    true,
-    true,
-    true,
-  ).find((step) => step.key === "delivery-publish");
+test("registration waits for the tarballs, and pull requests never reach them", () => {
+  const publication = deliveryPublicationSteps(TEST_IMAGES, true, true).find(
+    (step) => step.key === "delivery-publish",
+  );
   expect(publication?.dependsOn).toContain("npm-package-archives");
-  const steps = testPipelineSteps(true);
+  const steps = testPipelineSteps();
   const select = (event: "push" | "pull_request") =>
     selectSteps(steps, {
       event,
@@ -74,22 +70,11 @@ test("under the v2 catalog registration waits for the tarballs, and pull request
     }).map((step) => step.key);
   expect(select("push")).toContain("npm-package-archives");
   expect(select("pull_request")).not.toContain("npm-package-archives");
-  expect(testPipelineSteps(false).map((step) => step.key)).not.toContain(
-    "npm-package-archives",
-  );
-  expect(
-    deliveryPublicationSteps(TEST_IMAGES, true, true).find(
-      (step) => step.key === "delivery-publish",
-    )?.dependsOn,
-  ).not.toContain("npm-package-archives");
 });
 
-test("CI stops publishing webring to npm once the channel deployment is the publisher", () => {
-  expect(publishCommands(false)).toContain(
-    "bun --no-install run --cwd packages/webring publish:npm",
-  );
-  expect(publishCommands(true)).not.toMatch(/webring/u);
-  expect(publishCommands(true)).toContain(
+test("CI does not publish webring to npm because the channel deployment owns it", () => {
+  expect(publishCommands()).not.toMatch(/webring/u);
+  expect(publishCommands()).toContain(
     "bun --no-install run --cwd packages/astro-opengraph-images publish:npm",
   );
 });

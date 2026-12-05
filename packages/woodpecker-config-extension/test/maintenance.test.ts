@@ -139,7 +139,7 @@ test.each(["release-notes", "ci-images"] as const)(
   },
 );
 
-test("the manual image refresh registers no Delivery build and holds no publisher identity", () => {
+test("neither manual nor main image refresh registers a Delivery build or holds a publisher identity", () => {
   const maintenance = maintenanceSteps(TEST_IMAGES, "ci-images")[0];
   if (maintenance === undefined) throw new Error("Maintenance lane missing");
   expect(maintenance.environment?.["DELIVERY_URL"]).toBeUndefined();
@@ -153,21 +153,20 @@ test("the manual image refresh registers no Delivery build and holds no publishe
   expect(maintenance.commands.join("\n")).not.toContain(
     "register-ci-image-build.ts",
   );
-  // The main-pipeline refresh steps keep the identity they register with.
+  // The main-pipeline refresh steps also hold no Delivery identity; ci
+  // registers from committed pins in ci-images-register.
   const graph = buildPipelineSteps({
     images: TEST_IMAGES,
     changedBase: "base",
   });
   for (const key of ["ci-base-refresh", "ci-playwright-refresh"]) {
     const refresh = graph.find((step) => step.key === key);
-    expect(refresh?.environment?.["DELIVERY_URL"]).toBe(
-      "http://delivery.delivery.svc.cluster.local:7353",
-    );
+    expect(refresh?.environment?.["DELIVERY_URL"]).toBeUndefined();
     expect(
       refresh?.secrets?.some(
         (grant) => grant.secret === "ci-delivery-credentials",
       ),
-    ).toBe(true);
+    ).toBe(false);
   }
 });
 
