@@ -65,6 +65,10 @@ export function createTemporalRenovateProposalWorker(
       "kubernetes.io/os": "linux",
       "kubernetes.io/arch": "amd64",
     }),
+    JsonPatch.add(
+      "/spec/template/spec/initContainers/0/securityContext/seccompProfile",
+      { type: "RuntimeDefault" },
+    ),
   );
 
   new KubeNetworkPolicy(chart, `${WORKER_NAME}-netpol`, {

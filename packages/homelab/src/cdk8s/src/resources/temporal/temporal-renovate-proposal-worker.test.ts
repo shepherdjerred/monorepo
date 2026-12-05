@@ -5,6 +5,7 @@ import {
   findTemporalWorkerContainer,
   synthesizeTemporalResources,
 } from "@shepherdjerred/homelab/cdk8s/src/temporal-test-resources.ts";
+import { FLAGS_EVALUATION_URL } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import promotionPolicy from "homelab/src/talos/seccomp/promotion-policy.json" with { type: "json" };
 
 const NAME = "temporal-renovate-proposal-worker";
@@ -77,6 +78,7 @@ describe("Renovate proposal worker", () => {
               securityContext: {
                 allowPrivilegeEscalation: false,
                 capabilities: { drop: ["ALL"], add: ["NET_ADMIN"] },
+                seccompProfile: { type: "RuntimeDefault" },
               },
             },
           ],
@@ -91,7 +93,9 @@ describe("Renovate proposal worker", () => {
       expect.arrayContaining([
         { name: "TEMPORAL_WORKER_ROLE", value: "renovate-proposal" },
         { name: "AGENT_PROVIDER_UID", value: "1001" },
+        { name: "FEATURE_FLAGS_MODE", value: "flags" },
         { name: "FLAGS_DEPLOYMENT", value: "temporal/prod" },
+        { name: "FLAGS_URL", value: FLAGS_EVALUATION_URL },
       ]),
     );
     expect(
