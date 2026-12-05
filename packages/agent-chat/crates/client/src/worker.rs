@@ -671,16 +671,17 @@ impl Worker {
             return Err(error);
         }
         let api = session.api.clone();
-        let was_pending = match self.profile.begin_first_prompt(&prompt) {
-            Ok(was_pending) => was_pending,
+        let (was_pending, _attempt) = match self.profile.begin_first_prompt(&prompt) {
+            Ok(Some(attempt)) => attempt,
+            Ok(None) => return Err("Another window is sending this first message.".into()),
             Err(error) => {
                 self.tell(Update::FirstPromptRejected(prompt.submission_id));
                 return Err(error);
             }
         };
         self.retry = Some(Intent::StartChat(prompt.clone()));
-        let chat: ChatSummary = if let Some(project) = prompt.project {
-            api.post(
+        let chat = if let Some(project) = prompt.project {
+            api.confirmed_post(
                 &["chats"],
                 &CreateChat {
                     command_id: prompt.creation_id,
@@ -691,17 +692,19 @@ impl Worker {
                     model: None,
                     mode: None,
                 },
-            )?
+            )
         } else {
-            api.post(
+            api.confirmed_post(
                 &["scratch-chats"],
                 &CreateScratch {
                     command_id: prompt.creation_id,
                     provider_id: prompt.provider_id,
                     title: prompt.title,
                 },
-            )?
+            )
         };
+        let chat: ChatSummary =
+            self.first_prompt_result(&prompt.submission_id, was_pending, chat)?;
         let mut parts = Vec::new();
         if !prompt.text.trim().is_empty() {
             parts.push(PromptPart::Text { text: prompt.text });
@@ -719,19 +722,11 @@ impl Worker {
             id: prompt.submission_id.clone(),
             action: Action::Submit { parts },
         };
-        match api.command(&chat.id, &command) {
-            Ok(_) => {}
-            Err(crate::transport::CommandFailure::Rejected(error)) if !was_pending => {
-                self.profile.reject_first_prompt(&prompt.submission_id)?;
-                self.retry = None;
-                self.tell(Update::FirstPromptRejected(prompt.submission_id));
-                return Err(error);
-            }
-            Err(
-                crate::transport::CommandFailure::Rejected(error)
-                | crate::transport::CommandFailure::Unconfirmed(error),
-            ) => return Err(error),
-        }
+        self.first_prompt_result(
+            &prompt.submission_id,
+            was_pending,
+            api.command(&chat.id, &command),
+        )?;
         self.retry = None;
         self.tell(Update::FirstPromptAccepted {
             submission_id: prompt.submission_id,
@@ -739,6 +734,24 @@ impl Worker {
         });
         self.open(chat)?;
         self.list()
+    }
+
+    fn first_prompt_result<T>(
+        &mut self,
+        id: &CommandId,
+        was_pending: bool,
+        result: std::result::Result<T, CommandFailure>,
+    ) -> Result<T> {
+        match result {
+            Ok(receipt) => Ok(receipt),
+            Err(CommandFailure::Rejected(error)) if !was_pending => {
+                self.profile.reject_first_prompt(id)?;
+                self.retry = None;
+                self.tell(Update::FirstPromptRejected(id.clone()));
+                Err(error)
+            }
+            Err(CommandFailure::Rejected(error) | CommandFailure::Unconfirmed(error)) => Err(error),
+        }
     }
 
     fn handle(&mut self, action: Intent) -> Result<()> {

@@ -64,19 +64,28 @@ impl ClientProfile {
         }
     }
 
-    /// Reserve an immutable first prompt before any network side effects.
-    /// True means an earlier attempt may already have reached the host.
-    pub(crate) fn begin_first_prompt(&self, prompt: &crate::FirstPrompt) -> Result<bool, String> {
+    /// Reserve an immutable first prompt and keep its attempt exclusive until
+    /// the returned file is dropped. True means an earlier send may have arrived.
+    /// None means another window is already sending this exact prompt.
+    pub(crate) fn begin_first_prompt(
+        &self,
+        prompt: &crate::FirstPrompt,
+    ) -> Result<Option<(bool, fs::File)>, String> {
         let (directory, _lock) = self.lock_window()?;
-        if let Some(existing) = self.first_prompt()? {
-            return if &existing == prompt {
-                Ok(true)
-            } else {
-                Err("Another first message is awaiting confirmation in this profile.".into())
-            };
+        let existing = self.first_prompt()?;
+        if existing.as_ref().is_some_and(|existing| existing != prompt) {
+            return Err("Another first message is awaiting confirmation in this profile.".into());
         }
-        Self::write_client_json(&directory, "first-prompt.json", prompt)?;
-        Ok(false)
+        let attempt = Self::open_lock(&directory.join("first-send.lock"))?;
+        match attempt.try_lock() {
+            Ok(()) => {}
+            Err(fs::TryLockError::WouldBlock) => return Ok(None),
+            Err(fs::TryLockError::Error(error)) => return Err(error.to_string()),
+        }
+        if existing.is_none() {
+            Self::write_client_json(&directory, "first-prompt.json", prompt)?;
+        }
+        Ok(Some((existing.is_some(), attempt)))
     }
 
     pub(crate) fn reject_first_prompt(
@@ -233,6 +242,12 @@ impl ClientProfile {
             builder.mode(0o700);
         }
         builder.create(&directory).map_err(|e| e.to_string())?;
+        let lock = Self::open_lock(&directory.join("window.lock"))?;
+        lock.lock().map_err(|e| e.to_string())?;
+        Ok((directory, lock))
+    }
+
+    fn open_lock(path: &Path) -> Result<fs::File, String> {
         let mut options = fs::OpenOptions::new();
         options.read(true).write(true).create(true).truncate(false);
         #[cfg(unix)]
@@ -240,11 +255,7 @@ impl ClientProfile {
             use std::os::unix::fs::OpenOptionsExt;
             options.mode(0o600);
         }
-        let lock = options
-            .open(directory.join("window.lock"))
-            .map_err(|e| e.to_string())?;
-        lock.lock().map_err(|e| e.to_string())?;
-        Ok((directory, lock))
+        options.open(path).map_err(|e| e.to_string())
     }
     pub fn save_window(&self, window: &SavedWindow) -> Result<(), String> {
         self.save_client_json("window.json", window)
@@ -343,13 +354,22 @@ mod tests {
             text: "First prompt".into(),
             files: vec![file.clone()],
         };
-        assert!(!profile.begin_first_prompt(&prompt)?);
-        assert!(profile.begin_first_prompt(&prompt)?);
+        let (previously_sent, attempt) = profile
+            .begin_first_prompt(&prompt)?
+            .ok_or("new prompt did not get the send lock")?;
+        assert!(!previously_sent);
+        assert!(profile.begin_first_prompt(&prompt)?.is_none());
         let mut competing = prompt.clone();
         competing.submission_id = agent_chat_protocol::CommandId::new();
         competing.text = "A different first prompt".into();
         assert!(profile.begin_first_prompt(&competing).is_err());
         profile.reject_first_prompt(&competing.submission_id)?;
+        drop(attempt);
+        assert!(
+            profile
+                .begin_first_prompt(&prompt)?
+                .is_some_and(|(pending, _)| pending)
+        );
         let newer = crate::FirstDraft {
             text: "Next draft".into(),
             files: vec![],

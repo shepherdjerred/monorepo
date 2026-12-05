@@ -373,12 +373,16 @@ impl Api {
         chat: &agent_chat_protocol::ChatId,
         command: &agent_chat_protocol::ChatCommand,
     ) -> std::result::Result<agent_chat_protocol::CommandReceipt, CommandFailure> {
+        self.confirmed_post(&["chats", &chat.0, "commands"], command)
+    }
+
+    pub(crate) fn confirmed_post<T: DeserializeOwned>(
+        &self,
+        path: &[&str],
+        body: &impl Serialize,
+    ) -> std::result::Result<T, CommandFailure> {
         let response = self
-            .send(
-                self.client
-                    .post(self.endpoint(&["chats", &chat.0, "commands"]))
-                    .json(command),
-            )
+            .send(self.client.post(self.endpoint(path)).json(body))
             .map_err(CommandFailure::Unconfirmed)?;
         let rejected = matches!(
             response.status(),
