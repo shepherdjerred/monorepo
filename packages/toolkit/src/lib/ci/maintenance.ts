@@ -27,9 +27,25 @@ export function maintenanceSource(
   pipeline: WoodpeckerPipeline,
   kind: NonNullable<ReturnType<typeof maintenanceKind>>,
 ) {
-  return kind === "superseded"
-    ? pipeline.commit
-    : (pipeline.variables?.["CI_MAINTENANCE_SOURCE"] ?? pipeline.commit);
+  return maintenanceSources(pipeline, kind).source;
+}
+
+/** Requested verified checkout and Woodpecker's branch-tip commit can differ. */
+export function maintenanceSources(
+  pipeline: WoodpeckerPipeline,
+  kind = maintenanceKind(pipeline),
+) {
+  const rawSource = pipeline.variables?.["CI_MAINTENANCE_SOURCE"];
+  const valid = rawSource === undefined || /^[a-f\d]{40}$/u.test(rawSource);
+  const requestedSource = valid ? (rawSource ?? null) : null;
+  const superseded = kind === "superseded";
+  const source = valid ? (requestedSource ?? pipeline.commit) : null;
+  return {
+    source: superseded ? pipeline.commit : source,
+    requestedSource,
+    pipelineCommit: pipeline.commit,
+    sourceIssue: valid ? null : "invalid maintenance source",
+  };
 }
 
 export async function ciMaintenance(config: WoodpeckerConfig) {
@@ -57,8 +73,8 @@ export async function ciMaintenance(config: WoodpeckerConfig) {
             {
               kind,
               pipeline: pipeline.number,
-              source: maintenanceSource(pipeline, kind),
               woodpeckerCommit: pipeline.commit,
+              ...maintenanceSources(pipeline),
               status: pipeline.status,
               started: pipeline.started ?? null,
               finished: pipeline.finished ?? null,
