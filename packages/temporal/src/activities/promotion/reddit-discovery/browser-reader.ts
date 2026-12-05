@@ -49,6 +49,7 @@ export function assertRedditBrowserAccess(
   raw: unknown,
   account: string,
   now = Date.now(),
+  allowModernMcservers = false,
 ) {
   const access = BrowserAccessSchema.parse(raw);
   if (access.rateLimited)
@@ -73,7 +74,7 @@ export function assertRedditBrowserAccess(
       "Reddit requires a browser security challenge",
     );
   }
-  if (access.oldReddit === false)
+  if (!allowModernMcservers && access.oldReddit === false)
     throw new RedditBrowserReadError(
       "page",
       "Use Old Reddit to verify the signed-in account",

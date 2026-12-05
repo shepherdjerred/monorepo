@@ -1,17 +1,32 @@
-/** Read-only metadata, used only after PinchTab scans the corresponding DOM. */
-export const redditBrowserAccessScript = String.raw`(() => {
+export const MCSERVERS_COMPOSER_URL =
+  "https://www.reddit.com/r/mcservers/submit/";
+
+function browserAccessScript(modernMcservers: boolean) {
+  return String.raw`(() => {
   const header = document.querySelector('#header-bottom-right .user a');
-  const hasContent = document.querySelector('#siteTable, .subreddit-rules-page, .rules-page') !== null;
+  const modern = ${String(modernMcservers)};
+  const app = modern ? document.querySelector('shreddit-app[user-logged-in]') : null;
+  const drafts = modern ? document.querySelector('drafts-modal[prefixed-name]') : null;
+  const poster = modern ? document.querySelector('community-author-flair[username]') : null;
+  const postId = /^\/r\/mcservers\/comments\/([a-z0-9]+)(?:\/|$)/i.exec(location.pathname)?.[1];
+  const post = modern && postId ? document.querySelector('shreddit-post[id="t3_' + postId + '"],shreddit-post[post-id="t3_' + postId + '"]') : null;
+  const userId = app?.getAttribute('logged-in-user-id');
+  const draftsUser = drafts?.getAttribute('prefixed-name')?.replace(/^(?:\/user\/|u\/)/i, '').replace(/\/$/, '');
+  const posterUser = poster?.getAttribute('username');
+  const composerUser = posterUser && draftsUser?.toLowerCase() === posterUser.toLowerCase() ? posterUser : null;
+  const postUser = userId && post?.getAttribute('author-id') === userId ? post.getAttribute('author') : null;
+  const hasContent = document.querySelector('#siteTable, .subreddit-rules-page, .rules-page') !== null || (modern && (post !== null || drafts !== null));
   const status = performance.getEntriesByType('navigation')[0]?.responseStatus;
   const error = [document.title, ...Array.from(document.querySelectorAll('h1, .interstitial, .error, .error-page')).filter(node => node.getClientRects().length > 0).map(node => node.textContent || ''), ...(hasContent ? [] : [document.body?.innerText || ''])].join(' ').slice(0, 12000);
   const siteChallenge = document.querySelector('#challenge-running, #cf-challenge-running') !== null || /verify (?:that )?you are human|checking your browser|just a moment|security check|blocked by network security|whoa there,? pardner/i.test(error);
   const widget = document.querySelector('.g-recaptcha, iframe[src*="captcha"], [data-hcaptcha-sitekey]');
-  const composerChallenge = !siteChallenge && /^\/r\/\w+\/submit\/?$/i.test(location.pathname) && widget?.closest('form#newlink') != null;
+  const composerChallenge = !siteChallenge && /^\/r\/\w+\/submit\/?$/i.test(location.pathname) &&
+    (modern ? widget !== null : widget?.closest('form#newlink') != null);
   const wait = /try again in\s+(\d+)\s+(second|minute|hour)s?/i.exec(error);
   const seconds = wait ? Number(wait[1]) * (wait[2].toLowerCase() === 'hour' ? 3600 : wait[2].toLowerCase() === 'minute' ? 60 : 1) : null;
   return {
     oldReddit: location.hostname === 'old.reddit.com',
-    loggedInUsername: header?.textContent?.trim() || null,
+    loggedInUsername: modern ? (app ? (postId ? postUser : composerUser) : null) : (header?.textContent?.trim() || null),
     challenge: siteChallenge || widget !== null,
     composerChallenge,
     rateLimited: status === 429 || /too many requests|rate limit exceeded|you've been doing that a lot|you are doing that too much/i.test(error),
@@ -19,6 +34,11 @@ export const redditBrowserAccessScript = String.raw`(() => {
     cursorExpired: /invalid (?:after|cursor)|expired (?:after|cursor)|cursor (?:is )?(?:invalid|expired)/i.test(error),
   };
 })()`;
+}
+
+/** Read-only metadata, used only after PinchTab scans the corresponding DOM. */
+export const redditBrowserAccessScript = browserAccessScript(false);
+export const mcserversModernBrowserAccessScript = browserAccessScript(true);
 
 export function redditFeedPageScript(limit: number): string {
   return `(() => {

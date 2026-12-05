@@ -3,7 +3,11 @@ import {
   assertRedditBrowserAccess,
   RedditBrowserReadError,
 } from "#activities/promotion/reddit-discovery/browser-reader.ts";
-import { redditBrowserAccessScript } from "#activities/promotion/reddit-discovery/browser-scripts.ts";
+import {
+  mcserversModernBrowserAccessScript,
+  MCSERVERS_COMPOSER_URL,
+  redditBrowserAccessScript,
+} from "#activities/promotion/reddit-discovery/browser-scripts.ts";
 import { markRedditAccountFailureRecorded } from "#activities/promotion/reddit-outreach/ownership.ts";
 
 /** Once access fails this browser can only dispose its owned tab. */
@@ -63,19 +67,45 @@ export async function reportRedditBrowserFailure(
 
 export async function checkRedditAccountRead(input: {
   options: PromotionBrowserOptions;
+  targetId: string;
+  url: string;
   scan: () => Promise<unknown>;
   evaluate: (script: string) => Promise<unknown>;
 }) {
   if (input.options.redditAccount === undefined) return;
   await input.scan();
+  const url = new URL(input.url);
+  const modernMcservers =
+    input.targetId === "reddit-mcservers" &&
+    url.origin === "https://www.reddit.com" &&
+    (url.href === MCSERVERS_COMPOSER_URL ||
+      /^\/r\/mcservers\/comments\/[a-z0-9]+(?:\/[^/]+)?\/?$/i.test(
+        url.pathname,
+      ));
   try {
     assertRedditBrowserAccess(
-      await input.evaluate(redditBrowserAccessScript),
+      await input.evaluate(
+        modernMcservers
+          ? mcserversModernBrowserAccessScript
+          : redditBrowserAccessScript,
+      ),
       "the_storm_mc",
+      Date.now(),
+      modernMcservers,
     );
   } catch (error) {
-    if (error instanceof RedditBrowserReadError)
+    if (error instanceof RedditBrowserReadError) {
+      if (
+        modernMcservers &&
+        url.href !== MCSERVERS_COMPOSER_URL &&
+        error.kind === "identity"
+      )
+        throw new RedditBrowserReadError(
+          "page",
+          "The modern r/mcservers post did not prove the current account owns it",
+        );
       await reportRedditBrowserFailure(input.options, error);
+    }
     throw error;
   }
   await input.options.redditAccount.success();

@@ -152,6 +152,31 @@ describe("promotion execution boundaries", () => {
     expect(files["history.json"]).not.toContain('"storm-promotion/pmc/run-0"');
   });
 
+  it("selects the modern blank composer only for an r/mcservers publishing preview", async () => {
+    const state = await seedLargeHistory();
+    const input = { state, mode: "preview" as const, content: "Approved copy" };
+    const modern = promotionPrompt({
+      ...input,
+      target: promotionTarget("reddit-mcservers"),
+    });
+    expect(modern).toContain("https://www.reddit.com/r/mcservers/submit/");
+    expect(modern).toContain("Leave all fields and flair options untouched");
+    for (const assignment of [
+      {
+        target: promotionTarget("reddit-mcservers"),
+        mode: "reconcile" as const,
+      },
+      {
+        target: promotionTarget("reddit-minecraftserver"),
+        mode: "preview" as const,
+      },
+    ]) {
+      const old = promotionPrompt({ ...input, ...assignment });
+      expect(old).toContain("Use old.reddit.com for Reddit");
+      expect(old).not.toContain("https://www.reddit.com/r/mcservers/submit/");
+    }
+  });
+
   it("rejects a foreign Workflow identity before acquiring a target claim", async () => {
     await expect(execute("reconcile", "manual/foreign")).rejects.toThrow(
       "Workflow ID",

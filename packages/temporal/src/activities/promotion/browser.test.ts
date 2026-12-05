@@ -2,9 +2,108 @@ import { runInNewContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod/v4";
 import { PromotionSnapshotBlocked } from "./access/browser-snapshot.ts";
+import {
+  createMcserversFlairOpener,
+  mcserversFlairFocusScript,
+} from "./access/browser-controls.ts";
 import { PromotionBrowser } from "./browser.ts";
 import { captchaApplicationScript } from "./browser-scripts.ts";
 import { promotionTarget } from "./manifest.ts";
+import { MCSERVERS_COMPOSER_URL } from "./reddit-discovery/browser-scripts.ts";
+
+describe("modern r/mcservers native flair picker", () => {
+  it("opens only the focused blank r/mcservers flair picker once", async () => {
+    let focusMatches = false;
+    const actions: unknown[] = [];
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch: async (request) => {
+        const path = new URL(request.url).pathname;
+        switch (path) {
+          case "/profiles":
+            return Response.json([{ name: "storm-promotion-reddit" }]);
+          case "/instances":
+            return Response.json([
+              { id: "mcservers", profileName: "storm-promotion-reddit" },
+            ]);
+          case "/instances/mcservers/tabs":
+            return Response.json([]);
+          case "/instances/mcservers/tabs/open":
+            return Response.json({ tabId: "composer" });
+          case "/tabs/composer/snapshot":
+            return Response.json({
+              idpiNotice: "UNTRUSTED CONTENT",
+              untrustedContent: true,
+              nodes: [
+                {
+                  ref: "e1",
+                  tag: "button",
+                  role: "button",
+                  name: "Add flair and tags *",
+                },
+                { ref: "e2", tag: "button", role: "button", name: "Post" },
+              ],
+            });
+          case "/tabs/composer/evaluate": {
+            const payload = z
+              .object({ expression: z.string() })
+              .parse(await request.json());
+            if (payload.expression === "location.href")
+              return Response.json({ result: MCSERVERS_COMPOSER_URL });
+            if (payload.expression === mcserversFlairFocusScript)
+              return Response.json({ result: focusMatches });
+            return Response.json({ result: null });
+          }
+          case "/tabs/composer/attr":
+            return Response.json({ value: "button" });
+          case "/tabs/composer/visible":
+            return Response.json({ visible: true });
+          case "/tabs/composer/enabled":
+            return Response.json({ enabled: true });
+          case "/tabs/composer/action":
+            actions.push(await request.json());
+            return Response.json({ success: true });
+          default:
+            return new Response("Unknown test route", { status: 404 });
+        }
+      },
+    });
+    try {
+      const browser = new PromotionBrowser(
+        promotionTarget("reddit-mcservers"),
+        server.url.origin,
+        "fixture-browser-token",
+        { signal: new AbortController().signal, captureChallenges: false },
+      );
+      await browser.open(MCSERVERS_COMPOSER_URL);
+      await browser.snapshot();
+      const openFlair = createMcserversFlairOpener({
+        browser,
+        targetId: "reddit-mcservers",
+        reconciliation: false,
+      });
+      await expect(openFlair({ kind: "click", ref: "e2" })).resolves.toBe(
+        false,
+      );
+      await expect(openFlair({ kind: "click", ref: "e1" })).rejects.toThrow(
+        "did not receive focus",
+      );
+      expect(actions).toEqual([{ kind: "focus", ref: "e1" }]);
+      focusMatches = true;
+      await expect(openFlair({ kind: "click", ref: "e1" })).resolves.toBe(true);
+      await expect(openFlair({ kind: "click", ref: "e1" })).rejects.toThrow(
+        "already",
+      );
+      expect(actions.slice(1)).toEqual([
+        { kind: "focus", ref: "e1" },
+        { kind: "press", key: "Enter" },
+      ]);
+    } finally {
+      await server.stop(true);
+    }
+  });
+});
 
 describe("native PinchTab transport", () => {
   it("keeps compact scanned observations and sends actual input refs over HTTP", async () => {

@@ -53,9 +53,9 @@ function isPinchTabSnapshotBlock(status: number, detail: string) {
 }
 
 export async function readPromotionBrowserSnapshot(input: {
+  targetId: string;
   url: string;
   scope: SnapshotScope | undefined;
-  reddit: boolean;
   options: PromotionBrowserOptions;
   readSnapshot: (parameters: URLSearchParams) => Promise<unknown>;
   evaluate: (script: string) => Promise<unknown>;
@@ -86,6 +86,8 @@ export async function readPromotionBrowserSnapshot(input: {
   const snapshot = await readScannedSnapshot(parameters);
   await checkRedditAccountRead({
     options: input.options,
+    targetId: input.targetId,
+    url: input.url,
     scan: () =>
       readScannedSnapshot(
         new URLSearchParams({ format: "json", selector: "body", depth: "3" }),
@@ -103,7 +105,7 @@ export async function readPromotionBrowserSnapshot(input: {
       "Promotion page exceeds observation size limit; use a narrower page",
     );
   }
-  const publishedAt = input.reddit
+  const publishedAt = input.targetId.startsWith("reddit-")
     ? z
         .string()
         .nullable()

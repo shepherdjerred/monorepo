@@ -21,6 +21,8 @@ import type { BuiltByBitNativeBump } from "./publication/builtbybit-native-bump.
 import type { PromotionTarget } from "#shared/promotion/model.ts";
 import {
   isPromotionDisclosure,
+  isPromotionSearchAction,
+  createMcserversFlairOpener,
   followPromotionLink,
   isPromotionEffectUrl,
 } from "./access/browser-controls.ts";
@@ -194,6 +196,7 @@ export function createPromotionToolHandler(input: {
   let toolCalls = 0;
   const authentication = new PromotionAuthentication(input.browser);
   const captcha = new PromotionCaptchaSession();
+  const openMcserversFlair = createMcserversFlairOpener(input);
   const news =
     input.news === undefined
       ? undefined
@@ -288,13 +291,9 @@ export function createPromotionToolHandler(input: {
         body,
         reply,
       });
-    if (body.kind === "click" && body.ref !== undefined)
-      await assertEnabledControl(body.ref);
+    if (await openMcserversFlair(body)) return { flairPickerActivated: true };
     if (body.credential !== undefined) return await credentialAction(body);
-    if (["scroll", "hover"].includes(body.kind))
-      return await input.browser.action(body);
-    if (await isSearchAction(body)) return await input.browser.action(body);
-    if (await isFlairDisclosure(body)) return await input.browser.action(body);
+    if (await isInspectionAction(body)) return await input.browser.action(body);
     if (news !== undefined && body.submit === true)
       return await news.action(body);
     const click = await inspectionClick(body);
@@ -313,6 +312,16 @@ export function createPromotionToolHandler(input: {
       input.journal.mutationFailed();
       throw error;
     }
+  }
+
+  async function isInspectionAction(body: z.infer<typeof ActionSchema>) {
+    if (body.kind === "click" && body.ref !== undefined)
+      await assertEnabledControl(body.ref);
+    return (
+      ["scroll", "hover"].includes(body.kind) ||
+      (await isPromotionSearchAction(input.browser, body)) ||
+      (await isFlairDisclosure(body))
+    );
   }
 
   async function isFlairDisclosure(body: z.infer<typeof ActionSchema>) {
@@ -370,27 +379,6 @@ export function createPromotionToolHandler(input: {
       (news === undefined && !input.preview)
       ? false
       : await isPromotionDisclosure(input.browser, body.ref);
-  }
-
-  async function isSearchAction(
-    body: z.infer<typeof ActionSchema>,
-  ): Promise<boolean> {
-    if (
-      body.ref === undefined ||
-      !["fill", "type", "press"].includes(body.kind)
-    )
-      return false;
-    if (body.kind === "press" && body.key !== "Enter") return false;
-    const type = await input.browser.attribute(body.ref, "type");
-    if (type === "search") return true;
-    const role = await input.browser.attribute(body.ref, "role");
-    return (
-      role === "searchbox" ||
-      (role === "combobox" &&
-        /\bsearch\b/i.test(
-          (await input.browser.attribute(body.ref, "aria-label")) ?? "",
-        ))
-    );
   }
 
   async function navigate(url: string) {

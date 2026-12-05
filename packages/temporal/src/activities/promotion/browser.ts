@@ -2,6 +2,7 @@ import { z } from "zod/v4";
 import {
   assertRedditReplyPlacement,
   isRedditFlairDisclosure,
+  mcserversFlairFocusScript,
   listingDescriptionScript,
 } from "./access/browser-controls.ts";
 import { promotionPublicUrl } from "./redaction.ts";
@@ -217,8 +218,8 @@ export class PromotionBrowser {
     const url = await this.currentUrl();
     const { nodes, text, publishedAt } = await readPromotionBrowserSnapshot({
       url,
+      targetId: this.target.id,
       scope,
-      reddit: this.target.id.startsWith("reddit-"),
       options: this.options,
       readSnapshot: (parameters) =>
         this.json(`${this.tab()}/snapshot?${parameters.toString()}`),
@@ -302,6 +303,8 @@ export class PromotionBrowser {
       ref,
     );
   }
+  readonly hasFocusedMcserversFlair = async () =>
+    (await this.evaluate(mcserversFlairFocusScript)) === true;
   /** Native hover may scroll/expose menus; it validates pointer access without forcing a click. */
   async preparePointer(ref: string): Promise<void> {
     await this.accessibleControl(ref);
@@ -319,13 +322,9 @@ export class PromotionBrowser {
   }
   async attribute(selector: string, name: string): Promise<string | null> {
     await this.currentUrl();
-    return z
-      .object({ value: z.string().nullable() })
-      .parse(
-        await this.json(
-          `${this.tab()}/attr?${new URLSearchParams({ selector, name }).toString()}`,
-        ),
-      ).value;
+    const query = new URLSearchParams({ selector, name });
+    const result = await this.json(`${this.tab()}/attr?${query.toString()}`);
+    return z.object({ value: z.string().nullable() }).parse(result).value;
   }
   async listingDescription(field: { name: string | null; id: string | null }) {
     await this.currentUrl();
@@ -375,10 +374,8 @@ export class PromotionBrowser {
 
   async requiresCaptchaResponse() {
     await this.currentUrl();
-    const present = z
-      .boolean()
-      .parse(await this.evaluate(captchaChallengePresent));
-    return present && !(await this.hasCaptchaResponse());
+    const present = await this.evaluate(captchaChallengePresent);
+    return z.boolean().parse(present) && !(await this.hasCaptchaResponse());
   }
 
   async solveCloudflare() {
