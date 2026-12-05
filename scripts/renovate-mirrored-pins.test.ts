@@ -116,6 +116,8 @@ const UNTRACKED_MINECRAFT_URLS: Record<string, string> = {
     "Storm Citizens: deliberate immutable Jenkins build (packages/the-storm/server/README.md)",
   "https://public.sjer.red/the-storm/plugins/CoreProtect-25.1.jar":
     "Storm CoreProtect: self-hosted copy of an unpublished build",
+  "https://hangarcdn.papermc.io/plugins/kubotan/BedrockSkinFixer/versions/1.0/PAPER/BedrockSkinFixer-1.0.jar":
+    "Storm BedrockSkinFixer: Hangar has no Renovate datasource; bumped by hand with its Hangar release",
   "https://download.geysermc.org/v2/projects/floodgate/versions/2.2.5/builds/141/downloads/spigot":
     "Storm floodgate: GeyserMC's download API has no Renovate datasource",
   "https://download.geysermc.org/v2/projects/geyser/versions/2.12.1/builds/1295/downloads/spigot":
