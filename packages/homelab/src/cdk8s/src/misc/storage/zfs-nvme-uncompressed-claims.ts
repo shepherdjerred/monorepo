@@ -40,7 +40,6 @@ export const ZFS_NVME_UNCOMPRESSED_CLAIMS: ReadonlySet<string> = new Set([
   "starlight-karma-bot-beta/starlight-karma-bot-storage-claim",
   "starlight-karma-bot-prod/starlight-karma-bot-storage-claim",
   "stash/stash-state",
-  "storm-brain/storm-brain-budget",
   "storm-forum/storm-forum-database",
   "storm-forum/storm-forum-files",
   "syncthing/syncthing-config",

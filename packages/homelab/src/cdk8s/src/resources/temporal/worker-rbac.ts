@@ -18,7 +18,7 @@ export function createTemporalStormRbac(
   chart: Chart,
   serviceAccount: ServiceAccount,
 ): void {
-  // The Storm plot reconciliation, companion and Red Warfare recording archive
+  // The Storm plot reconciliation and Red Warfare recording archive
   // Activities read the server and exec RCON or file reads in its pod. The
   // Role keeps its original name so a rename does not churn live RBAC.
   new KubeRole(chart, "temporal-mining-reset-minecraft", {

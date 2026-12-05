@@ -209,4 +209,21 @@ export const retiredFlagDeclarations = [
     namespace: "alert-dashboard",
     key: "alert-dashboard-email-to",
   },
+  // The Storm survival companions and storm-brain NPC conversation endpoints
+  // were removed; both catalogs are prod-only active deployments.
+  {
+    environment: "prod",
+    namespace: "the-storm",
+    key: "the-storm-companions-enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "storm",
+    key: "storm-brain-conversation-enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "storm",
+    key: "storm-brain-conversation-model",
+  },
 ] as const;

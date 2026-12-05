@@ -70,12 +70,8 @@ test("retires unused alert-dashboard email flags in alert-dashboard/prod only", 
 });
 
 test("prod-only namespaces carry no phantom beta overrides or exceptions outside tracked in-flight keys", () => {
-  // Owned by concurrent in-flight workstreams (PR #568x / FM-506); left untouched to avoid conflicts.
-  const inFlightKeys = new Set([
-    "woodpecker-delivery-catalog-v2-enabled",
-    "the-storm-companions-enabled",
-    "storm-brain-conversation-enabled",
-  ]);
+  // Owned by concurrent in-flight workstreams; left untouched to avoid conflicts.
+  const inFlightKeys = new Set(["woodpecker-delivery-catalog-v2-enabled"]);
   const flagsByKey = new Map(
     managedFlagInventory.flags.map((flag) => [flag.key, flag]),
   );
@@ -118,6 +114,26 @@ test.each(["beta", "prod"])(
     });
   },
 );
+
+test("retires The Storm companions and storm-brain conversation flags in prod", () => {
+  for (const [namespace, key] of [
+    ["the-storm", "the-storm-companions-enabled"],
+    ["storm", "storm-brain-conversation-enabled"],
+    ["storm", "storm-brain-conversation-model"],
+  ] as const) {
+    const flags = materializeManagedNamespaceEnvironment(
+      managedFlagInventory,
+      "prod",
+      namespace,
+    );
+    expect(flags.some((flag) => flag.key === key)).toBe(false);
+    expect(retiredFlagDeclarations).toContainEqual({
+      environment: "prod",
+      namespace,
+      key,
+    });
+  }
+});
 
 function assertGloballyEnabledBooleanFlag(
   namespace: Parameters<typeof materializeManagedNamespaceEnvironment>[2],
@@ -581,8 +597,8 @@ describe("Managed flag inventory validation", () => {
   });
 });
 
-describe("The Storm companion pilot rollout", () => {
-  test("activates production gameplay and brain features with safe global defaults", () => {
+describe("The Storm gameplay and IP enforcement rollout", () => {
+  test("activates production gameplay features with safe global defaults", () => {
     for (const [namespace, keys] of [
       [
         "the-storm",
@@ -623,36 +639,10 @@ describe("The Storm companion pilot rollout", () => {
     ).find((flag) => flag.key === key);
     expect(prod).toMatchObject({ default: false, rollouts: [] });
   });
-
-  test("keeps the beta rollout and explicit production decision for storm-brain-conversation-enabled", () => {
-    const key = "storm-brain-conversation-enabled";
-    const declared = managedFlagInventory.flags.find(
-      (flag) => flag.key === key,
-    );
-    expect(declared).toMatchObject({ default: false, rollouts: [] });
-
-    const beta = materializeManagedNamespaceEnvironment(
-      managedFlagInventory,
-      "beta",
-      "storm",
-    ).find((flag) => flag.key === key);
-    expect(beta).toMatchObject({
-      default: true,
-      rollouts: [],
-    });
-
-    const prod = materializeManagedNamespaceEnvironment(
-      managedFlagInventory,
-      "prod",
-      "storm",
-    ).find((flag) => flag.key === key);
-    expect(prod).toMatchObject({ default: true, rollouts: [] });
-  });
 });
 
 describe("The Storm production gameplay rollout", () => {
   test.each([
-    ["the-storm-companions-enabled", "the-storm"],
     ["the-storm-staff-tools-enabled", "the-storm"],
     ["the-storm-identity-enabled", "the-storm"],
     ["the-storm-letters-enabled", "the-storm"],

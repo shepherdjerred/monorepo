@@ -425,7 +425,6 @@ export const THE_STORM_BOOLEAN_FLAG_KEYS = [
   "the-storm-anticheat-corrections-enabled",
   "the-storm-letters-enabled",
   "the-storm-ip-enforcement-enabled",
-  "the-storm-companions-enabled",
   "the-storm-stargates-enabled",
   "the-storm-crier-enabled",
   "the-storm-survival-enabled",
@@ -467,7 +466,6 @@ export type TheStormFlagKey = (typeof THE_STORM_FLAG_KEYS)[number];
 export const STORM_BOOLEAN_FLAG_KEYS = [
   "storm-forum-registration-enabled",
   "storm-forum-calendar-enabled",
-  "storm-brain-conversation-enabled",
   "storm-stats-ingest-enabled",
   "storm-stats-public-enabled",
 ] as const;
@@ -476,7 +474,6 @@ export type StormBooleanFlagKey = (typeof STORM_BOOLEAN_FLAG_KEYS)[number];
 
 export const STORM_VARIANT_FLAG_KEYS = [
   "storm-forum-season",
-  "storm-brain-conversation-model",
   "storm-brain-decisions-model",
   "storm-brain-model",
 ] as const;

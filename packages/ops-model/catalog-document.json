@@ -4911,16 +4911,6 @@
     },
     {
       "dependent": "storm-brain/prod",
-      "prerequisite": "cluster-platform/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "storm-brain/prod",
-      "prerequisite": "openebs/prod",
-      "rule": "any-accepted"
-    },
-    {
-      "dependent": "storm-brain/prod",
       "prerequisite": "prometheus/prod",
       "rule": "any-accepted"
     },

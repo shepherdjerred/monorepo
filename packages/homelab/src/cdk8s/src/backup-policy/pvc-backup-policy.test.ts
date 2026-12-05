@@ -128,15 +128,15 @@ it("excludes Media's artwork cache from Velero; the API refetches it from TMDB",
   });
 });
 
-it("classifies 57 included and 51 excluded PVCs, including the separate BlueMap and Git mirror caches", () => {
+it("classifies 56 included and 51 excluded PVCs, including the separate BlueMap and Git mirror caches", () => {
   const keys = PVC_BACKUP_POLICY.map((entry) =>
     pvcBackupPolicyKey(entry.namespace, entry.name),
   );
-  expect(keys).toHaveLength(108);
-  expect(new Set(keys).size).toBe(108);
+  expect(keys).toHaveLength(107);
+  expect(new Set(keys).size).toBe(107);
   expect(
     PVC_BACKUP_POLICY.filter((entry) => entry.backup === "enabled"),
-  ).toHaveLength(57);
+  ).toHaveLength(56);
   expect(
     PVC_BACKUP_POLICY.filter((entry) => entry.backup === "disabled"),
   ).toHaveLength(51);

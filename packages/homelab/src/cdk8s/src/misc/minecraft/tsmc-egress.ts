@@ -64,7 +64,7 @@ export const MOJANG_TEXTURES_CIDR = "150.171.110.0/24";
  * - Cluster DNS.
  * - Flags evaluation (`FLAGS_URL`), for gameplay and rollout flags.
  * - storm-stats ingest (`STORM_STATS_INGEST_URL`), for the stats outbox.
- * - storm-brain (`brainUrl` in the safety, agent and companions configs).
+ * - storm-brain (`brainUrl` in the safety and agent configs).
  * - TCP 443 to public addresses: Mojang session and profile services, Xbox
  *   and Geyser for Bedrock players, Discord, PostHog, and plugin update
  *   checks. These addresses cannot be listed ahead of time.

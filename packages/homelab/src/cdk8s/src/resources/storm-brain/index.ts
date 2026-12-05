@@ -1,7 +1,7 @@
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
-import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
+import { Cpu, EnvValue, Secret } from "cdk8s-plus-31";
 import { OnePasswordItem } from "@shepherdjerred/homelab/cdk8s/generated/imports/onepassword.com.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { vaultItemPath } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
@@ -46,25 +46,12 @@ export function createStormBrainDeployment(chart: Chart) {
       ready: "/readyz",
       startup: { failureThreshold: 30, periodSeconds: 2 },
     },
-    deployment: {
-      strategy: DeploymentStrategy.recreate(),
-      securityContext: { fsGroup: 1000 },
-    },
     revisionHistoryLimit: 5,
-    data: {
-      id: "storm-brain-budget",
-      storage: Size.gibibytes(1),
-      path: "/data",
-      afterTmp: true,
-    },
     containers: () => ({
       server: {
         image: firstPartyImageRecipe("storm-brain"),
         envVariables: {
           PORT: EnvValue.fromValue(String(BRAIN_PORT)),
-          STORM_COMPANION_BUDGET_DB: EnvValue.fromValue(
-            "/data/companion-budget.db",
-          ),
           METRICS_PORT: EnvValue.fromValue(String(BRAIN_METRICS_PORT)),
           STORM_BRAIN_BEARER_TOKEN: EnvValue.fromSecretValue({
             secret: brainSecretRef,

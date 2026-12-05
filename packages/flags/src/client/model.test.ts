@@ -327,7 +327,7 @@ const catalog = new Map(
   ]),
 );
 
-test("enum and const keys get a closed list in schema order", () => {
+test("enum keys get a closed list in schema order", () => {
   expect(choicesOf("storm-forum-season")).toMatchObject({ closed: true });
   expect(choicesOf("storm-forum-season")?.values[0]).toEqual({
     value: "auto",
@@ -351,15 +351,12 @@ test("enum and const keys get a closed list in schema order", () => {
     "thanksgiving",
     "christmas",
   ]);
-  expect(choicesOf("scout-riot-budget-mode")?.values).toEqual(
-    ["observe", "enforce"].map((value) => ({
+  expect(choicesOf("scout-riot-budget-mode")).toEqual({
+    closed: true,
+    values: ["observe", "enforce"].map((value) => ({
       value,
       label: value,
     })),
-  );
-  expect(choicesOf("storm-brain-conversation-model")).toEqual({
-    closed: true,
-    values: [{ value: "gpt-6-luna", label: "gpt-6-luna" }],
   });
 });
 
