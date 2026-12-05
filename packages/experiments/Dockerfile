@@ -27,7 +27,7 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/experiments'
 
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/experiments packages/flags packages/feature-flags packages/eslint-config packages/console-ui packages/ops-model packages/loaded ./
+COPY --parents tsconfig.base.json packages/experiments packages/flags packages/feature-flags packages/eslint-config packages/console-client packages/console-ui packages/ops-model packages/loaded ./
 RUN cd packages/experiments && bun run generate && bun run build
 
 FROM base AS prod-deps
@@ -42,7 +42,7 @@ RUN bun /tools/complete-bin-links.ts node_modules/.bun
 FROM base AS runtime
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/experiments /app/packages/experiments
-COPY --parents tsconfig.base.json packages/flags packages/feature-flags ./
+COPY --parents tsconfig.base.json packages/flags packages/feature-flags packages/console-server ./
 RUN cd packages/experiments && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
  && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
 WORKDIR /app/packages/experiments
