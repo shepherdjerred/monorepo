@@ -170,17 +170,8 @@ export class AsuswrtStack extends HomelabStack {
       internalIp: "192.168.1.81",
       internalPort: "30004",
     });
-    // Previous gameplay advertise port. Current joins learn UDP 19133 instead.
-    // This forward remains until it is explicitly removed.
-    new PortForward(this, "minecraft_tsmc_bedrock_webrtc", {
-      provider: router,
-      name: "The Storm Bedrock WebRTC",
-      protocol: "UDP",
-      externalPort: "30005",
-      internalIp: "192.168.1.81",
-      internalPort: "30005",
-    });
-    // Same gameplay socket, published on the native port.
+    // Same gameplay socket, published on the native port. The cluster
+    // NodePort stays 30005. There is no public UDP 30005 forward.
     new PortForward(this, "minecraft_tsmc_bedrock_gameplay", {
       provider: router,
       name: "The Storm Bedrock gameplay",

@@ -38,7 +38,6 @@ const ADDRESSES = {
   "asuswrt_port_forward.minecraft_tsmc_bedrock_default_signaling": "router",
   "asuswrt_port_forward.minecraft_tsmc_bedrock_signaling": "router",
   "asuswrt_port_forward.minecraft_tsmc_bedrock_gameplay": "router",
-  "asuswrt_port_forward.minecraft_tsmc_bedrock_webrtc": "router",
   "asuswrt_port_forward.plex": "router",
   "asuswrt_system.ax88u": "ap_ax88u",
   "asuswrt_system.be86u": "ap_be86u",
