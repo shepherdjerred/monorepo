@@ -71,7 +71,6 @@ export class ClusterTunnel extends ApiObject {
 
 export enum TunnelBindingTunnelRefKind {
   CLUSTER_TUNNEL = "ClusterTunnel",
-  TUNNEL = "Tunnel",
 }
 
 export type TunnelBindingTunnelRef = {

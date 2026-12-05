@@ -280,18 +280,16 @@ describe("YAML Preprocessing - Directives and Patterns", () => {
   });
 
   describe("Commented-out Keys Behavior", () => {
-    test("documents that preprocessing is conservative by design", () => {
+    test("leaves a standalone commented key commented out", () => {
       // The preprocessor is intentionally conservative to avoid false positives
       // It only uncomments in very specific scenarios:
       // 1. When keys have consistent indentation with existing real keys
       // 2. When there are multiple consecutive commented keys (3+)
       // 3. When NOT in Example blocks or after block scalars
+      const yaml = "# singleOption: true\nrealKey: value";
+      const preprocessed = preprocessYAMLComments(yaml);
 
-      // Most commented-out keys in practice stay commented and are handled by
-      // the regex fallback parser or filterCommentedOutYAML function instead.
-      // This test documents this intentional design decision.
-
-      expect(true).toBe(true);
+      expect(preprocessed).toBe(yaml);
     });
   });
 

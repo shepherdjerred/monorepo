@@ -284,7 +284,14 @@
       "project": ["src/**/*.ts", "scripts/**/*.ts", "prisma/**/*.prisma"]
     },
     "packages/homelab/src/cdk8s": {
-      "entry": ["src/**/*.ts", "scripts/**/*.ts"],
+      "entry": [
+        "src/**/*.test.ts",
+        "src/resources/woodpecker/source-cache-gc.ts",
+        "scripts/**/*.test.ts",
+        "scripts/delivery-admission/forum.ts",
+        "scripts/generate-caddyfile.ts",
+        "scripts/snapshot-1password-vault.ts"
+      ],
       "project": ["src/**/*.ts", "scripts/**/*.ts"],
       // The Grafana SDK is imported by subpath (/dashboard, /common, ...), which
       // Knip does not attribute to the package.
@@ -299,23 +306,7 @@
       "ignoreDependencies": ["cdktn-cli"]
     },
     "packages/homelab/src/helm-types": {
-      "entry": [
-        "src/index.ts",
-        "src/types.ts",
-        "src/schemas.ts",
-        "src/config.ts",
-        "src/chart-info-parser.ts",
-        "src/yaml-comments.ts",
-        "src/chart-fetcher.ts",
-        "src/type-converter.ts",
-        "src/interface-generator.ts",
-        "src/utils.ts",
-        "src/comment-parser.ts",
-        "src/yaml-comment-filters.ts",
-        "src/yaml-comment-regex-parser.ts",
-        "src/yaml-preprocess.ts",
-        "src/type-converter-helpers.ts"
-      ],
+      "entry": ["src/index.ts", "src/**/*.test.ts"],
       "project": ["src/**/*.ts"]
     },
     "packages/discord-plays-pokemon/packages/backend": {
@@ -508,12 +499,17 @@
       "project": ["src/**/*.ts"]
     },
     "packages/leetcode": {
-      "entry": ["src/**/*.ts"],
+      "entry": ["src/**/*.test.ts"],
       "project": ["src/**/*.ts"]
     },
     "packages/toolkit": {
-      "entry": ["src/**/*.ts", "src/**/*.tsx"],
-      "project": ["src/**/*.ts", "src/**/*.tsx"]
+      "entry": ["scripts/**/*.ts", "test/**/*.ts", "test-integration/**/*.ts"],
+      "project": [
+        "src/**/*.{ts,tsx}",
+        "scripts/**/*.ts",
+        "test/**/*.ts",
+        "test-integration/**/*.ts"
+      ]
     },
     "packages/brim-service": {
       // The container image runs this compiled smoke program by path.
@@ -546,8 +542,30 @@
       "project": ["scripts/**/*.ts"]
     },
     "packages/discord-stream-lifecycle": {
-      "entry": ["src/**/*.ts"],
-      "project": ["src/**/*.ts"]
+      // Subpaths exported via `./* -> ./dist/*.js` resolve to dist/ once built,
+      // which Knip cannot map back to src/. List the published subpath entries
+      // explicitly (keeping relative-imported machines under src/index.ts).
+      "entry": [
+        "src/index.ts",
+        "src/types.ts",
+        "src/debug/transition-logger.ts",
+        "src/discord/command-registration.ts",
+        "src/discord/play-command.ts",
+        "src/discord/stop-command.ts",
+        "src/lifecycle/game-bot.ts",
+        "src/lifecycle/game-driver.ts",
+        "src/persistence/atomic-write.ts",
+        "src/persistence/session-paths.ts",
+        "src/pool/pooled-userbot.ts",
+        "src/pool/selfbot-client.ts",
+        "src/pool/userbot-pool.ts",
+        "src/session/auto-leave.ts",
+        "src/session/session.ts",
+        "src/session/session-manager.ts",
+        "src/viewer-presence.ts",
+        "test/**/*.ts"
+      ],
+      "project": ["src/**/*.ts", "test/**/*.ts"]
     },
     "packages/discord-plays-web": {
       // @svgr/core loads this plugin by name from its plugins option.

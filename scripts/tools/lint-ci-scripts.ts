@@ -1,3 +1,4 @@
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 // Lints ci/scripts with the root-scripts ESLint config. A separate
@@ -12,6 +13,16 @@ const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 const eslintCli = fileURLToPath(
   new URL("bin/eslint.js", import.meta.resolve("eslint/package.json")),
 );
+const extraArgs = process.argv.slice(2);
+const suppressionsPath = "ci/eslint-suppressions.json";
+const needsSuppressionsLocation =
+  (await Bun.file(path.join(repoRoot, suppressionsPath)).exists()) ||
+  extraArgs.some(
+    (arg) =>
+      arg === "--suppress-all" ||
+      arg === "--suppress-rule" ||
+      arg.startsWith("--suppress-rule="),
+  );
 
 const proc = Bun.spawn(
   [
@@ -22,10 +33,11 @@ const proc = Bun.spawn(
     "--cache",
     "--cache-location",
     "scripts/.eslintcache-ci-scripts",
-    "--suppressions-location",
-    "ci/eslint-suppressions.json",
+    ...(needsSuppressionsLocation
+      ? ["--suppressions-location", suppressionsPath]
+      : []),
     "ci/scripts",
-    ...process.argv.slice(2),
+    ...extraArgs,
   ],
   { cwd: repoRoot, stdout: "inherit", stderr: "inherit" },
 );

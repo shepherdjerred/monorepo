@@ -61,15 +61,6 @@ export function valuesToParameters(
   return parameters;
 }
 
-/**
- * Create typed parameters with validation
- */
-export function createTypedParameters(
-  values: Record<string, unknown>,
-): HelmParameter[] {
-  return valuesToParameters(values);
-}
-
 import type { HelmChartValuesMap } from "@shepherdjerred/homelab/cdk8s/generated/helm/chart-values-map.ts";
 
 /** A chart with committed, generated values types. */

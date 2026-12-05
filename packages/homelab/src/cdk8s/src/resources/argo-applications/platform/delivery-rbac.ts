@@ -107,7 +107,6 @@ export function deliveryKnownApplications(
         (name) => !OPERATOR_RUN_DATA_APPLICATIONS.has(name),
       );
 }
-export const DELIVERY_KNOWN_APPLICATIONS = deliveryKnownApplications();
 export function deliveryRootApplications(
   transition: boolean = transitionRendering(),
 ): string[] {
@@ -118,7 +117,6 @@ export function deliveryRootApplications(
       applicationReleasePolicy(name).owner === "release-root",
   );
 }
-export const DELIVERY_ROOT_APPLICATIONS = deliveryRootApplications();
 /**
  * The retained root stays read-only for Delivery. ArgoCD itself is a
  * self-hosted service Delivery deploys like any other Application, under the

@@ -8,11 +8,6 @@
       "reason": "Linux clone-container entrypoint owns inherited flock descriptors across exec; Git validation and checkout logic live in the typed Bun helper."
     },
     {
-      "source": "ci/scripts/annotate-build-summary.sh",
-      "disposition": "delete",
-      "reason": "Retired with the Woodpecker migration: its only output was a build annotation, and Woodpecker has no annotation surface."
-    },
-    {
       "source": "ci/scripts/bake-images.sh",
       "disposition": "port",
       "reason": "Complex image orchestration benefits from typed process handling",
@@ -128,21 +123,6 @@
       ]
     },
     {
-      "source": "ci/scripts/ci-image-refs.sh",
-      "disposition": "delete",
-      "reason": "Retired with the Woodpecker migration: the configuration extension resolves image refs in packages/woodpecker-config-extension/src/images.ts"
-    },
-    {
-      "source": "ci/scripts/docker-env.sh",
-      "disposition": "delete",
-      "reason": "Remote BuildKit cutover removed every executable caller"
-    },
-    {
-      "source": "ci/scripts/prepare-ci-changed-base.sh",
-      "disposition": "delete",
-      "reason": "Retired with the Woodpecker migration: the configuration extension resolves the last green main commit before any step is generated, so no step computes it."
-    },
-    {
       "source": "ci/scripts/review-gate.sh",
       "disposition": "retain",
       "reason": "CI wrapper selects and checks out the trusted parser source before installing Bun"
@@ -158,21 +138,6 @@
       "reason": "Thirty-three-line test directly validates the shell bootstrap contract"
     },
     {
-      "source": "ci/scripts/upload-pipeline.sh",
-      "disposition": "delete",
-      "reason": "Retired with the Woodpecker migration: Woodpecker asks the configuration extension for the pipeline graph."
-    },
-    {
-      "source": "ci/scripts/upload-pipeline.test.sh",
-      "disposition": "delete",
-      "reason": "Retired with its subject: there is no shell bootstrap contract left to test."
-    },
-    {
-      "source": "ci/scripts/upload-reporting-pipeline.sh",
-      "disposition": "delete",
-      "reason": "Retired with the Woodpecker migration: the separate reporting pipeline it uploaded has no successor."
-    },
-    {
       "source": "packages/anki/generate.sh",
       "disposition": "port",
       "reason": "Generation already requires Bun",
@@ -186,21 +151,6 @@
         "scripts/misc/generate-anki.test.ts",
         "scripts/misc/migration-smoke.test.ts"
       ]
-    },
-    {
-      "source": "packages/astro-opengraph-images/generate_readme.sh",
-      "disposition": "delete",
-      "reason": "README.md is hand-maintained now; the Bun port of the gomplate generator was removed with the repo-wide README overhaul (2026-08)"
-    },
-    {
-      "source": "packages/discord-plays-mario-kart/scripts/build-wasm.sh",
-      "disposition": "delete",
-      "reason": "The N64Wasm emulator was retired for the native SpaghettiKart port (2026-10); its build script went with it"
-    },
-    {
-      "source": "packages/discord-plays-mario-kart/scripts/vendor-n64wasm.sh",
-      "disposition": "delete",
-      "reason": "The N64Wasm emulator was retired for the native SpaghettiKart port (2026-10); there is no vendored source to refresh"
     },
     {
       "source": "packages/discord-plays-pokemon/scripts/build-wasm.sh",
@@ -256,11 +206,6 @@
       "source": "packages/dotfiles/claude-managed/install-managed-settings.sh",
       "disposition": "retain",
       "reason": "Small sudo installer does not justify a runtime dependency"
-    },
-    {
-      "source": "packages/dotfiles/dot_agents/skills/apple-hig-helper/scrape.sh",
-      "disposition": "delete",
-      "reason": "Wrapper targets a missing Python scraper and stale paths"
     },
     {
       "source": "packages/dotfiles/dot_agents/skills/terraform-helper/references/hashicorp-search-import/list_resources.sh",
@@ -338,21 +283,6 @@
       ]
     },
     {
-      "source": "packages/homelab/scripts/velero/cleanup-r2-bucket.sh",
-      "disposition": "delete",
-      "reason": "Retired with the R2 homelab bucket: it maintained Velero backups there, and Velero now writes to Backblaze."
-    },
-    {
-      "source": "packages/homelab/scripts/velero/delete-all-backups.sh",
-      "disposition": "delete",
-      "reason": "Retired with the R2 homelab bucket: it maintained Velero backups there, and Velero now writes to Backblaze."
-    },
-    {
-      "source": "packages/homelab/src/cdk8s/src/misc/minecraft/minecraft-config-drift-check.sh",
-      "disposition": "delete",
-      "reason": "Retired with minecraft-shuxin and minecraft-sjerred: no remaining Minecraft workload mounts the busybox+yq drift-check init container."
-    },
-    {
       "source": "packages/homelab/src/cdk8s/src/resources/woodpecker/bun-cache-gc.sh",
       "disposition": "retain",
       "reason": "ConfigMap-mounted maintenance entrypoint coordinates Linux filesystem utilities under flock"
@@ -366,11 +296,6 @@
       "source": "packages/homelab/src/cdk8s/src/resources/configs/qbittorrent/hitandrun-share-limit.sh",
       "disposition": "retain",
       "reason": "qBittorrent hook contract explicitly invokes Bash"
-    },
-    {
-      "source": "packages/homelab/src/cdk8s/src/resources/monitoring/scripts/node_os_info.sh",
-      "disposition": "delete",
-      "reason": "No live caller exists"
     },
     {
       "source": "packages/homelab/src/cdk8s/src/resources/monitoring/scripts/zfs_zpool.sh",
@@ -486,16 +411,6 @@
         "packages/scout-for-lol/scripts/install-pkgs.test.ts",
         "packages/scout-for-lol/scripts/migration-smoke.test.ts"
       ]
-    },
-    {
-      "source": "packages/tasknotes-core/ci/check-clippy-config.sh",
-      "disposition": "delete",
-      "reason": "Retired with packages/tasknotes-core when all clients cut over to facet-protocol and /api/v1/sync."
-    },
-    {
-      "source": "packages/tasknotes-core/ci/no-suppressions.sh",
-      "disposition": "delete",
-      "reason": "Retired with packages/tasknotes-core when all clients cut over to facet-protocol and /api/v1/sync."
     },
     {
       "source": "packages/tasknotes-macos/ci/no-suppressions.sh",
@@ -648,11 +563,6 @@
       ]
     },
     {
-      "source": "scripts/quality-ratchet.sh",
-      "disposition": "remove-wrapper",
-      "reason": "Every caller already invokes the TypeScript implementation"
-    },
-    {
       "source": "scripts/onepassword/with-service-account.sh",
       "disposition": "retain",
       "reason": "Small credential bootstrap reads the macOS Keychain token and execs the requested command with process-local service-account authentication"
@@ -671,41 +581,6 @@
         "scripts/tools/shellcheck.test.ts",
         "scripts/misc/migration-smoke.test.ts"
       ]
-    },
-    {
-      "source": "packages/discord-plays-mario-kart/wasm-src/code/build.sh",
-      "disposition": "delete",
-      "reason": "Unused vendored convenience wrapper"
-    },
-    {
-      "source": "packages/discord-plays-mario-kart/wasm-src/code/start_emc.sh",
-      "disposition": "delete",
-      "reason": "Unused vendored convenience wrapper"
-    },
-    {
-      "source": "packages/discord-plays-mario-kart/wasm-src/code/src/mupen64plus-core/tools/build_bundle_bin.sh",
-      "disposition": "delete",
-      "reason": "Unused vendored release wrapper"
-    },
-    {
-      "source": "packages/discord-plays-mario-kart/wasm-src/code/src/mupen64plus-core/tools/build_bundle_src.sh",
-      "disposition": "delete",
-      "reason": "Unused vendored release wrapper"
-    },
-    {
-      "source": "packages/discord-plays-mario-kart/wasm-src/code/src/mupen64plus-core/tools/build_modules_src.sh",
-      "disposition": "delete",
-      "reason": "Unused vendored release wrapper"
-    },
-    {
-      "source": "packages/discord-plays-mario-kart/wasm-src/code/src/mupen64plus-core/tools/install_binary_bundle.sh",
-      "disposition": "delete",
-      "reason": "Unused vendored release wrapper"
-    },
-    {
-      "source": "packages/discord-plays-mario-kart/wasm-src/code/src/mupen64plus-core/tools/uninstall_binary_bundle.sh",
-      "disposition": "delete",
-      "reason": "Unused vendored release wrapper"
     },
     {
       "source": "packages/homelab/src/tofu/asuswrt/import.sh",

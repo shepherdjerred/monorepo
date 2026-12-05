@@ -82,14 +82,6 @@ function syncedItem(chart: Chart, title: string): ISecret {
   return secret;
 }
 
-/** The workload's Gemini API key, minted by the `google` stack. */
-export function geminiApiKeyEnv(chart: Chart, workload: string): EnvValue {
-  return EnvValue.fromSecretValue({
-    secret: syncedItem(chart, requireTitle(ITEMS.gemini, workload, "google")),
-    key: "GEMINI_API_KEY",
-  });
-}
-
 /**
  * Give one container an Anthropic identity: a projected service-account token
  * for Anthropic's audience, and the federation identifiers the LLM runtime

@@ -9,7 +9,6 @@ export const NullSchema = z.null();
 export const UndefinedSchema = z.undefined();
 export const ArraySchema = z.array(z.unknown());
 export const RecordSchema = z.record(z.string(), z.unknown());
-export const ErrorSchema = z.instanceof(Error);
 
 // Custom boolean string parser - only matches actual boolean-like strings
 export const StringBooleanSchema = z.string().refine((val) => {

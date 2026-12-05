@@ -1,5 +1,6 @@
 import {
   StatusGlyph,
+  bucketBySeverity,
   cappedCount,
   useCapped,
 } from "@shepherdjerred/console-ui";
@@ -19,7 +20,6 @@ import { useId, useState, type ReactNode } from "react";
 import { signalUsedRatio } from "./ai-quota.ts";
 import { ListToggle } from "./capped-list.tsx";
 import { ExternalLink, ServiceLink } from "./ops-ui.tsx";
-import { bucketBySeverity } from "#client/severity-buckets.ts";
 import { age } from "#client/time.ts";
 import { formatValue } from "#shared/ops-format";
 

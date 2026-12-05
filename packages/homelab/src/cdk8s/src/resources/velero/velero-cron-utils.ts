@@ -60,30 +60,3 @@ export function calculateMonitoringFromCron(cronExpression: string): {
     severity,
   };
 }
-
-/**
- * Get a human-readable description of the cron schedule
- */
-export function getCronDescription(cronExpression: string): string {
-  const interval = CronExpressionParser.parse(cronExpression);
-
-  // Calculate the next 2 execution times to understand frequency
-  const next1 = interval.next().toDate();
-  const next2 = interval.next().toDate();
-
-  const diffMs = next2.getTime() - next1.getTime();
-  const diffHours = diffMs / (1000 * 60 * 60);
-  const diffDays = diffHours / 24;
-
-  if (diffHours < 24) {
-    return `every ${String(Math.round(diffHours))} hours`;
-  } else if (diffDays < 7) {
-    return `every ${String(Math.round(diffDays))} days`;
-  } else if (diffDays < 30) {
-    return `weekly`;
-  } else if (diffDays < 90) {
-    return `monthly`;
-  } else {
-    return `quarterly`;
-  }
-}

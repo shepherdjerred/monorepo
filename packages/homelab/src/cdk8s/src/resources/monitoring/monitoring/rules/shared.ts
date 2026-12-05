@@ -56,21 +56,3 @@ export function createSensorAlert(options: {
     labels: { severity },
   };
 }
-
-export function createBinarySensorAlert(options: {
-  name: string;
-  entity: string;
-  description: string;
-  summary: string;
-  duration?: string;
-}) {
-  return createSensorAlert({
-    name: options.name,
-    entity: `homeassistant_binary_sensor_state{entity="${options.entity}"}`,
-    condition: "==",
-    threshold: 1,
-    description: options.description,
-    summary: options.summary,
-    duration: options.duration ?? "5m",
-  });
-}

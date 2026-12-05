@@ -39,12 +39,9 @@ export const WOODPECKER_UV_CACHE_CLAIM = "woodpecker-uv-cache";
 export const WOODPECKER_UV_CACHE_PATH = "/woodpecker/uv-cache";
 export const WOODPECKER_TOFU_PLUGIN_CACHE_CLAIM =
   "woodpecker-tofu-plugin-cache";
-export const WOODPECKER_TOFU_PLUGIN_CACHE_PATH =
-  "/woodpecker/tofu-plugin-cache";
 export const WOODPECKER_TRIVY_DB_CLAIM = "woodpecker-trivy-db";
 export const WOODPECKER_TRIVY_DB_PATH = "/woodpecker/trivy-db";
 export const WOODPECKER_CODEX_AUTH_CLAIM = "woodpecker-codex-auth";
-export const WOODPECKER_CODEX_AUTH_PATH = "/woodpecker/codex-auth";
 /**
  * Toolchain caches that otherwise land in the step container's home directory
  * on the CI node's OS disk. Mount paths and the environment that directs each

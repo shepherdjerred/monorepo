@@ -81,12 +81,6 @@ export type DiscordTopologyEvent =
   | { readonly type: "GUILD_REMOVED"; readonly guildId: string }
   | { readonly type: "CHANNEL_DELETED"; readonly channelId: string };
 
-export type GatewayHealthEvent =
-  | { readonly type: "COMMAND_GATEWAY_READY" }
-  | { readonly type: "COMMAND_GATEWAY_RECONNECTING" }
-  | { readonly type: "USERBOT_GATEWAY_READY"; readonly userId: string }
-  | { readonly type: "USERBOT_GATEWAY_RECONNECTING"; readonly userId: string };
-
 export type ProducerHealthEvent =
   | { readonly type: "PRODUCER_HEALTHY" }
   | {
@@ -96,13 +90,6 @@ export type ProducerHealthEvent =
       readonly positionSeconds?: number;
     }
   | { readonly type: "PRODUCER_FAILED"; readonly reason: string };
-
-export type StreamLifecycleEvent =
-  | RawGoLiveEvent
-  | DesiredStreamEvent
-  | DiscordTopologyEvent
-  | GatewayHealthEvent
-  | ProducerHealthEvent;
 
 export type RawGoLiveDeps = {
   readonly joinVoice: (
