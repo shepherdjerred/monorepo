@@ -3,11 +3,8 @@ import { createLoadSkillExecutor } from "#src/explore/skills/tool.ts";
 import type { ToolTracker } from "#src/reports/ai/scoutql-tools.ts";
 import { describe, expect, test } from "vitest";
 
-function harness(options?: { mvpVotes?: boolean }) {
-  const mvpVotes =
-    options?.mvpVotes === true
-      ? { currentTime: "2026-08-29T00:00:00.000Z" }
-      : null;
+function harness(options?: { clash?: boolean }) {
+  const clash = options?.clash === true;
   const tracked: string[] = [];
   const loaded: string[] = [];
   const track: ToolTracker = async (toolName, work) => {
@@ -15,8 +12,8 @@ function harness(options?: { mvpVotes?: boolean }) {
     return await work();
   };
   const execute = createLoadSkillExecutor({
-    skills: enabledExploreSkills({ mvpVotes, surface: "web" }),
-    context: { mvpVotes, surface: "web" },
+    skills: enabledExploreSkills({ clash, surface: "web" }),
+    context: { surface: "web" },
     track,
     onLoaded: (name) => loaded.push(name),
   });
@@ -35,7 +32,7 @@ describe("load_skill executor", () => {
 
   test("a capability-gated skill is refused with the available list", async () => {
     const { execute, loaded } = harness();
-    const result = await execute("mvp-votes");
+    const result = await execute("clash");
     expect(result.ok).toBe(false);
     expect(result.instructions).toBeNull();
     expect(result.message).toContain("Available skills:");
@@ -43,11 +40,11 @@ describe("load_skill executor", () => {
     expect(loaded).toEqual([]);
   });
 
-  test("the same skill loads once mvpVotes capability exists", async () => {
-    const { execute } = harness({ mvpVotes: true });
-    const result = await execute("mvp-votes");
+  test("the same skill loads once its capability exists", async () => {
+    const { execute } = harness({ clash: true });
+    const result = await execute("clash");
     expect(result.ok).toBe(true);
-    expect(result.instructions).toContain("2026-08-29T00:00:00.000Z");
+    expect(result.instructions).toContain("get_clash_schedule");
   });
 
   test("a hallucinated name is refused without echo into the throw path", async () => {

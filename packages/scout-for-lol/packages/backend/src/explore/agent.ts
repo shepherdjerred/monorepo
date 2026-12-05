@@ -36,7 +36,6 @@ import { challengeExploreEnabled } from "#src/explore/tools/challenge-tools.ts";
 import { resolveDareCapability } from "#src/explore/tools/dare-capability.ts";
 import { dareExploreEnabled } from "#src/explore/tools/dare-tool-context.ts";
 import { resolveHallCapability } from "#src/explore/tools/hall-tools.ts";
-import { resolveMvpVotesCapability } from "#src/explore/tools/mvp-votes-tools.ts";
 import { riotHistoryExploreEnabled } from "#src/explore/tools/riot-history-tools.ts";
 import { clashExploreEnabled } from "#src/league/clash/access.ts";
 import { getLlmRuntime } from "#src/lib/llm-runtime.ts";
@@ -139,7 +138,6 @@ async function streamExploreAgentInternal(
   // revocation both re-evaluate; a guild losing `dares_enabled` loses the
   // tools on its very next turn.
   const dareCapability = await resolveDareCapability(params.guildIds);
-  const mvpVotesCapability = await resolveMvpVotesCapability(params.guildIds);
   const daresEnabled = await dareExploreEnabled(dareCapability);
   const challengesEnabled = await challengeExploreEnabled(params.guildIds);
   // Tier 1 only: a surface comparison and one flag read per guild. The
@@ -153,10 +151,8 @@ async function streamExploreAgentInternal(
   const clashEnabled = await clashExploreEnabled(params.guildIds);
   const hallCapability = await resolveHallCapability(params.guildIds);
 
-  const clock = { currentTime: new Date().toISOString() };
   const skillOptions = {
     analysis: exploreAnalysisEnabled(),
-    mvpVotes: mvpVotesCapability === null ? null : clock,
     dares: daresEnabled,
     challenges: challengesEnabled,
     creation: creationCapability !== null,
@@ -190,7 +186,6 @@ async function streamExploreAgentInternal(
       state,
       skillOptions,
       dareCapability,
-      mvpVotesCapability,
       daresEnabled,
       challengesEnabled,
       creationCapability,

@@ -11,6 +11,7 @@ import {
   ScoutBackgroundJobInputSchema,
   ScoutActiveBackgroundJobKindSchema,
   SCOUT_BACKGROUND_JOB_KINDS_V1,
+  SCOUT_BACKGROUND_JOB_KINDS_V3,
   ScoutQueueCanaryProbeResultSchema,
   SCOUT_RESERVED_PROBE_QUEUE_CLASSES,
   type ScoutQueueCanaryInput,
@@ -26,8 +27,9 @@ const queues = scoutTaskQueues("dev");
 const probeQueues = scoutProbeTaskQueues("dev");
 const reservedProbePatch = "scout-queue-canary-reserved-probe-slots";
 const workflowsPath = new URL("index.ts", import.meta.url).pathname;
-const capabilityPatch = "scout-queue-canary-background-kinds-v3";
+const capabilityPatch = "scout-queue-canary-background-kinds-v4";
 type History = Awaited<ReturnType<WorkflowHandle["fetchHistory"]>>;
+type LegacyCapabilityVersion = "v1" | "v2" | "v3";
 
 function hasCapabilityPatch(
   history: History,
@@ -61,21 +63,28 @@ function scheduledActivityQueues(history: History): string[] {
   });
 }
 
-/** Compile the retained pre-patch branch without recording the new marker. */
-async function legacyWorkflowBundle(v2 = false) {
+/** Compile a retained pre-v4 branch without recording newer patch markers. */
+async function legacyWorkflowBundle(version: LegacyCapabilityVersion) {
   const directory = await mkdtemp(path.join(tmpdir(), "scout-canary-legacy-"));
   const loader = path.join(directory, "pre-patch.cjs");
+  const keepReservedProbe = version === "v3";
   try {
     await writeFile(
       loader,
       String.raw`module.exports = function(source) {
-      const marker = /patched\(\s*["']scout-queue-canary-background-kinds-v[23]["']\s*\)/g;
+      const marker = /patched\(\s*["']scout-queue-canary-background-kinds-v[234]["']\s*\)/g;
       const reserved = /patched\(\s*["']scout-queue-canary-reserved-probe-slots["']\s*\)/g;
-      if ((source.match(marker) || []).length !== 2) throw Error("Expected exact retained patch boundary");
+      if ((source.match(marker) || []).length !== 3) throw Error("Expected exact retained patch boundary");
       if ((source.match(reserved) || []).length !== 1) throw Error("Expected exact reserved-probe patch boundary");
+      const version = ${JSON.stringify(version)};
+      const keepReservedProbe = ${JSON.stringify(keepReservedProbe)};
       return source
-        .replace(reserved, "false")
-        .replace(marker, match => match.includes("v3") || !${JSON.stringify(v2)} ? "false" : match);
+        .replace(reserved, match => keepReservedProbe ? match : "false")
+        .replace(marker, match => {
+          if (match.includes("v4")) return "false";
+          if (match.includes("v3")) return version === "v3" ? match : "false";
+          return version === "v1" ? "false" : match;
+        });
     };`,
     );
     return await bundleWorkflowCode({
@@ -182,7 +191,14 @@ test("reports candidate-compiled capabilities instead of echoing the requested s
       ScoutActiveBackgroundJobKindSchema.options,
     );
     expect(result.backgroundJobKinds).toContain("outreach");
+    expect(result.backgroundJobKinds).not.toContain("mvp-tally-refresh");
   }
+  expect(
+    ScoutBackgroundJobInputSchema.safeParse({
+      stage: "dev",
+      kind: "mvp-tally-refresh",
+    }).success,
+  ).toBe(true);
   const history = await handle.fetchHistory();
   expect(hasCapabilityPatch(history)).toBe(true);
   expect(hasCapabilityPatch(history, reservedProbePatch)).toBe(true);
@@ -191,6 +207,12 @@ test("reports candidate-compiled capabilities instead of echoing the requested s
     expect(
       ScoutBackgroundJobInputSchema.safeParse({ stage: "dev", kind }).success,
     ).toBe(false);
+  }
+  for (const kind of [
+    "custom-nights-expiry",
+    "mvp-tally-refresh",
+    "unknown-job",
+  ]) {
     const invalid = structuredClone(history);
     const started =
       invalid.events?.[0]?.workflowExecutionStartedEventAttributes;
@@ -209,28 +231,33 @@ test("reports candidate-compiled capabilities instead of echoing the requested s
   }
 }, 120_000);
 
-test.each([false, true])(
-  "replays a completed retained canary with its original capabilities (v2: %s)",
-  async (v2) => {
-    const retainedKinds = SCOUT_BACKGROUND_JOB_KINDS_V1.filter(
-      (kind) => !v2 || kind !== "custom-nights-expiry",
-    );
+test.each(["v1", "v2", "v3"] as const)(
+  "replays a completed retained canary with its original capabilities (%s)",
+  async (version) => {
+    const retainedKinds =
+      version === "v3"
+        ? [...SCOUT_BACKGROUND_JOB_KINDS_V3]
+        : version === "v2"
+          ? SCOUT_BACKGROUND_JOB_KINDS_V1.filter(
+              (kind) => kind !== "custom-nights-expiry",
+            )
+          : [...SCOUT_BACKGROUND_JOB_KINDS_V1];
     await pool.start(
       await Worker.create({
         connection: environment.nativeConnection,
         taskQueue: "legacy-canary",
-        workflowBundle: await legacyWorkflowBundle(v2),
+        workflowBundle: await legacyWorkflowBundle(version),
       }),
     );
     const handle = await environment.client.workflow.start(
       "scoutQueueCanaryWorkflow",
       {
         taskQueue: "legacy-canary",
-        workflowId: "canary-legacy-capabilities",
+        workflowId: `canary-legacy-capabilities-${version}`,
         args: [
           {
             stage: "dev",
-            canaryId: "legacy-capabilities",
+            canaryId: `legacy-capabilities-${version}`,
             includeGateway: true,
             backgroundJobKinds: retainedKinds,
           },
@@ -246,17 +273,25 @@ test.each([false, true])(
     const history = await handle.fetchHistory();
     expect(hasCapabilityPatch(history)).toBe(false);
     expect(
+      hasCapabilityPatch(history, "scout-queue-canary-background-kinds-v3"),
+    ).toBe(version === "v3");
+    expect(
       hasCapabilityPatch(history, "scout-queue-canary-background-kinds-v2"),
-    ).toBe(v2);
-    expect(hasCapabilityPatch(history, reservedProbePatch)).toBe(false);
+    ).toBe(version === "v2");
+    expect(hasCapabilityPatch(history, reservedProbePatch)).toBe(
+      version === "v3",
+    );
     expect(scheduledActivityQueues(history).toSorted()).toEqual(
-      [
-        queues.realtime,
-        queues.interactive,
-        queues.background,
-        queues.lake,
-        queues.gateway,
-      ].toSorted(),
+      (version === "v3"
+        ? [...Object.values(probeQueues), queues.gateway]
+        : [
+            queues.realtime,
+            queues.interactive,
+            queues.background,
+            queues.lake,
+            queues.gateway,
+          ]
+      ).toSorted(),
     );
     expect(
       history.events?.at(-1)?.workflowExecutionCompletedEventAttributes,

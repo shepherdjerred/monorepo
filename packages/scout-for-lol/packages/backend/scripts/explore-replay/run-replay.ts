@@ -890,12 +890,6 @@ async function runGuild(input: {
               challenges: config.capabilities.challenges,
               creation: config.capabilities.creation,
               riotHistory: config.capabilities.riotHistory,
-              // A non-null value adds the MVP instructions and skill entry to
-              // the prompt, so omitting it would hash the disabled prompt and
-              // record provenance the run did not have.
-              mvpVotes: config.capabilities.mvpVotes
-                ? { currentTime: "pinned" }
-                : null,
               clash: config.capabilities.clash,
               hallOfFame: config.capabilities.hallOfFame,
               surface: promptSurface,

@@ -18,19 +18,13 @@ import type { ExploreSurface } from "#src/explore/surface.ts";
 const STATIC_PLACEHOLDER_PROVIDERS: Record<string, (() => string) | undefined> =
   {};
 
-/** Per-turn providers, resolved from the skill context on every load. */
-const TURN_PLACEHOLDER_NAMES = new Set(["currentTime"]);
-
 export type ExploreSkillContext = {
-  /** Non-null only for an MVP-votes-capable turn; shares the clock token. */
-  mvpVotes?: { currentTime: string } | null;
   surface: ExploreSurface;
 };
 
 /** The option shape `exploreAgentInstructions` already takes. */
 export type ExploreSkillOptions = {
   analysis?: boolean;
-  mvpVotes?: { currentTime: string } | null | undefined;
   dares?: boolean | undefined;
   challenges?: boolean | undefined;
   creation?: boolean | undefined;
@@ -52,9 +46,7 @@ function assertKnownPlaceholders(
 ): readonly ExploreSkillFile[] {
   for (const skill of skills) {
     for (const placeholder of skill.placeholders) {
-      const known =
-        STATIC_PLACEHOLDER_PROVIDERS[placeholder] !== undefined ||
-        TURN_PLACEHOLDER_NAMES.has(placeholder);
+      const known = STATIC_PLACEHOLDER_PROVIDERS[placeholder] !== undefined;
       if (!known) {
         throw new Error(
           `Skill '${skill.name}' references unknown placeholder '{{${placeholder}}}'.`,
@@ -95,8 +87,6 @@ export function enabledExploreSkills(
         return options.creation === true;
       case "riot-history":
         return options.riotHistory === true;
-      case "mvp-votes":
-        return options.mvpVotes != null;
       case "clash":
         return options.clash === true;
       case "live-game":
@@ -128,25 +118,13 @@ export function exploreSkillIndexSection(
 }
 
 /** Resolve a skill's placeholders into the text `load_skill` returns. */
-export function renderExploreSkillBody(
-  skill: ExploreSkillFile,
-  context: ExploreSkillContext,
-): string {
+export function renderExploreSkillBody(skill: ExploreSkillFile): string {
   return skill.body.replaceAll(
     /\{\{([a-z][a-z0-9]*)\}\}/gi,
     (token, name: string) => {
       const staticProvider = STATIC_PLACEHOLDER_PROVIDERS[name];
       if (staticProvider !== undefined) {
         return staticProvider();
-      }
-      if (name === "currentTime") {
-        const clock = context.mvpVotes ?? null;
-        if (clock === null) {
-          throw new Error(
-            `Skill '${skill.name}' needs {{currentTime}} but the turn has no clock context.`,
-          );
-        }
-        return clock.currentTime;
       }
       throw new Error(
         `Skill '${skill.name}' references unknown placeholder ${token}.`,
@@ -165,7 +143,7 @@ export function exploreSkillBody(name: string): string {
   if (skill === undefined) {
     throw new Error(`The '${name}' skill file is missing.`);
   }
-  return renderExploreSkillBody(skill, { surface: "web" });
+  return renderExploreSkillBody(skill);
 }
 
 /** The dare skill's rendered body. See `exploreSkillBody`. */

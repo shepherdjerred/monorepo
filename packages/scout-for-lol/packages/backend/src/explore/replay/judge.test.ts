@@ -487,8 +487,8 @@ describe("judgeEvidenceFromTrace", () => {
   });
 
   test("surfaces what a feature tool returned", () => {
-    // Bucks, dares and MVP answers never touch ScoutQL, so without this the
-    // judge sees no evidence and calls them unsupported.
+    // Dares and similar feature answers never touch ScoutQL, so without this
+    // the judge sees no evidence and calls them unsupported.
     const evidence = judgeEvidenceFromTrace([
       {
         toolName: "list_dares",

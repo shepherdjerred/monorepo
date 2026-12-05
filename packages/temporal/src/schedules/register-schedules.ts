@@ -36,6 +36,7 @@ export const DELETED_SCHEDULE_IDS = [
   "scout-bryan-bucks-analytics",
   "scout-prod-bucks-reconciliation",
   "scout-prod-weekly-bucks-leaderboard",
+  "scout-prod-mvp-tally-refresh",
   // CI maintenance schedules renamed off the provider: the id is also the
   // `maintenance_job` metric label the homelab staleness alerts watch, so the
   // old ids must be deleted rather than orphaned or both names would appear to
@@ -147,6 +148,7 @@ export const DELETED_SCHEDULE_IDS = [
 const DELETED_BETA_SCHEDULE_IDS = [
   "scout-beta-bucks-reconciliation",
   "scout-beta-weekly-bucks-leaderboard",
+  "scout-beta-mvp-tally-refresh",
   // Hall and Duel delivery now have V2 intent owners. Domain reconciliation
   // remains scheduled; only the drained legacy delivery job is retired.
   "scout-beta-progression-outbox",

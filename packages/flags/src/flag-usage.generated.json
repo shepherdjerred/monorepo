@@ -1069,32 +1069,6 @@
         "count": 1
       }
     ],
-    "mvp_votes_enabled": [
-      {
-        "package": "@scout-for-lol/backend",
-        "file": "packages/scout-for-lol/packages/backend/src/explore/replay/profiles.ts",
-        "kind": "constant",
-        "count": 1
-      },
-      {
-        "package": "@scout-for-lol/backend",
-        "file": "packages/scout-for-lol/packages/backend/src/explore/tools/mvp-votes-tools.ts",
-        "kind": "call-argument",
-        "count": 1
-      },
-      {
-        "package": "@scout-for-lol/backend",
-        "file": "packages/scout-for-lol/packages/backend/src/mvp-votes/eligibility.ts",
-        "kind": "call-argument",
-        "count": 1
-      },
-      {
-        "package": "@scout-for-lol/backend",
-        "file": "packages/scout-for-lol/packages/backend/src/trpc/router/guild.router.ts",
-        "kind": "call-argument",
-        "count": 1
-      }
-    ],
     "player-card-enabled": [
       {
         "package": "@shepherdjerred/streambot",
@@ -2721,6 +2695,7 @@
     ]
   },
   "unreferenced": [
+    "mvp_votes_enabled",
     "scout_durable_orchestration_enabled",
     "the-storm-host-presence-enabled",
     "woodpecker-delivery-catalog-v2-enabled"

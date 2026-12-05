@@ -5,7 +5,6 @@ import { challengeExploreEnabled } from "#src/explore/tools/challenge-tools.ts";
 import { resolveDareCapability } from "#src/explore/tools/dare-capability.ts";
 import { dareExploreEnabled } from "#src/explore/tools/dare-tool-context.ts";
 import { resolveHallCapability } from "#src/explore/tools/hall-tools.ts";
-import { resolveMvpVotesCapability } from "#src/explore/tools/mvp-votes-tools.ts";
 import { riotHistoryExploreEnabled } from "#src/explore/tools/riot-history-tools.ts";
 import { clashExploreEnabled } from "#src/league/clash/access.ts";
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
@@ -30,13 +29,12 @@ export async function resolveReplayCapabilities(input: {
 }): Promise<ExploreCapabilitySet> {
   const guildIds = [...input.guildIds];
   const capability = await resolveDareCapability(guildIds);
-  const [dares, challenges, creation, riotHistory, mvpVotes, clash, hall] =
+  const [dares, challenges, creation, riotHistory, clash, hall] =
     await Promise.all([
       dareExploreEnabled(capability),
       challengeExploreEnabled(guildIds),
       resolveCreationCapability({ surface: input.surface, guildIds }),
       riotHistoryExploreEnabled(guildIds),
-      resolveMvpVotesCapability(guildIds),
       clashExploreEnabled(guildIds),
       resolveHallCapability(guildIds),
     ]);
@@ -45,7 +43,6 @@ export async function resolveReplayCapabilities(input: {
     challenges,
     creation: creation !== null,
     riotHistory,
-    mvpVotes: mvpVotes !== null,
     clash,
     hallOfFame: hall !== null,
   };

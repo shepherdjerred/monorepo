@@ -20,7 +20,6 @@ import {
   type ReviewSource,
 } from "./match-review-timeline.tsx";
 import { ChampionIcon } from "./champion-icon.tsx";
-import { MatchMvpTally, type MatchMvpTallyView } from "./match-mvp-tally.tsx";
 import {
   laneOpponent,
   participantName,
@@ -40,7 +39,6 @@ export function MatchReview(props: {
     gameDurationSeconds: number;
     roleMatchups: RoleMatchup[] | null;
   };
-  tally: MatchMvpTallyView | null;
   arena?: ReactNode;
 }) {
   return (
@@ -53,9 +51,7 @@ export function MatchReview(props: {
       durationSeconds={props.match.gameDurationSeconds}
       matchups={props.match.roleMatchups}
       arena={props.arena}
-    >
-      {props.tally !== null && <MatchMvpTally tally={props.tally} />}
-    </MatchReviewContent>
+    />
   );
 }
 
@@ -67,7 +63,6 @@ function MatchReviewContent(props: {
   durationSeconds: number;
   matchups?: RoleMatchup[] | null;
   arena?: ReactNode;
-  children?: ReactNode;
 }) {
   const [params, setParams] = useSearchParams();
   const [selectedId, setSelectedId] = useState(
@@ -196,7 +191,6 @@ function MatchReviewContent(props: {
                 matchups={props.matchups}
               />
             ))}
-          {props.children}
         </TabsContent>
         <TabsContent value="timeline">
           <MatchReviewTimeline
