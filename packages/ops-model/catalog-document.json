@@ -3987,6 +3987,11 @@
       "rule": "any-accepted"
     },
     {
+      "dependent": "cluster-platform/prod",
+      "prerequisite": "trust-manager/prod",
+      "rule": "any-accepted"
+    },
+    {
       "dependent": "cook/prod",
       "prerequisite": "tofu-seaweedfs/prod",
       "rule": "any-accepted"

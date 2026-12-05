@@ -7,6 +7,10 @@ import { setupCharts } from "./setup-charts.ts";
 import { transitionRendering } from "./release-configuration.ts";
 import { APPLICATION_SOURCE_POLICY } from "./resources/argocd-application-admission.ts";
 import {
+  HOMELAB_ROOT_CA_GENERATIONS,
+  homelabRootCaName,
+} from "./resources/argo-applications/platform/cluster-pki.ts";
+import {
   BASELINE_CHART_APPLICATIONS,
   BASELINE_CHART_NAMESPACE,
   CLUSTER_ADMISSION_CHART,
@@ -107,7 +111,13 @@ const CLUSTER_PLATFORM_INVENTORY = [
   "tailscale.com/v1alpha1/ProxyClass/argocd/heavy",
   "cert-manager.io/v1/Issuer/cert-manager/cert-manager-self-signed",
   "cert-manager.io/v1/Certificate/cert-manager/homelab-cluster-ca",
+  ...HOMELAB_ROOT_CA_GENERATIONS.flatMap((generation) => [
+    `cert-manager.io/v1/Certificate/cert-manager/${homelabRootCaName(generation)}`,
+    `cert-manager.io/v1/ClusterIssuer/-/${homelabRootCaName(generation)}`,
+  ]),
+  "cert-manager.io/v1/Certificate/cert-manager/homelab-issuing-ca",
   "cert-manager.io/v1/ClusterIssuer/-/homelab-ca-issuer",
+  "trust.cert-manager.io/v1alpha1/Bundle/-/homelab-ca-bundle",
   "v1/ServiceAccount/node-tuning/cpu-power-cap",
   "apps/v1/DaemonSet/node-tuning/cpu-power-cap",
   "networking.k8s.io/v1/NetworkPolicy/node-tuning/cpu-power-cap-netpol",
@@ -138,6 +148,7 @@ const prometheusRules: readonly [namespace: string, name: string][] = [
   ["prometheus", "flags"],
   ["prometheus", "errors"],
   ["seaweedfs", "seaweedfs"],
+  ["prometheus", "cluster-pki"],
   ["prometheus", "mail"],
   ["prometheus", "pq-key-exchange"],
   ["prometheus", "artifacts"],

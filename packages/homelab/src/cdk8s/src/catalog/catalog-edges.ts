@@ -38,6 +38,7 @@ const PLATFORM = `${CLUSTER_PLATFORM_CHART}/prod`;
 const CRD_PROVIDERS: Readonly<Record<string, string>> = {
   "onepassword.com": "1password/prod",
   "cert-manager.io": "cert-manager/prod",
+  "trust.cert-manager.io": "trust-manager/prod",
   "acid.zalan.do": "postgres-operator/prod",
   "tailscale.com": "tailscale/prod",
   "velero.io": "velero/prod",
