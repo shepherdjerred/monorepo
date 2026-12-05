@@ -3,6 +3,7 @@ import { Namespace } from "cdk8s-plus-31";
 import { createStorageClasses } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
 import { createPriorityClasses } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
 import { createCpuPowerCap } from "@shepherdjerred/homelab/cdk8s/src/resources/cpu-power-cap.ts";
+import { createCiRamPool } from "@shepherdjerred/homelab/cdk8s/src/resources/ci-ram-pool.ts";
 import { createClusterCertificateAuthority } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/cert-manager.ts";
 import { createTailscaleProxyClasses } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/networking/tailscale.ts";
 import { createOpenEBSNamespace } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/platform/openebs.ts";
@@ -66,7 +67,8 @@ export function createCpuPowerCapGuard(chart: Chart): void {
 /**
  * Cluster-scoped platform baseline: storage and priority classes, the cluster
  * CA, Tailscale proxy classes, every namespace the root declares ahead of its
- * Application, the node power cap, and the CoreDNS Corefile. Kueue's queues deploy with Kueue
+ * Application, the node power cap, the CoreDNS Corefile, and liskov's RAM
+ * workspace pool. Kueue's queues deploy with Kueue
  * (`kueue-queues`). The namespace pull-secret mirrors are added by
  * `prepareDockerHubPullSecrets`.
  */
@@ -86,6 +88,7 @@ export function createClusterPlatform(chart: Chart): void {
   createAlloyGatewayNamespace(chart);
   createKueueNamespace(chart);
   createCpuPowerCapGuard(chart);
+  createCiRamPool(chart);
   createVeleroNamespaces(chart);
   createPostgresOperatorNamespace(chart);
   createSeaweedfsNamespace(chart);

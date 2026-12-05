@@ -4,7 +4,10 @@ import {
   APPLICATION_SYNC_WAVES,
 } from "@shepherdjerred/homelab/cdk8s/src/application-release-policy.ts";
 import { CI_NODE_HOSTNAME } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
-import { BATCH_PRIORITY } from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
+import {
+  BATCH_PRIORITY,
+  CI_STEP_PRIORITY,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/priority-classes.ts";
 import { WOODPECKER_CI_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
 import { WOODPECKER_TASK_LABEL } from "./pod-labels.ts";
 import { createRamScratchPolicy } from "./ram-scratch-policy.ts";
@@ -92,10 +95,13 @@ export function createWoodpeckerCiPodGuard(chart: Chart): void {
           reason: "Forbidden",
         },
         {
-          // Woodpecker's own pods are batch work. The maintenance worker is a
+          // Woodpecker's own pods are batch work: `ci-step`, the lowest class,
+          // which only the RAM workspace pool may preempt. `batch-low` is
+          // accepted while the agents move to it, since this policy and the
+          // agents sync as separate applications. The maintenance worker is a
           // long-running service and keeps the default priority.
-          expression: `!has(object.metadata.labels) || !('${WOODPECKER_TASK_LABEL}' in object.metadata.labels) || (has(object.spec.priorityClassName) && object.spec.priorityClassName == '${BATCH_PRIORITY}')`,
-          message: `Woodpecker CI pods must run at priority class ${BATCH_PRIORITY}`,
+          expression: `!has(object.metadata.labels) || !('${WOODPECKER_TASK_LABEL}' in object.metadata.labels) || (has(object.spec.priorityClassName) && object.spec.priorityClassName in ['${CI_STEP_PRIORITY}', '${BATCH_PRIORITY}'])`,
+          message: `Woodpecker CI pods must run at priority class ${CI_STEP_PRIORITY} (or ${BATCH_PRIORITY} while the agents move)`,
           reason: "Forbidden",
         },
         {
