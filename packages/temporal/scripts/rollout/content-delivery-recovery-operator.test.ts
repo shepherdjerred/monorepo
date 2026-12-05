@@ -3,7 +3,6 @@ import {
   ContentRecoveryContextSchema,
   type ContentRecoveryContext,
 } from "@shepherdjerred/delivery/contract";
-import type { deliveryRequest } from "#lib/delivery/client.ts";
 import {
   artifact,
   detail,
@@ -79,58 +78,92 @@ function candidateDeployment(overrides: {
   return built;
 }
 
-describe("isBarrierFencedDeploymentWorkflow (AI-845)", () => {
-  it("allows a running deliveryDeploymentWorkflow whose deployment is queued, unclaimed and stageless while barrier is held", async () => {
-    const context = recoveryContext({ withBarrier: true });
+describe("isBarrierFencedDeploymentWorkflow (AI-845, AI-1339)", () => {
+  it("allows a running deliveryDeploymentWorkflow whose deployment is queued, unclaimed and stageless before and while barrier is held", async () => {
     const queued = candidateDeployment({
       id: "queued-dep-1",
       status: "queued",
       workflowId: null,
       stages: [],
     });
-    const allowed = await isBarrierFencedDeploymentWorkflow(
-      context,
-      {
-        type: "deliveryDeploymentWorkflow",
-        workflowId: "delivery/queued-dep-1",
-      },
-      async (route, schema) => {
-        expect(route).toBe("deployments/queued-dep-1");
-        return schema.parse(queued);
-      },
-    );
-    expect(allowed).toBe(true);
-  });
-
-  it("refuses open workflows before the producer barrier is journaled or after restoration", async () => {
-    const queued = candidateDeployment({});
-    const api: typeof deliveryRequest = async (_route, schema) =>
-      schema.parse(queued);
-
-    expect(
-      await isBarrierFencedDeploymentWorkflow(
-        recoveryContext({ withBarrier: false }),
+    for (const withBarrier of [false, true]) {
+      const context = recoveryContext({ withBarrier });
+      const allowed = await isBarrierFencedDeploymentWorkflow(
+        context,
         {
           type: "deliveryDeploymentWorkflow",
           workflowId: "delivery/queued-dep-1",
         },
-        api,
-      ),
-    ).toBe(false);
-
-    expect(
-      await isBarrierFencedDeploymentWorkflow(
-        recoveryContext({ withBarrier: true, barrierRestoredAt: timestamp }),
-        {
-          type: "deliveryDeploymentWorkflow",
-          workflowId: "delivery/queued-dep-1",
+        async (route, schema) => {
+          expect(route).toBe("deployments/queued-dep-1");
+          return schema.parse(queued);
         },
-        api,
-      ),
-    ).toBe(false);
+      );
+      expect(allowed).toBe(true);
+    }
   });
 
-  it("refuses non-deployment workflows, claimed deployments, staged deployments and the recovery target itself", async () => {
+  it("allows a running deployment parked solely on a human gate (plan decision or operator attestation) before and while barrier is held", async () => {
+    const awaitingPlan = candidateDeployment({
+      id: "tofu-dep-1",
+      status: "running",
+      workflowId: "delivery/tofu-dep-1",
+      stages: [
+        { key: "step-plan", status: "succeeded" },
+        { key: "step-approve", status: "running" },
+      ],
+    });
+    const awaitingAttestation = candidateDeployment({
+      id: "op-dep-1",
+      status: "running",
+      workflowId: "delivery/op-dep-1",
+      stages: [{ key: "step-attestation", status: "running" }],
+    });
+    for (const withBarrier of [false, true]) {
+      const context = recoveryContext({ withBarrier });
+      for (const parked of [awaitingPlan, awaitingAttestation]) {
+        expect(
+          await isBarrierFencedDeploymentWorkflow(
+            context,
+            {
+              type: "deliveryDeploymentWorkflow",
+              workflowId: `delivery/${parked.deployment.id}`,
+            },
+            async (_route, schema) => schema.parse(parked),
+          ),
+        ).toBe(true);
+      }
+    }
+  });
+
+  it("refuses open workflows after barrier restoration, including queued and human-gated deployments", async () => {
+    const restored = recoveryContext({
+      withBarrier: true,
+      barrierRestoredAt: timestamp,
+    });
+    for (const candidate of [
+      candidateDeployment({}),
+      candidateDeployment({
+        id: "tofu-dep-1",
+        status: "running",
+        workflowId: "delivery/tofu-dep-1",
+        stages: [{ key: "step-approve", status: "running" }],
+      }),
+    ]) {
+      expect(
+        await isBarrierFencedDeploymentWorkflow(
+          restored,
+          {
+            type: "deliveryDeploymentWorkflow",
+            workflowId: `delivery/${candidate.deployment.id}`,
+          },
+          async (_route, schema) => schema.parse(candidate),
+        ),
+      ).toBe(false);
+    }
+  });
+
+  it("refuses non-deployment workflows, claimed non-gated deployments, decided plan gates, concurrent stages and the recovery target itself", async () => {
     const context = recoveryContext({ withBarrier: true });
 
     expect(
@@ -159,6 +192,30 @@ describe("isBarrierFencedDeploymentWorkflow (AI-845)", () => {
       candidateDeployment({ workflowId: "delivery/queued-dep-1" }),
       candidateDeployment({
         stages: [{ key: "step-sync", status: "running" }],
+      }),
+      candidateDeployment({
+        status: "running",
+        workflowId: "delivery/queued-dep-1",
+        stages: [
+          { key: "step-approve", status: "running" },
+          { key: "approve/plan", status: "succeeded" },
+        ],
+      }),
+      candidateDeployment({
+        status: "running",
+        workflowId: "delivery/queued-dep-1",
+        stages: [
+          { key: "step-approve", status: "running" },
+          { key: "step-apply", status: "running" },
+        ],
+      }),
+      candidateDeployment({
+        status: "running",
+        workflowId: "delivery/queued-dep-1",
+        stages: [
+          { key: "step-attestation", status: "running" },
+          { key: "step-sync", status: "running" },
+        ],
       }),
     ]) {
       expect(

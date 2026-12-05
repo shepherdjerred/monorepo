@@ -35,6 +35,7 @@ import {
   holdPlatformLock,
   validatePlatformSuccess,
 } from "#infrastructure/platform/lifecycle.ts";
+import { requireNoContentBarrier } from "#infrastructure/content-recovery/ownership.ts";
 import {
   defersPlatformLockToApply,
   requireNoSelfHostedBarrierHolder,
@@ -108,8 +109,10 @@ async function acquireDeferredApplyLock(
     ),
   );
   if (!defersPlatformLockToApply(pipeline.definition)) return;
-  if (input.status === "running")
+  if (input.status === "running") {
+    await requireNoContentBarrier(tx);
     await requireNoSelfHostedBarrierHolder(tx, row.id);
+  }
   await holdPlatformLock(tx, row.id, existing !== null);
 }
 

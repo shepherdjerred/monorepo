@@ -8,7 +8,10 @@ import {
   deliveryWorkflowId,
   type ContentRecoveryContext,
 } from "@shepherdjerred/delivery/contract";
-import { stepRecipeOf } from "@shepherdjerred/delivery/model-contract";
+import {
+  isAwaitingHumanGate,
+  stepRecipeOf,
+} from "@shepherdjerred/delivery/model-contract";
 import { deliveryRequest } from "#lib/delivery/client.ts";
 import { argoApplicationRequest } from "#lib/delivery/argo-client.ts";
 import { deliverySelection } from "#lib/delivery/selection.ts";
@@ -116,12 +119,17 @@ async function modelBackend(
 }
 
 /**
- * Once a content recovery intent has journaled its global producer barrier
- * (`dispatchBarrier !== null && barrierRestoredAt === null`), PostgreSQL
- * refuses every deployment claim with `BUSY` (`requireNoContentBarrier`). A
- * running `deliveryDeploymentWorkflow` whose deployment is still `queued` with
- * `workflowId === null` and zero stages has never claimed and cannot claim
- * until restoration, so operator recovery does not deadlock on it.
+ * A running `deliveryDeploymentWorkflow` may stay open during content recovery
+ * (when the intent has not restored its barrier) in two cases:
+ * 1. It is parked solely on a human gate (`AWAITING_HUMAN_GATE`, e.g. OpenTofu
+ *    saved-plan decision or operator-run attestation) with no active in-cluster
+ *    step (AI-572, AI-1339); `step-apply` is blocked by `requireNoContentBarrier`
+ *    and `PlatformLock` while the barrier is held.
+ * 2. It is still `queued` with `workflowId === null` and zero stages (AI-845,
+ *    AI-1339): before the barrier is journaled, `POST /barrier` atomically checks
+ *    under `delivery:claim` that no non-human-gated deployment claimed; once the
+ *    barrier is journaled, PostgreSQL refuses every claim with `BUSY`
+ *    (`requireNoContentBarrier`) and `fence()` re-verifies before scale-down.
  */
 export async function isBarrierFencedDeploymentWorkflow(
   context: ContentRecoveryContext,
@@ -129,7 +137,6 @@ export async function isBarrierFencedDeploymentWorkflow(
   api: typeof deliveryRequest = deliveryRequest,
 ): Promise<boolean> {
   if (
-    context.intent.dispatchBarrier === null ||
     context.intent.barrierRestoredAt !== null ||
     execution.type !== "deliveryDeploymentWorkflow" ||
     !execution.workflowId.startsWith("delivery/") ||
@@ -147,8 +154,15 @@ export async function isBarrierFencedDeploymentWorkflow(
     `deployments/${encodeURIComponent(deploymentId)}`,
     DeploymentDetailSchema,
   );
+  if (detail.deployment.id !== deploymentId) return false;
+  if (
+    isAwaitingHumanGate({
+      status: detail.deployment.status,
+      stages: detail.stages,
+    })
+  )
+    return true;
   return (
-    detail.deployment.id === deploymentId &&
     detail.deployment.status === "queued" &&
     detail.deployment.workflowId === null &&
     detail.stages.length === 0

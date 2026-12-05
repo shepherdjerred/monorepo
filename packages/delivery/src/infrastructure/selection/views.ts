@@ -9,9 +9,10 @@ import {
   type DeploymentDetail,
 } from "#shared/contract.ts";
 import {
+  APPROVE_STEP_KEY,
+  ATTESTATION_STEP_KEY,
   PLAN_APPROVAL_STAGE_KEY,
   attestationStageKey,
-  stepStageKey,
 } from "#shared/model/stage-keys.ts";
 import { recipeKindOf } from "#shared/model/recipe-view.ts";
 import type { Database } from "#infrastructure/database.ts";
@@ -246,12 +247,6 @@ async function newerRequestOf(
     requestedAt: newer.createdAt,
   };
 }
-
-/** The approve step's stage, which runs while a saved plan waits on its decision. */
-const APPROVE_STEP_KEY = stepStageKey("step", "approve");
-
-/** The attestation step's stage, which runs while an operator-run deployment waits on attestations. */
-const ATTESTATION_STEP_KEY = stepStageKey("step", "attestation");
 
 /**
  * A running deployment whose approve step is running and whose saved plan
