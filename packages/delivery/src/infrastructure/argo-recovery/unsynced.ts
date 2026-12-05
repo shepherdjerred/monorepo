@@ -4,6 +4,13 @@ import type { DeploymentDetail, EvidenceInput } from "#shared/contract.ts";
 import { deliveryOperationId } from "#shared/operation-id.ts";
 import { fingerprint } from "#infrastructure/delivery-records.ts";
 import type { ApplicationReader } from "#infrastructure/kubernetes/application-reader.ts";
+import { renderApplication } from "#shared/model/application-render.ts";
+import type { RecipeDefinition } from "#shared/model/recipe-contract.ts";
+
+type KubernetesRecipe = Extract<
+  RecipeDefinition,
+  { kind: "kubernetes-application" }
+>;
 
 export type SyncTarget = {
   application: string;
@@ -13,6 +20,8 @@ export type SyncTarget = {
   declaredStages: readonly string[];
   /** The Helm chart a model recipe's apply-safety step writes, when it has one. */
   helmChart?: { repoURL: string; chart: string; chartComponent: string };
+  /** The model recipe whose apply-safety step writes the Application body. */
+  recipe?: KubernetesRecipe;
 };
 
 export type SettledApplicationReadback = {
@@ -160,29 +169,157 @@ function requirePriorOperation(
   return { priorRequestId, identity };
 }
 
-function requireSyncedHistorySource(
-  current: UnsyncedApplication,
-  application: string,
-) {
-  const latest = current.status.history.reduce((left, right) =>
+function latestHistory(current: UnsyncedApplication) {
+  return current.status.history.reduce((left, right) =>
     left.id > right.id ? left : right,
   );
-  if (fingerprint(current.spec.source) !== fingerprint(latest.source))
-    throw new DeliveryError(
-      "CONFLICT",
-      `Application ${application} holds an unsynced spec.source differing from history ${String(latest.id)}; restore the last synced source before settling`,
+}
+
+/** The fields the own-written-body proof reads beyond the recovery schema. */
+const WrittenBodySchema = z.object({
+  spec: z.object({
+    sources: z.tuple([]).optional(),
+    syncPolicy: z
+      .object({
+        automated: z
+          .object({ enabled: z.boolean().nullish() })
+          .nullable()
+          .optional(),
+      })
+      .nullable()
+      .optional(),
+  }),
+  status: z.object({
+    operationState: z.object({
+      syncResult: z
+        .object({ source: z.record(z.string(), z.unknown()) })
+        .optional(),
+    }),
+  }),
+});
+
+/**
+ * The Application `spec.source` the recipe renders over one frozen
+ * selection, or null when there is none or it cannot render (a component the
+ * recipe binds is missing): such a body is never attributed to it.
+ */
+function renderedSource(
+  recipe: KubernetesRecipe,
+  environmentId: string,
+  selection: {
+    configuration: { content: Readonly<Record<string, string>> } | null;
+    versionSet: {
+      components: DeploymentDetail["versionSet"]["components"];
+    } | null;
+  },
+) {
+  const { configuration, versionSet } = selection;
+  if (configuration === null || versionSet === null) return null;
+  try {
+    return renderApplication({
+      recipe,
+      environmentId,
+      configuration: configuration.content,
+      artifacts: versionSet.components,
+    }).spec.source;
+  } catch {
+    return null;
+  }
+}
+
+type WrittenSourceProof = {
+  raw: unknown;
+  current: UnsyncedApplication;
+  detail: DeploymentDetail;
+  target: SyncTarget;
+  finishedAt: string;
+};
+
+/**
+ * Argo has applied nothing since the previous accepted release: the written
+ * body's automation is off, and the latest history entry is both the source
+ * the last operation synced and the previous accepted selection rendered by
+ * the same recipe.
+ */
+function requireAcceptedHistory(
+  proof: WrittenSourceProof,
+  recipe: KubernetesRecipe,
+  refuse: (why: string) => DeliveryError,
+) {
+  const { raw, current, detail } = proof;
+  const latest = latestHistory(current);
+  const extra = WrittenBodySchema.safeParse(raw);
+  if (!extra.success)
+    throw refuse(
+      "its single-source sync policy or last sync result is unreadable",
     );
-  return latest;
+  const automated = extra.data.spec.syncPolicy?.automated;
+  if (
+    automated !== undefined &&
+    automated !== null &&
+    automated.enabled !== false
+  )
+    throw refuse("automated sync is enabled");
+  const synced = extra.data.status.operationState.syncResult?.source;
+  if (
+    synced === undefined ||
+    current.status.operationState.phase !== "Succeeded" ||
+    fingerprint(synced) !== fingerprint(latest.source)
+  )
+    throw refuse(
+      `its last operation did not sync history ${String(latest.id)}`,
+    );
+  const accepted = renderedSource(recipe, detail.environment.id, {
+    configuration: detail.previousAcceptedConfiguration,
+    versionSet: detail.previousAcceptedVersionSet,
+  });
+  if (accepted === null || fingerprint(accepted) !== fingerprint(latest.source))
+    throw refuse(
+      `history ${String(latest.id)} is not the previous accepted selection`,
+    );
+  return `history ${String(latest.id)} sha256 ${fingerprint(latest.source)} is the previous accepted version set ${detail.previousAcceptedVersionSet?.id ?? ""}, synced by the last operation`;
 }
 
 /**
- * Proves a model Application target whose sync stage was never recorded (I2,
- * AI-423, AI-446): either the environment has never accepted a release and the
- * Application is absent, or the live Application is quiescent, owned by this
- * environment, still carries the last synced history entry's `spec.source` (no
- * stale written body), and its last Argo operation belongs to an earlier
- * deployment rather than this one.
+ * Proves a written `spec.source` that differs from the last synced history
+ * entry is exactly this deployment's own apply-safety body, written and
+ * never synced (AI-1251): the body equals the recipe rendered over this
+ * deployment's frozen selection, the last operation (an earlier request,
+ * already checked) finished before this deployment's apply-safety stage
+ * started, and `requireAcceptedHistory` holds. Anything else keeps the
+ * refusal: restore the last synced source first.
  */
+function proveOwnWrittenSource(proof: WrittenSourceProof) {
+  const { current, detail, target, finishedAt } = proof;
+  const refuse = (why: string) =>
+    new DeliveryError(
+      "CONFLICT",
+      `Application ${target.application} holds an unsynced spec.source differing from history ${String(latestHistory(current).id)} that is not provably this deployment's own apply-safety body (${why}); restore the last synced source before settling`,
+    );
+  const { recipe } = target;
+  if (recipe === undefined) throw refuse("no model recipe");
+  const safety = detail.stages.find(
+    (stage) => stage.key === target.applySafetyStage,
+  );
+  if (
+    safety?.deploymentId !== detail.deployment.id ||
+    safety.startedAt === null
+  )
+    throw refuse("no apply-safety stage of this deployment started");
+  if (!(Date.parse(finishedAt) < Date.parse(safety.startedAt)))
+    throw refuse(
+      `its last operation finished ${finishedAt}, not before apply-safety started ${safety.startedAt}`,
+    );
+  const written = renderedSource(recipe, detail.environment.id, detail);
+  if (
+    written === null ||
+    fingerprint(current.spec.source) !== fingerprint(written)
+  )
+    throw refuse("it differs from this deployment's rendered selection");
+  const history = requireAcceptedHistory(proof, recipe, refuse);
+  return `spec.source sha256 ${fingerprint(written)} is this deployment's own unsynced apply-safety body (version set ${detail.versionSet.id}); ${history}, which finished before apply-safety started ${safety.startedAt}; automation is off and the next release rewrites the body`;
+}
+
 /**
  * The written `spec.source` the never-requested proof accepts: the source
  * Argo last synced (history), or exactly the chart this deployment's own
@@ -194,9 +331,7 @@ function classifyWrittenSource(
   detail: DeploymentDetail,
   target: SyncTarget,
 ) {
-  const latest = current.status.history.reduce((left, right) =>
-    left.id > right.id ? left : right,
-  );
+  const latest = latestHistory(current);
   if (fingerprint(current.spec.source) === fingerprint(latest.source))
     return `spec.source matches history ${String(latest.id)}`;
   const chart = target.helmChart;
@@ -281,6 +416,15 @@ export function inspectNeverRequestedSync(
   };
 }
 
+/**
+ * Proves a model Application target whose sync stage was never recorded (I2,
+ * AI-423, AI-446, AI-1251): either the environment has never accepted a
+ * release and the Application is absent, or the live Application is
+ * quiescent, owned by this environment, its last Argo operation belongs to an
+ * earlier deployment rather than this one, and it carries either the last
+ * synced history entry's `spec.source` or exactly this deployment's own
+ * written, never-synced apply-safety body (`proveOwnWrittenSource`).
+ */
 export async function inspectUnsyncedTarget(
   readApplication: ApplicationReader,
   detail: DeploymentDetail,
@@ -326,13 +470,17 @@ export async function inspectUnsyncedTarget(
     detail,
     target,
   );
-  const latest = requireSyncedHistorySource(current, target.application);
+  const latest = latestHistory(current);
+  const source =
+    fingerprint(current.spec.source) === fingerprint(latest.source)
+      ? `spec.source matches history ${String(latest.id)}`
+      : proveOwnWrittenSource({ raw, current, detail, target, finishedAt });
   return {
     identity,
     evidence: {
       kind: "reconciliation",
       operationId: identity,
-      summary: `Independent Application readback (no sync requested): ${current.metadata.name}, resourceVersion ${current.metadata.resourceVersion}, spec.source matches history ${String(latest.id)}, prior request ${priorRequestId}, operation ${identity}, phase ${operation.phase}, finished ${finishedAt}. ${reason}`,
+      summary: `Independent Application readback (no sync requested): ${current.metadata.name}, resourceVersion ${current.metadata.resourceVersion}, ${source}, prior request ${priorRequestId}, operation ${identity}, phase ${operation.phase}, finished ${finishedAt}. ${reason}`,
     },
   };
 }

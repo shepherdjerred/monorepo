@@ -110,11 +110,11 @@ Stop and file a Tracker `AI` issue (search first; see
 command. Report it to Jerred; a database change needs his explicit approval
 for that deployment and an `Audit` row recording the evidence.
 
-A non-worker Application left with a stale written body needs the ArgoCD
-break-glass in
-`packages/docs/wiki/src/content/docs/how-to/regain-write-access-to-argocd.md`:
-restore `spec.source` to the latest `status.history` entry's source through
-the ArgoCD API, return to read-only, and audit `environment.break_glass`.
+The `argo` reader settles the deployment's own never-synced apply-safety body.
+Any other stale written body on a non-worker Application needs the break-glass
+in `packages/docs/wiki/src/content/docs/how-to/regain-write-access-to-argocd.md`:
+restore `spec.source` to the latest `status.history` source via the ArgoCD
+API, return to read-only, and audit `environment.break_glass`.
 
 ## 6. Operator-run releases
 
