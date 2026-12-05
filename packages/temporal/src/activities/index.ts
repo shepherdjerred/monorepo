@@ -69,6 +69,7 @@ import { trackerAttachmentActivities } from "./maintenance/tracker-attachments.t
 import { codeReviewActivities } from "./ci/code-review.ts";
 import { bugsinkHousekeepingActivities } from "./bugsink.ts";
 import { ddnsActivities } from "./infra/ddns.ts";
+import { analyticsActivities } from "./infra/analytics/index.ts";
 import { gitBackupActivities } from "./repo/git-backup.ts";
 
 export const homeActivities = {
@@ -89,6 +90,7 @@ export const reportActivities = {
 };
 
 export const infraActivities = {
+  ...analyticsActivities,
   ...bugsinkHousekeepingActivities,
   ...ddnsActivities,
   ...trackerAttachmentActivities,

@@ -18,6 +18,7 @@ import { AGENT_CHAT_SCHEDULES } from "./agent-chat-schedule-definitions.ts";
 import { CI_SCHEDULES } from "./ci/definition.ts";
 import { OPS_CI_DASHBOARD_SCHEDULES } from "./ops-ci-dashboard.ts";
 import { ARTIFACTS_CLEANUP_SCHEDULE } from "./artifacts-cleanup.ts";
+import { ANALYTICS_SCHEDULES } from "./analytics.ts";
 import { TRACKER_ATTACHMENT_SCHEDULE } from "./tracker-attachments.ts";
 import { SEAWEEDFS_LIFECYCLE_SCHEDULE } from "./seaweedfs-lifecycle-schedule.ts";
 import { PQ_KEY_EXCHANGE_PROBE_SCHEDULE } from "./pq-key-exchange-probe-schedule.ts";
@@ -94,6 +95,7 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
   SEAWEEDFS_LIFECYCLE_SCHEDULE,
   PQ_KEY_EXCHANGE_PROBE_SCHEDULE,
   ARTIFACTS_CLEANUP_SCHEDULE,
+  ...ANALYTICS_SCHEDULES,
   TEMPORAL_FAILURE_WATCH_SCHEDULE,
   DELIVERY_DISPATCH_SCHEDULE,
   {
