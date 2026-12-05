@@ -129,14 +129,6 @@
         "protocol": "TCP",
         "provider": "asuswrt.router"
       },
-      "minecraft_tsmc_bedrock_webrtc": {
-        "external_port": "30005",
-        "internal_ip": "192.168.1.81",
-        "internal_port": "30005",
-        "name": "The Storm Bedrock WebRTC",
-        "protocol": "UDP",
-        "provider": "asuswrt.router"
-      },
       "plex": {
         "external_port": "32400",
         "internal_ip": "192.168.1.81",

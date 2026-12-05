@@ -502,8 +502,8 @@ saved on port 30004 still connect. In the pod, UDP 19132 is RakNet and TCP
 19132 is NetherNet signaling. Service `minecraft-tsmc-bedrock` publishes both
 on NodePort 30004. NetherNet
 gameplay is UDP 19133, published as NodePort 30005. The router forwards
-public TCP and UDP 19132 and 30004 to that NodePort, plus UDP 19133.
-UDP 30005 still reaches the same NodePort until that forward is removed.
+public TCP and UDP 19132 and 30004 to NodePort 30004, and public UDP 19133 to
+NodePort 30005. There is no public UDP 30005 forward.
 Chat signing: Bedrock players have no Mojang chat-signing key, so the
 image sets `ENFORCE_SECURE_PROFILE=FALSE` (itzg writes
 `enforce-secure-profile=false` into `server.properties` on every boot).
