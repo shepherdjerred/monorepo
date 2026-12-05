@@ -14,12 +14,12 @@ import {
   type FailureSurface,
   type PlayChoice,
 } from "./events.ts";
-import { capture, startAnalytics } from "./posthog.ts";
+import { capture, startAnalytics } from "./analytics.ts";
 
 /**
- * Starts telemetry once `/api/me` answers — Bugsink when it carries `bugsink`, PostHog when it
- * carries an `analyticsId` — and records a page view per route pattern. Search text in `?q=` never counts:
- * typing a search changes the query, not the pathname.
+ * Starts telemetry once `/api/me` answers — Bugsink when it carries `bugsink`, first-party
+ * analytics when it carries an `analyticsId` — and records a page view per route pattern. Search
+ * text in `?q=` never counts: typing a search changes the query, not the pathname.
  */
 export function useTelemetry(me: Loaded<z.infer<typeof MeSchema>>): void {
   const { pathname } = useLocation();

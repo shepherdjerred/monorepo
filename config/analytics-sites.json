@@ -1,34 +1,33 @@
 {
-  "provider": "posthog",
+  "provider": "first-party",
   "projectToken": "phc_uHgQEjvzAfgawsBscWRWKdynJ2bFtpPAECMEwoLWSSXh",
-  "apiHost": "https://us.i.posthog.com",
-  "assetHost": "https://us-assets.i.posthog.com",
-  "proxyHost": "https://j.sjer.red",
+  "ingestHost": "https://t.sjer.red",
+  "internalIngestUrl": "http://analytics-ingest.analytics.svc.cluster.local:7461",
   "sites": [
     {
       "key": "sjer-red",
       "hostname": "sjer.red",
-      "sessionReplay": true
+      "captureFriction": true
     },
     {
       "key": "resume",
       "hostname": "resume.sjer.red",
-      "sessionReplay": true
+      "captureFriction": true
     },
     {
       "key": "webring",
       "hostname": "webring.sjer.red",
-      "sessionReplay": true
+      "captureFriction": true
     },
     {
       "key": "better-skill-capped",
       "hostname": "better-skill-capped.com",
-      "sessionReplay": true
+      "captureFriction": true
     },
     {
       "key": "scout-prod",
       "hostname": "scout-for-lol.com",
-      "sessionReplay": true,
+      "captureFriction": true,
       "marketing": {
         "pinterestTagId": "2612722784413",
         "redditPixelId": "a2_i1gu5k2bzybd"
@@ -37,48 +36,48 @@
     {
       "key": "scout-beta",
       "hostname": "beta.scout-for-lol.com",
-      "sessionReplay": true
+      "captureFriction": true
     },
     {
       "key": "ts-mc",
       "hostname": "ts-mc.net",
-      "sessionReplay": true
+      "captureFriction": true
     },
     {
       "key": "ts-mc-docs",
       "hostname": "docs.ts-mc.net",
-      "sessionReplay": true
+      "captureFriction": true
     },
     {
       "key": "glitter-boys-ppl",
       "hostname": "ppl.glitter-boys.com",
-      "sessionReplay": true
+      "captureFriction": true
     },
     {
       "key": "cook",
       "hostname": "cook.sjer.red",
-      "sessionReplay": true
+      "captureFriction": true
     },
     {
       "key": "stocks",
       "hostname": "stocks.sjer.red",
-      "sessionReplay": true
+      "captureFriction": true
     },
     {
       "key": "landing-pages",
       "hostname": "public.ts-mc.net",
       "aliases": ["join.ts-mc.net"],
-      "sessionReplay": true
+      "captureFriction": true
     },
     {
       "key": "wiki",
       "hostname": "wiki.sjer.red",
-      "sessionReplay": true
+      "captureFriction": true
     },
     {
       "key": "streambot",
       "hostname": "streambot.sjer.red",
-      "sessionReplay": true
+      "captureFriction": false
     }
   ]
 }

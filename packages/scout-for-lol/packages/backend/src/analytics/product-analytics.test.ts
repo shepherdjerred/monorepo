@@ -7,7 +7,7 @@ import { describe, expect, test, vi } from "vitest";
 
 const analyticsConfiguration = {
   projectToken: "phc_test",
-  apiHost: "https://us.i.posthog.com",
+  apiHost: "http://analytics-ingest.analytics.svc.cluster.local:7461",
   siteKey: "scout-beta",
   siteHostname: "beta.scout-for-lol.com",
 };

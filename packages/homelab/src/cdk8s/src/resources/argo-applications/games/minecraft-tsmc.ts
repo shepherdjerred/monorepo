@@ -24,6 +24,7 @@ import {
   blueMapStorageVolumes,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/bluemap-storage.ts";
 import { FLAGS_EVALUATION_URL } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
+import { ANALYTICS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 
 const NAMESPACE = "minecraft-tsmc";
@@ -354,7 +355,7 @@ export function createMinecraftTsmcApp(chart: Chart) {
       EXISTING_OPS_FILE: "SYNCHRONIZE",
       FLAGS_URL: FLAGS_EVALUATION_URL,
       FLAGS_DEPLOYMENT: "minecraft/tsmc",
-      POSTHOG_API_HOST: analytics.apiHost,
+      POSTHOG_API_HOST: ANALYTICS_INGEST_ENDPOINT.url,
       POSTHOG_PROJECT_TOKEN: analytics.projectToken,
       CFG_PROXY_PROTOCOL: "true",
       // Private forum status uses UDP Query, without the PROXY-only game port.

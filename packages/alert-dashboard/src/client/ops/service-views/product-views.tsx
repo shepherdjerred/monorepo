@@ -306,6 +306,7 @@ function FlagsServiceView({
 
 /** Services that are themselves a console, by catalog id → `CONSOLE_LINKS` id. */
 const SERVICE_CONSOLES: Readonly<Record<string, string>> = {
+  analytics: "analytics",
   golink: "golink",
   flags: "flags",
   "outbound-mail": "mail",

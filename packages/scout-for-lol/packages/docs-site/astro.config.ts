@@ -16,13 +16,12 @@ import { scoutAssetsPlugin } from "@scout-for-lol/design-system/build";
 const flavor = env.PUBLIC_SCOUT_SITE_FLAVOR === "beta" ? "beta" : "prod";
 
 const siteOrigin = env.PUBLIC_DOCS_SITE_ORIGIN ?? "https://scout-for-lol.com";
-const posthogHeadAttrs = {
-  "data-posthog-project-token": env.PUBLIC_POSTHOG_PROJECT_TOKEN,
-  "data-posthog-api-host": env.PUBLIC_POSTHOG_API_HOST,
-  "data-posthog-asset-host": env.PUBLIC_POSTHOG_ASSET_HOST,
-  "data-posthog-site-key": env.PUBLIC_POSTHOG_SITE_KEY,
-  "data-posthog-site-domain": env.PUBLIC_POSTHOG_SITE_DOMAIN,
-  "data-posthog-session-replay": env.PUBLIC_POSTHOG_SESSION_REPLAY,
+const analyticsHeadAttrs = {
+  "data-analytics-project-token": env.PUBLIC_ANALYTICS_PROJECT_TOKEN,
+  "data-analytics-ingest-host": env.PUBLIC_ANALYTICS_INGEST_HOST,
+  "data-analytics-site-key": env.PUBLIC_ANALYTICS_SITE_KEY,
+  "data-analytics-site-domain": env.PUBLIC_ANALYTICS_SITE_DOMAIN,
+  "data-analytics-capture-friction": env.PUBLIC_ANALYTICS_CAPTURE_FRICTION,
 };
 
 /**
@@ -95,9 +94,9 @@ export default defineConfig({
         {
           tag: "script",
           attrs: {
-            ...posthogHeadAttrs,
+            ...analyticsHeadAttrs,
             defer: true,
-            src: "/docs/posthog-bootstrap.js",
+            src: "/docs/analytics-bootstrap.js",
           },
         },
       ],

@@ -12,14 +12,13 @@ interface ImportMetaEnv {
   readonly VITE_BUGSINK_RELEASE?: string;
   readonly VITE_CONTRACT_HASH?: string;
   readonly VITE_DISCORD_CLIENT_ID?: string;
-  // PostHog project/site configuration; absent locally so initialization
-  // no-ops. The project token is a public frontend identifier, not a secret.
-  readonly VITE_POSTHOG_PROJECT_TOKEN?: string;
-  readonly VITE_POSTHOG_API_HOST?: string;
-  readonly VITE_POSTHOG_ASSET_HOST?: string;
-  readonly VITE_POSTHOG_SITE_KEY?: string;
-  readonly VITE_POSTHOG_SITE_DOMAIN?: string;
-  readonly VITE_POSTHOG_SESSION_REPLAY?: "true" | "false";
+  // First-party analytics project/site configuration; absent locally so
+  // initialization no-ops. The project token is a public write identifier, not a secret.
+  readonly VITE_ANALYTICS_PROJECT_TOKEN?: string;
+  readonly VITE_ANALYTICS_INGEST_HOST?: string;
+  readonly VITE_ANALYTICS_SITE_KEY?: string;
+  readonly VITE_ANALYTICS_SITE_DOMAIN?: string;
+  readonly VITE_ANALYTICS_CAPTURE_FRICTION?: "true" | "false";
   readonly VITE_MARKETING_ORIGIN?: string;
   readonly VITE_DOCS_ORIGIN?: string;
 }

@@ -11,7 +11,6 @@ import { KubernetesClient } from "@shepherdjerred/ops-clients/kubernetes.ts";
 import { TrackerClient } from "@shepherdjerred/ops-clients/tracker.ts";
 import { LokiClient } from "@shepherdjerred/ops-clients/loki.ts";
 import { TempoClient } from "@shepherdjerred/ops-clients/tempo.ts";
-import { PostHogClient } from "@shepherdjerred/ops-clients/posthog.ts";
 import { PrometheusClient } from "@shepherdjerred/ops-clients/prometheus.ts";
 import { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
 import type { SourceId } from "@shepherdjerred/ops-model/snapshot.ts";
@@ -37,6 +36,7 @@ import {
   type OpsCollectorOutcome,
   type OpsPublishSummary,
 } from "./ops-publish.ts";
+import { collectProductAnalytics } from "./sources/analytics-source.ts";
 import {
   collectAi,
   collectAlerts,
@@ -49,7 +49,6 @@ import {
   collectLogs,
   collectTraces,
   collectMaintenance,
-  collectPostHog,
   collectProbes,
   collectRenovate,
   collectTalos,
@@ -371,14 +370,17 @@ export const opsActivities = {
     );
   },
   async collectOpsPosthog(): Promise<OpsSourceResult> {
-    return await timed("posthog", (context) =>
-      collectPostHog(
-        new PostHogClient({
-          apiKey: requiredEnvironment("POSTHOG_PERSONAL_API_KEY"),
-        }),
+    return await timed("posthog", (context) => {
+      const analyticsUrl = optionalEnvironment("ANALYTICS_URL");
+      const posthogApiKey = optionalEnvironment("POSTHOG_PERSONAL_API_KEY");
+      return collectProductAnalytics(
+        {
+          ...(analyticsUrl === undefined ? {} : { analyticsUrl }),
+          ...(posthogApiKey === undefined ? {} : { posthogApiKey }),
+        },
         context,
-      ),
-    );
+      );
+    });
   },
   async collectOpsProbes(): Promise<OpsSourceResult> {
     return await timed("probes", (context) =>

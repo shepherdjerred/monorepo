@@ -4,33 +4,38 @@
   "required": [
     "provider",
     "projectToken",
-    "apiHost",
-    "assetHost",
-    "proxyHost",
+    "ingestHost",
+    "internalIngestUrl",
     "sites"
   ],
   "additionalProperties": false,
   "properties": {
-    "provider": { "const": "posthog" },
+    "provider": { "const": "first-party" },
     "projectToken": {
       "type": "string",
       "pattern": "^phc_[A-Za-z0-9]+$"
     },
-    "apiHost": { "const": "https://us.i.posthog.com" },
-    "assetHost": { "const": "https://us-assets.i.posthog.com" },
-    "proxyHost": { "const": "https://j.sjer.red" },
+    "ingestHost": { "const": "https://t.sjer.red" },
+    "internalIngestUrl": {
+      "const": "http://analytics-ingest.analytics.svc.cluster.local:7461"
+    },
     "sites": {
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
       "items": {
         "type": "object",
-        "required": ["key", "hostname", "sessionReplay"],
+        "required": ["key", "hostname", "captureFriction"],
         "additionalProperties": false,
         "properties": {
           "key": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
           "hostname": { "type": "string", "minLength": 1 },
-          "sessionReplay": { "type": "boolean" },
+          "aliases": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "captureFriction": { "type": "boolean" },
           "marketing": {
             "type": "object",
             "required": ["pinterestTagId", "redditPixelId"],

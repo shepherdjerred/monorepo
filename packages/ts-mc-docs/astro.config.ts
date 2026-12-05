@@ -60,7 +60,14 @@ export default defineConfig({
       head: [
         {
           tag: "script",
-          attrs: { src: "/posthog.js", defer: true },
+          attrs: {
+            defer: true,
+            src: "https://t.sjer.red/t.js",
+            "data-site": "ts-mc-docs",
+            "data-token": "phc_uHgQEjvzAfgawsBscWRWKdynJ2bFtpPAECMEwoLWSSXh",
+            "data-ingest": "https://t.sjer.red",
+            "data-allowed-hosts": "docs.ts-mc.net",
+          },
         },
         {
           tag: "meta",

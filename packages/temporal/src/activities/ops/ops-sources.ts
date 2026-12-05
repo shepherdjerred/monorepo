@@ -8,7 +8,6 @@ import type { GitHubClient } from "@shepherdjerred/ops-clients/github.ts";
 import type { KubernetesClient } from "@shepherdjerred/ops-clients/kubernetes.ts";
 import type { TrackerClient } from "@shepherdjerred/ops-clients/tracker.ts";
 import type { LokiClient } from "@shepherdjerred/ops-clients/loki.ts";
-import type { PostHogClient } from "@shepherdjerred/ops-clients/posthog.ts";
 import {
   errorTraceQuery,
   slowTraceQuery,
@@ -45,11 +44,6 @@ import {
   recordGitHubPullRequestGauges,
   safeGitHubRateLimits,
 } from "./facets/github-facet.ts";
-import {
-  buildPostHogFacet,
-  POSTHOG_FUNNEL_EVENTS,
-  recordPostHogFacetGauges,
-} from "./facets/posthog-facet.ts";
 import { buildRenovateFacet } from "./facets/renovate-facet.ts";
 import { buildTrackerFacet } from "./facets/tracker-facet.ts";
 import {
@@ -71,7 +65,7 @@ import {
   type OpsCollection,
   type OpsContext,
 } from "./ops-types.ts";
-import { mapPostHog, mapProbes, PROBE_QUERY } from "./product.ts";
+import { mapProbes, PROBE_QUERY } from "./product.ts";
 import { mapRenovateQueue } from "./renovate.ts";
 import { mapTalos, parseMachineStatuses, parseServices } from "./talos.ts";
 import { mapTraces, TRACE_WINDOW_MS } from "./traces.ts";
@@ -299,48 +293,6 @@ export async function collectBugsink(
   return {
     ...collection,
     facets: { bugsink: bugsinkFacet },
-  };
-}
-
-export async function collectPostHog(
-  posthog: PostHogClient,
-  context: OpsContext,
-): Promise<OpsCollection> {
-  const [traffic, topPages, secondary] = await Promise.all([
-    posthog.siteTrafficSummary(context.now),
-    posthog.topPages24h(),
-    Promise.allSettled([
-      posthog.webVitalsByHost24h(),
-      posthog.topReferrers24h(),
-      posthog.eventCountsWindow(POSTHOG_FUNNEL_EVENTS),
-    ]),
-  ]);
-
-  const webVitals =
-    secondary[0].status === "fulfilled" ? secondary[0].value : [];
-  const topReferrers =
-    secondary[1].status === "fulfilled" ? secondary[1].value : [];
-  const funnelCounts =
-    secondary[2].status === "fulfilled" ? secondary[2].value : [];
-
-  const sitePageviews = traffic.map((row) => ({
-    siteKey: row.siteKey,
-    host: row.host,
-    pageviews: row.pageviews24h,
-  }));
-  const collection = mapPostHog(sitePageviews, topPages, context);
-  const posthogFacet = buildPostHogFacet({
-    traffic,
-    topPages,
-    webVitals,
-    topReferrers,
-    funnelCounts,
-    services: context.services,
-  });
-  recordPostHogFacetGauges(posthogFacet);
-  return {
-    ...collection,
-    facets: { posthog: posthogFacet },
   };
 }
 

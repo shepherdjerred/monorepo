@@ -6,7 +6,6 @@ import { MeSchema } from "@shepherdjerred/streambot/web/shared/contracts.ts";
 import { ARTWORK_HOSTS } from "@shepherdjerred/streambot/metadata/public-artwork.ts";
 import { register } from "@shepherdjerred/streambot/observability/metrics-registry.ts";
 import type { BugsinkReporting } from "@shepherdjerred/streambot/observability/bugsink.ts";
-import { ANALYTICS_SITE } from "@shepherdjerred/streambot/web/shared/analytics-site.ts";
 import { webFixture } from "./web-fixture.ts";
 
 const PRODUCTION = "https://streambot.sjer.red";
@@ -21,8 +20,6 @@ const PUBLIC: BugsinkReporting = {
 // The artwork list predates this policy and has its own tests; it is spelled out from its source.
 const ARTWORK =
   "img-src 'self' " + ARTWORK_HOSTS.map((host) => "https://" + host).join(" ");
-// The SDK's extension scripts and this project's remote config, nothing else on the proxy.
-const POSTHOG_SCRIPTS = `https://j.sjer.red/static/ https://j.sjer.red/array/${ANALYTICS_SITE.projectToken}/`;
 
 function policy(script: string, connect: string): string {
   return (
@@ -69,13 +66,13 @@ async function me(opened: ReturnType<typeof webFixture>, origin: string) {
 }
 
 describe("content security policy", () => {
-  test("off the production host there is no PostHog and, without Bugsink, no error host", async () => {
+  test("off the production host there is no analytics ingest and, without Bugsink, no error host", async () => {
     const { csp, body } = await me(open(LOCAL), LOCAL);
     expect(csp).toBe(policy("'self'", "'self'"));
     expect(body.bugsink).toBeNull();
   });
 
-  test("on the production host scripts are limited to the SDK's paths on the proxy, plus the public Bugsink origin", async () => {
+  test("on the production host script-src stays 'self' and connect-src allows only the first-party ingest and Bugsink origins", async () => {
     const written: string[] = [];
     vi.spyOn(process.stdout, "write").mockImplementation((chunk: unknown) => {
       written.push(String(chunk));
@@ -83,10 +80,7 @@ describe("content security policy", () => {
     });
     const { csp, body } = await me(open(PRODUCTION, PUBLIC), PRODUCTION);
     expect(csp).toBe(
-      policy(
-        "'self' " + POSTHOG_SCRIPTS,
-        "'self' https://j.sjer.red https://bugsink.sjer.red",
-      ),
+      policy("'self'", "'self' https://t.sjer.red https://bugsink.sjer.red"),
     );
     expect(body.bugsink).toEqual(PUBLIC);
     // The request was logged and measured; neither the log line nor any metric carries the key.
@@ -134,9 +128,7 @@ describe("browser Bugsink reporting", () => {
       PRODUCTION,
     );
     expect(body.bugsink).toBeNull();
-    expect(csp).toBe(
-      policy("'self' " + POSTHOG_SCRIPTS, "'self' https://j.sjer.red"),
-    );
+    expect(csp).toBe(policy("'self'", "'self' https://t.sjer.red"));
   });
 
   test("a server without a release reports a null release", async () => {

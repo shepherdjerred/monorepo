@@ -45,7 +45,7 @@ final class AnalyticsDeliveryTest {
               URI.create("http://localhost:" + server.getAddress().getPort()), "phc_test", "beta");
       try (var exporter = new AnalyticsExporter(store, new PostHogTransport(bootstrap))) {
         assertThatThrownBy(() -> exporter.flush().get(5, TimeUnit.SECONDS))
-            .hasRootCauseMessage("PostHog capture returned HTTP 503");
+            .hasRootCauseMessage("Analytics capture returned HTTP 503");
         assertThat(store.pending().get(5, TimeUnit.SECONDS)).hasSize(1);
         exporter.flush().get(5, TimeUnit.SECONDS);
         assertThat(store.pending().get(5, TimeUnit.SECONDS)).isEmpty();

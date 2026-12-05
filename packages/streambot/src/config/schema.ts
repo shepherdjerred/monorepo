@@ -301,9 +301,9 @@ export const ConfigSchema = z.strictObject({
     })
     .default({ enabled: true, tickMs: 10_000, repostAfterMessages: 5 }),
   /**
-   * Pseudonymous product-usage events sent to PostHog Cloud. `enabled` mirrors the
-   * `streambot-usage-analytics-enabled` flag; the public project token and host are deployment
-   * bootstrap. Startup fails when the flag is on and the PostHog destination is absent.
+   * Pseudonymous product-usage events sent to the first-party analytics ingest service. `enabled`
+   * mirrors the `streambot-usage-analytics-enabled` flag; the public project token and ingest URL
+   * are deployment bootstrap. Startup fails when the flag is on and the destination is absent.
    */
   analytics: z
     .strictObject({

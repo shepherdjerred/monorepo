@@ -20,6 +20,7 @@
     "#src/*": "./src/*"
   },
   "dependencies": {
+    "@shepherdjerred/analytics-client": "workspace:*",
     "@shepherdjerred/bugsink-config": "workspace:*",
     "@monaco-editor/react": "^4.6.0",
     "@scout-for-lol/backend": "workspace:*",
@@ -36,7 +37,6 @@
     "echarts": "^6.0.0",
     "lucide-react": "^1.14.0",
     "monaco-editor": "^0.58.0",
-    "posthog-js": "^1.414.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "^10.1.0",
