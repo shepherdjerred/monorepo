@@ -27,6 +27,9 @@ foreach (['stormHome' => ['Home', '{{ link(\'storm-home\') }}'], 'stormDocs' => 
     $nav = $app->em()->find('XF:Navigation', $navKey);
     $check($nav !== null && $nav->enabled && ($nav->type_config['link'] ?? null) === $navLink && $nav->getMasterPhrase()->phrase_text === $navTitle, 'Managed navigation mismatch: ' . $navKey);
 }
+$navigationOrder = array_map(fn($key) => $app->em()->find('XF:Navigation', $key)->display_order, ['stormHome', 'stormMap', 'stormDocs', 'stormStats', 'forums']);
+$sortedOrder = $navigationOrder; sort($sortedOrder);
+$check($navigationOrder === $sortedOrder && count(array_unique($navigationOrder)) === 5, 'Shared Storm navigation must be Home, LiveMap, Docs, Stats, then Forums');
 foreach (['MAIL_SMTP_PASSWORD', 'TURNSTILE_SECRET_KEY'] as $key) {
     $check(!str_contains($app->db()->fetchOne('SELECT GROUP_CONCAT(option_value) FROM xf_option'), getenv($key)), 'Credential leaked into options');
 }
