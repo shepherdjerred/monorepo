@@ -20,7 +20,7 @@ export function PromotionSpendSummary({
       {spend.allocatedAiUsd > 0 &&
         `${money(spend.allocatedAiUsd)} additionally allocated to the AI budget from reviewed provider totals. `}
       {spend.unknownAi > 0 &&
-        `${String(spend.unknownAi)} records still have unknown exact cost; ${String(spend.unallocatedUnknownAi)} require accounting before another run.`}
+        `${String(spend.unknownAi)} records still have unknown exact cost (${String(spend.unallocatedUnknownAi)} unallocated).`}
     </>
   );
 }

@@ -164,19 +164,19 @@ it("audits the full conservative aggregate once, retains exact uncertainty and a
     model: "gpt-5.6-luna",
     dailySpendUsd: 0.05,
   });
-  await expect(
-    reservePromotionAi(f.store, "blocked", {
-      model: "gpt-5.6-luna",
-      dailySpendUsd: 5,
-    }),
-  ).rejects.toThrow("usage is unknown");
-  await record({
+  const recordNext = await reservePromotionAi(f.store, "next", {
+    model: "gpt-5.6-luna",
+    dailySpendUsd: 5,
+  });
+  const zeroUsage = {
     inputTokens: 0,
     outputTokens: 0,
     cachedInputTokens: 0,
     cacheWriteInputTokens: 0,
     reasoningTokens: 0,
-  });
+  };
+  await record(zeroUsage);
+  await recordNext(zeroUsage);
 });
 
 it("native plan verifies the owner, ledger and catalog without writing, with the same apply intent", async () => {

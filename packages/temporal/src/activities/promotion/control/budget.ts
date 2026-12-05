@@ -46,7 +46,7 @@ export async function dailyPromotionSolverCharges(
 }
 
 /** Sequential local runner: check recorded spend before each task, then record usage.
- * Missing usage stays unknown, without a hypothetical charge.
+ * Missing usage stays recorded as unknown without blocking subsequent runs.
  * This is an operational stop, not a provider-side billing guarantee.
  */
 export async function reservePromotionAi(
@@ -76,10 +76,6 @@ export async function reservePromotionAi(
   await change((ledger) => {
     const accounting = promotionAiAccounting(Object.values(ledger));
     const spent = accounting.aiUsd + accounting.allocatedAiUsd + solverUsd;
-    if (accounting.unallocatedUnknownAi > 0)
-      throw new PromotionBudgetStop(
-        "Previous AI usage is unknown; stop until accounted for",
-      );
     if (spent >= settings.dailySpendUsd)
       throw new PromotionBudgetStop(
         `Daily promotion spend limit reached ($${String(settings.dailySpendUsd)} AI + CAPTCHA)`,
