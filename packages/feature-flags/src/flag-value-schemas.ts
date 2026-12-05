@@ -249,8 +249,6 @@ export const flagValueSchemas = {
   ),
 
   // alert-dashboard (`alert-dashboard/src/infrastructure/digest-flag.ts`)
-  "alert-dashboard-email-from": variantString(MailboxSchema),
-  "alert-dashboard-email-to": variantString(EmailSchema),
   "alert-dashboard-incident-email-from": variantString(MailboxSchema),
   "alert-dashboard-incident-email-to": variantString(EmailSchema),
   "alert-dashboard-digest-email-from": variantString(MailboxSchema),

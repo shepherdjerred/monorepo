@@ -5,56 +5,46 @@ import {
   materializeManagedNamespaceEnvironment,
 } from "./managed-flag-inventory.ts";
 
-test("beta RAM scratch defaults off and targets canaries only", () => {
-  const flag = materializeManagedNamespaceEnvironment(
-    managedFlagInventory,
-    "beta",
-    "woodpecker",
-  ).find((entry) => entry.key === "woodpecker-ram-scratch-enabled");
-  expect(flag).toMatchObject({
+test("RAM scratch base fallback stays off while woodpecker/prod enables it", () => {
+  const declared = managedFlagInventory.flags.find(
+    (entry) => entry.key === "woodpecker-ram-scratch-enabled",
+  );
+  expect(declared).toMatchObject({
     default: false,
+    rollouts: [],
     rules: [],
     thresholdRollouts: [],
-    rollouts: [
-      {
-        result: true,
-        constraints: [{ property: "stage", operator: "eq", value: "beta" }],
-      },
-    ],
   });
 });
 
-test.each(["beta", "prod"])(
-  "%s seed refresh remains restricted to beta targeting",
-  (environment) => {
-    const producer = materializeManagedNamespaceEnvironment(
-      managedFlagInventory,
-      environment,
-      "temporal",
-    ).find((entry) => entry.key === "ci-workspace-seed-refresh-enabled");
-    expect(producer).toMatchObject({
-      default: false,
-      rollouts: [
-        {
-          segmentKey: "ci-workspace-seed-beta",
-          segmentOperator: "OR_SEGMENT_OPERATOR",
-          matchType: "ALL_SEGMENT_MATCH_TYPE",
-          constraints: [
-            {
-              type: "STRING_CONSTRAINT_COMPARISON_TYPE",
-              property: "stage",
-              operator: "eq",
-              value: "beta",
-            },
-          ],
-          result: true,
-        },
-      ],
-      rules: [],
-      thresholdRollouts: [],
-    });
-  },
-);
+test("prod seed refresh remains restricted to beta stage targeting", () => {
+  const producer = materializeManagedNamespaceEnvironment(
+    managedFlagInventory,
+    "prod",
+    "temporal",
+  ).find((entry) => entry.key === "ci-workspace-seed-refresh-enabled");
+  expect(producer).toMatchObject({
+    default: false,
+    rollouts: [
+      {
+        segmentKey: "ci-workspace-seed-beta",
+        segmentOperator: "OR_SEGMENT_OPERATOR",
+        matchType: "ALL_SEGMENT_MATCH_TYPE",
+        constraints: [
+          {
+            type: "STRING_CONSTRAINT_COMPARISON_TYPE",
+            property: "stage",
+            operator: "eq",
+            value: "beta",
+          },
+        ],
+        result: true,
+      },
+    ],
+    rules: [],
+    thresholdRollouts: [],
+  });
+});
 
 const PromotionSettings = z.strictObject({
   model: z.literal("gpt-6-luna"),
@@ -84,7 +74,7 @@ const promotionTargets = [
   "discord-lfg-30-minute",
 ];
 
-test("promotion fallback remains off with no audience and beta keeps its exception", () => {
+test("promotion fallback remains off with no audience and needs no phantom beta exception", () => {
   const enabled = managedFlagInventory.flags.find(
     (flag) => flag.key === "the-storm-promotion-enabled",
   );
@@ -95,14 +85,7 @@ test("promotion fallback remains off with no audience and beta keeps its excepti
     rules: [],
     thresholdRollouts: [],
   });
-  expect(enabled?.defaultOffExceptions).toEqual([
-    expect.objectContaining({
-      environment: "beta",
-      issue: "AI-365",
-      noDeployedConsumer: true,
-    }),
-  ]);
-  expect(enabled?.defaultOffExceptions?.[0]?.reviewBy).toBeUndefined();
+  expect(enabled?.defaultOffExceptions).toBeUndefined();
   const settings = managedFlagInventory.flags.find(
     (flag) => flag.key === "the-storm-promotion-settings",
   );

@@ -26,14 +26,6 @@
       "date": "2026-10-07T21:46:01.000Z",
       "onOrBefore": false
     },
-    "alert-dashboard-email-from": {
-      "date": "2026-10-07T21:46:01.000Z",
-      "onOrBefore": false
-    },
-    "alert-dashboard-email-to": {
-      "date": "2026-10-07T21:46:01.000Z",
-      "onOrBefore": false
-    },
     "alert-dashboard-incident-email-from": {
       "date": "2026-11-21T22:29:14.000Z",
       "onOrBefore": false
