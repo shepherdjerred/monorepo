@@ -64,13 +64,11 @@ describe("screenshot dev-server port allocation", () => {
       String(docsWikiLaunch.port),
     ]);
 
-    const viteLaunch = await buildIsolatedDevLaunch(
-      resolvePackage("mario-kart-frontend"),
-    );
+    const viteLaunch = await buildIsolatedDevLaunch(resolvePackage("media"));
     expect(viteLaunch.command).toEqual([
       "bun",
       "run",
-      "dev",
+      "dev:fixture",
       "--",
       "--port",
       String(viteLaunch.port),

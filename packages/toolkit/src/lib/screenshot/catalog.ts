@@ -60,22 +60,6 @@ export const PACKAGES: PackageEntry[] = [
     defaultRoute: "/",
   },
   {
-    alias: "mario-kart-frontend",
-    cwd: "packages/discord-plays-mario-kart/packages/frontend",
-    devCommand: ["bun", "run", "dev"],
-    devRunner: "vite",
-    expectedPort: 5173,
-    defaultRoute: "/",
-  },
-  {
-    alias: "pokemon-frontend",
-    cwd: "packages/discord-plays-pokemon/packages/frontend",
-    devCommand: ["bun", "run", "dev"],
-    devRunner: "vite",
-    expectedPort: 5173,
-    defaultRoute: "/",
-  },
-  {
     alias: "scout-app",
     cwd: "packages/scout-for-lol",
     devCommand: ["bun", "run", "dev:design-audit"],

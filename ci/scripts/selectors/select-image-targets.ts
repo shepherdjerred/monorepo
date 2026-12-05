@@ -86,10 +86,9 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
       "packages/discord-plays-mario-kart/spaghetti-src/",
       "packages/discord-plays-pokemon/Dockerfile",
       "packages/discord-plays-pokemon/wasm-src/",
-      // The Emerald ABI gate (arcade-emerald-abi) builds the Pokemon frontend
-      // and runs vitest with the root config. Only its empty marker enters
-      // the image, but a change that breaks the gate must fail in its own PR.
-      "packages/discord-plays-pokemon/packages/frontend/",
+      // The Emerald ABI gate (arcade-emerald-abi) runs vitest with the root
+      // config. Only its empty marker enters the image, but a change that
+      // breaks the gate must fail in its own PR.
       "vitest.config.ts",
       // The Pokemon agent's knowledge root ships in the runtime image.
       "packages/discord-plays-pokemon/.agents/",

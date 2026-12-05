@@ -1,12 +1,11 @@
 # @shepherdjerred/discord-plays-web
 
-Shared browser code for the Discord Plays web UIs,
-[discord-plays-pokemon](../discord-plays-pokemon/) and
-[discord-plays-mario-kart](../discord-plays-mario-kart/). The backend half of
+Shared browser code for the [Arcade](../arcade/) web UI (which replaced the
+standalone Discord Plays Pokémon and Mario Kart frontends). The backend half of
 the same plumbing lives in [discord-plays-core](../discord-plays-core/).
 
-Each game keeps its own theme, layout, and game panels. This package holds the
-parts that behave the same in both:
+Each game room keeps its own theme, layout, and game panels. This package holds
+the shared browser primitives:
 
 - `src/feed/driver-feed-client.ts` — `connectDriverFeed()`: opens the driver
   feed WebSocket, decodes H.264 with WebCodecs, and hands each frame to a
@@ -44,7 +43,7 @@ verifies every site's snippet and masking settings statically.
 Source-only, like discord-plays-core: `package.json#exports` maps `./*` to
 `src/`, and frontends import subpaths such as
 `@shepherdjerred/discord-plays-web/feed/use-driver-feed.ts`. Changes here must be
-verified against both frontends.
+verified against `@arcade/frontend`.
 
 `build` emits type declarations into `dist` to validate the package's public
 surface. Frontend bundlers continue to consume its TypeScript source exports.
@@ -55,5 +54,5 @@ bun run build
 bun run typecheck
 bun run test
 bun run lint
-bunx turbo run typecheck test build --filter=@discord-plays-pokemon/frontend --filter=@discord-plays-mario-kart/frontend
+bunx turbo run typecheck test build --filter=@arcade/frontend
 ```

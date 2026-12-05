@@ -985,27 +985,25 @@ describe("benchmark output containment", () => {
 describe("benchmark runtime overlay", () => {
   test("matches the production image's Codex instruction surface", async () => {
     const dockerfile = await Bun.file(
-      path.resolve(import.meta.dir, "../../../../../Dockerfile"),
+      path.resolve(import.meta.dir, "../../../../../../arcade/Dockerfile"),
     ).text();
-    const scopedCopyStart = dockerfile.indexOf("# Scoped source closure.");
-    const scopedCopyEnd = dockerfile.indexOf(
-      "# Keep the deployed Codex instruction surface",
-      scopedCopyStart,
-    );
-    const runtimePresenceEnd = dockerfile.indexOf(
-      "# Built artifacts from the build stage.",
-      scopedCopyEnd,
+    const runtimeStart = dockerfile.indexOf("FROM base AS runtime");
+    const runtimeEnd = dockerfile.indexOf(
+      "FROM runtime AS smoke",
+      runtimeStart,
     );
 
-    expect(scopedCopyStart).toBeGreaterThan(-1);
-    expect(scopedCopyEnd).toBeGreaterThan(scopedCopyStart);
-    expect(runtimePresenceEnd).toBeGreaterThan(scopedCopyEnd);
+    expect(runtimeStart).toBeGreaterThan(-1);
+    expect(runtimeEnd).toBeGreaterThan(runtimeStart);
 
-    const scopedCopy = dockerfile.slice(scopedCopyStart, scopedCopyEnd);
-    const runtimePresenceChecks = dockerfile.slice(
-      scopedCopyEnd,
-      runtimePresenceEnd,
-    );
+    const runtimeStage = dockerfile.slice(runtimeStart, runtimeEnd);
+    const copyStart = runtimeStage.indexOf("COPY --parents tsconfig.base.json");
+    const copyEnd = runtimeStage.indexOf("./", copyStart);
+
+    expect(copyStart).toBeGreaterThan(-1);
+    expect(copyEnd).toBeGreaterThan(copyStart);
+
+    const scopedCopy = runtimeStage.slice(copyStart, copyEnd);
     const instructionPaths = [
       ...REQUIRED_CODEX_INSTRUCTION_PATHS,
       ...OPTIONAL_CODEX_INSTRUCTION_PATHS,
@@ -1013,8 +1011,7 @@ describe("benchmark runtime overlay", () => {
 
     for (const relativePath of instructionPaths) {
       const dockerPath = `packages/discord-plays-pokemon/${relativePath}`;
-      expect(scopedCopy).toContain(`  ${dockerPath} \\`);
-      expect(runtimePresenceChecks).toContain(dockerPath);
+      expect(scopedCopy).toContain(dockerPath);
     }
   });
 

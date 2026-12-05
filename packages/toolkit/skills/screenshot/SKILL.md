@@ -40,7 +40,7 @@ toolkit screenshot --list          # print the registry
 
 Zero-auth packages (`packages/toolkit/src/lib/screenshot/catalog.ts`):
 `sjer-red`, `stocks-sjer-red`, `cooklang-rich-preview`, `better-skill-capped`,
-`scout-marketing`, `mario-kart-frontend`, `pokemon-frontend`.
+`scout-marketing`.
 
 Auth-gated: `scout-app` (`packages/scout-for-lol`) — boots the full
 `dev:web` stack (backend + Vite) and signs in via the backend's
