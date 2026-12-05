@@ -63,7 +63,7 @@ public final class DeathMessageListener implements Listener {
     var verdict = limiter.record(victim.getUniqueId(), time.instant());
     limiter = verdict.next();
     if (verdict.announce()) {
-      event.deathMessage(message);
+      event.deathMessage(HouseStyle.info("Deaths", message));
     } else {
       event.deathMessage(null);
       event.deathScreenMessageOverride(message);

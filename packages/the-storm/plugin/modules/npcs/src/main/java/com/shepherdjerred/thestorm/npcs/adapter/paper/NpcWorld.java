@@ -49,6 +49,7 @@ final class NpcWorld {
     NpcDefinition npc;
     LivingEntity entity;
     @Nullable Walker walker;
+    boolean returningToDuty;
     long lastAttackTick = Long.MIN_VALUE;
 
     Live(NpcDefinition npc, LivingEntity entity) {
@@ -325,7 +326,7 @@ final class NpcWorld {
         throw new IllegalStateException("could not move NPC " + npc.id() + " to its new home");
       }
     }
-    parts.bodies().saveHome(entity, npc.home().toString());
+    parts.bodies().track(entity, npc.home().toString());
     if (entry == null) {
       live.put(npc.id(), new Live(npc, entity));
     } else {
@@ -368,9 +369,10 @@ final class NpcWorld {
     var feet = entry.entity.getLocation();
     var nearest = nearestPlayer(feet, config.animation().playerRadius());
     var threat = combat().threat(entry.npc, entry.entity);
+    if (threat.isPresent()) entry.returningToDuty = true;
     if (nearest.isEmpty() && threat.isEmpty()) {
-      // Frozen until someone comes back; don't keep a navigator waiting meanwhile.
       parts.bodies().stop(entry.entity);
+      if (entry.returningToDuty) resumeOffscreen(entry, feet);
       return;
     }
     var position = Mannequins.position(feet);
@@ -387,7 +389,7 @@ final class NpcWorld {
     }
     var walker = entry.walker;
     if (shouldReconsider(walker, thinkingNow(entry.npc), threat.isPresent())) {
-      var decided = decide(entry.npc, walker, feet, threat);
+      var decided = decide(entry, walker, feet, threat);
       walker = decided.walker();
       apply(entry, decided.moves());
     }
@@ -402,11 +404,33 @@ final class NpcWorld {
         follower.tick(activeWalker, new Observation(tick, position, facing, path, watcher));
     entry.walker = ticked.walker();
     apply(entry, ticked.moves());
+    if (entry.returningToDuty && threat.isEmpty() && !ticked.walker().moving()) {
+      entry.returningToDuty = false;
+    }
     if (displays != null) displays.follow(entry.npc.id(), entry.entity.getLocation());
   }
 
   static boolean shouldAttend(Optional<Player> listener, Optional<? extends LivingEntity> threat) {
     return listener.isPresent() && threat.isEmpty();
+  }
+
+  /** Do not strand a responder in a chunk that is about to unload with the last player. */
+  private void resumeOffscreen(Live entry, Location feet) {
+    var duty = routine(entry.npc, feet, Optional.empty());
+    var station =
+        switch (duty) {
+          case Intent.Stand(var spot, var _) -> spot;
+          case Intent.Sleep(var bed) -> bed;
+          case Intent.Wander(var center, var _) -> center;
+          case Intent.Patrol(var route) -> route.getFirst();
+          case Intent.Flee _, Intent.Pursue _ ->
+              throw new IllegalStateException("no threat at rest");
+        };
+    if (moveTo(entry, station.position(), station.rotation())) {
+      entry.walker = null;
+      entry.returningToDuty = false;
+      parts.bodies().pose(entry.entity, NpcBrain.restingPose(duty));
+    }
   }
 
   static boolean shouldReconsider(@Nullable Walker walker, boolean scheduled, boolean threatened) {
@@ -445,30 +469,36 @@ final class NpcWorld {
   }
 
   private PathFollower.Tick decide(
-      NpcDefinition npc, @Nullable Walker walker, Location feet, Optional<LivingEntity> threat) {
-    var world = feet.getWorld();
+      Live entry, @Nullable Walker walker, Location feet, Optional<LivingEntity> threat) {
+    var npc = entry.npc;
     var at = new PathFollower.At(Mannequins.position(feet), Mannequins.facing(feet));
-    var content = catalog.content();
-    var intent =
-        NpcBrain.decide(
-            npc,
-            content.schedule(npc),
-            content.places(),
-            new NpcBrain.Situation(
-                TimeOfDay.fromWorldTicks(world.getTime()),
-                world.hasStorm(),
-                threat.map(enemy ->
-                    new Spot(
-                        npc.home().world(),
-                        Mannequins.position(enemy.getLocation()),
-                        Mannequins.facing(enemy.getLocation()))),
-                threat
-                    .filter(enemy -> !npc.roles().contains("guard"))
-                    .map(enemy ->
-                        EscapeRoutes.away(feet, enemy, config.guard().detectionRadius()))));
+    var intent = routine(npc, feet, threat);
+    if (entry.returningToDuty && intent instanceof Intent.Wander(var center, var _)) {
+      intent = new Intent.Stand(center, npc.pose());
+    }
     return walker == null
         ? follower.start(intent, at, tick)
         : follower.retarget(walker, intent, at, tick);
+  }
+
+  private Intent routine(NpcDefinition npc, Location feet, Optional<LivingEntity> threat) {
+    var world = feet.getWorld();
+    var content = catalog.content();
+    return NpcBrain.decide(
+        npc,
+        content.schedule(npc),
+        content.places(),
+        new NpcBrain.Situation(
+            TimeOfDay.fromWorldTicks(world.getTime()),
+            world.hasStorm(),
+            threat.map(enemy ->
+                new Spot(
+                    npc.home().world(),
+                    Mannequins.position(enemy.getLocation()),
+                    Mannequins.facing(enemy.getLocation()))),
+            threat
+                .filter(enemy -> !npc.roles().contains("guard"))
+                .map(enemy -> EscapeRoutes.away(feet, enemy, config.guard().detectionRadius()))));
   }
 
   private void repel(Live entry, Location feet, LivingEntity enemy) {
@@ -518,11 +548,13 @@ final class NpcWorld {
     }
   }
 
-  private void moveTo(Live entry, Vec3 to, Rotation facing) {
+  private boolean moveTo(Live entry, Vec3 to, Rotation facing) {
     var target = Mannequins.location(entry.entity.getWorld(), to, facing);
-    if (entry.entity.teleport(target) && displays != null) {
+    if (!entry.entity.teleport(target)) return false;
+    if (displays != null) {
       displays.follow(entry.npc.id(), target);
     }
+    return true;
   }
 
   private static LivingEntity requireFound(Map<UUID, LivingEntity> found, UUID entity) {

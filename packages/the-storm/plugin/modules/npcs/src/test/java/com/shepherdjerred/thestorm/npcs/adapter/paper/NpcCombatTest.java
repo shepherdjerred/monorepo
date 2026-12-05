@@ -12,7 +12,9 @@ import static org.mockito.Mockito.when;
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
+import com.shepherdjerred.thestorm.core.players.NpcDamageGuard;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
+import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerStatus;
 import com.shepherdjerred.thestorm.npcs.adapter.content.ContentLoader;
 import com.shepherdjerred.thestorm.npcs.app.NpcStateStore;
@@ -34,8 +36,14 @@ import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Server;
 import org.bukkit.World;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.entity.Arrow;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TNTPrimed;
+import org.bukkit.entity.Wolf;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -54,6 +62,7 @@ final class NpcCombatTest {
   private final Player attacker = mock(Player.class);
   private final UUID attackerId = UUID.randomUUID();
   private NpcDefinition guardDefinition;
+  private NpcDefinition secondGuard;
   private NpcDefinition civilian;
   private NpcCombat combat;
   private final BeginnerStatus beginner = mock(BeginnerStatus.class);
@@ -73,6 +82,7 @@ final class NpcCombatTest {
                   throw new AssertionError(problems);
                 });
     guardDefinition = content.npc("guard-captain").orElseThrow();
+    secondGuard = content.npc("east-guard").orElseThrow();
     civilian = content.npc("stan").orElseThrow();
     var context = mock(ModuleContext.class);
     var plugin = mock(JavaPlugin.class);
@@ -97,7 +107,7 @@ final class NpcCombatTest {
     when(guard.isValid()).thenReturn(true);
     when(guard.getWorld()).thenReturn(world);
     when(guard.getLocation()).thenReturn(new Location(world, 1, 64, 0));
-    when(guard.hasLineOfSight(any(org.bukkit.entity.Entity.class))).thenReturn(true);
+    when(guard.hasLineOfSight(any(Entity.class))).thenReturn(true);
     when(victim.getWorld()).thenReturn(world);
     when(victim.getLocation()).thenReturn(new Location(world, 0, 64, 0));
     when(attacker.getUniqueId()).thenReturn(attackerId);
@@ -106,6 +116,7 @@ final class NpcCombatTest {
     when(attacker.getLocation()).thenReturn(new Location(world, 2, 64, 0));
     when(attacker.isValid()).thenReturn(true);
     when(server.getEntity(attackerId)).thenReturn(attacker);
+    when(beginner.protectsFromNpcs(any())).thenCallRealMethod();
     when(beginner.current(any()))
         .thenReturn(
             Optional.of(
@@ -132,6 +143,23 @@ final class NpcCombatTest {
   }
 
   @Test
+  void dawnWaitsUntilPaperReleasesTheDeadCitizensUuid() {
+    loaded.complete(NpcLedger.Snapshot.empty());
+    var id = UUID.randomUUID();
+    when(victim.getUniqueId()).thenReturn(id);
+    when(server.getEntity(id)).thenReturn(victim);
+    combat.died(civilian, victim, Optional.empty());
+    clock.set(24_000);
+    for (var tick = 0; tick < 20; tick++) combat.tick();
+    assertThat(combat.awaitingDawn(civilian.id())).isTrue();
+    verify(npcs, never()).reconcile();
+    when(server.getEntity(id)).thenReturn(null);
+    for (var tick = 0; tick < 20; tick++) combat.tick();
+    assertThat(combat.awaitingDawn(civilian.id())).isFalse();
+    verify(npcs).reconcile();
+  }
+
+  @Test
   void protectedNewcomerCannotStartNpcCombatOrReceiveGuardRetaliation() {
     loaded.complete(NpcLedger.Snapshot.empty());
     when(beginner.current(attackerId))
@@ -140,22 +168,62 @@ final class NpcCombatTest {
                 new BeginnerStatus.Status(
                     true, Duration.ofHours(11), Duration.ofHours(6), Duration.ofHours(12), 0.9)));
     combat.hit(civilian, victim, attacker, true);
-    assertThat(combat.protectedFrom(civilian, attacker)).isTrue();
+    assertThat(combat.protectsBeginner(attacker)).isTrue();
     assertThat(combat.threat(guardDefinition, guard)).isEmpty();
     verify(store, never()).save(any());
+  }
+
+  @Test
+  void unlistedCitizensBodiesAreProtectedInBothDirectionsIncludingPetAndProjectileAttacks() {
+    var sealed = new SealedWorlds();
+    when(world.getName()).thenReturn("survival");
+    var listener = new NpcDamageGuard(sealed, beginner::protectsFromNpcs);
+    var body = mock(Player.class);
+    when(body.hasMetadata("NPC")).thenReturn(true);
+    when(body.getWorld()).thenReturn(world);
+    when(beginner.current(attackerId)).thenReturn(Optional.empty());
+    var pet = mock(Wolf.class);
+    when(pet.getOwnerUniqueId()).thenReturn(attackerId);
+    var arrow = mock(Arrow.class);
+    when(arrow.getShooter()).thenReturn(attacker);
+    var tnt = mock(TNTPrimed.class);
+    when(tnt.getSource()).thenReturn(attacker);
+    for (var source : List.of(attacker, pet, arrow, tnt)) {
+      var hit = hit(body, source);
+      listener.onDamage(hit);
+      verify(hit).setCancelled(true);
+    }
+    var retaliation = hit(attacker, body);
+    listener.onDamage(retaliation);
+    verify(retaliation).setCancelled(true);
+    var humanDuel = hit(attacker, mock(Player.class));
+    listener.onDamage(humanDuel);
+    verify(humanDuel, never()).setCancelled(true);
+    sealed.seal(world);
+    var match = hit(attacker, body);
+    listener.onDamage(match);
+    verify(match, never()).setCancelled(true);
+  }
+
+  private static EntityDamageByEntityEvent hit(Entity victim, Entity source) {
+    var hit = mock(EntityDamageByEntityEvent.class);
+    when(hit.getEntity()).thenReturn(victim);
+    when(hit.getDamageSource()).thenReturn(mock(DamageSource.class));
+    when(hit.getDamager()).thenReturn(source);
+    return hit;
   }
 
   @Test
   void npcProtectionEndsAtTwelveActiveHoursAndWhileLoadingCannotStartCombat() {
     loaded.complete(NpcLedger.Snapshot.empty());
     when(beginner.current(attackerId)).thenReturn(Optional.empty());
-    assertThat(combat.protectedFrom(civilian, attacker)).isTrue();
+    assertThat(combat.protectsBeginner(attacker)).isTrue();
     when(beginner.current(attackerId))
         .thenReturn(
             Optional.of(
                 new BeginnerStatus.Status(
                     true, Duration.ofHours(12), Duration.ofHours(6), Duration.ofHours(12), 1)));
-    assertThat(combat.protectedFrom(civilian, attacker)).isFalse();
+    assertThat(combat.protectsBeginner(attacker)).isFalse();
     combat.hit(civilian, victim, attacker, true);
     assertThat(combat.threat(guardDefinition, guard)).contains(attacker);
   }
@@ -180,6 +248,23 @@ final class NpcCombatTest {
     assertThat(combat.threat(guardDefinition, guard)).contains(attacker);
     clock.set(24000);
     assertThat(combat.threat(guardDefinition, guard)).isEmpty();
+  }
+
+  @Test
+  void repeatedCallsAndDirectSightLeaveOneResponderOnTheIncident() {
+    loaded.complete(NpcLedger.Snapshot.empty());
+    var further = mock(Mannequin.class);
+    when(further.getLocation()).thenReturn(new Location(world, 5, 64, 0));
+    when(further.getWorld()).thenReturn(world);
+    when(further.isValid()).thenReturn(true);
+    when(further.hasLineOfSight(attacker)).thenReturn(true);
+    when(npcs.definitions()).thenReturn(List.of(secondGuard, guardDefinition));
+    when(npcs.entity(secondGuard.id())).thenReturn(Optional.of(further));
+    combat.hit(civilian, victim, attacker, true);
+    combat.hit(civilian, victim, attacker, true);
+    assertThat(combat.threat(guardDefinition, guard)).contains(attacker);
+    assertThat(combat.threat(secondGuard, further)).isEmpty();
+    verify(npcs, never()).interrupt(secondGuard.id());
   }
 
   @Test

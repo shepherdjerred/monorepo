@@ -20,6 +20,7 @@ describe("The Storm plugin", () => {
       "economy",
       "essentials",
       "mail",
+      "messages",
       "mobs",
       "qol",
       "reset",

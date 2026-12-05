@@ -10,14 +10,21 @@
 places:
   market:
     world: minecraft:overworld
-    x: -35.5
+    x: -30.5
     y: 64
-    z: 0.5
+    z: -1.5
+    yaw: 0.0
+    pitch: 0.0
+  market-stalls:
+    world: minecraft:overworld
+    x: -29.5
+    y: 64
+    z: 1.5
     yaw: 0.0
     pitch: 0.0
   tavern-door:
     world: minecraft:overworld
-    x: -4.5
+    x: -13.5
     y: 67
     z: 64.5
     yaw: 90.0
@@ -45,30 +52,30 @@ places:
     pitch: 0.0
   east-watch:
     world: minecraft:overworld
-    x: 39.5
+    x: 38.5
     y: 68
-    z: 9.5
+    z: 4.5
     yaw: -90.0
     pitch: 0.0
   west-watch:
     world: minecraft:overworld
-    x: -59.5
+    x: -64.5
     y: 69
     z: 0.5
     yaw: 90.0
     pitch: 0.0
   east-watch-turn:
     world: minecraft:overworld
-    x: 37.5
+    x: 35.5
     y: 68
-    z: 9.5
+    z: 5.5
     yaw: 90.0
     pitch: 0.0
   west-watch-turn:
     world: minecraft:overworld
-    x: -54.5
+    x: -63.5
     y: 69
-    z: -2.5
+    z: 6.5
     yaw: 180.0
     pitch: 0.0
 
@@ -90,7 +97,7 @@ schedules:
     slots:
       - from: "06:00"
         to: "09:00"
-        activity: wander market 6
+        activity: patrol market market-stalls
       - from: "09:00"
         to: "23:00"
         activity: stay home
@@ -271,7 +278,7 @@ npcs:
       yaw: 0.0
       pitch: 0.0
     pose: standing
-    roles: [trainer, beginner-safe]
+    roles: [trainer]
     schedule: none
     dialogue: stan
     trainer: shopkeeper
@@ -281,13 +288,13 @@ npcs:
     skin: vanilla:wide/kai
     home:
       world: minecraft:overworld
-      x: -46.5
+      x: -44.5
       y: 70
-      z: 23.5
+      z: 22.5
       yaw: -90.0
       pitch: 0.0
     pose: standing
-    roles: [trainer, beginner-safe]
+    roles: [trainer]
     schedule: none
     dialogue: darren
     trainer: mechanic
@@ -297,13 +304,13 @@ npcs:
     skin: vanilla:wide/efe
     home:
       world: minecraft:overworld
-      x: -44.5
+      x: -46.5
       y: 66
-      z: 165.5
+      z: 167.5
       yaw: -135.0
       pitch: 0.0
     pose: standing
-    roles: [trainer, beginner-safe]
+    roles: [trainer]
     schedule: none
     dialogue: zavier
     trainer: engineer
@@ -319,7 +326,7 @@ npcs:
       yaw: -45.0
       pitch: 0.0
     pose: standing
-    roles: [trainer, beginner-safe]
+    roles: [trainer]
     schedule: none
     dialogue: lynn
     trainer: spellcaster
@@ -335,7 +342,7 @@ npcs:
       yaw: 0.0
       pitch: 0.0
     pose: standing
-    roles: [trainer, beginner-safe]
+    roles: [trainer]
     schedule: none
     dialogue: aldric
     trainer: governor
@@ -351,7 +358,7 @@ npcs:
       yaw: 180.0
       pitch: 0.0
     pose: standing
-    roles: [banker, beginner-safe]
+    roles: [banker]
     schedule: none
     dialogue: braxton
     trainer: none
@@ -367,7 +374,7 @@ npcs:
       yaw: 90.0
       pitch: 0.0
     pose: standing
-    roles: [tavern-keeper, beginner-safe]
+    roles: [tavern-keeper]
     schedule: tavern-keeper
     dialogue: nat
     trainer: none
@@ -383,7 +390,7 @@ npcs:
       yaw: -90.0
       pitch: 0.0
     pose: standing
-    roles: [blacksmith, beginner-safe]
+    roles: [blacksmith]
     schedule: blacksmith
     dialogue: thomas
     trainer: none
@@ -393,13 +400,13 @@ npcs:
     skin: vanilla:wide/steve
     home:
       world: minecraft:overworld
-      x: 39.5
+      x: 38.5
       y: 68
-      z: 9.5
+      z: 4.5
       yaw: -90.0
       pitch: 0.0
     pose: standing
-    roles: [guard, beginner-safe]
+    roles: [guard]
     schedule: east-guard
     dialogue: east-guard
     trainer: none
@@ -409,13 +416,13 @@ npcs:
     skin: vanilla:wide/kai
     home:
       world: minecraft:overworld
-      x: -54.5
+      x: -64.5
       y: 69
-      z: -1.5
+      z: 0.5
       yaw: 90.0
       pitch: 0.0
     pose: standing
-    roles: [guard, beginner-safe]
+    roles: [guard]
     schedule: west-guard
     dialogue: west-guard
     trainer: none

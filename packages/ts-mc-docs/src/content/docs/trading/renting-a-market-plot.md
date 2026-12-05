@@ -5,6 +5,8 @@ description: Find, rent, and renew an available market stall.
 
 Market stalls can be rented when a prepared plot is available and new rentals are open to you.
 
+In Spawn Town you can open ordinary doors outside shops. Inside someone else’s shop, use the shop signs to trade and the public lifts to move between floors. Only the shop’s owners can operate its doors, open its stock, or use its other fixtures.
+
 1. Run `/plot list` to see plot IDs, locations, rent, and current occupancy.
 2. If an available rental is open to you, use `/plot rent <id>`. You can hold one rental at a time. The payment covers one week in crystals.
 3. Build and stock your shop in the rented plot. See [Player shops](/trading/shops/) for sign setup.

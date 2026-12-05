@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.npcs.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
+import com.shepherdjerred.thestorm.core.players.NpcDamageGuard;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerStatus;
 import com.shepherdjerred.thestorm.npcs.app.NpcStateStore;
@@ -17,6 +18,7 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.FluidCollisionMode;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 
@@ -30,6 +32,8 @@ final class NpcCombat {
 
   private record Seen(long tick, Optional<LivingEntity> threat) {}
 
+  private record Watch(String npc, double distance, Optional<Encounter> assignment) {}
+
   private final NpcWorld world;
   private final NpcsConfig config;
   private final ModuleContext context;
@@ -40,6 +44,7 @@ final class NpcCombat {
   private final Map<String, Encounter> encounters = new HashMap<>();
   private final Map<String, Seen> observations = new HashMap<>();
   private final Map<String, UUID> retreated = new HashMap<>();
+  private final Map<String, UUID> dyingBodies = new HashMap<>();
   private boolean ready;
   private boolean closed;
   private long tick;
@@ -103,7 +108,7 @@ final class NpcCombat {
     if (!ready()
         || !responsible(attacker)
         || victim.equals(attacker)
-        || protectedFrom(npc, attacker)) {
+        || protectsBeginner(attacker)) {
       return;
     }
     // A fresh attack is a new incident, even if the attacker escaped an earlier pursuit.
@@ -163,6 +168,7 @@ final class NpcCombat {
           }
         });
     ledger.died(at.getKey().asString(), npc.id(), at.getFullTime());
+    dyingBodies.put(npc.id(), victim.getUniqueId());
     persist();
     forget(npc.id());
     world.interrupt(npc.id());
@@ -190,7 +196,7 @@ final class NpcCombat {
               new GuardThreats.Filters(
                   target ->
                       eligible(target)
-                          && !protectedFrom(npc, target)
+                          && !protectsBeginner(target)
                           && !retreating(npc.id(), target),
                   target -> wanted(target, feet),
                   target -> visible(entity, target)));
@@ -200,7 +206,7 @@ final class NpcCombat {
     var target =
         seen.threat()
             .filter(this::eligible)
-            .filter(candidate -> !protectedFrom(npc, candidate))
+            .filter(candidate -> !protectsBeginner(candidate))
             .filter(candidate -> !retreating(npc.id(), candidate))
             .filter(candidate -> candidate.getWorld().equals(feet.getWorld()))
             .filter(candidate ->
@@ -210,10 +216,10 @@ final class NpcCombat {
             .filter(candidate -> visible(entity, candidate));
     if (target.isPresent()) {
       var danger = target.get();
-      if (guard) {
-        encounters.put(npc.id(), new Encounter(danger.getUniqueId(), feet, true, Long.MAX_VALUE));
-      } else {
-        alert(feet, danger);
+      alert(feet, danger);
+      if (guard && !encounters.containsKey(npc.id())) {
+        observations.put(npc.id(), new Seen(tick, Optional.empty()));
+        return Optional.empty();
       }
     }
     return target;
@@ -245,6 +251,7 @@ final class NpcCombat {
     encounters.clear();
     observations.clear();
     retreated.clear();
+    dyingBodies.clear();
   }
 
   private Optional<LivingEntity> assigned(
@@ -253,7 +260,7 @@ final class NpcCombat {
     var source = context.plugin().getServer().getEntity(encounter.target());
     if (!(source instanceof LivingEntity attacker)
         || !eligible(attacker)
-        || protectedFrom(definition, attacker)
+        || protectsBeginner(attacker)
         || !attacker.getWorld().equals(feet.getWorld())
         || encounter.untilTick() <= tick) {
       return Optional.empty();
@@ -295,32 +302,37 @@ final class NpcCombat {
   }
 
   private void alert(Location incident, LivingEntity attacker) {
+    if (protectsBeginner(attacker)) return;
     var radius = config.guard().responseRadius();
-    for (var npc : world.definitions()) {
-      if (!npc.roles().contains("guard")) {
-        continue;
-      }
-      world
-          .entity(npc.id())
-          .filter(LivingEntity::isValid)
-          .filter(guard -> guard.getWorld().equals(incident.getWorld()))
-          .filter(guard -> guard.getLocation().distanceSquared(incident) <= radius * radius)
-          .filter(guard -> !retreating(npc.id(), attacker))
-          .ifPresent(guard -> assignGuard(npc, attacker, incident));
-    }
-  }
-
-  private void assignGuard(NpcDefinition npc, LivingEntity attacker, Location incident) {
-    if (protectedFrom(npc, attacker)) return;
-    var previous = encounters.get(npc.id());
-    if (previous != null
-        && previous.defend()
-        && (previous.target().equals(attacker.getUniqueId()) || !(attacker instanceof Player))) {
-      return;
-    }
-    encounters.put(npc.id(), new Encounter(attacker.getUniqueId(), incident, true, Long.MAX_VALUE));
-    observations.remove(npc.id());
-    world.interrupt(npc.id());
+    var watches =
+        world.definitions().stream()
+            .filter(npc -> npc.roles().contains("guard"))
+            .flatMap(npc ->
+                world
+                    .entity(npc.id())
+                    .filter(LivingEntity::isValid)
+                    .filter(body -> !body.isDead() && body.getWorld().equals(incident.getWorld()))
+                    .map(body ->
+                        new Watch(
+                            npc.id(),
+                            body.getLocation().distanceSquared(incident),
+                            Optional.ofNullable(encounters.get(npc.id()))
+                                .filter(Encounter::defend)))
+                    .stream())
+            .toList();
+    if (watches.stream()
+        .flatMap(watch -> watch.assignment().stream())
+        .anyMatch(encounter -> encounter.target().equals(attacker.getUniqueId()))) return;
+    watches.stream()
+        .filter(watch -> watch.assignment().isEmpty() && watch.distance() <= radius * radius)
+        .filter(watch -> !retreating(watch.npc(), attacker))
+        .min(java.util.Comparator.comparingDouble(Watch::distance).thenComparing(Watch::npc))
+        .ifPresent(watch -> {
+          encounters.put(
+              watch.npc(), new Encounter(attacker.getUniqueId(), incident, true, Long.MAX_VALUE));
+          observations.remove(watch.npc());
+          world.interrupt(watch.npc());
+        });
   }
 
   private boolean wanted(LivingEntity entity, Location feet) {
@@ -331,17 +343,8 @@ final class NpcCombat {
             feet.getWorld().getFullTime());
   }
 
-  boolean protectedFrom(NpcDefinition npc, LivingEntity entity) {
-    if (!npc.roles().contains("beginner-safe")) return false;
-    var source =
-        entity instanceof org.bukkit.entity.Tameable pet && pet.getOwner() instanceof Player owner
-            ? owner
-            : entity;
-    return source instanceof Player player
-        && beginner
-            .current(player.getUniqueId())
-            .map(BeginnerStatus.Status::protectsFromNpcs)
-            .orElse(true);
+  boolean protectsBeginner(Entity entity) {
+    return NpcDamageGuard.protectsHuman(entity, beginner::protectsFromNpcs);
   }
 
   private boolean eligible(LivingEntity entity) {
@@ -364,7 +367,9 @@ final class NpcCombat {
             .collect(
                 Collectors.toUnmodifiableMap(
                     at -> at.getKey().asString(), org.bukkit.World::getFullTime));
-    if (!ledger.expire(clocks)) {
+    // Paper retains a dead Citizens player's UUID in its world during the death animation.
+    dyingBodies.values().removeIf(id -> context.plugin().getServer().getEntity(id) == null);
+    if (!ledger.expire(clocks, dyingBodies.keySet())) {
       return false;
     }
     persist();

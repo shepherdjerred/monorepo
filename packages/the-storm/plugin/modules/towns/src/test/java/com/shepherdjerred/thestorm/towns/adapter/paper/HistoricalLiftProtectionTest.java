@@ -24,7 +24,16 @@ final class HistoricalLiftProtectionTest {
       new Cuboid("world", new BlockCorner(0, -64, 0), new BlockCorner(4, 319, 4));
 
   private static Land land(ParcelKind kind, ProtectedParcel.Phase phase) {
-    var definition = new ParcelDefinition("shop", "Shop", kind, AREA, Set.of(OWNER), "survey", 0);
+    var rental = kind == ParcelKind.RENTAL_SHOP;
+    var definition =
+        new ParcelDefinition(
+            "shop",
+            "Shop",
+            kind,
+            AREA,
+            rental ? Set.of() : Set.of(OWNER),
+            "survey",
+            rental ? 10 : 0);
     var parcel = new ProtectedParcel(definition, Set.of(OWNER), phase, RegionProfile.SAFE);
     var site =
         new HeritageSite(
@@ -46,6 +55,14 @@ final class HistoricalLiftProtectionTest {
   void onlyAnActiveProvenShopOwnerAllowsPublicLifts() {
     var active = land(ParcelKind.PERMANENT_SHOP, ProtectedParcel.Phase.ACTIVE);
     assertThat(PaperProtection.publicShopLift(active, OWNER)).isTrue();
+    var rental = land(ParcelKind.RENTAL_SHOP, ProtectedParcel.Phase.ACTIVE);
+    assertThat(PaperProtection.publicShopLift(rental, OWNER)).isTrue();
+    assertThat(PaperProtection.publicShopLift(rental.underlyingLand(), OWNER)).isTrue();
+    assertThat(PaperProtection.publicShopLift(active.underlyingLand(), OWNER)).isTrue();
+    assertThat(
+            PaperProtection.publicShopLift(
+                land(ParcelKind.RENTAL_SHOP, ProtectedParcel.Phase.GRACE), OWNER))
+        .isFalse();
     assertThat(PaperProtection.publicShopLift(active, new UUID(0, 2))).isFalse();
     assertThat(
             PaperProtection.publicShopLift(

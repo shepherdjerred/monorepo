@@ -5,7 +5,8 @@ import { PublicMediaSchema } from "@shepherdjerred/mc-harness/protocol/media.ts"
 const root = path.resolve(import.meta.dirname, "..");
 const publicRoot = path.join(root, "public");
 const manifests = new Set<string>();
-for await (const relative of new Glob("media/*/media.json").scan(publicRoot)) {
+for await (const entry of new Glob("media/*/media.json").scan(publicRoot)) {
+  const relative = entry.split(path.sep).join("/");
   const manifest = PublicMediaSchema.parse(
     await file(path.join(publicRoot, relative)).json(),
   );

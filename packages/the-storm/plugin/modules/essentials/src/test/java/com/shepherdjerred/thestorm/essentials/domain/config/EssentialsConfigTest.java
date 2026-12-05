@@ -53,6 +53,8 @@ final class EssentialsConfigTest {
     assertThat(config.teleports().pricing().rtpFreeFor()).isEqualTo(Duration.ofDays(7));
     assertThat(config.teleports().pricing().prices().of(TeleportKind.HOME).cost()).isEqualTo(25);
     assertThat(config.homeLimit()).isPositive();
+    assertThat(config.idleExemptPlayers())
+        .containsExactly(java.util.UUID.fromString("455dad50-64e1-45ce-a45e-550b90c1d7b0"));
     assertThat(config.kits().starter()).isEqualTo("starter");
   }
 

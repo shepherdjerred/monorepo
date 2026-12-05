@@ -702,9 +702,10 @@ from blocking one another's buttons. Use fresh output directories for reruns.
 The NPC module reads strict content from `server/owned/plugins/TheStorm/npcs/`
 and combat settings from `npcs.yml`. Spawn has eight guards: the captain and
 east, west, market, tavern, windmill, north, and southeast watches. The captain
-stays at his post; the other guards patrol short local routes. The windmill
-watch stands across the path from Anna. Martha works above ground in the wheat
-field. Overhead NPC names use a single plain-white, player-style nameplate;
+stays at his post and the other guards patrol short local routes. Named NPCs
+have distinct stations at least four blocks apart. Martha stands at the edge of
+the windmill field, Winston beside the railway, and Walter in the upstairs
+library. Overhead NPC names use a single plain-white, player-style nameplate;
 roles and descriptions remain in dialogue and metadata instead.
 
 All NPCs can take damage and die, including from projectiles, damaging spells,
@@ -712,8 +713,10 @@ and the environment. Non-damaging spells cannot freeze, push, trap, or otherwise
 impair NPCs because those effects produce no attributed attack for the Watch to
 respond to. Civilians flee nearby hostile mobs and actual attackers; guards
 fight them. Peaceful mobs are left alone. Detection uses each NPC's current
-position, including loaded areas without nearby players. Guards within 48
-blocks answer a call for help and pursue at most 64 blocks from the incident.
+position, including loaded areas without nearby players. The nearest available
+guard within 48 blocks responds to each attacker and pursues up to 64 blocks
+from the incident. After the threat passes, responders and civilians return
+to the station for their current schedule, even when players leave the area.
 
 A player's first two damaging hits on each NPC in a game day receive private
 warnings from a shuffled bank of 24 phrases. The third hit calls the guards.
@@ -862,8 +865,11 @@ are separate: disabling new launches does not allow destruction or walling-off.
 provenance. Holdings are separate from Town membership, Governor limits and
 treasuries. Empty owners preserve imported builds in staff custody. Permanent
 historical shops remain rent-free. Parcel owners may edit only their holding;
-the surrounding spawn's safety rules still apply. BlueMap draws exact parcel
-outlines and `/plot list` shows bounds, custody, provenance and lease terms.
+the surrounding spawn's safety rules still apply. Visitors can open ordinary doors
+in Spawn Town. Inside shops, active owners and co-owners control doors, workstations,
+switches and stock. Customers can trade at registered shop signs and ride public
+lifts. Spawn NPCs, rental commands and travel remain available. BlueMap draws exact
+parcel outlines and `/plot list` shows bounds, custody, provenance and lease terms.
 
 New rental shops use prepaid seven-day leases and a seven-day withdrawal-only
 grace period. Renewal is manual; no recurring debit exists. A durable payment
@@ -1369,8 +1375,9 @@ until the player frees inventory space.
 ## Beginner's luck
 
 The mobs module offers personal wilderness protection through the managed
-`the-storm-beginners-luck-enabled` flag. Its fallback defaults off; beta and
-production explicitly enable it.
+`the-storm-beginners-luck-enabled` flag. The fallback is off. The flag inventory
+declares it enabled in beta and production. Check the live ts-mc setting with
+`toolkit flags get minecraft/tsmc the-storm-beginners-luck-enabled`.
 `mobs.yml` defines six hours of near-peaceful combat followed by a gradual ramp
 to ordinary difficulty at twelve hours. Every account, including returning
 players, starts a fresh allowance on its first enabled session. The mobs-owned
@@ -1394,15 +1401,13 @@ PvP, bosses, environmental hazards and sealed minigame worlds retain their
 ordinary rules. Flag evaluation runs asynchronously; unavailable or false
 evaluations pause the allowance and restore normal combat.
 
-Spawn Citizens NPCs carry the `beginner-safe` role. They and protected players
-cannot damage each other throughout the full twelve active hours, including the
-six-to-twelve-hour ramp. These cancelled hits create no warnings, wanted state,
-or guard retaliation; dialogue, quests, trainers and shops still work. The NPC
-module reads the mobs module's cached `BeginnerStatus` on the main thread, without
-waiting for storage or flag evaluation. While that initial snapshot loads, or a
-flag refresh fails, spawn NPC combat stays blocked. An explicit disabled decision
-restores ordinary NPC combat. NPCs outside spawn and ordinary mob combat retain their
-existing rules. Travel pricing, cooldowns and death consequences are unchanged.
+Beginner’s Luck prevents damage in both directions between a protected human
+and survival Citizens NPCs, including story characters and roaming companions.
+The NPC damage listener checks the cached `BeginnerStatus` before combat tags,
+offenses or companion death processing. Protection covers the full twelve
+active hours and the time spent waiting for a player’s status. An explicit
+disabled decision or an expired allowance restores ordinary NPC combat.
+Players can talk, train, and trade throughout their allowance.
 
 ## Command travel
 
@@ -1562,7 +1567,14 @@ ground drops. Tagged `ItemDisplay` entities are replaceable views; nearby
 players collect them through the same saved receipt path. Overflow is owner
 only until the grave expires, then anyone can collect it. Loaded chunks are
 reconciled at startup and on chunk load. Interaction and nearby player movement
-also trigger expiry in chunks that stay loaded. Collection pauses while QoL is
+also trigger expiry in chunks that stay loaded. Collection resumes once QoL
+has hydrated the grave registry.
+
+BlueMap shows each saved, nonempty grave on its world's public **Graves** layer,
+including during the owner's recovery window. Its label shows the owner and
+the grave block coordinates. Emptying, expiry and account reset remove the
+marker. BlueMap reloads rebuild the layer from the registry without loading
+terrain chunks.
 
 ## World signs and recovery
 

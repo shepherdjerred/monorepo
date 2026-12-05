@@ -49,7 +49,11 @@ final class InteractListener implements Listener {
     var player = event.getPlayer();
     var land = guard.land(block);
     var use = kinds.use(block.getType());
-    if (use.isPresent() && !mayUse(event, block, use.get())) {
+    // A registered Stargate may consume its button without powering it. The late handler
+    // denies any remaining button use, after the gate has checked its registry and access.
+    var travelButton =
+        land.restrictsPublicInteractions() && kinds.subject(block.getType()) == Subject.BUTTON;
+    if (use.isPresent() && !travelButton && !mayUse(event, block, use.get())) {
       event.setUseInteractedBlock(Event.Result.DENY);
       event.setUseItemInHand(Event.Result.DENY);
       return;
@@ -77,6 +81,27 @@ final class InteractListener implements Listener {
     }
   }
 
+  /** Let registered shop and lift handlers consume their signs before denying vanilla block use. */
+  @EventHandler(priority = EventPriority.HIGHEST)
+  void onOtherBlockUse(PlayerInteractEvent event) {
+    var block = event.getClickedBlock();
+    if (block == null
+        || event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK
+        || event.useInteractedBlock() == Event.Result.DENY) return;
+    var land = guard.land(block);
+    if (!land.restrictsPublicInteractions()) return;
+    var use = kinds.use(block.getType());
+    if (use.isPresent()) {
+      if (use.get().subject() == Subject.BUTTON && !mayUse(event, block, use.get())) {
+        event.setUseInteractedBlock(Event.Result.DENY);
+        event.setUseItemInHand(Event.Result.DENY);
+      }
+    } else if (!guard.permitsQuietly(
+        event.getPlayer(), new Act(Action.INTERACT, kinds.subject(block.getType())), land)) {
+      event.setUseInteractedBlock(Event.Result.DENY);
+    }
+  }
+
   private static boolean canExplodeWhenUsed(Block block) {
     return block.getType() == Material.RESPAWN_ANCHOR
         || org.bukkit.Tag.BEDS.isTagged(block.getType());
@@ -89,6 +114,10 @@ final class InteractListener implements Listener {
   private boolean mayUse(PlayerInteractEvent event, Block block, Act use) {
     var player = event.getPlayer();
     if (!mayUseBlock(player, block, use)) {
+      return false;
+    }
+    if (use.subject() == Subject.DOOR
+        && Doors.otherHalf(block).filter(half -> !mayUseBlock(player, half, use)).isPresent()) {
       return false;
     }
     var partner = Chests.partner(block);

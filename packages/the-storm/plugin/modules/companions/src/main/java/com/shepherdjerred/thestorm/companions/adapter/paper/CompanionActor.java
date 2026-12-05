@@ -11,9 +11,11 @@ import com.shepherdjerred.thestorm.companions.domain.RecipePlanner;
 import com.shepherdjerred.thestorm.companions.domain.SurvivalBrain;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.Humans;
+import com.shepherdjerred.thestorm.core.players.NpcDamageGuard;
 import com.shepherdjerred.thestorm.core.protection.HarmTarget;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
+import com.shepherdjerred.thestorm.mobs.app.BeginnerStatus;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.Map;
@@ -73,6 +75,7 @@ final class CompanionActor {
   private final SurvivalActions actions;
   private final NativeRecipes recipes;
   private final BooleanSupplier active;
+  private final Optional<BeginnerStatus> beginner;
   private Optional<CompanionState.Building> building;
   private Optional<UUID> following = Optional.empty();
   private Optional<LivingEntity> aggressor = Optional.empty();
@@ -93,6 +96,7 @@ final class CompanionActor {
 
   CompanionActor(Parts parts, CompanionsConfig.Identity identity, NPC npc, CompanionState state) {
     this.context = parts.context();
+    beginner = context.services().find(BeginnerStatus.class);
     this.config = parts.config();
     this.identity = identity;
     this.npc = npc;
@@ -394,6 +398,10 @@ final class CompanionActor {
       Player player, java.util.List<org.bukkit.entity.Entity> nearby) {
     return aggressor
         .filter(entity -> entity.isValid() && context.time().instant().isBefore(defendUntil))
+        .filter(entity ->
+            beginner.stream()
+                .noneMatch(
+                    status -> NpcDamageGuard.protectsHuman(entity, status::protectsFromNpcs)))
         .or(() ->
             nearby.stream()
                 .filter(Monster.class::isInstance)

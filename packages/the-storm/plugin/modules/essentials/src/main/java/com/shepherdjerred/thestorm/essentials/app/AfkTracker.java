@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.time.InstantSource;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -22,6 +23,7 @@ public final class AfkTracker implements AfkStatus, ActivityFeed {
   private final InstantSource time;
   private final Duration timeout;
   private final ProductAnalytics analytics;
+  private final Set<UUID> idleExemptPlayers;
   private final Map<UUID, AfkState> states = new ConcurrentHashMap<>();
   private final List<BiConsumer<UUID, Boolean>> observers = new CopyOnWriteArrayList<>();
 
@@ -36,9 +38,22 @@ public final class AfkTracker implements AfkStatus, ActivityFeed {
   }
 
   public AfkTracker(InstantSource time, Duration timeout, ProductAnalytics analytics) {
+    this(time, timeout, analytics, Set.of());
+  }
+
+  public AfkTracker(
+      InstantSource time,
+      Duration timeout,
+      ProductAnalytics analytics,
+      Set<UUID> idleExemptPlayers) {
     this.time = time;
     this.timeout = timeout;
     this.analytics = analytics;
+    this.idleExemptPlayers = Set.copyOf(idleExemptPlayers);
+  }
+
+  public Set<UUID> idleExemptPlayers() {
+    return idleExemptPlayers;
   }
 
   /** A player joined: active and not away. */
@@ -95,7 +110,7 @@ public final class AfkTracker implements AfkStatus, ActivityFeed {
     var now = time.instant();
     var newlyAway = new ConcurrentLinkedQueue<UUID>();
     states.replaceAll((id, state) -> {
-      var next = state.idleCheck(timeout, now);
+      var next = idleExemptPlayers.contains(id) ? state : state.idleCheck(timeout, now);
       if (next.afk() && !state.afk()) {
         analytics.afk(id, true);
         newlyAway.add(id);

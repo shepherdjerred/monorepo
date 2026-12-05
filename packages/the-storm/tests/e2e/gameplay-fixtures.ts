@@ -273,6 +273,7 @@ async function profileFixtures(
       // the biome dialog, compass, and beginner protection.
       return {
         stormConfig: stormModuleConfig(owned, [
+          "messages",
           "economy",
           "mail",
           "chat",

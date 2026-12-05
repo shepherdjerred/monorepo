@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.chat.adapter.paper;
 
 import com.shepherdjerred.thestorm.chat.app.OutgoingLine;
+import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import io.papermc.paper.chat.ChatRenderer;
 import java.util.function.Function;
 import net.kyori.adventure.audience.Audience;
@@ -33,6 +34,6 @@ final class ChannelRenderer implements ChatRenderer {
   @Override
   public Component render(
       Player source, Component sourceDisplayName, Component message, Audience viewer) {
-    return rendered.apply(viewer);
+    return HouseStyle.channel(rendered.apply(viewer));
   }
 }

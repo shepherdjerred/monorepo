@@ -220,6 +220,7 @@ final class StargatePortals implements Listener {
     var gate = sign.orElseGet(button::orElseThrow);
     if (!allowed(player, gate)
         || (!new Guard(protection).historicalGateCell(gate.ownerId(), block.getLocation())
+            && !protection.mayUseShopTravelControl(gate.ownerId(), block.getLocation())
             && !protection
                 .check(player.getUniqueId(), ProtectedAction.INTERACT, block.getLocation())
                 .isAllowed())) {

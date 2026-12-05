@@ -31,6 +31,11 @@ public interface Protection {
     return check(player, ProtectedAction.INTERACT, location);
   }
 
+  /** A registered travel control bound to the active owner of this shop parcel. */
+  default boolean mayUseShopTravelControl(UUID owner, Location location) {
+    return false;
+  }
+
   /** Whether a reviewed historical server lift may be bound at this location. */
   default boolean mayBindServerHistoricalLift(Location location) {
     return false;

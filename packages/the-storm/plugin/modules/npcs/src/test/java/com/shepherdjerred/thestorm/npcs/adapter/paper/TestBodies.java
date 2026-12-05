@@ -64,7 +64,7 @@ final class TestBodies implements NpcBodies {
   }
 
   @Override
-  public void saveHome(LivingEntity entity, String home) {
+  public void track(LivingEntity entity, String home) {
     entity.getPersistentDataContainer().set(keys.home(), PersistentDataType.STRING, home);
   }
 

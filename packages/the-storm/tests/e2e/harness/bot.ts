@@ -228,6 +228,22 @@ const TranslatableSchema = z.object({
   translate: z.string(),
   with: z.array(z.unknown()).default([]),
 });
+const ComponentChildrenSchema = z.object({ extra: z.array(z.unknown()) });
+
+function translationArgs(content: unknown, key: string): unknown[] | undefined {
+  const translated = TranslatableSchema.safeParse(content);
+  if (translated.success && translated.data.translate === key) {
+    return translated.data.with;
+  }
+  const children = ComponentChildrenSchema.safeParse(content);
+  if (children.success) {
+    for (const child of children.data.extra) {
+      const found = translationArgs(child, key);
+      if (found !== undefined) return found;
+    }
+  }
+  return undefined;
+}
 
 /** Unwraps prismarine's typed NBT tree, keeping longs as bigint. */
 function simplifyNbt(tag: NbtTag): unknown {
@@ -269,13 +285,13 @@ export async function waitForTranslation(
   return new Promise((resolve, reject) => {
     const onPacket = (packet: unknown) => {
       const content = simplifyNbt(SystemChatSchema.parse(packet).content);
-      const parsed = TranslatableSchema.safeParse(content);
-      if (!parsed.success || parsed.data.translate !== key) {
+      const args = translationArgs(content, key);
+      if (args === undefined) {
         return;
       }
       clearTimeout(timer);
       bot._client.off("system_chat", onPacket);
-      resolve(parsed.data.with);
+      resolve(args);
     };
     const timer = setTimeout(() => {
       bot._client.off("system_chat", onPacket);

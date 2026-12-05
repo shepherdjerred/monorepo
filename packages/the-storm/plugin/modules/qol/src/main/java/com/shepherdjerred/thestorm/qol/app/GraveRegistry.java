@@ -2,7 +2,9 @@ package com.shepherdjerred.thestorm.qol.app;
 
 import com.shepherdjerred.thestorm.qol.domain.grave.Grave;
 import com.shepherdjerred.thestorm.qol.domain.grave.GraveContents;
+import com.shepherdjerred.thestorm.qol.domain.grave.GravePolicy;
 import com.shepherdjerred.thestorm.qol.domain.grave.GravePos;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -24,6 +26,7 @@ public final class GraveRegistry {
   private final Set<UUID> busy = new HashSet<>();
   private final Map<GravePos, UUID> reserved = new HashMap<>();
   private boolean loaded;
+  private long revision;
 
   /** Replaces everything with what storage holds. */
   public void load(Collection<GraveContents> graves) {
@@ -31,6 +34,7 @@ public final class GraveRegistry {
     byPos.clear();
     graves.forEach(this::put);
     loaded = true;
+    revision++;
   }
 
   /** Whether storage has been read; until then no grave can be opened. */
@@ -47,6 +51,7 @@ public final class GraveRegistry {
     }
     byPos.put(grave.pos(), grave.id());
     reserved.remove(grave.pos());
+    revision++;
   }
 
   public Optional<GraveContents> get(UUID id) {
@@ -93,6 +98,20 @@ public final class GraveRegistry {
         .toList();
   }
 
+  /** Only persisted, nonempty, unexpired graves appear on the public map. */
+  public List<Grave> visibleOnMap(GravePolicy policy, Instant now) {
+    return byId.values().stream()
+        .filter(contents -> !contents.isEmpty())
+        .map(GraveContents::grave)
+        .filter(grave -> !policy.isExpired(grave, now))
+        .toList();
+  }
+
+  /** Changes when the persisted grave projection changes. Main thread only. */
+  public long revision() {
+    return revision;
+  }
+
   /** Evicts every grave owned by a reset account. */
   public void reset(UUID owner) {
     ownedBy(owner).forEach(grave -> remove(grave.id()));
@@ -103,6 +122,7 @@ public final class GraveRegistry {
     var removed = byId.remove(id);
     if (removed != null) {
       byPos.remove(removed.grave().pos());
+      revision++;
     }
     busy.remove(id);
   }

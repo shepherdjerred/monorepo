@@ -33,7 +33,8 @@ public record ProtectedParcel(
       return phase == Phase.ACTIVE
           || (phase == Phase.GRACE && act.action() == Action.OPEN_CONTAINER);
     }
-    return phase != Phase.RESETTING
+    return !definition.kind().isShop()
+        && phase != Phase.RESETTING
         && act.action() == Action.INTERACT
         && Set.of(
                 Subject.DOOR,

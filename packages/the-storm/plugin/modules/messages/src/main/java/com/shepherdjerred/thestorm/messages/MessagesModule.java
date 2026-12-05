@@ -3,15 +3,16 @@ package com.shepherdjerred.thestorm.messages;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
+import com.shepherdjerred.thestorm.messages.adapter.grim.SystemChatListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.Announcer;
 import com.shepherdjerred.thestorm.messages.adapter.paper.CommandBlocklistListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.DeathMessageListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.MiniText;
 import com.shepherdjerred.thestorm.messages.adapter.paper.MotdListener;
+import com.shepherdjerred.thestorm.messages.adapter.paper.PlayerPresentation;
 import com.shepherdjerred.thestorm.messages.adapter.paper.PreferenceStore;
 import com.shepherdjerred.thestorm.messages.adapter.paper.PublicQueryListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.RegistryChecks;
-import com.shepherdjerred.thestorm.messages.adapter.paper.TabListListener;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ToggleCommands;
 import com.shepherdjerred.thestorm.messages.config.MessagesConfig;
 import com.shepherdjerred.thestorm.messages.config.PublicQueryContract;
@@ -31,6 +32,7 @@ import org.bukkit.event.Listener;
 public final class MessagesModule implements StormModule {
 
   private final List<Cancellable> announcers = new ArrayList<>();
+  private final List<Runnable> subscriptions = new ArrayList<>();
 
   @Override
   public String id() {
@@ -70,7 +72,7 @@ public final class MessagesModule implements StormModule {
                         .append(Component.newline())
                         .append(MiniText.parse(motd.bottom(), "motd bottom")))
                 .toList()),
-        new TabListListener(
+        new PlayerPresentation(
             MiniText.parse(config.tab().header(), "tab.header"),
             MiniText.parse(config.tab().footer(), "tab.footer")),
         new CommandBlocklistListener(
@@ -79,6 +81,9 @@ public final class MessagesModule implements StormModule {
             MiniText.parse(commands.blockedMessage(), "commands.blockedMessage")));
 
     var preferences = new PreferenceStore(context.plugin());
+    if (context.plugin().getServer().getPluginManager().isPluginEnabled("GrimAC")) {
+      subscriptions.add(SystemChatListener.register());
+    }
     var audience =
         new Announcer.Audience(context.plugin().getServer(), preferences, context.random());
     schedule(
@@ -111,6 +116,8 @@ public final class MessagesModule implements StormModule {
 
   @Override
   public void disable() {
+    subscriptions.forEach(Runnable::run);
+    subscriptions.clear();
     announcers.forEach(Cancellable::cancel);
     announcers.clear();
   }

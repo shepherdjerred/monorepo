@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.chat.app.ChatOutput;
 import com.shepherdjerred.thestorm.chat.app.ChatService;
 import com.shepherdjerred.thestorm.chat.app.OutgoingLine;
 import com.shepherdjerred.thestorm.chat.app.PrivateLine;
+import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import java.util.UUID;
 import java.util.function.Predicate;
 import net.kyori.adventure.text.Component;
@@ -38,7 +39,7 @@ public final class PaperChatOutput implements ChatOutput {
     var component = MiniMessage.miniMessage().deserialize(miniMessage);
     for (var player : server.getOnlinePlayers()) {
       if (service.receivesExternal(player.getUniqueId(), Speakers.isStaff(player))) {
-        player.sendMessage(component);
+        player.sendMessage(HouseStyle.channel(component));
       }
     }
     server.getConsoleSender().sendMessage(component);
@@ -59,9 +60,10 @@ public final class PaperChatOutput implements ChatOutput {
     for (var player : server.getOnlinePlayers()) {
       if (audience.test(player.getUniqueId())
           && service.receives(line, player.getUniqueId(), Speakers.isStaff(player))) {
-        player.sendMessage(
+        var rendered =
             MiniMessage.miniMessage()
-                .deserialize(service.render(line, service.nameColor(line, player.getUniqueId()))));
+                .deserialize(service.render(line, service.nameColor(line, player.getUniqueId())));
+        player.sendMessage(HouseStyle.channel(rendered));
       }
     }
     server.getConsoleSender().sendMessage(component);
@@ -71,8 +73,9 @@ public final class PaperChatOutput implements ChatOutput {
   void deliverPrivate(PrivateLine line, Player sender, Player recipient) {
     requireMainThread();
     var component = MiniMessage.miniMessage().deserialize(service.renderPrivate(line));
-    sender.sendMessage(component);
-    recipient.sendMessage(component);
+    var channel = HouseStyle.channel(component);
+    sender.sendMessage(channel);
+    recipient.sendMessage(channel);
     var runtime = context;
     if (runtime == null) return;
     for (var viewer : server.getOnlinePlayers()) {
@@ -97,7 +100,7 @@ public final class PaperChatOutput implements ChatOutput {
                         && viewer.isOnline()
                         && viewer.hasPermission("thestorm.essentials.socialspy")
                         && service.socialSpy(viewer.getUniqueId()))
-                      viewer.sendMessage(Component.text("[SocialSpy] ").append(component));
+                      viewer.sendMessage(HouseStyle.info("SocialSpy", component));
                   },
                   runtime.scheduler().mainThread());
     }

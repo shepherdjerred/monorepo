@@ -1,4 +1,5 @@
 import { describe, expect } from "vitest";
+import { Vec3 } from "vec3";
 import { z } from "zod";
 import { test } from "#e2e/fixtures.ts";
 import {
@@ -95,8 +96,51 @@ describe("beginner's luck on native Paper", () => {
       expect(await rcon.command(`data get entity ${citizen} Health`)).not.toBe(
         citizenHealth,
       );
+      // Dorran lives outside Spawn Town. Use a native client hit, then a lethal
+      // projectile attributed to the same newcomer, with a veteran as the control.
+      const foreman =
+        '@e[nbt={BukkitValues:{"thestorm:npc":"dorran"}},limit=1]';
+      const station = new Vec3(-42.5, 64, 166.5);
+      await rcon.command("fill -45 63 163 -40 63 168 minecraft:stone");
+      await rcon.command(`minecraft:tp ${player.username} -42.5 64 165`);
+      await waitUntil("South Mines foreman visible", () =>
+        Object.values(player.entities).some(
+          (entity) =>
+            entity.type === "player" &&
+            entity.position.distanceTo(station) < 0.8,
+        ),
+      );
+      const body = Object.values(player.entities).find(
+        (entity) =>
+          entity.type === "player" && entity.position.distanceTo(station) < 0.8,
+      );
+      if (body === undefined)
+        throw new Error("Foreman left his station before attack");
+      const foremanHealth = () =>
+        rcon.command(`data get entity ${foreman} Health`);
+      const before = await foremanHealth();
+      expect(before).toMatch(/entity data: [\d.]+f/u);
+      player.attack(body);
+      await player.waitForTicks(12);
+      expect(await foremanHealth()).toBe(before);
       await rcon.command(
-        "execute in minecraft:frontier run fill 2995 64 -5 3005 64 5 minecraft:stone",
+        `damage ${foreman} 100 minecraft:arrow by ${player.username}`,
+      );
+      expect(await foremanHealth()).toBe(before);
+      await rcon.command(
+        `damage ${foreman} 1 minecraft:arrow by ${veteran.username}`,
+      );
+      expect(await foremanHealth()).not.toBe(before);
+      const frontier = "execute in minecraft:frontier run";
+      await rcon.command(`${frontier} forceload add 2995 -5 3005 5`);
+      await waitUntil("the Frontier test platform chunks load", async () => {
+        const loaded = await rcon.command(
+          "execute in minecraft:frontier if loaded 2995 64 -5 if loaded 3005 64 5",
+        );
+        return loaded.includes("Test passed");
+      });
+      await rcon.command(
+        `${frontier} fill 2995 64 -5 3005 64 5 minecraft:stone`,
       );
       await rcon.command(
         `execute in minecraft:frontier run minecraft:tp ${bot.username} 3000.5 65 0.5`,
@@ -132,6 +176,9 @@ describe("beginner's luck on native Paper", () => {
     } finally {
       await disconnectBot(player);
       await disconnectBot(veteran);
+      await rcon.command(
+        "execute in minecraft:frontier run forceload remove 2995 -5 3005 5",
+      );
       const reset = await fetch(beginners, {
         method: "POST",
         headers: { "content-type": "application/json" },

@@ -11,6 +11,9 @@ import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import net.kyori.adventure.text.Component;
+import org.bukkit.block.Sign;
+import org.bukkit.block.sign.Side;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /** Test-only clock checkpoint: seed an expired lease without changing production time or gates. */
@@ -144,10 +147,9 @@ final class PlotFixtures {
 
   private CompletableFuture<Void> stockShop(TheStormPlugin storm, org.bukkit.entity.Player player) {
     var world = java.util.Objects.requireNonNull(plugin.getServer().getWorld("world"));
-    world
-        .getBlockAt(65, 69, -182)
-        .setBlockData(
-            org.bukkit.Bukkit.createBlockData("minecraft:oak_wall_sign[facing=south]"), false);
+    var block = world.getBlockAt(65, 69, -182);
+    block.setBlockData(
+        org.bukkit.Bukkit.createBlockData("minecraft:oak_wall_sign[facing=south]"), false);
     var template =
         java.util.Base64.getEncoder()
             .encodeToString(
@@ -168,6 +170,12 @@ final class PlotFixtures {
                 new com.shepherdjerred.thestorm.shops.domain.shop.ItemFingerprint(
                     "diamond", template, false)),
             Instant.EPOCH);
+    var sign = (Sign) block.getState();
+    var lines = shop.lines("Admin Shop").lines();
+    for (var index = 0; index < lines.size(); index++) {
+      sign.getSide(Side.FRONT).line(index, Component.text(lines.get(index)));
+    }
+    if (!sign.update()) throw new IllegalStateException("could not write the fixture shop sign");
     return storm
         .service(com.shepherdjerred.thestorm.shops.app.ShopRelocation.class)
         .restore(

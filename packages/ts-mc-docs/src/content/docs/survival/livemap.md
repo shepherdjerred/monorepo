@@ -21,4 +21,6 @@ Each [world](/survival/worlds/) has its own map:
 A red line marks each world's border; turn it off under **World border** in the
 map's marker menu. Minigame arenas are not on the map.
 
+The **Graves** layer shows each active grave where it stands, labeled with its owner's name. Everyone can see the marker immediately. Only the owner can collect items during the first two hours.
+
 Explore the [creative map](https://bluemap.ts-mc.net/#creative), then visit the [creative guide](/creative/) to learn about plots.

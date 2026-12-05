@@ -9,6 +9,8 @@ When you die, your item drops usually go into a grave, shown as a player head ne
 
 The player head in the center is a grave. Check the surroundings before approaching, since a grave may appear near hazards.
 
+The public live map shows your name and the grave’s location as soon as the grave appears. Open the **Graves** layer for the world where you died. A marker stays until the grave is empty or expires.
+
 Run `/graves` to list your graves, then return and empty the grave. If no grave is listed, check the death site for ordinary drops. You can always retrieve your grave's contents, but items that do not fit in your inventory fall at your feet when you open it. Make room before opening it, and bring enough supplies to reach it safely.
 
 If you are far away, `/back` may help you return to the death location. It has a price and cooldown; check `/tpinfo back` before travelling. Ask another player for help if the route is dangerous.

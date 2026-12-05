@@ -76,6 +76,74 @@ async function recoverMaterials(
   await exclusive;
 }
 
+async function checkShopDoors(owner: Bot, visitor: Bot, rcon: RconClient) {
+  const street = new Vec3(65, 69, -186);
+  const shop = new Vec3(65, 69, -184);
+  for (const door of [street, shop]) {
+    for (const [height, half] of [
+      [69, "lower"],
+      [70, "upper"],
+    ] as const) {
+      await rcon.command(
+        `setblock 65 ${height.toString()} ${door.z.toString()} minecraft:oak_door[half=${half}] strict`,
+      );
+    }
+  }
+  async function click(player: Bot, door: Vec3) {
+    await rcon.command(`minecraft:tp ${player.username} 66.5 69 -184.5`);
+    await waitUntil(
+      "player reaches the shop doors",
+      () =>
+        player.entity.position.distanceTo(new Vec3(66.5, 69, -184.5)) < 0.5 &&
+        player.blockAt(door)?.name === "oak_door",
+    );
+    const target = player.blockAt(door);
+    if (target == null) throw new Error("Shop door is missing");
+    await player.activateBlock(target);
+  }
+  async function hasState(door: Vec3, open: boolean) {
+    const response = await rcon.command(
+      `execute if block 65 69 ${door.z.toString()} minecraft:oak_door[open=${String(open)}]`,
+    );
+    return response.includes("Test passed");
+  }
+  await click(visitor, street);
+  await waitUntil("visitor opens the street door", () =>
+    hasState(street, true),
+  );
+  const denied = waitForMessage(visitor, /is protected; you can't/u);
+  await click(visitor, shop);
+  await denied;
+  expect(await hasState(shop, false)).toBe(true);
+  await rcon.command(`minecraft:tp ${visitor.username} 71.5 69 -185.5`);
+  await click(owner, shop);
+  await waitUntil("leaseholder opens the shop door", () =>
+    hasState(shop, true),
+  );
+  await rcon.command("fill 65 69 -186 65 70 -184 air replace oak_door");
+}
+
+async function tradeAtRestoredShop(customer: Bot, rcon: RconClient) {
+  await rcon.command(`minecraft:tp ${customer.username} 301.5 120 304.5`);
+  await waitUntil(
+    "customer sees recovered shop",
+    () =>
+      customer.entity.position.distanceTo(new Vec3(301.5, 120, 304.5)) < 0.3 &&
+      customer.blockAt(new Vec3(301, 120, 302))?.name === "oak_wall_sign",
+  );
+  const sign = customer.blockAt(new Vec3(301, 120, 302));
+  if (sign === null) throw new Error("Restored shop sign missing");
+  const receipt = waitForMessage(customer, /\[Shop\].*/u);
+  await customer.activateBlock(sign, new Vec3(0, 0, 1));
+  const [trade] = await receipt;
+  expect(trade).toContain("You bought 2 Diamond");
+  await waitUntil("recovered shop trades its original stock", () =>
+    customer.inventory
+      .items()
+      .some((item) => item.name === "diamond" && item.count === 2),
+  );
+}
+
 describe("protected shop recovery", () => {
   test("archives stock and decoration, resets the rental and unpacks one owner-bound shop", async ({
     bot,
@@ -93,6 +161,7 @@ describe("protected shop recovery", () => {
     const active = waitForMessage(bot, /PLOT_FIXTURE READY/u);
     await rcon.command(`plotfixture active ${bot.username}`);
     await active;
+    await checkShopDoors(bot, secondBot, rcon);
     await rcon.command("setblock 65 69 -183 chest");
     await rcon.command(
       'data merge block 65 69 -183 {Items:[{Slot:0b,id:"minecraft:diamond",count:7}]}',
@@ -152,7 +221,10 @@ describe("protected shop recovery", () => {
         ),
       }),
     ).toBe("chest");
-    const locked = waitForMessage(bot, /Locked\. You can grant/u);
+    const locked = waitForMessage(
+      bot,
+      /Locked as private\. You can grant use or manage access with \/lock trust\./u,
+    );
     bot.chat("/lock");
     await locked;
     await rcon.command(
@@ -249,20 +321,7 @@ describe("protected shop recovery", () => {
     expect(await rcon.command(`plotfixture check ${bot.username}`)).toContain(
       "PLOT_FIXTURE CHECKED",
     );
-    await rcon.command(`minecraft:tp ${secondBot.username} 301.5 120 304.5`);
-    await waitUntil(
-      "customer sees recovered shop",
-      () =>
-        secondBot.blockAt(new Vec3(301, 120, 302))?.name === "oak_wall_sign",
-    );
-    const sign = secondBot.blockAt(new Vec3(301, 120, 302));
-    if (sign === null) throw new Error("Restored shop sign missing");
-    await secondBot.activateBlock(sign);
-    await waitUntil("recovered shop trades its original stock", () =>
-      secondBot.inventory
-        .items()
-        .some((item) => item.name === "diamond" && item.count === 2),
-    );
+    await tradeAtRestoredShop(secondBot, rcon);
     const rejected = waitForMessage(bot, /already used|archive is retained/u);
     await bot.activateBlock(anchor, new Vec3(0, 1, 0));
     await rejected;

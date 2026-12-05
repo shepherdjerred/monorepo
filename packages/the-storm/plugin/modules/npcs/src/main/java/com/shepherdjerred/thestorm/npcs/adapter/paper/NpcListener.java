@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.npcs.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.players.CombatSource;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.npcs.app.MarkerService;
 import com.shepherdjerred.thestorm.npcs.app.NpcInteractEvent;
@@ -80,24 +81,6 @@ final class NpcListener implements Listener {
     }
   }
 
-  /** Damage allowances apply only after startup state is available. */
-  @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-  void onBeginnerDamage(EntityDamageEvent event) {
-    if (!world.ready()) return;
-    var attacker = NpcAttackers.attacker(event);
-    if (attacker.isEmpty()) return;
-    var from = attacker.orElseThrow();
-    var victim = world.npcOf(event.getEntity());
-    if (victim.isPresent() && world.combat().protectedFrom(victim.orElseThrow(), from)) {
-      event.setCancelled(true);
-      return;
-    }
-    var npc = world.npcOf(from);
-    if (npc.isPresent()
-        && event.getEntity() instanceof Player player
-        && world.combat().protectedFrom(npc.orElseThrow(), player)) event.setCancelled(true);
-  }
-
   /** Records offenses only after combat protection has accepted the hit. */
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onDamage(EntityDamageEvent event) {
@@ -107,7 +90,7 @@ final class NpcListener implements Listener {
     world
         .npcOf(event.getEntity())
         .ifPresent(npc ->
-            NpcAttackers.attacker(event)
+            CombatSource.attacker(event)
                 .ifPresent(attacker -> {
                   var victim = (org.bukkit.entity.LivingEntity) event.getEntity();
                   world
@@ -134,7 +117,7 @@ final class NpcListener implements Listener {
               .died(
                   npc,
                   event.getEntity(),
-                  NpcAttackers.attacker(event.getDamageSource())
+                  CombatSource.attacker(event.getDamageSource())
                       .or(() -> java.util.Optional.ofNullable(event.getEntity().getKiller())));
           world.died(npc.id());
         });

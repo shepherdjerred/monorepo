@@ -9,23 +9,23 @@ places:
     pitch: 0.0
   tavern-watch-turn:
     world: minecraft:overworld
-    x: -5.5
+    x: -1.5
     y: 67
-    z: 66.5
+    z: 74.5
     yaw: 180.0
     pitch: 0.0
   windmill-watch-turn:
     world: minecraft:overworld
-    x: 71.5
+    x: 74.5
     y: 69
-    z: 67.5
+    z: 66.5
     yaw: 180.0
     pitch: 0.0
   north-watch-turn:
     world: minecraft:overworld
-    x: -5.5
+    x: -1.5
     y: 67
-    z: -48.5
+    z: -52.5
     yaw: 180.0
     pitch: 0.0
   southeast-watch-turn:
@@ -91,7 +91,7 @@ npcs:
       yaw: 0.0
       pitch: 0.0
     pose: standing
-    roles: [guard, beginner-safe]
+    roles: [guard]
     schedule: market-watch
     dialogue: town-watch
     trainer: none
@@ -101,13 +101,13 @@ npcs:
     skin: vanilla:slim/sunny
     home:
       world: minecraft:overworld
-      x: -5.5
+      x: -3.5
       y: 67
-      z: 64.5
+      z: 72.5
       yaw: 0.0
       pitch: 0.0
     pose: standing
-    roles: [guard, beginner-safe]
+    roles: [guard]
     schedule: tavern-watch
     dialogue: town-watch
     trainer: none
@@ -117,13 +117,13 @@ npcs:
     skin: vanilla:wide/zuri
     home:
       world: minecraft:overworld
-      x: 71.5
+      x: 75.5
       y: 69
-      z: 64.5
+      z: 67.5
       yaw: 90.0
       pitch: 0.0
     pose: standing
-    roles: [guard, beginner-safe]
+    roles: [guard]
     schedule: windmill-watch
     dialogue: town-watch
     trainer: none
@@ -133,13 +133,13 @@ npcs:
     skin: vanilla:wide/noor
     home:
       world: minecraft:overworld
-      x: -5.5
+      x: -2.5
       y: 67
-      z: -47.5
+      z: -48.5
       yaw: 0.0
       pitch: 0.0
     pose: standing
-    roles: [guard, beginner-safe]
+    roles: [guard]
     schedule: north-watch
     dialogue: town-watch
     trainer: none
@@ -155,7 +155,7 @@ npcs:
       yaw: 0.0
       pitch: 0.0
     pose: standing
-    roles: [guard, beginner-safe]
+    roles: [guard]
     schedule: southeast-watch
     dialogue: town-watch
     trainer: none

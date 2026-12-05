@@ -73,7 +73,9 @@ public final class EssentialsModule implements StormModule {
     var sealed = context.services().require(SealedWorlds.class);
 
     var guards = new GuardRegistry();
-    var afk = new AfkTracker(context.time(), config.afkTimeout(), context.analytics());
+    var afk =
+        new AfkTracker(
+            context.time(), config.afkTimeout(), context.analytics(), config.idleExemptPlayers());
     context.services().provide(TeleportGuards.class, guards);
     context.services().provide(AfkStatus.class, afk);
     context.services().provide(com.shepherdjerred.thestorm.essentials.app.ActivityFeed.class, afk);

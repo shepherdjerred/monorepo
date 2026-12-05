@@ -102,21 +102,7 @@ regions:
           to: { x: 191, y: 319, z: -61 }
     allow:
       - action: INTERACT
-        subjects:
-          [
-            DOOR,
-            TRAPDOOR,
-            FENCE_GATE,
-            BUTTON,
-            LEVER,
-            PRESSURE_PLATE,
-            TRIPWIRE,
-            BELL,
-          ]
-      - action: INTERACT_ENTITY
-        subjects: [VILLAGER, VEHICLE]
-      - action: OPEN_CONTAINER
-        subjects: [CONTAINER]
+        subjects: [DOOR]
       - action: TELEPORT_INTO
         subjects: [LOCATION]
     mobSpawns:

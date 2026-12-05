@@ -251,14 +251,14 @@ npcs:
     home:
       {
         world: minecraft:overworld,
-        x: 72.5,
+        x: 73.5,
         y: 69.0,
-        z: 59.5,
+        z: 62.5,
         yaw: 180.0,
         pitch: 0.0,
       }
     pose: standing
-    roles: [quest-giver, beginner-safe]
+    roles: [quest-giver]
     schedule: none
     dialogue: martha
     trainer: none
@@ -276,7 +276,7 @@ npcs:
         pitch: 0.0,
       }
     pose: standing
-    roles: [quest-giver, beginner-safe]
+    roles: [quest-giver]
     schedule: none
     dialogue: mason
     trainer: none
@@ -294,7 +294,7 @@ npcs:
         pitch: 0.0,
       }
     pose: standing
-    roles: [quest-giver, beginner-safe]
+    roles: [quest-giver]
     schedule: none
     dialogue: stanley
     trainer: none
@@ -312,7 +312,7 @@ npcs:
         pitch: 0.0,
       }
     pose: standing
-    roles: [quest-giver, beginner-safe]
+    roles: [quest-giver]
     schedule: none
     dialogue: bridge-hobo
     trainer: none
@@ -323,14 +323,14 @@ npcs:
     home:
       {
         world: minecraft:overworld,
-        x: -27.5,
-        y: 72.0,
-        z: -31.5,
+        x: -16.5,
+        y: 76.0,
+        z: 63.5,
         yaw: 180.0,
         pitch: 0.0,
       }
     pose: standing
-    roles: [quest-giver, beginner-safe]
+    roles: [quest-giver]
     schedule: none
     dialogue: walter
     trainer: none
@@ -348,7 +348,7 @@ npcs:
         pitch: 0.0,
       }
     pose: standing
-    roles: [quest-giver, beginner-safe]
+    roles: [quest-giver]
     schedule: none
     dialogue: addison
     trainer: none
@@ -359,14 +359,14 @@ npcs:
     home:
       {
         world: minecraft:overworld,
-        x: -11.5,
+        x: -16.5,
         y: 67.0,
-        z: 70.5,
+        z: 69.5,
         yaw: 180.0,
         pitch: 0.0,
       }
     pose: standing
-    roles: [quest-giver, beginner-safe]
+    roles: [quest-giver]
     schedule: none
     dialogue: iovita
     trainer: none
@@ -377,14 +377,14 @@ npcs:
     home:
       {
         world: minecraft:overworld,
-        x: 41.5,
+        x: 42.5,
         y: 67.0,
-        z: 9.5,
+        z: 11.5,
         yaw: 180.0,
         pitch: 0.0,
       }
     pose: standing
-    roles: [quest-giver, guard, beginner-safe]
+    roles: [quest-giver, guard]
     schedule: none
     dialogue: guard-captain
     trainer: none
@@ -402,7 +402,7 @@ npcs:
         pitch: 0.0,
       }
     pose: standing
-    roles: [quest-giver, beginner-safe]
+    roles: [quest-giver]
     schedule: none
     dialogue: edgar
     trainer: none
@@ -420,7 +420,7 @@ npcs:
         pitch: 0.0,
       }
     pose: standing
-    roles: [quest-giver, beginner-safe]
+    roles: [quest-giver]
     schedule: none
     dialogue: alger
     trainer: none
@@ -438,7 +438,7 @@ npcs:
         pitch: 0.0,
       }
     pose: standing
-    roles: [quest-giver, beginner-safe]
+    roles: [quest-giver]
     schedule: none
     dialogue: cade
     trainer: none
@@ -449,14 +449,14 @@ npcs:
     home:
       {
         world: minecraft:overworld,
-        x: -75.5,
+        x: -77.5,
         y: 69.0,
-        z: 24.5,
+        z: 27.5,
         yaw: 180.0,
         pitch: 0.0,
       }
     pose: standing
-    roles: [quest-giver, beginner-safe]
+    roles: [quest-giver]
     schedule: none
     dialogue: oswin
     trainer: none
@@ -474,7 +474,7 @@ npcs:
         pitch: 0.0,
       }
     pose: standing
-    roles: [quest-giver, beginner-safe]
+    roles: [quest-giver]
     schedule: none
     dialogue: fergus
     trainer: none
@@ -510,7 +510,7 @@ npcs:
         pitch: 0.0,
       }
     pose: standing
-    roles: [quest-giver, beginner-safe]
+    roles: [quest-giver]
     schedule: none
     dialogue: lenox
     trainer: none
@@ -521,14 +521,14 @@ npcs:
     home:
       {
         world: minecraft:overworld,
-        x: -49.5,
+        x: -52.5,
         y: 70.0,
-        z: 25.5,
+        z: 21.5,
         yaw: 180.0,
         pitch: 0.0,
       }
     pose: standing
-    roles: [quest-giver, beginner-safe]
+    roles: [quest-giver]
     schedule: none
     dialogue: leight
     trainer: none
@@ -539,14 +539,14 @@ npcs:
     home:
       {
         world: minecraft:overworld,
-        x: -39.5,
-        y: 60.0,
-        z: 165.5,
+        x: -28.5,
+        y: 67.0,
+        z: 155.5,
         yaw: 180.0,
         pitch: 0.0,
       }
     pose: standing
-    roles: [quest-giver, beginner-safe]
+    roles: [quest-giver]
     schedule: none
     dialogue: winston
     trainer: none
@@ -564,7 +564,7 @@ npcs:
         pitch: 0.0,
       }
     pose: standing
-    roles: [quest-giver, beginner-safe]
+    roles: [quest-giver]
     schedule: none
     dialogue: bobert
     trainer: none
@@ -575,14 +575,14 @@ npcs:
     home:
       {
         world: minecraft:overworld,
-        x: 68.5,
+        x: 64.5,
         y: 69.0,
-        z: 64.5,
+        z: 66.5,
         yaw: 180.0,
         pitch: 0.0,
       }
     pose: standing
-    roles: [quest-giver, beginner-safe]
+    roles: [quest-giver]
     schedule: none
     dialogue: anna
     trainer: none
@@ -593,14 +593,14 @@ npcs:
     home:
       {
         world: minecraft:overworld,
-        x: -37.5,
+        x: -39.5,
         y: 64.0,
         z: 1.5,
         yaw: 180.0,
         pitch: 0.0,
       }
     pose: standing
-    roles: [quest-board, beginner-safe]
+    roles: [quest-board]
     schedule: none
     dialogue: quest-board
     trainer: none

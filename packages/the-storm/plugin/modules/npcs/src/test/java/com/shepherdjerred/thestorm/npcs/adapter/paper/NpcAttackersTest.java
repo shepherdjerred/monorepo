@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.shepherdjerred.thestorm.core.players.CombatSource;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Player;
@@ -19,11 +20,11 @@ final class NpcAttackersTest {
     var source = mock(DamageSource.class);
     when(arrow.getShooter()).thenReturn(player);
     when(source.getDirectEntity()).thenReturn(arrow);
-    assertThat(NpcAttackers.attacker(source)).contains(player);
+    assertThat(CombatSource.attacker(source)).contains(player);
     var tnt = mock(TNTPrimed.class);
     when(tnt.getSource()).thenReturn(player);
     when(source.getDirectEntity()).thenReturn(tnt);
-    assertThat(NpcAttackers.attacker(source)).contains(player);
+    assertThat(CombatSource.attacker(source)).contains(player);
   }
 
   @Test
@@ -32,7 +33,7 @@ final class NpcAttackersTest {
     var event = mock(EntityDamageByEntityEvent.class);
     when(event.getDamageSource()).thenReturn(mock(DamageSource.class));
     when(event.getDamager()).thenReturn(player);
-    assertThat(NpcAttackers.attacker(event)).contains(player);
-    assertThat(NpcAttackers.attacker(mock(DamageSource.class))).isEmpty();
+    assertThat(CombatSource.attacker(event)).contains(player);
+    assertThat(CombatSource.attacker(mock(DamageSource.class))).isEmpty();
   }
 }

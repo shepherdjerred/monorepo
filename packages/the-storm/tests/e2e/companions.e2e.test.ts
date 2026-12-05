@@ -1,6 +1,12 @@
 import { describe, expect } from "vitest";
 import { test } from "./fixtures.ts";
-import { waitUntil } from "./harness/bot.ts";
+import {
+  connectBot,
+  disconnectBot,
+  waitForMessage,
+  waitUntil,
+} from "./harness/bot.ts";
+import { brainControlUrl } from "./harness/fake-brain.ts";
 import type { RconClient } from "#e2e/harness/rcon.ts";
 
 async function untilStatus(
@@ -29,6 +35,77 @@ function identities(status: string) {
 }
 
 describe("Citizens survival companions on Paper", () => {
+  test("Beginner's Luck protects both the human and a roaming companion", async ({
+    bot,
+    brain,
+    rcon,
+    server,
+    secondBot,
+  }) => {
+    const control = brainControlUrl(brain.port, "/v1/__control/beginners");
+    const setBeginners = async (ids: string[]) => {
+      const response = await fetch(control, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(ids),
+      });
+      expect(response.ok).toBe(true);
+    };
+    await setBeginners([bot.player.uuid]);
+    try {
+      await disconnectBot(bot);
+      const human = await connectBot({
+        host: server.host,
+        port: server.gamePort,
+        username: bot.username,
+      });
+      try {
+        const ready = waitForMessage(
+          human,
+          /You take 10% of ordinary mob damage/u,
+        );
+        human.chat("/beginnersluck");
+        await ready;
+        await untilStatus(rcon, (status) => status.includes("rowan uuid="));
+        await rcon.command(`companiontest visit ${human.username}`);
+        const command = (text: string) =>
+          rcon.command(`execute at ${human.username} run ${text}`);
+        await command(`minecraft:tp ${secondBot.username} ~4 ~ ~`);
+        const veteranReady = waitForMessage(
+          secondBot,
+          /Beginner's luck is off/u,
+        );
+        secondBot.chat("/beginnersluck");
+        await veteranReady;
+        // Citizens respawns bodies during the visit. Let vanilla's spawn protection expire.
+        await human.waitForTicks(65);
+        const rowan = '@e[name="Rowan [NPC]",limit=1]';
+        const health = (target: string) =>
+          command(`data get entity ${target} Health`);
+        const npcBefore = await health(rowan);
+        const humanBefore = await health(human.username);
+        expect(npcBefore).toMatch(/entity data: [\d.]+f/u);
+        expect(humanBefore).toMatch(/entity data: [\d.]+f/u);
+        await command(
+          `damage ${rowan} 100 minecraft:arrow by ${human.username}`,
+        );
+        await command(
+          `damage ${human.username} 4 minecraft:player_attack by ${rowan}`,
+        );
+        expect(await health(rowan)).toBe(npcBefore);
+        expect(await health(human.username)).toBe(humanBefore);
+        const controlHit = await command(
+          `damage ${rowan} 1 minecraft:player_attack by ${secondBot.username}`,
+        );
+        expect(await health(rowan), controlHit).not.toBe(npcBefore);
+      } finally {
+        await disconnectBot(human);
+      }
+    } finally {
+      await setBeginners([]);
+    }
+  });
+
   test("native crafting and placement consume items and honor cancellation and claims", async ({
     bot,
     rcon,
