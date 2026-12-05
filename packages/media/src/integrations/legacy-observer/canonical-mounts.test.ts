@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { legacyObserver } from "./runtime.ts";
 import { canonicalFixture } from "./canonical-fixture.ts";
+import type { Resource } from "./wire.ts";
 
 test("canonical-only observation binds both real Pod mounts without requesting a fictitious legacy mount", async () => {
   const f = canonicalFixture();
@@ -36,6 +37,122 @@ test("canonical-only observation binds both real Pod mounts without requesting a
     ),
   );
 });
+
+function recreateFixture() {
+  const f = canonicalFixture();
+  f.deployment.spec["strategy"] = { type: "Recreate" };
+  const previousWorkerSpec = {
+    ...f.pod.spec,
+    containers: [{ name: "media-files", image: "media-files:previous" }],
+  };
+  const previousSet: Resource = {
+    ...f.replicaSet,
+    metadata: {
+      ...f.replicaSet.metadata,
+      name: "media-media-files-previous-set",
+      uid: "files-previous-set",
+      generation: 2,
+    },
+    spec: { replicas: 0, template: { spec: previousWorkerSpec } },
+    status: {
+      observedGeneration: 2,
+      replicas: 0,
+      readyReplicas: 0,
+      availableReplicas: 0,
+    },
+  };
+  const terminated = {
+    containerID: "containerd://previous-files",
+    exitCode: 1,
+    finishedAt: "2026-12-04T05:05:25Z",
+  };
+  const previousPod: Resource = {
+    ...f.pod,
+    spec: previousWorkerSpec,
+    metadata: {
+      ...f.pod.metadata,
+      name: "media-media-files-previous-pod",
+      uid: "files-previous-pod",
+      ownerReferences: [
+        {
+          kind: "ReplicaSet",
+          name: previousSet.metadata.name,
+          uid: previousSet.metadata.uid,
+        },
+      ],
+    },
+    status: {
+      phase: "Failed",
+      reason: "Terminated",
+      conditions: [
+        { type: "Ready", status: "False" },
+        {
+          type: "DisruptionTarget",
+          status: "True",
+          reason: "TerminationByKubelet",
+        },
+        {
+          type: "PodReadyToStartContainers",
+          status: "False",
+          reason: "PodSandboxNotReady",
+        },
+      ],
+      containerStatuses: [
+        { name: "media-files", ready: false, state: { terminated } },
+      ],
+    },
+  };
+  f.resources.push(previousSet, previousPod);
+  return { ...f, previousSet, previousPod, terminated };
+}
+
+test("canonical observation binds the current Recreate worker alongside its stopped predecessor", async () => {
+  const f = recreateFixture();
+  const evidence = await legacyObserver(f.request).observeCanonicalMounts();
+  expect(evidence.mounts.map((mount) => mount.podUid)).toEqual([
+    f.pod.metadata.uid,
+    f.pod.metadata.uid,
+  ]);
+  expect(
+    f.requested.some((item) =>
+      item.endsWith(`/${f.previousPod.metadata.name}`),
+    ),
+  ).toBe(false);
+});
+
+test.each([
+  "node-lost",
+  "last-state-only",
+  "active-replicas",
+  "stale-replica-set",
+  "current-template",
+  "terminating",
+  "unknown-lineage",
+])("canonical observation protects a prior Pod with %s", async (mode) => {
+  const f = recreateFixture();
+  if (mode === "node-lost") f.previousPod.status["reason"] = "NodeLost";
+  if (mode === "last-state-only")
+    f.previousPod.status["containerStatuses"] = [
+      {
+        name: "media-files",
+        ready: false,
+        state: { running: {} },
+        lastState: { terminated: f.terminated },
+      },
+    ];
+  if (mode === "active-replicas") f.previousSet.status["replicas"] = 1;
+  if (mode === "stale-replica-set")
+    f.previousSet.status["observedGeneration"] = 1;
+  if (mode === "current-template")
+    f.previousSet.spec["template"] = { spec: f.pod.spec };
+  if (mode === "terminating")
+    f.previousPod.metadata.deletionTimestamp = new Date().toISOString();
+  if (mode === "unknown-lineage") f.previousPod.metadata.ownerReferences = [];
+  await expect(
+    legacyObserver(f.request).observeCanonicalMounts(),
+  ).rejects.toThrow("canonical_worker_not_unique");
+});
+
 test.each(["terminating", "old-template", "competing-poller", "not-ready"])(
   "canonical-only proof protects %s",
   async (mode) => {
