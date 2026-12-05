@@ -52,6 +52,8 @@ const RWF_RECORDING_SECRET_NAME = "minecraft-tsmc-rwf-recording";
 const COREPROTECT_SECRET_NAME = "minecraft-tsmc-coreprotect";
 // MCBridge agent API (packages/the-storm/plugin/bridge); port-forward only.
 const MC_BRIDGE_PORT = 25_580;
+const BEDROCK_PORT = 19_132;
+const BEDROCK_NODE_PORT = 30_004;
 
 /**
  * The Paper version baked into docker.io/shepherdjerred/the-storm-server. The
@@ -159,6 +161,74 @@ export function createMinecraftTsmcResources(chart: Chart): void {
   });
 }
 
+/**
+ * Keep the RakNet and NetherNet container ports without a chart Service.
+ * `service.enabled` is what adds the container port. `embedded` puts that port
+ * on the ClusterIP Service and skips `minecraft-tsmc-<name>`. This cluster
+ * allocates a NodePort number once, so a second Service cannot also take
+ * 30004 for TCP.
+ */
+function bedrockContainerPort(protocol: "TCP" | "UDP", name: string) {
+  return {
+    service: {
+      enabled: true,
+      embedded: true,
+      port: BEDROCK_PORT,
+    },
+    protocol,
+    containerPort: BEDROCK_PORT,
+    name,
+    ingress: { enabled: false },
+  };
+}
+
+/**
+ * Public Bedrock on node 30004. UDP is RakNet. TCP is NetherNet signaling.
+ * The router publishes both as 19132 and, for saved servers, as 30004.
+ * Gameplay stays on the separate UDP 30005 Service.
+ */
+function bedrockNodePortService(): object {
+  const chartVersion = versions.minecraft;
+  return {
+    apiVersion: "v1",
+    kind: "Service",
+    metadata: {
+      name: "minecraft-tsmc-bedrock",
+      namespace: NAMESPACE,
+      labels: {
+        app: "minecraft-tsmc-bedrock",
+        chart: `minecraft-${chartVersion}`,
+        release: "minecraft-tsmc",
+        heritage: "Helm",
+        "app.kubernetes.io/name": "minecraft",
+        "app.kubernetes.io/instance": "minecraft-tsmc",
+        "app.kubernetes.io/version": chartVersion,
+      },
+    },
+    spec: {
+      type: "NodePort",
+      externalTrafficPolicy: "Local",
+      selector: { app: "minecraft-tsmc" },
+      ports: [
+        {
+          name: "bedrock",
+          port: BEDROCK_PORT,
+          targetPort: "bedrock",
+          nodePort: BEDROCK_NODE_PORT,
+          protocol: "UDP",
+        },
+        {
+          name: "nether-signal",
+          port: BEDROCK_PORT,
+          targetPort: "nether-signal",
+          nodePort: BEDROCK_NODE_PORT,
+          protocol: "TCP",
+        },
+      ],
+    },
+  };
+}
+
 export function createMinecraftTsmcApp(chart: Chart) {
   createMinecraftTsmcResources(chart);
 
@@ -173,7 +243,7 @@ export function createMinecraftTsmcApp(chart: Chart) {
     },
     initContainers: [blueMapStorageInit()],
     extraVolumes: blueMapStorageVolumes(),
-    extraDeploy: blueMapStorageResources(),
+    extraDeploy: [...blueMapStorageResources(), bedrockNodePortService()],
     strategyType: "RollingUpdate",
     // mc-router annotation for hostname-based routing (must be top-level)
     serviceAnnotations: {
@@ -233,41 +303,8 @@ export function createMinecraftTsmcApp(chart: Chart) {
 
       extraPorts: [
         getMinecraftBlueMapPort(),
-        {
-          // RakNet UDP. The forum status ping and older server-list checks
-          // use this port. Bedrock 26.60 clients join through the TCP and
-          // WebRTC ports below. Continuous availability means Bedrock players
-          // do not depend on a Java connection waking the server.
-          service: {
-            enabled: true,
-            type: "NodePort",
-            port: 19_132,
-            nodePort: 30_004,
-            externalTrafficPolicy: "Local",
-          },
-          protocol: "UDP",
-          containerPort: 19_132,
-          name: "bedrock",
-          ingress: { enabled: false },
-        },
-        {
-          // NetherNet signaling. The router publishes this NodePort as public
-          // TCP 19132 and, for saved servers, TCP 30004. The same NodePort
-          // number is free for TCP because the RakNet service is UDP.
-          // The chart uses this as a Kubernetes port name, which allows 15
-          // characters.
-          service: {
-            enabled: true,
-            type: "NodePort",
-            port: 19_132,
-            nodePort: 30_004,
-            externalTrafficPolicy: "Local",
-          },
-          protocol: "TCP",
-          containerPort: 19_132,
-          name: "nether-signal",
-          ingress: { enabled: false },
-        },
+        bedrockContainerPort("UDP", "bedrock"),
+        bedrockContainerPort("TCP", "nether-signal"),
         {
           // NetherNet gameplay. Geyser tells clients to use the IPv4-only
           // address ipv4.ddns.sjer.red:19133 after the signaling handshake.
