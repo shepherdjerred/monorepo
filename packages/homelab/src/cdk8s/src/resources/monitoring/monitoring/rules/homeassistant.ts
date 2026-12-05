@@ -166,8 +166,8 @@ function feederRules(
 /**
  * Physical household chores and appliance faults carry `category: "household"`
  * and hold firing across brief `Recreate` pod restarts of `homeassistant` or
- * `trmnl-dashboard`. Software, telemetry, and integration availability alerts
- * omit `category: "household"` so they route and triage as Ops incidents.
+ * `temporal-home-worker`. Software, telemetry, and integration availability
+ * alerts omit `category: "household"` so they route and triage as Ops incidents.
  * Recording rules keep their series labels unchanged.
  */
 export const HOME_ASSISTANT_ALERT_CATEGORY = "household";
@@ -237,7 +237,7 @@ function getUncategorizedHomeAssistantRuleGroups(): PrometheusRuleSpecGroups[] {
       rules: [
         createSensorAlert({
           name: "LitterRobotLitterLow",
-          entity: "max by (namespace) (trmnl_petcare_litter_percent)",
+          entity: "max by (namespace) (petcare_litter_percent)",
           condition: "<",
           threshold: 60,
           description:
@@ -247,7 +247,7 @@ function getUncategorizedHomeAssistantRuleGroups(): PrometheusRuleSpecGroups[] {
         expressionAlert({
           name: "LitterRobotWasteHigh",
           expression:
-            "max by (namespace) (trmnl_petcare_litter_waste_percent) > 60 and max by (namespace) (trmnl_petcare_litter_waste_percent) <= 80",
+            "max by (namespace) (petcare_litter_waste_percent) > 60 and max by (namespace) (petcare_litter_waste_percent) <= 80",
           description:
             "The storage room Litter-Robot 5 waste drawer is {{ $value }}% full and approaching capacity. Empty the waste drawer liner soon so automatic cycling does not pause.",
           summary: "Storage Litter-Robot 5 waste drawer is over 60% full",
@@ -255,7 +255,7 @@ function getUncategorizedHomeAssistantRuleGroups(): PrometheusRuleSpecGroups[] {
         }),
         createSensorAlert({
           name: "LitterRobotWasteCritical",
-          entity: "max by (namespace) (trmnl_petcare_litter_waste_percent)",
+          entity: "max by (namespace) (petcare_litter_waste_percent)",
           condition: ">",
           threshold: 80,
           description:
@@ -273,7 +273,7 @@ function getUncategorizedHomeAssistantRuleGroups(): PrometheusRuleSpecGroups[] {
         expressionAlert({
           name: "LitterRobotHopperLowOrDisconnected",
           expression:
-            'max by (namespace) (trmnl_petcare_litter_hopper_status{status=~"low|empty|disconnected|unknown"}) == 1 and on (namespace) max by (namespace) (trmnl_petcare_litter_source_fresh) == 1',
+            'max by (namespace) (petcare_litter_hopper_status{status=~"low|empty|disconnected|unknown"}) == 1 and on (namespace) max by (namespace) (petcare_litter_source_fresh) == 1',
           description:
             "The storage room Litter-Robot 5 LitterHopper is low, empty, disconnected, or reporting an unknown status, preventing automatic litter refills. Refill the hopper and check that it is seated and connected in the Whisker app.",
           summary: "Storage Litter-Robot 5 hopper is low or disconnected",
@@ -281,7 +281,7 @@ function getUncategorizedHomeAssistantRuleGroups(): PrometheusRuleSpecGroups[] {
         expressionAlert({
           name: "LitterRobotHopperFault",
           expression:
-            'max by (namespace) (trmnl_petcare_litter_hopper_status{status=~"jammed|motor-fault|fault"}) == 1 and on (namespace) max by (namespace) (trmnl_petcare_litter_source_fresh) == 1',
+            'max by (namespace) (petcare_litter_hopper_status{status=~"jammed|motor-fault|fault"}) == 1 and on (namespace) max by (namespace) (petcare_litter_source_fresh) == 1',
           description:
             "The storage room Litter-Robot 5 LitterHopper is reporting a jam or motor fault, stopping automatic globe refills. Inspect the hopper dispense chute for obstructions, reseat the hopper, and clear the fault on the unit or Whisker app.",
           summary: "Storage Litter-Robot 5 hopper has a fault",
@@ -291,7 +291,7 @@ function getUncategorizedHomeAssistantRuleGroups(): PrometheusRuleSpecGroups[] {
         expressionAlert({
           name: "LitterRobotFault",
           expression:
-            'max by (namespace) (trmnl_petcare_litter_fault == 1 or trmnl_petcare_litter_online == 0 or trmnl_petcare_litter_hopper_installed == 0 or trmnl_petcare_litter_hopper_enabled == 0) and on (namespace) max by (namespace) (trmnl_petcare_litter_source_fresh) == 1 unless on () (max(homeassistant_binary_sensor_state{entity="binary_sensor.litter_robot_problem"}) == 1)',
+            'max by (namespace) (petcare_litter_fault == 1 or petcare_litter_online == 0 or petcare_litter_hopper_installed == 0 or petcare_litter_hopper_enabled == 0) and on (namespace) max by (namespace) (petcare_litter_source_fresh) == 1 unless on () (max(homeassistant_binary_sensor_state{entity="binary_sensor.litter_robot_problem"}) == 1)',
           description:
             "The storage room Litter-Robot 5 has reported a hardware fault, dirty laser sensor, removed bonnet or drawer, offline status, or disabled hopper for 15 minutes. Inspect the unit and Whisker app diagnostics to clear obstructions, clean the sensors, or restore Wi-Fi.",
           summary: "Storage Litter-Robot 5 has a hardware or offline fault",
@@ -301,16 +301,16 @@ function getUncategorizedHomeAssistantRuleGroups(): PrometheusRuleSpecGroups[] {
         expressionAlert({
           name: "LitterRobotDiagnosticsStale",
           expression:
-            'trmnl_petcare_source_up{source="whisker"} == 0 or trmnl_petcare_litter_source_fresh == 0 or absent(trmnl_petcare_litter_source_fresh) or time() - trmnl_petcare_whisker_last_success_timestamp_seconds > 900 or absent(trmnl_petcare_whisker_last_success_timestamp_seconds)',
+            'max(petcare_source_up{source="whisker"}) == 0 or max(petcare_litter_source_fresh) == 0 or absent(petcare_litter_source_fresh) or time() - max(petcare_whisker_last_success_timestamp_seconds) > 900 or absent(petcare_whisker_last_success_timestamp_seconds)',
           description:
-            "Validated Whisker API diagnostics for the storage room Litter-Robot 5 have not succeeded in over 15 minutes, blinding fault and waste-level alerts. Check the trmnl-dashboard petcare exporter logs, Whisker API credentials, and Home Assistant entity availability.",
+            "Validated Whisker API diagnostics for the storage room Litter-Robot 5 have not succeeded in over 15 minutes, blinding fault and waste-level alerts. Check temporal-home-worker logs, the litter-robot-metrics Temporal schedule, Whisker API credentials, and Home Assistant entity availability.",
           summary: "Storage Litter-Robot 5 Whisker diagnostics are stale",
           duration: "10m",
         }),
         expressionAlert({
           name: "LitterRobotEntitiesStale",
           expression:
-            "trmnl_petcare_litter_ha_mismatch == 1 or absent(trmnl_petcare_litter_ha_mismatch)",
+            "max(petcare_litter_ha_mismatch) == 1 or absent(petcare_litter_ha_mismatch)",
           description:
             "Home Assistant's Litter-Robot 5 entities have disagreed with fresh Whisker API diagnostics for 10 minutes, leaving HA dashboards and automations with stale state. Reload the Whisker integration in Home Assistant and check Home Assistant logs for API errors.",
           summary:
@@ -320,7 +320,7 @@ function getUncategorizedHomeAssistantRuleGroups(): PrometheusRuleSpecGroups[] {
         expressionAlert({
           name: "LitterRobotFilterOverdue",
           expression:
-            "time() > max by (namespace) (trmnl_petcare_litter_filter_due_timestamp_seconds)",
+            "time() > max by (namespace) (petcare_litter_filter_due_timestamp_seconds)",
           description:
             "The storage room Litter-Robot 5 carbon filter is past its replacement date, reducing odor control. Replace the carbon filter in the globe pocket and reset the filter timer in the Whisker app.",
           summary:

@@ -54,6 +54,7 @@ import {
   petCareAlerts as _petCareAlerts,
   type PetCareAlertsState,
 } from "./ha/pet-care-alerts.ts";
+import { runLitterRobotMetricsPoll as _runLitterRobotMetricsPoll } from "./ha/litter-robot-metrics.ts";
 import { runVacuumIfNotHome as _runVacuumIfNotHome } from "./ha/run-vacuum-if-not-home.ts";
 import { motionLight as _motionLight } from "./ha/motion-light.ts";
 import { sleepAc as _sleepAc, sleepMusic as _sleepMusic } from "./ha/sleep.ts";
@@ -224,6 +225,7 @@ export const applyClimateSchedule = (): Promise<void> =>
   _applyClimateSchedule();
 export const reconcileRoborock = (): Promise<void> => _reconcileRoborock();
 export const petCareAlerts = (s: PetCareAlertsState = {}) => _petCareAlerts(s);
+export const runLitterRobotMetricsPoll = () => _runLitterRobotMetricsPoll();
 export const runVacuumIfNotHome = (): Promise<void> => _runVacuumIfNotHome();
 export async function motionLight(room: MotionLightRoom): Promise<void> {
   return _motionLight(room);

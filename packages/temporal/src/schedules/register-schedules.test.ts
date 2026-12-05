@@ -767,6 +767,9 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   // Reads presence, weather, and two climate entities, then returns.
   // Weather and Home Assistant retries stay inside activity budgets.
   "applyClimateSchedule",
+  // Awaits one bounded HA + Whisker LR5 poll Activity on temporal-home-worker;
+  // no Workflow-level sleeps.
+  "runLitterRobotMetricsPoll",
 ]);
 
 const SLACK_MS = 5 * ONE_MINUTE;
