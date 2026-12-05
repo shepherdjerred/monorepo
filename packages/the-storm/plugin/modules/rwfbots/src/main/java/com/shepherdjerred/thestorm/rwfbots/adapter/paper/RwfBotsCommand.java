@@ -40,6 +40,7 @@ public final class RwfBotsCommand {
   private final Governor governor;
   private final BotTicker ticker;
   private final SlotOverlay overlay;
+  private final BondRuntime bonds;
   private final Permission permission =
       new Permission(PERMISSION, "Inspect the Search and Destroy bots", PermissionDefault.OP);
 
@@ -51,9 +52,15 @@ public final class RwfBotsCommand {
    * @param governor the load governor
    * @param ticker the main-thread driver
    * @param overlay draws the slots for a viewer
+   * @param bonds active bonding runtime diagnostics
    */
   record Parts(
-      Roster roster, ThinkLoop loop, Governor governor, BotTicker ticker, SlotOverlay overlay) {}
+      Roster roster,
+      ThinkLoop loop,
+      Governor governor,
+      BotTicker ticker,
+      SlotOverlay overlay,
+      BondRuntime bonds) {}
 
   RwfBotsCommand(Parts parts) {
     this.roster = parts.roster();
@@ -61,6 +68,7 @@ public final class RwfBotsCommand {
     this.governor = parts.governor();
     this.ticker = parts.ticker();
     this.overlay = parts.overlay();
+    this.bonds = parts.bonds();
   }
 
   public void register(Commands commands) {
@@ -92,6 +100,7 @@ public final class RwfBotsCommand {
                                     load(
                                         ctx.getSource().getSender(), ticker.drainLoadTelemetry()))))
                 .then(Commands.literal("slots").executes(ctx -> slots(ctx.getSource().getSender())))
+                .then(Commands.literal("bonds").executes(ctx -> bonds(ctx.getSource().getSender())))
                 .then(
                     Commands.literal("learning")
                         .executes(ctx -> learning(ctx.getSource().getSender())))
@@ -188,6 +197,13 @@ public final class RwfBotsCommand {
   private int reset(Audience to) {
     ticker.resetLoadTelemetry();
     info(to, "load telemetry reset");
+    return OK;
+  }
+
+  private int bonds(Audience to) {
+    for (var line : bonds.debugLines()) {
+      info(to, line);
+    }
     return OK;
   }
 

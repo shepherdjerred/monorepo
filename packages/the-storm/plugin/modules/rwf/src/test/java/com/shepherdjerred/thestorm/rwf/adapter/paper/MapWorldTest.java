@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.config.ConfigFiles;
+import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.schedule.PaperScheduler;
 import com.shepherdjerred.thestorm.core.world.AuditedBlockChanges;
 import com.shepherdjerred.thestorm.rwf.RwfHarness;
@@ -44,7 +45,8 @@ class MapWorldTest {
                   new BattleSoundLog(harness.clock),
                   new TacticalReportLog(harness.clock),
                   new com.shepherdjerred.thestorm.core.players.PlayerVisibilityControl(plugin),
-                  new com.shepherdjerred.thestorm.core.world.SealedWorlds()));
+                  new com.shepherdjerred.thestorm.core.world.SealedWorlds(),
+                  new Services()));
       var resources = new MapResourceRegistry();
       var requests = new ArrayList<CompletableFuture<Void>>();
       var subscription =

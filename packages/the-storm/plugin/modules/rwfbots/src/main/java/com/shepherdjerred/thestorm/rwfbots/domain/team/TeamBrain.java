@@ -82,21 +82,64 @@ public final class TeamBrain {
    * @param snapshot the world
    * @param bots the living bots on the team
    * @param members each bot's archetype, quirks, role weights and kit
+   * @param buddyAffinities per-bot non-negative affinity bonuses toward human teammates on support
+   *     slots
    */
   public record TeamSituation(
       NavArtifact nav,
       WorldSnapshot snapshot,
       List<CombatantView> bots,
-      Map<CombatantId, SlotFit.Member> members) {
+      Map<CombatantId, SlotFit.Member> members,
+      Map<CombatantId, Map<CombatantId, Double>> buddyAffinities) {
+
+    public TeamSituation(
+        NavArtifact nav,
+        WorldSnapshot snapshot,
+        List<CombatantView> bots,
+        Map<CombatantId, SlotFit.Member> members) {
+      this(nav, snapshot, bots, members, Map.of());
+    }
 
     public TeamSituation {
       bots = List.copyOf(bots);
       members = Map.copyOf(members);
+      buddyAffinities = copyBuddyAffinities(buddyAffinities);
       for (var bot : bots) {
         if (!members.containsKey(bot.id())) {
           throw new IllegalArgumentException("no member record for " + bot.id());
         }
       }
+    }
+
+    /** Defensively copies and validates a bot-to-human buddy affinity map. */
+    public static Map<CombatantId, Map<CombatantId, Double>> copyBuddyAffinities(
+        Map<CombatantId, Map<CombatantId, Double>> source) {
+      if (source.isEmpty()) {
+        return Map.of();
+      }
+      var outer = new java.util.HashMap<CombatantId, Map<CombatantId, Double>>();
+      for (var entry : source.entrySet()) {
+        var inner = Map.copyOf(entry.getValue());
+        for (var bonus : inner.entrySet()) {
+          var value = bonus.getValue();
+          if (!Double.isFinite(value) || value < 0) {
+            throw new IllegalArgumentException(
+                "buddy affinity must be finite and non-negative for "
+                    + entry.getKey()
+                    + " -> "
+                    + bonus.getKey()
+                    + ": "
+                    + value);
+          }
+        }
+        outer.put(entry.getKey(), inner);
+      }
+      return Map.copyOf(outer);
+    }
+
+    /** The affinity bonus {@code bot} gains on a support slot accompanying {@code human}. */
+    public double buddyAffinity(CombatantId bot, CombatantId human) {
+      return buddyAffinities.getOrDefault(bot, Map.of()).getOrDefault(human, 0.0);
     }
 
     /**
@@ -631,12 +674,15 @@ public final class TeamBrain {
   static double profit(Dealing dealing, CombatantView bot, Slot slot, double distance) {
     var member = dealing.situation().memberOf(bot.id());
     var held = slot.key().equals(dealing.previous().assignment().get(bot.id()));
+    var affinity =
+        slot.buddy().map(human -> dealing.situation().buddyAffinity(bot.id(), human)).orElse(0.0);
     return SlotFit.of(member, slot, dealing.nuke() && slot.kind() == SlotKind.PLANT)
         - DISTANCE_WEIGHT
             * Math.min(distance, DISTANCE_CAP)
             / DISTANCE_SCALE
             * (slot.role() == Role.RETAKE || slot.key().equals(Playbook.HOLD) ? 4 : 1)
         + (held ? STICKY : 0)
+        + affinity
         - HumanSupport.cost(slot, bot, dealing.situation().snapshot())
         - (slot.role() == Role.RETAKE && dealing.pinned().contains(bot.id()) ? HANDOFF : 0)
         - cutDrift(dealing, bot, slot);

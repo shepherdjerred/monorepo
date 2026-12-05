@@ -3,12 +3,17 @@ package com.shepherdjerred.thestorm.rwfbots.adapter.paper;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.rwf.app.BotActions;
+import com.shepherdjerred.thestorm.rwf.app.BotBondView;
 import com.shepherdjerred.thestorm.rwf.app.BotRoster;
+import com.shepherdjerred.thestorm.rwf.app.CombatModifiers;
 import com.shepherdjerred.thestorm.rwf.app.CombatantActions;
 import com.shepherdjerred.thestorm.rwf.app.MatchEvents;
 import com.shepherdjerred.thestorm.rwf.app.MatchView;
 import com.shepherdjerred.thestorm.rwfbots.adapter.content.RwfBotsConfig;
 import com.shepherdjerred.thestorm.rwfbots.adapter.record.GzipTraceFiles;
+import com.shepherdjerred.thestorm.rwfbots.app.BondCache;
+import com.shepherdjerred.thestorm.rwfbots.app.BondStore;
+import com.shepherdjerred.thestorm.rwfbots.app.BondingGate;
 import com.shepherdjerred.thestorm.rwfbots.app.ChatGate;
 import com.shepherdjerred.thestorm.rwfbots.app.DecisionGate;
 import com.shepherdjerred.thestorm.rwfbots.app.Governor;
@@ -47,6 +52,7 @@ public final class RwfBotsPaper {
   private final Optional<GzipTraceFiles> traces;
   private final Optional<BotChat> chat;
   private final Optional<com.shepherdjerred.thestorm.chat.app.Subscription> heard;
+  private final BondRuntime bonds;
   private final com.shepherdjerred.thestorm.rwfbots.app.learning.MatchLearning learning;
 
   private RwfBotsPaper(Parts parts) {
@@ -61,6 +67,7 @@ public final class RwfBotsPaper {
     this.traces = parts.traces();
     this.chat = parts.chat();
     this.heard = parts.heard();
+    this.bonds = parts.bonds();
     this.learning = parts.learning();
   }
 
@@ -76,6 +83,7 @@ public final class RwfBotsPaper {
       Optional<GzipTraceFiles> traces,
       Optional<BotChat> chat,
       Optional<com.shepherdjerred.thestorm.chat.app.Subscription> heard,
+      BondRuntime bonds,
       com.shepherdjerred.thestorm.rwfbots.app.learning.MatchLearning learning) {}
 
   /**
@@ -99,6 +107,9 @@ public final class RwfBotsPaper {
       NavCatalog nav,
       StatsCache stats,
       PersonalityStatsStore store,
+      BondCache bondCache,
+      BondStore bondStore,
+      BondingGate bondingGate,
       Bodies bodies,
       World world,
       World lobbyWorld,
@@ -145,6 +156,23 @@ public final class RwfBotsPaper {
                 app.config(),
                 module.random(),
                 module.logger()));
+    var bonds =
+        new BondRuntime(
+            new BondRuntime.Parts(
+                app.config().bonding().enabled(),
+                app.config().bonding().toSettings(),
+                Duration.ofSeconds(app.config().bonding().flagRefreshSeconds()),
+                app.bondingGate(),
+                app.bondCache(),
+                app.bondStore(),
+                app.personalities(),
+                roster,
+                loop,
+                module.scheduler(),
+                module.time(),
+                module.logger()));
+    roster.bonding(bonds);
+    bonds.start();
     var stimuli =
         new StimulusCollector(
             services.require(com.shepherdjerred.thestorm.rwf.app.BattleSounds.class),
@@ -182,7 +210,8 @@ public final class RwfBotsPaper {
                 view,
                 services.require(com.shepherdjerred.thestorm.rwf.app.MatchSummons.class),
                 services.require(com.shepherdjerred.thestorm.rwf.app.NameTags.class),
-                services.require(com.shepherdjerred.thestorm.rwf.app.MatchCrates.class)));
+                services.require(com.shepherdjerred.thestorm.rwf.app.MatchCrates.class),
+                bonds));
     var driver =
         new BodyDriver(
             new BodyDriver.Parts(
@@ -215,6 +244,7 @@ public final class RwfBotsPaper {
                         services.require(com.shepherdjerred.thestorm.rwf.app.VisualOcclusion.class),
                         services.require(com.shepherdjerred.thestorm.rwf.app.TacticalReports.class),
                         module.time())),
+                bonds,
                 module.logger()));
     module.plugin().getServer().getPluginManager().registerEvents(stimuli, module.plugin());
     var doors =
@@ -229,7 +259,8 @@ public final class RwfBotsPaper {
                 loop,
                 governor,
                 ticker,
-                new SlotOverlay(loop, module.scheduler(), app.world())));
+                new SlotOverlay(loop, module.scheduler(), app.world()),
+                bonds));
     command.registerPermission(module.plugin().getServer().getPluginManager());
     module
         .lifecycle()
@@ -254,6 +285,8 @@ public final class RwfBotsPaper {
             : Optional.<BotChat>empty();
     chat.ifPresent(talk -> {
       talk.compose(loop, module.plugin());
+      talk.bondedBots(bonds::bondedBotsForHuman);
+      bonds.communication(talk);
       ticker.communication(talk);
       driver.communication(talk);
       lobby.communication(talk);
@@ -265,6 +298,8 @@ public final class RwfBotsPaper {
                 .require(com.shepherdjerred.thestorm.chat.app.ChannelRegistry.class)
                 .registerTap(new HeardLines(talk, module.scheduler())));
     services.provide(BotRoster.class, BotRoster.of(roster));
+    services.provide(CombatModifiers.class, bonds);
+    services.provide(BotBondView.class, bonds);
     services.provide(com.shepherdjerred.thestorm.rwfbots.app.CombatHarness.class, roster.harness());
     services.provide(com.shepherdjerred.thestorm.rwf.app.ObservationSource.class, observations);
     return new RwfBotsPaper(
@@ -280,6 +315,7 @@ public final class RwfBotsPaper {
             traces,
             chat,
             heard,
+            bonds,
             app.learning()));
   }
 
@@ -296,6 +332,11 @@ public final class RwfBotsPaper {
     return chat;
   }
 
+  /** Active bonding runtime. */
+  public BondRuntime bonds() {
+    return bonds;
+  }
+
   /**
    * Aggregate learning delivery and inference counters; targeting identifiers are not metric
    * labels.
@@ -307,6 +348,7 @@ public final class RwfBotsPaper {
   /** Stops the ticker and the loop, despawns every bot and closes the trace file. */
   public void stop() {
     clock.cancel();
+    bonds.close();
     learning.close();
     bridge.close();
     heard.ifPresent(com.shepherdjerred.thestorm.chat.app.Subscription::cancel);

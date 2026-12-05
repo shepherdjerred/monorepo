@@ -6,8 +6,12 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.rwf.adapter.content.RwfConfig;
+import com.shepherdjerred.thestorm.rwf.app.BotBondView;
 import com.shepherdjerred.thestorm.rwf.app.JoinGate;
 import com.shepherdjerred.thestorm.rwf.app.SealedParticipants;
 import com.shepherdjerred.thestorm.rwf.domain.combatant.TeamColor;
@@ -23,14 +27,19 @@ import com.shepherdjerred.thestorm.rwf.domain.match.Phase;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.time.Duration;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -42,6 +51,9 @@ import org.bukkit.entity.Player;
 final class RwfCommands {
 
   private static final int OK = Command.SINGLE_SUCCESS;
+  private static final int BONDS_LIMIT = 10;
+  private static final DateTimeFormatter BOND_DAY =
+      DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(ZoneOffset.UTC);
 
   private final PaperContext context;
   private final MatchRunner runner;
@@ -180,6 +192,7 @@ final class RwfCommands {
                 .executes(ctx -> asPlayer(ctx, this::recordingStatus)))
         .then(spectate())
         .then(killstreaks())
+        .then(bonds())
         .then(
             Commands.literal("goto")
                 .requires(permission(RwfPermissions.SPECTATE))
@@ -292,6 +305,163 @@ final class RwfCommands {
                 .executes(ctx -> experience.read(ctx.getSource().getSender())))
         .then(admin())
         .build();
+  }
+
+  private LiteralArgumentBuilder<CommandSourceStack> bonds() {
+    return Commands.literal("bonds")
+        .requires(permission(RwfPermissions.PLAY))
+        .executes(ctx -> asPlayer(ctx, this::showBonds))
+        .then(
+            Commands.argument("bot", StringArgumentType.word())
+                .suggests(this::suggestBondedBots)
+                .executes(ctx ->
+                    asPlayer(
+                        ctx,
+                        player ->
+                            showBondDetail(player, StringArgumentType.getString(ctx, "bot")))));
+  }
+
+  private CompletableFuture<Suggestions> suggestBondedBots(
+      CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) {
+    if (ctx.getSource().getSender() instanceof Player player) {
+      var typed = builder.getRemaining().toLowerCase(Locale.ROOT);
+      context
+          .services()
+          .find(BotBondView.class)
+          .map(view -> view.bondedBotNames(player.getUniqueId()))
+          .orElseGet(List::of)
+          .stream()
+          .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(typed))
+          .forEach(builder::suggest);
+    }
+    return builder.buildFuture();
+  }
+
+  private void showBonds(Player player) {
+    var view = context.services().find(BotBondView.class);
+    if (view.isEmpty()) {
+      Texts.error(player, "Bot bonding is not available right now.");
+      return;
+    }
+    var summaries = view.orElseThrow().bondsOf(player.getUniqueId(), BONDS_LIMIT);
+    if (summaries.isEmpty()) {
+      Texts.info(
+          player,
+          "You have not bonded with any bots yet. Fight alongside bots in Search and Destroy"
+              + " matches to build bonds, earn perks, and unlock memories.");
+      return;
+    }
+    Texts.info(player, "Your bot bonds (" + summaries.size() + "):");
+    for (var summary : summaries) {
+      player.sendMessage(HouseStyle.info(Texts.LABEL, bondSummaryLine(summary)));
+    }
+    Texts.info(player, "Use /rwf bonds <bot> for bio, perks, milestones, and memories.");
+  }
+
+  private static Component bondSummaryLine(BotBondView.Summary summary) {
+    var line =
+        Component.text(summary.displayName(), NamedTextColor.WHITE)
+            .append(Component.text(" (" + summary.archetype() + ")", NamedTextColor.GRAY))
+            .append(
+                Component.text(
+                    " - Lv." + summary.level() + " " + summary.levelTitle(), HouseStyle.BRAND))
+            .append(
+                Component.text(
+                    " (" + bondProgress(summary) + "), " + summary.matchesTogether() + " together",
+                    NamedTextColor.GRAY));
+    return summary
+        .headlineMemory()
+        .filter(memory -> !memory.isBlank())
+        .map(memory -> line.append(Component.text(" - \"" + memory + "\"", NamedTextColor.YELLOW)))
+        .orElse(line);
+  }
+
+  private void showBondDetail(Player player, String botNameOrId) {
+    var view = context.services().find(BotBondView.class);
+    if (view.isEmpty()) {
+      Texts.error(player, "Bot bonding is not available right now.");
+      return;
+    }
+    var found = view.orElseThrow().detail(player.getUniqueId(), botNameOrId);
+    if (found.isEmpty()) {
+      Texts.error(
+          player,
+          "No bond found for \"" + botNameOrId + "\". Use /rwf bonds to see your bonded bots.");
+      return;
+    }
+    var detail = found.orElseThrow();
+    var summary = detail.summary();
+    player.sendMessage(
+        HouseStyle.info(
+            Texts.LABEL,
+            Component.text(summary.displayName(), NamedTextColor.WHITE)
+                .append(Component.text(" (" + summary.archetype() + ")", NamedTextColor.GRAY))
+                .append(
+                    Component.text(
+                        " - Lv." + summary.level() + " " + summary.levelTitle(), HouseStyle.BRAND))
+                .append(Component.text(" (" + bondProgress(summary) + ")", NamedTextColor.GRAY))));
+    if (!detail.bio().isBlank()) {
+      Texts.info(player, "Bio: " + detail.bio());
+    }
+    Texts.info(player, bondRecordLine(summary));
+    Texts.info(
+        player,
+        "Perks: "
+            + (detail.perks().isEmpty() ? "none unlocked yet" : String.join("; ", detail.perks())));
+    showBondMilestones(player, detail);
+    showBondMemories(player, detail.memories());
+  }
+
+  private static String bondProgress(BotBondView.Summary summary) {
+    return summary.nextLevelPoints() > summary.points()
+        ? summary.points() + "/" + summary.nextLevelPoints() + " pts"
+        : summary.points() + " pts (max)";
+  }
+
+  private static String bondRecordLine(BotBondView.Summary summary) {
+    return "Record: "
+        + summary.matchesTogether()
+        + " together, "
+        + summary.matchesAgainst()
+        + " against, "
+        + summary.sharedKills()
+        + " shared kills, "
+        + summary.clutchSaves()
+        + " clutch saves, "
+        + summary.coObjectives()
+        + " co-objectives, "
+        + summary.clutchWins()
+        + " clutch wins, best stand "
+        + summary.bestStandKills();
+  }
+
+  private static void showBondMilestones(Player player, BotBondView.Detail detail) {
+    var unlocked = detail.summary().milestones();
+    Texts.info(
+        player,
+        "Unlocked milestones: " + (unlocked.isEmpty() ? "none yet" : String.join(", ", unlocked)));
+    var remaining = detail.missingMilestones();
+    Texts.info(
+        player,
+        "Remaining milestones: "
+            + (remaining.isEmpty() ? "all complete" : String.join(", ", remaining)));
+  }
+
+  private static void showBondMemories(Player player, List<BotBondView.MemoryLine> memories) {
+    if (memories.isEmpty()) {
+      Texts.info(player, "Memories: none recorded yet.");
+      return;
+    }
+    Texts.info(player, "Memories:");
+    for (var memory : memories) {
+      Texts.info(player, formatMemory(memory));
+    }
+  }
+
+  private static String formatMemory(BotBondView.MemoryLine memory) {
+    var date = BOND_DAY.format(memory.recordedAt());
+    var mapPart = memory.mapId().isBlank() ? "" : " | " + memory.mapId();
+    return "- [" + date + mapPart + " | " + memory.kind() + "] " + memory.description();
   }
 
   private LiteralArgumentBuilder<CommandSourceStack> spectate() {
@@ -427,9 +597,10 @@ final class RwfCommands {
     Texts.info(
         sender,
         "/rwf join, /rwf leave, /rwf kit <kit>, /rwf kits, /rwf buy <kit>, /rwf rotation, /rwf"
-            + " credits, /rwf maps, /rwf visit <map>, /rwf return, /rwf vote <map>, /rwf time, /rwf who, /rwf size, /rwf teamchat, /rwf"
-            + " stats, /rwf top, /rwf history, /rwf recording, /rwf settings, /rwf options, /rwf killstreaks, /rwf spectate [next|previous], /rwf goto <player>,"
-            + " /suicide");
+            + " credits, /rwf maps, /rwf visit <map>, /rwf return, /rwf vote <map>, /rwf time,"
+            + " /rwf who, /rwf size, /rwf teamchat, /rwf stats, /rwf top, /rwf history, /rwf"
+            + " bonds [bot], /rwf recording, /rwf settings, /rwf options, /rwf killstreaks, /rwf"
+            + " spectate [next|previous], /rwf goto <player>, /suicide");
     return OK;
   }
 

@@ -26,7 +26,8 @@ final class Bombs {
   private Bombs() {}
 
   static Optional<MatchError> click(Draft draft, MatchEvent.BombClicked click) {
-    return input(draft, new Input(click.id(), click.bombId(), click.now(), false));
+    return input(
+        draft, new Input(click.id(), click.bombId(), click.now(), click.bonusSeconds(), false));
   }
 
   /**
@@ -36,11 +37,12 @@ final class Bombs {
    * not hiss again.
    */
   static Optional<MatchError> hold(Draft draft, MatchEvent.BombHeld held) {
-    return input(draft, new Input(held.id(), held.bombId(), held.now(), true));
+    return input(draft, new Input(held.id(), held.bombId(), held.now(), held.bonusSeconds(), true));
   }
 
   /** A tap or a hold sample from {@code id} on {@code bombId}. */
-  private record Input(CombatantId id, String bombId, Instant now, boolean holding) {}
+  private record Input(
+      CombatantId id, String bombId, Instant now, int bonusSeconds, boolean holding) {}
 
   private static Optional<MatchError> input(Draft draft, Input input) {
     var id = input.id();
@@ -67,7 +69,7 @@ final class Bombs {
     if (holding && !underWay(before, team, now)) {
       return Optional.empty();
     }
-    var sample = new BombClick(clicker.id(), team, clicker.fuse(), now);
+    var sample = new BombClick(clicker.id(), team, clicker.fuse(), now, input.bonusSeconds());
     var continuing = holding && continuingHold(before, team, now);
     var result = holding ? before.hold(sample) : before.click(sample);
     return result.fold(

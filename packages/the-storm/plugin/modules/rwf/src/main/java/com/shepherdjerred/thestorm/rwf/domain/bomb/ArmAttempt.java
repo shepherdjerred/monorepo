@@ -61,16 +61,16 @@ public record ArmAttempt(
   }
 
   /** Registers a tap. A person counts once; their fuse bonus counts with their first input. */
-  ArmAttempt tap(CombatantId clicker, Optional<FuseBonus> fuse, Instant now) {
-    return admit(clicker, fuse).add(TAP_CREDIT.toMillis() / 1000D, now, false);
+  ArmAttempt tap(CombatantId clicker, Optional<FuseBonus> fuse, int bonusSeconds, Instant now) {
+    return admit(clicker, fuse, bonusSeconds).add(TAP_CREDIT.toMillis() / 1000D, now, false);
   }
 
   /**
    * Registers a hold sample. The first sample starts the clock; each later sample, while the
    * previous input was also a hold, adds the time since that sample.
    */
-  ArmAttempt hold(CombatantId clicker, Optional<FuseBonus> fuse, Instant now) {
-    var admitted = admit(clicker, fuse);
+  ArmAttempt hold(CombatantId clicker, Optional<FuseBonus> fuse, int bonusSeconds, Instant now) {
+    var admitted = admit(clicker, fuse, bonusSeconds);
     var elapsed =
         admitted.holding()
             ? Math.max(0, Duration.between(admitted.lastInputAt(), now).toMillis() / 1000D)
@@ -78,13 +78,17 @@ public record ArmAttempt(
     return admitted.add(elapsed, now, true);
   }
 
-  private ArmAttempt admit(CombatantId clicker, Optional<FuseBonus> fuse) {
+  private ArmAttempt admit(CombatantId clicker, Optional<FuseBonus> fuse, int bonusSeconds) {
+    if (bonusSeconds < 0) {
+      throw new IllegalArgumentException("bonusSeconds must not be negative: " + bonusSeconds);
+    }
     if (clickers.contains(clicker)) {
       return this;
     }
     var next = new ArrayList<>(clickers);
     next.add(clicker);
-    var seconds = secondsToFuse - 1 - fuse.map(bonus -> bonus.secondsOff(action)).orElse(0);
+    var seconds =
+        secondsToFuse - 1 - fuse.map(bonus -> bonus.secondsOff(action)).orElse(0) - bonusSeconds;
     return new ArmAttempt(team, action, startedAt, lastInputAt, seconds, next, credit, holding);
   }
 
