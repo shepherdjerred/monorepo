@@ -30,6 +30,7 @@ final class DiscordRelayTest {
           20,
           new DiscordMessages(
               "**{player}**: {message}",
+              "[{channel}] **{player}**: {message}",
               "**{player}** joined",
               "**{player}** left",
               "{message}",
@@ -45,6 +46,14 @@ final class DiscordRelayTest {
               "Ticket #{id} [{server}] reopened",
               "Ticket #{id} [{server}] triaged [{priority}]: {evidence}",
               "**{player}** opened a Search and Destroy lobby",
+              "Search and Destroy began on **{map}**: {players}",
+              "S&D: {message}",
+              "S&D: **{player}** is on a killstreak of **{kills}**!",
+              "S&D: **{player}** is on a killstreak of **{kills}** ({reward})!",
+              "S&D: **{players}** armed {target}!",
+              "S&D: **{players}** defused {target}!",
+              "S&D: **{team}**'s {bomb} exploded!",
+              "S&D: **{player}** is last man standing for **{team}**!",
               "{map}: **{team}** won in {duration}. GG {winners}",
               "{map}: draw after {duration}: {players}",
               "**{player}** opened {arena}",
@@ -269,7 +278,8 @@ final class DiscordRelayTest {
             new ChatAuthor.InGame(UUID.randomUUID(), "Alice"),
             "hello world",
             true,
-            Optional.of(submissionId)));
+            Optional.of(submissionId),
+            com.shepherdjerred.thestorm.chat.app.ChatChannel.GLOBAL));
     registeredRetraction.get().accept(submissionId);
 
     assertThat(posts)
@@ -610,5 +620,71 @@ final class DiscordRelayTest {
             "7 as nobody",
             "Wait 20s before using /mail again.",
             "42 as " + alice);
+  }
+
+  @Test
+  void postsNonGlobalChannelsWithPrefixAndTracksSubmissions() {
+    var submissionId = UUID.randomUUID();
+    relay.onChatLine(
+        new ChatLine(
+            Instant.EPOCH,
+            new ChatAuthor.InGame(UUID.randomUUID(), "Alice"),
+            "push blue",
+            true,
+            Optional.of(submissionId),
+            com.shepherdjerred.thestorm.chat.app.ChatChannel.TEAM));
+    relay.onChatLine(
+        new ChatLine(
+            Instant.EPOCH,
+            new ChatAuthor.InGame(UUID.randomUUID(), "Bob"),
+            "nice try",
+            false,
+            Optional.empty(),
+            com.shepherdjerred.thestorm.chat.app.ChatChannel.DEAD));
+    relay.onChatLine(
+        new ChatLine(
+            Instant.EPOCH,
+            new ChatAuthor.InGame(UUID.randomUUID(), "Cara"),
+            "meet at spawn",
+            false,
+            Optional.empty(),
+            com.shepherdjerred.thestorm.chat.app.ChatChannel.WAR));
+
+    assertThat(posts)
+        .containsExactly(
+            "TRACKED[" + submissionId + "] [Team] **Alice**: push blue",
+            "[Dead] **Bob**: nice try",
+            "[War] **Cara**: meet at spawn");
+  }
+
+  @Test
+  void postsRwfHumanMatchEventsEscaped() {
+    relay.onRwfMatchStarted("Docks", List.of("Bob", "Alice_1"));
+    relay.onRwfDeath(
+        new RwfDeathEvent("%Killed% was shot by %Killer%", "cool_guy", Optional.of("pro_sniper")));
+    relay.onRwfDeath(
+        new RwfDeathEvent("%Killed% tried to swim in lava", "cool_guy", Optional.of("pro_sniper")));
+    relay.onRwfDeath(new RwfDeathEvent("%Killed% fell to their death", "Alice", Optional.empty()));
+    relay.onRwfKillstreak("Alice_1", 3, Optional.empty());
+    relay.onRwfKillstreak("Alice_1", 4, Optional.of("supply crate"));
+    relay.onRwfBombArmed(List.of("Bob", "Alice_1"), "Blue Team's bomb");
+    relay.onRwfBombDefused(List.of("Alice_1"), "their bomb");
+    relay.onRwfBombExploded("Blue Team", false);
+    relay.onRwfBombExploded("Red Team", true);
+    relay.onRwfLastManStanding("Alice_1", "Red Team");
+
+    assertThat(posts)
+        .containsExactly(
+            "Search and Destroy began on **Docks**: Alice\\_1, Bob",
+            "S&D: **cool\\_guy** was shot by **pro\\_sniper**",
+            "S&D: **cool\\_guy** tried to swim in lava (by **pro\\_sniper**)",
+            "S&D: **Alice** fell to their death",
+            "S&D: **Alice\\_1** is on a killstreak of **3**!",
+            "S&D: **Alice\\_1** is on a killstreak of **4** (supply crate)!",
+            "S&D: **Alice\\_1, Bob** armed Blue Team's bomb!",
+            "S&D: **Alice\\_1** defused their bomb!",
+            "S&D: **Blue Team**'s bomb exploded!",
+            "S&D: **Red Team**'s nuke exploded!",
+            "S&D: **Alice\\_1** is last man standing for **Red Team**!");
   }
 }

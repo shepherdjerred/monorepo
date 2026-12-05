@@ -4,15 +4,19 @@ description: What The Storm's Discord shows, its commands, and linking your acco
 ---
 
 The Storm's Discord has a channel linked to the server while it is awake. Chat
-there reaches Global chat in game, and Global chat posts back to it. Private
-messages and other in-game channels are separate from this relay.
+there reaches Global chat in game, and in-game Global, War, Team, and Dead chat
+post back to it from every world. Private messages, Town chat, and Staff chat
+stay separate from this relay.
 
 ## What gets posted
 
-- Global chat, joins, leaves, deaths and advancements, including Storm milestones.
-- Search and Destroy and Mob Arena lobbies as they open, and their results:
-  the winning team, how far an arena run got, and new arena records.
-- Mob Arena boss waves that pay rewards.
+- Global, War, Team, and Dead chat from players (across all worlds), plus joins,
+  leaves, deaths, and advancements, including Storm milestones.
+- Search and Destroy lobbies as they open, match starts, player kills and
+  deaths, 3+ killstreaks, player bomb and nuke plays, player last-man-standing
+  moments, and match results.
+- Mob Arena lobbies as they open, boss waves that pay rewards, how far an arena
+  run got, and new arena records.
 - New towns, and towns reaching 25, 50, 100 and 200 claimed chunks.
 - Story and questline completions, and skills reaching each hundredth level.
 - Seasonal events that are running when the server wakes up.

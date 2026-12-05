@@ -27,6 +27,11 @@ public enum ChatChannel {
     return key;
   }
 
+  /** The name shown to players and external relays. */
+  public String displayName() {
+    return key.displayName();
+  }
+
   /** The channel {@code key} is. */
   public static ChatChannel of(ChannelKey key) {
     return switch (key) {

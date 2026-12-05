@@ -16,8 +16,9 @@ import org.junit.jupiter.api.Test;
 final class GlobalChatHubTest {
 
   private final Fixtures.Clock clock = new Fixtures.Clock();
+  private final ChatExtensions extensions = new ChatExtensions();
   private final ChatService service =
-      new ChatService(CONFIG, new Fixtures.RecordingStore(), clock, new ChatExtensions());
+      new ChatService(CONFIG, new Fixtures.RecordingStore(), clock, extensions);
   private final List<String> delivered = new ArrayList<>();
   private final List<RuntimeException> failures = new ArrayList<>();
   private final GlobalChatHub hub =
@@ -42,6 +43,44 @@ final class GlobalChatHubTest {
     assertThat(lines)
         .containsExactly(
             new ChatLine(clock.instant(), new ChatAuthor.InGame(ALICE, "Alice"), "hello"));
+  }
+
+  @Test
+  void channelSubscriptionsReceiveOnlySubscribedChannelsAndPreserveSubmissionId() {
+    extensions.registerMembership(
+        ChatChannel.TEAM, speaker -> java.util.Optional.of(java.util.Set.of(speaker)));
+    extensions.registerMembership(
+        ChatChannel.DEAD, speaker -> java.util.Optional.of(java.util.Set.of(speaker)));
+    extensions.registerMembership(
+        ChatChannel.TOWN, speaker -> java.util.Optional.of(java.util.Set.of(speaker)));
+
+    var globalOnly = new ArrayList<ChatLine>();
+    var bridged = new ArrayList<ChatLine>();
+    hub.subscribe(globalOnly::add);
+    hub.subscribe(
+        java.util.Set.of(ChatChannel.GLOBAL, ChatChannel.WAR, ChatChannel.TEAM, ChatChannel.DEAD),
+        bridged::add);
+
+    var teamSubmission = java.util.UUID.randomUUID();
+    hub.published(line(ChannelKey.GLOBAL, "global line"));
+    hub.published(line(ChannelKey.WAR, "war line"));
+    hub.published(
+        line(ChannelKey.TEAM, "team line")
+            .withPublication(
+                new com.shepherdjerred.thestorm.core.safety.ContentPublication.Context(
+                    java.util.Optional.of(teamSubmission), true)));
+    hub.published(line(ChannelKey.DEAD, "dead line"));
+    hub.published(line(ChannelKey.TOWN, "town secret"));
+
+    assertThat(globalOnly).extracting(ChatLine::text).containsExactly("global line");
+    assertThat(bridged)
+        .extracting(ChatLine::channel, ChatLine::text)
+        .containsExactly(
+            org.assertj.core.groups.Tuple.tuple(ChatChannel.GLOBAL, "global line"),
+            org.assertj.core.groups.Tuple.tuple(ChatChannel.WAR, "war line"),
+            org.assertj.core.groups.Tuple.tuple(ChatChannel.TEAM, "team line"),
+            org.assertj.core.groups.Tuple.tuple(ChatChannel.DEAD, "dead line"));
+    assertThat(bridged.get(2).submissionId()).contains(teamSubmission);
   }
 
   @Test

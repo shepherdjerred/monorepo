@@ -8,6 +8,8 @@ import java.util.List;
  * {name}} placeholders; the values are escaped.
  *
  * @param chat a Global chat line: {@code {player}}, {@code {message}}
+ * @param channelChat a non-Global relayed chat line: {@code {channel}}, {@code {player}}, {@code
+ *     {message}}
  * @param join a player joined: {@code {player}}
  * @param leave a player left: {@code {player}}
  * @param death a death: {@code {message}}, the game's death message
@@ -23,6 +25,15 @@ import java.util.List;
  * @param ticketReopened a reopened ticket
  * @param ticketTriaged a ticket triage result
  * @param rwfLobbyOpened a Search and Destroy lobby opened: {@code {player}}
+ * @param rwfStarted a Search and Destroy match began with humans: {@code {map}}, {@code {players}}
+ * @param rwfDeath a human-involved Search and Destroy kill or death: {@code {message}}
+ * @param rwfKillstreak a human reached a 3+ killstreak: {@code {player}}, {@code {kills}}
+ * @param rwfKillstreakReward a human reached a 3+ killstreak and earned a reward: {@code {player}},
+ *     {@code {kills}}, {@code {reward}}
+ * @param rwfBombArmed a human armed a bomb or nuke: {@code {players}}, {@code {target}}
+ * @param rwfBombDefused a human defused a bomb or nuke: {@code {players}}, {@code {target}}
+ * @param rwfBombExploded a human-involved bomb or nuke exploded: {@code {team}}, {@code {bomb}}
+ * @param rwfLastManStanding a human is last man standing: {@code {player}}, {@code {team}}
  * @param rwfWon a Search and Destroy match was won: {@code {map}}, {@code {team}}, {@code
  *     {winners}}, {@code {duration}}
  * @param rwfDraw a Search and Destroy match ended in a draw: {@code {map}}, {@code {players}},
@@ -43,6 +54,7 @@ import java.util.List;
  */
 public record DiscordMessages(
     String chat,
+    String channelChat,
     String join,
     String leave,
     String death,
@@ -58,6 +70,14 @@ public record DiscordMessages(
     String ticketReopened,
     String ticketTriaged,
     String rwfLobbyOpened,
+    String rwfStarted,
+    String rwfDeath,
+    String rwfKillstreak,
+    String rwfKillstreakReward,
+    String rwfBombArmed,
+    String rwfBombDefused,
+    String rwfBombExploded,
+    String rwfLastManStanding,
     String rwfWon,
     String rwfDraw,
     String arenaLobbyOpened,
@@ -72,6 +92,7 @@ public record DiscordMessages(
 
   public DiscordMessages {
     chatTemplate(chat);
+    channelChatTemplate(channelChat);
     playerTemplate(join);
     playerTemplate(leave);
     deathTemplate(death);
@@ -87,6 +108,14 @@ public record DiscordMessages(
     ticketIdTemplate(ticketReopened);
     ticketTriagedTemplate(ticketTriaged);
     playerTemplate(rwfLobbyOpened);
+    rwfStartedTemplate(rwfStarted);
+    deathTemplate(rwfDeath);
+    rwfKillstreakTemplate(rwfKillstreak);
+    rwfKillstreakRewardTemplate(rwfKillstreakReward);
+    rwfBombActionTemplate(rwfBombArmed);
+    rwfBombActionTemplate(rwfBombDefused);
+    rwfBombExplodedTemplate(rwfBombExploded);
+    rwfLastManStandingTemplate(rwfLastManStanding);
     rwfWonTemplate(rwfWon);
     rwfDrawTemplate(rwfDraw);
     arenaLobbyTemplate(arenaLobbyOpened);
@@ -102,6 +131,10 @@ public record DiscordMessages(
 
   MessageTemplate chatTemplate() {
     return chatTemplate(chat);
+  }
+
+  MessageTemplate channelChatTemplate() {
+    return channelChatTemplate(channelChat);
   }
 
   MessageTemplate joinTemplate() {
@@ -156,6 +189,38 @@ public record DiscordMessages(
     return playerTemplate(rwfLobbyOpened);
   }
 
+  MessageTemplate rwfStartedTemplate() {
+    return rwfStartedTemplate(rwfStarted);
+  }
+
+  MessageTemplate rwfDeathTemplate() {
+    return deathTemplate(rwfDeath);
+  }
+
+  MessageTemplate rwfKillstreakTemplate() {
+    return rwfKillstreakTemplate(rwfKillstreak);
+  }
+
+  MessageTemplate rwfKillstreakRewardTemplate() {
+    return rwfKillstreakRewardTemplate(rwfKillstreakReward);
+  }
+
+  MessageTemplate rwfBombArmedTemplate() {
+    return rwfBombActionTemplate(rwfBombArmed);
+  }
+
+  MessageTemplate rwfBombDefusedTemplate() {
+    return rwfBombActionTemplate(rwfBombDefused);
+  }
+
+  MessageTemplate rwfBombExplodedTemplate() {
+    return rwfBombExplodedTemplate(rwfBombExploded);
+  }
+
+  MessageTemplate rwfLastManStandingTemplate() {
+    return rwfLastManStandingTemplate(rwfLastManStanding);
+  }
+
   MessageTemplate rwfWonTemplate() {
     return rwfWonTemplate(rwfWon);
   }
@@ -204,6 +269,10 @@ public record DiscordMessages(
     return new MessageTemplate(source, List.of("player", "message"));
   }
 
+  private static MessageTemplate channelChatTemplate(String source) {
+    return new MessageTemplate(source, List.of("channel", "player", "message"));
+  }
+
   private static MessageTemplate playerTemplate(String source) {
     return new MessageTemplate(source, List.of("player"));
   }
@@ -239,6 +308,30 @@ public record DiscordMessages(
 
   private static MessageTemplate ticketTriagedTemplate(String source) {
     return new MessageTemplate(source, List.of("id", "server", "priority", "evidence"));
+  }
+
+  private static MessageTemplate rwfStartedTemplate(String source) {
+    return new MessageTemplate(source, List.of("map", "players"));
+  }
+
+  private static MessageTemplate rwfKillstreakTemplate(String source) {
+    return new MessageTemplate(source, List.of("player", "kills"));
+  }
+
+  private static MessageTemplate rwfKillstreakRewardTemplate(String source) {
+    return new MessageTemplate(source, List.of("player", "kills", "reward"));
+  }
+
+  private static MessageTemplate rwfBombActionTemplate(String source) {
+    return new MessageTemplate(source, List.of("players", "target"));
+  }
+
+  private static MessageTemplate rwfBombExplodedTemplate(String source) {
+    return new MessageTemplate(source, List.of("team", "bomb"));
+  }
+
+  private static MessageTemplate rwfLastManStandingTemplate(String source) {
+    return new MessageTemplate(source, List.of("player", "team"));
   }
 
   private static MessageTemplate rwfWonTemplate(String source) {

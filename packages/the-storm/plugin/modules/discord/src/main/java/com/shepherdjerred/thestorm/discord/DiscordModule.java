@@ -1,5 +1,8 @@
 package com.shepherdjerred.thestorm.discord;
 
+import com.shepherdjerred.thestorm.chat.app.ChatAuthor;
+import com.shepherdjerred.thestorm.chat.app.ChatChannel;
+import com.shepherdjerred.thestorm.chat.app.ChatLine;
 import com.shepherdjerred.thestorm.chat.app.GlobalChat;
 import com.shepherdjerred.thestorm.chat.app.MessagingPolicy;
 import com.shepherdjerred.thestorm.chat.app.Subscription;
@@ -8,6 +11,7 @@ import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
+import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.discord.adapter.db.JooqLinkStore;
@@ -15,7 +19,6 @@ import com.shepherdjerred.thestorm.discord.adapter.discord.JdaBridge;
 import com.shepherdjerred.thestorm.discord.adapter.paper.DiscordMail;
 import com.shepherdjerred.thestorm.discord.adapter.paper.LinkCommands;
 import com.shepherdjerred.thestorm.discord.adapter.paper.PaperOnlinePlayers;
-import com.shepherdjerred.thestorm.discord.adapter.paper.SealedPlayers;
 import com.shepherdjerred.thestorm.discord.adapter.paper.ServerEventsListener;
 import com.shepherdjerred.thestorm.discord.adapter.paper.TownMilestonePosts;
 import com.shepherdjerred.thestorm.discord.adapter.paper.VanillaPlainText;
@@ -34,6 +37,8 @@ import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
@@ -53,6 +58,10 @@ import org.jspecify.annotations.Nullable;
  * without them the module refuses to start.
  */
 public final class DiscordModule implements StormModule {
+
+  /** Chat channels relayed from in-game players to Discord. Town and Staff remain private. */
+  static final Set<ChatChannel> RELAYED_CHANNELS =
+      Set.of(ChatChannel.GLOBAL, ChatChannel.WAR, ChatChannel.TEAM, ChatChannel.DEAD);
 
   /** How long a {@code /link} code can be typed in game. */
   static final Duration LINK_CODE_LIFETIME = Duration.ofMinutes(10);
@@ -115,10 +124,7 @@ public final class DiscordModule implements StormModule {
         .find(com.shepherdjerred.thestorm.core.safety.ContentSafety.class)
         .ifPresent(relay::contentSafety);
     var sealed = context.services().require(SealedWorlds.class);
-    // Chat lines arrive on the async chat thread; the filter answers from its own main-thread map.
-    var sealedPlayers = SealedPlayers.track(server, sealed);
-    server.getPluginManager().registerEvents(sealedPlayers, context.plugin());
-    var subscription = chat.subscribe(sealedPlayers.guarding(relay::onChatLine));
+    var subscription = chat.subscribe(RELAYED_CHANNELS, guardingHidden(relay::onChatLine));
     var text = new VanillaPlainText(server.getClass().getClassLoader());
     var commands =
         new DiscordReadCommands(
@@ -176,6 +182,16 @@ public final class DiscordModule implements StormModule {
       current.towns().close();
       current.bridge().stop(current.relay().stopMessage());
     }
+  }
+
+  /** Drops lines sent by vanished players while allowing visible players in every world. */
+  static Consumer<ChatLine> guardingHidden(Consumer<ChatLine> relay) {
+    return line -> {
+      if (!(line.author() instanceof ChatAuthor.InGame(var id, var _)
+          && PlayerVisibility.hidden(id))) {
+        relay.accept(line);
+      }
+    };
   }
 
   /** The credentials, or a startup failure naming every missing variable (never a value). */
