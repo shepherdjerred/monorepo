@@ -126,4 +126,4 @@ write. `mcLiveWorlds`, `mcLiveMaxRegionVolume`, `mcLiveNearPlayerRadius` and
 ## Related
 
 - [Run a Minecraft sandbox in the cluster](/how-to/run-a-minecraft-sandbox-in-the-cluster/) to rehearse a change first
-- [Prepare The Storm companion RCON access](/how-to/prepare-the-storm-companion-rcon/) for the other 1Password-backed server credential
+- [Prepare The Storm RCON access](/how-to/prepare-the-storm-companion-rcon/) for the other 1Password-backed server credential

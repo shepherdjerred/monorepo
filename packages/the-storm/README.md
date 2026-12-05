@@ -22,7 +22,6 @@ daily/weekly maintenance cadence.
 | `plugin/build-logic/`              | Convention plugins: compiler strictness, formatting, PMD, tests, jOOQ codegen                                          |
 | `plugin/bridge/`                   | `MCBridge.jar`, the agent bridge HTTP API (WorldEdit, region reads, snapshots, events); never part of `TheStorm.jar`   |
 | `plugin/gradle/libs.versions.toml` | Every dependency and plugin version                                                                                    |
-| `brain/`                           | Disabled, manual Mineflayer session for one account; no production sidecar or autonomous gameplay yet                  |
 | `playtests/`                       | mc-harness scenarios (Citizens actors on the `storm-dev` sandbox); run with `toolkit mc playtest run playtests/`       |
 | `server/`                          | The `minecraft-tsmc` server image: pinned jars, config bundle and patches (see `server/README.md`)                     |
 
@@ -445,7 +444,7 @@ saplings stay ineligible across restarts through the `skills_placed_block`
 table. Block markers follow pistons, falling blocks, and Enderman movement.
 The module is enabled alongside retirement of the old mcMMO plugin.
 
-## Citizens NPCs and survival companions
+## Citizens NPCs
 
 Upstream Citizens owns player bodies, skins and navigation for every scripted
 NPC, including guards, trainers and quest givers. Storm retains dialogue,
@@ -454,40 +453,8 @@ Citizens retains `/npc`. Legacy mannequin bodies are removed only after
 Citizens reconciliation succeeds. Citizens and CoreProtect jars are pinned
 and checksum verified in [server/plugins.json](server/plugins.json).
 
-The `companions` module provides Rowan, Juniper and Flint. Utility scoring,
-bounded recipe planning and incremental resource scans run locally. Their
-inventories hold real items; mining, crafting, crop replanting, eating and
-placement use native Paper operations and normal events. Shelters consume
-gathered materials and stay within 12×12×8 and 256 block changes. Crafting
-supports material-choice hand and workbench recipes; furnace cooking and
-arbitrary player automation are outside this action set.
-
-Availability requires the managed `the-storm-companions-enabled` flag,
-14:00–22:00 Pacific local time, and a real human online. Citizens entities do
-not count as humans or receive player join rewards. Companions defend against
-their attackers under ordinary PvP and claim rules. CoreProtect history and
-queue checks prevent changes to another player's recorded blocks.
-
-SQLite stores identity, inventory, vitals and construction progress. Each
-world or inventory effect records a pending journal entry before execution.
-An interrupted effect pauses that identity for operator reconciliation; it
-does not replay the effect or issue another starter kit. This does not make
-Minecraft world saves atomic with SQLite. Back up the world and Storm database
-together, and inspect both after an unclean shutdown.
-
-`/companion status` and `/companion reconcile` require
-`thestorm.companions.admin`. Nearby players can use `/companion <id> follow`,
-`stop` and `resume`. `resume` releases an ordinary stop, not a failed journal.
-The kill switch is the managed gameplay flag. Provider outages and chat budget
-exhaustion leave local survival running. Conversation uses the ordinary chat
-policy, responds only to nearby name mentions, and receives no action tools.
-Its contract and shared budget are documented in [storm-brain](../storm-brain/README.md).
-
-The Temporal core-hour schedule reconciles an already-running server and never
-wakes it. The module is installed while the managed production rollout remains
-disabled until live acceptance. Mineflayer
-is retained only as a real-client E2E dependency. `tests/e2e/harness/rcon.ts`
-contains the test client's control protocol.
+Mineflayer is retained only as a real-client E2E dependency.
+`tests/e2e/harness/rcon.ts` contains the test client's control protocol.
 
 ## Modules
 
@@ -495,7 +462,7 @@ Every module implements `StormModule` and is listed in `dist`'s `Modules`
 (a test fails if one is missing). `plugins/TheStorm/config.yml` must name every
 module under `modules:` with `true` or `false`; a missing or unknown key stops
 the plugin. The repository owns that file; the plugin never writes it.
-The shipped `config.yml` registers 33 modules and enables all of them. Every
+The shipped `config.yml` registers 32 modules and enables all of them. Every
 module must also declare its player-reset cleanup or explicitly declare itself
 stateless; startup fails if a module is omitted. This includes `creative` (the recovered plot world, which must already be loaded
 with generator `TheStorm:creative`, and whose CoreProtect block and WorldEdit
@@ -518,14 +485,14 @@ tracking existed, so their ores stay ineligible. Mob drops are unaffected.
 
 Inside a module, packages are layered:
 
-| Package            | May use                                                                                                                                                                                                                            |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `domain`           | The JDK, core's `Result`, and its own module's `domain` and `app` value types. No Paper, Adventure, jOOQ, Jackson, JDBC, network or other modules                                                                                  |
-| `app`              | Use cases and the ports other modules may call                                                                                                                                                                                     |
-| `adapter.paper`    | Listeners and commands. Main thread only, so no JDBC, jOOQ, file or network I/O                                                                                                                                                    |
-| `adapter.db`       | jOOQ repositories over the module's own tables                                                                                                                                                                                     |
-| `adapter.files`    | Saved player-data readers. Capture server metadata on the main thread, then discover directories and read files on `ComputePool`; return value records to Paper callbacks.                                                         |
-| `adapter.citizens` | `rwfbots` only: its single package allowed to use Citizens, and only `net.citizensnpcs.api` and `net.citizensnpcs.trait`. Main thread only, like `adapter.paper`. `npcs` and `companions` bind Citizens from their `adapter.paper` |
+| Package            | May use                                                                                                                                                                                                          |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `domain`           | The JDK, core's `Result`, and its own module's `domain` and `app` value types. No Paper, Adventure, jOOQ, Jackson, JDBC, network or other modules                                                                |
+| `app`              | Use cases and the ports other modules may call                                                                                                                                                                   |
+| `adapter.paper`    | Listeners and commands. Main thread only, so no JDBC, jOOQ, file or network I/O                                                                                                                                  |
+| `adapter.db`       | jOOQ repositories over the module's own tables                                                                                                                                                                   |
+| `adapter.files`    | Saved player-data readers. Capture server metadata on the main thread, then discover directories and read files on `ComputePool`; return value records to Paper callbacks.                                       |
+| `adapter.citizens` | `rwfbots` only: its single package allowed to use Citizens, and only `net.citizensnpcs.api` and `net.citizensnpcs.trait`. Main thread only, like `adapter.paper`. `npcs` binds Citizens from its `adapter.paper` |
 
 Modules reach each other only through the other module's `app` package, and
 schedule main-thread work only through `core.schedule.Scheduler`. No class may
@@ -3314,7 +3281,7 @@ Native inference load diagnostics use every shipped module and verify Docker's
 four-CPU cap, 8G heap setting and 10Gi memory limit:
 
 ```bash
-mise exec -- gradle -p plugin :dist:shadowJar :dist:fixturesJar :companions:e2eJar
+mise exec -- gradle -p plugin :dist:shadowJar :dist:fixturesJar
 bun run bots:verify-java-load --model .cache/rwf-java-parity/diagnostic/onnx --output .cache/rwf-java-load/diagnostic
 ```
 

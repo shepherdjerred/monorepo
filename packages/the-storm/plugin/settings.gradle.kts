@@ -92,7 +92,6 @@ val modules =
         "towns",
         "creative",
         "npcs",
-        "companions",
         "quests",
         "reset",
         "spells",

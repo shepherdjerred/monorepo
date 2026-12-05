@@ -35,10 +35,6 @@ async function inputs() {
     path.join(root, "tests/e2e/harness/server.ts"),
     path.join(root, "tests/e2e/harness/config-overlays.ts"),
     path.join(root, "tests/e2e/harness/rwf-settings.ts"),
-    path.join(
-      root,
-      "plugin/modules/companions/build/libs/TheStormCompanionsE2E.jar",
-    ),
   );
   return {
     native: await frozenManifest(),

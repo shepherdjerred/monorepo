@@ -157,7 +157,7 @@ describe("published Storm image profiles", () => {
         input.publishedConfig,
       );
       expect(config.moduleKeys).toContain("rwfbots");
-      expect(config.enabledModules).toContain("companions");
+      expect(config.enabledModules).toContain("safety");
       expect(config.enabledModules).toContain("shops");
       expect(config.enabledModules).toContain("mechanics");
       expect(config.enabledModules).not.toContain("rwf");
@@ -207,6 +207,13 @@ describe("published Storm image profiles", () => {
       frozenConfig([...current, "skylands", "stargates"]),
     );
     expect(withStargates.enabledModules).not.toContain("stargates");
+    expect(
+      stormModuleConfig(
+        frozenConfig([...current, "skylands", "stargates"]).yaml,
+        withStargates.enabledModules,
+        withStargates.moduleKeys,
+      ),
+    ).toContain("  stargates: false");
     expect(
       stormModuleConfig(
         frozenConfig([...current, "skylands"]).yaml,
@@ -271,7 +278,7 @@ describe("profiles and staging", () => {
   });
 
   it.each(["storm-prod", "storm-candidate"] as const)(
-    "gives %s the inert Flags bootstrap companions need to enable",
+    "gives %s the inert Flags bootstrap TheStorm needs to enable",
     (profile) => {
       const image = resolveProfile(publishedStorm(profile), secrets);
       expect(image.env).toMatchObject({
@@ -284,7 +291,7 @@ describe("profiles and staging", () => {
       expect(imageConfig?.kind).toBe("storm-config");
       if (imageConfig?.kind === "storm-config") {
         expect(imageConfig.target).toBe(path.join("TheStorm", "config.yml"));
-        expect(imageConfig.modules).toContain("companions");
+        expect(imageConfig.modules).toContain("safety");
         expect(imageConfig.modules).not.toContain("rwf");
         expect(imageConfig.modules).not.toContain("rwfbots");
         expect(imageConfig.modules).not.toContain("creative");

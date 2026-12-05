@@ -61,3 +61,6 @@ plugins/CraftBook/mechanisms.yml
 # Written for JEFF Media's ChestSort; the installed ChestSort has no config.
 plugins/ChestSort/config.yml
 plugins/ChestSort/gui.yml
+
+# Companions module retired; delete stale config once from /data.
+plugins/TheStorm/companions.yml

@@ -31,7 +31,7 @@ export const STORM_PATHS = {
     "TheStormMechanicsE2E.jar",
   ),
   ownedConfigDir: path.join(STORM, "server", "owned", "plugins", "TheStorm"),
-  /** Keeps Citizens NPCs (story NPCs, companions, bots) off the tab list. */
+  /** Keeps Citizens NPCs (story NPCs, bots) off the tab list. */
   ownedCitizensDir: path.join(STORM, "server", "owned", "plugins", "Citizens"),
 } as const;
 
@@ -80,16 +80,15 @@ export const STORM_DEV_WITH_CREATIVE = [
 const STORM_IMAGE_OPTIONAL_MODULES: ReadonlySet<string> = new Set(["skylands"]);
 
 /**
- * Modules every published-image sandbox requires. Companions' local gameplay
- * dependencies are present; RWF stays off because disposable servers do not
- * carry the provisioned `rwf` world or production recording salt.
+ * Modules every published-image sandbox requires. Local gameplay modules are
+ * present; RWF stays off because disposable servers do not carry the
+ * provisioned `rwf` world or production recording salt.
  */
 const STORM_IMAGE_REQUIRED_MODULES: readonly string[] = [
   ...STORM_DEV_MODULES.filter(
     (module) => !STORM_IMAGE_OPTIONAL_MODULES.has(module),
   ),
   "safety",
-  "companions",
   "shops",
   "mechanics",
   "essentials",

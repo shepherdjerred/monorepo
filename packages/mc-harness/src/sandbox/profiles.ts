@@ -265,8 +265,8 @@ function stormDevProfile(
 /**
  * The published minecraft-tsmc image booted against a disposable fresh world.
  * The image bakes Paper, every plugin and owned config. Stage a module overlay
- * so the local companion dependencies start while RWF stays off because its
- * production world and recording salt do not exist in this fresh sandbox.
+ * so local gameplay modules start while RWF stays off because its production
+ * world and recording salt do not exist in this fresh sandbox.
  * MCBridge must be baked into the image (the-storm server Dockerfile); an
  * image without it never answers the bridge health check. Amd64-only, so it
  * defaults to the cluster.
@@ -292,7 +292,7 @@ function stormImageProfile(
       DISCORD_CHANNEL_ID: "1",
       // Pseudonymization only in disposable sandboxes; never used in production.
       RWF_RECORDING_SALT: "mc-harness-storm-fixture-recording-salt",
-      // Keep companion gameplay suspended while the disposable server boots;
+      // Keep flag-gated rollouts suspended while the disposable server boots;
       // the unreachable Flags endpoint makes rollout evaluation fail closed.
       FLAGS_URL: "http://127.0.0.1:9",
       FLAGS_DEPLOYMENT: "minecraft/tsmc",

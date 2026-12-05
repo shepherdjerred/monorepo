@@ -10,8 +10,6 @@ The agent calls `POST /v1/triage` for tickets. Unscreened Global chat retains th
 existing prefilters and `/v1/classify` (also backed by OpenAI's Decisions API)
 until content screening is enabled; screened publications bypass that legacy
 enforcement.
-The companions module also calls `POST /v1/conversation` for open-ended chat.
-Companion gameplay runs entirely in the Paper plugin.
 
 ## Contract
 
@@ -32,10 +30,6 @@ confidence, label, reasoning, model, costMicros }`
 - `POST /v1/triage` — `{ ticket, comments, reporterHistory, reporterBanned,
 reporterRecentChat }` → `{ priorityId, confidence, duplicates, evidence,
 draftReply, resolve, resolutionNote, model, costMicros }`
-- `POST /v1/conversation` — `{ requestId, identity, personality, message, context }`
-  → `{ text, model, costMicros }`. The shared language-neutral schema is
-  [contracts/companion-chat.json](contracts/companion-chat.json). Action fields
-  and unknown identities are rejected.
 
 Errors are plain-text bodies with bounded outcomes:
 
@@ -45,14 +39,11 @@ Errors are plain-text bodies with bounded outcomes:
 | 415    | `application/json` required               |
 | 413    | Payload over `STORM_BRAIN_MAX_BODY_BYTES` |
 | 400    | Malformed JSON or schema violation        |
-| 503    | Flow disabled by its feature flag         |
-| 429    | Shared conversation budget unavailable    |
 | 502    | Upstream LLM call failed (may still bill) |
 | 500    | Unexpected failure                        |
 
-A disabled conversation flow returns 503. Content admission treats unavailable
-screening as unpublished content without a misconduct strike. Billed usage is
-metered even on 502s.
+Content admission treats unavailable screening as unpublished content without a
+misconduct strike. Billed usage is metered even on 502s.
 
 ## Operations
 
@@ -66,19 +57,17 @@ metered even on 502s.
   `minecraft-tsmc` namespace.
 - Image `docker.io/shepherdjerred/storm-brain`, versioned through the
   version catalog.
-- Flags deployment `storm/prod`; the three flow flags above
-  are the rollout switches. The plugin needs no restart when they flip.
+- Flags deployment `storm/prod` supplies the model-selection flags.
 
 ## Configuration
 
-| Variable                     | Required | Default     | Notes                                               |
-| ---------------------------- | -------- | ----------- | --------------------------------------------------- |
-| `STORM_BRAIN_BEARER_TOKEN`   | yes      | —           | ≥32 chars, shared secret with the game              |
-| `OPENAI_API_KEY`             | yes      | —           | Backend key for the default model, checked at boot  |
-| `STORM_COMPANION_BUDGET_DB`  | yes      | —           | Writable path to the persistent conversation ledger |
-| `STORM_BRAIN_MAX_BODY_BYTES` | no       | 262144      | Per-request cap                                     |
-| `STORM_BRAIN_LLM_TIMEOUT_MS` | no       | 60000       | Per-call LLM timeout                                |
-| `PORT` / `METRICS_PORT`      | no       | 3000 / 9090 | Must differ                                         |
+| Variable                     | Required | Default     | Notes                                              |
+| ---------------------------- | -------- | ----------- | -------------------------------------------------- |
+| `STORM_BRAIN_BEARER_TOKEN`   | yes      | —           | ≥32 chars, shared secret with the game             |
+| `OPENAI_API_KEY`             | yes      | —           | Backend key for the default model, checked at boot |
+| `STORM_BRAIN_MAX_BODY_BYTES` | no       | 262144      | Per-request cap                                    |
+| `STORM_BRAIN_LLM_TIMEOUT_MS` | no       | 60000       | Per-call LLM timeout                               |
+| `PORT` / `METRICS_PORT`      | no       | 3000 / 9090 | Must differ                                        |
 
 `POST /v1/classify` and `/v1/triage` always answer an authenticated, valid
 request. See
@@ -91,20 +80,6 @@ OpenAI Decisions API model used by `/v1/moderate` contextual checks and
 at service startup (default `gpt-6-luna`; must exist in
 `@shepherdjerred/llm-models` with a native route). Changing model flags takes
 effect after the service restarts.
-
-Conversation is separately controlled by `storm-brain-conversation-enabled`,
-default on in production. An explicit false disables it. Its typed model selection is `gpt-6-luna`.
-`STORM_COMPANION_BUDGET_DB` is a required bootstrap path to the persistent
-SQLite ledger. The homelab mounts this at `/data/companion-budget.db` on a
-single-writer PVC and uses a recreate rollout strategy.
-
-All three identities share $20 per Pacific calendar month. The service reserves
-a conservative catalog-price bound before contacting the provider, accounting
-for semantic attempts and transport retries. Successful calls settle to actual
-usage. Failed, timed-out and interrupted calls retain their reservation.
-Duplicate request IDs are refused. Never delete or restore an older budget
-ledger to recover chat availability: that would reset already-spent allowance.
-Exhaustion affects conversation only; the plugin keeps its game AI running.
 
 ## Observability
 
@@ -122,15 +97,13 @@ Exhaustion affects conversation only; the plugin keeps its game AI running.
 
 ```bash
 bun --filter @shepherdjerred/storm-brain test
-PORT=3000 METRICS_PORT=9090 STORM_COMPANION_BUDGET_DB=/tmp/storm-companion-budget.db STORM_BRAIN_BEARER_TOKEN=... OPENAI_API_KEY=... bun src/index.ts
+PORT=3000 METRICS_PORT=9090 STORM_BRAIN_BEARER_TOKEN=... OPENAI_API_KEY=... bun src/index.ts
 ```
 
-To exercise the live brain against OpenAI, including conversation, run with
-static overrides:
+To exercise the live brain against OpenAI, run with static overrides:
 
 ```bash
 FEATURE_FLAGS_MODE=static \
-FEATURE_FLAGS_STATIC_OVERRIDES='{"storm-brain-conversation-enabled":true}' \
   bun src/index.ts
 ```
 

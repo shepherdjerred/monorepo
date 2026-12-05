@@ -120,7 +120,6 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
       // The Dockerfile also reads these named contexts during plugin compilation.
       "packages/feature-flags/src/managed-flag-inventory.json",
       "packages/mc-harness/src/protocol/evidence-contract.json",
-      "packages/storm-brain/contracts/companion-chat.json",
       "packages/storm-brain/contracts/content-moderation.json",
       // glitter-boys-launcher's context is its package; the image compiles the
       // Cargo workspace there.

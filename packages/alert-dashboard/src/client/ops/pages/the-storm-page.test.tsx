@@ -52,7 +52,7 @@ function buildStormSnapshot(): SnapshotResponse {
         kind: "workload",
         severity: "info",
         needsMe: false,
-        title: "storm-brain companion updated",
+        title: "storm-brain service updated",
       },
     ],
     metrics: base.snapshot.sections.flatMap((section) =>
@@ -138,7 +138,7 @@ describe("TheStormPage", () => {
 
     // Required 4 SeriesChart panels
     expect(html).toContain("Online players by edition");
-    expect(html).toContain("Storm Brain companion requests");
+    expect(html).toContain("Storm Brain requests");
     expect(html).toContain("Minecraft namespace CPU");
     expect(html).toContain("Minecraft namespace memory");
     expect(html).toContain('data-target="minecraft"');
@@ -150,7 +150,7 @@ describe("TheStormPage", () => {
       "storm-forum",
     ]);
     expect(html).toContain("minecraft-tsmc tick duration elevated");
-    expect(html).toContain("storm-brain companion updated");
+    expect(html).toContain("storm-brain service updated");
     expect(html).toContain("minecraft-tsmc promoted survival build 1.21.4");
   });
 

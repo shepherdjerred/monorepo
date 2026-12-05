@@ -92,9 +92,6 @@ it("evaluates credentialless /v1/evaluate requests and rejects credentialed call
         server: "the-storm-server",
       }),
     ).toEqual({ enabled: true });
-    expect(await evaluate("the-storm-companions-enabled", {})).toEqual({
-      enabled: false,
-    });
     expect(
       await evaluate("the-storm-rwf-enabled", { user: player, world: "rwf" }),
     ).toEqual({ enabled: true });

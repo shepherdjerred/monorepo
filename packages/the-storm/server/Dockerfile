@@ -20,11 +20,11 @@ COPY public-status.json public-status.json
 # `managed-flags` is a BuildKit named context supplied by Bake.
 # hadolint ignore=DL3022
 COPY --from=managed-flags managed-flag-inventory.json /feature-flags/src/managed-flag-inventory.json
-# The companions and safety modules bundle their shared brain contracts from
+# The safety module bundles its shared brain contract from
 # ../../storm-brain/contracts (relative to plugin/); without it TheStorm fails
 # to enable. `storm-brain-contracts` is a BuildKit named context.
 # hadolint ignore=DL3022
-COPY --from=storm-brain-contracts companion-chat.json content-moderation.json /storm-brain/contracts/
+COPY --from=storm-brain-contracts content-moderation.json /storm-brain/contracts/
 # hadolint ignore=DL3022
 COPY --from=mc-harness-contracts evidence-contract.json /mc-harness/src/protocol/evidence-contract.json
 RUN --mount=type=cache,id=the-storm-gradle,target=/home/gradle/.gradle/caches \
@@ -81,7 +81,6 @@ COPY server/patches/ /bundle/patches/
 COPY server/world-protection/ /bundle/world-protection/
 COPY server/plugins.json /opt/the-storm/plugins.json
 COPY server/assets/server-icon.png /opt/the-storm/server-icon.png
-COPY server/archive-progression.py /opt/the-storm/archive-progression.py
 COPY server/maintenance/startup.py /opt/the-storm/world-retirement.py
 COPY server/maintenance/skylands.py /opt/the-storm/skylands-startup.py
 COPY server/maintenance/files.py server/maintenance/skylands.py /opt/the-storm/maintenance/
@@ -132,7 +131,6 @@ RUN set -eu; \
   grep -qx 'name: TheStorm' /tmp/paper-plugin.yml; \
   grep -Fxq "api-version: '$paper_version'" /tmp/paper-plugin.yml; \
   grep -qx 'main: com.shepherdjerred.thestorm.TheStormPlugin' /tmp/paper-plugin.yml; \
-  unzip -l /plugins/TheStorm.jar contracts/companion-chat.json > /dev/null; \
   unzip -l /plugins/TheStorm.jar contracts/content-moderation.json > /dev/null; \
   unzip -l /plugins/TheStorm.jar contracts/evidence-contract.json > /dev/null; \
   unzip -p /plugins/MCBridge.jar paper-plugin.yml > /tmp/mcbridge-plugin.yml; \

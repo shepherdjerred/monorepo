@@ -90,7 +90,7 @@ is private operational staging, never a repository or public PR asset.
 
 ## Plugin and configuration ownership
 
-`owned/plugins/TheStorm/config.yml` registers and enables all 33 Storm modules,
+`owned/plugins/TheStorm/config.yml` registers and enables all 32 Storm modules,
 including `creative`, `rwf`, `rwfbots`, and `stats`. The creative world is the recovered
 2016 plot map. Keep its Multiverse `auto-load` setting false: Multiverse enables
 before TheStorm and cannot obtain its generator then. TheStorm opens existing
@@ -252,10 +252,9 @@ the mc-harness agent API on port 25580, which has no Service or ingress and is
 reached only through `kubectl port-forward`. It requires `MC_BRIDGE_TOKEN`
 (the `storm-brain` 1Password item) and disables itself without one.
 
-Citizens provides the player bodies for story NPCs (`npcs`), survival
-companions (`companions`) and Red Warfare bot combatants (`rwfbots`). TheStorm
-declares it, CoreProtect and WorldEdit as required `load: BEFORE` dependencies,
-so TheStorm does not start without them. Nobody is granted `citizens.*`
+Citizens provides the player bodies for story NPCs (`npcs`) and Red Warfare bot
+combatants (`rwfbots`). TheStorm declares it, CoreProtect and WorldEdit as
+required `load: BEFORE` dependencies, so TheStorm does not start without them. Nobody is granted `citizens.*`
 permissions; the plugin has no owned LuckPerms configuration and `/npc` stays
 operator-only. See [Citizens artifact](#citizens-artifact) for how its jar and
 runtime libraries are sourced.
@@ -304,9 +303,8 @@ Never add `plugins/TheStorm` itself to `owned.roots`: it contains the runtime
 database. Floodgate generates its private key on the volume; the image never
 owns or copies that key. `plugins/Citizens` is not an owned root either: it
 holds Citizens' downloaded `lib/` cache and `saves.yml`, which persists the
-story NPC and companion bodies and which Citizens writes hourly and on
-shutdown. Bot NPCs never enter that file because `rwfbots` keeps them in an
-in-memory registry.
+story NPC bodies and which Citizens writes hourly and on shutdown. Bot NPCs
+never enter that file because `rwfbots` keeps them in an in-memory registry.
 
 ## Startup contract
 
@@ -363,10 +361,6 @@ Converted chunks can lack native light data. The owned BlueMap maps
 `ignore-missing-light-data: true` and `ambient-light: 1`, so those chunks stay
 readable. See the
 [BlueMap map configuration](https://bluemap.bluecolored.de/wiki/configs/Maps.html).
-
-`archive-progression.py --data /data` moves old plugin progression aside on a
-stopped volume. It does not compare a restored copy. Worlds and vanilla player
-data stay in place. A completed archive does not run again.
 
 The Bukkit world spawn remains at `(0,65,0)`; seasonal door offsets use it.
 Storm's player spawn is the existing windmill entrance at `(68.5,69,66.5)`.

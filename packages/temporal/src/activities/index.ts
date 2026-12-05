@@ -52,7 +52,6 @@ import { renovateDeltaActivities } from "./ops/renovate-delta/renovate-delta.ts"
 import { renovateAutomationActivities } from "./renovate/index.ts";
 import { stormPlotActivities } from "./homelab/storm-plots.ts";
 import { rwfRecordingArchiveActivities } from "./homelab/rwf/recording-archive.ts";
-import { stormCompanionActivities } from "./homelab/storm-companions.ts";
 import { agentChatActivities } from "./agent/chat/run-agent-chat-turn.ts";
 import { agentChatDispatchActivities } from "./agent/chat/dispatch-scheduled-turn.ts";
 import { agentChatReceiptActivities } from "./agent/chat/turn-receipt.ts";
@@ -94,7 +93,6 @@ export const infraActivities = {
   ...ddnsActivities,
   ...trackerAttachmentActivities,
   ...artifactsCleanupActivities,
-  ...stormCompanionActivities,
   ...woodpeckerRetentionActivities,
   ...seaweedfsLifecycleActivities,
   ...dnsAuditActivities,

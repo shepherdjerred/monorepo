@@ -306,7 +306,7 @@ export function TheStormPageView({
         <StormAnalyticsPanel analytics={analytics} />
       )}
       <Section
-        title="Players, companion & cluster resources"
+        title="Players, Storm Brain & cluster resources"
         actions={<RangePicker value={range} onChange={onRangeChange} />}
       >
         <div className="chart-grid">
@@ -320,7 +320,7 @@ export function TheStormPageView({
             preset="storm-brain-requests"
             range={range}
             mode="bar"
-            title="Storm Brain companion requests"
+            title="Storm Brain requests"
             syncKey="storm"
           />
           <SeriesChart

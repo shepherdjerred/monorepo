@@ -684,7 +684,6 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runMiningWorldResetWorkflow",
   "runStormPlotReconciliationWorkflow",
   "runRwfRecordingArchiveWorkflow",
-  "reconcileStormCompanionsWorkflow",
   // Awaits a single pruneScoutImages activity (list+delete). No workflow-level
   // sleeps; the activity carries its own startToCloseTimeout + retry budget.
   "runScoutImageGcWorkflow",
@@ -951,6 +950,7 @@ test("terminates workflows for schedules being removed", async () => {
     'WorkflowType = "backupStormForumWorkflow" AND ExecutionStatus = "Running"',
     'WorkflowType = "runVeleroR2OrphanAuditWorkflow" AND ExecutionStatus = "Running"',
     'WorkflowType = "syncGolinks" AND ExecutionStatus = "Running"',
+    'WorkflowType = "reconcileStormCompanionsWorkflow" AND ExecutionStatus = "Running"',
   ]);
 });
 

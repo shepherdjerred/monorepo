@@ -17,7 +17,6 @@ import {
   warmMounts,
 } from "@shepherdjerred/mc-harness/providers/docker/paper-container.ts";
 import { paper, serverImage } from "@shepherdjerred/mc-harness/pins.ts";
-import { stageCompanionsE2e } from "./companions-e2e.ts";
 import {
   overlayAgentTopLevel,
   overlayBrainUrl,
@@ -83,7 +82,6 @@ export type StartServerOptions = ModuleConfigOverrides & {
   mapSourceChunks?: string;
   /** Explicit unaccepted ONNX export copied only into a disposable fixture server. */
   learningModelDir?: string;
-  companionsE2eJar?: string;
   /** Overrides for the staged rwf.yml when the suite plays Search and Destroy. */
   rwf?: RwfOverlay;
   /** Keep only this authored map in the disposable gameplay fixture's rotation. */
@@ -216,7 +214,6 @@ export async function stagePlugins(
     | "fixturesJar"
     | "mapSourceChunks"
     | "learningModelDir"
-    | "companionsE2eJar"
     | "rwf"
     | "rwfMap"
     | "rwfbotsConfig"
@@ -288,9 +285,6 @@ export async function stagePlugins(
     options.learningModelDir,
     options.fixturesJar,
   );
-  if (options.companionsE2eJar !== undefined) {
-    await stageCompanionsE2e(pluginsDir, options.companionsE2eJar);
-  }
   await Bun.write(
     path.join(pluginsDir, "TheStorm", "config.yml"),
     options.stormConfig,

@@ -269,7 +269,7 @@ describe("selectImageTargets", () => {
 
   test("rebuilds Temporal for the Storm runtime inputs copied into its image", async () => {
     for (const path of [
-      "packages/the-storm/server/archive-progression.py",
+      "packages/the-storm/server/boot-check.sh",
       "packages/the-storm/server/restoration-guards.json",
     ]) {
       expect(await select([path])).toEqual(["infra"]);
@@ -403,7 +403,6 @@ describe("selectImageTargets", () => {
 describe("inputs outside workspace closures", () => {
   test("rebuilds infra when a contract The Storm's plugin compiles against changes", async () => {
     for (const path of [
-      "packages/storm-brain/contracts/companion-chat.json",
       "packages/storm-brain/contracts/content-moderation.json",
       "packages/mc-harness/src/protocol/evidence-contract.json",
     ]) {

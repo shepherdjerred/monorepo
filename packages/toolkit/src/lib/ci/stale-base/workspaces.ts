@@ -206,7 +206,6 @@ const EXTRA_PATH_REVERSE_TARGETS: readonly {
       "packages/the-storm/plugin/",
       "packages/the-storm/server/",
       "packages/feature-flags/src/managed-flag-inventory.json",
-      "packages/storm-brain/contracts/companion-chat.json",
       "packages/glitter-boys-launcher/.dockerignore",
       "packages/glitter-boys-launcher/Cargo.lock",
       "packages/glitter-boys-launcher/Cargo.toml",

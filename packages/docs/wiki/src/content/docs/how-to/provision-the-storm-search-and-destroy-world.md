@@ -166,5 +166,5 @@ command and its failure modes.
 
 - [Cut a homelab release](/how-to/cut-a-homelab-release/)
 - [Operate feature flags and check the inventory](/how-to/check-flag-inventory/)
-- [Prepare The Storm companion RCON access](/how-to/prepare-the-storm-companion-rcon/)
+- [Prepare The Storm RCON access](/how-to/prepare-the-storm-companion-rcon/)
   for the same 1Password snapshot and check sequence
