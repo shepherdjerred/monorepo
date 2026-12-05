@@ -4425,7 +4425,7 @@
         {
           "key": "the-storm-promotion-settings",
           "type": "variant",
-          "default": "{\"model\":\"gpt-6-luna\",\"maxSteps\":80,\"timeoutMinutes\":15,\"monthlySolverUsd\":10,\"dailySpendUsd\":5,\"enabledTargets\":[\"pmc\",\"minecraftserver-buzz\",\"reddit-mcservers\",\"disboard-native-bump\",\"discord-mcadverts\",\"discord-lfg-fast\",\"discord-lfg-find-forum\",\"discord-lfg-6-hour\",\"discord-lfg-2-hour\",\"discord-lfg-1-hour\",\"discord-lfg-bedrock\",\"discord-lfg-java\",\"discord-lfg-smp\",\"discord-lfg-5-minute\",\"discord-lfg-15-minute\",\"discord-lfg-30-minute\"]}",
+          "default": "{\"model\":\"gpt-6-luna\",\"maxSteps\":80,\"timeoutMinutes\":15,\"monthlySolverUsd\":10,\"dailySpendUsd\":5,\"enabledTargets\":[\"pmc\",\"minecraftserver-buzz\",\"reddit-mcservers\",\"disboard-native-bump\",\"discord-mcadverts\",\"discord-lfg-fast\",\"discord-lfg-find-forum\",\"discord-lfg-6-hour\",\"discord-lfg-2-hour\",\"discord-lfg-1-hour\",\"discord-lfg-bedrock\",\"discord-lfg-java\",\"discord-lfg-smp\",\"discord-lfg-5-minute\",\"discord-lfg-15-minute\",\"discord-lfg-30-minute\",\"builtbybit\",\"pmc-forum\",\"minecraft-server-list\",\"minecraftservers\",\"minebrowse\"]}",
           "rollouts": [],
           "rules": [],
           "thresholdRollouts": []
@@ -5223,14 +5223,6 @@
           "thresholdRollouts": []
         },
         {
-          "key": "scout-explore-model",
-          "type": "variant",
-          "default": "gpt-5.6-luna",
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
           "key": "temporal-agent-chat-photon-enabled",
           "type": "boolean",
           "default": true,
@@ -5250,6 +5242,22 @@
           "key": "temporal-call-graph-tracing",
           "type": "boolean",
           "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "seaweedfs-lifecycle-enforcer-mode",
+          "type": "variant",
+          "default": "delete",
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
+        {
+          "key": "seaweedfs-lifecycle-enforcer-buckets",
+          "type": "variant",
+          "default": "ci-handoff,llm-archive,private-sjer-red,public-sjer-red,streambot-voice-captures",
           "rollouts": [],
           "rules": [],
           "thresholdRollouts": []

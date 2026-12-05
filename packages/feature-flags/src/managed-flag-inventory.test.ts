@@ -350,7 +350,7 @@ describe("ManagedFlagInventorySchema", () => {
 
   test("uses Luna in both managed environments aligned with live Scout", () => {
     expect(exploreModel("beta")).toBe("gpt-6-luna");
-    expect(exploreModel("prod")).toBe("gpt-5.6-luna");
+    expect(exploreModel("prod")).toBe("gpt-6-luna");
     expect(() =>
       materializeManagedNamespaceEnvironment(
         managedFlagInventory,
@@ -924,5 +924,33 @@ describe("Scheduled reports auto-remediation and quiet-clear digest rollout", ()
         "beta",
       ),
     ).toBe(false);
+  });
+
+  test("keeps SeaweedFS lifecycle enforcer base defaults fail-closed while prod deletes only allowlisted buckets", () => {
+    const baseMode = managedFlagInventory.flags.find(
+      (flag) => flag.key === "seaweedfs-lifecycle-enforcer-mode",
+    );
+    const baseBuckets = managedFlagInventory.flags.find(
+      (flag) => flag.key === "seaweedfs-lifecycle-enforcer-buckets",
+    );
+    expect(baseMode?.default).toBe("report");
+    expect(baseBuckets?.default).toBe("*");
+
+    const prodFlags = materializeManagedNamespaceEnvironment(
+      managedFlagInventory,
+      "prod",
+      "temporal",
+    );
+    expect(
+      prodFlags.find((flag) => flag.key === "seaweedfs-lifecycle-enforcer-mode")
+        ?.default,
+    ).toBe("delete");
+    expect(
+      prodFlags.find(
+        (flag) => flag.key === "seaweedfs-lifecycle-enforcer-buckets",
+      )?.default,
+    ).toBe(
+      "ci-handoff,llm-archive,private-sjer-red,public-sjer-red,streambot-voice-captures",
+    );
   });
 });

@@ -72,6 +72,11 @@ const promotionTargets = [
   "discord-lfg-5-minute",
   "discord-lfg-15-minute",
   "discord-lfg-30-minute",
+  "builtbybit",
+  "pmc-forum",
+  "minecraft-server-list",
+  "minecraftservers",
+  "minebrowse",
 ];
 
 test("promotion fallback remains off with no audience and needs no phantom beta exception", () => {
