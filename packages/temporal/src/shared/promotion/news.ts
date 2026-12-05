@@ -4,6 +4,13 @@ export const StormNewsDraftIdSchema = z.iso.date();
 export const StormNewsRevisionSchema = z.hash("sha256");
 export const StormNewsTargetIdSchema = z.string().regex(/^[a-z0-9-]+$/);
 
+// The model accepts a string pattern, but rejects Zod's sha1_hex format.
+const StormNewsCommitIdSchema = z.string().regex(z.regexes.sha1_hex);
+
+export const StormNewsScreeningSchema = z.strictObject({
+  commits: z.array(StormNewsCommitIdSchema),
+});
+
 export const StormNewsAssignmentSchema = z.strictObject({
   draftId: StormNewsDraftIdSchema,
   revision: StormNewsRevisionSchema,
@@ -15,7 +22,7 @@ export const StormNewsCopySchema = z.strictObject({
   targetId: StormNewsTargetIdSchema,
   title: z.string().trim().min(1).max(300).nullable(),
   body: z.string().trim().min(1).max(5000),
-  commits: z.array(z.hash("sha1")).min(1),
+  commits: z.array(StormNewsCommitIdSchema).min(1),
 });
 
 export const StormNewsDecisionSchema = z.strictObject({
