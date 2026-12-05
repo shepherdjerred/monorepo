@@ -56,7 +56,6 @@ const PROVIDER_LABELS = {
   muse: "Meta Muse",
 };
 const atLimit = (a) =>
-  !a.address.includes("/") &&
   Boolean(limits()[a.provider ?? PROVIDER[a.app] ?? PROVIDER[a.program?.key]]);
 // The agent a terminal was started with, when the program table doesn't say (a Windows
 // codex runs as powershell, and a macOS login-shell command wraps `brim --provider` or
