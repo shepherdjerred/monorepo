@@ -3,7 +3,6 @@
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import { EMBEDDING_DIM } from "./config.ts";
 
 const ReadyMessageSchema = z.object({
   ready: z.boolean().optional(),
@@ -321,17 +320,4 @@ export class EmbeddingClient {
     }
     if (shutdownError !== undefined) throw shutdownError;
   }
-}
-
-export function mockEmbed(text: string): number[] {
-  const vec = Array.from<number>({ length: EMBEDDING_DIM });
-  let hash = 0;
-  for (let i = 0; i < text.length; i++) {
-    hash = Math.trunc(hash * 31 + (text.codePointAt(i) ?? 0));
-  }
-  for (let i = 0; i < EMBEDDING_DIM; i++) {
-    hash = Math.trunc(hash * 1_103_515_245 + 12_345);
-    vec[i] = ((hash >> 16) & 0x7f_ff) / 0x7f_ff;
-  }
-  return vec;
 }

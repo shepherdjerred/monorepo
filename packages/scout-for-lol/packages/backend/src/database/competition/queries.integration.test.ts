@@ -14,7 +14,11 @@ import {
   getCompetitionsByServerPaginated,
   getDueCompetitions,
 } from "#src/database/competition/queries.ts";
-import { ChampionIdSchema, DiscordGuildIdSchema } from "@scout-for-lol/data";
+import {
+  ChampionIdSchema,
+  DiscordGuildIdSchema,
+  SEASONS,
+} from "@scout-for-lol/data";
 import {
   createTestDatabase,
   deleteIfExists,
@@ -158,10 +162,11 @@ describe("createCompetition", () => {
 
     expect(competition.seasonId).toBe("2025_SEASON_3_ACT_1");
     // startDate and endDate are transparently populated from season
+    const expectedSeason = SEASONS["2025_SEASON_3_ACT_1"];
     expect(competition.startDate).toBeInstanceOf(Date);
     expect(competition.endDate).toBeInstanceOf(Date);
-    expect(competition.startDate).toBeTruthy();
-    expect(competition.endDate).toBeTruthy();
+    expect(competition.startDate).toEqual(expectedSeason.startDate);
+    expect(competition.endDate).toEqual(expectedSeason.endDate);
   });
 
   test("criteria round-trips correctly with MOST_WINS_CHAMPION", async () => {

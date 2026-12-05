@@ -4,10 +4,6 @@
       "clones": 1,
       "tokens": 134
     },
-    "packages/alert-dashboard/src/client/severity-buckets.ts|packages/console-ui/src/components/data/severity-buckets.ts": {
-      "clones": 1,
-      "tokens": 144
-    },
     "packages/alert-dashboard/src/infrastructure/observability.ts|packages/discord-plays-core/src/observability/tracing.ts": {
       "clones": 1,
       "tokens": 73

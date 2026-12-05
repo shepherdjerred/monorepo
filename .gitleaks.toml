@@ -18,7 +18,6 @@ regexes = [
   '''^shepherdjerred/artifacts$''',
 ]
 paths = [
-  '''packages/dotfiles/Library/Application Support/pinchtab/config\.json''',
   # Archive projects — legacy code, not deployed
   '''archive/''',
   # Worktrees from Claude Code agents
@@ -32,19 +31,14 @@ paths = [
   '''Manifest\.lock$''',
   # Generated/vendored code
   '''generated/imports/''',
+  '''packages/homelab-cdktn/generated/''',
   '''\.build/checkouts/''',
   '''debug/index/store/''',
   '''src/cdk8s/dist/''',
-  # Minecraft server config files (RCON passwords are non-sensitive defaults)
-  '''config/minecraft-.*/server\.properties$''',
   # JWT in README (documentation example)
   '''packages/discord-plays-pokemon/README\.md''',
-  # Public Firebase web API key (client-side safe, same key as better-skill-capped fetcher)
-  '''packages/better-skill-capped/fetcher/src/''',
+  # Public Firebase web API key (client-side safe)
   '''packages/temporal/src/activities/fetcher\.ts''',
-  # Patch files — git object hashes falsely flagged as sourcegraph-access-token
-  '''patches/satori@.*\.patch$''',
-  '''packages/.*/patches/satori@.*\.patch$''',
   # Skill/reference docs — example curl commands and API key placeholders
   '''packages/dotfiles/dot_agents/skills/tailscale-helper/references/''',
   # Vendored MWG guide: WebCrypto algorithm name in example code flags as generic-api-key
@@ -59,13 +53,7 @@ paths = [
   '''node_modules/''',
   '''/dist/''',
   '''/target/''',
-  # Storybook output is gitignored generated code assembled from already-scanned
-  # source and third-party dependencies.
-  '''/storybook-static/''',
   '''\.turbo/''',
-  # Storybook's bundled output; `e.key,n=...` in a minified chunk reads as a
-  # generic API key.
-  '''storybook-static/''',
   '''\.venv/''',
   # Built static-site bundles (gitignored) — the design-system Storybook build
   # writes storybook-static/ while the parallel full-tree scan runs, and the

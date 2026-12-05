@@ -17,12 +17,6 @@
   },
   "rust-allow": {},
   "prettier-ignore": {},
-  "hermeticity-exempt": {},
   "test-skips": {},
-  "placeholder-assertions": {
-    "packages/homelab/src/helm-types/src/type-converter.test.ts": 1,
-    "packages/homelab/src/helm-types/src/yaml-preprocessing.test.ts": 1,
-    "packages/scout-for-lol/packages/backend/src/database/competition.integration.test.ts": 5,
-    "packages/scout-for-lol/packages/backend/src/database/competition/queries.integration.test.ts": 2
-  }
+  "placeholder-assertions": {}
 }

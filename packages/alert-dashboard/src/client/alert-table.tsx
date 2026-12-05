@@ -1,4 +1,4 @@
-import { State } from "@shepherdjerred/console-ui";
+import { bucketBySeverity, State } from "@shepherdjerred/console-ui";
 import { Temporal } from "@js-temporal/polyfill";
 import { ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
@@ -7,7 +7,6 @@ import { RouterLink } from "@shepherdjerred/console-client";
 import { age, formatInstant } from "./time.ts";
 import type { AlertView } from "#shared/schema";
 import { AlertSeverity, LEDGER_TONE } from "./ledger-severity.tsx";
-import { bucketBySeverity } from "./severity-buckets.ts";
 
 const SEVERITY_RANK: Record<AlertView["severity"], number> = {
   critical: 4,

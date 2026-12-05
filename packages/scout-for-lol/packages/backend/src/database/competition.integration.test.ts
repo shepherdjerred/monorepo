@@ -442,8 +442,9 @@ describe("Competition Limits - Owner limit", () => {
     });
 
     // Can create new competition (should not throw)
-    await validateOwnerLimit(prisma, serverId, ownerId);
-    expect(true).toBe(true); // If we get here, validation passed
+    await expect(
+      validateOwnerLimit(prisma, serverId, ownerId),
+    ).resolves.toBeUndefined();
   });
 
   test("owner can create competition after previous one is cancelled", async () => {
@@ -456,8 +457,9 @@ describe("Competition Limits - Owner limit", () => {
     });
 
     // Can create new competition (should not throw)
-    await validateOwnerLimit(prisma, serverId, ownerId);
-    expect(true).toBe(true); // If we get here, validation passed
+    await expect(
+      validateOwnerLimit(prisma, serverId, ownerId),
+    ).resolves.toBeUndefined();
   });
 
   test("owner limit is per-server", async () => {
@@ -469,8 +471,9 @@ describe("Competition Limits - Owner limit", () => {
     await createTestCompetition(server1, ownerId);
 
     // Can still create competition on server2 (should not throw)
-    await validateOwnerLimit(prisma, server2, ownerId);
-    expect(true).toBe(true); // If we get here, validation passed
+    await expect(
+      validateOwnerLimit(prisma, server2, ownerId),
+    ).resolves.toBeUndefined();
   });
 });
 
@@ -502,8 +505,9 @@ describe("Competition Limits - Server limit", () => {
     await createTestCompetition(serverId, testAccountId("20000000000"));
 
     // Can create 3rd (only 1 active, should not throw)
-    await validateServerLimit(prisma, serverId);
-    expect(true).toBe(true); // If we get here, validation passed
+    await expect(
+      validateServerLimit(prisma, serverId),
+    ).resolves.toBeUndefined();
   });
 
   test("cancelled competitions do not count toward server limit", async () => {
@@ -516,8 +520,9 @@ describe("Competition Limits - Server limit", () => {
     await createTestCompetition(serverId, testAccountId("20000000000"));
 
     // Can create 3rd (only 1 active, should not throw)
-    await validateServerLimit(prisma, serverId);
-    expect(true).toBe(true); // If we get here, validation passed
+    await expect(
+      validateServerLimit(prisma, serverId),
+    ).resolves.toBeUndefined();
   });
 });
 

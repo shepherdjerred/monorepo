@@ -101,28 +101,18 @@ const EXCLUDED_FILES = [
   // when zpool/date are unavailable, which is the right behavior for scrape
   // resilience; the ban targets automation scripts, not arbitrary shell.
   "packages/homelab/src/cdk8s/src/resources/monitoring/scripts/zfs_zpool.sh",
-  // Intentional: writes a GIT_ASKPASS script that returns the literal string
-  // "x-access-token" as the git username (with $GH_TOKEN as the password).
-  // This is the recommended pattern that the AGENTS.md rule actually points
-  // toward — the ban is on putting `x-access-token` in URLs, not in askpass.
-  "packages/temporal/src/activities/data-dragon/data-dragon.ts",
-  // Same pattern: GIT_ASKPASS script for the agent-task workdir clone
+  // Intentional: writes a GIT_ASKPASS script for the agent-task workdir clone
   // (lib/agent-workdir.ts). The
   // literal "x-access-token" is the username GitHub's HTTPS clone expects
   // when the password is a PAT; not a token-in-URL.
   "packages/temporal/src/lib/agent-workdir.ts",
-  // Same GIT_ASKPASS pattern as data-dragon.ts — emits "x-access-token" as the
-  // git username for the bare blobless clone the ci/merge-conflict checker uses
-  // to fetch refs/heads/main + refs/pull/*/head before running merge-tree.
-  "packages/temporal/src/activities/maintenance/check-pr-merge-conflicts-git.ts",
   // Same non-URL GitHub HTTPS credential pattern: writes a temporary 0600
   // GIT_CONFIG_GLOBAL http.https://github.com/.extraheader Basic header using
   // the literal "x-access-token" username so PATs never enter git argv or URLs.
   "packages/temporal/src/activities/repo/git-backup-git.ts",
   // Intentional: 1Password op:// vault/item locators in the toolkit credential
-  // broker registry and its tests. Locators name vaults/items; no secret value
-  // appears here (values resolve at runtime via `op read` / Keychain).
-  "packages/toolkit/src/lib/credentials.ts",
+  // broker tests. Locators name vaults/items; no secret value appears here
+  // (values resolve at runtime via `op read` / Keychain).
   "packages/toolkit/test/lib/credentials.test.ts",
   // Intentional: the Brim sync archive's age public recipient. A public key
   // trips the entropy-based no-secrets rule; the file holds only that value.

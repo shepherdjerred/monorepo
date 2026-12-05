@@ -65,7 +65,6 @@ export function createGitSpiceMerge(
       environment,
     });
 }
-export const mergeWithGitSpice: MergeBranch = createGitSpiceMerge();
 
 const HeadSchema = z.object({
   head: z.object({ ref: z.string(), sha: z.string() }),

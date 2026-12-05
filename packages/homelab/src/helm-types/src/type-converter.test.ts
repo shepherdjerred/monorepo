@@ -376,8 +376,9 @@ describe("Edge Cases", () => {
       interfaceName: "TestValues",
     });
 
-    // Should create a union type or unknown[]
-    expect(result.properties["mixed"]?.type).toBeTruthy();
+    expect(result.properties["mixed"]?.type).toBe(
+      "(boolean | number | string)[]",
+    );
   });
 
   test("should handle object array", () => {
