@@ -62,7 +62,7 @@ teleports:
 homeLimit: 3
 
 # Idle time before a player is marked AFK.
-afkTimeout: PT5M
+afkTimeout: PT15M
 # XiguaJerred may idle while connected. Explicit /afk still works.
 idleExemptPlayers: [455dad50-64e1-45ce-a45e-550b90c1d7b0]
 

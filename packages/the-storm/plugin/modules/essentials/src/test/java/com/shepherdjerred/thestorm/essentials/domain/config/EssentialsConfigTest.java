@@ -53,6 +53,7 @@ final class EssentialsConfigTest {
     assertThat(config.teleports().pricing().rtpFreeFor()).isEqualTo(Duration.ofDays(7));
     assertThat(config.teleports().pricing().prices().of(TeleportKind.HOME).cost()).isEqualTo(25);
     assertThat(config.homeLimit()).isPositive();
+    assertThat(config.afkTimeout()).isEqualTo(Duration.ofMinutes(15));
     assertThat(config.idleExemptPlayers())
         .containsExactly(java.util.UUID.fromString("455dad50-64e1-45ce-a45e-550b90c1d7b0"));
     assertThat(config.kits().starter()).isEqualTo("starter");
@@ -165,7 +166,7 @@ final class EssentialsConfigTest {
   @Test
   void limitsAreBounded() throws IOException {
     assertThat(problems(shipped().replace("homeLimit: 3", "homeLimit: 0"))).hasSize(1);
-    assertThat(problems(shipped().replace("afkTimeout: PT5M", "afkTimeout: PT0S"))).hasSize(1);
+    assertThat(problems(shipped().replace("afkTimeout: PT15M", "afkTimeout: PT0S"))).hasSize(1);
     assertThat(problems(shipped().replace("tpaTimeout: PT1M", "tpaTimeout: PT0S"))).hasSize(1);
     assertThat(problems(shipped().replace("warmup: PT3S", "warmup: PT-1S"))).hasSize(1);
   }
