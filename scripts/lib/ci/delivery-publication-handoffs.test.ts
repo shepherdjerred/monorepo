@@ -12,35 +12,40 @@ const artifact = {
   requires: { "image:trmnl-dashboard": `sha256:${"b".repeat(64)}` },
 };
 const publication = { serviceId: "trmnl-dashboard", artifact };
-function handoffs(trmnl: unknown) {
+function handoffs(trmnl?: unknown) {
   return {
-    optional: () => Promise.resolve(undefined),
-    required: (key: string) =>
+    optional: (key: string) =>
       Promise.resolve(
-        key === "delivery-image-digests"
-          ? "{}"
-          : key === "trmnl-plugin-artifacts"
-            ? JSON.stringify(trmnl)
-            : "[]",
+        key === "trmnl-plugin-artifacts" && trmnl !== undefined
+          ? JSON.stringify(trmnl)
+          : undefined,
       ),
+    required: (key: string) =>
+      Promise.resolve(key === "delivery-image-digests" ? "{}" : "[]"),
   };
 }
 
-test("TRMNL provenance handoff is required even when no static-site archives are selected", async () => {
-  await expect(
-    readPublicationHandoffs(false, {
+test.each([false, true])(
+  "TRMNL provenance handoff is optional and defaults to empty when absent (static=%s)",
+  async (staticArchives) => {
+    const absent = await readPublicationHandoffs(staticArchives, {
       optional: () => Promise.resolve(undefined),
       required: (key) => {
         if (key === "delivery-image-digests") return Promise.resolve("{}");
-        if (key === "delivery-retained-image-artifacts")
+        if (
+          key === "delivery-retained-image-artifacts" ||
+          (staticArchives &&
+            (key === "site-artifacts" || key === "scout-site-artifacts"))
+        )
           return Promise.resolve("[]");
-        throw new Error(`Missing required ${key}`);
+        throw new Error(`Unexpected required ${key}`);
       },
-    }),
-  ).rejects.toThrow("Missing required trmnl-plugin-artifacts");
-  const empty = await readPublicationHandoffs(false, handoffs([]));
-  expect(empty.siteArtifacts).toEqual([]);
-});
+    });
+    expect(absent.siteArtifacts).toEqual([]);
+    const empty = await readPublicationHandoffs(staticArchives, handoffs([]));
+    expect(empty.siteArtifacts).toEqual([]);
+  },
+);
 
 test.each([false, true])(
   "TRMNL archive preserves its original producer and exact backend dependency (static=%s)",
@@ -82,7 +87,12 @@ test("retained charts are accepted only at the coordinated inventory revision", 
     contentFingerprint: `sha256:${"b".repeat(64)}`,
   };
   const read = (inventory: unknown) => ({
-    optional: () => Promise.resolve(JSON.stringify(inventory)),
+    optional: (key: string) =>
+      Promise.resolve(
+        key === "argocd-release-expected"
+          ? JSON.stringify(inventory)
+          : undefined,
+      ),
     required: (key: string) =>
       Promise.resolve(
         key === "delivery-image-digests"

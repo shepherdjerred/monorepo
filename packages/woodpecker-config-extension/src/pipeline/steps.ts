@@ -12,7 +12,6 @@ import { diagnosticCommands } from "#src/pipeline/diagnostics.ts";
 import { scannerSteps } from "#src/pipeline/lanes/scanners.ts";
 import { alertDashboardSteps } from "#src/pipeline/lanes/alert-dashboard.ts";
 import { resumeSteps } from "#src/pipeline/lanes/resume.ts";
-import { trmnlSteps } from "#src/pipeline/lanes/trmnl.ts";
 import {
   HANDOFF_KEYS,
   tofuArchiveSteps,
@@ -191,7 +190,6 @@ export function buildPipelineSteps({
     ...scannerSteps(images),
     ...alertDashboardSteps(images),
     ...resumeSteps(images),
-    ...trmnlSteps(images),
     ...tofuValidationSteps(images),
     ...tofuArchiveSteps(images),
     ...npmPackageArchiveSteps(images),

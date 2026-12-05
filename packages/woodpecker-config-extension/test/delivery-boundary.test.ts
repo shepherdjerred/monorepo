@@ -142,7 +142,6 @@ test("artifact publication preserves build gates and has no deployment-acceptanc
       "helm-push",
       "sites",
       "scout-site-archives",
-      "trmnl-plugin-archives",
       "tofu-archives",
       "npm-package-archives",
     ]),
@@ -291,7 +290,6 @@ test("PR verification cannot select any artifact publisher", () => {
     "sites",
     "scout-site-archives",
     "delivery-publish",
-    "trmnl-plugin-archives",
     "publish",
   ])
     expect(selected.some((step) => step.key === key)).toBe(false);

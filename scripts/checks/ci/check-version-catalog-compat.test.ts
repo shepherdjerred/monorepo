@@ -208,7 +208,7 @@ describe("checkVersionCatalogCompat", () => {
       path.join(REPOSITORY_ROOT, IMAGES_SOURCE_PATH),
     ).text();
     const headNames = extractCatalogImageNames(headImages);
-    expect(headNames.length).toBeGreaterThanOrEqual(8);
+    expect(headNames.length).toBeGreaterThanOrEqual(7);
 
     const outcome = await checkVersionCatalogCompat({ root: REPOSITORY_ROOT });
     expect(outcome.ok).toBe(true);

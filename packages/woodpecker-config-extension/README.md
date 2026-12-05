@@ -524,7 +524,7 @@ labels.
 
 A PR workflow with no services whose every container is in the light, scanner
 or contained tier (`isPrLightWorkflow`) uses the `pr-light` agent instead of
-`pr`: today the scanners, `trmnl-validate` and the draft preflight. Its pods
+`pr`: today the scanners and the draft preflight. Its pods
 join the reserved `ci-light` queue, which the admission-budget check proves
 holds every `pr-light` slot's largest pod (the checkout or the step) at once,
 so a light check never waits behind verify for a slot or for quota. Verify,
@@ -736,7 +736,7 @@ pre-publication `push` pipelines on the default branch during `/ciconfig`:
 - A candidate `main` push pipeline is classified as **publishing** once any
   post-`verify` default-branch publication workflow derived from
   `buildPipelineSteps` (`images`, `helm-push`, `delivery-publish`,
-  `ci-images-register`, site/Tofu/npm/TRMNL archive producers, or release lanes)
+  `ci-images-register`, site/Tofu/npm archive producers, or release lanes)
   has started; root verification lanes such as `playwright-e2e` remain
   pre-publication. Publishing pipelines are never canceled.
 - When zero active `main` push pipelines have started publication, the oldest

@@ -103,10 +103,11 @@ export async function readPublicationHandoffs(
   }
   const charts = chartPublication?.charts;
   const retainedCharts = chartPublication?.retained;
-  const trmnl = z
-    .array(TrmnlPublicationSchema)
-    .max(1)
-    .parse(JSON.parse(await read.required("trmnl-plugin-artifacts")));
+  const rawTrmnl = await read.optional("trmnl-plugin-artifacts");
+  const trmnl =
+    rawTrmnl === undefined
+      ? []
+      : z.array(TrmnlPublicationSchema).max(1).parse(JSON.parse(rawTrmnl));
   if (!staticArchives)
     return {
       digests,

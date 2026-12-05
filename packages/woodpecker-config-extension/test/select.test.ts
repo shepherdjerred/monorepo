@@ -548,42 +548,6 @@ describe("selected lane contracts", () => {
     );
   });
 
-  test("TRMNL archive publication is main-only with validated sources", () => {
-    const steps = buildPipelineSteps({ images: IMAGES, changedBase: "x" });
-    const publish = steps.find((s) => s.key === "trmnl-plugin-archives");
-    expect(publish?.dependsOn).toEqual(["images", "trmnl-validate"]);
-    expect(publish?.defaultBranchOnly).toBe(true);
-    const keys = keysFor(["packages/trmnl-dashboard/views/index.liquid"]);
-    expect(keys).toContain("trmnl-validate");
-    expect(keys).not.toContain("trmnl-plugin-archives");
-  });
-
-  test("the shared archive producer has source and immutable publication credentials without external mutation authority", () => {
-    const steps = buildPipelineSteps({ images: IMAGES, changedBase: "x" });
-    expect(
-      steps.find((s) => s.key === "trmnl-validate")?.secrets,
-    ).toBeUndefined();
-    const producer = steps.find((s) => s.key === "trmnl-plugin-archives");
-    expect(producer?.secrets?.map((secret) => secret.key)).toContain(
-      "DELIVERY_ARCHIVE_PUBLISHER_SECRET_ACCESS_KEY",
-    );
-    expect(producer?.secrets?.map((secret) => secret.key)).toEqual(
-      expect.arrayContaining([
-        "GITHUB_DOWNLOAD_TOKEN",
-        "DELIVERY_PUBLISHER_TOKEN",
-        "SEAWEEDFS_HANDOFF_ACCESS_KEY_ID",
-      ]),
-    );
-    expect(
-      steps
-        .flatMap((entry) => entry.secrets ?? [])
-        .some((secret) => secret.key === "TRMNL_API_KEY"),
-    ).toBe(false);
-    expect(producer?.commands.join("\n")).not.toMatch(
-      /trmnlp-ci\.sh publish|push --force/u,
-    );
-  });
-
   test("offline infrastructure validation is pull-request only", () => {
     const keys = keysFor(["packages/homelab/src/tofu/seaweedfs/main.tf.json"]);
     expect(keys).toContain("tofu-validate");

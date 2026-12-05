@@ -41,7 +41,6 @@ export const TEST_IMAGES: CiImages = {
     "aquasec/trivy": "aquasec/trivy:0.72.0",
     "semgrep/semgrep": "semgrep/semgrep:1.170.0",
     "texlive/texlive": "texlive/texlive:TL2024-historic",
-    "trmnl/trmnlp": "trmnl/trmnlp:v0.11.0",
     "grafana/tempo": "grafana/tempo:3.0.3",
     "mikefarah/yq": "mikefarah/yq:latest",
     "pgsty/silo": "pgsty/silo:RELEASE",

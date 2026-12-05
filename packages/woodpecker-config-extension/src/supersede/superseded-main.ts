@@ -15,7 +15,6 @@ const PLACEHOLDER_IMAGES: CiImages = {
     "aquasec/trivy": "aquasec/trivy:0",
     "semgrep/semgrep": "semgrep/semgrep:0",
     "texlive/texlive": "texlive/texlive:0",
-    "trmnl/trmnlp": "trmnl/trmnlp:0",
     "grafana/tempo": "grafana/tempo:0",
     "mikefarah/yq": "mikefarah/yq:0",
     "pgsty/silo": "pgsty/silo:0",
