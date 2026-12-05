@@ -150,6 +150,8 @@ expect_patched() { # label: the patch step's values are in place
 }
 
 expect_bedrock() { # label: first-boot config and generated Floodgate key exist
+  on_volume grep -qx 'enforce-secure-profile=false' /data/server.properties ||
+    fail "$1: server.properties still requires signed chat profiles Bedrock players cannot provide"
   on_volume grep -qx '  auth-type: floodgate' /data/plugins/Geyser-Spigot/config.yml ||
     fail "$1: Geyser did not use Floodgate authentication"
   on_volume grep -qx '  port: 19132' /data/plugins/Geyser-Spigot/config.yml ||

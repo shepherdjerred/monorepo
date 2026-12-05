@@ -89,11 +89,14 @@ COPY server/skylands-transfer.json /bundle/skylands-transfer.json
 COPY --chmod=0755 server/storm-entrypoint.sh /usr/local/bin/storm-entrypoint
 
 # PAPER_CUSTOM_JAR + bundlerRepoDir: run the pre-patched Paper, no download.
+# ENFORCE_SECURE_PROFILE=FALSE: Floodgate (Bedrock) players have no Mojang
+# chat-signing key; Paper's default true disables their chat.
 # PATCH_DEFINITIONS: force the keys we set in files plugins rewrite themselves.
 # SYNC_SKIP_NEWER_IN_DESTINATION=false: the image wins over a plugin's rewrite.
 # The towns module owns locks. Every stale top-level jar is retired.
 ENV TYPE=PAPER \
   VERSION=26.3 \
+  ENFORCE_SECURE_PROFILE=FALSE \
   CFG_PROXY_PROTOCOL=false \
   CFG_COREPROTECT_DONATION_KEY="" \
   PAPER_CUSTOM_JAR=/opt/paper/paper-26.3-252.jar \
