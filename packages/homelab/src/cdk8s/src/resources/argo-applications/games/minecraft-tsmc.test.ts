@@ -139,6 +139,71 @@ function bedrockExtraPort(
   };
 }
 
+function embeddedBedrockPort(protocol: "TCP" | "UDP", name: string) {
+  return {
+    service: { enabled: true, embedded: true, port: 19_132 },
+    protocol,
+    containerPort: 19_132,
+    name,
+    ingress: { enabled: false },
+  };
+}
+
+function expectBedrockPorts(): void {
+  const server = z
+    .record(z.string(), z.unknown())
+    .parse(tsmcValues()["minecraftServer"]);
+  const ports = z
+    .array(z.record(z.string(), z.unknown()))
+    .parse(server["extraPorts"]);
+  expect(ports).toEqual(
+    expect.arrayContaining([
+      embeddedBedrockPort("UDP", "bedrock"),
+      embeddedBedrockPort("TCP", "nether-signal"),
+      bedrockExtraPort("UDP", 19_133, 30_005, "bedrock-webrtc"),
+    ]),
+  );
+  for (const port of ports) {
+    const service = z.record(z.string(), z.unknown()).parse(port["service"]);
+    expect(service["nodePort"]).not.toBe(30_004);
+  }
+  expect(tsmcValues()["extraDeploy"]).toContainEqual({
+    apiVersion: "v1",
+    kind: "Service",
+    metadata: expect.objectContaining({
+      name: "minecraft-tsmc-bedrock",
+      namespace: "minecraft-tsmc",
+    }),
+    spec: {
+      type: "NodePort",
+      externalTrafficPolicy: "Local",
+      selector: { app: "minecraft-tsmc" },
+      ports: [
+        {
+          name: "bedrock",
+          port: 19_132,
+          targetPort: "bedrock",
+          nodePort: 30_004,
+          protocol: "UDP",
+        },
+        {
+          name: "nether-signal",
+          port: 19_132,
+          targetPort: "nether-signal",
+          nodePort: 30_004,
+          protocol: "TCP",
+        },
+      ],
+    },
+  });
+  // The itzg chart copies each name onto a Service port and a container
+  // port. Kubernetes rejects a port name longer than 15 characters.
+  for (const port of ports) {
+    const name = z.string().parse(port["name"]);
+    expect(name.length, name).toBeLessThanOrEqual(15);
+  }
+}
+
 function expectSecretEnv(
   envName: string,
   secretName: string,
@@ -317,25 +382,7 @@ describe("minecraft-tsmc runs The Storm's image", () => {
   });
 
   test("exposes Bedrock RakNet, signaling, and NetherNet gameplay", () => {
-    const server = z
-      .record(z.string(), z.unknown())
-      .parse(tsmcValues()["minecraftServer"]);
-    const ports = z
-      .array(z.record(z.string(), z.unknown()))
-      .parse(server["extraPorts"]);
-    expect(ports).toEqual(
-      expect.arrayContaining([
-        bedrockExtraPort("UDP", 19_132, 30_004, "bedrock"),
-        bedrockExtraPort("TCP", 19_132, 30_004, "nether-signal"),
-        bedrockExtraPort("UDP", 19_133, 30_005, "bedrock-webrtc"),
-      ]),
-    );
-    // The itzg chart copies each name onto a Service port and a container
-    // port. Kubernetes rejects a port name longer than 15 characters.
-    for (const port of ports) {
-      const name = z.string().parse(port["name"]);
-      expect(name.length, name).toBeLessThanOrEqual(15);
-    }
+    expectBedrockPorts();
   });
 });
 

@@ -3008,7 +3008,7 @@
       "automatic": true,
       "promotionSourceEnvironmentId": "minecraft/sandbox",
       "recipeRevisionId": "minecraft-tsmc/11",
-      "configurationRevisionId": "minecraft-tsmc/12"
+      "configurationRevisionId": "minecraft-tsmc/13"
     },
     {
       "id": "mc-router/prod",
