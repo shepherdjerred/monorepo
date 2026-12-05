@@ -118,27 +118,6 @@ function expectOwnItem(secretName: string, itemId: string): void {
   ).toHaveLength(1);
 }
 
-function bedrockExtraPort(
-  protocol: "TCP" | "UDP",
-  port: number,
-  nodePort: number,
-  name: string,
-) {
-  return {
-    service: {
-      enabled: true,
-      type: "NodePort",
-      port,
-      nodePort,
-      externalTrafficPolicy: "Local",
-    },
-    protocol,
-    containerPort: port,
-    name,
-    ingress: { enabled: false },
-  };
-}
-
 function expectSecretEnv(
   envName: string,
   secretName: string,
@@ -325,9 +304,28 @@ describe("minecraft-tsmc runs The Storm's image", () => {
       .parse(server["extraPorts"]);
     expect(ports).toEqual(
       expect.arrayContaining([
-        bedrockExtraPort("UDP", 19_132, 30_004, "bedrock"),
-        bedrockExtraPort("TCP", 19_132, 30_004, "nether-signal"),
-        bedrockExtraPort("UDP", 19_133, 30_005, "bedrock-webrtc"),
+        ...[
+          { name: "bedrock", protocol: "UDP" },
+          { name: "nether-signal", protocol: "TCP" },
+        ].map((listener) =>
+          expect.objectContaining({
+            ...listener,
+            containerPort: 19_132,
+            service: { enabled: true, embedded: true, port: 19_132 },
+          }),
+        ),
+        expect.objectContaining({
+          name: "bedrock-webrtc",
+          protocol: "UDP",
+          containerPort: 19_133,
+          service: {
+            enabled: true,
+            type: "NodePort",
+            port: 19_133,
+            nodePort: 30_005,
+            externalTrafficPolicy: "Local",
+          },
+        }),
       ]),
     );
     // The itzg chart copies each name onto a Service port and a container
@@ -337,6 +335,42 @@ describe("minecraft-tsmc runs The Storm's image", () => {
       expect(name.length, name).toBeLessThanOrEqual(15);
     }
   });
+});
+
+test("keeps RakNet and NetherNet signaling on one local Bedrock NodePort Service", () => {
+  const services = z
+    .array(z.record(z.string(), z.unknown()))
+    .parse(tsmcValues()["extraDeploy"])
+    .filter((resource) => resource["kind"] === "Service");
+  expect(services).toContainEqual(
+    expect.objectContaining({
+      metadata: expect.objectContaining({
+        name: "minecraft-tsmc-bedrock",
+        namespace: "minecraft-tsmc",
+      }),
+      spec: {
+        type: "NodePort",
+        externalTrafficPolicy: "Local",
+        selector: { app: "minecraft-tsmc" },
+        ports: [
+          {
+            name: "bedrock",
+            protocol: "UDP",
+            port: 19_132,
+            targetPort: "bedrock",
+            nodePort: 30_004,
+          },
+          {
+            name: "nether-signal",
+            protocol: "TCP",
+            port: 19_132,
+            targetPort: "nether-signal",
+            nodePort: 30_004,
+          },
+        ],
+      },
+    }),
+  );
 });
 
 describe("minecraft-tsmc image configuration", () => {
