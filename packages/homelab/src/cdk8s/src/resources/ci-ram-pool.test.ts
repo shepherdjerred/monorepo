@@ -5,8 +5,8 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { CI_ADMISSION_BUDGET } from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
+import { CI_RAM_POOL } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
 import {
-  CI_RAM_POOL,
   CI_RAM_POOL_DIR,
   CI_RAM_POOL_MOUNT,
   CI_RAM_POOL_TMPFS_GIB,
@@ -87,11 +87,13 @@ describe("liskov RAM workspace pool", () => {
     // It gets its memory after a reboot even when CI pods filled liskov
     // first, by preempting `ci-step` pods only (priority-classes.test.ts).
     expect(pod.priorityClassName).toBe("ci-ram-pool-reclaim");
+    // Only the route publisher mounts a token (see below).
     expect(pod.automountServiceAccountToken).toBe(false);
     expect(pod.tolerations.map(({ key }) => key)).toContain("ci");
     expect(JSON.stringify(pod.affinity)).toContain('"liskov"');
 
-    const [container] = pod.containers;
+    const [container, publisher] = pod.containers;
+    expect(pod.containers).toHaveLength(2);
     expect(container?.securityContext.privileged).toBe(true);
     expect(CI_ADMISSION_BUDGET.ramPool.memory).toBe("13Gi");
     expect(ciRamPoolMemoryGib()).toBe(13);
@@ -100,6 +102,67 @@ describe("liskov RAM workspace pool", () => {
     expect(container?.resources.limits.memory).toBe(
       `${String((CI_RAM_POOL_TMPFS_GIB + 1) * 1024)}Mi`,
     );
+    // The publisher is unprivileged and only reads the status the pool writes.
+    expect(publisher?.securityContext.privileged).not.toBe(true);
+    expect(publisher?.volumeMounts).toEqual([
+      expect.objectContaining({
+        mountPath: "/run/ci-ram-pool",
+        readOnly: true,
+      }),
+      expect.objectContaining({ mountPath: "/tmp" }),
+      expect.objectContaining({
+        name: "ci-ram-pool-route-token",
+        mountPath: "/var/run/secrets/kubernetes.io/serviceaccount",
+        readOnly: true,
+      }),
+    ]);
+  });
+
+  it("gives only the route publisher a service-account token, and restarts it when it stops publishing", () => {
+    const daemonSet = DaemonSetSchema.parse(
+      synth().find((item) => item.kind === "DaemonSet"),
+    );
+    const pod = daemonSet.spec.template.spec;
+    const [container, publisher] = pod.containers;
+    const tokenVolume = pod.volumes.find(
+      ({ name }) => name === "ci-ram-pool-route-token",
+    );
+    expect(tokenVolume).toEqual({
+      name: "ci-ram-pool-route-token",
+      projected: {
+        defaultMode: 0o444,
+        sources: [
+          { serviceAccountToken: { path: "token", expirationSeconds: 3607 } },
+          {
+            configMap: {
+              name: "kube-root-ca.crt",
+              items: [{ key: "ca.crt", path: "ca.crt" }],
+            },
+          },
+        ],
+      },
+    });
+    // The privileged pool container never sees it.
+    expect(container?.volumeMounts.map(({ name }) => name)).not.toContain(
+      "ci-ram-pool-route-token",
+    );
+    expect(JSON.stringify(container)).not.toContain("serviceaccount");
+
+    const liveness = z
+      .object({
+        livenessProbe: z.object({
+          exec: z.object({ command: z.array(z.string()) }),
+          periodSeconds: z.number(),
+          failureThreshold: z.number(),
+        }),
+      })
+      .loose()
+      .parse(publisher);
+    expect(liveness.livenessProbe.exec.command).toEqual([
+      "bash",
+      "-c",
+      'beat="$(cat /tmp/heartbeat)" && (( $(date +%s) - beat < 60 ))',
+    ]);
   });
 
   it("mounts the host root read-only and HostToContainer, and the Talos-made pool directory Bidirectionally outside it", () => {
@@ -124,13 +187,18 @@ describe("liskov RAM workspace pool", () => {
         mountPropagation: "Bidirectional",
         readOnly: false,
       },
+      expect.objectContaining({ mountPath: "/run/ci-ram-pool" }),
     ]);
     expect(CI_RAM_POOL_MOUNT).toBe("/ci-ram-pool");
     // Never nested under /host, where the propagated copy would be shadowed.
     expect(CI_RAM_POOL_MOUNT.startsWith("/host/")).toBe(false);
     // Talos creates the directory (the ci-ram-pool user volume); kubelet's
     // /var/mnt is read-only, so a missing one must fail, not be created.
-    expect(pod.volumes.map(({ hostPath }) => hostPath)).toEqual([
+    expect(
+      pod.volumes.flatMap(({ hostPath }) =>
+        hostPath === undefined ? [] : [hostPath],
+      ),
+    ).toEqual([
       { path: "/", type: "" },
       { path: CI_RAM_POOL_DIR, type: "Directory" },
     ]);
@@ -173,7 +241,31 @@ describe("liskov RAM workspace pool", () => {
     );
   });
 
-  it("never destroys, exports, deletes, makes directories or forces anything", () => {
+  it("publishes its status atomically every 15 seconds, including on the way to a failure", () => {
+    const script = ciRamPoolScript();
+    expect(script).toContain(
+      `printf '%s %s %s %s %s\\n' "\${state:-MISSING}" "$guid" "$free" "$(date +%s)" "$resident" > "/run/ci-ram-pool/status.tmp"`,
+    );
+    expect(script).toContain(
+      'mv "/run/ci-ram-pool/status.tmp" "/run/ci-ram-pool/status"',
+    );
+    expect(script).toContain(
+      'free="$(chroot /host /usr/local/sbin/zfs get -Hp -o value available "$POOL")"',
+    );
+    // Resident memory is the tmpfs's used space, read in the pod.
+    expect(script).toContain(
+      `resident_kib="$(df -Pk "$MOUNT" | awk 'NR == 2 { print $3 }')"`,
+    );
+    expect(script).toMatch(
+      /\*\)\n\s+log_status\n\s+write_status\n\s+echo "FATAL/u,
+    );
+    expect(script).toMatch(
+      /read_state\n\s+write_status\n\s+if \[ "\$state" != "ONLINE" \]/u,
+    );
+    expect(script).toContain("sleep 15");
+  });
+
+  it("never destroys, exports, deletes, makes the pool directory or forces anything", () => {
     const script = ciRamPoolScript();
     for (const forbidden of [
       "zpool destroy",
@@ -181,10 +273,13 @@ describe("liskov RAM workspace pool", () => {
       "zfs destroy",
       "umount",
       "rm -",
-      "mkdir",
     ]) {
       expect(script).not.toContain(forbidden);
     }
+    // Talos owns the pool directory; only the status emptyDir is ever made.
+    expect(script).not.toMatch(
+      /mkdir[^\n]*(\$MOUNT|\$DIR|\/var\/mnt|"\/ci-ram-pool")/u,
+    );
     const words = script.split(/\s+/u);
     expect(words).not.toContain("-f");
     expect(words).not.toContain("--force");
@@ -220,7 +315,22 @@ case "$1" in
     ;;
   create|import) echo "\${FAKE_RESULT_STATE:-ONLINE}" > "$FAKE/pool-state" ;;
   status) echo " state: $(cat "$FAKE/pool-state")" ;;
+  get)
+    case "$*" in
+      *guid*) echo 1234567890 ;;
+      *available*) echo 21474836480 ;;
+    esac
+    ;;
 esac
+`;
+// The tmpfs's usage as POSIX df reports it; an empty FAKE_DF_USED_KIB is an
+// unreadable mount.
+const FAKE_DF = `#!/bin/sh
+echo "df $*" >> "$FAKE/calls.log"
+[ -n "$FAKE_DF_USED_KIB" ] || exit 1
+echo "Filesystem 1024-blocks Used Available Capacity Mounted on"
+for target; do :; done
+echo "ci-ram-pool 26214400 $FAKE_DF_USED_KIB 0 0% $target"
 `;
 // A tmpfs mounted on the pod's directory reaches PID 1's mount table only
 // when propagation works; FAKE_PROPAGATE=0 keeps it in the pod.
@@ -247,6 +357,10 @@ type Scenario = {
   stray?: boolean;
   /** Whether a tmpfs on the pod's directory reaches PID 1's mount table. */
   propagated?: boolean;
+  /** The tmpfs's used KiB, as df reports it; empty is an unreadable mount. */
+  dfUsedKib?: string;
+  /** Shell run after the reconcile, with its functions in scope. */
+  afterReconcile?: string;
   /** The health a create or import leaves the pool in. */
   resultState?: string;
 };
@@ -282,6 +396,7 @@ async function reconcile(scenario: Scenario) {
     ["chroot", FAKE_CHROOT],
     ["mount", FAKE_MOUNT],
     ["truncate", FAKE_TRUNCATE],
+    ["df", FAKE_DF],
   ] as const) {
     await Bun.write(path.join(bin, name), body);
     await chmod(path.join(bin, name), 0o755);
@@ -309,11 +424,12 @@ async function reconcile(scenario: Scenario) {
     [
       "sh",
       "-c",
-      ciRamPoolReconcileScript({
+      `${ciRamPoolReconcileScript({
         hostRoot,
         mounts: path.join(fake, "mounts"),
         mount,
-      }),
+        statusDir: path.join(fake, "status"),
+      })}\n${scenario.afterReconcile ?? ""}`,
     ],
     {
       env: {
@@ -321,6 +437,7 @@ async function reconcile(scenario: Scenario) {
         FAKE: fake,
         FAKE_RESULT_STATE: scenario.resultState ?? "ONLINE",
         FAKE_PROPAGATE: propagated ? "1" : "0",
+        FAKE_DF_USED_KIB: scenario.dfUsedKib ?? "",
         HOST_TMPFS_LINE,
         PATH: `${bin}:${Bun.env["PATH"] ?? ""}`,
       },
@@ -335,11 +452,13 @@ async function reconcile(scenario: Scenario) {
   ]);
   const log = await Bun.file(path.join(fake, "calls.log")).text();
   const calls = log.split("\n").filter((line) => line.length > 0);
+  const status = Bun.file(path.join(fake, "status", "status"));
   return {
     exitCode,
     stdout,
     stderr,
     calls,
+    status: (await status.exists()) ? await status.text() : undefined,
     mutations: calls.filter(
       (call) =>
         !call.startsWith("zpool list") && !call.startsWith("zpool status"),
@@ -373,7 +492,32 @@ describe("RAM pool reconcile", () => {
     expect(result.calls).toContain("zpool status zfspv-pool-ram");
     expect(result.stderr).toContain(" state: DEGRADED");
     expect(result.stderr).toContain("FATAL: zfspv-pool-ram is DEGRADED.");
+    // The route publisher learns why before the pod restarts.
+    expect(result.status).toMatch(/^DEGRADED - 0 \d+ 0\n$/u);
     expect(result.mutations).toEqual([]);
+  });
+
+  it("publishes the tmpfs's used bytes as an ONLINE pool's resident memory, and fails when it cannot read them", async () => {
+    const online = {
+      imported: "ONLINE",
+      tmpfs: true,
+      vdev: true,
+      afterReconcile: "read_state\nwrite_status",
+    };
+    const result = await reconcile({ ...online, dfUsedKib: "4194304" });
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.calls).toContain(`df -Pk ${result.mount}`);
+    expect(result.status).toMatch(
+      new RegExp(
+        String.raw`^ONLINE 1234567890 21474836480 \d+ ${String(4 * GIB)}\n$`,
+        "u",
+      ),
+    );
+    const unreadable = await reconcile({ ...online, dfUsedKib: "" });
+    expect(unreadable.exitCode).toBe(1);
+    expect(unreadable.stderr).toContain(
+      "FATAL: cannot read the used space of the tmpfs",
+    );
   });
 
   it("imports the pool from a tmpfs and vdev that outlived it", async () => {

@@ -36,6 +36,16 @@ const zfsUsed = (value: string) => ({
   values: value,
 });
 
+const routedClaim = (
+  name: string,
+  route: string,
+  routeState: string,
+  values: string,
+) => ({
+  series: `kube_persistentvolumeclaim_labels{namespace="woodpecker-ci",persistentvolumeclaim="${name}",label_ci_sjer_red_workspace_route="${route}",label_ci_sjer_red_workspace_route_state="${routeState}"}`,
+  values,
+});
+
 async function runPromtool(tests: Record<string, unknown>[]): Promise<void> {
   await expectPromtoolRuleTestsPass(getCiRamPoolRuleGroups(), tests);
 }
@@ -123,6 +133,160 @@ test("CIRamPoolSpaceLow fires below 2 GiB free after five minutes", async () => 
   ]);
 });
 
+const ROUTED = {
+  ready: "ram",
+  full: "nvme-degraded",
+  seeding: "nvme-degraded",
+};
+/** `count` claims decided in `routeState`, each present for `values`. */
+const claims = (
+  routeState: keyof typeof ROUTED,
+  count: number,
+  values: string,
+) =>
+  Array.from({ length: count }, (_, index) =>
+    routedClaim(
+      `wp-${routeState}-${String(index)}`,
+      ROUTED[routeState],
+      routeState,
+      values,
+    ),
+  );
+
+test("the 6h route share counts each claim once by the state it was decided in", async () => {
+  await runPromtool([
+    {
+      // Short-lived claims come and go; each counts once within the window.
+      input_series: [
+        ...claims("ready", 6, "1x5 _x10"),
+        ...claims("full", 4, "_x5 1x5 _x5"),
+      ],
+      promql_expr_test: [
+        {
+          expr: "ci_workspace:ram_route_claims:count6h",
+          eval_time: "15m",
+          exp_samples: [
+            {
+              labels: 'ci_workspace:ram_route_claims:count6h{state="ready"}',
+              value: 6,
+            },
+            {
+              labels: 'ci_workspace:ram_route_claims:count6h{state="full"}',
+              value: 4,
+            },
+          ],
+        },
+        {
+          expr: "ci_workspace:ram_route_share:ratio6h",
+          eval_time: "15m",
+          exp_samples: [
+            {
+              labels: 'ci_workspace:ram_route_share:ratio6h{state="ready"}',
+              value: 0.6,
+            },
+            {
+              labels: 'ci_workspace:ram_route_share:ratio6h{state="full"}',
+              value: 0.4,
+            },
+          ],
+        },
+      ],
+    },
+  ]);
+});
+
+test("CIRamWorkspaceUnavailable fires on unseeded or absent routing, never on a full pool", async () => {
+  await runPromtool([
+    {
+      input_series: [
+        // Back-to-back seeding-routed workflows keep a degraded claim present.
+        routedClaim("wp-a-0-default", "nvme-degraded", "seeding", "1x9 _x11"),
+        routedClaim("wp-b-0-default", "nvme-degraded", "seeding", "_x8 1x12"),
+        routedClaim("wp-c-0-default", "ram", "ready", "1x20"),
+      ],
+      alert_rule_test: [
+        {
+          eval_time: "10m",
+          alertname: "CIRamWorkspaceUnavailable",
+          exp_alerts: [],
+        },
+        {
+          eval_time: "17m",
+          alertname: "CIRamWorkspaceUnavailable",
+          exp_alerts: [{ exp_labels: { severity: "warning", category: "ci" } }],
+        },
+      ],
+    },
+    {
+      // A full pool routes to NVMe all day; that is capacity, not an outage.
+      input_series: [
+        routedClaim("wp-d-0-default", "nvme-degraded", "full", "1x30"),
+        routedClaim(
+          "wp-e-0-default",
+          "nvme-degraded",
+          "unpublished",
+          "_x20 1x10",
+        ),
+      ],
+      alert_rule_test: [
+        {
+          eval_time: "20m",
+          alertname: "CIRamWorkspaceUnavailable",
+          exp_alerts: [],
+        },
+      ],
+    },
+  ]);
+});
+
+test("CIRamPoolUndersized fires only for a sustained full share above 36% of enough claims", async () => {
+  await runPromtool([
+    {
+      // 14 of 20 claims found the pool full: 70%.
+      input_series: [
+        ...claims("full", 14, "1x60"),
+        ...claims("ready", 6, "1x60"),
+      ],
+      alert_rule_test: [
+        { eval_time: "20m", alertname: "CIRamPoolUndersized", exp_alerts: [] },
+        {
+          eval_time: "40m",
+          alertname: "CIRamPoolUndersized",
+          exp_alerts: [
+            {
+              exp_labels: {
+                severity: "warning",
+                category: "ci-capacity",
+                state: "full",
+              },
+            },
+          ],
+        },
+      ],
+    },
+    {
+      // 4 of 20 (20%), about the expected share: quiet.
+      input_series: [
+        ...claims("full", 4, "1x60"),
+        ...claims("ready", 16, "1x60"),
+      ],
+      alert_rule_test: [
+        { eval_time: "40m", alertname: "CIRamPoolUndersized", exp_alerts: [] },
+      ],
+    },
+    {
+      // 10 of 15 is 67%, but too few claims to mean anything.
+      input_series: [
+        ...claims("full", 10, "1x60"),
+        ...claims("ready", 5, "1x60"),
+      ],
+      alert_rule_test: [
+        { eval_time: "40m", alertname: "CIRamPoolUndersized", exp_alerts: [] },
+      ],
+    },
+  ]);
+});
+
 test("CIRamPoolOverReservation fires when the pool's tmpfs holds more than its reservation for 15 minutes", async () => {
   const reserved = ciRamPoolMemoryGib();
   const over = String(reserved + 1);
@@ -153,7 +317,7 @@ test("CIRamPoolOverReservation fires when the pool's tmpfs holds more than its r
             {
               exp_labels: {
                 severity: "warning",
-                category: "ci",
+                category: "ci-capacity",
                 node: "liskov",
                 mountpoint: "/var/mnt/ci-ram-pool",
               },
@@ -180,6 +344,47 @@ test("CIRamPoolOverReservation fires when the pool's tmpfs holds more than its r
           alertname: "CIRamPoolOverReservation",
           exp_alerts: [],
         },
+      ],
+    },
+  ]);
+});
+
+const routeVersion = (values: string) => ({
+  series: `kube_configmap_metadata_resource_version{namespace="woodpecker-ci",configmap="ci-workspace-route",instance="kube-state-metrics:8080"}`,
+  values,
+});
+
+test("CIRamRouteStale fires once the route ConfigMap has not changed for 15 minutes", async () => {
+  await runPromtool([
+    {
+      // Published every minute for 10 minutes, then nothing.
+      input_series: [routeVersion("1000+15x10 1150x30")],
+      alert_rule_test: [
+        { eval_time: "10m", alertname: "CIRamRouteStale", exp_alerts: [] },
+        // Unchanged for 5 minutes from 15m: pending, not yet firing.
+        { eval_time: "20m", alertname: "CIRamRouteStale", exp_alerts: [] },
+        {
+          eval_time: "27m",
+          alertname: "CIRamRouteStale",
+          exp_alerts: [
+            {
+              exp_labels: {
+                severity: "warning",
+                category: "ci",
+                namespace: "woodpecker-ci",
+                configmap: "ci-workspace-route",
+                instance: "kube-state-metrics:8080",
+              },
+            },
+          ],
+        },
+      ],
+    },
+    {
+      // A publisher that keeps publishing on an idle pool stays quiet.
+      input_series: [routeVersion("1000+15x40")],
+      alert_rule_test: [
+        { eval_time: "30m", alertname: "CIRamRouteStale", exp_alerts: [] },
       ],
     },
   ]);

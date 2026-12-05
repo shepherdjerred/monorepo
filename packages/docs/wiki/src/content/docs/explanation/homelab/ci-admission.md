@@ -389,6 +389,68 @@ loudly and leaves the pool for an operator, and `CIRamPoolUnavailable` fires.
 The pool is exempt from the weekly scrub and the general pool-capacity alerts;
 its contents are disposable, and its own alerts watch its space.
 
+## RAM workspaces degrade to NVMe, explicitly
+
+A RAM workspace claim uses the `ci-workspace-ram` class and clones the RAM
+pool's own golden workspace: ZFS clones only within a pool, so the NVMe golden
+cannot serve it. Whether a new claim can go to the pool is decided once, by a
+publisher beside the pool. Every 15 seconds it combines the pool's health,
+free space and resident memory with the golden workspaces and writes one of
+four states to the `ci-workspace-route` ConfigMap:
+
+- `ready`: the pool is ONLINE, has a golden workspace taken on this pool
+  generation, has at least 14 GiB free (a workspace's 12Gi quota plus a
+  margin), and its tmpfs holds less than the pool's memory reservation.
+- `full`: less free space than that, or a tmpfs already holding the whole
+  reservation. A first large verify that has grown sends the next claim to
+  NVMe instead of letting two of them run the pool out of space. The memory
+  check enforces the reservation at admission: ZFS's free space ignores freed
+  blocks autotrim has not returned, which still hold memory, so a pool can
+  look roomy while liskov carries more than the pool reserved.
+- `seeding`: the pool has no golden workspace yet, as after every reboot.
+- `absent`: the pool is missing, not ONLINE, or its status is stale.
+
+A single admission policy routes each claim from that ConfigMap, so no ordering
+with the NVMe clone policy matters. In `ready`, the claim clones the RAM golden
+and is labelled `ci.sjer.red/workspace-route=ram`. In any other state, or when
+the ConfigMap is missing, the claim becomes an ordinary 32Gi `ci-workspace`
+claim cloned from the NVMe golden, labelled `nvme-degraded`, with the state and
+reason in its `ci.sjer.red/workspace-route-reason` annotation. Guards reject a
+RAM claim that is not a 12Gi clone of a RAM golden, and an NVMe claim cloned
+from one.
+
+The repository's rule is that missing required infrastructure fails loudly
+instead of being papered over by a fallback. This degraded mode is not such a
+fallback. The RAM pool is not required for any workflow to be correct: it is a
+wear optimization, and the NVMe workspace path it degrades to is the same
+fully supported path every other workflow uses. Nothing about the degradation
+is silent. Every routed claim carries its route and the state it was decided
+in (`ci.sjer.red/workspace-route-state`), and kube-state-metrics exports both.
+The flag `woodpecker-ram-workspace-enabled` is the off switch.
+
+There is no separate switch-on step. The flag's production override is on, so
+the change that adds the flag and routes the lanes is itself the rollout: the
+moment it merges and syncs, verify, sites, scout-site-archives and
+tofu-validate claims reach the routing policy. The checks that guard the
+rollout therefore come before merges, not after them. The routing CEL is
+compiled against the live API server with a server-side dry run before the
+routing policy merges, and the canary in the liskov README reads back what the
+policy does to ready and absent routes before the flag's change merges.
+
+Routing to NVMe because the pool is `full` is expected, not an incident: at
+the measured mix about 15% of claims find the pool full (12% to 36% across the
+sizing model's range). So the two kinds of degradation are watched
+differently. `CIRamWorkspaceUnavailable` fires when claims go to NVMe for 15
+minutes because the pool is `absent`, still `seeding`, or no route was
+published: an outage or a reseed that is not finishing. The `full` share is
+recorded as `ci_workspace:ram_route_share:ratio6h` and drawn beside the CI pool
+writer budgets; `CIRamPoolUndersized` records a capacity finding in the Alerts
+ledger, without email, only when more than 36% of at least 20 claims in 6
+hours found the pool full. The publisher rewrites the route every 15 seconds,
+stamping `publishedAt`, so `CIRamRouteStale` fires when the ConfigMap has not
+changed for 15 minutes: the routing policy would otherwise keep applying the
+last route it saw.
+
 ## Workspaces do not accumulate
 
 Each workflow gets a workspace claim on the `ci-workspace` storage class. The
@@ -462,6 +524,8 @@ kubelet eviction, whatever the queue says.
   runbook in `packages/homelab/src/talos/liskov/README.md`
 - Golden workspace clone policy:
   `resources/woodpecker/workspace-clone-policy.ts`
+- RAM workspace route publisher and routing policy:
+  `resources/woodpecker/workspace-route.ts`
 - Golden refresh and snapshot:
   `packages/temporal/src/activities/maintenance/ci-workspace-golden.ts`
 - Per-step resource tiers:
