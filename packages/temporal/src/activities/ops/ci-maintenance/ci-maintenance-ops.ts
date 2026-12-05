@@ -31,6 +31,7 @@ const CiMaintenanceMemoSchema = z.object({
       "ci-images": BlockedMaintenanceEntrySchema.optional(),
       "workspace-seeds": BlockedMaintenanceEntrySchema.optional(),
       "workspace-golden": BlockedMaintenanceEntrySchema.optional(),
+      "workspace-golden-ram": BlockedMaintenanceEntrySchema.optional(),
     })
     .default({}),
 });

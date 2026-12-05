@@ -30,6 +30,7 @@ const beforeTrackingPath = new URL(
 ).pathname;
 const BOUNDED_PATCH = "ci-maintenance-bounded-stalls-v1";
 const TRACKING_PATCH = "ci-maintenance-inspection-tracking-v1";
+const GOLDEN_RAM_PATCH = "ci-maintenance-golden-ram-v1";
 const source = "c".repeat(40);
 const clockStart = Date.parse("2026-11-27T04:00:00.000Z");
 
@@ -185,6 +186,24 @@ function isTrackingUpsert(events: readonly HistoryEvent[], index: number) {
   return patchId(events[previous]) === TRACKING_PATCH;
 }
 
+/**
+ * The infra worker's RAM golden read, which the coordinator makes beside every
+ * NVMe golden candidate. It proposes no RAM seed here.
+ */
+async function startInfraWorker(environment: TestWorkflowEnvironment) {
+  const worker = await Worker.create({
+    connection: environment.nativeConnection,
+    namespace: "default",
+    taskQueue: TASK_QUEUES.INFRA,
+    activities: { inspectCiWorkspaceGoldenRam: () => null },
+  });
+  const run = worker.run();
+  return async () => {
+    worker.shutdown();
+    await run;
+  };
+}
+
 /** Each tick ends with one memo upsert; the tracking upsert is the only other. */
 function coordinatorDriver(handle: WorkflowHandle) {
   let ticks = 1;
@@ -267,6 +286,7 @@ test("an upgraded coordinator replays its unbounded retries, then blocks after s
     activities,
   });
   const activityRun = activityWorker.run();
+  const stopInfra = await startInfraWorker(environment);
   const stopBefore = await startWorkflowWorker(environment, beforePath);
   let stopAfter: (() => Promise<void>) | undefined;
   const handle = await environment.client.workflow.start(
@@ -328,10 +348,17 @@ test("an upgraded coordinator replays its unbounded retries, then blocks after s
     expect(world.submitted).toHaveLength(15);
 
     await expectCleanReplay(handle);
-    expect(await patchMarkers(handle)).toEqual([TRACKING_PATCH, BOUNDED_PATCH]);
+    // The RAM golden kind's marker follows: the upgraded tick reaches it beside
+    // the NVMe golden candidate.
+    expect(await patchMarkers(handle)).toEqual([
+      TRACKING_PATCH,
+      BOUNDED_PATCH,
+      GOLDEN_RAM_PATCH,
+    ]);
   } finally {
     await handle.terminate("Test complete");
     await (stopAfter ?? stopBefore)();
+    await stopInfra();
     activityWorker.shutdown();
     await activityRun;
     await environment.teardown();
@@ -365,6 +392,7 @@ async function withCoordinator(
     activities,
   });
   const activityRun = activityWorker.run();
+  const stopInfra = await startInfraWorker(environment);
   let stop = await startWorkflowWorker(environment, recordedBy);
   const upgrade = async () => {
     await stop();
@@ -385,6 +413,7 @@ async function withCoordinator(
   } finally {
     await handle.terminate("Test complete");
     await stop();
+    await stopInfra();
     activityWorker.shutdown();
     await activityRun;
     await environment.teardown();

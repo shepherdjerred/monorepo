@@ -15,10 +15,13 @@ import type { CiMaintenanceActivities } from "#activities/maintenance/ci-mainten
 import type { StuckMaintenanceOutcome } from "#activities/maintenance/ci-maintenance-age-out.ts";
 import type { CiMaintenanceHealthActivities } from "#activities/ops/ci-maintenance/ci-maintenance-health.ts";
 import type { CiWorkspaceGoldenActivities } from "#activities/maintenance/ci-workspace-golden.ts";
+import type { CiWorkspaceGoldenRamActivities } from "#activities/maintenance/ci-workspace-golden-ram.ts";
 import {
+  abandonGoldenRamSnapshot,
   initialMaintenanceState,
   nextMaintenanceCandidate,
   queuedMaintenanceAgeOut,
+  recordGoldenRamSnapshot,
   recordGoldenSnapshot,
   recordMaintenanceObservation,
   type CiMaintenanceKind,
@@ -44,6 +47,11 @@ const CI_MAINTENANCE_HEALTH_PATCH = "ci-maintenance-health-alerts-v1";
  */
 const CI_MAINTENANCE_INSPECTION_TRACKING_PATCH =
   "ci-maintenance-inspection-tracking-v1";
+/**
+ * Adds the `workspace-golden-ram` kind's activities: its candidate read, its
+ * claim, and its snapshot. Executions recorded before it replay without them.
+ */
+export const GOLDEN_RAM_PATCH = "ci-maintenance-golden-ram-v1";
 
 const reads = proxyActivities<CiMaintenanceActivities>({
   taskQueue: TASK_QUEUES.REPO_AUTOMATION,
@@ -80,6 +88,24 @@ const health = proxyActivities<CiMaintenanceHealthActivities>({
   taskQueue: TASK_QUEUES.OPS,
   startToCloseTimeout: "2 minutes",
   retry: { maximumAttempts: 2, initialInterval: "10 seconds" },
+});
+const goldenRam = proxyActivities<CiWorkspaceGoldenRamActivities>({
+  taskQueue: TASK_QUEUES.INFRA,
+  startToCloseTimeout: "20 minutes",
+  heartbeatTimeout: "2 minutes",
+  retry: { maximumAttempts: 3, initialInterval: "30 seconds" },
+});
+const goldenRamReads = proxyActivities<CiWorkspaceGoldenRamActivities>({
+  taskQueue: TASK_QUEUES.INFRA,
+  startToCloseTimeout: "1 minute",
+  retry: { maximumAttempts: 2, initialInterval: "10 seconds" },
+});
+// Bounded so a claim stuck deleting delays one tick, not the coordinator.
+const goldenRamClaim = proxyActivities<CiWorkspaceGoldenRamActivities>({
+  taskQueue: TASK_QUEUES.INFRA,
+  startToCloseTimeout: "5 minutes",
+  heartbeatTimeout: "1 minute",
+  retry: { maximumAttempts: 1 },
 });
 export const maintenanceTick = defineSignal("maintenanceTick");
 export const maintenanceRetry =
@@ -157,6 +183,73 @@ function newMaintenanceRequest(
   return policy.bounded && observation.observedAt !== undefined
     ? { ...request, queuedSince: observation.observedAt }
     : request;
+}
+
+/** The same for the RAM golden; a claim from an earlier pool abandons it. */
+async function selectGoldenRamSnapshot(state: MaintenanceState): Promise<void> {
+  const pending = state.goldenRamSnapshot;
+  if (pending === undefined || pending === null || !patched(GOLDEN_RAM_PATCH))
+    return;
+  try {
+    const published =
+      await goldenRam.publishCiWorkspaceGoldenRamSnapshot(pending);
+    if ("abandoned" in published)
+      abandonGoldenRamSnapshot(state, published.abandoned);
+    else recordGoldenRamSnapshot(state, published.snapshot);
+  } catch {
+    state.observation =
+      "RAM golden workspace snapshot failed; retrying next tick";
+  }
+}
+
+/**
+ * The RAM golden is seeded from the NVMe golden at the NVMe candidate's
+ * verified source. A failed read only leaves the RAM kind out of this tick.
+ */
+async function withGoldenRamCandidate(
+  state: MaintenanceState,
+  candidates: readonly MaintenanceCandidate[],
+): Promise<readonly MaintenanceCandidate[]> {
+  const nvme = candidates.find(
+    (candidate) => candidate.kind === "workspace-golden",
+  );
+  if (nvme === undefined || !patched(GOLDEN_RAM_PATCH)) return candidates;
+  try {
+    const ram = await goldenRamReads.inspectCiWorkspaceGoldenRam(nvme.source);
+    return ram === null ? candidates : [...candidates, ram];
+  } catch {
+    state.observation =
+      "RAM golden workspace inspection failed; other maintenance continues";
+    return candidates;
+  }
+}
+
+/**
+ * The next candidate to submit. A RAM seed first needs its claim on the live
+ * pool; when that fails, the tick moves on to the other kinds, so a RAM
+ * problem never holds back the NVMe golden refresh.
+ */
+async function submittableCandidate(
+  state: MaintenanceState,
+  candidates: readonly MaintenanceCandidate[],
+  policy: MaintenancePolicy,
+): Promise<MaintenanceCandidate | undefined> {
+  const candidate = nextMaintenanceCandidate(state, candidates, policy);
+  if (candidate?.kind !== "workspace-golden-ram") return candidate;
+  if (patched(GOLDEN_RAM_PATCH)) {
+    try {
+      await goldenRamClaim.ensureCiWorkspaceGoldenRamClaim();
+      return candidate;
+    } catch {
+      state.observation =
+        "RAM golden workspace claim is not ready; other maintenance continues";
+    }
+  }
+  return nextMaintenanceCandidate(
+    state,
+    candidates.filter((other) => other.kind !== "workspace-golden-ram"),
+    policy,
+  );
 }
 
 export async function runCiMaintenanceTick(): Promise<void> {
@@ -237,11 +330,12 @@ export async function runCiMaintenanceCoordinator(
       recordMaintenanceObservation(state, observation, policy);
       await ageOutQueuedRequest(state, observation, policy);
       await selectGoldenSnapshot(state);
+      await selectGoldenRamSnapshot(state);
       if (!observation.enabled || state.pending !== null || observation.busy)
         continue;
-      const candidate = nextMaintenanceCandidate(
+      const candidate = await submittableCandidate(
         state,
-        observation.candidates,
+        await withGoldenRamCandidate(state, observation.candidates),
         policy,
       );
       if (candidate === undefined) continue;

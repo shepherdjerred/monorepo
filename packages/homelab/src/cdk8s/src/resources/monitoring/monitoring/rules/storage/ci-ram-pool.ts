@@ -8,6 +8,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/resources/ci-ram-pool.ts";
 import { WOODPECKER_CI_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
 import { CI_WORKSPACE_ROUTE_CONFIG_MAP } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/workspace-route.ts";
+import { WOODPECKER_WORKSPACE_GOLDEN_RAM_CLAIM } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/caches.ts";
 
 /**
  * Below this much free space a workspace on the RAM pool can no longer count
@@ -62,15 +63,30 @@ export const CI_RAM_POOL_UNDERSIZED_FULL_SHARE = 0.36;
 export const CI_RAM_ROUTE_MIN_CLAIMS_6H = 20;
 /**
  * States that mean the pool cannot take work at all, not merely that it is
- * busy: the pool is missing or unhealthy, it has no golden workspace yet (a
- * reseed that is not finishing), or nothing published a route.
+ * busy: the pool is missing or unhealthy, or nothing published a route.
  */
-const UNAVAILABLE_STATES = "absent|seeding|unpublished";
+const UNAVAILABLE_STATES = "absent|unpublished";
+/**
+ * The RAM golden seed for the live pool generation is in flight. The pool is
+ * new after every boot, and Temporal recreates the RAM golden claim on it
+ * before seeding, so a claim created since liskov last booted belongs to this
+ * generation. A seed that then stalls or fails pages through the CI
+ * maintenance coordinator's own stream alerts.
+ */
+export const CI_RAM_GOLDEN_SEED_IN_FLIGHT_EXPR = `max(kube_persistentvolumeclaim_created{namespace="${WOODPECKER_CI_NAMESPACE}",persistentvolumeclaim="${WOODPECKER_WORKSPACE_GOLDEN_RAM_CLAIM}"}) > on() max(node_boot_time_seconds{node="${CI_NODE_HOSTNAME}"})`;
+const degradedClaims = (states: string) =>
+  `count(kube_persistentvolumeclaim_labels{namespace="${WOODPECKER_CI_NAMESPACE}",label_ci_sjer_red_workspace_route="nvme-degraded",label_ci_sjer_red_workspace_route_state=~"${states}"}) > 0`;
 
 const routedClaims = `kube_persistentvolumeclaim_labels{namespace="woodpecker-ci",label_ci_sjer_red_workspace_route_state!=""}`;
 export const CI_RAM_ROUTE_CLAIMS_6H_EXPR = `count by (state) (label_replace(max by (persistentvolumeclaim, label_ci_sjer_red_workspace_route_state) (max_over_time(${routedClaims}[6h])), "state", "$1", "label_ci_sjer_red_workspace_route_state", "(.+)"))`;
 export const CI_RAM_ROUTE_SHARE_6H_EXPR = `${CI_RAM_ROUTE_CLAIMS_6H} / ignoring(state) group_left() sum(${CI_RAM_ROUTE_CLAIMS_6H})`;
-export const CI_RAM_WORKSPACE_UNAVAILABLE_EXPR = `count(kube_persistentvolumeclaim_labels{namespace="woodpecker-ci",label_ci_sjer_red_workspace_route="nvme-degraded",label_ci_sjer_red_workspace_route_state=~"${UNAVAILABLE_STATES}"}) > 0`;
+/**
+ * Claims sent to NVMe because the pool is down or no route was published, or
+ * because it has no golden workspace while no seed for this pool generation is
+ * in flight. After every reboot the pool spends its first several ticks
+ * `seeding`, which is not an outage while the seed runs.
+ */
+export const CI_RAM_WORKSPACE_UNAVAILABLE_EXPR = `(${degradedClaims(UNAVAILABLE_STATES)}) or ((${degradedClaims("seeding")}) unless on() (${CI_RAM_GOLDEN_SEED_IN_FLIGHT_EXPR}))`;
 /**
  * The route publisher stamps `publishedAt` on every publish, every 15
  * seconds, so the route ConfigMap's resourceVersion changes even on an idle
@@ -113,7 +129,7 @@ export function getCiRamPoolRuleGroups(): PrometheusRuleSpecGroups[] {
           annotations: {
             summary: "liskov's RAM workspace pool is not taking work",
             description:
-              "For 15 minutes, workspace claims meant for the RAM pool have gone to NVMe because the pool is absent or unhealthy, has no golden workspace (a reseed that is not finishing), or no route was published (label ci.sjer.red/workspace-route-state). Their writes wear the pool drive until it recovers. The woodpecker-ci ConfigMap ci-workspace-route and each claim's ci.sjer.red/workspace-route-reason annotation say why; CIRamPoolUnavailable and the Temporal CI maintenance coordinator's RAM golden kind show the pool and the reseed. Turning woodpecker-ram-workspace-enabled off routes this work back to the ordinary pools.",
+              "For 15 minutes, workspace claims meant for the RAM pool have gone to NVMe because the pool is absent or unhealthy, no route was published, or the pool has no golden workspace and no seed for it has started since liskov booted (label ci.sjer.red/workspace-route-state; the RAM golden claim woodpecker-workspace-golden-ram is recreated when a seed starts). Their writes wear the pool drive until it recovers. The woodpecker-ci ConfigMap ci-workspace-route and each claim's ci.sjer.red/workspace-route-reason annotation say why; CIRamPoolUnavailable and the Temporal CI maintenance coordinator's RAM golden kind show the pool and the reseed. Turning woodpecker-ram-workspace-enabled off routes this work back to the ordinary pools.",
           },
         },
         {

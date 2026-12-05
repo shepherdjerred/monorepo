@@ -10,6 +10,7 @@ import {
   requestedSourcePipeline,
 } from "#src/pipeline/maintenance.ts";
 import { PipelineSchema } from "#src/schemas.ts";
+import { MEDIUM_TIER } from "#src/pipeline/tiers.ts";
 import fixture from "./fixtures/woodpecker-v3.18.1-config-request.json" with { type: "json" };
 import { TEST_IMAGES } from "./identity.ts";
 
@@ -128,6 +129,58 @@ test("workspace seeds publish both isolated profiles and emit their final receip
   expect(step?.commands.join("\n")).not.toContain(
     "publish-workspace-seed.ts result",
   );
+});
+
+test("the RAM golden seed copies the NVMe golden claim into the RAM golden claim", async () => {
+  const [step, ...rest] = maintenanceSteps(TEST_IMAGES, "workspace-golden-ram");
+  expect(rest).toEqual([]);
+  expect(step).toMatchObject({
+    key: "maintenance-workspace-golden-ram",
+    image: TEST_IMAGES.base,
+    resources: MEDIUM_TIER,
+    timeoutMinutes: 20,
+    concurrency: { limit: 1, group: "ci-maintenance" },
+  });
+  expect(step?.volumes).toEqual(
+    expect.arrayContaining([
+      { claim: "woodpecker-workspace-golden", path: "/woodpecker/golden" },
+      {
+        claim: "woodpecker-workspace-golden-ram",
+        path: "/woodpecker/golden-ram",
+      },
+    ]),
+  );
+  expect(step?.commands.at(-1)).toBe(
+    "bun --no-install ci/scripts/publish-workspace-golden-ram.ts",
+  );
+  // The pod guard admits the RAM claim only for this step key.
+  expect(
+    maintenanceSteps(TEST_IMAGES, "workspace-golden").flatMap(
+      (other) => other.volumes?.map((volume) => volume.claim) ?? [],
+    ),
+  ).not.toContain("woodpecker-workspace-golden-ram");
+  const pipeline = PipelineSchema.parse(fixture.pipeline);
+  const unverified = await eligibleMaintenanceSteps(
+    TEST_IMAGES,
+    "workspace-golden-ram",
+    pipeline,
+    () => Promise.resolve("b".repeat(40)),
+  );
+  expect(unverified.map((other) => other.key)).toEqual([
+    "maintenance-unverified",
+  ]);
+  expect(
+    maintenanceRequest(
+      {
+        ...pipeline,
+        event: "manual",
+        branch: "main",
+        ref: "refs/heads/main",
+        variables: { CI_MAINTENANCE_KIND: "workspace-golden-ram" },
+      },
+      "main",
+    ),
+  ).toBe("workspace-golden-ram");
 });
 
 test.each(["release-notes", "ci-images"] as const)(

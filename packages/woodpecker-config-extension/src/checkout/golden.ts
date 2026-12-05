@@ -12,6 +12,8 @@ import { CommitSchema } from "./git.ts";
 export const GOLDEN_MARKER = ".ci-golden";
 /** Where the maintenance publisher mounts the golden claim. */
 export const GOLDEN_ROOT = "/woodpecker/golden";
+/** Where the RAM golden seed mounts the RAM pool's golden claim. */
+export const GOLDEN_RAM_ROOT = "/woodpecker/golden-ram";
 /** Where Woodpecker mounts each workflow's workspace claim. */
 export const WORKSPACE_ROOT = "/woodpecker";
 
@@ -53,6 +55,44 @@ function missing(error: unknown): boolean {
  * still marked. Renames leave only the old tree, no tree, or the new tree;
  * a clone of "no tree" is an ordinary empty workspace.
  */
+export type SyncTreeOptions = {
+  /** `uid:gid` every copied file is given; omitted, ownership is preserved. */
+  readonly owner?: string;
+};
+
+/**
+ * Makes `target` an exact copy of `source` in place with `rsync`: a file whose
+ * size or modification time differs is rewritten, one only `target` has is
+ * deleted, modes, times, symlinks and hard links are kept, and a file that
+ * already matches is not touched. On a ZFS dataset with a snapshot, only the
+ * rewritten files' blocks become new. The golden marker is never copied or
+ * deleted; the caller writes it once the tree is complete.
+ */
+export async function syncTree(
+  source: string,
+  target: string,
+  options: SyncTreeOptions = {},
+): Promise<void> {
+  const sync = Bun.spawn(
+    [
+      "rsync",
+      "-aH",
+      "--numeric-ids",
+      "--delete",
+      `--exclude=/${GOLDEN_MARKER}`,
+      ...(options.owner === undefined ? [] : [`--chown=${options.owner}`]),
+      `${source}/`,
+      `${target}/`,
+    ],
+    { stdout: "ignore", stderr: "pipe" },
+  );
+  const code = await sync.exited;
+  if (code !== 0)
+    throw new Error(
+      `rsync ${source} to ${target} exited ${String(code)}: ${await new Response(sync.stderr).text()}`,
+    );
+}
+
 export async function replaceTree(
   staging: string,
   target: string,

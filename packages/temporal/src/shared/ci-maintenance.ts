@@ -6,6 +6,7 @@ export const CI_MAINTENANCE_KINDS = [
   "ci-images",
   "workspace-seeds",
   "workspace-golden",
+  "workspace-golden-ram",
 ] as const;
 export const CiMaintenanceKindSchema = z.enum(CI_MAINTENANCE_KINDS);
 export type CiMaintenanceKind = z.infer<typeof CiMaintenanceKindSchema>;
@@ -16,6 +17,19 @@ export type CiMaintenanceKind = z.infer<typeof CiMaintenanceKindSchema>;
  * about an hour of such failures before the stream blocks for an operator.
  */
 export const MAX_PRE_WORK_RETRIES = 6;
+/**
+ * Automatic retries for a RAM golden seed that started work and failed. Its
+ * claim is disposable, and its expected failures pass: a reboot in the
+ * middle of a seed, the RAM pool filling while verifies write beside it, or
+ * long-lived clones holding an older snapshot inside the claim's quota. As
+ * with pre-work errors, six retries ride out about an hour before the stream
+ * blocks for an operator.
+ */
+export const MAX_RAM_SEED_RETRIES = 6;
+/** Streams whose started-work failures retry, bounded, before they block. */
+const RETRIED_AFTER_WORK: ReadonlySet<CiMaintenanceKind> = new Set([
+  "workspace-golden-ram",
+]);
 /**
  * How long a submitted request waits in Woodpecker's queue before the
  * coordinator checks whether it is stuck. Healthy maintenance runs have waited
@@ -77,10 +91,21 @@ export type MaintenanceState = {
    */
   goldenSnapshot?: MaintenanceRequest | null;
   /**
+   * The same for the RAM pool's golden claim, which its own kind seeds from
+   * the NVMe golden. Optional because earlier coordinator states predate it.
+   */
+  goldenRamSnapshot?: MaintenanceRequest | null;
+  /**
    * Consecutive pre-work endings per stream since its last success or block.
    * Optional because earlier coordinator states predate it.
    */
   preWorkRetries?: Partial<Record<CiMaintenanceKind, number>>;
+  /**
+   * Consecutive started-work failures per retried stream (the RAM golden
+   * seed) since its last success or block. Optional because earlier
+   * coordinator states predate it.
+   */
+  workRetries?: Partial<Record<CiMaintenanceKind, number>>;
   /**
    * Consecutive stuck age-outs per stream since one of its requests last left
    * the queue. Optional because earlier coordinator states predate it.
@@ -148,6 +173,9 @@ function isQueuedMaintenanceReceipt(receipt: MaintenanceReceipt) {
   );
 }
 
+const pendingPublish = (request: MaintenanceRequest | null | undefined) =>
+  request !== undefined && request !== null;
+
 /** Records the selected golden snapshot; the refresh is then complete. */
 export function recordGoldenSnapshot(
   state: MaintenanceState,
@@ -158,6 +186,32 @@ export function recordGoldenSnapshot(
   state.completed[request.kind] = request.fingerprint;
   state.goldenSnapshot = null;
   state.observation = `Selected golden workspace snapshot ${snapshot}`;
+}
+
+/** Records the selected RAM golden snapshot; the seed is then complete. */
+export function recordGoldenRamSnapshot(
+  state: MaintenanceState,
+  snapshot: string,
+): void {
+  const request = state.goldenRamSnapshot;
+  if (request === undefined || request === null) return;
+  state.completed[request.kind] = request.fingerprint;
+  state.goldenRamSnapshot = null;
+  state.observation = `Selected RAM golden workspace snapshot ${snapshot}`;
+}
+
+/**
+ * Drops a RAM golden publish whose claim no longer belongs to the live pool
+ * (it was recreated, so the seeded dataset is gone). The kind is not
+ * completed, so the next tick seeds the new pool.
+ */
+export function abandonGoldenRamSnapshot(
+  state: MaintenanceState,
+  reason: string,
+): void {
+  if (!pendingPublish(state.goldenRamSnapshot)) return;
+  state.goldenRamSnapshot = null;
+  state.observation = `RAM golden workspace snapshot abandoned: ${reason}`;
 }
 
 /** Round-robin position after the last settled stream, which goes last. */
@@ -191,15 +245,21 @@ export function nextMaintenanceCandidate(
       // snapshot a claim being rewritten.
       !(
         candidate.kind === "workspace-golden" &&
-        state.goldenSnapshot !== undefined &&
-        state.goldenSnapshot !== null
+        pendingPublish(state.goldenSnapshot)
+      ) &&
+      // The RAM seed copies the NVMe golden claim, which holds a tree newer
+      // than its selected snapshot until that publish completes.
+      !(
+        candidate.kind === "workspace-golden-ram" &&
+        (pendingPublish(state.goldenRamSnapshot) ||
+          pendingPublish(state.goldenSnapshot))
       ) &&
       state.blocked[candidate.kind] === undefined &&
       state.completed[candidate.kind] !== candidate.fingerprint,
   );
 }
 
-type StreamCounter = "preWorkRetries" | "ageOuts";
+type StreamCounter = "preWorkRetries" | "ageOuts" | "workRetries";
 
 function clearStreamCount(
   state: MaintenanceState,
@@ -216,6 +276,7 @@ function clearStreamCount(
 function clearStreamCounts(state: MaintenanceState, kind: CiMaintenanceKind) {
   clearStreamCount(state, "preWorkRetries", kind);
   clearStreamCount(state, "ageOuts", kind);
+  clearStreamCount(state, "workRetries", kind);
 }
 
 /** The coordinator's own age-out settled: count it, and block a stream that keeps getting stuck. */
@@ -288,6 +349,29 @@ function recordPreWorkEnding(
   state.observation = `Pipeline ${pipeline} ended ${receipt.status} before starting work; retry ${retries.toString()} of ${MAX_PRE_WORK_RETRIES.toString()} next tick`;
 }
 
+/** A disposable stream's started-work failure retries a bounded number of times. */
+function recordRetriedWorkFailure(
+  state: MaintenanceState,
+  { request, receipt, observed }: Settlement,
+): void {
+  const pipeline = receipt.number.toString();
+  const retries = (state.workRetries?.[request.kind] ?? 0) + 1;
+  // A failure after work started ends any run of pre-work endings.
+  clearStreamCount(state, "preWorkRetries", request.kind);
+  if (retries > MAX_RAM_SEED_RETRIES) {
+    clearStreamCounts(state, request.kind);
+    blockStream(
+      state,
+      request,
+      `Pipeline ${pipeline} ended ${receipt.status} after ${MAX_RAM_SEED_RETRIES.toString()} automatic retries of the disposable ${request.kind} stream; inspect before retrying`,
+      observed,
+    );
+    return;
+  }
+  state.workRetries = { ...state.workRetries, [request.kind]: retries };
+  state.observation = `Pipeline ${pipeline} ended ${receipt.status}; ${request.kind} is disposable, retry ${retries.toString()} of ${MAX_RAM_SEED_RETRIES.toString()} next tick`;
+}
+
 function recordSettledReceipt(
   state: MaintenanceState,
   settlement: Settlement,
@@ -309,6 +393,9 @@ function recordSettledReceipt(
       // Completed only once the refreshed claim is snapshotted and selected.
       state.goldenSnapshot = request;
       state.observation = `Snapshotting the golden workspace at ${request.source}`;
+    } else if (request.kind === "workspace-golden-ram") {
+      state.goldenRamSnapshot = request;
+      state.observation = `Snapshotting the RAM golden workspace seeded from ${request.fingerprint}`;
     } else {
       state.completed[request.kind] = request.fingerprint;
       state.observation = `Completed ${request.kind} at ${request.source}`;
@@ -318,6 +405,10 @@ function recordSettledReceipt(
   }
   if (receipt.startedWork === false) {
     recordPreWorkEnding(state, settlement);
+    return;
+  }
+  if (policy.bounded && RETRIED_AFTER_WORK.has(request.kind)) {
+    recordRetriedWorkFailure(state, settlement);
     return;
   }
   if (policy.bounded) clearStreamCounts(state, request.kind);

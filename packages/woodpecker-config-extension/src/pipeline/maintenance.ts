@@ -8,6 +8,7 @@ import { BUN_CACHE, BUN_CACHE_CONTROL } from "#src/pipeline/cache.ts";
 import { noWorkStep } from "#src/pipeline/completion.ts";
 import {
   WORKSPACE_GOLDEN,
+  WORKSPACE_GOLDEN_RAM,
   WORKSPACE_SEEDS,
   SEED_CONTROL,
 } from "#src/pipeline/performance.ts";
@@ -22,6 +23,7 @@ export const MaintenanceKindSchema = z.enum([
   "ci-images",
   "workspace-seeds",
   "workspace-golden",
+  "workspace-golden-ram",
 ]);
 export type MaintenanceKind = z.infer<typeof MaintenanceKindSchema>;
 
@@ -126,7 +128,9 @@ export async function eligibleMaintenanceSteps(
   if (expectedSource !== undefined && expectedSource !== pipeline.commit)
     return requestedMaintenanceSteps(images, kind, pipeline);
   if (
-    (kind === "workspace-seeds" || kind === "workspace-golden") &&
+    (kind === "workspace-seeds" ||
+      kind === "workspace-golden" ||
+      kind === "workspace-golden-ram") &&
     (await verifiedSource()) !== pipeline.commit
   )
     return [
@@ -170,6 +174,7 @@ export function maintenanceSteps(
 ): CiStep[] {
   if (kind === "workspace-seeds") return workspaceSeedSteps(images);
   if (kind === "workspace-golden") return [workspaceGoldenStep(images)];
+  if (kind === "workspace-golden-ram") return [workspaceGoldenRamStep(images)];
   const release = scoutSteps(images).find(
     (step) => step.key === "release-please",
   );
@@ -290,6 +295,35 @@ function workspaceGoldenStep(images: CiImages): CiStep {
     resources: MEDIUM_TIER,
     secrets: [GITHUB_DOWNLOAD],
     volumes: [BUN_CACHE, BUN_CACHE_CONTROL, WORKSPACE_GOLDEN],
+    concurrency: { limit: 1, group: "ci-maintenance" },
+  };
+}
+
+/**
+ * Copies the published NVMe golden checkout into the RAM pool's golden claim,
+ * which Temporal then snapshots for RAM workspaces to clone: ZFS clones only
+ * within a pool. Nothing is installed into the copy, so it is exactly the
+ * tree NVMe workspaces start from. The installer only loads the publisher.
+ */
+function workspaceGoldenRamStep(images: CiImages): CiStep {
+  return {
+    key: "maintenance-workspace-golden-ram",
+    label: "seed the RAM golden workspace",
+    image: images.base,
+    commands: [
+      "MISE_TOOLCHAIN_SCOPE=runtime . ci/scripts/toolchain.sh",
+      "ci/scripts/bun-install.sh --frozen-lockfile --filter '@shepherdjerred/woodpecker-config-extension'",
+      "bun --no-install ci/scripts/publish-workspace-golden-ram.ts",
+    ],
+    timeoutMinutes: 20,
+    resources: MEDIUM_TIER,
+    secrets: [GITHUB_DOWNLOAD],
+    volumes: [
+      BUN_CACHE,
+      BUN_CACHE_CONTROL,
+      WORKSPACE_GOLDEN,
+      WORKSPACE_GOLDEN_RAM,
+    ],
     concurrency: { limit: 1, group: "ci-maintenance" },
   };
 }

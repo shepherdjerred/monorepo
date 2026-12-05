@@ -925,7 +925,7 @@ is pending, would send the Temporal signal `maintenanceRetry {kind, requestId}`
 bound to that blocked request; otherwise it prints why not. It is a dry run
 unless `--apply`, which sends the signal through the `temporal` passthrough and
 reads the memo back until the block clears. `toolkit ci maintenance` now also
-lists `workspace-seeds` and `workspace-golden` runs.
+lists `workspace-seeds`, `workspace-golden` and `workspace-golden-ram` runs.
 
 `toolkit ci analyze --suites` explains a slow test task by the files inside
 it. Verify diagnostics carry the `<testsuite>` summaries (name, seconds, tests,
