@@ -4,7 +4,6 @@ import com.shepherdjerred.thestorm.advancements.AdvancementsModule;
 import com.shepherdjerred.thestorm.agent.AgentModule;
 import com.shepherdjerred.thestorm.arena.ArenaModule;
 import com.shepherdjerred.thestorm.chat.ChatModule;
-import com.shepherdjerred.thestorm.companions.CompanionsModule;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.creative.CreativeModule;
 import com.shepherdjerred.thestorm.discord.DiscordModule;
@@ -45,9 +44,9 @@ import java.util.List;
  * and reads essentials moderation history when that module is on. Quests, arena, rwf (Search and
  * Destroy), skills and seasonal post through discord when it is on, so they come after it; arena
  * and rwf also need economy. Rwfbots provides rwf's bot roster and so comes after rwf. World loads
- * before qol, which teleports into those worlds. Reset follows companions. Advancements awards
- * milestones the other modules have already saved. Stats comes last, sampling sessions and
- * progression across the enabled gameplay modules.
+ * before qol, which teleports into those worlds. Advancements awards milestones the other modules
+ * have already saved. Stats comes last, sampling sessions and progression across the enabled
+ * gameplay modules.
  */
 final class Modules {
 
@@ -84,7 +83,6 @@ final class Modules {
         new WorldModule(),
         new QolModule(),
         new SkytravelModule(),
-        new CompanionsModule(),
         new ResetModule(),
         new AdvancementsModule(),
         new StatsModule());

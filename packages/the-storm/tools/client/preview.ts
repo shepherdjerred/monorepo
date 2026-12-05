@@ -101,12 +101,7 @@ export async function preview(options: PreviewOptions): Promise<void> {
     path.join(packageRoot, "plugin"),
     options.vanilla
       ? [":dist:shadowJar"]
-      : [
-          ":dist:shadowJar",
-          ":dist:fixturesJar",
-          ":companions:e2eJar",
-          ":rwfmap:installDist",
-        ],
+      : [":dist:shadowJar", ":dist:fixturesJar", ":rwfmap:installDist"],
   );
   const privateDir = await mkdtemp(path.join(os.tmpdir(), "storm-client-"));
   await chmod(privateDir, 0o700);

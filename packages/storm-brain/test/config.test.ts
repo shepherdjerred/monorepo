@@ -11,7 +11,6 @@ describe("storm-brain config", () => {
     return expect(config).resolves.toMatchObject({
       model: "gpt-6-luna",
       decisionsModel: "gpt-6-luna",
-      conversationModel: "gpt-6-luna",
       maxBodyBytes: 262_144,
       llmTimeoutMs: 60_000,
       port: 3000,

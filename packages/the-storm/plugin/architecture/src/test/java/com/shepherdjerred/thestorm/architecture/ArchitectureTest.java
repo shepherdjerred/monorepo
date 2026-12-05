@@ -76,15 +76,12 @@ final class ArchitectureTest {
   static final ArchRule CITIZENS_STAYS_IN_ITS_ADAPTERS =
       noClasses()
           .that()
-          .resideOutsideOfPackages(
-              "..npcs.adapter.paper..",
-              "..companions.adapter.paper..",
-              "..rwfbots.adapter.citizens..")
+          .resideOutsideOfPackages("..npcs.adapter.paper..", "..rwfbots.adapter.citizens..")
           .should()
           .dependOnClassesThat()
           .resideInAPackage("net.citizensnpcs..")
           .because(
-              "Citizens bodies are bound only by the npcs and companions Paper adapters and"
+              "Citizens bodies are bound only by the npcs Paper adapter and"
                   + " rwfbots.adapter.citizens; domains, apps and every other module stay free of it");
 
   @ArchTest

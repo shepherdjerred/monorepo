@@ -62,7 +62,6 @@ import type { SleepAutomationInput } from "#shared/schemas.ts";
 import { runZfsMaintenanceWorkflow as _runZfsMaintenanceWorkflow } from "./homelab/zfs-maintenance.ts";
 import { runStormPlotReconciliationWorkflow as _runStormPlotReconciliationWorkflow } from "./homelab/storm-plots.ts";
 import { runRwfRecordingArchiveWorkflow as archiveRwfRecordings } from "./homelab/rwf-recording-archive.ts";
-import { reconcileStormCompanionsWorkflow as reconcileCompanions } from "./homelab/storm-companions.ts";
 import { runBugsinkHousekeepingWorkflow as _runBugsinkHousekeepingWorkflow } from "./bugsink.ts";
 import { runScoutImageGcWorkflow as _runScoutImageGcWorkflow } from "./scout/scout-image-gc.ts";
 import type {
@@ -251,7 +250,6 @@ export async function sleepAc(input?: SleepAutomationInput): Promise<void> {
   return _sleepAc(input);
 }
 export const runZfsMaintenanceWorkflow = () => _runZfsMaintenanceWorkflow();
-export const reconcileStormCompanionsWorkflow = () => reconcileCompanions();
 export const runStormPlotReconciliationWorkflow = () =>
   _runStormPlotReconciliationWorkflow();
 export const runRwfRecordingArchiveWorkflow = () => archiveRwfRecordings();

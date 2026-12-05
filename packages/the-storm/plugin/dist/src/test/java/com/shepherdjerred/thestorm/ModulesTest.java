@@ -28,7 +28,6 @@ final class ModulesTest {
           "agent",
           "arena",
           "chat",
-          "companions",
           "creative",
           "discord",
           "economy",
@@ -83,7 +82,7 @@ final class ModulesTest {
     var config = ConfigFiles.load(SHIPPED_CONFIG, PluginConfig.class);
     var registered = ModuleRegistry.ids(Modules.all());
 
-    assertThat(registered).hasSize(33);
+    assertThat(registered).hasSize(32);
     assertThat(config.modules().keySet()).containsExactlyInAnyOrderElementsOf(registered);
     assertThat(
             config.modules().entrySet().stream()

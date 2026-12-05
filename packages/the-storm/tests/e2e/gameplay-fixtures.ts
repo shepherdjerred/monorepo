@@ -164,7 +164,6 @@ export async function gameplayFixtures(
     | "mechanicsConfig"
     | "stargatesConfig"
     | "townsConfig"
-    | "companionsE2eJar"
     | "rwf"
     | "rwfMap"
     | "rwfbotsConfig"
@@ -179,10 +178,6 @@ export async function gameplayFixtures(
     ...(profile === "capacity"
       ? { rwfbotsConfig: await capacityBotsConfig(packageRoot) }
       : {}),
-    companionsE2eJar: path.join(
-      packageRoot,
-      "plugin/modules/companions/build/libs/TheStormCompanionsE2E.jar",
-    ),
   };
 }
 

@@ -133,6 +133,8 @@ export const DELETED_SCHEDULE_IDS = [
   "freshrss-sync-hourly",
   // Replaced by inline per-project event retention in `@shepherdjerred/errors`.
   "bugsink-housekeeping",
+  // The Storm's Citizens NPC companions were retired.
+  "the-storm-companion-core-hours",
 ] as const;
 
 /**
@@ -191,6 +193,8 @@ const RETIRED_WORKFLOW_TYPES: readonly RetiredWorkflowType[] = [
   { workflowType: "runVeleroR2OrphanAuditWorkflow", namespace: "prod" },
   // Drain the retired golink-sync workflow replaced by first-party golink.
   { workflowType: "syncGolinks", namespace: "prod" },
+  // Drain the retired Storm companions reconciliation workflow.
+  { workflowType: "reconcileStormCompanionsWorkflow", namespace: "prod" },
 ] as const;
 
 export async function terminateRetiredWorkflowExecutions(

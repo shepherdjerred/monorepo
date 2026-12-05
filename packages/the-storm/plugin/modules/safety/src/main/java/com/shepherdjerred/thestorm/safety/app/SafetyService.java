@@ -435,13 +435,6 @@ public final class SafetyService implements ContentSafety {
                 : List.of(),
             Set.of("ticket", "command", "command-content").contains(submission.surface()));
     if (obvious.isEmpty()) obvious = ContentRules.obvious(submission.name(), List.of(), false);
-    if (obvious.isPresent() && submission.surface().equals("companion-reply"))
-      return CompletableFuture.completedFuture(
-          verdict(
-              "block",
-              obvious.orElseThrow(),
-              "Unsafe model-generated output withheld; no human strike.",
-              0));
     if (obvious.isPresent())
       return withPenalty(
           submission,

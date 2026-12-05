@@ -149,7 +149,7 @@ const SIMPLE_SERVICE_VIEWS: Readonly<
       {
         preset: "storm-brain-requests",
         mode: "bar",
-        title: "Storm Brain companion requests",
+        title: "Storm Brain requests",
       },
       {
         preset: "namespace-cpu",
@@ -164,12 +164,12 @@ const SIMPLE_SERVICE_VIEWS: Readonly<
     ],
   },
   "storm-brain": {
-    heading: "Storm Brain companion telemetry",
+    heading: "Storm Brain telemetry",
     charts: [
       {
         preset: "storm-brain-requests",
         mode: "bar",
-        title: "Storm Brain companion requests",
+        title: "Storm Brain requests",
       },
       { preset: "storm-players", title: "Online players by edition" },
       {

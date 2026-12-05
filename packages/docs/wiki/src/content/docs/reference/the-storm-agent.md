@@ -61,7 +61,7 @@ it.
 ## Feature flags
 
 Deployment `storm/prod` (catalog `storm`). Classification and triage are always
-on; the brain gates only conversation (`storm-brain-conversation-enabled`).
+on.
 
 | Flag                | Effect                                                     |
 | ------------------- | ---------------------------------------------------------- |

@@ -30,8 +30,6 @@ public interface ProductAnalytics {
     QUEST_STARTED("quests", "started"),
     QUEST_COMPLETED("quests", "completed"),
     SPELL_CAST("spells", "cast"),
-    COMPANION_REQUESTED("companions", "conversation_requested"),
-    COMPANION_REPLIED("companions", "reply_delivered"),
     ARENA_JOINED("arena", "joined"),
     ARENA_STARTED("arena", "match_started"),
     ARENA_COMPLETED("arena", "match_completed"),

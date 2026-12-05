@@ -303,12 +303,6 @@ public final class ChatService {
                     String.join(":", members).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
   }
 
-  /** NPC replies share mutes, filters and repeat limits with ordinary Global messages. */
-  public boolean permitsNpcGlobal(UUID id, String name, String text) {
-    return prepare(new Speaker(id, name, false, false), ChannelKey.GLOBAL, text)
-        instanceof Result.Ok<OutgoingLine, List<ChatDenial>>;
-  }
-
   /**
    * Checks an NPC's line against the rules a player's line passes: mutes, filters, repeat limits
    * and channel access, a membership channel through its registered membership. NPCs are never

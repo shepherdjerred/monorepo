@@ -123,15 +123,15 @@ credentials. `--artifact-file original-artifact.json` supplies an explicit froze
 original ArtifactVersion instead. An absent accepted release is an error;
 the candidate never substitutes for production acceptance.
 The image bakes Paper, every plugin, and owned config; the harness stages
-a config overlay that enables the companion module and its local dependencies,
-the shops and mechanics modules, plus `skylands` when the image's frozen config
-lists it (older images predate it),
+a config overlay that enables the local gameplay modules (`safety`, `shops`,
+`mechanics`, `essentials`, `world`, `qol`, and the dev modules), plus
+`skylands` when the image's frozen config lists it (older images predate it),
 while disabling RWF, which requires the provisioned `rwf` world and production
 recording salt. Docker and Kubernetes mount the overlay at the config file path,
 leaving the image's baked plugins visible. The overlay uses a clearly fake RWF
 salt and does not copy production world or plugin data. Both profiles set an unreachable Flags
 bootstrap (`FLAGS_URL=http://127.0.0.1:9`, `FLAGS_DEPLOYMENT=minecraft/tsmc`), so
-companions fail closed and do not spawn or act in the disposable world. The
+flag-gated rollouts fail closed in the disposable world. The
 image must bake MCBridge; earlier images never answer the bridge health check.
 
 Published profiles freeze `server/owned/plugins/TheStorm/config.yml` from the

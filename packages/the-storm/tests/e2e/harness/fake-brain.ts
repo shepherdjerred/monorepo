@@ -357,8 +357,8 @@ const BotLearningFlagSchema = z.strictObject({
 });
 
 /**
- * The Flags double: companions stay off; bot chat, the crier, merchant and rwf
- * gates open, except rwf for the players the suite denied.
+ * The Flags double: bot chat, the crier, merchant and rwf gates open, except
+ * rwf for the players the suite denied.
  */
 async function evaluateFlag(
   request: Request,
@@ -372,16 +372,6 @@ async function evaluateFlag(
     expansionEvaluation(body, request, state.mode !== "screening-disabled") ??
     stargatesEvaluation(body, request);
   if (expanded !== undefined) return expanded;
-  const companion = z
-    .strictObject({
-      deployment: ProdDeploymentSchema,
-      key: z.literal("the-storm-companions-enabled"),
-      context: z.strictObject({}),
-    })
-    .safeParse(body);
-  if (companion.success) {
-    return Response.json({ enabled: false });
-  }
   if (BotChatFlagSchema.safeParse(body).success) {
     return Response.json({ enabled: true });
   }
