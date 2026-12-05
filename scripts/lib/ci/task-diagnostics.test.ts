@@ -577,10 +577,6 @@ async function wrapperFixture(root: string) {
       await Bun.write("published.json", JSON.stringify(report));
     }`,
   );
-  await Bun.write(
-    path.join(library, "ci-object-store-retry.ts"),
-    "export class CiObjectStoreHttpError extends Error {}\nexport async function withCiObjectStoreRetry(operation) { return operation(); }",
-  );
   return entrypoint;
 }
 

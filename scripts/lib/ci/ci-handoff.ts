@@ -10,6 +10,10 @@
 import { createSignedS3Request } from "@shepherdjerred/s3-signed-request";
 import { requireEnv } from "../run.ts";
 import { SEAWEEDFS_ENDPOINT } from "../seaweedfs.ts";
+import {
+  CiObjectStoreHttpError,
+  withCiObjectStoreRetry,
+} from "./ci-object-store-retry.ts";
 
 export const CI_HANDOFF_BUCKET = "ci-handoff";
 
@@ -85,82 +89,59 @@ export async function writeJsonHandoff(
   fetchImpl: HandoffFetch = fetch,
 ): Promise<void> {
   const objectKey = handoffObjectKey(config.pipelineNumber, key);
-  const request = createSignedS3Request(signingConfig(config), {
-    method: "PUT",
-    key: objectKey,
-    body: `${JSON.stringify(value)}\n`,
-    contentType: "application/json",
-  });
-  const response = await fetchImpl(request);
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(
-      `could not publish CI handoff ${key} (${response.status.toString()}): ${body}`,
+  const body = `${JSON.stringify(value)}\n`;
+  await withCiObjectStoreRetry(async () => {
+    const response = await fetchImpl(
+      createSignedS3Request(signingConfig(config), {
+        method: "PUT",
+        key: objectKey,
+        body,
+        contentType: "application/json",
+      }),
     );
-  }
+    await response.body?.cancel();
+    if (!response.ok)
+      throw new CiObjectStoreHttpError(
+        `could not publish CI handoff ${key} (${response.status.toString()})`,
+        response.status,
+      );
+  });
 }
 
-/**
- * Read a handoff value, requiring the producing step to have written it.
- *
- * Defaulting the value would make a handoff that never happened — a producer
- * regression, or a step that failed before publishing — indistinguishable from
- * a producer that ran and had nothing to hand off. Consumers read that empty
- * map as "no images to release", so `helm-push` and `argocd-sync` would skip
- * the release and the version commit-back would no-op the pin, and the build
- * would go green having deployed nothing. Every consumer of these keys depends
- * on the producing step, and that step writes them on both its build and its
- * skip path, so an absent key means the contract broke and must fail loudly.
- */
-/**
- * Read a handoff value that the producing step may legitimately not have
- * published.
- *
- * Use this ONLY where an absent value is a real outcome rather than a broken
- * contract -- a producer that ran and correctly decided there was nothing to
- * hand off. Everything else must use `readRequiredHandoff`, because a
- * defaulted value turns a producer regression into a green build that did
- * nothing.
- *
- * A missing object returns undefined; any other failure still throws, so a
- * credential or network problem is never mistaken for "nothing to do".
- */
+/** Read a legitimately optional handoff. Only a confirmed HTTP 404 is absent. */
 export async function readOptionalHandoff(
   key: string,
   config: CiHandoffConfig = ciHandoffConfigFromEnv(),
   fetchImpl: HandoffFetch = fetch,
 ): Promise<string | undefined> {
   const objectKey = handoffObjectKey(config.pipelineNumber, key);
-  const request = createSignedS3Request(signingConfig(config), {
-    method: "GET",
-    key: objectKey,
-  });
-  const response = await fetchImpl(request);
-  if (response.status === 404) return undefined;
-  if (!response.ok) {
-    throw new Error(
-      `could not read CI handoff ${key} (${response.status.toString()})`,
+  return withCiObjectStoreRetry(async () => {
+    const response = await fetchImpl(
+      createSignedS3Request(signingConfig(config), {
+        method: "GET",
+        key: objectKey,
+      }),
     );
-  }
-  return response.text();
+    if (response.ok) return response.text();
+    await response.body?.cancel();
+    if (response.status === 404) return;
+    throw new CiObjectStoreHttpError(
+      `could not read CI handoff ${key} (${response.status.toString()})`,
+      response.status,
+    );
+  });
 }
 
+/** Require the producer's handoff, including when its payload is an empty map. */
 export async function readRequiredHandoff(
   key: string,
   config: CiHandoffConfig = ciHandoffConfigFromEnv(),
   fetchImpl: HandoffFetch = fetch,
 ): Promise<string> {
-  const objectKey = handoffObjectKey(config.pipelineNumber, key);
-  const request = createSignedS3Request(signingConfig(config), {
-    method: "GET",
-    key: objectKey,
-  });
-  const response = await fetchImpl(request);
-  if (!response.ok) {
+  const body = await readOptionalHandoff(key, config, fetchImpl);
+  if (body === undefined)
     throw new Error(
-      `required CI handoff ${key} is missing (${response.status.toString()}); ` +
-        "the producing step did not publish it",
+      `required CI handoff ${key} is missing (404); the producing step did not publish it`,
     );
-  }
-  return response.text();
+  return body;
 }

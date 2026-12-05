@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
   CI_HANDOFF_BUCKET,
   CI_HANDOFF_REGION,
@@ -70,6 +70,55 @@ test("publishes a handoff as a signed PUT with a trailing newline", async () => 
   expect(recorded.authorization).toContain("AWS4-HMAC-SHA256");
   expect(recorded.body).toBe('{"scout":"sha256:abc"}\n');
 });
+
+test("recreates the signed PUT with the same body after a DNS error", async () => {
+  const sleep = vi.spyOn(Bun, "sleep").mockResolvedValue(undefined);
+  const dnsError = Object.assign(new TypeError("getaddrinfo ENOTFOUND"), {
+    code: "ENOTFOUND",
+  });
+  const bodies: string[] = [];
+  const requests: Request[] = [];
+  try {
+    await writeJsonHandoff("image-digests", {}, CONFIG, async (request) => {
+      requests.push(request);
+      bodies.push(await request.text());
+      if (requests.length === 1) throw dnsError;
+      return new Response(null, { status: 200 });
+    });
+    expect(sleep).toHaveBeenCalledWith(1000);
+    expect(bodies).toEqual(["{}\n", "{}\n"]);
+    expect(requests[0]).not.toBe(requests[1]);
+    expect(requests[1]?.headers.get("authorization")).toContain(
+      "AWS4-HMAC-SHA256",
+    );
+  } finally {
+    sleep.mockRestore();
+  }
+});
+
+test.each([readRequiredHandoff, readOptionalHandoff])(
+  "%p recovers a signed GET after DNS and service errors",
+  async (read) => {
+    const sleep = vi.spyOn(Bun, "sleep").mockResolvedValue(undefined);
+    const dnsError = Object.assign(new TypeError("getaddrinfo ENOTFOUND"), {
+      code: "ENOTFOUND",
+    });
+    const fetchHandoff = vi
+      .fn<(request: Request) => Promise<Response>>()
+      .mockRejectedValueOnce(dnsError)
+      .mockResolvedValueOnce(new Response("unavailable", { status: 503 }))
+      .mockResolvedValueOnce(new Response('{"value":"published"}\n'));
+    try {
+      await expect(read("version-catalog", CONFIG, fetchHandoff)).resolves.toBe(
+        '{"value":"published"}\n',
+      );
+      expect(fetchHandoff).toHaveBeenCalledTimes(3);
+      expect(sleep.mock.calls).toEqual([[1000], [2000]]);
+    } finally {
+      sleep.mockRestore();
+    }
+  },
+);
 
 test("returns the stored body verbatim", async () => {
   const body = await readRequiredHandoff(

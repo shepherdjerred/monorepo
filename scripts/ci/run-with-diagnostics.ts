@@ -49,26 +49,12 @@ export async function prepareDiagnostics(
 
 async function publish(report: TaskDiagnostics): Promise<void> {
   const { writeJsonHandoff } = await import("../lib/ci/ci-handoff.ts");
-  const { withCiObjectStoreRetry, CiObjectStoreHttpError } =
-    await import("../lib/ci/ci-object-store-retry.ts");
   const signal = AbortSignal.timeout(20_000);
-  await withCiObjectStoreRetry(() =>
-    writeJsonHandoff(
-      `diagnostics-${report.workflow}`,
-      report,
-      undefined,
-      async (request) => {
-        const response = await fetch(request, { signal });
-        if (!response.ok) {
-          await response.body?.cancel();
-          throw new CiObjectStoreHttpError(
-            "CI diagnostic upload failed",
-            response.status,
-          );
-        }
-        return response;
-      },
-    ),
+  await writeJsonHandoff(
+    `diagnostics-${report.workflow}`,
+    report,
+    undefined,
+    (request) => fetch(request, { signal }),
   );
 }
 
