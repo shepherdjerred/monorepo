@@ -45,6 +45,22 @@ fish comes from MSYS2. Two settings make it behave like a native shell:
 PowerShell, cmd and other programs that search `PATH`. Herdr does not use it:
 herdr-core opens PowerShell for every terminal on Windows.
 
+The interactive prompt matches the Mac. Winget installs Starship, Atuin,
+Carapace, eza, bat, fd, vivid, Neovim, btop, gping, ov, and fzf (see
+`packages.yaml`). `config.fish` starts Starship, Atuin, and Carapace, and
+abbreviates `ls`, `grep`, `cat`, `vim`, `less`, `ping`, `top`, `htop`, and
+`gs` the same way, without `sudo` and without a `finder` abbreviation.
+`conf.d/01-theme.fish` reads
+`AppsUseLightTheme` and applies the Catppuccin latte or mocha strings from the
+Mac `sync-theme` script to Starship, Atuin, btop, ov, and the fish color
+variables. `run_onchange_sync-shell-config.ps1.tmpl` copies those config files
+from [`../dotfiles`](../dotfiles/); chezmoi does not manage the copies, because
+the theme script rewrites them. That script also sets Starship
+`command_timeout` to 2000ms when the copied config omits it, because the
+500ms default hides git status in this repo on Windows. `EDITOR` stays
+Sublime. Atuin history is local
+until you log in on this PC.
+
 `run_after_sync-chezmoi-shim.ps1.tmpl` ensures `~/.local/bin` precedes
 `%LOCALAPPDATA%\Microsoft\WinGet\Links` in the user `PATH` and mirrors the real
 `chezmoi.exe` binary from `%LOCALAPPDATA%\Microsoft\WinGet\Packages\twpayne.chezmoi_*`

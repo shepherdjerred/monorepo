@@ -10,6 +10,19 @@ packages:
     - twpayne.chezmoi
     - MSYS2.MSYS2
     - AmanThanvi.winghostty
+    # Same interactive tools as the Mac fish prompt. fish inherits WinGet's PATH.
+    - Starship.Starship
+    - Atuinsh.Atuin
+    - eza-community.eza
+    - sharkdp.bat
+    - sharkdp.fd
+    - sharkdp.vivid
+    - rsteube.Carapace
+    - Neovim.Neovim
+    - aristocratos.btop4win
+    - orf.gping
+    - noborus.ov
+    - junegunn.fzf
     - Microsoft.WindowsTerminal
     - Microsoft.WSL
     - Canonical.Ubuntu.2404
