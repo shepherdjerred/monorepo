@@ -1569,34 +1569,6 @@
         "count": 1
       }
     ],
-    "storm-brain-conversation-enabled": [
-      {
-        "package": "@shepherdjerred/storm-brain",
-        "file": "packages/storm-brain/src/index.ts",
-        "kind": "call-argument",
-        "count": 2
-      }
-    ],
-    "storm-brain-conversation-model": [
-      {
-        "package": "@shepherdjerred/storm-brain",
-        "file": "packages/storm-brain/src/config.ts",
-        "kind": "call-argument",
-        "count": 1
-      },
-      {
-        "package": "@shepherdjerred/storm-brain",
-        "file": "packages/storm-brain/src/config.ts",
-        "kind": "config-flag-name",
-        "count": 1
-      },
-      {
-        "package": "@shepherdjerred/storm-brain",
-        "file": "packages/storm-brain/src/index.ts",
-        "kind": "call-argument",
-        "count": 1
-      }
-    ],
     "storm-brain-decisions-model": [
       {
         "package": "@shepherdjerred/storm-brain",
@@ -2211,14 +2183,6 @@
         "count": 1
       }
     ],
-    "the-storm-companions-enabled": [
-      {
-        "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/companions/src/main/java/com/shepherdjerred/thestorm/companions/adapter/http/FlagsCompanionGate.java",
-        "kind": "java",
-        "count": 1
-      }
-    ],
     "the-storm-content-safety-enabled": [
       {
         "package": "@shepherdjerred/the-storm",
@@ -2764,5 +2728,11 @@
       }
     ]
   },
-  "unreferenced": ["alert-dashboard-email-from", "alert-dashboard-email-to"]
+  "unreferenced": [
+    "alert-dashboard-email-from",
+    "alert-dashboard-email-to",
+    "storm-brain-conversation-enabled",
+    "storm-brain-conversation-model",
+    "the-storm-companions-enabled"
+  ]
 }
