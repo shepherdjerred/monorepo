@@ -48,7 +48,7 @@ export async function runBackgroundJobByKind(
     case "outreach": {
       const { runOutreach } =
         await import("#src/league/tasks/outreach/index.ts");
-      await runOutreach(client, {
+      await runOutreach({
         occurredAt: new Date(Context.current().info.scheduledTimestampMs),
       });
       break;

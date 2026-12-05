@@ -26,7 +26,7 @@ describe("central Temporal execution metadata", () => {
     expect(executionDomainForTaskQueue(TASK_QUEUES.AGENT_CHAT_RECEIPTS)).toBe(
       "agent",
     );
-    expect(executionDomainForTaskQueue(TASK_QUEUES.AGENT_CHAT_IMESSAGE)).toBe(
+    expect(executionDomainForTaskQueue(TASK_QUEUES.AGENT_CHAT_PHOTON)).toBe(
       "platform",
     );
     expect(executionDomainForTaskQueue(TASK_QUEUES.AGENT_CHAT_INGRESS)).toBe(

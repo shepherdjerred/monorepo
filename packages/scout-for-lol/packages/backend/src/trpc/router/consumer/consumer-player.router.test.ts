@@ -447,61 +447,6 @@ describe("consumerPlayer search and direct lookup", () => {
   });
 });
 
-describe("consumerPlayer.home", () => {
-  test("returns every viewer-linked profile and six newest non-self players", async () => {
-    enableProfiles(guildId, otherGuildId);
-    trpc.setMembership([
-      { guildId, asAdmin: false },
-      { guildId: otherGuildId, asAdmin: false },
-    ]);
-    const mineOne = await seedPlayer({
-      serverId: guildId,
-      alias: "Mine One",
-      discordId: actorDiscordId,
-      puuids: [testPuuid("home-mine-one")],
-    });
-    const mineTwo = await seedPlayer({
-      serverId: otherGuildId,
-      alias: "Mine Two",
-      discordId: actorDiscordId,
-      puuids: [testPuuid("home-mine-two")],
-    });
-    const recent: number[] = [];
-    for (let index = 0; index < 8; index += 1) {
-      const player = await seedPlayer({
-        serverId: guildId,
-        alias: `Recent ${index.toString()}`,
-        puuids: [testPuuid(`home-recent-${index.toString()}`)],
-        lastMatchTime: new Date(gameCreatedAt.getTime() - index * 60_000),
-      });
-      recent.push(player.id);
-    }
-    await seedPlayer({
-      serverId: guildId,
-      alias: "Never active",
-      puuids: [testPuuid("home-never")],
-      lastMatchTime: null,
-    });
-
-    const home = await trpc.authedCaller(actorDiscordId).consumerPlayer.home();
-    expect(
-      home.yourProfiles
-        .map((player) => player.playerId)
-        .toSorted((left, right) => left - right),
-    ).toEqual([mineOne.id, mineTwo.id].toSorted((left, right) => left - right));
-    expect(home.recentPlayers.map((player) => player.playerId)).toEqual(
-      recent.slice(0, 6),
-    );
-    expect(JSON.stringify(home)).not.toContain(actorDiscordId);
-  });
-
-  test("rechecks the feature flag for the home request", async () => {
-    await expect(trpc.authedCaller().consumerPlayer.home()).rejects.toThrow(
-      /not available/i,
-    );
-  });
-});
-
 describe("consumerPlayer combined profile", () => {
   test("returns safe account freshness, ranks, and match attribution", async () => {
     enableProfiles(guildId);

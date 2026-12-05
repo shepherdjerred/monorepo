@@ -1485,14 +1485,6 @@
         "count": 1
       }
     ],
-    "scout_durable_orchestration_enabled": [
-      {
-        "package": "@scout-for-lol/backend",
-        "file": "packages/scout-for-lol/packages/backend/src/temporal/orchestration-cutover.ts",
-        "kind": "call-argument",
-        "count": 1
-      }
-    ],
     "scout_operations_console_enabled": [
       {
         "package": "@scout-for-lol/backend",
@@ -2728,5 +2720,5 @@
       }
     ]
   },
-  "unreferenced": []
+  "unreferenced": ["scout_durable_orchestration_enabled"]
 }

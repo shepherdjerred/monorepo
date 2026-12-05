@@ -15,7 +15,6 @@ import {
 } from "@scout-for-lol/domain/match-processing/states.ts";
 import type {
   ScoutFanOutResult,
-  ScoutGuardedEffectResult,
   ScoutNotificationIntentResult,
   ScoutPrematchArchiveResult,
   ScoutPrematchScanResult,
@@ -286,14 +285,6 @@ export function scoutPrematchActivityStubs(
           (key) => key.startsWith(prefix) && !store.delivered.includes(key),
         ),
         lakeProjection: store.lakeProjection,
-      };
-    },
-    openPrematchMarkets: (): ScoutGuardedEffectResult => {
-      record("openPrematchMarkets");
-      return {
-        guard: { outcome: "already-applied" },
-        fact: { outcome: "already-applied" },
-        effects: 0,
       };
     },
     /**

@@ -161,27 +161,11 @@ import type { SyncLlmArchiveIndexResult } from "#activities/ops/llm-archive/llm-
 import { runRenovateDeltaEnrichment as _runRenovateDeltaEnrichment } from "./ops/renovate-delta-enrichment.ts";
 import * as renovate from "./ops/renovate-automation.ts";
 import * as agentChat from "./agent-chat/entrypoints.ts";
-import type {
-  BlueBubblesCursor,
-  ImessageCommand,
-} from "#shared/agent/agent-chat-imessage.ts";
-import { blueBubblesIngressWorkflow as _blueBubblesIngressWorkflow } from "./imessage/ingress.ts";
-import { imessageAgentChatWorkflow as _imessageAgentChatWorkflow } from "./imessage/message.ts";
 import * as photonMessage from "./photon/message.ts";
 import * as photonConversation from "./photon/conversation.ts";
 export const photonConversationWorkflow =
   photonConversation.photonConversationWorkflow;
 export const photonAgentChatWorkflow = photonMessage.photonAgentChatWorkflow;
-export async function blueBubblesIngressWorkflow(
-  cursor: BlueBubblesCursor,
-): Promise<never> {
-  return _blueBubblesIngressWorkflow(cursor);
-}
-export async function imessageAgentChatWorkflow(
-  command: ImessageCommand,
-): Promise<void> {
-  return _imessageAgentChatWorkflow(command);
-}
 export function workerDeploymentCanaryWorkflow(
   input: WorkerDeploymentCanaryInput,
 ): Promise<void> {

@@ -247,7 +247,7 @@ async function calculateLeaderboardSafely(
  * without losing rows. Returns `{ success: false }` when no leaderboard post
  * was sent, including when status drifts off ACTIVE.
  */
-export async function postLeaderboardUpdate(
+async function postLeaderboardUpdate(
   competition: CompetitionWithCriteria,
   trigger: "scheduled" | "debug",
 ): Promise<{ success: boolean }> {

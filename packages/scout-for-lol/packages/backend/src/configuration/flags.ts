@@ -169,7 +169,6 @@ export type FlagName =
   | "scout_desktop_voice"
   | "scout_coach_proactive"
   | "scout_operations_console_enabled"
-  | "scout_durable_orchestration_enabled"
   | "scout_support_conversations_enabled"
   | "scout-consumer-player-profiles-enabled"
   | "riot_account_linking_enabled"
@@ -331,7 +330,6 @@ const FLAG_REGISTRY: Record<FlagName, FlagConfig> = {
     overrides: [],
   },
   scout_support_conversations_enabled: { default: false, overrides: [] },
-  scout_durable_orchestration_enabled: { default: false, overrides: [] },
   initial_match_history_import_enabled: {
     default: false,
     overrides: [],

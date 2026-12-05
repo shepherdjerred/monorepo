@@ -1,28 +1,14 @@
 import type { CompetitionWithCriteria } from "@scout-for-lol/data/index.ts";
-import {
-  DiscordGuildIdSchema,
-  parseCompetition,
-} from "@scout-for-lol/data/index.ts";
-import {
-  computeNextScheduledUpdateAt,
-  DEFAULT_COMPETITION_CRON,
-} from "@scout-for-lol/data/model/competitions/competition-cron.ts";
+import { parseCompetition } from "@scout-for-lol/data/index.ts";
 import { prisma } from "#src/database/index.ts";
 import { competitionWithSeasonInclude } from "#src/database/competition/include.ts";
 import { createSnapshotsForAllParticipants } from "#src/league/competition/snapshots.ts";
 import { calculateLeaderboard } from "#src/league/competition/leaderboard.ts";
 import type { RankedLeaderboardEntry } from "#src/league/competition/leaderboard-types.ts";
-import {
-  send as sendChannelMessage,
-  ChannelSendError,
-} from "#src/league/discord/channel.ts";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import { z } from "zod";
-import { logNotification } from "#src/utils/notification-logger.ts";
 import * as Sentry from "@sentry/bun";
 import { createLogger } from "#src/logger.ts";
-import { recordCoreOutputDelivered } from "#src/analytics/guild-lifecycle.ts";
-import { orchestrationMode } from "#src/temporal/orchestration-cutover.ts";
 import { queueCompetitionLifecycle } from "#src/league/tasks/competition/durable-announcements.ts";
 
 const logger = createLogger("competition-lifecycle");
@@ -48,53 +34,6 @@ Ask a server admin to add you if you are not in yet — Scout has no
 self-service join.
 
 Good luck! 🍀`;
-}
-
-async function postCompetitionStarted(
-  competition: CompetitionWithCriteria,
-): Promise<string> {
-  const message = competitionStartedMessage(competition);
-
-  try {
-    logNotification(
-      "COMPETITION_STARTED",
-      "lifecycle:handleCompetitionStarts",
-      {
-        competitionId: competition.id,
-        competitionTitle: competition.title,
-        channelId: competition.channelId,
-        serverId: competition.serverId,
-      },
-    );
-    const sentMessage = await sendChannelMessage(
-      message,
-      competition.channelId,
-      competition.serverId,
-    );
-    logger.info(
-      `[CompetitionLifecycle] ✅ Posted start notification for competition ${competition.id.toString()}`,
-    );
-    return sentMessage.id;
-  } catch (error) {
-    // Handle permission errors gracefully - they're expected in some cases
-    const channelSendError = z.instanceof(ChannelSendError).safeParse(error);
-    if (channelSendError.success && channelSendError.data.permissionError) {
-      logger.warn(
-        `[CompetitionLifecycle] ⚠️  Cannot post start notification for competition ${competition.id.toString()} - missing permissions in channel ${competition.channelId}. Server owner has been notified.`,
-      );
-    } else {
-      logger.warn(
-        `[CompetitionLifecycle] ⚠️  Failed to post start notification for competition ${competition.id.toString()}: ${String(error)}`,
-      );
-      Sentry.captureException(error, {
-        tags: {
-          source: "lifecycle-start-notification",
-          competitionId: competition.id.toString(),
-        },
-      });
-    }
-    throw error;
-  }
 }
 
 /**
@@ -185,50 +124,6 @@ function finalLeaderboardMessage(
   return message;
 }
 
-async function postFinalLeaderboard(
-  competition: CompetitionWithCriteria,
-  leaderboard: RankedLeaderboardEntry[],
-): Promise<string> {
-  const message = finalLeaderboardMessage(competition, leaderboard);
-
-  try {
-    logNotification("COMPETITION_ENDED", "lifecycle:handleCompetitionEnds", {
-      competitionId: competition.id,
-      competitionTitle: competition.title,
-      channelId: competition.channelId,
-      serverId: competition.serverId,
-    });
-    const sentMessage = await sendChannelMessage(
-      message,
-      competition.channelId,
-      competition.serverId,
-    );
-    logger.info(
-      `[CompetitionLifecycle] ✅ Posted final leaderboard for competition ${competition.id.toString()}`,
-    );
-    return sentMessage.id;
-  } catch (error) {
-    // Handle permission errors gracefully - they're expected in some cases
-    const channelSendError = z.instanceof(ChannelSendError).safeParse(error);
-    if (channelSendError.success && channelSendError.data.permissionError) {
-      logger.warn(
-        `[CompetitionLifecycle] ⚠️  Cannot post final leaderboard for competition ${competition.id.toString()} - missing permissions in channel ${competition.channelId}. Server owner has been notified.`,
-      );
-    } else {
-      logger.warn(
-        `[CompetitionLifecycle] ⚠️  Failed to post final leaderboard for competition ${competition.id.toString()}: ${String(error)}`,
-      );
-      Sentry.captureException(error, {
-        tags: {
-          source: "lifecycle-end-notification",
-          competitionId: competition.id.toString(),
-        },
-      });
-    }
-    throw error;
-  }
-}
-
 // ============================================================================
 // Competition State Transitions
 // ============================================================================
@@ -243,8 +138,6 @@ export async function handleCompetitionStarts(
   prismaClient: ExtendedPrismaClient,
   now: Date,
 ): Promise<void> {
-  const mode = await orchestrationMode(prismaClient);
-  if (mode === "paused") return;
   logger.info("[CompetitionLifecycle] Checking for competitions to start...");
 
   const rows = await prismaClient.competition.findMany({
@@ -285,54 +178,11 @@ export async function handleCompetitionStarts(
         competition.criteria,
       );
 
-      if (mode === "durable") {
-        await queueCompetitionLifecycle(prismaClient, {
-          competition,
-          phase: "start",
-          message: competitionStartedMessage(competition),
-          now,
-        });
-        continue;
-      }
-      if (competition.startNotifiedAt === null) {
-        const messageId = await postCompetitionStarted(competition);
-        // Record the delivery right after the send succeeds, before
-        // persisting the notification marker below. If that update then
-        // fails, the outer catch must not also skip counting an output the
-        // user genuinely received — recordCoreOutputDelivered is analytics
-        // (best-effort, never throws), so it can't itself cause the retry
-        // that a failed marker write would still trigger.
-        await recordCoreOutputDelivered(
-          DiscordGuildIdSchema.parse(competition.serverId),
-          "competition_started",
-          { db: prismaClient },
-        );
-        await prismaClient.competition.update({
-          where: { id: competition.id },
-          data: {
-            startNotifiedAt: now,
-            startNotificationMessageId: messageId,
-          },
-        });
-      }
-
-      // Mark as processed after notification succeeds so transient Discord
-      // failures are retried. Only V2 rows explicitly opting into interim
-      // posts receive a next fire; legacy rows stay inert.
-      const cronExpression =
-        competition.updateCronExpression ?? DEFAULT_COMPETITION_CRON;
-      await prismaClient.competition.update({
-        where: { id: competition.id },
-        data: {
-          startProcessedAt: now,
-          nextScheduledUpdateAt: competition.scheduledUpdatesEnabled
-            ? computeNextScheduledUpdateAt(
-                cronExpression,
-                now,
-                competition.scheduleTimezone,
-              )
-            : null,
-        },
+      await queueCompetitionLifecycle(prismaClient, {
+        competition,
+        phase: "start",
+        message: competitionStartedMessage(competition),
+        now,
       });
 
       logger.info(
@@ -364,8 +214,6 @@ export async function handleCompetitionEnds(
   prismaClient: ExtendedPrismaClient,
   now: Date,
 ): Promise<void> {
-  const mode = await orchestrationMode(prismaClient);
-  if (mode === "paused") return;
   logger.info("[CompetitionLifecycle] Checking for competitions to end...");
 
   const rows = await prismaClient.competition.findMany({
@@ -407,40 +255,13 @@ export async function handleCompetitionEnds(
         competition.criteria,
       );
 
-      // Calculate and post final leaderboard
+      // Calculate and queue final leaderboard
       const leaderboard = await calculateLeaderboard(prismaClient, competition);
-      if (mode === "durable") {
-        await queueCompetitionLifecycle(prismaClient, {
-          competition,
-          phase: "end",
-          message: finalLeaderboardMessage(competition, leaderboard),
-          now,
-        });
-        continue;
-      }
-      if (competition.endNotifiedAt === null) {
-        const messageId = await postFinalLeaderboard(competition, leaderboard);
-        // Same ordering as the start path above: record the delivery right
-        // after the send succeeds, before persisting the notification
-        // marker, so a failure in that update can't also skip counting an
-        // output the user genuinely received.
-        await recordCoreOutputDelivered(
-          DiscordGuildIdSchema.parse(competition.serverId),
-          "competition_ended",
-          { db: prismaClient },
-        );
-        await prismaClient.competition.update({
-          where: { id: competition.id },
-          data: {
-            endNotifiedAt: now,
-            endNotificationMessageId: messageId,
-          },
-        });
-      }
-
-      await prismaClient.competition.update({
-        where: { id: competition.id },
-        data: { endProcessedAt: now },
+      await queueCompetitionLifecycle(prismaClient, {
+        competition,
+        phase: "end",
+        message: finalLeaderboardMessage(competition, leaderboard),
+        now,
       });
 
       logger.info(

@@ -32,7 +32,6 @@ const ACTIVITY_TASK_QUEUES = Object.values(TASK_QUEUES).filter(
   (taskQueue) =>
     taskQueue !== TASK_QUEUES.WORKFLOWS &&
     taskQueue !== TASK_QUEUES.DELIVERY_WORKFLOWS &&
-    taskQueue !== TASK_QUEUES.AGENT_CHAT_IMESSAGE &&
     taskQueue !== TASK_QUEUES.SCOUT_BETA &&
     taskQueue !== TASK_QUEUES.SCOUT_PROD &&
     taskQueue !== TASK_QUEUES.STORM_FORUM_BETA &&
@@ -381,12 +380,7 @@ describe("Temporal capability boundaries", () => {
     });
   });
   it("does not register the retired BlueBubbles polling or delivery queue", () => {
-    expect(
-      QUEUE_WORKER_DEFINITIONS.some(
-        (definition) =>
-          definition.taskQueue === TASK_QUEUES.AGENT_CHAT_IMESSAGE,
-      ),
-    ).toBe(false);
+    expect(Object.values(TASK_QUEUES)).not.toContain("agent-chat-imessage");
     expect(Object.keys(agentActivities)).not.toContain(
       "deliverImessageResponse",
     );

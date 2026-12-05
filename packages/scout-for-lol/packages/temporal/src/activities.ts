@@ -231,9 +231,6 @@ export type ScoutPipelineActivities = {
   recordLiveRosterRecentForm: (
     input: ScoutGameRef,
   ) => Promise<ScoutLiveRosterFormResult>;
-  openPrematchMarkets: (
-    input: ScoutMatchRef,
-  ) => Promise<ScoutGuardedEffectResult>;
   /**
    * The prematch maintenance sweeps, once per discovery poll. They are
    * environment-wide, so the poll's own input (the stage) is the whole input.

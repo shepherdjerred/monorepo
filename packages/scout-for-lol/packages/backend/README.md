@@ -1826,8 +1826,7 @@ completed roster is counted as
 After capture and planning, the workflow starts one notification child per
 drivable prematch intent. Each child freezes the game-start message, image,
 Clash decision, and feature tip before delivery. Confirmed delivery records the
-guild's core output. The retained `openPrematchMarkets` Activity is a no-op so
-already-issued Workflow histories remain replayable.
+guild's core output.
 
 Prematch and postmatch delivery freeze message content, embeds, buttons and
 feature-tip selection in `NotificationPresentation` before sending. A guild
