@@ -196,6 +196,13 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       service: "monorepo-workstation-discord-bot-token",
     },
   },
+  HERDR_NAMING_OPENAI_API_KEY: {
+    description: "OpenAI API key for Herdr worktree and session naming",
+    source: {
+      kind: "keychain",
+      service: "monorepo-workstation-herdr-naming-openai-key",
+    },
+  },
   KUBE_CERTIFICATE_AUTHORITY_DATA: {
     description: "Kubernetes cluster CA certificate (base64 PEM)",
     source: {

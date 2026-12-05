@@ -19,6 +19,7 @@ import {
   createWorktree,
   fields,
   parseRequest,
+  resolveNamingKey,
   type Dedupe,
   type ExecResult,
   type Named,
@@ -27,8 +28,12 @@ import {
   type Step,
 } from "./herdr_new_worktree_core.ts";
 import {
+  describeWorkerError as describe,
   dispatchWorkerCli,
+  errnoCode as errno,
+  firstErrorLine as firstLine,
   printRecentWorkerEvents,
+  readWorkstationSecret,
   recordWorkerEvent,
 } from "./herdr_worker_cli.ts";
 
@@ -50,12 +55,6 @@ const namingPath = path.join(
 const eventsPath = path.join(home, ".local/state/herdr-worktree/events.jsonl");
 const activeDir = path.join(home, ".local/state/herdr-worktree/active");
 const logTag = "herdr-worktree";
-
-function errno(error: unknown): string | null {
-  if (typeof error !== "object" || error === null || !("code" in error))
-    return null;
-  return typeof error.code === "string" ? error.code : null;
-}
 
 function alive(pid: number): boolean {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -105,7 +104,10 @@ async function publishActive(file: string, body: unknown): Promise<void> {
   await rename(tmp, file);
 }
 
+const defaultKeyService = "monorepo-workstation-herdr-naming-openai-key";
+
 type Naming = {
+  readonly keyService: string;
   readonly keyRef: string;
   readonly url: string;
   readonly timeoutMs: number;
@@ -149,6 +151,11 @@ function named(value: unknown): Named {
 
 async function loadNaming(): Promise<Naming> {
   const module = fields(await import(namingPath), "naming.js");
+  const rawService = module.get("KEY_SERVICE");
+  const keyService =
+    typeof rawService === "string" && rawService !== ""
+      ? rawService
+      : defaultKeyService;
   const keyRef = exported(member(module, "KEY_REF"), "KEY_REF");
   const url = exported(member(module, "RESPONSES_URL"), "RESPONSES_URL");
   const timeoutMs = member(module, "TIMEOUT_MS");
@@ -157,6 +164,7 @@ async function loadNaming(): Promise<Naming> {
   const request = callable(member(module, "namingRequest"), "namingRequest");
   const parse = callable(member(module, "parseNaming"), "parseNaming");
   return {
+    keyService,
     keyRef,
     url,
     timeoutMs,
@@ -183,19 +191,10 @@ async function capture(
   return { code, stdout, stderr };
 }
 
-function firstLine(text: string, fallback: string): string {
-  const line = text.trim().split("\n")[0] ?? "";
-  return line === "" ? fallback : line;
-}
-
 function decoded(value: unknown): string {
   return typeof value === "string"
     ? Buffer.from(value, "base64").toString("utf8")
     : "";
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function fetchOptions(value: unknown): RequestInit {
@@ -237,10 +236,20 @@ function runtime(): Runtime {
   let key: string | null = null;
   async function readKey(naming: Naming): Promise<string> {
     if (key !== null) return key;
-    const read = await capture(["op", "read", naming.keyRef]);
-    const value = read.stdout.trim();
-    if (value === "" || read.code !== 0)
-      throw new Error(`1Password: ${firstLine(read.stderr, "op read failed")}`);
+    const value = await resolveNamingKey({
+      service: naming.keyService,
+      ref: naming.keyRef,
+      readStore: readWorkstationSecret,
+      async readOnePassword(ref) {
+        const read = await capture(["op", "read", ref]);
+        const out = read.stdout.trim();
+        if (out === "" || read.code !== 0)
+          throw new Error(
+            `1Password: ${firstLine(read.stderr, "op read failed")}`,
+          );
+        return out;
+      },
+    });
     key = value;
     return value;
   }

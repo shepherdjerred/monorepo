@@ -58,6 +58,8 @@ import { loadCredentialOverrides } from "#lib/credential-overrides.ts";
 const KEYCHAIN_ENROLL_REFS: Record<string, string> = {
   "monorepo-workstation-discord-user-token": `${PRIVATE_VAULT_REF}/sskm6skq3mwnyqnhrmqwji6dne/TOKEN`,
   "monorepo-workstation-discord-bot-token": `${PRIVATE_VAULT_REF}/ytv272dyktkeipt347f2yf5kue/BOT_TOKEN`,
+  "monorepo-workstation-herdr-naming-openai-key":
+    "op://63lcesgoblzbpkdr4koye66rei/v2kd6fap7kzaaoqcbqqgz64y7m/credential",
 };
 
 /**

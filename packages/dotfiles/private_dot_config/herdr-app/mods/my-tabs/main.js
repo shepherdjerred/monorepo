@@ -307,6 +307,7 @@ export default class Tabs extends View {
         })
         .child(glyph);
     };
+    const isMac = w?.platform === "macos";
     const title = space?.name || "";
     return h_flex()
       .size_full()
@@ -325,8 +326,22 @@ export default class Tabs extends View {
         if (Math.abs(e.delta.y) >= 1)
           run(e.delta.y > 0 ? "tab.prev" : "tab.next");
       })
-      .child(nav("nav-back", "\u2039", -1, "Back (\u2303\u2318\u2190)"))
-      .child(nav("nav-forward", "\u203a", 1, "Forward (\u2303\u2318\u2192)"))
+      .child(
+        nav(
+          "nav-back",
+          "\u2039",
+          -1,
+          isMac ? "Back (\u2303\u2318\u2190)" : "Back (Ctrl+Alt+\u2190)",
+        ),
+      )
+      .child(
+        nav(
+          "nav-forward",
+          "\u203a",
+          1,
+          isMac ? "Forward (\u2303\u2318\u2192)" : "Forward (Ctrl+Alt+\u2192)",
+        ),
+      )
       .when(Boolean(title), (el) =>
         el.child(
           h_flex()

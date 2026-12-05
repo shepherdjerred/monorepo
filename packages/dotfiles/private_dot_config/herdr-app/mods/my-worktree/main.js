@@ -92,8 +92,10 @@ const NO_CHOICE = { mode: null, model: null, effort: null };
 // shared Brim readings, then starts one through its PowerShell profile wrapper.
 // Brim's provider ids, by Herdr's program key.
 const PROVIDER = {
+  "claude-code": "claude-code",
   claude: "claude-code",
   codex: "codex",
+  antigravity: "antigravity",
   agy: "antigravity",
   gemini: "antigravity",
   cursor: "cursor",
@@ -489,22 +491,46 @@ export default class Worktree extends View {
           installed.map((entry) => [entry.provider, entry]),
         );
         const ranked =
-          quotas?.ranked.filter((entry) => available.has(entry.provider)) ?? [];
+          quotas?.ranked?.filter((entry) => available.has(entry.provider)) ??
+          [];
         const other =
-          quotas?.other.filter((entry) => available.has(entry.provider)) ?? [];
-        const ordered = [...ranked, ...other];
-        const used = new Set(ordered.map((entry) => entry.provider));
-        this.agents = {
-          choices: [
-            ...ordered,
-            ...installed.filter((entry) => !used.has(entry.provider)),
-            SHELL,
-          ],
-          ranked: ranked.length,
-          other: other.length,
-          unavailable: 0,
-          unranked: ordered.length === 0,
-        };
+          quotas?.other?.filter((entry) => available.has(entry.provider)) ?? [];
+        const brimUnavailable =
+          quotas?.unavailable?.filter((entry) =>
+            available.has(entry.provider),
+          ) ?? [];
+        const hasBrim =
+          ranked.length + other.length + brimUnavailable.length > 0;
+        if (hasBrim) {
+          const used = new Set(
+            [...ranked, ...other, ...brimUnavailable].map(
+              (entry) => entry.provider,
+            ),
+          );
+          const rest = installed
+            .filter((entry) => !used.has(entry.provider))
+            .map((entry) => ({
+              ...entry,
+              available: false,
+              reason: "no Brim data",
+            }));
+          const unavailable = [...brimUnavailable, ...rest];
+          this.agents = {
+            choices: [...ranked, ...other, ...unavailable, SHELL],
+            ranked: ranked.length,
+            other: other.length,
+            unavailable: unavailable.length,
+            unranked: false,
+          };
+        } else {
+          this.agents = {
+            choices: [...installed, SHELL],
+            ranked: 0,
+            other: 0,
+            unavailable: 0,
+            unranked: true,
+          };
+        }
       } else {
         const r = await exec("brim", ["--json"], {
           on: this.on,
@@ -1188,7 +1214,9 @@ export default class Worktree extends View {
           ),
         );
     };
-    const rows = [heading(a.unranked ? "Installed" : "Sorted by usage")];
+    const rows = [];
+    if (a.unranked || a.ranked > 0)
+      rows.push(heading(a.unranked ? "Installed" : "Sorted by usage"));
     a.choices.forEach((e, i) => {
       if (a.other && i === a.ranked) rows.push(heading("Other windows"));
       if (a.unavailable && i === a.ranked + a.other)

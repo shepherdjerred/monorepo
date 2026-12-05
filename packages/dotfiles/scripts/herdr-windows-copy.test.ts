@@ -30,13 +30,21 @@ test("packages/dotfiles-windows keeps only Windows-specific Herdr configs", () =
   expect(listFiles(windowsHerdr)).toEqual(["keys.json", "settings.json"]);
 });
 
-test("canonical Herdr source holds the layout, themes, mods, and alert sounds", () => {
+test("canonical Herdr source holds the layout, programs, themes, mods, and alert sounds", () => {
   const canonical = listFiles(macHerdr);
   expect(canonical).toContain("layouts/mine.json");
+  expect(canonical).toContain("programs.json");
+  expect(canonical).toContain("mods/my-agents/main.js");
   expect(canonical.some((file) => file.startsWith("themes/"))).toBe(true);
   expect(canonical.some((file) => file.startsWith("mods/"))).toBe(true);
   expect(canonical).toContain("sounds/agent-done.mp3");
   expect(canonical).toContain("sounds/agent-needs-attention.mp3");
+  expect(canonical.some((file) => file.startsWith("mods/agents-filter/"))).toBe(
+    false,
+  );
+  expect(
+    canonical.some((file) => file.startsWith("mods/spaces-nobranch/")),
+  ).toBe(false);
 });
 
 test("Windows Herdr sync copies shared files and preserves destination-only files", async () => {
@@ -45,6 +53,7 @@ test("Windows Herdr sync copies shared files and preserves destination-only file
     'joinPath (dir .chezmoi.sourceDir) "dotfiles" "private_dot_config" "herdr-app"',
   );
   expect(source).toContain("layouts");
+  expect(source).toContain("programs.json");
   expect(source).toContain("themes");
   expect(source).toContain("mods");
   expect(source).toContain('glob (joinPath $srcRoot "sounds" "**" "*")');
