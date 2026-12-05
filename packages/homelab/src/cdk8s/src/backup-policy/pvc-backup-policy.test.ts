@@ -258,10 +258,10 @@ describe("PVC backup policy", () => {
       false,
     );
     // PVC backup, ArgoCD lifecycle, CI pod, RAM scratch and workspace clone
-    // guards, mc-harness sandbox pods and the read-only Forum observer CONNECT
-    // guard remain. Transition rendering adds the Application source-writer
-    // policy.
-    const validating = transitionRendering() ? 8 : 7;
+    // guards, mc-harness sandbox pods, and the read-only Forum observer CONNECT
+    // guard remain. Renovate verification adds separate Job, Pod and request
+    // guards. Transition rendering adds the Application source-writer policy.
+    const validating = transitionRendering() ? 11 : 10;
     expect(admissionKinds.get("ValidatingAdmissionPolicy")).toBe(validating);
     expect(admissionKinds.get("ValidatingAdmissionPolicyBinding")).toBe(
       validating,
