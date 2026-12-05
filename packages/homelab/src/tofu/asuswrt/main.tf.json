@@ -121,6 +121,14 @@
         "protocol": "TCP",
         "provider": "asuswrt.router"
       },
+      "minecraft_tsmc_bedrock_gameplay": {
+        "external_port": "19133",
+        "internal_ip": "192.168.1.81",
+        "internal_port": "30005",
+        "name": "The Storm Bedrock gameplay",
+        "protocol": "UDP",
+        "provider": "asuswrt.router"
+      },
       "minecraft_tsmc_bedrock_signaling": {
         "external_port": "30004",
         "internal_ip": "192.168.1.81",

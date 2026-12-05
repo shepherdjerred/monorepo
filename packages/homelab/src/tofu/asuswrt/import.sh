@@ -46,6 +46,7 @@ asuswrt_port_forward.minecraft_tsmc_bedrock_signaling	The Storm Bedrock signalin
 asuswrt_port_forward.minecraft_tsmc_bedrock_default	The Storm Bedrock default
 asuswrt_port_forward.minecraft_tsmc_bedrock_default_signaling	The Storm Bedrock default signaling
 asuswrt_port_forward.minecraft_tsmc_bedrock_webrtc	The Storm Bedrock WebRTC
+asuswrt_port_forward.minecraft_tsmc_bedrock_gameplay	The Storm Bedrock gameplay
 asuswrt_port_forward.mario_kart_http	Mario Kart HTTP
 asuswrt_port_forward.mario_kart_https	Mario Kart HTTPS
 asuswrt_wireless_network.wl0	0
@@ -83,7 +84,8 @@ while IFS=$'\t' read -r addr id; do
     asuswrt_port_forward.minecraft_tsmc_bedrock_signaling|\
     asuswrt_port_forward.minecraft_tsmc_bedrock_default|\
     asuswrt_port_forward.minecraft_tsmc_bedrock_default_signaling|\
-    asuswrt_port_forward.minecraft_tsmc_bedrock_webrtc)
+    asuswrt_port_forward.minecraft_tsmc_bedrock_webrtc|\
+    asuswrt_port_forward.minecraft_tsmc_bedrock_gameplay)
       if [ "$import_storm_forwards" = false ]; then
         echo "skip   $addr (created by apply; use --storm-forwards-exist to adopt)"
         continue

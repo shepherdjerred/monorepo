@@ -178,11 +178,21 @@ export class AsuswrtStack extends HomelabStack {
       internalPort: "30004",
     });
     // NetherNet gameplay. Clients learn this port from signaling.
+    // 30005 stays until the running image advertises 19133.
     new PortForward(this, "minecraft_tsmc_bedrock_webrtc", {
       provider: router,
       name: "The Storm Bedrock WebRTC",
       protocol: "UDP",
       externalPort: "30005",
+      internalIp: "192.168.1.81",
+      internalPort: "30005",
+    });
+    // Same gameplay socket, published on the native port.
+    new PortForward(this, "minecraft_tsmc_bedrock_gameplay", {
+      provider: router,
+      name: "The Storm Bedrock gameplay",
+      protocol: "UDP",
+      externalPort: "19133",
       internalIp: "192.168.1.81",
       internalPort: "30005",
     });
