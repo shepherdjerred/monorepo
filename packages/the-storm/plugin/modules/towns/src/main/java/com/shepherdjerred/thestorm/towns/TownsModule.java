@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.towns.adapter.db.JooqLeaseStore;
 import com.shepherdjerred.thestorm.towns.adapter.db.JooqLocksStore;
 import com.shepherdjerred.thestorm.towns.adapter.db.JooqPvpStore;
 import com.shepherdjerred.thestorm.towns.adapter.db.JooqRecoveryStore;
+import com.shepherdjerred.thestorm.towns.adapter.db.JooqTownAnalyticsRead;
 import com.shepherdjerred.thestorm.towns.adapter.db.JooqTownsStore;
 import com.shepherdjerred.thestorm.towns.adapter.paper.TownsPaper;
 import com.shepherdjerred.thestorm.towns.adapter.remote.FlagsRentalGate;
@@ -26,6 +27,7 @@ import com.shepherdjerred.thestorm.towns.app.PlotRentals;
 import com.shepherdjerred.thestorm.towns.app.PvpService;
 import com.shepherdjerred.thestorm.towns.app.RentalGate;
 import com.shepherdjerred.thestorm.towns.app.Settling;
+import com.shepherdjerred.thestorm.towns.app.TownAnalyticsRead;
 import com.shepherdjerred.thestorm.towns.app.TownEvents;
 import com.shepherdjerred.thestorm.towns.app.TownListings;
 import com.shepherdjerred.thestorm.towns.app.TownMembership;
@@ -225,6 +227,10 @@ public final class TownsModule implements StormModule {
     context.services().provide(Protection.class, installed.protection());
     context.services().provide(SettledLand.class, installed.settled());
     context.services().provide(TownRead.class, new TownListings(state));
+    context
+        .services()
+        .provide(
+            TownAnalyticsRead.class, new JooqTownAnalyticsRead(context.database(), context.time()));
     context.services().provide(TownMembership.class, state);
     registerCapture(context, state);
     context.services().provide(TownMilestones.class, installed.milestones());

@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.arena;
 
 import com.shepherdjerred.thestorm.arena.adapter.content.ContentFiles;
+import com.shepherdjerred.thestorm.arena.adapter.db.JooqArenaStatsRead;
 import com.shepherdjerred.thestorm.arena.adapter.db.JooqLeaderboardStore;
 import com.shepherdjerred.thestorm.arena.adapter.db.JooqRewardStore;
 import com.shepherdjerred.thestorm.arena.adapter.db.JooqSnapshotStore;
@@ -17,6 +18,7 @@ import com.shepherdjerred.thestorm.arena.app.ArenaIds;
 import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
 import com.shepherdjerred.thestorm.arena.app.ArenaRecords;
 import com.shepherdjerred.thestorm.arena.app.RewardPayer;
+import com.shepherdjerred.thestorm.arena.app.store.ArenaStatsRead;
 import com.shepherdjerred.thestorm.arena.domain.arena.ArenaDefinition;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalContent;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalMapContent;
@@ -121,6 +123,7 @@ public final class ArenaModule implements StormModule {
             safety.evidenceContext(
                 "arena", player -> started.presence().arenaOf(player).orElse("none")));
     context.services().provide(ArenaRecords.class, leaderboard);
+    context.services().provide(ArenaStatsRead.class, new JooqArenaStatsRead(database));
     context
         .services()
         .provide(

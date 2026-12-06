@@ -2,9 +2,11 @@ package com.shepherdjerred.thestorm.economy;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
+import com.shepherdjerred.thestorm.economy.adapter.db.JooqEconomyStatsRead;
 import com.shepherdjerred.thestorm.economy.adapter.db.JooqLedgerStore;
 import com.shepherdjerred.thestorm.economy.adapter.paper.EconomyPaper;
 import com.shepherdjerred.thestorm.economy.app.ConfiguredMoneyFormatter;
+import com.shepherdjerred.thestorm.economy.app.EconomyStatsRead;
 import com.shepherdjerred.thestorm.economy.app.LedgerWallets;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.economy.app.PlayerLeaderboard;
@@ -37,6 +39,9 @@ public final class EconomyModule implements StormModule {
     context.services().provide(Wallets.class, wallets);
     context.services().provide(PlayerLeaderboard.class, wallets::leaderboard);
     context.services().provide(MoneyFormatter.class, new ConfiguredMoneyFormatter(config.format()));
+    context
+        .services()
+        .provide(EconomyStatsRead.class, new JooqEconomyStatsRead(context.database()));
     EconomyPaper.install(context, wallets, config);
   }
 }

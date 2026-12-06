@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.tracks;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
+import com.shepherdjerred.thestorm.tracks.adapter.db.JooqTrackStatsRead;
 import com.shepherdjerred.thestorm.tracks.adapter.db.JooqTrackStore;
 import com.shepherdjerred.thestorm.tracks.adapter.luckperms.LuckPermsSync;
 import com.shepherdjerred.thestorm.tracks.adapter.paper.TracksPaper;
@@ -17,6 +18,7 @@ import com.shepherdjerred.thestorm.tracks.app.TrackPurchases;
 import com.shepherdjerred.thestorm.tracks.app.TrackRuntime;
 import com.shepherdjerred.thestorm.tracks.app.TrackSessions;
 import com.shepherdjerred.thestorm.tracks.app.TrackSignals;
+import com.shepherdjerred.thestorm.tracks.app.TrackStatsRead;
 import com.shepherdjerred.thestorm.tracks.domain.TracksConfig;
 import com.shepherdjerred.thestorm.tracks.domain.purchase.PurchaseRules;
 import java.time.Duration;
@@ -100,6 +102,7 @@ public final class TracksModule implements StormModule {
     }
     context.services().provide(TrackPurchases.class, service);
     context.services().provide(TrackSignals.class, signals);
+    context.services().provide(TrackStatsRead.class, new JooqTrackStatsRead(context.database()));
     groups.start();
     var sessions =
         new TrackSessions(runtime, TracksPaper.loadFailedNotice(context.plugin().getServer()));

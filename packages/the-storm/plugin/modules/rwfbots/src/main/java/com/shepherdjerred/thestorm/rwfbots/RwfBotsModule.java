@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.rwfbots.adapter.content.PersonalityFiles;
 import com.shepherdjerred.thestorm.rwfbots.adapter.content.RwfBotsConfig;
 import com.shepherdjerred.thestorm.rwfbots.adapter.db.JooqBondStore;
 import com.shepherdjerred.thestorm.rwfbots.adapter.db.JooqPersonalityStatsStore;
+import com.shepherdjerred.thestorm.rwfbots.adapter.db.JooqRwfBotsAnalyticsRead;
 import com.shepherdjerred.thestorm.rwfbots.adapter.inference.AcceptedModels;
 import com.shepherdjerred.thestorm.rwfbots.adapter.inference.DiagnosticModels;
 import com.shepherdjerred.thestorm.rwfbots.adapter.paper.Bodies;
@@ -20,6 +21,7 @@ import com.shepherdjerred.thestorm.rwfbots.app.BondCache;
 import com.shepherdjerred.thestorm.rwfbots.app.BondingGate;
 import com.shepherdjerred.thestorm.rwfbots.app.ChatGate;
 import com.shepherdjerred.thestorm.rwfbots.app.NavCatalog;
+import com.shepherdjerred.thestorm.rwfbots.app.RwfBotsAnalyticsRead;
 import com.shepherdjerred.thestorm.rwfbots.app.StatsCache;
 import com.shepherdjerred.thestorm.rwfbots.app.learning.DiagnosticInference;
 import com.shepherdjerred.thestorm.rwfbots.app.learning.LearningGate;
@@ -114,6 +116,11 @@ public final class RwfBotsModule implements StormModule {
     var lobby = NavFiles.loadLobby(context.dataDirectory());
     navResources = new NavResources(context, nav);
     context.database().migrate(id(), getClass().getClassLoader());
+    context
+        .services()
+        .provide(
+            RwfBotsAnalyticsRead.class,
+            new JooqRwfBotsAnalyticsRead(context.database(), personalities));
     var store = new JooqPersonalityStatsStore(context.database());
     var stats = new StatsCache();
     var _ =

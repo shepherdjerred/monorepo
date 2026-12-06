@@ -12,6 +12,7 @@ import com.shepherdjerred.thestorm.rwf.adapter.content.MapSource;
 import com.shepherdjerred.thestorm.rwf.adapter.content.RwfConfig;
 import com.shepherdjerred.thestorm.rwf.adapter.db.JooqKitStore;
 import com.shepherdjerred.thestorm.rwf.adapter.db.JooqMatchStore;
+import com.shepherdjerred.thestorm.rwf.adapter.db.JooqRwfAnalyticsRead;
 import com.shepherdjerred.thestorm.rwf.adapter.db.JooqSnapshotStore;
 import com.shepherdjerred.thestorm.rwf.adapter.db.JooqStatsStore;
 import com.shepherdjerred.thestorm.rwf.adapter.discord.RwfDiscordPosts;
@@ -39,6 +40,7 @@ import com.shepherdjerred.thestorm.rwf.app.RecordingSummary;
 import com.shepherdjerred.thestorm.rwf.app.RwfCareers;
 import com.shepherdjerred.thestorm.rwf.app.RwfFeatures;
 import com.shepherdjerred.thestorm.rwf.app.shop.KitShop;
+import com.shepherdjerred.thestorm.rwf.app.store.RwfAnalyticsRead;
 import com.shepherdjerred.thestorm.rwf.app.store.StatsStore;
 import com.shepherdjerred.thestorm.rwf.domain.map.MapDefinition;
 import com.shepherdjerred.thestorm.rwf.domain.record.Frame;
@@ -163,6 +165,9 @@ public final class RwfModule implements StormModule {
     var stats = new JooqStatsStore(context.database());
     var careers = new RwfCareers();
     context.services().provide(StatsStore.class, stats);
+    context
+        .services()
+        .provide(RwfAnalyticsRead.class, new JooqRwfAnalyticsRead(context.database()));
     context.services().provide(RwfCareers.class, careers);
     var started =
         RwfPaper.start(
