@@ -8,7 +8,10 @@ import {
   createRenderWorkerClient,
   resolveRenderWorkerUrl,
 } from "@scout-for-lol/report/html/render-worker-client.ts";
-import { NOTIFICATION_PRE_SEND_BUDGET_MS } from "@scout-for-lol/temporal/activity-contracts";
+import {
+  NOTIFICATION_DELIVERY_START_TO_CLOSE_MS,
+  NOTIFICATION_PRE_SEND_BUDGET_MS,
+} from "@scout-for-lol/temporal/activity-contracts";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "#src/database/index.ts";
 import type * as NotificationArtifactModule from "#src/temporal/notification/notification-artifact.ts";
@@ -51,16 +54,26 @@ const stubs = vi.hoisted(() => ({
 
 vi.mock("@temporalio/activity", () => ({
   Context: {
-    current: () => ({
-      info: {
-        attempt: 1,
-        heartbeatTimeoutMs,
-        taskQueue: "scout-beta-realtime",
-      },
-      heartbeat: (details: unknown) => {
-        heartbeats.push(details);
-      },
-    }),
+    current: () => {
+      const abortController = new AbortController();
+      const cancelled = new Promise<never>(() => {
+        // Pending unless cancelled.
+      });
+      return {
+        info: {
+          activityType: "deliverNotification",
+          attempt: 1,
+          heartbeatTimeoutMs,
+          startToCloseTimeoutMs: NOTIFICATION_DELIVERY_START_TO_CLOSE_MS,
+          taskQueue: "scout-beta-realtime",
+        },
+        cancelled,
+        cancellationSignal: abortController.signal,
+        heartbeat: (details: unknown) => {
+          heartbeats.push(details);
+        },
+      };
+    },
   },
 }));
 
