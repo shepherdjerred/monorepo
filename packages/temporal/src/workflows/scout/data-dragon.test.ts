@@ -36,6 +36,7 @@ async function runWeeklyRefreshScenario(options: {
   workflowIdPrefix: string;
   getDataDragonVersionState: () => DataDragonVersionState;
   updateDataDragon?: (input: DataDragonUpdateInput) => DataDragonUpdateResult;
+  recordDataDragonFailure?: (input: RecordFailureInput) => void;
   deliverActivityReport?: (input: unknown) => unknown;
 }): Promise<{
   recorded: RecordFailureInput[];
@@ -61,9 +62,11 @@ async function runWeeklyRefreshScenario(options: {
       ...(options.updateDataDragon === undefined
         ? {}
         : { updateDataDragon: options.updateDataDragon }),
-      recordDataDragonFailure: (input: RecordFailureInput): void => {
-        recorded.push(input);
-      },
+      recordDataDragonFailure:
+        options.recordDataDragonFailure ??
+        ((input: RecordFailureInput): void => {
+          recorded.push(input);
+        }),
       deliverActivityReport,
     },
   });
@@ -182,5 +185,32 @@ describe("runScoutDataDragonWeeklyRefresh terminal-failure recording", () => {
     });
     expect(reports).toHaveLength(1);
     expect(failure).toBeInstanceOf(Error);
+  }, 30_000);
+
+  test("still delivers the failure report and rethrows the original error if recordDataDragonFailure fails", async () => {
+    const { reports, failure } = await runWeeklyRefreshScenario({
+      workflowIdPrefix: "scout-data-dragon-record-failure-throws",
+      getDataDragonVersionState: (): never => {
+        throw new Error("version-lookup-boom");
+      },
+      recordDataDragonFailure: (): never => {
+        throw new Error("pushgateway-unavailable");
+      },
+    });
+
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({
+      execution: "failed",
+      verdict: "inconclusive",
+    });
+    if (!(failure instanceof Error)) {
+      throw new TypeError("Expected workflow execution to fail");
+    }
+    expect(failure.cause).toBeInstanceOf(ActivityFailure);
+    expect(
+      failure.cause instanceof ActivityFailure
+        ? failure.cause.cause?.message
+        : undefined,
+    ).toBe("version-lookup-boom");
   }, 30_000);
 });
