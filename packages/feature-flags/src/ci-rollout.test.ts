@@ -17,7 +17,7 @@ test("RAM scratch base fallback stays off while woodpecker/prod enables it", () 
   });
 });
 
-test("prod seed refresh remains restricted to beta stage targeting", () => {
+test("prod seed refresh stays default-off without phantom beta rollouts", () => {
   const producer = materializeManagedNamespaceEnvironment(
     managedFlagInventory,
     "prod",
@@ -25,22 +25,7 @@ test("prod seed refresh remains restricted to beta stage targeting", () => {
   ).find((entry) => entry.key === "ci-workspace-seed-refresh-enabled");
   expect(producer).toMatchObject({
     default: false,
-    rollouts: [
-      {
-        segmentKey: "ci-workspace-seed-beta",
-        segmentOperator: "OR_SEGMENT_OPERATOR",
-        matchType: "ALL_SEGMENT_MATCH_TYPE",
-        constraints: [
-          {
-            type: "STRING_CONSTRAINT_COMPARISON_TYPE",
-            property: "stage",
-            operator: "eq",
-            value: "beta",
-          },
-        ],
-        result: true,
-      },
-    ],
+    rollouts: [],
     rules: [],
     thresholdRollouts: [],
   });

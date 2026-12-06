@@ -106,42 +106,6 @@
       "thresholdRollouts": []
     },
     {
-      "key": "woodpecker-delivery-catalog-v2-enabled",
-      "owner": "woodpecker",
-      "namespace": "woodpecker",
-      "source": "code",
-      "purpose": "Register builds under the Delivery v2 catalog document's owners (per-site and tofu-<stack> services, upstream acquisition for every catalog component, no v1 root release); flips with publication at the cutover window.",
-      "type": "boolean",
-      "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "woodpecker-delivery-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
-      "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "beta",
-          "reason": "The declared Delivery cutover gate is retained pending its owning rollout; live enablements must not be overwritten from this declaration.",
-          "issue": "AI-442",
-          "enableWhen": "The Delivery owner reconciles accepted cutover evidence and the declaration with the current live state.",
-          "reviewBy": "2026-12-07"
-        }
-      ]
-    },
-    {
       "key": "woodpecker-supersede-main-enabled",
       "owner": "woodpecker",
       "namespace": "woodpecker",
@@ -242,22 +206,7 @@
       ],
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "media-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": false
-        }
-      ],
+      "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
     },
@@ -278,22 +227,7 @@
       ],
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "media-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": false
-        }
-      ],
+      "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
     },
@@ -314,22 +248,7 @@
       ],
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "media-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": false
-        }
-      ],
+      "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
     },
@@ -353,22 +272,7 @@
       "purpose": "Accept authenticated household requests alongside the existing media stack.",
       "type": "boolean",
       "default": true,
-      "rollouts": [
-        {
-          "segmentKey": "media-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
     },
@@ -380,22 +284,7 @@
       "purpose": "Acquire Media-owned requests using current runtime, storage, and per-item authority.",
       "type": "boolean",
       "default": true,
-      "rollouts": [
-        {
-          "segmentKey": "media-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
     },
@@ -428,22 +317,7 @@
       ],
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "media-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
     },
@@ -464,22 +338,7 @@
       ],
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "media-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
     },
@@ -500,22 +359,7 @@
       ],
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "media-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
     },
@@ -536,22 +380,7 @@
       ],
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "media-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
     },
@@ -572,22 +401,7 @@
       ],
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "media-beta",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "stage",
-              "operator": "eq",
-              "value": "beta"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
     },
@@ -747,18 +561,6 @@
           "result": false
         }
       ],
-      "rules": [],
-      "thresholdRollouts": []
-    },
-    {
-      "key": "tracker-writes-enabled",
-      "owner": "tracker",
-      "namespace": "tracker",
-      "source": "tracker",
-      "purpose": "Authorize native mutations per request; keep production read-only until final import acceptance.",
-      "type": "boolean",
-      "default": false,
-      "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
     },
@@ -2609,61 +2411,6 @@
       "thresholdRollouts": []
     },
     {
-      "key": "streambot-assistant-v2-enabled",
-      "owner": "streambot",
-      "namespace": "streambot",
-      "source": "streambot-media-assistant",
-      "purpose": "Enable federated media discovery, conversation continuity, idle listening, and advanced playback controls.",
-      "type": "boolean",
-      "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "streambot-guild-1337623164146155593",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "server",
-              "operator": "eq",
-              "value": "1337623164146155593"
-            }
-          ],
-          "result": true
-        },
-        {
-          "segmentKey": "streambot-guild-208425771172102144",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "server",
-              "operator": "eq",
-              "value": "208425771172102144"
-            }
-          ],
-          "result": true
-        },
-        {
-          "segmentKey": "streambot-user-160509172704739328",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "user",
-              "operator": "eq",
-              "value": "160509172704739328"
-            }
-          ],
-          "result": true
-        }
-      ],
-      "rules": [],
-      "thresholdRollouts": []
-    },
-    {
       "key": "streambot-audio-dialog-downmix-enabled",
       "owner": "streambot",
       "namespace": "streambot",
@@ -2719,36 +2466,7 @@
       "purpose": "Route Plex and sports to video channel 2 and classified music to audio channel 1 unless the requester selected a channel.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "streambot-automatic-test-guild",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "server",
-              "operator": "eq",
-              "value": "1337623164146155593"
-            }
-          ],
-          "result": true
-        },
-        {
-          "segmentKey": "streambot-automatic-owner",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "user",
-              "operator": "eq",
-              "value": "160509172704739328"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
     },
@@ -2760,50 +2478,7 @@
       "purpose": "Persist scoped playback requests, history, favorites, and saved queues.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "streambot-guild-1337623164146155593",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "server",
-              "operator": "eq",
-              "value": "1337623164146155593"
-            }
-          ],
-          "result": true
-        },
-        {
-          "segmentKey": "streambot-guild-208425771172102144",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "server",
-              "operator": "eq",
-              "value": "208425771172102144"
-            }
-          ],
-          "result": true
-        },
-        {
-          "segmentKey": "streambot-user-160509172704739328",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "user",
-              "operator": "eq",
-              "value": "160509172704739328"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
     },
@@ -2839,36 +2514,7 @@
       "purpose": "Route music items over the userbot's normal voice connection as audio only; video keeps using Go Live. Off forces every item to video, which is the behaviour that shipped before the transport split.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "streambot-guild-1337623164146155593",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "server",
-              "operator": "eq",
-              "value": "1337623164146155593"
-            }
-          ],
-          "result": true
-        },
-        {
-          "segmentKey": "streambot-user-160509172704739328",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "user",
-              "operator": "eq",
-              "value": "160509172704739328"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
     },
@@ -2880,22 +2526,7 @@
       "purpose": "Enable room-local numbered playback slots: mic on 1, shared Go Live on 2, extra video on 3+.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "streambot-guild-1337623164146155593",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "server",
-              "operator": "eq",
-              "value": "1337623164146155593"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
     },
@@ -2967,50 +2598,7 @@
       "purpose": "Use Plex-only posters and grouped Library poster browsing.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "streambot-guild-1337623164146155593",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "server",
-              "operator": "eq",
-              "value": "1337623164146155593"
-            }
-          ],
-          "result": true
-        },
-        {
-          "segmentKey": "streambot-guild-208425771172102144",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "server",
-              "operator": "eq",
-              "value": "208425771172102144"
-            }
-          ],
-          "result": true
-        },
-        {
-          "segmentKey": "streambot-user-160509172704739328",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "user",
-              "operator": "eq",
-              "value": "160509172704739328"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
     },
@@ -3094,36 +2682,7 @@
       "purpose": "Enable official English competitive LoL schedules and live broadcasts.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "streambot-guild-1337623164146155593",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "server",
-              "operator": "eq",
-              "value": "1337623164146155593"
-            }
-          ],
-          "result": true
-        },
-        {
-          "segmentKey": "streambot-guild-208425771172102144",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "server",
-              "operator": "eq",
-              "value": "208425771172102144"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
     },
@@ -3135,36 +2694,7 @@
       "purpose": "Enable one-time automatic playback of selected competitive LoL series.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "streambot-guild-1337623164146155593",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "server",
-              "operator": "eq",
-              "value": "1337623164146155593"
-            }
-          ],
-          "result": true
-        },
-        {
-          "segmentKey": "streambot-guild-208425771172102144",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "server",
-              "operator": "eq",
-              "value": "208425771172102144"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
     },
@@ -3176,36 +2706,7 @@
       "purpose": "Enable provider event listings and live sports playback from supported sports sources.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "streambot-guild-1337623164146155593",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "server",
-              "operator": "eq",
-              "value": "1337623164146155593"
-            }
-          ],
-          "result": true
-        },
-        {
-          "segmentKey": "streambot-guild-208425771172102144",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "server",
-              "operator": "eq",
-              "value": "208425771172102144"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
     },
@@ -3265,50 +2766,7 @@
       "purpose": "Enable the authenticated web media remote and shared voice-channel controls.",
       "type": "boolean",
       "default": false,
-      "rollouts": [
-        {
-          "segmentKey": "streambot-guild-1337623164146155593",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "server",
-              "operator": "eq",
-              "value": "1337623164146155593"
-            }
-          ],
-          "result": true
-        },
-        {
-          "segmentKey": "streambot-guild-208425771172102144",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "server",
-              "operator": "eq",
-              "value": "208425771172102144"
-            }
-          ],
-          "result": true
-        },
-        {
-          "segmentKey": "streambot-user-160509172704739328",
-          "segmentOperator": "OR_SEGMENT_OPERATOR",
-          "matchType": "ALL_SEGMENT_MATCH_TYPE",
-          "constraints": [
-            {
-              "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-              "property": "user",
-              "operator": "eq",
-              "value": "160509172704739328"
-            }
-          ],
-          "result": true
-        }
-      ],
+      "rollouts": [],
       "rules": [],
       "thresholdRollouts": []
     },
@@ -4454,14 +3912,6 @@
           "thresholdRollouts": []
         },
         {
-          "key": "tracker-writes-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
           "key": "scout_durable_orchestration_enabled",
           "type": "boolean",
           "default": true,
@@ -4513,22 +3963,7 @@
           "key": "woodpecker-mise-shared-installs-enabled",
           "type": "boolean",
           "default": true,
-          "rollouts": [
-            {
-              "segmentKey": "woodpecker-performance-beta",
-              "segmentOperator": "OR_SEGMENT_OPERATOR",
-              "matchType": "ALL_SEGMENT_MATCH_TYPE",
-              "constraints": [
-                {
-                  "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-                  "property": "stage",
-                  "operator": "eq",
-                  "value": "beta"
-                }
-              ],
-              "result": true
-            }
-          ],
+          "rollouts": [],
           "rules": [],
           "thresholdRollouts": []
         },
@@ -4885,22 +4320,7 @@
           "key": "ci-workspace-seed-refresh-enabled",
           "type": "boolean",
           "default": false,
-          "rollouts": [
-            {
-              "segmentKey": "ci-workspace-seed-beta",
-              "segmentOperator": "OR_SEGMENT_OPERATOR",
-              "matchType": "ALL_SEGMENT_MATCH_TYPE",
-              "constraints": [
-                {
-                  "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-                  "property": "stage",
-                  "operator": "eq",
-                  "value": "beta"
-                }
-              ],
-              "result": true
-            }
-          ],
+          "rollouts": [],
           "rules": [],
           "thresholdRollouts": []
         },
@@ -4956,22 +4376,7 @@
           "key": "delivery-writes-enabled",
           "type": "boolean",
           "default": true,
-          "rollouts": [
-            {
-              "segmentKey": "delivery-writes-beta",
-              "segmentOperator": "OR_SEGMENT_OPERATOR",
-              "matchType": "ALL_SEGMENT_MATCH_TYPE",
-              "constraints": [
-                {
-                  "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-                  "property": "stage",
-                  "operator": "eq",
-                  "value": "beta"
-                }
-              ],
-              "result": true
-            }
-          ],
+          "rollouts": [],
           "rules": [],
           "thresholdRollouts": []
         },
@@ -5003,45 +4408,7 @@
           "key": "woodpecker-delivery-publication-enabled",
           "type": "boolean",
           "default": true,
-          "rollouts": [
-            {
-              "segmentKey": "woodpecker-delivery-beta",
-              "segmentOperator": "OR_SEGMENT_OPERATOR",
-              "matchType": "ALL_SEGMENT_MATCH_TYPE",
-              "constraints": [
-                {
-                  "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-                  "property": "stage",
-                  "operator": "eq",
-                  "value": "beta"
-                }
-              ],
-              "result": true
-            }
-          ],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "woodpecker-delivery-catalog-v2-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [
-            {
-              "segmentKey": "woodpecker-delivery-beta",
-              "segmentOperator": "OR_SEGMENT_OPERATOR",
-              "matchType": "ALL_SEGMENT_MATCH_TYPE",
-              "constraints": [
-                {
-                  "type": "STRING_CONSTRAINT_COMPARISON_TYPE",
-                  "property": "stage",
-                  "operator": "eq",
-                  "value": "beta"
-                }
-              ],
-              "result": true
-            }
-          ],
+          "rollouts": [],
           "rules": [],
           "thresholdRollouts": []
         },
@@ -5071,14 +4438,6 @@
         },
         {
           "key": "scout-temporal-call-graph-tracing",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "streambot-assistant-v2-enabled",
           "type": "boolean",
           "default": true,
           "rollouts": [],
