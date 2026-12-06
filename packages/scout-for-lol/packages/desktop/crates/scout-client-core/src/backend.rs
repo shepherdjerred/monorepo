@@ -717,6 +717,38 @@ impl BackendError {
         }
     }
 
+    /// Whether this failure is transient and safe to retry with backoff.
+    ///
+    /// Covers transport errors (offline, DNS, TLS, timeout), rate limits,
+    /// request timeouts, and gateway/upstream unavailability (`502`, `503`,
+    /// `504`, Cloudflare `52x`). Excludes HTTP `500` and unexpected `4xx`
+    /// responses so server bugs and contract breaks still report immediately.
+    #[must_use]
+    pub const fn is_transient(&self) -> bool {
+        matches!(
+            self,
+            Self::Request(_)
+                | Self::RateLimited { .. }
+                | Self::Rejected {
+                    status: 408 | 429 | 502 | 503 | 504 | 520..=529,
+                    ..
+                }
+        )
+    }
+
+    /// Whether the backend or edge proxy answered with a transient server-side
+    /// outage status (`502`, `503`, `504`, `520..=529`).
+    #[must_use]
+    pub const fn is_transient_server_error(&self) -> bool {
+        matches!(
+            self,
+            Self::Rejected {
+                status: 502 | 503 | 504 | 520..=529,
+                ..
+            }
+        )
+    }
+
     /// Whether this replay should be deferred while the scan continues.
     #[must_use]
     pub fn replay_should_be_deferred(&self) -> bool {
@@ -990,5 +1022,80 @@ mod tests {
         assert!(!revocation_is_complete_without_receipt(
             StatusCode::INTERNAL_SERVER_ERROR
         ));
+    }
+
+    #[test]
+    fn classifies_transient_and_transient_server_errors() {
+        for status in [408, 429] {
+            let error = rejection(status, "try later");
+            assert!(error.is_transient(), "HTTP {status} should be transient");
+            assert!(
+                !error.is_transient_server_error(),
+                "HTTP {status} should not be a transient server error"
+            );
+        }
+
+        for status in [502, 503, 504, 520, 522, 524, 529] {
+            let error = rejection(status, "gateway unavailable");
+            assert!(error.is_transient(), "HTTP {status} should be transient");
+            assert!(
+                error.is_transient_server_error(),
+                "HTTP {status} should be a transient server error"
+            );
+        }
+
+        for status in [400, 401, 403, 404, 422, 500, 501, 519, 530] {
+            let error = rejection(status, "permanent failure");
+            assert!(
+                !error.is_transient(),
+                "HTTP {status} should not be transient"
+            );
+            assert!(
+                !error.is_transient_server_error(),
+                "HTTP {status} should not be a transient server error"
+            );
+        }
+
+        let rate_limited = BackendError::RateLimited {
+            retry_after: Some(std::time::Duration::from_secs(10)),
+        };
+        assert!(rate_limited.is_transient());
+        assert!(!rate_limited.is_transient_server_error());
+
+        for non_transient in [
+            BackendError::Origin,
+            BackendError::ReplayReceipt,
+            BackendError::CheckInReceipt,
+            BackendError::RevokeReceipt,
+            BackendError::UpgradeRequired(crate::protocol::ClientUpgradeRequired {
+                error: crate::protocol::CLIENT_UPGRADE_REQUIRED_ERROR.to_owned(),
+                minimum_version: "0.2.0".to_owned(),
+            }),
+        ] {
+            assert!(!non_transient.is_transient());
+            assert!(!non_transient.is_transient_server_error());
+        }
+    }
+
+    #[tokio::test]
+    async fn transport_request_errors_are_transient_but_not_server_errors()
+    -> Result<(), Box<dyn std::error::Error>> {
+        // Bind and immediately drop a loopback listener so connecting fails
+        // deterministically without touching the network.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let origin = format!("http://{}", listener.local_addr()?);
+        drop(listener);
+        let client = ScoutBackendClient::new(&origin)?;
+        let credential = crate::credentials::DeviceCredential {
+            device_id: uuid::Uuid::new_v4(),
+            token: "token".to_owned(),
+        };
+        let Err(error) = client.check_in(&credential, "0.1.0").await else {
+            return Err("expected transport failure against closed loopback port".into());
+        };
+        assert!(matches!(error, BackendError::Request(_)));
+        assert!(error.is_transient());
+        assert!(!error.is_transient_server_error());
+        Ok(())
     }
 }

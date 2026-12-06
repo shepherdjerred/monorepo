@@ -246,6 +246,7 @@ pub(super) fn record_backend_outcome<T>(
     started: std::time::Instant,
     outcome: Result<T, BackendError>,
     bytes: Option<u64>,
+    escalate_transient: bool,
 ) -> Result<T, String> {
     let elapsed = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     let status = outcome.as_ref().err().and_then(BackendError::status);
@@ -258,6 +259,11 @@ pub(super) fn record_backend_outcome<T>(
         // must upgrade; below Error, so no sink reports either. The outbox
         // keeps the batch through both.
         Err(error) if error.is_designed_retry() || error.upgrade_required().is_some() => {
+            (DiagnosticLevel::Warn, DiagnosticOutcome::Deferred)
+        }
+        // Transient transport, rate-limit, and gateway errors stay local
+        // warnings unless a sustained server outage has escalated once.
+        Err(error) if error.is_transient() && !escalate_transient => {
             (DiagnosticLevel::Warn, DiagnosticOutcome::Deferred)
         }
         Err(_) => (DiagnosticLevel::Error, DiagnosticOutcome::Failed),
@@ -331,12 +337,17 @@ pub(super) async fn offer_replay(
             let detail = error
                 .server_message()
                 .map_or_else(|| error.to_string(), str::to_owned);
+            let (level, event_outcome) = if error.is_transient() {
+                (DiagnosticLevel::Warn, DiagnosticOutcome::Deferred)
+            } else {
+                (DiagnosticLevel::Error, DiagnosticOutcome::Failed)
+            };
             record_replay_event(
                 diagnostics,
                 ReplayEvent {
-                    level: DiagnosticLevel::Error,
+                    level,
                     operation: "offer_replay",
-                    outcome: DiagnosticOutcome::Failed,
+                    outcome: event_outcome,
                     status,
                     duration_ms,
                     bytes: candidate.bytes,
@@ -546,12 +557,17 @@ pub(super) async fn deliver_replay(
         // Anything else used to return, which skipped every remaining replay
         // in the directory. One unhappy file must not decide the fate of the
         // whole scan.
+        let (level, event_outcome) = if error.is_transient() {
+            (DiagnosticLevel::Warn, DiagnosticOutcome::Deferred)
+        } else {
+            (DiagnosticLevel::Error, DiagnosticOutcome::Failed)
+        };
         record_replay_event(
             diagnostics,
             ReplayEvent {
-                level: DiagnosticLevel::Error,
+                level,
                 operation: "upload_replay",
-                outcome: DiagnosticOutcome::Failed,
+                outcome: event_outcome,
                 status,
                 duration_ms: elapsed,
                 bytes: candidate.bytes,
@@ -731,20 +747,30 @@ mod tests {
             status: 503,
             message: "Service Unavailable".to_owned(),
         };
-        for error in [pending, unavailable] {
-            let outcome: Result<(), BackendError> = Err(error);
-            // Still an error to the caller, so the outbox keeps and resends the batch.
-            assert!(
-                record_backend_outcome(
-                    &diagnostics,
-                    "upload_observations",
-                    std::time::Instant::now(),
-                    outcome,
-                    None,
-                )
-                .is_err()
-            );
-        }
+        // Designed retries stay Warn/Deferred even when escalation is requested,
+        // while a non-designed 503 escalates to Error/Failed only when asked.
+        assert!(
+            record_backend_outcome::<()>(
+                &diagnostics,
+                "upload_observations",
+                std::time::Instant::now(),
+                Err(pending),
+                None,
+                true,
+            )
+            .is_err()
+        );
+        assert!(
+            record_backend_outcome::<()>(
+                &diagnostics,
+                "upload_observations",
+                std::time::Instant::now(),
+                Err(unavailable),
+                None,
+                true,
+            )
+            .is_err()
+        );
         let recorded: Vec<_> = diagnostics
             .events()
             .into_iter()
@@ -763,6 +789,89 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn record_backend_outcome_classifies_transient_vs_non_transient_failures()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let diagnostics = Diagnostics::in_memory();
+
+        // Produce a real transport BackendError::Request against a closed loopback port.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let closed_origin = format!("http://{}", listener.local_addr()?);
+        drop(listener);
+        let backend = ScoutBackendClient::new(&closed_origin)?;
+        let credential = DeviceCredential {
+            device_id: Uuid::new_v4(),
+            token: "token".to_owned(),
+        };
+        let Err(transport_error) = backend.check_in(&credential, "0.1.0").await else {
+            return Err("expected transport error against closed loopback port".into());
+        };
+
+        let cases = [
+            (
+                BackendError::Rejected {
+                    status: 502,
+                    message: "error code: 502".to_owned(),
+                },
+                false,
+            ),
+            (transport_error, false),
+            (
+                BackendError::Rejected {
+                    status: 500,
+                    message: "Internal Server Error".to_owned(),
+                },
+                false,
+            ),
+            (
+                BackendError::Rejected {
+                    status: 401,
+                    message: "Unauthorized".to_owned(),
+                },
+                false,
+            ),
+        ];
+
+        for (error, escalate) in cases {
+            assert!(
+                record_backend_outcome::<()>(
+                    &diagnostics,
+                    "upload_observations",
+                    std::time::Instant::now(),
+                    Err(error),
+                    None,
+                    escalate,
+                )
+                .is_err()
+            );
+        }
+
+        let recorded: Vec<_> = diagnostics
+            .events()
+            .into_iter()
+            .map(|event| (event.level, event.outcome, event.status))
+            .collect();
+        assert_eq!(
+            recorded,
+            [
+                (
+                    DiagnosticLevel::Warn,
+                    DiagnosticOutcome::Deferred,
+                    Some(502)
+                ),
+                (DiagnosticLevel::Warn, DiagnosticOutcome::Deferred, None),
+                (DiagnosticLevel::Error, DiagnosticOutcome::Failed, Some(500)),
+                (DiagnosticLevel::Error, DiagnosticOutcome::Failed, Some(401)),
+            ]
+        );
+        let readings: HashMap<&'static str, u64> =
+            diagnostics.counters().readings().into_iter().collect();
+        assert_eq!(readings.get("http_5xx"), Some(&2));
+        assert_eq!(readings.get("http_4xx"), Some(&1));
+        assert_eq!(readings.get("http_transport_errors"), Some(&1));
+        Ok(())
+    }
+
     #[test]
     fn an_upgrade_refusal_is_recorded_below_error_and_still_fails_the_call() {
         let diagnostics = Diagnostics::in_memory();
@@ -778,6 +887,7 @@ mod tests {
             std::time::Instant::now(),
             outcome,
             None,
+            false,
         );
         assert_eq!(
             failure,
@@ -930,6 +1040,102 @@ mod tests {
         assert_eq!(inventory.len(), 1);
         assert_eq!(inventory[0].state, "uploaded");
 
+        std::fs::remove_dir_all(&directory)?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn replay_offer_and_upload_downgrade_transient_errors_to_warn_and_keep_non_transient_errors()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let directory = std::env::temp_dir().join(format!("scout-replay-err-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&directory)?;
+        let game_id = "5565990955";
+        let replay = directory.join(format!("NA1-{game_id}.rofl"));
+        let contents = b"scout replay fixture";
+        std::fs::write(&replay, contents)?;
+        let digest = replay_sha256(replay.clone()).await?;
+
+        let server = MockLcu::start().await?;
+        let offer_path = format!("/api/scout-client/v1/replays/{game_id}/offer");
+        let upload_path = format!("/api/scout-client/v1/replays/{game_id}");
+        let backend = ScoutBackendClient::new(&server.origin())?;
+        let outbox = ObservationOutbox::open(directory.join("outbox.db"))?;
+        let credential = DeviceCredential {
+            device_id: Uuid::new_v4(),
+            token: "token".to_owned(),
+        };
+        let diagnostics = Diagnostics::in_memory();
+        let candidate = ReplayCandidate {
+            game_id,
+            platform_id: Some("NA1"),
+            digest: &digest,
+            path: &replay,
+            bytes: contents.len() as u64,
+        };
+
+        // offer_replay: transient 502 -> Warn/Deferred; non-transient 500 -> Error/Failed.
+        server.answer(&offer_path, 502, &serde_json::json!("Bad Gateway"));
+        assert!(matches!(
+            offer_replay(&backend, &outbox, &credential, &diagnostics, &candidate).await?,
+            ReplayOfferOutcome::Unresolved(_)
+        ));
+        server.answer(&offer_path, 500, &serde_json::json!("Server Error"));
+        assert!(matches!(
+            offer_replay(&backend, &outbox, &credential, &diagnostics, &candidate).await?,
+            ReplayOfferOutcome::Unresolved(_)
+        ));
+
+        // upload_replay: offer returns want, then upload gets 502 -> Warn/Deferred,
+        // and 500 -> Error/Failed.
+        answer_offer(&server, game_id, "want");
+        server.answer(&upload_path, 502, &serde_json::json!("Bad Gateway"));
+        assert!(matches!(
+            deliver_replay(&backend, &outbox, &credential, &diagnostics, &candidate).await?,
+            ReplayDelivery::Unresolved(_)
+        ));
+        server.answer(&upload_path, 500, &serde_json::json!("Server Error"));
+        assert!(matches!(
+            deliver_replay(&backend, &outbox, &credential, &diagnostics, &candidate).await?,
+            ReplayDelivery::Unresolved(_)
+        ));
+
+        let recorded: Vec<_> = diagnostics
+            .events()
+            .into_iter()
+            .filter(|event| event.level >= DiagnosticLevel::Warn)
+            .map(|event| (event.operation, event.level, event.outcome, event.status))
+            .collect();
+        assert_eq!(
+            recorded,
+            [
+                (
+                    "offer_replay",
+                    DiagnosticLevel::Warn,
+                    DiagnosticOutcome::Deferred,
+                    Some(502)
+                ),
+                (
+                    "offer_replay",
+                    DiagnosticLevel::Error,
+                    DiagnosticOutcome::Failed,
+                    Some(500)
+                ),
+                (
+                    "upload_replay",
+                    DiagnosticLevel::Warn,
+                    DiagnosticOutcome::Deferred,
+                    Some(502)
+                ),
+                (
+                    "upload_replay",
+                    DiagnosticLevel::Error,
+                    DiagnosticOutcome::Failed,
+                    Some(500)
+                ),
+            ]
+        );
+
+        drop(outbox);
         std::fs::remove_dir_all(&directory)?;
         Ok(())
     }
