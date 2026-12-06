@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
-import { EdgeClient } from "#lib/edge/client.ts";
+import { EdgeClient } from "./edge-client.ts";
 import {
   buildStatusFilterClause,
   normalizeRumDurationMs,
   normalizeRumScore,
-} from "#lib/edge/queries.ts";
-import type { EdgeFetch } from "#lib/edge/types.ts";
+} from "./edge-queries.ts";
+import type { EdgeFetch } from "./edge-types.ts";
 
 const TEST_TOKEN = "cf-test-token-value";
 const ZONE_ID = "zone-001";

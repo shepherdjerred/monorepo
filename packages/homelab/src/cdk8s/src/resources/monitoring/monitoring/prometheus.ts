@@ -16,6 +16,7 @@ import { getArtifactsRuleGroups } from "./rules/platform/artifacts.ts";
 import { getMailRuleGroups } from "./rules/mail.ts";
 import { getPqKeyExchangeRuleGroups } from "./rules/platform/pq-key-exchange.ts";
 import { getSiteHealthRuleGroups } from "./rules/platform/site-health.ts";
+import { getWebInsightsRuleGroups } from "./rules/platform/web-insights.ts";
 import { getScoutRuleGroups } from "./rules/scout.ts";
 import { getTasknotesRuleGroups } from "./rules/tasknotes.ts";
 import { getClusterHygieneRuleGroups } from "./rules/platform/cluster-hygiene.ts";
@@ -409,6 +410,17 @@ export function createPrometheusMonitoring(chart: Chart) {
     },
     spec: {
       groups: getSiteHealthRuleGroups(),
+    },
+  });
+
+  new PrometheusRule(chart, "prometheus-web-insights-rules", {
+    metadata: {
+      name: "prometheus-web-insights-rules",
+      namespace: "prometheus",
+      labels: { release: "prometheus" },
+    },
+    spec: {
+      groups: getWebInsightsRuleGroups(),
     },
   });
 

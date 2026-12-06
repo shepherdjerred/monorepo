@@ -92,6 +92,18 @@ export const PLATFORM_SERIES_PRESETS = {
     '1000 * max by (site) (sum by (job, instance, site) (probe_http_duration_seconds{job=~"static-site-.*"}))',
     { legendLabel: "site", name: "latency" },
   ),
+  web_insights_ai_bot_errors: single(
+    "AI search bot 5xx error rate (24h)",
+    "ratio",
+    'max by (host) (web_insights_ai_bot_error_rate_24h{bot_category="ai_search"})',
+    { legendLabel: "host", name: "5xx rate" },
+  ),
+  web_insights_gsc_clicks: single(
+    "GSC 7-day search clicks by site",
+    "count",
+    "max by (site) (web_insights_gsc_clicks_7d)",
+    { legendLabel: "site", name: "clicks" },
+  ),
   "tailscale-devices-online": single(
     "Tailscale online devices",
     "count",

@@ -1,5 +1,8 @@
 import { resolveCredentials } from "#lib/credentials.ts";
-import { GscClient, resolveSiteUrl } from "#lib/gsc/client.ts";
+import {
+  GscClient,
+  resolveSiteUrl,
+} from "@shepherdjerred/ops-clients/web-insights/gsc-client.ts";
 import type {
   GscDataState,
   GscDimension,
@@ -9,7 +12,7 @@ import type {
   GscSitemap,
   SearchAnalyticsRow,
   UrlInspectionResponse,
-} from "#lib/gsc/schemas.ts";
+} from "@shepherdjerred/ops-clients/web-insights/gsc-schemas.ts";
 import { formatJson } from "#lib/output/formatter.ts";
 
 export type GscCommandOptions = {

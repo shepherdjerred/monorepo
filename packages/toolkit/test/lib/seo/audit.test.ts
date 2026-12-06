@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { auditSite } from "#lib/seo/audit.ts";
-import { makeUrlMockFetch as makeMockFetch } from "#test/support/web-insights.ts";
+import { makeUrlMockFetch as makeMockFetch } from "@shepherdjerred/ops-clients/test-support/web-insights.ts";
 
 const VALID_PAGE_HTML = (canonical: string, ogImage: string) => `<!doctype html>
 <html>

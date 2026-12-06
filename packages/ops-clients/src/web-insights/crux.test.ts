@@ -1,10 +1,6 @@
 import { describe, expect, test } from "vitest";
-import {
-  queryCruxHistory,
-  queryCruxRecord,
-  rateCwvMetric,
-} from "#lib/perf/crux.ts";
-import { makeUrlMockFetch as makeMockFetch } from "#test/support/web-insights.ts";
+import { queryCruxHistory, queryCruxRecord, rateCwvMetric } from "./crux.ts";
+import { makeUrlMockFetch as makeMockFetch } from "@shepherdjerred/ops-clients/test-support/web-insights.ts";
 
 describe("CrUX CWV and History API client", () => {
   test("rates CWV metrics against Google thresholds", () => {

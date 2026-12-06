@@ -5,8 +5,8 @@ import {
   createServiceAccountJwt,
   exchangeServiceAccountToken,
   redactGscSecrets,
-} from "#lib/gsc/auth.ts";
-import { generateEphemeralRsaKeyPair } from "#test/support/web-insights.ts";
+} from "./gsc-auth.ts";
+import { generateEphemeralRsaKeyPair } from "@shepherdjerred/ops-clients/test-support/web-insights.ts";
 
 function base64UrlToUint8Array(value: string): Uint8Array<ArrayBuffer> {
   const padded = value
@@ -73,7 +73,7 @@ describe("GSC service account auth", () => {
     const { privateKeyPem } = await generateEphemeralRsaKeyPair();
     const keyJson = JSON.stringify({
       client_email: "gsc-reader@example-project.iam.gserviceaccount.com",
-      private_key: privateKeyPem.replaceAll("\n", "\\n"),
+      private_key: privateKeyPem.replaceAll("\n", String.raw`\n`),
       token_uri: "https://oauth2.example.test/token",
     });
 

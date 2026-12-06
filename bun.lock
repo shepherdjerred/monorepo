@@ -2934,6 +2934,7 @@
         "@shepherdjerred/feature-flags": "workspace:*",
         "@shepherdjerred/incidents": "workspace:*",
         "@shepherdjerred/llm-models": "workspace:*",
+        "@shepherdjerred/ops-clients": "workspace:*",
         "@shepherdjerred/ops-model": "workspace:*",
         "@shepherdjerred/tracker": "workspace:*",
         "@shepherdjerred/unix-socket-daemon": "workspace:*",

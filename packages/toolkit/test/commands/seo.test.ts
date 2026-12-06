@@ -2,10 +2,8 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { dispatchSeoSubcommand } from "#handlers/web-insights/seo.ts";
 import type { EnsureDevServerOptions } from "#lib/screenshot/dev-server.ts";
 import type { PackageEntry } from "#lib/screenshot/types.ts";
-import {
-  captureLogs,
-  makeUrlMockFetch as makeMockFetch,
-} from "#test/support/web-insights.ts";
+import { makeUrlMockFetch as makeMockFetch } from "@shepherdjerred/ops-clients/test-support/web-insights.ts";
+import { captureLogs } from "#test/support/web-insights.ts";
 
 afterEach(() => {
   vi.restoreAllMocks();

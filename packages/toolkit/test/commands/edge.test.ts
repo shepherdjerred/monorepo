@@ -4,12 +4,10 @@ import {
   dispatchEdgeSubcommand,
   handleEdgeCommand,
 } from "#handlers/web-insights/edge.ts";
-import { EdgeClient } from "#lib/edge/client.ts";
-import type { EdgeFetch } from "#lib/edge/types.ts";
-import {
-  captureConsoleStreams as captureConsole,
-  getRequestUrl as toUrlString,
-} from "#test/support/web-insights.ts";
+import { EdgeClient } from "@shepherdjerred/ops-clients/web-insights/edge-client.ts";
+import type { EdgeFetch } from "@shepherdjerred/ops-clients/web-insights/edge-types.ts";
+import { getRequestUrl as toUrlString } from "@shepherdjerred/ops-clients/test-support/web-insights.ts";
+import { captureConsoleStreams as captureConsole } from "#test/support/web-insights.ts";
 
 const FIXED_NOW = new Date("2026-12-05T18:00:00.000Z");
 const TEST_TOKEN = "cf-cli-test-token";

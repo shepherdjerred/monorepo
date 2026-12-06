@@ -12,7 +12,7 @@ import type {
   StatusBreakdownEntry,
   TopHostEntry,
   TopPathEntry,
-} from "#lib/edge/types.ts";
+} from "@shepherdjerred/ops-clients/web-insights/edge-types.ts";
 
 export function formatNumber(value: number): string {
   return value.toLocaleString("en-US");

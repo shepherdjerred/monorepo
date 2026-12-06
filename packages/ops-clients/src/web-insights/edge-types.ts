@@ -1,4 +1,4 @@
-import type { BotCategory } from "#lib/edge/bots.ts";
+import type { BotCategory } from "./edge-bots.ts";
 
 export type EdgeFetch = (
   input: string | URL | Request,

@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { buildBotUserAgentOrFilter } from "#lib/edge/bots.ts";
-import type { BotCategoryFilter } from "#lib/edge/bots.ts";
+import { buildBotUserAgentOrFilter } from "./edge-bots.ts";
+import type { BotCategoryFilter } from "./edge-bots.ts";
 import {
   DNS_ANALYTICS_QUERY,
   HTTP_SUMMARY_QUERY,
@@ -16,7 +16,7 @@ import {
   mapR2Analytics,
   mapRumAnalytics,
   mapSpeedObservatoryPage,
-} from "#lib/edge/queries.ts";
+} from "./edge-queries.ts";
 import {
   BotTrafficGqlDataSchema,
   CloudflareBotManagementRawSchema,
@@ -32,7 +32,7 @@ import {
   TopHostsGqlDataSchema,
   TopPathsGqlDataSchema,
   cloudflareRestEnvelopeSchema,
-} from "#lib/edge/schemas.ts";
+} from "./edge-schemas.ts";
 import type {
   BotSettings,
   BotTrafficResult,
@@ -48,7 +48,7 @@ import type {
   StatusBreakdownEntry,
   TopHostEntry,
   TopPathEntry,
-} from "#lib/edge/types.ts";
+} from "./edge-types.ts";
 
 export const DEFAULT_CLOUDFLARE_API_BASE_URL =
   "https://api.cloudflare.com/client/v4";

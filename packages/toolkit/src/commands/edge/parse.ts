@@ -1,9 +1,9 @@
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { parseSinceDurationMs } from "#commands/edge/index.ts";
-import { BotCategoryFilterSchema } from "#lib/edge/bots.ts";
-import type { BotCategoryFilter } from "#lib/edge/bots.ts";
-import { buildStatusFilterClause } from "#lib/edge/queries.ts";
+import { BotCategoryFilterSchema } from "@shepherdjerred/ops-clients/web-insights/edge-bots.ts";
+import type { BotCategoryFilter } from "@shepherdjerred/ops-clients/web-insights/edge-bots.ts";
+import { buildStatusFilterClause } from "@shepherdjerred/ops-clients/web-insights/edge-queries.ts";
 
 const DnsRcodeSchema = z.enum([
   "NOERROR",

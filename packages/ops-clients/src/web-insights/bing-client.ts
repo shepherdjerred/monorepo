@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { matchVerifiedSiteUrl } from "#lib/web-insights/site-match.ts";
+import { matchVerifiedSiteUrl } from "./site-match.ts";
 
 const BING_API_BASE = "https://ssl.bing.com/webmaster/api.svc/json";
 

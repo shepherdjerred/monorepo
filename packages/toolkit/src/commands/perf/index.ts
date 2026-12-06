@@ -13,7 +13,7 @@ import {
   type CruxFormFactor,
   type CruxHistoryResult,
   type CruxRecordResult,
-} from "#lib/perf/crux.ts";
+} from "@shepherdjerred/ops-clients/web-insights/crux.ts";
 import {
   evaluateMinScores,
   runLocalLighthouse,
@@ -30,7 +30,7 @@ import {
   type PsiCategory,
   type PsiResult,
   type PsiStrategy,
-} from "#lib/perf/psi.ts";
+} from "@shepherdjerred/ops-clients/web-insights/psi.ts";
 
 export type PerfCommandDeps = {
   fetchImpl?: typeof fetch | undefined;

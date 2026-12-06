@@ -1,11 +1,11 @@
 import type { z } from "zod";
-import { matchVerifiedSiteUrl } from "#lib/web-insights/site-match.ts";
+import { matchVerifiedSiteUrl } from "./site-match.ts";
 import {
   exchangeServiceAccountToken,
   redactGscSecrets,
   type GscAccessToken,
   type ServiceAccountKey,
-} from "#lib/gsc/auth.ts";
+} from "./gsc-auth.ts";
 import {
   GscDimensionSchema,
   GscSincePresetSchema,
@@ -24,7 +24,7 @@ import {
   type SearchAnalyticsQueryParams,
   type SearchAnalyticsResponse,
   type UrlInspectionResponse,
-} from "#lib/gsc/schemas.ts";
+} from "./gsc-schemas.ts";
 
 const GSC_WEBMASTERS_BASE =
   "https://searchconsole.googleapis.com/webmasters/v3";

@@ -14,7 +14,7 @@ import { parseEdgeInvocation } from "#commands/edge/parse.ts";
 import type { ParsedEdgeInvocation } from "#commands/edge/parse.ts";
 import { requireEnv } from "#lib/config.ts";
 import { resolveCredentials } from "#lib/credentials.ts";
-import { EdgeClient } from "#lib/edge/client.ts";
+import { EdgeClient } from "@shepherdjerred/ops-clients/web-insights/edge-client.ts";
 
 const HELP_TEXT = `
 toolkit edge - Cloudflare edge analytics & telemetry

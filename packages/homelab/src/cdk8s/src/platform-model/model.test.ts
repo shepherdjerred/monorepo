@@ -135,7 +135,7 @@ describe("platform model", () => {
         stack: "google",
         resource: "onepassword_item.web_insights",
       },
-      consumer: "external",
+      namespace: "temporal",
     });
     expect(new Set(titles).size).toBe(titles.length);
   });

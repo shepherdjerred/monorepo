@@ -95,6 +95,28 @@ export function createTemporalWorkerDeployment(
     "temporal-analytics-internal-auth-secret",
     analyticsAuthItem.name,
   );
+  const googleWebInsightsItem = onePasswordSecret(
+    chart,
+    "temporal-google-web-insights-1p",
+    "toolkit-google-web-insights",
+    { name: "temporal-google-web-insights" },
+  );
+  const googleWebInsightsSecret = Secret.fromSecretName(
+    chart,
+    "temporal-google-web-insights-secret",
+    googleWebInsightsItem.name,
+  );
+  const bingWebmasterItem = onePasswordSecret(
+    chart,
+    "temporal-bing-webmaster-1p",
+    "toolkit-bing-webmaster",
+    { name: "temporal-bing-webmaster" },
+  );
+  const bingWebmasterSecret = Secret.fromSecretName(
+    chart,
+    "temporal-bing-webmaster-secret",
+    bingWebmasterItem.name,
+  );
   const ciGithubItem = onePasswordSecret(
     chart,
     "temporal-ci-github-credentials-1p",
@@ -389,6 +411,8 @@ export function createTemporalWorkerDeployment(
     flagsAuthSecret,
     feedsAuthSecret,
     analyticsAuthSecret,
+    googleWebInsightsSecret,
+    bingWebmasterSecret,
     ciGithubSecret,
     infraServiceAccount,
     homelabAuditEnvironment: homelabAuditEnv(secret, argocdSecret),

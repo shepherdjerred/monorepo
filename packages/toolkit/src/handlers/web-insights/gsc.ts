@@ -11,14 +11,17 @@ import {
   gscSitemapsCommand,
   gscSitesCommand,
 } from "#commands/gsc/index.ts";
-import { redactGscSecrets } from "#lib/gsc/auth.ts";
-import { parseDimensionFilter, resolveDateRange } from "#lib/gsc/client.ts";
+import { redactGscSecrets } from "@shepherdjerred/ops-clients/web-insights/gsc-auth.ts";
+import {
+  parseDimensionFilter,
+  resolveDateRange,
+} from "@shepherdjerred/ops-clients/web-insights/gsc-client.ts";
 import {
   GscDataStateSchema,
   GscDimensionSchema,
   GscSearchTypeSchema,
   type GscDimension,
-} from "#lib/gsc/schemas.ts";
+} from "@shepherdjerred/ops-clients/web-insights/gsc-schemas.ts";
 
 const HELP_TEXT = `
 toolkit gsc - Google Search Console (read-only)

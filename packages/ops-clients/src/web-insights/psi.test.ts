@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { redactApiKey, runPageSpeedInsights } from "#lib/perf/psi.ts";
-import { makeUrlMockFetch as makeMockFetch } from "#test/support/web-insights.ts";
+import { redactApiKey, runPageSpeedInsights } from "./psi.ts";
+import { makeUrlMockFetch as makeMockFetch } from "@shepherdjerred/ops-clients/test-support/web-insights.ts";
 
 describe("PageSpeed Insights client", () => {
   test("parses category scores, lab metrics, CrUX experience, and sorted opportunities", async () => {

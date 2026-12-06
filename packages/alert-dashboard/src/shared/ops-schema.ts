@@ -111,6 +111,8 @@ export const SERIES_PRESET_IDS = [
   "flags-evaluations",
   "cloudflare-r2-bytes",
   "cloudflare-probe-latency",
+  "web_insights_ai_bot_errors",
+  "web_insights_gsc_clicks",
   "tailscale-devices-online",
   "tailscale-node-bps",
   "seaweedfs-volume-slots",

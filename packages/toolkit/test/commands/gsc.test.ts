@@ -4,11 +4,11 @@ import {
   handleGscCommand,
 } from "#handlers/web-insights/gsc.ts";
 import {
-  captureConsoleStreams as captureConsole,
   generateEphemeralRsaKeyPair,
   getRequestUrl,
   gscInspectAndSitemapResponse,
-} from "#test/support/web-insights.ts";
+} from "@shepherdjerred/ops-clients/test-support/web-insights.ts";
+import { captureConsoleStreams as captureConsole } from "#test/support/web-insights.ts";
 
 const ORIGINAL_FETCH = globalThis.fetch;
 const ORIGINAL_GSC_JSON = Bun.env["GSC_SERVICE_ACCOUNT_JSON"];

@@ -77,7 +77,7 @@ function encodeJsonBase64Url(value: unknown): string {
 }
 
 function pemToPkcs8Der(pem: string): ArrayBuffer {
-  const normalized = pem.replaceAll("\\n", "\n").trim();
+  const normalized = pem.replaceAll(String.raw`\n`, "\n").trim();
   if (normalized.includes("BEGIN RSA PRIVATE KEY")) {
     throw new Error(
       "Service account private_key must be in PKCS#8 PEM format (BEGIN PRIVATE KEY), not PKCS#1.",
