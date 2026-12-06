@@ -25,10 +25,19 @@
 # Talos by default (verified live: panic=10, panic_on_oops=1) — no action
 # needed for either.
 # See the original investigation.
+# net.ipv4.neigh.default.gc_thresh1/2/3: Linux accounts IPv4 arp_cache globally
+# across all network namespaces on a node, and the kernel defaults
+# (128/512/1024) overflow once torvalds runs ~250+ pods over the cni0 L2 bridge
+# (INC-50: 1,099 entries > 1,024 caused 1.37M table_fulls, 4s CoreDNS SERVFAIL
+# timeouts, and widespread probe/502 failures). Raising to 4096/8192/16384 gives
+# ~12x headroom (~6.5 MiB max kernel memory) for max-pods=300.
 machine:
   sysctls:
     kernel.kptr_restrict: "1"
     kernel.panic_on_rcu_stall: "1"
+    net.ipv4.neigh.default.gc_thresh1: "4096"
+    net.ipv4.neigh.default.gc_thresh2: "8192"
+    net.ipv4.neigh.default.gc_thresh3: "16384"
     # Bounded per-user quota required by Codex's nested Bubblewrap sandbox.
     # This changes shared production-host policy; ordinary pods retain
     # RuntimeDefault's namespace syscall denial. CI node policy is unchanged.
