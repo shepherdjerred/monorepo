@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.protection.Decision;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.mechanics.domain.Cooldowns;
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.Names;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Pos;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.SignView;
@@ -124,7 +125,7 @@ final class Structures {
   void click(Player player, Use use, UUID owner) {
     var feature = use.mechanism().feature();
     if (applying) {
-      Replies.error(player, feature, "It is already moving.");
+      Replies.error(player, feature, MechanicsCopy.structureAlreadyMoving());
       return;
     }
     var held = player.getInventory().getItemInMainHand();
@@ -156,7 +157,7 @@ final class Structures {
   private Result<StructurePlan, Component> toggle(
       UUID owner, Use use, StructureBinder.Bound bound, Target target) {
     if (applying) {
-      return Result.err(Component.text("It is already moving."));
+      return Result.err(Component.text(MechanicsCopy.structureAlreadyMoving()));
     }
     var grid = use.grid();
     var keeper = sign(grid, bound.keeper());
@@ -172,7 +173,7 @@ final class Structures {
       return Result.err(reason);
     }
     if (!cooldowns.tryStart(new Key(grid.world().getUID(), bound.keeper()), time.instant())) {
-      return Result.err(Component.text("It is still moving; try again in a moment."));
+      return Result.err(Component.text(MechanicsCopy.structureStillMoving()));
     }
     // Validate and queue the whole audit before debiting stock or moving any world block.
     var placement = Placer.check(grid, bound.structure(), plan.changes());
@@ -198,7 +199,7 @@ final class Structures {
           kit.signs().setStock(keeper, stock);
           update(keeper);
           held.setAmount(0);
-          return "Added " + offered.count() + holding(stock);
+          return MechanicsCopy.structureAdded(offered.count(), holding(stock));
         });
   }
 
@@ -207,13 +208,16 @@ final class Structures {
   }
 
   private static String describe(StructurePlan plan) {
-    return (plan.opened() ? "Opened" : "Closed") + holding(plan.stock());
+    return plan.opened()
+        ? MechanicsCopy.structureOpened(holding(plan.stock()))
+        : MechanicsCopy.structureClosed(holding(plan.stock()));
   }
 
   private static String holding(Stock stock) {
     return stock.isEmpty()
-        ? "."
-        : "; it holds " + Names.count(stock.count(), stock.material().orElseThrow()) + ".";
+        ? MechanicsCopy.structureSuffixEmpty()
+        : MechanicsCopy.structureSuffixHolding(
+            Names.count(stock.count(), stock.material().orElseThrow()));
   }
 
   private static Sign sign(PaperGrid grid, Pos pos) {

@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.creative.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.creative.domain.CreativeCopy;
 import io.papermc.paper.command.brigadier.Commands;
 import net.kyori.adventure.text.Component;
 import org.bukkit.command.CommandSender;
@@ -29,13 +30,14 @@ public final class CreativeCommands {
                     .requires(source -> source.getSender() instanceof Player)
                     .executes(command -> sessions.leave((Player) command.getSource().getSender())));
     plots.attach(root);
-    commands.register(root.build(), "Enter, leave, or claim a creative plot");
+    commands.register(root.build(), CreativeCopy.commandDescription());
   }
 
   private int enter(CommandSender sender) {
     if (!(sender instanceof Player player)) {
       sender.sendMessage(
-          HouseStyle.error("Creative", Component.text("That command needs a player.")));
+          HouseStyle.error(
+              CreativeCopy.label(), Component.text(CreativeCopy.commandPlayersOnly())));
       return 0;
     }
     return sessions.enter(player);

@@ -4,6 +4,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.safety.ContentSubmission;
 import com.shepherdjerred.thestorm.safety.app.EvidenceStore;
+import com.shepherdjerred.thestorm.safety.domain.SafetyCopy;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
@@ -43,7 +44,7 @@ public final class EvidenceCommands {
                                             StringArgumentType.getString(command, "player"),
                                             StringArgumentType.getString(command, "text"))))))
             .build(),
-        "Search the permanent private evidence archive");
+        SafetyCopy.adminEvidenceCommandDescription());
   }
 
   private int search(CommandSender sender, String player, String text) {
@@ -75,13 +76,10 @@ public final class EvidenceCommands {
                 (result, failure) -> {
                   if (failure != null) {
                     context.logger().error("Evidence query failed: {}", id, failure);
-                    sender.sendMessage(Component.text("Evidence query failed. Reference " + id));
+                    sender.sendMessage(Component.text(SafetyCopy.adminEvidenceQueryFailed(id)));
                   } else if (sender instanceof Player) sender.sendMessage(Component.text(result));
                   else
-                    sender.sendMessage(
-                        Component.text(
-                            "Private evidence is available through toolkit mc evidence; console output is intentionally limited. Reference "
-                                + id));
+                    sender.sendMessage(Component.text(SafetyCopy.adminEvidenceConsoleLimited(id)));
                 },
                 context.scheduler().mainThread());
     return 1;

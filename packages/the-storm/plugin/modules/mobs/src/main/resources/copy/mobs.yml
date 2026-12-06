@@ -1,0 +1,17 @@
+# Human-visible copy for the mobs module.
+nameplate:
+  level: "Lv {level}"
+
+beginner:
+  ramping: "Beginner's luck: difficulty now rises gradually until {hours} active hours. /beginnersluck shows your progress."
+  ended: "Your beginner's luck has ended. Wilderness combat is now at normal difficulty."
+
+command:
+  description: "Show your beginner protection and active playtime"
+  players_only: "Only players have beginner's luck."
+  loading: "Your beginner protection is still loading. Try again shortly."
+
+status:
+  off: "Beginner's luck is off."
+  ended: "Beginner's luck has ended."
+  active: "Wilderness mobs are gentler for {hours} more active hours. You take {damagePercent}% of ordinary mob damage. You and survival NPCs cannot hurt each other during this time."

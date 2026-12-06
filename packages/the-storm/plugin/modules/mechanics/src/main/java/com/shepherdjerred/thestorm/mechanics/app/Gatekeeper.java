@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.mechanics.app;
 
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.config.Access;
 import com.shepherdjerred.thestorm.mechanics.domain.config.MechanicsConfig;
 import com.shepherdjerred.thestorm.mechanics.domain.sign.Feature;
@@ -40,7 +41,8 @@ public final class Gatekeeper {
     }
     return hasLevel(hasPermission, access.level())
         ? Optional.empty()
-        : Optional.of(needs(access.level(), "Building"));
+        : Optional.of(
+            Component.text(MechanicsCopy.gatekeeperNeedsBuild(levelName(access.level()))));
   }
 
   /** Why {@code player} may not use {@code feature}, if they may not. */
@@ -51,7 +53,8 @@ public final class Gatekeeper {
     }
     return hasLevel(hasPermission, access.useLevel())
         ? Optional.empty()
-        : Optional.of(needs(access.useLevel(), "Using"));
+        : Optional.of(
+            Component.text(MechanicsCopy.gatekeeperNeedsUse(levelName(access.useLevel()))));
   }
 
   /** Whether the holder of these permissions has reached {@code level} (0 needs nothing). */
@@ -61,14 +64,10 @@ public final class Gatekeeper {
 
   /** {@code Mechanic III}. */
   public static String levelName(int level) {
-    return "Mechanic " + NUMERALS.get(level);
-  }
-
-  private static Component needs(int level, String doing) {
-    return Component.text(doing + " this needs " + levelName(level) + ".");
+    return MechanicsCopy.gatekeeperLevel(NUMERALS.get(level));
   }
 
   private static Component switchedOff() {
-    return Component.text("This is switched off on this server.");
+    return Component.text(MechanicsCopy.gatekeeperSwitchedOff());
   }
 }

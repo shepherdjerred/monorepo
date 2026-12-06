@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.discord.app.DiscordCommand;
 import com.shepherdjerred.thestorm.discord.app.DiscordReadCommands;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.discord.app.Links;
+import com.shepherdjerred.thestorm.discord.domain.DiscordCopy;
 import com.shepherdjerred.thestorm.discord.domain.InboundMessage;
 import java.util.HashMap;
 import java.util.List;
@@ -129,7 +130,7 @@ final class JdaListener extends ListenerAdapter {
   private void inChannel(SlashCommandInteractionEvent event, Consumer<Consumer<String>> answer) {
     if (!event.isFromGuild() || event.getChannel().getIdLong() != channelId) {
       event
-          .reply("Use this command in The Storm's linked channel.")
+          .reply(DiscordCopy.slashChannelOnly())
           .setAllowedMentions(List.of())
           .setEphemeral(true)
           .queue();
@@ -148,12 +149,7 @@ final class JdaListener extends ListenerAdapter {
     var links = handlers.links();
     var code = links.start(event.getUser().getIdLong());
     event
-        .reply(
-            "Type `/discord link "
-                + code
-                + "` in game on ts-mc.net within "
-                + links.codeMinutes()
-                + " minutes.")
+        .reply(DiscordCopy.slashLinkInstructions(code, links.codeMinutes()))
         .setAllowedMentions(List.of())
         .setEphemeral(true)
         .queue();
@@ -176,10 +172,8 @@ final class JdaListener extends ListenerAdapter {
 
   private static String unlinked(@Nullable Boolean removed, @Nullable Throwable failure) {
     if (failure != null || removed == null) {
-      return "Could not unlink right now.";
+      return DiscordCopy.slashUnlinkError();
     }
-    return removed
-        ? "Your Discord account is no longer linked."
-        : "Your Discord account is not linked.";
+    return removed ? DiscordCopy.slashUnlinkSuccess() : DiscordCopy.slashUnlinkNotLinked();
   }
 }

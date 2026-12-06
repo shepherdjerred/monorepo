@@ -1,0 +1,187 @@
+# Human-visible copy for the creative module.
+label: "Creative"
+
+command:
+  description: "Enter, leave, or claim a creative plot"
+  players_only: "That command needs a player."
+
+map:
+  set_label: "Plots"
+  staff_label: "staff"
+
+guard:
+  use_leave: "Use /creative leave to exit creative."
+  cannot_build: "You cannot build here."
+  banned_block: "That block cannot be placed in creative."
+  entity_cap: "This plot cannot hold another entity."
+  cannot_enter: "You cannot enter that plot."
+
+session:
+  cursor_item: "Free a slot so the item on your cursor can be stored."
+  not_in_creative: "You are not in creative."
+  respawn_first: "Respawn before leaving creative."
+  return_world_unloaded: "The world you came from is not loaded, so you stay in creative."
+  belongings_back: "Your survival belongings are back."
+  entered: "You are in creative. Nothing you pick up here comes back."
+  save_failed_returned: "Creative could not save your belongings, so they were returned."
+  refusal_already: "You are already in creative. /creative leave returns your survival belongings."
+  refusal_restore_first: "Your survival belongings are still being restored. Try again in a moment."
+  refusal_busy: "Your creative visit is still being saved."
+  refusal_in_arena: "Leave the arena before entering creative."
+  refusal_sealed: "Leave that world before entering creative."
+
+teleport:
+  failed: "Could not teleport to {plot}."
+  arrived: "Teleported to {plot}."
+
+error:
+  loading: "Creative claims are still loading."
+  enter_first: "Enter creative before using that command."
+  not_owner: "You do not own the plot you are standing on."
+  standing_on_road: "You are standing on a road."
+  plot_not_claimed: "That plot is not claimed."
+  cannot_visit: "You cannot visit that plot."
+  invalid_plot_id: "Use a plot id like 2;1."
+  player_offline: "That player is not online."
+  save_failed: "That could not be saved."
+  copy_failed: "That plot could not be copied."
+  worldedit_unavailable: "WorldEdit is not available."
+  outside_border: "That plot is outside the world border."
+  template_mismatch: "This plot does not match the template."
+
+claim:
+  no_free_plot: "No free plot inside the border."
+  claimed: "You claimed {plot}."
+  refusal_road: "Stand on a plot to claim it."
+  refusal_already: "You already own that plot."
+  refusal_owned: "Someone else owns that plot."
+  refusal_staff_held: "Staff hold that plot."
+  refusal_cap: "You have reached the claim cap."
+
+home:
+  none_accessible: "You have no accessible plot inside the world border."
+  outside_border_saved: "That plot is outside the world border. Its build and ownership remain saved."
+
+list:
+  entry: "{plot} {name}"
+  none_accessible: "You have no accessible plots inside the world border."
+
+info:
+  owner_staff: "staff"
+  owner_nobody: "nobody"
+  summary: "{plot} owner {owner} {name} {description}"
+
+role:
+  stand_on_plot: "Stand on a plot to change who can use it."
+  no_owner: "That plot has no owner."
+  cannot_change: "You cannot change that role."
+  target_owns_plot: "That player owns the plot."
+  cannot_change_own: "You cannot change your own role."
+  already_has: "That player is already {role}."
+  owner_only: "Only the owner can change that role."
+  does_not_have: "That player is not {role}."
+  name_member: "a member"
+  name_trusted: "trusted"
+  name_denied: "denied"
+  added_member: "Added {player} as a member of {plot}."
+  added_trusted: "Trusted {player} on {plot}."
+  added_denied: "Denied {player} on {plot}."
+  removed_member: "Removed member {player} from {plot}."
+  removed_trusted: "Removed trust for {player} on {plot}."
+  removed_denied: "Allowed {player} onto {plot}."
+
+flag:
+  use_on_off: "Use on or off."
+  unknown: "Unknown flag. Use pvp, use, vehicle, mob-interact, or explosion."
+  state_on: "on"
+  state_off: "off"
+  already_set: "{flag} is already {state}."
+  updated: "Set {flag} {state} for {plot}."
+
+text:
+  name_too_long: "Use a name up to 32 characters."
+  description_too_long: "Use a description up to 140 characters."
+  saved: "Saved {plot}."
+
+download:
+  stand_on_plot: "Stand on a plot to download it."
+  cannot_download: "You cannot download that plot."
+  save_failed: "That plot could not be saved."
+  saved: "Saved {file} for you to fetch outside the world. It is not mailed."
+
+surface:
+  unknown: "Unknown {kind}. Use {choices}."
+  already_set: "The {kind} is already {name}."
+  updated: "Set the {kind} of {plot} to {name}."
+
+maintenance:
+  clear_hint: "Run /creative clear confirm to restore this plot."
+  cleared: "Cleared {plot}."
+  already_default: "{plot} is already using the defaults."
+  reset: "Reset {plot}."
+  unclaim_self_only: "Only a plot you claimed yourself can be unclaimed."
+  unlink_before_unclaim: "Unlink this plot before unclaiming it."
+  unclaimed: "Unclaimed {plot}."
+
+merge:
+  merged: "Merged {plot} with {target}."
+  not_merged: "This plot is not merged."
+  road_mismatch: "The road between these plots does not match the template."
+  unlinked: "Unlinked {plot}."
+  does_not_touch: "That plot does not touch this one."
+  already_merged: "That plot is already merged."
+  not_both_owned: "You do not own both plots."
+
+schematic:
+  paste_failed: "That schematic could not be pasted."
+  not_found: "You have no schematic by that name."
+  pasted: "Pasted {name} onto {plot}."
+  problem_size: "That schematic is not one plot."
+  problem_banned: "That schematic contains a banned block."
+  list_failed: "Your schematics could not be listed."
+  none: "You have no schematics."
+  save_failed: "That schematic could not be saved."
+  saved: "Saved {name}."
+  invalid_name: "Use a name of letters, numbers, _ or - up to 32 characters."
+
+review:
+  no_ratings: "No ratings."
+  player_singular: "player"
+  player_plural: "players"
+  rating_summary: "Rating {average} from {count} {players}."
+  comment_line: "{author}: {body}"
+  already_rated: "You already rated {plot} as {score}."
+  comment_length: "Use a comment up to {limit} characters."
+  comment_cap: "This plot has too many comments."
+  no_comment_to_delete: "You have no comment to delete."
+  rated: "Rated {plot} as {score}."
+  invalid_score: "Use a rating from 1 to 5."
+  comment_saved: "Comment saved on {plot}."
+  deleted_latest: "Deleted the latest comment on {plot}."
+  deleted_own: "Deleted your comment on {plot}."
+
+worldedit:
+  blocked_command: "That WorldEdit command is not available in creative."
+  brush_too_large: "That brush is larger than the creative cap."
+  edit_running: "You already have an edit running."
+  enter_first: "Enter creative before editing that world."
+  selection_leaves_plot: "That selection leaves the plot."
+  command_blocks_forbidden: "Command blocks cannot be placed here."
+  edit_leaves_plot: "That edit leaves the plot."
+
+admin:
+  released: "Released {plot}."
+  clear_hint: "Run /creative admin clear confirm {plot}."
+  cleared_and_released: "Cleared and released {plot}."
+  move_usage: "Use two plot ids, like 2;1 3;1."
+  moved: "Moved {source} to {destination}."
+  same_plot: "Name two different plots."
+  already_claimed: "That plot is already claimed."
+  unlink_before_change: "Unlink this plot before changing it."
+  stand_on_plot_assign: "Stand on a plot to assign it."
+  unlink_before_assign: "Unlink this plot before assigning it."
+  assigned: "Assigned {plot} to {player}."
+  no_drift: "No catalog drift."
+  drift_released: "{plot} released"
+  drift_new_claim: "{plot} new claim {owner}"
+  drift_owner_override: "{plot} owner override {owner}"

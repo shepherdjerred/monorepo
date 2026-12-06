@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.creative.adapter.worldedit;
 
+import com.shepherdjerred.thestorm.creative.domain.CreativeCopy;
 import com.shepherdjerred.thestorm.creative.domain.PlotAccess;
 import com.shepherdjerred.thestorm.creative.domain.PlotArea;
 import com.shepherdjerred.thestorm.creative.domain.PlotMerge;
@@ -105,7 +106,7 @@ final class PlotExtent implements Extent {
     requireUnchecked(location.getBlockX(), location.getBlockY(), location.getBlockZ());
     if (PlotAccess.forbiddenPlacement(entity.getType().id())) {
       drop();
-      throw refused("Command blocks cannot be placed here.");
+      throw refused(CreativeCopy.worldeditCommandBlocksForbidden());
     }
     var created = inner.createEntity(location, entity);
     if (created != null) {
@@ -120,7 +121,7 @@ final class PlotExtent implements Extent {
     require(position.x(), position.y(), position.z());
     if (PlotAccess.forbiddenPlacement(block.getBlockType().id())) {
       drop();
-      throw new RefusedEdit("Command blocks cannot be placed here.");
+      throw new RefusedEdit(CreativeCopy.worldeditCommandBlocksForbidden());
     }
     blocks.add(target -> target.setBlock(position, block));
     return true;
@@ -182,7 +183,7 @@ final class PlotExtent implements Extent {
   private void require(int x, int y, int z) throws WorldEditException {
     if (y < column.minY() || y > column.maxY() || !PlotMerge.covers(column.areas(), x, z)) {
       drop();
-      throw new RefusedEdit("That edit leaves the plot.");
+      throw new RefusedEdit(CreativeCopy.worldeditEditLeavesPlot());
     }
   }
 
@@ -202,7 +203,7 @@ final class PlotExtent implements Extent {
       require(x, y, z);
     } catch (WorldEditException refused) {
       var message = refused.getMessage();
-      throw refused(message == null ? "That edit leaves the plot." : message);
+      throw refused(message == null ? CreativeCopy.worldeditEditLeavesPlot() : message);
     }
   }
 

@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.creative.app.ReviewBook;
 import com.shepherdjerred.thestorm.creative.app.ReviewBook.Comment;
 import com.shepherdjerred.thestorm.creative.app.ReviewStore;
 import com.shepherdjerred.thestorm.creative.domain.CreativeConfig;
+import com.shepherdjerred.thestorm.creative.domain.CreativeCopy;
 import com.shepherdjerred.thestorm.creative.domain.PlotId;
 import com.shepherdjerred.thestorm.creative.domain.PlotReviews;
 import com.shepherdjerred.thestorm.creative.domain.PlotRole;
@@ -30,7 +31,7 @@ import org.jspecify.annotations.Nullable;
 /** One rating per player and short public comments. Both show on {@code /creative info}. */
 final class CreativeReviewCommands {
 
-  private static final String LABEL = "Creative";
+  private static final String LABEL = CreativeCopy.label();
   private static final int LATEST = 3;
 
   record Hooks(
@@ -57,17 +58,20 @@ final class CreativeReviewCommands {
     var lines = new ArrayList<String>();
     var scores = hooks.reviews().ratings(id);
     if (scores.isEmpty()) {
-      lines.add("No ratings.");
+      lines.add(CreativeCopy.reviewNoRatings());
     } else {
-      var players = scores.size() == 1 ? "player" : "players";
+      var players =
+          scores.size() == 1
+              ? CreativeCopy.reviewPlayerSingular()
+              : CreativeCopy.reviewPlayerPlural();
       lines.add(
-          "Rating " + PlotReviews.average(scores) + " from " + scores.size() + " " + players + ".");
+          CreativeCopy.reviewRatingSummary(PlotReviews.average(scores), scores.size(), players));
     }
     var notes = hooks.reviews().comments(id);
     int start = Math.max(0, notes.size() - LATEST);
     for (int i = start; i < notes.size(); i++) {
       var note = notes.get(i);
-      lines.add(note.author() + ": " + note.body());
+      lines.add(CreativeCopy.reviewCommentLine(note.author(), note.body()));
     }
     return List.copyOf(lines);
   }
@@ -85,7 +89,7 @@ final class CreativeReviewCommands {
     var value = score.orElseThrow();
     var current = hooks.reviews().ratings(here.id()).get(here.player().getUniqueId());
     if (current != null && current.intValue() == value) {
-      error(here.player(), "You already rated " + here.id().text() + " as " + value + ".");
+      error(here.player(), CreativeCopy.reviewAlreadyRated(here.id().text(), value));
       return Command.SINGLE_SUCCESS;
     }
     var previous = Optional.ofNullable(current);
@@ -111,12 +115,11 @@ final class CreativeReviewCommands {
     var here = standing.orElseThrow();
     var text = getString(context, "text").strip();
     if (!PlotReviews.fits(text, hooks.config().commentLength())) {
-      error(
-          here.player(), "Use a comment up to " + hooks.config().commentLength() + " characters.");
+      error(here.player(), CreativeCopy.reviewCommentLength(hooks.config().commentLength()));
       return Command.SINGLE_SUCCESS;
     }
     if (hooks.reviews().comments(here.id()).size() >= hooks.config().commentCap()) {
-      error(here.player(), "This plot has too many comments.");
+      error(here.player(), CreativeCopy.reviewCommentCap());
       return Command.SINGLE_SUCCESS;
     }
     var note =
@@ -147,7 +150,7 @@ final class CreativeReviewCommands {
     var here = standing.orElseThrow();
     var note = chosen(here);
     if (note.isEmpty()) {
-      error(here.player(), "You have no comment to delete.");
+      error(here.player(), CreativeCopy.reviewNoCommentToDelete());
       return Command.SINGLE_SUCCESS;
     }
     var target = note.orElseThrow();
@@ -204,12 +207,12 @@ final class CreativeReviewCommands {
       dropEnsured(attempt.ensured());
       hooks.context().logger().error("Creative rating failed for {}", attempt.id().text(), failure);
       if (player.isOnline()) {
-        error(player, "That could not be saved.");
+        error(player, CreativeCopy.errorSaveFailed());
       }
       return;
     }
     if (player.isOnline()) {
-      success(player, "Rated " + attempt.id().text() + " as " + attempt.score() + ".");
+      success(player, CreativeCopy.reviewRated(attempt.id().text(), attempt.score()));
     }
   }
 
@@ -229,7 +232,7 @@ final class CreativeReviewCommands {
 
   private Optional<Integer> score(Player player, String text) {
     if (text.length() != 1 || text.charAt(0) < '1' || text.charAt(0) > '5') {
-      error(player, "Use a rating from 1 to 5.");
+      error(player, CreativeCopy.reviewInvalidScore());
       return Optional.empty();
     }
     return Optional.of(text.charAt(0) - '0');
@@ -250,12 +253,12 @@ final class CreativeReviewCommands {
       dropEnsured(ensured);
       hooks.context().logger().error("Creative comment failed for {}", note.plot().text(), failure);
       if (player.isOnline()) {
-        error(player, "That could not be saved.");
+        error(player, CreativeCopy.errorSaveFailed());
       }
       return;
     }
     if (player.isOnline()) {
-      success(player, "Comment saved on " + note.plot().text() + ".");
+      success(player, CreativeCopy.reviewCommentSaved(note.plot().text()));
     }
   }
 
@@ -267,7 +270,7 @@ final class CreativeReviewCommands {
           .logger()
           .error("Creative comment delete failed for {}", note.plot().text(), failure);
       if (player.isOnline()) {
-        error(player, "That could not be saved.");
+        error(player, CreativeCopy.errorSaveFailed());
       }
       return;
     }
@@ -275,9 +278,9 @@ final class CreativeReviewCommands {
       return;
     }
     if (owner) {
-      success(player, "Deleted the latest comment on " + note.plot().text() + ".");
+      success(player, CreativeCopy.reviewDeletedLatest(note.plot().text()));
     } else {
-      success(player, "Deleted your comment on " + note.plot().text() + ".");
+      success(player, CreativeCopy.reviewDeletedOwn(note.plot().text()));
     }
   }
 
@@ -287,22 +290,22 @@ final class CreativeReviewCommands {
       return Optional.empty();
     }
     if (!hooks.reviews().ready()) {
-      error(player, "Creative claims are still loading.");
+      error(player, CreativeCopy.errorLoading());
       return Optional.empty();
     }
     var at = hooks.standing().apply(player);
     if (at.isEmpty()) {
-      error(player, "You are standing on a road.");
+      error(player, CreativeCopy.errorStandingOnRoad());
       return Optional.empty();
     }
     var id = at.orElseThrow();
     var view = hooks.view().apply(id);
     if (!view.marked()) {
-      error(player, "That plot is not claimed.");
+      error(player, CreativeCopy.errorPlotNotClaimed());
       return Optional.empty();
     }
     if (!PlotRole.mayEnter(staff(player), view.access(), player.getUniqueId())) {
-      error(player, "You cannot visit that plot.");
+      error(player, CreativeCopy.errorCannotVisit());
       return Optional.empty();
     }
     return Optional.of(new Here(player, id, view));

@@ -17,11 +17,11 @@ public final class MatchLength {
     var minutes = length.toMinutesPart();
     var seconds = length.toSecondsPart();
     if (hours > 0) {
-      return hours + "h " + minutes + "m";
+      return DiscordCopy.matchLengthHoursMinutes(hours, minutes);
     }
     if (minutes > 0) {
-      return minutes + "m " + seconds + "s";
+      return DiscordCopy.matchLengthMinutesSeconds(minutes, seconds);
     }
-    return seconds + "s";
+    return DiscordCopy.matchLengthSeconds(seconds);
   }
 }

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.discord.app;
 
+import com.shepherdjerred.thestorm.discord.domain.DiscordCopy;
 import com.shepherdjerred.thestorm.discord.domain.DiscordText;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.economy.app.RankedPlayer;
@@ -14,77 +15,57 @@ final class DiscordCommandReplies {
 
   static String baltop(List<RankedPlayer> ranked, MoneyFormatter formatter) {
     if (ranked.isEmpty()) {
-      return "Nobody holds any crystals yet.";
+      return DiscordCopy.replyBaltopEmpty();
     }
     var page =
-        "Richest players:\n"
-            + String.join(
+        DiscordCopy.replyBaltopHeader(
+            String.join(
                 "\n",
                 IntStream.range(0, ranked.size())
                     .mapToObj(index -> {
                       var player = ranked.get(index);
                       var name = player.name().orElseGet(() -> player.account().uuid().toString());
-                      return (index + 1)
-                          + ". "
-                          + DiscordText.forDiscord(name)
-                          + " — "
-                          + DiscordText.forDiscord(formatter.symbol(player.balance()));
+                      return DiscordCopy.replyBaltopEntry(
+                          index + 1,
+                          DiscordText.forDiscord(name),
+                          DiscordText.forDiscord(formatter.symbol(player.balance())));
                     })
-                    .toList());
+                    .toList()));
     return DiscordText.truncate(page, DiscordText.DISCORD_LIMIT);
   }
 
   static String towns(TownRead.Listing listing, int number, int size) {
     if (listing.total() == 0) {
-      return "The public town directory is empty.";
+      return DiscordCopy.replyTownsEmpty();
     }
     var pages = (listing.total() + size - 1) / size;
     if (listing.towns().isEmpty()) {
-      return "Choose a town directory page from 1 to " + pages + ".";
+      return DiscordCopy.replyTownsInvalidPage(pages);
     }
     var lines =
         listing.towns().stream()
             .map(town ->
-                DiscordText.forDiscord(town.name())
-                    + " — "
-                    + town.members()
-                    + " members, "
-                    + town.claims()
-                    + " claims; "
-                    + town.kind()
-                    + "; "
-                    + town.protectedChunks()
-                    + " protected chunks")
+                DiscordCopy.replyTownsEntry(
+                    DiscordText.forDiscord(town.name()),
+                    town.members(),
+                    town.claims(),
+                    town.kind(),
+                    town.protectedChunks()))
             .toList();
-    var page =
-        "Towns ("
-            + listing.total()
-            + "), page "
-            + number
-            + "/"
-            + pages
-            + ":\n"
-            + String.join("\n", lines);
+    var page = DiscordCopy.replyTownsPage(listing.total(), number, pages, String.join("\n", lines));
     return DiscordText.truncate(page, DiscordText.DISCORD_LIMIT);
   }
 
   static String town(TownRead.TownSummary town) {
     var summary =
-        town.name()
-            + " — "
-            + town.kind()
-            + "\n"
-            + town.members()
-            + " members, "
-            + town.claims()
-            + " claims, "
-            + town.protectedChunks()
-            + " protected chunks\n"
-            + "Custody: "
-            + town.custody()
-            + "\n"
-            + "Boundary evidence: "
-            + town.boundaries();
+        DiscordCopy.replyTownSummary(
+            town.name(),
+            town.kind(),
+            town.members(),
+            town.claims(),
+            town.protectedChunks(),
+            town.custody(),
+            town.boundaries());
     return DiscordText.truncate(DiscordText.forDiscord(summary), DiscordText.DISCORD_LIMIT);
   }
 }

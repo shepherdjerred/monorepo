@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.mechanics.app.StargateAccess;
 import com.shepherdjerred.thestorm.mechanics.app.StargateBook;
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.NetworkAccess;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.StargateNetwork;
 import com.shepherdjerred.thestorm.towns.app.TownMembership;
@@ -81,41 +82,30 @@ final class StargateCommands {
                                     call.getSource().getSender(),
                                     getString(call, "network"),
                                     getString(call, "gate"))))));
-    commands.register(root.build(), "Manage Stargate networks");
+    commands.register(root.build(), MechanicsCopy.stargateCommandDescription());
   }
 
   private int help(CommandSender sender) {
-    sender.sendMessage(Component.text("Build the small obsidian frame or the seven-block circle."));
-    sender.sendMessage(
-        Component.text("Place a wall sign and button on opposite middle side blocks."));
-    sender.sendMessage(
-        Component.text("Sign: gate name on line 1, network name on line 3 (blank: central)."));
-    sender.sendMessage(
-        Component.text("Line 2: fixed destination. Line 4: A keeps a fixed gate open."));
-    sender.sendMessage(
-        Component.text("Use the sign to select a destination, then press the button."));
-    sender.sendMessage(Component.text("/stargate network create <public|private|town> <name>"));
-    sender.sendMessage(Component.text("/stargate network <invite|uninvite> <network> <player>"));
-    sender.sendMessage(Component.text("/stargate remove <network> <gate>"));
-    sender.sendMessage(
-        Component.text("You may also remove your gate by breaking its frame, sign or button."));
+    for (var line : MechanicsCopy.stargateCommandHelp()) {
+      sender.sendMessage(Component.text(line));
+    }
     return Command.SINGLE_SUCCESS;
   }
 
   private int remove(CommandSender sender, String networkName, String gateName) {
     if (!(sender instanceof Player player))
-      return fail(sender, "Only players can remove Stargates.");
-    if (!book.ready()) return fail(sender, "Stargates are loading or saving; try again.");
+      return fail(sender, MechanicsCopy.stargateCommandRemovePlayersOnly());
+    if (!book.ready()) return fail(sender, MechanicsCopy.stargateBusy());
     var network = book.registry().network(networkName);
-    if (network.isEmpty()) return fail(sender, "No such Stargate network.");
+    if (network.isEmpty()) return fail(sender, MechanicsCopy.stargateCommandNoSuchNetwork());
     var gate = book.registry().gate(network.orElseThrow().id(), gateName);
-    if (gate.isEmpty()) return fail(sender, "No such Stargate on that network.");
+    if (gate.isEmpty()) return fail(sender, MechanicsCopy.stargateCommandNoSuchGate());
     var value = gate.orElseThrow();
     if (!player.getUniqueId().equals(value.ownerId()))
-      return fail(sender, "You cannot manage this Stargate.");
+      return fail(sender, MechanicsCopy.stargateCommandCannotManageGate());
     var world = context.plugin().getServer().getWorld(value.worldId());
     if (world == null || !portals.canRemove(value)) {
-      return fail(sender, "Visit the gate and wait for its portal to close before removing it.");
+      return fail(sender, MechanicsCopy.stargateCommandCloseBeforeRemoving());
     }
     var grid = new PaperGrid(world);
     var cells = new java.util.ArrayList<>(value.frame().frameBlocks());
@@ -123,17 +113,18 @@ final class StargateCommands {
     cells.add(value.sign());
     cells.add(value.button());
     if (!new Guard(protection).cells(player.getUniqueId(), grid, cells).isAllowed()) {
-      return fail(sender, "You cannot change all of this Stargate's blocks.");
+      return fail(sender, MechanicsCopy.stargateCommandCannotChangeBlocks());
     }
-    complete(player, book.deleteGate(value.id()), "Removed Stargate " + value.name() + ".");
+    complete(
+        player, book.deleteGate(value.id()), MechanicsCopy.stargateCommandRemoved(value.name()));
     return Command.SINGLE_SUCCESS;
   }
 
   private int create(CommandSender sender, String kind, String name) {
-    if (!portals.enabled()) return fail(sender, "Stargates are not available right now.");
+    if (!portals.enabled()) return fail(sender, MechanicsCopy.stargateUnavailable());
     if (!(sender instanceof Player player))
-      return fail(sender, "Only players can create networks.");
-    if (!book.ready()) return fail(sender, "Stargates are loading or saving; try again.");
+      return fail(sender, MechanicsCopy.stargateCommandCreatePlayersOnly());
+    if (!book.ready()) return fail(sender, MechanicsCopy.stargateBusy());
     NetworkAccess policy;
     switch (kind) {
       case "public" -> policy = new NetworkAccess.Public();
@@ -141,31 +132,34 @@ final class StargateCommands {
           policy = new NetworkAccess.Private(player.getUniqueId(), java.util.Set.of());
       case "town" -> {
         var town = towns.townIdOf(player.getUniqueId());
-        if (town.isEmpty()) return fail(sender, "You need to belong to a town.");
+        if (town.isEmpty()) return fail(sender, MechanicsCopy.stargateCommandNeedTown());
         policy = new NetworkAccess.Town(town.orElseThrow());
       }
       default -> throw new IllegalArgumentException("unknown network kind: " + kind);
     }
     if (!access.mayCreate(player, policy))
-      return fail(sender, "You need Mechanic III and access to this network.");
+      return fail(sender, MechanicsCopy.stargateNeedMechanicAndAccess());
     try {
       var id = new UUID(context.random().nextLong(), context.random().nextLong());
       var value = new StargateNetwork(id, name, policy);
-      complete(player, book.createNetwork(value), "Created network " + value.name() + ".");
+      complete(
+          player,
+          book.createNetwork(value),
+          MechanicsCopy.stargateCommandNetworkCreated(value.name()));
       return Command.SINGLE_SUCCESS;
     } catch (IllegalArgumentException | IllegalStateException error) {
-      return fail(sender, "That network name is invalid or already in use.");
+      return fail(sender, MechanicsCopy.stargateCommandInvalidNetworkName());
     }
   }
 
   private int invite(CommandSender sender, String name, String playerName, boolean add) {
-    if (!portals.enabled()) return fail(sender, "Stargates are not available right now.");
+    if (!portals.enabled()) return fail(sender, MechanicsCopy.stargateUnavailable());
     if (!(sender instanceof Player player))
-      return fail(sender, "Only players can manage invitations.");
-    if (!book.ready()) return fail(sender, "Stargates are loading or saving; try again.");
+      return fail(sender, MechanicsCopy.stargateCommandInvitePlayersOnly());
+    if (!book.ready()) return fail(sender, MechanicsCopy.stargateBusy());
     var network = book.registry().network(name);
     if (network.isEmpty() || !network.orElseThrow().access().mayInvite(player.getUniqueId())) {
-      return fail(sender, "Only the private network owner can manage invitations.");
+      return fail(sender, MechanicsCopy.stargateCommandPrivateOwnerOnly());
     }
     var networkId = network.orElseThrow().id();
     var _ =
@@ -176,9 +170,9 @@ final class StargateCommands {
                   if (!player.isOnline()) return;
                   if (error != null) {
                     context.logger().error("Could not look up a Stargate invitee", error);
-                    fail(player, "Could not look up that player.");
+                    fail(player, MechanicsCopy.stargateCommandLookupFailed());
                   } else if (found.isEmpty()) {
-                    fail(player, "That player has not joined The Storm.");
+                    fail(player, MechanicsCopy.stargateCommandPlayerNeverJoined());
                   } else {
                     applyInvite(player, networkId, found.orElseThrow(), add);
                   }
@@ -193,11 +187,11 @@ final class StargateCommands {
       com.shepherdjerred.thestorm.core.players.KnownPlayer invitee,
       boolean add) {
     if (!portals.enabled()) {
-      fail(player, "Stargates are not available right now.");
+      fail(player, MechanicsCopy.stargateUnavailable());
       return;
     }
     if (!book.ready()) {
-      fail(player, "Stargates are loading or saving; try again.");
+      fail(player, MechanicsCopy.stargateBusy());
       return;
     }
     var network = book.registry().network(networkId);
@@ -205,7 +199,7 @@ final class StargateCommands {
         || !(network.orElseThrow().access()
             instanceof NetworkAccess.Private(var owner, var members))
         || !owner.equals(player.getUniqueId())) {
-      fail(player, "You no longer manage this network.");
+      fail(player, MechanicsCopy.stargateCommandNoLongerManageNetwork());
       return;
     }
     var next = new HashSet<>(members);
@@ -214,7 +208,9 @@ final class StargateCommands {
     complete(
         player,
         book.replaceInvitations(networkId, next),
-        (add ? "Invited " : "Removed ") + invitee.lastName() + ".");
+        add
+            ? MechanicsCopy.stargateCommandInvited(invitee.lastName())
+            : MechanicsCopy.stargateCommandUninvited(invitee.lastName()));
   }
 
   private void complete(Player player, CompletableFuture<Void> pending, String success) {
@@ -223,8 +219,7 @@ final class StargateCommands {
             (ignored, failure) -> {
               if (failure != null) {
                 context.logger().error("Could not save Stargate state", failure);
-                if (player.isOnline())
-                  fail(player, "Could not save the Stargate change; try again.");
+                if (player.isOnline()) fail(player, MechanicsCopy.stargateCommandSaveFailed());
               } else if (player.isOnline()) {
                 player.sendMessage(Component.text(success));
               }

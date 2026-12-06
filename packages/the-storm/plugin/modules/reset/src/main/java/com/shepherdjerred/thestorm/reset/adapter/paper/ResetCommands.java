@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.core.expansion.ExpansionSettings;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.reset.app.PlayerResetService;
+import com.shepherdjerred.thestorm.reset.domain.ResetCopy;
 import io.papermc.paper.command.brigadier.Commands;
 import java.time.Instant;
 import java.util.HashMap;
@@ -32,7 +33,7 @@ public final class ResetCommands {
   private final ExpansionSettings settings;
   private final Map<String, Pending> pending = new HashMap<>();
   private final Permission permission =
-      new Permission(PERMISSION, "Reset a player to first-join state", PermissionDefault.FALSE);
+      new Permission(PERMISSION, ResetCopy.adminCommandDescription(), PermissionDefault.FALSE);
 
   public ResetCommands(ModuleContext context, PlayerResetService resets) {
     this.context = context;
@@ -54,7 +55,7 @@ public final class ResetCommands {
                             command.getSource().getSender(),
                             command.getArgument("player", String.class))))
             .build(),
-        "Reset a player to first-join state");
+        ResetCopy.adminCommandDescription());
   }
 
   public void stop() {
@@ -63,7 +64,7 @@ public final class ResetCommands {
   }
 
   private int usage(CommandSender actor) {
-    actor.sendMessage(Component.text("Usage: /reset <player>"));
+    actor.sendMessage(Component.text(ResetCopy.adminCommandUsage()));
     return 1;
   }
 
@@ -75,11 +76,11 @@ public final class ResetCommands {
                 (found, failure) -> {
                   if (failure != null) {
                     context.logger().error("Could not resolve reset target {}", input, failure);
-                    actor.sendMessage(Component.text("Could not resolve that player."));
+                    actor.sendMessage(Component.text(ResetCopy.adminErrorResolveFailed()));
                     return;
                   }
                   if (found.isEmpty()) {
-                    actor.sendMessage(Component.text("That player has not joined before."));
+                    actor.sendMessage(Component.text(ResetCopy.adminErrorNeverJoined()));
                     return;
                   }
                   confirm(actor, input, found.orElseThrow().uuid());
@@ -90,7 +91,7 @@ public final class ResetCommands {
 
   private void confirm(CommandSender actor, String input, UUID target) {
     if (!allowed(actor)) {
-      actor.sendMessage(Component.text("You do not have permission for that action."));
+      actor.sendMessage(Component.text(ResetCopy.adminErrorNoPermission()));
       return;
     }
     var key = actor instanceof Player player ? player.getUniqueId().toString() : "console";
@@ -103,12 +104,7 @@ public final class ResetCommands {
         || !now.isBefore(previous.expires())) {
       pending.put(key, new Pending(target, input, now.plusSeconds(settings.confirmationSeconds())));
       actor.sendMessage(
-          Component.text(
-              "Repeat /reset "
-                  + input
-                  + " within "
-                  + settings.confirmationSeconds()
-                  + " seconds to permanently reset that player."));
+          Component.text(ResetCopy.adminConfirmPrompt(input, settings.confirmationSeconds())));
       return;
     }
     var _ =
@@ -118,11 +114,9 @@ public final class ResetCommands {
                 (ignored, failure) -> {
                   if (failure != null) {
                     context.logger().error("Could not reset player {}", target, failure);
-                    actor.sendMessage(
-                        Component.text(
-                            "Reset failed; the player remains blocked. Retry the command."));
+                    actor.sendMessage(Component.text(ResetCopy.adminErrorResetFailed()));
                   } else {
-                    actor.sendMessage(Component.text("Reset complete for " + input + "."));
+                    actor.sendMessage(Component.text(ResetCopy.adminComplete(input)));
                   }
                 },
                 context.scheduler().mainThread());

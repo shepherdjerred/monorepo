@@ -5,6 +5,7 @@ import static com.mojang.brigadier.arguments.StringArgumentType.getString;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.creative.domain.CreativeCopy;
 import com.shepherdjerred.thestorm.creative.domain.PlotSurface;
 import com.shepherdjerred.thestorm.creative.domain.StoredClaim;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -17,7 +18,7 @@ import org.bukkit.entity.Player;
 /** Owner commands that store a floor, wall, or biome. They do not rewrite blocks. */
 final class CreativeSurfaceCommands {
 
-  private static final String LABEL = "Creative";
+  private static final String LABEL = CreativeCopy.label();
 
   @FunctionalInterface
   interface Save {
@@ -55,24 +56,24 @@ final class CreativeSurfaceCommands {
     var name = getString(context, "name");
     var choice = parse(kind, name);
     if (!choice.known()) {
-      error(player, "Unknown " + kind + ". Use " + names(kind) + ".");
+      error(player, CreativeCopy.surfaceUnknown(kind, names(kind)));
       return Command.SINGLE_SUCCESS;
     }
     var row = owned.apply(player);
     if (row.isEmpty()) {
-      error(player, "You do not own the plot you are standing on.");
+      error(player, CreativeCopy.errorNotOwner());
       return Command.SINGLE_SUCCESS;
     }
     var current = row.orElseThrow();
     var next = apply(kind, current.surface(), choice);
     if (current.surface().equals(next)) {
-      error(player, "The " + kind + " is already " + name + ".");
+      error(player, CreativeCopy.surfaceAlreadySet(kind, name));
       return Command.SINGLE_SUCCESS;
     }
     save.persist(
         player,
         current.withSurface(next),
-        "Set the " + kind + " of " + current.id().text() + " to " + name + ".");
+        CreativeCopy.surfaceUpdated(kind, current.id().text(), name));
     return Command.SINGLE_SUCCESS;
   }
 

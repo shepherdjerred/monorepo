@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.mechanics.domain.stargate;
 
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.SignView;
 import java.util.List;
 
@@ -38,10 +39,12 @@ public final class GateSignText {
     var destination = gate.fixedDestination();
     if (destination == null && !selection.isBlank()) destination = selection;
     return List.of(
-        "-" + gate.name() + "-",
-        destination == null ? "Right click" : ">" + destination + "<",
-        destination == null ? "to use gate" : "",
-        "(" + network.name() + ")");
+        MechanicsCopy.stargateSignName(gate.name()),
+        destination == null
+            ? MechanicsCopy.stargateSignPromptTop()
+            : MechanicsCopy.stargateSignSelected(destination),
+        destination == null ? MechanicsCopy.stargateSignPromptBottom() : "",
+        MechanicsCopy.stargateSignNetwork(network.name()));
   }
 
   private static boolean wrapped(String value, String left, String right) {

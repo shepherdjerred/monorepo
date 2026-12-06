@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.messages.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.messages.domain.MessagesCopy;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import org.bukkit.event.EventHandler;
@@ -34,6 +35,6 @@ public final class PlayerPresentation implements Listener {
   public void onAdvancement(PlayerAdvancementDoneEvent event) {
     var nativeMessage = event.message();
     if (nativeMessage != null)
-      event.message(HouseStyle.announcement("Advancements", nativeMessage));
+      event.message(HouseStyle.announcement(MessagesCopy.labelAdvancements(), nativeMessage));
   }
 }

@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.creative.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.creative.domain.CreativeCopy;
 import com.shepherdjerred.thestorm.creative.domain.CreativePermissions;
 import com.shepherdjerred.thestorm.creative.domain.PlotAccess;
 import com.shepherdjerred.thestorm.creative.domain.PlotFlag;
@@ -68,12 +69,11 @@ public final class PlotGuard implements Listener {
 
   static final String BYPASS = "thestorm.creative.bypass";
 
-  private static final String LABEL = "Creative";
-  private static final Component CLOSED = Component.text("You cannot build here.");
-  private static final Component BANNED =
-      Component.text("That block cannot be placed in creative.");
-  private static final Component FULL = Component.text("This plot cannot hold another entity.");
-  private static final Component CLOSED_PLOT = Component.text("You cannot enter that plot.");
+  private static final String LABEL = CreativeCopy.label();
+  private static final Component CLOSED = Component.text(CreativeCopy.guardCannotBuild());
+  private static final Component BANNED = Component.text(CreativeCopy.guardBannedBlock());
+  private static final Component FULL = Component.text(CreativeCopy.guardEntityCap());
+  private static final Component CLOSED_PLOT = Component.text(CreativeCopy.guardCannotEnter());
 
   private final String worldName;
   private final PlotGrid grid;

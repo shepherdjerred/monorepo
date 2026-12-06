@@ -1,0 +1,31 @@
+# Player-facing and staff-facing copy for the safety module.
+
+admission:
+  unavailable: "Screening is temporarily unavailable. Your attempt is saved; please try again. Reference {id}"
+  not_published: "This was not published ({category}). {reason} Reference {id}"
+  message_removed: "Your recent message was removed ({category}). {reason} Reference {id}"
+
+book:
+  ambiguous_slot: "Book edit saved but not applied. Keep only one matching editable book in your hotbar and hands, then retry. Reference {id}"
+
+creative:
+  approved: "Item content approved; select it again within 10 seconds."
+
+name:
+  approved: "Name approved."
+
+reason:
+  credential: "Remove credential-shaped content before publishing. No misconduct strike was recorded."
+  flood: "Please slow down; ordinary conversation resumes shortly."
+  link_spam: "Clear repeated-link spam or explicit slur."
+  hate: "Explicit hate speech or slur is not permitted."
+  threat: "Explicit child-exploitation content is prohibited."
+  harassment: "Explicit self-harm encouragement or doxxing is not permitted."
+  queue_full: "Too many pending submissions; wait for the queue."
+  muted: "You are muted or chat state is still loading. Reports to staff remain available."
+
+admin:
+  evidence:
+    command_description: "Search the permanent private evidence archive"
+    query_failed: "Evidence query failed. Reference {id}"
+    console_limited: "Private evidence is available through toolkit mc evidence; console output is intentionally limited. Reference {id}"

@@ -1,0 +1,84 @@
+# Human-visible copy for the discord module.
+
+inbound:
+  attachment: "[attachment]"
+
+presence:
+  online: "{count} online"
+  separator: " · "
+  truncated: "{prefix}…"
+
+match_length:
+  hours_minutes: "{hours}h {minutes}m"
+  minutes_seconds: "{minutes}m {seconds}s"
+  seconds: "{seconds}s"
+
+reply:
+  baltop:
+    empty: "Nobody holds any crystals yet."
+    header: "Richest players:\n{lines}"
+    entry: "{rank}. {player} — {balance}"
+    error: "Could not read crystal standings right now."
+
+  towns:
+    empty: "The public town directory is empty."
+    invalid_page: "Choose a town directory page from 1 to {pages}."
+    entry: "{name} — {members} members, {claims} claims; {kind}; {protectedChunks} protected chunks"
+    page: "Towns ({total}), page {page}/{pages}:\n{lines}"
+
+  town:
+    summary: "{name} — {kind}\n{members} members, {claims} claims, {protectedChunks} protected chunks\nCustody: {custody}\nBoundary evidence: {boundaries}"
+    not_found: "That town or historic site is not in the public directory."
+
+relay:
+  ticket_private_summary: "Private report; authorized staff can view the ticket."
+  ticket_private_evidence: "Review the private ticket and linked evidence."
+  arena_player_wave: "{player} ({wave})"
+  rwf_nuke: "nuke"
+  rwf_bomb: "bomb"
+  rwf_unknown_killer: "?"
+  rwf_death_by: " (by **{killer}**)"
+  command_cooldown: "Wait {remaining} before using /{command} again."
+  command_rejected: "This was not submitted. Reference {id}"
+  status_activity: "• {activity}"
+
+slash:
+  list_description: "Who is online on The Storm"
+  status_description: "Who is online and which games are running"
+  baltop_description: "Show the richest players in The Storm"
+  link_description: "Link your Discord account to your Minecraft player"
+  unlink_description: "Unlink your Discord account from The Storm"
+  towns_description: "Show towns, spawn and historic sites in The Storm"
+  towns_name_description: "Town or historic site to inspect"
+  towns_page_description: "Directory page"
+  channel_only: "Use this command in The Storm's linked channel."
+  link_instructions: "Type `/discord link {code}` in game on ts-mc.net within {minutes} minutes."
+  unlink_error: "Could not unlink right now."
+  unlink_success: "Your Discord account is no longer linked."
+  unlink_not_linked: "Your Discord account is not linked."
+
+command:
+  discord_description: "Link your Minecraft player to Discord"
+  link_success: "Linked to Discord. Use /discord dms on to get your minigame results there."
+  link_invalid_code: "That code is wrong or expired. Use /link in Discord for a new one."
+  unlink_success: "Unlinked from Discord."
+  unlink_not_linked: "You are not linked to Discord."
+  dms_not_linked: "Link to Discord first: use /link in The Storm's Discord."
+  dms_enabled: "Your minigame results will be sent to you on Discord."
+  dms_disabled: "Your minigame results will no longer be sent to you."
+  usage: "Use /link in The Storm's Discord, then /discord link <code> here. /discord unlink and /discord dms <on|off> manage it."
+  players_only: "Only players can link a Discord account."
+  failed: "That did not work; try again in a moment."
+
+mail:
+  command_description: "Send an in-game letter from your linked player"
+  option_player_description: "Who to write to"
+  option_text_description: "The letter"
+  not_linked: "Link your account first: use /link here."
+  missing_args: "Name a player and write a letter."
+  failed: "That did not work; try again in a moment."
+  sender_disabled: "Letters are not enabled for you."
+  unknown_recipient: "{player} has never played here."
+  recipient_disabled: "Letters are not available for that player."
+  arrived: "A letter from {sender} arrived. /mail"
+  sent: "Letter sent to {recipient}."

@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.mechanics.app.StargateAccess;
 import com.shepherdjerred.thestorm.mechanics.app.StargateBook;
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Direction;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Mount;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Pos;
@@ -62,7 +63,7 @@ final class StargateCreation implements Listener {
     if (book.committed()
         .flatMap(registry -> registry.sign(block.getWorld().getUID(), sign))
         .isPresent()) {
-      reject(event, "Remove the existing Stargate before changing its sign.");
+      reject(event, MechanicsCopy.stargateCreationRemoveExisting());
       return;
     }
     var facing = view.facing().orElseThrow();
@@ -74,11 +75,11 @@ final class StargateCreation implements Listener {
     if (choice.isEmpty()) return;
     var network = choice.orElseThrow().network();
     if (!access.mayCreate(event.getPlayer(), network.access())) {
-      reject(event, "You need Mechanic III and access to this network.");
+      reject(event, MechanicsCopy.stargateNeedMechanicAndAccess());
       return;
     }
     if (!hasButton(grid, sign, facing, frame.orElseThrow())) {
-      reject(event, "Put a wall button on the Stargate's control block.");
+      reject(event, MechanicsCopy.stargateCreationNeedButton());
       return;
     }
     var cells = new java.util.ArrayList<>(frame.orElseThrow().frameBlocks());
@@ -87,7 +88,7 @@ final class StargateCreation implements Listener {
     cells.add(frame.orElseThrow().button(sign));
     var actor = event.getPlayer().getUniqueId();
     if (!mayBuild(actor, grid, sign, cells)) {
-      reject(event, "You need permission to build across the whole Stargate.");
+      reject(event, MechanicsCopy.stargateCreationNeedBuildPermission());
       return;
     }
     try {
@@ -106,23 +107,23 @@ final class StargateCreation implements Listener {
       if (lines.get(2).isBlank()) event.line(2, Component.text(network.name()));
       pending.put(event, new Pending(gate, network, choice.orElseThrow().created()));
     } catch (IllegalArgumentException error) {
-      reject(event, "Use valid gate and destination names; A requires a fixed destination.");
+      reject(event, MechanicsCopy.stargateCreationInvalidNames());
     }
   }
 
   private boolean available(SignChangeEvent event, String option) {
     if (!enabled.getAsBoolean()) {
-      reject(event, "Stargates are not available right now.");
+      reject(event, MechanicsCopy.stargateUnavailable());
       return false;
     }
     if (!book.ready()) {
-      reject(event, "Stargates are loading or saving; try again.");
+      reject(event, MechanicsCopy.stargateBusy());
       return false;
     }
     if (!validOption(event, option)) return false;
     if (option.equalsIgnoreCase("A")
         && !book.canCreateAlwaysOpen(event.getPlayer().getUniqueId())) {
-      reject(event, "You can own at most four always-open Stargates.");
+      reject(event, MechanicsCopy.stargateCreationAlwaysOpenLimit());
       return false;
     }
     return true;
@@ -130,7 +131,7 @@ final class StargateCreation implements Listener {
 
   private static boolean validOption(SignChangeEvent event, String option) {
     if (option.isEmpty() || option.equalsIgnoreCase("A")) return true;
-    reject(event, "Leave line four blank or use A for an always-open gate.");
+    reject(event, MechanicsCopy.stargateCreationInvalidOption());
     return false;
   }
 
@@ -147,7 +148,7 @@ final class StargateCreation implements Listener {
               new NetworkAccess.Public());
       return java.util.Optional.of(new NetworkChoice(network, true));
     } catch (IllegalArgumentException error) {
-      reject(event, "Choose a valid network name on the third line.");
+      reject(event, MechanicsCopy.stargateCreationInvalidNetworkLine());
       return java.util.Optional.empty();
     }
   }
@@ -173,7 +174,7 @@ final class StargateCreation implements Listener {
         || !access.mayCreate(player, network.orElseThrow().access())
         || sealed.isSealed(grid.world())
         || !StargateIntegrity.valid(grid, gate, network.orElseThrow(), false)) {
-      player.sendMessage(Component.text("The Stargate changed before it could be saved."));
+      player.sendMessage(Component.text(MechanicsCopy.stargateCreationChangedBeforeSave()));
       return;
     }
     var cells = new java.util.ArrayList<>(gate.frame().frameBlocks());
@@ -181,7 +182,7 @@ final class StargateCreation implements Listener {
     cells.add(gate.sign());
     cells.add(gate.button());
     if (!mayBuild(gate.ownerId(), grid, gate.sign(), cells)) {
-      player.sendMessage(Component.text("You can no longer build across the whole Stargate."));
+      player.sendMessage(Component.text(MechanicsCopy.stargateCreationLostBuildPermission()));
       return;
     }
     try {
@@ -194,9 +195,11 @@ final class StargateCreation implements Listener {
                     if (failure != null) {
                       context.logger().error("Could not save Stargate {}", gate.name(), failure);
                       if (player.isOnline())
-                        player.sendMessage(Component.text("Could not save your Stargate."));
+                        player.sendMessage(
+                            Component.text(MechanicsCopy.stargateCreationSaveFailed()));
                     } else if (player.isOnline()) {
-                      player.sendMessage(Component.text("Stargate " + gate.name() + " created."));
+                      player.sendMessage(
+                          Component.text(MechanicsCopy.stargateCreationCreated(gate.name())));
                     }
                   },
                   context.scheduler().mainThread());
@@ -207,8 +210,8 @@ final class StargateCreation implements Listener {
 
   private static String creationFailure(RuntimeException failure) {
     if (failure instanceof StargateBook.AlwaysOpenLimitException)
-      return "You can own at most four always-open Stargates.";
-    return "That Stargate overlaps another gate or its name is already in use.";
+      return MechanicsCopy.stargateCreationAlwaysOpenLimit();
+    return MechanicsCopy.stargateCreationOverlapOrDuplicate();
   }
 
   private boolean mayBuild(UUID actor, PaperGrid grid, Pos sign, java.util.List<Pos> cells) {

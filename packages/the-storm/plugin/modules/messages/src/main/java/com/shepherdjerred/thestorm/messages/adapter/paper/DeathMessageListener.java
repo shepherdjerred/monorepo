@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.messages.domain.DeathCatalog;
 import com.shepherdjerred.thestorm.messages.domain.DeathCause;
 import com.shepherdjerred.thestorm.messages.domain.DeathSpamLimiter;
 import com.shepherdjerred.thestorm.messages.domain.Killer;
+import com.shepherdjerred.thestorm.messages.domain.MessagesCopy;
 import com.shepherdjerred.thestorm.messages.domain.Placeholder;
 import com.shepherdjerred.thestorm.messages.domain.Template;
 import java.time.InstantSource;
@@ -63,7 +64,7 @@ public final class DeathMessageListener implements Listener {
     var verdict = limiter.record(victim.getUniqueId(), time.instant());
     limiter = verdict.next();
     if (verdict.announce()) {
-      event.deathMessage(HouseStyle.info("Deaths", message));
+      event.deathMessage(HouseStyle.info(MessagesCopy.labelDeaths(), message));
     } else {
       event.deathMessage(null);
       event.deathScreenMessageOverride(message);

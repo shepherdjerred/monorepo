@@ -5,6 +5,7 @@ import static com.mojang.brigadier.arguments.StringArgumentType.getString;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.creative.domain.CreativeCopy;
 import com.shepherdjerred.thestorm.creative.domain.PlotFootprint;
 import com.shepherdjerred.thestorm.creative.domain.PlotGrid;
 import com.shepherdjerred.thestorm.creative.domain.PlotId;
@@ -29,7 +30,7 @@ import org.bukkit.entity.Player;
 /** Owner commands that join orthogonally adjacent plots and separate them again. */
 final class CreativeMergeCommands {
 
-  private static final String LABEL = "Creative";
+  private static final String LABEL = CreativeCopy.label();
 
   @FunctionalInterface
   interface SaveAll {
@@ -62,7 +63,7 @@ final class CreativeMergeCommands {
     var standing = row.orElseThrow();
     var target = PlotId.parse(getString(context, "plot").strip());
     if (target.isEmpty()) {
-      error(standing.player(), "Use a plot id like 2;1.");
+      error(standing.player(), CreativeCopy.errorInvalidPlotId());
       return Command.SINGLE_SUCCESS;
     }
     var planned = plan(standing, target.orElseThrow());
@@ -73,7 +74,7 @@ final class CreativeMergeCommands {
           .save(
               standing.player(),
               planned.orElseThrow(),
-              "Merged " + id.text() + " with " + target.orElseThrow().text() + ".");
+              CreativeCopy.mergeMerged(id.text(), target.orElseThrow().text()));
     }
     return Command.SINGLE_SUCCESS;
   }
@@ -87,11 +88,11 @@ final class CreativeMergeCommands {
     var claim = standing.claim();
     var rows = hooks.cluster().apply(claim.id());
     if (rows.size() < 2) {
-      error(standing.player(), "This plot is not merged.");
+      error(standing.player(), CreativeCopy.mergeNotMerged());
       return Command.SINGLE_SUCCESS;
     }
     if (!roadsMatch(rows)) {
-      error(standing.player(), "The road between these plots does not match the template.");
+      error(standing.player(), CreativeCopy.mergeRoadMismatch());
       return Command.SINGLE_SUCCESS;
     }
     var next = new ArrayList<StoredClaim>();
@@ -99,7 +100,7 @@ final class CreativeMergeCommands {
       next.add(
           member.withAccess(claim.access()).withFlags(claim.flags()).withCluster(Optional.empty()));
     }
-    hooks.save().save(standing.player(), next, "Unlinked " + claim.id().text() + ".");
+    hooks.save().save(standing.player(), next, CreativeCopy.mergeUnlinked(claim.id().text()));
     return Command.SINGLE_SUCCESS;
   }
 
@@ -107,31 +108,31 @@ final class CreativeMergeCommands {
     var claim = standing.claim();
     var player = standing.player();
     if (claim.id().equals(target)) {
-      error(player, "That plot does not touch this one.");
+      error(player, CreativeCopy.mergeDoesNotTouch());
       return Optional.empty();
     }
     var left = hooks.merged().apply(claim.id());
     var right = hooks.merged().apply(target);
     if (same(left, right)) {
-      error(player, "That plot is already merged.");
+      error(player, CreativeCopy.mergeAlreadyMerged());
       return Optional.empty();
     }
     if (!PlotMerge.touches(left, right)) {
-      error(player, "That plot does not touch this one.");
+      error(player, CreativeCopy.mergeDoesNotTouch());
       return Optional.empty();
     }
     var owner = hooks.view().apply(target).owner();
     if (owner.isEmpty()) {
-      error(player, "That plot is not claimed.");
+      error(player, CreativeCopy.errorPlotNotClaimed());
       return Optional.empty();
     }
     if (!owner.orElseThrow().equals(player.getUniqueId())) {
-      error(player, "You do not own both plots.");
+      error(player, CreativeCopy.mergeNotBothOwned());
       return Optional.empty();
     }
     var union = union(left, right);
     if (!ownsAll(player, union)) {
-      error(player, "You do not own both plots.");
+      error(player, CreativeCopy.mergeNotBothOwned());
       return Optional.empty();
     }
     return Optional.of(copy(claim, union));
@@ -201,7 +202,7 @@ final class CreativeMergeCommands {
     }
     var claim = hooks.owned().apply(player);
     if (claim.isEmpty()) {
-      error(player, "You do not own the plot you are standing on.");
+      error(player, CreativeCopy.errorNotOwner());
       return Optional.empty();
     }
     return Optional.of(new Standing(player, claim.orElseThrow()));

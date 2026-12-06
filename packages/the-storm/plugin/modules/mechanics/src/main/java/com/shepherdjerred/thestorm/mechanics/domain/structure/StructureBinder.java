@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.mechanics.domain.structure;
 
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.Names;
 import com.shepherdjerred.thestorm.mechanics.domain.config.MechanicsConfig;
 import com.shepherdjerred.thestorm.mechanics.domain.config.SpanConfig;
@@ -173,7 +174,8 @@ public final class StructureBinder {
     }
     var structure = span.structure();
     if (!other.anchor().equals(span.farBase()) || !other.material().equals(structure.material())) {
-      return Result.err(new StructureProblem.Changed("the other end's block was replaced"));
+      return Result.err(
+          new StructureProblem.Changed(MechanicsCopy.structureChangedOtherEndReplaced()));
     }
     var standing =
         structure.cells().stream()
@@ -273,7 +275,9 @@ public final class StructureBinder {
       var tags =
           site.mechanism().feature() == Feature.BRIDGE
               ? Mechanism.BRIDGE.tag()
-              : Mechanism.DOOR_UP.tag() + " or " + Mechanism.DOOR_DOWN.tag();
+              : Mechanism.DOOR_UP.tag()
+                  + MechanicsCopy.structureOrSeparator()
+                  + Mechanism.DOOR_DOWN.tag();
       return Result.err(new StructureProblem.NotLinked(tags));
     }
     var partner = end.partner().orElseThrow();
@@ -295,12 +299,13 @@ public final class StructureBinder {
           var structure = span.structure();
           if (!span.farSign().equals(partner)) {
             return Result.err(
-                new StructureProblem.Changed("another sign now stands between the ends"));
+                new StructureProblem.Changed(MechanicsCopy.structureChangedSignBetween()));
           }
           if (!structure.material().equals(end.material())
               || !structure.template().equals(end.anchor())
               || !span.farBase().equals(other.anchor())) {
-            return Result.err(new StructureProblem.Changed("an end block was replaced"));
+            return Result.err(
+                new StructureProblem.Changed(MechanicsCopy.structureChangedEndReplaced()));
           }
           return Result.ok(new Bound(structure, end.keeper() ? site.sign() : partner));
         });
@@ -329,7 +334,8 @@ public final class StructureBinder {
     for (var top : gate.tops()) {
       if (!GateFinder.isTop(site.grid(), top, gate.material())) {
         return Result.err(
-            new StructureProblem.Changed("the column top at " + Names.pos(top) + " moved"));
+            new StructureProblem.Changed(
+                MechanicsCopy.structureChangedColumnTopMoved(Names.pos(top))));
       }
     }
     var structure = GateFinder.columns(site.grid(), gate, config.gate().maxHeight());

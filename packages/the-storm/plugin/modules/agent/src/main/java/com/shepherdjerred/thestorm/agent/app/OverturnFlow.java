@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.agent.app;
 
+import com.shepherdjerred.thestorm.agent.domain.AgentCopy;
 import com.shepherdjerred.thestorm.agent.domain.AgentDecision;
 import com.shepherdjerred.thestorm.chat.app.ChatService;
 import com.shepherdjerred.thestorm.tickets.app.TicketService;
@@ -104,16 +105,11 @@ public final class OverturnFlow {
       return CompletableFuture.completedFuture(null);
     }
     var correction =
-        "Overturned by "
-            + staffName
-            + ": "
-            + decision.action().id()
-            + " for "
-            + decision.offense().id()
-            + " (decision #"
-            + decision.id()
-            + ")"
-            + (lifted ? "; mute lifted." : ".");
+        lifted
+            ? AgentCopy.overturnTicketNoteMuteLifted(
+                staffName, decision.action().id(), decision.offense().id(), decision.id())
+            : AgentCopy.overturnTicketNote(
+                staffName, decision.action().id(), decision.offense().id(), decision.id());
     return services
         .tickets()
         .addAgentComment(

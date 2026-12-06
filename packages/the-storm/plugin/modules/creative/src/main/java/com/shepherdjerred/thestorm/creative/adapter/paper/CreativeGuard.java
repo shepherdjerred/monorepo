@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.creative.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.creative.domain.CreativeCopy;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.ExperienceOrb;
 import org.bukkit.entity.Player;
@@ -21,7 +22,7 @@ import org.bukkit.event.player.PlayerTeleportEvent;
  */
 public final class CreativeGuard implements Listener {
 
-  private static final String LABEL = "Creative";
+  private static final String LABEL = CreativeCopy.label();
 
   private final CreativeSessions sessions;
   private final String world;
@@ -98,8 +99,7 @@ public final class CreativeGuard implements Listener {
     event.setCancelled(true);
     event
         .getPlayer()
-        .sendMessage(
-            HouseStyle.error(LABEL, Component.text("Use /creative leave to exit creative.")));
+        .sendMessage(HouseStyle.error(LABEL, Component.text(CreativeCopy.guardUseLeave())));
   }
 
   private boolean inside(Player player) {

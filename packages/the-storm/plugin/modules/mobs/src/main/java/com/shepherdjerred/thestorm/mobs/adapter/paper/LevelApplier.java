@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.mobs.adapter.paper;
 
 import com.shepherdjerred.thestorm.mobs.app.MobLevels;
+import com.shepherdjerred.thestorm.mobs.domain.MobsCopy;
 import com.shepherdjerred.thestorm.mobs.domain.config.Nameplate;
 import com.shepherdjerred.thestorm.mobs.domain.scaling.Scaling;
 import com.shepherdjerred.thestorm.mobs.domain.scaling.Stat;
@@ -195,7 +196,7 @@ final class LevelApplier implements MobLevels {
     if (color == null) {
       throw new IllegalStateException("nameplate colors are validated as #RRGGBB: " + hex);
     }
-    return Component.text("Lv " + level, color)
+    return Component.text(MobsCopy.nameplateLevel(level), color)
         .append(Component.space())
         .append(Component.translatable(mob.getType(), NamedTextColor.WHITE));
   }
