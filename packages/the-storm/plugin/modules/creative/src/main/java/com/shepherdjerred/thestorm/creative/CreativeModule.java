@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.creative.adapter.bluemap.BlueMapPlots;
 import com.shepherdjerred.thestorm.creative.adapter.bundle.BundledTemplate;
 import com.shepherdjerred.thestorm.creative.adapter.db.JooqBodyStore;
 import com.shepherdjerred.thestorm.creative.adapter.db.JooqClaimStore;
+import com.shepherdjerred.thestorm.creative.adapter.db.JooqCreativeStatsRead;
 import com.shepherdjerred.thestorm.creative.adapter.db.JooqReviewStore;
 import com.shepherdjerred.thestorm.creative.adapter.export.SchematicFiles;
 import com.shepherdjerred.thestorm.creative.adapter.grim.CreativeAnticheat;
@@ -27,6 +28,7 @@ import com.shepherdjerred.thestorm.creative.adapter.worldedit.CreativeEdits;
 import com.shepherdjerred.thestorm.creative.adapter.worldedit.PlotSchematics;
 import com.shepherdjerred.thestorm.creative.app.ClaimBook;
 import com.shepherdjerred.thestorm.creative.app.CreativeEntry;
+import com.shepherdjerred.thestorm.creative.app.CreativeStatsRead;
 import com.shepherdjerred.thestorm.creative.app.ReviewBook;
 import com.shepherdjerred.thestorm.creative.app.ReviewStore.Snapshot;
 import com.shepherdjerred.thestorm.creative.domain.CreativeConfig;
@@ -131,6 +133,10 @@ public final class CreativeModule implements StormModule {
               }
             });
     context.services().require(SealedWorlds.class).seal(world);
+    context
+        .services()
+        .provide(
+            CreativeStatsRead.class, new JooqCreativeStatsRead(context.database(), config.grid()));
     CreativeWorld.apply(world, config);
     var book = new ClaimBook(config.catalog());
     claims = book;

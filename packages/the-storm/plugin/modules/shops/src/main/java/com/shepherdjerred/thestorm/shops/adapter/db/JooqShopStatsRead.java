@@ -1,0 +1,156 @@
+package com.shepherdjerred.thestorm.shops.adapter.db;
+
+import static com.shepherdjerred.thestorm.shops.adapter.db.generated.Tables.SHOPS_SHOP;
+import static com.shepherdjerred.thestorm.shops.adapter.db.generated.Tables.SHOPS_TRADE;
+import static org.jooq.impl.DSL.count;
+import static org.jooq.impl.DSL.sum;
+import static org.jooq.impl.DSL.when;
+
+import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.shops.app.ShopStatsRead;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import org.jooq.DSLContext;
+import org.jspecify.annotations.Nullable;
+
+/** SQLite analytics queries over the shops and trade log tables. */
+public final class JooqShopStatsRead implements ShopStatsRead {
+
+  private static final String PLAYER = "player";
+  private static final String TOWN = "town";
+  private static final String CHEST = "chest";
+  private static final String BUY = "buy";
+  private static final String SELL = "sell";
+
+  private final StormDatabase database;
+
+  public JooqShopStatsRead(StormDatabase database) {
+    this.database = database;
+  }
+
+  @Override
+  public CompletableFuture<Integer> ownerShopCount(UUID player) {
+    var ownerId = player.toString();
+    return database.read(dsl ->
+        dsl.fetchCount(
+            SHOPS_SHOP, SHOPS_SHOP.OWNER_KIND.eq(PLAYER), SHOPS_SHOP.OWNER_ID.eq(ownerId)));
+  }
+
+  @Override
+  public CompletableFuture<MarketPulse> marketPulse(
+      Instant since, int windowDays, int itemLimit, int merchantLimit) {
+    if (itemLimit < 0 || merchantLimit < 0) {
+      throw new IllegalArgumentException("limits must not be negative");
+    }
+    var sinceMillis = since.toEpochMilli();
+    return database.read(dsl -> {
+      var shopsByOwner = readShopsByOwner(dsl);
+      int activeChestShops = 0;
+      for (var shopCount : shopsByOwner.values()) {
+        activeChestShops += shopCount;
+      }
+      var totals = readTotals(dsl, sinceMillis);
+      var topItems =
+          itemLimit == 0 ? List.<MarketItemRow>of() : readTopItems(dsl, sinceMillis, itemLimit);
+      var topMerchants =
+          merchantLimit == 0
+              ? List.<MerchantRow>of()
+              : readTopMerchants(dsl, sinceMillis, merchantLimit, shopsByOwner);
+      return new MarketPulse(
+          windowDays, activeChestShops, totals.trades(), totals.volume(), topItems, topMerchants);
+    });
+  }
+
+  private static Map<UUID, Integer> readShopsByOwner(DSLContext dsl) {
+    var rows =
+        dsl.select(SHOPS_SHOP.OWNER_ID, count())
+            .from(SHOPS_SHOP)
+            .where(SHOPS_SHOP.OWNER_KIND.in(PLAYER, TOWN))
+            .groupBy(SHOPS_SHOP.OWNER_ID)
+            .fetch();
+    var counts = new HashMap<UUID, Integer>();
+    for (var row : rows) {
+      counts.put(UUID.fromString(requireColumn(row.value1())), row.value2());
+    }
+    return counts;
+  }
+
+  private static TradeTotals readTotals(DSLContext dsl, long sinceMillis) {
+    var row =
+        dsl.select(count(), sum(SHOPS_TRADE.PRICE))
+            .from(SHOPS_TRADE)
+            .where(SHOPS_TRADE.AT.ge(sinceMillis))
+            .fetchSingle();
+    return new TradeTotals(row.value1(), toLong(row.value2()));
+  }
+
+  private static List<MarketItemRow> readTopItems(DSLContext dsl, long sinceMillis, int limit) {
+    var tradeCount = count();
+    var quantitySum = sum(SHOPS_TRADE.QUANTITY);
+    var volumeSum = sum(SHOPS_TRADE.PRICE);
+    var buySum = sum(when(SHOPS_TRADE.DIRECTION.eq(BUY), 1).otherwise(0));
+    var sellSum = sum(when(SHOPS_TRADE.DIRECTION.eq(SELL), 1).otherwise(0));
+    return dsl.select(
+            SHOPS_TRADE.ITEM_MATERIAL, tradeCount, quantitySum, volumeSum, buySum, sellSum)
+        .from(SHOPS_TRADE)
+        .where(SHOPS_TRADE.AT.ge(sinceMillis))
+        .groupBy(SHOPS_TRADE.ITEM_MATERIAL)
+        .orderBy(volumeSum.desc(), tradeCount.desc(), SHOPS_TRADE.ITEM_MATERIAL.asc())
+        .limit(limit)
+        .fetch(row -> {
+          int trades = row.value2();
+          long volume = toLong(row.value4());
+          long avgPrice = trades == 0 ? 0L : volume / trades;
+          return new MarketItemRow(
+              row.value1(),
+              trades,
+              toLong(row.value3()),
+              volume,
+              avgPrice,
+              toInt(row.value5()),
+              toInt(row.value6()));
+        });
+  }
+
+  private static List<MerchantRow> readTopMerchants(
+      DSLContext dsl, long sinceMillis, int limit, Map<UUID, Integer> shopsByOwner) {
+    var tradeCount = count();
+    var revenueSum = sum(SHOPS_TRADE.PRICE);
+    return dsl.select(SHOPS_TRADE.OWNER_ID, tradeCount, revenueSum)
+        .from(SHOPS_TRADE)
+        .where(
+            SHOPS_TRADE.AT.ge(sinceMillis),
+            SHOPS_TRADE.SOURCE.eq(CHEST),
+            SHOPS_TRADE.OWNER_ID.isNotNull())
+        .groupBy(SHOPS_TRADE.OWNER_ID)
+        .orderBy(revenueSum.desc(), tradeCount.desc(), SHOPS_TRADE.OWNER_ID.asc())
+        .limit(limit)
+        .fetch(row -> {
+          var ownerId = UUID.fromString(requireColumn(row.value1()));
+          return new MerchantRow(
+              ownerId, shopsByOwner.getOrDefault(ownerId, 0), row.value2(), toLong(row.value3()));
+        });
+  }
+
+  private static long toLong(@Nullable BigDecimal value) {
+    return value == null ? 0L : value.longValueExact();
+  }
+
+  private static int toInt(@Nullable BigDecimal value) {
+    return value == null ? 0 : value.intValueExact();
+  }
+
+  private static <T> T requireColumn(@Nullable T value) {
+    if (value == null) {
+      throw new IllegalStateException("a column the schema requires is NULL");
+    }
+    return value;
+  }
+
+  private record TradeTotals(int trades, long volume) {}
+}

@@ -114,24 +114,43 @@ final class AltarListener implements Listener {
     var messages = kit.text().messages();
     var itemName = ShardText.itemName(item);
     var tier = ShardText.tier(outcome.tier());
-    switch (outcome) {
-      case UpgradeOutcome.Upgraded(var stormTier, _) -> {
-        kit.gear().apply(item, stormTier);
-        player.getInventory().setItemInMainHand(item);
-        kit.text().success(player, messages.upgraded(), itemName, tier);
-        strikeLightning(altar, Upgrades.lightningStrikes(stormTier));
-        if (upgrades.broadcasts(stormTier)) {
-          announce(player, itemName, tier);
-        }
-        reachedTiers.reached(player.getUniqueId(), stormTier.level());
-      }
-      case UpgradeOutcome.Failed _ -> kit.text().error(player, messages.failed(), itemName, tier);
-      case UpgradeOutcome.Shattered _ -> {
-        player.getInventory().setItemInMainHand(null);
-        kit.text().error(player, messages.shattered(), itemName, tier);
-        strikeLightning(altar, 1);
-      }
-    }
+    var itemMaterial = item.getType().name();
+    var toTier = outcome.tier().level();
+    var fromTier = toTier - 1;
+    var world = altar.getWorld().getName();
+    var attemptOutcome =
+        switch (outcome) {
+          case UpgradeOutcome.Upgraded(var stormTier, _) -> {
+            kit.gear().apply(item, stormTier);
+            player.getInventory().setItemInMainHand(item);
+            kit.text().success(player, messages.upgraded(), itemName, tier);
+            strikeLightning(altar, Upgrades.lightningStrikes(stormTier));
+            if (upgrades.broadcasts(stormTier)) {
+              announce(player, itemName, tier);
+            }
+            reachedTiers.reached(player.getUniqueId(), stormTier.level());
+            yield ShardUpgrades.Outcome.UPGRADED;
+          }
+          case UpgradeOutcome.Failed _ -> {
+            kit.text().error(player, messages.failed(), itemName, tier);
+            yield ShardUpgrades.Outcome.FAILED;
+          }
+          case UpgradeOutcome.Shattered _ -> {
+            player.getInventory().setItemInMainHand(null);
+            kit.text().error(player, messages.shattered(), itemName, tier);
+            strikeLightning(altar, 1);
+            yield ShardUpgrades.Outcome.SHATTERED;
+          }
+        };
+    reachedTiers.recordedAttempt(
+        new ShardUpgrades.Attempt(
+            player.getUniqueId(),
+            itemMaterial,
+            fromTier,
+            toTier,
+            attemptOutcome,
+            outcome.shardsSpent(),
+            world));
   }
 
   private void announce(Player player, TagResolver itemName, TagResolver tier) {
