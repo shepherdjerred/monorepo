@@ -55,11 +55,5 @@ bun run build      # Build Vite client bundle to dist/client
 bun run typecheck  # Type-check with tsgo
 bun run test       # Run Vitest unit, protocol, SSRF, UI, and migration suites
 bun run test:extended  # PostgreSQL store contract, search parity, and importer suites
-bun run lint       # Run ESLint
-```
-
-To import a WAL-consistent snapshot of FreshRSS's user SQLite database:
-
-```bash
-bun src/migration/import-freshrss.ts --from /tmp/freshrss-snapshot.sqlite --to /var/lib/feeds/feeds.sqlite
+bun run lint       # Run oxlint
 ```

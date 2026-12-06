@@ -226,7 +226,7 @@ describe("sweepPostgres", () => {
           Promise.resolve([
             {
               name: "scout_test_dead_local",
-              comment: `scout-test-owner/v1 ${JSON.stringify({
+              comment: `monorepo-test-owner/v1 ${JSON.stringify({
                 host: "karpathy",
                 pid: 9999,
                 processStart: "Mon Nov 15 07:00:00 2026",
@@ -236,7 +236,7 @@ describe("sweepPostgres", () => {
             },
             {
               name: "scout_test_foreign_host",
-              comment: `scout-test-owner/v1 ${JSON.stringify({
+              comment: `monorepo-test-owner/v1 ${JSON.stringify({
                 host: "macbook",
                 pid: 9999,
                 processStart: "Mon Nov 15 07:00:00 2026",

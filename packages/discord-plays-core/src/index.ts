@@ -11,7 +11,6 @@
 //   import { registry } from "@shepherdjerred/discord-plays-core/observability/metrics.ts";
 //   import { createAudioTransport } from "@shepherdjerred/discord-plays-core/stream/audio-transport.ts";
 //   import { GameStreamerBase } from "@shepherdjerred/discord-plays-core/stream/game-streamer-base.ts";
-//   import { createWebServer } from "@shepherdjerred/discord-plays-core/webserver/server.ts";
 //   import { bootGameBot } from "@shepherdjerred/discord-plays-core/entry.ts";
 //
 // This keeps the root entry point lean and avoids the no-re-exports lint rule

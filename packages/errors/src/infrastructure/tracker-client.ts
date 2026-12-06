@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { FetchLike } from "#infrastructure/bugsink-importer.ts";
+import type { FetchLike } from "#infrastructure/fetch.ts";
 import type { CreateTrackerIssueInput } from "#shared/contract.ts";
 
 const TrackerTrpcCreateResponseSchema = z.object({

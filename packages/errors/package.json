@@ -16,7 +16,6 @@
     "build": "vite build",
     "start": "bun src/index.ts",
     "dev": "bun src/server/dev.ts",
-    "import:bugsink": "bun src/server/import-bugsink-cli.ts",
     "migrate:deploy": "prisma migrate deploy",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
     "lint": "oxlint-run . --max-warnings=0 && check-architecture",

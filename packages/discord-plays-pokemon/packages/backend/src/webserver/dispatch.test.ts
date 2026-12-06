@@ -1,5 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
-import type { Response } from "@discord-plays-pokemon/common";
+import { describe, expect, test } from "vitest";
 import type { Config } from "#src/config/schema.ts";
 import { testConfig } from "#src/__tests__/fixtures/test-config.ts";
 import type { CommandTiming } from "#src/emulator/command-sink.ts";
@@ -10,7 +9,7 @@ import {
   type InputSource,
 } from "#src/emulator/emulator.ts";
 import { InputLog } from "#src/game/input-log.ts";
-import { handleRequest, type DispatchDriver } from "./dispatch.ts";
+import { runInteractiveCommand, type DispatchDriver } from "./dispatch.ts";
 import type { PlayBlocker } from "@discord-plays-pokemon/common";
 
 const USER = {
@@ -75,14 +74,6 @@ function harness(active: boolean) {
     getActiveRuntime: () => (active ? runtime : null),
     inputLog,
   };
-  const replies: Response[] = [];
-  const socket = {
-    emit: (event: string, response: Response) => {
-      expect(event).toBe("response");
-      replies.push(response);
-      return true;
-    },
-  };
   const deps = {
     driver,
     config: dispatchConfig(),
@@ -93,114 +84,81 @@ function harness(active: boolean) {
       canWatch: () => true,
       blockerFor: (_user: typeof USER | undefined): PlayBlocker | null => null,
     },
-    publisher: {
-      sendSnapshot: () => {
-        /* commands do not request a snapshot */
-      },
-      sendStatus: () => {
-        /* status is not under test */
-      },
-    },
   };
-  const send = (value: string) =>
-    handleRequest(
-      { request: { kind: "command", value }, socket, user: USER },
-      deps,
-    );
-  return { emulator, inputLog, replies, send, deps };
+  const send = (value: string) => runInteractiveCommand(value, USER, deps);
+  return { emulator, inputLog, send, deps };
 }
 
 describe("web command dispatch", () => {
-  test("snapshot recovery forwards the socket and current identity to the publisher", async () => {
-    const { deps } = harness(true);
-    const socket = { emit: vi.fn() };
-    const snapshot = vi.spyOn(deps.publisher, "sendSnapshot");
-    await handleRequest(
-      { request: { kind: "snapshot" }, socket, user: USER },
-      deps,
-    );
-    expect(snapshot).toHaveBeenCalledWith(socket, USER);
-  });
   test("a chord completing after stop cannot repopulate cleared history", async () => {
-    const { emulator, inputLog, replies, send, deps } = harness(true);
+    const { emulator, inputLog, send, deps } = harness(true);
     const gate = Promise.withResolvers<undefined>();
     emulator.queuePress = () => gate.promise;
     const command = send("a");
     deps.driver.getActiveRuntime = () => null;
     inputLog.clear();
     gate.resolve(undefined);
-    await command;
+    const result = await command;
     expect(inputLog.recent()).toEqual([]);
-    expect(replies).toEqual([
-      {
-        kind: "input-result",
-        value: { accepted: false, command: "a", reason: "no-session" },
-      },
-    ]);
+    expect(result).toEqual({
+      accepted: false,
+      command: "a",
+      reason: "no-session",
+    });
   });
   test.each(["signed-out", "not-in-voice", "too-few-players"] as const)(
     "refuses %s without pressing or logging input",
     async (reason) => {
-      const { deps, emulator, inputLog, replies, send } = harness(true);
+      const { deps, emulator, inputLog, send } = harness(true);
       deps.policy.blockerFor = () => reason;
-      await send("a");
+      const result = await send("a");
       expect(emulator.presses).toEqual([]);
       expect(inputLog.recent()).toEqual([]);
-      expect(replies).toEqual([
-        {
-          kind: "input-result",
-          value: { accepted: false, command: "a", reason },
-        },
-      ]);
+      expect(result).toEqual({
+        accepted: false,
+        command: "a",
+        reason,
+      });
     },
   );
   test("runs a valid chord and logs who sent it", async () => {
-    const { emulator, inputLog, replies, send } = harness(true);
-    await send("a up lb");
+    const { emulator, inputLog, send } = harness(true);
+    const result = await send("a up lb");
     expect(emulator.presses).toEqual([BUTTON.a, BUTTON.up, BUTTON.l]);
-    expect(replies).toEqual([
-      { kind: "input-result", value: { accepted: true, command: "a up lb" } },
-    ]);
+    expect(result).toEqual({ accepted: true, command: "a up lb" });
     expect(inputLog.recent()).toMatchObject([
       { user: "May", source: "web", command: "a up lb" },
     ]);
   });
 
   test("rejects a command when no game is running", async () => {
-    const { replies, send } = harness(false);
-    await send("a");
-    expect(replies).toEqual([
-      {
-        kind: "input-result",
-        value: { accepted: false, command: "a", reason: "no-session" },
-      },
-    ]);
+    const { send } = harness(false);
+    expect(await send("a")).toEqual({
+      accepted: false,
+      command: "a",
+      reason: "no-session",
+    });
   });
 
   test("rejects text that is not a chord, or exceeds the chat limits", async () => {
-    const { emulator, inputLog, replies, send } = harness(true);
-    await send("hello there");
-    await send("a b a b");
+    const { emulator, inputLog, send } = harness(true);
+    const results = [await send("hello there"), await send("a b a b")];
     expect(emulator.presses).toEqual([]);
     expect(inputLog.recent()).toEqual([]);
-    expect(
-      replies.map((reply) => reply.kind === "input-result" && reply.value),
-    ).toEqual([
+    expect(results).toEqual([
       { accepted: false, command: "hello there", reason: "invalid" },
       { accepted: false, command: "a b a b", reason: "invalid" },
     ]);
   });
 
   test("reports goal mode instead of running input it owns", async () => {
-    const { emulator, inputLog, replies, send } = harness(true);
+    const { emulator, inputLog, send } = harness(true);
     emulator.goalOwnsInput = true;
-    await send("a");
+    expect(await send("a")).toEqual({
+      accepted: false,
+      command: "a",
+      reason: "goal-mode",
+    });
     expect(inputLog.recent()).toEqual([]);
-    expect(replies).toEqual([
-      {
-        kind: "input-result",
-        value: { accepted: false, command: "a", reason: "goal-mode" },
-      },
-    ]);
   });
 });

@@ -22,9 +22,7 @@
   },
   "dependencies": {
     "@shepherdjerred/loaded": "workspace:*",
-    "@sentry/react": "^11.18.0",
     "@shepherdjerred/discord-plays-core": "workspace:*",
-    "@shepherdjerred/bugsink-config": "workspace:*",
     "@tailwindcss/vite": "^4.0.17",
     "@tanstack/react-query": "^5.70.0",
     "@vitejs/plugin-react": "^6.0.1",
@@ -34,8 +32,7 @@
     "@svgr/core": "^8.1.0",
     "@svgr/plugin-jsx": "^8.1.0",
     "unplugin-icons": "^24.0.0",
-    "vite": "^8.0.11",
-    "zod": "^4.4.3"
+    "vite": "^8.0.11"
   },
   "devDependencies": {
     "@shepherdjerred/oxlint-config": "workspace:*",

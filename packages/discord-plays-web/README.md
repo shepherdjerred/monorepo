@@ -18,19 +18,11 @@ the shared browser primitives:
 - `src/feed/feed-audio.ts`, `use-feed-sound.ts` — gapless Web Audio playback
   of the feed's PCM and `useFeedSound()`, a remembered mute choice that
   reports when the browser is still blocking sound.
-- `src/input/` — `useControls()` tracks held controls and reports genuine
-  press/release edges; `useKeyboardControls()` binds the keyboard, ignoring
-  form fields and releasing everything on blur.
 - `src/controller/press-button.tsx` — `PressButton`, an unstyled on-screen
   button: pointer capture, multi-touch, a haptic tick, no long-press menu.
   Games style it as their own hardware.
-- `src/socket/game-socket-client.ts` — the same-origin, WebSocket-only
-  Socket.IO client; `socket-request.ts` sends one request and awaits its
-  schema-validated reply with a timeout.
 - `src/session/me.ts` — `useMe()`, `signIn()`, and `useSignOut()` against the
   sign-in routes core serves.
-- `src/bootstrap/mount-game-app.tsx` — `mountGameApp()`: Bugsink (DSN per
-  game, release and mode from the build), react-query, and the React root.
 - `src/vite/game-vite-config.ts` — `defineGameViteConfig()`: shared plugins
   and the `vite dev` proxies for `/socket.io`, `/video`, and `/api`.
 
