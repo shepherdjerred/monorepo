@@ -1,0 +1,95 @@
+# Ensures ~/.local/bin precedes WinGet\Links in User PATH and keeps real
+# non-reparse copies of portable WinGet CLIs in ~/.local/bin so non-interactive
+# `hc exec -- pwsh -NoProfile -Command '<tool> ...'` avoids WinGet's 0-byte
+# NTFS symlink ERROR_NO_ASSOCIATION failure.
+# Runs on every apply (idempotent) so WinGet upgrades refresh ~/.local/bin.
+$ErrorActionPreference = 'Stop'
+
+$localBin = [System.IO.Path]::GetFullPath((Join-Path '{{ .chezmoi.homeDir }}' '.local\bin'))
+$localAppData = if ($env:LOCALAPPDATA) { [System.IO.Path]::GetFullPath($env:LOCALAPPDATA) } else { [System.IO.Path]::GetFullPath((Join-Path '{{ .chezmoi.homeDir }}' 'AppData\Local')) }
+$wingetLinks = Join-Path $localAppData 'Microsoft\WinGet\Links'
+
+New-Item -ItemType Directory -Path $localBin -Force | Out-Null
+
+# 1. Ensure ~/.local/bin is first in User PATH (ahead of WinGet\Links and any
+#    legacy per-user CLI installs such as codex-cli\bin).
+$currentUserPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+$entries = @()
+if ($currentUserPath) {
+    $entries = @($currentUserPath -split ';' | Where-Object { $_ -and $_.Trim().Length -gt 0 })
+}
+$norm = { param([string]$p) $p.Trim().Replace('/', '\').TrimEnd('\').ToLowerInvariant() }
+$localNorm = & $norm $localBin
+
+$localIndex = -1
+for ($i = 0; $i -lt $entries.Count; $i++) {
+    if ((& $norm $entries[$i]) -eq $localNorm) { $localIndex = $i; break }
+}
+
+if ($localIndex -ne 0) {
+    $filtered = @($entries | Where-Object { (& $norm $_) -ne $localNorm })
+    $updated = @($localBin) + @($filtered)
+    $newPath = $updated -join ';'
+    [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
+    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + $newPath
+}
+
+# 2. Mirror real portable WinGet binaries (non-reparse) into ~/.local/bin.
+$wingetPackages = Join-Path $localAppData 'Microsoft\WinGet\Packages'
+$shims = @(
+    @{ DirPattern = 'twpayne.chezmoi_*'; ExePatterns = @('chezmoi.exe'); TargetName = 'chezmoi.exe' },
+    @{ DirPattern = 'Anthropic.ClaudeCode_*'; ExePatterns = @('claude.exe'); TargetName = 'claude.exe' },
+    @{ DirPattern = 'OpenAI.Codex_*'; ExePatterns = @('codex.exe', 'codex-x86_64-pc-windows-msvc.exe'); TargetName = 'codex.exe' },
+    @{ DirPattern = 'Oven-sh.Bun_*'; ExePatterns = @('bun.exe'); TargetName = 'bun.exe' },
+    @{ DirPattern = 'Google.AntigravityCLI_*'; ExePatterns = @('agy.exe', 'cli_windows_x64.exe'); TargetName = 'agy.exe' },
+    @{ DirPattern = 'Sidero.talosctl_*'; ExePatterns = @('talosctl.exe', 'talosctl-windows-amd64.exe'); TargetName = 'talosctl.exe' }
+)
+
+function Get-FileSha256([string]$Path) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [System.IO.File]::OpenRead($Path)
+        try {
+            return ([System.BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-', '')
+        } finally {
+            $stream.Dispose()
+        }
+    } finally {
+        $sha.Dispose()
+    }
+}
+
+foreach ($shim in $shims) {
+    $sourceExe = Get-ChildItem -Path $wingetPackages -Directory -Filter $shim.DirPattern -ErrorAction SilentlyContinue |
+        ForEach-Object {
+            $pkgDir = $_.FullName
+            foreach ($pat in $shim.ExePatterns) {
+                Get-ChildItem -Path $pkgDir -Recurse -File -Filter $pat -ErrorAction SilentlyContinue
+            }
+        } |
+        Sort-Object LastWriteTimeUtc -Descending |
+        Select-Object -First 1
+
+    if (-not $sourceExe) { continue }
+
+    $targetExe = Join-Path $localBin $shim.TargetName
+    # Clean up any leftover .old files from earlier atomic swaps when unlocked.
+    Get-ChildItem -Path $localBin -File -Filter "$($shim.TargetName).*.old" -ErrorAction SilentlyContinue |
+        Remove-Item -Force -ErrorAction SilentlyContinue
+    $legacyOld = "$targetExe.old"
+    if (Test-Path $legacyOld) { Remove-Item -Path $legacyOld -Force -ErrorAction SilentlyContinue }
+
+    $needsCopy = $true
+    if (Test-Path $targetExe -PathType Leaf) {
+        if ((Get-FileSha256 $sourceExe.FullName) -eq (Get-FileSha256 $targetExe)) {
+            $needsCopy = $false
+        }
+    }
+
+    if ($needsCopy) {
+        $swapOld = if (-not (Test-Path $legacyOld)) { $legacyOld } else { "$targetExe.$PID.old" }
+        if (Test-Path $targetExe) { Move-Item -Path $targetExe -Destination $swapOld -Force }
+        Copy-Item -Path $sourceExe.FullName -Destination $targetExe -Force
+        if (Test-Path $swapOld) { Remove-Item -Path $swapOld -Force -ErrorAction SilentlyContinue }
+    }
+}

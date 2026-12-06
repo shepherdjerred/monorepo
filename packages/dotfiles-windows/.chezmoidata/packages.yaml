@@ -1,54 +1,67 @@
 # Installed software on the Windows PC, the counterpart of the macOS Brewfile.
-# `winget` and `msstore` entries are installed by run_onchange_install-packages;
-# `manual` entries have no package and are kept as a record. Games (restored
-# by their launchers) and runtimes (pulled in as dependencies) are omitted.
+# `winget` and `msstore` entries are installed by run_onchange_install-packages
+# and upgraded by `update` (`~/bin/update.ts`, minus `upgrade_exclude`).
+# `winget_games` and `msstore_games` are kept as a record only so automated
+# install/upgrade never touches games, launchers, overlays, or anti-cheat.
+# `manual` entries have no clean winget package and are kept as a record.
 packages:
   winget:
-    # Shell and system
+    # Shell and CLI
     - Git.Git
     - Microsoft.PowerShell
     - twpayne.chezmoi
     - MSYS2.MSYS2
-    - AmanThanvi.winghostty
-    # Same interactive tools as the Mac fish prompt. fish inherits WinGet's PATH.
-    - Starship.Starship
-    - Atuinsh.Atuin
-    - eza-community.eza
-    - sharkdp.bat
-    - sharkdp.fd
-    - sharkdp.vivid
-    - rsteube.Carapace
-    - Neovim.Neovim
-    - aristocratos.btop4win
-    - orf.gping
-    - noborus.ov
-    - junegunn.fzf
+    - AmanThanvi.noctty
     - Microsoft.WindowsTerminal
     - Microsoft.WSL
     - Canonical.Ubuntu.2404
     - 7zip.7zip
+    - Starship.Starship
+    - Atuinsh.Atuin
+    - rsteube.Carapace
+    - junegunn.fzf
+    - BurntSushi.ripgrep.MSVC
+    - sharkdp.bat
+    - sharkdp.fd
+    - sharkdp.vivid
+    - eza-community.eza
+    - aristocratos.btop4win
+    - bootandy.dust
+    - noborus.ov
+    - orf.gping
+    - Rclone.Rclone
+    - Neovim.Neovim
     # Development
     - AgileBits.1Password
     - AgileBits.1Password.CLI
     - GitHub.cli
     - jdx.mise
-    - BurntSushi.ripgrep.MSVC
+    - Oven-sh.Bun
     - ImageMagick.ImageMagick
     - Docker.DockerDesktop
     - Kubernetes.kubectl
+    - Sidero.talosctl
+    - Amazon.AWSCLI
     - Microsoft.AzureCLI
     - SumbitLabs.Aptakube
+    - Oracle.VirtualBox
     - Microsoft.VisualStudio.Community
     - Microsoft.VisualStudioCode
     - Anysphere.Cursor
+    - Google.Antigravity
     - SublimeHQ.SublimeText.4
     # AI
     - Anthropic.Claude
+    - Anthropic.ClaudeCode
+    - Google.AntigravityCLI
+    - OpenAI.ChatGPT
+    - OpenAI.Codex
     # Apps
     - Google.Chrome
     - Discord.Discord
     - Mozilla.Thunderbird
     - Obsidian.Obsidian
+    - Anki.Anki
     - SumatraPDF.SumatraPDF
     - VideoLAN.VLC
     - Tailscale.Tailscale
@@ -58,9 +71,21 @@ packages:
     - Microsoft.Office
     - FlipperDevicesInc.qFlipper
     - SideQuestVR.SideQuest
-    - brianlima.uwphook
-    - Blitz.Blitz
-    # Game launchers
+    # Hardware utilities
+    - Logitech.GHUB
+    - CPUID.CPU-Z
+    - CPUID.HWMonitor
+    - Guru3D.RTSS
+  # Excluded from automatic `update` winget upgrades unless `--all` is passed:
+  # - Visual Studio Community triggers a multi-GB VS Installer workflow
+  # - Anysphere.Cursor currently collides with Grok Build (User) in ARP
+  # - MSYS2 requires explicit winget upgrade; MSYS2 packages update via pacman -Syu
+  upgrade_exclude:
+    - Microsoft.VisualStudio.Community
+    - Anysphere.Cursor
+    - MSYS2.MSYS2
+  # Game launchers and overlays: documented only, never auto-installed/upgraded.
+  winget_games:
     - Valve.Steam
     - Blizzard.BattleNet
     - ElectronicArts.EADesktop
@@ -70,33 +95,31 @@ packages:
     - FAForever.FAFClient
     - Beyond-All-Reason.Beyond-All-Reason
     - RiotGames.LeagueOfLegends.NA
-    # Hardware
-    - Logitech.GHUB
-    - CPUID.CPU-Z
-    - CPUID.HWMonitor
-    - Guru3D.RTSS
+    - Blitz.Blitz
+    - brianlima.uwphook
   msstore:
     - id: XP8CLZL93F5Z4P
       name: NVIDIA App
-    - id: 9N7R5S6B0ZZH
-      name: MyASUS
-    - id: 9MV0B5HZVK9Z
-      name: Xbox
     - id: 9PFHDD62MXS1
       name: Apple Music
     - id: 9PKTQ5699M62
       name: iCloud
+  msstore_games:
+    - id: 9MV0B5HZVK9Z
+      name: Xbox
   manual:
-    - name: Claude Code CLI
-      note: "Self-updating native installer: irm https://claude.ai/install.ps1 | iex"
     - name: Codex desktop
-      note: OpenAI Codex app (provides the codex CLI)
-    - name: Bun
-      note: "Self-updating native installer: irm bun.sh/install.ps1 | iex (winget only has a portable zip)"
+      note: MSIX desktop app (Codex CLI itself is managed via winget OpenAI.Codex)
     - name: Grok CLI
-      note: "Self-updating native installer: irm https://x.ai/cli/install.ps1 | iex (winget xAI.GrokBuild is a portable copy)"
-    - name: herdr-core
-      note: Per-user install under %LOCALAPPDATA%\Programs\herdr-core; the Herdr app and the macOS core connect to it
+      note: "Self-updating native installer: irm https://x.ai/cli/install.ps1 | iex; updated via `grok update`"
+    - name: Cursor Agent CLI
+      note: Per-user install under %LOCALAPPDATA%\cursor-agent; updated via `cursor-agent update`
+    - name: Muse
+      note: Per-user install under %LOCALAPPDATA%\Programs\muse; self-updates on launch
+    - name: herdr-core and herdr-app
+      note: Per-user installs under %LOCALAPPDATA%\Programs\herdr-{core,app}
+    - name: woodpecker-cli
+      note: Standalone binary in ~/.local/bin/woodpecker-cli.exe
     - name: .NET SDK and Windows SDK
       note: Installed as Visual Studio workloads
     - name: NVIDIA graphics driver and NVIDIA Broadcast
@@ -110,9 +133,11 @@ packages:
     - name: Silicon Labs CP210x serial driver
     - name: Samsung Magician
       note: Installed from samsung.com; the Store build (msstore XPDDT99J9GKB5C) would install a second copy
+    - name: MSI Afterburner
+      note: Silent winget Nullsoft installer hangs when Afterburner is already installed; keep manual
     - name: Minecraft Launcher
       note: Microsoft Store via the Xbox app; winget only has the legacy Win32 launcher
     - name: Riot Vanguard
       note: Installed by the Riot Client
-    - name: Scout Client, Glitter Boys, TaskNotes, toolkit.exe, brim.exe
-      note: First-party builds from this monorepo
+    - name: Scout Desktop Beta, Glitter Boys, TaskNotes, toolkit.exe, brim.exe
+      note: First-party builds from this monorepo (`toolkit.exe` and `brim.exe` rebuilt by `update`)

@@ -1,0 +1,101 @@
+AutoThemeSwitchingEnabled: true
+Governor: Default
+Autostart:
+  Validate: true
+WindowsThemeMode:
+  Enabled: false
+  MonitorActiveTheme: false
+  ApplyFlags: []
+AppsSwitch:
+  Enabled: true
+  Component:
+    Mode: Switch
+SystemSwitch:
+  Enabled: true
+  Component:
+    Mode: Switch
+    TaskbarSwitchDelay: 1200
+    TaskbarColorSwitch: false
+    TaskbarColorDuring: Light
+    DWMPrevalenceSwitch: false
+    DWMPrevalenceEnableTheme: Light
+TouchKeyboardSwitch:
+  Enabled: false
+  Component: {}
+ColorizationSwitch:
+  Enabled: false
+  Component:
+    LightHex: ""
+    DarkHex: ""
+    LightAutoColorization: false
+    DarkAutoColorization: false
+ColorFilterSwitch:
+  Enabled: false
+  Component: {}
+CursorSwitch:
+  Enabled: false
+  Component: {}
+Sunrise: 2024-08-29T07:00:00.0000000
+Sunset: 2024-08-29T20:00:00.0000000
+Location:
+  PollingCooldownTimeSpan: 1.00:00:00
+  Enabled: true
+  UseGeolocatorService: true
+  SunsetOffsetMin: 0
+  SunriseOffsetMin: 0
+  CustomLat: 0
+  CustomLon: 0
+Tunable:
+  BatterySliderDefaultValue: 25
+  DwmRefreshViaColorization: false
+  DwmRefreshViaColorizationDelay: 2500
+  UseLogonTask: false
+  Debug: true
+  Trace: false
+  DebugTimerMessage: false
+  ShowTrayIcon: true
+  UICulture: en
+GPUMonitoring:
+  Enabled: false
+  Threshold: 30
+  Samples: 1
+ProcessBlockList:
+  ProcessNames: []
+  Enabled: false
+Events:
+  DarkThemeOnBattery: false
+  DarkThemeOnEnergySaver: false
+  Win10AllowLockscreenSwitch: false
+Notifications:
+  OnAutoThemeSwitching: true
+  OnSkipNextSwitch: true
+AutoSwitchNotify:
+  Enabled: false
+  GracePeriodMinutes: 5
+Hotkeys:
+  Enabled: false
+IdleChecker:
+  Enabled: false
+  Threshold: 5
+WallpaperSwitch:
+  Enabled: false
+  Component:
+    TypeLight: Individual
+    TypeDark: Individual
+    Position: Fill
+    GlobalWallpaper: {}
+    SolidColors:
+      Light: "#FFFFFF"
+      Dark: "#000000"
+    Monitors: []
+Updater:
+  AutoInstall: true
+  Enabled: true
+  Silent: false
+  DaysBetweenUpdateCheck: 7
+  CheckOnStart: true
+  VersionQueryUrl: https://raw.githubusercontent.com/AutoDarkMode/AutoDarkModeVersion/master/version-beta.yaml
+AmbientLight:
+  DarkThreshold: 40
+  LightThreshold: 80
+  DebounceDelayMs: 10000

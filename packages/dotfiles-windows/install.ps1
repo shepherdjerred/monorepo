@@ -13,7 +13,7 @@ $source = if ($env:DOTFILES_LOCAL_PATH) { $env:DOTFILES_LOCAL_PATH } else { Join
 $msys = 'C:\msys64'
 
 # pwsh runs this source's .ps1 scripts (see .chezmoi.toml.tmpl), so it must exist before the apply.
-foreach ($id in 'Git.Git', 'Microsoft.PowerShell', 'twpayne.chezmoi', 'MSYS2.MSYS2', 'AmanThanvi.winghostty') {
+foreach ($id in 'Git.Git', 'Microsoft.PowerShell', 'twpayne.chezmoi', 'MSYS2.MSYS2', 'AmanThanvi.noctty') {
     winget install --id $id --exact --no-upgrade --accept-package-agreements --accept-source-agreements
     # 0x8A150061: already installed.
     if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne -1978335135) { throw "winget install $id failed with exit code $LASTEXITCODE" }

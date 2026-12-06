@@ -62,13 +62,15 @@ the theme script rewrites them. That script also sets Starship
 500ms default hides git status in this repo on Windows. `EDITOR` stays
 Sublime. Atuin logs in as `sjerred` and syncs with `https://api.atuin.sh/`.
 
-`run_after_sync-chezmoi-shim.ps1.tmpl` ensures `~/.local/bin` precedes
+`run_after_sync-winget-shims.ps1.tmpl` ensures `~/.local/bin` precedes
 `%LOCALAPPDATA%\Microsoft\WinGet\Links` in the user `PATH` and mirrors the real
-`chezmoi.exe` binary from `%LOCALAPPDATA%\Microsoft\WinGet\Packages\twpayne.chezmoi_*`
-into `~/.local/bin\chezmoi.exe` on every apply (idempotent, only copying when
-the SHA-256 changes). That avoids WinGet's 0-byte NTFS symlink failing with
-`No application is associated` when invoked from non-interactive
-`hc exec -- pwsh -NoProfile -Command 'chezmoi ...'` sessions.
+non-reparse binaries of portable WinGet CLIs (`chezmoi.exe`, `claude.exe`,
+`codex.exe`, `bun.exe`, `agy.exe`, and `talosctl.exe`) from
+`%LOCALAPPDATA%\Microsoft\WinGet\Packages\*` into `~/.local/bin` on every apply
+(idempotent, only copying via an atomic swap when the SHA-256 changes). That
+avoids WinGet's 0-byte NTFS symlink failing with `No application is associated`
+when invoked from non-interactive `hc exec -- pwsh -NoProfile -Command '...'`
+sessions.
 
 noctty, Cursor and VS Code open fish by default. The fish credential exports
 are a copy of the shared fish config; update both when they change.
@@ -91,15 +93,37 @@ modes. fish
 defines the same wrappers with `__agent_exec`; change both together. The
 agent git and `gh` identity used on the Macs is not set up here.
 
-## Software record
+## Software record and `update`
 
 `.chezmoidata/packages.yaml` is the Windows counterpart of the Brewfile.
-`winget` and `msstore` entries are installed by
-`run_onchange_install-packages.ps1.tmpl` whenever the file changes. `manual`
-entries have no package and are a record only. Games and runtimes are left out.
+Non-game `winget` and `msstore` entries are installed by
+`run_onchange_install-packages.ps1.tmpl` whenever the file changes.
+`winget_games`, `msstore_games`, and `manual` entries are kept as a record only
+so automated install and upgrade never touch games, launchers, or anti-cheat.
+`upgrade_exclude` lists heavy or colliding packages skipped during automatic
+upgrades unless `--all` is passed.
 
-To find installed software that is not recorded yet, compare
-`winget export -o packages.json` with `packages.yaml`.
+Run `update` from PowerShell, fish, or cmd (`~/.local/bin/update.cmd` and
+`~/.local/bin/update` -> `~/bin/update.ts` ->
+[`../dotfiles/bin/executable_update_windows.ts`](../dotfiles/bin/executable_update_windows.ts))
+to keep this PC up to date:
+
+1. Runs `chezmoi update --init` (fail-fast).
+2. Queries `winget upgrade --source winget`, upgrades managed non-game IDs
+   from `packages.yaml` (minus `upgrade_exclude`), and refreshes `~/.local/bin`
+   shims if a portable CLI upgraded. When run non-elevated, upgrades user-scope
+   packages only and lists any pending machine-scope packages (run `update` in
+   an Administrator terminal or pass `--include-machine` to upgrade those too).
+3. In parallel, runs `mise upgrade`, MSYS2 `pacman -Syu` followed by `fisher
+update` and `fish_update_completions`, direct updaters for non-winget agent
+   CLIs (`grok update`, `cursor-agent update`), conditional Neovim Lazy sync,
+   and `bun run install:local` in `packages/toolkit`.
+4. Prints a read-only drift summary of any untracked non-game, non-runtime
+   `winget` packages not yet in `packages.yaml`.
+
+Flags: `--dry-run`, `--all`, `--include-machine`, `--wsl` (also runs
+`~/bin/update.ts` inside `Ubuntu-24.04`), `--skip-chezmoi`, `--skip-winget`,
+`--skip-toolkit`, `--source <dir>`.
 
 ## Herdr app
 

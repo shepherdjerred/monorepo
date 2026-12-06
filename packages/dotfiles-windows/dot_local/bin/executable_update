@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Runs the Windows update script from MSYS2 fish or bash.
+set -euo pipefail
+exec bun "$(cygpath -w "${USERPROFILE}/bin/update.ts")" "$@"

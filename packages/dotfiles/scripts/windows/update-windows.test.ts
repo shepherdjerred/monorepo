@@ -1,0 +1,503 @@
+import path from "node:path";
+import { expect, test } from "vitest";
+import { main } from "../../bin/executable_update_windows.ts";
+import {
+  WINGET_NO_APPLICABLE_UPDATE,
+  findUntrackedWingetPackages,
+  isWindowsRuntimeWingetId,
+  parseCliArgs,
+  parsePackagesManifest,
+  parseWingetUpgradeOutput,
+  selectWingetUpgrades,
+  type Command,
+  type CommandOutput,
+  type UpdateDeps,
+} from "../../bin/update_windows_core.ts";
+
+const SAMPLE_MANIFEST_YAML = `
+packages:
+  winget:
+    - twpayne.chezmoi
+    - GitHub.cli
+    - Anthropic.ClaudeCode
+    - Microsoft.VisualStudio.Community
+    - MSYS2.MSYS2
+  upgrade_exclude:
+    - Microsoft.VisualStudio.Community
+    - MSYS2.MSYS2
+  winget_games:
+    - Valve.Steam
+    - Ubisoft.Connect
+`;
+
+const SAMPLE_WINGET_UPGRADE_STDOUT = `
+Name                                  Id                                 Version         Available      Source
+--------------------------------------------------------------------------------------------------------------
+chezmoi                               twpayne.chezmoi                    2.73.0          2.74.2         winget
+GitHub CLI                            GitHub.cli                         2.93.0          2.106.1        winget
+Ubisoft Connect                       Ubisoft.Connect                    < 175.2.0.13423 175.2.0.13423  winget
+Visual Studio Community 2026          Microsoft.VisualStudio.Community   18.11.4         18.12.1        winget
+Microsoft Visual C++ v14 Redist (x64) Microsoft.VCRedist.2015+.x64       14.51.36247.0   14.52.37029.0  winget
+5 upgrades available.
+
+The following packages have an upgrade available, but require explicit targeting for upgrade:
+Name  Id          Version  Available Source
+-------------------------------------------
+MSYS2 MSYS2.MSYS2 20260611 20260927  winget
+`;
+
+function createMockDeps(options?: {
+  manifestYaml?: string;
+  upgradeStdout?: string;
+  machineUpgradeStdout?: string;
+  elevated?: boolean;
+  exportPackages?: readonly string[];
+  existingFiles?: readonly string[];
+  pacmanFirstPass?: CommandOutput;
+  failChezmoi?: boolean;
+}): {
+  deps: UpdateDeps;
+  ranCommands: Command[];
+  capturedCommands: Command[];
+  logs: string[];
+} {
+  const ranCommands: Command[] = [];
+  const capturedCommands: Command[] = [];
+  const logs: string[] = [];
+  const existingSet = new Set(
+    (options?.existingFiles ?? []).map((p) => path.normalize(p).toLowerCase()),
+  );
+  const createdTempFiles = new Map<string, string>();
+  const sourceDir = String.raw`C:\Users\Jerred\Git\monorepo\packages\dotfiles-windows`;
+  const manifestPath = path.join(sourceDir, ".chezmoidata", "packages.yaml");
+
+  const deps: UpdateDeps = {
+    isElevated: async () => options?.elevated ?? true,
+    runCommand: async (command) => {
+      ranCommands.push(command);
+      if (
+        options?.failChezmoi &&
+        command.executable === "chezmoi" &&
+        command.args[0] === "update"
+      ) {
+        throw new Error("chezmoi update failed");
+      }
+    },
+    captureCommand: async (command) => {
+      capturedCommands.push(command);
+      if (
+        command.executable === "chezmoi" &&
+        command.args[0] === "source-path"
+      ) {
+        return { stdout: `${sourceDir}\n`, stderr: "", exitCode: 0 };
+      }
+      if (command.executable === "winget" && command.args[0] === "upgrade") {
+        const scopeIdx = command.args.indexOf("--scope");
+        const scope = scopeIdx === -1 ? undefined : command.args[scopeIdx + 1];
+        return {
+          stdout:
+            scope === "machine"
+              ? (options?.machineUpgradeStdout ?? "")
+              : (options?.upgradeStdout ?? SAMPLE_WINGET_UPGRADE_STDOUT),
+          stderr: "",
+          exitCode: 0,
+        };
+      }
+      if (command.executable === "winget" && command.args[0] === "export") {
+        const outIdx = command.args.indexOf("-o");
+        const exportFile = outIdx === -1 ? undefined : command.args[outIdx + 1];
+        if (exportFile !== undefined) {
+          createdTempFiles.set(
+            path.normalize(exportFile).toLowerCase(),
+            JSON.stringify({
+              Sources: [
+                {
+                  SourceDetails: { Name: "winget" },
+                  Packages: (options?.exportPackages ?? []).map((id) => ({
+                    PackageIdentifier: id,
+                  })),
+                },
+              ],
+            }),
+          );
+        }
+        return { stdout: "", stderr: "", exitCode: 0 };
+      }
+      if (command.executable.endsWith("bash.exe")) {
+        return (
+          options?.pacmanFirstPass ?? {
+            stdout: "there is nothing to do\n",
+            stderr: "",
+            exitCode: 0,
+          }
+        );
+      }
+      return { stdout: "", stderr: "", exitCode: 0 };
+    },
+    fileExists: async (filePath) => {
+      const normalized = path.normalize(filePath).toLowerCase();
+      return existingSet.has(normalized) || createdTempFiles.has(normalized);
+    },
+    readTextFile: async (filePath) => {
+      const normalized = path.normalize(filePath).toLowerCase();
+      if (normalized === path.normalize(manifestPath).toLowerCase()) {
+        return options?.manifestYaml ?? SAMPLE_MANIFEST_YAML;
+      }
+      const tempContent = createdTempFiles.get(normalized);
+      if (tempContent !== undefined) {
+        return tempContent;
+      }
+      throw new Error(`Unexpected readTextFile: ${filePath}`);
+    },
+    deleteFile: async (filePath) => {
+      createdTempFiles.delete(path.normalize(filePath).toLowerCase());
+    },
+    tempDir: () => String.raw`C:\Temp`,
+    homeDir: () => String.raw`C:\Users\Jerred`,
+    localAppDataDir: () => String.raw`C:\Users\Jerred\AppData\Local`,
+    log: (message) => {
+      logs.push(message);
+    },
+  };
+
+  return { deps, ranCommands, capturedCommands, logs };
+}
+
+test("parseWingetUpgradeOutput extracts main and explicit-targeting IDs with or without Source column", () => {
+  expect(parseWingetUpgradeOutput(SAMPLE_WINGET_UPGRADE_STDOUT)).toEqual([
+    "twpayne.chezmoi",
+    "GitHub.cli",
+    "Ubisoft.Connect",
+    "Microsoft.VisualStudio.Community",
+    "Microsoft.VCRedist.2015+.x64",
+    "MSYS2.MSYS2",
+  ]);
+
+  const fourColumnOutput = `
+Name                          Id                      Version         Available
+--------------------------------------------------------------------------------
+1Password CLI                 AgileBits.1Password.CLI 2.34.0          2.43.0
+7-Zip 24.09 (x64)             7zip.7zip               24.09           26.06
+Ubisoft Connect               Ubisoft.Connect         < 175.2.0.13423 175.2.0.13423
+3 upgrades available.
+
+The following packages have an upgrade available, but require explicit targeting for upgrade:
+Name  Id          Version  Available
+------------------------------------
+MSYS2 MSYS2.MSYS2 20260611 20260927
+`;
+  expect(parseWingetUpgradeOutput(fourColumnOutput)).toEqual([
+    "AgileBits.1Password.CLI",
+    "7zip.7zip",
+    "Ubisoft.Connect",
+    "MSYS2.MSYS2",
+  ]);
+});
+
+test("selectWingetUpgrades excludes games, untracked runtimes, and upgrade_exclude by default", () => {
+  const manifest = parsePackagesManifest(SAMPLE_MANIFEST_YAML);
+  const available = parseWingetUpgradeOutput(SAMPLE_WINGET_UPGRADE_STDOUT);
+
+  expect(selectWingetUpgrades(available, manifest, false)).toEqual([
+    "twpayne.chezmoi",
+    "GitHub.cli",
+  ]);
+  expect(selectWingetUpgrades(available, manifest, true)).toEqual([
+    "twpayne.chezmoi",
+    "GitHub.cli",
+    "Microsoft.VisualStudio.Community",
+    "MSYS2.MSYS2",
+  ]);
+});
+
+test("findUntrackedWingetPackages ignores managed apps, games, and Windows runtimes", () => {
+  const manifest = parsePackagesManifest(SAMPLE_MANIFEST_YAML);
+  expect(isWindowsRuntimeWingetId("Microsoft.VCRedist.2015+.x64")).toBe(true);
+  expect(isWindowsRuntimeWingetId("Microsoft.WindowsAppRuntime.1.8")).toBe(
+    true,
+  );
+  expect(isWindowsRuntimeWingetId("GitHub.cli")).toBe(false);
+
+  expect(
+    findUntrackedWingetPackages(
+      [
+        "twpayne.chezmoi",
+        "Valve.Steam",
+        "Microsoft.VCRedist.2015+.x64",
+        "Microsoft.Edge",
+        "Nvidia.PhysX",
+        "NewVendor.CoolTool",
+      ],
+      manifest,
+    ),
+  ).toEqual(["NewVendor.CoolTool"]);
+});
+
+test("stops before package maintenance when chezmoi update fails", async () => {
+  const { deps, ranCommands, capturedCommands } = createMockDeps({
+    failChezmoi: true,
+  });
+
+  await expect(main(deps, parseCliArgs([]))).rejects.toThrow(
+    "chezmoi update failed",
+  );
+  expect(ranCommands).toEqual([
+    { executable: "chezmoi", args: ["update", "--init"] },
+  ]);
+  expect(capturedCommands).toEqual([]);
+});
+
+test("upgrades managed non-game winget packages, refreshes shims, updates CLIs and toolkit, and reports drift", async () => {
+  const existingFiles = [
+    String.raw`C:\msys64\usr\bin\bash.exe`,
+    String.raw`C:\msys64\usr\bin\fish.exe`,
+    String.raw`C:\Users\Jerred\.grok\bin\grok.exe`,
+    String.raw`C:\Users\Jerred\AppData\Local\cursor-agent\cursor-agent.ps1`,
+    String.raw`C:\Users\Jerred\.local\bin\claude.exe`,
+    String.raw`C:\Users\Jerred\Git\monorepo\packages\toolkit\package.json`,
+  ];
+  const { deps, ranCommands, logs } = createMockDeps({
+    existingFiles,
+    exportPackages: ["twpayne.chezmoi", "Valve.Steam", "Example.UntrackedApp"],
+  });
+
+  await main(deps, parseCliArgs([]));
+
+  expect(ranCommands[0]).toEqual({
+    executable: "chezmoi",
+    args: ["update", "--init"],
+  });
+  expect(ranCommands).toContainEqual({
+    executable: "winget",
+    args: [
+      "upgrade",
+      "--id",
+      "twpayne.chezmoi",
+      "--exact",
+      "--source",
+      "winget",
+      "--accept-package-agreements",
+      "--accept-source-agreements",
+      "--disable-interactivity",
+    ],
+    allowedExitCodes: [0, WINGET_NO_APPLICABLE_UPDATE],
+  });
+  expect(ranCommands).toContainEqual({
+    executable: "winget",
+    args: [
+      "upgrade",
+      "--id",
+      "GitHub.cli",
+      "--exact",
+      "--source",
+      "winget",
+      "--accept-package-agreements",
+      "--accept-source-agreements",
+      "--disable-interactivity",
+    ],
+    allowedExitCodes: [0, WINGET_NO_APPLICABLE_UPDATE],
+  });
+  // Shim refresh runs because twpayne.chezmoi upgraded.
+  expect(ranCommands).toContainEqual({
+    executable: "chezmoi",
+    args: ["apply", "--include", "scripts"],
+  });
+  // Games and excluded packages are never upgraded.
+  expect(ranCommands.some((c) => c.args.includes("Ubisoft.Connect"))).toBe(
+    false,
+  );
+  expect(
+    ranCommands.some((c) =>
+      c.args.includes("Microsoft.VisualStudio.Community"),
+    ),
+  ).toBe(false);
+  // Parallel maintenance commands.
+  expect(ranCommands).toContainEqual({
+    executable: "mise",
+    args: ["upgrade"],
+  });
+  expect(ranCommands).toContainEqual({
+    executable: String.raw`C:\msys64\usr\bin\fish.exe`,
+    args: ["-c", "fisher update"],
+  });
+  expect(ranCommands).toContainEqual({
+    executable: String.raw`C:\msys64\usr\bin\fish.exe`,
+    args: ["-c", "fish_update_completions"],
+  });
+  expect(ranCommands).toContainEqual({
+    executable: String.raw`C:\Users\Jerred\.grok\bin\grok.exe`,
+    args: ["update"],
+  });
+  expect(ranCommands).toContainEqual({
+    executable: "pwsh",
+    args: [
+      "-NoLogo",
+      "-NoProfile",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      String.raw`C:\Users\Jerred\AppData\Local\cursor-agent\cursor-agent.ps1`,
+      "update",
+    ],
+  });
+  // Claude is winget-managed so native `claude update` is skipped.
+  expect(ranCommands.some((c) => c.executable.endsWith("claude.exe"))).toBe(
+    false,
+  );
+  // Toolkit rebuild runs.
+  expect(ranCommands).toContainEqual({
+    executable: "bun",
+    args: ["run", "install:local"],
+    cwd: path.join(
+      String.raw`C:\Users\Jerred\Git\monorepo`,
+      "packages",
+      "toolkit",
+    ),
+  });
+  // WSL is opt-in and skipped by default.
+  expect(ranCommands.some((c) => c.executable === "wsl")).toBe(false);
+  // Drift report logs the untracked app.
+  expect(logs.some((line) => line.includes("Example.UntrackedApp"))).toBe(true);
+});
+
+test("re-runs pacman -Syu when MSYS2 requests a restart after core update and runs WSL with --wsl", async () => {
+  const existingFiles = [
+    String.raw`C:\msys64\usr\bin\bash.exe`,
+    String.raw`C:\msys64\usr\bin\fish.exe`,
+  ];
+  const { deps, ranCommands } = createMockDeps({
+    existingFiles,
+    upgradeStdout: "No installed package found matching input criteria.\n",
+    pacmanFirstPass: {
+      stdout: "warning: terminate MSYS2 without returning to shell\n",
+      stderr: "",
+      exitCode: 0,
+    },
+  });
+
+  await main(deps, parseCliArgs(["--wsl", "--skip-toolkit"]));
+
+  expect(ranCommands).toContainEqual({
+    executable: String.raw`C:\msys64\usr\bin\bash.exe`,
+    args: ["-lc", "pacman -Syu --noconfirm"],
+  });
+  expect(ranCommands).toContainEqual({
+    executable: "wsl",
+    args: ["-d", "Ubuntu-24.04", "--", "bash", "-lc", "~/bin/update.ts"],
+  });
+});
+
+test("dry-run logs planned commands without executing mutations", async () => {
+  const { deps, ranCommands, logs } = createMockDeps({
+    existingFiles: [
+      String.raw`C:\msys64\usr\bin\bash.exe`,
+      String.raw`C:\msys64\usr\bin\fish.exe`,
+    ],
+  });
+
+  await main(deps, parseCliArgs(["--dry-run"]));
+
+  expect(ranCommands).toEqual([]);
+  expect(
+    logs.some((line) => line.includes("[dry-run] chezmoi update --init")),
+  ).toBe(true);
+  expect(
+    logs.some((line) =>
+      line.includes("[dry-run] winget upgrade --id twpayne.chezmoi"),
+    ),
+  ).toBe(true);
+  expect(logs.some((line) => line.includes("[dry-run] mise upgrade"))).toBe(
+    true,
+  );
+});
+
+test("continues upgrading remaining winget packages and maintenance when one package fails, then throws summary", async () => {
+  const { deps, ranCommands } = createMockDeps({
+    existingFiles: [String.raw`C:\msys64\usr\bin\fish.exe`],
+  });
+  const baseRun = deps.runCommand;
+  const wrappedDeps: UpdateDeps = {
+    ...deps,
+    runCommand: async (command) => {
+      await baseRun(command);
+      if (
+        command.executable === "winget" &&
+        command.args.includes("twpayne.chezmoi")
+      ) {
+        throw new Error("winget upgrade locked");
+      }
+    },
+  };
+
+  await expect(main(wrappedDeps, parseCliArgs([]))).rejects.toThrow(
+    "Winget upgrades failed for 1 package(s)",
+  );
+  // Still upgraded GitHub.cli and ran mise upgrade despite twpayne.chezmoi failing.
+  expect(
+    ranCommands.some(
+      (c) => c.executable === "winget" && c.args.includes("GitHub.cli"),
+    ),
+  ).toBe(true);
+  expect(ranCommands).toContainEqual({ executable: "mise", args: ["upgrade"] });
+});
+
+test("non-elevated runs upgrade only user-scope packages and report pending machine-scope packages", async () => {
+  const { deps, ranCommands, logs } = createMockDeps({
+    elevated: false,
+    upgradeStdout: `
+Name    Id              Version Available
+-----------------------------------------
+chezmoi twpayne.chezmoi 2.73.0  2.74.2
+`,
+    machineUpgradeStdout: `
+Name       Id         Version Available
+---------------------------------------
+GitHub CLI GitHub.cli 2.93.0  2.106.1
+`,
+  });
+
+  await main(deps, parseCliArgs([]));
+
+  expect(ranCommands).toContainEqual({
+    executable: "winget",
+    args: [
+      "upgrade",
+      "--id",
+      "twpayne.chezmoi",
+      "--exact",
+      "--source",
+      "winget",
+      "--accept-package-agreements",
+      "--accept-source-agreements",
+      "--disable-interactivity",
+      "--scope",
+      "user",
+    ],
+    allowedExitCodes: [0, WINGET_NO_APPLICABLE_UPDATE],
+  });
+  expect(ranCommands.some((c) => c.args.includes("GitHub.cli"))).toBe(false);
+  expect(
+    logs.some(
+      (line) =>
+        line.includes("machine-scope package(s) require Administrator") &&
+        line.includes("GitHub.cli"),
+    ),
+  ).toBe(true);
+});
+
+test("real packages/dotfiles-windows/.chezmoidata/packages.yaml parses cleanly", async () => {
+  const manifestPath = path.join(
+    import.meta.dirname,
+    "../../../dotfiles-windows/.chezmoidata/packages.yaml",
+  );
+  const manifest = parsePackagesManifest(await Bun.file(manifestPath).text());
+  expect(manifest.winget).toContain("AmanThanvi.noctty");
+  expect(manifest.winget).not.toContain("AmanThanvi.winghostty");
+  expect(manifest.winget).toContain("Anthropic.ClaudeCode");
+  expect(manifest.winget).toContain("OpenAI.Codex");
+  expect(manifest.winget).toContain("Oven-sh.Bun");
+  expect(manifest.winget).toContain("Google.AntigravityCLI");
+  expect(manifest.winget).toContain("Sidero.talosctl");
+  expect(manifest.wingetGames).toContain("Valve.Steam");
+  expect(manifest.winget).not.toContain("Valve.Steam");
+});

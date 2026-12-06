@@ -10,8 +10,62 @@ Host cs6035-binexp
     ServerAliveInterval 30
     ServerAliveCountMax 3
 
+Host cs6035-apisec
+    HostName 192.168.56.101
+    Port 22
+    User apisec
+    IdentityFile ~/.ssh/cs6035_apisec_ed25519
+    IdentitiesOnly yes
+    HostKeyAlias cs6035-apisec
+    StrictHostKeyChecking yes
+    UserKnownHostsFile ~/.ssh/cs6035_apisec_known_hosts
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
+
+Host cs6035-log4j
+    HostName 192.168.56.101
+    Port 22
+    User log4j
+    IdentityFile ~/.ssh/cs6035_log4j_ed25519
+    IdentitiesOnly yes
+    HostKeyAlias cs6035-log4j
+    StrictHostKeyChecking yes
+    UserKnownHostsFile ~/.ssh/cs6035_log4j_known_hosts
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
+
+Host cs6035-dbsec
+    HostName 192.168.56.101
+    Port 22
+    User dbsec
+    IdentityFile ~/.ssh/cs6035_dbsec_ed25519
+    IdentitiesOnly yes
+    HostKeyAlias cs6035-dbsec
+    StrictHostKeyChecking yes
+    UserKnownHostsFile ~/.ssh/cs6035_dbsec_known_hosts
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
+
+# --- START CODER VSCODE coder.tailnet-1a49.ts.net ---
+Host coder-vscode.coder.tailnet-1a49.ts.net--*
+  ConnectTimeout 0
+  LogLevel ERROR
+  ProxyCommand "c:\Users\Jerred\AppData\Roaming\Cursor\User\globalStorage\coder.coder-remote\coder.tailnet-1a49.ts.net\bin\coder-windows-amd64.exe" --global-config "c:\Users\Jerred\AppData\Roaming\Cursor\User\globalStorage\coder.coder-remote\coder.tailnet-1a49.ts.net" ssh --disable-autostart --stdio --usage-app=vscode --network-info-dir "c:\Users\Jerred\AppData\Roaming\Cursor\User\globalStorage\coder.coder-remote\net" --ssh-host-prefix coder-vscode.coder.tailnet-1a49.ts.net-- %h
+  SetEnv  CODER_SSH_SESSION_TYPE=vscode
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null
+# --- END CODER VSCODE coder.tailnet-1a49.ts.net ---
+
 Host macbook
     HostName macbook.tailnet-1a49.ts.net
+    User jerred
+    IdentityFile ~/.ssh/macbook.pub
+    IdentitiesOnly yes
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
+
+Host karpathy
+    HostName karpathy.tailnet-1a49.ts.net
     User jerred
     IdentityFile ~/.ssh/macbook.pub
     IdentitiesOnly yes

@@ -1,0 +1,13 @@
+// Settings in here override those in "Default/Preferences.sublime-settings",
+// and are overridden in turn by syntax-specific settings.
+{
+	"ignored_packages":
+	[
+	],
+	"index_files": true,
+	"font_size": 12,
+	"font_face": "Berkeley Mono",
+	"color_scheme": "auto",
+	"light_color_scheme": "Catppuccin Latte.sublime-color-scheme",
+	"dark_color_scheme": "Catppuccin Mocha.sublime-color-scheme",
+}
