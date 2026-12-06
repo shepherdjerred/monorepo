@@ -2191,6 +2191,14 @@
         "count": 1
       }
     ],
+    "the-storm-host-presence-enabled": [
+      {
+        "package": "@shepherdjerred/the-storm",
+        "file": "packages/the-storm/plugin/core/src/main/java/com/shepherdjerred/thestorm/core/expansion/ManagedGameplay.java",
+        "kind": "java",
+        "count": 1
+      }
+    ],
     "the-storm-identity-enabled": [
       {
         "package": "@shepherdjerred/the-storm",
@@ -2722,7 +2730,6 @@
   },
   "unreferenced": [
     "scout_durable_orchestration_enabled",
-    "the-storm-host-presence-enabled",
     "woodpecker-delivery-catalog-v2-enabled"
   ]
 }
