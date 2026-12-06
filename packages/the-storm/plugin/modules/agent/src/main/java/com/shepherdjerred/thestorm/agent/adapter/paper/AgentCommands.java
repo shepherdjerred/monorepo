@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.agent.app.EndorseFlow;
 import com.shepherdjerred.thestorm.agent.app.FaqFlow;
 import com.shepherdjerred.thestorm.agent.app.OverturnFlow;
 import com.shepherdjerred.thestorm.agent.app.SweepFlow;
+import com.shepherdjerred.thestorm.agent.domain.AgentCopy;
 import com.shepherdjerred.thestorm.agent.domain.AgentDecision;
 import com.shepherdjerred.thestorm.core.players.KnownPlayer;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
@@ -61,8 +62,8 @@ public final class AgentCommands {
 
   /** Registers {@code /agent} and {@code /escalations}. */
   public void register(Commands commands) {
-    commands.register(agent(), "Inspect the AI staff member");
-    commands.register(queue(), "Review cases the AI escalated");
+    commands.register(agent(), AgentCopy.adminCommandAgentDescription());
+    commands.register(queue(), AgentCopy.adminCommandEscalationsDescription());
   }
 
   private LiteralCommandNode<CommandSourceStack> agent() {
@@ -129,16 +130,16 @@ public final class AgentCommands {
         both -> {
           sendQueue(
               sender,
-              "Open escalations on " + runtime.serverId() + " (overturn a row to dismiss it):",
-              "No open escalations.",
+              AgentCopy.adminEscalationsHeading(runtime.serverId()),
+              AgentCopy.adminEscalationsEmpty(),
               both.escalated());
           sendQueue(
               sender,
-              "Spot-checks on " + runtime.serverId() + " (endorse or overturn a row to clear it):",
-              "No sampled decisions to review.",
+              AgentCopy.adminEscalationsSpotChecksHeading(runtime.serverId()),
+              AgentCopy.adminEscalationsSpotChecksEmpty(),
               both.sampled());
         },
-        failure -> sender.sendMessage(Component.text("Couldn't read the decision log.")));
+        failure -> sender.sendMessage(Component.text(AgentCopy.adminErrorReadLog())));
     return Command.SINGLE_SUCCESS;
   }
 
@@ -177,8 +178,8 @@ public final class AgentCommands {
                 listed -> send(sender, listed, playerName),
                 () ->
                     sender.sendMessage(
-                        Component.text("No player named " + playerName + " has joined."))),
-        failure -> sender.sendMessage(Component.text("Couldn't read the decision log.")));
+                        Component.text(AgentCopy.adminDecisionsUnknownPlayer(playerName)))),
+        failure -> sender.sendMessage(Component.text(AgentCopy.adminErrorReadLog())));
     return Command.SINGLE_SUCCESS;
   }
 
@@ -189,27 +190,22 @@ public final class AgentCommands {
         "sweeping stale tickets",
         report -> {
           if (report.busy()) {
-            sender.sendMessage(Component.text("A sweep is already running."));
+            sender.sendMessage(Component.text(AgentCopy.adminSweepBusy()));
             return;
           }
           sender.sendMessage(
               Component.text(
-                  "Sweep: "
-                      + report.redriven()
-                      + " redriven, "
-                      + report.slaBreached()
-                      + " escalated, "
-                      + report.failed()
-                      + " failed."));
+                  AgentCopy.adminSweepSummary(
+                      report.redriven(), report.slaBreached(), report.failed())));
         },
-        failure -> sender.sendMessage(Component.text("Couldn't sweep stale tickets.")));
+        failure -> sender.sendMessage(Component.text(AgentCopy.adminSweepFailed())));
     return Command.SINGLE_SUCCESS;
   }
 
   private int overturn(CommandContext<CommandSourceStack> context, long id) {
     var sender = context.getSource().getSender();
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(Component.text("Only players can overturn decisions."));
+      sender.sendMessage(Component.text(AgentCopy.adminOverturnPlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
     runtime.onMain(
@@ -219,51 +215,47 @@ public final class AgentCommands {
             .thenCompose(this::describe),
         "overturning decision " + id,
         sender::sendMessage,
-        failure -> sender.sendMessage(Component.text("Couldn't overturn that decision.")));
+        failure -> sender.sendMessage(Component.text(AgentCopy.adminOverturnFailed())));
     return Command.SINGLE_SUCCESS;
   }
 
   private int endorse(CommandContext<CommandSourceStack> context, long id) {
     var sender = context.getSource().getSender();
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(Component.text("Only players can endorse decisions."));
+      sender.sendMessage(Component.text(AgentCopy.adminEndorsePlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
     runtime.onMain(
         flows.endorse().endorse(id, player.getUniqueId()).thenCompose(this::describeEndorsement),
         "endorsing decision " + id,
         sender::sendMessage,
-        failure -> sender.sendMessage(Component.text("Couldn't endorse that decision.")));
+        failure -> sender.sendMessage(Component.text(AgentCopy.adminEndorseFailed())));
     return Command.SINGLE_SUCCESS;
   }
 
   private CompletableFuture<Component> describeEndorsement(EndorseFlow.Outcome outcome) {
     return switch (outcome) {
       case EndorseFlow.Outcome.Missing(var id) ->
-          CompletableFuture.completedFuture(Component.text("No decision #" + id + "."));
+          CompletableFuture.completedFuture(Component.text(AgentCopy.adminDecisionMissing(id)));
       case EndorseFlow.Outcome.AlreadyOverturned(var decision, var by) ->
           players
               .byId(by)
               .thenApply(found ->
                   Component.text(
-                      "Decision #"
-                          + decision.id()
-                          + " was already overturned by "
-                          + found.map(KnownPlayer::lastName).orElseGet(() -> shortId(by))
-                          + "."));
+                      AgentCopy.adminDecisionAlreadyOverturned(
+                          decision.id(),
+                          found.map(KnownPlayer::lastName).orElseGet(() -> shortId(by)))));
       case EndorseFlow.Outcome.AlreadyEndorsed(var decision, var by) ->
           players
               .byId(by)
               .thenApply(found ->
                   Component.text(
-                      "Decision #"
-                          + decision.id()
-                          + " was already endorsed by "
-                          + found.map(KnownPlayer::lastName).orElseGet(() -> shortId(by))
-                          + "."));
+                      AgentCopy.adminEndorseAlreadyEndorsed(
+                          decision.id(),
+                          found.map(KnownPlayer::lastName).orElseGet(() -> shortId(by)))));
       case EndorseFlow.Outcome.Endorsed(var decision) ->
           CompletableFuture.completedFuture(
-              Component.text("Decision #" + decision.id() + " endorsed and cleared from review."));
+              Component.text(AgentCopy.adminEndorseEndorsed(decision.id())));
     };
   }
 
@@ -273,47 +265,46 @@ public final class AgentCommands {
         flows.faq().answer(id, Optional.ofNullable(entry)),
         "answering ticket " + id,
         outcome -> sender.sendMessage(Component.text(describeFaq(outcome))),
-        failure -> sender.sendMessage(Component.text("Couldn't answer that ticket.")));
+        failure -> sender.sendMessage(Component.text(AgentCopy.adminFaqFailed())));
     return Command.SINGLE_SUCCESS;
   }
 
   private static String describeFaq(FaqFlow.AnswerOutcome outcome) {
     return switch (outcome) {
-      case FaqFlow.AnswerOutcome.Missing(var ticketId) -> "No ticket #" + ticketId + ".";
-      case FaqFlow.AnswerOutcome.UnknownEntry(var entryId) -> "No FAQ entry " + entryId + ".";
-      case FaqFlow.AnswerOutcome.NoMatch(var ticketId) ->
-          "No FAQ entry matches ticket #" + ticketId + ".";
+      case FaqFlow.AnswerOutcome.Missing(var ticketId) -> AgentCopy.adminTicketMissing(ticketId);
+      case FaqFlow.AnswerOutcome.UnknownEntry(var entryId) ->
+          AgentCopy.adminFaqUnknownEntry(entryId);
+      case FaqFlow.AnswerOutcome.NoMatch(var ticketId) -> AgentCopy.adminFaqNoMatch(ticketId);
       case FaqFlow.AnswerOutcome.Answered(var ticketId, var entryId) ->
-          "Answered ticket #" + ticketId + " with FAQ " + entryId + ".";
+          AgentCopy.adminFaqAnswered(ticketId, entryId);
     };
   }
 
   private CompletableFuture<Component> describe(OverturnFlow.Outcome outcome) {
     return switch (outcome) {
       case OverturnFlow.Outcome.Missing(var id) ->
-          CompletableFuture.completedFuture(Component.text("No decision #" + id + "."));
+          CompletableFuture.completedFuture(Component.text(AgentCopy.adminDecisionMissing(id)));
       case OverturnFlow.Outcome.AlreadyOverturned(var decision, var by) ->
           players
               .byId(by)
               .thenApply(found ->
                   Component.text(
-                      "Decision #"
-                          + decision.id()
-                          + " was already overturned by "
-                          + found.map(KnownPlayer::lastName).orElseGet(() -> shortId(by))
-                          + "."));
+                      AgentCopy.adminDecisionAlreadyOverturned(
+                          decision.id(),
+                          found.map(KnownPlayer::lastName).orElseGet(() -> shortId(by)))));
       case OverturnFlow.Outcome.Overturned(var decision, var lifted) ->
           CompletableFuture.completedFuture(Component.text(overturnedMessage(decision, lifted)));
     };
   }
 
   private static String overturnedMessage(AgentDecision decision, boolean lifted) {
-    var base = "Decision #" + decision.id() + " ";
     return switch (decision.action()) {
-      case ESCALATE -> base + "dismissed.";
+      case ESCALATE -> AgentCopy.adminOverturnDismissed(decision.id());
       case MUTE ->
-          lifted ? base + "overturned: mute lifted." : base + "overturned (already unmuted).";
-      case WARN, KICK, TEMPBAN, ALLOW -> base + "overturned and logged as a correction.";
+          lifted
+              ? AgentCopy.adminOverturnMuteLifted(decision.id())
+              : AgentCopy.adminOverturnAlreadyUnmuted(decision.id());
+      case WARN, KICK, TEMPBAN, ALLOW -> AgentCopy.adminOverturnLogged(decision.id());
     };
   }
 
@@ -332,7 +323,11 @@ public final class AgentCommands {
                   .byId(view.ticket().reporter())
                   .thenApply(reporter ->
                       Optional.of(
-                          new CasePayload(view, reporter.map(KnownPlayer::lastName).orElse("?"))));
+                          new CasePayload(
+                              view,
+                              reporter
+                                  .map(KnownPlayer::lastName)
+                                  .orElseGet(AgentCopy::adminCaseViewUnknownReporter))));
             });
     runtime.onMain(
         assembled,
@@ -340,8 +335,8 @@ public final class AgentCommands {
         found ->
             found.ifPresentOrElse(
                 payload -> sendCase(sender, payload.view(), payload.reporter()),
-                () -> sender.sendMessage(Component.text("No ticket #" + id + "."))),
-        failure -> sender.sendMessage(Component.text("Couldn't assemble that case.")));
+                () -> sender.sendMessage(Component.text(AgentCopy.adminTicketMissing(id)))),
+        failure -> sender.sendMessage(Component.text(AgentCopy.adminCaseViewFailed())));
     return Command.SINGLE_SUCCESS;
   }
 
@@ -349,68 +344,65 @@ public final class AgentCommands {
     var ticket = view.ticket();
     sender.sendMessage(
         Component.text(
-            "Ticket #"
-                + ticket.id()
-                + " ["
-                + ticket.categoryId()
-                + "] "
-                + ticket.statusId()
-                + " ("
-                + ticket.priorityId()
-                + ") from "
-                + reporter
-                + ": "
-                + ticket.summary()));
+            AgentCopy.adminCaseViewTicketHeader(
+                ticket.id(),
+                ticket.categoryId(),
+                ticket.statusId(),
+                ticket.priorityId(),
+                reporter,
+                ticket.summary())));
     ticket
         .triage()
         .ifPresent(triage ->
             sender.sendMessage(
-                Component.text("Triage [" + triage.priorityId() + "]: " + triage.evidence())));
+                Component.text(
+                    AgentCopy.adminCaseViewTriage(triage.priorityId(), triage.evidence()))));
     var standing = view.standing();
     var history =
         standing.history().isEmpty()
-            ? "clean"
+            ? AgentCopy.adminCaseViewHistoryClean()
             : standing.history().stream()
-                .map(entry -> entry.actionId() + " (" + entry.reason() + ")")
+                .map(entry -> AgentCopy.adminCaseViewHistoryEntry(entry.actionId(), entry.reason()))
                 .collect(Collectors.joining(", "));
     sender.sendMessage(
         Component.text(
-            "Standing: "
-                + (standing.banned() ? "BANNED" : "not banned")
-                + "; history: "
-                + history));
+            AgentCopy.adminCaseViewStanding(
+                standing.banned()
+                    ? AgentCopy.adminCaseViewStandingBanned()
+                    : AgentCopy.adminCaseViewStandingNotBanned(),
+                history)));
     if (view.trail().isEmpty()) {
-      sender.sendMessage(Component.text("Agent trail: none yet."));
+      sender.sendMessage(Component.text(AgentCopy.adminCaseViewTrailEmpty()));
     } else {
-      sender.sendMessage(Component.text("Agent trail:"));
+      sender.sendMessage(Component.text(AgentCopy.adminCaseViewTrailHeader()));
       for (var row : view.trail()) {
-        sender.sendMessage(Component.text("  " + trailLine(row)));
+        sender.sendMessage(Component.text(AgentCopy.adminCaseViewTrailIndent(trailLine(row))));
       }
     }
     if (!view.precedents().isEmpty()) {
       sender.sendMessage(
           Component.text(
-              "Precedents: "
-                  + view.precedents().stream()
-                      .map(row -> row.action().id() + " " + row.offense().id())
-                      .collect(Collectors.joining(", "))));
+              AgentCopy.adminCaseViewPrecedents(
+                  view.precedents().stream()
+                      .map(row ->
+                          AgentCopy.adminCaseViewPrecedentEntry(
+                              row.action().id(), row.offense().id()))
+                      .collect(Collectors.joining(", ")))));
     }
   }
 
   private static String trailLine(AgentDecision row) {
-    return "#"
-        + row.id()
-        + " "
-        + row.classification()
-        + " conf="
-        + String.format(Locale.ROOT, "%.2f", row.confidence())
-        + " "
-        + row.model()
-        + (row.shadow() ? " shadow" : "")
-        + (row.overturnedBy().isPresent() ? " overturned" : "")
-        + (row.endorsedBy().isPresent() ? " endorsed" : "")
-        + " — "
-        + row.note();
+    var flags =
+        (row.shadow() ? AgentCopy.adminDecisionFlagShadow() : "")
+            + (row.overturnedBy().isPresent() ? AgentCopy.adminDecisionFlagOverturned() : "")
+            + (row.endorsedBy().isPresent() ? AgentCopy.adminDecisionFlagEndorsed() : "");
+    return AgentCopy.adminTrailLine(
+        row.id(),
+        row.classification(),
+        String.format(Locale.ROOT, "%.2f", row.confidence()),
+        row.model(),
+        flags,
+        row.note());
   }
 
   private CompletableFuture<List<Named>> named(List<AgentDecision> rows) {
@@ -432,18 +424,14 @@ public final class AgentCommands {
 
   private void send(CommandSender sender, List<Named> rows, String playerName) {
     if (rows.isEmpty()) {
-      sender.sendMessage(Component.text("No agent decisions yet."));
+      sender.sendMessage(Component.text(AgentCopy.adminDecisionsEmpty()));
       return;
     }
     sender.sendMessage(
         Component.text(
             playerName == null
-                ? "Latest agent decisions on " + runtime.serverId() + " (shadow = watched only):"
-                : "Latest agent decisions for "
-                    + playerName
-                    + " on "
-                    + runtime.serverId()
-                    + " (shadow = watched only):"));
+                ? AgentCopy.adminDecisionsHeading(runtime.serverId())
+                : AgentCopy.adminDecisionsHeadingPlayer(playerName, runtime.serverId())));
     for (var row : rows) {
       sender.sendMessage(Component.text(line(row)));
     }
@@ -451,40 +439,36 @@ public final class AgentCommands {
 
   private static String line(Named row) {
     var decision = row.decision();
-    var line =
-        "#"
-            + decision.id()
-            + " "
-            + row.name()
-            + " "
-            + decision.offense().id()
-            + " "
-            + decision.action().id()
-            + (decision.shadow() ? " shadow" : "")
-            + " conf="
-            + String.format(Locale.ROOT, "%.2f", decision.confidence())
-            + " "
-            + decision.model();
+    var details = new StringBuilder();
     if (decision.ladderStep().isPresent()) {
-      line += " rung=" + decision.ladderStep().orElseThrow();
+      details.append(AgentCopy.adminDecisionFlagRung(decision.ladderStep().orElseThrow()));
     }
     if (decision.ticketId().isPresent()) {
-      line += " ticket #" + decision.ticketId().orElseThrow();
+      details.append(AgentCopy.adminDecisionFlagTicket(decision.ticketId().orElseThrow()));
     }
     if (decision.overturnedBy().isPresent()) {
-      line += " overturned";
+      details.append(AgentCopy.adminDecisionFlagOverturned());
     }
     if (decision.endorsedBy().isPresent()) {
-      line += " endorsed";
+      details.append(AgentCopy.adminDecisionFlagEndorsed());
     }
     if (decision.sampled()) {
-      line += " sampled";
+      details.append(AgentCopy.adminDecisionFlagSampled());
     }
     var note = decision.note();
     if (note.length() > NOTE_LENGTH) {
-      note = note.substring(0, NOTE_LENGTH) + "...";
+      note = AgentCopy.adminDecisionTruncatedNote(note.substring(0, NOTE_LENGTH));
     }
-    return line + " — " + note;
+    return AgentCopy.adminDecisionLine(
+        decision.id(),
+        row.name(),
+        decision.offense().id(),
+        decision.action().id(),
+        decision.shadow() ? AgentCopy.adminDecisionFlagShadow() : "",
+        String.format(Locale.ROOT, "%.2f", decision.confidence()),
+        decision.model(),
+        details.toString(),
+        note);
   }
 
   private static String shortId(UUID id) {

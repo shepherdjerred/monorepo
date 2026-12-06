@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.agent.app;
 
+import com.shepherdjerred.thestorm.agent.domain.AgentCopy;
 import com.shepherdjerred.thestorm.agent.domain.AgentDecision;
 import com.shepherdjerred.thestorm.agent.domain.ChatSample;
 import com.shepherdjerred.thestorm.agent.domain.DecisionAction;
@@ -190,12 +191,13 @@ public final class ChatFlow {
           if (services.config().shadow()) {
             return CompletableFuture.completedFuture(null);
           }
-          var offense = verdict.offense().map(Offense::id).orElse("review");
+          var offense =
+              verdict.offense().map(Offense::id).orElseGet(AgentCopy::escalationDefaultOffense);
           return services
               .tickets()
               .openAgentReport(
                   categoryFor(verdict.offense()),
-                  "Agent escalation: " + offense + " by " + current.playerName())
+                  AgentCopy.escalationTicketSummary(offense, current.playerName()))
               .thenCompose(opened ->
                   switch (opened) {
                     case Result.Ok<TicketSnapshot, TicketFailure>(var ticket) ->
@@ -259,32 +261,23 @@ public final class ChatFlow {
   private static String warningFor(Verdict verdict) {
     var gerund =
         switch (verdict.offense().orElse(Offense.OTHER)) {
-          case SPAM -> "spamming chat";
-          case ADVERTISING -> "advertising";
-          case SLUR -> "using slurs";
-          case TOXICITY -> "that language";
-          case GRIEF -> "griefing";
-          case THEFT -> "stealing";
-          case CHEAT -> "cheating";
-          case HARASSMENT -> "harassing other players";
-          case OTHER -> "that behavior";
+          case SPAM -> AgentCopy.warningOffenseSpam();
+          case ADVERTISING -> AgentCopy.warningOffenseAdvertising();
+          case SLUR -> AgentCopy.warningOffenseSlur();
+          case TOXICITY -> AgentCopy.warningOffenseToxicity();
+          case GRIEF -> AgentCopy.warningOffenseGrief();
+          case THEFT -> AgentCopy.warningOffenseTheft();
+          case CHEAT -> AgentCopy.warningOffenseCheat();
+          case HARASSMENT -> AgentCopy.warningOffenseHarassment();
+          case OTHER -> AgentCopy.warningOffenseOther();
         };
-    return "A Storm staff member warns you: please stop " + gerund + ".";
+    return AgentCopy.warningMessage(gerund);
   }
 
   private static String evidence(long decisionId, ChatSample current, Verdict verdict) {
     return Notes.clip(
-        "Decision #"
-            + decisionId
-            + ": "
-            + verdict.label()
-            + " (confidence "
-            + verdict.confidence()
-            + "). "
-            + verdict.reasoning()
-            + " Said: \""
-            + current.text()
-            + "\".",
+        AgentCopy.escalationEvidence(
+            decisionId, verdict.label(), verdict.confidence(), verdict.reasoning(), current.text()),
         TicketService.MAX_AGENT_COMMENT);
   }
 

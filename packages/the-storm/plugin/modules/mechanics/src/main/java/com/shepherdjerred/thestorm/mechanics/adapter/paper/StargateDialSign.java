@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import org.bukkit.block.Block;
@@ -23,7 +24,7 @@ final class StargateDialSign {
     return List.of(
         Component.text(fit(title, 15)),
         Component.text(fit(previous, 15)),
-        Component.text(">" + fit(destinations.get(selected), 13) + "<"),
+        Component.text(MechanicsCopy.stargateSignSelected(fit(destinations.get(selected), 13))),
         Component.text(fit(next, 15)));
   }
 

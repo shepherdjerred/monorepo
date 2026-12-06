@@ -6,6 +6,7 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.creative.adapter.worldedit.PlotSchematics;
+import com.shepherdjerred.thestorm.creative.domain.CreativeCopy;
 import com.shepherdjerred.thestorm.creative.domain.PlotGrid;
 import com.shepherdjerred.thestorm.creative.domain.PlotId;
 import com.shepherdjerred.thestorm.creative.domain.PlotSurface;
@@ -31,7 +32,7 @@ import org.bukkit.command.CommandSender;
  */
 final class CreativeAdminCommands {
 
-  private static final String LABEL = "Creative";
+  private static final String LABEL = CreativeCopy.label();
 
   @FunctionalInterface
   interface Save {
@@ -72,7 +73,7 @@ final class CreativeAdminCommands {
     var sender = sender(context);
     var id = claimed(sender, argument(context, "plot"));
     if (id.isPresent()) {
-      release(sender, id.orElseThrow(), "Released " + id.orElseThrow().text() + ".");
+      release(sender, id.orElseThrow(), CreativeCopy.adminReleased(id.orElseThrow().text()));
     }
     return Command.SINGLE_SUCCESS;
   }
@@ -81,7 +82,7 @@ final class CreativeAdminCommands {
     var sender = sender(context);
     var id = plot(sender, argument(context, "plot"));
     if (id.isPresent()) {
-      error(sender, "Run /creative admin clear confirm " + id.orElseThrow().text() + ".");
+      error(sender, CreativeCopy.adminClearHint(id.orElseThrow().text()));
     }
     return Command.SINGLE_SUCCESS;
   }
@@ -94,7 +95,7 @@ final class CreativeAdminCommands {
     }
     var plot = id.orElseThrow();
     EmptyPlot.write(hooks.world(), hooks.empty(), hooks.grid().bounds(plot));
-    release(sender, plot, "Cleared and released " + plot.text() + ".");
+    release(sender, plot, CreativeCopy.adminClearedAndReleased(plot.text()));
     return Command.SINGLE_SUCCESS;
   }
 
@@ -102,7 +103,7 @@ final class CreativeAdminCommands {
     var sender = sender(context);
     var parts = argument(context, "plots").split(" ", -1);
     if (parts.length != 2) {
-      error(sender, "Use two plot ids, like 2;1 3;1.");
+      error(sender, CreativeCopy.adminMoveUsage());
       return Command.SINGLE_SUCCESS;
     }
     var from = claimed(sender, parts[0]);
@@ -124,14 +125,14 @@ final class CreativeAdminCommands {
     var destinationBytes = hooks.columns().copy(destinationSpan);
     var problem = hooks.columns().paste(destinationSpan, sourceBytes);
     if (problem.isPresent()) {
-      error(sender, "That plot could not be copied.");
+      error(sender, CreativeCopy.errorCopyFailed());
       return Command.SINGLE_SUCCESS;
     }
     try {
       EmptyPlot.write(hooks.world(), hooks.empty(), hooks.grid().bounds(source));
     } catch (RuntimeException failure) {
       restore(destinationSpan, destinationBytes, sourceSpan, sourceBytes);
-      error(sender, "That plot could not be copied.");
+      error(sender, CreativeCopy.errorCopyFailed());
       return Command.SINGLE_SUCCESS;
     }
     hooks
@@ -139,7 +140,7 @@ final class CreativeAdminCommands {
         .save(
             sender,
             List.of(carried(hooks.view().apply(source), destination), released(source)),
-            "Moved " + source.text() + " to " + destination.text() + ".",
+            CreativeCopy.adminMoved(source.text(), destination.text()),
             () -> restore(destinationSpan, destinationBytes, sourceSpan, sourceBytes));
     return Command.SINGLE_SUCCESS;
   }
@@ -168,15 +169,15 @@ final class CreativeAdminCommands {
 
   private boolean movable(CommandSender sender, PlotId source, PlotId destination) {
     if (source.equals(destination)) {
-      error(sender, "Name two different plots.");
+      error(sender, CreativeCopy.adminSamePlot());
       return false;
     }
     if (!hooks.inside().test(destination)) {
-      error(sender, "That plot is outside the world border.");
+      error(sender, CreativeCopy.errorOutsideBorder());
       return false;
     }
     if (hooks.view().apply(destination).marked()) {
-      error(sender, "That plot is already claimed.");
+      error(sender, CreativeCopy.adminAlreadyClaimed());
       return false;
     }
     return true;
@@ -192,7 +193,7 @@ final class CreativeAdminCommands {
       return Optional.empty();
     }
     if (!hooks.view().apply(plot).marked()) {
-      error(sender, "That plot is not claimed.");
+      error(sender, CreativeCopy.errorPlotNotClaimed());
       return Optional.empty();
     }
     return Optional.of(plot);
@@ -204,7 +205,7 @@ final class CreativeAdminCommands {
     }
     var id = PlotId.parse(text);
     if (id.isEmpty()) {
-      error(sender, "Use a plot id like 2;1.");
+      error(sender, CreativeCopy.errorInvalidPlotId());
     }
     return id;
   }
@@ -213,17 +214,17 @@ final class CreativeAdminCommands {
     if (hooks.ready().getAsBoolean()) {
       return true;
     }
-    error(sender, "Creative claims are still loading.");
+    error(sender, CreativeCopy.errorLoading());
     return false;
   }
 
   private boolean open(CommandSender sender, PlotId id) {
     if (hooks.linked().test(id)) {
-      error(sender, "Unlink this plot before changing it.");
+      error(sender, CreativeCopy.adminUnlinkBeforeChange());
       return false;
     }
     if (!hooks.inside().test(id)) {
-      error(sender, "That plot is outside the world border.");
+      error(sender, CreativeCopy.errorOutsideBorder());
       return false;
     }
     return true;

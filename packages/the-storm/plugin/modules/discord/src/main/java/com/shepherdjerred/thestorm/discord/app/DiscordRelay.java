@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.chat.app.GlobalChat;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.discord.domain.Advancements;
+import com.shepherdjerred.thestorm.discord.domain.DiscordCopy;
 import com.shepherdjerred.thestorm.discord.domain.DiscordText;
 import com.shepherdjerred.thestorm.discord.domain.InboundFilter;
 import com.shepherdjerred.thestorm.discord.domain.InboundMessage;
@@ -334,7 +335,7 @@ public final class DiscordRelay {
                     "priority", ticket.priority(),
                     "category", ticket.category(),
                     "reporter", DiscordText.forDiscord(ticket.reporter()),
-                    "summary", "Private report; authorized staff can view the ticket.")));
+                    "summary", DiscordCopy.relayTicketPrivateSummary())));
   }
 
   /** Posts a claimed ticket. */
@@ -358,7 +359,7 @@ public final class DiscordRelay {
                     "id", Long.toString(ticket.id()),
                     "server", ticket.server(),
                     "priority", ticket.priority(),
-                    "summary", "Private report; authorized staff can view the ticket.")));
+                    "summary", DiscordCopy.relayTicketPrivateSummary())));
   }
 
   /** Posts a reopened ticket. */
@@ -381,7 +382,7 @@ public final class DiscordRelay {
                     "id", Long.toString(ticket.id()),
                     "server", ticket.server(),
                     "priority", ticket.priority(),
-                    "evidence", "Review the private ticket and linked evidence.")));
+                    "evidence", DiscordCopy.relayTicketPrivateEvidence())));
   }
 
   /** Posts that {@code player} opened an empty Search and Destroy lobby. Main thread. */
@@ -434,7 +435,9 @@ public final class DiscordRelay {
                 java.util.Comparator.comparingInt(ArenaRunResult.Player::wave)
                     .reversed()
                     .thenComparing(ArenaRunResult.Player::name, String.CASE_INSENSITIVE_ORDER))
-            .map(player -> DiscordText.forDiscord(player.name()) + " (" + player.wave() + ")")
+            .map(player ->
+                DiscordCopy.relayArenaPlayerWave(
+                    DiscordText.forDiscord(player.name()), player.wave()))
             .toList();
     var text =
         template.render(
@@ -593,7 +596,12 @@ public final class DiscordRelay {
         config
             .messages()
             .rwfBombExplodedTemplate()
-            .render(Map.of("team", DiscordText.forDiscord(team), "bomb", nuke ? "nuke" : "bomb")));
+            .render(
+                Map.of(
+                    "team",
+                    DiscordText.forDiscord(team),
+                    "bomb",
+                    nuke ? DiscordCopy.relayRwfNuke() : DiscordCopy.relayRwfBomb())));
   }
 
   /** Posts that a human is the last combatant standing for their team. */
@@ -619,15 +627,17 @@ public final class DiscordRelay {
         out.append("**").append(DiscordText.forDiscord(death.victim())).append("**");
       } else {
         killerMentioned = true;
-        out.append("**").append(DiscordText.forDiscord(death.killer().orElse("?"))).append("**");
+        out.append("**")
+            .append(
+                DiscordText.forDiscord(
+                    death.killer().orElseGet(DiscordCopy::relayRwfUnknownKiller)))
+            .append("**");
       }
       cursor = matcher.end();
     }
     appendEscapedSegment(out, death.template().substring(cursor));
     if (death.killer().isPresent() && !killerMentioned) {
-      out.append(" (by **")
-          .append(DiscordText.forDiscord(death.killer().orElseThrow()))
-          .append("**)");
+      out.append(DiscordCopy.relayRwfDeathBy(DiscordText.forDiscord(death.killer().orElseThrow())));
     }
     return out.toString();
   }
@@ -761,11 +771,9 @@ public final class DiscordRelay {
       var last = lastUse.get(key);
       if (last != null && now.isBefore(last.plus(command.cooldown()))) {
         reply.accept(
-            "Wait "
-                + MatchLength.format(Duration.between(now, last.plus(command.cooldown())))
-                + " before using /"
-                + command.name()
-                + " again.");
+            DiscordCopy.relayCommandCooldown(
+                MatchLength.format(Duration.between(now, last.plus(command.cooldown()))),
+                command.name()));
         return;
       }
       lastUse.put(key, now);
@@ -809,7 +817,7 @@ public final class DiscordRelay {
             .check(submission)
             .whenComplete((review, failure) -> {
               if (failure != null || !review.allowed()) {
-                reply.accept("This was not submitted. Reference " + id);
+                reply.accept(DiscordCopy.relayCommandRejected(id));
                 if (failure == null)
                   finishEvidence(screening, id, "discord-command-" + review.decision());
                 return;
@@ -901,7 +909,8 @@ public final class DiscordRelay {
                   config.messages().listEmptyTemplate()));
           new java.util.TreeMap<>(activities)
               .values()
-              .forEach(activity -> lines.add("• " + DiscordText.forDiscord(activity)));
+              .forEach(activity ->
+                  lines.add(DiscordCopy.relayStatusActivity(DiscordText.forDiscord(activity))));
           reply.accept(DiscordText.truncate(String.join("\n", lines), DiscordText.DISCORD_LIMIT));
         });
   }

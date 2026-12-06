@@ -1,0 +1,21 @@
+# Player-facing copy for the messages module.
+# Note: server/owned/plugins/TheStorm/messages.yml holds the externalized MOTD, death catalog,
+# announcements, tab list, and blocked-command message.
+
+label:
+  the_storm: "The Storm"
+  advancements: "Advancements"
+  deaths: "Deaths"
+  server: "Server"
+  tips: "Tips"
+  ads: "Ads"
+
+command:
+  motd:
+    description: "Show the server message of the day"
+  toggle:
+    description: "Turn {channel} on or off"
+
+rich:
+  toggle_on: "<label> are now <green>on</green>"
+  toggle_off: "<label> are now <red>off</red>"

@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 import com.shepherdjerred.thestorm.core.protection.Decision;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.elevator.ElevatorSearch;
 import com.shepherdjerred.thestorm.mechanics.domain.elevator.Landing;
 import com.shepherdjerred.thestorm.mechanics.domain.elevator.LiftProblem;
@@ -46,6 +47,8 @@ final class Elevators {
     Replies.info(
         player,
         Feature.ELEVATOR,
-        floor.isEmpty() ? "Height " + landing.feet().y() + "." : "Floor: " + floor);
+        floor.isEmpty()
+            ? MechanicsCopy.elevatorArrivedHeight(landing.feet().y())
+            : MechanicsCopy.elevatorArrivedFloor(floor));
   }
 }

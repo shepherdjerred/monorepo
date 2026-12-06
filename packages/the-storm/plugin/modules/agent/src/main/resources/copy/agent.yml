@@ -1,0 +1,121 @@
+# Human-visible copy for the agent module.
+
+duration:
+  invalid: "'{input}' is not a duration; use for example 30m, 12h, 7d or 1d12h"
+  must_be_positive: "A duration must be longer than zero"
+  zero: "0s"
+  unit_days: "d"
+  unit_hours: "h"
+  unit_minutes: "m"
+  unit_seconds: "s"
+
+warning:
+  message: "A Storm staff member warns you: please stop {offense}."
+  offense_spam: "spamming chat"
+  offense_advertising: "advertising"
+  offense_slur: "using slurs"
+  offense_toxicity: "that language"
+  offense_grief: "griefing"
+  offense_theft: "stealing"
+  offense_cheat: "cheating"
+  offense_harassment: "harassing other players"
+  offense_other: "that behavior"
+
+escalation:
+  default_offense: "review"
+  ticket_summary: "Agent escalation: {offense} by {player}"
+  evidence: 'Decision #{decisionId}: {label} (confidence {confidence}). {reasoning} Said: "{text}".'
+
+faq:
+  signature_tag: "Storm FAQ: "
+  footer: "{answer}\n\n— {tag}{entryId}"
+  short_version: "You've asked this before — the short version: {content}"
+
+overturn:
+  ticket_note: "Overturned by {staff}: {action} for {offense} (decision #{id})."
+  ticket_note_mute_lifted: "Overturned by {staff}: {action} for {offense} (decision #{id}); mute lifted."
+
+sweep:
+  sla_breach_note: "sla-breach: open {age} with no resolution"
+  age_minutes: "{minutes}m"
+  age_hours: "{hours}h"
+  age_days: "{days}d"
+
+admin:
+  command:
+    agent_description: "Inspect the AI staff member"
+    escalations_description: "Review cases the AI escalated"
+
+  error:
+    read_log: "Couldn't read the decision log."
+
+  escalations:
+    heading: "Open escalations on {server} (overturn a row to dismiss it):"
+    empty: "No open escalations."
+    spot_checks_heading: "Spot-checks on {server} (endorse or overturn a row to clear it):"
+    spot_checks_empty: "No sampled decisions to review."
+
+  decisions:
+    unknown_player: "No player named {player} has joined."
+    empty: "No agent decisions yet."
+    heading: "Latest agent decisions on {server} (shadow = watched only):"
+    heading_player: "Latest agent decisions for {player} on {server} (shadow = watched only):"
+
+  sweep:
+    busy: "A sweep is already running."
+    summary: "Sweep: {redriven} redriven, {escalated} escalated, {failed} failed."
+    failed: "Couldn't sweep stale tickets."
+
+  decision:
+    missing: "No decision #{id}."
+    already_overturned: "Decision #{id} was already overturned by {reviewer}."
+    flag_shadow: " shadow"
+    flag_overturned: " overturned"
+    flag_endorsed: " endorsed"
+    flag_sampled: " sampled"
+    flag_rung: " rung={rung}"
+    flag_ticket: " ticket #{ticketId}"
+    line: "#{id} {player} {offense} {action}{shadow} conf={confidence} {model}{details} — {note}"
+    truncated_note: "{prefix}..."
+
+  overturn:
+    players_only: "Only players can overturn decisions."
+    failed: "Couldn't overturn that decision."
+    dismissed: "Decision #{id} dismissed."
+    mute_lifted: "Decision #{id} overturned: mute lifted."
+    already_unmuted: "Decision #{id} overturned (already unmuted)."
+    logged: "Decision #{id} overturned and logged as a correction."
+
+  endorse:
+    players_only: "Only players can endorse decisions."
+    failed: "Couldn't endorse that decision."
+    already_endorsed: "Decision #{id} was already endorsed by {reviewer}."
+    endorsed: "Decision #{id} endorsed and cleared from review."
+
+  ticket:
+    missing: "No ticket #{id}."
+
+  faq:
+    failed: "Couldn't answer that ticket."
+    unknown_entry: "No FAQ entry {entry}."
+    no_match: "No FAQ entry matches ticket #{id}."
+    answered: "Answered ticket #{id} with FAQ {entry}."
+
+  case_view:
+    unknown_reporter: "?"
+    failed: "Couldn't assemble that case."
+    ticket_header: "Ticket #{id} [{category}] {status} ({priority}) from {reporter}: {summary}"
+    triage: "Triage [{priority}]: {evidence}"
+    history_clean: "clean"
+    history_entry: "{action} ({reason})"
+    standing_banned: "BANNED"
+    standing_not_banned: "not banned"
+    standing: "Standing: {status}; history: {history}"
+    trail_empty: "Agent trail: none yet."
+    trail_header: "Agent trail:"
+    trail_indent: "  {line}"
+    precedents: "Precedents: {precedents}"
+    precedent_entry: "{action} {offense}"
+
+  trail:
+    line: "#{id} {classification} conf={confidence} {model}{flags} — {note}"

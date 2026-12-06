@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.messages.adapter.paper;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.tree.LiteralCommandNode;
+import com.shepherdjerred.thestorm.messages.domain.MessagesCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.List;
@@ -18,7 +19,7 @@ public final class MotdCommand {
 
   /** Registers {@code /motd}. */
   public void register(Commands registrar) {
-    registrar.register(node(), "Show the server message of the day");
+    registrar.register(node(), MessagesCopy.commandMotdDescription());
   }
 
   /** The command node for testing and registration. */

@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
 import com.shepherdjerred.thestorm.mechanics.app.StargateBook;
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.Stargate;
 import java.util.List;
 import net.kyori.adventure.text.Component;
@@ -45,7 +46,7 @@ final class StargateProtection implements Listener {
     event.setCancelled(true);
     var player = event.getPlayer();
     if (!book.ready()) {
-      player.sendMessage(Component.text("Stargates are loading or saving; try again."));
+      player.sendMessage(Component.text(MechanicsCopy.stargateBusy()));
       return;
     }
     var block = event.getBlock();
@@ -57,11 +58,11 @@ final class StargateProtection implements Listener {
         && !value.sign().equals(pos)
         && !value.button().equals(pos)) return;
     if (!mayRemove(player, block, value)) {
-      player.sendMessage(Component.text("You cannot remove this Stargate."));
+      player.sendMessage(Component.text(MechanicsCopy.stargateProtectionCannotRemove()));
       return;
     }
     if (!portals.closeForRemoval(value)) {
-      player.sendMessage(Component.text("This Stargate could not be safely closed."));
+      player.sendMessage(Component.text(MechanicsCopy.stargateProtectionCouldNotClose()));
       return;
     }
     removeAndBreak(player, block, value);
@@ -95,7 +96,8 @@ final class StargateProtection implements Listener {
                             .logger()
                             .error("Could not remove Stargate {}", value.name(), failure);
                         if (player.isOnline())
-                          player.sendMessage(Component.text("Could not remove the Stargate."));
+                          player.sendMessage(
+                              Component.text(MechanicsCopy.stargateProtectionRemoveFailed()));
                       } else finishBreak(player, block, original);
                     } finally {
                       tickets.release(world, chunkX, chunkZ);
@@ -115,9 +117,9 @@ final class StargateProtection implements Listener {
         || !player.getWorld().equals(block.getWorld())
         || location.distanceSquared(block.getLocation().add(0.5, 0.5, 0.5)) > 64
         || !block.getBlockData().equals(original)) {
-      player.sendMessage(Component.text("Stargate removed; break the block when you return."));
+      player.sendMessage(Component.text(MechanicsCopy.stargateProtectionRemovedBreakLater()));
     } else if (!player.breakBlock(block)) {
-      player.sendMessage(Component.text("Stargate removed; you cannot break that block here."));
+      player.sendMessage(Component.text(MechanicsCopy.stargateProtectionRemovedCannotBreak()));
     }
   }
 
@@ -127,7 +129,7 @@ final class StargateProtection implements Listener {
       event.setCancelled(true);
       event
           .getPlayer()
-          .sendMessage(Component.text("Remove the Stargate before changing its blocks."));
+          .sendMessage(Component.text(MechanicsCopy.stargateProtectionRemoveBeforeChanging()));
     }
   }
 
@@ -140,7 +142,9 @@ final class StargateProtection implements Listener {
                     event.getBlock().getWorld().getUID(), PaperGrid.pos(event.getBlock())))
             .isPresent()) {
       event.setCancelled(true);
-      event.getPlayer().sendMessage(Component.text("Remove the Stargate before editing its sign."));
+      event
+          .getPlayer()
+          .sendMessage(Component.text(MechanicsCopy.stargateProtectionRemoveBeforeEditing()));
     }
   }
 

@@ -19,6 +19,7 @@ import com.shepherdjerred.thestorm.messages.adapter.paper.ToggleCommands;
 import com.shepherdjerred.thestorm.messages.config.MessagesConfig;
 import com.shepherdjerred.thestorm.messages.config.PublicQueryContract;
 import com.shepherdjerred.thestorm.messages.domain.Channel;
+import com.shepherdjerred.thestorm.messages.domain.MessagesCopy;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.util.ArrayList;
 import java.util.List;
@@ -60,7 +61,7 @@ public final class MessagesModule implements StormModule {
     var commands = config.commands();
     var joinMotd =
         MiniText.parseAll(config.joinMotd(), "joinMotd").stream()
-            .map(line -> HouseStyle.info("The Storm", line))
+            .map(line -> HouseStyle.info(MessagesCopy.labelTheStorm(), line))
             .toList();
     register(
         context,
@@ -104,7 +105,7 @@ public final class MessagesModule implements StormModule {
         config.announcements().tips(),
         new Announcer(
             Channel.TIPS,
-            "Tips",
+            MessagesCopy.labelTips(),
             MiniText.parseAll(config.announcements().tips().messages(), "announcements.tips"),
             audience));
     var ads = config.announcements().ads();
@@ -114,7 +115,7 @@ public final class MessagesModule implements StormModule {
           ads,
           new Announcer(
               Channel.ADS,
-              "Ads",
+              MessagesCopy.labelAds(),
               MiniText.parseAll(ads.messages(), "announcements.ads"),
               audience));
     }

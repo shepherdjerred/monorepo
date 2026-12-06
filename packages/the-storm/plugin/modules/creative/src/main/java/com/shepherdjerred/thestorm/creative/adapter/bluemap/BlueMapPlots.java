@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.creative.adapter.bluemap;
 
 import com.flowpowered.math.vector.Vector2d;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
+import com.shepherdjerred.thestorm.creative.domain.CreativeCopy;
 import com.shepherdjerred.thestorm.creative.domain.PlotMarker;
 import de.bluecolored.bluemap.api.BlueMapAPI;
 import de.bluecolored.bluemap.api.BlueMapMap;
@@ -21,7 +22,7 @@ import org.jspecify.annotations.Nullable;
 public final class BlueMapPlots {
 
   private static final String SET_ID = "thestorm-plots";
-  private static final String SET_LABEL = "Plots";
+  private static final String SET_LABEL = CreativeCopy.mapSetLabel();
   private static final float MARKER_Y = 64;
   private static final Color LINE = new Color(0x4D, 0xCC, 0xC4, 1f);
   private static final Color FILL = new Color(0x4D, 0xCC, 0xC4, 0.25f);

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Pos;
 import com.shepherdjerred.thestorm.mechanics.domain.sign.Feature;
 import com.shepherdjerred.thestorm.mechanics.domain.tools.CookingPot;
@@ -31,14 +32,13 @@ final class CookingPots {
             .map(data -> !(data instanceof Lightable lightable) || lightable.isLit())
             .orElse(false);
     if (!lit) {
-      Replies.error(player, Feature.COOKING_POT, "The fire under the pot is out.");
+      Replies.error(player, Feature.COOKING_POT, MechanicsCopy.cookingPotFireOut());
       return;
     }
     var held = player.getInventory().getItemInMainHand();
     var fuel = kit.signs().fuel(sign, config.maxFuel());
     if (held.isEmpty()) {
-      Replies.info(
-          player, Feature.COOKING_POT, "The pot has " + fuel + " fuel. Right-click with food.");
+      Replies.info(player, Feature.COOKING_POT, MechanicsCopy.cookingPotStatus(fuel));
       return;
     }
     var units = config.fuels().get(PaperGrid.key(held.getType()));
@@ -57,26 +57,26 @@ final class CookingPots {
             new CookingPot.Offer(held.getAmount(), unitsEach),
             kit.config().cookingPot().maxFuel());
     if (refuel.itemsTaken() == 0) {
-      Replies.error(player, Feature.COOKING_POT, "The pot is full of fuel.");
+      Replies.error(player, Feature.COOKING_POT, MechanicsCopy.cookingPotFull());
       return;
     }
     held.subtract(refuel.itemsTaken());
     kit.signs().setFuel(sign, refuel.fuel());
     sign.update();
-    Replies.success(player, Feature.COOKING_POT, "The pot has " + refuel.fuel() + " fuel.");
+    Replies.success(player, Feature.COOKING_POT, MechanicsCopy.cookingPotRefueled(refuel.fuel()));
   }
 
   private void cook(Player player, Sign sign, ItemStack held) {
     var recipe = recipeFor(player, held);
     if (recipe.isEmpty()) {
-      Replies.error(player, Feature.COOKING_POT, "That can't be cooked.");
+      Replies.error(player, Feature.COOKING_POT, MechanicsCopy.cookingPotNotCookable());
       return;
     }
     var cook =
         CookingPot.cook(
             kit.signs().fuel(sign, kit.config().cookingPot().maxFuel()), held.getAmount());
     if (cook.cooked() == 0) {
-      Replies.error(player, Feature.COOKING_POT, "The pot needs fuel first.");
+      Replies.error(player, Feature.COOKING_POT, MechanicsCopy.cookingPotNeedsFuel());
       return;
     }
     var found = recipe.orElseThrow();
@@ -87,9 +87,7 @@ final class CookingPots {
     Items.give(player, result, (long) result.getAmount() * cook.cooked());
     player.giveExp(Math.round(found.getExperience() * cook.cooked()));
     Replies.success(
-        player,
-        Feature.COOKING_POT,
-        "Cooked " + cook.cooked() + "; " + cook.fuel() + " fuel left.");
+        player, Feature.COOKING_POT, MechanicsCopy.cookingPotCooked(cook.cooked(), cook.fuel()));
   }
 
   private static Optional<CookingRecipe<?>> recipeFor(Player player, ItemStack held) {

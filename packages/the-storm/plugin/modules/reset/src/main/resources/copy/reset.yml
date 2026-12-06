@@ -1,0 +1,19 @@
+# Player-facing and staff-facing copy for the reset module.
+
+kick:
+  resetting: "Your player data is being reset. Please rejoin shortly."
+  status_unavailable: "Player reset status is unavailable. Please try again shortly."
+  in_progress: "Your player reset is still finishing. Please try again shortly."
+
+admin:
+  command:
+    description: "Reset a player to first-join state"
+    usage: "Usage: /reset <player>"
+  confirm:
+    prompt: "Repeat /reset {player} within {seconds} seconds to permanently reset that player."
+  complete: "Reset complete for {player}."
+  error:
+    resolve_failed: "Could not resolve that player."
+    never_joined: "That player has not joined before."
+    no_permission: "You do not have permission for that action."
+    reset_failed: "Reset failed; the player remains blocked. Retry the command."

@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.essentials.app.AfkStatus;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerClock;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerStatus;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerTimeStore;
+import com.shepherdjerred.thestorm.mobs.domain.MobsCopy;
 import com.shepherdjerred.thestorm.mobs.domain.config.BeginnerLuck;
 import java.time.Duration;
 import java.time.Instant;
@@ -220,10 +221,8 @@ final class BeginnerProtection implements BeginnerStatus {
           if (player != null && !stopped)
             player.sendMessage(
                 phase == 1
-                    ? "Beginner's luck: difficulty now rises gradually until "
-                        + rules.normalAfter().toHours()
-                        + " active hours. /beginnersluck shows your progress."
-                    : "Your beginner's luck has ended. Wilderness combat is now at normal difficulty.");
+                    ? MobsCopy.beginnerRamping(rules.normalAfter().toHours())
+                    : MobsCopy.beginnerEnded());
         });
   }
 }

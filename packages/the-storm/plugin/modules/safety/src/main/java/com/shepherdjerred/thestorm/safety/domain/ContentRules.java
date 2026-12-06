@@ -9,11 +9,9 @@ import java.util.regex.Pattern;
 
 /** High precision rules; a URL, caps, long text or ordinary profanity is never an offense. */
 public final class ContentRules {
-  private static final String CREDENTIAL_REASON =
-      "Remove credential-shaped content before publishing. No misconduct strike was recorded.";
-  private static final String FLOOD_REASON =
-      "Please slow down; ordinary conversation resumes shortly.";
-  private static final String LINK_SPAM_REASON = "Clear repeated-link spam or explicit slur.";
+  private static final String CREDENTIAL_REASON = SafetyCopy.reasonCredential();
+  private static final String FLOOD_REASON = SafetyCopy.reasonFlood();
+  private static final String LINK_SPAM_REASON = SafetyCopy.reasonLinkSpam();
 
   private static final Pattern PUNCTUATION_BETWEEN_TOKENS =
       Pattern.compile("(?<=[a-z0-9\\s])[._\\-*~+|'`]+(?=[a-z0-9\\s])");
@@ -143,18 +141,14 @@ public final class ContentRules {
     var normalized = normalized(raw);
     var candidate = deobfuscated(normalized);
     if (matchesAny(HATE_PATTERNS, normalized) || matchesAny(HATE_PATTERNS, candidate)) {
-      return Optional.of(
-          new InstantBlock("hate", "Explicit hate speech or slur is not permitted.", true));
+      return Optional.of(new InstantBlock("hate", SafetyCopy.reasonHate(), true));
     }
     if (matchesAny(CSAM_PATTERNS, normalized) || matchesAny(CSAM_PATTERNS, candidate)) {
-      return Optional.of(
-          new InstantBlock("threat", "Explicit child-exploitation content is prohibited.", true));
+      return Optional.of(new InstantBlock("threat", SafetyCopy.reasonThreat(), true));
     }
     if (matchesAny(SELF_HARM_AND_DOXXING_PATTERNS, normalized)
         || matchesAny(SELF_HARM_AND_DOXXING_PATTERNS, candidate)) {
-      return Optional.of(
-          new InstantBlock(
-              "harassment", "Explicit self-harm encouragement or doxxing is not permitted.", true));
+      return Optional.of(new InstantBlock("harassment", SafetyCopy.reasonHarassment(), true));
     }
     return Optional.empty();
   }

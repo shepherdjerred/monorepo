@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.discord.app;
 
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
+import com.shepherdjerred.thestorm.discord.domain.DiscordCopy;
 import com.shepherdjerred.thestorm.economy.app.CurrencyId;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.economy.app.PlayerLeaderboard;
@@ -51,7 +52,7 @@ public final class DiscordReadCommands {
                 reply.accept(relay.stopMessage());
               } else if (failure != null) {
                 logger.error("Could not load Discord /baltop", failure);
-                reply.accept("Could not read crystal standings right now.");
+                reply.accept(DiscordCopy.replyBaltopError());
               } else {
                 reply.accept(DiscordCommandReplies.baltop(ranked, formatter));
               }
@@ -69,7 +70,7 @@ public final class DiscordReadCommands {
                     towns
                         .info(requested)
                         .map(DiscordCommandReplies::town)
-                        .orElse("That town or historic site is not in the public directory."))
+                        .orElseGet(DiscordCopy::replyTownNotFound))
                 .orElseGet(() ->
                     DiscordCommandReplies.towns(towns.page(page, PAGE_SIZE), page, PAGE_SIZE)));
       }

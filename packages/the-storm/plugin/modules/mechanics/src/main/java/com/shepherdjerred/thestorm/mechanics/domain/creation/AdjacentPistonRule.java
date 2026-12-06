@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.mechanics.domain.creation;
 
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.piston.PistonRules;
 import java.util.Optional;
 
@@ -22,7 +23,7 @@ public record AdjacentPistonRule(boolean stickyOnly) implements CreationRule {
     return Optional.of(
         new Refusal(
             stickyOnly
-                ? "Put this sign against a sticky piston."
-                : "Put this sign against a piston."));
+                ? MechanicsCopy.creationAdjacentStickyPiston()
+                : MechanicsCopy.creationAdjacentPiston()));
   }
 }

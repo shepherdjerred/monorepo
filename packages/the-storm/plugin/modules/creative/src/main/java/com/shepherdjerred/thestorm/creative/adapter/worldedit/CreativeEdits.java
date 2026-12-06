@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.creative.adapter.worldedit;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.creative.app.ClaimBook;
 import com.shepherdjerred.thestorm.creative.domain.BlockBox;
+import com.shepherdjerred.thestorm.creative.domain.CreativeCopy;
 import com.shepherdjerred.thestorm.creative.domain.CreativePermissions;
 import com.shepherdjerred.thestorm.creative.domain.EditDecision;
 import com.shepherdjerred.thestorm.creative.domain.PlotArea;
@@ -168,20 +169,20 @@ public final class CreativeEdits implements Listener {
    */
   private @Nullable String refusal(String commandLine, BukkitPlayer actor, Player player) {
     if (EditDecision.blockedCommand(commandLine)) {
-      return "That WorldEdit command is not available in creative.";
+      return CreativeCopy.worldeditBlockedCommand();
     }
     var radius = EditDecision.commandedBrushRadius(commandLine);
     if (radius.isPresent() && !EditDecision.brushFits(radius.getAsInt(), brushRadius)) {
-      return "That brush is larger than the creative cap.";
+      return CreativeCopy.worldeditBrushTooLarge();
     }
     if (busy.contains(player.getUniqueId())) {
-      return "You already have an edit running.";
+      return CreativeCopy.worldeditEditRunning();
     }
     if (!worldName.equals(player.getWorld().getName())) {
-      return "Enter creative before editing that world.";
+      return CreativeCopy.worldeditEnterFirst();
     }
     if (EditDecision.editsWorld(commandLine) && selectionLeaves(actor, player)) {
-      return "That selection leaves the plot.";
+      return CreativeCopy.worldeditSelectionLeavesPlot();
     }
     return null;
   }

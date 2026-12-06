@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.protection.Decision;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.sign.Feature;
 import com.shepherdjerred.thestorm.mechanics.domain.tools.Cycle;
 import io.papermc.paper.registry.RegistryAccess;
@@ -60,7 +61,7 @@ final class PaintingListener implements Listener {
             .toList();
     var next = Cycle.step(sameSize, current, !player.isSneaking());
     if (next.isEmpty() || !painting.setArt(next.orElseThrow(), false)) {
-      Replies.error(player, Feature.PAINTING_SWITCHER, "No other picture fits here.");
+      Replies.error(player, Feature.PAINTING_SWITCHER, MechanicsCopy.paintingNoOtherFits());
     }
   }
 }

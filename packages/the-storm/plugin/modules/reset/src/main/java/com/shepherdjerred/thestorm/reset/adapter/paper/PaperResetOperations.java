@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.reset.adapter.files.VanillaPlayerReset;
 import com.shepherdjerred.thestorm.reset.adapter.luckperms.LuckPermsReset;
 import com.shepherdjerred.thestorm.reset.app.ResetOperations;
+import com.shepherdjerred.thestorm.reset.domain.ResetCopy;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
@@ -44,7 +45,7 @@ public final class PaperResetOperations implements ResetOperations {
       online.setLevel(0);
       online.setExp(0);
       online.setTotalExperience(0);
-      online.kick(Component.text("Your player data is being reset. Please rejoin shortly."));
+      online.kick(Component.text(ResetCopy.kickResetting()));
     }
   }
 

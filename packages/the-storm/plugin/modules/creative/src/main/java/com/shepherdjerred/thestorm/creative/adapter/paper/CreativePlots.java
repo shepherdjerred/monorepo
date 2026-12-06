@@ -24,6 +24,7 @@ import com.shepherdjerred.thestorm.creative.domain.ClaimRefusal;
 import com.shepherdjerred.thestorm.creative.domain.ClaimRequest;
 import com.shepherdjerred.thestorm.creative.domain.ClaimRules;
 import com.shepherdjerred.thestorm.creative.domain.CreativeConfig;
+import com.shepherdjerred.thestorm.creative.domain.CreativeCopy;
 import com.shepherdjerred.thestorm.creative.domain.CreativePermissions;
 import com.shepherdjerred.thestorm.creative.domain.DownloadNames;
 import com.shepherdjerred.thestorm.creative.domain.EditDecision;
@@ -58,7 +59,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class CreativePlots {
 
-  private static final String LABEL = "Creative";
+  private static final String LABEL = CreativeCopy.label();
   private static final int NAME_LIMIT = 32;
   private static final int DESCRIPTION_LIMIT = 140;
 
@@ -254,7 +255,7 @@ public final class CreativePlots {
             at.getBlockX(),
             at.getBlockZ());
     if (found.isEmpty()) {
-      error(player, "No free plot inside the border.");
+      error(player, CreativeCopy.claimNoFreePlot());
       return Command.SINGLE_SUCCESS;
     }
     claimCell(player, found);
@@ -277,7 +278,7 @@ public final class CreativePlots {
         return Command.SINGLE_SUCCESS;
       }
     }
-    error(player, "You have no accessible plot inside the world border.");
+    error(player, CreativeCopy.homeNoneAccessible());
     return Command.SINGLE_SUCCESS;
   }
 
@@ -288,11 +289,11 @@ public final class CreativePlots {
     }
     var id = plotId(player, getString(context, "plot").strip());
     if (id.isPresent() && !inside(id.orElseThrow())) {
-      error(player, "That plot is outside the world border. Its build and ownership remain saved.");
+      error(player, CreativeCopy.homeOutsideBorderSaved());
     } else if (id.isPresent() && canVisit(player, id.orElseThrow())) {
       teleport(player, id.orElseThrow());
     } else if (id.isPresent()) {
-      error(player, "You cannot visit that plot.");
+      error(player, CreativeCopy.errorCannotVisit());
     }
     return Command.SINGLE_SUCCESS;
   }
@@ -306,7 +307,7 @@ public final class CreativePlots {
     if (id.isPresent() && mayEnter(player, book.view(id.orElseThrow()))) {
       teleport(player, id.orElseThrow());
     } else if (id.isPresent()) {
-      error(player, "You cannot visit that plot.");
+      error(player, CreativeCopy.errorCannotVisit());
     }
     return Command.SINGLE_SUCCESS;
   }
@@ -342,24 +343,25 @@ public final class CreativePlots {
     }
     var value = getString(context, "value");
     if (!value.equals("on") && !value.equals("off")) {
-      error(player, "Use on or off.");
+      error(player, CreativeCopy.flagUseOnOff());
       return Command.SINGLE_SUCCESS;
     }
     var on = value.equals("on");
     var parsed = PlotFlag.parse(getString(context, "name"));
     if (parsed.isEmpty()) {
-      error(player, "Unknown flag. Use pvp, use, vehicle, mob-interact, or explosion.");
+      error(player, CreativeCopy.flagUnknown());
       return Command.SINGLE_SUCCESS;
     }
     var flag = parsed.orElseThrow();
     var row = owned(player);
     if (row.isEmpty()) {
-      error(player, "You do not own the plot you are standing on.");
+      error(player, CreativeCopy.errorNotOwner());
       return Command.SINGLE_SUCCESS;
     }
     var current = row.orElseThrow();
+    var state = on ? CreativeCopy.flagStateOn() : CreativeCopy.flagStateOff();
     if (current.flags().contains(flag) == on) {
-      error(player, flag.stored() + " is already " + (on ? "on" : "off") + ".");
+      error(player, CreativeCopy.flagAlreadySet(flag.stored(), state));
       return Command.SINGLE_SUCCESS;
     }
     var next = new LinkedHashSet<>(current.flags());
@@ -371,7 +373,7 @@ public final class CreativePlots {
     persistShared(
         player,
         current.withFlags(next),
-        "Set " + flag.stored() + " " + (on ? "on" : "off") + " for " + current.id().text() + ".");
+        CreativeCopy.flagUpdated(flag.stored(), state, current.id().text()));
     return Command.SINGLE_SUCCESS;
   }
 
@@ -390,7 +392,7 @@ public final class CreativePlots {
     }
     var at = standing(player);
     if (at.isEmpty()) {
-      error(player, "You are standing on a road.");
+      error(player, CreativeCopy.errorStandingOnRoad());
       return Command.SINGLE_SUCCESS;
     }
     var id = at.orElseThrow();
@@ -409,12 +411,12 @@ public final class CreativePlots {
     var any = false;
     for (var view : book.visible()) {
       if (canVisit(player, view.id())) {
-        tell(player, view.id().text() + " " + view.name());
+        tell(player, CreativeCopy.listEntry(view.id().text(), view.name()));
         any = true;
       }
     }
     if (!any) {
-      error(player, "You have no accessible plots inside the world border.");
+      error(player, CreativeCopy.listNoneAccessible());
     }
     return Command.SINGLE_SUCCESS;
   }
@@ -458,7 +460,7 @@ public final class CreativePlots {
     }
     var lines = CatalogDrift.report(book.catalog(), book.stored());
     if (lines.isEmpty()) {
-      success(player, "No catalog drift.");
+      success(player, CreativeCopy.adminNoDrift());
       return Command.SINGLE_SUCCESS;
     }
     for (var line : lines) {
@@ -505,7 +507,7 @@ public final class CreativePlots {
             PlotSurface.DEFAULT,
             Optional.empty(),
             false),
-        new Notice("You claimed " + id.text() + ".", true));
+        new Notice(CreativeCopy.claimClaimed(id.text()), true));
   }
 
   private void changeRole(Player actor, @Nullable Player target, PlotRole role, boolean add) {
@@ -514,25 +516,25 @@ public final class CreativePlots {
     }
     var at = standing(actor);
     if (at.isEmpty()) {
-      error(actor, "Stand on a plot to change who can use it.");
+      error(actor, CreativeCopy.roleStandOnPlot());
       return;
     }
     var id = at.orElseThrow();
     var view = book.view(id);
     if (view.owner().isEmpty()) {
-      error(actor, "That plot has no owner.");
+      error(actor, CreativeCopy.roleNoOwner());
       return;
     }
     if (!mayGrant(actor, view, role)) {
-      error(actor, "You cannot change that role.");
+      error(actor, CreativeCopy.roleCannotChange());
       return;
     }
     if (target.getUniqueId().equals(view.owner().orElseThrow())) {
-      error(actor, "That player owns the plot.");
+      error(actor, CreativeCopy.roleTargetOwnsPlot());
       return;
     }
     if (target.getUniqueId().equals(actor.getUniqueId())) {
-      error(actor, "You cannot change your own role.");
+      error(actor, CreativeCopy.roleCannotChangeOwn());
       return;
     }
     var row = claimHere(id, view);
@@ -540,16 +542,16 @@ public final class CreativePlots {
     var current = members.get(target.getUniqueId());
     if (add) {
       if (current == role) {
-        error(actor, "That player is already " + roleName(role) + ".");
+        error(actor, CreativeCopy.roleAlreadyHas(roleName(role)));
         return;
       }
       if (!owner(actor, view) && current != null) {
-        error(actor, "Only the owner can change that role.");
+        error(actor, CreativeCopy.roleOwnerOnly());
         return;
       }
       members.put(target.getUniqueId(), role);
     } else if (current != role) {
-      error(actor, "That player is not " + roleName(role) + ".");
+      error(actor, CreativeCopy.roleDoesNotHave(roleName(role)));
       return;
     } else {
       members.remove(target.getUniqueId());
@@ -571,9 +573,9 @@ public final class CreativePlots {
 
   private static String roleName(PlotRole role) {
     return switch (role) {
-      case MEMBER -> "a member";
-      case TRUSTED -> "trusted";
-      case DENIED -> "denied";
+      case MEMBER -> CreativeCopy.roleNameMember();
+      case TRUSTED -> CreativeCopy.roleNameTrusted();
+      case DENIED -> CreativeCopy.roleNameDenied();
     };
   }
 
@@ -581,15 +583,15 @@ public final class CreativePlots {
     var plot = id.text();
     if (!add) {
       return switch (role) {
-        case MEMBER -> "Removed member " + name + " from " + plot + ".";
-        case TRUSTED -> "Removed trust for " + name + " on " + plot + ".";
-        case DENIED -> "Allowed " + name + " onto " + plot + ".";
+        case MEMBER -> CreativeCopy.roleRemovedMember(name, plot);
+        case TRUSTED -> CreativeCopy.roleRemovedTrusted(name, plot);
+        case DENIED -> CreativeCopy.roleRemovedDenied(name, plot);
       };
     }
     return switch (role) {
-      case MEMBER -> "Added " + name + " as a member of " + plot + ".";
-      case TRUSTED -> "Trusted " + name + " on " + plot + ".";
-      case DENIED -> "Denied " + name + " on " + plot + ".";
+      case MEMBER -> CreativeCopy.roleAddedMember(name, plot);
+      case TRUSTED -> CreativeCopy.roleAddedTrusted(name, plot);
+      case DENIED -> CreativeCopy.roleAddedDenied(name, plot);
     };
   }
 
@@ -624,14 +626,12 @@ public final class CreativePlots {
 
   private void rename(Player player, String text, boolean name) {
     if (!ClaimRules.textFits(text, name ? NAME_LIMIT : DESCRIPTION_LIMIT)) {
-      error(
-          player,
-          name ? "Use a name up to 32 characters." : "Use a description up to 140 characters.");
+      error(player, name ? CreativeCopy.textNameTooLong() : CreativeCopy.textDescriptionTooLong());
       return;
     }
     var row = owned(player);
     if (row.isEmpty()) {
-      error(player, "You do not own the plot you are standing on.");
+      error(player, CreativeCopy.errorNotOwner());
       return;
     }
     var current = row.orElseThrow();
@@ -639,22 +639,22 @@ public final class CreativePlots {
         name
             ? current.withText(text, current.description())
             : current.withText(current.name(), text);
-    persist(player, next, "Saved " + current.id().text() + ".");
+    persist(player, next, CreativeCopy.textSaved(current.id().text()));
   }
 
   private void copy(Player player) {
     var at = standing(player);
     if (at.isEmpty()) {
-      error(player, "Stand on a plot to download it.");
+      error(player, CreativeCopy.downloadStandOnPlot());
       return;
     }
     var view = book.view(at.orElseThrow());
     if (!canUseClaim(player, view)) {
-      error(player, "You cannot download that plot.");
+      error(player, CreativeCopy.downloadCannotDownload());
       return;
     }
     if (player.getServer().getPluginManager().getPlugin("WorldEdit") == null) {
-      error(player, "WorldEdit is not available.");
+      error(player, CreativeCopy.errorWorldeditUnavailable());
       return;
     }
     var id = at.orElseThrow();
@@ -666,7 +666,7 @@ public final class CreativePlots {
                   world, grid.bounds(id), world.getMinHeight(), world.getMaxHeight() - 1));
     } catch (RuntimeException failure) {
       context.logger().error("Creative download failed for {}", id.text(), failure);
-      error(player, "That plot could not be copied.");
+      error(player, CreativeCopy.errorCopyFailed());
       return;
     }
     var file = DownloadNames.file(id);
@@ -683,12 +683,12 @@ public final class CreativePlots {
     if (failure != null) {
       context.logger().error("Creative schematic was not written: {}", file, failure);
       if (player.isOnline()) {
-        error(player, "That plot could not be saved.");
+        error(player, CreativeCopy.downloadSaveFailed());
       }
       return;
     }
     if (player.isOnline()) {
-      success(player, "Saved " + file + " for you to fetch outside the world. It is not mailed.");
+      success(player, CreativeCopy.downloadSaved(file));
     }
   }
 
@@ -698,16 +698,16 @@ public final class CreativePlots {
     }
     var at = standing(actor);
     if (at.isEmpty()) {
-      error(actor, "Stand on a plot to assign it.");
+      error(actor, CreativeCopy.adminStandOnPlotAssign());
       return;
     }
     var id = at.orElseThrow();
     if (linked(id)) {
-      error(actor, "Unlink this plot before assigning it.");
+      error(actor, CreativeCopy.adminUnlinkBeforeAssign());
       return;
     }
     if (!inside(id)) {
-      error(actor, "That plot is outside the world border.");
+      error(actor, CreativeCopy.errorOutsideBorder());
       return;
     }
     var view = book.view(id);
@@ -725,7 +725,7 @@ public final class CreativePlots {
             view.surface(),
             Optional.empty(),
             false),
-        "Assigned " + id.text() + " to " + target.getName() + ".");
+        CreativeCopy.adminAssigned(id.text(), target.getName()));
   }
 
   private void removeClaim(CommandSender actor, PlotId id, String ok) {
@@ -748,7 +748,7 @@ public final class CreativePlots {
       restore(removal.id(), removal.previous());
       context.logger().error("Creative unclaim failed for {}", removal.id().text(), failure);
       if (listening(removal.actor())) {
-        error(removal.actor(), "That could not be saved.");
+        error(removal.actor(), CreativeCopy.errorSaveFailed());
       }
       return;
     }
@@ -832,7 +832,7 @@ public final class CreativePlots {
       }
       context.logger().error("Creative claim save failed", failure);
       if (listening(batch.sender())) {
-        error(batch.sender(), "That could not be saved.");
+        error(batch.sender(), CreativeCopy.errorSaveFailed());
       }
       return;
     }
@@ -865,7 +865,7 @@ public final class CreativePlots {
           .logger()
           .error("Creative claim save failed for {}", pending.claim().id().text(), failure);
       if (listening(pending.sender())) {
-        error(pending.sender(), "That could not be saved.");
+        error(pending.sender(), CreativeCopy.errorSaveFailed());
       }
       return;
     }
@@ -925,11 +925,11 @@ public final class CreativePlots {
       return false;
     }
     if (!book.ready()) {
-      error(player, "Creative claims are still loading.");
+      error(player, CreativeCopy.errorLoading());
       return false;
     }
     if (!world.getName().equals(player.getWorld().getName())) {
-      error(player, "Enter creative before using that command.");
+      error(player, CreativeCopy.errorEnterFirst());
       return false;
     }
     return true;
@@ -979,7 +979,7 @@ public final class CreativePlots {
   private Optional<PlotId> plotId(Player player, String text) {
     var id = PlotId.parse(text);
     if (id.isEmpty()) {
-      error(player, "Use a plot id like 2;1.");
+      error(player, CreativeCopy.errorInvalidPlotId());
     }
     return id;
   }
@@ -989,7 +989,7 @@ public final class CreativePlots {
         com.shepherdjerred.thestorm.core.players.PlayerHandles.online(actor.getServer(), name)
             .orElse(null);
     if (target == null || !Humans.isHuman(target)) {
-      error(actor, "That player is not online.");
+      error(actor, CreativeCopy.errorPlayerOffline());
       return null;
     }
     return target;
@@ -1018,18 +1018,21 @@ public final class CreativePlots {
   }
 
   private static String describe(PlotView view) {
-    var owner = view.staffHeld() ? "staff" : view.owner().map(UUID::toString).orElse("nobody");
-    return view.id().text() + " owner " + owner + " " + view.name() + " " + view.description();
+    var owner =
+        view.staffHeld()
+            ? CreativeCopy.infoOwnerStaff()
+            : view.owner().map(UUID::toString).orElseGet(CreativeCopy::infoOwnerNobody);
+    return CreativeCopy.infoSummary(view.id().text(), owner, view.name(), view.description());
   }
 
   private static String message(ClaimRefusal refusal) {
     return switch (refusal) {
-      case ROAD -> "Stand on a plot to claim it.";
-      case OUTSIDE -> "That plot is outside the world border.";
-      case ALREADY -> "You already own that plot.";
-      case OWNED -> "Someone else owns that plot.";
-      case STAFF_HELD -> "Staff hold that plot.";
-      case CAP -> "You have reached the claim cap.";
+      case ROAD -> CreativeCopy.claimRefusalRoad();
+      case OUTSIDE -> CreativeCopy.errorOutsideBorder();
+      case ALREADY -> CreativeCopy.claimRefusalAlready();
+      case OWNED -> CreativeCopy.claimRefusalOwned();
+      case STAFF_HELD -> CreativeCopy.claimRefusalStaffHeld();
+      case CAP -> CreativeCopy.claimRefusalCap();
     };
   }
 

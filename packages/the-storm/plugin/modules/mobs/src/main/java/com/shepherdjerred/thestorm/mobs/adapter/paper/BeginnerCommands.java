@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.mobs.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.mobs.app.BeginnerStatus;
+import com.shepherdjerred.thestorm.mobs.domain.MobsCopy;
 import io.papermc.paper.command.brigadier.Commands;
 import java.time.Duration;
 import java.util.Locale;
@@ -17,7 +18,7 @@ final class BeginnerCommands {
             .executes(command -> {
               var sender = command.getSource().getSender();
               if (!(sender instanceof Player player)) {
-                sender.sendMessage("Only players have beginner's luck.");
+                sender.sendMessage(MobsCopy.commandPlayersOnly());
                 return 0;
               }
               var _ =
@@ -28,25 +29,22 @@ final class BeginnerCommands {
                             if (!player.isOnline()) return;
                             if (failure != null) {
                               context.logger().error("Could not read beginner status", failure);
-                              player.sendMessage(
-                                  "Your beginner protection is still loading. Try again shortly.");
+                              player.sendMessage(MobsCopy.commandLoading());
                             } else player.sendMessage(describe(status));
                           },
                           context.scheduler().mainThread());
               return 1;
             })
             .build(),
-        "Show your beginner protection and active playtime");
+        MobsCopy.commandDescription());
   }
 
   static String describe(BeginnerStatus.Status status) {
-    if (!status.enabled()) return "Beginner's luck is off.";
-    if (status.active().compareTo(status.normalAfter()) >= 0) return "Beginner's luck has ended.";
-    return "Wilderness mobs are gentler for "
-        + hours(status.normalAfter().minus(status.active()))
-        + " more active hours. You take "
-        + Math.round(status.damageMultiplier() * 100)
-        + "% of ordinary mob damage. You and survival NPCs cannot hurt each other during this time.";
+    if (!status.enabled()) return MobsCopy.statusOff();
+    if (status.active().compareTo(status.normalAfter()) >= 0) return MobsCopy.statusEnded();
+    return MobsCopy.statusActive(
+        hours(status.normalAfter().minus(status.active())),
+        Math.round(status.damageMultiplier() * 100));
   }
 
   private static String hours(Duration duration) {

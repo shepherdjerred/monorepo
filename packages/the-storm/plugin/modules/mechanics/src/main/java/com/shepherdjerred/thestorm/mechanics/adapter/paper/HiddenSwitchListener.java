@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.protection.Decision;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
+import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.sign.Feature;
 import com.shepherdjerred.thestorm.mechanics.domain.sign.Mechanism;
 import java.time.Duration;
@@ -115,7 +116,7 @@ final class HiddenSwitchListener implements Listener {
       }
     }
     if (flipped == 0) {
-      Replies.error(player, Feature.HIDDEN_SWITCH, "No lever or button beside the switch sign.");
+      Replies.error(player, Feature.HIDDEN_SWITCH, MechanicsCopy.hiddenSwitchNoSwitch());
     }
   }
 
