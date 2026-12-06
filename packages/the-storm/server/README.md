@@ -216,12 +216,15 @@ sits outside `pr/assets/` and the public bucket keeps it. Compile stays on the
 public 24.1 API. Multiverse loads resource worlds before TheStorm; the world module
 validates those worlds and does not generate them during startup.
 
-Players see the map as **LiveMap**. `build-livemap.sh` extracts its frontend
-from the checksum-verified BlueMap jar and brands titles, metadata, application
-names, error text, and screenshot filenames. The owned icon and social image in
-`server/livemap/` match the player docs. It preserves the plugin artifact,
-JavaScript API, and upstream credits. Changed assets and translations use
-content hashes in their URLs so cached default branding cannot leak through.
+Players see the map as **LiveMap**. `build-livemap.sh` extracts BlueMap's WebGL
+engine and translations from the checksum-verified BlueMap jar, replaces only
+the upstream Vue `#app` mount with a `storm:bluemap-ready`/`loaded` bootstrap
+hook, and merges it with The Storm's first-party UI built from
+`packages/storm-livemap` (`_storm-livemap-ui` Bake target). The owned icon and
+social image in `server/livemap/` match the player docs. It preserves the plugin
+artifact, `window.bluemap`/`window.BlueMap` JavaScript API, and upstream credits.
+Changed assets and translations use content hashes in their URLs so cached
+default branding cannot leak through.
 The entrypoint copies only these static files into `bluemap/web` on each boot;
 it never prunes that webroot or replaces settings, maps, or live data. Non-root
 installs use the runtime UID and volume group, including root-owned PVC mounts.

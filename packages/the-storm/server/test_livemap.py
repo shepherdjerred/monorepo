@@ -13,6 +13,17 @@ from typing import Any
 
 SERVER = Path(__file__).resolve().parent
 
+DEFAULT_ENGINE_SCRIPT = (
+    'window.BlueMap={};fetch("./lang/settings.conf");fetch(`./lang/${locale}.conf`);'
+    'const message="Failed to load BlueMap webapp!",alt="bluemap logo";'
+    'const filename="bluemap-screenshot.png";'
+    'async function load(){const i=new BlueMapApp(document.getElementById("map-container"));'
+    'window.bluemap=i,window.BlueMap=BlueMap;'
+    'const e=createApp(App,{i18nModule,render:n=>n(App)});'
+    'e.config.globalProperties.$bluemap=i,e.use(i18nModule),'
+    'await loadLanguageSettings(),await e.mount("#app").$nextTick(),await i.load()}'
+)
+
 
 class LiveMapTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -20,25 +31,18 @@ class LiveMapTests(unittest.TestCase):
         self.addCleanup(self.scratch.cleanup)
         self.root = Path(self.scratch.name)
         self.jar = self.root / "BlueMap.jar"
+        self.ui_dist = self.root / "ui-dist"
         self.output = self.root / "frontend"
-        self.script = (
-            'window.BlueMap={};fetch("./lang/settings.conf");fetch(`./lang/${locale}.conf`);'
-            'const message="Failed to load BlueMap webapp!",alt="bluemap logo";'
-            'const filename="bluemap-screenshot.png";'
-        )
+        self.script = DEFAULT_ENGINE_SCRIPT
 
     def fixture(self, script: str | None = None) -> None:
         inner = io.BytesIO()
         with zipfile.ZipFile(inner, "w") as web:
-            web.writestr(
-                "index.html",
-                '<html><head><title>BlueMap</title><meta name="og:title" content="BlueMap">'
-                '<meta name="og:image" content="https://avatars.githubusercontent.com/u/42522657?s=200&v=4">'
-                '<link rel="icon" href="./assets/favicon-original.png">'
-                '<script src="./assets/index-original.js"></script>'
-                '<link rel="manifest" href="./assets/manifest-original.webmanifest"></head></html>',
-            )
+            web.writestr("index.html", "<html><head><title>BlueMap</title></head></html>")
             web.writestr("assets/index-original.js", self.script if script is None else script)
+            web.writestr("assets/index-original.css", ".bm-legacy { color: red; }")
+            web.writestr("assets/favicon-original.png", b"upstream-favicon")
+            web.writestr("assets/poi.svg", "<svg/>")
             web.writestr("assets/manifest-original.webmanifest", json.dumps({"name": "BlueMap"}))
             for locale in ("en", "de"):
                 web.writestr(
@@ -52,10 +56,33 @@ class LiveMapTests(unittest.TestCase):
         with zipfile.ZipFile(self.jar, "w") as jar:
             jar.writestr("de/bluecolored/bluemap/webapp.zip", inner.getvalue())
 
+        (self.ui_dist / "assets").mkdir(parents=True, exist_ok=True)
+        (self.ui_dist / "storm" / "brand").mkdir(parents=True, exist_ok=True)
+        (self.ui_dist / "index.html").write_text(
+            '<!doctype html><html lang="en"><head>'
+            '<title>LiveMap</title>'
+            '<link rel="icon" type="image/svg+xml" href="./storm/brand/favicon.svg" />'
+            '<script type="module" crossorigin src="./assets/storm-livemap-abcd1234.js"></script>'
+            '<link rel="stylesheet" crossorigin href="./assets/storm-livemap-abcd1234.css">'
+            '</head><body><div id="map-container"></div><div id="app"></div></body></html>'
+        )
+        (self.ui_dist / "assets" / "storm-livemap-abcd1234.js").write_text("console.log('storm-livemap');")
+        (self.ui_dist / "assets" / "storm-livemap-abcd1234.js.map").write_text('{"version":3}')
+        (self.ui_dist / "assets" / "storm-livemap-abcd1234.css").write_text(".lm-stage{height:100%}")
+        (self.ui_dist / "storm" / "brand" / "mark.svg").write_text("<svg>TS</svg>")
+
     def build(self, output: Path | None = None) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            ["bash", str(SERVER / "build-livemap.sh"), str(self.jar), str(output or self.output)],
-            capture_output=True, text=True, timeout=10,
+            [
+                "bash",
+                str(SERVER / "build-livemap.sh"),
+                str(self.jar),
+                str(output or self.output),
+                str(self.ui_dist),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
         )
 
     def install(
@@ -68,22 +95,38 @@ class LiveMapTests(unittest.TestCase):
         definitions = (SERVER / "storm-entrypoint.sh").read_text().split("\nmain() {\n")[0]
         metadata = (volume or self.root).stat()
         return subprocess.run(
-            ["bash", "-c", definitions + '\ninstall_livemap "$1" "$2" "$3" "$4"',
-             "test", str(self.output), str(target), str(metadata.st_uid), str(metadata.st_gid)],
-            capture_output=True, text=True, timeout=10, **identity,
+            [
+                "bash",
+                "-c",
+                definitions + '\ninstall_livemap "$1" "$2" "$3" "$4"',
+                "test",
+                str(self.output),
+                str(target),
+                str(metadata.st_uid),
+                str(metadata.st_gid),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            **identity,
         )
 
-    def test_brands_static_assets_preserving_plugin_api_and_attribution(self):
+    def test_merges_storm_ui_with_headless_bluemap_engine(self):
         self.fixture()
         jar_hash = hashlib.sha256(self.jar.read_bytes()).hexdigest()
         result = self.build()
         self.assertEqual(result.returncode, 0, result.stderr)
+
         html = (self.output / "index.html").read_text()
+        self.assertIn("<title>LiveMap</title>", html)
         self.assertNotIn("BlueMap", html)
-        self.assertNotIn("avatars.githubusercontent.com", html)
+        self.assertIn('id="map-container"', html)
+        self.assertIn('id="app"', html)
+
         icon = next((self.output / "assets").glob("livemap-icon-*.svg"))
         self.assertIn(icon.name, html)
         self.assertEqual(icon.read_bytes(), (SERVER / "livemap/favicon.svg").read_bytes())
+
         preview = next((self.output / "assets").glob("livemap-social-*.png"))
         preview_url = f"https://bluemap.ts-mc.net/assets/{preview.name}"
         self.assertIn(f'property="og:image" content="{preview_url}"', html)
@@ -92,17 +135,32 @@ class LiveMapTests(unittest.TestCase):
         self.assertIn('property="og:image:width" content="1200"', html)
         self.assertIn('property="og:image:height" content="630"', html)
         self.assertIn('rel="apple-touch-icon"', html)
-        entry = next((self.output / "assets").glob("livemap-*.js"))
-        self.assertIn(entry.name, html)
-        self.assertIn("window.BlueMap={}", entry.read_text())
-        self.assertIn("Failed to load LiveMap!", entry.read_text())
-        self.assertIn("livemap-screenshot.png", entry.read_text())
+
+        engine = next((self.output / "assets").glob("bluemap-engine-*.js"))
+        engine_text = engine.read_text()
+        self.assertIn(engine.name, html)
+        self.assertIn("window.bluemap=i,window.BlueMap=BlueMap", engine_text)
+        self.assertIn("storm:bluemap-ready", engine_text)
+        self.assertIn("storm:bluemap-loaded", engine_text)
+        self.assertNotIn('mount("#app")', engine_text)
+        self.assertIn("Failed to load LiveMap!", engine_text)
+        self.assertIn("livemap-screenshot.png", engine_text)
+
+        self.assertTrue((self.output / "assets" / "storm-livemap-abcd1234.js").exists())
+        self.assertTrue((self.output / "assets" / "storm-livemap-abcd1234.css").exists())
+        self.assertFalse((self.output / "assets" / "storm-livemap-abcd1234.js.map").exists())
+        self.assertEqual((self.output / "storm" / "brand" / "mark.svg").read_text(), "<svg>TS</svg>")
+        self.assertTrue((self.output / "assets" / "poi.svg").exists())
+        self.assertEqual(list((self.output / "assets").glob("index-*.css")), [])
+        self.assertEqual(list((self.output / "assets").glob("favicon-*.png")), [])
+
         translations = next(self.output.glob("livemap-lang-*"))
-        self.assertIn(translations.name, entry.read_text())
+        self.assertIn(translations.name, engine_text)
         for locale in ("en", "de"):
             text = (translations / f"{locale}.conf").read_text()
             self.assertIn('pageTitle: "LiveMap - {map}"', text)
             self.assertIn("Generated using BlueMap", text)
+
         manifest = next((self.output / "assets").glob("*.webmanifest"))
         self.assertEqual(json.loads(manifest.read_text())["name"], "LiveMap")
         app_icons = json.loads(manifest.read_text())["icons"]
@@ -113,6 +171,7 @@ class LiveMapTests(unittest.TestCase):
             self.assertEqual(int.from_bytes(image[16:20], "big"), size)
             self.assertEqual(entry["type"], "image/png")
         self.assertIn(manifest.name, html)
+
         for path in ("sql.php", "settings.json", "maps"):
             self.assertFalse((self.output / path).exists())
         self.assertEqual(hashlib.sha256(self.jar.read_bytes()).hexdigest(), jar_hash)
@@ -133,23 +192,29 @@ class LiveMapTests(unittest.TestCase):
         self.assertNotEqual(retry.returncode, 0)
         self.assertIn("output directory must be empty", retry.stderr)
 
-    def test_changed_upstream_contract_fails(self):
+    def test_changed_upstream_contracts_fail_loudly(self):
         self.fixture(self.script.replace("./lang/", "./locales/"))
         result = self.build()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("unexpected language loader", result.stderr)
+
+        second = self.root / "boot-drift"
+        self.fixture(self.script.replace('e.mount("#app")', 'e.mount("#root")'))
+        boot_result = self.build(second)
+        self.assertNotEqual(boot_result.returncode, 0)
+        self.assertIn("unexpected viewer Vue bootstrap", boot_result.stderr)
 
     def test_fresh_install_has_writable_data_volume_permissions(self):
         self.fixture()
         result = self.build()
         self.assertEqual(result.returncode, 0, result.stderr)
         target = self.root / "bluemap" / "web"
-        # Root-run Linux CI also exercises a different Minecraft/data owner.
         ownership = (1000, 1000) if os.getuid() == 0 else (os.getuid(), os.getgid())
         if os.getuid() == 0:
             os.chown(self.root, *ownership)
         result = self.install(target)
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((target / "storm" / "brand" / "mark.svg").exists())
         for path in (target.parent, target, *target.rglob("*")):
             stat = path.stat()
             self.assertEqual((stat.st_uid, stat.st_gid), ownership)
@@ -161,8 +226,6 @@ class LiveMapTests(unittest.TestCase):
         result = self.build()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.root.chmod(0o755)
-        # The Docker fetch stage makes its final /out tree readable by runtime
-        # users; zipfile's synthetic entries otherwise extract with mode 0600.
         for path in self.output.rglob("*"):
             path.chmod(0o755 if path.is_dir() else 0o644)
         volume = self.root / "volume"
@@ -183,8 +246,6 @@ class LiveMapTests(unittest.TestCase):
         result = self.build()
         self.assertEqual(result.returncode, 0, result.stderr)
         target = self.root / "web"
-        # The installer receives the data volume's identity. A setgid temporary
-        # directory can inherit a shared group distinct from the process group.
         volume = self.root.stat()
         ownership = (volume.st_uid, volume.st_gid)
         retained = {"settings.json": b"live settings", "maps/world/tile": b"terrain", "assets/old.js": b"cached"}
@@ -223,10 +284,14 @@ class LiveMapTests(unittest.TestCase):
         for _ in range(2):
             result = self.install(cache / "web", volume, user=1000, group=3000, extra_groups=[2000])
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual((cache.stat().st_uid, cache.stat().st_gid, cache.stat().st_mode & 0o7777),
-                             (0, 2000, 0o2770))
-            self.assertEqual((cache / "web" / "index.html").read_bytes(),
-                             (self.output / "index.html").read_bytes())
+            self.assertEqual(
+                (cache.stat().st_uid, cache.stat().st_gid, cache.stat().st_mode & 0o7777),
+                (0, 2000, 0o2770),
+            )
+            self.assertEqual(
+                (cache / "web" / "index.html").read_bytes(),
+                (self.output / "index.html").read_bytes(),
+            )
             self.assertEqual(retained.read_bytes(), b"verified existing render")
 
 

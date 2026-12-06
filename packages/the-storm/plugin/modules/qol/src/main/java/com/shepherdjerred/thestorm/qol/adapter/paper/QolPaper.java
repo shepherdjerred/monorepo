@@ -187,6 +187,7 @@ public final class QolPaper {
     var commands = new QolCommands(runtime, app.graves(), policy);
     var bankCommands = new BankCommands(bankListener);
     var sortCommands = new SortCommands(sortBehavior);
+    var liveMapCommands = new LiveMapCommands();
     context
         .lifecycle()
         .registerEventHandler(
@@ -195,6 +196,7 @@ public final class QolPaper {
               commands.register(event.registrar());
               bankCommands.register(event.registrar());
               sortCommands.register(event.registrar());
+              liveMapCommands.register(event.registrar());
             });
 
     paper.listeners.add(new GraveListener(deaths, opening, upkeep, safe));

@@ -118,10 +118,14 @@ export const TARGET_PATH_PREFIXES: Readonly<Record<string, readonly string[]>> =
       "packages/the-storm/plugin/",
       "packages/the-storm/server/",
       "packages/the-storm/public-status.json",
-      // The Dockerfile also reads these named contexts during plugin compilation.
+      // The Dockerfile also reads these named contexts during plugin compilation
+      // and the storm-livemap UI build stage.
       "packages/feature-flags/src/managed-flag-inventory.json",
       "packages/mc-harness/src/protocol/evidence-contract.json",
       "packages/storm-brain/contracts/content-moderation.json",
+      "packages/storm-livemap/",
+      "packages/storm-theme/",
+      "packages/loaded/",
       // glitter-boys-launcher's context is its package; the image compiles the
       // Cargo workspace there.
       "packages/glitter-boys-launcher/.dockerignore",

@@ -1,0 +1,26 @@
+# `@shepherdjerred/storm-livemap`
+
+First-party React + TypeScript LiveMap HUD for [The Storm](https://ts-mc.net) (`bluemap.ts-mc.net` / `livemap.ts-mc.net`), driving BlueMap 5.29's WebGL/Three.js `BlueMapApp` (`window.bluemap`) engine.
+
+## Architecture
+
+- **Concept C Spatial HUD**: Full-bleed WebGL canvas (`#map-container`) with a centered floating top **Storm Island** (brand/site menu, grouped world switcher, unified search, quick theme pill), contextual **Status Banner** (auto-locate, household disambiguation, live follow, free flight), **Bottom Spatial Dock** (`Players`, `Layers`, `Display`, `Locate Me`, `3D/2D/Fly`, 60fps rotating Compass Rose, zoom, spawn reset, screenshot, share permalink, fullscreen), and bottom-left tabular-nums **Coordinate HUD**.
+- **Storm Theme Integration**: Uses `@shepherdjerred/storm-theme` (`--storm-*` tokens across all 13 seasonal palettes × light/dark), synced with `ts-mc.net/storm-theme/` and `storm:viewer-loaded`, with falling seasonal particles suppressed over the 3D canvas (`data-storm-effects="off"`).
+- **4-Tier Find Me Cascade**:
+  1. Explicit URL query (`?follow=<name>` or `?player=<name>`, e.g. from `/livemap` in-game).
+  2. Remembered identity in `localStorage` (`storm-livemap-me`).
+  3. Signed-in Storm Forum username (`storm:viewer-loaded`).
+  4. Privacy-safe ephemeral IP-hash lookup (`GET https://stats.ts-mc.net/api/v1/livemap/locate-me`).
+
+## Development
+
+```bash
+# Run against upstream live BlueMap worlds (proxies /settings.json and /maps)
+bun run dev
+
+# Offline preview with deterministic mock worlds, markers, and players
+# Open http://127.0.0.1:7429/?mock=1
+
+# Focused checks
+bunx turbo run build typecheck test lint --filter=@shepherdjerred/storm-livemap
+```

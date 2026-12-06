@@ -6,6 +6,7 @@ import {
   type EnvMap,
 } from "./config.ts";
 import { initStormStatsFlags, shutdownStormStatsFlags } from "./flags.ts";
+import { LiveMapPresenceCache } from "./livemap-presence.ts";
 import { createStormStatsMetrics, type StormStatsMetrics } from "./metrics.ts";
 import { DEFAULT_CLIENT_ROOT } from "./static.ts";
 import { StormStatsStore } from "./store.ts";
@@ -50,6 +51,7 @@ export async function startStormStatsServer(
   });
 
   const store = StormStatsStore.open(bootstrap.databasePath);
+  const liveMapPresence = new LiveMapPresenceCache();
   const startedServers: ReturnType<typeof Bun.serve>[] = [];
 
   try {
@@ -70,6 +72,11 @@ export async function startStormStatsServer(
       publicEnabled: () => behavior.value("publicEnabled"),
       metrics,
       clientRoot,
+      liveMapPresence,
+      ...(bootstrap.ingestToken === undefined
+        ? {}
+        : { liveMapHmacSecret: bootstrap.ingestToken }),
+      allowDevCors: bootstrap.environment !== "production",
     });
 
     const publicServer = Bun.serve({
@@ -114,6 +121,7 @@ export async function startStormStatsServer(
         ingestToken: bootstrap.ingestToken,
         ingestEnabled: () => behavior.value("ingestEnabled"),
         metrics,
+        liveMapPresence,
       });
       ingestServer = Bun.serve({
         port: bootstrap.ingestPort,
