@@ -62,14 +62,6 @@ vi.doMock("../../discord/channel.js", () => ({
   ChannelSendError,
 }));
 
-// Mock the S3 query module to avoid AWS configuration issues in tests
-vi.doMock("../../../storage/s3-query.js", () => ({
-  queryMatchesByDateRange: async () => {
-    // Return empty array - tests are focused on posting logic, not match data
-    return [];
-  },
-}));
-
 // Mock the S3 leaderboard save function to avoid AWS configuration issues in tests
 vi.doMock("../../../storage/s3-leaderboard.js", () => ({
   loadHistoricalLeaderboardSnapshots: async () => [],

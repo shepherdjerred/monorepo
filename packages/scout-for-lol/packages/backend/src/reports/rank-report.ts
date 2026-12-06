@@ -11,7 +11,6 @@ import type {
   ScoutQlPlan,
 } from "@scout-for-lol/data/model/scoutql/parse/plan.ts";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
-import { calculateLeaderboard } from "#src/league/competition/leaderboard.ts";
 import type { RankedLeaderboardEntry } from "#src/league/competition/leaderboard-types.ts";
 import { collectAggregateColumnNames } from "#src/reports/duckdb/aggregate-sql.ts";
 import {
@@ -89,6 +88,10 @@ export async function rankReportResult(
   if (competition.serverId !== serverId) {
     throw new Error("Report competition does not belong to this server.");
   }
+  // Dynamic import breaks the eager cycle with leaderboard.ts, whose match
+  // criteria evaluate through query-engine.ts (which dispatches rank sources here).
+  const { calculateLeaderboard } =
+    await import("#src/league/competition/leaderboard.ts");
   const leaderboard = await calculateLeaderboard(input.prisma, competition);
   const showsRankNames = competition.criteria.type === "HIGHEST_RANK";
 

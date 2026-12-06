@@ -1,19 +1,15 @@
 import {
   ChallengeContractV1Schema,
   ChallengeCoverageSchema,
-  ChallengeEvidenceMatchSchema,
   ChallengeProgressSchema,
-  LeaguePuuidSchema,
-  RiotMatchIdSchema,
-  challengeNeedsTimeline,
-  evaluateChallengeContract,
 } from "@scout-for-lol/data";
 import type {
   ScoutChallengeRunRecomputeInput,
   ScoutChallengeRunRecomputePageResult,
 } from "@scout-for-lol/temporal";
+import type { ScoutChallengeRunRecomputeResult } from "@scout-for-lol/temporal/contracts";
 import { prisma } from "#src/database/index.ts";
-import { fetchChallengeEvidence } from "#src/progression/challenges/evidence.ts";
+import { evaluateChallengeContractInDuckDb } from "#src/progression/challenges/duckdb-evaluator.ts";
 import { ChallengeSelectedAccountsSchema } from "#src/progression/challenges/run-store.ts";
 import { parseProgressionJson } from "#src/progression/json.ts";
 import {
@@ -21,8 +17,6 @@ import {
   challengeRecomputeDuration,
   challengeRunCompletions,
 } from "#src/metrics/progression.ts";
-
-const PAGE_SIZE = 250;
 
 function progressCompleted(
   progress: ReturnType<typeof ChallengeProgressSchema.parse>,
@@ -81,152 +75,15 @@ export async function markChallengeRunRecomputeFailure(
   );
 }
 
-async function finalizeRevision(
+/**
+ * Evaluate an entire `ChallengeRunRevision` directly in DuckDB over the shared
+ * admitted match/timeline contract runtime and commit its `ChallengeRunSnapshot`
+ * without paging per-match rows through PostgreSQL.
+ */
+export async function recomputeChallengeRun(
   input: ScoutChallengeRunRecomputeInput,
-): Promise<void> {
-  const [run, revisionForMetrics] = await Promise.all([
-    prisma.challengeRun.findUniqueOrThrow({ where: { id: input.runId } }),
-    prisma.challengeRunRevision.findUniqueOrThrow({
-      where: {
-        runId_revision: { runId: input.runId, revision: input.revision },
-      },
-    }),
-  ]);
-  const contract = parseProgressionJson(
-    run.frozenContractJson,
-    ChallengeContractV1Schema,
-  );
-  const rows = await prisma.challengeRunEvidence.findMany({
-    where: { runId: input.runId, revision: input.revision },
-    orderBy: [{ gameEndAt: "asc" }, { matchId: "asc" }, { puuid: "asc" }],
-  });
-  const evaluated = evaluateChallengeContract(
-    contract,
-    rows.map((row) =>
-      parseProgressionJson(row.evidenceJson, ChallengeEvidenceMatchSchema),
-    ),
-    { startAt: run.originalStartAt.toISOString(), endAt: null },
-  );
-  const progress = ChallengeProgressSchema.parse(evaluated.progress);
-  const coverage = ChallengeCoverageSchema.parse(evaluated.coverage);
-  const evaluatedThroughAt = rows.at(-1)?.gameEndAt ?? run.originalStartAt;
-  const completedAt = progressCompleted(progress) ? new Date() : null;
-  const applied = await prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT 1 FROM "ChallengeRun" WHERE "id" = ${input.runId} FOR UPDATE`;
-    const current = await tx.challengeRun.findUniqueOrThrow({
-      where: { id: input.runId },
-    });
-    if (
-      current.evaluationRevision !== input.revision ||
-      current.runState === "archived"
-    ) {
-      await tx.challengeRunRevision.update({
-        where: {
-          runId_revision: { runId: input.runId, revision: input.revision },
-        },
-        data: {
-          revisionState: "stale",
-          completedAt: new Date(),
-          errorMessage: null,
-        },
-      });
-      return false;
-    }
-    const snapshot = await tx.challengeRunSnapshot.upsert({
-      where: {
-        runId_revision: { runId: input.runId, revision: input.revision },
-      },
-      create: {
-        runId: input.runId,
-        revision: input.revision,
-        progressJson: JSON.stringify(progress),
-        coverageJson: JSON.stringify(coverage),
-        evaluatedThroughAt,
-        completedAt,
-      },
-      update: {
-        progressJson: JSON.stringify(progress),
-        coverageJson: JSON.stringify(coverage),
-        evaluatedThroughAt,
-        completedAt,
-      },
-    });
-    await tx.challengeRun.update({
-      where: { id: input.runId },
-      data: {
-        currentSnapshotId: snapshot.id,
-        recomputing: false,
-        runState: completedAt === null ? "active" : "completed",
-        completedAt,
-      },
-    });
-    await tx.challengeRunRevision.update({
-      where: {
-        runId_revision: { runId: input.runId, revision: input.revision },
-      },
-      data: {
-        revisionState: "ready",
-        completedAt: new Date(),
-        errorMessage: null,
-      },
-    });
-    if (completedAt !== null) {
-      await tx.challengeActiveRun.deleteMany({ where: { runId: input.runId } });
-    }
-    const currentRevision = await tx.challengeRunRevision.findUniqueOrThrow({
-      where: {
-        runId_revision: { runId: input.runId, revision: input.revision },
-      },
-    });
-    const selected = parseProgressionJson(
-      currentRevision.selectedAccountsJson,
-      ChallengeSelectedAccountsSchema,
-    );
-    const timelineRequired = challengeNeedsTimeline(contract.matchPredicate);
-    await tx.challengeRunCursor.deleteMany({
-      where: {
-        runId: input.runId,
-        puuid: { notIn: selected.map((account) => account.puuid) },
-      },
-    });
-    for (const account of selected) {
-      const last = rows.findLast((row) => row.puuid === account.puuid);
-      await tx.challengeRunCursor.upsert({
-        where: { runId_puuid: { runId: input.runId, puuid: account.puuid } },
-        create: {
-          runId: input.runId,
-          puuid: account.puuid,
-          revision: input.revision,
-          lastMatchEndAt: last?.gameEndAt ?? null,
-          lastMatchId: last?.matchId ?? null,
-          timelineRequired,
-        },
-        update: {
-          revision: input.revision,
-          lastMatchEndAt: last?.gameEndAt ?? null,
-          lastMatchId: last?.matchId ?? null,
-          timelineRequired,
-        },
-      });
-    }
-    return true;
-  });
-  if (!applied) return;
-  challengeMissingTimelineMatches.inc(coverage.missingTimelineEvidence);
-  challengeRecomputeDuration.observe(
-    { status: "ready" },
-    (Date.now() -
-      (
-        revisionForMetrics.startedAt ?? revisionForMetrics.createdAt
-      ).getTime()) /
-      1000,
-  );
-  if (completedAt !== null) challengeRunCompletions.inc();
-}
-
-export async function recomputeChallengeRunPage(
-  input: ScoutChallengeRunRecomputeInput,
-): Promise<ScoutChallengeRunRecomputePageResult> {
+  options?: { readonly lakeDir?: string },
+): Promise<ScoutChallengeRunRecomputeResult> {
   try {
     const [run, revision] = await Promise.all([
       prisma.challengeRun.findUniqueOrThrow({ where: { id: input.runId } }),
@@ -244,93 +101,145 @@ export async function recomputeChallengeRunPage(
         where: { id: revision.id },
         data: { revisionState: "stale", completedAt: new Date() },
       });
-      return { complete: true, evaluatedMatches: 0 };
+      return { evaluatedMatches: 0 };
     }
     if (revision.revisionState === "ready") {
-      return { complete: true, evaluatedMatches: 0 };
+      return { evaluatedMatches: 0 };
     }
-    if (input.cursor === undefined) {
-      await prisma.$transaction([
-        prisma.challengeRunEvidence.deleteMany({
-          where: { runId: input.runId, revision: input.revision },
-        }),
-        prisma.challengeRunRevision.update({
-          where: { id: revision.id },
-          data: {
-            revisionState: "running",
-            startedAt: revision.startedAt ?? new Date(),
-            errorMessage: null,
-          },
-        }),
-        prisma.challengeRun.updateMany({
-          where: { id: input.runId, evaluationRevision: input.revision },
-          data: { runState: "active", recomputing: true },
-        }),
-      ]);
-    }
+
+    const startedAt = revision.startedAt ?? new Date();
+    await prisma.$transaction([
+      prisma.challengeRunRevision.update({
+        where: { id: revision.id },
+        data: {
+          revisionState: "running",
+          startedAt,
+          errorMessage: null,
+        },
+      }),
+      prisma.challengeRun.updateMany({
+        where: { id: input.runId, evaluationRevision: input.revision },
+        data: { runState: "active", recomputing: true },
+      }),
+    ]);
+
+    const contract = parseProgressionJson(
+      run.frozenContractJson,
+      ChallengeContractV1Schema,
+    );
     const accounts = parseProgressionJson(
       revision.selectedAccountsJson,
       ChallengeSelectedAccountsSchema,
     );
-    const page = await fetchChallengeEvidence({
+    const evaluated = await evaluateChallengeContractInDuckDb({
+      contract,
       puuids: accounts.map((account) => account.puuid),
       startAt: run.originalStartAt,
-      ...(input.cursor === undefined
-        ? {}
-        : {
-            cursor: {
-              ...input.cursor,
-              matchId: RiotMatchIdSchema.parse(input.cursor.matchId),
-              puuid: LeaguePuuidSchema.parse(input.cursor.puuid),
-            },
-          }),
-      limit: PAGE_SIZE,
+      selectedPeriod: {
+        startAt: run.originalStartAt.toISOString(),
+        endAt: null,
+      },
+      ...(options?.lakeDir === undefined ? {} : { lakeDir: options.lakeDir }),
     });
-    for (const entry of page.evidence) {
-      await prisma.challengeRunEvidence.upsert({
-        where: {
-          runId_revision_matchId_puuid: {
-            runId: input.runId,
-            revision: input.revision,
-            matchId: entry.match.matchId,
-            puuid: LeaguePuuidSchema.parse(entry.puuid),
+    const progress = ChallengeProgressSchema.parse(evaluated.progress);
+    const coverage = ChallengeCoverageSchema.parse(evaluated.coverage);
+    const evaluatedThroughAt =
+      evaluated.evaluatedThroughAt ?? run.originalStartAt;
+    const completedAt = progressCompleted(progress) ? new Date() : null;
+
+    const applied = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM "ChallengeRun" WHERE "id" = ${input.runId} FOR UPDATE`;
+      const current = await tx.challengeRun.findUniqueOrThrow({
+        where: { id: input.runId },
+      });
+      if (
+        current.evaluationRevision !== input.revision ||
+        current.runState === "archived"
+      ) {
+        await tx.challengeRunRevision.update({
+          where: {
+            runId_revision: { runId: input.runId, revision: input.revision },
           },
+          data: {
+            revisionState: "stale",
+            completedAt: new Date(),
+            errorMessage: null,
+          },
+        });
+        return false;
+      }
+      const snapshot = await tx.challengeRunSnapshot.upsert({
+        where: {
+          runId_revision: { runId: input.runId, revision: input.revision },
         },
         create: {
           runId: input.runId,
           revision: input.revision,
-          matchId: entry.match.matchId,
-          puuid: LeaguePuuidSchema.parse(entry.puuid),
-          gameEndAt: new Date(entry.match.gameEndAt),
-          timelineComplete: entry.match.timelineEvidenceAvailable,
-          evidenceJson: JSON.stringify(entry.match),
+          progressJson: JSON.stringify(progress),
+          coverageJson: JSON.stringify(coverage),
+          evaluatedThroughAt,
+          completedAt,
         },
         update: {
-          gameEndAt: new Date(entry.match.gameEndAt),
-          timelineComplete: entry.match.timelineEvidenceAvailable,
-          evidenceJson: JSON.stringify(entry.match),
+          progressJson: JSON.stringify(progress),
+          coverageJson: JSON.stringify(coverage),
+          evaluatedThroughAt,
+          completedAt,
         },
       });
-    }
-    if (page.rowsRead < PAGE_SIZE) {
-      await finalizeRevision(input);
-      return {
-        complete: true,
-        evaluatedMatches: page.evidence.length,
-      };
-    }
-    if (page.nextCursor === undefined) {
-      throw new Error(
-        "Challenge recomputation page did not advance its cursor",
+      await tx.challengeRun.update({
+        where: { id: input.runId },
+        data: {
+          currentSnapshotId: snapshot.id,
+          recomputing: false,
+          runState: completedAt === null ? "active" : "completed",
+          completedAt,
+        },
+      });
+      await tx.challengeRunRevision.update({
+        where: {
+          runId_revision: { runId: input.runId, revision: input.revision },
+        },
+        data: {
+          revisionState: "ready",
+          completedAt: new Date(),
+          errorMessage: null,
+        },
+      });
+      if (completedAt !== null) {
+        await tx.challengeActiveRun.deleteMany({
+          where: { runId: input.runId },
+        });
+      }
+      return true;
+    });
+
+    if (applied) {
+      challengeMissingTimelineMatches.inc(coverage.missingTimelineEvidence);
+      challengeRecomputeDuration.observe(
+        { status: "ready" },
+        (Date.now() - startedAt.getTime()) / 1000,
       );
+      if (completedAt !== null) challengeRunCompletions.inc();
     }
-    return {
-      complete: false,
-      nextCursor: page.nextCursor,
-      evaluatedMatches: page.evidence.length,
-    };
+    return { evaluatedMatches: coverage.evaluatedMatchCount };
   } catch (error) {
     await markRevisionFailure(input, error);
     throw error;
   }
+}
+
+/**
+ * Compatibility entrypoint for in-flight pre-patch Temporal executions: runs
+ * the direct DuckDB evaluation once and reports `complete: true` so the legacy
+ * paging loop terminates without writing to dormant evidence/cursor tables.
+ */
+export async function recomputeChallengeRunPage(
+  input: ScoutChallengeRunRecomputeInput,
+): Promise<ScoutChallengeRunRecomputePageResult> {
+  const result = await recomputeChallengeRun(input);
+  return {
+    complete: true,
+    evaluatedMatches: result.evaluatedMatches,
+  };
 }

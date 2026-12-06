@@ -15,12 +15,8 @@ import {
   type Rank,
   type DiscordGuildId,
 } from "@scout-for-lol/data";
-import {
-  S3Client,
-  ListObjectsV2Command,
-  GetObjectCommand,
-} from "@aws-sdk/client-s3";
-import { mockClient } from "aws-sdk-client-mock";
+import { resolveLakeDir } from "#src/report-lake/paths.ts";
+import { resetTestLake } from "#src/testing/report-lake/test-report-lake.ts";
 
 import {
   testGuildId,
@@ -35,17 +31,12 @@ import {
 } from "#src/testing/competition-fixtures.ts";
 
 // ============================================================================
-// S3 Mock Setup
-// ============================================================================
-
-const s3Mock = mockClient(S3Client);
-
-// ============================================================================
 // Test Setup
 // ============================================================================
 
 // Create a temporary database for testing
 const { prisma } = createTestDatabase("leaderboard-test");
+const lakeDir = resolveLakeDir();
 const mostSoloGamesCriteria: CompetitionCriteria = {
   type: "MOST_GAMES_PLAYED",
   queues: ["solo"],
@@ -105,12 +96,7 @@ async function createLeaderboardPlayers() {
 }
 
 beforeEach(async () => {
-  // Reset S3 mock before each test
-  s3Mock.reset();
-  // Mock S3 to return empty results by default (no matches in S3)
-  s3Mock.on(ListObjectsV2Command).resolves({ Contents: [] });
-  s3Mock.on(GetObjectCommand).rejects(new Error("No match found"));
-
+  await resetTestLake(lakeDir);
   await resetDatabase();
 });
 
@@ -231,7 +217,7 @@ describe("calculateLeaderboard integration tests - Scoring", () => {
       status: "JOINED",
     });
 
-    // Note: No matches in S3, so scores will be 0
+    // Note: Empty report lake, so scores will be 0
 
     const leaderboard = await calculateLeaderboard(prisma, competition);
 

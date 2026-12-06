@@ -120,15 +120,16 @@ describe("crawl storage isolation", () => {
     expect(PREMATCH_PREFIX).toBe("prematch/");
   });
 
-  test("the competition scan lists only games/YYYY/MM/DD/ prefixes", async () => {
-    const query = await source("storage/s3-query.ts");
-    expect(query).not.toContain("crawl");
-    const prefixes = [...query.matchAll(/Prefix:\s*([^,}\n]+)/gu)].map(
-      (match) => match[1]?.trim(),
+  test("competition standings read the report lake rather than raw S3 or crawl prefixes", async () => {
+    const leaderboard = await source("league/competition/leaderboard.ts");
+    const matchLeaderboard = await source(
+      "league/competition/leaderboard-match.ts",
     );
-    // Both listings take the caller's `prefix`, built only by generateDatePrefixes.
-    expect(new Set(prefixes)).toEqual(new Set(["prefix"]));
-    expect(query).toContain("return `games/${year}/${month}/${dayStr}/`;");
+    for (const file of [leaderboard, matchLeaderboard]) {
+      expect(file).not.toContain("@aws-sdk");
+      expect(file).not.toContain("ListObjects");
+      expect(file).not.toContain("crawl");
+    }
   });
 
   test("recovery-scan reads receipts and observations only: no object store, no crawl", async () => {

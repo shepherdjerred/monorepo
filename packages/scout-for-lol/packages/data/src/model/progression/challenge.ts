@@ -314,6 +314,26 @@ function longestTrueStreak(matches: readonly boolean[]): number {
   return best;
 }
 
+export function buildDistinctGoalProgress(
+  goal: Extract<ChallengeProgressGoal, { kind: "distinct" }>,
+  coveredValues: ReadonlySet<string>,
+): Extract<ChallengeProgress, { kind: "distinct" }> {
+  const covered = goal.requiredValues.filter((entry) =>
+    coveredValues.has(entry.value),
+  );
+  const missing = goal.requiredValues.filter(
+    (entry) => !coveredValues.has(entry.value),
+  );
+  return {
+    kind: "distinct",
+    current: covered.length,
+    target: goal.target,
+    covered,
+    missing,
+    completed: covered.length >= goal.target,
+  };
+}
+
 function evaluateDistinctGoal(
   goal: Extract<ChallengeProgressGoal, { kind: "distinct" }>,
   matches: readonly ChallengeEvidenceMatch[],
@@ -329,20 +349,7 @@ function evaluateDistinctGoal(
       .filter((_match, index) => matched[index] === true)
       .map((match) => distinctMatchValue(goal, match)),
   );
-  const covered = goal.requiredValues.filter((entry) =>
-    coveredValues.has(entry.value),
-  );
-  const missing = goal.requiredValues.filter(
-    (entry) => !coveredValues.has(entry.value),
-  );
-  return {
-    kind: "distinct",
-    current: covered.length,
-    target: goal.target,
-    covered,
-    missing,
-    completed: covered.length >= goal.target,
-  };
+  return buildDistinctGoalProgress(goal, coveredValues);
 }
 
 function aggregateNumericField(

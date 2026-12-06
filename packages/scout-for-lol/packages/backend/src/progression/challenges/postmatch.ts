@@ -1,5 +1,4 @@
 import {
-  type RiotMatchIdSchema,
   ChallengeContractV1Schema,
   LeaguePuuidSchema,
   challengeNeedsTimeline,
@@ -21,20 +20,9 @@ export async function challengeMatchNeedsTimeline(
   participantPuuids: readonly LeaguePuuid[],
   db: ExtendedPrismaClient = prisma,
 ): Promise<boolean> {
-  const cursorMatch = await db.challengeRunCursor.findFirst({
-    where: {
-      puuid: { in: [...participantPuuids] },
-      timelineRequired: true,
-      run: { activePointer: { isNot: null } },
-    },
-    select: { runId: true },
-  });
-  if (cursorMatch !== null) return true;
-  const initializingRuns = await db.challengeRun.findMany({
-    where: {
-      activePointer: { isNot: null },
-      OR: [{ recomputing: true }, { cursors: { none: {} } }],
-    },
+  if (participantPuuids.length === 0) return false;
+  const activeRuns = await db.challengeRun.findMany({
+    where: { activePointer: { isNot: null } },
     select: {
       frozenContractJson: true,
       revisions: {
@@ -45,20 +33,21 @@ export async function challengeMatchNeedsTimeline(
     },
   });
   const participants = new Set(participantPuuids);
-  return initializingRuns.some((run) => {
+  return activeRuns.some((run) => {
+    const revision = run.revisions[0];
+    if (revision === undefined) return false;
+    const accounts = parseProgressionJson(
+      revision.selectedAccountsJson,
+      ChallengeSelectedAccountsSchema,
+    );
+    if (!accounts.some((account) => participants.has(account.puuid))) {
+      return false;
+    }
     const contract = parseProgressionJson(
       run.frozenContractJson,
       ChallengeContractV1Schema,
     );
-    const revision = run.revisions[0];
-    return (
-      revision !== undefined &&
-      challengeNeedsTimeline(contract.matchPredicate) &&
-      parseProgressionJson(
-        revision.selectedAccountsJson,
-        ChallengeSelectedAccountsSchema,
-      ).some((account) => participants.has(account.puuid))
-    );
+    return challengeNeedsTimeline(contract.matchPredicate);
   });
 }
 
@@ -66,34 +55,21 @@ export async function challengeRunIdsForMatch(
   participantPuuids: readonly LeaguePuuid[],
   db: ExtendedPrismaClient = prisma,
 ): Promise<Set<string>> {
-  const [cursors, recomputingRuns] = await Promise.all([
-    db.challengeRunCursor.findMany({
-      where: {
-        puuid: { in: [...participantPuuids] },
-        run: { activePointer: { isNot: null } },
+  if (participantPuuids.length === 0) return new Set();
+  const activeRuns = await db.challengeRun.findMany({
+    where: { activePointer: { isNot: null } },
+    select: {
+      id: true,
+      revisions: {
+        orderBy: { revision: "desc" },
+        take: 1,
+        select: { selectedAccountsJson: true },
       },
-      select: { runId: true },
-    }),
-    // A run has no current cursor during its initial evaluation, and an
-    // account edit deliberately leaves the previous cursor visible until the
-    // replacement snapshot commits. Consult the newest frozen selection while
-    // recomputation is active so a match landing in either window cannot be
-    // omitted permanently.
-    db.challengeRun.findMany({
-      where: { activePointer: { isNot: null }, recomputing: true },
-      select: {
-        id: true,
-        revisions: {
-          orderBy: { revision: "desc" },
-          take: 1,
-          select: { selectedAccountsJson: true },
-        },
-      },
-    }),
-  ]);
+    },
+  });
   const participants = new Set(participantPuuids);
-  const runIds = new Set(cursors.map((cursor) => cursor.runId));
-  for (const run of recomputingRuns) {
+  const runIds = new Set<string>();
+  for (const run of activeRuns) {
     const revision = run.revisions[0];
     if (
       revision !== undefined &&
@@ -149,7 +125,6 @@ async function createMatchRevision(
   db: ExtendedPrismaClient,
   options: {
     readonly runId: string;
-    readonly matchId: ReturnType<typeof RiotMatchIdSchema.parse>;
     readonly stage: ScoutStage;
     readonly participantPuuids: readonly LeaguePuuid[];
     readonly coverage: MatchCoverage;
@@ -162,51 +137,7 @@ async function createMatchRevision(
       include: { activePointer: true },
     });
     if (current.activePointer === null) return null;
-    const existing = await tx.challengeRunMatchTrigger.findUnique({
-      where: {
-        runId_matchId: { runId: options.runId, matchId: options.matchId },
-      },
-    });
-    if (existing !== null && current.evaluationRevision === existing.revision) {
-      const revision = await tx.challengeRunRevision.findUniqueOrThrow({
-        where: {
-          runId_revision: {
-            runId: options.runId,
-            revision: existing.revision,
-          },
-        },
-      });
-      if (
-        revision.revisionState === "ready" ||
-        revision.revisionState === "stale"
-      ) {
-        return null;
-      }
-      const timelineRequired = timelineRequirementForRevision(
-        current.frozenContractJson,
-        revision.selectedAccountsJson,
-        options.participantPuuids,
-      );
-      return timelineRequired === null ||
-        skipsForCoverage(timelineRequired, options.coverage)
-        ? null
-        : {
-            runId: options.runId,
-            revision: existing.revision,
-            timelineRequired,
-          };
-    }
-    if (existing !== null) {
-      await tx.challengeRunRevision.updateMany({
-        where: {
-          runId: options.runId,
-          revision: existing.revision,
-          revisionState: "waiting_for_evidence",
-        },
-        data: { revisionState: "stale", completedAt: new Date() },
-      });
-    }
-    const priorRevision = await tx.challengeRunRevision.findUniqueOrThrow({
+    const latestRevision = await tx.challengeRunRevision.findUniqueOrThrow({
       where: {
         runId_revision: {
           runId: options.runId,
@@ -216,7 +147,7 @@ async function createMatchRevision(
     });
     const timelineRequired = timelineRequirementForRevision(
       current.frozenContractJson,
-      priorRevision.selectedAccountsJson,
+      latestRevision.selectedAccountsJson,
       options.participantPuuids,
     );
     if (
@@ -225,9 +156,24 @@ async function createMatchRevision(
     ) {
       return null;
     }
+    if (latestRevision.revisionState === "waiting_for_evidence") {
+      return {
+        runId: options.runId,
+        revision: latestRevision.revision,
+        timelineRequired,
+      };
+    }
     const updated = await tx.challengeRun.update({
       where: { id: options.runId },
       data: { evaluationRevision: { increment: 1 }, recomputing: true },
+    });
+    await tx.challengeRunRevision.updateMany({
+      where: {
+        runId: options.runId,
+        revision: { lt: updated.evaluationRevision },
+        revisionState: "waiting_for_evidence",
+      },
+      data: { revisionState: "stale", completedAt: new Date() },
     });
     const workflowId = scoutChallengeRunRecomputeWorkflowId(
       options.stage,
@@ -238,21 +184,10 @@ async function createMatchRevision(
       data: {
         runId: options.runId,
         revision: updated.evaluationRevision,
-        selectedAccountsJson: priorRevision.selectedAccountsJson,
+        selectedAccountsJson: latestRevision.selectedAccountsJson,
         revisionState: "waiting_for_evidence",
         workflowId,
       },
-    });
-    await tx.challengeRunMatchTrigger.upsert({
-      where: {
-        runId_matchId: { runId: options.runId, matchId: options.matchId },
-      },
-      create: {
-        runId: options.runId,
-        matchId: options.matchId,
-        revision: updated.evaluationRevision,
-      },
-      update: { revision: updated.evaluationRevision },
     });
     return {
       runId: options.runId,
@@ -267,7 +202,6 @@ export async function prepareChallengeRunsForMatch(
   stage: ScoutStage,
   db: ExtendedPrismaClient = prisma,
 ): Promise<readonly PreparedChallengeRun[]> {
-  const matchId = match.metadata.matchId;
   const participantPuuids = match.metadata.participants.map((puuid) =>
     LeaguePuuidSchema.parse(puuid),
   );
@@ -277,7 +211,6 @@ export async function prepareChallengeRunsForMatch(
   for (const runId of runIds) {
     const revision = await createMatchRevision(db, {
       runId,
-      matchId,
       stage,
       participantPuuids,
       coverage,

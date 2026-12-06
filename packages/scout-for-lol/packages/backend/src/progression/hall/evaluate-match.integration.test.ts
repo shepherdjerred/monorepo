@@ -1,69 +1,15 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import {
-  afterAll,
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  test,
-  vi,
-} from "vitest";
-import {
-  COMPETITIVE_PROGRESSION_CATALOG_VERSION,
-  HallSettingsSchema,
-  RawMatchSchema,
-  type RawMatch,
-} from "@scout-for-lol/data";
-import { PlatformRouteSchema } from "@scout-for-lol/domain/identity/routes.ts";
-import {
-  IsoInstantSchema,
-  RiotMatchIdSchema,
-} from "@scout-for-lol/domain/identity/brands.ts";
+import { describe, expect, test } from "vitest";
+import { RawMatchSchema, type RawMatch } from "@scout-for-lol/data";
+import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
+import { createHallIntegrationHarness } from "#src/testing/progression/hall-fixtures.ts";
 import { loadRawMatchFixture } from "#src/testing/report-lake/raw-capture-fixtures.ts";
-import {
-  createTestDatabase,
-  dropTestDatabase,
-  testDatabaseModule,
-} from "#src/testing/test-database.ts";
 import {
   testAccountId,
   testChannelId,
   testGuildId,
   testPuuid,
 } from "#src/testing/test-ids.ts";
-
-const { prisma, dbPath } = createTestDatabase("scout-hall-evaluate-match");
-const io = vi.hoisted(() => ({ lakeDir: "" }));
-vi.mock("#src/database/index.ts", async () => await testDatabaseModule(prisma));
-vi.mock("#src/configuration/flags.ts", async (original) => ({
-  ...(await original<Record<string, unknown>>()),
-  isPolicyEnabled: async (name: string) => name === "hall_of_fame_enabled",
-}));
-vi.mock("#src/evidence/recovery-gate.ts", () => ({
-  evidenceRecoveryEnabled: () => true,
-}));
-vi.mock("#src/report-lake/paths.ts", async (original) => ({
-  ...(await original<Record<string, unknown>>()),
-  resolveLakeDir: () => io.lakeDir,
-}));
-
-const { evaluateHallMatch } =
-  await import("#src/progression/hall/evaluate-match.ts");
-const { runHallBaseline } = await import("#src/progression/hall/baseline.ts");
-const { requestFullHallBaseline, updateHallSettings } =
-  await import("#src/progression/hall/settings.ts");
-const { observeMatch } =
-  await import("#src/database/durable/observation-repository.ts");
-const { listIntentsForMatch } =
-  await import("#src/database/durable/intent-repository.ts");
-const { listStagingFiles, writeMatchStagingFile } =
-  await import("#src/report-lake/staging.ts");
-const { planMatchFanOut } = await import("#src/temporal/match/match-reads.ts");
-const { hallRecordBreakAnnouncementCodec } =
-  await import("#src/temporal/notification/announcement-codecs.ts");
 
 const GUILD = testGuildId("4800");
 const CHANNEL = testChannelId("4801");
@@ -73,6 +19,34 @@ const BOB = testPuuid("hall-evaluate-bob");
 const TRACKING_STARTED = new Date("2026-09-01T00:00:00.000Z");
 const GAME_END = Date.parse("2026-09-19T09:30:00.000Z");
 const FIXTURE = await loadRawMatchFixture();
+
+const {
+  prisma,
+  io,
+  evaluateHallMatch,
+  writeMatchStagingFile,
+  recordObservation,
+  rebuildHall,
+} = await createHallIntegrationHarness({
+  dbName: "scout-hall-evaluate-match",
+  lakeDirPrefix: "scout-hall-lake-",
+  guildId: GUILD,
+  actorDiscordId: ACTOR,
+  channelId: CHANNEL,
+  enabledQueueFamilies: ["ranked_sr"],
+  enabledRecords: ["kills", "assists"],
+  players: [
+    { alias: "Alice", puuid: ALICE, createdTime: TRACKING_STARTED },
+    { alias: "Bob", puuid: BOB, createdTime: TRACKING_STARTED },
+  ],
+});
+
+const { listIntentsForMatch } =
+  await import("#src/database/durable/intent-repository.ts");
+const { listStagingFiles } = await import("#src/report-lake/staging.ts");
+const { planMatchFanOut } = await import("#src/temporal/match/match-reads.ts");
+const { hallRecordBreakAnnouncementCodec } =
+  await import("#src/temporal/notification/announcement-codecs.ts");
 
 type Score = readonly [puuid: LeaguePuuid, kills: number, assists: number];
 
@@ -119,28 +93,6 @@ function rankedMatch(scores: readonly Score[], gameEndAt?: number): RawMatch {
   });
 }
 
-async function recordObservation(
-  match: RawMatch,
-  deliveryMode: "live" | "silent-backfill" = "live",
-): Promise<void> {
-  await observeMatch(prisma, {
-    matchId: match.metadata.matchId,
-    platformRoute: PlatformRouteSchema.parse("NA1"),
-    policy: "FULL",
-    deliveryMode,
-    matchDataSource: "RIOT",
-    owner: { kind: "temporal-v2" },
-    promotion: null,
-    gameCreatedAt: IsoInstantSchema.parse(
-      new Date(match.info.gameCreation).toISOString(),
-    ),
-    observedAt: IsoInstantSchema.parse(
-      new Date(match.info.gameEndTimestamp).toISOString(),
-    ),
-    artifacts: { match: null, timeline: null },
-  });
-}
-
 async function evaluateObserved(
   match: RawMatch,
   deliveryMode?: "live" | "silent-backfill",
@@ -152,38 +104,6 @@ async function evaluateObserved(
 async function stageHistory(match: RawMatch): Promise<void> {
   await recordObservation(match);
   expect(await writeMatchStagingFile(io.lakeDir, match)).toBe(true);
-}
-
-async function createTrackedPlayer(alias: string, puuid: LeaguePuuid) {
-  const shared = {
-    alias,
-    serverId: GUILD,
-    creatorDiscordId: ACTOR,
-    createdTime: TRACKING_STARTED,
-    updatedTime: TRACKING_STARTED,
-  };
-  await prisma.player.create({
-    data: {
-      ...shared,
-      accounts: {
-        create: { ...shared, puuid, region: "AMERICA_NORTH" },
-      },
-    },
-  });
-}
-
-async function rebuildHall(): Promise<void> {
-  const request = await requestFullHallBaseline(prisma, {
-    guildId: GUILD,
-    actorDiscordId: ACTOR,
-    stage: "beta",
-  });
-  if (request === null) throw new Error("The test Hall has enabled records");
-  await runHallBaseline({
-    stage: "beta",
-    guildId: GUILD,
-    revision: request.revision,
-  });
 }
 
 async function hallRecordsFor(match: RawMatch) {
@@ -204,38 +124,6 @@ function rank(value: number, ...players: string[]) {
     ),
   };
 }
-
-beforeEach(async () => {
-  io.lakeDir = await mkdtemp(path.join(tmpdir(), "scout-hall-lake-"));
-  await prisma.$transaction([
-    prisma.matchNotificationIntent.deleteMany(),
-    prisma.matchObservation.deleteMany(),
-    prisma.hallSettings.deleteMany(),
-    prisma.account.deleteMany(),
-    prisma.player.deleteMany(),
-  ]);
-  await createTrackedPlayer("Alice", ALICE);
-  await createTrackedPlayer("Bob", BOB);
-  await updateHallSettings(prisma, {
-    settings: HallSettingsSchema.parse({
-      guildId: GUILD,
-      catalogVersion: COMPETITIVE_PROGRESSION_CATALOG_VERSION,
-      channelId: CHANNEL,
-      enabledQueueFamilies: ["ranked_sr"],
-      enabledRecords: ["kills", "assists"],
-    }),
-    actorDiscordId: ACTOR,
-    stage: "beta",
-  });
-  await rebuildHall();
-});
-
-afterEach(async () => {
-  await rm(io.lakeDir, { recursive: true, force: true });
-});
-afterAll(async () => {
-  await dropTestDatabase(prisma, dbPath);
-});
 
 describe("Hall evaluation and announcement fan-out", () => {
   test("uses canonical stats before lake staging and groups every broken record", async () => {
