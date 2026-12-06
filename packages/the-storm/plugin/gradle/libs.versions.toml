@@ -39,6 +39,7 @@ security-jackson2 = "2.23.0"
 security-plexus-utils = "3.6.4"
 security-netty = "4.2.21.Final"
 security-lz4 = "1.14.1"
+security-guava = "33.8.0-jre"
 onnxruntime = "1.32.0"
 
 [libraries]
@@ -85,6 +86,7 @@ log4j-core = { module = "org.apache.logging.log4j:log4j-core", version.ref = "lo
 security-jackson2-core = { module = "com.fasterxml.jackson.core:jackson-core", version.ref = "security-jackson2" }
 security-jackson2-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "security-jackson2" }
 security-plexus-utils = { module = "org.codehaus.plexus:plexus-utils", version.ref = "security-plexus-utils" }
+security-guava = { module = "com.google.guava:guava", version.ref = "security-guava" }
 onnxruntime = { module = "com.microsoft.onnxruntime:onnxruntime", version.ref = "onnxruntime" }
 
 [plugins]

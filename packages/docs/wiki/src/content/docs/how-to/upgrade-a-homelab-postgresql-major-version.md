@@ -378,8 +378,8 @@ ORDER BY 1, 2;
 | Held work        | `consistent` is `t` on every row.                                                               |
 
 The accepted-pointer check counts only application Deployments, as
-`acceptedPointers` in the
-[claim and release logic](https://github.com/shepherdjerred/monorepo/blob/main/packages/delivery/src/infrastructure/delivery-execution.ts)
+`settledEnvironment` in the
+[stage and finish logic](https://github.com/shepherdjerred/monorepo/blob/main/packages/delivery/src/infrastructure/execution/stages.ts)
 does. Platform and control-plane Deployments carry a snapshot and move their
 own pointers instead. Neither
 [worker adoption](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/README.md#delivery-execution)
@@ -394,7 +394,7 @@ same transaction that sets it `running`. A platform operation other than
 then. That lock's ID is always `shared-resources`. After it finishes, a
 Deployment keeps its locks only when `recoveryRequired` holds the work in
 quarantine
-([claim and release logic](https://github.com/shepherdjerred/monorepo/blob/main/packages/delivery/src/infrastructure/delivery-execution.ts)).
+([stage and finish logic](https://github.com/shepherdjerred/monorepo/blob/main/packages/delivery/src/infrastructure/execution/stages.ts)).
 Only a `failed` or `canceled` finish can require recovery
 ([finish validation](https://github.com/shepherdjerred/monorepo/blob/main/packages/delivery/src/infrastructure/delivery-records.ts)).
 An active pointer is `consistent` when it names a Deployment of its own
