@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { seedAnalyticsFixture } from "#infrastructure/memory/fixture-seed.ts";
 import { createInMemoryAnalyticsRepository } from "#infrastructure/memory/in-memory-repository.ts";
+import { AiReferralsOutputSchema } from "#shared/contract.ts";
 import { createAdminServer } from "./admin-app.ts";
 
 const TrpcResultEnvelopeSchema = z.object({
@@ -72,6 +73,16 @@ describe("analytics admin app (HTTP + tRPC)", () => {
       stage: "prod",
     });
     expect(overviewRes.status).toBe(200);
+
+    const aiRes = await trpcQuery(server.app, "aiReferrals", {
+      days: 30,
+      stage: "prod",
+    });
+    expect(aiRes.status).toBe(200);
+    const aiEnvelope = TrpcResultEnvelopeSchema.parse(aiRes.body);
+    const aiData = AiReferralsOutputSchema.parse(aiEnvelope.result.data);
+    expect(aiData.summary.pageviews).toBeGreaterThan(0);
+    expect(aiData.byProvider.some((p) => p.provider === "chatgpt")).toBe(true);
 
     const sqlOk = await server.app.request("/trpc/sql", {
       method: "POST",

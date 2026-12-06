@@ -1,6 +1,8 @@
 import type { PostHogFacet } from "@shepherdjerred/ops-model/facets.ts";
 import type { NormalizedEvent, PersonAction } from "#domain/normalize.ts";
 import type {
+  AiReferralsInput,
+  AiReferralsOutput,
   DashboardInput,
   DashboardOutput,
   DashboardTableCell,
@@ -147,6 +149,10 @@ export type AnalyticsRepository = {
     input: PinterestAttributionInput,
     now?: Date,
   ) => Promise<PinterestAttributionOutput>;
+  readonly getAiReferrals: (
+    input: AiReferralsInput,
+    now?: Date,
+  ) => Promise<AiReferralsOutput>;
   readonly upsertPinterestSync: (
     payload: PinterestSyncPayload,
   ) => Promise<PinterestSyncResult>;

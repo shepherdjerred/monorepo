@@ -143,6 +143,7 @@ const COLUMN_GETTERS: Readonly<
   pathname: (e) => e.pathname,
   $pathname: (e) => e.pathname,
   referrer_domain: (e) => e.referrerDomain,
+  $referrer_domain: (e) => e.referrerDomain,
   $referring_domain: (e) => e.referrerDomain,
   utm_source: (e) => e.utmSource,
   $initial_utm_source: (e) => e.utmSource,

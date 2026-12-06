@@ -2,6 +2,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Pool } from "pg";
 import { PrismaClient } from "#generated/prisma/client.ts";
 import { buildBuiltinDashboard } from "#infrastructure/dashboard-builder.ts";
+import { prismaGetAiReferrals } from "./prisma-ai-referrals.ts";
 import {
   prismaGetFunnel,
   prismaGetRetention,
@@ -88,6 +89,7 @@ export function createPrismaAnalyticsRepository(
     executeReadOnlySql: (input) => prismaExecuteReadOnlySql(pool, input),
     getPinterestAttribution: (input, now) =>
       prismaGetPinterestAttribution(pool, input, now),
+    getAiReferrals: (input, now) => prismaGetAiReferrals(pool, input, now),
     upsertPinterestSync: (payload) => prismaUpsertPinterestSync(pool, payload),
     ensurePartitions: (monthsAhead) =>
       prismaEnsurePartitions(pool, monthsAhead),

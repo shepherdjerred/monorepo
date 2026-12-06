@@ -3,6 +3,7 @@ import {
   MAX_PROPERTY_KEY_LENGTH,
   MAX_PROPERTY_KEYS,
   MAX_PROPERTY_STRING_LENGTH,
+  normalizeReferrerDomain,
 } from "./normalize-helpers.ts";
 import { normalizeNativeEvent, normalizePostHogEvent } from "./normalize.ts";
 
@@ -167,5 +168,92 @@ describe("normalize", () => {
       setProperties: { plan: "pro" },
       setOnceProperties: { initial_utm: "pinterest" },
     });
+  });
+});
+
+describe("normalize referrer domains", () => {
+  const allowedHosts = new Set(["scout-for-lol.com", "sjer.red"]);
+  const hostToSiteKey = new Map([
+    ["scout-for-lol.com", "scout-prod"],
+    ["sjer.red", "sjer-red"],
+  ]);
+
+  it("reads $referrer_domain emitted by @shepherdjerred/analytics-client into referrerDomain", () => {
+    const nativeRes = normalizeNativeEvent(
+      {
+        event: "$pageview",
+        distinctId: "anon_browser_1",
+        host: "sjer.red",
+        pathname: "/blog/homelab",
+        properties: {
+          $referrer_domain: "ChatGPT.com",
+          utm_source: "chatgpt.com",
+        },
+      },
+      { allowedHosts, hostToSiteKey },
+    );
+
+    expect(nativeRes.status).toBe("accepted");
+    if (nativeRes.status !== "accepted") return;
+    expect(nativeRes.event.referrerDomain).toBe("chatgpt.com");
+    expect(nativeRes.event.utmSource).toBe("chatgpt.com");
+
+    const explicitPrecedence = normalizeNativeEvent(
+      {
+        event: "$pageview",
+        distinctId: "anon_browser_2",
+        host: "sjer.red",
+        pathname: "/",
+        referrerDomain: "perplexity.ai",
+        properties: {
+          $referrer_domain: "chatgpt.com",
+          $referring_domain: "claude.ai",
+        },
+      },
+      { allowedHosts, hostToSiteKey },
+    );
+    expect(explicitPrecedence.status).toBe("accepted");
+    if (explicitPrecedence.status !== "accepted") return;
+    expect(explicitPrecedence.event.referrerDomain).toBe("perplexity.ai");
+
+    const referringFallback = normalizeNativeEvent(
+      {
+        event: "$pageview",
+        distinctId: "anon_browser_3",
+        host: "sjer.red",
+        pathname: "/",
+        properties: {
+          $referring_domain: "claude.ai",
+        },
+      },
+      { allowedHosts, hostToSiteKey },
+    );
+    expect(referringFallback.status).toBe("accepted");
+    if (referringFallback.status !== "accepted") return;
+    expect(referringFallback.event.referrerDomain).toBe("claude.ai");
+
+    const posthogRes = normalizePostHogEvent({
+      event: "$pageview",
+      distinct_id: "anon_ph_1",
+      properties: {
+        $host: "sjer.red",
+        $referrer_domain: "perplexity.ai",
+      },
+    });
+    expect(posthogRes.status).toBe("accepted");
+    if (posthogRes.status !== "accepted") return;
+    expect(posthogRes.event.referrerDomain).toBe("perplexity.ai");
+  });
+
+  it("normalizes referrer domains consistently on read", () => {
+    expect(normalizeReferrerDomain("  WWW.ChatGPT.com:443  ")).toBe(
+      "chatgpt.com",
+    );
+    expect(normalizeReferrerDomain("$direct")).toBeNull();
+    expect(normalizeReferrerDomain("   ")).toBeNull();
+    expect(normalizeReferrerDomain(null)).toBeNull();
+    expect(normalizeReferrerDomain("gemini.google.com")).toBe(
+      "gemini.google.com",
+    );
   });
 });

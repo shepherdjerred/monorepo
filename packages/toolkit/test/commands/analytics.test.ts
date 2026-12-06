@@ -2,6 +2,7 @@ import { seedAnalyticsFixture } from "@shepherdjerred/analytics/infrastructure/m
 import { createInMemoryAnalyticsRepository } from "@shepherdjerred/analytics/infrastructure/memory/in-memory-repository.ts";
 import { createAdminServer } from "@shepherdjerred/analytics/server/admin-app.ts";
 import {
+  AiReferralsOutputSchema,
   DashboardOutputSchema,
   DashboardSummarySchema,
   FrictionOutputSchema,
@@ -487,5 +488,42 @@ describe("toolkit analytics CLI exploration, SQL, and validation", () => {
     expect(stderrLines.join("\n")).toContain(
       "Unknown analytics subcommand: unknown-verb",
     );
+  });
+});
+
+describe("toolkit analytics CLI AI referral attribution", () => {
+  test("ai-referrals renders Markdown and JSON with site filtering", async () => {
+    const aiMd = await runCli("ai-referrals", [
+      "--days",
+      "30",
+      "--url",
+      baseUrl,
+    ]);
+    expect(aiMd).toContain("## AI Referrals (last 30d)");
+    expect(aiMd).toContain("### By Provider");
+    expect(aiMd).toContain("ChatGPT (`chatgpt`)");
+    expect(aiMd).toContain("### By Site");
+    expect(aiMd).toContain("### Top Landing Pages");
+
+    const aiJson = AiReferralsOutputSchema.parse(
+      JSON.parse(
+        await runCli("ai-referrals", [
+          "--days",
+          "30",
+          "--site",
+          "sjer-red",
+          "--stage",
+          "prod",
+          "--url",
+          baseUrl,
+          "--json",
+        ]),
+      ),
+    );
+    expect(aiJson.windowDays).toBe(30);
+    expect(aiJson.summary.pageviews).toBe(5);
+    expect(aiJson.byProvider.some((p) => p.provider === "chatgpt")).toBe(true);
+    expect(aiJson.bySite).toHaveLength(1);
+    expect(aiJson.bySite[0]?.siteKey).toBe("sjer-red");
   });
 });

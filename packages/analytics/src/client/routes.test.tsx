@@ -304,8 +304,12 @@ describe("analytics console routes", () => {
     const html = await renderRoute("/sql?preset=pinterest-cpa");
     expect(html).toContain("SQL Explorer");
     expect(html).toContain("Pinterest CPA");
+    expect(html).toContain("AI Referrals");
     expect(html).toContain("pinterest_daily_metrics");
     expect(html).toContain("Run query");
+
+    const aiHtml = await renderRoute("/sql?preset=ai-referrals");
+    expect(aiHtml).toContain("chatgpt");
   });
 });
 

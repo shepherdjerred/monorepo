@@ -30,6 +30,8 @@ toolkit analytics dashboard list
 toolkit analytics dashboard show paid-acquisition --days 30
 toolkit analytics dashboard show scout-growth --days 90
 toolkit analytics pinterest --days 30
+toolkit analytics ai-referrals --days 30
+toolkit analytics ai-referrals --site sjer-red --days 30 --json
 toolkit analytics funnel --steps get_started_click,guild_installed,first_subscription_created --window 7d --site scout-prod --days 30
 toolkit analytics retention --cohort storm_session_started --return storm_feature_interacted --interval week --tz America/Los_Angeles --days 90 --site ts-mc
 ```

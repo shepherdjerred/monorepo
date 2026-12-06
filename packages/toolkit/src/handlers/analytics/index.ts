@@ -28,6 +28,7 @@ import {
   formatSqlOutput,
 } from "./format-explore.ts";
 import {
+  formatAiReferralsMarkdown,
   formatDashboardListMarkdown,
   formatDashboardMarkdown,
   formatOverviewMarkdown,
@@ -65,6 +66,8 @@ Subcommands:
       Execute a read-only SQL query against resolved_events / public_sites
   pinterest [--days 30] [--campaign <id>] [--json]
       Pinterest Ads spend and attributed Scout conversions
+  ai-referrals [--site <key>] [--days 30] [--stage <stage>] [--limit 20] [--json]
+      AI assistant referral traffic by provider, site, and landing page
   sites [--json]
       List registered analytics sites (never exposes write tokens)
 
@@ -407,6 +410,33 @@ async function runPinterest(args: string[]): Promise<void> {
   printOutput(data, values.json, formatPinterestMarkdown);
 }
 
+async function runAiReferrals(args: string[]): Promise<void> {
+  const { values, positionals } = parseArgs({
+    args,
+    options: {
+      ...COMMON_OPTIONS,
+      site: { type: "string" },
+      days: { type: "string" },
+      stage: { type: "string" },
+      limit: { type: "string" },
+    },
+    allowPositionals: true,
+    strict: true,
+  });
+  rejectUnexpectedPositionals(
+    positionals,
+    "toolkit analytics ai-referrals [--site <key>] [--days 30] [--stage <stage>] [--limit 20] [--json]",
+  );
+  const client = createAnalyticsClient(values.url);
+  const data = await client.aiReferrals.query({
+    siteKey: values.site,
+    days: parseIntRange(values.days, "--days", { min: 1, max: 365 }) ?? 30,
+    stage: parseStageFlag(values.stage),
+    limit: parseIntRange(values.limit, "--limit", { min: 1, max: 100 }) ?? 20,
+  });
+  printOutput(data, values.json, formatAiReferralsMarkdown);
+}
+
 async function runSites(args: string[]): Promise<void> {
   const { values, positionals } = parseArgs({
     args,
@@ -431,6 +461,7 @@ const RUNNERS = new Map<string, (args: string[]) => Promise<void>>([
   ["events", runEvents],
   ["sql", runSql],
   ["pinterest", runPinterest],
+  ["ai-referrals", runAiReferrals],
   ["sites", runSites],
 ]);
 

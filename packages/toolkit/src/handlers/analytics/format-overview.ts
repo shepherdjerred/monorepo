@@ -1,4 +1,5 @@
 import type {
+  AiReferralsOutput,
   DashboardOutput,
   DashboardSummary,
   DashboardTile,
@@ -264,5 +265,82 @@ export function formatSitesMarkdown(data: SitesOutput): string {
       ]),
     ),
   );
+  return lines.join("\n");
+}
+
+export function formatAiReferralsMarkdown(data: AiReferralsOutput): string {
+  const s = data.summary;
+  const lines = [
+    `## AI Referrals (last ${String(data.windowDays)}d)`,
+    "",
+    `- **AI Pageviews:** ${formatCount(s.pageviews)} (${s.sharePercent.toFixed(2)}% of ${formatCount(s.totalPageviews)} total pageviews)`,
+    `- **Unique Visitors:** ${formatCount(s.uniqueVisitors)} | **Sessions:** ${formatCount(s.sessions)}`,
+  ];
+
+  if (data.byProvider.length === 0) {
+    lines.push("", "_No AI referrals recorded in window._");
+    return lines.join("\n");
+  }
+
+  lines.push(
+    "",
+    "### By Provider",
+    "",
+    renderMarkdownTable(
+      [
+        "Provider",
+        "Pageviews",
+        "Visitors",
+        "Sessions",
+        "By Referrer",
+        "By UTM",
+      ],
+      data.byProvider.map((p) => [
+        `${p.label} (\`${p.provider}\`)`,
+        formatCount(p.pageviews),
+        formatCount(p.uniqueVisitors),
+        formatCount(p.sessions),
+        formatCount(p.matchedByReferrer),
+        formatCount(p.matchedByUtm),
+      ]),
+    ),
+  );
+
+  if (data.bySite.length > 0) {
+    lines.push(
+      "",
+      "### By Site",
+      "",
+      renderMarkdownTable(
+        ["Site", "Pageviews", "Visitors", "Sessions", "Top Provider"],
+        data.bySite.map((site) => [
+          site.siteKey,
+          formatCount(site.pageviews),
+          formatCount(site.uniqueVisitors),
+          formatCount(site.sessions),
+          site.topProvider ?? "—",
+        ]),
+      ),
+    );
+  }
+
+  if (data.topLandingPages.length > 0) {
+    lines.push(
+      "",
+      "### Top Landing Pages",
+      "",
+      renderMarkdownTable(
+        ["Site", "Path", "Provider", "Pageviews", "Visitors"],
+        data.topLandingPages.map((page) => [
+          page.siteKey,
+          page.pathname,
+          page.provider,
+          formatCount(page.pageviews),
+          formatCount(page.uniqueVisitors),
+        ]),
+      ),
+    );
+  }
+
   return lines.join("\n");
 }

@@ -7,10 +7,10 @@ export const BUILTIN_DASHBOARD_MAP: Readonly<
     id: "website-metrics",
     name: "Website Metrics",
     description:
-      "Unique visitors, organic search traffic, top pages, top referrers, locations, browsers/devices, and Web Vitals across all sites.",
+      "Unique visitors, organic search traffic, AI referrals, top pages, top referrers, locations, browsers/devices, and Web Vitals across all sites.",
     category: "web",
     defaultDays: 30,
-    tileCount: 6,
+    tileCount: 7,
   },
   "paid-acquisition": {
     id: "paid-acquisition",

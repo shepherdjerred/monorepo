@@ -131,6 +131,24 @@ export function extractReferrerDomain(
   return lowered === "$direct" ? null : lowered.slice(0, 255);
 }
 
+/**
+ * Normalizes a stored or incoming referrer domain for read-time matching:
+ * trims whitespace, lowercases, drops `$direct`, strips trailing `:port`,
+ * and strips a leading `www.` prefix.
+ */
+export function normalizeReferrerDomain(
+  raw: string | null | undefined,
+): string | null {
+  if (raw === null || raw === undefined) return null;
+  const trimmed = raw.trim().toLowerCase();
+  if (trimmed.length === 0 || trimmed === "$direct") return null;
+  const withoutPort = trimmed.replace(/:\d+$/u, "");
+  const withoutWww = withoutPort.startsWith("www.")
+    ? withoutPort.slice(4)
+    : withoutPort;
+  return withoutWww.length > 0 ? withoutWww : null;
+}
+
 export function isDevHostname(hostname: string): boolean {
   return DEV_HOST_PATTERNS.some((pattern) => pattern.test(hostname));
 }
