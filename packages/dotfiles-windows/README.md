@@ -115,7 +115,7 @@ to keep this PC up to date:
    packages only and lists any pending machine-scope packages (run `update` in
    an Administrator terminal or pass `--include-machine` to upgrade those too).
 3. In parallel, runs `mise upgrade`, MSYS2 `pacman -Syu` followed by `fisher
-update` and `fish_update_completions`, direct updaters for non-winget agent
+   update` and `fish_update_completions`, direct updaters for non-winget agent
    CLIs (`grok update`, `cursor-agent update`), conditional Neovim Lazy sync,
    and `bun run install:local` in `packages/toolkit`.
 4. Prints a read-only drift summary of any untracked non-game, non-runtime
