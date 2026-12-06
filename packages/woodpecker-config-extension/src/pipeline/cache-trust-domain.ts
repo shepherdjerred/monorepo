@@ -72,23 +72,3 @@ export function cacheTrustDomain(input: {
     ? "trusted"
     : "pull-request";
 }
-
-/** The formatter-result volume verify mounts: `woodpecker-format-<scope>`. */
-export type FormatCacheScope = "main" | "pr" | "none";
-
-/**
- * Formatter results let verify skip files Prettier already passed, and they
- * are written by the verify step itself, so they are as trusted as the code
- * that wrote them. Isolated proposals share the `pr` volume. A trusted
- * proposal must not read it, because a pass planted there would become a
- * Turbo entry main loads. `ci-pod-guard` admits the `main` volume only for
- * default-branch verify, so a trusted proposal mounts none and runs Prettier
- * in full.
- */
-export function formatCacheScope(input: {
-  readonly main: boolean;
-  readonly trustDomain: CacheTrustDomain;
-}): FormatCacheScope {
-  if (input.trustDomain === "pull-request") return "pr";
-  return input.main ? "main" : "none";
-}

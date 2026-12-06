@@ -2,7 +2,6 @@ import type { CiStep } from "./model.ts";
 import type { PerformanceOptions } from "#src/performance-config.ts";
 import { ramScratchProfile } from "./ram-scratch.ts";
 import { withSharedMiseInstalls } from "./cache.ts";
-import type { FormatCacheScope } from "./cache-trust-domain.ts";
 
 export const WORKSPACE_SEEDS = {
   claim: "woodpecker-workspace-seeds",
@@ -21,52 +20,18 @@ const PROFILES: Readonly<Record<string, "verify" | "browser">> = {
   verify: "verify",
   "playwright-e2e": "browser",
 };
-const FORMAT_CACHE_PATH = "/woodpecker/format-cache";
 /**
  * Meant to let liskov's ZFS pool clone node_modules blocks from the shared
  * cache claim. The pool's clone savings show it does not; golden workspace
  * clones remove the install's writes instead (checkout/golden.ts).
  */
 const COPYFILE = { CI_BUN_INSTALL_BACKEND: "copyfile" } as const;
-/** The formatter volume this step mounts, if any. */
-function formatCache(
-  step: CiStep,
-  options: PerformanceOptions,
-  format: FormatCacheScope,
-): Exclude<FormatCacheScope, "none"> | undefined {
-  if (format === "none" || !options.formatting || step.key !== "verify") return;
-  return format;
-}
 
-function environment(
-  step: CiStep,
-  options: PerformanceOptions,
-  format: FormatCacheScope,
-) {
-  const scope = formatCache(step, options, format);
+function environment(step: CiStep, options: PerformanceOptions) {
   return {
     ...step.environment,
-    ...(scope === undefined
-      ? {}
-      : { CI_FORMAT_CACHE_ROOT: `${FORMAT_CACHE_PATH}/${scope}` }),
     ...(options.copyfile ? COPYFILE : {}),
   };
-}
-
-function formatVolumes(
-  step: CiStep,
-  options: PerformanceOptions,
-  format: FormatCacheScope,
-) {
-  const scope = formatCache(step, options, format);
-  return scope === undefined
-    ? {}
-    : {
-        volumes: [
-          ...(step.volumes ?? []),
-          { claim: `woodpecker-format-${scope}`, path: FORMAT_CACHE_PATH },
-        ],
-      };
 }
 
 /** Each scratch profile reserves its tmpfs above the lane's own tier. */
@@ -92,8 +57,6 @@ function orderedFields(step: CiStep, options: PerformanceOptions) {
 export function performanceSteps(
   steps: readonly CiStep[],
   options: PerformanceOptions,
-  /** See `formatCacheScope`; `none` mounts no formatter results. */
-  format: FormatCacheScope,
   credentialless: boolean,
 ): CiStep[] {
   if (credentialless) return [...steps];
@@ -115,9 +78,8 @@ export function performanceSteps(
     return {
       ...step,
       ...scratchFields(step, options),
-      environment: environment(step, options, format),
+      environment: environment(step, options),
       ...orderedFields(step, options),
-      ...formatVolumes(step, options, format),
       ...(step.sourceCache === undefined
         ? {}
         : {

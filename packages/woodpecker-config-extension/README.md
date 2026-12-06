@@ -177,11 +177,7 @@ shape reaches.
 
 The shared volumes follow the domain too. `cacheSourceSteps` mounts
 `woodpecker-source-main` for trusted builds and `woodpecker-source-pr`
-otherwise; only the pinned checkout image writes either. `formatCacheScope`
-gives verify `woodpecker-format-main` on the default branch,
-`woodpecker-format-pr` in the pull-request domain, and no formatter volume for
-a trusted proposal: `ci-pod-guard` admits the main volume only for
-default-branch verify, and the PR volume is written by Renovate's code.
+otherwise; only the pinned checkout image writes either.
 
 The same environment cuts the bytes verify writes into Rust `target/`
 directories. `CARGO_PROFILE_DEV_DEBUG` and `CARGO_PROFILE_TEST_DEBUG` set
@@ -197,10 +193,10 @@ identical on main and in pull requests, so `sccache` keys still match.
 ### Experimental workspace reuse
 
 Each performance optimization resolves separately. Production defaults enable
-formatter results, Gradle dependency seeds, Bun's explicit copyfile backend,
-and RAM scratch. Incremental source fetch, prepared workspaces, and small-check
-grouping retain their declared exceptions. Canary targeting remains explicit.
-Credentialless automation receives none of these caches.
+Gradle dependency seeds, Bun's explicit copyfile backend, and RAM scratch.
+Incremental source fetch, prepared workspaces, and small-check grouping retain
+their declared exceptions. Canary targeting remains explicit. Credentialless
+automation receives none of these caches.
 
 The production inventory enables the copyfile backend. Every credentialed
 step's `bun-install.sh`, including grouped ordered containers, then passes
@@ -305,13 +301,13 @@ variables below. The route is exclusive: it emits one verify/browser workflow
 and diagnostic handoffs, with no application artifact publication or releases.
 Other work continues to use normal selection.
 
-| Variable               | Values                                                                   |
-| ---------------------- | ------------------------------------------------------------------------ |
-| `CI_BENCHMARK_PROFILE` | `verify`, `browser`                                                      |
-| `CI_BENCHMARK_SOURCE`  | Exact 40-character pipeline commit SHA                                   |
-| `CI_BENCHMARK_VARIANT` | `baseline`, `candidate`                                                  |
-| `CI_BENCHMARK_CACHE`   | `cold`, `warm`                                                           |
-| `CI_BENCHMARK_FEATURE` | `incremental`, `prepared`, `formatting`, `gradle`, `copyfile`, `scratch` |
+| Variable               | Values                                                     |
+| ---------------------- | ---------------------------------------------------------- |
+| `CI_BENCHMARK_PROFILE` | `verify`, `browser`                                        |
+| `CI_BENCHMARK_SOURCE`  | Exact 40-character pipeline commit SHA                     |
+| `CI_BENCHMARK_VARIANT` | `baseline`, `candidate`                                    |
+| `CI_BENCHMARK_CACHE`   | `cold`, `warm`                                             |
+| `CI_BENCHMARK_FEATURE` | `incremental`, `prepared`, `gradle`, `copyfile`, `scratch` |
 
 Candidate requests enable only the named optimization and require its beta
 flag to resolve true. Cold runs use a private source-cache destination and

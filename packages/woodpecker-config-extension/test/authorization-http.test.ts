@@ -621,8 +621,6 @@ describe("signed cache trust domain", () => {
       keys: [...TRUSTED_KEYS, ...PULL_REQUEST_KEYS].filter((key) =>
         keys.has(key),
       ),
-      formatRoot: environment["CI_FORMAT_CACHE_ROOT"],
-      formatClaims: config.data.match(/woodpecker-format-[a-z]+/gu) ?? [],
       sourceClaims: [
         ...new Set(config.data.match(/woodpecker-source-(?:main|pr)/gu)),
       ],
@@ -632,32 +630,27 @@ describe("signed cache trust domain", () => {
   const owner = { author: "shepherdjerred", sender: "shepherdjerred" };
   /**
    * Every pipeline shape the extension signs cache credentials for, through
-   * `createApp`, so `app.ts` resolving the wrong domain fails here. Formatter
-   * results and the source cache are on, so the shared volumes are pinned too:
-   * a trusted proposal mounts no formatter volume (ci-pod-guard admits
-   * `woodpecker-format-main` only for default-branch verify) and shares main's
-   * source objects; an isolated one keeps both `-pr` volumes.
+   * `createApp`, so `app.ts` resolving the wrong domain fails here. The source
+   * cache is on, so the shared volumes are pinned too: trusted builds share
+   * main's source objects; isolated ones keep the `-pr` volume.
    */
   test.each([
     {
       shape: "an owner PR",
       pipeline: owner,
       cache: trusted,
-      format: undefined,
       source: "woodpecker-source-main",
     },
     {
       shape: "an agent-account PR",
       pipeline: { author: "derrej", sender: "derrej" },
       cache: trusted,
-      format: undefined,
       source: "woodpecker-source-main",
     },
     {
       shape: "the agent pushing to an owner PR",
       pipeline: { author: "shepherdjerred", sender: "derrej" },
       cache: trusted,
-      format: undefined,
       source: "woodpecker-source-main",
     },
     {
@@ -669,28 +662,24 @@ describe("signed cache trust domain", () => {
         pr_draft: false,
       },
       cache: trusted,
-      format: undefined,
       source: "woodpecker-source-main",
     },
     {
       shape: "Renovate rebasing an owner PR",
       pipeline: { author: "shepherdjerred", sender: "renovate[bot]" },
       cache: isolated,
-      format: "pr",
       source: "woodpecker-source-pr",
     },
     {
       shape: "an approved Renovate PR",
       pipeline: { author: "renovate[bot]", sender: "renovate[bot]" },
       cache: isolated,
-      format: "pr",
       source: "woodpecker-source-pr",
     },
     {
       shape: "an owner App PR",
       pipeline: { author: BOT, sender: BOT },
       cache: isolated,
-      format: "pr",
       source: "woodpecker-source-pr",
     },
     {
@@ -703,15 +692,14 @@ describe("signed cache trust domain", () => {
         sender: "long-summer-intern[bot]",
       },
       cache: trusted,
-      format: "main",
       source: "woodpecker-source-main",
     },
   ])(
     "$shape verifies in the $cache.team cache",
-    async ({ pipeline, cache, format, source }) => {
+    async ({ pipeline, cache, source }) => {
       // Approved, so Renovate receives its full reviewed graph.
       const { app } = harness(true, gateImage, true, {
-        performance: { formatting: true },
+        performance: {},
       });
       const response = await app.request(
         await request({ ...pipeline, changed_files: [] }),
@@ -725,12 +713,6 @@ describe("signed cache trust domain", () => {
         user: cache.user,
         sccacheUser: cache.user,
         keys: cache.keys,
-        formatRoot:
-          format === undefined
-            ? undefined
-            : `/woodpecker/format-cache/${format}`,
-        formatClaims:
-          format === undefined ? [] : [`woodpecker-format-${format}`],
         sourceClaims: [source],
       });
     },
@@ -777,7 +759,6 @@ describe("signed cache trust domain", () => {
         team: cache.team,
         user: cache.user,
         keys: cache.keys,
-        formatClaims: [],
         sourceClaims: [source],
       });
     },

@@ -19,7 +19,6 @@ import { grantGradleBuildCache } from "#src/pipeline/gradle-build-cache.ts";
 import { grantSccacheWebdav } from "#src/pipeline/sccache-webdav.ts";
 import {
   cacheTrustDomain,
-  formatCacheScope,
   type CacheTrustDomain,
 } from "#src/pipeline/cache-trust-domain.ts";
 import { routeSteps } from "#src/pipeline/routing.ts";
@@ -187,7 +186,6 @@ async function pipelineEmitter(
             image: options.trustedGateImage,
           }),
           performance,
-          formatCacheScope({ main, trustDomain }),
           credentialless,
         ),
         context,

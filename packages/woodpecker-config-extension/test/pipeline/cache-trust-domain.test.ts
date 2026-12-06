@@ -3,7 +3,6 @@ import { authorizePipeline } from "#src/authorization.ts";
 import {
   CACHE_TRUSTED_ACTORS,
   cacheTrustDomain,
-  formatCacheScope,
   type CacheTrustDomain,
 } from "#src/pipeline/cache-trust-domain.ts";
 import { PipelineSchema } from "#src/schemas.ts";
@@ -237,18 +236,4 @@ describe("cache trust domain", () => {
       }),
     ).toBe("pull-request");
   });
-});
-
-describe("formatter cache scope", () => {
-  test.each([
-    { main: true, trustDomain: "trusted", scope: "main" },
-    { main: false, trustDomain: "trusted", scope: "none" },
-    { main: false, trustDomain: "pull-request", scope: "pr" },
-    { main: true, trustDomain: "pull-request", scope: "pr" },
-  ] as const)(
-    "main=$main in the $trustDomain domain mounts $scope",
-    ({ main, trustDomain, scope }) => {
-      expect(formatCacheScope({ main, trustDomain })).toBe(scope);
-    },
-  );
 });

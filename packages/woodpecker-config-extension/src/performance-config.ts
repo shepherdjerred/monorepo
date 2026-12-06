@@ -13,7 +13,6 @@ const booleanFlag = (flag: WoodpeckerBooleanFlagKey) => ({
 export const DISABLED_PERFORMANCE = {
   incremental: false,
   prepared: false,
-  formatting: false,
   gradle: false,
   grouping: false,
   copyfile: false,
@@ -29,7 +28,6 @@ export async function performanceConfig(
     definition: {
       incremental: booleanFlag("woodpecker-source-incremental-enabled"),
       prepared: booleanFlag("woodpecker-prepared-workspace-enabled"),
-      formatting: booleanFlag("woodpecker-format-cache-enabled"),
       gradle: booleanFlag("woodpecker-gradle-seed-enabled"),
       grouping: booleanFlag("woodpecker-small-check-grouping-enabled"),
       copyfile: booleanFlag("woodpecker-bun-copyfile-enabled"),
@@ -45,7 +43,6 @@ export async function performanceConfig(
         kinds: {
           incremental: "boolean",
           prepared: "boolean",
-          formatting: "boolean",
           gradle: "boolean",
           grouping: "boolean",
           copyfile: "boolean",
@@ -66,7 +63,6 @@ export async function performanceConfig(
   const [
     incremental,
     prepared,
-    formatting,
     gradle,
     grouping,
     copyfile,
@@ -75,7 +71,6 @@ export async function performanceConfig(
   ] = await Promise.all([
     resolver.get("incremental"),
     resolver.get("prepared"),
-    resolver.get("formatting"),
     resolver.get("gradle"),
     resolver.get("grouping"),
     resolver.get("copyfile"),
@@ -85,7 +80,6 @@ export async function performanceConfig(
   return {
     incremental: incremental.value,
     prepared: prepared.value,
-    formatting: formatting.value,
     gradle: gradle.value,
     grouping: grouping.value,
     copyfile: copyfile.value,
