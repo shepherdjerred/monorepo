@@ -1,6 +1,5 @@
 import {
   confirmOperationsIntent,
-  listUnresolvedReportDeliveries,
   operationsIntentStatus,
   prepareOperationsIntent,
   type OperationsConfirmResult,
@@ -137,9 +136,6 @@ const availability = operationsProcedure.query(() => ({
 
 export const operationsRouter = router({
   inbox: inboxRouter,
-  reportDeliveries: operationsProcedure.query(
-    async () => await listUnresolvedReportDeliveries(),
-  ),
   availability,
   queues,
   matchPipeline,

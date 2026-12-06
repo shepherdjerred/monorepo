@@ -4,21 +4,13 @@ import type {
 } from "#src/database/durable/intent-row.ts";
 import { prisma } from "#src/database/index.ts";
 import { matchNotificationPreferenceSuppression } from "#src/temporal/notification/account-preference.ts";
-import { client } from "#src/discord/client.ts";
 import { deliveryGuildId } from "#src/temporal/notification/channel-guild.ts";
 import { DmKindSchema, type DmKind } from "#src/discord/utils/dm-contracts.ts";
-import { sendDM, type DmStatus } from "#src/discord/utils/dm.ts";
-import { deliveryAttemptNonce } from "#src/durable/match/delivery-intents.ts";
-import {
-  ChannelSendError,
-  definiteChannelSendFailure,
-  isReplyPermissionError,
-  send,
-} from "#src/league/discord/channel.ts";
 import { freshBotMember } from "#src/lib/discord/bot-rest.ts";
 import { createLogger } from "#src/logger.ts";
 import { ArchivedObjectUnusableError } from "#src/report-store/s3-raw-source.ts";
 import { requireIntentRecord } from "#src/temporal/notification-lane/notification-reads.ts";
+import { deliverToTarget } from "#src/temporal/notification-lane/notification-transport.ts";
 import {
   dareStatusAnnouncementOf,
   dareStatusSuppression,
@@ -38,11 +30,8 @@ import {
 import { productAnnouncementOf } from "#src/temporal/notification/product/announcement.ts";
 import { productAnnouncementSuppression } from "#src/temporal/notification/product/policy.ts";
 import { UndeliverableContentError } from "#src/temporal/notification/undeliverable-content.ts";
-import { DiscordMessageIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import {
-  DiscordChannelIdSchema,
   DiscordGuildIdSchema,
-  type DiscordAccountId,
   type DiscordChannelId,
   type DiscordGuildId,
 } from "@scout-for-lol/domain/identity/discord.ts";
@@ -75,66 +64,6 @@ const logger = createLogger("scout-v2-notification-delivery");
  * ambiguous send.
  */
 
-/**
- * Classify a failed channel send into the domain's vocabulary, or report that
- * nobody can say.
- *
- * `ChannelSendError.permissionError` is the load-bearing bit, and it does not
- * mean what its name suggests. `send` sets it for failures it HANDLED before or
- * around the request — a channel it could not resolve, a channel it cannot post
- * in, a permission Discord named — and every one of those means the message
- * definitely did not go out. It is false only when the send itself threw, which
- * is exactly the case where the request may have reached Discord first.
- *
- * So: handled means `failed`, with the terminal reason taken from the original
- * Discord error rather than guessed. Unhandled means `unknown`.
- *
- * ## What a permission-denied send does NOT do here
- *
- * v1 escalates a permission revocation to the server owner by DM, and that
- * escalation needs a guild id. The intent row stores `targetKind`/`targetId`
- * and no guild, so a V2 send resolves one through a REST channel lookup and
- * passes it to `send` when it is there — but a gatewayless role can legitimately
- * resolve a channel with no guild attached, and then nothing is escalated and
- * the failure is captured to Bugsink instead. That degradation is deliberate and
- * matches what gatewayless roles already do on the v1 path.
- *
- * What V2 keeps instead is better than the DM: the intent transitions to
- * `permission-denied` and STAYS there, so the outcome is durable, queryable and
- * attributable to the exact attempt that hit it, rather than living only in
- * whether a DM was delivered. If product wants the owner DM back on this path,
- * the route is the bot-REST channel→guild lookup above becoming mandatory — not
- * a schema change to carry a guild id on every intent row.
- */
-export function classifyChannelSendFailure(
-  error: ChannelSendError,
-): ScoutNotificationDeliveryResult {
-  const reason = definiteChannelSendFailure(error);
-  return reason === undefined
-    ? { outcome: "unknown" }
-    : { outcome: "failed", failure: { classification: "terminal", reason } };
-}
-
-/**
- * The guild a channel belongs to, when this role can see one.
- *
- * Worth the REST call because `send` uses it to escalate a permission
- * revocation to the server owner. It does NOT shape the message: the
- * per-guild flags the report generator evaluates were evaluated once, at
- * render, against every guild the match's report goes to, and the message
- * delivered here is the one the render attested. A gatewayless role can
- * legitimately resolve a channel with no guild attached, and that is not a
- * failure: the send is a REST post on the channel id and does not need one.
- *
- * Missing Access throws from that fetch instead of returning a channel.
- * Leaving the throw as a retryable pre-send failure skips `send`, which is
- * the only place the owner is told and the only place the refusal becomes a
- * terminal `permission-denied`. The guild is then the one already recorded
- * for this target: the product announcement's own guild, or the subscription
- * row for a subscribed channel. A product channel has no subscription, so
- * asking the subscription for it answers nothing and the delivery would
- * retry a channel it can never reach.
- */
 async function resolveDeliveryGuild(
   record: NotificationIntentRecord,
   channelId: DiscordChannelId,
@@ -144,182 +73,6 @@ async function resolveDeliveryGuild(
     return await deliveryGuildId(channelId, () => Promise.resolve(recorded));
   }
   return await deliveryGuildId(channelId);
-}
-
-/**
- * Send to a channel under the attempt's own nonce.
- *
- * Discord deduplicates a create carrying a nonce it has already seen when
- * `enforceNonce` is set, which closes the window between a send that succeeded
- * and a response that was lost — for THIS attempt. It is derived from the
- * attempt nonce rather than from the intent key so two attempts stay distinct:
- * the nonce that makes a repeat safe is the same nonce the durable record names
- * the attempt by, and collapsing them would make a deliberate second attempt
- * silently no-op against the first. The hash is v1's, because Discord caps the
- * field at 25 characters and the Workflow's nonce is longer than that.
- */
-async function sendToChannel(args: {
-  message: MessageCreateOptions;
-  channelId: DiscordChannelId;
-  attemptNonce: string;
-  guildId: DiscordGuildId | undefined;
-}): Promise<ScoutNotificationDeliveryResult> {
-  const { message, channelId, attemptNonce, guildId } = args;
-  const options = {
-    ...message,
-    nonce: deliveryAttemptNonce(attemptNonce),
-    enforceNonce: true,
-  };
-  const target = DiscordChannelIdSchema.parse(channelId);
-  try {
-    const sent = await send(options, target, guildId);
-    return {
-      outcome: "delivered",
-      messageId: DiscordMessageIdSchema.parse(sent.id),
-    };
-  } catch (error) {
-    if (!(error instanceof ChannelSendError)) {
-      // Nothing else `send` raises is classifiable, and an unclassified
-      // failure around a request that may have left is the definition of
-      // ambiguous.
-      return { outcome: "unknown" };
-    }
-    // v1's fallback for a settlement recap: a reply the bot may not make
-    // (no Read Message History, or Discord refused the reference) becomes
-    // one plain send. Safe to attempt because `isReplyPermissionError`
-    // names only failures `send` HANDLED — the reply never left — so the
-    // nonce is still unspent and a second request is a first send.
-    return options.reply !== undefined && isReplyPermissionError(error)
-      ? await sendWithoutReply(options, target, guildId)
-      : classifyChannelSendFailure(error);
-  }
-}
-
-async function sendWithoutReply(
-  options: MessageCreateOptions,
-  channelId: DiscordChannelId,
-  guildId: DiscordGuildId | undefined,
-): Promise<ScoutNotificationDeliveryResult> {
-  const { reply: _reply, ...plain } = options;
-  try {
-    const sent = await send(plain, channelId, guildId);
-    return {
-      outcome: "delivered",
-      messageId: DiscordMessageIdSchema.parse(sent.id),
-    };
-  } catch (error) {
-    return error instanceof ChannelSendError
-      ? classifyChannelSendFailure(error)
-      : { outcome: "unknown" };
-  }
-}
-
-/**
- * Send to one account's DMs, through the single audited chokepoint.
- *
- * `sendDM` is the only path allowed to message a user — it owns the DmAuditLog
- * row and the non-core message budget — so this routes through it rather than
- * opening a second send path. It does not return a message id. The callback
- * marks when a request may have left, so a failure before that point retries
- * and a failure afterward stays unknown for operator resolution.
- *
- * A DM cannot carry the report image. `sendDM` sends content and embeds, not
- * files, and a match report IS its attachment — so an intent that would deliver
- * one to a DM is a producer contract that does not exist yet. That check lives
- * in the PRE-SEND phase (see {@link prepareNotificationSend}) rather than here,
- * because it is decided before any request leaves and must never be mistaken
- * for an ambiguous send.
- */
-async function sendToAccount(input: {
-  message: MessageCreateOptions;
-  accountId: DiscordAccountId;
-  kind: NotificationIntentKind;
-  guildId: DiscordGuildId | undefined;
-  reservation?: { id: number; kind: DmKind } | undefined;
-}): Promise<ScoutNotificationDeliveryResult> {
-  const { message, accountId, kind, guildId, reservation } = input;
-  let sendAttempted = false;
-  try {
-    const status = await sendDM({
-      client,
-      userId: accountId,
-      message: message.content ?? "",
-      kind:
-        reservation?.kind ??
-        (kind === "dare-status" ? "dare_notification" : "match_notification"),
-      ...(reservation === undefined ? {} : { reservationId: reservation.id }),
-      ...(guildId === undefined ? {} : { guildId }),
-      suppressMentions:
-        kind === "dare-status" || kind === "product-announcement",
-      prisma,
-      onSendAttempt: () => {
-        sendAttempted = true;
-      },
-    });
-    return classifyDmSendStatus(status, sendAttempted);
-  } catch (error) {
-    logger.error(`Audited DM delivery to ${accountId} failed`, error);
-    return classifyDmSendStatus("failed", sendAttempted);
-  }
-}
-
-/** A caught error is ambiguous only after the Discord request may have left. */
-export function classifyDmSendStatus(
-  status: DmStatus,
-  sendAttempted: boolean,
-): ScoutNotificationDeliveryResult {
-  switch (status) {
-    case "unknown":
-      return { outcome: "unknown" };
-    case "sent":
-      return { outcome: "delivered" };
-    case "dm_disabled":
-      return {
-        outcome: "failed",
-        failure: { classification: "terminal", reason: "dm-disabled" },
-      };
-    case "budget_exhausted":
-      return {
-        outcome: "failed",
-        failure: { classification: "terminal", reason: "budget-exhausted" },
-      };
-    case "deferred":
-      return {
-        outcome: "failed",
-        failure: { classification: "retryable", reason: "service-unavailable" },
-      };
-    case "failed":
-      return sendAttempted
-        ? { outcome: "unknown" }
-        : {
-            outcome: "failed",
-            failure: {
-              classification: "retryable",
-              reason: "service-unavailable",
-            },
-          };
-  }
-}
-
-async function deliverToTarget(args: {
-  message: MessageCreateOptions;
-  target: NotificationTarget;
-  attemptNonce: string;
-  guildId: DiscordGuildId | undefined;
-  kind: NotificationIntentKind;
-  reservation?: { id: number; kind: DmKind };
-}): Promise<ScoutNotificationDeliveryResult> {
-  switch (args.target.kind) {
-    case "channel":
-      return await sendToChannel({
-        message: args.message,
-        channelId: args.target.channelId,
-        attemptNonce: args.attemptNonce,
-        guildId: args.guildId,
-      });
-    case "dm":
-      return await sendToAccount({ ...args, accountId: args.target.accountId });
-  }
 }
 
 /**
@@ -358,6 +111,7 @@ type PreparedSend =
   | {
       readonly phase: "ready";
       readonly message: MessageCreateOptions;
+      readonly additionalMessages?: readonly string[];
       readonly target: NotificationTarget;
       readonly guildId: DiscordGuildId | undefined;
       readonly kind: NotificationIntentKind;
@@ -472,6 +226,29 @@ async function assertRecoveryAllowsSend(
   }
 }
 
+async function resolveDmReservation(
+  record: NotificationIntentRecord,
+): Promise<{ id: number; kind: DmKind } | undefined> {
+  if (!("announcementId" in record) || record.intent.target.kind !== "dm") {
+    return undefined;
+  }
+  const { effect } = productAnnouncementOf(record);
+  if (effect.kind !== "outreach")
+    throw new Error("Only outreach announcements support DM targets");
+  const row = await prisma.dmAuditLog.findUniqueOrThrow({
+    where: { id: effect.auditId },
+  });
+  return { id: row.id, kind: DmKindSchema.parse(row.kind) };
+}
+
+function additionalMessagesOf(
+  record: NotificationIntentRecord,
+): readonly string[] {
+  return "announcementId" in record
+    ? (productAnnouncementOf(record).additionalMessages ?? [])
+    : [];
+}
+
 async function prepareNotificationSend(
   input: ScoutIntentAttemptRef,
   abortSignal: AbortSignal,
@@ -498,9 +275,11 @@ async function prepareNotificationSend(
   }
   let guildId: DiscordGuildId | undefined;
   let message: MessageCreateOptions;
+  let additionalMessages: readonly string[];
   try {
     guildId = await deliveryGuildOf(record);
     message = await buildAttestedMessage(record, abortSignal, guildId);
+    additionalMessages = additionalMessagesOf(record);
     const reason = await preSendSuppressionOf(record, guildId);
     if (reason !== undefined) return { phase: "suppressed", reason };
   } catch (error) {
@@ -524,28 +303,23 @@ async function prepareNotificationSend(
     }
     throw error;
   }
-  if (target.kind === "dm" && (message.files ?? []).length > 0) {
+  if (
+    target.kind === "dm" &&
+    ((message.files ?? []).length > 0 || additionalMessages.length > 0)
+  ) {
     logger.error(
-      `The notification for ${subjectId} carries a file attachment, which sendDM cannot deliver; no producer mints DM intents for attachment-bearing reports`,
+      `The notification for ${subjectId} carries a file attachment or follow-up chunks, which sendDM cannot deliver; no producer mints DM intents for attachment-bearing or multi-chunk reports`,
     );
     return {
       phase: "failed",
       failure: { classification: "terminal", reason: "target-not-found" },
     };
   }
-  let reservation: { id: number; kind: DmKind } | undefined;
-  if ("announcementId" in record && target.kind === "dm") {
-    const { effect } = productAnnouncementOf(record);
-    if (effect.kind !== "outreach")
-      throw new Error("Only outreach announcements support DM targets");
-    const row = await prisma.dmAuditLog.findUniqueOrThrow({
-      where: { id: effect.auditId },
-    });
-    reservation = { id: row.id, kind: DmKindSchema.parse(row.kind) };
-  }
+  const reservation = await resolveDmReservation(record);
   return {
     phase: "ready",
     message,
+    ...(additionalMessages.length > 0 ? { additionalMessages } : {}),
     target,
     guildId,
     kind: record.intent.kind,
@@ -655,6 +429,9 @@ export async function deliverNotification(
   const result = ScoutNotificationDeliveryResultSchema.parse(
     await deliverToTarget({
       message: prepared.message,
+      ...(prepared.additionalMessages === undefined
+        ? {}
+        : { additionalMessages: prepared.additionalMessages }),
       target: prepared.target,
       attemptNonce: input.attemptNonce,
       guildId: prepared.guildId,

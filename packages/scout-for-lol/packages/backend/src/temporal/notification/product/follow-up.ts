@@ -13,14 +13,15 @@ export async function afterProductAnnouncementDelivered(
   record: ProductNotificationIntentRecord,
   database: ExtendedPrismaClient = prisma,
 ): Promise<void> {
-  const completed = await database.$transaction(async (db) => {
+  const outcome = await database.$transaction(async (db) => {
     await db.$queryRaw`SELECT "intentKey" FROM "MatchNotificationIntent" WHERE "intentKey" = ${record.intent.key} FOR UPDATE`;
     const stored = await db.matchNotificationIntent.findUniqueOrThrow({
       where: { intentKey: record.intent.key },
     });
     if (stored.state !== "delivered" || stored.followUpCompletedAt !== null)
-      return false;
+      return { completed: false as const, reportOutputKind: null };
     const { effect } = productAnnouncementOf(record);
+    let reportOutputKind: "report_scheduled" | "report_manual" | null = null;
     switch (effect.kind) {
       case "competition":
         if (effect.phase === "start")
@@ -49,15 +50,37 @@ export async function afterProductAnnouncementDelivered(
       case "offline-recovery":
         // The notice has no domain row to stamp; delivery is the whole effect.
         break;
+      case "report-run": {
+        const run = await db.reportRun.findUnique({
+          where: { id: effect.reportRunId },
+          select: { trigger: true },
+        });
+        if (run !== null) {
+          await db.reportRun.updateMany({
+            where: {
+              id: effect.reportRunId,
+              deliveryState: { in: ["PENDING", "UNKNOWN"] },
+            },
+            data: {
+              deliveryState: "DELIVERED",
+              deliveryError: null,
+              deliveredAt: stored.deliveredAt ?? new Date(),
+            },
+          });
+          reportOutputKind =
+            run.trigger === "SCHEDULED" ? "report_scheduled" : "report_manual";
+        }
+        break;
+      }
     }
     await db.matchNotificationIntent.update({
       where: { intentKey: record.intent.key },
       data: { followUpCompletedAt: new Date() },
     });
-    return true;
+    return { completed: true as const, reportOutputKind };
   });
   const { effect, guildId } = productAnnouncementOf(record);
-  if (completed && effect.kind === "competition")
+  if (outcome.completed && effect.kind === "competition")
     await recordCoreOutputDelivered(
       guildId,
       effect.phase === "start"
@@ -67,6 +90,14 @@ export async function afterProductAnnouncementDelivered(
           : "competition_leaderboard",
       { db: database },
     );
+  if (
+    outcome.completed &&
+    effect.kind === "report-run" &&
+    outcome.reportOutputKind !== null
+  )
+    await recordCoreOutputDelivered(guildId, outcome.reportOutputKind, {
+      db: database,
+    });
 }
 
 /** The existing reconciliation Schedule repairs exhausted post-send attempts. */
