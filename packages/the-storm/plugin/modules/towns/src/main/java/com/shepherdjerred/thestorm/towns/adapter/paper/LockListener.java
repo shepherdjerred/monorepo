@@ -117,7 +117,9 @@ final class LockListener implements Listener {
         event
             .getPlayer()
             .sendMessage(
-                Notices.info("Type this lock's password in chat. It lasts until you log out."));
+                Notices.info(
+                    Notices.LOCKS,
+                    "Type this lock's password in chat. It lasts until you log out."));
       }
       event.setUseInteractedBlock(Event.Result.DENY);
       event.setUseItemInHand(Event.Result.DENY);
@@ -195,15 +197,15 @@ final class LockListener implements Listener {
     }
     var lock = service.book().all().stream().filter(found -> found.id().equals(lockId)).findFirst();
     if (lock.isEmpty()) {
-      player.sendMessage(Notices.error("That lock is gone."));
+      player.sendMessage(Notices.error(Notices.LOCKS, "That lock is gone."));
       return;
     }
     if (!lock.get().options().password().equals(word)) {
-      player.sendMessage(Notices.error("That password is wrong."));
+      player.sendMessage(Notices.error(Notices.LOCKS, "That password is wrong."));
       return;
     }
     locks.grantPassword(player.getUniqueId(), lockId);
-    player.sendMessage(Notices.success("Password accepted until you log out."));
+    player.sendMessage(Notices.success(Notices.LOCKS, "Password accepted until you log out."));
   }
 
   @EventHandler(priority = EventPriority.LOW)
@@ -231,7 +233,7 @@ final class LockListener implements Listener {
         };
     if (refused) {
       event.setCancelled(true);
-      player.sendMessage(Notices.error(refusal(restriction)));
+      player.sendMessage(Notices.error(Notices.LOCKS, refusal(restriction)));
     }
   }
 
@@ -291,7 +293,8 @@ final class LockListener implements Listener {
     }
     if (service.isSettling()) {
       player.sendMessage(
-          Notices.error("Locks are saving; try placing the container again shortly."));
+          Notices.error(
+              Notices.LOCKS, "Locks are saving; try placing the container again shortly."));
       event.setCancelled(true);
       return;
     }
@@ -304,7 +307,8 @@ final class LockListener implements Listener {
         && locks.lockOf(partner.get()) == null
         && !player.getUniqueId().equals(placers.placedBy(partner.get()))) {
       player.sendMessage(
-          Notices.error("That chest belongs to someone else; place yours separately."));
+          Notices.error(
+              Notices.LOCKS, "That chest belongs to someone else; place yours separately."));
       event.setCancelled(true);
       return;
     }
@@ -342,6 +346,7 @@ final class LockListener implements Listener {
           .getPlayer()
           .sendMessage(
               Notices.error(
+                  Notices.LOCKS,
                   "The container could not remember its owner and was returned; try again."));
       return;
     }
@@ -441,7 +446,8 @@ final class LockListener implements Listener {
         if (onlyLimitReached(problems)) {
           // Past the limit the block stays, unlocked; its placer is recorded so they can lock it
           // once they free a lock.
-          player.sendMessage(Notices.info(limitNotice(service.policy().maxPerPlayer())));
+          player.sendMessage(
+              Notices.info(Notices.LOCKS, limitNotice(service.policy().maxPerPlayer())));
           return;
         }
         revokeUnstoredPlacement(player, block, position);
@@ -468,7 +474,8 @@ final class LockListener implements Listener {
       service.release(position);
     }
     player.sendMessage(
-        Notices.error("The container could not be locked and was returned; try again."));
+        Notices.error(
+            Notices.LOCKS, "The container could not be locked and was returned; try again."));
   }
 
   /** No container or hopper beside someone else's locked container, where it could reach in. */

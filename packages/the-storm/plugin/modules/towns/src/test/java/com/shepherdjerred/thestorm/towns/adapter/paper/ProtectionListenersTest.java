@@ -50,8 +50,21 @@ final class ProtectionListenersTest extends AegisServer {
     assertThat(breakAllowed(alice, claimed)).isTrue();
     assertThat(breakAllowed(bob, block(WILD_X, Y, Z))).isTrue();
     assertThat(breakAllowed(bob, block(0, Y, 0))).isFalse();
-    assertThat(awaitLine(bob, "Aegis owns this land"))
-        .contains("[Towns]: Aegis owns this land; you can't break things here.");
+    assertThat(awaitLine(bob, "Spawn is protected"))
+        .contains(
+            "[Towns]: Aegis owns this land; you can't break things here.",
+            "[Protection]: Spawn is protected; you can't break things here.");
+  }
+
+  @Test
+  void denialAndCommandPrefixesMatchTheirFeature() throws InterruptedException {
+    assertThat(server.dispatchCommand(bob, "pvp status")).isTrue();
+    assertThat(awaitLine(bob, "Your PvP is"))
+        .anyMatch(line -> line.startsWith("[PvP]: Your PvP is"));
+    bob.addAttachment(plugin, RegionCommands.ADMIN_PERMISSION, true);
+    assertThat(server.dispatchCommand(bob, "region list")).isTrue();
+    assertThat(awaitLine(bob, "Admin regions"))
+        .anyMatch(line -> line.startsWith("[Protection]: Admin regions"));
   }
 
   @Test

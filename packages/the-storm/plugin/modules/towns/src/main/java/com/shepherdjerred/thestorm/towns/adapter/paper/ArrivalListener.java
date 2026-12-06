@@ -45,7 +45,8 @@ final class ArrivalListener implements Listener {
       if (safe.isPresent()) {
         if (player.teleport(safe.get())) {
           player.sendMessage(
-              Notices.info("You may not stay where you logged out, so you were moved."));
+              Notices.info(
+                  Notices.PROTECTION, "You may not stay where you logged out, so you were moved."));
         } else {
           player.kick(Component.text("Could not move you out of protected land."));
         }

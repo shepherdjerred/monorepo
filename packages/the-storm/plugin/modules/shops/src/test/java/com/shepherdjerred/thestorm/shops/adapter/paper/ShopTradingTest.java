@@ -231,7 +231,7 @@ final class ShopTradingTest extends ShopsFixture {
     setBalance(bob, 120);
     click(bob, sign, Action.RIGHT_CLICK_BLOCK);
     assertThat(awaitLine(bob, "You bought"))
-        .contains("[Shop]: You bought 4 Emerald from a shop in staff custody for 60 crystals.");
+        .contains("[Shop]: You bought 4 Emerald from a historic shop for 60 crystals.");
     assertThat(count(inventoryOf(chest), Material.EMERALD)).isZero();
     assertThat(count(bob.getInventory(), Material.EMERALD)).isEqualTo(4);
     assertThat(balance(bob)).isEqualTo(60);

@@ -58,19 +58,21 @@ final class RegionCommands {
 
   private int list(CommandSender sender) {
     if (state.regions().all().isEmpty()) {
-      sender.sendMessage(Notices.info("No admin regions are defined."));
+      sender.sendMessage(Notices.info(Notices.PROTECTION, "No admin regions are defined."));
       return Command.SINGLE_SUCCESS;
     }
-    sender.sendMessage(Notices.info("Admin regions, first listed wins where they overlap:"));
+    sender.sendMessage(
+        Notices.info(Notices.PROTECTION, "Admin regions, first listed wins where they overlap:"));
     for (var region : state.regions().all()) {
-      sender.sendMessage(Notices.info(region.id() + " (" + region.name() + ")"));
+      sender.sendMessage(
+          Notices.info(Notices.PROTECTION, region.id() + " (" + region.name() + ")"));
     }
     return Command.SINGLE_SUCCESS;
   }
 
   private int here(CommandSender sender) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(Notices.error("Name a region: /region info <id>"));
+      sender.sendMessage(Notices.error(Notices.PROTECTION, "Name a region: /region info <id>"));
       return Command.SINGLE_SUCCESS;
     }
     var location = Guard.position(player);
@@ -83,7 +85,9 @@ final class RegionCommands {
             location.getBlockZ())
         .ifPresentOrElse(
             region -> describe(sender, region),
-            () -> sender.sendMessage(Notices.info("You are not in an admin region.")));
+            () ->
+                sender.sendMessage(
+                    Notices.info(Notices.PROTECTION, "You are not in an admin region.")));
     return Command.SINGLE_SUCCESS;
   }
 
@@ -93,20 +97,22 @@ final class RegionCommands {
         .byId(id.toLowerCase(Locale.ROOT))
         .ifPresentOrElse(
             region -> describe(sender, region),
-            () -> sender.sendMessage(Notices.error("No admin region has the id " + id + ".")));
+            () ->
+                sender.sendMessage(
+                    Notices.error(Notices.PROTECTION, "No admin region has the id " + id + ".")));
     return Command.SINGLE_SUCCESS;
   }
 
   private static void describe(CommandSender sender, AdminRegion region) {
-    sender.sendMessage(Notices.info(region.name() + " (" + region.id() + ")"));
+    sender.sendMessage(Notices.info(Notices.PROTECTION, region.name() + " (" + region.id() + ")"));
     for (var area : region.areas().all()) {
-      sender.sendMessage(Notices.info("Area: " + area));
+      sender.sendMessage(Notices.info(Notices.PROTECTION, "Area: " + area));
     }
     var allowed =
         region.allow().isEmpty()
             ? "nothing"
             : region.allow().stream().map(RegionCommands::allowance).collect(joining("; "));
-    sender.sendMessage(Notices.info("Players may: " + allowed));
+    sender.sendMessage(Notices.info(Notices.PROTECTION, "Players may: " + allowed));
   }
 
   private static String allowance(RegionAllowance allowance) {

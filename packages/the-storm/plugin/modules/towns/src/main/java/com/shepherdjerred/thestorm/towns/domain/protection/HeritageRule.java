@@ -47,7 +47,9 @@ final class HeritageRule {
   private static boolean publicUse(Act act, Land.HeritageLand land) {
     if (!land.restrictsPublicInteractions()) return PUBLIC_USES.contains(act.subject());
     if (land.underlying() instanceof Land.ParcelLand(var parcel)
-        && parcel.definition().kind().isShop()) return false;
+        && parcel.definition().kind().isShop()) {
+      return PUBLIC_USES.contains(act.subject());
+    }
     return act.subject() == Subject.DOOR;
   }
 

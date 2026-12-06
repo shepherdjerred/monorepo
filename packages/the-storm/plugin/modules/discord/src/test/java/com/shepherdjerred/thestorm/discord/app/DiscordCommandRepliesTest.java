@@ -75,13 +75,11 @@ final class DiscordCommandRepliesTest {
             0,
             com.shepherdjerred.thestorm.towns.domain.heritage.HeritageSite.Kind.SERVER,
             100,
-            "Staff custody",
+            "Historic",
             "Reviewed archive footprint");
     assertThat(DiscordCommandReplies.town(town))
         .contains(
-            "Spawn — SERVER",
-            "100 protected chunks",
-            "Staff custody",
-            "Reviewed archive footprint");
+            "Spawn — SERVER", "100 protected chunks", "Historic", "Reviewed archive footprint")
+        .doesNotContain("Custody:");
   }
 }

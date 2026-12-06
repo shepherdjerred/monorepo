@@ -57,6 +57,7 @@ final class WitherListener implements Listener {
       event.setCancelled(true);
       player.sendMessage(
           Notices.error(
+              Notices.PROTECTION,
               "You can't build a wither within " + radius + " chunks of land that isn't yours."));
       return;
     }

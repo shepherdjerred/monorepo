@@ -23,6 +23,9 @@ import org.bukkit.entity.Player;
 final class Notices {
 
   static final String LABEL = "Towns";
+  static final String PROTECTION = "Protection";
+  static final String LOCKS = "Locks";
+  static final String PVP = "PvP";
 
   /** How often the same denial is repeated to a visitor and to an owner. */
   record Rates(DenialThrottle visitors, OwnerAlerts owners) {}
@@ -57,15 +60,27 @@ final class Notices {
   }
 
   static Component info(String message) {
-    return HouseStyle.info(LABEL, Component.text(message));
+    return info(LABEL, message);
+  }
+
+  static Component info(String label, String message) {
+    return HouseStyle.info(label, Component.text(message));
   }
 
   static Component success(String message) {
-    return HouseStyle.success(LABEL, Component.text(message));
+    return success(LABEL, message);
+  }
+
+  static Component success(String label, String message) {
+    return HouseStyle.success(label, Component.text(message));
   }
 
   static Component error(String message) {
-    return HouseStyle.error(LABEL, Component.text(message));
+    return error(LABEL, message);
+  }
+
+  static Component error(String label, String message) {
+    return HouseStyle.error(label, Component.text(message));
   }
 
   /**
@@ -146,18 +161,17 @@ final class Notices {
   }
 
   Component render(Denial denial) {
-    return error(
-        switch (denial) {
-          case Denial.ByTown(var townId, var action) ->
-              townName(townId) + " owns this land; you can't " + verb(action) + " here.";
-          case Denial.ByRegion(var region, var action) ->
-              region + " is protected; you can't " + verb(action) + " here.";
-          case Denial.NoPvp() -> "PvP is off here.";
-          case Denial.YourPvpIsOff() -> "Your PvP is off. Turn it on with /pvp on.";
-          case Denial.TheirPvpIsOff() -> "They have turned their PvP off.";
-          case Denial.NotYourPet() -> "That pet belongs to someone else.";
-          case Denial.Locked() -> "That is locked.";
-        });
+    return switch (denial) {
+      case Denial.ByTown(var townId, var action) ->
+          error(LABEL, townName(townId) + " owns this land; you can't " + verb(action) + " here.");
+      case Denial.ByRegion(var region, var action) ->
+          error(PROTECTION, region + " is protected; you can't " + verb(action) + " here.");
+      case Denial.NoPvp() -> error(PVP, "PvP is off here.");
+      case Denial.YourPvpIsOff() -> error(PVP, "Your PvP is off. Turn it on with /pvp on.");
+      case Denial.TheirPvpIsOff() -> error(PVP, "They have turned their PvP off.");
+      case Denial.NotYourPet() -> error(PROTECTION, "That pet belongs to someone else.");
+      case Denial.Locked() -> error(LOCKS, "That is locked.");
+    };
   }
 
   private String townName(UUID townId) {

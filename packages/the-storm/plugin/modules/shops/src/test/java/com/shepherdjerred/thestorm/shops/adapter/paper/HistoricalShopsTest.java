@@ -124,8 +124,7 @@ final class HistoricalShopsTest extends ShopsFixture {
     assertThat(restored.owner()).isEqualTo(new ShopOwner.Admin(true));
     assertThat(new ItemTemplates().template(restored.item().orElseThrow()).isSimilar(original))
         .isTrue();
-    assertThat(plain(((Sign) sign.getState()).getSide(Side.FRONT).line(0)))
-        .isEqualTo("Staff custody");
+    assertThat(plain(((Sign) sign.getState()).getSide(Side.FRONT).line(0))).isEqualTo("Historic");
     assertThat(count(inventoryOf(chestBlock), Material.DIAMOND_SWORD)).isEqualTo(4);
     finish(importer.restore(List.of(entry)));
     assertThat(count(inventoryOf(chestBlock), Material.DIAMOND_SWORD)).isEqualTo(4);

@@ -62,7 +62,7 @@ public record SignShop(
         switch (owner) {
           case ShopOwner.Player(_, var name) -> name;
           case ShopOwner.Town(_, var name) -> name;
-          case ShopOwner.Admin(var finite) -> finite ? "Staff custody" : adminShopLabel;
+          case ShopOwner.Admin(var finite) -> finite ? "Historic" : adminShopLabel;
         };
     var itemLabel =
         item.map(found ->

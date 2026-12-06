@@ -119,7 +119,7 @@ public final class TownListings implements TownRead {
       Optional<com.shepherdjerred.thestorm.towns.domain.town.Town> town) {
     var holder =
         site.editors().isEmpty()
-            ? "Staff custody"
+            ? "Historic"
             : String.join(
                     ", ",
                     site.editors().stream()

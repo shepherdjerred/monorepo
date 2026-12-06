@@ -59,7 +59,9 @@ final class PlotCommands {
             .requires(source -> source.getSender() instanceof Player)
             .executes(c -> {
               packed.cancel(((Player) c.getSource().getSender()).getUniqueId());
-              c.getSource().getSender().sendMessage(Notices.info("Preview cancelled."));
+              c.getSource()
+                  .getSender()
+                  .sendMessage(Notices.info(Notices.PROTECTION, "Preview cancelled."));
               return Command.SINGLE_SUCCESS;
             }));
     root.then(
@@ -117,14 +119,17 @@ final class PlotCommands {
       var owners =
           lease
               .map(value -> value.owner().toString())
-              .orElseGet(() -> def.owners().isEmpty() ? "staff custody" : def.owners().toString());
+              .orElseGet(() -> def.owners().isEmpty() ? "unowned" : def.owners().toString());
       sender.sendMessage(
-          Notices.info(def.id() + " — " + def.name() + " (" + def.kind() + "): " + owners));
-      sender.sendMessage(Notices.info("Bounds: " + def.area()));
-      sender.sendMessage(Notices.info(def.provenance()));
+          Notices.info(
+              Notices.PROTECTION,
+              def.id() + " — " + def.name() + " (" + def.kind() + "): " + owners));
+      sender.sendMessage(Notices.info(Notices.PROTECTION, "Bounds: " + def.area()));
+      sender.sendMessage(Notices.info(Notices.PROTECTION, def.provenance()));
       if (def.weeklyRent() > 0) {
         sender.sendMessage(
             Notices.info(
+                Notices.PROTECTION,
                 "Rent: "
                     + def.weeklyRent()
                     + " CR/week, manual renewal. "
@@ -151,6 +156,7 @@ final class PlotCommands {
                     case Result.Ok(var lease) ->
                         player.sendMessage(
                             Notices.info(
+                                Notices.PROTECTION,
                                 "Plot "
                                     + lease.parcelId()
                                     + " is paid through "
@@ -158,7 +164,8 @@ final class PlotCommands {
                                     + ". Use /plot renew "
                                     + lease.parcelId()
                                     + " to add a week."));
-                    case Result.Err(var reason) -> player.sendMessage(Notices.error(reason));
+                    case Result.Err(var reason) ->
+                        player.sendMessage(Notices.error(Notices.PROTECTION, reason));
                   }
                 },
                 parts.context().scheduler().mainThread());
@@ -174,7 +181,7 @@ final class PlotCommands {
               .whenCompleteAsync(
                   (ignored, failure) -> {
                     if (failure == null) {
-                      sender.sendMessage(Notices.info(success));
+                      sender.sendMessage(Notices.info(Notices.PROTECTION, success));
                     } else {
                       failed(sender, failure);
                     }
@@ -182,7 +189,9 @@ final class PlotCommands {
                   parts.context().scheduler().mainThread());
     } catch (IllegalArgumentException e) {
       sender.sendMessage(
-          Notices.error(e.getMessage() == null ? "Invalid plot command." : e.getMessage()));
+          Notices.error(
+              Notices.PROTECTION,
+              e.getMessage() == null ? "Invalid plot command." : e.getMessage()));
     }
     return Command.SINGLE_SUCCESS;
   }
@@ -247,6 +256,7 @@ final class PlotCommands {
     }
     sender.sendMessage(
         Notices.error(
+            Notices.PROTECTION,
             cause instanceof IllegalArgumentException && cause.getMessage() != null
                 ? cause.getMessage()
                 : "Plot operation needs reconciliation. Any saved shop archive is retained."));

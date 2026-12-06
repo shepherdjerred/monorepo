@@ -80,7 +80,6 @@ final class DiscordCommandReplies {
             + " claims, "
             + town.protectedChunks()
             + " protected chunks\n"
-            + "Custody: "
             + town.custody()
             + "\n"
             + "Boundary evidence: "
