@@ -24,6 +24,20 @@ public final class SkillsPaper {
       SkillLevels levels,
       SkillsConfig config,
       Consumer<SkillLevelUp> levelUps) {
+    installListeners(context, levels, config, levelUps);
+    var commands = new SkillsCommands(context, levels, config);
+    context
+        .lifecycle()
+        .registerEventHandler(
+            LifecycleEvents.COMMANDS, event -> commands.register(event.registrar()));
+  }
+
+  /** Registers the skill runtime, active ability manager, and all twenty-skill listeners. */
+  public static SkillRuntime installListeners(
+      ModuleContext context,
+      SkillLevels levels,
+      SkillsConfig config,
+      Consumer<SkillLevelUp> levelUps) {
     var stores =
         new SkillRuntime.Stores(
             levels,
@@ -44,11 +58,6 @@ public final class SkillsPaper {
     pluginManager.registerEvents(new CombatListener(runtime, abilities), plugin);
     pluginManager.registerEvents(new CraftUtilityListener(runtime, abilities), plugin);
     pluginManager.registerEvents(new AdventureArcaneListener(runtime, abilities), plugin);
-
-    var commands = new SkillsCommands(context, levels, config);
-    context
-        .lifecycle()
-        .registerEventHandler(
-            LifecycleEvents.COMMANDS, event -> commands.register(event.registrar()));
+    return runtime;
   }
 }

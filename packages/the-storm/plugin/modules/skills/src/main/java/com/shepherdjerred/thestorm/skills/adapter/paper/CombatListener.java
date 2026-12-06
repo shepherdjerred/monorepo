@@ -10,6 +10,7 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.LivingEntity;
@@ -36,8 +37,10 @@ final class CombatListener implements Listener {
 
   private static final Set<String> FARMED_SPAWNS =
       Set.of("SPAWNER", "TRIAL_SPAWNER", "SPAWNER_EGG", "DISPENSE_EGG", "COMMAND", "CUSTOM");
-  private static final Set<String> SCRIPTED_MOBS =
-      Set.of("thestorm:quest_spawned", "thestorm:arena_entity");
+  private static final String QUEST_SPAWNED_TAG = "thestorm:quest_spawned";
+  private static final String ARENA_ENTITY_TAG = "thestorm:arena_entity";
+  private static final NamespacedKey ARENA_ENTITY_KEY =
+      new NamespacedKey("thestorm", "arena_entity");
   private static final double AOE_RADIUS = 3.0;
 
   private record Hit(UUID playerId, Skill skill) {}
@@ -65,15 +68,19 @@ final class CombatListener implements Listener {
       handlePetDefense(event, owner);
       return;
     }
-    if (!(event.getEntity() instanceof LivingEntity victim) || ineligibleMob(victim)) {
+    if (!(event.getEntity() instanceof LivingEntity victim)) {
       return;
     }
     if (event.getDamager() instanceof Tameable pet && pet.getOwner() instanceof Player owner) {
-      handlePetAttack(event, pet, owner, victim);
+      if (!ineligibleMob(victim, runtime.inArena(owner))) {
+        handlePetAttack(event, pet, owner, victim);
+      }
       return;
     }
     var attacker = resolvePlayerAttacker(event);
-    if (attacker == null || !runtime.survival(attacker)) {
+    if (attacker == null
+        || !runtime.survival(attacker)
+        || ineligibleMob(victim, runtime.inArena(attacker))) {
       return;
     }
     SkillActivities.combat(event, attacker.getInventory().getItemInMainHand())
@@ -120,11 +127,13 @@ final class CombatListener implements Listener {
   void onDeath(EntityDeathEvent event) {
     var victim = event.getEntity();
     var hit = lastHits.remove(victim);
-    if (hit == null || ineligibleMob(victim)) {
+    if (hit == null) {
       return;
     }
     var killer = resolveKiller(victim, hit);
-    if (killer == null || !runtime.survival(killer)) {
+    if (killer == null
+        || !runtime.survival(killer)
+        || ineligibleMob(victim, runtime.inArena(killer))) {
       return;
     }
     int xp = SkillActivities.mobExperience(victim, runtime.config());
@@ -312,11 +321,12 @@ final class CombatListener implements Listener {
     if (splashDamage <= 0) {
       return;
     }
+    boolean inArena = runtime.inArena(attacker);
     for (var entity : primary.getNearbyEntities(AOE_RADIUS, AOE_RADIUS, AOE_RADIUS)) {
       if (entity instanceof LivingEntity nearby
           && !nearby.equals(primary)
           && !(nearby instanceof Player)
-          && !ineligibleMob(nearby)) {
+          && !ineligibleMob(nearby, inArena)) {
         dealGuardedDamage(nearby, splashDamage, attacker);
       }
     }
@@ -386,10 +396,22 @@ final class CombatListener implements Listener {
   }
 
   static boolean ineligibleMob(LivingEntity victim) {
+    return ineligibleMob(victim, false);
+  }
+
+  static boolean ineligibleMob(LivingEntity victim, boolean playerInArena) {
+    if (!(victim instanceof Mob) || victim.getScoreboardTags().contains(QUEST_SPAWNED_TAG)) {
+      return true;
+    }
+    if (isArenaEntity(victim)) {
+      return !playerInArena;
+    }
     var reason = victim.getEntitySpawnReason();
-    return !(victim instanceof Mob)
-        || reason == null
-        || FARMED_SPAWNS.contains(reason.name())
-        || victim.getScoreboardTags().stream().anyMatch(SCRIPTED_MOBS::contains);
+    return reason == null || FARMED_SPAWNS.contains(reason.name());
+  }
+
+  static boolean isArenaEntity(LivingEntity victim) {
+    return victim.getScoreboardTags().contains(ARENA_ENTITY_TAG)
+        || victim.getPersistentDataContainer().has(ARENA_ENTITY_KEY);
   }
 }

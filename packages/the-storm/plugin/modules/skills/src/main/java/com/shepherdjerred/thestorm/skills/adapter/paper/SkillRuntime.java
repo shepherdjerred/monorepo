@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import net.kyori.adventure.text.Component;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -110,12 +111,18 @@ public final class SkillRuntime implements Listener {
   private final List<XpMultiplier> xpMultipliers = new ArrayList<>();
   private final List<ActivityGuard> activityGuards = new ArrayList<>();
   private final List<Consumer<Player>> quitHooks = new ArrayList<>();
+  private BlockBreakGuard blockBreakGuard;
+  private StormItemGuard stormItemGuard;
+  private Predicate<UUID> arenaParticipant = _ -> false;
+  private TreasureMaterializer treasureMaterializer = TreasureMaterializer.defaults();
 
   public SkillRuntime(ModuleContext context, Stores stores, SkillsConfig config, Hooks hooks) {
     this.context = context;
     this.stores = stores;
     this.config = config;
     this.hooks = hooks;
+    this.blockBreakGuard = hooks.blockBreakGuard();
+    this.stormItemGuard = hooks.stormItemGuard();
   }
 
   public ModuleContext context() {
@@ -138,8 +145,28 @@ public final class SkillRuntime implements Listener {
     activityGuards.add(guard);
   }
 
-  void addQuitHook(Consumer<Player> hook) {
+  public void addQuitHook(Consumer<Player> hook) {
     quitHooks.add(hook);
+  }
+
+  public void setBlockBreakGuard(BlockBreakGuard blockBreakGuard) {
+    this.blockBreakGuard = blockBreakGuard;
+  }
+
+  public void setStormItemGuard(StormItemGuard stormItemGuard) {
+    this.stormItemGuard = stormItemGuard;
+  }
+
+  public void setArenaParticipant(Predicate<UUID> arenaParticipant) {
+    this.arenaParticipant = arenaParticipant;
+  }
+
+  public TreasureMaterializer treasureMaterializer() {
+    return treasureMaterializer;
+  }
+
+  public void setTreasureMaterializer(TreasureMaterializer treasureMaterializer) {
+    this.treasureMaterializer = treasureMaterializer;
   }
 
   /** Whether {@code player} earns skill progress: survival mode, outside any sealed world. */
@@ -147,16 +174,22 @@ public final class SkillRuntime implements Listener {
     return player.getGameMode() == GameMode.SURVIVAL && !hooks.sealed().isSealed(player.getWorld());
   }
 
+  /** Whether {@code player} is currently participating in an active Mob Arena (never sealed). */
+  public boolean inArena(Player player) {
+    return !hooks.sealed().isSealed(player.getWorld())
+        && arenaParticipant.test(player.getUniqueId());
+  }
+
   public boolean isSealed(World world) {
     return hooks.sealed().isSealed(world);
   }
 
   public boolean canBreak(Player player, Block block) {
-    return hooks.blockBreakGuard().canBreak(player, block);
+    return blockBreakGuard.canBreak(player, block);
   }
 
   public boolean isStormItem(ItemStack item) {
-    return hooks.stormItemGuard().isStormItem(item);
+    return stormItemGuard.isStormItem(item);
   }
 
   public int level(UUID playerId, Skill skill) {
@@ -227,19 +260,33 @@ public final class SkillRuntime implements Listener {
       return;
     }
     var id = player.getUniqueId();
+    awardUnfiltered(id, player.getName(), skill, finalXp);
+  }
+
+  /**
+   * Awards skill XP directly without world-sealing or multiplier filters (used for post-match
+   * settled rewards such as Search &amp; Destroy).
+   */
+  public void awardUnfiltered(UUID playerId, String playerName, Skill skill, int xp) {
+    if (xp <= 0) {
+      return;
+    }
     var _ =
         stores
             .levels()
-            .award(id, player.getName(), skill, finalXp)
+            .award(playerId, playerName, skill, xp)
             .whenCompleteAsync(
                 (progress, failure) -> {
                   if (failure != null || progress == null) {
                     context
                         .logger()
-                        .error("Could not award {} experience to {}", skill, id, failure);
+                        .error("Could not award {} experience to {}", skill, playerId, failure);
                     return;
                   }
-                  applyAwardProgress(player, skill, finalXp, progress);
+                  var online = context.plugin().getServer().getPlayer(playerId);
+                  if (online != null) {
+                    applyAwardProgress(online, skill, xp, progress);
+                  }
                 },
                 context.scheduler().mainThread());
   }

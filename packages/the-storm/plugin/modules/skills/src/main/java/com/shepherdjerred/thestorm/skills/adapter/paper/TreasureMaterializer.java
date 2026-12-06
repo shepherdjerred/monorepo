@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.skills.adapter.paper;
 import com.shepherdjerred.thestorm.skills.domain.TreasureTable;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.random.RandomGenerator;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
@@ -11,7 +12,19 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 
 /** Materializes pure {@link TreasureTable.TreasureDrop} descriptors into Paper items. */
-final class TreasureMaterializer {
+public final class TreasureMaterializer {
+
+  /** Creates a real Storm spell scroll stack, or empty when unavailable. */
+  @FunctionalInterface
+  public interface SpellScrollFactory {
+    Optional<ItemStack> create(int amount, RandomGenerator rng);
+  }
+
+  /** Creates a real Storm Shard stack, or empty when unavailable. */
+  @FunctionalInterface
+  public interface StormShardFactory {
+    Optional<ItemStack> create(int amount);
+  }
 
   private static final List<Enchantment> BOOK_POOL =
       List.of(
@@ -23,14 +36,34 @@ final class TreasureMaterializer {
           Enchantment.LUCK_OF_THE_SEA,
           Enchantment.LURE);
 
-  private TreasureMaterializer() {}
+  private static final TreasureMaterializer DEFAULT =
+      new TreasureMaterializer((_, _) -> Optional.empty(), _ -> Optional.empty());
 
-  static ItemStack materialize(TreasureTable.TreasureDrop drop, RandomGenerator rng) {
+  private final SpellScrollFactory spellScrollFactory;
+  private final StormShardFactory stormShardFactory;
+
+  public TreasureMaterializer(
+      SpellScrollFactory spellScrollFactory, StormShardFactory stormShardFactory) {
+    this.spellScrollFactory = spellScrollFactory;
+    this.stormShardFactory = stormShardFactory;
+  }
+
+  public static TreasureMaterializer defaults() {
+    return DEFAULT;
+  }
+
+  public ItemStack materialize(TreasureTable.TreasureDrop drop, RandomGenerator rng) {
     return switch (drop.kind()) {
       case MATERIAL -> materialItem(drop);
       case ENCHANTED_BOOK -> enchantedBook(rng);
-      case SPELL_SCROLL -> namedRelic(Material.PAPER, "Ancient Spell Scroll", drop.amount());
-      case STORM_SHARD -> namedRelic(Material.AMETHYST_SHARD, "Storm Shard", drop.amount());
+      case SPELL_SCROLL ->
+          spellScrollFactory
+              .create(drop.amount(), rng)
+              .orElseGet(() -> namedRelic(Material.PAPER, "Ancient Spell Scroll", drop.amount()));
+      case STORM_SHARD ->
+          stormShardFactory
+              .create(drop.amount())
+              .orElseGet(() -> namedRelic(Material.AMETHYST_SHARD, "Storm Shard", drop.amount()));
     };
   }
 
