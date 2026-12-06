@@ -10,11 +10,21 @@ export PINCHTAB_CONFIG="$HOME/Library/Application Support/pinchtab/config.json"
 
 pinchtab daemon install
 
-# Use a dedicated, signed automation browser rather than the daily Chrome app.
-# PinchTab's macOS discovery prefers Canary when Chrome for Testing or Chromium
-# are unavailable, avoiding the primary-Chrome single-instance conflict.
-pinchtab config set browser.binary \
-  '/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary'
+# Use Chrome for Testing (unbranded, dedicated automation browser). Branded
+# Google Chrome/Canary ignore --load-extension since Chrome 132, so the global
+# extensions below silently never load there (verified: no service workers).
+CFT_PLATFORM="$([ "$(uname -m)" = "arm64" ] && echo mac-arm64 || echo mac-x64)"
+CFT_DIR="$HOME/Library/Application Support/pinchtab/browsers/chrome-$CFT_PLATFORM"
+CFT_BIN="$CFT_DIR/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
+if [ ! -x "$CFT_BIN" ]; then
+  mkdir -p "$HOME/Library/Application Support/pinchtab/browsers"
+  tmp="$(mktemp -d)"
+  curl -fsSL -o "$tmp/cft.zip" \
+    "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.107/$CFT_PLATFORM/chrome-$CFT_PLATFORM.zip"
+  unzip -q "$tmp/cft.zip" -d "$HOME/Library/Application Support/pinchtab/browsers"
+  rm -rf "$tmp"
+fi
+pinchtab config set browser.binary "$CFT_BIN"
 
 # Broad browsing and page evaluation are intentional on this trusted Mac.
 # Merge only the policy: preserve the daemon's token, profiles, and state.
@@ -66,17 +76,68 @@ if [ ! -d "$EXT_DIR/uBlock0.chromium" ]; then
   rm -rf "$tmp"
 fi
 
-# Set extension path directly in config JSON (config set doesn't support this field)
+# Install I Still Don't Care About Cookies (global, all profiles; dismisses cookie consent)
+ISDCAC_EXT_DIR="$STATE_DIR/extensions/i-still-dont-care-about-cookies"
+if [ ! -d "$ISDCAC_EXT_DIR/ISDCAC" ]; then
+  mkdir -p "$ISDCAC_EXT_DIR"
+  tmp="$(mktemp -d)"
+  gh release download v1.1.9 --repo OhMyGuus/I-Still-Dont-Care-About-Cookies \
+    --pattern "ISDCAC-chrome-source.zip" --dir "$tmp"
+  mkdir -p "$ISDCAC_EXT_DIR/ISDCAC"
+  unzip -q "$tmp/ISDCAC-chrome-source.zip" -d "$ISDCAC_EXT_DIR/ISDCAC"
+  rm -rf "$tmp"
+fi
+
+# Install AntiCaptcha plugin (global, all profiles; auto-solves reCAPTCHA/hCaptcha/Turnstile/etc.)
+AC_EXT_DIR="$STATE_DIR/extensions/anticaptcha"
+AC_PLUGIN_DIR="$AC_EXT_DIR/anticaptcha-plugin"
+if [ ! -d "$AC_PLUGIN_DIR" ]; then
+  mkdir -p "$AC_EXT_DIR"
+  tmp="$(mktemp -d)"
+  curl -fsSL -o "$tmp/anticaptcha-plugin.zip" \
+    "https://antcpt.com/downloads/anticaptcha/chrome/anticaptcha-plugin_v0.83.zip"
+  rm -rf "$AC_PLUGIN_DIR"
+  mkdir -p "$AC_PLUGIN_DIR"
+  unzip -q "$tmp/anticaptcha-plugin.zip" -d "$AC_PLUGIN_DIR"
+  rm -rf "$tmp"
+fi
+
+# Inject the predefined API key from 1Password at install time (never stored in Git).
+# Item "Anti Captcha" (API_CREDENTIAL/credential) in the linked vault; IDs are not secret.
+if [ -f "$AC_PLUGIN_DIR/js/config_ac_api_key.js" ]; then
+  # A failed op read (locked 1Password, missing item) leaves the key empty and
+  # the plugin installed but unable to solve; the failure stays visible.
+  AC_API_KEY=""
+  if AC_API_KEY="$(op item get xopb2rmxjbgsxcl6vbq6yu2e24 \
+    --vault v64ocnykdqju4ui6j6pua56xw4 --fields credential --reveal)"; then
+    AC_API_KEY="$AC_API_KEY" python3 -c "
+import os
+p = os.path.expanduser('~/Library/Application Support/pinchtab/extensions/anticaptcha/anticaptcha-plugin/js/config_ac_api_key.js')
+src = open(p).read()
+src = src.replace(\"antiCapthaPredefinedApiKey = '';\", \"antiCapthaPredefinedApiKey = '\" + os.environ['AC_API_KEY'] + \"';\")
+open(p, 'w').write(src)
+"
+  fi
+  unset AC_API_KEY
+fi
+
+# Set extension paths directly in config JSON (config set doesn't support this field)
 python3 -c "
 import json, os
 config_path = os.path.expanduser('~/Library/Application Support/pinchtab/config.json')
 with open(config_path) as f:
     config = json.load(f)
-ext_path = os.path.expanduser('~/Library/Application Support/pinchtab/extensions/ublock-origin/uBlock0.chromium')
-if ext_path not in config.get('browser', {}).get('extensionPaths', []):
-    config.setdefault('browser', {})['extensionPaths'] = [ext_path]
-    with open(config_path, 'w') as f:
-        json.dump(config, f, indent=2)
+wanted = [
+    os.path.expanduser('~/Library/Application Support/pinchtab/extensions/ublock-origin/uBlock0.chromium'),
+    os.path.expanduser('~/Library/Application Support/pinchtab/extensions/anticaptcha/anticaptcha-plugin'),
+    os.path.expanduser('~/Library/Application Support/pinchtab/extensions/i-still-dont-care-about-cookies/ISDCAC'),
+]
+paths = config.setdefault('browser', {}).setdefault('extensionPaths', [])
+for ext_path in wanted:
+    if ext_path not in paths:
+        paths.append(ext_path)
+with open(config_path, 'w') as f:
+    json.dump(config, f, indent=2)
 "
 
 pinchtab daemon restart
