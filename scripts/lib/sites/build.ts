@@ -8,14 +8,6 @@ import { shouldValidateBuiltSite } from "../../checks/site-health/site-health-po
 type DeploySiteBase = {
   bucket: string;
   name: string;
-  /**
-   * Retired names that still resolve to this entry. The Woodpecker config
-   * extension is a version-pinned image built from main, so a renamed site's
-   * PR CI (and post-merge main builds until the extension redeploys) still
-   * address it by the old name. Remove once the redeployed extension's
-   * generated loops use the new name.
-   */
-  aliases?: readonly string[];
   url: string;
   /** Package dir the buildCmd runs in (relative to repo root). */
   buildDir: string;
@@ -119,7 +111,6 @@ const DEPLOY_SITES: readonly DeploySite[] = [
   {
     bucket: "cross-compilers",
     name: "cross-compilers-site",
-    aliases: ["macos-cross-site"],
     url: "https://cross-compilers.sjer.red",
     buildDir: "packages/cross-compilers-site",
     buildCmd: "bun --no-install run astro build",
@@ -208,10 +199,6 @@ const DEPLOY_SITES: readonly DeploySite[] = [
   {
     bucket: "ts-mc-docs",
     name: "ts-mc-docs",
-    // The currently deployed Woodpecker config extension still has one PR
-    // dry-run using the former portal ID; resolve it to the surviving docs
-    // site until that pinned extension is rebuilt and deployed.
-    aliases: ["ts-mc"],
     url: "https://docs.ts-mc.net",
     buildDir: "packages/ts-mc-docs",
     buildCmd: "bun --no-install run astro build",
@@ -277,12 +264,9 @@ function selectSite(args: string[]): DeploySite {
   if (siteName === undefined || positional.length > 1) {
     usage();
   }
-  // Match by name, alias, or bucket (bucket is space-free — preferred in scripts).
+  // Match by name or bucket (bucket is space-free — preferred in scripts).
   const site = DEPLOY_SITES.find(
-    (s) =>
-      s.name === siteName ||
-      s.bucket === siteName ||
-      (s.aliases ?? []).includes(siteName),
+    (s) => s.name === siteName || s.bucket === siteName,
   );
   if (!site) {
     console.error(`Unknown site: ${siteName}`);
@@ -326,9 +310,6 @@ export async function prepareStaticSite(
 } | null> {
   const allowed = new Set([
     "--archive",
-    // Retired no-op accepted until the post-#5686 woodpecker-config-extension
-    // image rolls out and stops emitting it.
-    "--catalog-v2",
     "--dry-run",
     "--prebuilt",
     "--list",

@@ -9,24 +9,6 @@
       "count": 1
     }
   },
-  "packages/backend/scripts/backfill/backfill-overdue-season-comps.ts": {
-    "typescript/prefer-optional-chain": {
-      "count": 1
-    }
-  },
-  "packages/backend/scripts/check-orphan-seasonids.ts": {
-    "custom-rules/prefer-structured-logging": {
-      "count": 8
-    }
-  },
-  "packages/backend/scripts/cleanup-iron-iv-entries.ts": {
-    "custom-rules/prefer-structured-logging": {
-      "count": 7
-    },
-    "unicorn/no-useless-undefined": {
-      "count": 1
-    }
-  },
   "packages/backend/scripts/discover-marketing-showcase.ts": {
     "custom-rules/prefer-async-await": {
       "count": 1
@@ -354,16 +336,6 @@
     }
   },
   "packages/report/src/html/visualization-tooltip.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "scripts/audit-unsafe-code.ts": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "scripts/check-suppressions.ts": {
     "sonarjs/cognitive-complexity": {
       "count": 1
     }

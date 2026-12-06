@@ -1,22 +1,4 @@
 {
-  "scripts/backfill/backfill-overdue-season-comps.ts": {
-    "typescript/prefer-optional-chain": {
-      "count": 1
-    }
-  },
-  "scripts/check-orphan-seasonids.ts": {
-    "custom-rules/prefer-structured-logging": {
-      "count": 8
-    }
-  },
-  "scripts/cleanup-iron-iv-entries.ts": {
-    "custom-rules/prefer-structured-logging": {
-      "count": 7
-    },
-    "unicorn/no-useless-undefined": {
-      "count": 1
-    }
-  },
   "scripts/discover-marketing-showcase.ts": {
     "custom-rules/prefer-async-await": {
       "count": 1

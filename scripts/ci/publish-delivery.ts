@@ -266,9 +266,6 @@ export function parsePublicationOptions(args: string[]) {
     allowPositionals: false,
     options: {
       "static-archives": { type: "boolean", default: false },
-      // Retired no-op accepted until the post-#5686 woodpecker-config-extension
-      // image rolls out and stops emitting it.
-      "catalog-v2": { type: "boolean", default: false },
     },
   });
   return {

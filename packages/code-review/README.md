@@ -3,10 +3,8 @@
 Provider-neutral library for reasoning about automated PR code review: which
 bots post reviews (Codex, Greptile, Qodo, CodeRabbit, Cubic, CodeAnt AI), whether each has
 finished reviewing the head commit, and whether their unresolved findings
-should block. It is the single shared vocabulary behind the review-gate
-CI step
-([scripts/review/wait-for-review.ts](../../scripts/review/wait-for-review.ts)), Temporal's
-weighted round-robin PR review workflow, and the PR
+should block. It is the single shared vocabulary behind Temporal's
+weighted round-robin PR review workflow and the PR
 fleet controller ([packages/pr-fleet-controller](../pr-fleet-controller/)).
 
 ## Model

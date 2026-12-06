@@ -213,7 +213,7 @@ export const championMetaActivities = {
       }
 
       // The split snapshot is compact JSON the generator writes byte-for-byte
-      // and Prettier ignores (`**/generated/**`), so only the single file goes
+      // and oxfmt ignores (`**/generated/**`), so only the single file goes
       // through the formatting gates.
       let files = await changedSnapshotFiles(repoDir);
       await discardFormattingOnlyChanges({

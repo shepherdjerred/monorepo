@@ -26,7 +26,6 @@ bun() {
   while [[ "$1" == --* ]]; do shift; done
   local program="$1"; shift
   case "$program" in
-    scripts/ci/homelab-release-admission.ts) printf admitted ;;
     scripts/ci/read-ci-handoff.ts)
       case "$1" in
         version-catalog) printf '{}' ;;
@@ -37,7 +36,6 @@ bun() {
     ci/scripts/selectors/ci-changed.ts) [[ "$SITE_CHANGED" == true ]] ;;
     ci/scripts/reporting/dockerhub-env.ts|run) return 0 ;;
     scripts/release/resolve-scout-delivery-backend.ts) printf '%s' "$IMAGE_B" ;;
-    scripts/release/static-site-writer.ts) printf legacy ;;
     scripts/ci/write-ci-handoff.ts) cat > "$1.json" ;;
     scripts/release/scout-site-release.ts)
       local command="$1"; shift

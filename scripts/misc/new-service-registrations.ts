@@ -21,7 +21,7 @@ const CDK8S_SOURCE = "packages/homelab/src/cdk8s/src";
 export type RegistrationEdit = {
   file: string;
   /**
-   * How prettier lays the file's JSON out: `expanded` keeps every object on
+   * How oxfmt lays the file's JSON out: `expanded` keeps every object on
    * its own lines, `compact` lets one that fits share a line. Unset for a
    * text edit.
    */

@@ -1,8 +1,8 @@
 /**
  * Resolve the CI toolchain images for a specific commit.
  *
- * The digests are committed to the repository and rotated by the image lane's
- * commit-back, so they differ per commit. The extension therefore reads them
+ * The digests are committed to the repository and rotated by CI image pin
+ * updates, so they differ per commit. The extension therefore reads them
  * from the repository at the pipeline's own commit rather than baking them
  * into its own image — a baked value would pin every build to whatever was
  * current when the extension was last deployed, silently running the wrong
