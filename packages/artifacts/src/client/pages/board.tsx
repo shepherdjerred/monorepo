@@ -130,8 +130,21 @@ export function BoardPage(): React.JSX.Element {
         state={panel}
         scope={{ board: slug }}
         openCount={openCount}
+        header={<WaitingHeader scope={{ type: "board", board: slug }} />}
+        footer={
+          <Composer
+            label="Comment on the board"
+            pending={create.isPending}
+            onSubmit={(body) => {
+              create.mutate({
+                board: slug,
+                anchor: { type: "board", page: 0, x: 0, y: 0 },
+                body,
+              });
+            }}
+          />
+        }
       >
-        <WaitingHeader scope={{ type: "board", board: slug }} />
         <ThreadList
           threads={all}
           filter={filter}
@@ -146,17 +159,6 @@ export function BoardPage(): React.JSX.Element {
               : (titles.get(thread.artifactId) ?? null)
           }
           empty="No comments yet. Press C and click the canvas to pin one."
-        />
-        <Composer
-          label="Comment on the board"
-          pending={create.isPending}
-          onSubmit={(body) => {
-            create.mutate({
-              board: slug,
-              anchor: { type: "board", page: 0, x: 0, y: 0 },
-              body,
-            });
-          }}
         />
       </CommentsPanel>
     </main>

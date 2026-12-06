@@ -123,5 +123,10 @@ export const SHORTCUT_SHEET: readonly {
   { keys: "R", does: "Reply to the selected thread" },
   { keys: "E", does: "Resolve or reopen the selected thread" },
   { keys: "[ / ]", does: "Focused view: previous and next version" },
+  {
+    keys: ", / .",
+    does: "Focused view: previous and next option on the board",
+  },
+  { keys: "D", does: "Focused view: toggle version diff" },
   { keys: "?", does: "This sheet" },
 ];

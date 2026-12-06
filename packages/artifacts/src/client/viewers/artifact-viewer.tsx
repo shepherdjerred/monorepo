@@ -57,6 +57,8 @@ export type ArtifactViewerProps = {
   readonly onHostInput?: ((input: HostInput) => void) | undefined;
   /** Receives the stage's adapter so a page can reveal a thread's anchor. */
   readonly adapterRef?: { current: AnchorAdapter | null };
+  /** Opens Markdown diff mode comparing `baseVersionNumber` to the shown version. */
+  readonly onOpenDiff?: ((baseVersionNumber: number) => void) | undefined;
 };
 
 /**
@@ -75,6 +77,7 @@ export function ArtifactViewer({
   adapterRef,
   onViewChange: onViewChanged,
   onHostInput,
+  onOpenDiff,
 }: ArtifactViewerProps): React.JSX.Element {
   const ownAdapter = useRef<AnchorAdapter | null>(null);
   const adapter = adapterRef ?? ownAdapter;
@@ -131,7 +134,7 @@ export function ArtifactViewer({
       data-commenting={commenting}
       onClickCapture={place}
     >
-      <Viewer {...props} />
+      <Viewer {...props} onOpenDiff={onOpenDiff} />
       {review === null ? null : (
         <PinsOverlay
           pins={review.pins}
@@ -146,7 +149,11 @@ export function ArtifactViewer({
   );
 }
 
-function Viewer(props: Parameters<typeof FrameViewer>[0]): React.JSX.Element {
+function Viewer(
+  props: Parameters<typeof FrameViewer>[0] & {
+    readonly onOpenDiff?: ((baseVersionNumber: number) => void) | undefined;
+  },
+): React.JSX.Element {
   switch (props.artifact.kind) {
     case "html":
     case "site":
