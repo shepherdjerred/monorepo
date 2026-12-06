@@ -45,8 +45,14 @@ export const CI_WORKSPACE_STORAGE_CLASS = "ci-workspace";
  * snapshot's restore size is that rounded size, and the CSI provisioner
  * refuses a clone that requests less than its snapshot. A decimal size such as
  * 32G rounds up to 30Gi and no clone could be made from it.
+ *
+ * The golden claim uses `quotaType: quota`, which charges live data plus all
+ * retained and deferred-destroy snapshots (pinned while workflow clones run)
+ * against the same limit. At ~8 GiB per golden tree, 64Gi leaves headroom for
+ * two retained snapshots, active deferred-destroy snapshots, live target, and
+ * staging during refresh without hitting EDQUOT.
  */
-export const CI_WORKSPACE_VOLUME_SIZE = "32Gi";
+export const CI_WORKSPACE_VOLUME_SIZE = "64Gi";
 export const MC_CAPTURE_STORAGE_CLASS = "mc-capture-fixture";
 
 export function createStorageClasses(chart: Chart) {

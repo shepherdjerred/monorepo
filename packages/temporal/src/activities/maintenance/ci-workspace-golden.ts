@@ -20,8 +20,8 @@ export const CI_WORKSPACE_GOLDEN_CLAIM = "woodpecker-workspace-golden";
  * workspace claim requests exactly this, and the CSI provisioner refuses a
  * clone that requests less than its snapshot's restore size.
  */
-export const CI_WORKSPACE_VOLUME_SIZE = "32Gi";
-export const CI_WORKSPACE_VOLUME_BYTES = 32 * 1024 ** 3;
+export const CI_WORKSPACE_VOLUME_SIZE = "64Gi";
+export const CI_WORKSPACE_VOLUME_BYTES = 64 * 1024 ** 3;
 const SNAPSHOT_CLASS = "host-zfs-snapshot";
 const GOLDEN_LABEL = "ci.sjer.red/workspace-golden";
 const SOURCE_ANNOTATION = "ci.sjer.red/source";

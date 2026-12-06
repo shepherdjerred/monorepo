@@ -855,14 +855,15 @@ describe("Temporal weighted round-robin PR code review rollout", () => {
         rules: [],
         thresholdRollouts: [],
       });
+      const freeProviderWeight = environment === "prod" ? 1 : 0;
       expect(JSON.parse(settings.default)).toEqual({
         weights: {
           coderabbit: 3,
           codex: 1,
-          cubic: 0,
-          codeant: 0,
-          qodo: 0,
-          greptile: 0,
+          cubic: freeProviderWeight,
+          codeant: freeProviderWeight,
+          qodo: freeProviderWeight,
+          greptile: freeProviderWeight,
         },
         quotaCooldownSeconds: 3600,
         timeoutCooldownSeconds: 900,
