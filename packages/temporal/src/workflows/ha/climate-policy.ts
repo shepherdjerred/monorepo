@@ -1,12 +1,12 @@
 // Occupied-home heat for the living room and bedroom.
-// Day (08:00–24:00 America/Los_Angeles) holds both rooms at 21°C.
-// Sleep (00:00–08:00) holds the bedroom at 18°C and turns living-room heat off.
+// Day (07:00–24:00 America/Los_Angeles) holds both rooms at 21°C.
+// Sleep (00:00–07:00) holds the bedroom at 18°C and turns living-room heat off.
 // Away turns off heat only. Cool is never overwritten.
 
 export const DAY_SETPOINT_C = 21;
 export const SLEEP_SETPOINT_C = 18;
 export const HEATING_SEASON_OUTDOOR_C = 18;
-export const DAY_START_HOUR = 8;
+export const DAY_START_HOUR = 7;
 export const LOS_ANGELES = "America/Los_Angeles";
 
 export type ClimateRoom = "bedroom" | "living_room";

@@ -84,7 +84,7 @@ Native diagnostics remain available through `toolkit temporal` and Prometheus.
 | Workflow            | Trigger     | Brain                            | Output                                                                      |
 | ------------------- | ----------- | -------------------------------- | --------------------------------------------------------------------------- |
 | fetcher             | daily 05:00 | deterministic                    | S3 overwrite                                                                |
-| deps-summary        | Mon 09:00   | deterministic + optional summary | heartbeat email                                                             |
+| deps-summary        | Mon 08:00   | deterministic + optional summary | heartbeat email                                                             |
 | llm-catalog-refresh | Mon 09:00   | deterministic                    | PR or [durable alert](/explanation/temporal/workflow-families/#repo-upkeep) |
 | homelab-crd-imports | daily 05:30 | deterministic                    | PR                                                                          |
 | pokeemerald-data    | daily 04:30 | deterministic                    | PR                                                                          |
@@ -164,9 +164,9 @@ Only corpus capture and context-refresh are scheduled.
 
 | Workflow               | Trigger                       | Brain         | Output                                   |
 | ---------------------- | ----------------------------- | ------------- | ---------------------------------------- |
-| good-morning ×3        | 08:00, 09:00, 09:15 every day | deterministic | floor heat, music, scenes                |
-| apply-climate-schedule | 00:00, 08:00, 09:00           | deterministic | bedroom and living-room heat             |
-| vacuum-if-not-home     | 09/12/17:00                   | deterministic | vacuum fleet                             |
+| good-morning ×3        | 07:00, 08:00, 08:15 every day | deterministic | floor heat, music, scenes                |
+| apply-climate-schedule | 00:00, 07:00, 08:00           | deterministic | bedroom and living-room heat             |
+| vacuum-if-not-home     | 08/11/16:00                   | deterministic | vacuum fleet                             |
 | welcome-home           | arrival edge                  | deterministic | scenes, lights, dock                     |
 | leaving-home           | last-departure edge           | deterministic | lights off, vacuums                      |
 | reconcile-lock         | every presence edge           | deterministic | deadbolt (settled)                       |
@@ -194,7 +194,7 @@ Parameters for the sleep and morning routines are in
 | Workflow                 | Trigger               | Brain                             | Output          |
 | ------------------------ | --------------------- | --------------------------------- | --------------- |
 | agent-task               | doc block / CLI / API | **agent** investigation           | heartbeat email |
-| homelab-audit-daily      | daily 06:30           | collectors + optional LLM summary | heartbeat email |
+| homelab-audit-daily      | daily 05:30           | collectors + optional LLM summary | heartbeat email |
 | homelab-audit (operator) | operator CLI          | same deterministic implementation | heartbeat email |
 
 All heartbeat emails use one validated report envelope. A clear status requires
