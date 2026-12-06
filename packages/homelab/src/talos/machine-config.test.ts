@@ -339,6 +339,22 @@ test("migrated source retains installer, taints, SANs, DNS, kubelet budgets and 
   });
 });
 
+test("torvalds and liskov sysctls raise IPv4 ARP neighbor table thresholds above kernel defaults", async () => {
+  const expected = {
+    "net.ipv4.neigh.default.gc_thresh1": "4096",
+    "net.ipv4.neigh.default.gc_thresh2": "8192",
+    "net.ipv4.neigh.default.gc_thresh3": "16384",
+  };
+  for (const node of ["torvalds", "liskov"] as const) {
+    const [doc] = parseMachineConfig(
+      await Bun.file(
+        new URL(`${node}/patches/sysctls.yaml`, import.meta.url),
+      ).text(),
+    );
+    expect(doc, node).toMatchObject({ machine: { sysctls: expected } });
+  }
+});
+
 test("source validation inventory covers every public torvalds patch", async () => {
   const paths = await readdir(new URL("torvalds/patches/", import.meta.url));
   const publicPatches = paths
