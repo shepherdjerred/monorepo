@@ -5,8 +5,8 @@ export type DataDragonRunMetrics = {
   mode: DataDragonUpdateMode;
   outcome: "success" | "skipped" | "failed";
   reason: string;
-  currentVersion: string;
-  latestVersion: string;
+  currentVersion?: string | undefined;
+  latestVersion?: string | undefined;
   changedFiles?: number;
   durationSeconds?: number;
   prCreated?: boolean;
@@ -97,10 +97,12 @@ export function recordRun(input: DataDragonRunMetrics): void {
     mode: input.mode,
     outcome: input.outcome,
   });
-  meter.versionInfo.set(1, {
-    current_version: input.currentVersion,
-    latest_version: input.latestVersion,
-  });
+  if (input.currentVersion !== undefined && input.latestVersion !== undefined) {
+    meter.versionInfo.set(1, {
+      current_version: input.currentVersion,
+      latest_version: input.latestVersion,
+    });
+  }
   if (input.durationSeconds !== undefined) {
     meter.duration.record(input.durationSeconds, {
       mode: input.mode,
