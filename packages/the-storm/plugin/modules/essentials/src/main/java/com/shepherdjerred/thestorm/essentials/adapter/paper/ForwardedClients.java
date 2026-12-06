@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
 import com.shepherdjerred.thestorm.essentials.adapter.network.ClientAddresses;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -51,12 +52,12 @@ final class ForwardedClients implements Listener {
             .or(() -> Optional.of(flags.ipEnforcementDefault()));
     if (!enforce.orElseThrow()) return;
     if (!ready.get()) {
-      deny(event, "Staff state is still loading. Please retry shortly.");
+      deny(event, EssentialsCopy.loginStaffStateLoading());
       return;
     }
     var address = addresses.get(actor);
     if (address == null) {
-      deny(event, "Your client address could not be verified. Please contact staff.");
+      deny(event, EssentialsCopy.loginClientAddressUnverified());
       return;
     }
     ban.apply(address).ifPresent(reason -> deny(event, reason));

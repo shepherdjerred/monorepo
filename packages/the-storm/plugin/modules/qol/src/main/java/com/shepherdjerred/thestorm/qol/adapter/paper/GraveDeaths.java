@@ -4,6 +4,7 @@ import static java.util.Collections.newSetFromMap;
 
 import com.shepherdjerred.thestorm.core.protection.Decision;
 import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import com.shepherdjerred.thestorm.qol.domain.grave.DeathSite;
 import com.shepherdjerred.thestorm.qol.domain.grave.Grave;
 import com.shepherdjerred.thestorm.qol.domain.grave.GraveContents;
@@ -74,8 +75,7 @@ final class GraveDeaths {
           .warn(
               "{} has an unsettled grave handoff; leaving this death's items in vanilla drops",
               player.getName());
-      Say.error(
-          player, Say.GRAVES, "Your earlier grave is still settling; these items dropped here.");
+      Say.error(player, Say.GRAVES, QolCopy.gravesErrorStillSettling());
       return;
     }
     if (!parts.registry().isLoaded()) {
@@ -91,7 +91,7 @@ final class GraveDeaths {
         retain(event);
         return;
       }
-      Say.error(player, Say.GRAVES, "There was no room for a grave, so your items dropped.");
+      Say.error(player, Say.GRAVES, QolCopy.gravesErrorNoRoom());
       return;
     }
     var block = spot.orElseThrow();
@@ -121,10 +121,7 @@ final class GraveDeaths {
     event.setKeepLevel(true);
     event.setDroppedExp(0);
     event.getDrops().clear();
-    Say.info(
-        event.getEntity(),
-        Say.GRAVES,
-        "This land is protected; your items and experience stay with you.");
+    Say.info(event.getEntity(), Say.GRAVES, QolCopy.gravesInfoProtectedLand());
   }
 
   /** Replays a death whose player-data handoff survived a restart or failed database write. */
@@ -172,11 +169,8 @@ final class GraveDeaths {
               Say.info(
                   player,
                   Say.GRAVES,
-                  "Your items are in a grave at "
-                      + grave.pos().describe()
-                      + ". Only you can open it for the next "
-                      + DurationText.of(parts.policy().lockedFor())
-                      + ". /graves lists your graves.");
+                  QolCopy.gravesInfoCreated(
+                      grave.pos().describe(), DurationText.of(parts.policy().lockedFor())));
             }
           }
         },
@@ -188,10 +182,7 @@ final class GraveDeaths {
     var grave = contents.grave();
     var player = runtime.server().getPlayer(grave.owner());
     if (player != null) {
-      Say.error(
-          player,
-          Say.GRAVES,
-          "Your grave is waiting for storage; your items are safe and will be retried on join.");
+      Say.error(player, Say.GRAVES, QolCopy.gravesErrorWaitingForStorage());
     }
   }
 

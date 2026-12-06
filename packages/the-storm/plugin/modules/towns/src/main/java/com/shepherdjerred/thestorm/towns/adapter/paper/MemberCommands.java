@@ -16,6 +16,7 @@ import com.shepherdjerred.thestorm.towns.app.MembershipService;
 import com.shepherdjerred.thestorm.towns.app.TownService;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.domain.Explanations;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.town.PlayerRef;
 import com.shepherdjerred.thestorm.towns.domain.town.Town;
 import com.shepherdjerred.thestorm.towns.domain.town.TownProblem;
@@ -119,19 +120,8 @@ final class MemberCommands {
   void invite(Player player, PlayerRef target) {
     switch (members.invite(player.getUniqueId(), target)) {
       case Result.Ok<Town, List<TownProblem>>(var town) -> {
-        player.sendMessage(
-            Notices.success("Invited " + target.name() + " to " + town.name() + "."));
-        tell(
-            target.id(),
-            Notices.info(
-                player.getName()
-                    + " invited you to "
-                    + town.name()
-                    + ". Type /town accept "
-                    + town.name()
-                    + " to join or /town deny "
-                    + town.name()
-                    + "."));
+        player.sendMessage(Notices.success(TownsCopy.townInvited(target.name(), town.name())));
+        tell(target.id(), Notices.info(TownsCopy.townInvitedNotify(player.getName(), town.name())));
       }
       case Result.Err<Town, List<TownProblem>>(var problems) -> runtime.refuse(player, problems);
     }
@@ -139,22 +129,24 @@ final class MemberCommands {
 
   void accept(Player player, String townName) {
     var result = members.accept(player.getUniqueId(), townName);
-    runtime.report(player, result, town -> Notices.success("You joined " + town.name() + "."));
+    runtime.report(player, result, town -> Notices.success(TownsCopy.townJoined(town.name())));
     if (result instanceof Result.Ok<Change<Town>, List<TownProblem>>(var change)) {
       runtime.measured(player, change.saved(), ProductAnalytics.Action.TOWN_JOINED);
       afterSaved(
           change,
           () ->
               tellTown(
-                  change.value(), player, Notices.info(player.getName() + " joined the town.")));
+                  change.value(),
+                  player,
+                  Notices.info(TownsCopy.townJoinedNotify(player.getName()))));
     }
   }
 
   void deny(Player player, String townName) {
     switch (members.deny(player.getUniqueId(), townName)) {
       case Result.Ok<Town, List<TownProblem>>(var town) -> {
-        player.sendMessage(Notices.info("You turned down " + town.name() + "."));
-        tellTown(town, player, Notices.info(player.getName() + " turned down the invitation."));
+        player.sendMessage(Notices.info(TownsCopy.townDenied(town.name())));
+        tellTown(town, player, Notices.info(TownsCopy.townDeniedNotify(player.getName())));
       }
       case Result.Err<Town, List<TownProblem>>(var problems) -> runtime.refuse(player, problems);
     }
@@ -162,42 +154,39 @@ final class MemberCommands {
 
   private void leave(Player player) {
     var result = members.leave(player.getUniqueId());
-    runtime.report(player, result, town -> Notices.success("You left " + town.name() + "."));
+    runtime.report(player, result, town -> Notices.success(TownsCopy.townLeft(town.name())));
     if (result instanceof Result.Ok<Change<Town>, List<TownProblem>>(var change)) {
       afterSaved(
           change,
           () ->
-              tellTown(change.value(), player, Notices.info(player.getName() + " left the town.")));
+              tellTown(
+                  change.value(),
+                  player,
+                  Notices.info(TownsCopy.townLeftNotify(player.getName()))));
     }
   }
 
   void kick(Player player, PlayerRef target) {
     var result = members.kick(player.getUniqueId(), target);
-    runtime.report(
-        player, result, town -> Notices.success(target.name() + " is no longer a member."));
+    runtime.report(player, result, town -> Notices.success(TownsCopy.townKicked(target.name())));
     if (result instanceof Result.Ok<Change<Town>, List<TownProblem>>(var change)) {
       afterSaved(
           change,
-          () ->
-              tell(
-                  target.id(),
-                  Notices.info("You were removed from your town by " + player.getName() + ".")));
+          () -> tell(target.id(), Notices.info(TownsCopy.townKickedNotify(player.getName()))));
     }
   }
 
   void promote(Player player, PlayerRef target) {
     var result = members.promote(player.getUniqueId(), target);
-    runtime.report(
-        player, result, town -> Notices.success(target.name() + " is now an assistant."));
+    runtime.report(player, result, town -> Notices.success(TownsCopy.townPromoted(target.name())));
     if (result instanceof Result.Ok<Change<Town>, List<TownProblem>>(var change)) {
-      afterSaved(
-          change, () -> tell(target.id(), Notices.info("You are now an assistant of your town.")));
+      afterSaved(change, () -> tell(target.id(), Notices.info(TownsCopy.townPromotedNotify())));
     }
   }
 
   void demote(Player player, PlayerRef target) {
     var result = members.demote(player.getUniqueId(), target);
-    runtime.report(player, result, town -> Notices.success(target.name() + " is now a member."));
+    runtime.report(player, result, town -> Notices.success(TownsCopy.townDemoted(target.name())));
   }
 
   void requestTransfer(Player player, PlayerRef target) {
@@ -205,13 +194,8 @@ final class MemberCommands {
       case Result.Ok<Town, List<TownProblem>>(var town) ->
           player.sendMessage(
               Notices.info(
-                  "To hand "
-                      + town.name()
-                      + " to "
-                      + target.name()
-                      + ", type /town transfer confirm within "
-                      + Explanations.wait(members.transferWindow())
-                      + ". You will stay on as an assistant."));
+                  TownsCopy.townTransferPrompt(
+                      town.name(), target.name(), Explanations.wait(members.transferWindow()))));
       case Result.Err<Town, List<TownProblem>>(var problems) -> runtime.refuse(player, problems);
     }
   }
@@ -219,9 +203,7 @@ final class MemberCommands {
   private void confirmTransfer(Player player) {
     var result = members.confirmTransfer(player.getUniqueId());
     runtime.report(
-        player,
-        result,
-        town -> Notices.success("You handed " + town.name() + " over. You are now an assistant."));
+        player, result, town -> Notices.success(TownsCopy.townTransferConfirmed(town.name())));
     if (result instanceof Result.Ok<Change<Town>, List<TownProblem>>(var change)) {
       var town = change.value();
       afterSaved(
@@ -229,7 +211,7 @@ final class MemberCommands {
           () ->
               tell(
                   town.owner(),
-                  Notices.info(player.getName() + " handed " + town.name() + " to you.")));
+                  Notices.info(TownsCopy.townTransferNotify(player.getName(), town.name()))));
     }
   }
 
@@ -250,7 +232,7 @@ final class MemberCommands {
     runtime.report(
         player,
         members.rename(player.getUniqueId(), name),
-        town -> Notices.success("Your town is now called " + town.name() + "."));
+        town -> Notices.success(TownsCopy.townRenamed(town.name())));
   }
 
   private void infoOwn(Player player) {
@@ -272,22 +254,15 @@ final class MemberCommands {
             .namesOf(town.members().keySet())
             .whenComplete((known, failure) -> {
               if (failure != null) {
-                player.sendMessage(Notices.error("Could not look up the town; try again."));
+                player.sendMessage(Notices.error(TownsCopy.townInfoLookupFailed()));
                 return;
               }
-              player.sendMessage(Notices.info(town.name() + ": " + ranks(town, known)));
+              player.sendMessage(
+                  Notices.info(TownsCopy.townInfoRanks(town.name(), ranks(town, known))));
               runtime
                   .analytics()
                   .interaction(player.getUniqueId(), ProductAnalytics.Action.TOWN_VIEWED);
-              player.sendMessage(
-                  Notices.info(
-                      "Land: "
-                          + claims
-                          + " of "
-                          + limit
-                          + " chunks (owner's Governor level "
-                          + level
-                          + ")."));
+              player.sendMessage(Notices.info(TownsCopy.townInfoLand(claims, limit, level)));
             });
   }
 
@@ -302,7 +277,8 @@ final class MemberCommands {
                   .toList();
           return holders.isEmpty()
               ? ""
-              : role.name().toLowerCase(Locale.ROOT) + " " + String.join(", ", holders);
+              : TownsCopy.townInfoRoleGroup(
+                  role.name().toLowerCase(Locale.ROOT), String.join(", ", holders));
         })
         .filter(part -> !part.isEmpty())
         .collect(joining("; "));
@@ -311,14 +287,7 @@ final class MemberCommands {
   /** Tells {@code player} about their open invitations, for when they join. */
   void tellInvitations(Player player) {
     for (var town : members.invitationsFor(player.getUniqueId())) {
-      player.sendMessage(
-          Notices.info(
-              town.name()
-                  + " has invited you. Type /town accept "
-                  + town.name()
-                  + " or /town deny "
-                  + town.name()
-                  + "."));
+      player.sendMessage(Notices.info(TownsCopy.townInvitationReminder(town.name())));
     }
   }
 

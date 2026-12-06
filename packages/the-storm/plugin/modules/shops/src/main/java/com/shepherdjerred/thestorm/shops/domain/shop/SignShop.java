@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.shops.domain.shop;
 
+import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
 import com.shepherdjerred.thestorm.shops.domain.price.ShopPrices;
 import com.shepherdjerred.thestorm.shops.domain.sign.ItemLine;
 import com.shepherdjerred.thestorm.shops.domain.sign.ItemNames;
@@ -62,12 +63,12 @@ public record SignShop(
         switch (owner) {
           case ShopOwner.Player(_, var name) -> name;
           case ShopOwner.Town(_, var name) -> name;
-          case ShopOwner.Admin(var finite) -> finite ? "Historic" : adminShopLabel;
+          case ShopOwner.Admin(var finite) -> finite ? ShopsCopy.signHistoric() : adminShopLabel;
         };
     var itemLabel =
         item.map(found ->
                 found.bundleDeal()
-                    ? "Bundle deal"
+                    ? ShopsCopy.signBundleDeal()
                     : ItemNames.signLabel(found.material(), found.special()))
             .orElse(ItemLine.PENDING_MARKER);
     return SignLayout.render(ownerLabel, quantity, prices, itemLabel);

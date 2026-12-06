@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import java.util.List;
 import org.bukkit.Color;
 import org.bukkit.FireworkEffect;
@@ -28,8 +29,8 @@ final class StaffEffects {
             var location = target(request).add(0, 1, 0);
             tools.build(request, location);
             request.say(
-                "Tree generated: "
-                    + location
+                EssentialsCopy.adminEffectsTreeGenerated(
+                    location
                         .getWorld()
                         .generateTree(
                             location,
@@ -43,7 +44,7 @@ final class StaffEffects {
                                   } catch (IllegalArgumentException denied) {
                                     return false;
                                   }
-                                }));
+                                })));
           });
     tools.add(
         "break",
@@ -51,7 +52,7 @@ final class StaffEffects {
           var location = target(request);
           tools.build(request, location);
           location.getBlock().breakNaturally();
-          request.say("Block broken.");
+          request.say(EssentialsCopy.adminEffectsBlockBroken());
         });
     tools.add(
         "burn <player> [seconds]",
@@ -59,7 +60,7 @@ final class StaffEffects {
           var player = tools.player(request.actor(), request.word(0));
           request.others(player);
           player.setFireTicks(request.words().length > 1 ? request.number(1, 1, 60) * 20 : 100);
-          request.say("Fire applied.");
+          request.say(EssentialsCopy.adminEffectsFireApplied());
         });
     tools.add(
         "ext [player]",
@@ -67,7 +68,7 @@ final class StaffEffects {
           var player = request.target(0);
           request.others(player);
           player.setFireTicks(0);
-          request.say("Extinguished " + player.getName() + ".");
+          request.say(EssentialsCopy.adminEffectsExtinguished(player.getName()));
         });
     tools.add(
         "ice",
@@ -75,9 +76,9 @@ final class StaffEffects {
           var location = target(request);
           tools.build(request, location);
           if (location.getBlock().getType() != Material.WATER)
-            throw new IllegalArgumentException("Look at water.");
+            throw new IllegalArgumentException(EssentialsCopy.adminEffectsLookAtWater());
           location.getBlock().setType(Material.ICE);
-          request.say("Water frozen.");
+          request.say(EssentialsCopy.adminEffectsWaterFrozen());
         });
     tools.add(
         "lightning",
@@ -151,7 +152,7 @@ final class StaffEffects {
                   tnt.setYield(2);
                   tnt.setFuseTicks(40);
                 }));
-    request.say("Nine bounded charges spawned.");
+    request.say(EssentialsCopy.adminEffectsNukeSpawned());
   }
 
   private void firework(StaffCommands.Request request) {
@@ -176,7 +177,7 @@ final class StaffEffects {
                 tools.settings.effectRadius(), org.bukkit.FluidCollisionMode.ALWAYS);
     if (block == null)
       throw new IllegalArgumentException(
-          "Look at a block within " + tools.settings.effectRadius() + " blocks.");
+          EssentialsCopy.adminEffectsLookAtBlock(tools.settings.effectRadius()));
     return block.getLocation();
   }
 }

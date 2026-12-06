@@ -20,152 +20,112 @@ import java.util.function.Function;
 /** The sentences players read when a town or claim command is refused. */
 public final class Explanations {
 
-  private static final String BUSY =
-      "Your last change is still being saved; try again in a moment.";
-
   private Explanations() {}
 
   /** Explains {@code problem}; {@code townName} names a town by id. */
   public static String explain(ClaimProblem problem, Function<UUID, String> townName) {
     return switch (problem) {
-      case ClaimProblem.NotInTown() ->
-          "You have no camp or town. Start one with /camp create, or read /camp help.";
+      case ClaimProblem.NotInTown() -> TownsCopy.explainClaimNotInTown();
       case ClaimProblem.CannotManageClaims(var role) ->
-          "Only a town's owner or assistants manage its land; you are " + article(role) + ".";
-      case ClaimProblem.WorldNotClaimable(var world) -> "Land in " + world + " cannot be claimed.";
-      case ClaimProblem.InsideRegion(var region) -> region + " is protected and cannot be claimed.";
+          TownsCopy.explainClaimCannotManageClaims(article(role));
+      case ClaimProblem.WorldNotClaimable(var world) ->
+          TownsCopy.explainClaimWorldNotClaimable(world);
+      case ClaimProblem.InsideRegion(var region) -> TownsCopy.explainClaimInsideRegion(region);
       case ClaimProblem.AlreadyClaimed(var town) ->
-          "This chunk already belongs to " + townName.apply(town) + ".";
-      case ClaimProblem.NotAdjacent() ->
-          "New claims must share an edge with your town's land; corners do not count.";
-      case ClaimProblem.WouldDisconnect() ->
-          "You cannot unclaim this chunk because it would split your town's land.";
+          TownsCopy.explainClaimAlreadyClaimed(townName.apply(town));
+      case ClaimProblem.NotAdjacent() -> TownsCopy.explainClaimNotAdjacent();
+      case ClaimProblem.WouldDisconnect() -> TownsCopy.explainClaimWouldDisconnect();
       case ClaimProblem.TooCloseToTown(var town, var buffer) ->
-          "This chunk is within "
-              + buffer
-              + " chunk"
-              + (buffer == 1 ? "" : "s")
-              + " of "
-              + townName.apply(town)
-              + ".";
-      case ClaimProblem.LimitReached(var limit) ->
-          "Your town already holds " + limit + " chunks, the most it may.";
-      case ClaimProblem.NotClaimed() -> "Nobody has claimed this chunk.";
+          buffer == 1
+              ? TownsCopy.explainClaimTooCloseSingle(buffer, townName.apply(town))
+              : TownsCopy.explainClaimTooCloseMany(buffer, townName.apply(town));
+      case ClaimProblem.LimitReached(var limit) -> TownsCopy.explainClaimLimitReached(limit);
+      case ClaimProblem.NotClaimed() -> TownsCopy.explainClaimNotClaimed();
       case ClaimProblem.OwnedByOtherTown(var town) ->
-          "This chunk belongs to " + townName.apply(town) + ", not your town.";
-      case ClaimProblem.Busy() -> BUSY;
-      case ClaimProblem.TrustsMember(var player) ->
-          player + " is in your town already; members build everywhere on its land.";
-      case ClaimProblem.AlreadyTrusted(var player) -> player + " is already trusted here.";
-      case ClaimProblem.NotTrusted(var player) -> player + " is not trusted here.";
-      case ClaimProblem.AlreadyPersonal() -> "This chunk is already yours.";
-      case ClaimProblem.AlreadyShared() -> "This chunk is already shared with your whole group.";
-      case ClaimProblem.NotYourChunk() ->
-          "Only that chunk's resident, or the owner, can change it.";
+          TownsCopy.explainClaimOwnedByOtherTown(townName.apply(town));
+      case ClaimProblem.Busy() -> TownsCopy.commonBusy();
+      case ClaimProblem.TrustsMember(var player) -> TownsCopy.explainClaimTrustsMember(player);
+      case ClaimProblem.AlreadyTrusted(var player) -> TownsCopy.explainClaimAlreadyTrusted(player);
+      case ClaimProblem.NotTrusted(var player) -> TownsCopy.explainClaimNotTrusted(player);
+      case ClaimProblem.AlreadyPersonal() -> TownsCopy.explainClaimAlreadyPersonal();
+      case ClaimProblem.AlreadyShared() -> TownsCopy.explainClaimAlreadyShared();
+      case ClaimProblem.NotYourChunk() -> TownsCopy.explainClaimNotYourChunk();
     };
   }
 
   public static String explain(TownProblem problem) {
     return switch (problem) {
-      case TownProblem.AlreadyInTown(var town) -> "You already belong to " + town + ".";
-      case TownProblem.AlreadyInCamp() ->
-          "You already have a camp. Graduate it with /camp graduate <name>.";
-      case TownProblem.NeedsGovernor() ->
-          "A town takes Governor I. A camp is the usual start: /camp create.";
-      case TownProblem.CampFull(var limit) ->
-          "A camp holds at most " + limit + " people, including the owner.";
-      case TownProblem.NotACamp() -> "That is for a camp. You are in a town.";
-      case TownProblem.UseCampDelete() -> "Delete a camp with /camp delete delete.";
-      case TownProblem.ConfirmCamp() -> "To delete your camp, type /camp delete delete.";
-      case TownProblem.TownsOnly() ->
-          "Camps don't have that. Graduate with /camp graduate <name> once you have Governor I.";
-      case TownProblem.ReservedName(var name) -> "\"" + name + "\" is reserved.";
+      case TownProblem.AlreadyInTown(var town) -> TownsCopy.explainTownAlreadyInTown(town);
+      case TownProblem.AlreadyInCamp() -> TownsCopy.explainTownAlreadyInCamp();
+      case TownProblem.NeedsGovernor() -> TownsCopy.explainTownNeedsGovernor();
+      case TownProblem.CampFull(var limit) -> TownsCopy.explainTownCampFull(limit);
+      case TownProblem.NotACamp() -> TownsCopy.explainTownNotACamp();
+      case TownProblem.UseCampDelete() -> TownsCopy.explainTownUseCampDelete();
+      case TownProblem.ConfirmCamp() -> TownsCopy.explainTownConfirmCamp();
+      case TownProblem.TownsOnly() -> TownsCopy.explainTownTownsOnly();
+      case TownProblem.ReservedName(var name) -> TownsCopy.explainTownReservedName(name);
       case TownProblem.InvalidName(var name) ->
-          "\""
-              + name
-              + "\" is not a valid town name: use "
-              + TownNames.MIN_LENGTH
-              + " to "
-              + TownNames.MAX_LENGTH
-              + " letters, digits or underscores.";
-      case TownProblem.NameTaken(var name) -> "A town named " + name + " already exists.";
-      case TownProblem.NotInTown() -> "You are not in a town.";
-      case TownProblem.NotOwner(var role) ->
-          "Only the town's owner may do that; you are " + article(role) + ".";
+          TownsCopy.explainTownInvalidName(name, TownNames.MIN_LENGTH, TownNames.MAX_LENGTH);
+      case TownProblem.NameTaken(var name) -> TownsCopy.explainTownNameTaken(name);
+      case TownProblem.NotInTown() -> TownsCopy.explainTownNotInTown();
+      case TownProblem.NotOwner(var role) -> TownsCopy.explainTownNotOwner(article(role));
       case TownProblem.ConfirmationMismatch(var town) ->
-          "To delete your town, type its name: /town delete " + town;
-      case TownProblem.Busy() -> BUSY;
-      case TownProblem.NoSuchTown(var name) -> "No town is named " + name + ".";
-      case TownProblem.NotInvited(var town) ->
-          "You have no invitation from " + town + ", or it has expired.";
-      case TownProblem.OwnerCannotLeave() ->
-          "Owners cannot leave. Hand the town over with /town transfer <player> or delete it.";
-      case TownProblem.NotAMember(var player) -> player + " is not a member of your town.";
+          TownsCopy.explainTownConfirmationMismatch(town);
+      case TownProblem.Busy() -> TownsCopy.commonBusy();
+      case TownProblem.NoSuchTown(var name) -> TownsCopy.explainTownNoSuchTown(name);
+      case TownProblem.NotInvited(var town) -> TownsCopy.explainTownNotInvited(town);
+      case TownProblem.OwnerCannotLeave() -> TownsCopy.explainTownOwnerCannotLeave();
+      case TownProblem.NotAMember(var player) -> TownsCopy.explainTownNotAMember(player);
       case TownProblem.CannotManageMembers(var role) ->
-          "Only a town's owner or assistants invite and kick; you are " + article(role) + ".";
-      case TownProblem.Outranked(var player) ->
-          "You can only remove members ranked below you, and " + player + " is not.";
-      case TownProblem.NotYourself() -> "You can't do that to yourself.";
+          TownsCopy.explainTownCannotManageMembers(article(role));
+      case TownProblem.Outranked(var player) -> TownsCopy.explainTownOutranked(player);
+      case TownProblem.NotYourself() -> TownsCopy.explainTownNotYourself();
       case TownProblem.AlreadyRanked(var player, var role) ->
-          player + " is " + article(role) + ", so that changes nothing.";
-      case TownProblem.TargetInTown(var player) -> player + " already belongs to a town.";
-      case TownProblem.NoPendingTransfer() ->
-          "There is no handover to confirm. Start one with /town transfer <player>.";
-      case TownProblem.TargetOffline(var player) ->
-          player + " must be online to take the town over.";
-      case TownProblem.NotAGovernor(var player) ->
-          player + " needs Governor I or better to own a town.";
+          TownsCopy.explainTownAlreadyRanked(player, article(role));
+      case TownProblem.TargetInTown(var player) -> TownsCopy.explainTownTargetInTown(player);
+      case TownProblem.NoPendingTransfer() -> TownsCopy.explainTownNoPendingTransfer();
+      case TownProblem.TargetOffline(var player) -> TownsCopy.explainTownTargetOffline(player);
+      case TownProblem.NotAGovernor(var player) -> TownsCopy.explainTownNotAGovernor(player);
       case TownProblem.TooMuchLand(var player, var claims, var limit) ->
-          "The town holds "
-              + claims
-              + " chunks, but at "
-              + player
-              + "'s Governor level it may hold only "
-              + limit
-              + ". Unclaim some first.";
+          TownsCopy.explainTownTooMuchLand(claims, player, limit);
     };
   }
 
   public static String explain(LockProblem problem) {
     return switch (problem) {
-      case LockProblem.NotLocked() -> "That is not locked.";
+      case LockProblem.NotLocked() -> TownsCopy.explainLockNotLocked();
       case LockProblem.AlreadyLocked(var yours) ->
-          yours ? "You have already locked that." : "Someone else has already locked that.";
-      case LockProblem.PlacedBySomeoneElse() -> "Someone else placed that; only they can lock it.";
-      case LockProblem.NotYourLand() -> "You can only lock containers on land you may build on.";
-      case LockProblem.TownsToLock() ->
-          "Nobody placed this, so it belongs to the town; only its owner or assistants can lock"
-              + " it.";
+          yours
+              ? TownsCopy.explainLockAlreadyLockedYours()
+              : TownsCopy.explainLockAlreadyLockedOther();
+      case LockProblem.PlacedBySomeoneElse() -> TownsCopy.explainLockPlacedBySomeoneElse();
+      case LockProblem.NotYourLand() -> TownsCopy.explainLockNotYourLand();
+      case LockProblem.TownsToLock() -> TownsCopy.explainLockTownsToLock();
       case LockProblem.Unchanged(var setting, var on) ->
-          capitalized(setting) + " is already " + (on ? "on" : "off") + " for this lock.";
-      case LockProblem.LimitReached(var limit) ->
-          "You already hold " + limit + " locks, the most you may. Unlock one first.";
-      case LockProblem.NotYourLock() ->
-          "Only the lock's owner, or an admin on its list, can do that.";
-      case LockProblem.NotYourself() -> "You always have access to your own locks.";
-      case LockProblem.AlreadyTrusted(var player) -> player + " is already trusted on this lock.";
-      case LockProblem.NotTrusted(var player) -> player + " is not trusted on this lock.";
-      case LockProblem.Busy() -> BUSY;
-      case LockProblem.PasswordMissing() ->
-          "A password lock needs a word, like /lock password gate.";
-      case LockProblem.BadEntry(var name) ->
-          "\"" + name + "\" is not a group or town name this lock can store.";
+          TownsCopy.explainLockUnchanged(
+              capitalized(setting), on ? TownsCopy.commonStateOn() : TownsCopy.commonStateOff());
+      case LockProblem.LimitReached(var limit) -> TownsCopy.explainLockLimitReached(limit);
+      case LockProblem.NotYourLock() -> TownsCopy.explainLockNotYourLock();
+      case LockProblem.NotYourself() -> TownsCopy.explainLockNotYourself();
+      case LockProblem.AlreadyTrusted(var player) -> TownsCopy.explainLockAlreadyTrusted(player);
+      case LockProblem.NotTrusted(var player) -> TownsCopy.explainLockNotTrusted(player);
+      case LockProblem.Busy() -> TownsCopy.commonBusy();
+      case LockProblem.PasswordMissing() -> TownsCopy.explainLockPasswordMissing();
+      case LockProblem.BadEntry(var name) -> TownsCopy.explainLockBadEntry(name);
     };
   }
 
   /** Explains {@code problem}; {@code now} is when the player asked, for how long to wait. */
   public static String explain(PvpProblem problem, Instant now) {
     return switch (problem) {
-      case PvpProblem.AlreadySet(var on) -> "Your PvP is already " + (on ? "on" : "off") + ".";
+      case PvpProblem.AlreadySet(var on) ->
+          TownsCopy.explainPvpAlreadySet(
+              on ? TownsCopy.commonStateOn() : TownsCopy.commonStateOff());
       case PvpProblem.TooSoon(var next) ->
-          "You changed your PvP recently; you can change it again in "
-              + wait(Duration.between(now, next))
-              + ".";
+          TownsCopy.explainPvpTooSoon(wait(Duration.between(now, next)));
       case PvpProblem.InFight(var until) ->
-          "You were just in a fight; you can change your PvP in "
-              + wait(Duration.between(now, until))
-              + ".";
-      case PvpProblem.Busy() -> BUSY;
+          TownsCopy.explainPvpInFight(wait(Duration.between(now, until)));
+      case PvpProblem.Busy() -> TownsCopy.commonBusy();
     };
   }
 
@@ -176,12 +136,18 @@ public final class Explanations {
     var hours = minutes / 60 % 24;
     var rest = minutes % 60;
     if (days > 0) {
-      return plural(days, "day") + (hours > 0 ? " " + plural(hours, "hour") : "");
+      var major = plural(days, TownsCopy.commonUnitDay());
+      return hours > 0
+          ? TownsCopy.commonWaitPair(major, plural(hours, TownsCopy.commonUnitHour()))
+          : major;
     }
     if (hours > 0) {
-      return plural(hours, "hour") + (rest > 0 ? " " + plural(rest, "minute") : "");
+      var major = plural(hours, TownsCopy.commonUnitHour());
+      return rest > 0
+          ? TownsCopy.commonWaitPair(major, plural(rest, TownsCopy.commonUnitMinute()))
+          : major;
     }
-    return plural(rest, "minute");
+    return plural(rest, TownsCopy.commonUnitMinute());
   }
 
   private static String capitalized(String text) {
@@ -191,13 +157,18 @@ public final class Explanations {
   }
 
   private static String plural(long count, String unit) {
-    return count + " " + unit + (count == 1 ? "" : "s");
+    return count == 1
+        ? TownsCopy.commonPluralSingle(count, unit)
+        : TownsCopy.commonPluralMany(count, unit);
   }
 
   /** Every flag with its state, such as {@code pvp off, explosions on}. */
   public static String describe(ClaimFlags flags) {
     return Arrays.stream(ClaimFlag.values())
-        .map(flag -> flagName(flag) + (flags.has(flag) ? " on" : " off"))
+        .map(flag ->
+            flags.has(flag)
+                ? TownsCopy.commonFlagStateOn(flagName(flag))
+                : TownsCopy.commonFlagStateOff(flagName(flag)))
         .collect(joining(", "));
   }
 
@@ -208,9 +179,9 @@ public final class Explanations {
 
   private static String article(TownRole role) {
     return switch (role) {
-      case OWNER -> "the owner";
-      case ASSISTANT -> "an assistant";
-      case MEMBER -> "a member";
+      case OWNER -> TownsCopy.commonRoleArticleOwner();
+      case ASSISTANT -> TownsCopy.commonRoleArticleAssistant();
+      case MEMBER -> TownsCopy.commonRoleArticleMember();
     };
   }
 }

@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.shops.domain.shop;
 
+import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
+
 /** Why a player may not make the shop their sign asks for. */
 public sealed interface CreationProblem {
 
@@ -35,21 +37,16 @@ public sealed interface CreationProblem {
   /** A sentence for the creator. */
   default String describe() {
     return switch (this) {
-      case NotAdmin() -> "Only admins can make admin shops.";
-      case NotShopkeeper() -> "You need Shopkeeper I to open a chest shop.";
+      case NotAdmin() -> ShopsCopy.creationNotAdmin();
+      case NotShopkeeper() -> ShopsCopy.creationNotShopkeeper();
       case LimitReached(var limit) ->
-          "You already own "
-              + limit
-              + (limit == 1 ? " shop" : " shops")
-              + ", the most your Shopkeeper level allows.";
-      case NoContainer() -> "Put the shop sign on a chest, barrel or copper chest.";
-      case ContainerTaken() -> "Another player's shop already uses that container.";
-      case HoldsItems() ->
-          "Admin shops cannot trade a shulker box, bundle or other container with items inside.";
-      case PriceLoop(var with) ->
-          "Those prices would let players trade in a loop with "
-              + with
-              + ": server shops never pay more per item than any server shop charges.";
+          limit == 1
+              ? ShopsCopy.creationLimitReachedOne(limit)
+              : ShopsCopy.creationLimitReachedMany(limit);
+      case NoContainer() -> ShopsCopy.creationNoContainer();
+      case ContainerTaken() -> ShopsCopy.creationContainerTaken();
+      case HoldsItems() -> ShopsCopy.creationHoldsItems();
+      case PriceLoop(var with) -> ShopsCopy.creationPriceLoop(with);
     };
   }
 }

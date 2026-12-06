@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.qol.app.SortBook;
 import com.shepherdjerred.thestorm.qol.app.store.BankStore;
 import com.shepherdjerred.thestorm.qol.app.store.GraveStore;
 import com.shepherdjerred.thestorm.qol.app.store.SortStore;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import com.shepherdjerred.thestorm.qol.domain.config.QolConfig;
 import com.shepherdjerred.thestorm.qol.domain.grave.GravePlacement;
 import com.shepherdjerred.thestorm.qol.domain.sort.CategoryCatalog;
@@ -180,9 +181,7 @@ public final class QolPaper {
                     HouseStyle.error(
                         Say.COMBAT,
                         Component.text(
-                            "You cannot teleport while in combat ("
-                                + DurationText.of(remaining)
-                                + " left)."))));
+                            QolCopy.combatErrorTeleportBlocked(DurationText.of(remaining))))));
 
     var commands = new QolCommands(runtime, app.graves(), policy);
     var bankCommands = new BankCommands(bankListener);

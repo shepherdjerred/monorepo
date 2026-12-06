@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.towns.app.Change;
 import com.shepherdjerred.thestorm.towns.app.TownService;
 import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.domain.Explanations;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimProblem;
 import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
@@ -87,12 +88,7 @@ final class CampLife implements Listener {
       var camp = holding.get();
       if (CampClock.decide(camp, context.time().instant(), false, policy)
           == CampClock.Action.WARN) {
-        player.sendMessage(
-            Notices.info(
-                "Your camp was close to being released. Logging in refreshed it. It stays while a"
-                    + " member is seen within "
-                    + policy.idleDays()
-                    + " days. /camp help explains the clock."));
+        player.sendMessage(Notices.info(TownsCopy.campWarnOnJoin(policy.idleDays())));
       }
       towns.touchCamp(player.getUniqueId());
     }
@@ -134,11 +130,7 @@ final class CampLife implements Listener {
       if (!online.isEmpty()) {
         if (idle == CampClock.Action.WARN) {
           online.forEach(player ->
-              player.sendMessage(
-                  Notices.info(
-                      "Your camp will be released in "
-                          + policy.warnDays()
-                          + " days of nobody being online. Being here refreshed it.")));
+              player.sendMessage(Notices.info(TownsCopy.campWarnOnSweep(policy.warnDays()))));
         }
         var last = town.lastActive().orElseGet(town::createdAt);
         if (idle == CampClock.Action.WARN || last.isBefore(now.minus(REFRESH_EVERY))) {
@@ -151,11 +143,7 @@ final class CampLife implements Listener {
   }
 
   private void lapse(Town town) {
-    var message =
-        "Your camp was released after "
-            + policy.idleDays()
-            + " days with nobody online. Its land is wilderness again. Locked containers stay"
-            + " locked.";
+    var message = TownsCopy.campLapsed(policy.idleDays());
     var notices = new HashMap<UUID, String>();
     town.members()
         .keySet()
@@ -307,14 +295,10 @@ final class CampLife implements Listener {
                 }
                 var why =
                     problems.isEmpty()
-                        ? "that chunk cannot be claimed"
-                        : Explanations.explain(problems.getFirst(), id -> "your camp");
-                player.sendMessage(
-                    Notices.error(
-                        "A camp was not kept here: "
-                            + why
-                            + ". Move to another chunk and the next shelter can start one."
-                            + " /camp help explains claiming."));
+                        ? TownsCopy.campUndoFallbackReason()
+                        : Explanations.explain(
+                            problems.getFirst(), id -> TownsCopy.campUndoOwnCampName());
+                player.sendMessage(Notices.error(TownsCopy.campUndoNotKept(why)));
               });
     }
   }
@@ -342,11 +326,9 @@ final class CampLife implements Listener {
   private static String settled(boolean asked, boolean created) {
     var home =
         !asked
-            ? " Set a home with /sethome."
-            : created ? " This is your default home." : " Your existing home was left as it is.";
-    return "A camp was created and this chunk was claimed."
-        + home
-        + " Undo with /unclaim, /delhome, and /camp delete delete. Read /camp help.";
+            ? TownsCopy.campSettledHomeSethome()
+            : created ? TownsCopy.campSettledHomeCreated() : TownsCopy.campSettledHomeExisting();
+    return TownsCopy.campSettled(home);
   }
 
   private static void note(Site site, Material material) {

@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.economy.app.AccountId;
 import com.shepherdjerred.thestorm.economy.app.KeyedTransfer;
 import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.parcel.Lease;
 import com.shepherdjerred.thestorm.towns.domain.parcel.LeasePayment;
 import com.shepherdjerred.thestorm.towns.domain.parcel.ParcelKind;
@@ -46,7 +47,7 @@ public final class PlotRentals {
               enabled ->
                   enabled
                       ? payAuthorized(player, id, false)
-                      : refused("New shop rentals are not open yet."),
+                      : refused(TownsCopy.plotRentalNotOpen()),
               runtime.mainThread());
     }
     return payAuthorized(player, id, true);
@@ -59,7 +60,7 @@ public final class PlotRentals {
       return refused(reason.orElseThrow());
     }
     if (busyPlayers.containsKey(player) || !book.begin(id)) {
-      return refused("A plot operation is still settling. Try again shortly.");
+      return refused(TownsCopy.plotRentalSettling());
     }
     var now = runtime.time().instant();
     var next =
@@ -84,22 +85,21 @@ public final class PlotRentals {
   private java.util.Optional<String> admission(UUID player, String id, boolean renew) {
     var definition = book.byId(id);
     if (definition.isEmpty() || definition.get().kind() != ParcelKind.RENTAL_SHOP) {
-      return java.util.Optional.of("That plot is not a rental.");
+      return java.util.Optional.of(TownsCopy.plotRentalNotARental());
     }
     if (!renew && !book.prepared(id)) {
-      return java.util.Optional.of("Staff have not prepared that plot's recovery baseline yet.");
+      return java.util.Optional.of(TownsCopy.plotRentalNotPrepared());
     }
     var existing = book.lease(id);
     if (renew && (existing.isEmpty() || !existing.get().owner().equals(player))) {
-      return java.util.Optional.of("You do not rent that plot.");
+      return java.util.Optional.of(TownsCopy.plotRentalNotOwner());
     }
     if (!renew && (existing.isPresent() || book.holdsRental(player))) {
-      return java.util.Optional.of("The plot is occupied, or you already hold a rental.");
+      return java.util.Optional.of(TownsCopy.plotRentalOccupiedOrHeld());
     }
     var now = runtime.time().instant();
     if (existing.isPresent() && existing.get().reclaimable(now)) {
-      return java.util.Optional.of(
-          "The seven-day grace period has ended. Your shop is being recovered.");
+      return java.util.Optional.of(TownsCopy.plotRentalGraceEnded());
     }
     return java.util.Optional.empty();
   }
@@ -144,7 +144,7 @@ public final class PlotRentals {
 
   private CompletableFuture<Result<Lease, String>> settle(LeasePayment payment) {
     if (!settlingPayments.add(payment.operation())) {
-      return refused("That payment is already settling.");
+      return refused(TownsCopy.plotRentalPaymentSettling());
     }
     return wallets
         .transferOnce(
@@ -174,8 +174,7 @@ public final class PlotRentals {
                   .thenApplyAsync(
                       ignored -> {
                         release(payment);
-                        return Result.<Lease, String>err(
-                            "Your wallet could not cover the weekly rent.");
+                        return Result.<Lease, String>err(TownsCopy.plotRentalInsufficientFunds());
                       },
                       runtime.mainThread());
             },

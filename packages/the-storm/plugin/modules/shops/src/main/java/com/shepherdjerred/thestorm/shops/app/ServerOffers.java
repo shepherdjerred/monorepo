@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.shops.app;
 
+import com.shepherdjerred.thestorm.shops.domain.ShopsCopy;
 import com.shepherdjerred.thestorm.shops.domain.catalog.Catalog;
 import com.shepherdjerred.thestorm.shops.domain.price.PriceLoops;
 import com.shepherdjerred.thestorm.shops.domain.price.ShopPrices;
@@ -62,7 +63,7 @@ public final class ServerOffers {
    * plain item the variant reduces to.
    */
   private static List<PriceLoops.Offer> offers(SignShop shop, ItemFingerprint item) {
-    var source = "another admin shop";
+    var source = ShopsCopy.creationAnotherAdminShop();
     var own = new PriceLoops.Offer(itemId(item), shop.quantity(), shop.prices(), source);
     var charged = shop.prices().buy();
     if (!item.special() || charged.isEmpty()) {
