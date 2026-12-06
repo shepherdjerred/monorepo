@@ -102,7 +102,7 @@ regions:
           to: { x: 191, y: 319, z: -61 }
     allow:
       - action: INTERACT
-        subjects: [DOOR]
+        subjects: [DOOR, BUTTON, PRESSURE_PLATE, LEVER, TRIPWIRE]
       - action: TELEPORT_INTO
         subjects: [LOCATION]
     mobSpawns:

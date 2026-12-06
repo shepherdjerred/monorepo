@@ -8,13 +8,17 @@ final class HeritageRule {
   private static final java.util.Set<Subject> PUBLIC_USES =
       java.util.Set.of(
           Subject.DOOR,
-          Subject.TRAPDOOR,
           Subject.FENCE_GATE,
           Subject.BUTTON,
           Subject.LEVER,
           Subject.PRESSURE_PLATE,
           Subject.TRIPWIRE,
           Subject.BELL);
+  private static final java.util.Set<Subject> SHOP_PUBLIC_USES =
+      java.util.Set.of(Subject.BUTTON, Subject.LEVER, Subject.PRESSURE_PLATE, Subject.TRIPWIRE);
+  private static final java.util.Set<Subject> SPAWN_PUBLIC_USES =
+      java.util.Set.of(
+          Subject.DOOR, Subject.BUTTON, Subject.LEVER, Subject.PRESSURE_PLATE, Subject.TRIPWIRE);
 
   private HeritageRule() {}
 
@@ -48,9 +52,9 @@ final class HeritageRule {
     if (!land.restrictsPublicInteractions()) return PUBLIC_USES.contains(act.subject());
     if (land.underlying() instanceof Land.ParcelLand(var parcel)
         && parcel.definition().kind().isShop()) {
-      return PUBLIC_USES.contains(act.subject());
+      return SHOP_PUBLIC_USES.contains(act.subject());
     }
-    return act.subject() == Subject.DOOR;
+    return SPAWN_PUBLIC_USES.contains(act.subject());
   }
 
   /** The arena module still checks membership and authored loot/heart positions. */

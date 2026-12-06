@@ -148,7 +148,7 @@ final class ProtectionListenersTest extends AegisServer {
             plugin,
             true);
     assertThat(rightClick(bob, registered)).isEqualTo(Event.Result.DENY);
-    assertThat(rightClick(bob, decoration)).isEqualTo(Event.Result.DENY);
+    assertThat(rightClick(bob, decoration)).isNotEqualTo(Event.Result.DENY);
     assertThat(uses.get()).isOne();
   }
 

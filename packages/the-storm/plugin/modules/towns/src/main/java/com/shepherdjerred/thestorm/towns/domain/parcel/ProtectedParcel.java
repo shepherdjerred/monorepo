@@ -18,6 +18,18 @@ public record ProtectedParcel(
     UNOWNED
   }
 
+  private static final Set<Subject> SHOP_PUBLIC_USES =
+      Set.of(Subject.BUTTON, Subject.LEVER, Subject.PRESSURE_PLATE, Subject.TRIPWIRE);
+  private static final Set<Subject> HERITAGE_PUBLIC_USES =
+      Set.of(
+          Subject.DOOR,
+          Subject.FENCE_GATE,
+          Subject.BUTTON,
+          Subject.LEVER,
+          Subject.PRESSURE_PLATE,
+          Subject.TRIPWIRE,
+          Subject.BELL);
+
   public ProtectedParcel {
     owners = Set.copyOf(owners);
   }
@@ -33,17 +45,9 @@ public record ProtectedParcel(
       return phase == Phase.ACTIVE
           || (phase == Phase.GRACE && act.action() == Action.OPEN_CONTAINER);
     }
+    var allowed = definition.kind().isShop() ? SHOP_PUBLIC_USES : HERITAGE_PUBLIC_USES;
     return phase != Phase.RESETTING
         && act.action() == Action.INTERACT
-        && Set.of(
-                Subject.DOOR,
-                Subject.TRAPDOOR,
-                Subject.FENCE_GATE,
-                Subject.BUTTON,
-                Subject.LEVER,
-                Subject.PRESSURE_PLATE,
-                Subject.TRIPWIRE,
-                Subject.BELL)
-            .contains(act.subject());
+        && allowed.contains(act.subject());
   }
 }

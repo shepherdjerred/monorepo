@@ -39,17 +39,17 @@ final class SpawnShopAccessTest {
     assertThat(parcel.definition().id()).isEqualTo("anteron-zah-shop");
     assertThat(parcel.owners()).hasSize(2);
     var spawnRegion = new Land.RegionLand(regions.byId("spawn").orElseThrow());
-    var publicSwitches =
+    var sharedSwitches =
         List.of(
-            new Act(Action.INTERACT, Subject.TRAPDOOR),
-            new Act(Action.INTERACT, Subject.FENCE_GATE),
             new Act(Action.INTERACT, Subject.BUTTON),
             new Act(Action.INTERACT, Subject.LEVER),
             new Act(Action.INTERACT, Subject.PRESSURE_PLATE),
-            new Act(Action.INTERACT, Subject.TRIPWIRE),
-            new Act(Action.INTERACT, Subject.BELL));
+            new Act(Action.INTERACT, Subject.TRIPWIRE));
     var restrictedUses =
         List.of(
+            new Act(Action.INTERACT, Subject.TRAPDOOR),
+            new Act(Action.INTERACT, Subject.FENCE_GATE),
+            new Act(Action.INTERACT, Subject.BELL),
             new Act(Action.INTERACT, Subject.SIGN),
             new Act(Action.INTERACT, Subject.BLOCK),
             new Act(Action.USE_REDSTONE, Subject.REDSTONE_COMPONENT),
@@ -57,24 +57,32 @@ final class SpawnShopAccessTest {
             new Act(Action.OPEN_CONTAINER, Subject.CONTAINER));
     for (var land : List.of(spawn, spawnRegion, shop, shop.underlyingLand())) {
       var isShop = land.underlyingLand() instanceof Land.ParcelLand;
-      assertThat(policy.decide(visitor, door, land).isAllowed()).isTrue();
-      for (var use : publicSwitches) {
+      assertThat(policy.decide(visitor, door, land).isAllowed())
+          .as("visitor door on %s", isShop ? "shop" : "spawn")
+          .isEqualTo(!isShop);
+      for (var use : sharedSwitches) {
         assertThat(policy.decide(visitor, use, land).isAllowed())
             .as("visitor %s on %s", use, isShop ? "shop" : "spawn")
-            .isEqualTo(isShop);
+            .isTrue();
       }
       for (var use : restrictedUses) {
         assertThat(policy.decide(visitor, use, land).isAllowed()).as("visitor %s", use).isFalse();
-        for (var owner : parcel.owners()) {
-          assertThat(policy.decide(Actor.player(owner), use, shop).isAllowed())
-              .as("owner %s", use)
-              .isTrue();
-        }
+        assertOwnersAllowed(policy, parcel.owners(), use, shop);
       }
+      assertOwnersAllowed(policy, parcel.owners(), door, shop);
       assertThat(
               policy
                   .decide(visitor, new Act(Action.TELEPORT_INTO, Subject.LOCATION), land)
                   .isAllowed())
+          .isTrue();
+    }
+  }
+
+  private static void assertOwnersAllowed(
+      ProtectionEngine policy, java.util.Set<UUID> owners, Act use, Land shop) {
+    for (var owner : owners) {
+      assertThat(policy.decide(Actor.player(owner), use, shop).isAllowed())
+          .as("owner %s", use)
           .isTrue();
     }
   }
