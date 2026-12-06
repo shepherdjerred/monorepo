@@ -18,6 +18,8 @@ export type DispatchDeps = {
   readonly spawner: Spawner;
   /** Name recorded on the timeline when a session is spawned. */
   readonly spawnerName: string;
+  /** Optional Herdr machine override (`null` spawns on the local host). */
+  readonly spawnMachine?: string | null | undefined;
   readonly repo: () => RepoLocation;
   /** Holds the token for the spawned session; the message carries only the handle. */
   readonly handles: DispatchHandles;
@@ -90,6 +92,7 @@ export async function dispatchCommander(
         handle,
         leaseExpiresAt: lease.leaseExpiresAt,
         provider: lease.provider,
+        machine: deps.spawnMachine,
       },
       deps.repo(),
       deps.hubUrl,

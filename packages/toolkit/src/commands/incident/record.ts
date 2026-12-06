@@ -63,6 +63,7 @@ export type IncidentCommandContext = {
   readonly scheduler: Scheduler;
   readonly spawner: Spawner;
   readonly spawnerName: string;
+  readonly spawnMachine?: string | null | undefined;
   readonly repo: () => RepoLocation;
   /** Dispatch tokens waiting for spawned sessions (never on a command line). */
   readonly handles: DispatchHandles;

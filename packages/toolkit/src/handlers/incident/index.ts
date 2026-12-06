@@ -123,6 +123,7 @@ async function buildContext(
     options["hub-url"] ?? (await config.value("opsDashboardUrl")),
   );
   const spawner = await config.value("incidentSpawner");
+  const spawnMachine = await config.value("incidentSpawnMachine");
   return {
     url,
     api: incidentsApi(url),
@@ -141,6 +142,7 @@ async function buildContext(
     scheduler: realScheduler,
     spawner: processSpawner(spawner),
     spawnerName: path.basename(spawner),
+    spawnMachine: spawnMachine === "" ? null : spawnMachine,
     repo: () => repoLocation(),
     handles: fileDispatchHandles(),
     hubUrl:

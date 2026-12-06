@@ -194,6 +194,8 @@ describe("toolkit incident wait takeover", () => {
     const [call] = spawns.calls;
     if (call === undefined) throw new Error("one spawn");
     expect(call.request).toMatchObject({
+      branch: `incident/${id.toLowerCase()}`,
+      title: `${id}: Storage is read-only`,
       provider: "claude-code",
       machine: null,
       repoMain: REPO.repoMain,

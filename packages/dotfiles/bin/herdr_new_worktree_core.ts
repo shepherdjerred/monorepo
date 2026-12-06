@@ -13,6 +13,8 @@ export type Request = {
   readonly message: string;
   /** An explicitly selected branch skips generated naming and keeps its history if it exists. */
   readonly branch?: string;
+  /** An explicit space/agent title paired with `branch` to skip generated naming. */
+  readonly title?: string;
   /** Brim provider id, or null for a plain shell. */
   readonly provider: string | null;
   /** hc machine name, or null for this computer. */
@@ -188,11 +190,22 @@ export function parseRequest(json: string): Request {
   const rawBranch = r.get("branch");
   const branch =
     rawBranch === undefined ? undefined : text(rawBranch, "branch");
-  const message =
-    branch === undefined ? text(r.get("message"), "message").trim() : "";
+  const rawTitle = r.get("title");
+  const title =
+    rawTitle === undefined || rawTitle === null
+      ? undefined
+      : text(rawTitle, "title");
+  const sendMessage = rawSend ?? branch === undefined;
+  let message = "";
+  if (branch === undefined || sendMessage) {
+    message = text(r.get("message"), "message").trim();
+    if (message === "")
+      throw new TypeError("Request message must be a non-empty string.");
+  }
   return {
     message,
     ...(branch === undefined ? {} : { branch }),
+    ...(title === undefined ? {} : { title }),
     provider: nullableText(r.get("provider"), "provider"),
     machine: nullableText(r.get("machine"), "machine"),
     repoMain: text(r.get("repoMain"), "repoMain"),
@@ -203,7 +216,7 @@ export function parseRequest(json: string): Request {
     launcher,
     argv: nullableStrings(r.get("argv"), "argv"),
     tab: r.get("tab") === undefined ? null : nullableText(r.get("tab"), "tab"),
-    sendMessage: branch === undefined && (rawSend ?? true),
+    sendMessage,
   };
 }
 
@@ -378,6 +391,59 @@ export async function shareWithMainCheckout(
   }
 }
 
+/** Errors from `herdr-app do space.new` that mean no Herdr GUI is reachable. */
+export const HEADLESS_SPACE_ERROR =
+  /no Herdr window|Connection refused|ENOENT|connect.*herdr-app\.sock/i;
+
+function nonEmptyStrings(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item !== "string") return null;
+    out.push(item);
+  }
+  return out;
+}
+
+/**
+ * Build `hc run` arguments for headless agent launches when `herdr-app` has no
+ * GUI window or socket. Returns null for non-agent spaces (`argv` absent).
+ */
+export function headlessSpaceArgs(
+  args: Record<string, unknown>,
+): string[] | null {
+  const { folder, machine, name, argv, task } = args;
+  if (typeof folder !== "string" || folder === "") return null;
+  const command = nonEmptyStrings(argv);
+  if (command === null) return null;
+  return [
+    "run",
+    "--bg",
+    "--json",
+    "--no-parent",
+    "--outlive-parent",
+    "--cwd",
+    folder,
+    ...(typeof machine === "string" && machine !== ""
+      ? ["--on", machine]
+      : []),
+    ...(typeof name === "string" && name !== ""
+      ? ["--label", `agent.task=${name}`]
+      : []),
+    "--",
+    ...command,
+    ...(typeof task === "string" ? [task] : []),
+  ];
+}
+
+/** Extract the terminal address from `hc run --bg --json` stdout. */
+export function parseHcRunAddress(stdout: string): string {
+  const address = fields(JSON.parse(stdout), "hc run output").get("address");
+  if (typeof address !== "string" || address === "")
+    throw new TypeError("hc run started the agent but returned no address.");
+  return address;
+}
+
 /** Name it, create the worktree, open the space. Throws a message fit for a person. */
 export async function createWorktree(
   request: Request,
@@ -395,7 +461,7 @@ export async function createWorktree(
   const named =
     request.branch === undefined
       ? await runtime.name(request.message)
-      : { branch: request.branch, title: null };
+      : { branch: request.branch, title: request.title ?? null };
   await report("worktree", named.title, named.branch, null);
   const { branch, path, dedupe } = await runtime.allocate(
     request,

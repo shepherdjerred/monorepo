@@ -11,6 +11,8 @@ import type { IncidentDetail } from "@shepherdjerred/incidents/contract";
 /** `herdr_new_worktree_core.ts` `Request`, field for field. */
 export type SpawnRequest = {
   readonly message: string;
+  readonly branch: string;
+  readonly title: string;
   readonly provider: string | null;
   readonly machine: string | null;
   readonly repoMain: string;
@@ -125,20 +127,38 @@ export function commanderMessage(
   ].join("\n");
 }
 
+function normalizeMachine(value: string | null | undefined): string | null {
+  if (value === undefined || value === null) return null;
+  const trimmed = value.trim();
+  return trimmed === "" ? null : trimmed;
+}
+
 /**
  * The spawn request. `hubUrl` is the Hub this caller used, or null for the
  * default one; a non-default Hub is named in every command of the message.
  */
 export function spawnRequest(
   incident: IncidentDetail,
-  dispatch: { handle: string; leaseExpiresAt: string; provider: string },
+  dispatch: {
+    handle: string;
+    leaseExpiresAt: string;
+    provider: string;
+    machine?: string | null | undefined;
+  },
   repo: RepoLocation,
   hubUrl: string | null,
 ): SpawnRequest {
+  const machine = normalizeMachine(
+    dispatch.machine === undefined
+      ? Bun.env["HERDR_INCIDENT_SPAWN_MACHINE"]
+      : dispatch.machine,
+  );
   return {
     message: commanderMessage(incident, dispatch, hubUrl),
+    branch: `incident/${incident.identifier.toLowerCase()}`,
+    title: `${incident.identifier}: ${incident.title.trim().slice(0, 60)}`,
     provider: dispatch.provider,
-    machine: null,
+    machine,
     repoMain: repo.repoMain,
     repoTop: repo.repoTop,
     root: repo.root,
@@ -151,7 +171,7 @@ export function spawnRequest(
   };
 }
 
-/** herdr-new-worktree names the branch with one model call and opens the space; give it time. */
+/** herdr-new-worktree allocates a worktree and opens the space; give it time. */
 const SPAWN_TIMEOUT_MS = 180_000;
 
 function lastLine(text: string): string | null {
@@ -173,8 +193,43 @@ async function settled(text: Promise<string>): Promise<string> {
   return Promise.race([text, emptyAfter(1000)]);
 }
 
+/**
+ * Resolve the command vector for the commander spawner. On Windows, chezmoi
+ * installs `~/bin/herdr-new-worktree.ts` rather than a bare PATH executable, so
+ * fall back to running it via `bun` (not `process.execPath`, which is
+ * `toolkit.exe` in a compiled binary) when not on PATH.
+ */
+export function spawnerCommand(
+  executable: string,
+  options: {
+    readonly platform?: NodeJS.Platform;
+    readonly home?: string;
+    readonly bunExecutable?: string;
+    readonly which?: (name: string) => string | null;
+  } = {},
+): readonly string[] {
+  const platform = options.platform ?? process.platform;
+  const home = options.home ?? os.homedir();
+  const which = options.which ?? ((name: string) => Bun.which(name));
+  const hasSeparator = executable.includes("/") || executable.includes("\\");
+  if (
+    !hasSeparator &&
+    platform === "win32" &&
+    executable === "herdr-new-worktree" &&
+    which(executable) === null
+  ) {
+    const bun = options.bunExecutable ?? which("bun") ?? "bun";
+    return [
+      bun,
+      path.win32.join(home, "bin", "herdr-new-worktree.ts"),
+      "--request-env",
+    ];
+  }
+  return [executable, "--request-env"];
+}
+
 function startSpawner(executable: string, json: string) {
-  return Bun.spawn([executable, "--request-env"], {
+  return Bun.spawn([...spawnerCommand(executable)], {
     env: { ...Bun.env, [SPAWN_REQUEST_VARIABLE]: json },
     stdin: "ignore",
     stdout: "pipe",

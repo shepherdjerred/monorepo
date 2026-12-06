@@ -204,6 +204,16 @@ export const TOOLKIT_CONFIG_DEFINITION = {
     sources: ["env", "file", "default"],
     default: "herdr-new-worktree",
   },
+  /**
+   * Optional Herdr machine name for commander sessions spawned by
+   * `toolkit incident wait`/`take --spawn` (`""` spawns locally).
+   */
+  incidentSpawnMachine: {
+    schema: z.string().trim(),
+    sources: ["env", "file", "default"],
+    default: "",
+    names: { env: "HERDR_INCIDENT_SPAWN_MACHINE" },
+  },
 } as const;
 
 export function defaultToolkitConfigPath(home: string = os.homedir()): string {

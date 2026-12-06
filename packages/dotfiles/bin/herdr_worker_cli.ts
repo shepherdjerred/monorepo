@@ -195,3 +195,92 @@ export async function readWorkstationSecret(
   }
   return null;
 }
+
+export type CapturedProcess = {
+  readonly code: number;
+  readonly stdout: string;
+  readonly stderr: string;
+};
+
+export async function captureWorkerCommand(
+  argv: string[],
+  env?: Record<string, string>,
+): Promise<CapturedProcess> {
+  try {
+    const child = Bun.spawn(argv, {
+      ...(env === undefined ? {} : { env: { ...Bun.env, ...env } }),
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    return { code, stdout, stderr };
+  } catch (error) {
+    return { code: 1, stdout: "", stderr: describeWorkerError(error) };
+  }
+}
+
+// A Windows toast, sent as Windows PowerShell (pwsh has no WinRT projection).
+// Title and body travel as variables, so no text is parsed as script.
+const windowsToast = [
+  "[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null",
+  "$xml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)",
+  "$text = $xml.GetElementsByTagName('text')",
+  "$text.Item(0).AppendChild($xml.CreateTextNode($env:TOAST_TITLE)) > $null",
+  "$text.Item(1).AppendChild($xml.CreateTextNode($env:TOAST_BODY)) > $null",
+  String.raw`[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe').Show([Windows.UI.Notifications.ToastNotification]::new($xml))`,
+].join("; ");
+
+export type WorkerReportOptions = {
+  readonly ok: boolean;
+  readonly error: string | null;
+  readonly logTag: string;
+  readonly summary: string;
+  readonly failureTitle: string;
+};
+
+export async function reportWorkerOutcome(
+  options: WorkerReportOptions,
+): Promise<void> {
+  const errText = options.error ?? "unknown error";
+  // The dialog is gone, so a failure needs a notification of its own.
+  if (process.platform === "win32") {
+    if (!options.ok)
+      await captureWorkerCommand(
+        [
+          "powershell.exe",
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          windowsToast,
+        ],
+        { TOAST_TITLE: options.failureTitle, TOAST_BODY: errText },
+      );
+    return;
+  }
+  // Mirror to the unified log (`logger -t` alone isn't searchable there).
+  const level = options.ok ? "user.notice" : "user.err";
+  await captureWorkerCommand([
+    "/usr/bin/logger",
+    "-t",
+    options.logTag,
+    "-p",
+    level,
+    options.summary,
+  ]);
+  if (!options.ok && process.platform === "darwin") {
+    const script =
+      "on run argv\ndisplay notification (item 2 of argv) with title (item 1 of argv)\nend run";
+    await captureWorkerCommand([
+      "/usr/bin/osascript",
+      "-e",
+      script,
+      options.failureTitle,
+      errText,
+    ]);
+  }
+}
