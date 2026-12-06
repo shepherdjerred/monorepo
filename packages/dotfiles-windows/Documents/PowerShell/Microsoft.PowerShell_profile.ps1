@@ -38,6 +38,7 @@ function Invoke-AgentCli {
         EDITOR = $noEditor; VISUAL = $noEditor; GIT_EDITOR = $noEditor
         PAGER = 'cat'; GIT_PAGER = 'cat'
         ASTRO_DEV_BACKGROUND = '0'; ASTRO_PREVIEW_BACKGROUND = '0'
+        CLAUDE_CODE_DISABLE_AUTO_MEMORY = '1'; GROK_MEMORY = '0'
     }
     $flags = @(if ($env:AGENT_SAFE -ne '1') { $Bypass })
     $saved = @{}
@@ -61,7 +62,7 @@ $agentBypass = [ordered]@{
     codex          = @('--dangerously-bypass-approvals-and-sandbox')
     agy            = @('--dangerously-skip-permissions')
     'cursor-agent' = @('--yolo', '--sandbox', 'disabled')
-    grok           = @('--always-approve')
+    grok           = @('--always-approve', '--no-memory')
     kimi           = @('--auto')
     muse           = @('--yolo', '--disable-sandbox')
 }

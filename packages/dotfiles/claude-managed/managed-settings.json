@@ -49,13 +49,15 @@
       }
     ]
   },
+  "autoMemoryEnabled": false,
   "env": {
     "EDITOR": "true",
     "VISUAL": "true",
     "GIT_EDITOR": "true",
     "PAGER": "cat",
     "GIT_PAGER": "cat",
-    "GIT_CONFIG_GLOBAL": "/Users/jerred/.config/agent/gitconfig"
+    "GIT_CONFIG_GLOBAL": "/Users/jerred/.config/agent/gitconfig",
+    "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"
   },
   "enabledPlugins": {
     "gopls-lsp@claude-plugins-official": true,
