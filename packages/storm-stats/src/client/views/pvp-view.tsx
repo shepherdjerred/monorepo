@@ -1,15 +1,20 @@
+import { useMemo, type ReactNode } from "react";
 import { Skull, Swords, Trophy, Users } from "lucide-react";
 import type { WeaponStat } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   PvpOverviewResponseSchema,
+  type BossSlayerRow,
+  type HighestMobKillRow,
   type MobCombatRow,
   type PvpLeaderRow,
   type PvpOverviewResponse,
+  type SurvivalStreakRow,
 } from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
 import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
 import {
   formatCount,
   formatDecimal,
+  formatHours,
   formatInt,
   formatPercent,
   formatTitleIdentifier,
@@ -22,61 +27,115 @@ import {
 import { ShareBreakdownPanel } from "@shepherdjerred/storm-stats/client/components/charts-matrix.tsx";
 import { CombatFeedTable } from "@shepherdjerred/storm-stats/client/components/combat-feed-table.tsx";
 import {
+  kpi,
+  KpiGrid,
+} from "@shepherdjerred/storm-stats/client/views/player-profile-panels.tsx";
+import {
   ResponsiveTable,
   SortableTh,
   useClientTableSort,
 } from "@shepherdjerred/storm-stats/client/components/sortable-table.tsx";
 
-type WarriorSortKey = "name" | "kills" | "deaths" | "kdr" | "mobKills";
-
-const WARRIOR_ACCESSORS: Readonly<
-  Record<WarriorSortKey, ColumnAccessor<PvpLeaderRow>>
-> = {
-  name: { kind: "text", getValue: (row) => row.name },
-  kills: { kind: "number", getValue: (row) => row.kills },
-  deaths: { kind: "number", getValue: (row) => row.deaths },
-  kdr: { kind: "number", getValue: (row) => row.kdr },
-  mobKills: { kind: "number", getValue: (row) => row.mobKills },
+type LeaderboardColumn<Row> = {
+  readonly key: string;
+  readonly label: string;
+  readonly numeric?: boolean;
+  readonly cellClassName?: string;
+  readonly getValue?: (row: Row) => number;
+  readonly render: (row: Row) => ReactNode;
 };
 
-const WARRIOR_LABELS: Readonly<Record<WarriorSortKey, string>> = {
-  name: "Combatant",
-  kills: "PvP Kills",
-  deaths: "PvP Deaths",
-  kdr: "K/D Ratio",
-  mobKills: "Mob Kills",
-};
+function numCol<Row>(
+  key: string,
+  label: string,
+  getValue: (row: Row) => number,
+  render?: (row: Row) => ReactNode,
+): LeaderboardColumn<Row> {
+  return {
+    key,
+    label,
+    numeric: true,
+    getValue,
+    render: render ?? ((row) => formatInt(getValue(row))),
+  };
+}
 
-type MobSortKey = "mobType" | "killedByPlayers" | "killedPlayers";
+const WARRIOR_COLUMNS: readonly LeaderboardColumn<PvpLeaderRow>[] = [
+  numCol(
+    "kills",
+    "PvP Kills",
+    (r) => r.kills,
+    (r) => <strong>{formatInt(r.kills)}</strong>,
+  ),
+  numCol("deaths", "PvP Deaths", (r) => r.deaths),
+  {
+    ...numCol(
+      "kdr",
+      "K/D Ratio",
+      (r) => r.kdr,
+      (r) => formatDecimal(r.kdr, 2),
+    ),
+    cellClassName: "num-col mono",
+  },
+  {
+    key: "topWeapon",
+    label: "Top Weapon",
+    cellClassName: "mono",
+    render: (r) =>
+      r.topWeapon === null ? "—" : formatTitleIdentifier(r.topWeapon),
+  },
+  numCol("mobKills", "Mob Kills", (r) => r.mobKills),
+];
+
+const HIGHEST_MOB_COLUMNS: readonly LeaderboardColumn<HighestMobKillRow>[] = [
+  numCol(
+    "highestMobLevel",
+    "Highest Level",
+    (r) => r.highestMobLevel,
+    (r) => <strong>Lv {formatInt(r.highestMobLevel)}</strong>,
+  ),
+  numCol("mobKills", "Mob Kills", (r) => r.mobKills),
+];
+
+const STREAK_COLUMNS: readonly LeaderboardColumn<SurvivalStreakRow>[] = [
+  numCol(
+    "hoursSurvived",
+    "Hours Survived",
+    (r) => r.hoursSurvived,
+    (r) => <strong>{formatHours(r.hoursSurvived)}</strong>,
+  ),
+];
+
+const BOSS_COLUMNS: readonly LeaderboardColumn<BossSlayerRow>[] = [
+  numCol("enderDragon", "Ender Dragon", (r) => r.enderDragon),
+  numCol("wither", "Wither", (r) => r.wither),
+  numCol("warden", "Warden", (r) => r.warden),
+  numCol("elderGuardian", "Elder Guardian", (r) => r.elderGuardian),
+  numCol(
+    "totalBosses",
+    "Total",
+    (r) => r.totalBosses,
+    (r) => <strong>{formatInt(r.totalBosses)}</strong>,
+  ),
+];
 
 const MOB_ACCESSORS: Readonly<
-  Record<MobSortKey, ColumnAccessor<MobCombatRow>>
+  Record<
+    "mobType" | "killedByPlayers" | "killedPlayers",
+    ColumnAccessor<MobCombatRow>
+  >
 > = {
   mobType: { kind: "text", getValue: (row) => row.mobType },
   killedByPlayers: { kind: "number", getValue: (row) => row.killedByPlayers },
   killedPlayers: { kind: "number", getValue: (row) => row.killedPlayers },
 };
 
-const MOB_LABELS: Readonly<Record<MobSortKey, string>> = {
-  mobType: "Mob Type",
-  killedByPlayers: "Slain by Players",
-  killedPlayers: "Killed Players",
-};
-
-type WeaponSortKey = "weapon" | "kills" | "sharePercent";
-
 const WEAPON_ACCESSORS: Readonly<
-  Record<WeaponSortKey, ColumnAccessor<WeaponStat>>
+  Record<"weapon" | "kills" | "sharePercent", ColumnAccessor<WeaponStat>>
 > = {
   weapon: { kind: "text", getValue: (row) => row.weapon },
   kills: { kind: "number", getValue: (row) => row.kills },
   sharePercent: { kind: "number", getValue: (row) => row.sharePercent },
-};
-
-const WEAPON_LABELS: Readonly<Record<WeaponSortKey, string>> = {
-  weapon: "Weapon",
-  kills: "Kills",
-  sharePercent: "Share",
 };
 
 export function PvpView() {
@@ -91,7 +150,7 @@ export function PvpView() {
           </h1>
           <p className="page-subtitle">
             Survival PvP &amp; PvE combat leaderboards, deadliest weapons, mob
-            encounters, and the latest 40 combat events.
+            encounters, boss slayers, and the latest 40 combat events.
           </p>
         </div>
       </div>
@@ -105,62 +164,59 @@ export function PvpView() {
 
 function PvpContent({ data }: { readonly data: PvpOverviewResponse }) {
   const { kpis } = data;
+  const deadliestWeapon =
+    kpis.deadliestWeapon === null
+      ? "—"
+      : formatTitleIdentifier(kpis.deadliestWeapon);
+  const deadliestMob =
+    kpis.deadliestMob === null ? "—" : formatTitleIdentifier(kpis.deadliestMob);
 
   return (
     <div className="stack-lg">
-      <section aria-label="Combat summary metrics" className="kpi-grid">
-        <div className="kpi-card">
-          <div className="kpi-label">
-            <span>Total PvP Kills</span>
-            <Swords size={16} aria-hidden="true" />
-          </div>
-          <div className="kpi-value">{formatInt(kpis.totalPvpKills)}</div>
-          <div className="kpi-detail">
-            Deadliest weapon:{" "}
-            <strong>
-              {kpis.deadliestWeapon === null
-                ? "—"
-                : formatTitleIdentifier(kpis.deadliestWeapon)}
-            </strong>
-          </div>
-        </div>
+      <KpiGrid
+        ariaLabel="Combat summary metrics"
+        items={[
+          kpi(
+            "Total PvP Kills",
+            Swords,
+            formatInt(kpis.totalPvpKills),
+            <>
+              Deadliest weapon: <strong>{deadliestWeapon}</strong>
+            </>,
+          ),
+          kpi(
+            "Total Mob Kills",
+            Trophy,
+            formatInt(kpis.totalMobKills),
+            "Hostile & boss mobs defeated",
+          ),
+          kpi(
+            "Total Player Deaths",
+            Skull,
+            formatInt(kpis.totalPlayerDeaths),
+            <>
+              Deadliest mob: <strong>{deadliestMob}</strong>
+            </>,
+          ),
+          kpi(
+            "Unique Combatants",
+            Users,
+            formatInt(kpis.uniqueCombatants),
+            "Players with recorded combat events",
+          ),
+        ]}
+      />
 
-        <div className="kpi-card">
-          <div className="kpi-label">
-            <span>Total Mob Kills</span>
-            <Trophy size={16} aria-hidden="true" />
-          </div>
-          <div className="kpi-value">{formatInt(kpis.totalMobKills)}</div>
-          <div className="kpi-detail">Hostile &amp; boss mobs defeated</div>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-label">
-            <span>Total Player Deaths</span>
-            <Skull size={16} aria-hidden="true" />
-          </div>
-          <div className="kpi-value">{formatInt(kpis.totalPlayerDeaths)}</div>
-          <div className="kpi-detail">
-            Deadliest mob:{" "}
-            <strong>
-              {kpis.deadliestMob === null
-                ? "—"
-                : formatTitleIdentifier(kpis.deadliestMob)}
-            </strong>
-          </div>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-label">
-            <span>Unique Combatants</span>
-            <Users size={16} aria-hidden="true" />
-          </div>
-          <div className="kpi-value">{formatInt(kpis.uniqueCombatants)}</div>
-          <div className="kpi-detail">Players with recorded combat events</div>
-        </div>
-      </section>
-
-      <TopWarriorsPanel warriors={data.topWarriors} />
+      <PlayerLeaderboardPanel
+        title="Top Combatants"
+        subtitle="Click any column header to sort combatants"
+        caption="Top combatants leaderboard"
+        emptyText="No combatants recorded yet."
+        playerLabel="Combatant"
+        rows={data.topWarriors}
+        initialColumn="kills"
+        columns={WARRIOR_COLUMNS}
+      />
 
       <div className="grid-2">
         <WeaponsSection weapons={data.topWeapons} />
@@ -180,73 +236,132 @@ function PvpContent({ data }: { readonly data: PvpOverviewResponse }) {
           caption="Recent PvP and PvE combat events"
         />
       </div>
+
+      <div className="grid-2">
+        <PlayerLeaderboardPanel
+          title="Levelled Mob Slayers (Lv 1–50)"
+          subtitle="Highest levelled mob defeated"
+          caption="Levelled mob slayers leaderboard"
+          emptyText="No levelled mob kills recorded yet."
+          rows={data.highestMobKills}
+          initialColumn="highestMobLevel"
+          columns={HIGHEST_MOB_COLUMNS}
+          compact
+        />
+        <PlayerLeaderboardPanel
+          title="Longest Survival Streaks"
+          subtitle="Active time since last death"
+          caption="Longest survival streaks leaderboard"
+          emptyText="No survival streak data recorded yet."
+          rows={data.survivalStreaks}
+          initialColumn="hoursSurvived"
+          columns={STREAK_COLUMNS}
+          compact
+        />
+      </div>
+
+      <PlayerLeaderboardPanel
+        title="Boss Slayers"
+        subtitle="Ender Dragon, Wither, Warden & Elder Guardian defeats"
+        caption="Boss slayers leaderboard"
+        emptyText="No boss kills recorded yet."
+        rows={data.bossSlayers}
+        initialColumn="totalBosses"
+        columns={BOSS_COLUMNS}
+      />
     </div>
   );
 }
 
-function TopWarriorsPanel({
-  warriors,
+function PlayerLeaderboardPanel<
+  Row extends { readonly uuid: string; readonly name: string },
+>({
+  title,
+  subtitle,
+  caption,
+  emptyText,
+  playerLabel = "Player",
+  rows,
+  initialColumn,
+  columns,
+  compact = false,
 }: {
-  readonly warriors: readonly PvpLeaderRow[];
+  readonly title: string;
+  readonly subtitle: string;
+  readonly caption: string;
+  readonly emptyText: string;
+  readonly playerLabel?: string;
+  readonly rows: readonly Row[];
+  readonly initialColumn: string;
+  readonly columns: readonly LeaderboardColumn<Row>[];
+  readonly compact?: boolean;
 }) {
+  const { accessors, labels } = useMemo(() => {
+    const acc: Record<string, ColumnAccessor<Row>> = {
+      name: { kind: "text", getValue: (row) => row.name },
+    };
+    const lbl: Record<string, string> = { name: playerLabel };
+    for (const col of columns) {
+      if (col.getValue !== undefined) {
+        acc[col.key] = { kind: "number", getValue: col.getValue };
+        lbl[col.key] = col.label;
+      }
+    }
+    return { accessors: acc, labels: lbl };
+  }, [columns, playerLabel]);
+
   const { sortedRows, headerProps } = useClientTableSort({
-    rows: warriors,
-    initial: { column: "kills", direction: "descending" },
-    accessors: WARRIOR_ACCESSORS,
-    labels: WARRIOR_LABELS,
+    rows,
+    initial: { column: initialColumn, direction: "descending" },
+    accessors,
+    labels,
   });
 
   return (
     <div className="panel">
       <div className="panel-header">
-        <h2>Top Combatants</h2>
-        <span className="panel-subtitle">
-          Click any column header to sort combatants
-        </span>
+        <h2>{title}</h2>
+        <span className="panel-subtitle">{subtitle}</span>
       </div>
       {sortedRows.length === 0 ? (
-        <p className="panel-subtitle">No combatants recorded yet.</p>
+        <p className="panel-subtitle">{emptyText}</p>
       ) : (
-        <ResponsiveTable caption="Top combatants leaderboard">
+        <ResponsiveTable caption={caption} compact={compact}>
           <thead>
             <tr>
-              <SortableTh label="Combatant" {...headerProps("name")} />
-              <SortableTh label="PvP Kills" numeric {...headerProps("kills")} />
-              <SortableTh
-                label="PvP Deaths"
-                numeric
-                {...headerProps("deaths")}
-              />
-              <SortableTh label="K/D Ratio" numeric {...headerProps("kdr")} />
-              <th scope="col">Top Weapon</th>
-              <SortableTh
-                label="Mob Kills"
-                numeric
-                {...headerProps("mobKills")}
-              />
+              <SortableTh label={playerLabel} {...headerProps("name")} />
+              {columns.map((col) =>
+                col.getValue === undefined ? (
+                  <th key={col.key} scope="col">
+                    {col.label}
+                  </th>
+                ) : (
+                  <SortableTh
+                    key={col.key}
+                    label={col.label}
+                    numeric={col.numeric}
+                    {...headerProps(col.key)}
+                  />
+                ),
+              )}
             </tr>
           </thead>
           <tbody>
             {sortedRows.map((row) => (
               <tr key={row.uuid}>
                 <PlayerRowHeader uuid={row.uuid} name={row.name} />
-                <td data-label="PvP Kills" className="num-col">
-                  <strong>{formatInt(row.kills)}</strong>
-                </td>
-                <td data-label="PvP Deaths" className="num-col">
-                  {formatInt(row.deaths)}
-                </td>
-                <td data-label="K/D Ratio" className="num-col mono">
-                  {formatDecimal(row.kdr, 2)}
-                </td>
-                <td data-label="Top Weapon" className="mono">
-                  {row.topWeapon === null
-                    ? "—"
-                    : formatTitleIdentifier(row.topWeapon)}
-                </td>
-                <td data-label="Mob Kills" className="num-col">
-                  {formatInt(row.mobKills)}
-                </td>
+                {columns.map((col) => (
+                  <td
+                    key={col.key}
+                    data-label={col.label}
+                    className={
+                      col.cellClassName ??
+                      (col.numeric === true ? "num-col" : undefined)
+                    }
+                  >
+                    {col.render(row)}
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>
@@ -261,11 +376,11 @@ function WeaponsSection({
 }: {
   readonly weapons: readonly WeaponStat[];
 }) {
-  const { sortedRows, toggleColumn, directionFor } = useClientTableSort({
+  const { sortedRows, headerProps } = useClientTableSort({
     rows: weapons,
     initial: { column: "kills", direction: "descending" },
     accessors: WEAPON_ACCESSORS,
-    labels: WEAPON_LABELS,
+    labels: { weapon: "Weapon", kills: "Kills", sharePercent: "Share" },
   });
 
   return (
@@ -285,28 +400,12 @@ function WeaponsSection({
         <ResponsiveTable caption="Top combat weapons breakdown" compact>
           <thead>
             <tr>
-              <SortableTh
-                label="Weapon"
-                direction={directionFor("weapon")}
-                onActivate={() => {
-                  toggleColumn("weapon");
-                }}
-              />
-              <SortableTh
-                label="Kills"
-                numeric
-                direction={directionFor("kills")}
-                onActivate={() => {
-                  toggleColumn("kills");
-                }}
-              />
+              <SortableTh label="Weapon" {...headerProps("weapon")} />
+              <SortableTh label="Kills" numeric {...headerProps("kills")} />
               <SortableTh
                 label="Share"
                 numeric
-                direction={directionFor("sharePercent")}
-                onActivate={() => {
-                  toggleColumn("sharePercent");
-                }}
+                {...headerProps("sharePercent")}
               />
             </tr>
           </thead>
@@ -334,11 +433,15 @@ function MobBreakdownSection({
 }: {
   readonly mobs: readonly MobCombatRow[];
 }) {
-  const { sortedRows, toggleColumn, directionFor } = useClientTableSort({
+  const { sortedRows, headerProps } = useClientTableSort({
     rows: mobs,
     initial: { column: "killedByPlayers", direction: "descending" },
     accessors: MOB_ACCESSORS,
-    labels: MOB_LABELS,
+    labels: {
+      mobType: "Mob Type",
+      killedByPlayers: "Slain by Players",
+      killedPlayers: "Killed Players",
+    },
   });
 
   return (
@@ -358,28 +461,16 @@ function MobBreakdownSection({
         >
           <thead>
             <tr>
-              <SortableTh
-                label="Mob Type"
-                direction={directionFor("mobType")}
-                onActivate={() => {
-                  toggleColumn("mobType");
-                }}
-              />
+              <SortableTh label="Mob Type" {...headerProps("mobType")} />
               <SortableTh
                 label="Slain by Players"
                 numeric
-                direction={directionFor("killedByPlayers")}
-                onActivate={() => {
-                  toggleColumn("killedByPlayers");
-                }}
+                {...headerProps("killedByPlayers")}
               />
               <SortableTh
                 label="Killed Players"
                 numeric
-                direction={directionFor("killedPlayers")}
-                onActivate={() => {
-                  toggleColumn("killedPlayers");
-                }}
+                {...headerProps("killedPlayers")}
               />
             </tr>
           </thead>

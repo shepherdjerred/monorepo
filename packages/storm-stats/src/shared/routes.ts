@@ -6,6 +6,10 @@ export type SpaPathMatch =
   | { readonly kind: "players" }
   | { readonly kind: "player"; readonly id: string }
   | { readonly kind: "pvp" }
+  | { readonly kind: "progression" }
+  | { readonly kind: "economy" }
+  | { readonly kind: "minigames" }
+  | { readonly kind: "server" }
   | { readonly kind: "gameplay" }
   | { readonly kind: "staff-network" }
   | { readonly kind: "staff-bounces" }
@@ -20,6 +24,23 @@ function decodeSegment(segment: string): string {
   }
 }
 
+const SINGLE_SEGMENT_ROUTES: Readonly<Record<string, SpaPathMatch>> = {
+  activity: { kind: "activity" },
+  players: { kind: "players" },
+  pvp: { kind: "pvp" },
+  progression: { kind: "progression" },
+  economy: { kind: "economy" },
+  minigames: { kind: "minigames" },
+  server: { kind: "server" },
+  gameplay: { kind: "gameplay" },
+};
+
+const STAFF_SUBROUTES: Readonly<Record<string, SpaPathMatch>> = {
+  network: { kind: "staff-network" },
+  bounces: { kind: "staff-bounces" },
+  query: { kind: "staff-query" },
+};
+
 export function matchSpaPath(pathname: string): SpaPathMatch {
   const parts = pathname.split("/").filter((part) => part.length > 0);
   const first = parts[0];
@@ -27,18 +48,7 @@ export function matchSpaPath(pathname: string): SpaPathMatch {
     return { kind: "overview" };
   }
   if (parts.length === 1) {
-    switch (first) {
-      case "activity":
-        return { kind: "activity" };
-      case "players":
-        return { kind: "players" };
-      case "pvp":
-        return { kind: "pvp" };
-      case "gameplay":
-        return { kind: "gameplay" };
-      default:
-        return { kind: "not-found", pathname };
-    }
+    return SINGLE_SEGMENT_ROUTES[first] ?? { kind: "not-found", pathname };
   }
   const second = parts[1];
   if (first === "player" && second !== undefined && parts.length === 2) {
@@ -47,19 +57,9 @@ export function matchSpaPath(pathname: string): SpaPathMatch {
       return { kind: "player", id: decoded };
     }
   }
-  if (first === "staff" && second !== undefined && parts.length === 2) {
-    switch (second) {
-      case "network":
-        return { kind: "staff-network" };
-      case "bounces":
-        return { kind: "staff-bounces" };
-      case "query":
-        return { kind: "staff-query" };
-      default:
-        return { kind: "not-found", pathname };
-    }
-  }
-  return { kind: "not-found", pathname };
+  return first === "staff" && second !== undefined && parts.length === 2
+    ? (STAFF_SUBROUTES[second] ?? { kind: "not-found", pathname })
+    : { kind: "not-found", pathname };
 }
 
 export function isValidSpaRoute(pathname: string, viewer: ViewerRole): boolean {

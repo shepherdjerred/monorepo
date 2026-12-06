@@ -1,13 +1,24 @@
+import { Flame, Skull, Swords, Trophy } from "lucide-react";
 import type { CombatFeedRow } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import type { PlayerCombatSummary } from "@shepherdjerred/storm-stats/shared/player-contract.ts";
 import {
   formatCombatKind,
+  formatCount,
   formatDateTime,
+  formatDecimal,
+  formatInt,
   formatRelativeTime,
   formatTitleIdentifier,
   formatWorldLabel,
 } from "@shepherdjerred/storm-stats/client/format.ts";
 import { PlayerIdentityLink } from "./brand.tsx";
+import { ShareBreakdownPanel } from "./charts-matrix.tsx";
 import { ResponsiveTable } from "./sortable-table.tsx";
+import {
+  kpi,
+  KpiGrid,
+  PanelFrame,
+} from "@shepherdjerred/storm-stats/client/views/player-profile-panels.tsx";
 
 function combatKindBadgeClass(kind: CombatFeedRow["combatKind"]): string {
   switch (kind) {
@@ -22,16 +33,29 @@ function combatKindBadgeClass(kind: CombatFeedRow["combatKind"]): string {
   }
 }
 
+function renderMobName(
+  mobType: string,
+  mobLevel: number | null,
+  asPill: boolean,
+) {
+  return (
+    <span className="mob-label-group">
+      <span className={asPill ? "pill pill-irregular" : undefined}>
+        {formatTitleIdentifier(mobType)}
+      </span>
+      {mobLevel === null ? null : (
+        <span className="pill mob-level-badge">Lv {mobLevel}</span>
+      )}
+    </span>
+  );
+}
+
 function renderAttacker(row: CombatFeedRow) {
   if (row.killerName !== null) {
     return <PlayerIdentityLink uuid={row.killerUuid} name={row.killerName} />;
   }
   if (row.mobType !== null) {
-    return (
-      <span className="pill pill-irregular">
-        {formatTitleIdentifier(row.mobType)}
-      </span>
-    );
+    return renderMobName(row.mobType, row.mobLevel, true);
   }
   return <span className="panel-subtitle">Environment</span>;
 }
@@ -43,7 +67,7 @@ function renderVictim(row: CombatFeedRow) {
   return row.mobType === null ? (
     <span className="panel-subtitle">—</span>
   ) : (
-    <span>{formatTitleIdentifier(row.mobType)}</span>
+    renderMobName(row.mobType, row.mobLevel, false)
   );
 }
 
@@ -94,5 +118,68 @@ export function CombatFeedTable({
         ))}
       </tbody>
     </ResponsiveTable>
+  );
+}
+
+export function PlayerCombatPanel({
+  combat,
+  highestMobLevelSlain,
+}: {
+  readonly combat: PlayerCombatSummary;
+  readonly highestMobLevelSlain: number;
+}) {
+  return (
+    <div className="stack-lg">
+      <KpiGrid
+        ariaLabel="Player combat summary"
+        items={[
+          kpi(
+            "Survival PvP K/D",
+            Swords,
+            formatDecimal(combat.kdr, 2),
+            `${formatInt(combat.pvpKills)} kills / ${formatInt(combat.pvpDeaths)} deaths`,
+          ),
+          kpi(
+            "Mobs Defeated",
+            Trophy,
+            formatInt(combat.mobKills),
+            `Killed by mobs: ${formatInt(combat.mobDeaths)}`,
+          ),
+          kpi(
+            "Highest Mob Slain",
+            Flame,
+            highestMobLevelSlain > 0
+              ? `Lv ${formatInt(highestMobLevelSlain)}`
+              : "—",
+            "Levelled mobs (Lv 1–50)",
+          ),
+          kpi(
+            "Environmental Deaths",
+            Skull,
+            formatInt(combat.envDeaths),
+            "Fall, lava, void & hazard deaths",
+          ),
+        ]}
+      />
+      <ShareBreakdownPanel
+        title="Favorite Weapons"
+        subtitle="Share of player combat kills"
+        items={combat.favoriteWeapons.map((w) => ({
+          key: w.weapon,
+          label: formatTitleIdentifier(w.weapon),
+          sharePercent: w.sharePercent,
+          detail: formatCount(w.kills, "kill"),
+        }))}
+      />
+      <PanelFrame
+        title="Recent Combat Log"
+        subtitle={`Latest ${formatInt(combat.recentCombat.length)} combat encounters`}
+      >
+        <CombatFeedTable
+          rows={combat.recentCombat}
+          caption="Player recent combat log"
+        />
+      </PanelFrame>
+    </div>
   );
 }
