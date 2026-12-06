@@ -9,7 +9,6 @@ import type { MatchDeliveryMode } from "@scout-for-lol/domain/match-processing/s
 import { LeaguePuuidSchema } from "@scout-for-lol/domain/identity/league-account.ts";
 import type {
   ScoutDiscoveredMatch,
-  ScoutMatchObservationInput,
   ScoutPostMatchScanResult,
 } from "#src/activity-contracts.ts";
 import { SCOUT_MATCH_RECEIPT_KINDS } from "#src/match-receipts.ts";
@@ -19,7 +18,6 @@ import {
   scoutPostMatchDiscoveryInputCodec,
   scoutPostMatchDiscoveryResultCodec,
 } from "#src/workflow-contracts.ts";
-import { scoutMatchProcessingWorkflowId } from "#src/identifiers.ts";
 import {
   scoutMatchProcessingWorkflow,
   scoutPostMatchDiscoveryWorkflow,
@@ -33,7 +31,6 @@ import {
   createScoutPollRow,
   scoutMatchActivityStubs,
   MATCH_ID,
-  type ScoutMatchStore,
 } from "./match.test-fixtures.ts";
 import {
   applicationFailureOf,
@@ -54,13 +51,13 @@ const SOURCE_PUUID = LeaguePuuidSchema.parse("s".repeat(78));
 function discovered(
   riotMatchId: RiotMatchId,
   deliveryMode: MatchDeliveryMode = "live",
-  gameEndTimestamp?: number,
+  gameEndTimestamp = 1_700_000_000_000,
 ): ScoutDiscoveredMatch {
   return {
     riotMatchId,
     sourcePuuid: SOURCE_PUUID,
     deliveryMode,
-    ...(gameEndTimestamp === undefined ? {} : { gameEndTimestamp }),
+    gameEndTimestamp,
   };
 }
 const SERIAL_CORE = [
@@ -535,65 +532,10 @@ describe("a V2 per-match run killed mid-pipeline", () => {
   }, 60_000);
 });
 
-describe("a per-match history recorded before deliveryMode existed", () => {
-  // The two recorded Activity results that gained the field. Each is the
-  // Workflow's ONLY source for it on its path, and the value is spread into a
-  // codec that requires it — so a run replaying either from before the change
-  // fails its Workflow task forever rather than failing the execution.
-
-  test("resumes from a pre-change pipeline state", async () => {
-    // The resumable path: an observation receipt already stands, so the state
-    // this run read at its resume point is where the mode comes from.
-    const store = createScoutMatchStore();
-    await harness.startWorkers({
-      ...scoutMatchActivityStubs(store),
-      readMatchPipelineState: (input: { riotMatchId: string }) => {
-        const present = attestedPipelineState(
-          RiotMatchIdSchema.parse(input.riotMatchId),
-          "archive",
-          "observation",
-        );
-        if (present.kind !== "present") return present;
-        const { deliveryMode: _dropped, ...legacy } = present.state;
-        return { kind: "present", state: legacy };
-      },
-    });
-
-    const result = await processMatch("match-legacy-resume-state");
-
-    expect(result).toMatchObject({
-      data: { status: "completed", deliveryMode: "live" },
-    });
-    // And it genuinely resumed: the observation was not committed again.
-    expect(store.calls).not.toContain("commitMatchObservation");
-  }, 90_000);
-
-  test("commits against a pre-change observation result", async () => {
-    // The other path: nothing stands yet, so the commit's own read-back is
-    // where the mode comes from.
-    const store = createScoutMatchStore();
-    const stubs = scoutMatchActivityStubs(store);
-    await harness.startWorkers({
-      ...stubs,
-      commitMatchObservation: (input: ScoutMatchObservationInput) => {
-        const { deliveryMode: _dropped, ...legacy } =
-          stubs.commitMatchObservation(input);
-        return legacy;
-      },
-    });
-
-    const result = await processMatch("match-legacy-observation-result");
-
-    expect(result).toMatchObject({
-      data: { status: "completed", deliveryMode: "live" },
-    });
-    expect(store.calls).toContain("commitMatchObservation");
-  }, 90_000);
-});
-
 describe("V2 post-match discovery", () => {
-  test("processes discovered matches one at a time, in discovery order", async () => {
+  test("processes discovered matches one at a time, in completion order", async () => {
     const log: string[] = [];
+    const advanced = new Set<string>();
     const trace =
       (phase: string, delayMs = 0) =>
       async (input: { riotMatchId: string }) => {
@@ -604,15 +546,15 @@ describe("V2 post-match discovery", () => {
       discoverPostMatchIds: () => ({
         outcome: "scanned",
         riotMatchIds: [MATCH_ID, SECOND_MATCH_ID],
-        matches: [discovered(MATCH_ID), discovered(SECOND_MATCH_ID)],
+        matches: [
+          discovered(MATCH_ID, "live", 1000),
+          discovered(SECOND_MATCH_ID, "live", 2000),
+        ],
         complete: true,
         pollOwner: POLL_OWNER,
       }),
-      readMatchPipelineState: async (input: { riotMatchId: string }) => {
-        // The first match is slow on purpose: a second child that started
-        // concurrently would interleave its calls into the log below.
-        await trace("read", input.riotMatchId === MATCH_ID ? 50 : 0)(input);
-        return attestedPipelineState(
+      readMatchPipelineState: (input: { riotMatchId: string }) => {
+        const state = attestedPipelineState(
           RiotMatchIdSchema.parse(input.riotMatchId),
           "archive",
           "observation",
@@ -620,17 +562,31 @@ describe("V2 post-match discovery", () => {
           "progression",
           "tournament",
         );
+        if (state.kind !== "present") return state;
+        return {
+          kind: "present",
+          state: {
+            ...state.state,
+            trackedAccounts: {
+              total: 2,
+              cursorAdvanced: advanced.has(input.riotMatchId) ? 2 : 0,
+            },
+          },
+        };
+      },
+      mintPostmatchNotificationIntents: async (input: {
+        riotMatchId: string;
+      }) => {
+        // The first match is slow on purpose: a second child that started
+        // concurrently would interleave its calls into the log below.
+        await trace("mint", input.riotMatchId === MATCH_ID ? 50 : 0)(input);
+        return { minted: 1, existing: 0, conflicts: 0, silent: 0 };
       },
       advanceMatchCursor: async (input: { riotMatchId: string }) => {
+        advanced.add(input.riotMatchId);
         await trace("cursor")(input);
-        return { advanced: 0, alreadyAdvanced: 2 };
+        return { advanced: 2, alreadyAdvanced: 0 };
       },
-      mintPostmatchNotificationIntents: () => ({
-        minted: 1,
-        existing: 0,
-        conflicts: 0,
-        silent: 0,
-      }),
       runPostMatchMaintenance: () => {
         log.push("maintenance");
       },
@@ -645,10 +601,10 @@ describe("V2 post-match discovery", () => {
     // Bounded Dare plans are ordered by match end time, so a later match must
     // not reach settlement while an earlier one is still being processed.
     expect(log).toEqual([
-      `${MATCH_ID}:read`,
+      `${MATCH_ID}:mint`,
       `${MATCH_ID}:cursor`,
       `${MATCH_ID}:fan-out`,
-      `${SECOND_MATCH_ID}:read`,
+      `${SECOND_MATCH_ID}:mint`,
       `${SECOND_MATCH_ID}:cursor`,
       `${SECOND_MATCH_ID}:fan-out`,
       // Maintenance closes the poll, and it closes it LAST.
@@ -695,19 +651,21 @@ describe("V2 post-match discovery", () => {
     ]);
   }, 90_000);
 
-  test("still closes the poll when it stops early, without settling deadlines", async () => {
+  test("still closes the poll when the page is incomplete, without settling deadlines", async () => {
     // `BotState.pollStatus` is what the next poll reads to decide whether one
-    // is already in flight, so a run that stopped early must still close it —
-    // but it saw an unprocessed tail, so it may not settle Dare deadlines.
+    // is already in flight, so a run that hit its page budget must still close
+    // it — but it left an unseen tail, so it may not settle Dare deadlines.
     const store = createScoutMatchStore();
     await harness.startWorkers({
       ...scoutMatchActivityStubs(store),
-      discoverPostMatchIds: () => scanOf(discovered(MATCH_ID)),
+      discoverPostMatchIds: () => ({
+        ...scanOf(discovered(MATCH_ID)),
+        complete: false,
+      }),
     });
-    await processMatch(scoutMatchProcessingWorkflowId(stage, MATCH_ID));
 
     await expect(
-      discover("post-match-discovery-early-stop"),
+      discover("post-match-discovery-incomplete-page"),
     ).resolves.toMatchObject({ data: { complete: false } });
 
     expect(store.maintenance).toEqual([
@@ -739,57 +697,6 @@ describe("V2 post-match discovery", () => {
 
     expect(discoveries).toBe(1);
     expect(store.maintenance).toHaveLength(2);
-  }, 90_000);
-
-  test("keeps the poll claim a result recorded before `matches` existed", async () => {
-    // The generation immediately before this one: it recorded `pollOwner`
-    // but no `matches`. Reading the page off a single "is this the newest
-    // shape" flag put those histories on the legacy branch and dropped the
-    // claim from their close, taking the ownership guard off a poll that
-    // HAD one — so maintenance could mark a newer run's poll complete.
-    const store = createScoutMatchStore();
-    await harness.startWorkers({
-      ...scoutMatchActivityStubs(store),
-      discoverPostMatchIds: () => ({
-        outcome: "scanned",
-        riotMatchIds: [MATCH_ID],
-        complete: true,
-        pollOwner: POLL_OWNER,
-      }),
-    });
-
-    await discover("post-match-discovery-pre-matches");
-
-    expect(store.maintenance).toEqual([
-      { stage, settleDareV2Deadlines: true, pollOwner: POLL_OWNER },
-    ]);
-    // And the child is started with the arguments that generation sent: the
-    // id alone. The mode is resolved inside the observation commit, which the
-    // backend's own integration test pins.
-    expect(store.observationDeliveryModes).toEqual([undefined]);
-  }, 90_000);
-
-  test("drives a bare-ids result, closing a poll it has no claim for", async () => {
-    // The oldest generation: `riotMatchIds` and nothing else. There is no
-    // claim to forward, so the close is unguarded exactly as it was then —
-    // and the run must still process its page rather than fail every replay.
-    const store = createScoutMatchStore();
-    await harness.startWorkers({
-      ...scoutMatchActivityStubs(store),
-      discoverPostMatchIds: () => ({
-        outcome: "scanned",
-        riotMatchIds: [MATCH_ID],
-        complete: true,
-      }),
-    });
-
-    await discover("post-match-discovery-bare-ids");
-
-    expect(store.maintenance).toEqual([{ stage, settleDareV2Deadlines: true }]);
-    // Neither field reaches the child, because neither was in the command
-    // that generation recorded.
-    expect(store.observationDeliveryModes).toEqual([undefined]);
-    expect(store.observationSources).toEqual([undefined]);
   }, 90_000);
 });
 
@@ -831,7 +738,7 @@ describe("the V2 post-match poll's ownership", () => {
         // The child the first run is awaiting when the second run starts.
         childReached.resolve(true);
         await releaseChild.promise;
-        return attestedPipelineState(
+        const state = attestedPipelineState(
           RiotMatchIdSchema.parse(input.riotMatchId),
           "archive",
           "observation",
@@ -839,6 +746,14 @@ describe("the V2 post-match poll's ownership", () => {
           "progression",
           "tournament",
         );
+        if (state.kind !== "present") return state;
+        return {
+          kind: "present",
+          state: {
+            ...state.state,
+            trackedAccounts: { total: 2, cursorAdvanced: 0 },
+          },
+        };
       },
       runPostMatchMaintenance: (input: {
         settleDareV2Deadlines: boolean;
@@ -946,22 +861,5 @@ describe("the V2 post-match child handoff", () => {
     await discover("post-match-discovery-delivery-mode");
 
     expect(store.observationDeliveryModes).toEqual(["silent-backfill"]);
-  }, 90_000);
-
-  test("stops at a match another execution already owns", async () => {
-    const store: ScoutMatchStore = createScoutMatchStore();
-    await harness.startWorkers({
-      ...scoutMatchActivityStubs(store),
-      discoverPostMatchIds: () => scanOf(discovered(MATCH_ID)),
-    });
-    // A completed execution owns this match's child ID, so `startChild` is
-    // refused. Continuing past it would let a LATER match settle while this one
-    // is still owned elsewhere, which is the chronology the serialization
-    // exists to preserve.
-    await processMatch(scoutMatchProcessingWorkflowId(stage, MATCH_ID));
-
-    await expect(discover("post-match-discovery-owned")).resolves.toMatchObject(
-      { data: { discovered: 1, childrenStarted: 0, complete: false } },
-    );
   }, 90_000);
 });

@@ -4,12 +4,20 @@ import {
   CustomGameParticipantSchema,
   CustomIntermissionChoiceSchema,
 } from "@scout-for-lol/data";
-import { ScoutCustomOperationActionSchema } from "@scout-for-lol/temporal";
 import { DiscordChannelIdSchema } from "@scout-for-lol/domain/identity/discord.ts";
+
+const CustomOperationActionSchema = z.enum([
+  "arrange",
+  "return",
+  "continue",
+  "void",
+  "end",
+  "expire",
+]);
 
 export const CustomOperationPayloadSchema = z.strictObject({
   version: z.literal(1),
-  action: ScoutCustomOperationActionSchema,
+  action: CustomOperationActionSchema,
   snapshot: CustomNightSnapshotSchema,
   choice: CustomIntermissionChoiceSchema.optional(),
   reason: z.string().min(1).max(1000).optional(),

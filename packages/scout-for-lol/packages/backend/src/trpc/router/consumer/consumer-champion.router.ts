@@ -37,7 +37,7 @@ import { assertConsumerPlayerScope } from "#src/consumer/player-access.ts";
 import { publishedMetaReader } from "#src/meta/published-meta-reader.ts";
 import { LANE_DELTA_CHECKPOINT_MS } from "#src/reports/lanes/role-matchups.ts";
 import { protectedProcedure, router } from "#src/trpc/trpc.ts";
-import { enqueueChampionMasteryRefresh } from "#src/temporal/work-store.ts";
+import { enqueueChampionMasteryRefresh } from "#src/temporal/starts.ts";
 import {
   getCachedChampionMasterySnapshots,
   masteryForChampion,

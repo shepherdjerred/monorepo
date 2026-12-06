@@ -10,7 +10,6 @@ import {
 } from "@scout-for-lol/domain/notifications/intent.ts";
 import {
   SCOUT_RESERVED_PROBE_QUEUE_CLASSES,
-  type ScoutDetachedWorkInput,
   type ScoutQueueCanaryProbeResult,
   type ScoutQueueClass,
   type ScoutReservedProbeQueueClass,
@@ -31,7 +30,7 @@ export const SCOUT_WORKFLOW_NAMES = {
   crawlFrontierPrune: "scoutCrawlFrontierPruneWorkflow",
   rankRefresh: "scoutRankRefreshWorkflow",
   backgroundJob: "scoutBackgroundJobWorkflow",
-  detachedWork: "scoutDetachedWorkWorkflow",
+  championMasteryRefresh: "scoutChampionMasteryRefreshWorkflow",
   reportLake: "scoutReportLakeWorkflow",
   reportRun: "scoutReportRunWorkflow",
   reportScheduleReconciler: "scoutReportScheduleReconcilerWorkflow",
@@ -51,8 +50,6 @@ export const SCOUT_WORKFLOW_NAMES = {
   recoveryBatch: "scoutRecoveryBatchWorkflow",
   pipelineReconciliation: "scoutPipelineReconciliationWorkflow",
   silentPostmatchBackfill: "scoutSilentPostmatchBackfillWorkflow",
-  customOperation: "scoutCustomOperationWorkflow",
-  customPublication: "scoutCustomPublicationWorkflow",
 } as const;
 
 /**
@@ -362,12 +359,12 @@ export function scoutExploreTimelineWorkflowId(
   return `scout-${stage}-explore-timeline-${stableIds}-${acquisitionBucket.toString()}`;
 }
 
-export function scoutDetachedWorkWorkflowId(
+export function scoutChampionMasteryRefreshWorkflowId(
   stage: ScoutStage,
-  kind: ScoutDetachedWorkInput["kind"],
-  workId: string,
+  puuid: string,
+  fetchedAtMs: number | undefined,
 ): string {
-  return `scout-${stage}-${kind}-${workId}`;
+  return `scout-${stage}-champion-mastery:${puuid}:${fetchedAtMs?.toString() ?? "missing"}`;
 }
 
 export function scoutReportScheduleReconcilerWorkflowId(

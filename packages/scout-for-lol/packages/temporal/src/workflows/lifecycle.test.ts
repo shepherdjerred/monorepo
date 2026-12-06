@@ -7,6 +7,7 @@ import {
   requestStopSignal,
 } from "#src/signals.ts";
 import {
+  scoutChampionMasteryRefreshWorkflow,
   scoutInitialHistoryWorkflow,
   scoutExploreHistoryWorkflow,
   scoutExploreTimelineWorkflow,
@@ -307,8 +308,7 @@ test("initial history drains incomplete pages across Continue-As-New and accepts
   await expect(handle.result()).rejects.toThrow();
 });
 
-test("ingestion reconciliation recovers detached and pending interactive work", async () => {
-  const detached: string[] = [];
+test("ingestion reconciliation recovers pending interactive work", async () => {
   const interactive: string[] = [];
   let coachReconciliations = 0;
   const workflow = await workflowWorker();
@@ -321,19 +321,10 @@ test("ingestion reconciliation recovers detached and pending interactive work", 
       },
       reconcileIngestion: () => ({
         initialHistoryPuuids: [],
-        detachedWorks: [
-          {
-            kind: "champion-mastery-refresh",
-            workId: "champion-mastery:NA1_300",
-          },
-        ],
         interactiveRuns: [
           { kind: "explore", databaseRunId: "interactive_300" },
         ],
       }),
-      runDetachedBackgroundWork: (input: { workId: string }) => {
-        detached.push(input.workId);
-      },
     },
     maxConcurrentActivityTaskExecutions: 1,
   });
@@ -362,10 +353,37 @@ test("ingestion reconciliation recovers detached and pending interactive work", 
       args: [{ stage: "dev", trigger: "schedule" }],
     }),
   ).resolves.toBe("completed");
-  await expect.poll(() => detached).toEqual(["champion-mastery:NA1_300"]);
   await expect.poll(() => interactive).toEqual(["interactive_300"]);
   // The post-game review repair rides every reconciliation run.
   expect(coachReconciliations).toBe(1);
+});
+
+test("champion mastery refresh runs its background activity directly", async () => {
+  const refreshed: unknown[] = [];
+  const workflow = await workflowWorker();
+  const background = await Worker.create({
+    connection: environment.nativeConnection,
+    taskQueue: "scout-dev-background",
+    activities: {
+      refreshChampionMastery: (input: unknown) => {
+        refreshed.push(input);
+      },
+    },
+    maxConcurrentActivityTaskExecutions: 1,
+  });
+  await workers.start(workflow);
+  await workers.start(background);
+
+  await expect(
+    environment.client.workflow.execute(scoutChampionMasteryRefreshWorkflow, {
+      taskQueue: "scout-dev",
+      workflowId: "scout-dev-champion-mastery:puuid_123:missing",
+      args: [{ stage: "dev", puuid: "puuid_123", region: "AMERICA_NORTH" }],
+    }),
+  ).resolves.toBe("completed");
+  expect(refreshed).toEqual([
+    { stage: "dev", puuid: "puuid_123", region: "AMERICA_NORTH" },
+  ]);
 });
 
 test(

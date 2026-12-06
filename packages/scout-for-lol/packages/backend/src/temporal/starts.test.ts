@@ -7,6 +7,7 @@ import {
 } from "@temporalio/client";
 import {
   startOrReuseWorkflow,
+  startScoutChampionMasteryRefresh,
   startScoutGatewayReadyIngestionReconciliation,
   type ScoutWorkflowStarter,
 } from "#src/temporal/starts.ts";
@@ -118,5 +119,68 @@ describe("startOrReuseWorkflow", () => {
         () => ({ execution: "never reached" }),
       ),
     ).rejects.toThrow("temporal unavailable");
+  });
+});
+
+describe("startScoutChampionMasteryRefresh", () => {
+  test("starts a deterministic workflow with ALLOW_DUPLICATE_FAILED_ONLY", async () => {
+    const { client, starts } = fakeStarter();
+    const fetchedAt = new Date("2026-08-01T00:00:00.000Z");
+
+    await startScoutChampionMasteryRefresh(
+      client,
+      { stage: "beta", puuid: "puuid_123", region: "AMERICA_NORTH" },
+      fetchedAt,
+    );
+
+    expect(starts).toHaveLength(1);
+    const [start] = starts;
+    expect(start?.workflowType).toBe("scoutChampionMasteryRefreshWorkflow");
+    expect(start?.options.workflowId).toBe(
+      `scout-beta-champion-mastery:puuid_123:${fetchedAt.getTime().toString()}`,
+    );
+    expect(start?.options.taskQueue).toBe("scout-beta");
+    expect(start?.options.workflowIdReusePolicy).toBe(
+      WorkflowIdReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
+    );
+    expect(start?.options.workflowIdConflictPolicy).toBe(
+      WorkflowIdConflictPolicy.USE_EXISTING,
+    );
+    expect(start?.options.args).toEqual([
+      { stage: "beta", puuid: "puuid_123", region: "AMERICA_NORTH" },
+    ]);
+  });
+
+  test("uses missing in the workflow ID when no snapshot exists yet", async () => {
+    const { client, starts } = fakeStarter();
+
+    await startScoutChampionMasteryRefresh(
+      client,
+      { stage: "prod", puuid: "puuid_123", region: "EU_WEST" },
+      undefined,
+    );
+
+    expect(starts[0]?.options.workflowId).toBe(
+      "scout-prod-champion-mastery:puuid_123:missing",
+    );
+  });
+
+  test("treats an already-completed refresh for the same snapshot as a no-op", async () => {
+    const { client } = fakeStarter(
+      () =>
+        new WorkflowExecutionAlreadyStartedError(
+          "Workflow execution already started",
+          "scout-beta-champion-mastery:puuid_123:missing",
+          "scoutChampionMasteryRefreshWorkflow",
+        ),
+    );
+
+    await expect(
+      startScoutChampionMasteryRefresh(
+        client,
+        { stage: "beta", puuid: "puuid_123", region: "AMERICA_NORTH" },
+        undefined,
+      ),
+    ).resolves.toBeUndefined();
   });
 });

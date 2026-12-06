@@ -4,7 +4,7 @@ import type {
   InteractiveOutcome,
   ReportScheduleDrainResult,
   ScoutBackgroundJobInput,
-  ScoutDetachedWorkInput,
+  ScoutChampionMasteryRefreshInput,
   ScoutIngestionReconciliationInput,
   ScoutInitialHistoryInput,
   ScoutExploreHistoryInput,
@@ -111,8 +111,9 @@ export type ScoutTemporalActivities = {
     input: ScoutIngestionReconciliationInput,
   ) => Promise<IngestionReconciliationResult>;
   runBackgroundJob: (input: ScoutBackgroundJobInput) => Promise<void>;
-  runDetachedBackgroundWork: (input: ScoutDetachedWorkInput) => Promise<void>;
-  runDetachedLakeWork: (input: ScoutDetachedWorkInput) => Promise<void>;
+  refreshChampionMastery: (
+    input: ScoutChampionMasteryRefreshInput,
+  ) => Promise<void>;
   runReportLakeJob: (input: ScoutReportLakeInput) => Promise<void>;
   drainReportScheduleOutbox: (
     input: ScoutReportScheduleReconcilerInput,
