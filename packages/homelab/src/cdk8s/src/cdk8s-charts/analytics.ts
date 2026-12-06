@@ -22,7 +22,7 @@ export function createAnalyticsChart(app: App, active = ANALYTICS_ACTIVE) {
   const database = singleAppDatabase(chart, {
     app: "analytics",
     provision: true,
-    userFlags: [PostgresqlSpecUsers.CREATEDB],
+    userFlags: [PostgresqlSpecUsers.CREATEDB, PostgresqlSpecUsers.CREATEROLE],
   });
   database.createClusterIngressPolicy(
     "analytics-pg-netpol",
