@@ -86,16 +86,16 @@ To find installed software that is not recorded yet, compare
 ## Herdr app
 
 `~/.config/herdr-app` carries the same customizations as the Macs: the `mine`
-layout, the Catppuccin themes, and the `my-*`, `agents-filter` and
-`spaces-nobranch` mods. Select the layout once with
+layout, `programs.json`, the Catppuccin themes, and the `my-*` mods. Select the
+layout once with
 `herdr-app do layout.switch '{"name":"mine"}'`. `settings.json` and `keys.json`
 are Windows-specific. The key bindings use Ctrl and Alt in place of Cmd, and
 add `ctrl-alt-x` to toggle exhausted agents, `ctrl-alt-o` to take over the
 focused agent session, and `ctrl-alt-left` and
 `ctrl-alt-right` for tab history.
 
-`run_onchange_after_sync-herdr-app.ps1.tmpl` copies the shared layout, themes,
-mods, and alert sounds as real files from
+`run_onchange_after_sync-herdr-app.ps1.tmpl` copies the shared layout,
+`programs.json`, themes, mods, and alert sounds as real files from
 [`../dotfiles/private_dot_config/herdr-app`](../dotfiles/private_dot_config/herdr-app)
 on `chezmoi apply` (not symlinks, because Herdr on Windows loads a mod's script
 through a symlinked folder but not its SVG icons). Edit the canonical files in

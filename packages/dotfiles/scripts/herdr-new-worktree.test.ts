@@ -5,6 +5,7 @@ import {
   launch,
   parseRequest,
   repoName,
+  resolveNamingKey,
   slug,
   startDetachedToolkit,
   type ExecResult,
@@ -413,4 +414,38 @@ test("the detached toolkit starter reports a missing toolkit instead of failing"
   expect(
     await startDetachedToolkit("/nonexistent/.local/bin/toolkit", "/", ["x"]),
   ).toBe(false);
+});
+
+test("resolveNamingKey uses the OS workstation secret store without calling 1Password", async () => {
+  let opCalls = 0;
+  const key = await resolveNamingKey({
+    service: "monorepo-workstation-herdr-naming-openai-key",
+    ref: "op://vault/item/credential",
+    readStore: () => Promise.resolve("  sk-from-dpapi\n"),
+    readOnePassword: () => {
+      opCalls++;
+      return Promise.resolve("sk-from-op");
+    },
+  });
+  expect(key).toBe("sk-from-dpapi");
+  expect(opCalls).toBe(0);
+});
+
+test("resolveNamingKey falls back to 1Password when not enrolled and surfaces store errors", async () => {
+  const fallback = await resolveNamingKey({
+    service: "monorepo-workstation-herdr-naming-openai-key",
+    ref: "op://vault/item/credential",
+    readStore: () => Promise.resolve(null),
+    readOnePassword: () => Promise.resolve("sk-from-op\n"),
+  });
+  expect(fallback).toBe("sk-from-op");
+
+  await expect(
+    resolveNamingKey({
+      service: "monorepo-workstation-herdr-naming-openai-key",
+      ref: "op://vault/item/credential",
+      readStore: () => Promise.reject(new Error("Windows DPAPI: corrupt blob")),
+      readOnePassword: () => Promise.resolve("sk-from-op"),
+    }),
+  ).rejects.toThrow("Windows DPAPI: corrupt blob");
 });

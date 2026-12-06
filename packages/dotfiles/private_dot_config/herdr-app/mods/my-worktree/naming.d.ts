@@ -2,6 +2,7 @@
 
 export const MODEL: string;
 export const RESPONSES_URL: string;
+export const KEY_SERVICE: string;
 export const KEY_REF: string;
 export const TIMEOUT_MS: number;
 

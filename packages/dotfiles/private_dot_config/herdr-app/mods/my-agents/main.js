@@ -26,11 +26,23 @@ import {
   hc,
 } from "herdr";
 
-// Agents whose provider is at a usage limit (Brim) are hidden until "hide.exhausted"
-// is set to false (shared with my-spaces). This copy polls Brim into "brim.exhausted":
-// provider -> { reason, resetsIn }. Unknown, stale or missing quota hides nothing.
+// Agents whose provider is at a usage limit (Brim) or manually hidden in the
+// filter menu ("agents.providerHidden") are hidden until "hide.exhausted" is
+// set to false (shared with my-spaces). This copy polls Brim into
+// "brim.exhausted": provider -> { reason, resetsIn }. Unknown, stale or missing
+// quota hides nothing.
 const hidingExhausted = () => shared("hide.exhausted") !== false;
-const limits = () => shared("brim.exhausted") ?? {};
+const manualHiddenProviders = () => {
+  const raw = shared("agents.providerHidden");
+  return Array.isArray(raw) ? raw.filter((p) => p in PROVIDER_LABELS) : [];
+};
+const limits = () => {
+  const merged = { ...(shared("brim.exhausted") ?? {}) };
+  for (const p of manualHiddenProviders()) {
+    if (!merged[p]) merged[p] = { reason: "manually hidden", resetsIn: null };
+  }
+  return merged;
+};
 // Brim's provider ids, by the app an agent reports or its program's key.
 const PROVIDER = {
   "claude-code": "claude-code",
@@ -55,8 +67,21 @@ const PROVIDER_LABELS = {
   kimi: "Kimi Code",
   muse: "Meta Muse",
 };
-const atLimit = (a) =>
-  Boolean(limits()[a.provider ?? PROVIDER[a.app] ?? PROVIDER[a.program?.key]]);
+const PROVIDER_ICONS = {
+  "claude-code": "mods/my-status/icons/claude.svg",
+  codex: "mods/my-status/icons/codex.svg",
+  antigravity: "mods/my-status/icons/antigravity.svg",
+  cursor: "icons/cursor.svg",
+  grok: "icons/grok.svg",
+  kimi: "mods/my-status/icons/kimi.svg",
+  muse: "icons/muse.svg",
+};
+const providerOf = (a, argvOf) =>
+  a.provider ??
+  PROVIDER[a.app] ??
+  PROVIDER[a.program?.key] ??
+  fromArgv(argvOf?.get(a.address));
+const atLimit = (a, argvOf) => Boolean(limits()[providerOf(a, argvOf)]);
 // The agent a terminal was started with, when the program table doesn't say (a Windows
 // codex runs as powershell, and a macOS login-shell command wraps `brim --provider` or
 // the agent binary). Never matches arbitrary words inside a script.
@@ -637,7 +662,9 @@ export default class Agents extends View {
           }));
         }
       } catch {}
-      if (JSON.stringify(next) !== JSON.stringify(limits()))
+      if (
+        JSON.stringify(next) !== JSON.stringify(shared("brim.exhausted") ?? {})
+      )
         setShared("brim.exhausted", next);
       if (
         JSON.stringify(quotas) !== JSON.stringify(shared("brim.quotas") ?? [])
@@ -855,6 +882,12 @@ export default class Agents extends View {
 
   // A check means those chats stay listed. Toggling keeps the menu open.
   filterMenu(t) {
+    const hiddenProviders = new Set(manualHiddenProviders());
+    const providerRows = Object.entries(PROVIDER_LABELS).map(([id, label]) => ({
+      id,
+      label,
+      icon: PROVIDER_ICONS[id],
+    }));
     const hidden = new Set(hiddenPriorities());
     const rows = [
       ...PRIORITIES,
@@ -864,20 +897,80 @@ export default class Agents extends View {
       .w_full()
       .p(5)
       .bg(t.popover)
-      .text_size(12.8)
+      .text_size(12.5)
       .child(
-        div().px(8).pt(4).pb(6).text_size(11).text_color(t.dim).child("Show"),
+        div()
+          .px(8)
+          .pt(4)
+          .pb(4)
+          .text_size(11)
+          .text_color(t.dim)
+          .child("Providers"),
+      )
+      .children(
+        providerRows.map((p) => {
+          const on = !hiddenProviders.has(p.id);
+          return h_flex()
+            .id(`filter-provider-${p.id}`)
+            .h(28)
+            .px(8)
+            .gap(8)
+            .rounded(7)
+            .items_center()
+            .cursor_pointer()
+            .text_color(on ? t.foreground : t.muted)
+            .hover((el) => el.bg(t.hover))
+            .on_click((_e, cx) => {
+              const now = new Set(manualHiddenProviders());
+              if (on) {
+                now.add(p.id);
+                setShared("hide.exhausted", true);
+              } else {
+                now.delete(p.id);
+              }
+              setShared("agents.providerHidden", [...now]);
+              cx.notify();
+            })
+            .when(Boolean(p.icon), (el) =>
+              el.child(
+                svg(p.icon)
+                  .size(13)
+                  .flex_none()
+                  .text_color(on ? t.muted : t.dim),
+              ),
+            )
+            .child(div().flex_1().child(p.label))
+            .when(on, (el) =>
+              el.child(
+                svg("mods/workspace-chrome/check.svg")
+                  .size(14)
+                  .flex_none()
+                  .text_color(t.foreground),
+              ),
+            );
+        }),
+      )
+      .child(div().h(1).mx(8).my(4).bg(t.border))
+      .child(
+        div()
+          .px(8)
+          .pt(2)
+          .pb(4)
+          .text_size(11)
+          .text_color(t.dim)
+          .child("Priority"),
       )
       .children(
         rows.map((p) => {
           const on = !hidden.has(p.id);
           return h_flex()
             .id(`filter-${p.id}`)
-            .h(31)
+            .h(28)
             .px(8)
             .gap(9)
             .rounded(7)
             .items_center()
+            .cursor_pointer()
             .text_color(on ? (t[p.tone] ?? t.foreground) : t.muted)
             .hover((el) => el.bg(t.hover))
             .on_click((_e, cx) => {
@@ -1085,11 +1178,14 @@ export default class Agents extends View {
     const collapsed = narrow();
     const sort = sortOf();
     const all = terminals();
+    const argvOf = new Map(all.map((term) => [term.address, term.argv ?? []]));
     this.migratePins(all);
     let list = agents();
     list = [...list, ...quiet(new Set(list.map((a) => a.address)), all)];
-    const hidden = hidingExhausted() ? list.filter(atLimit).length : 0;
-    if (hidden) list = list.filter((a) => !atLimit(a));
+    const hidden = hidingExhausted()
+      ? list.filter((a) => atLimit(a, argvOf)).length
+      : 0;
+    if (hidden) list = list.filter((a) => !atLimit(a, argvOf));
     const hiding = hidingExhausted();
     const names = Object.keys(limits());
     const why = Object.entries(limits())
@@ -1104,7 +1200,9 @@ export default class Agents extends View {
     this.track(list, now);
     this.hold(list);
     if (this.priorityService === false) this.prunePriorities(all);
+    const hiddenProv = manualHiddenProviders();
     const hiddenPri = hiddenPriorities();
+    const filterActive = hiddenProv.length > 0 || hiddenPri.length > 0;
     const hadAgents = list.length > 0;
     const matched = hiddenPri.length
       ? list.filter((a) => !hiddenPri.includes(priorityOf(a.address) ?? "none"))
@@ -1289,7 +1387,7 @@ export default class Agents extends View {
       const pri = PRIORITIES.find((p) => p.id === priorityOf(a.address));
       const pinnedRow = this.isPinned(a);
       const hovered = this.hovered === a.address;
-      const limited = atLimit(a);
+      const limited = atLimit(a, argvOf);
       const takeover = div()
         .id(`takeover-${a.address}`)
         .size(20)
@@ -1676,31 +1774,45 @@ export default class Agents extends View {
                   div()
                     .id("ag-filter")
                     .text_size(11)
-                    .text_color(hiddenPri.length ? t.foreground : t.dim)
+                    .text_color(filterActive ? t.foreground : t.dim)
                     .cursor_pointer()
                     .hover((s) => s.text_color(t.foreground))
                     .on_click(() =>
                       openOverlay({
                         mod: "my-agents",
                         kind: "popup",
-                        width: 180,
-                        height: 64 + (PRIORITIES.length + 1) * 31,
+                        width: 210,
+                        height:
+                          76 +
+                          (Object.keys(PROVIDER_LABELS).length +
+                            PRIORITIES.length +
+                            1) *
+                            28,
                         props: { filterMenu: true },
                       }),
                     )
                     .tooltip(
-                      hiddenPri.length
-                        ? `Showing ${
-                            [
-                              ...PRIORITIES.filter(
-                                (p) => !hiddenPri.includes(p.id),
-                              ).map((p) => p.label),
-                              ...(hiddenPri.includes("none")
-                                ? []
-                                : ["No priority"]),
-                            ].join(", ") || "nothing"
-                          }`
-                        : "Filter by priority",
+                      filterActive
+                        ? [
+                            hiddenProv.length
+                              ? `Hidden providers: ${hiddenProv.map((p) => PROVIDER_LABELS[p] ?? p).join(", ")}`
+                              : null,
+                            hiddenPri.length
+                              ? `Showing priorities: ${
+                                  [
+                                    ...PRIORITIES.filter(
+                                      (p) => !hiddenPri.includes(p.id),
+                                    ).map((p) => p.label),
+                                    ...(hiddenPri.includes("none")
+                                      ? []
+                                      : ["No priority"]),
+                                  ].join(", ") || "nothing"
+                                }`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join("\n")
+                        : "Filter by provider or priority",
                     )
                     .child(svg("mods/my-agents/funnel.svg").size(14)),
                 )
@@ -1774,8 +1886,8 @@ export default class Agents extends View {
                 )
                 .child(
                   !hiding
-                    ? "Hide chats at limit"
-                    : `${hidden ? `${hidden} hidden · ` : ""}${names.join(", ")} at limit`,
+                    ? "Hide limited/filtered chats"
+                    : `${hidden ? `${hidden} hidden · ` : ""}${names.map((p) => PROVIDER_LABELS[p] ?? p).join(", ")}`,
                 ),
             ),
           )

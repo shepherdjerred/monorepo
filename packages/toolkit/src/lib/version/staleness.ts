@@ -1,4 +1,3 @@
-import path from "node:path";
 import {
   computeInputTreeDigest,
   defaultGitSyncRunner,
@@ -55,11 +54,17 @@ export type StalenessWarningOptions = {
 };
 
 function defaultIsMonorepoRoot(repoRoot: string): boolean {
-  const check = Bun.spawnSync(
-    ["test", "-f", path.join(repoRoot, "packages/toolkit/package.json")],
-    { stdout: "ignore", stderr: "ignore" },
-  );
-  return check.exitCode === 0;
+  try {
+    return (
+      [
+        ...new Bun.Glob("packages/toolkit/package.json").scanSync({
+          cwd: repoRoot,
+        }),
+      ].length > 0
+    );
+  } catch {
+    return false;
+  }
 }
 
 function refLagsInstalledStamp(

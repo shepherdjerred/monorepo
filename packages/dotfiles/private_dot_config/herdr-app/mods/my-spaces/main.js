@@ -53,6 +53,7 @@ const PROVIDER = {
   "claude-code": "claude-code",
   claude: "claude-code",
   codex: "codex",
+  antigravity: "antigravity",
   agy: "antigravity",
   gemini: "antigravity",
   cursor: "cursor",
@@ -152,10 +153,8 @@ function machineIcon(name, info, platform) {
 
 function machineIconPath(name, info, platform) {
   const icon = machineIcon(name, info, platform);
-  // The Windows layout keeps its glyphs in agents-filter; this Mac's are in my-agents.
-  const dir = platform === "windows" ? "mods/agents-filter" : "mods/my-agents";
   return icon
-    ? `${dir}/${icon}.svg`
+    ? `mods/my-agents/${icon}.svg`
     : `mods/workspace-chrome/${name ? "server" : "monitor"}.svg`;
 }
 
@@ -627,10 +626,17 @@ export default class Spaces extends View {
       Date.now() - (this.born[w.id] ??= Date.now()) > 1500;
     for (const w of sp)
       if (!this.shown.has(w.id) && ready(w)) this.shown.add(w.id);
-    const limits =
-      shared("hide.exhausted") !== false
-        ? (shared("brim.exhausted") ?? {})
-        : {};
+    const limits = {};
+    if (shared("hide.exhausted") !== false) {
+      Object.assign(limits, shared("brim.exhausted") ?? {});
+      const manual = shared("agents.providerHidden");
+      if (Array.isArray(manual)) {
+        for (const p of manual) {
+          if (typeof p === "string" && !limits[p])
+            limits[p] = { reason: "manually hidden", resetsIn: null };
+        }
+      }
+    }
     const hiding = Object.keys(limits).length > 0;
     const argvOf = new Map(
       hiding ? terminals().map((k) => [k.address, k.argv ?? []]) : [],

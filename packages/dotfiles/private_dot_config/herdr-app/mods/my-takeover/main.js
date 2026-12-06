@@ -814,22 +814,64 @@ export default class Takeover extends View {
         }
         const available = new Set(others.map((entry) => entry.provider));
         const ranked =
-          quotas?.ranked.filter((entry) => available.has(entry.provider)) ?? [];
+          quotas?.ranked?.filter((entry) => available.has(entry.provider)) ??
+          [];
         const other =
-          quotas?.other.filter((entry) => available.has(entry.provider)) ?? [];
-        const ordered = [...ranked, ...other];
-        const used = new Set(ordered.map((entry) => entry.provider));
-        nextAgents = {
-          choices: [
-            ...ordered,
-            ...others.filter((entry) => !used.has(entry.provider)),
-            ...current,
-          ],
-          ranked: ranked.length,
-          other: other.length,
-          unavailable: current.length,
-          unranked: ordered.length === 0,
-        };
+          quotas?.other?.filter((entry) => available.has(entry.provider)) ?? [];
+        const brimUnavailable =
+          quotas?.unavailable?.filter((entry) =>
+            available.has(entry.provider),
+          ) ?? [];
+        const brimSrc =
+          !crossMachine && src
+            ? [
+                ...(quotas?.ranked ?? []),
+                ...(quotas?.other ?? []),
+                ...(quotas?.unavailable ?? []),
+              ].find((entry) => entry.provider === src)
+            : null;
+        const currentEntries = current.map((entry) =>
+          brimSrc
+            ? {
+                ...brimSrc,
+                available: false,
+                current: true,
+                reason: "current — taking over",
+              }
+            : entry,
+        );
+        const hasBrim =
+          ranked.length + other.length + brimUnavailable.length > 0;
+        if (hasBrim) {
+          const used = new Set(
+            [...ranked, ...other, ...brimUnavailable].map(
+              (entry) => entry.provider,
+            ),
+          );
+          const rest = others
+            .filter((entry) => !used.has(entry.provider))
+            .map((entry) => ({
+              ...entry,
+              available: false,
+              reason: "no Brim data",
+            }));
+          const unavailable = [...brimUnavailable, ...rest, ...currentEntries];
+          nextAgents = {
+            choices: [...ranked, ...other, ...unavailable],
+            ranked: ranked.length,
+            other: other.length,
+            unavailable: unavailable.length,
+            unranked: false,
+          };
+        } else {
+          nextAgents = {
+            choices: [...others, ...currentEntries],
+            ranked: 0,
+            other: 0,
+            unavailable: currentEntries.length,
+            unranked: true,
+          };
+        }
       } else {
         const r = await exec("brim", ["--json"], {
           on: this.targetMachine,

@@ -4,7 +4,10 @@
 
 export const MODEL = "gpt-6-luna";
 export const RESPONSES_URL = "https://api.openai.com/v1/responses";
-// The personal OpenAI key, read with `op read` (1Password Desktop approves it).
+// The personal OpenAI key: read from the OS workstation secret store first
+// (Windows DPAPI / macOS Keychain via enroll-workstation-secret), falling back
+// to `op read` (1Password Desktop) when not enrolled yet.
+export const KEY_SERVICE = "monorepo-workstation-herdr-naming-openai-key";
 export const KEY_REF =
   "op://63lcesgoblzbpkdr4koye66rei/v2kd6fap7kzaaoqcbqqgz64y7m/credential";
 export const TIMEOUT_MS = 20_000;

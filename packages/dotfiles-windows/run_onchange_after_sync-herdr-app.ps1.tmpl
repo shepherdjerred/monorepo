@@ -1,14 +1,15 @@
-# Syncs shared Herdr layout, themes, mods, and sounds as real files from ../dotfiles
-# into ~/.config/herdr-app (Herdr on Windows does not load mod SVGs through a
-# symlinked folder). Windows-specific settings.json and keys.json stay managed
-# directly by packages/dotfiles-windows.
+# Syncs shared Herdr layout, programs, themes, mods, and sounds as real files from
+# ../dotfiles into ~/.config/herdr-app (Herdr on Windows does not load mod SVGs
+# through a symlinked folder). Windows-specific settings.json and keys.json stay
+# managed directly by packages/dotfiles-windows.
 {{- $srcRoot := joinPath (dir .chezmoi.sourceDir) "dotfiles" "private_dot_config" "herdr-app" }}
 {{- $srcPrefix := printf "%s/" ($srcRoot | replace "\\" "/") }}
 {{- $manifest := list }}
-{{- $layout := joinPath $srcRoot "layouts" "mine.json" }}
-{{- $layoutInfo := stat $layout }}
-{{- if and $layoutInfo (eq $layoutInfo.type "file") }}
-{{-   $manifest = append $manifest (printf "# %s %s" (trimPrefix $srcPrefix ($layout | replace "\\" "/")) (include $layout | sha256sum)) }}
+{{- range (list (joinPath $srcRoot "layouts" "mine.json") (joinPath $srcRoot "programs.json")) }}
+{{-   $info := stat . }}
+{{-   if and $info (eq $info.type "file") }}
+{{-     $manifest = append $manifest (printf "# %s %s" (trimPrefix $srcPrefix (. | replace "\\" "/")) (include . | sha256sum)) }}
+{{-   end }}
 {{- end }}
 {{- range (concat (glob (joinPath $srcRoot "themes" "**" "*")) (glob (joinPath $srcRoot "mods" "**" "*")) (glob (joinPath $srcRoot "sounds" "**" "*"))) }}
 {{-   $base := base . }}
@@ -55,6 +56,7 @@ function Sync-DirectoryTree([string]$RelDir) {
 }
 
 Sync-RealFile (Join-Path $sourceRoot 'layouts\mine.json') (Join-Path $targetRoot 'layouts\mine.json')
+Sync-RealFile (Join-Path $sourceRoot 'programs.json') (Join-Path $targetRoot 'programs.json')
 Sync-DirectoryTree 'themes'
 Sync-DirectoryTree 'mods'
 Sync-DirectoryTree 'sounds'

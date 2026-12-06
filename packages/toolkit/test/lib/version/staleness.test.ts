@@ -1,3 +1,6 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   TOOLKIT_BUILD_INPUT_PATHS,
@@ -188,5 +191,51 @@ describe("warnIfInstalledBinaryStale", () => {
     expect(headWarnings).toEqual([
       "toolkit: warning: installed binary (a1b2c3d, built 2026-11-08) lags HEAD; run 'bun --cwd packages/toolkit run install:local'",
     ]);
+  });
+
+  test("checks packages/toolkit/package.json via the filesystem without spawning POSIX test", async () => {
+    const tmpRoot = await mkdtemp(path.join(os.tmpdir(), "toolkit-staleness-"));
+    try {
+      const staleGit = makeFakeGit({
+        repoRoot: tmpRoot,
+        originMainSha: "ffffffffffffffffffffffffffffffffffffffff",
+        ancestors: new Set([`${STAMP.commit}->origin/main`]),
+        trees: { "origin/main": UPDATED_TREE },
+      });
+
+      const missingWarnings: string[] = [];
+      warnIfInstalledBinaryStale(
+        {},
+        {
+          stamp: STAMP,
+          runGit: staleGit,
+          writeWarning: (line) => missingWarnings.push(line),
+        },
+      );
+      expect(missingWarnings).toEqual([]);
+
+      await mkdir(path.join(tmpRoot, "packages", "toolkit"), {
+        recursive: true,
+      });
+      await writeFile(
+        path.join(tmpRoot, "packages", "toolkit", "package.json"),
+        "{}",
+      );
+
+      const presentWarnings: string[] = [];
+      warnIfInstalledBinaryStale(
+        {},
+        {
+          stamp: STAMP,
+          runGit: staleGit,
+          writeWarning: (line) => presentWarnings.push(line),
+        },
+      );
+      expect(presentWarnings).toEqual([
+        "toolkit: warning: installed binary (a1b2c3d, built 2026-11-08) lags origin/main; run 'bun --cwd packages/toolkit run install:local'",
+      ]);
+    } finally {
+      await rm(tmpRoot, { recursive: true, force: true });
+    }
   });
 });

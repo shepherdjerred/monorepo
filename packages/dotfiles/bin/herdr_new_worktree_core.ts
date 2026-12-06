@@ -443,3 +443,31 @@ export async function createWorktree(
     dedupe,
   };
 }
+
+export type NamingKeySources = {
+  readonly service: string;
+  readonly ref: string;
+  /** Returns the enrolled secret, or null when not enrolled on this workstation. */
+  readonly readStore: (service: string) => Promise<string | null>;
+  /** Fallback reader (`op read <ref>`) when the OS store has no entry. */
+  readonly readOnePassword: (ref: string) => Promise<string>;
+};
+
+/**
+ * Read the OpenAI naming key from the OS workstation secret store first
+ * (Windows DPAPI / macOS Keychain, zero prompts), falling back to `op read`
+ * only when the workstation has not enrolled it yet.
+ */
+export async function resolveNamingKey(
+  sources: NamingKeySources,
+): Promise<string> {
+  const enrolled = await sources.readStore(sources.service);
+  if (enrolled !== null) {
+    const trimmed = enrolled.trim();
+    if (trimmed !== "") return trimmed;
+  }
+  const rawFallback = await sources.readOnePassword(sources.ref);
+  const fallback = rawFallback.trim();
+  if (fallback === "") throw new Error("1Password: empty naming key");
+  return fallback;
+}

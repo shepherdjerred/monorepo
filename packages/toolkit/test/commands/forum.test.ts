@@ -656,7 +656,9 @@ test("watchForum --until-resolved streams intermediate updates on target FM-<N> 
       occurredAt: "2026-11-15T01:03:00.000Z",
     }),
   );
-  await Bun.sleep(25);
+  while (lines.length === 0) {
+    await Bun.sleep(10);
+  }
   setPostState("resolved");
   pushFrame(
     sseChangeFrame({
@@ -705,6 +707,7 @@ test("watchForum --timeout-sec rejects cleanly when no matching event arrives", 
 test("watchForum --until-resolved reconnects across SSE drops and transient 5xx rollout errors, deduplicates eventIds, and fails fast on 4xx (AI-830)", async () => {
   let streamAttempts = 0;
   let currentState: "open" | "resolved" = "open";
+  let closeFirstStream: (() => void) | undefined;
   const byIdQueries: string[] = [];
   const lines: string[] = [];
   const encoder = new TextEncoder();
@@ -735,10 +738,10 @@ test("watchForum --until-resolved reconnects across SSE drops and transient 5xx 
                   }),
                 ),
               );
-              setTimeout(() => {
+              closeFirstStream = () => {
                 currentState = "resolved";
                 controller.close();
-              }, 20);
+              };
             },
           });
           return new Response(firstStream, {
@@ -764,7 +767,12 @@ test("watchForum --until-resolved reconnects across SSE drops and transient 5xx 
     ["fm-12"],
     parseForumArgs(["--until-resolved", "--json"]).values,
     {
-      writeLine: (line) => lines.push(line),
+      writeLine: (line) => {
+        lines.push(line);
+        if (lines.length === 1) {
+          closeFirstStream?.();
+        }
+      },
       initialReconnectDelayMs: 10,
       maxReconnectDelayMs: 40,
     },
@@ -785,6 +793,7 @@ test("watchForum --until-resolved reconnects across SSE drops and transient 5xx 
   // Subsequent mid-stream resync and duplicate eventId deduplication
   const resyncLines: string[] = [];
   let secondState: "open" | "resolved" = "open";
+  let pushResync: (() => void) | undefined;
   const resyncServer = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -792,20 +801,18 @@ test("watchForum --until-resolved reconnects across SSE drops and transient 5xx 
       const url = new URL(request.url);
       if (url.pathname === "/api/events/stream") {
         return createSseStreamResponse((send) => {
-          setTimeout(() => {
-            const dup = sseChangeFrame({
-              eventId: "ev-same",
-              entityType: "forum-reply",
-              entityId: postUuid,
-              action: "created",
-            });
-            send(dup);
-            send(dup);
-            setTimeout(() => {
-              secondState = "resolved";
-              send('event: resync\ndata: {"type":"resync"}\n\n');
-            }, 20);
-          }, 15);
+          const dup = sseChangeFrame({
+            eventId: "ev-same",
+            entityType: "forum-reply",
+            entityId: postUuid,
+            action: "created",
+          });
+          send(dup);
+          send(dup);
+          pushResync = () => {
+            secondState = "resolved";
+            send('event: resync\ndata: {"type":"resync"}\n\n');
+          };
         });
       }
       const received = await trackerRequest(request);
@@ -821,7 +828,14 @@ test("watchForum --until-resolved reconnects across SSE drops and transient 5xx 
     testForumContext(resyncServer).context,
     ["FM-12"],
     parseForumArgs(["--until-resolved", "--json"]).values,
-    { writeLine: (line) => resyncLines.push(line) },
+    {
+      writeLine: (line) => {
+        resyncLines.push(line);
+        if (resyncLines.length === 1) {
+          pushResync?.();
+        }
+      },
+    },
   );
   expect(resyncLines).toHaveLength(2);
   expect(JSON.parse(resyncLines[0] ?? "{}")).toMatchObject({

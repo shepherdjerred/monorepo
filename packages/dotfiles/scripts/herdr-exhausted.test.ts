@@ -1,0 +1,531 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { expect, test } from "vitest";
+import { z } from "zod";
+
+const herdrDir = path.join(
+  import.meta.dirname,
+  "../private_dot_config/herdr-app",
+);
+const modsDir = path.join(herdrDir, "mods");
+
+const WINDOWS_KNOWN_AGENTS = [
+  { key: "claude", name: "Claude Code", installed: true, run: ["claude"] },
+  {
+    key: "codex",
+    name: "Codex",
+    installed: true,
+    run: ["codex", "--no-daemon"],
+  },
+  {
+    key: "antigravity",
+    name: "Antigravity",
+    installed: true,
+    run: ["agy"],
+  },
+  {
+    key: "cursor",
+    name: "Cursor",
+    installed: true,
+    run: ["cursor-agent"],
+  },
+  { key: "grok", name: "Grok", installed: true, run: ["grok"] },
+  { key: "muse", name: "Meta Muse", installed: true, run: ["muse"] },
+  { key: "kimi", name: "Kimi", installed: false, run: ["kimi"] },
+];
+
+const SAMPLE_BRIM_JSON = JSON.stringify({
+  ranked: [
+    {
+      provider: "claude-code",
+      displayName: "Claude Code",
+      available: true,
+      budgetUsed: 20,
+      budgetKind: "weekly",
+    },
+    {
+      provider: "antigravity",
+      displayName: "Antigravity",
+      available: true,
+      budgetUsed: 35,
+      budgetKind: "weekly",
+    },
+  ],
+  other: [
+    {
+      provider: "muse",
+      displayName: "Meta Muse",
+      available: true,
+      budgetUsed: 50,
+      budgetKind: "monthly",
+    },
+  ],
+  unavailable: [
+    {
+      provider: "codex",
+      displayName: "Codex",
+      available: false,
+      reason: "5-hour exhausted (100% used)",
+      budgetResetsIn: "2h",
+    },
+    {
+      provider: "cursor",
+      displayName: "Cursor",
+      available: false,
+      reason: "subscription account is not verified on this device",
+    },
+    {
+      provider: "kimi",
+      displayName: "Kimi",
+      available: false,
+      reason: "5-hour exhausted (100% used)",
+    },
+  ],
+});
+
+test("programs.json configures Cursor (cursor-agent) and Meta Muse", async () => {
+  const raw: unknown = await Bun.file(
+    path.join(herdrDir, "programs.json"),
+  ).json();
+  const parsed = z
+    .object({
+      programs: z.object({
+        cursor: z.object({ run: z.array(z.string()) }),
+        muse: z.object({
+          name: z.string(),
+          icon: z.string(),
+          agent: z.boolean(),
+          run: z.array(z.string()),
+        }),
+      }),
+    })
+    .parse(raw);
+
+  expect(parsed.programs.cursor.run).toEqual(["cursor-agent"]);
+  expect(parsed.programs.muse.run).toEqual(["muse"]);
+  expect(parsed.programs.muse.agent).toBe(true);
+});
+
+test("my-agents hides exhausted chats across local and remote machines and matches Windows PowerShell argv", async () => {
+  const tempDir = await mkdtemp(path.join(os.tmpdir(), "agents-mod-test-"));
+  try {
+    const rawMain = await Bun.file(
+      path.join(modsDir, "my-agents/main.js"),
+    ).text();
+    const instrumented = `${rawMain
+      .replace('from "gpui-kit"', 'from "./gpui-kit.js"')
+      .replace('from "gpui-base"', 'from "./gpui-base.js"')
+      .replace(
+        'from "herdr"',
+        'from "./herdr.js"',
+      )}\nexport { spent, providerOf, atLimit, limits };\n`;
+
+    await Bun.write(
+      path.join(tempDir, "gpui-kit.js"),
+      "export class View {} export const div = () => ({}); export const image = () => ({}); export const svg = () => ({});\n",
+    );
+    await Bun.write(
+      path.join(tempDir, "gpui-base.js"),
+      "export const v_flex = () => ({}); export const h_flex = () => ({});\n",
+    );
+    await Bun.write(
+      path.join(tempDir, "herdr.js"),
+      [
+        "const store = new Map();",
+        "export const agents = () => [];",
+        "export const terminals = () => [];",
+        "export const panes = () => [];",
+        "export const focused = () => null;",
+        "export const spaces = () => [];",
+        "export const run = () => null;",
+        "export const theme = () => ({});",
+        "export const shared = (k) => store.get(k);",
+        "export const setShared = (k, v) => store.set(k, v);",
+        "export const setAgentOrder = () => null;",
+        "export const openOverlay = () => null;",
+        "export const closeOverlay = () => null;",
+        "export const props = () => ({});",
+        "export const window = () => ({ platform: 'windows' });",
+        "export const layout = () => ({});",
+        "export const nextCommand = () => new Promise(() => {});",
+        "export const checking = () => true;",
+        "export const exec = () => Promise.resolve({ code: 1, stdout: '', stderr: '' });",
+        "export const hc = () => Promise.resolve({ code: 0, stdout: '{}', stderr: '' });",
+      ].join("\n"),
+    );
+    await Bun.write(path.join(tempDir, "main.js"), instrumented);
+
+    const runnerPath = path.join(tempDir, "runner.js");
+    await Bun.write(
+      runnerPath,
+      [
+        "import { setShared } from './herdr.js';",
+        "import { spent, providerOf, atLimit, limits } from './main.js';",
+        `const brim = ${SAMPLE_BRIM_JSON};`,
+        "export const exhausted = spent(brim);",
+        "setShared('brim.exhausted', exhausted);",
+        "const argvOf = new Map([",
+        "  ['t-win-codex', ['C:\\\\Program Files\\\\PowerShell\\\\7\\\\pwsh.exe', '-Command', \"& 'C:\\\\Users\\\\Jerred\\\\AppData\\\\Local\\\\Programs\\\\codex-cli\\\\bin\\\\codex.exe'\"]],",
+        "  ['macbook/t9c', ['codex']],",
+        "]);",
+        "export const winCodexProvider = providerOf({ address: 't-win-codex', app: null, program: { key: 'pwsh' } }, argvOf);",
+        "export const winCodexLimited = atLimit({ address: 't-win-codex', app: null, program: { key: 'pwsh' } }, argvOf);",
+        "export const remoteCodexLimited = atLimit({ address: 'macbook/t9c', app: 'codex', program: { key: 'codex' } }, argvOf);",
+        "export const remoteCursorLimited = atLimit({ address: 'karpathy/t5d', app: 'cursor', program: { key: 'cursor' } }, argvOf);",
+        "export const localClaudeLimited = atLimit({ address: 't3p', app: 'claude-code', program: { key: 'claude' } }, argvOf);",
+        "setShared('agents.providerHidden', ['claude-code', 'unknown-provider']);",
+        "export const manualClaudeLimited = atLimit({ address: 't3p', app: 'claude-code', program: { key: 'claude' } }, argvOf);",
+        "export const manualLimitsKeys = Object.keys(limits());",
+      ].join("\n"),
+    );
+
+    const mod: unknown = await import(pathToFileURL(runnerPath).href);
+    const parsed = z
+      .object({
+        exhausted: z.record(z.string(), z.unknown()),
+        winCodexProvider: z.string(),
+        winCodexLimited: z.boolean(),
+        remoteCodexLimited: z.boolean(),
+        remoteCursorLimited: z.boolean(),
+        localClaudeLimited: z.boolean(),
+        manualClaudeLimited: z.boolean(),
+        manualLimitsKeys: z.array(z.string()),
+      })
+      .parse(mod);
+
+    expect(Object.keys(parsed.exhausted)).toEqual(["codex", "kimi"]);
+    expect(parsed.winCodexProvider).toBe("codex");
+    expect(parsed.winCodexLimited).toBe(true);
+    expect(parsed.remoteCodexLimited).toBe(true);
+    expect(parsed.remoteCursorLimited).toBe(false);
+    expect(parsed.localClaudeLimited).toBe(false);
+    expect(parsed.manualClaudeLimited).toBe(true);
+    expect(parsed.manualLimitsKeys).toEqual(["codex", "kimi", "claude-code"]);
+  } finally {
+    await rm(tempDir, { recursive: true, force: true });
+  }
+});
+
+test("my-spaces hides remote and antigravity exhausted spaces and loads Windows icons from my-agents", async () => {
+  const tempDir = await mkdtemp(path.join(os.tmpdir(), "spaces-mod-test-"));
+  try {
+    const rawMain = await Bun.file(
+      path.join(modsDir, "my-spaces/main.js"),
+    ).text();
+    const instrumented = `${rawMain
+      .replace('from "gpui-kit"', 'from "./gpui-kit.js"')
+      .replace('from "gpui-base"', 'from "./gpui-base.js"')
+      .replace(
+        'from "herdr"',
+        'from "./herdr.js"',
+      )}\nexport { allAtLimit, machineIconPath };\n`;
+
+    await Bun.write(
+      path.join(tempDir, "gpui-kit.js"),
+      "export class View {} export const div = () => ({}); export const svg = () => ({});\n",
+    );
+    await Bun.write(
+      path.join(tempDir, "gpui-base.js"),
+      "export const v_flex = () => ({}); export const h_flex = () => ({});\n",
+    );
+    await Bun.write(
+      path.join(tempDir, "herdr.js"),
+      [
+        "export const spaces = () => [];",
+        "export const machines = () => [];",
+        "export const panes = () => [];",
+        "export const terminals = () => [];",
+        "export const run = () => null;",
+        "export const openOverlay = () => null;",
+        "export const exec = () => Promise.resolve({ code: 0, stdout: '', stderr: '' });",
+        "export const hc = () => Promise.resolve({ code: 0, stdout: '{}', stderr: '' });",
+        "export const home = () => 'C:/Users/Jerred';",
+        "export const readTextFile = () => Promise.resolve(null);",
+        "export const theme = () => ({});",
+        "export const shared = () => undefined;",
+        "export const setShared = () => null;",
+        "export const watchFolder = () => null;",
+        "export const window = () => ({ platform: 'windows' });",
+        "export const layout = () => ({});",
+        "export const checking = () => true;",
+      ].join("\n"),
+    );
+    await Bun.write(path.join(tempDir, "main.js"), instrumented);
+
+    const runnerPath = path.join(tempDir, "runner.js");
+    await Bun.write(
+      runnerPath,
+      [
+        "import { allAtLimit, machineIconPath } from './main.js';",
+        "const limits = { antigravity: { reason: 'weekly 100%' }, codex: { reason: '5-hour exhausted' } };",
+        "const argvOf = new Map();",
+        "export const remoteHidden = allAtLimit(",
+        "  { id: 'macbook/sp1', machine: 'macbook', tabs: [{ id: 'tb1' }] },",
+        "  [{ tab: 'tb1', terminal: 'macbook/t1', app: 'codex', program: { key: 'codex', agent: true } }],",
+        "  argvOf,",
+        "  limits,",
+        ");",
+        "export const localAntigravityHidden = allAtLimit(",
+        "  { id: 'sp2', machine: null, tabs: [{ id: 'tb2' }] },",
+        "  [{ tab: 'tb2', terminal: 't2', app: 'antigravity', program: { key: 'antigravity', agent: true } }],",
+        "  argvOf,",
+        "  limits,",
+        ");",
+        "export const mixedKept = allAtLimit(",
+        "  { id: 'sp3', machine: null, tabs: [{ id: 'tb3' }] },",
+        "  [",
+        "    { tab: 'tb3', terminal: 't3', app: 'codex', program: { key: 'codex', agent: true } },",
+        "    { tab: 'tb3', terminal: 't4', app: 'claude-code', program: { key: 'claude', agent: true } },",
+        "  ],",
+        "  argvOf,",
+        "  limits,",
+        ");",
+        "export const winIcon = machineIconPath(null, null, 'windows');",
+      ].join("\n"),
+    );
+
+    const mod: unknown = await import(pathToFileURL(runnerPath).href);
+    const parsed = z
+      .object({
+        remoteHidden: z.boolean(),
+        localAntigravityHidden: z.boolean(),
+        mixedKept: z.boolean(),
+        winIcon: z.string(),
+      })
+      .parse(mod);
+
+    expect(parsed.remoteHidden).toBe(true);
+    expect(parsed.localAntigravityHidden).toBe(true);
+    expect(parsed.mixedKept).toBe(false);
+    expect(parsed.winIcon).toBe("mods/my-agents/windows.svg");
+  } finally {
+    await rm(tempDir, { recursive: true, force: true });
+  }
+});
+
+test("my-worktree on Windows includes antigravity + muse and preserves Brim unavailable entries", async () => {
+  const tempDir = await mkdtemp(path.join(os.tmpdir(), "worktree-win-test-"));
+  try {
+    const agentsSource = await Bun.file(
+      path.join(modsDir, "my-worktree/agents.js"),
+    ).text();
+    const rawMain = await Bun.file(
+      path.join(modsDir, "my-worktree/main.js"),
+    ).text();
+    await Bun.write(path.join(tempDir, "agents.js"), agentsSource);
+    await Bun.write(
+      path.join(tempDir, "gpui-kit.js"),
+      "export class View {} export const div = () => ({}); export const svg = () => ({});\n",
+    );
+    await Bun.write(
+      path.join(tempDir, "gpui-base.js"),
+      [
+        "export const v_flex = () => ({});",
+        "export const h_flex = () => ({});",
+        "export const Input = { new: () => ({}) };",
+        "export const InputState = { new: () => ({ on() {}, focus() {}, value: () => '' }) };",
+        "export const Textarea = { new: () => ({}) };",
+        "export const TextareaState = { new: () => ({ set_auto_grow() {}, on() {}, focus() {}, value: () => '' }) };",
+        "export const Scrollbar = { vertical: () => ({}) };",
+      ].join("\n"),
+    );
+    await Bun.write(
+      path.join(tempDir, "herdr.js"),
+      [
+        "let brimReply = { code: 1, stdout: '', stderr: 'offline' };",
+        "export const setBrimReply = (reply) => { brimReply = reply; };",
+        "export const run = () => null;",
+        "export const props = () => ({ action: 'new', space: 'sp1' });",
+        "export const closeOverlay = () => null;",
+        "export const theme = () => ({});",
+        "export const spaces = () => [{ id: 'sp1', name: 'monorepo', folder: 'C:/Users/Jerred/Git/monorepo', machine: null, tabs: [] }];",
+        "export const panes = () => [];",
+        "export const exec = (command) => Promise.resolve(command === 'brim' ? brimReply : { code: 1, stdout: '', stderr: '' });",
+        "export const readTextFile = () => Promise.resolve(null);",
+        "export const home = () => 'C:/Users/Jerred';",
+        `export const knownAgents = () => Promise.resolve(${JSON.stringify(WINDOWS_KNOWN_AGENTS)});`,
+        "export const window = () => ({ platform: 'windows' });",
+        "export const checking = () => true;",
+      ].join("\n"),
+    );
+    await Bun.write(
+      path.join(tempDir, "main.js"),
+      rawMain
+        .replace('from "gpui-kit"', 'from "./gpui-kit.js"')
+        .replace('from "gpui-base"', 'from "./gpui-base.js"')
+        .replace('from "herdr"', 'from "./herdr.js"'),
+    );
+
+    const runnerPath = path.join(tempDir, "runner.js");
+    await Bun.write(
+      runnerPath,
+      [
+        "import Worktree from './main.js';",
+        "import { setBrimReply } from './herdr.js';",
+        "const cx = { focus_handle: () => ({ focus() {} }), timer: { after() {} }, notify() {}, spawn() {} };",
+        "const offline = new Worktree();",
+        "offline.init({}, cx);",
+        "await offline.loadAgents(cx);",
+        "export const offlineAgents = offline.agents;",
+        `setBrimReply({ code: 0, stdout: ${JSON.stringify(SAMPLE_BRIM_JSON)}, stderr: '' });`,
+        "const online = new Worktree();",
+        "online.init({}, cx);",
+        "await online.loadAgents(cx);",
+        "export const onlineAgents = online.agents;",
+      ].join("\n"),
+    );
+
+    const mod: unknown = await import(pathToFileURL(runnerPath).href);
+    const AgentResultSchema = z.object({
+      choices: z.array(
+        z.object({
+          provider: z.string().nullable(),
+          available: z.boolean().optional(),
+          reason: z.string().optional(),
+        }),
+      ),
+      ranked: z.number(),
+      other: z.number(),
+      unavailable: z.number(),
+      unranked: z.boolean().optional(),
+    });
+    const parsed = z
+      .object({
+        offlineAgents: AgentResultSchema,
+        onlineAgents: AgentResultSchema,
+      })
+      .parse(mod);
+
+    expect(parsed.offlineAgents.unranked).toBe(true);
+    expect(parsed.offlineAgents.choices.map((entry) => entry.provider)).toEqual(
+      ["claude-code", "codex", "antigravity", "cursor", "grok", "muse", null],
+    );
+
+    expect(parsed.onlineAgents.unranked).toBe(false);
+    expect(parsed.onlineAgents.ranked).toBe(2);
+    expect(parsed.onlineAgents.other).toBe(1);
+    expect(parsed.onlineAgents.unavailable).toBe(3);
+    expect(parsed.onlineAgents.choices.map((entry) => entry.provider)).toEqual([
+      "claude-code",
+      "antigravity",
+      "muse",
+      "codex",
+      "cursor",
+      "grok",
+      null,
+    ]);
+    expect(
+      parsed.onlineAgents.choices.find((entry) => entry.provider === "codex")
+        ?.reason,
+    ).toBe("5-hour exhausted (100% used)");
+  } finally {
+    await rm(tempDir, { recursive: true, force: true });
+  }
+});
+
+test("my-takeover on Windows includes all installed providers and preserves Brim unavailable reasons", async () => {
+  const tempDir = await mkdtemp(path.join(os.tmpdir(), "takeover-win-test-"));
+  try {
+    const agentsSource = await Bun.file(
+      path.join(modsDir, "my-takeover/agents.js"),
+    ).text();
+    const rawMain = await Bun.file(
+      path.join(modsDir, "my-takeover/main.js"),
+    ).text();
+    await Bun.write(path.join(tempDir, "agents.js"), agentsSource);
+    await Bun.write(
+      path.join(tempDir, "gpui-kit.js"),
+      "export class View {} export const div = () => ({}); export const svg = () => ({});\n",
+    );
+    await Bun.write(
+      path.join(tempDir, "gpui-base.js"),
+      [
+        "export const v_flex = () => ({});",
+        "export const h_flex = () => ({});",
+        "export const Scrollbar = { vertical: () => ({}) };",
+        "export const Textarea = { new: () => ({}) };",
+        "export const TextareaState = { new: () => ({ set_auto_grow() {}, on() {}, focus() {}, value: () => '' }) };",
+      ].join("\n"),
+    );
+    await Bun.write(
+      path.join(tempDir, "herdr.js"),
+      [
+        "export const checking = () => true;",
+        "export const props = () => ({ terminal: 't3n', pane: 'p1', tab: 'tb1', space: 'sp1' });",
+        "export const closeOverlay = () => null;",
+        "export const theme = () => ({});",
+        "export const spaces = () => [{ id: 'sp1', name: 'monorepo', folder: 'C:/Users/Jerred/Git/monorepo', machine: null, active: true, tabs: [{ id: 'tb1', index: 1, name: '1', named: false, active: true, panes: 1 }] }];",
+        "export const machines = () => [{ name: null, layout: 'ready' }];",
+        "export const panes = () => [{ pane: 'p1', terminal: 't3n', tab: 'tb1', title: 'work', cwd: 'C:/Users/Jerred/Git/monorepo', app: 'codex', status: 'idle', focused: true, program: { key: 'codex', name: 'Codex', agent: true } }];",
+        "export const agents = () => [];",
+        "export const terminals = () => [{ address: 't3n', state: 'live' }];",
+        "export const focused = () => null;",
+        `export const exec = (command) => Promise.resolve(command === 'brim' ? { code: 0, stdout: ${JSON.stringify(SAMPLE_BRIM_JSON)}, stderr: '' } : { code: 1, stdout: '', stderr: '' });`,
+        "export const hc = () => Promise.resolve({ code: 0, stdout: '{}', stderr: '' });",
+        "export const readTextFile = () => Promise.resolve(null);",
+        "export const home = () => 'C:/Users/Jerred';",
+        `export const knownAgents = () => Promise.resolve(${JSON.stringify(WINDOWS_KNOWN_AGENTS)});`,
+        "export const window = () => ({ platform: 'windows' });",
+      ].join("\n"),
+    );
+    await Bun.write(
+      path.join(tempDir, "main.js"),
+      rawMain
+        .replace('from "gpui-kit"', 'from "./gpui-kit.js"')
+        .replace('from "gpui-base"', 'from "./gpui-base.js"')
+        .replace('from "herdr"', 'from "./herdr.js"'),
+    );
+
+    const runnerPath = path.join(tempDir, "runner.js");
+    await Bun.write(
+      runnerPath,
+      [
+        "import Takeover from './main.js';",
+        "const cx = { focus_handle: () => ({ focus() {} }), timer: { after() {} }, notify() {}, spawn() {} };",
+        "const view = new Takeover();",
+        "view.init({}, cx);",
+        "view.windowsTarget = true;",
+        "await view.loadAgents(cx, view.machineLoadSeq);",
+        "export const loaded = view.agents;",
+      ].join("\n"),
+    );
+
+    const mod: unknown = await import(pathToFileURL(runnerPath).href);
+    const parsed = z
+      .object({
+        loaded: z.object({
+          choices: z.array(
+            z.object({
+              provider: z.string(),
+              current: z.boolean().optional(),
+              reason: z.string().optional(),
+            }),
+          ),
+          ranked: z.number(),
+          other: z.number(),
+          unavailable: z.number(),
+          unranked: z.boolean().optional(),
+        }),
+      })
+      .parse(mod);
+
+    expect(parsed.loaded.unranked).toBe(false);
+    expect(parsed.loaded.ranked).toBe(2);
+    expect(parsed.loaded.other).toBe(1);
+    expect(parsed.loaded.unavailable).toBe(3);
+    expect(parsed.loaded.choices.map((entry) => entry.provider)).toEqual([
+      "claude-code",
+      "antigravity",
+      "muse",
+      "cursor",
+      "grok",
+      "codex",
+    ]);
+    expect(parsed.loaded.choices.at(-1)?.current).toBe(true);
+    expect(parsed.loaded.choices.at(-1)?.reason).toBe("current — taking over");
+  } finally {
+    await rm(tempDir, { recursive: true, force: true });
+  }
+});

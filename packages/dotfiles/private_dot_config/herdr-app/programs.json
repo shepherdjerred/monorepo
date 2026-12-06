@@ -1,0 +1,16 @@
+{
+  "programs": {
+    "cursor": {
+      "run": ["cursor-agent"]
+    },
+    "muse": {
+      "name": "Meta Muse",
+      "icon": "icons/muse.svg",
+      "tint": true,
+      "tile": "#1c1d21",
+      "color": "#ffffff",
+      "agent": true,
+      "run": ["muse"]
+    }
+  }
+}
