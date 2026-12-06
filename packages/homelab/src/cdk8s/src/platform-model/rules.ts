@@ -310,6 +310,7 @@ export const RULES: readonly Rule[] = [
       definitions.scopedCredentials
         .filter(
           (credential) =>
+            credential.consumer !== "external" &&
             !kubernetes.onePasswordItems.some(
               (item) =>
                 item.item === credential.itemTitle &&

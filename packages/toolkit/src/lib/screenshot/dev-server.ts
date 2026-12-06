@@ -4,12 +4,24 @@
  */
 import net from "node:net";
 import { repoRoot } from "#lib/deployed/git.ts";
-import type { PackageEntry } from "./types.ts";
+import type { PackageEntry, ServerMode } from "./types.ts";
 
 export type DevServerHandle = {
   baseUrl: string;
   port: number;
   stop: () => Promise<void>;
+};
+
+export type EnsureDevServerOptions = {
+  envOverrides?: Record<string, string> | undefined;
+  timeoutMs?: number | undefined;
+  mode?: ServerMode | undefined;
+  /**
+   * Register the spawned server's teardown with the orchestrator the moment
+   * it exists — before we start waiting for readiness — so a SIGINT during
+   * the startup interval still stops the child. See screenshotCommand.
+   */
+  registerCleanup?: ((cleanup: () => Promise<void>) => void) | undefined;
 };
 
 const HUB_DEFAULT_API_PORT = 7341;
@@ -280,37 +292,51 @@ async function buildScoutDevWebLaunch(
   };
 }
 
+export type IsolatedLaunch = {
+  port: number;
+  command: string[];
+  env: Record<string, string>;
+  host: "localhost" | "127.0.0.1";
+};
+
 export async function buildIsolatedDevLaunch(
   entry: PackageEntry,
   envOverrides: Record<string, string> = {},
-): Promise<{ port: number; command: string[]; env: Record<string, string> }> {
+  mode: ServerMode = "dev",
+): Promise<IsolatedLaunch> {
+  const usePreview = mode === "preview" && entry.previewCommand !== undefined;
+  if (mode === "preview" && entry.previewCommand === undefined) {
+    console.error(
+      `${entry.alias}: previewCommand is not configured; falling back to devCommand.`,
+    );
+  }
+  const baseCommand = usePreview
+    ? (entry.previewCommand ?? entry.devCommand)
+    : entry.devCommand;
+
   switch (entry.devRunner) {
     case "astro": {
       const port = await allocateFreePort(entry.expectedPort);
+      const flags = usePreview
+        ? ["--", "--port", String(port), "--host", "127.0.0.1"]
+        : ["--", "--ignore-lock", "--port", String(port)];
       return {
         port,
-        command: [
-          ...entry.devCommand,
-          "--",
-          "--ignore-lock",
-          "--port",
-          String(port),
-        ],
+        command: [...baseCommand, ...flags],
         env: { ...envOverrides },
+        host: usePreview ? "127.0.0.1" : "localhost",
       };
     }
     case "vite": {
       const port = await allocateFreePort(entry.expectedPort);
+      const flags = usePreview
+        ? ["--", "--port", String(port), "--host", "127.0.0.1", "--strictPort"]
+        : ["--", "--port", String(port), "--strictPort"];
       return {
         port,
-        command: [
-          ...entry.devCommand,
-          "--",
-          "--port",
-          String(port),
-          "--strictPort",
-        ],
+        command: [...baseCommand, ...flags],
         env: { ...envOverrides },
+        host: usePreview ? "127.0.0.1" : "localhost",
       };
     }
     case "port-env": {
@@ -322,17 +348,44 @@ export async function buildIsolatedDevLaunch(
       );
       return {
         port,
-        command: [...entry.devCommand],
-        env: {
-          ...envOverrides,
-          PORT: String(port),
-        },
+        command: [...baseCommand],
+        env: { ...envOverrides, PORT: String(port) },
+        host: "localhost",
       };
     }
-    case "hub-dev-fixture":
-      return buildHubDevFixtureLaunch(entry, envOverrides);
-    case "scout-dev-web":
-      return buildScoutDevWebLaunch(entry, envOverrides);
+    case "hub-dev-fixture": {
+      const hubLaunch = await buildHubDevFixtureLaunch(entry, envOverrides);
+      return { ...hubLaunch, command: [...baseCommand], host: "localhost" };
+    }
+    case "scout-dev-web": {
+      const scoutLaunch = await buildScoutDevWebLaunch(entry, envOverrides);
+      return { ...scoutLaunch, command: [...baseCommand], host: "localhost" };
+    }
+  }
+}
+
+async function runBuildStep(
+  entry: PackageEntry,
+  root: string,
+  envOverrides: Record<string, string> | undefined,
+): Promise<void> {
+  if (entry.buildCommand === undefined) return;
+  const proc = Bun.spawn(entry.buildCommand, {
+    cwd: `${root}/${entry.cwd}`,
+    env: { ...devServerEnvironment(), ...envOverrides, BROWSER: "none" },
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [stdout, stderr, exitCode] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  if (exitCode !== 0) {
+    throw new Error(
+      `${entry.alias}: build command (${entry.buildCommand.join(" ")}) exited with code ${String(exitCode)}.\n--- output ---\n${stdout}${stderr}`,
+    );
   }
 }
 
@@ -396,18 +449,10 @@ async function assertChildAlive(
 
 export async function ensureDevServer(
   entry: PackageEntry,
-  options: {
-    envOverrides?: Record<string, string> | undefined;
-    timeoutMs?: number | undefined;
-    /**
-     * Register the spawned server's teardown with the orchestrator the moment
-     * it exists — before we start waiting for readiness — so a SIGINT during
-     * the startup interval still stops the child. See screenshotCommand.
-     */
-    registerCleanup?: ((cleanup: () => Promise<void>) => void) | undefined;
-  } = {},
+  options: EnsureDevServerOptions = {},
 ): Promise<DevServerHandle> {
   const timeoutMs = options.timeoutMs ?? 60_000;
+  const mode: ServerMode = options.mode ?? "dev";
   const readyPath = entry.readyPath ?? entry.defaultRoute;
 
   const root = await repoRoot();
@@ -417,8 +462,16 @@ export async function ensureDevServer(
     );
   }
 
-  const launch = await buildIsolatedDevLaunch(entry, options.envOverrides);
-  const baseUrl = `http://localhost:${String(launch.port)}`;
+  if (mode === "preview") {
+    await runBuildStep(entry, root, options.envOverrides);
+  }
+
+  const launch = await buildIsolatedDevLaunch(
+    entry,
+    options.envOverrides,
+    mode,
+  );
+  const baseUrl = `http://${launch.host}:${String(launch.port)}`;
 
   // `detached` puts the child in its own process group so `stop()` can signal
   // the whole tree (dev commands spawn descendants).

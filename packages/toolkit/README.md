@@ -2121,15 +2121,16 @@ the unsafe setting without printing its value, including for help commands.
 Option names are checked after ArgoCD-compatible quote and escape parsing;
 header values and root paths containing the same text are preserved.
 
-| Commands                                                                                                        | Registered backend             |
-| --------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `woodpecker`, `pr health`, `pr land`, `posthog`, `cf`, `argocd`, `grafana`, `prom`, `loki`, `tempo`, `temporal` | 1Password service account      |
-| `talosctl`, `kube credential`, `aws credential`, `run`                                                          | 1Password service account      |
-| `discord`                                                                                                       | macOS Keychain / Windows DPAPI |
-| `scout ops` (`SCOUT_OPERATIONS_TOKEN_BETA`, `SCOUT_OPERATIONS_TOKEN_PROD`)                                      | 1Password service account      |
-| `flags --machine` (`FLAGS_MACHINE_TOKEN`)                                                                       | 1Password service account      |
-| `brim sync pull` (`BRIM_SYNC_AGE_HYBRID_IDENTITY`, `BRIM_SYNC_AGE_IDENTITY`)                                    | 1Password service account      |
-| `brim sync` in broker mode (`BRIM_SYNC_S3_ACCESS_KEY_ID`, `BRIM_SYNC_S3_SECRET_ACCESS_KEY`)                     | 1Password service account      |
+| Commands                                                                                                                      | Registered backend             |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `woodpecker`, `pr health`, `pr land`, `posthog`, `cf`, `edge`, `argocd`, `grafana`, `prom`, `loki`, `tempo`, `temporal`       | 1Password service account      |
+| `gsc` (`GSC_SERVICE_ACCOUNT_JSON`), `perf` (`GOOGLE_WEB_INSIGHTS_API_KEY`), `bing` (`BING_WEBMASTER_API_KEY`, `INDEXNOW_KEY`) | 1Password service account      |
+| `talosctl`, `kube credential`, `aws credential`, `run`                                                                        | 1Password service account      |
+| `discord`                                                                                                                     | macOS Keychain / Windows DPAPI |
+| `scout ops` (`SCOUT_OPERATIONS_TOKEN_BETA`, `SCOUT_OPERATIONS_TOKEN_PROD`)                                                    | 1Password service account      |
+| `flags --machine` (`FLAGS_MACHINE_TOKEN`)                                                                                     | 1Password service account      |
+| `brim sync pull` (`BRIM_SYNC_AGE_HYBRID_IDENTITY`, `BRIM_SYNC_AGE_IDENTITY`)                                                  | 1Password service account      |
+| `brim sync` in broker mode (`BRIM_SYNC_S3_ACCESS_KEY_ID`, `BRIM_SYNC_S3_SECRET_ACCESS_KEY`)                                   | 1Password service account      |
 
 The registry in `src/lib/credential-registry.ts` owns the variable names and
 secret locators; `src/lib/credentials.ts` resolves them. Backend failures are errors; a missing Keychain secret does not
@@ -2602,6 +2603,76 @@ Scheduled work in this repository normally belongs to Temporal, but this job
 acts on one workstation's local filesystem and needs that login session's
 Herdr terminals, process list, and `gh` credentials; a cluster worker can
 reach none of them.
+
+## Web insights, search, edge & performance
+
+Five commands cover public site discovery, edge/AI-crawler telemetry, Core Web Vitals, Lighthouse, and SEO audits. All validate `--help` and CLI arguments before lazily resolving credentials.
+
+### Google Search Console (`toolkit gsc`)
+
+Read-only (`webmasters.readonly`) queries backed by `GSC_SERVICE_ACCOUNT_JSON` (minted into 1Password item `toolkit-google-web-insights` by the `google` OpenTofu stack; add the output service account email as a Restricted user on each Search Console property).
+
+```bash
+toolkit gsc sites [--json]
+toolkit gsc query --site sjer.red [--since 28d | --start YYYY-MM-DD --end YYYY-MM-DD] \
+  [--dimensions query,page] [--filter query~minecraft] [--type web] [--state final|all] [--limit 50] [--json]
+toolkit gsc inspect --site sjer.red https://sjer.red/ [--lang en-US] [--json]
+toolkit gsc sitemaps --site sjer.red [feedpath] [--json]
+```
+
+### Bing Webmaster Tools & IndexNow (`toolkit bing`)
+
+Backed by `BING_WEBMASTER_API_KEY` and `INDEXNOW_KEY` (stored in 1Password item `toolkit-bing-webmaster`, section `credentials`). `indexnow` verifies `https://<host>/<key>.txt` returns HTTP `200` with matching content before posting unless `--skip-verify` is passed.
+
+```bash
+toolkit bing sites [--json]
+toolkit bing queries --site sjer.red [--limit 50] [--json]
+toolkit bing pages --site sjer.red [--limit 50] [--json]
+toolkit bing traffic --site sjer.red [--limit 30] [--json]
+toolkit bing crawl --site sjer.red [--limit 30] [--json]
+toolkit bing issues --site sjer.red [--limit 50] [--json]
+toolkit bing sitemaps --site sjer.red [--json]
+toolkit bing url-info --site sjer.red https://sjer.red/ [--json]
+toolkit bing indexnow <url...> [--key <key>] [--dry-run] [--json]
+toolkit bing indexnow --sitemap https://sjer.red/sitemap-index.xml [--dry-run] [--json]
+```
+
+### Cloudflare Edge Analytics (`toolkit edge`)
+
+Reuses `CF_API_TOKEN` across Free-plan Cloudflare REST and GraphQL Analytics datasets without shadowing the `toolkit cf` passthrough. Pass `--host` on shared zones (such as `sjer.red`) to separate public sites from homelab subdomains.
+
+```bash
+toolkit edge zones [--json]
+toolkit edge summary --zone sjer.red [--since 7d|30d] [--json]
+toolkit edge hosts --zone sjer.red [--since 24h|7d] [--limit 25] [--json]
+toolkit edge paths --zone sjer.red [--host sjer.red] [--since 24h] [--status 4xx|5xx|404|530] [--limit 25] [--json]
+toolkit edge statuses --zone sjer.red [--host sjer.red] [--since 24h] [--json]
+toolkit edge bots --zone sjer.red [--host sjer.red] [--since 24h] [--category ai-search|ai-training|search|all] [--paths] [--settings] [--json]
+toolkit edge rum [--site statically-typed.com] [--since 24h|7d] [--json]
+toolkit edge dns --zone sjer.red [--since 24h|7d] [--rcode NXDOMAIN|SERVFAIL] [--limit 25] [--json]
+toolkit edge r2 [--bucket jerred-archives] [--since 24h|7d] [--json]
+toolkit edge speed --zone sjer.red [--json]
+```
+
+### Performance, Core Web Vitals & Local Lighthouse (`toolkit perf`)
+
+Hosted queries (`psi`, `cwv`, `history`) use `GOOGLE_WEB_INSIGHTS_API_KEY`; `local` needs no credentials and runs workspace-pinned `lighthouse` via Node against local Chrome. For workspace aliases (`sjer-red`, `ts-mc-docs`, `landing-pages`, `docs-wiki`, `glitter-boys`, `scout-marketing`, etc.), `local` builds and serves `preview` on an isolated free port by default (`--dev` opts into the dev server).
+
+```bash
+toolkit perf psi https://sjer.red/ [--strategy mobile|desktop] [--categories performance,accessibility,best-practices,seo] [--json]
+toolkit perf cwv https://sjer.red/ [--origin] [--form-factor phone|desktop|tablet|all] [--fallback-origin] [--json]
+toolkit perf history https://sjer.red/ [--origin] [--form-factor phone|desktop|tablet|all] [--weeks 25] [--fallback-origin] [--json]
+toolkit perf local sjer-red / [--preset mobile|desktop] [--dev] [--html /tmp/lh.html] [--min-score performance=90,seo=95] [--json]
+```
+
+### SEO & Sitemap Auditor (`toolkit seo`)
+
+Zero-credential audit of `robots.txt`, recursive sitemaps, HTTP status/redirects, `<title>`, meta description, canonicals, accidental `noindex`, OpenGraph tags + live `og:image` checks, and JSON-LD validity against a live URL or a workspace package alias.
+
+```bash
+toolkit seo check https://sjer.red [--limit 100] [--concurrency 8] [--strict] [--json]
+toolkit seo check sjer-red [--route /] [--limit 25] [--dev] [--strict] [--json]
+```
 
 ## Configuration
 

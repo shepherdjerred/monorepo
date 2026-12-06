@@ -506,6 +506,8 @@
     },
     "packages/toolkit": {
       "entry": ["scripts/**/*.ts", "test/**/*.ts", "test-integration/**/*.ts"],
+      // Lighthouse is spawned via Node subprocess so its dynamic audit assets stay outside dist/toolkit.
+      "ignoreDependencies": ["lighthouse"],
       "project": [
         "src/**/*.{ts,tsx}",
         "scripts/**/*.ts",

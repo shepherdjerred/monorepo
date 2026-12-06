@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { resolvePackage } from "#lib/screenshot/catalog.ts";
 import {
   allocateFreePort,
@@ -166,6 +166,54 @@ describe("screenshot dev-server port allocation", () => {
     for (const port of ports) {
       expect(port).toBeGreaterThanOrEqual(1);
       expect(port).toBeLessThanOrEqual(65_535);
+    }
+  });
+
+  test("builds preview launch with --port and --host 127.0.0.1 for Astro entries", async () => {
+    const launch = await buildIsolatedDevLaunch(
+      resolvePackage("ts-mc-docs"),
+      {},
+      "preview",
+    );
+    expect(launch.host).toBe("127.0.0.1");
+    expect(launch.command).toEqual([
+      "bun",
+      "run",
+      "preview",
+      "--",
+      "--port",
+      String(launch.port),
+      "--host",
+      "127.0.0.1",
+    ]);
+  });
+
+  test("falls back to devCommand with stderr warning when previewCommand is unset", async () => {
+    const errors: string[] = [];
+    const stderrSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation((...args: unknown[]) => {
+        errors.push(args.map(String).join(" "));
+      });
+    try {
+      const launch = await buildIsolatedDevLaunch(
+        resolvePackage("media"),
+        {},
+        "preview",
+      );
+      expect(launch.host).toBe("localhost");
+      expect(launch.command).toEqual([
+        "bun",
+        "run",
+        "dev:fixture",
+        "--",
+        "--port",
+        String(launch.port),
+        "--strictPort",
+      ]);
+      expect(errors.join("\n")).toContain("previewCommand is not configured");
+    } finally {
+      stderrSpy.mockRestore();
     }
   });
 });

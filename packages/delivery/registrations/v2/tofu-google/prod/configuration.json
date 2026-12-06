@@ -1,7 +1,7 @@
 {
-  "id": "tofu-google/prod/3",
+  "id": "tofu-google/prod/4",
   "content": {
-    "desired-state.json": "{\n  \"$schema\": \"../platform-desired-state.schema.json\",\n  \"platform\": \"google\",\n  \"google_billing_account_id\": \"01D511-F70137-084AF1\",\n  \"google_quota_project_id\": \"sjerred-llm-admin\",\n  \"google_workloads\": {}\n}\n"
+    "desired-state.json": "{\n  \"$schema\": \"../platform-desired-state.schema.json\",\n  \"platform\": \"google\",\n  \"google_billing_account_id\": \"01D511-F70137-084AF1\",\n  \"google_quota_project_id\": \"sjerred-llm-admin\",\n  \"google_workloads\": {},\n  \"google_web_insights\": {\n    \"project_id\": \"sjerred-web-insights\",\n    \"display_name\": \"Web Insights\",\n    \"service_account_key_revision\": 1,\n    \"api_key_revision\": 1,\n    \"onepassword_item_title\": \"toolkit-google-web-insights\"\n  }\n}\n"
   },
   "forwardOnly": []
 }

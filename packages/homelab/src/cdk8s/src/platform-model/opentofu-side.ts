@@ -238,6 +238,27 @@ const TitledEntriesSchema = z.record(
   z.looseObject({ title: z.string() }),
 );
 
+const NULLABLE_SINGLETON_LOCAL =
+  /^\$\{var\.(\w+) == null \? \{\} : \{ \w+ = var\.(\w+) \}\}$/;
+
+type DesiredStateSource = { variable: string; singleton: boolean };
+
+function desiredStateSourceForForEach(
+  stack: Stack,
+  source = "",
+): DesiredStateSource | undefined {
+  const direct = /^var\.(\w+)$/.exec(source)?.[1];
+  if (direct !== undefined) return { variable: direct, singleton: false };
+  const localName = /^local\.(\w+)$/.exec(source)?.[1];
+  if (localName === undefined) return undefined;
+  const localExpression = stack.locals[localName];
+  if (typeof localExpression !== "string") return undefined;
+  const match = NULLABLE_SINGLETON_LOCAL.exec(localExpression);
+  return match?.[1] !== undefined && match[1] === match[2]
+    ? { variable: match[1], singleton: true }
+    : undefined;
+}
+
 /** Titles a `for_each` item resource takes from its stack's own data. */
 function onePasswordTitles(stack: Stack, item: Resource): string[] {
   const literal = text(item, "title");
@@ -253,7 +274,7 @@ function onePasswordTitles(stack: Stack, item: Resource): string[] {
   }
   if (
     title === "each.value.onepassword_item_title" &&
-    source?.startsWith("var.") === true
+    desiredStateSourceForForEach(stack, source) !== undefined
   )
     // The platform model reads these titles from the same desired state.
     return [];
@@ -262,10 +283,31 @@ function onePasswordTitles(stack: Stack, item: Resource): string[] {
   );
 }
 
-const DesiredStateTitlesSchema = z.record(
-  z.string(),
-  z.looseObject({ onepassword_item_title: z.string() }),
-);
+const DesiredStateTitleSchema = z.looseObject({
+  onepassword_item_title: z.string(),
+});
+const DesiredStateTitlesSchema = z.record(z.string(), DesiredStateTitleSchema);
+
+async function readDesiredStateTitles(
+  stackName: string,
+  desiredSource: DesiredStateSource,
+): Promise<string[]> {
+  const desiredState: unknown = await Bun.file(
+    path.join(TOFU_ROOT, stackName, "desired-state.json"),
+  ).json();
+  const rawValue = z
+    .looseObject({ [desiredSource.variable]: z.unknown() })
+    .parse(desiredState)[desiredSource.variable];
+  if (desiredSource.singleton) {
+    return rawValue === null || rawValue === undefined
+      ? []
+      : [DesiredStateTitleSchema.parse(rawValue).onepassword_item_title];
+  }
+  const workloads = DesiredStateTitlesSchema.parse(rawValue);
+  return Object.values(workloads).map(
+    (workload) => workload.onepassword_item_title,
+  );
+}
 
 async function readOnePasswordItems(
   stack: Stack,
@@ -279,23 +321,12 @@ async function readOnePasswordItems(
     if (vault === undefined)
       throw new Error(`${stack.name}: ${resource} has no resolvable vault`);
     const titles = onePasswordTitles(stack, item);
-    const variable = /^var\.(\w+)$/.exec(
-      unwrapInterpolation(item.attributes.get("for_each")) ?? "",
-    )?.[1];
-    if (variable !== undefined && titles.length === 0) {
-      const desiredState: unknown = await Bun.file(
-        path.join(TOFU_ROOT, stack.name, "desired-state.json"),
-      ).json();
-      const workloads = DesiredStateTitlesSchema.parse(
-        z.looseObject({ [variable]: z.unknown() }).parse(desiredState)[
-          variable
-        ],
-      );
-      titles.push(
-        ...Object.values(workloads).map(
-          (workload) => workload.onepassword_item_title,
-        ),
-      );
+    const desiredSource = desiredStateSourceForForEach(
+      stack,
+      unwrapInterpolation(item.attributes.get("for_each")),
+    );
+    if (desiredSource !== undefined && titles.length === 0) {
+      titles.push(...(await readDesiredStateTitles(stack.name, desiredSource)));
     }
     for (const title of titles)
       items.push({ stack: stack.name, resource, title, vault });

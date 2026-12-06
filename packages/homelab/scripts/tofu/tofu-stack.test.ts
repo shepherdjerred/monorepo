@@ -574,6 +574,47 @@ describe("committed platform desired state", () => {
   });
 });
 
+describe("google_web_insights desired state", () => {
+  test("validates google_web_insights when set or null", async () => {
+    const stackDir = await temporaryDirectory();
+    await Bun.write(
+      `${stackDir}/desired-state.json`,
+      JSON.stringify({
+        $schema: "../platform-desired-state.schema.json",
+        platform: "google",
+        google_billing_account_id: null,
+        google_quota_project_id: null,
+        google_workloads: {},
+        google_web_insights: null,
+      }),
+    );
+    await expect(
+      loadPlatformDesiredState(stackDir, "google"),
+    ).resolves.toMatchObject({ google_web_insights: null });
+
+    await Bun.write(
+      `${stackDir}/desired-state.json`,
+      JSON.stringify({
+        $schema: "../platform-desired-state.schema.json",
+        platform: "google",
+        google_billing_account_id: null,
+        google_quota_project_id: null,
+        google_workloads: {},
+        google_web_insights: {
+          project_id: "short",
+          display_name: "Web Insights",
+          service_account_key_revision: 1,
+          api_key_revision: 1,
+          onepassword_item_title: "toolkit-google-web-insights",
+        },
+      }),
+    );
+    await expect(loadPlatformDesiredState(stackDir, "google")).rejects.toThrow(
+      "project_id",
+    );
+  });
+});
+
 describe("platform credential handoffs", () => {
   test("collects handoffs nested in resource objects", () => {
     expect(
