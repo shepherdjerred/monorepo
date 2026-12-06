@@ -14,7 +14,6 @@ export type ParsedPageMetadata = {
   ogTitle: string | null;
   ogDescription: string | null;
   ogImage: string | null;
-  jsonLdCount: number;
 };
 
 const TITLE_MIN_LENGTH = 10;
@@ -284,37 +283,6 @@ function parseCanonical(
   return canonical;
 }
 
-function parseJsonLd(
-  html: string,
-  pageUrl: string,
-  issues: SeoIssue[],
-): number {
-  let jsonLdCount = 0;
-  for (const match of html.matchAll(
-    /<script\b([^>]*)>([\s\S]*?)<\/script>/giu,
-  )) {
-    const attrs = parseTagAttributes(match[1] ?? "");
-    const scriptType = (attrs["type"] ?? "")
-      .toLowerCase()
-      .split(";")[0]
-      ?.trim();
-    if (scriptType !== "application/ld+json") continue;
-    jsonLdCount += 1;
-    try {
-      JSON.parse((match[2] ?? "").trim());
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      issues.push({
-        severity: "error",
-        code: "invalid-json-ld",
-        message: `Invalid JSON-LD script #${String(jsonLdCount)}: ${msg}`,
-        url: pageUrl,
-      });
-    }
-  }
-  return jsonLdCount;
-}
-
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 export function isLoopbackOrigin(origin: string): boolean {
@@ -362,6 +330,9 @@ export function parsePageHtml(
     expectedCanonicalOrigin,
     issues,
   );
-  const jsonLdCount = parseJsonLd(html, pageUrl, issues);
-  return { title, ...meta, canonical, jsonLdCount };
+  return {
+    title,
+    ...meta,
+    canonical,
+  };
 }

@@ -2,6 +2,33 @@ import { test, expect, describe } from "vitest";
 import { PACKAGES, resolvePackage } from "#lib/screenshot/catalog.ts";
 import { repoRoot } from "#lib/deployed/git.ts";
 
+function assertBunRunScript(
+  scripts: Record<string, unknown>,
+  command: readonly string[],
+  alias: string,
+): void {
+  const [runner, runSubcommand, script] = command;
+  expect(runner).toBe("bun");
+  expect(runSubcommand).toBe("run");
+  if (script === undefined) {
+    throw new Error(`${alias}: command is missing a script name`);
+  }
+  expect(Object.keys(scripts)).toContain(script);
+}
+
+async function readPackageScripts(
+  pkgJsonPath: string,
+): Promise<Record<string, unknown>> {
+  const pkgJson: unknown = await Bun.file(pkgJsonPath).json();
+  return typeof pkgJson === "object" &&
+    pkgJson !== null &&
+    "scripts" in pkgJson &&
+    typeof pkgJson.scripts === "object" &&
+    pkgJson.scripts !== null
+    ? Object.fromEntries(Object.entries(pkgJson.scripts))
+    : {};
+}
+
 describe("screenshot package registry", () => {
   test("aliases are unique", () => {
     const aliases = PACKAGES.map((p) => p.alias);
@@ -27,34 +54,18 @@ describe("screenshot package registry", () => {
       throw new Error("not inside the monorepo (git rev-parse failed)");
     }
     for (const entry of PACKAGES) {
-      const [runner, runSubcommand, script] = entry.devCommand;
-      expect(runner).toBe("bun");
-      expect(runSubcommand).toBe("run");
-      if (script === undefined) {
-        throw new Error(`${entry.alias}: devCommand is missing a script name`);
+      const scripts = await readPackageScripts(
+        `${root}/${entry.cwd}/package.json`,
+      );
+      if (entry.devRunner === "static-dir") {
+        expect(entry.staticDir).toBeDefined();
+      } else {
+        assertBunRunScript(scripts, entry.devCommand, entry.alias);
       }
-
-      const pkgJsonPath = `${root}/${entry.cwd}/package.json`;
-      const pkgJson: unknown = await Bun.file(pkgJsonPath).json();
-      const scripts =
-        typeof pkgJson === "object" &&
-        pkgJson !== null &&
-        "scripts" in pkgJson &&
-        typeof pkgJson.scripts === "object" &&
-        pkgJson.scripts !== null
-          ? pkgJson.scripts
-          : {};
-      expect(Object.keys(scripts)).toContain(script);
-
       for (const extraCommand of [entry.buildCommand, entry.previewCommand]) {
-        if (extraCommand === undefined) continue;
-        const [extraRunner, extraSub, extraScript] = extraCommand;
-        expect(extraRunner).toBe("bun");
-        expect(extraSub).toBe("run");
-        if (extraScript === undefined) {
-          throw new Error(`${entry.alias}: command is missing a script name`);
+        if (extraCommand !== undefined) {
+          assertBunRunScript(scripts, extraCommand, entry.alias);
         }
-        expect(Object.keys(scripts)).toContain(extraScript);
       }
     }
   });
@@ -123,6 +134,29 @@ describe("screenshot package registry", () => {
       devRunner: "astro",
       expectedPort: 4321,
       defaultRoute: "/",
+    });
+    expect(resolvePackage("cross-compilers-site")).toMatchObject({
+      alias: "cross-compilers-site",
+      cwd: "packages/cross-compilers-site",
+      devRunner: "astro",
+    });
+    expect(resolvePackage("statically-typed")).toMatchObject({
+      alias: "statically-typed",
+      cwd: "packages/statically-typed",
+      devRunner: "port-env",
+    });
+    expect(resolvePackage("resume")).toMatchObject({
+      alias: "resume",
+      cwd: "packages/resume",
+      devRunner: "static-dir",
+      staticDir: ".",
+    });
+    expect(resolvePackage("webring")).toMatchObject({
+      alias: "webring",
+      cwd: "packages/webring",
+      devRunner: "static-dir",
+      staticDir: "docs",
+      buildCommand: ["bun", "run", "typedoc"],
     });
   });
 });

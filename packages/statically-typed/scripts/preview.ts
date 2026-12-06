@@ -1,6 +1,18 @@
 import { distRoot } from "./build.ts";
 
-export async function startPreview(root: URL = distRoot, port = 4326) {
+function resolveDefaultPort(): number {
+  const raw = Bun.env["PORT"];
+  if (raw === undefined || raw.trim().length === 0) return 4326;
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 65_535
+    ? parsed
+    : 4326;
+}
+
+export async function startPreview(
+  root: URL = distRoot,
+  port = resolveDefaultPort(),
+) {
   const routes = new Map<string, URL>(
     [
       "index.html",

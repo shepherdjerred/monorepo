@@ -21,7 +21,11 @@ Choose the matching `toolkit` surface instead of crafting raw API curls or guess
   - `cwv <url-or-origin>` — CrUX real-user p75 LCP/INP/CLS/FCP/TTFB; pass `--fallback-origin` when low-traffic URLs return `404`.
   - `history <url-or-origin>` — CrUX 25-week rolling p75 trends and deltas.
   - `local <pkg-or-url> [route]` — Local Lighthouse via Chrome. Uses production `preview` builds by default for accurate Performance scores; pass `--dev` only for fast Accessibility/SEO checks. Supports `--html <file>` and `--min-score performance=90,seo=95`.
-- **SEO & sitemap audit** (`toolkit seo`):
-  - `toolkit seo check <url-or-pkg>` — Zero-credential crawl of `robots.txt` + sitemaps checking HTTP status, redirects, `<title>`, meta description, canonicals, accidental `noindex`, OpenGraph tags + live `og:image` 200 checks, and JSON-LD validity.
+- **SEO, AI-readiness & sitemap audit** (`toolkit seo`):
+  - `toolkit seo check <url-or-pkg>` — Zero-credential crawl of `robots.txt` per-bot AI policy (search engines vs AI search/citation bots vs training crawlers), `/llms.txt` & `/llms-full.txt` (+ same-origin link checks), sitemaps, HTTP status/redirects, `<title>`, meta description, canonicals, accidental `noindex`, OpenGraph tags + live `og:image` 200 checks, JSON-LD schema & image checks, and bounded internal broken-link checks (`--max-links 50`, `--no-links`, `--no-ai`).
+- **Unified cross-source diagnosis** (`toolkit insights`):
+  - `toolkit insights report <site>` — Joins GSC (totals, top queries, striking-distance pos 5–20 queries, sitemaps vs `robots.txt`), Bing Webmaster Tools, Cloudflare Edge & AI-bot error rates (scoped to `--host`), first-party Analytics (`overview` + `ai-referrals`), and live `seo check` concurrently with graceful per-section degradation. Supports `--days 28`, `--skip-seo`, and `--json`.
+- **Single-boot local site quality battery** (`toolkit audit`):
+  - `toolkit audit <pkg-or-url>` — Boots a package preview server once and runs **axe-core WCAG 2.2 AA** (`--viewport desktop|mobile|both`, `--color-scheme light|dark|both`, `--fail-on serious|moderate|none`), **local Lighthouse** (`--preset mobile|desktop|both`, `--min-score`), enhanced **`seo check`**, and **`check-built-site-health.ts`** (automatically for local static packages with `validateDist: true`).
 
-Pair with `toolkit posthog` (`posthog-operations`) for on-site product events, AI referrals (`utm_source=chatgpt.com`, `$referring_domain`), and low-traffic real-user Web Vitals (`$web_vitals`). Never print or persist brokered keys or service-account JSON.
+Pair with `toolkit analytics ai-referrals` (`analytics-operations`) for first-party AI referral attribution, funnels, and field Web Vitals, and `toolkit posthog` (`posthog-operations`) for historical PostHog queries. Never print or persist brokered keys or service-account JSON.

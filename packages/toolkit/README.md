@@ -2600,7 +2600,7 @@ reach none of them.
 
 ## Web insights, search, edge & performance
 
-Five commands cover public site discovery, edge/AI-crawler telemetry, Core Web Vitals, Lighthouse, and SEO audits. All validate `--help` and CLI arguments before lazily resolving credentials.
+Seven commands cover public site discovery, edge/AI-crawler telemetry, Core Web Vitals, Lighthouse, SEO/AI-readiness audits, unified cross-source diagnosis, and a single-boot local site quality battery. All validate `--help` and CLI arguments before lazily resolving credentials.
 
 ### Google Search Console (`toolkit gsc`)
 
@@ -2659,13 +2659,32 @@ toolkit perf history https://sjer.red/ [--origin] [--form-factor phone|desktop|t
 toolkit perf local sjer-red / [--preset mobile|desktop] [--dev] [--html /tmp/lh.html] [--min-score performance=90,seo=95] [--json]
 ```
 
-### SEO & Sitemap Auditor (`toolkit seo`)
+### SEO, AI-Readiness & Sitemap Auditor (`toolkit seo`)
 
-Zero-credential audit of `robots.txt`, recursive sitemaps, HTTP status/redirects, `<title>`, meta description, canonicals, accidental `noindex`, OpenGraph tags + live `og:image` checks, and JSON-LD validity against a live URL or a workspace package alias.
+Zero-credential audit of `robots.txt` per-bot AI policy (search engines vs AI search/citation fetchers vs AI training crawlers), `/llms.txt` & `/llms-full.txt` (+ up to 20 same-origin markdown links), recursive sitemaps, HTTP status/redirects, `<title>`, meta description, canonicals, accidental `noindex`, OpenGraph tags + live `og:image` checks, JSON-LD schema/required-field/image validation, and bounded internal broken-link & multi-hop redirect checking against a live URL or a workspace package alias.
 
 ```bash
-toolkit seo check https://sjer.red [--limit 100] [--concurrency 8] [--strict] [--json]
+toolkit seo check https://sjer.red [--limit 100] [--max-links 50] [--no-links] [--no-ai] [--concurrency 8] [--strict] [--json]
 toolkit seo check sjer-red [--route /] [--limit 25] [--dev] [--strict] [--json]
+```
+
+### Unified Cross-Source Diagnosis (`toolkit insights`)
+
+Joins Google Search Console (totals, top queries, striking-distance pos 5–20 queries, sitemap status), Bing Webmaster Tools (`traffic`, `crawl`, `issues`, `sitemaps`), Cloudflare Edge (`summary`, host-scoped `statuses`, per-AI-bot error rates), first-party Analytics (`overview` + `ai-referrals`), and a live `seo check` concurrently with graceful per-section degradation.
+
+```bash
+toolkit insights report sjer.red [--days 28] [--skip-seo] [--analytics-url <url>] [--json]
+toolkit insights report docs.ts-mc.net --days 14
+```
+
+### Local Site Quality Battery (`toolkit audit`)
+
+Zero-credential single-boot local audit combining **axe-core WCAG 2.2 AA** (`wcag2a..wcag22aa`, excluding `astro-dev-toolbar`), **local Lighthouse**, enhanced **`seo check`**, and **`check-built-site-health.ts`** (automatically run for local static packages in preview mode with `validateDist: true`). Local workspace aliases include `sjer-red`, `glitter-boys`, `scout-marketing`, `ts-mc-docs`, `docs-wiki`, `landing-pages`, `cooklang-rich-preview`, `cross-compilers-site`, `statically-typed`, `better-skill-capped`, `resume`, and `webring`.
+
+```bash
+toolkit audit glitter-boys [--routes /,/about] [--max-routes 5] [--viewport desktop|mobile|both] [--color-scheme light|dark|both]
+toolkit audit sjer-red --preset both --min-score performance=90,accessibility=95,seo=95 --fail-on serious
+toolkit audit https://sjer.red/ --skip-site-health [--json]
 ```
 
 ## Configuration

@@ -85,7 +85,9 @@ Monorepo workflows:
   bing <SUBCOMMAND>            Bing Webmaster Tools and IndexNow URL submission
   edge <SUBCOMMAND>            Cloudflare edge, AI-bot, RUM, DNS, R2, and Speed analytics
   perf <SUBCOMMAND>            PageSpeed Insights, CrUX CWV, CrUX History, and local Lighthouse
-  seo <SUBCOMMAND>             Zero-credential SEO and sitemap audit
+  seo <SUBCOMMAND>             Zero-credential SEO, AI-readiness, and sitemap audit
+  insights <SUBCOMMAND>        Unified cross-source diagnosis (GSC + Bing + Edge + Analytics + SEO)
+  audit <PKG|URL>              Single-boot local site quality battery (axe + Lighthouse + SEO + health)
   tend <SUBCOMMAND>            Inspect and reap orphaned local dev resources
   expose <http|tcp> <PORT>     Expose a local port on Tailscale Serve with a lease
 
@@ -118,6 +120,8 @@ Examples:
   toolkit edge bots --zone sjer.red --host sjer.red --paths
   toolkit perf local sjer-red / --preset mobile
   toolkit seo check https://sjer.red --limit 25
+  toolkit insights report sjer.red
+  toolkit audit glitter-boys
   toolkit tend status
   toolkit expose http 3000
 `);
@@ -244,6 +248,13 @@ const SUBCOMMAND_HANDLERS = new Map<string, () => Promise<SubcommandHandler>>([
       import("./handlers/web-insights/seo.ts").then((m) => m.handleSeoCommand),
   ],
   [
+    "insights",
+    () =>
+      import("./handlers/web-insights/insights.ts").then(
+        (m) => m.handleInsightsCommand,
+      ),
+  ],
+  [
     "tend",
     async () => {
       const mod = await import("./commands/tend/tend.ts");
@@ -278,7 +289,8 @@ async function resolveCommandCredentials(
     command === "gsc" ||
     command === "bing" ||
     command === "edge" ||
-    command === "perf"
+    command === "perf" ||
+    command === "insights"
   ) {
     return;
   }
@@ -397,6 +409,12 @@ async function dispatchBuiltinCommand(
     case "brim": {
       const { handleBrimCommand } = await import("./handlers/brim.ts");
       await handleBrimCommand(args.slice(1));
+      return;
+    }
+    case "audit": {
+      const { handleAuditCommand } =
+        await import("./handlers/web-insights/audit.ts");
+      await handleAuditCommand(args.slice(1));
       return;
     }
     default:

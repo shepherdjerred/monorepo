@@ -28,6 +28,10 @@ const networkErrorFetch: IndexNowFetcher = async () => {
 };
 
 describe("IndexNow submission", () => {
+  test("uses the unified public IndexNow verification key", () => {
+    expect(INDEXNOW_KEY).toBe("cf4850de621ae187da7b7a92a827afd1");
+  });
+
   test("reads URLs from sitemap-0.xml and posts the expected payload", async () => {
     await withTempDist(async (distDir) => {
       await Bun.write(

@@ -12,7 +12,8 @@ export type DevRunner =
   | "vite"
   | "port-env"
   | "hub-dev-fixture"
-  | "scout-dev-web";
+  | "scout-dev-web"
+  | "static-dir";
 
 /** Whether `ensureDevServer` runs the dev server or builds and runs preview. */
 export type ServerMode = "dev" | "preview";
@@ -45,4 +46,6 @@ export type PackageEntry = {
   requiresAuth?: AuthFlow;
   /** Environment needed only by the isolated server process. */
   serverEnv?: Record<string, string>;
+  /** Package-relative directory served directly when `devRunner === "static-dir"`. */
+  staticDir?: string;
 };

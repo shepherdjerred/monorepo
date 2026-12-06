@@ -37,3 +37,45 @@ export function attachSignalCleanups(label: string): SignalCleanupHandle {
     },
   };
 }
+
+/** Terminate a detached child process group gracefully with a SIGKILL fallback. */
+export async function terminateProcessGroup(
+  proc: Bun.Subprocess<"ignore", "pipe", "pipe">,
+): Promise<void> {
+  if (process.platform === "win32") {
+    try {
+      const killer = Bun.spawn(
+        ["taskkill", "/T", "/F", "/PID", String(proc.pid)],
+        { stdout: "ignore", stderr: "ignore" },
+      );
+      await killer.exited;
+    } catch {
+      proc.kill();
+    }
+  } else {
+    try {
+      process.kill(-proc.pid, "SIGTERM");
+    } catch {
+      proc.kill();
+    }
+  }
+
+  let killTimer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    proc.exited,
+    new Promise((resolve) => {
+      killTimer = setTimeout(resolve, 5000);
+    }),
+  ]);
+  if (killTimer !== undefined) {
+    clearTimeout(killTimer);
+  }
+
+  if (proc.exitCode === null && process.platform !== "win32") {
+    try {
+      process.kill(-proc.pid, "SIGKILL");
+    } catch {
+      proc.kill("SIGKILL");
+    }
+  }
+}

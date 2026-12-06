@@ -16,3 +16,5 @@ Keep a successful response renderable through an ordinary refresh failure, with 
 Use Query to load expensive browser chunks and retain `networkMode: "always"` when an offline service worker can supply them. Keep durable synchronization and continuous subscriptions in their owning engines. Use the web stack reference to identify the exception and cover its lifecycle in verification.
 
 Prefer Vitest browser mode for browser component and integration tests, including accessibility checks. Retain Playwright for full-application flows and follow the repository's affected E2E requirements. Run the focused checks required by repository and package guidance.
+
+Before committing static site or frontend changes, run the single-boot local quality battery `toolkit audit <pkg>` (e.g. `toolkit audit sjer-red`, `toolkit audit glitter-boys`, `toolkit audit ts-mc-docs`) to verify axe-core WCAG 2.2 AA accessibility, Lighthouse Performance/SEO/Best Practices, technical SEO/AI-readiness/internal links, and built-artifact site health in one pass.
