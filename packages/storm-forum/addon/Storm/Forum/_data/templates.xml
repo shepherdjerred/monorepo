@@ -57,7 +57,7 @@
   </div></div></div>
 </xf:if>
   ]]></template>
-  <template type="public" title="storm_portal" version_id="4010970" version_string="4.1.9"><![CDATA[
+  <template type="public" title="storm_portal" version_id="4011070" version_string="4.1.10"><![CDATA[
 <xf:title>The Storm</xf:title>
 <xf:h1 hidden="true" />
 <xf:css src="storm_forum.less" />
