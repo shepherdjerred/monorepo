@@ -24,6 +24,9 @@
   // shared Bun cache, whose readers hold the collector's lock, and tasks'
   // `bunx` calls use BUN_INSTALL instead.
   "globalPassThroughEnv": [
+    // Local & nightly-only coverage collection toggle (`bun run verify:coverage`);
+    // passed through so it never invalidates PR/main cache hashes.
+    "CI_COLLECT_COVERAGE",
     "CI_FORMAT_CACHE_ROOT",
     // Vitest worker cap that scripts/verify.ts sets for its parallel tasks;
     // it changes scheduling, not results.

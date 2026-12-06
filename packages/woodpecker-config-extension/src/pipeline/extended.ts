@@ -43,6 +43,7 @@ import {
 /** Dispatcher-chosen identity of one request; echoed into the step's environment. */
 export const EXTENDED_REQUEST_VARIABLE = "CI_EXTENDED_REQUEST";
 export const EXTENDED_STEP_KEY = "verify-extended";
+export const COVERAGE_STEP_KEY = "verify-coverage-nightly";
 export const EXTENDED_SUPERSEDED_KEY = "extended-superseded";
 
 const Request = z.object({
@@ -159,6 +160,35 @@ export function extendedSteps(
     volumes: [BUN_CACHE, BUN_CACHE_CONTROL, UV_CACHE],
     concurrency: { limit: 1, group: EXTENDED_STEP_KEY },
   };
+  const coverageStep: CiStep = {
+    key: COVERAGE_STEP_KEY,
+    label: "verify (nightly coverage)",
+    image: images.base,
+    commands: diagnosticCommands(COVERAGE_STEP_KEY, [
+      ". ci/scripts/toolchain.sh",
+      "ci/scripts/bun-install.sh --frozen-lockfile",
+      // Read-only remote cache: reuse `^build` and `generate` artifacts while
+      // running `test:ci` uncached with `CI_COLLECT_COVERAGE=1` without writing
+      // coverage runs back to the shared cache.
+      'export TURBO_CACHE="remote:r"',
+      "bun --no-install run verify:coverage -- --output-logs=errors-only --summarize",
+    ]),
+    environment: {
+      ...TURBO_REMOTE_CACHE_ENVIRONMENT,
+      ...GRADLE_BUILD_CACHE_ENVIRONMENT,
+      ...SCCACHE_WEBDAV_ENVIRONMENT,
+      CI_CHANGED_BASE: "",
+      CI_COLLECT_COVERAGE: "1",
+      [EXTENDED_REQUEST_VARIABLE]: request.request,
+      [EXTENDED_SOURCE_VARIABLE]: request.source,
+    },
+    dependsOn: [],
+    timeoutMinutes: 90,
+    resources: TURBO_VERIFY_TIER,
+    secrets: [GITHUB_DOWNLOAD, TURBO_CACHE_TOKEN, ...HANDOFF_KEYS],
+    volumes: [BUN_CACHE, BUN_CACHE_CONTROL, UV_CACHE],
+    concurrency: { limit: 1, group: COVERAGE_STEP_KEY },
+  };
   const verify = grantSccacheWebdav(
     grantGradleBuildCache(
       signRemoteCacheSteps(
@@ -169,8 +199,18 @@ export function extendedSteps(
     ),
     "trusted",
   );
+  const coverage = grantSccacheWebdav(
+    grantGradleBuildCache(
+      signRemoteCacheSteps(
+        [withSharedToolCaches(withSharedBunCache(coverageStep))],
+        "trusted",
+      ),
+      "trusted",
+    ),
+    "trusted",
+  );
   const paper = stormE2eSteps(images).map((smoke) =>
     withSharedToolCaches(withSharedBunCache({ ...smoke, dependsOn: [] })),
   );
-  return [...verify, ...paper];
+  return [...verify, ...paper, ...coverage];
 }

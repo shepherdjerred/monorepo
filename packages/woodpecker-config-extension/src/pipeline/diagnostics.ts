@@ -5,7 +5,8 @@ export type DiagnosticWorkflow =
   | "verify"
   | "playwright-e2e"
   | "playwright-media-e2e"
-  | "verify-extended";
+  | "verify-extended"
+  | "verify-coverage-nightly";
 
 /** Toolchain bootstrap must run before Bun's shim can load the wrapper. */
 export function diagnosticCommands(

@@ -140,6 +140,7 @@ export const TaskDiagnosticsSchema = z.object({
     "playwright-e2e",
     "playwright-media-e2e",
     "verify-extended",
+    "verify-coverage-nightly",
   ]),
   startedAt: Timestamp,
   finishedAt: Timestamp,

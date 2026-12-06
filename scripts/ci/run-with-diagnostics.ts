@@ -19,6 +19,7 @@ const DIAGNOSTIC_WORKFLOWS = [
   "playwright-e2e",
   "playwright-media-e2e",
   "verify-extended",
+  "verify-coverage-nightly",
 ] as const satisfies readonly Identity["workflow"][];
 
 /** The workflow named on the command line, or undefined for anything else. */
@@ -122,6 +123,26 @@ export async function measureSccache(
   }
 }
 
+/** Best effort: upload JUnit test cases and optional coverage to Test Engine. */
+async function publishTestEngine(
+  identity: Identity,
+  root: string,
+): Promise<void> {
+  if (
+    (Bun.env["TEST_ENGINE_INGEST_URL"]?.trim() ?? "") === "" &&
+    (Bun.env["TEST_ENGINE_S3_ACCESS_KEY_ID"]?.trim() ?? "") === ""
+  ) {
+    return;
+  }
+  try {
+    const { uploadToTestEngine } =
+      await import("../lib/ci/test-engine-upload.ts");
+    await uploadToTestEngine({ root, identity });
+  } catch {
+    console.error("Test Engine upload failed; omitted");
+  }
+}
+
 export async function retainDiagnostics(
   identity: Identity,
   before: ReadonlySet<string>,
@@ -146,6 +167,7 @@ export async function retainDiagnostics(
   ]);
   if (testTimings !== undefined) report = { ...report, testTimings };
   if (sccache !== undefined) report = { ...report, sccache };
+  await publishTestEngine(identity, root);
   try {
     await upload(report);
     console.log(

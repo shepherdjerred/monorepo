@@ -824,6 +824,7 @@ describe("signed extended verification routing", () => {
     expect(body.configs.map((config) => config.name)).toEqual([
       ".woodpecker/verify-extended.yaml",
       ".woodpecker/paper-smoke-nightly.yaml",
+      ".woodpecker/verify-coverage-nightly.yaml",
     ]);
     const paper: unknown = parse(body.configs[1]?.data ?? "");
     expect(paper).toMatchObject({
@@ -911,6 +912,7 @@ describe("signed extended verification routing", () => {
     expect(body.configs.map((config) => config.name)).toEqual([
       ".woodpecker/verify-extended.yaml",
       ".woodpecker/paper-smoke-nightly.yaml",
+      ".woodpecker/verify-coverage-nightly.yaml",
     ]);
     expect(body.configs[1]?.data).toContain(verified);
     expect(body.configs[1]?.data).not.toContain(fixture.pipeline.commit);
