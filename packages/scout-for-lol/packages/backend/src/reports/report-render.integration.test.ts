@@ -28,11 +28,28 @@ import {
 import { runReport } from "#src/reports/runner.ts";
 import { loadPlayerDiscordIds } from "#src/reports/alias-mentions.ts";
 import { guildScope } from "#src/reports/duckdb/scope.ts";
+import {
+  productAnnouncementIntentKey,
+  reportRunAnnouncementId,
+} from "#src/temporal/notification/product/announcement.ts";
 
+const mocks = vi.hoisted(() => ({
+  freezeAnnouncementArtifact: vi.fn((bytes: Uint8Array, name: string) =>
+    Promise.resolve({
+      key: `product-announcements/${"a".repeat(64)}`,
+      digest: "a".repeat(64),
+      bytes: bytes.length,
+      name,
+    }),
+  ),
+}));
 vi.mock("#src/storage/s3-report-run.ts", () => ({
   saveReportRunImage: () => Promise.resolve("test-report.png"),
   saveReportRunVisualization: () =>
     Promise.resolve({ key: "test-report.visualization.json", size: 1 }),
+}));
+vi.mock("#src/temporal/notification/product/artifacts.ts", () => ({
+  freezeAnnouncementArtifact: mocks.freezeAnnouncementArtifact,
 }));
 
 // End-to-end coverage of the report DSL's declarative `RENDER` clause: real
@@ -706,24 +723,38 @@ describe("RENDER clause — charts", () => {
   }
 });
 
+async function createRunnerReport(input: {
+  ownerSuffix: string;
+  channelSuffix: string;
+  title: string;
+  queryText: string;
+}) {
+  return await prisma.report.create({
+    data: {
+      serverId,
+      ownerId: testAccountId(input.ownerSuffix),
+      channelId: testChannelId(input.channelSuffix),
+      title: input.title,
+      description: null,
+      queryText: input.queryText,
+      isEnabled: true,
+      isSystemManaged: false,
+      cronExpression: "0 0 * * *",
+      nextScheduledRunAt: now,
+      createdTime: now,
+      updatedTime: now,
+    },
+  });
+}
+
 describe("RENDER clause — full runner pipeline", () => {
   test("runReport renders a chart report and records a SUCCESS run", async () => {
     await seedFacts();
-    const report = await prisma.report.create({
-      data: {
-        serverId,
-        ownerId: testAccountId("717171001"),
-        channelId: testChannelId("717171002"),
-        title: "Solo Win Rate",
-        description: null,
-        queryText: `${BASE_QUERY} RENDER bar_chart WITH (y = win_rate)`,
-        isEnabled: true,
-        isSystemManaged: false,
-        cronExpression: "0 0 * * *",
-        nextScheduledRunAt: now,
-        createdTime: now,
-        updatedTime: now,
-      },
+    const report = await createRunnerReport({
+      ownerSuffix: "717171001",
+      channelSuffix: "717171002",
+      title: "Solo Win Rate",
+      queryText: `${BASE_QUERY} RENDER bar_chart WITH (y = win_rate)`,
     });
 
     const result = await runReport({
@@ -751,30 +782,73 @@ describe("RENDER clause — full runner pipeline", () => {
     }
     expect(run.visualizationS3Key.endsWith(".visualization.json")).toBe(true);
     expect(run.visualizationByteSize).toBeGreaterThan(0);
+
+    const intentKey = productAnnouncementIntentKey(
+      reportRunAnnouncementId(run.id),
+      { kind: "channel", channelId: report.channelId },
+    );
+    const intent = await prisma.matchNotificationIntent.findUniqueOrThrow({
+      where: { intentKey },
+    });
+    expect(intent.kind).toBe("product-announcement");
+    expect(intent.state).toBe("pending");
+    expect(intent.targetId).toBe(report.channelId);
+    expect(
+      await prisma.scoutWorkflowStart.count({
+        where: { requestSource: "product-announcement:report-run" },
+      }),
+    ).toBe(1);
     // 180s: the CI lint+typecheck+test bundle runs phases in parallel in one
     // CPU-limited container, so this satori/resvg render (2.7s on idle cores)
     // can be timeshared into minutes (5.0s in build 5027, >60s in 5028).
     // Supersedes PR #1398's 60s.
   }, 180_000);
 
+  test("artifact freezing failure preserves SUCCESS run and marks delivery FAILED", async () => {
+    await seedFacts();
+    mocks.freezeAnnouncementArtifact.mockRejectedValueOnce(
+      new Error("S3 artifact freeze failed"),
+    );
+    const report = await createRunnerReport({
+      ownerSuffix: "717171005",
+      channelSuffix: "717171006",
+      title: "Artifact Failure Report",
+      queryText: `${BASE_QUERY} RENDER bar_chart WITH (y = win_rate)`,
+    });
+
+    const result = await runReport({
+      prisma,
+      report,
+      trigger: "MANUAL",
+      now,
+      deliveryRequested: true,
+    });
+    expect(result.rowsReturned).toBe(2);
+
+    const run = await prisma.reportRun.findFirstOrThrow({
+      where: { reportId: report.id },
+    });
+    expect(run.status).toBe("SUCCESS");
+    expect(run.deliveryState).toBe("FAILED");
+    expect(run.deliveryError).toBe("S3 artifact freeze failed");
+    expect(run.deliveredAt).toBeNull();
+    const updatedReport = await prisma.report.findUniqueOrThrow({
+      where: { id: report.id },
+    });
+    expect(updatedReport.lastRunStatus).toBe("SUCCESS");
+    expect(updatedReport.lastRunError).toBeNull();
+    expect(await prisma.matchNotificationIntent.count()).toBe(0);
+    expect(await prisma.scoutWorkflowStart.count()).toBe(0);
+  }, 180_000);
+
   test("a malformed RENDER clause records a FAILED run (no silent bypass)", async () => {
     await seedFacts();
-    const report = await prisma.report.create({
-      data: {
-        serverId,
-        ownerId: testAccountId("717171003"),
-        channelId: testChannelId("717171004"),
-        title: "Broken Render",
-        description: null,
-        // `not_a_metric` is not a SELECTed column → parseReportQuery throws.
-        queryText: `${BASE_QUERY} RENDER bar_chart WITH (y = not_a_metric)`,
-        isEnabled: true,
-        isSystemManaged: false,
-        cronExpression: "0 0 * * *",
-        nextScheduledRunAt: now,
-        createdTime: now,
-        updatedTime: now,
-      },
+    const report = await createRunnerReport({
+      ownerSuffix: "717171003",
+      channelSuffix: "717171004",
+      title: "Broken Render",
+      // `not_a_metric` is not a SELECTed column → parseReportQuery throws.
+      queryText: `${BASE_QUERY} RENDER bar_chart WITH (y = not_a_metric)`,
     });
 
     await expect(
@@ -793,6 +867,8 @@ describe("RENDER clause — full runner pipeline", () => {
 });
 
 async function cleanup(): Promise<void> {
+  await deleteIfExists(() => prisma.matchNotificationIntent.deleteMany());
+  await deleteIfExists(() => prisma.scoutWorkflowStart.deleteMany());
   await deleteIfExists(() => prisma.reportRun.deleteMany());
   await deleteIfExists(() => prisma.report.deleteMany());
   await deleteIfExists(() => prisma.player.deleteMany());

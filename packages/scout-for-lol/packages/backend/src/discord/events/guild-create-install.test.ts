@@ -343,7 +343,6 @@ describe("handleGuildCreate — GuildInstall bookkeeping", () => {
       where: { serverId: SERVER_ID },
     });
     expect(row).not.toBeNull();
-    expect(row?.outreach3dSentAt).toBeNull();
     expect(row?.removedAt).toBeNull();
     expect(row?.analyticsInstallationId).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
@@ -363,9 +362,6 @@ describe("handleGuildCreate — GuildInstall bookkeeping", () => {
         addedByDiscordId: testAccountId("77"),
         memberCount: 10,
         installedAt: originalInstall,
-        outreach3dSentAt: sentAt,
-        outreach14dSentAt: sentAt,
-        outreach30dSentAt: sentAt,
         firstSubscriptionAt: sentAt,
       },
     });
@@ -381,9 +377,6 @@ describe("handleGuildCreate — GuildInstall bookkeeping", () => {
       where: { serverId: SERVER_ID },
     });
     // The whole point: no reset, so the outreach ladder cannot replay.
-    expect(row?.outreach3dSentAt).toEqual(sentAt);
-    expect(row?.outreach14dSentAt).toEqual(sentAt);
-    expect(row?.outreach30dSentAt).toEqual(sentAt);
     expect(row?.installedAt).toEqual(originalInstall);
     expect(row?.analyticsInstallationId).toBe(originalAnalyticsInstallationId);
     // A guild we never left keeps its first-subscription claim too.
@@ -432,9 +425,6 @@ describe("handleGuildCreate — lifecycle transitions", () => {
         addedByDiscordId: testAccountId("77"),
         memberCount: 10,
         installedAt: new Date("2026-01-01T00:00:00.000Z"),
-        outreach3dSentAt: sentAt,
-        outreach14dSentAt: sentAt,
-        outreach30dSentAt: sentAt,
         removedAt: new Date("2026-02-01T00:00:00.000Z"),
         firstSubscriptionAt: sentAt,
       },
@@ -450,11 +440,6 @@ describe("handleGuildCreate — lifecycle transitions", () => {
     const row = await prisma.guildInstall.findUnique({
       where: { serverId: SERVER_ID },
     });
-    expect(row?.outreach3dSentAt).toBeNull();
-    expect(row?.outreach14dSentAt).toBeNull();
-    // The 30-day column used to be left set on re-install because it was added
-    // after the reset was written; it must reset with the others.
-    expect(row?.outreach30dSentAt).toBeNull();
     expect(row?.removedAt).toBeNull();
     expect(row?.analyticsInstallationId).not.toBe(
       originalAnalyticsInstallationId,
@@ -482,7 +467,6 @@ describe("handleGuildCreate — lifecycle transitions", () => {
         addedByDiscordId: testAccountId("77"),
         memberCount: 10,
         installedAt: new Date("2026-01-01T00:00:00.000Z"),
-        emailNudgeSentAt: new Date("2026-01-20T00:00:00.000Z"),
         removedAt: new Date("2026-02-01T00:00:00.000Z"),
       },
     });
@@ -506,7 +490,6 @@ describe("handleGuildCreate — lifecycle transitions", () => {
     const row = await prisma.guildInstall.findUnique({
       where: { serverId: SERVER_ID },
     });
-    expect(row?.emailNudgeSentAt).toBeNull();
     const state = await readOutreachState(
       prisma,
       SERVER_ID,

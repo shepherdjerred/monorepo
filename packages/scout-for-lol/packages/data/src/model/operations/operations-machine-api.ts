@@ -170,31 +170,6 @@ export const OperationsQueuesSchema = z.strictObject({
 });
 export type OperationsQueues = z.infer<typeof OperationsQueuesSchema>;
 
-/**
- * A report chunk whose delivery is unresolved. `nonce` is the attempt an
- * `ops_resolve_report_delivery` answer must name. Message content is left out:
- * an operator needs the coordinates, not the report.
- */
-export const OperationsReportDeliverySchema = z.strictObject({
-  runId: z.int(),
-  channelId: z.string(),
-  chunkIndex: z.int().nonnegative(),
-  serverId: z.string(),
-  state: z.enum(["UNKNOWN", "SENDING"]),
-  nonce: z.string(),
-  messageId: z.string().nullable(),
-  sendStartedAt: z.iso.datetime().nullable(),
-  lastError: z.string().nullable(),
-  createdAt: z.iso.datetime(),
-  updatedAt: z.iso.datetime(),
-});
-export const OperationsReportDeliveriesSchema = z.strictObject({
-  chunks: z.array(OperationsReportDeliverySchema),
-});
-export type OperationsReportDeliveries = z.infer<
-  typeof OperationsReportDeliveriesSchema
->;
-
 export const OperationsMachineErrorSchema = z.strictObject({
   error: z.enum([
     "unauthorized",

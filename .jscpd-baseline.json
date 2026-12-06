@@ -2054,7 +2054,7 @@
     },
     "packages/scout-for-lol/packages/backend/src/discord/events/guild-create-install.test.ts|packages/scout-for-lol/packages/backend/src/discord/events/guild-create-install.test.ts": {
       "clones": 1,
-      "tokens": 76
+      "tokens": 73
     },
     "packages/scout-for-lol/packages/backend/src/discord/events/guild-create.test.ts|packages/scout-for-lol/packages/backend/src/discord/events/guild-create.test.ts": {
       "clones": 2,

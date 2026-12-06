@@ -283,7 +283,8 @@ test("replies are visible on web before Discord and retrying a reply never dupli
     operator.operations.inbox.reply(input),
   ]);
   expect(first.id).toBe(replay.id);
-  expect(first.status).toBe("QUEUED");
+  expect(first.submissionId).toBe(input.requestId);
+  expect(first.deliveryStatus).toBe("QUEUED");
   expect(delivery).not.toHaveBeenCalled();
   const response11 = await user.feedback.conversation({});
   expect(response11.messages.map((message) => message.body)).toEqual([
@@ -301,10 +302,11 @@ test("replies are visible on web before Discord and retrying a reply never dupli
     USER,
     expect.stringContaining(input.body),
   );
-  const response13 = await db.feedbackReply.findUniqueOrThrow({
-    where: { id: input.requestId },
+  const response13 = await db.feedback.findUniqueOrThrow({
+    where: { submissionId: input.requestId },
   });
-  expect(response13.status).toBe("SENT");
+  expect(response13.deliveryStatus).toBe("SENT");
+  expect(response13.deliveryCompletedAt).toBeInstanceOf(Date);
   const audit = await db.dmAuditLog.findFirstOrThrow();
   expect(audit.deliveryStatus).toBe("sent");
   expect(audit.content).not.toContain(input.body);
@@ -330,10 +332,10 @@ test("blocked DMs leave the human reply readable and are never automatically ret
   await runSupportJob(`reply:${requestId}`);
   await runSupportJob(`reply:${requestId}`);
   expect(delivery).toHaveBeenCalledOnce();
-  const response14 = await db.feedbackReply.findUniqueOrThrow({
-    where: { id: requestId },
+  const response14 = await db.feedback.findUniqueOrThrow({
+    where: { submissionId: requestId },
   });
-  expect(response14.status).toBe("DM_DISABLED");
+  expect(response14.deliveryStatus).toBe("DM_DISABLED");
   const response15 = await user.feedback.conversation({});
   expect(response15.messages.at(-1)?.body).toBe("Available on the web.");
   const response16 = await operator.operations.inbox.detail({
@@ -447,23 +449,33 @@ test("operator reply request ids cannot change body or conversation", async () =
       body: "Changed",
     }),
   ).rejects.toMatchObject({ code: "CONFLICT" });
-  expect(await db.feedbackReply.count()).toBe(1);
+  await expect(
+    user.feedback.submit({
+      submissionId: requestId,
+      body: "Original",
+    }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  expect(await db.feedback.count({ where: { direction: "OUTBOUND" } })).toBe(1);
 });
 test("a reply skipped after its conversation is muted is settled", async () => {
   const saved = await submit();
+  const requestId = crypto.randomUUID();
   const reply = await operator.operations.inbox.reply({
     conversationId: saved.conversationId,
-    requestId: crypto.randomUUID(),
+    requestId,
     body: "I can help with that.",
   });
   await operator.operations.inbox.update({
     id: saved.conversationId,
     muted: true,
   });
-  await runSupportJob(`reply:${reply.id}`);
+  await runSupportJob(`reply:${requestId}`);
   expect(
-    await db.feedbackReply.findUniqueOrThrow({ where: { id: reply.id } }),
-  ).toMatchObject({ status: "FAILED", completedAt: expect.any(Date) });
+    await db.feedback.findUniqueOrThrow({ where: { id: reply.id } }),
+  ).toMatchObject({
+    deliveryStatus: "FAILED",
+    deliveryCompletedAt: expect.any(Date),
+  });
 });
 test("burst notifications are grouped and operator test submissions do not alert", async () => {
   await submit();
@@ -567,7 +579,6 @@ test("manual deletion removes messages and replies and stops queued work", async
   ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   await user.feedback.deleteConversation({ confirmation: "DELETE" });
   expect(await db.feedback.count()).toBe(0);
-  expect(await db.feedbackReply.count()).toBe(0);
   await runSupportJob(`reply:${requestId}`);
   expect(delivery).not.toHaveBeenCalled();
   const response24 = await user.feedback.conversation({});

@@ -45,7 +45,6 @@ function sleep(ms: number): Promise<void> {
 
 /**
  * Part 1: Backfill GuildInstall for all current guilds.
- * Sets both outreach timestamps to now so the automated cron skips them.
  */
 async function backfillGuildInstalls(): Promise<void> {
   logger.info("[Backfill] Starting GuildInstall backfill...");
@@ -77,8 +76,6 @@ async function backfillGuildInstalls(): Promise<void> {
         addedByDiscordId: ownerId, // Can't determine installer for existing guilds
         memberCount: guild.memberCount,
         installedAt: now,
-        outreach3dSentAt: now, // Skip automated outreach
-        outreach14dSentAt: now, // Skip automated outreach
       },
     });
     created++;
