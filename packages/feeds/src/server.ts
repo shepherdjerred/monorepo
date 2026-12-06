@@ -22,6 +22,23 @@ import type { FeedsPoller, FeedsRepository } from "./server/types.ts";
 const NON_NEGATIVE_INTEGER = /^(?:0|[1-9]\d*)$/u;
 const peers = new WeakMap<Request, string | null>();
 
+/**
+ * Maximum Bun `idleTimeout` (255 s) on the console listener so synchronous
+ * `POST /internal/refresh` (Temporal client timeout: 180 s) and manual
+ * `/api/v1/refresh` sweeps across all feeds do not hit Bun's 10 s default
+ * idle socket close (`ECONNRESET`).
+ */
+export const CONSOLE_SERVER_IDLE_TIMEOUT_SECONDS = 255;
+
+/**
+ * Bounded `idleTimeout` (60 s) on the public Reader API listener
+ * (`feeds.sjer.red`): it does not mount `/internal/refresh` or
+ * `/api/v1/refresh`, while `subscription/quickadd` and `subscription/edit`
+ * can perform up to two sequential 15 s `safeFetch` hops during feed
+ * autodiscovery (<= 30 s) and stay below Cloudflare's 100 s origin timeout.
+ */
+export const READER_SERVER_IDLE_TIMEOUT_SECONDS = 60;
+
 function peerAddress(request: Request): string | null {
   return peers.get(request) ?? null;
 }
@@ -127,6 +144,7 @@ async function startOptionalReaderServer(options: {
     readerServer = Bun.serve({
       port: readerPort,
       hostname,
+      idleTimeout: READER_SERVER_IDLE_TIMEOUT_SECONDS,
       fetch: readerApp.fetch,
     });
   } catch (error) {
@@ -196,6 +214,7 @@ export async function startServer(
     const server = Bun.serve({
       port,
       hostname,
+      idleTimeout: CONSOLE_SERVER_IDLE_TIMEOUT_SECONDS,
       fetch(request, bunServer) {
         peers.set(request, bunServer.requestIP(request)?.address ?? null);
         return consoleApp.fetch(request);
