@@ -26,10 +26,11 @@ COPY --parents bun.lock bunfig.toml patches/ ./
 COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/storm-stats'
 
-# Add each workspace dependency's directory to this COPY and to the runtime
-# stage's as the service gains them.
+# Add each workspace dependency's directory to this COPY as the service gains
+# them, and runtime dependencies to the runtime stage's as well. The build-only
+# storm-theme is bundled into dist/client, assets included.
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/storm-stats packages/config packages/feature-flags packages/eslint-config packages/loaded ./
+COPY --parents tsconfig.base.json packages/storm-stats packages/storm-theme packages/config packages/feature-flags packages/eslint-config packages/loaded ./
 RUN cd packages/storm-stats && bun run build
 
 FROM base AS prod-deps

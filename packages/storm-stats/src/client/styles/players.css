@@ -1,0 +1,304 @@
+/*
+ * /players page layout. Every rule is scoped under .players-page: this file is
+ * imported from players-view.tsx, so it loads before the shared stylesheets
+ * and must out-rank them rather than rely on source order.
+ *
+ * Colors come from the Storm theme (--storm-*), with the stats semantic tokens
+ * as the value until the Storm palette is loaded on this surface.
+ */
+
+/* Filter toolbar: one compact row on desktop, wrapping on narrow widths. */
+.players-page .players-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem 0.75rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--storm-border-color, var(--border));
+  border-radius: var(--storm-border-radius, var(--radius-md));
+  background: var(--storm-content-alt-bg, var(--bg-subtle));
+}
+
+.players-page .players-filter .field {
+  min-inline-size: 0;
+}
+
+.players-page .players-field-search {
+  flex: 2 1 15rem;
+}
+
+.players-page .players-field-select {
+  flex: 1 1 9.5rem;
+}
+
+.players-page .players-field-size {
+  flex: 0 1 7.5rem;
+}
+
+.players-page .players-filter-actions {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+}
+
+@media (width < 40rem) {
+  .players-page .players-field-search {
+    flex-basis: 100%;
+  }
+
+  .players-page .players-filter-actions {
+    flex: 1 1 100%;
+  }
+
+  .players-page .players-filter-actions > .btn {
+    flex: 1 1 0;
+  }
+}
+
+/* Results block */
+/* Eleven columns share the page width, so the directory packs its cells. */
+.players-page .players-results .data-table :is(th, td),
+.players-page .players-results .data-table thead th > button {
+  padding-inline: 7px;
+}
+
+.players-page .players-results .data-table thead th > button {
+  gap: 4px;
+}
+
+/* Like a forum member list, only the active sort column shows an arrow. */
+.players-page .players-results .data-table th:not([aria-sort]) .sort-indicator {
+  display: none;
+}
+
+/*
+ * Phone records: name and last seen, then the activity badge and platform,
+ * then the six main figures in a 3-column grid with small labels above,
+ * then town and the staff fields in small print. Placement keys on the
+ * cells' data-label so it survives column reordering.
+ */
+@container (width < 580px) {
+  .players-page .players-results .data-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px 10px;
+    padding: 8px 12px;
+  }
+
+  .players-page .players-results .data-table tbody tr:hover {
+    background: var(--storm-content-highlight-bg, var(--bg-hover));
+  }
+
+  .players-page .players-results .data-table tbody tr:hover :is(th, td) {
+    background: none;
+  }
+
+  .players-page .players-results .data-table tbody :is(th, td) {
+    padding: 0;
+    min-inline-size: 0;
+  }
+
+  .players-page .players-results .data-table tbody th[scope="row"] {
+    grid-column: 1 / 3;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+  }
+
+  .players-page .players-results .data-table tbody th[scope="row"] a {
+    min-block-size: 32px;
+  }
+
+  .players-page .players-results .data-table td {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 0;
+    text-align: start;
+    line-height: 1.35;
+  }
+
+  .players-page .players-results .data-table td::before {
+    font-size: 11px;
+  }
+
+  /* Header lines: no field labels, the values speak for themselves. */
+  .players-page
+    .players-results
+    .data-table
+    td:is(
+      [data-label="Last Seen"],
+      [data-label="Activity"],
+      [data-label="Platform"]
+    )::before {
+    content: none;
+  }
+
+  .players-page .players-results .data-table td[data-label="Last Seen"] {
+    grid-column: 3;
+    grid-row: 1;
+    align-items: flex-end;
+    justify-content: center;
+    font-size: 12px;
+    color: var(--storm-text-color-muted, var(--text-muted));
+    text-align: end;
+  }
+
+  .players-page .players-results .data-table td[data-label="Activity"] {
+    grid-column: 1 / 3;
+    grid-row: 2;
+  }
+
+  .players-page .players-results .data-table td[data-label="Platform"] {
+    grid-column: 3;
+    grid-row: 2;
+    align-items: flex-end;
+  }
+
+  /* Lower-priority fields follow the figures, one small line each. */
+  .players-page
+    .players-results
+    .data-table
+    td:is([data-label="Town"], [data-label="Network"], [data-label="Bounces"]) {
+    order: 1;
+    grid-column: 1 / -1;
+    flex-direction: row;
+    gap: 6px;
+    font-size: 12px;
+  }
+
+  .players-page
+    .players-results
+    .data-table
+    td:is(
+      [data-label="Town"],
+      [data-label="Network"],
+      [data-label="Bounces"]
+    )::before {
+    flex: none;
+  }
+
+  .players-page .players-results .data-table td[data-label="Network"] {
+    flex-wrap: wrap;
+    align-items: baseline;
+  }
+}
+
+.players-page .players-results-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.players-page .players-results-bar-top {
+  justify-content: flex-end;
+  margin-block-end: 0.75rem;
+}
+
+.players-page .players-results-bar-bottom {
+  margin-block-start: 0.85rem;
+  padding-block-start: 0.85rem;
+  border-block-start: 1px solid var(--storm-border-color-light, var(--border));
+}
+
+.players-page .players-range {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--storm-text-color-muted, var(--text-muted));
+}
+
+.players-page .players-empty {
+  margin: 0;
+  padding: 1.5rem 1rem;
+  text-align: center;
+  color: var(--storm-text-color-muted, var(--text-muted));
+  border: 1px dashed var(--storm-border-color, var(--border));
+  border-radius: var(--storm-border-radius, var(--radius-sm));
+}
+
+/* Table cells */
+.players-page .players-muted {
+  color: var(--storm-text-color-muted, var(--text-muted));
+  font-size: 0.9em;
+}
+
+.players-page .players-kd {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.players-page .players-kd-ratio {
+  font-weight: 700;
+}
+
+.players-page .players-kd-split {
+  font-size: 0.82em;
+  color: var(--storm-text-color-muted, var(--text-muted));
+}
+
+/* Forum-style numbered pagination */
+.players-page .players-pagination-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.players-page .players-page-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-inline-size: 2.25rem;
+  min-block-size: 2.25rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--storm-border-color, var(--border));
+  border-radius: var(--storm-border-radius, var(--radius-sm));
+  background: var(--storm-content-bg, var(--bg-panel));
+  color: var(--storm-link-color, var(--accent));
+  font-size: 0.86rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+
+.players-page .players-page-link:hover {
+  background: var(--storm-content-highlight-bg, var(--bg-hover));
+  color: var(--storm-link-hover-color, var(--accent-strong));
+}
+
+.players-page .players-page-link:focus-visible {
+  outline: 2px solid var(--storm-focus-color, var(--focus-ring));
+  outline-offset: 2px;
+}
+
+.players-page .players-page-link[aria-current="page"] {
+  border-color: var(--storm-accent, var(--accent));
+  background: var(--storm-selected-item-bg-color, var(--accent-soft));
+  color: var(--storm-selected-item-color, var(--accent-strong));
+  font-weight: 800;
+  box-shadow: inset 0 -3px 0 var(--storm-accent, var(--accent));
+}
+
+.players-page .players-page-gap {
+  padding-inline: 0.25rem;
+  color: var(--storm-text-color-muted, var(--text-muted));
+}
+
+@media (pointer: coarse) {
+  .players-page .players-page-link {
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .players-page .players-page-link[aria-current="page"] {
+    border-width: 3px;
+    text-decoration: underline;
+  }
+}

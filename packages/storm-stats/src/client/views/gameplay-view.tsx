@@ -1,10 +1,11 @@
-import { Compass, Crown, Gem, Sparkles, Swords } from "lucide-react";
+import { Compass, Gem, Sparkles, Swords } from "lucide-react";
 import {
   GameplayOverviewResponseSchema,
   type GameplayOverviewResponse,
 } from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
 import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
 import {
+  formatCount,
   formatCrystals,
   formatInt,
   formatTitleIdentifier,
@@ -146,12 +147,12 @@ function GameplayContent({
           <div className="kpi-value">
             {topRwfHolder === undefined
               ? "—"
-              : `${formatInt(topRwfHolder.wins)} wins`}
+              : formatCount(topRwfHolder.wins, "win")}
           </div>
           <div className="kpi-detail">
             {topRwfHolder === undefined
               ? "No Search and Destroy matches yet"
-              : `${topRwfHolder.name} (${formatInt(topRwfHolder.matches)} matches)`}
+              : `${topRwfHolder.name} (${formatCount(topRwfHolder.matches, "match", "matches")})`}
           </div>
         </div>
       </section>
@@ -189,10 +190,7 @@ function CrystalBalancesCard({
   return (
     <div className="panel">
       <div className="panel-header">
-        <h2>
-          <Gem size={17} aria-hidden="true" style={{ verticalAlign: "-3px" }} />{" "}
-          Crystal Balances (/baltop)
-        </h2>
+        <h2>Crystal Balances (/baltop)</h2>
       </div>
       {sortedRows.length === 0 ? (
         <p className="panel-subtitle">No crystal balances captured yet.</p>
@@ -245,14 +243,7 @@ function TownsDirectoryCard({ rows }: { readonly rows: readonly TownRow[] }) {
   return (
     <div className="panel">
       <div className="panel-header">
-        <h2>
-          <Crown
-            size={17}
-            aria-hidden="true"
-            style={{ verticalAlign: "-3px" }}
-          />{" "}
-          Player Towns (/town list)
-        </h2>
+        <h2>Player Towns (/town list)</h2>
       </div>
       {sortedRows.length === 0 ? (
         <p className="panel-subtitle">No towns registered yet.</p>
@@ -303,14 +294,7 @@ function SkillsCard({ rows }: { readonly rows: readonly SkillRow[] }) {
   return (
     <div className="panel">
       <div className="panel-header">
-        <h2>
-          <Sparkles
-            size={17}
-            aria-hidden="true"
-            style={{ verticalAlign: "-3px" }}
-          />{" "}
-          Skills Power Leaderboard (/skills top)
-        </h2>
+        <h2>Skills Power Leaderboard (/skills top)</h2>
       </div>
       {sortedRows.length === 0 ? (
         <p className="panel-subtitle">No skill snapshots yet.</p>

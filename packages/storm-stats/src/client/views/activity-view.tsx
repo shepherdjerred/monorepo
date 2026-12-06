@@ -6,6 +6,7 @@ import {
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
 import {
+  formatCount,
   formatInt,
   formatMinutes,
   formatPercent,
@@ -113,8 +114,11 @@ function ActivityContent({ data }: { readonly data: OnlineActivityResponse }) {
                 <strong>
                   {formatInt(firstSessionEngagement.reachedTenActiveMinutes)}
                 </strong>{" "}
-                of {formatInt(firstSessionEngagement.completedFirstSessions)}{" "}
-                completed first sessions
+                of{" "}
+                {formatCount(
+                  firstSessionEngagement.completedFirstSessions,
+                  "completed first session",
+                )}
               </div>
             </div>
 
@@ -133,8 +137,10 @@ function ActivityContent({ data }: { readonly data: OnlineActivityResponse }) {
                   aria-hidden="true"
                   style={{ verticalAlign: "-2px" }}
                 />{" "}
-                {formatInt(firstSessionEngagement.completedFirstSessions)}{" "}
-                newcomers
+                {formatCount(
+                  firstSessionEngagement.completedFirstSessions,
+                  "newcomer",
+                )}
               </div>
             </div>
           </div>

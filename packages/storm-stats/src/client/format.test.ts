@@ -6,6 +6,7 @@ import {
   formatArenaLabel,
   formatBounceCategory,
   formatCombatKind,
+  formatCount,
   formatCredits,
   formatCrystals,
   formatDateTime,
@@ -22,6 +23,7 @@ import {
   formatTitleIdentifier,
   formatTrackLevel,
   formatWorldLabel,
+  formatWorldMode,
 } from "./format.ts";
 
 describe("duration and numeric formatters", () => {
@@ -107,6 +109,8 @@ describe("duration and numeric formatters", () => {
   test("maps domain enums and deterministic symmetric Minecraft avatars", () => {
     expect(formatPlatform("java", "26.3")).toBe("Java 26.3");
     expect(formatPlatform("bedrock")).toBe("Bedrock");
+    expect(formatPlatform("bedrock", "bedrock")).toBe("Bedrock");
+    expect(formatPlatform("bedrock", "1.21.130")).toBe("Bedrock 1.21.130");
     expect(formatWorldLabel("frontier")).toBe("Frontier");
     expect(formatWorldLabel("world")).toBe("Spawn (Main Map 1)");
     expect(formatWorldLabel("map2")).toBe("Main Map 2");
@@ -130,5 +134,21 @@ describe("duration and numeric formatters", () => {
     for (const [x, y] of first.activePixels) {
       expect(coords.has(`${String(7 - x)},${String(y)}`)).toBe(true);
     }
+  });
+});
+
+describe("count and label copy", () => {
+  test("pluralises counts with their noun", () => {
+    expect(formatCount(1, "player")).toBe("1 player");
+    expect(formatCount(0, "player")).toBe("0 players");
+    expect(formatCount(1234, "mob kill")).toBe("1,234 mob kills");
+    expect(formatCount(1, "match", "matches")).toBe("1 match");
+    expect(formatCount(3, "match", "matches")).toBe("3 matches");
+  });
+
+  test("collapses a world named after its mode", () => {
+    expect(formatWorldMode("rwf", "rwf")).toBe("Search and Destroy");
+    expect(formatWorldMode("arena", "arena")).toBe("Mob Arena");
+    expect(formatWorldMode("frontier", "survival")).toBe("Frontier · Survival");
   });
 });

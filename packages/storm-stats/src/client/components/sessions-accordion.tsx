@@ -2,13 +2,12 @@ import { ChevronDown } from "lucide-react";
 import type { SessionSummary } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   formatActiveRatio,
+  formatCount,
   formatDateTime,
   formatDurationMs,
-  formatInt,
-  formatModeLabel,
   formatPercent,
   formatRelativeTime,
-  formatWorldLabel,
+  formatWorldMode,
 } from "@shepherdjerred/storm-stats/client/format.ts";
 import { playerProfilePath } from "@shepherdjerred/storm-stats/client/router.ts";
 import { PlatformBadge, PlayerAvatar } from "./brand.tsx";
@@ -64,13 +63,12 @@ export function SessionsAccordion({
                   {formatPercent(activePct, 0)} active
                 </span>
                 <span>
-                  {formatWorldLabel(session.primaryWorld)} ·{" "}
-                  {formatModeLabel(session.primaryMode)}
+                  {formatWorldMode(session.primaryWorld, session.primaryMode)}
                 </span>
                 <span>
-                  {formatInt(session.pvpKills)} PvP /{" "}
-                  {formatInt(session.mobKills)} mobs /{" "}
-                  {formatInt(session.deaths)} deaths
+                  {formatCount(session.pvpKills, "PvP kill")} ·{" "}
+                  {formatCount(session.mobKills, "mob kill")} ·{" "}
+                  {formatCount(session.deaths, "death")}
                 </span>
                 <ChevronDown
                   size={16}
@@ -99,16 +97,15 @@ export function SessionsAccordion({
               <div>
                 <div className="session-kv-label">World &amp; Mode</div>
                 <div className="session-kv-val">
-                  {formatWorldLabel(session.primaryWorld)} (
-                  {formatModeLabel(session.primaryMode)})
+                  {formatWorldMode(session.primaryWorld, session.primaryMode)}
                 </div>
               </div>
               <div>
                 <div className="session-kv-label">Combat Summary</div>
                 <div className="session-kv-val">
-                  {formatInt(session.pvpKills)} player kills ·{" "}
-                  {formatInt(session.mobKills)} mob kills ·{" "}
-                  {formatInt(session.deaths)} deaths
+                  {formatCount(session.pvpKills, "player kill")} ·{" "}
+                  {formatCount(session.mobKills, "mob kill")} ·{" "}
+                  {formatCount(session.deaths, "death")}
                 </div>
               </div>
               {showPlayerIdentity ? (
