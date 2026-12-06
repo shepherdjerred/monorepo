@@ -45,25 +45,34 @@ export function recoveryKindOf(
 }
 
 /**
- * A Forum release whose sync stage is recorded but still running may be
- * asked to settle by Application readback instead of native Forum repair
- * (AI-884): its release Job runs only inside the Argo operation, so the
- * reader's never-requested proof, which fails closed on any other state, is
- * the whole question. Every other deployment keeps its own kind.
+ * A Forum release that failed before its Argo operation started — either
+ * before recording its sync stage (with an apply-safety stage recorded) or
+ * with its sync stage still running — may be asked to settle by Application
+ * readback instead of native Forum repair (AI-884): its release Job runs
+ * only inside the Argo operation, so the reader's unsynced / never-requested
+ * proof, which fails closed on any other state, is the whole question. Every
+ * other deployment keeps its own kind.
  */
 function requestedKind(
   detail: DeploymentDetail,
   expectedKind: RecoveryIntentRequest["expectedKind"],
 ) {
   const kind = recoveryKindOf(detail);
-  const forumSyncOpen =
+  const hasSync = detail.stages.some((stage) =>
+    stage.key.endsWith("step-sync"),
+  );
+  const forumPreOperation =
     kind === "content" &&
     expectedKind === "argo" &&
     forumReleaseOf(detail.pipeline.definition) !== undefined &&
-    detail.stages.some(
+    (detail.stages.some(
       (stage) => stage.key.endsWith("step-sync") && stage.status === "running",
-    );
-  return forumSyncOpen ? "argo" : kind;
+    ) ||
+      (!hasSync &&
+        detail.stages.some((stage) =>
+          stage.key.endsWith("step-apply-safety"),
+        )));
+  return forumPreOperation ? "argo" : kind;
 }
 
 /**

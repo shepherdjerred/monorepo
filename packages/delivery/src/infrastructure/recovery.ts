@@ -34,6 +34,7 @@ import {
   inspectNeverRequestedSync,
   inspectUnsyncedTarget,
   requireKnownModelStages,
+  requireSettledJobs,
   type SettledApplicationReadback,
   type SyncTarget,
 } from "./argo-recovery/unsynced.ts";
@@ -83,15 +84,7 @@ function requireSettled(
       "CONFLICT",
       `Readback of ${target.application} does not match the deployment's recorded request`,
     );
-  if (
-    current.status.resources.some(
-      (entry) => entry.kind === "Job" && entry.health?.status !== "Healthy",
-    )
-  )
-    throw new DeliveryError(
-      "CONFLICT",
-      "Application includes an unsettled Job; inspect it through its specialized recovery procedure",
-    );
+  requireSettledJobs(current);
   return { finishedAt: operation.finishedAt, identity };
 }
 
@@ -340,7 +333,13 @@ export function createRecoveryInspector(options: {
     const settled: SettledApplicationReadback[] = [];
     for (const target of targets) {
       const stage = detail.stages.find((entry) => entry.key === target.stage);
-      if (stage === undefined && neverRequestedOnly) throw specialized;
+      if (
+        stage === undefined &&
+        neverRequestedOnly &&
+        (target.applySafetyStage === null ||
+          !detail.stages.some((entry) => entry.key === target.applySafetyStage))
+      )
+        throw specialized;
       settled.push(
         stage === undefined
           ? await inspectUnsyncedTarget(

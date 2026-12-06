@@ -43,17 +43,77 @@ export const ArgoRecoverySchema = z.object({
       operation: z.object({
         info: z.array(z.object({ name: z.string(), value: z.string() })),
       }),
+      syncResult: z
+        .object({
+          resources: z
+            .array(
+              z.object({
+                kind: z.string(),
+                name: z.string().optional(),
+                namespace: z.string().optional(),
+                status: z.string().optional(),
+                hookPhase: z.string().optional(),
+              }),
+            )
+            .default([]),
+        })
+        .optional(),
     }),
     resources: z
       .array(
         z.object({
           kind: z.string(),
+          name: z.string().optional(),
+          namespace: z.string().optional(),
           health: z.object({ status: z.string() }).optional(),
         }),
       )
       .default([]),
   }),
 });
+
+/**
+ * ArgoCD omits `health` on completed `batch/v1` Jobs in `status.resources`.
+ * A Job without `health.status === "Healthy"` is settled only when `health`
+ * itself is absent (never Progressing/Degraded/Suspended) and the finished
+ * `Succeeded` operation's `syncResult.resources` records that exact named
+ * Job as `status: "Synced"` and `hookPhase: "Succeeded"`. Any other Job
+ * fails closed.
+ */
+export function requireSettledJobs(
+  current: z.infer<typeof ArgoRecoverySchema>,
+) {
+  const operation = current.status.operationState;
+  const syncedJobs =
+    operation.phase === "Succeeded"
+      ? (operation.syncResult?.resources ?? []).filter(
+          (entry) =>
+            entry.kind === "Job" &&
+            entry.name !== undefined &&
+            entry.status === "Synced" &&
+            entry.hookPhase === "Succeeded",
+        )
+      : [];
+  const settled = (
+    entry: z.infer<typeof ArgoRecoverySchema>["status"]["resources"][number],
+  ) =>
+    entry.health?.status === "Healthy" ||
+    (entry.health === undefined &&
+      entry.name !== undefined &&
+      syncedJobs.some(
+        (result) =>
+          result.name === entry.name && result.namespace === entry.namespace,
+      ));
+  if (
+    current.status.resources.some(
+      (entry) => entry.kind === "Job" && !settled(entry),
+    )
+  )
+    throw new DeliveryError(
+      "CONFLICT",
+      "Application includes an unsettled Job; inspect it through its specialized recovery procedure",
+    );
+}
 
 const UnsyncedApplicationSchema = ArgoRecoverySchema.extend({
   spec: z.object({
@@ -121,15 +181,7 @@ function requireQuiescentOwner(
       "CONFLICT",
       `Argo ownership of ${application} differs or its work is unsettled; keep target ownership`,
     );
-  if (
-    current.status.resources.some(
-      (entry) => entry.kind === "Job" && entry.health?.status !== "Healthy",
-    )
-  )
-    throw new DeliveryError(
-      "CONFLICT",
-      "Application includes an unsettled Job; inspect it through its specialized recovery procedure",
-    );
+  requireSettledJobs(current);
   return { operation, finishedAt };
 }
 
