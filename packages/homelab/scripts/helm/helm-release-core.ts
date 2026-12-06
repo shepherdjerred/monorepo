@@ -30,9 +30,6 @@ const REPOSITORY_CHART_URLS = new Set([
 // s3-static-sites retires hostname bindings and probes when ownership moves to
 // an application such as the forum. Its bindings disable DNS updates; static
 // buckets and DNS records are owned outside this chart.
-// woodpecker retires the drained legacy agent after the four dedicated pools
-// take over. The release must remove its absent Deployment; all database and
-// cache resources remain declared in the exact chart inventory.
 // storm-forum replaces its completed, uniquely named release Job on upgrades.
 // Its database and attachment PVCs remain declared. Without pruning, obsolete
 // completed Jobs keep the healthy forum OutOfSync and fail the release gate.
@@ -46,7 +43,6 @@ const PRUNED_RELEASE_CHARTS = new Set([
   "service-probes",
   "storm-forum",
   "temporal",
-  "woodpecker",
 ]);
 
 const ChartMuseumEntrySchema = z.object({

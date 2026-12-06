@@ -1,5 +1,5 @@
 import { ActivityFailure } from "@temporalio/common";
-import { patched, proxyActivities } from "@temporalio/workflow";
+import { deprecatePatch, proxyActivities } from "@temporalio/workflow";
 import type {
   ReportDeliveryActivities,
   ReportDeliveryResult,
@@ -34,9 +34,9 @@ export async function deliverReportWorkflow(
 export function rethrowReportDeliveryFailure(error: unknown): void {
   if (
     error instanceof ActivityFailure &&
-    error.activityType === "deliverActivityReport" &&
-    patched("report-delivery-error-is-not-collection-failure-v1")
+    error.activityType === "deliverActivityReport"
   ) {
+    deprecatePatch("report-delivery-error-is-not-collection-failure-v1");
     throw error;
   }
 }

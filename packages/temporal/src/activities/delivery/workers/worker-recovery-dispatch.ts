@@ -15,7 +15,6 @@ async function ensureRecoveryWorkflow(
   workflowType:
     | "deliveryWorkerRecoveryWorkflow"
     | "deliveryPlatformRecoveryWorkflow"
-    | "deliveryMinecraftRecoveryWorkflow"
     | "deliveryForumBaselineWorkflow",
 ) {
   try {
@@ -49,15 +48,10 @@ export async function dispatchDeliveryWorkerRecoveries(): Promise<void> {
   });
 }
 export async function dispatchRecoveryIntents(input: {
-  path:
-    | "worker-recovery"
-    | "platform-recovery"
-    | "minecraft-recovery"
-    | "forum/baselines";
+  path: "worker-recovery" | "platform-recovery" | "forum/baselines";
   workflowType:
     | "deliveryWorkerRecoveryWorkflow"
     | "deliveryPlatformRecoveryWorkflow"
-    | "deliveryMinecraftRecoveryWorkflow"
     | "deliveryForumBaselineWorkflow";
 }): Promise<void> {
   const pending = await deliveryRequest(

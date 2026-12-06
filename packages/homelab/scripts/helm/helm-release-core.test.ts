@@ -27,7 +27,6 @@ test("release pruning is limited to charts with intentional resource removal", (
       "service-probes",
       "storm-forum",
       "temporal",
-      "woodpecker",
     ].filter((chart) => releasePrunesChart(chart)),
   ).toEqual([
     "arcade",
@@ -38,7 +37,6 @@ test("release pruning is limited to charts with intentional resource removal", (
     "service-probes",
     "storm-forum",
     "temporal",
-    "woodpecker",
   ]);
   expect(releasePrunesChart("apps")).toBe(false);
   // Pruning stays opt-in: a chart that never intentionally removes a resource

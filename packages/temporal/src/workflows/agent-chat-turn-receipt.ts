@@ -3,6 +3,7 @@ import {
   ApplicationFailure,
   allHandlersFinished,
   condition,
+  deprecatePatch,
   patched,
   proxyActivities,
   setHandler,
@@ -15,9 +16,6 @@ import {
   AGENT_CHAT_GLOBAL_QUEUE_TIMEOUT_MS,
   AGENT_CHAT_RECEIPT_ADMISSION_TIMEOUT_MS,
   AGENT_CHAT_RECEIPT_DISPATCH_TIMEOUT_MS,
-  AGENT_CHAT_PROVIDER_SCHEDULE_TO_CLOSE_TIMEOUT_MS,
-  AGENT_CHAT_RECEIPT_WORKFLOW_TIMEOUT_MS,
-  AGENT_CHAT_SETTLEMENT_MARGIN_MS,
   AgentChatTurnResultSchema,
   boundAgentChatFailureMessage,
   type AgentChatTurnResult,
@@ -47,14 +45,8 @@ const dispatchActivities = proxyActivities<AgentChatReceiptActivities>({
   retry: { maximumAttempts: AGENT_CHAT_DISPATCH_MAX_ATTEMPTS },
 });
 
-const RESULT_PROPAGATION_DEADLINE_PATCH =
-  "agent-chat-result-propagation-deadlines-v1";
 const RESULT_UPDATE_ADMISSION_PATCH =
   "agent-chat-receipt-result-update-admission-v1";
-const LEGACY_RECEIPT_ADMISSION_TIMEOUT_MS =
-  AGENT_CHAT_RECEIPT_WORKFLOW_TIMEOUT_MS -
-  AGENT_CHAT_PROVIDER_SCHEDULE_TO_CLOSE_TIMEOUT_MS -
-  AGENT_CHAT_SETTLEMENT_MARGIN_MS;
 
 type ReceiptOutcome =
   | { status: "completed"; result: AgentChatTurnResult }
@@ -97,11 +89,10 @@ export async function agentChatTurnReceiptWorkflow(
   rawInput: AgentChatReceiptInput,
 ): Promise<AgentChatTurnResult> {
   const input = AgentChatReceiptInputSchema.parse(rawInput);
-  const admissionTimeoutMs = patched(RESULT_PROPAGATION_DEADLINE_PATCH)
-    ? AGENT_CHAT_RECEIPT_ADMISSION_TIMEOUT_MS
-    : LEGACY_RECEIPT_ADMISSION_TIMEOUT_MS;
+  deprecatePatch("agent-chat-result-propagation-deadlines-v1");
   const receiptDeadline =
-    workflowInfo().startTime.getTime() + admissionTimeoutMs;
+    workflowInfo().startTime.getTime() +
+    AGENT_CHAT_RECEIPT_ADMISSION_TIMEOUT_MS;
   const requestedDeadline = input.request.providerStartDeadline;
   const providerStartDeadline = new Date(
     requestedDeadline === undefined

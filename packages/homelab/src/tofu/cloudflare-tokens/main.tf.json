@@ -6,12 +6,6 @@
     },
     "r2_s3_credential_handoffs": "${merge([for name, token in cloudflare_api_token.managed : { for unit, field in local.r2_s3_credential_fields : \"${name}.${unit}\" => { value = unit == \"s3-access-key-id\" ? token.id : sha256(token.value), supersedes_id = null, vault_item_id = var.cloudflare_api_tokens[name].vault_item_id, vault_field = field, vault_json_path = null } } if var.cloudflare_api_tokens[name].s3_credential]...)}"
   },
-  "moved": [
-    {
-      "from": "cloudflare_api_token.managed[\"buildkite\"]",
-      "to": "cloudflare_api_token.managed[\"woodpecker\"]"
-    }
-  ],
   "output": {
     "cloudflare_api_token_handoffs": {
       "description": "Generated Cloudflare tokens and their existing 1Password rotation units",

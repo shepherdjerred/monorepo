@@ -1,7 +1,6 @@
 import { Octokit } from "octokit";
 import type {
   CodeReviewCommitStatusState,
-  OpenMainPrRef,
   PullRequestMetadata,
 } from "./code-review-types.ts";
 
@@ -29,27 +28,6 @@ export async function defaultGetPullRequest(
       type: data.user.type,
     },
   };
-}
-
-export async function defaultListOpenMainPrs(
-  token: string,
-  params: { owner: string; repo: string },
-): Promise<OpenMainPrRef[]> {
-  const octokit = new Octokit({ auth: token });
-  const pulls = await octokit.paginate(octokit.rest.pulls.list, {
-    owner: params.owner,
-    repo: params.repo,
-    state: "open",
-    base: "main",
-    per_page: 100,
-  });
-  return pulls
-    .filter((pr) => pr.draft !== true && pr.base.ref === "main")
-    .map((pr) => ({
-      prNumber: pr.number,
-      headSha: pr.head.sha,
-      baseRef: pr.base.ref,
-    }));
 }
 
 export async function defaultCreateCommitStatus(

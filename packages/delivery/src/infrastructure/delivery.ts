@@ -140,17 +140,6 @@ import {
   completeForumBaseline,
   failForumBaseline,
 } from "./forum/baseline-settlement.ts";
-import {
-  requestMinecraftRecovery,
-  minecraftRecovery,
-  pendingMinecraftRecovery,
-  submittedMinecraftRecovery,
-  recordMinecraftRecoveryController,
-} from "./minecraft-recovery/requests.ts";
-import {
-  completeMinecraftRecovery,
-  failMinecraftRecovery,
-} from "./minecraft-recovery/settlement.ts";
 
 /** Defaults match the typed configuration defaults; production injects fresh flag reads. */
 export const defaultDeliveryPolicy: DeliveryPolicy = {
@@ -264,13 +253,6 @@ export class Delivery {
   submittedForumBaseline = submittedForumBaseline;
   completeForumBaseline = completeForumBaseline;
   failForumBaseline = failForumBaseline;
-  requestMinecraftRecovery = requestMinecraftRecovery;
-  minecraftRecovery = minecraftRecovery;
-  pendingMinecraftRecovery = pendingMinecraftRecovery;
-  submittedMinecraftRecovery = submittedMinecraftRecovery;
-  recordMinecraftRecoveryController = recordMinecraftRecoveryController;
-  completeMinecraftRecovery = completeMinecraftRecovery;
-  failMinecraftRecovery = failMinecraftRecovery;
 }
 
 export const RetrySchema = z

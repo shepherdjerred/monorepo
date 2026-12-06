@@ -1,9 +1,6 @@
 import { rethrowReportDeliveryFailure } from "#workflows/scout/report-delivery.ts";
-import { patched, proxyActivities } from "@temporalio/workflow";
-import type {
-  HomelabAuditActivities,
-  HomelabAuditAgentInput,
-} from "#activities/homelab/homelab-audit.ts";
+import { deprecatePatch, proxyActivities } from "@temporalio/workflow";
+import type { HomelabAuditActivities } from "#activities/homelab/homelab-audit.ts";
 import type { HomelabAuditCollectorActivities } from "#activities/homelab/homelab-audit-collectors.ts";
 import { buildHomelabAuditReport } from "#activities/homelab/homelab-audit-report.ts";
 import type {
@@ -25,30 +22,6 @@ const RETRY = {
   maximumInterval: "10 minutes" as const,
 };
 
-const { runHomelabAuditPreflight } = proxyActivities<HomelabAuditActivities>({
-  taskQueue: TASK_QUEUES.INFRA,
-  startToCloseTimeout: "2 minutes",
-  retry: RETRY,
-});
-const { runHomelabAuditAgent } = proxyActivities<HomelabAuditActivities>({
-  taskQueue: TASK_QUEUES.INFRA,
-  startToCloseTimeout: "45 minutes",
-  heartbeatTimeout: "60 seconds",
-  retry: RETRY,
-});
-const { archiveHomelabAuditBody, sendHomelabAuditEmail } =
-  proxyActivities<HomelabAuditActivities>({
-    taskQueue: TASK_QUEUES.INFRA,
-    startToCloseTimeout: "2 minutes",
-    retry: RETRY,
-  });
-const { archiveHomelabAuditMetadata } = proxyActivities<HomelabAuditActivities>(
-  {
-    taskQueue: TASK_QUEUES.INFRA,
-    startToCloseTimeout: "1 minute",
-    retry: RETRY,
-  },
-);
 const { synthesizeHomelabAuditEvidence } =
   proxyActivities<HomelabAuditActivities>({
     taskQueue: TASK_QUEUES.INFRA,
@@ -64,26 +37,6 @@ const { collectHomelabAuditEvidence } =
 export type RunHomelabAuditWorkflowInput = {
   date?: string;
 };
-
-async function runLegacyHomelabAudit(
-  input: RunHomelabAuditWorkflowInput,
-): Promise<void> {
-  const agentInput: HomelabAuditAgentInput = {};
-  if (input.date !== undefined) agentInput.date = input.date;
-  setWorkflowPhase("**Phase:** checking homelab audit prerequisites");
-  const preflight = await runHomelabAuditPreflight();
-  agentInput.toolingPreflightMarkdown = preflight.markdown;
-  setWorkflowPhase("**Phase:** analyzing homelab evidence");
-  const agent = await runHomelabAuditAgent(agentInput);
-  const date = input.date ?? new Date().toISOString().slice(0, 10);
-  setWorkflowPhase("**Phase:** archiving and delivering the audit report");
-  const bodyArchive = await archiveHomelabAuditBody({
-    date,
-    markdown: agent.markdown,
-  });
-  const email = await sendHomelabAuditEmail({ date, markdown: agent.markdown });
-  await archiveHomelabAuditMetadata({ date, bodyArchive, email, agent });
-}
 
 function failureReport(startedAt: string, error: unknown): ActivityReportInput {
   const message = error instanceof Error ? error.message : String(error);
@@ -126,17 +79,15 @@ function failureReport(startedAt: string, error: unknown): ActivityReportInput {
 }
 
 export async function runHomelabAuditWorkflow(
-  input: RunHomelabAuditWorkflowInput = {},
+  _input: RunHomelabAuditWorkflowInput = {},
   reportTaskQueue?: string,
 ): Promise<void> {
+  deprecatePatch("homelab-audit-deterministic-v1");
   const { deliverActivityReport } = proxyActivities<ReportDeliveryActivities>({
     taskQueue: reportActivityTaskQueue(reportTaskQueue),
     startToCloseTimeout: REPORT_DELIVERY_ACTIVITY_START_TO_CLOSE_MS,
     retry: REPORT_DELIVERY_ACTIVITY_RETRY,
   });
-  if (!patched("homelab-audit-deterministic-v1")) {
-    return runLegacyHomelabAudit(input);
-  }
   const startedAt = new Date().toISOString();
   try {
     setWorkflowPhase("**Phase:** collecting homelab evidence");

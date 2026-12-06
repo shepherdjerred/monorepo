@@ -1,5 +1,6 @@
 import {
   ActivityFailure,
+  deprecatePatch,
   isCancellation,
   patched,
   proxyActivities,
@@ -14,7 +15,7 @@ import type {
   SourceInputId,
 } from "@shepherdjerred/ops-model/snapshot.ts";
 import type { DigestKind as OpsDigestKind } from "@shepherdjerred/ops-model/digest.ts";
-import { TASK_QUEUES, type TaskQueue } from "#shared/task-queues.ts";
+import { TASK_QUEUES } from "#shared/task-queues.ts";
 
 type CollectorName = {
   [K in keyof OpsActivities]: K extends `collectOps${string}` ? K : never;
@@ -47,50 +48,39 @@ export const OPS_COLLECTORS: readonly (readonly [SourceId, CollectorName])[] = [
 
 // A snapshot is superseded every five minutes, so a collector gets one quick
 // retry and then reports its source as failed rather than holding the run.
-function activitiesOn(activityQueue: TaskQueue) {
-  const collectors = proxyActivities<OpsActivities>({
-    taskQueue: activityQueue,
-    startToCloseTimeout: "60 seconds",
-    retry: {
-      maximumAttempts: 2,
-      initialInterval: "5 seconds",
-      maximumInterval: "5 seconds",
-    },
-  });
+const collectors = proxyActivities<OpsActivities>({
+  taskQueue: TASK_QUEUES.OPS,
+  startToCloseTimeout: "60 seconds",
+  retry: {
+    maximumAttempts: 2,
+    initialInterval: "5 seconds",
+    maximumInterval: "5 seconds",
+  },
+});
 
-  const { assembleAndPublishOpsSnapshot } = proxyActivities<OpsActivities>({
-    taskQueue: activityQueue,
-    startToCloseTimeout: "30 seconds",
-    retry: {
-      maximumAttempts: 3,
-      initialInterval: "5 seconds",
-      backoffCoefficient: 2,
-      maximumInterval: "20 seconds",
-    },
-  });
+const { assembleAndPublishOpsSnapshot } = proxyActivities<OpsActivities>({
+  taskQueue: TASK_QUEUES.OPS,
+  startToCloseTimeout: "30 seconds",
+  retry: {
+    maximumAttempts: 3,
+    initialInterval: "5 seconds",
+    backoffCoefficient: 2,
+    maximumInterval: "20 seconds",
+  },
+});
 
-  // The dashboard renders and sends the digest and is idempotent per period,
-  // so a retried trigger never sends twice.
-  const { triggerOpsDigest } = proxyActivities<OpsActivities>({
-    taskQueue: activityQueue,
-    startToCloseTimeout: "2 minutes",
-    retry: {
-      maximumAttempts: 3,
-      initialInterval: "30 seconds",
-      backoffCoefficient: 2,
-      maximumInterval: "2 minutes",
-    },
-  });
-  return { collectors, assembleAndPublishOpsSnapshot, triggerOpsDigest };
-}
-
-const legacyActivities = activitiesOn(TASK_QUEUES.INFRA);
-const isolatedActivities = activitiesOn(TASK_QUEUES.OPS);
-export const OPS_QUEUE_PATCH = "ops-isolated-activity-queue";
-
-function activitiesForRun() {
-  return patched(OPS_QUEUE_PATCH) ? isolatedActivities : legacyActivities;
-}
+// The dashboard renders and sends the digest and is idempotent per period,
+// so a retried trigger never sends twice.
+const { triggerOpsDigest } = proxyActivities<OpsActivities>({
+  taskQueue: TASK_QUEUES.OPS,
+  startToCloseTimeout: "2 minutes",
+  retry: {
+    maximumAttempts: 3,
+    initialInterval: "30 seconds",
+    backoffCoefficient: 2,
+    maximumInterval: "2 minutes",
+  },
+});
 
 function failureReason(error: unknown): string {
   if (error instanceof ActivityFailure && error.cause !== undefined) {
@@ -99,26 +89,14 @@ function failureReason(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/**
- * The traces collector was added after this workflow first shipped. Runs
- * whose history predates it replay without scheduling it and report the
- * source as not collected, which keeps their replay deterministic.
- */
-export const OPS_TRACES_PATCH = "ops-traces-collector";
-export const OPS_TEMPORAL_PATCH = "ops-temporal-schedules-collector";
-export const OPS_TRACKER_PATCH = "ops-tracker-source";
 export const OPS_ANALYTICS_PATCH = "ops-analytics-source";
 export const OPS_EXPERIMENTS_PATCH = "ops-experiments-collector";
 
 function recordedCollectorFor(
   source: SourceId,
   collector: CollectorName,
-  collectTracker: boolean,
   collectAnalytics: boolean,
 ): readonly [SourceInputId, CollectorName] {
-  if (source === "tracker" && !collectTracker) {
-    return ["linear", "collectOpsLinear"];
-  }
   if (source === "analytics" && !collectAnalytics) {
     return ["posthog", "collectOpsPosthog"];
   }
@@ -126,10 +104,10 @@ function recordedCollectorFor(
 }
 
 export async function runOpsSnapshot(): Promise<OpsPublishSummary> {
-  const { collectors, assembleAndPublishOpsSnapshot } = activitiesForRun();
-  const collectTraces = patched(OPS_TRACES_PATCH);
-  const collectTemporal = patched(OPS_TEMPORAL_PATCH);
-  const collectTracker = patched(OPS_TRACKER_PATCH);
+  deprecatePatch("ops-isolated-activity-queue");
+  deprecatePatch("ops-traces-collector");
+  deprecatePatch("ops-temporal-schedules-collector");
+  deprecatePatch("ops-tracker-source");
   const collectAnalytics = patched(OPS_ANALYTICS_PATCH);
   const collectExperiments = patched(OPS_EXPERIMENTS_PATCH);
   const outcomes = await Promise.all(
@@ -139,19 +117,8 @@ export async function runOpsSnapshot(): Promise<OpsPublishSummary> {
       const [recordedSource, recordedCollector] = recordedCollectorFor(
         source,
         collector,
-        collectTracker,
         collectAnalytics,
       );
-      if (
-        (source === "traces" && !collectTraces) ||
-        (source === "temporal" && !collectTemporal)
-      ) {
-        return {
-          source,
-          ok: false,
-          error: "not collected by this workflow build",
-        };
-      }
       try {
         const result = await collectors[recordedCollector]();
         return result === null
@@ -162,7 +129,7 @@ export async function runOpsSnapshot(): Promise<OpsPublishSummary> {
           throw error;
         }
         return {
-          source: recordedSource,
+          source,
           ok: false,
           error: failureReason(error),
         };
@@ -175,6 +142,6 @@ export async function runOpsSnapshot(): Promise<OpsPublishSummary> {
 }
 
 export async function runOpsDigest(input: { kind: OpsDigestKind }) {
-  const { triggerOpsDigest } = activitiesForRun();
+  deprecatePatch("ops-isolated-activity-queue");
   return await triggerOpsDigest(input.kind);
 }

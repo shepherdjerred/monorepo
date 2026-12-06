@@ -57,48 +57,6 @@ function createVacuumReplayActivities(
 }
 
 test.each(["runVacuumIfNotHome", "leavingHome"])(
-  "replays %s's pre-history commands without scheduling new evidence reads",
-  async (workflowType) => {
-    const states = new Map<string, string>();
-    const worker = await Worker.create({
-      connection: environment.nativeConnection,
-      taskQueue: TASK_QUEUES.HOME,
-      workflowBundle: await workflowBundleFor(
-        new URL("../replay-fixtures/vacuum-before-history.ts", import.meta.url)
-          .pathname,
-      ),
-      activities: createVacuumReplayActivities(states),
-    });
-    const workflowId = `vacuum-history-replay-${workflowType}-${randomUUID()}`;
-    await worker.runUntil(
-      environment.client.workflow.execute(workflowType, {
-        taskQueue: TASK_QUEUES.HOME,
-        workflowId,
-      }),
-    );
-    const history = await environment.client.workflow
-      .getHandle(workflowId)
-      .fetchHistory();
-    expect(
-      history.events?.some(
-        (event) =>
-          event.activityTaskScheduledEventAttributes?.activityType?.name ===
-          "getVacuumStartEvidence",
-      ),
-    ).toBe(false);
-    await Worker.runReplayHistory(
-      {
-        workflowBundle: await workflowBundleFor(
-          new URL("../index.ts", import.meta.url).pathname,
-        ),
-      },
-      history,
-    );
-  },
-  60_000,
-);
-
-test.each(["runVacuumIfNotHome", "leavingHome"])(
   "replays %s's concurrent vacuum-start-history-v1 commands and serializes new executions",
   async (workflowType) => {
     const states = new Map<string, string>();

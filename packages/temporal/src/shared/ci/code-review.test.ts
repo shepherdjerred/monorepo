@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  BackfillOpenPrCodeReviewsInputSchema,
   ClaimProviderSignalPayloadSchema,
   CODE_REVIEW_COORDINATOR_WORKFLOW_ID,
   CODE_REVIEW_STATUS_CONTEXT,
@@ -100,12 +99,5 @@ describe("shared code-review contracts", () => {
         assignedProviderId: null,
       }),
     ).toMatchObject({ prNumber: 42, assignedProviderId: null });
-
-    expect(
-      BackfillOpenPrCodeReviewsInputSchema.parse({
-        owner: "shepherdjerred",
-        repo: "monorepo",
-      }),
-    ).toEqual({ owner: "shepherdjerred", repo: "monorepo" });
   });
 });

@@ -403,22 +403,17 @@ describe("codeReviewActivities.verifyAndCheckBlockingThreads", () => {
 });
 
 describe("codeReviewActivities Temporal & commit-status effects", () => {
-  it("signals coordinator, posts truncated ci/code-review status, and starts backfill workflows", async () => {
+  it("signals coordinator and posts truncated ci/code-review status", async () => {
     const signalWithStart = vi.fn(() => Promise.resolve({}));
-    const start = vi.fn(() => Promise.resolve({}));
     const createCommitStatus = vi.fn(() => Promise.resolve());
     const fakeClient: CodeReviewTemporalClient = {
-      workflow: { signalWithStart, start },
+      workflow: { signalWithStart },
     };
 
     const activities = createCodeReviewActivities(
       makeBaseDeps({
         getTemporalClient: () => Promise.resolve(fakeClient),
         createCommitStatus,
-        listOpenMainPrs: () =>
-          Promise.resolve([
-            { prNumber: 101, headSha: "sha-101", baseRef: "main" },
-          ]),
       }),
     );
 
@@ -474,28 +469,6 @@ describe("codeReviewActivities Temporal & commit-status effects", () => {
         context: "ci/code-review",
         state: "success",
         description: "x".repeat(140),
-      }),
-    );
-
-    const prs = await activities.listOpenMainPrsForCodeReview({
-      owner: "shepherdjerred",
-      repo: "monorepo",
-    });
-    expect(prs).toEqual([
-      { prNumber: 101, headSha: "sha-101", baseRef: "main" },
-    ]);
-
-    await activities.startPrCodeReviewWorkflow({
-      owner: "shepherdjerred",
-      repo: "monorepo",
-      prNumber: 101,
-      headSha: "sha-101",
-      baseRef: "main",
-    });
-    expect(start).toHaveBeenCalledWith(
-      "prCodeReviewWorkflow",
-      expect.objectContaining({
-        workflowId: "pr-code-review/shepherdjerred/monorepo/101/sha-101",
       }),
     );
   });

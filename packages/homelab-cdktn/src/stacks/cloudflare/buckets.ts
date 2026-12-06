@@ -4,7 +4,7 @@ import { R2Bucket } from "#generated/providers/cloudflare/r2-bucket/index.ts";
 import { R2CustomDomain } from "#generated/providers/cloudflare/r2-custom-domain/index.ts";
 import { R2ManagedDomain } from "#generated/providers/cloudflare/r2-managed-domain/index.ts";
 import type { Zones } from "#src/stacks/cloudflare/zones.ts";
-import { forget, protect } from "#src/state-migrations.ts";
+import { protect } from "#src/state-migrations.ts";
 
 const ONE_DAY_SECONDS = 86_400;
 const SEVEN_DAYS_SECONDS = 604_800;
@@ -141,34 +141,4 @@ export function buckets(
       maxAgeSeconds: SEVEN_DAYS_SECONDS,
     },
   });
-
-  retiredBuckets(stack);
-}
-
-/**
- * Buckets this stack stopped managing without destroying; an operator empties
- * and deletes each out-of-band. A `removed` block is a no-op once the
- * resource has left state.
- */
-function retiredBuckets(stack: TerraformStack): void {
-  // The Glitter Discord corpus is written to SeaweedFS only; this bucket was
-  // an unused leftover.
-  forget(stack, "cloudflare_r2_bucket.glitter_discord_corpus");
-
-  // The SeaweedFS object backup to `seaweedfs-backups` is retired: Velero's
-  // scheduled backups are the only backup. The bucket is deleted once its
-  // 30-day object locks have expired.
-  forget(stack, "cloudflare_r2_bucket.seaweedfs_backups");
-  forget(stack, "cloudflare_r2_bucket_lock.seaweedfs_backups");
-  forget(stack, "cloudflare_r2_bucket_lifecycle.seaweedfs_backups");
-
-  // `postgres-wal` was declared for a WAL-G archive that never used it (WAL-G
-  // wrote under the `homelab` bucket), and WAL archiving is retired.
-  forget(stack, "cloudflare_r2_bucket.postgres_wal");
-  forget(stack, "cloudflare_r2_bucket_lifecycle.postgres_wal");
-
-  // `homelab` held Velero's backups and ZFS streams until Velero moved to the
-  // Backblaze `sjerred-velero` bucket (`backblaze` stack).
-  forget(stack, "cloudflare_r2_bucket.homelab");
-  forget(stack, "cloudflare_r2_bucket_lifecycle.homelab");
 }

@@ -20,20 +20,13 @@ import {
 } from "./workers/worker-recovery.ts";
 import { dispatchDeliveryWorkerRecoveries } from "./workers/worker-recovery-dispatch.ts";
 import { retireDrainedWorkerHosts } from "./workers/auto-retirement.ts";
-import { preserveDeliveryMinecraft } from "./minecraft.ts";
 import { applyDeliveryScoutSite } from "./scout-site.ts";
-import {
-  recoverDeliveryMinecraft,
-  failDeliveryMinecraftRecovery,
-} from "./minecraft-recovery.ts";
-import { dispatchDeliveryMinecraftRecoveries } from "./minecraft-recovery-dispatch.ts";
 import {
   qualifyDeliveryForumBundles,
   observeDeliveryForumBaseline,
   failDeliveryForumBaseline,
 } from "./forum/operations.ts";
 import { dispatchDeliveryForumBaselines } from "./forum/dispatch.ts";
-import { listDeliveryReplications } from "./replication-dispatch.ts";
 import {
   failDeliveryPlatformRecovery,
   dispatchDeliveryPlatformRecoveries,
@@ -76,7 +69,6 @@ export const deliveryActivities = {
   runDeliveryModelStep,
   acceptDeliveryModel,
   settleDeliveryModel,
-  listDeliveryReplications,
   runDeliveryTestStage,
   failDeliveryPlatformRecovery,
   dispatchDeliveryPlatformRecoveries,
@@ -84,11 +76,7 @@ export const deliveryActivities = {
   observeDeliveryForumBaseline,
   failDeliveryForumBaseline,
   dispatchDeliveryForumBaselines,
-  recoverDeliveryMinecraft,
-  failDeliveryMinecraftRecovery,
-  dispatchDeliveryMinecraftRecoveries,
   applyDeliveryScoutSite,
-  preserveDeliveryMinecraft,
   inspectDeliveryWorkerRecovery,
   failDeliveryWorkerRecovery,
   dispatchDeliveryWorkerRecoveries,

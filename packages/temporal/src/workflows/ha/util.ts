@@ -292,32 +292,6 @@ export async function verifyState(
   return false;
 }
 
-export async function verifyStartedVacuums(
-  vacuums: readonly string[],
-  options: { delaySeconds: number; retries: number; retryDelaySeconds: number },
-): Promise<void> {
-  const results = await Promise.all(
-    vacuums.map(async (vacuum) => ({
-      vacuum,
-      verified: await verifyState(
-        vacuum,
-        (state) => VACUUM_ACTIVE_STATES.has(state),
-        options,
-      ),
-    })),
-  );
-  const failed = results
-    .filter(({ verified }) => !verified)
-    .map(({ vacuum }) => vacuum);
-  if (failed.length > 0) {
-    throw ApplicationFailure.nonRetryable(
-      `Vacuum start verification failed: ${failed.join(", ")} did not become active`,
-      "VacuumStartVerificationError",
-    );
-  }
-}
-
-export const VACUUM_HISTORY_PATCH = "vacuum-start-history-v1";
 export const SERIALIZE_VACUUM_HISTORY_PATCH = "serialize-vacuum-start-history";
 
 type VacuumHistoryVerdict = {

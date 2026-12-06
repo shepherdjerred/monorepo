@@ -3,7 +3,6 @@ import { z } from "zod";
 import { domainRegistry } from "homelab/src/domain-registry.ts";
 import { useSynthesizedApp } from "#src/testing.ts";
 
-const BASELINE = "module.domain_baseline";
 const STATICALLY_TYPED = "d4036b55fca60ca5f998866309e951d8";
 
 const BlockSchema = z.record(z.string(), z.unknown());
@@ -11,7 +10,7 @@ const ConfigurationSchema = z.looseObject({
   resource: z.record(z.string(), z.record(z.string(), BlockSchema)),
   import: z.array(z.strictObject({ to: z.string(), id: z.string() })),
   moved: z.array(z.strictObject({ from: z.string(), to: z.string() })),
-  removed: z.array(BlockSchema),
+  removed: z.array(BlockSchema).optional(),
 });
 
 const readStack = useSynthesizedApp();
@@ -27,64 +26,8 @@ const CACHED_ZONES = [
 const zoneResource = (domain: string) => domain.replaceAll(/[.-]/gu, "_");
 const zoneId = (domain: string) =>
   `\${cloudflare_zone.${zoneResource(domain)}.id}`;
-const keyed = (name: string, keys: string[]) =>
-  keys.map((key) => `${name}["${key}"]`);
 const sorted = (blocks: { to: string; id: string }[]) =>
   blocks.toSorted((left, right) => left.to.localeCompare(right.to));
-
-/**
- * Every managed address the two HCL modules declared, written out from the
- * modules' own resource blocks and conditions, independently of the
- * constructs that replaced them.
- */
-function moduleAddresses(): string[] {
-  const authorities = [
-    "letsencrypt",
-    "google_trust_services",
-    "sectigo",
-    "ssl_com",
-  ];
-  const baseline = Object.entries(domainRegistry.domains).flatMap(
-    ([domain, entry]) => {
-      const retained = domain === "better-skill-capped.com";
-      const records = [
-        ...(entry.fastmailReady ? keyed("mx", ["primary", "secondary"]) : []),
-        ...(entry.fastmailReady && entry.wildcardMail
-          ? keyed("wildcard_mx", ["primary", "secondary"])
-          : []),
-        ...keyed("dkim", ["fm1", "fm2", "fm3"]),
-        "spf",
-        "dmarc",
-        "tlsrpt",
-        "mta_sts_host",
-        ...(entry.mtaStsPublished ? ["mta_sts[0]"] : []),
-        ...keyed("caa_issue", authorities),
-        ...keyed("caa_issuewild", authorities),
-        "caa_iodef",
-      ].map((name) => `cloudflare_dns_record.${name}`);
-      const settings = [
-        "https",
-        "ssl",
-        "min_tls_version",
-        "tls_1_3",
-        "security_header",
-      ].map((name) => `cloudflare_zone_setting.${name}`);
-      return [
-        "cloudflare_zone_dnssec.dnssec",
-        ...records,
-        ...settings,
-        ...(retained
-          ? ["cloudflare_ct_alerting.ct_existing[0]"]
-          : ["terraform_data.ct_recipient[0]", "cloudflare_ct_alerting.ct[0]"]),
-      ].map((address) => `${BASELINE}["${domain}"].${address}`);
-    },
-  );
-  const caches = CACHED_ZONES.flatMap((zone) => [
-    `module.${zoneResource(zone)}_static_cache.cloudflare_ruleset.static_asset_cache`,
-    `module.${zoneResource(zone)}_static_cache.cloudflare_tiered_cache.smart`,
-  ]);
-  return [...baseline, ...caches];
-}
 
 /** Every managed address the configuration declares, `for_each` expanded. */
 function declaredAddresses(
@@ -103,111 +46,24 @@ function declaredAddresses(
 }
 
 describe("cloudflare state migrations", () => {
-  test("every module address moves to a declared root address, and nothing is orphaned", () => {
-    const { moved, resource } = cloudflare();
-    const byFrom = new Map(moved.map(({ from, to }) => [from, to]));
-    expect(byFrom.size, "one move per source address").toBe(moved.length);
-    expect(new Set(moved.map(({ to }) => to)).size).toBe(moved.length);
-    const settle = (address: string) => {
-      let current = address;
-      for (let hops = 0; byFrom.has(current); hops += 1) {
-        expect(hops, `move cycle at ${address}`).toBeLessThan(4);
-        current = byFrom.get(current) ?? current;
-      }
-      return current;
-    };
-
-    // The moves out of the modules are exactly the modules' addresses.
-    const flattened = moved.filter(
-      ({ from, to }) => from.startsWith("module.") && !to.startsWith("module."),
-    );
-    const before = moduleAddresses();
-    expect(flattened.map(({ from }) => from).toSorted()).toEqual(
-      before.toSorted(),
-    );
-    expect(flattened).toHaveLength(293);
-
-    // Old address set, mapped through the moves, equals the new one.
+  test("static cache modules move to declared root addresses, and nothing is orphaned", () => {
+    const { moved, removed, resource } = cloudflare();
     const declared = declaredAddresses(resource);
-    const migratedCaches = new Set(
-      CACHED_ZONES.map((zone) => `${zoneResource(zone)}_static_cache`),
+    const expectedMoves = CACHED_ZONES.flatMap((zone) => [
+      {
+        from: `module.${zoneResource(zone)}_static_cache.cloudflare_ruleset.static_asset_cache`,
+        to: `cloudflare_ruleset.${zoneResource(zone)}_static_cache`,
+      },
+      {
+        from: `module.${zoneResource(zone)}_static_cache.cloudflare_tiered_cache.smart`,
+        to: `cloudflare_tiered_cache.${zoneResource(zone)}_static_cache`,
+      },
+    ]);
+    expect(moved.toSorted((a, b) => a.from.localeCompare(b.from))).toEqual(
+      expectedMoves.toSorted((a, b) => a.from.localeCompare(b.from)),
     );
-    const root = declared.filter(
-      (address) =>
-        !address.includes("_baseline_") &&
-        !migratedCaches.has(address.split(".")[1] ?? ""),
-    );
-    const after = [...before, ...root].map((address) => settle(address));
-    expect(after.toSorted()).toEqual(declared.toSorted());
-    expect(new Set(after).size).toBe(after.length);
-    // Every address any move ends at is declared: none ends inside a module.
-    for (const { from } of moved)
-      expect(declared, from).toContain(settle(from));
-  });
-
-  test("a baseline resource keeps the identity it had before and inside the module", () => {
-    const { moved } = cloudflare();
-    expect(moved).toHaveLength(139 + 293 + 1);
-    const byFrom = new Map(moved.map(({ from, to }) => [from, to]));
-    const chain = (address: string) => {
-      const hops = [address];
-      for (let next = byFrom.get(address); next !== undefined;)
-        next = byFrom.get(hops[hops.push(next) - 1] ?? "");
-      return hops;
-    };
-    expect(chain("cloudflare_zone_dnssec.sjer_red")).toEqual([
-      "cloudflare_zone_dnssec.sjer_red",
-      `${BASELINE}["sjer.red"].cloudflare_zone_dnssec.dnssec`,
-      "cloudflare_zone_dnssec.sjer_red_baseline_dnssec",
-    ]);
-    expect(chain("cloudflare_dns_record.ts_mc_net_caa_issuewild_none")).toEqual(
-      [
-        "cloudflare_dns_record.ts_mc_net_caa_issuewild_none",
-        `${BASELINE}["ts-mc.net"].cloudflare_dns_record.caa_issuewild["letsencrypt"]`,
-        "cloudflare_dns_record.ts_mc_net_baseline_caa_issuewild_letsencrypt",
-      ],
-    );
-    expect(
-      chain("cloudflare_dns_record.shepherdjerred_com_mx_wildcard2"),
-    ).toEqual([
-      "cloudflare_dns_record.shepherdjerred_com_mx_wildcard2",
-      `${BASELINE}["shepherdjerred.com"].cloudflare_dns_record.wildcard_mx["secondary"]`,
-      "cloudflare_dns_record.shepherdjerred_com_baseline_wildcard_mx_secondary",
-    ]);
-    // Certificate alerting became a counted resource in every zone; the one
-    // zone with an existing recipient moved to the resource that keeps it.
-    for (const domain of DOMAINS) {
-      const alerting = `${BASELINE}["${domain}"].cloudflare_ct_alerting`;
-      const retained = domain === "better-skill-capped.com";
-      expect(chain(`${alerting}.ct`), domain).toEqual([
-        `${alerting}.ct`,
-        retained ? `${alerting}.ct_existing[0]` : `${alerting}.ct[0]`,
-        `cloudflare_ct_alerting.${zoneResource(domain)}_baseline_${retained ? "ct_existing" : "ct"}`,
-      ]);
-    }
-    // Moves that never involved a module are untouched.
-    expect(chain("cloudflare_dns_record.clauderon_com_cname_apex")).toEqual([
-      "cloudflare_dns_record.clauderon_com_cname_apex",
-      "cloudflare_dns_record.clauderon_com_apex",
-    ]);
-    expect(chain("cloudflare_dns_record.ts_mc_net_aaaa_join")).toEqual([
-      "cloudflare_dns_record.ts_mc_net_aaaa_join",
-      "cloudflare_dns_record.ts_mc_net_cname_join",
-    ]);
-    expect(
-      chain("cloudflare_dns_record.sjer_red_dmarc_report_glitter_boys_com"),
-    ).toEqual([
-      "cloudflare_dns_record.sjer_red_dmarc_report_glitter_boys_com",
-      'cloudflare_dns_record.dmarc_report["glitter-boys.com"]',
-    ]);
-    expect(
-      chain(
-        "module.sjer_red_static_cache.cloudflare_ruleset.static_asset_cache",
-      ),
-    ).toEqual([
-      "module.sjer_red_static_cache.cloudflare_ruleset.static_asset_cache",
-      "cloudflare_ruleset.sjer_red_static_cache",
-    ]);
+    for (const { to } of moved) expect(declared, to).toContain(to);
+    expect(removed).toBeUndefined();
   });
 
   test("adopts every object the stack imports, at its root address", () => {
@@ -266,22 +122,6 @@ describe("cloudflare state migrations", () => {
           id: STATICALLY_TYPED,
         },
       ]),
-    );
-  });
-
-  test("forgets the retired buckets without destroying them", () => {
-    const { removed } = cloudflare();
-    expect(removed).toEqual(
-      [
-        "cloudflare_r2_bucket.glitter_discord_corpus",
-        "cloudflare_r2_bucket.seaweedfs_backups",
-        "cloudflare_r2_bucket_lock.seaweedfs_backups",
-        "cloudflare_r2_bucket_lifecycle.seaweedfs_backups",
-        "cloudflare_r2_bucket.postgres_wal",
-        "cloudflare_r2_bucket_lifecycle.postgres_wal",
-        "cloudflare_r2_bucket.homelab",
-        "cloudflare_r2_bucket_lifecycle.homelab",
-      ].map((from) => ({ from, lifecycle: { destroy: false } })),
     );
   });
 });

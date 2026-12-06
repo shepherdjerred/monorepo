@@ -38,12 +38,6 @@
       }
     ]
   },
-  "removed": [
-    {
-      "from": "aws_s3_bucket.scout_classic_fonts",
-      "lifecycle": { "destroy": false }
-    }
-  ],
   "resource": {
     "aws_s3_bucket": {
       "agent_chat_sessions": { "bucket": "agent-chat-sessions" },

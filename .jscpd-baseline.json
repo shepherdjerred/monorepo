@@ -2500,14 +2500,6 @@
       "clones": 4,
       "tokens": 501
     },
-    "packages/temporal/src/workflows/replay-fixtures/delivery-model-before-cold-start-retry.ts|packages/temporal/src/workflows/replay-fixtures/delivery-model-with-cold-start-retry.ts": {
-      "clones": 2,
-      "tokens": 387
-    },
-    "packages/temporal/src/workflows/replay-fixtures/ops-before-ops-queue.ts|packages/temporal/src/workflows/replay-fixtures/ops-before-temporal.ts": {
-      "clones": 1,
-      "tokens": 82
-    },
     "packages/temporal/src/workflows/test-support.ts|packages/temporal/src/workflows/test-support.ts": {
       "clones": 1,
       "tokens": 76

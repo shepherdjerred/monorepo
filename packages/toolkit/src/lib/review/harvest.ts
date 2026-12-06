@@ -25,19 +25,6 @@ const GITHUB_API = "https://api.github.com";
  */
 export const CODE_REVIEW_GATE_CONTEXT = "ci/code-review";
 
-/**
- * Legacy status context posted by Woodpecker's pre-cutover review workflow.
- *
- * Woodpecker names a per-workflow status `ci/woodpecker/<event>/<workflow>`,
- * so this follows the generated lane's key rather than a hand-written label.
- */
-export const CODEX_GATE_CONTEXT = "ci/woodpecker/pr/codex-review-gate";
-
-/** The legacy provider gate inspected when `ci/code-review` is absent. */
-export const REQUIRED_REVIEW_GATES = [
-  { providerId: "codex", context: CODEX_GATE_CONTEXT },
-] as const;
-
 /** Exact Temporal workflow ID matching `packages/temporal/src/shared/ci/code-review.ts`. */
 export function prCodeReviewWorkflowId(
   repo: string,
@@ -73,24 +60,6 @@ export type GateStatus = {
   targetUrl: string | null;
 };
 
-/**
- * The pipeline a gate status points at.
- *
- * Woodpecker links a status at `…/pipeline/<number>` and restarts at pipeline
- * granularity, so this returns the pipeline number and the retry re-runs the
- * gate rather than one job inside it.
- */
-export function pipelineNumberFromTargetUrl(
-  targetUrl: string | null,
-): string | null {
-  if (targetUrl === null) return null;
-  // Woodpecker links a status at .../pipeline/<number>, so the retry unit is
-  // the pipeline rather than one job inside it. Matched strictly: every
-  // non-null value here is reported as retryable and acted on.
-  const match = /\/pipeline\/(?<number>\d+)(?:$|[/?#])/u.exec(targetUrl);
-  return match?.groups?.["number"] ?? null;
-}
-
 /** The `rel="next"` URL of a GitHub `Link` header, or null on the last page. */
 export function nextPageUrl(link: string | null): string | null {
   if (link === null) return null;
@@ -116,7 +85,7 @@ export async function gateStatusFor(input: {
   token: string;
   context?: string;
 }): Promise<GateStatus | null> {
-  const context = input.context ?? CODEX_GATE_CONTEXT;
+  const context = input.context ?? CODE_REVIEW_GATE_CONTEXT;
   let url: string | null =
     `${GITHUB_API}/repos/${input.repo}/commits/${input.ref}/status?per_page=100`;
   while (url !== null) {
@@ -135,47 +104,6 @@ export async function gateStatusFor(input: {
     url = nextPageUrl(response.headers.get("link"));
   }
   return null;
-}
-
-export type HarvestVerdict =
-  | { retryable: true; pipelineNumber: string }
-  | { retryable: false; reason: string };
-
-/**
- * Whether a failed gate is stale rather than correct.
- *
- * Every condition has to hold: the gate failed, the review that exists is for
- * the commit the gate judged, the provider actually finished, and nothing it
- * found blocks. Retrying on any weaker rule re-runs a job that will fail again,
- * which reads as flakiness rather than as the gate doing its job.
- */
-export function harvestVerdict(input: {
-  gate: GateStatus | null;
-  reviewedAtHead: boolean;
-  completionSignal: string;
-  blockingCount: number;
-}): HarvestVerdict {
-  if (input.gate === null)
-    return { retryable: false, reason: "no gate status" };
-  if (input.gate.state !== "failure") {
-    return { retryable: false, reason: `gate is ${input.gate.state}` };
-  }
-  if (!input.reviewedAtHead) {
-    return { retryable: false, reason: "no review for this head yet" };
-  }
-  if (input.completionSignal === "none") {
-    return { retryable: false, reason: "provider has not finished reviewing" };
-  }
-  if (input.blockingCount > 0) {
-    return {
-      retryable: false,
-      reason: `${String(input.blockingCount)} blocking finding(s) remain`,
-    };
-  }
-  const pipelineNumber = pipelineNumberFromTargetUrl(input.gate.targetUrl);
-  return pipelineNumber === null
-    ? { retryable: false, reason: "gate status names no CI pipeline" }
-    : { retryable: true, pipelineNumber };
 }
 
 export type CodeReviewHarvestVerdict =

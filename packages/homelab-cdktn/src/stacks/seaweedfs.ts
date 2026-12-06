@@ -20,7 +20,7 @@ import {
   immutablePrefixesByBucket,
   staticSite,
 } from "homelab/src/platform-model.ts";
-import { forget, protect } from "#src/state-migrations.ts";
+import { protect } from "#src/state-migrations.ts";
 
 /**
  * Expire old content-hashed assets 90 days after they were last written. The
@@ -389,14 +389,6 @@ export class SeaweedfsStack extends HomelabStack {
     // Private user screenshots, never included in a static/public asset route.
     this.consumed({ env: "SUPPORT_BUCKET_NAME", namespace: "scout-beta" });
     this.consumed({ env: "SUPPORT_BUCKET_NAME", namespace: "scout-prod" });
-
-    // The Scout League Classic renderer now ships Gill Sans committed in the
-    // repo under the owner's universal redistribution license, so the private
-    // `scout-classic-fonts` bucket is no longer needed. Stop managing it here
-    // without destroying the physical bucket; an operator decommissions the
-    // bucket and its objects out-of-band. No-op if the resource was never in
-    // state.
-    forget(this, "aws_s3_bucket.scout_classic_fonts");
 
     // LLM request/response archive: gzipped JSON envelopes per LLM call.
     // Written by packages/llm-observability's LlmArchiveSpanProcessor; one
