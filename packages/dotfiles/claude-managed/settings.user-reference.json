@@ -3,6 +3,7 @@
     "defaultMode": "bypassPermissions"
   },
   "alwaysThinkingEnabled": true,
+  "autoMemoryEnabled": false,
   "effortLevel": "high",
   "skipDangerousModePermissionPrompt": true,
   "skipWorkflowUsageWarning": true,

@@ -31,6 +31,8 @@ const inspectedKeys = [
   "AGENT_CLI",
   "AI_AGENT",
   "AGENT_LAUNCH_ID",
+  "CLAUDE_CODE_DISABLE_AUTO_MEMORY",
+  "GROK_MEMORY",
   "GIT_CONFIG_GLOBAL",
   "GH_CONFIG_DIR",
   "OPENAI_API_KEY",
@@ -144,6 +146,8 @@ test("exports agent identity, fresh lowercase launch UUIDs, and scrubs API keys 
   expect(first.args).toEqual(["--auto", "hello"]);
   expect(first.env["AGENT_CLI"]).toBe("kimi");
   expect(first.env["AI_AGENT"]).toBe("kimi");
+  expect(first.env["CLAUDE_CODE_DISABLE_AUTO_MEMORY"]).toBe("1");
+  expect(first.env["GROK_MEMORY"]).toBe("0");
   expect(first.env["GIT_CONFIG_GLOBAL"]).toBe(
     `${harness.homeDir}/.config/agent/gitconfig`,
   );
