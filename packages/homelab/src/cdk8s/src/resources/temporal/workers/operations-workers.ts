@@ -26,6 +26,7 @@ import {
   FEEDS_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { BRIM_SERVICE_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/brim-service/index.ts";
+import promotionPolicy from "homelab/src/talos/seccomp/promotion-policy.json" with { type: "json" };
 
 function s3Env(secret: ISecret): Record<string, EnvValue> {
   return {
@@ -245,6 +246,11 @@ export function createTemporalOperationsWorkers(
   const repoDeployment = createTemporalDomainWorker(chart, {
     name: "temporal-repo-worker",
     component: "repo-worker",
+    // Opt into the reviewed Talos Bubblewrap seccomp profile installed on
+    // torvalds so Codex Agent SDK PR remediation keeps its kernel sandbox
+    // without elevating this non-root UID 1000 worker or altering
+    // /var/lib/git-backups/mirrors ownership.
+    sandboxSeccompProfile: `profiles/${promotionPolicy.selected}`,
     cpuRequest: Cpu.millis(250),
     cpuLimit: Cpu.millis(1500),
     memoryRequest: Size.mebibytes(288),

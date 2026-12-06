@@ -2176,14 +2176,22 @@ continue unchanged.
 
 The shared bot-PR runner (`src/activities/remediation/codex-pr-remediation.ts`)
 executes on `repo-automation` (`temporal-repo-worker`) inside an isolated
-`/tmp` clone. Only `OPENAI_API_KEY` reaches the Codex subprocess (`gpt-6-luna`);
-GitHub App, Mail, S3, Alertmanager, and Temporal credentials are stripped from
-its environment. Post-turn guardrails run outside the model: out-of-scope paths
-are reverted, formatting-only diffs are discarded, domain verifiers drop
-unverified files, and verified diffs publish to a content-addressed
-`chore/<slug>-<sha256_8>` branch so retries and subsequent weekly runs reuse an
-open PR instead of creating duplicates. Remediation failures are caught inside
-each Workflow so the underlying scan or summary report always delivers.
+`/tmp` clone. `temporal-repo-worker` stays non-root (UID/GID 1000, `fsGroup: 1000`,
+`capabilities.drop: ["ALL"]`) so `/var/lib/git-backups/mirrors` ownership and
+non-agent repo workloads are preserved, while opting its container into the
+reviewed Talos Localhost Bubblewrap seccomp profile (`profiles/<selected>` from
+`packages/homelab/src/talos/seccomp/promotion-policy.json`) so Codex Agent SDK's
+`workspace-write` kernel sandbox runs with `scopedPermissions.denyReadPaths`
+blocking `/run/secrets`, `/var/run/secrets`, `/var/lib/git-backups`, `/etc/talos`,
+`/etc/kubernetes`, `/proc/1`, and `/proc/<workerPid>`. Only `OPENAI_API_KEY`
+reaches the Codex subprocess (`gpt-6-luna`); GitHub App, Mail, S3, Alertmanager,
+and Temporal credentials are stripped from its environment. Post-turn guardrails
+run outside the model: out-of-scope paths are reverted, formatting-only diffs are
+discarded, domain verifiers drop unverified files, and verified diffs publish to
+a content-addressed `chore/<slug>-<sha256_8>` branch so retries and subsequent
+weekly runs reuse an open PR instead of creating duplicates. Remediation failures
+are caught inside each Workflow so the underlying scan or summary report always
+delivers.
 
 - `link-rot-scan-weekly` (`remediateLinkRot`, `link-rot-remediation-v1` patch):
   edits only `.lycheeignore` (requiring a preceding `#` rationale comment and a

@@ -16,6 +16,10 @@ export async function createRemediationTestGitRepo(options: {
   const repoDir = `${tempDir}/${options.repoSubdir ?? "repo"}`;
   await mkdir(repoDir, { recursive: true });
   await runCommand(["git", "init", "-b", "main"], { cwd: repoDir });
+  // Prevent macOS git fsmonitor daemon IPC stalls in disposable test repos.
+  await runCommand(["git", "config", "core.fsmonitor", "false"], {
+    cwd: repoDir,
+  });
   await runCommand(["git", "config", "user.email", "test@sjer.red"], {
     cwd: repoDir,
   });
