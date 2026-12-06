@@ -60,3 +60,8 @@ admin:
   here_prompt: "Paste into a file under plugins/TheStorm/npcs/ (click to copy):"
   here_copy_hover: "Copy"
   reconcile_report: "{spawned} spawned, {updated} updated, {kept} unchanged, {removed} removed"
+
+combat:
+  warning_one: "{warning} Warning 1 of 2."
+  final_warning: "{warning} Final warning: one more hit and the guards will attack."
+  watch_defends: "The Watch will defend us!"
