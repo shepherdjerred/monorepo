@@ -1526,7 +1526,7 @@ The listing ceiling is 1,500 distinct posts per sweep. The default browser
 budget is 12 listing pages, 20 first-time thread reads, and 60 page opens across
 listing, rule, thread, and reply checks. The sweep spaces page opens by at
 least two seconds and stops when it fills the remaining allowance of ten
-replies per sweep and ten per Pacific calendar day. Further conversations
+replies per sweep and twenty-five per Pacific calendar day. Further conversations
 remain manual.
 
 OpenAI Decisions scores the match against community rules and the approved facts

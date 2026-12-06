@@ -23,7 +23,7 @@ export const DEFAULT_REDDIT_OUTREACH_SETTINGS: RedditOutreachSettings = {
   maxThreadReadsPerSweep: 20,
   maxRedditNavigationsPerSweep: 60,
   maxRepliesPerSweep: 10,
-  maxRepliesPerDay: 10,
+  maxRepliesPerDay: 25,
 };
 
 export function validateRedditOutreachSubreddits(subreddits: unknown) {

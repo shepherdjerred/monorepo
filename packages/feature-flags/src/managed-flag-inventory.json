@@ -3715,7 +3715,7 @@
       "source": "the-storm-reddit-outreach",
       "purpose": "Validated Reddit outreach communities, post age and discovery bounds, and sweep and daily reply limits.",
       "type": "variant",
-      "default": "{\"subreddits\":[\"MinecraftServer\",\"MinecraftServerFinder\",\"MinecraftSMPs\",\"MinecraftServers\"],\"maxPostAgeHours\":24,\"maxPostsPerSweep\":1500,\"maxListingPagesPerSweep\":12,\"maxThreadReadsPerSweep\":20,\"maxRedditNavigationsPerSweep\":60,\"maxRepliesPerSweep\":10,\"maxRepliesPerDay\":10}",
+      "default": "{\"subreddits\":[\"MinecraftServer\",\"MinecraftServerFinder\",\"MinecraftSMPs\",\"MinecraftServers\"],\"maxPostAgeHours\":24,\"maxPostsPerSweep\":1500,\"maxListingPagesPerSweep\":12,\"maxThreadReadsPerSweep\":20,\"maxRedditNavigationsPerSweep\":60,\"maxRepliesPerSweep\":10,\"maxRepliesPerDay\":25}",
       "rollouts": [],
       "rules": [],
       "thresholdRollouts": []

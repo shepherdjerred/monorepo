@@ -13,7 +13,7 @@ vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
 const source = useMockedFlagSource();
 
 describe("Reddit outreach configuration", () => {
-  it("defaults on with bounded discovery and ten replies per day", async () => {
+  it("defaults on with bounded discovery and twenty-five replies per day", async () => {
     expect(await redditOutreachConfig()).toEqual({
       enabled: true,
       available: true,
@@ -63,7 +63,7 @@ describe("Reddit outreach configuration", () => {
     }),
     JSON.stringify({
       ...DEFAULT_REDDIT_OUTREACH_SETTINGS,
-      maxRepliesPerDay: 11,
+      maxRepliesPerDay: 51,
     }),
     JSON.stringify({
       ...DEFAULT_REDDIT_OUTREACH_SETTINGS,

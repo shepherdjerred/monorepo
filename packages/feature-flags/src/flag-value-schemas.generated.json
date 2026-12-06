@@ -867,7 +867,7 @@
           "minimum": 0,
           "maximum": 10
         },
-        "maxRepliesPerDay": { "type": "integer", "minimum": 0, "maximum": 10 }
+        "maxRepliesPerDay": { "type": "integer", "minimum": 0, "maximum": 50 }
       },
       "required": [
         "subreddits",
