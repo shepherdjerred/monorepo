@@ -21,6 +21,7 @@ import hashlib
 import json
 import math
 import os
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -35,14 +36,22 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from extract_models import dump_raw_model_albedos, extract_all_models  # noqa: E402
+from board_ink import extract_board_ink  # noqa: E402
+from extract_models import prepare_hd_models  # noqa: E402
+from mat_miniatures import prepare_mat_miniatures  # noqa: E402
+from publish_art import build_high_res_pack  # noqa: E402
+from physical_mats import import_physical_mats  # noqa: E402
+from printed_components import import_printed_components  # noqa: E402
+from raster_source import save_source  # noqa: E402
+from structure_bonus_tiles import import_structure_bonus_tiles  # noqa: E402
 
-REPOSITORY = Path(__file__).resolve().parents[3]
+REPOSITORY = Path(__file__).resolve().parents[4]
 DEFAULT_STEAM_DATA = (
     Path.home()
     / "Library/Application Support/Steam/steamapps/common/Scythe Digital Edition/Scythe.app/Contents/Resources/Data"
 )
 DEFAULT_OUTPUT = Path.home() / ".local/share/scythe-assets"
+DEFAULT_TRACK_ART = Path.home() / ".local/share/scythe-track-art"
 
 BASE_FACTIONS = ("Polania", "Saxony", "Crimea", "Rusviet", "Nordic")
 BASE_PLAYER_MATS = (
@@ -121,9 +130,6 @@ def extract_bundle_sprites(
     manifest: dict[str, dict[str, object]],
     max_dim: int | None = None,
     name_map: dict[str, str] | None = None,
-    upscale_jobs: list[dict[str, object]] | None = None,
-    raw_stage_dir: Path | None = None,
-    upscale_max_dim: int | None = None,
 ) -> None:
     if not bundle_path.exists():
         return
@@ -144,38 +150,18 @@ def extract_bundle_sprites(
             if prefix == "mats" and key_suffix.startswith("player_"):
                 img = crop_mat_margins(img)
             asset_key = f"{prefix}/{key_suffix}"
+            save_source(output_dir, asset_key, img)
             rel = f"{asset_key}.webp"
             target_path = output_dir / rel
-            will_upscale = upscale_jobs is not None and raw_stage_dir is not None
-            meta = (
-                read_webp_meta(target_path)
-                if will_upscale and target_path.exists()
-                else save_webp(img, target_path, max_dim=max_dim)
-            )
-            manifest[asset_key] = {"path": rel, **meta}
-            if upscale_jobs is not None and raw_stage_dir is not None:
-                raw_path = raw_stage_dir / f"{asset_key}.png"
-                raw_path.parent.mkdir(parents=True, exist_ok=True)
-                img.convert("RGBA").save(raw_path, format="PNG")
-                upscale_jobs.append(
-                    {
-                        "key": asset_key,
-                        "src": str(raw_path),
-                        "dst": str(target_path),
-                        "format": "WEBP",
-                        "maxDim": upscale_max_dim,
-                    }
-                )
+            manifest[asset_key] = {"path": rel, **save_webp(img, target_path, max_dim=max_dim)}
             seen.add(name)
 
 
 def extract_named_assets(
     asset_files: list[Path],
-    wanted: dict[str, tuple[str, int | None, int | None]],
+    wanted: dict[str, tuple[str, int | None]],
     output_dir: Path,
     manifest: dict[str, dict[str, object]],
-    upscale_jobs: list[dict[str, object]] | None = None,
-    raw_stage_dir: Path | None = None,
 ) -> None:
     remaining = dict(wanted)
     for asset_file in asset_files:
@@ -193,29 +179,11 @@ def extract_named_assets(
                 img = data.image
                 if img is None:
                     continue
-                asset_key, max_dim, up_max_dim = remaining.pop(name)
+                asset_key, max_dim = remaining.pop(name)
+                save_source(output_dir, asset_key, img)
                 rel = f"{asset_key}.webp"
                 target_path = output_dir / rel
-                will_upscale = up_max_dim is not None and upscale_jobs is not None and raw_stage_dir is not None
-                meta = (
-                    read_webp_meta(target_path)
-                    if will_upscale and target_path.exists()
-                    else save_webp(img, target_path, max_dim=max_dim)
-                )
-                manifest[asset_key] = {"path": rel, **meta}
-                if up_max_dim is not None and upscale_jobs is not None and raw_stage_dir is not None:
-                    raw_path = raw_stage_dir / f"{asset_key}.png"
-                    raw_path.parent.mkdir(parents=True, exist_ok=True)
-                    img.convert("RGBA").save(raw_path, format="PNG")
-                    upscale_jobs.append(
-                        {
-                            "key": asset_key,
-                            "src": str(raw_path),
-                            "dst": str(target_path),
-                            "format": "WEBP",
-                            "maxDim": up_max_dim,
-                        }
-                    )
+                manifest[asset_key] = {"path": rel, **save_webp(img, target_path, max_dim=max_dim)}
 
 
 def generate_encounter_token_assets(
@@ -265,6 +233,8 @@ def generate_encounter_token_assets(
     draw.ellipse((c - 72, c - 72, c + 72, c + 72), fill=(244, 206, 78, 255))
     draw.ellipse((c - 44, c - 44, c + 44, c + 44), fill=(24, 64, 34, 255))
 
+    for key in ("icons/encounter_token", "icons/encounter"):
+        save_source(output_dir, key, img)
     token_512 = img.resize((512, 512), Image.Resampling.LANCZOS)
     manifest["icons/encounter_token"] = {
         "path": "icons/encounter_token.webp",
@@ -280,8 +250,6 @@ def stitch_europa_board(
     env3: Any,
     output_dir: Path,
     manifest: dict[str, dict[str, object]],
-    upscale_jobs: list[dict[str, object]] | None,
-    raw_stage_dir: Path,
 ) -> dict[str, object]:
     """Stitch Map_A1..D7 into high-res Europa textures + 4x2 GPU-native 14K quadrant tiles."""
     tiles: dict[str, Image.Image] = {}
@@ -294,7 +262,7 @@ def stitch_europa_board(
             tiles[name] = d.image.convert("RGB")
 
     # Stitch at native 2048px per tile (14336 x 8192) so Map_B3..B5 / C3..C5 keep every pixel!
-    # Also stitch 7168 x 4096 (1024px/tile) for 4x2 RealESRGAN_x2plus -> 14336 x 8192 option & 8K fallback.
+    # Retain a smaller stitched version for standard-resolution extraction.
     tile_1k = 1024
     mosaic_7k = Image.new("RGB", (7 * tile_1k, 4 * tile_1k))
     tile_2k = 2048
@@ -326,34 +294,20 @@ def stitch_europa_board(
             manifest[key] = {"path": rel, **meta_tile}
 
     stitched_8k_path = output_dir / "board/map_stitched.webp"
-    if not stitched_8k_path.exists() or upscale_jobs is None:
-        meta_8k = save_webp(mosaic_7k, stitched_8k_path, max_dim=8192, quality=92)
-    else:
-        meta_8k = read_webp_meta(stitched_8k_path)
+    # Use the native center tiles for the large stitched fallback, without first
+    # downsampling the original painting to the old 3,584-pixel AI input.
+    native_stitched = mosaic_14k.resize((8192, 4681), Image.Resampling.LANCZOS)
+    save_source(output_dir, "board/map_stitched", native_stitched)
+    meta_8k = save_webp(mosaic_7k, stitched_8k_path, max_dim=8192, quality=92)
     manifest["board/map_stitched"] = {"path": "board/map_stitched.webp", **meta_8k}
 
     stitched_4k_path = output_dir / "board/map_stitched_4k.webp"
     meta_4k = save_webp(mosaic_7k, stitched_4k_path, max_dim=4096, quality=90)
     manifest["board/map_stitched_4k"] = {"path": "board/map_stitched_4k.webp", **meta_4k}
 
-    if upscale_jobs is not None:
-        raw_base = mosaic_7k.resize((3584, 2048), Image.Resampling.LANCZOS)
-        raw_board_path = raw_stage_dir / "board/map_stitched_raw.png"
-        raw_board_path.parent.mkdir(parents=True, exist_ok=True)
-        raw_base.save(raw_board_path, format="PNG")
-        upscale_jobs.append(
-            {
-                "key": "board/map_stitched",
-                "src": str(raw_board_path),
-                "dst": str(stitched_8k_path),
-                "format": "WEBP",
-                "maxDim": 7168,
-            }
-        )
-
     return {
         "stitched": True,
-        "upscaled": upscale_jobs is not None,
+        "upscaled": False,
         "width": mosaic_14k.width,
         "height": mosaic_14k.height,
     }
@@ -450,26 +404,6 @@ def extract_audio_assets(
     return audio_manifest
 
 
-def refresh_manifest_dims(
-    output_dir: Path,
-    manifest: dict[str, dict[str, object]],
-    board_meta: dict[str, object],
-) -> None:
-    for key, entry in manifest.items():
-        rel = str(entry["path"])
-        p = output_dir / rel
-        if not p.exists():
-            continue
-        with Image.open(p) as im:
-            entry["width"] = im.width
-            entry["height"] = im.height
-        entry["sha256"] = hashlib.sha256(p.read_bytes()).hexdigest()
-    board_entry = manifest.get("board/map_stitched")
-    if board_entry is not None:
-        board_meta["width"] = board_entry["width"]
-        board_meta["height"] = board_entry["height"]
-
-
 def create_bundle_zip(output_dir: Path, bundle_zip_path: Path) -> None:
     bundle_path = bundle_zip_path.expanduser().resolve()
     assert_outside_repo(bundle_path)
@@ -496,11 +430,33 @@ def create_bundle_zip(output_dir: Path, bundle_zip_path: Path) -> None:
     print(f"Bundled {count} served assets into {bundle_path}")
 
 
+def import_track_art(source: Path, output: Path, manifest: dict[str, dict[str, object]]) -> None:
+    """Import optional photographs of the three physical tracks, kept outside Git."""
+    if not source.is_dir():
+        return
+    for name in ("triumph", "popularity", "power"):
+        path = source / f"{name}.png"
+        relative = f"tracks/{name}.png"
+        with Image.open(path) as image:
+            width, height = image.size
+        target = output / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, target)
+        manifest[f"tracks/{name}"] = {
+            "path": relative, "width": width, "height": height,
+            "sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
+        }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--steam-dir", type=Path, default=DEFAULT_STEAM_DATA)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--bundle-zip", type=Path, default=None)
+    parser.add_argument("--track-art", type=Path, default=DEFAULT_TRACK_ART,
+                        help="Optional directory containing triumph.png, popularity.png and power.png")
+    parser.add_argument("--mat-art", type=Path, default=Path.home() / ".local/share/scythe-mat-art")
+    parser.add_argument("--card-art", type=Path, default=Path.home() / ".local/share/scythe-card-art")
     parser.add_argument("--upscale", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--models", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--audio", action=argparse.BooleanOptionalAction, default=True)
@@ -511,50 +467,15 @@ def main() -> None:
     if not steam_data.exists():
         raise FileNotFoundError(f"Steam Scythe Data directory not found: {steam_data}")
 
+    if args.upscale:
+        build_high_res_pack(args, Path(__file__).resolve())
+        return
     output_dir: Path = args.output.expanduser().resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
-    raw_stage_dir = output_dir / ".raw_stage"
-    raw_stage_dir.mkdir(parents=True, exist_ok=True)
-    upscaled_tex_dir = output_dir / ".upscaled_tex"
-    upscaled_tex_dir.mkdir(parents=True, exist_ok=True)
 
     manifest: dict[str, dict[str, object]] = {}
-    upscale_jobs: list[dict[str, object]] | None = [] if args.upscale else None
 
     bundles_dir = steam_data / "StreamingAssets/AssetBundles"
-    extract_bundle_sprites(
-        bundles_dir / "graphic_encounters",
-        {f"encounter_{i:02d}" for i in range(1, 29)},
-        output_dir,
-        "encounters",
-        manifest,
-        max_dim=900,
-        upscale_jobs=upscale_jobs,
-        raw_stage_dir=raw_stage_dir,
-        upscale_max_dim=1800,
-    )
-    extract_bundle_sprites(
-        bundles_dir / "graphic_objectives",
-        {f"objective_{i:02d}" for i in range(1, 24)},
-        output_dir,
-        "objectives",
-        manifest,
-        max_dim=900,
-        upscale_jobs=upscale_jobs,
-        raw_stage_dir=raw_stage_dir,
-        upscale_max_dim=1800,
-    )
-    extract_bundle_sprites(
-        bundles_dir / "graphic_factory",
-        {f"factory_{i:02d}" for i in range(1, 19)},
-        output_dir,
-        "factory",
-        manifest,
-        max_dim=900,
-        upscale_jobs=upscale_jobs,
-        raw_stage_dir=raw_stage_dir,
-        upscale_max_dim=1800,
-    )
     bg_name_map = {
         **{f"Background_Mat_Faction_{f}": f"faction_{f.lower()}" for f in BASE_FACTIONS},
         **{f"Background_Mat_Player_{m}": f"player_{m.lower()}" for m in BASE_PLAYER_MATS},
@@ -568,9 +489,6 @@ def main() -> None:
         manifest,
         max_dim=1400,
         name_map=bg_name_map,
-        upscale_jobs=upscale_jobs,
-        raw_stage_dir=raw_stage_dir,
-        upscale_max_dim=2800,
     )
     menu_map = {f"Background_Menu_0{i}": f"menu_0{i}" for i in range(5)}
     extract_bundle_sprites(
@@ -581,112 +499,109 @@ def main() -> None:
         manifest,
         max_dim=1400,
         name_map=menu_map,
-        upscale_jobs=upscale_jobs,
-        raw_stage_dir=raw_stage_dir,
-        upscale_max_dim=2800,
     )
 
-    wanted_shared: dict[str, tuple[str, int | None, int | None]] = {
-        "ScytheMap_M-3Fixed2": ("board/map_main", 2560, None),
-        "ScytheMapCenterSquare": ("board/map_center", 2048, None),
-        "FactionEmblem_Polania": ("factions/polania", 512, None),
-        "FactionEmblem_Saxony": ("factions/saxony", 512, None),
-        "FactionEmblem_Crimean": ("factions/crimea", 512, None),
-        "FactionEmblem_Rusviet": ("factions/rusviet", 512, None),
-        "FactionEmblem_Nordic": ("factions/nordic", 512, None),
+    wanted_shared: dict[str, tuple[str, int | None]] = {
+        "ScytheMap_M-3Fixed2": ("board/map_main", 2560),
+        "ScytheMapCenterSquare": ("board/map_center", 2048),
+        "FactionEmblem_Polania": ("factions/polania", 512),
+        "FactionEmblem_Saxony": ("factions/saxony", 512),
+        "FactionEmblem_Crimean": ("factions/crimea", 512),
+        "FactionEmblem_Rusviet": ("factions/rusviet", 512),
+        "FactionEmblem_Nordic": ("factions/nordic", 512),
         # Coaster discs beneath 3D pieces
-        "CoasterTexPolaniaAlt": ("coasters/polania", 512, None),
-        "CoasterTexSaxony": ("coasters/saxony", 512, None),
-        "CoasterTexCrimeaAlt": ("coasters/crimea", 512, None),
-        "CoasterTexRusviet": ("coasters/rusviet", 512, None),
-        "CoasterTexNordAlt": ("coasters/nordic", 512, None),
-        # Combat Duel Portraits (upscaled 2x!)
-        "Battel_Polania_Character_cutbottom": ("combat/polania_char", 1024, 1536),
-        "Battel_Polania_Mech": ("combat/polania_mech", 1024, 1536),
-        "Battel_Saxony_Character": ("combat/saxony_char", 1024, 1536),
-        "Battel_Saxony_Mech": ("combat/saxony_mech", 1024, 1536),
-        "Battel_Crimea_Character": ("combat/crimea_char", 1024, 1536),
-        "Battel_Crimea_Mech": ("combat/crimea_mech", 1024, 1536),
-        "Battel_Rusviet_Character": ("combat/rusviet_char", 1024, 1536),
-        "Battel_Rusviet_Mech": ("combat/rusviet_mech", 1024, 1536),
-        "Battel_Rusviet_Worker": ("combat/rusviet_worker", 1024, 1536),
-        "Battel_Nord_Character": ("combat/nordic_char", 1024, 1536),
-        "Battel_Nord_Mech": ("combat/nordic_mech", 1024, 1536),
+        "CoasterTexPolaniaAlt": ("coasters/polania", 512),
+        "CoasterTexSaxony": ("coasters/saxony", 512),
+        "CoasterTexCrimeaAlt": ("coasters/crimea", 512),
+        "CoasterTexRusviet": ("coasters/rusviet", 512),
+        "CoasterTexNordAlt": ("coasters/nordic", 512),
+        # Combat duel portraits
+        "Battel_Polania_Character_cutbottom": ("combat/polania_char", 1024),
+        "Battel_Polania_Mech": ("combat/polania_mech", 1024),
+        "Battel_Saxony_Character": ("combat/saxony_char", 1024),
+        "Battel_Saxony_Mech": ("combat/saxony_mech", 1024),
+        "Battel_Crimea_Character": ("combat/crimea_char", 1024),
+        "Battel_Crimea_Mech": ("combat/crimea_mech", 1024),
+        "Battel_Rusviet_Character": ("combat/rusviet_char", 1024),
+        "Battel_Rusviet_Mech": ("combat/rusviet_mech", 1024),
+        "Battel_Rusviet_Worker": ("combat/rusviet_worker", 1024),
+        "Battel_Nord_Character": ("combat/nordic_char", 1024),
+        "Battel_Nord_Mech": ("combat/nordic_mech", 1024),
         # UI chrome, Mat frames & card backs
-        "ScytheLogo_white2": ("ui/scythe_logo", 1200, None),
-        "CombatPieChartBackground": ("ui/combat_wheel", 512, 1024),
-        "encounter_BACK": ("ui/encounter_back", 900, None),
-        "factory_cards_back": ("ui/factory_back", 900, None),
-        "objective_back": ("ui/objective_back", 900, None),
-        "ActionPanel_Normal_Slot_Green": ("ui/mat_slot_green", 512, None),
-        "ActionPanel_Normal_Slot_Red": ("ui/mat_slot_red", 512, None),
-        "ActionPanel_Active_Slot_Green": ("ui/mat_slot_active_green", 512, None),
-        "ActionPanel_Active_Slot_Red": ("ui/mat_slot_active_red", 512, None),
-        "ActionPanel_Normal_BG": ("ui/mat_panel_bg", 512, None),
-        "PlayerMat_TitlePanel": ("ui/mat_title_panel", 1024, None),
-        "PlayerMat_BonusPanel": ("ui/mat_bonus_panel", 512, None),
-        # Faction Hero & Mech Showcase Panels (2x AI-upscaled)
-        "LeftPanel_Faction_Crimean": ("panels/faction_crimea", 512, 1024),
-        "LeftPanel_Faction_Nordic": ("panels/faction_nordic", 512, 1024),
-        "LeftPanel_Faction_Polania": ("panels/faction_polania", 512, 1024),
-        "LeftPanel_Faction_Rusviet": ("panels/faction_rusviet", 512, 1024),
-        "LeftPanel_Faction_Saxony": ("panels/faction_saxony", 512, 1024),
-        "LeftPanel_MechCrimea3": ("panels/mech_crimea", 512, 1024),
-        "LeftPanel_MechNordic3": ("panels/mech_nordic", 512, 1024),
-        "LeftPanel_MechPolania": ("panels/mech_polania", 512, 1024),
-        "LeftPanel_MechRusviet2": ("panels/mech_rusviet", 512, 1024),
-        "LeftPanel_MechSaxony": ("panels/mech_saxony", 512, 1024),
+        "ScytheLogo_white2": ("ui/scythe_logo", 1200),
+        "CombatPieChartBackground": ("ui/combat_wheel", 512),
+        "encounter_BACK": ("ui/encounter_back", 900),
+        "factory_cards_back": ("ui/factory_back", 900),
+        "objective_back": ("ui/objective_back", 900),
+        "ActionPanel_Normal_Slot_Green": ("ui/mat_slot_green", 512),
+        "ActionPanel_Normal_Slot_Red": ("ui/mat_slot_red", 512),
+        "ActionPanel_Active_Slot_Green": ("ui/mat_slot_active_green", 512),
+        "ActionPanel_Active_Slot_Red": ("ui/mat_slot_active_red", 512),
+        "ActionPanel_Normal_BG": ("ui/mat_panel_bg", 512),
+        "PlayerMat_TitlePanel": ("ui/mat_title_panel", 1024),
+        "PlayerMat_BonusPanel": ("ui/mat_bonus_panel", 512),
+        # Faction hero and mech showcase panels
+        "LeftPanel_Faction_Crimean": ("panels/faction_crimea", 512),
+        "LeftPanel_Faction_Nordic": ("panels/faction_nordic", 512),
+        "LeftPanel_Faction_Polania": ("panels/faction_polania", 512),
+        "LeftPanel_Faction_Rusviet": ("panels/faction_rusviet", 512),
+        "LeftPanel_Faction_Saxony": ("panels/faction_saxony", 512),
+        "LeftPanel_MechCrimea3": ("panels/mech_crimea", 512),
+        "LeftPanel_MechNordic3": ("panels/mech_nordic", 512),
+        "LeftPanel_MechPolania": ("panels/mech_polania", 512),
+        "LeftPanel_MechRusviet2": ("panels/mech_rusviet", 512),
+        "LeftPanel_MechSaxony": ("panels/mech_saxony", 512),
         # Hex Terrain Art Tiles
-        "HexCorn_Albedo": ("terrain/farm", 256, None),
-        "HexWood_Albedo": ("terrain/forest", 256, None),
-        "HexIron_Albedo": ("terrain/mountain", 256, None),
-        "HexOil_Albedo": ("terrain/tundra", 256, None),
-        "HexVillager_Albedo": ("terrain/village", 256, None),
-        "HexLake_Albedo": ("terrain/lake", 256, None),
-        "HexFactory_Albedo": ("terrain/factory", 256, None),
+        "HexCorn_Albedo": ("terrain/farm", 256),
+        "HexWood_Albedo": ("terrain/forest", 256),
+        "HexIron_Albedo": ("terrain/mountain", 256),
+        "HexOil_Albedo": ("terrain/tundra", 256),
+        "HexVillager_Albedo": ("terrain/village", 256),
+        "HexLake_Albedo": ("terrain/lake", 256),
+        "HexFactory_Albedo": ("terrain/factory", 256),
         # Mech Ability Icons
-        "Polania - Riverwalk": ("abilities/polania_riverwalk", 256, None),
-        "Polania - Submerge": ("abilities/polania_submerge", 256, None),
-        "Polania - Camaraderie": ("abilities/polania_camaraderie", 256, None),
-        "Saxony - Riverwalk": ("abilities/saxony_riverwalk", 256, None),
-        "Saxony - Underpass": ("abilities/saxony_underpass", 256, None),
-        "Saxony - Disarm": ("abilities/saxony_disarm", 256, None),
-        "Crimea - Riverwalk": ("abilities/crimea_riverwalk", 256, None),
-        "Crimea - Wayfare": ("abilities/crimea_wayfare", 256, None),
-        "Crimea - Scout": ("abilities/crimea_scout", 256, None),
-        "Rusviet - Riverwalk": ("abilities/rusviet_riverwalk", 256, None),
-        "Rusviet - Township": ("abilities/rusviet_township", 256, None),
-        "Rusviet - People's Army": ("abilities/rusviet_peoples_army", 256, None),
-        "Nordic - Riverwalk": ("abilities/nordic_riverwalk", 256, None),
-        "Nordic - Seaworthy": ("abilities/nordic_seawalk", 256, None),
-        "Nordic - Artillery": ("abilities/nordic_artillery", 256, None),
+        "Polania - Riverwalk": ("abilities/polania_riverwalk", 256),
+        "Polania - Submerge": ("abilities/polania_submerge", 256),
+        "Polania - Camaraderie": ("abilities/polania_camaraderie", 256),
+        "Saxony - Riverwalk": ("abilities/saxony_riverwalk", 256),
+        "Saxony - Underpass": ("abilities/saxony_underpass", 256),
+        "Saxony - Disarm": ("abilities/saxony_disarm", 256),
+        "Crimea - Riverwalk": ("abilities/crimea_riverwalk", 256),
+        "Crimea - Wayfare": ("abilities/crimea_wayfare", 256),
+        "Crimea - Scout": ("abilities/crimea_scout", 256),
+        "Rusviet - Riverwalk": ("abilities/rusviet_riverwalk", 256),
+        "Rusviet - Township": ("abilities/rusviet_township", 256),
+        "Rusviet - People's Army": ("abilities/rusviet_peoples_army", 256),
+        "Nordic - Riverwalk": ("abilities/nordic_riverwalk", 256),
+        "Nordic - Seaworthy": ("abilities/nordic_seawalk", 256),
+        "Nordic - Artillery": ("abilities/nordic_artillery", 256),
         # Icons
-        "ResFood": ("icons/food", 128, None),
-        "ResWood": ("icons/wood", 128, None),
-        "ResMetal": ("icons/metal", 128, None),
-        "ResOil": ("icons/oil", 128, None),
-        "Mill": ("icons/mill", 128, None),
-        "Mine": ("icons/mine", 128, None),
-        "Monument": ("icons/monument", 128, None),
-        "Armory": ("icons/armory", 128, None),
-        "Worker2": ("icons/worker", 128, None),
-        "CharacterIcon": ("icons/character", 128, None),
-        "MechIcon": ("icons/mech", 128, None),
-        "MoveIcon2": ("icons/move", 128, None),
-        "RecruitIcon": ("icons/recruit", 128, None),
-        "OccupationTunnel": ("icons/tunnel", 160, None),
-        "LakeIcon": ("icons/lake", 128, None),
-        "StructureBonus": ("icons/structure_bonus", 192, None),
-        "StarHD copy": ("icons/star", 256, None),
-        "Coin": ("icons/coin", 128, None),
-        "Objective": ("icons/objective", 128, None),
-        "Popularity": ("icons/popularity", 128, None),
-        "PowerBlack": ("icons/power", 128, None),
-        "CombatCard2": ("icons/combat_card", 512, None),
-        "FactoryIcon": ("icons/factory", 128, None),
-        "UpgradeBig": ("icons/upgrade_gear", 128, None),
-        "StructureIcon": ("icons/build_house", 128, None),
-        "TradeAlt": ("icons/trade_wheel", 128, None),
+        "ResFood": ("icons/food", 128),
+        "ResWood": ("icons/wood", 128),
+        "ResMetal": ("icons/metal", 128),
+        "ResOil": ("icons/oil", 128),
+        "Mill": ("icons/mill", 128),
+        "Mine": ("icons/mine", 128),
+        "Monument": ("icons/monument", 128),
+        "Armory": ("icons/armory", 128),
+        "Worker2": ("icons/worker", 128),
+        "CharacterIcon": ("icons/character", 128),
+        "MechIcon": ("icons/mech", 128),
+        "MoveIcon2": ("icons/move", 128),
+        "RecruitIcon": ("icons/recruit", 128),
+        "OccupationTunnel": ("icons/tunnel", 160),
+        "LakeIcon": ("icons/lake", 128),
+        "StructureBonus": ("icons/structure_bonus", 192),
+        "StarHD copy": ("icons/star", 256),
+        "Coin": ("icons/coin", 128),
+        "Objective": ("icons/objective", 128),
+        "Popularity": ("icons/popularity", 128),
+        "PowerBlack": ("icons/power", 128),
+        "CombatCard2": ("icons/combat_card", 512),
+        "FactoryIcon": ("icons/factory", 128),
+        "UpgradeBig": ("icons/upgrade_gear", 128),
+        "StructureIcon": ("icons/build_house", 128),
+        "TradeAlt": ("icons/trade_wheel", 128),
     }
 
     extract_named_assets(
@@ -700,60 +615,25 @@ def main() -> None:
         wanted_shared,
         output_dir,
         manifest,
-        upscale_jobs=upscale_jobs,
-        raw_stage_dir=raw_stage_dir,
     )
 
-    env_models = UnityPy.load(str(steam_data / "level3"), str(steam_data / "sharedassets3.assets"))
+    extract_board_ink(steam_data, output_dir, manifest, save_webp)
     generate_encounter_token_assets(output_dir, manifest)
     board_meta = stitch_europa_board(
         UnityPy.load(str(steam_data / "sharedassets3.assets")),
         output_dir,
         manifest,
-        upscale_jobs,
-        raw_stage_dir,
     )
 
-    if args.models and upscale_jobs is not None:
-        raw_albedos = dump_raw_model_albedos(env_models, raw_stage_dir / "model_tex")
-        for tex_name, raw_tex in raw_albedos:
-            upscale_jobs.append(
-                {
-                    "key": f"model_tex/{tex_name}",
-                    "src": str(raw_tex),
-                    "dst": str(upscaled_tex_dir / f"{tex_name}.png"),
-                    "format": "PNG",
-                    "maxDim": 1024,
-                }
-            )
-
-    if upscale_jobs:
-        jobs_file = output_dir / ".upscale_jobs.json"
-        cache_file = output_dir / "upscale_cache.json"
-        jobs_file.write_text(json.dumps(upscale_jobs, indent=2), encoding="utf-8")
-        subprocess.run(
-            [
-                "uv",
-                "run",
-                "--python",
-                "3.12",
-                str(SCRIPT_DIR / "upscale-assets.py"),
-                "--jobs",
-                str(jobs_file),
-                "--cache",
-                str(cache_file),
-            ],
-            check=True,
-        )
-        refresh_manifest_dims(output_dir, manifest, board_meta)
-
-    models_manifest = (
-        extract_all_models(env_models, output_dir, upscaled_tex_dir if args.upscale else None)
-        if args.models
-        else {}
-    )
+    models_manifest = prepare_hd_models(steam_data, output_dir) if args.models else {}
+    if models_manifest:
+        manifest.update(prepare_mat_miniatures(output_dir))
     audio_manifest = extract_audio_assets(steam_data, output_dir) if args.audio else {}
 
+    import_track_art(args.track_art.expanduser(), output_dir, manifest)
+    import_physical_mats(args.mat_art.expanduser(), output_dir, manifest)
+    card_text = import_printed_components(steam_data, args.card_art.expanduser(), output_dir, manifest)
+    import_structure_bonus_tiles(args.card_art.expanduser(), output_dir, manifest)
     manifest_doc = {
         "version": 2,
         "generatedAt": datetime.now(UTC).isoformat(),
@@ -762,6 +642,7 @@ def main() -> None:
         "audioCount": len(audio_manifest),
         "boardMeta": board_meta,
         "assets": dict(sorted(manifest.items())),
+        "cardText": card_text,
         "models": dict(sorted(models_manifest.items())),
         "audio": dict(sorted(audio_manifest.items())),
     }

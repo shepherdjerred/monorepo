@@ -80,10 +80,13 @@ export const ReplayStateRequestSchema = z.object({
 
 export type ReplayStateRequest = z.infer<typeof ReplayStateRequestSchema>;
 
-export const AssetEntrySchema = z.object({
+const RasterImageSchema = z.object({
   url: z.string(),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
+});
+export const AssetEntrySchema = RasterImageSchema.extend({
+  standard: RasterImageSchema.optional(),
 });
 
 export type AssetEntry = z.infer<typeof AssetEntrySchema>;
@@ -114,12 +117,24 @@ export const BoardMetaSchema = z.object({
 
 export type BoardMeta = z.infer<typeof BoardMetaSchema>;
 
+export const CardTextSchema = z.object({
+  encounters: z.record(
+    z.string(),
+    z.array(z.object({ flavor: z.string(), effect: z.string() })).length(3),
+  ),
+  objectives: z.record(
+    z.string(),
+    z.object({ title: z.string(), description: z.string() }),
+  ),
+});
+
 export const AssetManifestSchema = z.object({
   mode: z.enum(["steam", "procedural"]),
   assets: z.record(z.string(), AssetEntrySchema),
   models: z.record(z.string(), ModelAssetEntrySchema).optional(),
   audio: z.record(z.string(), AudioAssetEntrySchema).optional(),
   boardMeta: BoardMetaSchema.optional(),
+  cardText: CardTextSchema.optional(),
 });
 
 export type AssetManifest = z.infer<typeof AssetManifestSchema>;
@@ -153,11 +168,16 @@ export type GameSummary = z.infer<typeof GameSummarySchema>;
 
 export const LedgerEventSummarySchema = z.object({
   seq: z.number().int(),
-  actorSeatIndex: z.number().int(),
-  commandType: z.string(),
-  commandJson: z.unknown(),
-  deltasJson: z.unknown(),
-  undoBarrier: z.string().nullable(),
+  actor: z.string(),
+  turnOwner: z.string(),
+  turnFaction: FactionIdSchema,
+  turnNumber: z.number().int().positive(),
+  endsTurn: z.boolean(),
+  recap: z.string().nullable(),
+  turnStart: z.number().int(),
+  round: z.number().int(),
+  summary: z.string(),
+  hexIds: z.array(z.string()),
   rolledBack: z.boolean(),
   createdAt: z.string(),
 });

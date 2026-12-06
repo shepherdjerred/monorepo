@@ -328,6 +328,9 @@ function resolveCombat(
     nextUnits[u.id] = { ...u, location: retreatHex };
   }
   next = { ...next, units: nextUnits };
+  if (winnerSeat === combat.attackerSeat && loserWorkersCount > 0) {
+    next = { ...next, turn: { ...next.turn, forcedWorkerRetreat: true } };
+  }
 
   if (loserBid.powerDial > 0 || loserBid.combatCardIds.length > 0) {
     next = drawCombatCards(

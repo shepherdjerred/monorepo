@@ -46,7 +46,17 @@ function startEventSource(gameId: string, channel: GameChannel): void {
   channel.source = source;
   channel.snapshot = CONNECTING_SNAPSHOT;
 
+  let opened = false;
   source.addEventListener("open", () => {
+    if (opened || channel.snapshot.status === "error") {
+      void queryClient.invalidateQueries(
+        trpc.games.getView.queryFilter({ gameId }),
+      );
+      void queryClient.invalidateQueries(
+        trpc.games.getLedger.queryFilter({ gameId }),
+      );
+    }
+    opened = true;
     channel.snapshot = { ...channel.snapshot, status: "connected" };
     notifyChannel(channel);
   });

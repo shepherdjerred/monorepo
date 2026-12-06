@@ -64,6 +64,9 @@ export type PrngState = {
 };
 
 export type GameConfig = {
+  readonly matRulesVersion?: 1 | 2;
+  readonly printedStructureBonuses?: boolean;
+  readonly printedCardRules?: boolean;
   readonly playerCount: 2 | 3 | 4 | 5;
   readonly banBrokenCombos: boolean;
   readonly enableCoinAuction: boolean;
@@ -158,6 +161,8 @@ export type ActiveCombatState = {
 export type TurnState = {
   readonly roundNumber: number;
   readonly activeSeat: number;
+  readonly forcedWorkerRetreat?: boolean;
+  readonly overlapPriorForcedWorkerRetreat?: boolean;
   readonly selectedSectionIndex: number | "factory" | null;
   readonly topRowCompleted: boolean;
   readonly bottomRowCompleted: boolean;

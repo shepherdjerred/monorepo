@@ -1,9 +1,25 @@
 import * as THREE from "three";
-import type { BoardPickMode } from "#client/app/ui-store.ts";
+import type { BoardPicker } from "#client/app/board-interaction.ts";
 import {
-  computeMoveContext,
-  toBoardStateForMovement,
-} from "#client/board/board-renderer.ts";
+  previewMoves,
+  reachableForDraft,
+  movementSegments,
+} from "#client/board/board-decisions.ts";
+import {
+  LOWER_CHIP_Y,
+  ENCOUNTER_DIAMETER,
+  type BoardInk,
+} from "#client/board/board-print.ts";
+import { createPrintedSurface } from "#client/board3d/printed-surface.ts";
+import {
+  updateBoardOutline,
+  visibleHex,
+} from "#client/board3d/board-footprint.ts";
+import {
+  boardFootprint,
+  destinationColor,
+} from "#client/board/board-footprint.ts";
+import { toBoardStateForMovement } from "#client/board/board-state.ts";
 import {
   HEX_WORLD_R,
   addHexRing,
@@ -16,20 +32,18 @@ import {
   disposeObjectSubtree,
   hexToWorldXZ,
 } from "#client/board3d/board-3d-camera.ts";
-import {
-  createModelAssetLibrary,
-  type ModelAssetLibrary,
-} from "#client/board3d/board-3d-models.ts";
-import { BOARD_HEXES, getHexDef } from "#engine/data/board.ts";
+import { createBoardChips } from "#client/board3d/board-chips.ts";
+import { createModelAssetLibrary } from "#client/board3d/board-3d-models.ts";
+import { createResourcePiles } from "#client/board3d/resource-piles.ts";
+import type { AssetManifest } from "#shared/contract.ts";
+import { mountPaintedHomeMasks } from "#client/board3d/home-masks.ts";
+import { BOARD_HEXES } from "#engine/data/board.ts";
 import { FACTIONS } from "#engine/data/factions.ts";
 import {
   getHexController,
-  getPlayerWorkerHexIds,
-  getResourcesOnHex,
   getStructureOnHex,
   getUnitsOnHex,
 } from "#engine/rules/control.ts";
-import { computeReachableHexes } from "#engine/rules/movement.ts";
 import type { MoveStepInput } from "#engine/types/commands.ts";
 import type { ViewerGameState } from "#engine/types/projection.ts";
 import type {
@@ -40,6 +54,8 @@ import type {
 
 export type Board3DSyncInput = {
   readonly state: ViewerGameState;
+  readonly print: BoardInk;
+  readonly models: AssetManifest["models"];
   readonly activeSeat: number;
   readonly selectedHexId: HexId | null;
   readonly hoveredHexId: HexId | null;
@@ -47,14 +63,14 @@ export type Board3DSyncInput = {
   readonly pendingMoveSteps: readonly MoveStepInput[];
   readonly pendingCarriedWorkerIds: readonly string[];
   readonly pendingCarriedResourceIds: readonly string[];
-  readonly isMoveModeActive: boolean;
-  readonly boardPickMode: BoardPickMode | null;
-  readonly boardPickedHexIds: readonly HexId[];
+  readonly moving: boolean;
+  readonly picker: BoardPicker | null;
   readonly showHexGrid: boolean;
   readonly mode: "steam" | "procedural";
-  readonly has3dModels: boolean;
-  readonly getAssetUrl: (key: string) => string | null;
-  readonly getModelUrl: (key: string) => string | null;
+  readonly getAssetUrl: (
+    key: string,
+    quality?: "standard" | "high",
+  ) => string | null;
 };
 
 export type PickHitResult =
@@ -80,6 +96,7 @@ export type Board3DSceneController = {
   readonly pickAtNdc: (params: {
     readonly ndcX: number;
     readonly ndcY: number;
+    readonly territoryFirst: boolean;
     readonly camera: THREE.Camera;
   }) => PickHitResult | null;
   readonly getProjectedHexMarkers: (params: {
@@ -87,61 +104,34 @@ export type Board3DSceneController = {
     readonly width: number;
     readonly height: number;
   }) => readonly ProjectedHexMarker[];
+  readonly markerRadius: (camera: THREE.Camera, width: number) => number;
   readonly dispose: () => void;
 };
 
 type UnitVisualEntry = {
   readonly id: string;
   readonly ownerSeat: number;
-  readonly modelKey: string;
+  prototype: THREE.Group;
   readonly group: THREE.Group;
   readonly currentPos: THREE.Vector3;
   readonly startPos: THREE.Vector3;
   readonly targetPos: THREE.Vector3;
   hexId: HexId;
   moveProgress: number;
-  currentYaw: number;
-  targetYaw: number;
-  hadModel: boolean;
 };
-
-export function computeBoardPickEligibleHexes(params: {
-  readonly boardState: CanonicalGameState;
-  readonly activeSeat: number;
-  readonly mode: BoardPickMode;
-}): ReadonlySet<HexId> {
-  const workerHexes = getPlayerWorkerHexIds(
-    params.boardState,
-    params.activeSeat,
-  );
-  if (params.mode === "produce" || params.mode === "trade")
-    return new Set(workerHexes);
-  const eligible = new Set<HexId>();
-  for (const hexId of workerHexes) {
-    const def = getHexDef(hexId);
-    if (def.terrain === "home" || def.terrain === "lake") continue;
-    if (
-      params.mode === "build" &&
-      (def.terrain === "factory" ||
-        getStructureOnHex(params.boardState, hexId) !== null)
-    )
-      continue;
-    eligible.add(hexId);
-  }
-  return eligible;
-}
 
 function computeUnitSlotOffset(
   unit: UnitEntity,
   unitsOnHex: readonly UnitEntity[],
 ): { readonly dx: number; readonly dz: number } {
-  if (unit.kind === "character") return { dx: 0, dz: 0.36 };
+  const hasMech = unitsOnHex.some((other) => other.kind === "mech");
+  if (unit.kind === "character") return { dx: hasMech ? -0.44 : 0, dz: 0.28 };
   if (unit.kind === "mech") {
     const mechs = unitsOnHex.filter((u) => u.kind === "mech");
     const idx = mechs.findIndex((u) => u.id === unit.id);
     return {
-      dx: mechs.length <= 1 ? 0 : (idx - (mechs.length - 1) / 2) * 0.64,
-      dz: -0.05,
+      dx: mechs.length === 1 ? 0.17 : (idx - (mechs.length - 1) / 2) * 0.61,
+      dz: 0.04,
     };
   }
   const workers = unitsOnHex.filter((u) => u.kind === "worker");
@@ -149,7 +139,11 @@ function computeUnitSlotOffset(
   const col = idx % 4;
   const row = Math.floor(idx / 4);
   const rowCount = Math.min(4, Math.max(workers.length, 1) - row * 4);
-  return { dx: (col - (rowCount - 1) / 2) * 0.3, dz: -0.48 - row * 0.24 };
+  const left = hasMech ? -0.48 : -0.18;
+  return {
+    dx: left + (col - (rowCount - 1) / 2) * 0.34,
+    dz: -0.04 - row * 0.3,
+  };
 }
 
 function addUnitHalo(
@@ -198,29 +192,10 @@ function syncTerritoryBorders(
 
 function syncReachableHighlights(
   highlightGroup: THREE.Group,
-  boardState: CanonicalGameState,
-  input: Board3DSyncInput,
+  reachable: ReturnType<typeof reachableForDraft>,
 ): void {
-  if (!input.isMoveModeActive || input.selectedUnitId === null) return;
-  const moveCtx = computeMoveContext(input.state, input.activeSeat);
-  const hasCarryCargo =
-    input.pendingCarriedWorkerIds.length > 0 ||
-    input.pendingCarriedResourceIds.length > 0;
-  const reachable = computeReachableHexes(
-    boardState,
-    input.activeSeat,
-    input.selectedUnitId,
-    {
-      isFactoryMove: moveCtx.isFactoryMove,
-      hasCarryCargo,
-    },
-  );
   for (const dest of reachable.values()) {
-    const color = dest.triggersCombat
-      ? "#ff6454"
-      : dest.retreatsEnemyWorkers > 0
-        ? "#f39c12"
-        : "#5ce07f";
+    const color = destinationColor(dest);
     addHexRing(highlightGroup, dest.hexId, [0, HEX_WORLD_R * 0.9], {
       color,
       opacity: 0.22,
@@ -237,17 +212,15 @@ function syncReachableHighlights(
 
 function syncBoardPickHighlights(
   highlightGroup: THREE.Group,
-  boardState: CanonicalGameState,
   input: Board3DSyncInput,
 ): void {
-  if (input.boardPickMode === null) return;
-  const eligible = computeBoardPickEligibleHexes({
-    boardState,
-    activeSeat: input.activeSeat,
-    mode: input.boardPickMode,
-  });
-  for (const hexId of eligible) {
-    const picked = input.boardPickedHexIds.includes(hexId);
+  const picker = input.picker;
+  if (!picker) return;
+  for (const hexId of new Set([
+    ...picker.eligibleHexIds,
+    ...(picker.selectedHexIds ?? []),
+  ])) {
+    const picked = picker.selectedHexIds?.includes(hexId) ?? false;
     addHexRing(
       highlightGroup,
       hexId,
@@ -269,9 +242,16 @@ function syncActiveUnitHalos(params: {
 }): void {
   clearGroup(params.activeHaloGroup);
   params.activeUnitHalos.length = 0;
-  if (!params.input.isMoveModeActive) return;
+  if (!params.input.moving) return;
   for (const entry of params.unitVisuals.values()) {
-    if (entry.ownerSeat !== params.input.activeSeat) continue;
+    if (
+      entry.ownerSeat !== params.input.activeSeat ||
+      params.input.pendingMoveSteps.some(
+        (step) =>
+          step.unitId === entry.id || step.carriedWorkerIds.includes(entry.id),
+      )
+    )
+      continue;
     params.activeUnitHalos.push(
       addUnitHalo(
         params.activeHaloGroup,
@@ -341,39 +321,31 @@ function syncSelectionHighlights(params: {
 function populateStaticTokens(
   group: THREE.Group,
   boardState: CanonicalGameState,
-  assets: ModelAssetLibrary,
+  chips: ReturnType<typeof createBoardChips>,
+  print: BoardInk,
 ): void {
   clearGroup(group);
   for (const hex of BOARD_HEXES) {
     const center = hexToWorldXZ(hex.id);
     const structure = getStructureOnHex(boardState, hex.id);
-    const owner =
-      structure === null ? undefined : boardState.players[structure.ownerSeat];
-    if (structure !== null && owner !== undefined) {
-      const obj = assets.createStructureObject({
-        kind: structure.kind,
-        faction: owner.faction,
-      });
-      obj.position.set(center.x, 0.005, center.z - 0.72);
-      group.add(obj);
-    }
-    if (boardState.encounterTokens.includes(hex.id)) {
-      const encObj = assets.createEncounterObject();
-      encObj.position.set(center.x + 0.56, 0.005, center.z - 0.44);
-      group.add(encObj);
-    }
-    const byType = new Map<string, number>();
-    for (const res of getResourcesOnHex(boardState, hex.id)) {
-      const stackIdx = byType.get(res.type) ?? 0;
-      byType.set(res.type, stackIdx + 1);
-      const typeIdx = [...byType.keys()].indexOf(res.type);
-      const obj = assets.createResourceObject(res.type);
-      obj.position.set(
-        center.x - 0.42 + typeIdx * 0.34,
-        0.005 + stackIdx * 0.21,
-        center.z + 0.7,
+    if (structure !== null) {
+      const owner = boardState.players[structure.ownerSeat];
+      if (!owner) throw new Error(`Missing faction for ${structure.id}`);
+      const chip = chips.create(
+        print.pieceFace(structure.kind, owner.faction),
+        0.29,
       );
-      group.add(obj);
+      chip.position.set(center.x + HEX_WORLD_R * 0.46, 0.012, center.z - 0.23);
+      group.add(chip);
+    }
+    const hasEncounter = boardState.encounterTokens.includes(hex.id);
+    if (hasEncounter) {
+      const chip = chips.create(
+        print.encounter,
+        (HEX_WORLD_R * ENCOUNTER_DIAMETER) / 2,
+      );
+      chip.position.set(center.x, 0.012, center.z + HEX_WORLD_R * LOWER_CHIP_Y);
+      group.add(chip);
     }
   }
 }
@@ -391,11 +363,9 @@ function populateMoveArcs(
     roughness: 0.3,
     metalness: 0.4,
   });
-  for (const step of steps) {
-    const fromLoc = state.units[step.unitId]?.location;
-    if (fromLoc === null || fromLoc === undefined) continue;
-    const from = hexToWorldXZ(fromLoc);
-    const to = hexToWorldXZ(step.toHexId);
+  for (const segment of movementSegments(state, steps)) {
+    const from = hexToWorldXZ(segment.from);
+    const to = hexToWorldXZ(segment.to);
     const p0 = new THREE.Vector3(from.x, 0.25, from.z);
     const p2 = new THREE.Vector3(to.x, 0.22, to.z);
     const mid = p0.clone().lerp(p2, 0.5);
@@ -418,47 +388,24 @@ function populateMoveArcs(
     );
     arcGroup.add(head);
   }
-}
-
-function shortestAngleDiff(from: number, to: number): number {
-  let diff = (to - from) % (Math.PI * 2);
-  if (diff > Math.PI) diff -= Math.PI * 2;
-  if (diff < -Math.PI) diff += Math.PI * 2;
-  return diff;
+  arcMat.dispose();
 }
 
 function syncSingleUnitEntry(ctx: {
   readonly unit: UnitEntity;
   readonly location: HexId;
   readonly destVec: THREE.Vector3;
-  readonly modelKey: string;
-  readonly hasModel: boolean;
-  readonly faction: CanonicalGameState["players"][number]["faction"];
-  readonly assets: ModelAssetLibrary;
+  readonly prototype: THREE.Group;
   readonly unitGroup: THREE.Group;
   readonly unitVisuals: Map<string, UnitVisualEntry>;
   readonly hitMap: WeakMap<THREE.Object3D, PickHitResult>;
 }): void {
   const existing = ctx.unitVisuals.get(ctx.unit.id);
-  if (
-    existing?.modelKey !== ctx.modelKey ||
-    existing.hadModel !== ctx.hasModel
-  ) {
-    if (existing !== undefined) {
-      ctx.unitGroup.remove(existing.group);
-      disposeObjectSubtree(existing.group);
-    }
-    const piece = ctx.assets.createUnitObject({
-      kind: ctx.unit.kind,
-      faction: ctx.faction,
-    });
-    const startVec =
-      existing === undefined
-        ? ctx.destVec.clone()
-        : existing.currentPos.clone();
-    const yaw = existing === undefined ? 0 : existing.currentYaw;
+  if (existing === undefined) {
+    const piece = new THREE.Group();
+    piece.add(ctx.prototype.clone());
+    const startVec = ctx.destVec.clone();
     piece.position.copy(startVec);
-    piece.rotation.y = yaw;
     ctx.hitMap.set(piece, {
       kind: "unit",
       unitId: ctx.unit.id,
@@ -466,35 +413,29 @@ function syncSingleUnitEntry(ctx: {
       hexId: ctx.location,
     });
     ctx.unitGroup.add(piece);
-    const prevHexId = existing?.hexId;
-    const hexChanged = prevHexId !== undefined && prevHexId !== ctx.location;
     ctx.unitVisuals.set(ctx.unit.id, {
       id: ctx.unit.id,
       ownerSeat: ctx.unit.ownerSeat,
-      modelKey: ctx.modelKey,
+      prototype: ctx.prototype,
       group: piece,
       currentPos: startVec,
       startPos: startVec.clone(),
       targetPos: ctx.destVec,
       hexId: ctx.location,
-      moveProgress: hexChanged ? 0 : 1,
-      currentYaw: yaw,
-      targetYaw: hexChanged
-        ? Math.atan2(ctx.destVec.x - startVec.x, ctx.destVec.z - startVec.z)
-        : yaw,
-      hadModel: ctx.hasModel,
+      moveProgress: 1,
     });
     return;
+  }
+  if (existing.prototype !== ctx.prototype) {
+    existing.group.clear();
+    existing.group.add(ctx.prototype.clone());
+    existing.prototype = ctx.prototype;
   }
   if (existing.hexId !== ctx.location) {
     existing.startPos.copy(existing.currentPos);
     existing.targetPos.copy(ctx.destVec);
     existing.hexId = ctx.location;
     existing.moveProgress = 0;
-    existing.targetYaw = Math.atan2(
-      ctx.destVec.x - existing.currentPos.x,
-      ctx.destVec.z - existing.currentPos.z,
-    );
     ctx.hitMap.set(existing.group, {
       kind: "unit",
       unitId: ctx.unit.id,
@@ -511,6 +452,7 @@ function syncSingleUnitEntry(ctx: {
 export function createBoard3DScene(params: {
   readonly renderer: THREE.WebGLRenderer;
   readonly onAssetUpdated: () => void;
+  readonly onModelError: (message: string) => void;
 }): Board3DSceneController {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#14120f");
@@ -519,14 +461,27 @@ export function createBoard3DScene(params: {
     createTabletopLightsAndSlab(scene);
   const proceduralGroup = createProceduralBoardGroup();
   const hexGridGroup = createHexGridGroup();
+  const ink = createPrintedSurface(
+    params.renderer.capabilities.getMaxAnisotropy(),
+  );
+  scene.add(ink.mesh);
+  const perimeter = new THREE.Group();
+  let footprintKey = "";
   const territoryGroup = new THREE.Group();
   const hexPickGroup = new THREE.Group();
   const highlightGroup = new THREE.Group();
   const activeHaloGroup = new THREE.Group();
   const staticTokenGroup = new THREE.Group();
   const unitGroup = new THREE.Group();
+  const miniatures = createModelAssetLibrary(
+    params.onAssetUpdated,
+    params.onModelError,
+  );
+  const resources = createResourcePiles();
+  scene.add(resources.group);
   const arcGroup = new THREE.Group();
   scene.add(
+    perimeter,
     proceduralGroup,
     hexGridGroup,
     territoryGroup,
@@ -550,10 +505,16 @@ export function createBoard3DScene(params: {
     pickMesh.position.set(pos.x, 0.01, pos.z);
     hitMap.set(pickMesh, { kind: "hex", hexId: hex.id });
     hexPickGroup.add(pickMesh);
-    return { hexId: hex.id, worldPos: new THREE.Vector3(pos.x, 0.05, pos.z) };
+    return {
+      hexId: hex.id,
+      pickMesh,
+      worldPos: new THREE.Vector3(pos.x, 0.05, pos.z),
+    };
   });
 
-  const assets = createModelAssetLibrary();
+  const chips = createBoardChips(
+    params.renderer.capabilities.getMaxAnisotropy(),
+  );
   const texLoader = new THREE.TextureLoader();
   let loadedFallbackUrl: string | null = null;
   let fallbackTex: THREE.Texture | null = null;
@@ -563,8 +524,16 @@ export function createBoard3DScene(params: {
   const activeUnitHalos: THREE.Mesh[] = [];
   const raycaster = new THREE.Raycaster();
   const projVec = new THREE.Vector3();
-  let activeSeatCached = 0;
+  const reducedMotion = globalThis.matchMedia(
+    "(prefers-reduced-motion: reduce)",
+  );
   let disposed = false;
+  const masks = new Map<string, THREE.Mesh[]>();
+  let activeFactions: readonly string[] = [];
+  const syncMasks = () => {
+    for (const [f, meshes] of masks)
+      for (const mesh of meshes) mesh.visible = !activeFactions.includes(f);
+  };
 
   const ensureTiledBoard = (input: Board3DSyncInput): void => {
     boardSurfaceGroup.visible = true;
@@ -575,6 +544,10 @@ export function createBoard3DScene(params: {
         const key = `tile_${String(tc)}_${String(tr)}`;
         const url = input.getAssetUrl(
           `board/map_tile_${String(tc)}_${String(tr)}`,
+          params.renderer.capabilities.maxTextureSize < 4096 ||
+            params.renderer.domElement.clientWidth < 600
+            ? "standard"
+            : "high",
         );
         const mesh = tileMeshes.get(key);
         if (
@@ -585,13 +558,15 @@ export function createBoard3DScene(params: {
           continue;
         loadedTileUrls.set(key, url);
         texLoader.load(url, (tex) => {
-          if (disposed) {
+          if (disposed || loadedTileUrls.get(key) !== url) {
             tex.dispose();
             return;
           }
           tileTextures.get(key)?.dispose();
           tileTextures.set(key, tex);
           applyBoardTextureToMesh(mesh, tex, maxAniso);
+          mountPaintedHomeMasks(mesh, tex, { col: tc, row: tr }, masks);
+          syncMasks();
           proceduralGroup.visible = ![...tileMeshes.values()].every(
             (m) => m.visible,
           );
@@ -618,6 +593,9 @@ export function createBoard3DScene(params: {
     const url =
       input.getAssetUrl(
         prefer4k ? "board/map_stitched_4k" : "board/map_stitched",
+        params.renderer.capabilities.maxTextureSize < 4096
+          ? "standard"
+          : "high",
       ) ??
       input.getAssetUrl(
         prefer4k ? "board/map_stitched" : "board/map_stitched_4k",
@@ -634,31 +612,48 @@ export function createBoard3DScene(params: {
     loadedFallbackUrl = url;
     const maxAniso = params.renderer.capabilities.getMaxAnisotropy();
     texLoader.load(url, (tex) => {
-      if (disposed) {
+      if (disposed || loadedFallbackUrl !== url) {
         tex.dispose();
         return;
       }
       fallbackTex?.dispose();
       fallbackTex = tex;
       applyBoardTextureToMesh(fallbackBoardMesh, tex, maxAniso);
+      mountPaintedHomeMasks(fallbackBoardMesh, tex, "stitched", masks);
+      syncMasks();
       proceduralGroup.visible = false;
       params.onAssetUpdated();
     });
   };
 
   const sync: Board3DSceneController["sync"] = (input) => {
-    activeSeatCached = input.activeSeat;
+    activeFactions = input.state.players.map((p) => p.faction);
+    syncMasks();
     hexGridGroup.visible = input.showHexGrid;
-    assets.preload({
-      has3dModels: input.has3dModels,
-      getModelUrl: input.getModelUrl,
-      getAssetUrl: input.getAssetUrl,
-      maxAnisotropy: params.renderer.capabilities.getMaxAnisotropy(),
-      onAssetLoaded: params.onAssetUpdated,
-    });
+    ink.sync(input.print.surface);
     ensureBoardTexture(input);
-    const boardState = toBoardStateForMovement(input.state);
-    populateStaticTokens(staticTokenGroup, boardState, assets);
+    const boardState =
+      input.moving && input.pendingMoveSteps.length > 0
+        ? previewMoves(input).board
+        : toBoardStateForMovement(input.state);
+    const reachable = reachableForDraft(input);
+    const visible = boardFootprint(boardState, reachable);
+    const key = [...activeFactions, ...visible].join(",");
+    if (key !== footprintKey) {
+      footprintKey = key;
+      updateBoardOutline(
+        {
+          perimeter,
+          grid: hexGridGroup,
+          ground: proceduralGroup,
+          markers: hexCenterVecs,
+        },
+        activeFactions,
+        visible,
+      );
+    }
+    populateStaticTokens(staticTokenGroup, boardState, chips, input.print);
+    resources.sync(boardState, input.models, miniatures);
     const activeIds = new Set<string>();
     const byHex = new Map<HexId, readonly UnitEntity[]>(
       BOARD_HEXES.map((h) => [h.id, getUnitsOnHex(boardState, h.id)]),
@@ -667,13 +662,6 @@ export function createBoard3DScene(params: {
       const owner = boardState.players[unit.ownerSeat];
       if (owner === undefined || unit.location === null) continue;
       activeIds.add(unit.id);
-      const prefix =
-        unit.kind === "character"
-          ? "char"
-          : unit.kind === "mech"
-            ? "mech"
-            : "worker";
-      const modelKey = `${prefix}_${owner.faction}`;
       const center = hexToWorldXZ(unit.location);
       const slot = computeUnitSlotOffset(unit, byHex.get(unit.location) ?? []);
       syncSingleUnitEntry({
@@ -684,10 +672,10 @@ export function createBoard3DScene(params: {
           0.006,
           center.z + slot.dz,
         ),
-        modelKey,
-        hasModel: assets.hasModelKey(modelKey),
-        faction: owner.faction,
-        assets,
+        prototype: miniatures.prototype(
+          { kind: unit.kind, faction: owner.faction },
+          input.models,
+        ),
         unitGroup,
         unitVisuals,
         hitMap,
@@ -696,19 +684,22 @@ export function createBoard3DScene(params: {
     for (const [id, entry] of unitVisuals.entries()) {
       if (activeIds.has(id)) continue;
       unitGroup.remove(entry.group);
-      disposeObjectSubtree(entry.group);
       unitVisuals.delete(id);
     }
     syncTerritoryBorders(territoryGroup, boardState);
     clearGroup(highlightGroup);
-    syncReachableHighlights(highlightGroup, boardState, input);
-    syncBoardPickHighlights(highlightGroup, boardState, input);
+    syncReachableHighlights(highlightGroup, reachable);
+    syncBoardPickHighlights(highlightGroup, input);
     syncSelectionHighlights({
       highlightGroup,
       activeHaloGroup,
       activeUnitHalos,
       boardState,
-      input,
+      input: {
+        ...input,
+        selectedHexId: visibleHex(input.selectedHexId, visible),
+        hoveredHexId: visibleHex(input.hoveredHexId, visible),
+      },
       unitVisuals,
     });
     populateMoveArcs(arcGroup, input.state, input.pendingMoveSteps);
@@ -719,7 +710,9 @@ export function createBoard3DScene(params: {
       if (entry.moveProgress < 1) {
         entry.moveProgress = Math.min(
           1,
-          entry.moveProgress + Math.max(deltaSec, 0) / 0.45,
+          reducedMotion.matches
+            ? 1
+            : entry.moveProgress + Math.max(deltaSec, 0) / 0.45,
         );
         const t = entry.moveProgress;
         const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -729,23 +722,13 @@ export function createBoard3DScene(params: {
           entry.currentPos.y + Math.sin(t * Math.PI) * 0.65,
           entry.currentPos.z,
         );
-        entry.currentYaw +=
-          shortestAngleDiff(entry.currentYaw, entry.targetYaw) *
-          Math.min(1, deltaSec * 12);
-        entry.group.rotation.y = entry.currentYaw;
       } else {
-        const bob =
-          entry.ownerSeat === activeSeatCached
-            ? Math.sin(elapsedSec * 2.8 + entry.targetPos.x) * 0.042
-            : 0;
-        entry.group.position.set(
-          entry.currentPos.x,
-          entry.currentPos.y + bob,
-          entry.currentPos.z,
-        );
+        entry.group.position.copy(entry.currentPos);
       }
     }
-    const pulse = 0.5 + 0.5 * Math.sin(elapsedSec * 4.2);
+    const pulse = reducedMotion.matches
+      ? 1
+      : 0.5 + 0.5 * Math.sin(elapsedSec * 4.2);
     const haloScale = 0.92 + pulse * 0.16;
     for (const halo of activeUnitHalos) {
       halo.scale.set(haloScale, haloScale, 1);
@@ -758,8 +741,13 @@ export function createBoard3DScene(params: {
     ndcX,
     ndcY,
     camera,
+    territoryFirst,
   }) => {
     raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+    if (territoryFirst) {
+      const tile = raycaster.intersectObjects(hexPickGroup.children, false)[0];
+      if (tile !== undefined) return hitMap.get(tile.object) ?? null;
+    }
     for (const hit of raycaster.intersectObjects(unitGroup.children, true)) {
       let cur: THREE.Object3D | null = hit.object;
       while (cur !== null) {
@@ -782,6 +770,7 @@ export function createBoard3DScene(params: {
     ({ camera, width, height }) => {
       const out: ProjectedHexMarker[] = [];
       for (const item of hexCenterVecs) {
+        if (!item.pickMesh.layers.test(raycaster.layers)) continue;
         projVec.copy(item.worldPos).project(camera);
         const screenX = (projVec.x * 0.5 + 0.5) * width;
         const screenY = (-projVec.y * 0.5 + 0.5) * height;
@@ -800,11 +789,18 @@ export function createBoard3DScene(params: {
   const dispose = (): void => {
     disposed = true;
     fallbackTex?.dispose();
+    for (const list of masks.values())
+      for (const mesh of list) {
+        if (mesh.material instanceof THREE.MeshStandardMaterial)
+          mesh.material.map?.dispose();
+      }
+    masks.clear();
     for (const tex of tileTextures.values()) tex.dispose();
     tileTextures.clear();
     clearGroup(boardSurfaceGroup);
     disposeObjectSubtree(fallbackBoardMesh);
     for (const g of [
+      perimeter,
       proceduralGroup,
       hexGridGroup,
       territoryGroup,
@@ -812,13 +808,29 @@ export function createBoard3DScene(params: {
       highlightGroup,
       activeHaloGroup,
       staticTokenGroup,
-      unitGroup,
       arcGroup,
     ])
       clearGroup(g);
+    unitGroup.clear();
+    resources.group.clear();
     unitVisuals.clear();
-    assets.dispose();
+    miniatures.dispose();
+    ink.dispose();
+    chips.dispose();
   };
 
-  return { scene, sync, tick, pickAtNdc, getProjectedHexMarkers, dispose };
+  const markerRadius = (camera: THREE.Camera, width: number): number => {
+    const a = new THREE.Vector3(14, 0, 11).project(camera);
+    const b = new THREE.Vector3(14 + HEX_WORLD_R, 0, 11).project(camera);
+    return Math.max(12, Math.min(100, (Math.abs(b.x - a.x) * width) / 2));
+  };
+  return {
+    scene,
+    sync,
+    tick,
+    pickAtNdc,
+    getProjectedHexMarkers,
+    markerRadius,
+    dispose,
+  };
 }

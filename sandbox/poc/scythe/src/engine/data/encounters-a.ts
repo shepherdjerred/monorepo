@@ -94,7 +94,7 @@ export const ENCOUNTER_CARDS_PART_A: readonly EncounterCardDef[] = [
       },
       {
         optionIndex: 1,
-        label: "Pay $2 -> Gain 1 Worker and 2 Wood",
+        label: "Pay $2 for 1 worker and 3 food",
         cost: { kind: "coin", amount: 2 },
         effect: {
           kind: "sequence",
@@ -102,8 +102,8 @@ export const ENCOUNTER_CARDS_PART_A: readonly EncounterCardDef[] = [
             { kind: "gainWorker", amount: 1, placement: "characterHex" },
             {
               kind: "gainResource",
-              resourceType: "wood",
-              amount: 2,
+              resourceType: "food",
+              amount: 3,
               placement: "characterHex",
             },
           ],
@@ -123,15 +123,15 @@ export const ENCOUNTER_CARDS_PART_A: readonly EncounterCardDef[] = [
     options: [
       {
         optionIndex: 0,
-        label: "Gain 1 Food and 1 Popularity",
+        label: "Gain 2 metal and 1 popularity",
         cost: { kind: "free" },
         effect: {
           kind: "sequence",
           effects: [
             {
               kind: "gainResource",
-              resourceType: "food",
-              amount: 1,
+              resourceType: "metal",
+              amount: 2,
               placement: "characterHex",
             },
             { kind: "gainPopularity", amount: 1 },
@@ -186,7 +186,7 @@ export const ENCOUNTER_CARDS_PART_A: readonly EncounterCardDef[] = [
       },
       {
         optionIndex: 2,
-        label: "Pay 2 Popularity -> Gain 2 Food and 1 Metal",
+        label: "Pay 2 popularity for 2 food and 2 metal",
         cost: { kind: "popularity", amount: 2 },
         effect: {
           kind: "sequence",
@@ -200,7 +200,7 @@ export const ENCOUNTER_CARDS_PART_A: readonly EncounterCardDef[] = [
             {
               kind: "gainResource",
               resourceType: "metal",
-              amount: 1,
+              amount: 2,
               placement: "characterHex",
             },
           ],

@@ -1,3 +1,4 @@
+import { allPiecesPlaced, bottomQuote } from "#engine/rules/mat-upgrades.ts";
 import { executeMoveSteps } from "#engine/actions/move.ts";
 import {
   BOTTOM_RESOURCE_COST_TYPE,
@@ -39,14 +40,7 @@ function getBottomCostAndReward(
   if (sec === undefined) {
     throw new Error(`Invalid sectionIndex ${String(sectionIndex)}`);
   }
-  const doneOnSection = player.upgradesDone.filter(
-    (u) => Number(u.split(":")[1]) === sectionIndex,
-  ).length;
-  return {
-    action: sec.bottom.action,
-    cost: Math.max(sec.bottom.minCost, sec.bottom.baseCost - doneOnSection),
-    coinReward: sec.bottom.coinReward,
-  };
+  return bottomQuote(player, sec, state.config);
 }
 
 function payBottomRowCost(
@@ -134,8 +128,7 @@ export function executeBottomUpgrade(
     next,
     seatIndex,
     {
-      topSectionIndex: command.topSectionIndex,
-      bottomSectionIndex: command.bottomSectionIndex,
+      ...command,
     },
     deltas,
   );
@@ -296,17 +289,44 @@ export function executeBottomFactoryMove(
     state,
     seatIndex,
     {
-      steps: [
-        {
-          unitId: command.unitId,
-          toHexId: command.toHexId,
-          carriedWorkerIds: command.carriedWorkerIds,
-          carriedResourceIds: command.carriedResourceIds,
-        },
-      ],
+      steps: [command],
       maxUnits: 1,
       isFactoryMove: true,
     },
     deltas,
   );
+}
+export function executeBottomRewards(
+  state: CanonicalGameState,
+  command: Extract<ScytheCommand, { type: "BOTTOM_REWARDS_ONLY" }>,
+  sectionIndex: number,
+  deltas: LedgerDelta[],
+) {
+  const seat = command.seatIndex,
+    player = getPlayer(state, seat),
+    spec = getBottomCostAndReward(state, seat, sectionIndex);
+  if (
+    state.config.matRulesVersion === 1 ||
+    !allPiecesPlaced(state, player, spec.action)
+  )
+    throw new Error("The pieces for this bottom action are still available");
+  const paid = payBottomRowCost(
+    state,
+    seat,
+    {
+      action: spec.action,
+      requiredAmount: spec.cost,
+      paidResourceIds: command.paidResourceIds,
+      useCoercion: command.useCoercion,
+      coercionCardId: command.coercionCardId,
+    },
+    deltas,
+  );
+  const next = adjustPlayerStats(
+    paid,
+    seat,
+    { coins: spec.coinReward, reason: spec.action + " coin reward" },
+    deltas,
+  );
+  return triggerEnlistNeighbors(next, seat, spec.action, deltas);
 }

@@ -110,6 +110,7 @@ function finalizeAuction(
     assignments,
     returnedCombat,
     returnedObjectives,
+    state.config.matRulesVersion,
   );
   deltas.push({
     kind: "turn",

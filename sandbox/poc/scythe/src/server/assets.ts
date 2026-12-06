@@ -6,20 +6,26 @@ import type { Hono } from "hono";
 import { z } from "zod";
 import {
   BoardMetaSchema,
+  CardTextSchema,
   type AssetEntry,
   type AssetManifest,
   type AudioAssetEntry,
   type ModelAssetEntry,
 } from "#shared/contract.ts";
 
-const RawAssetEntrySchema = z.object({
+const RawImageSchema = z.object({
   width: z.number().int().positive(),
   height: z.number().int().positive(),
   path: z.string().min(1),
+  sha256: z.string().optional(),
+});
+const RawAssetEntrySchema = RawImageSchema.extend({
+  standard: RawImageSchema.optional(),
 });
 
 const RawModelEntrySchema = z.object({
   path: z.string().min(1),
+  sha256: z.string().optional(),
   sizeBytes: z.number().int().nonnegative(),
 });
 
@@ -35,6 +41,7 @@ const StructuredManifestSchema = z.object({
   models: z.record(z.string(), RawModelEntrySchema).optional(),
   audio: z.record(z.string(), RawAudioEntrySchema).optional(),
   boardMeta: BoardMetaSchema.optional(),
+  cardText: CardTextSchema.optional(),
 });
 
 const DiskManifestSchema = z.union([
@@ -264,17 +271,39 @@ export async function resolveAssetFilePath(
   }
 }
 
+function assetUrl(item: {
+  path: string;
+  sha256?: string | undefined;
+}): string | null {
+  const normalized = sanitizeRelPath(item.path);
+  if (normalized === null) return null;
+  const version =
+    item.sha256 === undefined ? "" : "?v=" + encodeURIComponent(item.sha256);
+  return "/api/assets/" + normalized + version;
+}
+
 function mapAssetEntries(
   entries: Readonly<Record<string, z.infer<typeof RawAssetEntrySchema>>>,
 ): Record<string, AssetEntry> {
   const mapped: Record<string, AssetEntry> = {};
   for (const [key, item] of Object.entries(entries)) {
-    const normalized = sanitizeRelPath(item.path);
-    if (normalized === null) continue;
+    const url = assetUrl(item);
+    if (url === null) continue;
+    const standard = item.standard;
+    const standardUrl = standard && assetUrl(standard);
     mapped[key] = {
-      url: `/api/assets/${normalized}`,
+      url,
       width: item.width,
       height: item.height,
+      ...(standard && standardUrl != null
+        ? {
+            standard: {
+              url: standardUrl,
+              width: standard.width,
+              height: standard.height,
+            },
+          }
+        : {}),
     };
   }
   return mapped;
@@ -287,10 +316,10 @@ function mapModels(
   if (models === undefined) return undefined;
   const mapped: Record<string, ModelAssetEntry> = {};
   for (const [key, item] of Object.entries(models)) {
-    const normalized = sanitizeRelPath(item.path);
-    if (normalized === null) continue;
+    const url = assetUrl(item);
+    if (url === null) continue;
     mapped[key] = {
-      url: `/api/assets/${normalized}`,
+      url,
       sizeBytes: item.sizeBytes,
     };
   }
@@ -340,6 +369,9 @@ export async function loadAssetManifest(
       return {
         mode: "steam",
         assets: mapAssetEntries(structured.data.assets),
+        ...(structured.data.cardText
+          ? { cardText: structured.data.cardText }
+          : {}),
         ...(models === undefined ? {} : { models }),
         ...(audio === undefined ? {} : { audio }),
         ...(structured.data.boardMeta === undefined

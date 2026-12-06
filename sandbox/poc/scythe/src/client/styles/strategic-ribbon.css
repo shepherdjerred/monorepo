@@ -1,0 +1,340 @@
+/* All game overview controls share one instrument band above the board. */
+.strategic-ribbon {
+  --ribbon-rule: #65583f;
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  gap: clamp(0.65rem, 1vw, 1.15rem);
+  min-block-size: 2.75rem;
+  padding: 0 clamp(0.62rem, 1.1vw, 1.3rem);
+  border: 0;
+  border-block-end: 1px solid #9c8051;
+  background: linear-gradient(to bottom, #282925, #20211d);
+  color: #f2eadb;
+  font: 500 0.81rem/1.15 var(--font-sans);
+}
+.strategic-ribbon
+  :is(
+    .faction-line,
+    .topbar-commander,
+    .turn-identity,
+    .ribbon-turn,
+    .topbar-stats-cluster,
+    .topbar-yields-group,
+    .topbar-resources-group,
+    .faction-bar-controls,
+    .ribbon-utility,
+    .resource-stat,
+    .ribbon-connection
+  ) {
+  display: flex;
+  align-items: center;
+}
+.strategic-ribbon .faction-line {
+  gap: 0.75rem;
+  min-width: 0;
+}
+.strategic-ribbon .topbar-commander {
+  gap: 0.45rem;
+  min-width: 0;
+}
+.strategic-ribbon .turn-identity {
+  gap: 0.45rem;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #f0dec0;
+  cursor: pointer;
+  text-align: start;
+}
+.strategic-ribbon .turn-identity :is(img, .ribbon-crest) {
+  flex: none;
+  width: 1.8rem;
+  height: 1.8rem;
+  object-fit: contain;
+}
+.strategic-ribbon .turn-identity-name {
+  font: 650 0.98rem/1.03 var(--font-display);
+  overflow-wrap: anywhere;
+}
+.ribbon-seat-setting {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.6rem;
+  align-items: center;
+}
+.ribbon-seat-setting .topbar-hotseat-select {
+  min-width: 0;
+  width: 100%;
+}
+.strategic-ribbon .ribbon-turn {
+  flex: none;
+  gap: 0.45rem;
+  padding-inline-start: 0.7rem;
+  border-inline-start: 1px solid var(--ribbon-rule);
+}
+.strategic-ribbon .turn-count {
+  white-space: nowrap;
+  color: #c8bfae;
+  font-size: 0.73rem;
+}
+.strategic-ribbon .turn-status {
+  color: #efd79e;
+  font-weight: 650;
+  max-width: 16rem;
+  overflow-wrap: anywhere;
+}
+.strategic-ribbon .topbar-stats-cluster {
+  gap: 0.53rem;
+  flex: none;
+}
+.strategic-ribbon :is(.topbar-yields-group, .topbar-resources-group) {
+  gap: clamp(0.18rem, 0.55vw, 0.68rem);
+}
+.strategic-ribbon .topbar-resources-group {
+  border-inline-start: 1px solid var(--ribbon-rule);
+  padding-inline-start: 0.53rem;
+}
+.strategic-ribbon .topbar-stat-pill {
+  position: relative;
+}
+.strategic-ribbon .resource-stat {
+  cursor: help;
+  gap: 0.26rem;
+  min-height: 1.85rem;
+  padding: 0 0.12rem;
+  color: #efe9dd;
+  white-space: nowrap;
+  border-radius: 0.16rem;
+}
+.strategic-ribbon .resource-stat-icon {
+  display: block;
+  object-fit: contain;
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: none;
+  color: #d5c8ad;
+}
+.strategic-ribbon .resource-stat-value {
+  font: 650 0.83rem/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.strategic-ribbon .faction-bar-controls {
+  gap: 0.2rem;
+  margin-inline-start: auto;
+  flex: none;
+}
+.strategic-ribbon .ribbon-utility,
+.strategic-ribbon .ribbon-connection {
+  gap: 0.32rem;
+  min-height: 2.3rem;
+  padding: 0.3rem 0.38rem;
+  border: 0;
+  border-radius: 0.15rem;
+  background: transparent;
+  color: #e6dcc8;
+  font: 600 0.78rem/1.1 var(--font-sans);
+  white-space: nowrap;
+}
+.strategic-ribbon .ribbon-utility {
+  cursor: pointer;
+}
+.strategic-ribbon .ribbon-utility::-webkit-details-marker {
+  display: none;
+}
+.strategic-ribbon .ribbon-utility svg,
+.strategic-ribbon .ribbon-connection svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+.strategic-ribbon
+  :is(
+    .ribbon-utility,
+    .resource-stat,
+    .turn-identity,
+    .topbar-hotseat-select
+  ):hover,
+.strategic-ribbon .turn-settings[open] > summary {
+  background: #ffffff0e;
+  color: #ffe8b3;
+}
+.strategic-ribbon :focus-visible {
+  outline: 2px solid #f2cf80;
+  outline-offset: 1px;
+}
+.strategic-ribbon .ribbon-connection {
+  color: #ffd18f;
+  font-size: 0.7rem;
+}
+.strategic-ribbon .turn-settings {
+  position: relative;
+}
+.strategic-ribbon .turn-settings > div {
+  inset: calc(100% + 0.12rem) 0 auto auto;
+  max-height: min(34rem, calc(100dvh - var(--scythe-hud-top) - 0.5rem));
+  overflow: auto;
+}
+@media (min-width: 900px) and (max-width: 1150px) {
+  .strategic-ribbon {
+    gap: 0.55rem;
+  }
+  .strategic-ribbon
+    :is(.topbar-yields-group, .topbar-resources-group, .ribbon-turn) {
+    gap: 0.25rem;
+  }
+  .strategic-ribbon .ribbon-turn {
+    flex-direction: column;
+    align-items: start;
+    gap: 0.05rem;
+  }
+  .strategic-ribbon .turn-status {
+    max-width: 9rem;
+  }
+}
+@media (max-width: 899px) {
+  .game-shell:has(.strategic-ribbon) {
+    padding-block-start: 0;
+    scroll-padding-block-start: var(--scythe-hud-top);
+  }
+  .strategic-ribbon {
+    position: sticky;
+    inset: 0 auto auto;
+    flex: none;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "identity utilities" "counts counts";
+    gap: 0 0.5rem;
+    width: calc(100% + 1.1rem);
+    max-width: none;
+    margin-inline: -0.55rem;
+    padding: 0 0.55rem 0.12rem;
+  }
+  .strategic-ribbon .faction-line {
+    grid-area: identity;
+    padding-block: 0.16rem;
+    gap: 0.55rem;
+  }
+  .strategic-ribbon .ribbon-turn {
+    min-width: 0;
+    flex: 0 1 auto;
+    flex-direction: column;
+    align-items: start;
+    gap: 0.1rem;
+    padding-inline-start: 0.53rem;
+  }
+  .strategic-ribbon .turn-status {
+    max-width: none;
+    font-size: 0.75rem;
+  }
+  .strategic-ribbon .faction-bar-controls {
+    grid-area: utilities;
+  }
+  .strategic-ribbon .topbar-stats-cluster {
+    grid-area: counts;
+    width: 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+    row-gap: 0;
+    border-top: 1px solid #ffffff13;
+    padding-top: 0.08rem;
+  }
+  .strategic-ribbon .topbar-resources-group {
+    border-inline-start: 1px solid var(--ribbon-rule);
+  }
+}
+@media (max-width: 600px), (min-width: 900px) and (max-width: 1040px) {
+  .strategic-ribbon .topbar-btn-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .strategic-ribbon .ribbon-utility {
+    justify-content: center;
+    width: 2.05rem;
+    padding: 0.1rem;
+  }
+}
+@media (max-width: 540px) {
+  .strategic-ribbon .faction-line {
+    gap: 0.37rem;
+  }
+  .strategic-ribbon .topbar-commander {
+    flex: none;
+    max-width: 52%;
+  }
+  .strategic-ribbon .turn-identity {
+    gap: 0.3rem;
+  }
+  .strategic-ribbon .turn-identity :is(img, .ribbon-crest) {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .strategic-ribbon .turn-identity-name {
+    font-size: 0.86rem;
+  }
+  .strategic-ribbon .ribbon-turn {
+    padding-inline-start: 0.42rem;
+  }
+  .strategic-ribbon .faction-bar-controls {
+    gap: 0;
+  }
+  .strategic-ribbon .topbar-stats-cluster {
+    gap: 0.36rem;
+  }
+  .strategic-ribbon .topbar-resources-group {
+    padding-inline-start: 0.35rem;
+  }
+  .strategic-ribbon :is(.topbar-yields-group, .topbar-resources-group) {
+    gap: 0.17rem;
+  }
+  .strategic-ribbon .resource-stat {
+    gap: 0.18rem;
+    padding: 0 0.05rem;
+    min-height: 1.7rem;
+  }
+  .strategic-ribbon .resource-stat-icon {
+    width: 0.94rem;
+    height: 0.94rem;
+  }
+  .strategic-ribbon .resource-stat-value {
+    font-size: 0.74rem;
+  }
+  .strategic-ribbon .ribbon-connection-label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 365px) {
+  .strategic-ribbon {
+    padding-inline: 0.34rem;
+    gap: 0 0.24rem;
+  }
+  .strategic-ribbon .ribbon-utility {
+    width: 1.8rem;
+  }
+  .strategic-ribbon .topbar-stats-cluster {
+    gap: 0.26rem;
+  }
+  .strategic-ribbon .topbar-resources-group {
+    padding-inline-start: 0.27rem;
+  }
+  .strategic-ribbon .resource-stat {
+    gap: 0.11rem;
+    padding: 0;
+  }
+  .strategic-ribbon :is(.topbar-yields-group, .topbar-resources-group) {
+    gap: 0.14rem;
+  }
+}

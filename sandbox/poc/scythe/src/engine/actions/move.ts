@@ -1,5 +1,9 @@
 import { FACTORY_HEX_ID } from "#engine/data/board.ts";
 import { FACTIONS } from "#engine/data/factions.ts";
+import {
+  getMaxMoveSteps,
+  getMovementCapabilities,
+} from "#engine/rules/capabilities.ts";
 import { getUnitsOnHex } from "#engine/rules/control.ts";
 import { adjustPlayerStats, getPlayer } from "#engine/rules/helpers.ts";
 import { computeReachableHexes } from "#engine/rules/movement.ts";
@@ -62,7 +66,11 @@ function retreatUnprotectedEnemyWorkers(
       location: FACTIONS[enemy.faction].homeBaseHexId,
     };
   }
-  const next: CanonicalGameState = { ...state, units: nextUnits };
+  const next: CanonicalGameState = {
+    ...state,
+    units: nextUnits,
+    turn: { ...state.turn, forcedWorkerRetreat: true },
+  };
   deltas.push({
     kind: "unit_move",
     seatIndex: moverSeat,
@@ -82,11 +90,16 @@ function retreatUnprotectedEnemyWorkers(
 function applySingleMoveStep(
   state: CanonicalGameState,
   seatIndex: number,
-  params: { readonly step: MoveStepInput; readonly isFactoryMove: boolean },
+  params: {
+    readonly step: MoveStepInput;
+    readonly isFactoryMove: boolean;
+    readonly remainingSteps: number;
+  },
   deltas: LedgerDelta[],
 ): {
   readonly nextState: CanonicalGameState;
   readonly triggersCombat: boolean;
+  readonly remainingSteps: number;
   readonly triggersEncounter: boolean;
   readonly triggersFactoryClaim: boolean;
 } {
@@ -106,6 +119,7 @@ function applySingleMoveStep(
     step.carriedWorkerIds.length > 0 || step.carriedResourceIds.length > 0;
   const reachable = computeReachableHexes(state, seatIndex, unit.id, {
     isFactoryMove: params.isFactoryMove,
+    remainingSteps: params.remainingSteps,
     hasCarryCargo,
   });
   const dest = reachable.get(step.toHexId);
@@ -162,10 +176,46 @@ function applySingleMoveStep(
 
   return {
     nextState: next,
+    remainingSteps:
+      triggersEncounter || dest.triggersCombat || dest.retreatsEnemyWorkers > 0
+        ? 0
+        : params.remainingSteps - dest.steps,
     triggersCombat: dest.triggersCombat,
     triggersEncounter,
     triggersFactoryClaim,
   };
+}
+
+function applyMoveRoute(
+  state: CanonicalGameState,
+  seatIndex: number,
+  { step, isFactoryMove }: { step: MoveStepInput; isFactoryMove: boolean },
+  deltas: LedgerDelta[],
+) {
+  const unit = state.units[step.unitId];
+  if (!unit) throw new Error(`Unknown moving unit ${step.unitId}`);
+  let remainingSteps = getMaxMoveSteps(
+    getMovementCapabilities(state, seatIndex),
+    unit.kind,
+    isFactoryMove,
+  );
+  let current = state;
+  for (const leg of step.via ?? []) {
+    const out = applySingleMoveStep(
+      current,
+      seatIndex,
+      { step: { ...leg, unitId: unit.id }, isFactoryMove, remainingSteps },
+      deltas,
+    );
+    current = out.nextState;
+    remainingSteps = out.remainingSteps;
+  }
+  return applySingleMoveStep(
+    current,
+    seatIndex,
+    { step, isFactoryMove, remainingSteps },
+    deltas,
+  );
 }
 
 export function executeMoveSteps(
@@ -182,6 +232,7 @@ export function executeMoveSteps(
   readonly pendingCombats: readonly HexId[];
   readonly pendingEncounterHex: HexId | null;
   readonly pendingFactoryClaim: boolean;
+  readonly remainingSteps: ReadonlyMap<string, number>;
 } {
   if (params.steps.length > params.maxUnits) {
     throw new Error(
@@ -189,6 +240,7 @@ export function executeMoveSteps(
     );
   }
   const movedIds = new Set<string>();
+  const remainingSteps = new Map<string, number>();
   let next = state;
   const combatHexes = new Set<HexId>();
   let encounterHex: HexId | null = null;
@@ -201,12 +253,13 @@ export function executeMoveSteps(
       );
     }
     movedIds.add(step.unitId);
-    const stepOutcome = applySingleMoveStep(
+    const stepOutcome = applyMoveRoute(
       next,
       seatIndex,
       { step, isFactoryMove: params.isFactoryMove },
       deltas,
     );
+    remainingSteps.set(step.unitId, stepOutcome.remainingSteps);
     next = stepOutcome.nextState;
     if (stepOutcome.triggersCombat) combatHexes.add(step.toHexId);
     if (stepOutcome.triggersEncounter) encounterHex = step.toHexId;
@@ -218,5 +271,6 @@ export function executeMoveSteps(
     pendingCombats: [...combatHexes],
     pendingEncounterHex: encounterHex,
     pendingFactoryClaim: factoryClaim,
+    remainingSteps,
   };
 }
