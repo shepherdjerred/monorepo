@@ -1185,18 +1185,6 @@
       ]
     },
     {
-      "key": "woodpecker-format-cache-enabled",
-      "owner": "platform",
-      "namespace": "woodpecker",
-      "source": "woodpecker-performance",
-      "purpose": "Reuse content-validated Prettier results within a CI trust domain.",
-      "type": "boolean",
-      "default": false,
-      "rollouts": [],
-      "rules": [],
-      "thresholdRollouts": []
-    },
-    {
       "key": "woodpecker-gradle-seed-enabled",
       "owner": "platform",
       "namespace": "woodpecker",
@@ -5100,14 +5088,6 @@
         },
         {
           "key": "tracker-telemetry-enabled",
-          "type": "boolean",
-          "default": true,
-          "rollouts": [],
-          "rules": [],
-          "thresholdRollouts": []
-        },
-        {
-          "key": "woodpecker-format-cache-enabled",
           "type": "boolean",
           "default": true,
           "rollouts": [],

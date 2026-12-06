@@ -226,4 +226,12 @@ export const retiredFlagDeclarations = [
     namespace: "storm",
     key: "storm-brain-conversation-model",
   },
+  // PR #5732 replaced Prettier with oxfmt (<1s uncached) and PR #5803 removed
+  // the formatter cache mounts and flag reader from woodpecker-config-extension.
+  // woodpecker is a prod-only active deployment.
+  {
+    environment: "prod",
+    namespace: "woodpecker",
+    key: "woodpecker-format-cache-enabled",
+  },
 ] as const;

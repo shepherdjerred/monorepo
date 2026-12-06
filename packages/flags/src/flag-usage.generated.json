@@ -2697,7 +2697,6 @@
   "unreferenced": [
     "mvp_votes_enabled",
     "scout_durable_orchestration_enabled",
-    "woodpecker-delivery-catalog-v2-enabled",
-    "woodpecker-format-cache-enabled"
+    "woodpecker-delivery-catalog-v2-enabled"
   ]
 }
