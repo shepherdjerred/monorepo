@@ -15,6 +15,7 @@ import { getSeaweedfsRuleGroups } from "./rules/storage/seaweedfs.ts";
 import { getArtifactsRuleGroups } from "./rules/platform/artifacts.ts";
 import { getMailRuleGroups } from "./rules/mail.ts";
 import { getPqKeyExchangeRuleGroups } from "./rules/platform/pq-key-exchange.ts";
+import { getSiteHealthRuleGroups } from "./rules/platform/site-health.ts";
 import { getScoutRuleGroups } from "./rules/scout.ts";
 import { getTasknotesRuleGroups } from "./rules/tasknotes.ts";
 import { getClusterHygieneRuleGroups } from "./rules/platform/cluster-hygiene.ts";
@@ -397,6 +398,17 @@ export function createPrometheusMonitoring(chart: Chart) {
     },
     spec: {
       groups: getPqKeyExchangeRuleGroups(),
+    },
+  });
+
+  new PrometheusRule(chart, "prometheus-site-health-rules", {
+    metadata: {
+      name: "prometheus-site-health-rules",
+      namespace: "prometheus",
+      labels: { release: "prometheus" },
+    },
+    spec: {
+      groups: getSiteHealthRuleGroups(),
     },
   });
 

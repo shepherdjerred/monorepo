@@ -183,6 +183,7 @@ export const runCiWorkspaceReaperWorkflow = maintenanceWorkflows.reaper;
 export const runTrackerAttachmentCleanup = maintenanceWorkflows.trackerCleanup;
 export const runSeaweedfsLifecycleEnforcer = maintenanceWorkflows.seaweedfs;
 export const runPqKeyExchangeProbe = maintenanceWorkflows.pqKeyExchange;
+export const runSiteHealthAudit = maintenanceWorkflows.siteHealthAudit;
 export const runArtifactsCleanup = maintenanceWorkflows.artifactsCleanup;
 export const runLinkRotScanWorkflow = linkRotScan.runLinkRotScanWorkflow;
 export const runScheduleRehearsalWorkflow =

@@ -669,6 +669,7 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runTasknotesCanary",
   "runDnsAudit",
   "runPqKeyExchangeProbe",
+  "runSiteHealthAudit",
   "runDdnsSyncWorkflow",
   // One bounded internal maintenance Activity on the infra queue.
   "runAnalyticsMaintenanceWorkflow",
@@ -1124,6 +1125,24 @@ describe("homelab daily audit schedule config", () => {
   });
 });
 
+describe("site health daily audit schedule config", () => {
+  test("runs daily at 06:15 Pacific on the shared Workflow queue", () => {
+    expect(findScheduleById("site-health-audit-daily")).toMatchObject({
+      namespace: "prod",
+      workflowType: "runSiteHealthAudit",
+      args: [],
+      timing: {
+        kind: "cron",
+        expression: "15 6 * * *",
+        timezone: "America/Los_Angeles",
+      },
+      taskQueue: TASK_QUEUES.WORKFLOWS,
+      overlap: ScheduleOverlapPolicy.SKIP,
+      workflowExecutionTimeout: "10 minutes",
+    });
+  });
+});
+
 describe("home clock", () => {
   test.each([
     ["good-morning-weekday-preheat", "0 8 * * 1-5"],
@@ -1167,6 +1186,7 @@ describe("catchup window policy", () => {
 
   test.each([
     "dns-audit-daily",
+    "site-health-audit-daily",
     "homelab-audit-daily",
     "zfs-maintenance-weekly",
     "deps-summary-weekly",

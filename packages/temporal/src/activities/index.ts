@@ -2,6 +2,7 @@ import { fetcherActivities } from "./fetcher.ts";
 import { depsSummaryActivities } from "./maintenance/deps-summary/deps-summary.ts";
 import { dnsAuditActivities } from "./homelab/dns-audit.ts";
 import { pqProbeActivities } from "./infra/pq-probe/activities.ts";
+import { siteHealthActivities } from "./infra/site-health/activities.ts";
 import { haActivities } from "./ha.ts";
 import { petCareAlertActivities } from "./pet-care-alerts.ts";
 import { homelabAuditActivities } from "./homelab/homelab-audit.ts";
@@ -99,6 +100,7 @@ export const infraActivities = {
   ...seaweedfsLifecycleActivities,
   ...dnsAuditActivities,
   ...pqProbeActivities,
+  ...siteHealthActivities,
   ...homelabAuditActivities,
   ...homelabAuditCollectorActivities,
   ...zfsMaintenanceActivities,
