@@ -1,0 +1,175 @@
+diff --git a/s3proxy.go b/s3proxy.go
+index 76369a5..afb901e 100644
+--- a/s3proxy.go
++++ b/s3proxy.go
+@@ -374,19 +374,46 @@ func (p S3Proxy) writeResponseFromGetObject(w http.ResponseWriter, obj *s3.GetOb
+ 	return err
+ }
+ 
+-func (p S3Proxy) serveErrorPage(w http.ResponseWriter, s3Key string) error {
++func (p S3Proxy) serveErrorPage(w http.ResponseWriter, statusCode int, s3Key string, includeBody bool) error {
+ 	obj, err := p.getS3Object(p.Bucket, s3Key, nil, w.Header())
+ 	if err != nil {
++		if statusCode != 0 {
++			w.WriteHeader(statusCode)
++		}
+ 		return err
+ 	}
++	if obj.Body != nil {
++		defer obj.Body.Close()
++	}
+ 
+-	if err := p.writeResponseFromGetObject(w, obj); err != nil {
++	if obj.ContentType != nil && *obj.ContentType != "" {
++		w.Header().Set("Content-Type", *obj.ContentType)
++	} else {
++		w.Header().Set("Content-Type", "text/html; charset=utf-8")
++	}
++	if obj.ContentLength != nil {
++		w.Header().Set("Content-Length", strconv.FormatInt(*obj.ContentLength, 10))
++	}
++
++	if statusCode != 0 {
++		w.WriteHeader(statusCode)
++	}
++
++	if includeBody && obj.Body != nil {
++		_, err = io.Copy(w, obj.Body)
+ 		return err
+ 	}
+ 
+ 	return nil
+ }
+ 
++func isNotFoundError(err error) bool {
++	if aerr, ok := err.(awserr.Error); ok {
++		return aerr.Code() == s3.ErrCodeNoSuchKey || aerr.Code() == "NotFound"
++	}
++	return false
++}
++
+ // ServeHTTP implements the main entry point for a request for the caddyhttp.Handler interface.
+ func (p S3Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyhttp.Handler) error {
+ 	repl := r.Context().Value(caddy.ReplacerCtxKey).(*caddy.Replacer)
+@@ -444,14 +471,8 @@ func (p S3Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyhtt
+ 		return next.ServeHTTP(w, r)
+ 	}
+ 
+-	if caddyErr.StatusCode != 0 {
+-		w.WriteHeader(caddyErr.StatusCode)
+-	}
+-	// HEAD responses must not include a body, so skip the error-page body
+-	// rendering even when one would have been served for GET. The status
+-	// code above is still appropriate.
+-	if doS3ErrorPage && r.Method != http.MethodHead {
+-		if err := p.serveErrorPage(w, s3Key); err != nil {
++	if doS3ErrorPage {
++		if err := p.serveErrorPage(w, caddyErr.StatusCode, s3Key, r.Method != http.MethodHead); err != nil {
+ 			// Just log the error as we don't want to swallow the parent error.
+ 			p.log.Error("error serving error page",
+ 				zap.String("bucket", p.Bucket),
+@@ -459,6 +480,8 @@ func (p S3Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyhtt
+ 				zap.String("err", err.Error()),
+ 			)
+ 		}
++	} else if caddyErr.StatusCode != 0 {
++		w.WriteHeader(caddyErr.StatusCode)
+ 	}
+ 	return caddyErr
+ }
+@@ -487,8 +510,10 @@ func (p S3Proxy) GetHandler(w http.ResponseWriter, r *http.Request, fullPath str
+ 	isDir := strings.HasSuffix(fullPath, "/")
+ 	var obj *s3.GetObjectOutput
+ 	var err error
++	allIndexNotFound := false
+ 
+ 	if isDir && len(p.IndexNames) > 0 {
++		allIndexNotFound = true
+ 		for _, indexPage := range p.IndexNames {
+ 			indexPath := path.Join(fullPath, indexPage)
+ 			obj, err = p.getS3Object(p.Bucket, indexPath, r.Header, w.Header())
+@@ -506,21 +531,17 @@ func (p S3Proxy) GetHandler(w http.ResponseWriter, r *http.Request, fullPath str
+ 			if caddyErr.StatusCode == http.StatusNotModified {
+ 				return caddyErr
+ 			}
+-			logIt := true
+-			if aerr, ok := err.(awserr.Error); ok {
++			if isNotFoundError(err) {
+ 				// Getting no such key here could be rather common
+ 				// So only log a warning if we get any other type of error
+-				if aerr.Code() != s3.ErrCodeNoSuchKey {
+-					logIt = false
+-				}
+-			}
+-			if logIt {
+-				p.log.Warn("error when looking for index",
+-					zap.String("bucket", p.Bucket),
+-					zap.String("key", fullPath),
+-					zap.String("err", err.Error()),
+-				)
++				continue
+ 			}
++			allIndexNotFound = false
++			p.log.Warn("error when looking for index",
++				zap.String("bucket", p.Bucket),
++				zap.String("key", fullPath),
++				zap.String("err", err.Error()),
++			)
+ 		}
+ 	}
+ 
+@@ -528,6 +549,8 @@ func (p S3Proxy) GetHandler(w http.ResponseWriter, r *http.Request, fullPath str
+ 	if isDir {
+ 		if p.EnableBrowse {
+ 			return p.BrowseHandler(w, r, fullPath)
++		} else if allIndexNotFound {
++			return caddyhttp.Error(http.StatusNotFound, err)
+ 		} else {
+ 			err = errors.New("can not view a directory")
+ 			return caddyhttp.Error(http.StatusForbidden, err)
+@@ -573,8 +596,10 @@ func (p S3Proxy) HeadHandler(w http.ResponseWriter, r *http.Request, fullPath st
+ 	isDir := strings.HasSuffix(fullPath, "/")
+ 	var head *s3.HeadObjectOutput
+ 	var err error
++	allIndexNotFound := false
+ 
+ 	if isDir && len(p.IndexNames) > 0 {
++		allIndexNotFound = true
+ 		for _, indexPage := range p.IndexNames {
+ 			indexPath := path.Join(fullPath, indexPage)
+ 			head, err = p.headS3Object(p.Bucket, indexPath, r.Header, w.Header())
+@@ -586,23 +611,22 @@ func (p S3Proxy) HeadHandler(w http.ResponseWriter, r *http.Request, fullPath st
+ 			if caddyErr.StatusCode == http.StatusNotModified {
+ 				return caddyErr
+ 			}
+-			logIt := true
+-			if aerr, ok := err.(awserr.Error); ok {
+-				if aerr.Code() != s3.ErrCodeNoSuchKey && aerr.Code() != "NotFound" {
+-					logIt = false
+-				}
+-			}
+-			if logIt {
+-				p.log.Warn("error when looking for index",
+-					zap.String("bucket", p.Bucket),
+-					zap.String("key", fullPath),
+-					zap.String("err", err.Error()),
+-				)
++			if isNotFoundError(err) {
++				continue
+ 			}
++			allIndexNotFound = false
++			p.log.Warn("error when looking for index",
++				zap.String("bucket", p.Bucket),
++				zap.String("key", fullPath),
++				zap.String("err", err.Error()),
++			)
+ 		}
+ 	}
+ 
+ 	if isDir {
++		if !p.EnableBrowse && allIndexNotFound {
++			return caddyhttp.Error(http.StatusNotFound, err)
++		}
+ 		// HEAD on a directory has no meaningful response — there is no body to
+ 		// describe. EnableBrowse renders an HTML listing which is body-only;
+ 		// surface a 403 consistent with GET's behavior.

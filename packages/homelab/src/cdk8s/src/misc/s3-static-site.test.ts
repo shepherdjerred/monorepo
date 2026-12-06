@@ -4,6 +4,10 @@ import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 import { generateCaddyfile, S3StaticSites } from "./s3-static-site.ts";
 import { renderHeaderBlock } from "./static-site-headers.ts";
+import {
+  INDEXNOW_KEY,
+  staticSites,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/s3-static-sites/sites.ts";
 
 const ProbeSchema = z.object({
   apiVersion: z.literal("monitoring.coreos.com/v1"),
@@ -785,5 +789,269 @@ describe("S3StaticSites pod-template hash annotation", () => {
     expect(a).toBeDefined();
     expect(b).toBeDefined();
     expect(a).not.toBe(b);
+  });
+});
+
+describe("crawl controls and IndexNow key", () => {
+  const key = "test-indexnow-key-1234";
+
+  it("emits X-Robots-Tag and /robots.txt before proxies, SPA fallbacks, and s3proxy when disallowCrawlers is true", () => {
+    const caddyfile = generateCaddyfile({
+      sites: [
+        {
+          hostname: "beta.example.test",
+          bucket: "beta",
+          disallowCrawlers: true,
+          reverseProxies: [{ path: "/api/*", upstream: "backend.svc:3000" }],
+          spaFallbacks: [
+            { pathPrefix: "/app/*", fallbackPath: "/app/index.html" },
+          ],
+        },
+      ],
+      s3Endpoint: "https://s3.example.test",
+      indexNowKey: key,
+    });
+
+    expect(caddyfile).toContain(`X-Robots-Tag "noindex, nofollow"`);
+    expect(caddyfile).toContain(
+      `\thandle /robots.txt {\n\t\theader Content-Type "text/plain; charset=utf-8"\n\t\trespond \`User-agent: *\nDisallow: /\n\` 200\n\t}`,
+    );
+    expect(caddyfile).not.toContain(`handle /${key}.txt`);
+
+    const robotsIdx = caddyfile.indexOf("handle /robots.txt");
+    const proxyIdx = caddyfile.indexOf("handle /api/*");
+    const spaIdx = caddyfile.indexOf("handle /app/*");
+    const catchAllIdx = caddyfile.indexOf("\thandle {");
+    expect(robotsIdx).toBeGreaterThan(-1);
+    expect(robotsIdx).toBeLessThan(proxyIdx);
+    expect(proxyIdx).toBeLessThan(spaIdx);
+    expect(spaIdx).toBeLessThan(catchAllIdx);
+  });
+
+  it("preserves an explicit X-Robots-Tag override when disallowCrawlers is true", () => {
+    const overridden = generateCaddyfile({
+      sites: [
+        {
+          hostname: "custom.example.test",
+          bucket: "custom",
+          disallowCrawlers: true,
+          responseHeaders: { "X-Robots-Tag": "noindex" },
+        },
+      ],
+      s3Endpoint: "https://s3.example.test",
+    });
+    expect(overridden).toContain(`X-Robots-Tag "noindex"`);
+    expect(overridden).not.toContain(`X-Robots-Tag "noindex, nofollow"`);
+
+    const deleted = generateCaddyfile({
+      sites: [
+        {
+          hostname: "deleted.example.test",
+          bucket: "deleted",
+          disallowCrawlers: true,
+          responseHeaders: { "X-Robots-Tag": null },
+        },
+      ],
+      s3Endpoint: "https://s3.example.test",
+    });
+    expect(deleted).toContain("-X-Robots-Tag");
+    expect(deleted).not.toContain(`X-Robots-Tag "noindex, nofollow"`);
+  });
+
+  it("emits /<indexNowKey>.txt before proxies, SPA fallbacks, and s3proxy on indexable sites", () => {
+    const caddyfile = generateCaddyfile({
+      sites: [
+        {
+          hostname: "public.example.test",
+          bucket: "public",
+          aliases: [{ hostname: "alias.example.test" }],
+          reverseProxies: [{ path: "/api/*", upstream: "backend.svc:3000" }],
+          spaFallbacks: [
+            { pathPrefix: "/app/*", fallbackPath: "/app/index.html" },
+          ],
+        },
+      ],
+      s3Endpoint: "https://s3.example.test",
+      indexNowKey: key,
+    });
+
+    expect(caddyfile).not.toContain("X-Robots-Tag");
+    expect(caddyfile).not.toContain("handle /robots.txt");
+    const expectedBlock = `\thandle /${key}.txt {\n\t\theader Content-Type "text/plain; charset=utf-8"\n\t\trespond "${key}" 200\n\t}`;
+    expect(caddyfile).toContain(expectedBlock);
+
+    // Emitted on both primary host and alias.
+    const matches = caddyfile.match(new RegExp(`handle /${key}\\.txt`, "g"));
+    expect(matches).toHaveLength(2);
+
+    const keyIdx = caddyfile.indexOf(`handle /${key}.txt`);
+    const proxyIdx = caddyfile.indexOf("handle /api/*");
+    const spaIdx = caddyfile.indexOf("handle /app/*");
+    const catchAllIdx = caddyfile.indexOf("\thandle {");
+    expect(keyIdx).toBeGreaterThan(-1);
+    expect(keyIdx).toBeLessThan(proxyIdx);
+    expect(proxyIdx).toBeLessThan(spaIdx);
+    expect(spaIdx).toBeLessThan(catchAllIdx);
+  });
+
+  it("omits the IndexNow route when indexNowKey is omitted or empty", () => {
+    for (const indexNowKey of [undefined, ""]) {
+      const caddyfile = generateCaddyfile({
+        sites: [{ hostname: "public.example.test", bucket: "public" }],
+        s3Endpoint: "https://s3.example.test",
+        ...(indexNowKey === undefined ? {} : { indexNowKey }),
+      });
+      expect(caddyfile).not.toContain(".txt {");
+    }
+  });
+
+  it("rejects an invalid indexNowKey", () => {
+    expect(() =>
+      generateCaddyfile({
+        sites: [{ hostname: "public.example.test", bucket: "public" }],
+        s3Endpoint: "https://s3.example.test",
+        indexNowKey: "../bad key",
+      }),
+    ).toThrow(/Invalid indexNowKey/);
+  });
+});
+
+describe("production static-site crawl controls, IndexNow, and CSPs", () => {
+  test("marks only the intended non-public hosts with disallowCrawlers", () => {
+    const disallowed = staticSites
+      .filter((site) => site.disallowCrawlers === true)
+      .map((site) => site.hostname)
+      .toSorted();
+    expect(disallowed).toEqual([
+      "beta.scout-for-lol.com",
+      "ppl.glitter-boys.com",
+      "public.sjer.red",
+      "stocks.sjer.red",
+    ]);
+
+    for (const permissive of [
+      "design.scout-for-lol.com",
+      "download.scout-for-lol.com",
+      "scout-for-lol.com",
+      "sjer.red",
+    ]) {
+      const site = staticSites.find((entry) => entry.hostname === permissive);
+      expect(site?.disallowCrawlers).not.toBe(true);
+    }
+  });
+
+  test("defines explicit CSPs for every newly covered static site", () => {
+    const expectedDirectives: Record<string, string[]> = {
+      "sjer.red": [
+        "https://j.sjer.red",
+        "https://bugsink.sjer.red",
+        "media-src 'self'",
+        "worker-src 'self' blob:",
+        "frame-ancestors 'none'",
+      ],
+      "cook.sjer.red": [
+        "https://j.sjer.red",
+        "img-src 'self' data:",
+        "frame-ancestors 'none'",
+      ],
+      "cross-compilers.sjer.red": [
+        "default-src 'self'",
+        "style-src 'self' 'unsafe-inline'",
+        "object-src 'none'",
+        "frame-ancestors 'none'",
+      ],
+      "better-skill-capped.com": [
+        "https://j.sjer.red",
+        "https://bugsink.sjer.red",
+        "https://ddragon.leagueoflegends.com",
+        "https://d20k8dfo6rtj2t.cloudfront.net",
+        "https://ik.imagekit.io",
+        "https://sc-video.skill-capped.com",
+        "https://www.skill-capped.com",
+        "media-src 'self' https://d20k8dfo6rtj2t.cloudfront.net https://sc-video.skill-capped.com",
+        "worker-src 'self' blob:",
+        "frame-ancestors 'none'",
+      ],
+      "resume.sjer.red": [
+        "https://j.sjer.red",
+        "object-src 'self'",
+        "frame-ancestors 'self'",
+      ],
+      "statically-typed.com": [
+        "default-src 'none'",
+        "style-src 'self'",
+        "font-src 'self'",
+        "img-src 'self' data:",
+        "base-uri 'none'",
+        "form-action 'none'",
+        "frame-ancestors 'none'",
+      ],
+      "webring.sjer.red": [
+        "https://j.sjer.red",
+        "img-src 'self' data:",
+        "frame-ancestors 'none'",
+      ],
+      "stocks.sjer.red": [
+        "https://j.sjer.red",
+        "https://fonts.googleapis.com",
+        "https://fonts.gstatic.com",
+        "frame-ancestors 'none'",
+      ],
+      "ppl.glitter-boys.com": [
+        "https://j.sjer.red",
+        "https://d3js.org",
+        "frame-ancestors 'none'",
+      ],
+    };
+
+    for (const [hostname, snippets] of Object.entries(expectedDirectives)) {
+      const site = staticSites.find((entry) => entry.hostname === hostname);
+      const csp = site?.responseHeaders?.["Content-Security-Policy"];
+      expect(csp, `CSP missing for ${hostname}`).toBeDefined();
+      for (const snippet of snippets) {
+        expect(csp, `${hostname} CSP missing ${snippet}`).toContain(snippet);
+      }
+    }
+  });
+
+  test("renders IndexNow key on indexable sites and /robots.txt on disallowed sites", () => {
+    const caddyfile = generateCaddyfile({
+      sites: staticSites,
+      s3Endpoint: "https://seaweedfs.example.test",
+      indexNowKey: INDEXNOW_KEY,
+    });
+    const hostBlock = (hostname: string): string => {
+      const found = caddyfile
+        .split(/^(?=http:\/\/)/m)
+        .find((candidate) => candidate.startsWith(`http://${hostname} {`));
+      if (found === undefined) throw new Error(`missing block for ${hostname}`);
+      return found;
+    };
+
+    for (const disallowed of [
+      "beta.scout-for-lol.com",
+      "ppl.glitter-boys.com",
+      "public.sjer.red",
+      "stocks.sjer.red",
+    ]) {
+      const block = hostBlock(disallowed);
+      expect(block).toContain(`X-Robots-Tag "noindex, nofollow"`);
+      expect(block).toContain("handle /robots.txt {");
+      expect(block).not.toContain(`handle /${INDEXNOW_KEY}.txt`);
+    }
+
+    for (const indexable of [
+      "sjer.red",
+      "scout-for-lol.com",
+      "design.scout-for-lol.com",
+      "download.scout-for-lol.com",
+      "public.ts-mc.net",
+      "join.ts-mc.net",
+    ]) {
+      const block = hostBlock(indexable);
+      expect(block).not.toContain("X-Robots-Tag");
+      expect(block).not.toContain("handle /robots.txt {");
+      expect(block).toContain(`handle /${INDEXNOW_KEY}.txt {`);
+    }
   });
 });

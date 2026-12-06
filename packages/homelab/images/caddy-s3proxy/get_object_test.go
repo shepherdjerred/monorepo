@@ -92,3 +92,154 @@ func TestArchiveResponseLength(t *testing.T) {
 		})
 	}
 }
+
+func TestMissingDirectoryServes404Page(t *testing.T) {
+	const errorPageBody = "<!doctype html><h1>Not Found</h1>"
+	const noSuchKeyXML = `<?xml version="1.0" encoding="UTF-8"?><Error><Code>NoSuchKey</Code><Message>The specified key does not exist.</Message></Error>`
+
+	newProxy := func(t *testing.T, handler http.HandlerFunc, indexNames []string, errorPages map[int]string) (S3Proxy, *observer.ObservedLogs, func()) {
+		t.Helper()
+		backend := httptest.NewServer(handler)
+		sess := session.Must(session.NewSession(&aws.Config{
+			Endpoint:         aws.String(backend.URL),
+			Region:           aws.String("test"),
+			S3ForcePathStyle: aws.Bool(true),
+			Credentials:      credentials.AnonymousCredentials,
+		}))
+		core, logs := observer.New(zap.DebugLevel)
+		proxy := S3Proxy{
+			Bucket:     "test",
+			client:     s3.New(sess),
+			log:        zap.New(core),
+			IndexNames: indexNames,
+			ErrorPages: errorPages,
+		}
+		return proxy, logs, backend.Close
+	}
+
+	s3Handler := func(errorPageContentType string, serveErrorPage bool) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			if serveErrorPage && r.URL.Path == "/test/404.html" {
+				if errorPageContentType != "" {
+					w.Header().Set("Content-Type", errorPageContentType)
+				}
+				w.Header().Set("Content-Length", "33")
+				w.WriteHeader(http.StatusOK)
+				if r.Method != http.MethodHead {
+					_, _ = io.WriteString(w, errorPageBody)
+				}
+				return
+			}
+			w.Header().Set("Content-Type", "application/xml")
+			w.WriteHeader(http.StatusNotFound)
+			if r.Method != http.MethodHead {
+				_, _ = io.WriteString(w, noSuchKeyXML)
+			}
+		}
+	}
+
+	runRequest := func(t *testing.T, proxy S3Proxy, method, path string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(method, path, nil)
+		req = req.WithContext(context.WithValue(req.Context(), caddy.ReplacerCtxKey, caddy.NewReplacer()))
+		writer := httptest.NewRecorder()
+		_ = proxy.ServeHTTP(writer, req, caddyhttp.HandlerFunc(func(http.ResponseWriter, *http.Request) error {
+			t.Fatal("unexpected next handler")
+			return nil
+		}))
+		return writer
+	}
+
+	t.Run("GET /missing/ serves 404 page with Content-Type", func(t *testing.T) {
+		proxy, logs, cleanup := newProxy(t, s3Handler("text/html; charset=utf-8", true), []string{"index.html"}, map[int]string{404: "404.html"})
+		defer cleanup()
+
+		writer := runRequest(t, proxy, http.MethodGet, "/missing/")
+		if writer.Code != http.StatusNotFound {
+			t.Fatalf("status=%d want=%d", writer.Code, http.StatusNotFound)
+		}
+		if got := writer.Body.String(); got != errorPageBody {
+			t.Fatalf("body=%q want=%q", got, errorPageBody)
+		}
+		if got := writer.Header().Get("Content-Type"); !strings.HasPrefix(got, "text/html") {
+			t.Fatalf("Content-Type=%q want text/html prefix", got)
+		}
+		if got := writer.Header().Get("Content-Length"); got != "33" {
+			t.Fatalf("Content-Length=%q want 33", got)
+		}
+		if logs.FilterLevelExact(zap.WarnLevel).Len() != 0 {
+			t.Fatalf("unexpected warn logs on missing index: %v", logs.All())
+		}
+	})
+
+	t.Run("HEAD /missing/ serves 404 with empty body", func(t *testing.T) {
+		proxy, logs, cleanup := newProxy(t, s3Handler("text/html; charset=utf-8", true), []string{"index.html"}, map[int]string{404: "404.html"})
+		defer cleanup()
+
+		writer := runRequest(t, proxy, http.MethodHead, "/missing/")
+		if writer.Code != http.StatusNotFound {
+			t.Fatalf("status=%d want=%d", writer.Code, http.StatusNotFound)
+		}
+		if writer.Body.Len() != 0 {
+			t.Fatalf("expected empty HEAD body, got %q", writer.Body.String())
+		}
+		if got := writer.Header().Get("Content-Type"); !strings.HasPrefix(got, "text/html") {
+			t.Fatalf("Content-Type=%q want text/html prefix", got)
+		}
+		if logs.FilterLevelExact(zap.WarnLevel).Len() != 0 {
+			t.Fatalf("unexpected warn logs on missing index: %v", logs.All())
+		}
+	})
+
+	t.Run("GET /missing.html serves 404 page with Content-Type", func(t *testing.T) {
+		proxy, _, cleanup := newProxy(t, s3Handler("text/html", true), []string{"index.html"}, map[int]string{404: "404.html"})
+		defer cleanup()
+
+		writer := runRequest(t, proxy, http.MethodGet, "/missing.html")
+		if writer.Code != http.StatusNotFound {
+			t.Fatalf("status=%d want=%d", writer.Code, http.StatusNotFound)
+		}
+		if got := writer.Body.String(); got != errorPageBody {
+			t.Fatalf("body=%q want=%q", got, errorPageBody)
+		}
+		if got := writer.Header().Get("Content-Type"); !strings.HasPrefix(got, "text/html") {
+			t.Fatalf("Content-Type=%q want text/html prefix", got)
+		}
+	})
+
+	t.Run("GET /missing/ defaults Content-Type when error page omits it", func(t *testing.T) {
+		proxy, _, cleanup := newProxy(t, s3Handler("", true), []string{"index.html"}, map[int]string{404: "404.html"})
+		defer cleanup()
+
+		writer := runRequest(t, proxy, http.MethodGet, "/missing/")
+		if writer.Code != http.StatusNotFound {
+			t.Fatalf("status=%d want=%d", writer.Code, http.StatusNotFound)
+		}
+		if got := writer.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
+			t.Fatalf("Content-Type=%q want text/html; charset=utf-8", got)
+		}
+	})
+
+	t.Run("GET /missing/ still returns 404 when error page object is missing", func(t *testing.T) {
+		proxy, logs, cleanup := newProxy(t, s3Handler("", false), []string{"index.html"}, map[int]string{404: "404.html"})
+		defer cleanup()
+
+		writer := runRequest(t, proxy, http.MethodGet, "/missing/")
+		if writer.Code != http.StatusNotFound {
+			t.Fatalf("status=%d want=%d", writer.Code, http.StatusNotFound)
+		}
+		if logs.FilterLevelExact(zap.ErrorLevel).Len() == 0 {
+			t.Fatal("expected error log when error page fetch fails")
+		}
+	})
+
+	t.Run("GET /missing/ keeps 403 when IndexNames is empty", func(t *testing.T) {
+		proxy, _, cleanup := newProxy(t, s3Handler("text/html", true), nil, map[int]string{404: "404.html"})
+		defer cleanup()
+
+		writer := runRequest(t, proxy, http.MethodGet, "/missing/")
+		if writer.Code != http.StatusForbidden {
+			t.Fatalf("status=%d want=%d", writer.Code, http.StatusForbidden)
+		}
+	})
+}

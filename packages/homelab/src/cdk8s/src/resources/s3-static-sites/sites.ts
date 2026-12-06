@@ -158,6 +158,147 @@ const landingPagesCsp = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+/**
+ * CSP for `sjer.red`: Astro site with local fonts, same-origin blog videos,
+ * PostHog analytics via the managed proxy host, and Bugsink error reporting.
+ */
+const sjerRedCsp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://j.sjer.red",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "media-src 'self'",
+  "connect-src 'self' https://j.sjer.red https://bugsink.sjer.red",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+/**
+ * CSP for `cook.sjer.red`: Astro marketing site with inline theme bootstrap
+ * and PostHog analytics via the managed proxy host.
+ */
+const cookCsp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://j.sjer.red",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'self' https://j.sjer.red",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+/** CSP for `cross-compilers.sjer.red`: self-contained Astro documentation site. */
+const crossCompilersCsp = [
+  "default-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+/**
+ * CSP for `better-skill-capped.com`: React SPA loading champion metadata/icons
+ * from Data Dragon, course thumbnails/media from Skill Capped CDNs, PostHog
+ * analytics, and Bugsink error reporting.
+ */
+const betterSkillCappedCsp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://j.sjer.red",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' https://ddragon.leagueoflegends.com https://d20k8dfo6rtj2t.cloudfront.net https://ik.imagekit.io https://sc-video.skill-capped.com https://www.skill-capped.com data: blob:",
+  "font-src 'self' data:",
+  "media-src 'self' https://d20k8dfo6rtj2t.cloudfront.net https://sc-video.skill-capped.com",
+  "connect-src 'self' https://j.sjer.red https://bugsink.sjer.red https://ddragon.leagueoflegends.com",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+/**
+ * CSP for `resume.sjer.red`: embeds its own `resume.pdf` via `<embed>` (which
+ * requires `object-src 'self'` and `frame-ancestors 'self'`, matching
+ * `X-Frame-Options: SAMEORIGIN`) and runs the inline PostHog snippet.
+ */
+const resumeCsp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://j.sjer.red",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "connect-src 'self' https://j.sjer.red",
+  "worker-src 'self' blob:",
+  "object-src 'self'",
+  "base-uri 'self'",
+  "form-action 'none'",
+  "frame-ancestors 'self'",
+].join("; ");
+
+/** CSP for `statically-typed.com`: scriptless static page with local font and stylesheet. */
+const staticallyTypedCsp = [
+  "default-src 'none'",
+  "style-src 'self'",
+  "font-src 'self'",
+  "img-src 'self' data:",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+/** CSP for `webring.sjer.red`: TypeDoc static site with PostHog analytics. */
+const webringCsp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://j.sjer.red",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self' data:",
+  "connect-src 'self' https://j.sjer.red",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+/** CSP for `stocks.sjer.red`: Astro dashboard loading Google Fonts and PostHog analytics. */
+const stocksCsp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://j.sjer.red",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  "img-src 'self' data:",
+  "connect-src 'self' https://j.sjer.red",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+/** CSP for `ppl.glitter-boys.com`: D3 force-graph page with PostHog analytics. */
+const glitterPplCsp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://j.sjer.red https://d3js.org",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "connect-src 'self' https://j.sjer.red",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
+
 const scoutDocsProbes = [
   {
     endpoint: "scoutql-sources",
@@ -189,6 +330,7 @@ type SiteOptions = Omit<StaticSiteConfig, "hostname" | "bucket" | "aliases"> & {
 function scoutSite(stage: "prod" | "beta"): SiteOptions {
   const upstream = `scout-service-${stage}.scout-${stage}.svc.cluster.local:3000`;
   return {
+    ...(stage === "beta" ? { disallowCrawlers: true } : {}),
     reverseProxies: [
       { path: "/api/healthz", upstream, rewriteTo: "/healthz" },
       { path: "/trpc*", upstream },
@@ -212,6 +354,9 @@ function scoutSite(stage: "prod" | "beta"): SiteOptions {
  * buckets are held against.
  */
 const SITE_OPTIONS: Readonly<Record<string, SiteOptions>> = {
+  "statically-typed.com": {
+    responseHeaders: { "Content-Security-Policy": staticallyTypedCsp },
+  },
   "sjer.red": {
     probes: [{ endpoint: "rss", path: "/rss.xml", module: "rss_2xx" }],
     // sjer.red is HTTPS-everywhere via Cloudflare Tunnel for every site under
@@ -219,10 +364,17 @@ const SITE_OPTIONS: Readonly<Record<string, SiteOptions>> = {
     // header when served from the apex.
     responseHeaders: {
       "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+      "Content-Security-Policy": sjerRedCsp,
     },
   },
+  "webring.sjer.red": {
+    responseHeaders: { "Content-Security-Policy": webringCsp },
+  },
   "resume.sjer.red": {
-    responseHeaders: { "X-Frame-Options": "SAMEORIGIN" },
+    responseHeaders: {
+      "Content-Security-Policy": resumeCsp,
+      "X-Frame-Options": "SAMEORIGIN",
+    },
   },
   "scout-for-lol.com": scoutSite("prod"),
   "beta.scout-for-lol.com": scoutSite("beta"),
@@ -252,6 +404,7 @@ const SITE_OPTIONS: Readonly<Record<string, SiteOptions>> = {
     // no object at that key. Without the fallback a shared course link or a
     // hard refresh gets the trailing-slash redirect and then a 404 page.
     spaFallbacks: [{ pathPrefix: "/course/*", fallbackPath: "/index.html" }],
+    responseHeaders: { "Content-Security-Policy": betterSkillCappedCsp },
   },
   // Keep the old route through this release. The Cloudflare redirect is
   // applied after ArgoCD, so removing the binding here first would create a
@@ -282,6 +435,20 @@ const SITE_OPTIONS: Readonly<Record<string, SiteOptions>> = {
       { endpoint: "docs", path: "/docs/", module: "http_200_no_redirect" },
     ],
     responseHeaders: { "Content-Security-Policy": glitterBoysCsp },
+  },
+  "ppl.glitter-boys.com": {
+    disallowCrawlers: true,
+    responseHeaders: { "Content-Security-Policy": glitterPplCsp },
+  },
+  "cook.sjer.red": {
+    responseHeaders: { "Content-Security-Policy": cookCsp },
+  },
+  "cross-compilers.sjer.red": {
+    responseHeaders: { "Content-Security-Policy": crossCompilersCsp },
+  },
+  "stocks.sjer.red": {
+    disallowCrawlers: true,
+    responseHeaders: { "Content-Security-Policy": stocksCsp },
   },
   // Shared host for landing and campaign pages; each item is a top-level route.
   "public.ts-mc.net": {
@@ -314,7 +481,9 @@ const SITE_OPTIONS: Readonly<Record<string, SiteOptions>> = {
   },
   // Public artifact host. PR screenshots are served from the `pr/assets/<n>/`
   // prefix; uploads go through `toolkit pr asset`.
-  "public.sjer.red": {},
+  "public.sjer.red": {
+    disallowCrawlers: true,
+  },
 };
 
 // A site or alias is added in the model. Options for a hostname the model does
@@ -360,3 +529,5 @@ export const staticSites: StaticSiteConfig[] = platformModel.staticSites.map(
 // This matches the canonical internal endpoint used by scout and temporal.
 export const S3_ENDPOINT = seaweedfsS3.endpoint;
 export const S3_CREDENTIALS_SECRET_NAME = "seaweedfs-s3-credentials";
+/** Public IndexNow verification key served at `/<key>.txt` on indexable sites. */
+export const INDEXNOW_KEY = "4f8a2e9c7b1d4a6e8c3f5b2d9a1e7c4f"; // gitleaks:allow — public IndexNow verification token served at /<key>.txt

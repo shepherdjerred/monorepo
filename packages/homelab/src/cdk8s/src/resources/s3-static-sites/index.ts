@@ -5,6 +5,7 @@ import {
   staticSites,
   S3_ENDPOINT,
   S3_CREDENTIALS_SECRET_NAME,
+  INDEXNOW_KEY,
 } from "./sites.ts";
 import { seaweedfsS3 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 
@@ -16,5 +17,6 @@ export function createS3StaticSitesDeployment(chart: Chart) {
     mailPolicies: mailPolicyHosts,
     s3Endpoint: S3_ENDPOINT,
     credentialsSecretName: S3_CREDENTIALS_SECRET_NAME,
+    indexNowKey: INDEXNOW_KEY,
   });
 }
