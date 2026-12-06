@@ -50,7 +50,8 @@ Credentials:
 
 export type PerfHandlerDeps = PerfCommandDeps & {
   resolveCredentialsImpl?:
-    ((names: readonly string[]) => Promise<void>) | undefined;
+    | ((names: readonly string[]) => Promise<void>)
+    | undefined;
   env?: Record<string, string | undefined> | undefined;
 };
 

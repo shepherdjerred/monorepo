@@ -155,7 +155,8 @@ export type SearchAnalyticsQueryParams = {
   readonly dimensions?: readonly GscDimension[] | undefined;
   readonly type?: GscSearchType | undefined;
   readonly dimensionFilterGroups?:
-    readonly GscDimensionFilterGroup[] | undefined;
+    | readonly GscDimensionFilterGroup[]
+    | undefined;
   readonly rowLimit?: number | undefined;
   readonly startRow?: number | undefined;
   readonly dataState?: GscDataState | undefined;

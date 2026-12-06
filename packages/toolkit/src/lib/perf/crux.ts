@@ -232,7 +232,8 @@ function parseErrorMessage(bodyText: string, apiKey: string): string {
 }
 
 type PostCruxOutcome =
-  { found: true; json: unknown } | { found: false; errorText: string };
+  | { found: true; json: unknown }
+  | { found: false; errorText: string };
 
 async function postCrux(
   endpointUrl: string,
