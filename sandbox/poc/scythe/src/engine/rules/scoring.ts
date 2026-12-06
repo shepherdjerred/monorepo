@@ -16,27 +16,42 @@ import type {
 
 const EDGE_DIRS: readonly EdgeDir[] = ["NW", "W", "SW", "NE", "E", "SE"];
 
+export const POPULARITY_TIERS = [
+  {
+    min: 0,
+    max: 6,
+    rates: { perStar: 3, perTerritory: 2, perResourcePair: 1 },
+  },
+  {
+    min: 7,
+    max: 12,
+    rates: { perStar: 4, perTerritory: 3, perResourcePair: 2 },
+  },
+  {
+    min: 13,
+    max: 18,
+    rates: { perStar: 5, perTerritory: 4, perResourcePair: 3 },
+  },
+] as const;
+
 export function getPopularityTier(popularity: number): 0 | 1 | 2 {
-  if (popularity >= 13) return 2;
-  if (popularity >= 7) return 1;
+  if (popularity >= POPULARITY_TIERS[2].min) return 2;
+  if (popularity >= POPULARITY_TIERS[1].min) return 1;
   return 0;
 }
 
-function getTierMultipliers(tier: 0 | 1 | 2): {
+export function getTierMultipliers(tier: 0 | 1 | 2): {
   readonly perStar: number;
   readonly perTerritory: number;
   readonly perResourcePair: number;
 } {
-  if (tier === 2) {
-    return { perStar: 5, perTerritory: 4, perResourcePair: 3 };
-  }
-  if (tier === 1) {
-    return { perStar: 4, perTerritory: 3, perResourcePair: 2 };
-  }
-  return { perStar: 3, perTerritory: 2, perResourcePair: 1 };
+  return POPULARITY_TIERS[tier].rates;
 }
 
-function maxInlineStructures(builtHexIds: ReadonlySet<HexId>): number {
+function maxInlineStructures(
+  builtHexIds: ReadonlySet<HexId>,
+  continuous: boolean,
+): number {
   let best = builtHexIds.size > 0 ? 1 : 0;
   for (const hexId of builtHexIds) {
     for (const dir of EDGE_DIRS) {
@@ -45,6 +60,8 @@ function maxInlineStructures(builtHexIds: ReadonlySet<HexId>): number {
       while (cursor !== undefined) {
         if (builtHexIds.has(cursor)) {
           run++;
+        } else if (continuous) {
+          break;
         }
         cursor = getHexDef(cursor).neighbors[dir];
       }
@@ -71,7 +88,7 @@ function countAdjacentUnique(
 }
 
 export function evaluateStructureBonusCount(
-  state: CanonicalGameState,
+  state: Pick<CanonicalGameState, "config" | "structureBonusId" | "structures">,
   seatIndex: number,
 ): number {
   const builtHexIds = getPlayerBuiltStructures(state, seatIndex).flatMap((s) =>
@@ -98,89 +115,72 @@ export function evaluateStructureBonusCount(
         return t === "farm" || t === "tundra";
       }).length;
     case "inline_structures":
-      return maxInlineStructures(new Set(builtHexIds));
+      return maxInlineStructures(
+        new Set(builtHexIds),
+        state.config.printedStructureBonuses === true,
+      );
   }
 }
 
-function comparePlayersForRanking(
-  state: CanonicalGameState,
-  a: FinalScoreBreakdown,
-  b: FinalScoreBreakdown,
-): number {
-  if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
-  const pa = state.players[a.seatIndex];
-  const pb = state.players[b.seatIndex];
-  if (pa === undefined || pb === undefined) return 0;
+export type ScoreInputs = {
+  readonly popularity: number;
+  readonly coins: number;
+  readonly stars: number;
+  readonly otherTerritories: number;
+  readonly controlsFactory: boolean;
+  readonly resources: number;
+  readonly bonusMatches: number;
+  readonly auctionDeduction: number;
+};
 
-  // 1. Most workers, mechs, structures combined
-  const piecesA =
-    getPlayerDeployedUnits(state, a.seatIndex, "worker").length +
-    getPlayerDeployedUnits(state, a.seatIndex, "mech").length +
-    getPlayerBuiltStructures(state, a.seatIndex).length;
-  const piecesB =
-    getPlayerDeployedUnits(state, b.seatIndex, "worker").length +
-    getPlayerDeployedUnits(state, b.seatIndex, "mech").length +
-    getPlayerBuiltStructures(state, b.seatIndex).length;
-  if (piecesB !== piecesA) return piecesB - piecesA;
-
-  // 2. Most Power
-  if (pb.power !== pa.power) return pb.power - pa.power;
-  // 3. Most Popularity
-  if (pb.popularity !== pa.popularity) return pb.popularity - pa.popularity;
-  // 4. Most Resources
-  const resA = getControlledResources(state, a.seatIndex).length;
-  const resB = getControlledResources(state, b.seatIndex).length;
-  if (resB !== resA) return resB - resA;
-  // 5. Most Territories
-  if (b.territoriesCount !== a.territoriesCount) {
-    return b.territoriesCount - a.territoriesCount;
-  }
-  // 6. Most Stars
-  return b.stars - a.stars;
-}
-
-function buildPlayerBreakdown(
+export function getScoreInputs(
   state: CanonicalGameState,
   player: PlayerState,
-): FinalScoreBreakdown {
-  const tier = getPopularityTier(player.popularity);
-  const mult = getTierMultipliers(tier);
-  const controlled = getControlledTerritoriesForScoring(
-    state,
-    player.seatIndex,
+): ScoreInputs {
+  const { seatIndex } = player;
+  const territories = getControlledTerritoriesForScoring(state, seatIndex);
+  return {
+    popularity: player.popularity,
+    coins: player.coins,
+    stars: player.stars.length,
+    otherTerritories: territories.filter((id) => id !== FACTORY_HEX_ID).length,
+    controlsFactory: territories.includes(FACTORY_HEX_ID),
+    resources: getControlledResources(state, seatIndex).length,
+    bonusMatches: evaluateStructureBonusCount(state, seatIndex),
+    auctionDeduction: player.auctionBidCoins,
+  };
+}
+
+/** Both the final ranking and a hypothetical position use these scoring rules. */
+export function projectScore(
+  state: Pick<CanonicalGameState, "structureBonusId" | "config">,
+  inputs: ScoreInputs,
+): Omit<FinalScoreBreakdown, "rank" | "seatIndex" | "faction" | "playerMat"> {
+  const { popularity, stars, coins: treasuryCoins, auctionDeduction } = inputs;
+  const popularityTier = getPopularityTier(popularity);
+  const rates = getTierMultipliers(popularityTier);
+  const territoriesCount =
+    inputs.otherTerritories + (inputs.controlsFactory ? 3 : 0);
+  const resourcePairs = Math.floor(inputs.resources / 2);
+  const starCoins = stars * rates.perStar;
+  const territoryCoins = territoriesCount * rates.perTerritory;
+  const resourceCoins = resourcePairs * rates.perResourcePair;
+  const structureBonusScore = scoreStructureBonusCount(
+    state.structureBonusId,
+    inputs.bonusMatches,
+    state.config.printedStructureBonuses === true,
   );
-  // Factory counts as 3 territories instead of 1
-  const territoriesCount = controlled.reduce(
-    (sum, hexId) => sum + (hexId === FACTORY_HEX_ID ? 3 : 1),
-    0,
-  );
-  const resourceCount = getControlledResources(state, player.seatIndex).length;
-  const resourcePairs = Math.floor(resourceCount / 2);
-  const structureBonusCount = evaluateStructureBonusCount(
-    state,
-    player.seatIndex,
-  );
-  const structureBonusScore = scoreStructureBonusCount(structureBonusCount);
-  const starCoins = player.stars.length * mult.perStar;
-  const territoryCoins = territoriesCount * mult.perTerritory;
-  const resourceCoins = resourcePairs * mult.perResourcePair;
-  const treasuryCoins = player.coins;
-  const auctionDeduction = player.auctionBidCoins;
   const totalScore =
+    treasuryCoins +
     starCoins +
     territoryCoins +
     resourceCoins +
-    structureBonusScore +
-    treasuryCoins -
+    structureBonusScore -
     auctionDeduction;
-
   return {
-    seatIndex: player.seatIndex,
-    faction: player.faction,
-    playerMat: player.playerMat,
-    popularity: player.popularity,
-    popularityTier: tier,
-    stars: player.stars.length,
+    popularity,
+    popularityTier,
+    stars,
     starCoins,
     territoriesCount,
     territoryCoins,
@@ -190,28 +190,66 @@ function buildPlayerBreakdown(
     treasuryCoins,
     auctionDeduction,
     totalScore,
-    rank: 1,
   };
+}
+
+function compareRankKeys(a: readonly number[], b: readonly number[]): number {
+  for (const [index, value] of a.entries()) {
+    const difference = (b[index] ?? 0) - value;
+    if (difference !== 0) return difference;
+  }
+  return 0;
+}
+
+export function rankScoreInputs(
+  state: CanonicalGameState,
+  positions: readonly { player: PlayerState; inputs: ScoreInputs }[],
+): readonly FinalScoreBreakdown[] {
+  const sorted = positions
+    .map(({ player, inputs }) => {
+      const seat = player.seatIndex;
+      const score = projectScore(state, inputs);
+      const pieces =
+        getPlayerDeployedUnits(state, seat, "worker").length +
+        getPlayerDeployedUnits(state, seat, "mech").length +
+        getPlayerBuiltStructures(state, seat).length;
+      return {
+        score: {
+          ...score,
+          seatIndex: seat,
+          faction: player.faction,
+          playerMat: player.playerMat,
+        },
+        key: [
+          score.totalScore,
+          pieces,
+          player.power,
+          inputs.popularity,
+          inputs.resources,
+          score.territoriesCount,
+          inputs.stars,
+        ],
+      };
+    })
+    .toSorted((a, b) => compareRankKeys(a.key, b.key));
+  let rank = 1;
+  return sorted.map((entry, idx) => {
+    const prev = sorted[idx - 1];
+    if (prev && compareRankKeys(prev.key, entry.key) !== 0) rank = idx + 1;
+    return { ...entry.score, rank };
+  });
 }
 
 export function computeFinalScores(state: CanonicalGameState): {
   readonly scores: readonly FinalScoreBreakdown[];
   readonly winnerSeat: number;
 } {
-  const raw = state.players.map((p) => buildPlayerBreakdown(state, p));
-  const sorted = [...raw].toSorted((a, b) =>
-    comparePlayersForRanking(state, a, b),
+  const scores = rankScoreInputs(
+    state,
+    state.players.map((player) => ({
+      player,
+      inputs: getScoreInputs(state, player),
+    })),
   );
-  const ranked: FinalScoreBreakdown[] = [];
-  for (const [idx, entry] of sorted.entries()) {
-    const prev = ranked[idx - 1];
-    const isTiedWithPrev =
-      prev !== undefined && comparePlayersForRanking(state, prev, entry) === 0;
-    ranked.push({
-      ...entry,
-      rank: isTiedWithPrev ? prev.rank : idx + 1,
-    });
-  }
-  const winnerSeat = ranked[0]?.seatIndex ?? 0;
-  return { scores: ranked, winnerSeat };
+  return { scores, winnerSeat: scores[0]?.seatIndex ?? 0 };
 }

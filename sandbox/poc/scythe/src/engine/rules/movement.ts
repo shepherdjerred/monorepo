@@ -233,6 +233,7 @@ export function computeReachableHexes(
   unitId: string,
   options?: {
     readonly isFactoryMove?: boolean;
+    readonly remainingSteps?: number;
     readonly hasCarryCargo?: boolean;
   },
 ): ReadonlyMap<HexId, ReachableDestination> {
@@ -262,7 +263,8 @@ export function computeReachableHexes(
     const current = queue.shift();
     if (current === undefined) break;
     const stepsUsed = current.path.length - 1;
-    if (stepsUsed >= maxSteps) continue;
+    if (stepsUsed >= Math.min(maxSteps, options?.remainingSteps ?? maxSteps))
+      continue;
     if (
       stepsUsed > 0 &&
       mustStopUponEntering(state, seatIndex, unit.kind, current.hexId)

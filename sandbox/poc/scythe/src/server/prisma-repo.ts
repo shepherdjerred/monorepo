@@ -1,3 +1,4 @@
+import { publicHistory } from "#server/public-history.ts";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import {
@@ -49,11 +50,7 @@ import {
   type UndoGameRepoInput,
 } from "#server/repo-types.ts";
 import { createGameSseHub, type GameSseHub } from "#server/sse.ts";
-import type {
-  GameSummary,
-  LedgerEventSummary,
-  SeatSetupInput,
-} from "#shared/contract.ts";
+import type { GameSummary, SeatSetupInput } from "#shared/contract.ts";
 
 type GameWithSeats = Prisma.GameGetPayload<{
   include: { seats: { include: { player: true } } };
@@ -307,7 +304,13 @@ async function createGameImpl(db: PrismaClient, input: CreateGameRepoInput) {
       ? { ...seat, displayName: input.hostDisplayName }
       : seat,
   );
-  const storedConfig: StoredGameConfig = { ...input.config, seatInputs };
+  const storedConfig: StoredGameConfig = {
+    ...input.config,
+    matRulesVersion: 2,
+    printedStructureBonuses: true,
+    printedCardRules: true,
+    seatInputs,
+  };
   const lobbySeats = seatInputs.map((seat, idx) => {
     const aiDifficulty = seat.aiDifficulty ?? null;
     const claimed =
@@ -796,21 +799,25 @@ export function createScythePrismaRepo(
     stepAi: (input: StepAiRepoInput) => stepAiImpl(db, sseHub, input),
     undoGame: (input: UndoGameRepoInput) => undoGameImpl(db, sseHub, input),
     async getLedger({ gameId }) {
-      await loadGameOrThrow(db, gameId);
+      const game = await loadGameOrThrow(db, gameId);
       const events = await db.gameEvent.findMany({
         where: { gameId },
         orderBy: { seq: "asc" },
+        select: {
+          seq: true,
+          commandJson: true,
+          rolledBack: true,
+          createdAt: true,
+        },
       });
-      return events.map((ev): LedgerEventSummary => ({
-        seq: ev.seq,
-        actorSeatIndex: ev.actorSeatIndex,
-        commandType: ev.commandType,
-        commandJson: ev.commandJson,
-        deltasJson: ev.deltasJson,
-        undoBarrier: ev.undoBarrier,
-        rolledBack: ev.rolledBack,
-        createdAt: ev.createdAt.toISOString(),
-      }));
+      return publicHistory(
+        buildInitialInputFromRow(
+          game.seed,
+          StoredGameConfigSchema.parse(game.configJson),
+          game.seats,
+        ),
+        events,
+      );
     },
     async getReplayState(input: GetReplayStateRepoInput) {
       const game = await loadGameOrThrow(db, input.gameId);

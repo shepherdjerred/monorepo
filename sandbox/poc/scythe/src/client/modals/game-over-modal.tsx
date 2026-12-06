@@ -1,3 +1,4 @@
+import { GameDialog } from "#client/modals/game-dialog.tsx";
 import { useId, type ReactElement } from "react";
 import { Link } from "@tanstack/react-router";
 import { useAssets } from "#client/app/asset-context.tsx";
@@ -37,18 +38,7 @@ export function GameOverModal({
       : null;
 
   return (
-    <dialog
-      aria-labelledby={`${baseId}-title`}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      ref={(el) => {
-        if (el !== null && !el.open) {
-          el.showModal();
-        }
-      }}
-    >
+    <GameDialog aria-labelledby={`${baseId}-title`} onDismiss={onClose}>
       <div className="dialog-header">
         <h1 id={`${baseId}-title`}>
           Campaign Complete —{" "}
@@ -72,17 +62,6 @@ export function GameOverModal({
             />
           </div>
         )}
-        <p
-          style={{
-            margin: 0,
-            color: "var(--text-secondary)",
-            fontSize: "0.86rem",
-          }}
-        >
-          Structure Bonus Tile: <strong>{bonusDef.name}</strong> —{" "}
-          {bonusDef.description}
-        </p>
-
         <div className="data-table-wrap">
           <table className="data-table">
             <caption>Final Scythe Coin &amp; Tiebreaker Breakdown</caption>
@@ -94,7 +73,9 @@ export function GameOverModal({
                 <th scope="col">Stars</th>
                 <th scope="col">Territories</th>
                 <th scope="col">Res Pairs</th>
-                <th scope="col">Struct Bonus</th>
+                <th scope="col" title={bonusDef.name}>
+                  Structure bonus
+                </th>
                 <th scope="col">Treasury</th>
                 <th scope="col">Auction</th>
                 <th scope="col">Total</th>
@@ -178,6 +159,6 @@ export function GameOverModal({
           Close
         </button>
       </div>
-    </dialog>
+    </GameDialog>
   );
 }

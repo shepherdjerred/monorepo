@@ -3,11 +3,22 @@ import type { ResourceType } from "#engine/types/effects.ts";
 
 export const ResourceTypeSchema = z.enum(["food", "wood", "metal", "oil"]);
 
-export const MoveStepSchema = z.object({
-  unitId: z.string(),
+const upgradeSocketFields = {
+  sourceSocket: z
+    .enum(["move", "coin", "power", "card", "trade", "produce"])
+    .optional(),
+  destinationSocket: z.number().int().min(0).max(2).optional(),
+};
+
+const CargoLegSchema = z.object({
   toHexId: z.string(),
   carriedWorkerIds: z.array(z.string()).default([]),
   carriedResourceIds: z.array(z.string()).default([]),
+});
+
+export const MoveStepSchema = CargoLegSchema.extend({
+  unitId: z.string(),
+  via: z.array(CargoLegSchema).max(2).optional(),
 });
 
 export const EffectChoiceInputSchema = z.object({
@@ -19,6 +30,7 @@ export const EffectChoiceInputSchema = z.object({
     .object({
       topSectionIndex: z.number().int().min(0).max(3),
       bottomSectionIndex: z.number().int().min(0).max(3),
+      ...upgradeSocketFields,
     })
     .optional(),
   chosenEnlistBottom: z
@@ -79,6 +91,7 @@ export const ScytheCommandSchema = z.discriminatedUnion("type", [
     seatIndex: z.number().int().min(0).max(4),
     hexIds: z.array(z.string()),
     millHexResourceType: ResourceTypeSchema.optional(),
+    useMill: z.boolean().optional(),
   }),
   z.object({
     type: z.literal("TOP_FACTORY"),
@@ -117,9 +130,20 @@ export const ScytheCommandSchema = z.discriminatedUnion("type", [
     finishPolaniaEncounter: z.boolean().default(true),
   }),
   z.object({
+    type: z.literal("FINISH_ENCOUNTER"),
+    seatIndex: z.number().int().min(0).max(4),
+  }),
+  z.object({
     type: z.literal("CLAIM_FACTORY_CARD"),
     seatIndex: z.number().int().min(0).max(4),
     factoryCardId: z.number().int().min(1).max(18),
+  }),
+  z.object({
+    type: z.literal("BOTTOM_REWARDS_ONLY"),
+    seatIndex: z.number().int().min(0).max(4),
+    paidResourceIds: z.array(z.string()),
+    useCoercion: z.boolean().default(false),
+    coercionCardId: z.number().int().optional(),
   }),
   z.object({
     type: z.literal("BOTTOM_UPGRADE"),
@@ -129,6 +153,7 @@ export const ScytheCommandSchema = z.discriminatedUnion("type", [
     coercionCardId: z.number().int().optional(),
     topSectionIndex: z.number().int().min(0).max(3),
     bottomSectionIndex: z.number().int().min(0).max(3),
+    ...upgradeSocketFields,
   }),
   z.object({
     type: z.literal("BOTTOM_DEPLOY"),
@@ -160,10 +185,7 @@ export const ScytheCommandSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("BOTTOM_FACTORY_MOVE"),
     seatIndex: z.number().int().min(0).max(4),
-    unitId: z.string(),
-    toHexId: z.string(),
-    carriedWorkerIds: z.array(z.string()).default([]),
-    carriedResourceIds: z.array(z.string()).default([]),
+    ...MoveStepSchema.shape,
   }),
   z.object({
     type: z.literal("CLAIM_OBJECTIVE"),
@@ -182,12 +204,20 @@ export const ScytheCommandSchema = z.discriminatedUnion("type", [
 
 export type ScytheCommand = z.infer<typeof ScytheCommandSchema>;
 
-export type MoveStepInput = {
-  readonly unitId: string;
+export type CargoLeg = {
   readonly toHexId: string;
   readonly carriedWorkerIds: readonly string[];
   readonly carriedResourceIds: readonly string[];
 };
+
+export type MoveStepInput = CargoLeg & {
+  readonly unitId: string;
+  readonly via?: readonly CargoLeg[] | undefined;
+};
+
+export function moveStepCommand(step: MoveStepInput) {
+  return MoveStepSchema.parse(step);
+}
 
 export type TradePlacementInput = {
   readonly resourceType: ResourceType;

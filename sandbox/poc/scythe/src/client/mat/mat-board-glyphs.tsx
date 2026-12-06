@@ -1,268 +1,75 @@
-import type { ReactElement, ReactNode } from "react";
 import { useId } from "react";
 import { useAssets } from "#client/app/asset-context.tsx";
-import { PLAYER_MATS } from "#engine/data/player-mats.ts";
-import type { ViewerPlayerState } from "#engine/types/projection.ts";
-import type { StructureKind } from "#engine/types/state.ts";
+import type { FactionId } from "#engine/types/state.ts";
 
-type PawnTokenProps = {
-  readonly colorHex: string;
-  readonly factionName: string;
+// Extruded wooden pieces for tables using the procedural art set.
+const profiles = {
+  cube: "M6 10 20 4 33 10 33 28 19 35 6 28Z M6 10 19 17 33 10 M19 17V35",
+  pawn: "M8 32Q7 29 11 27Q16 21 16 17Q11 16 14 13L16 12Q11 6 16 3Q23 -1 25 7Q26 10 22 12L25 14Q27 16 22 18Q22 23 29 28Q34 34 20 35Q12 35 8 32Z",
+  recruit:
+    "M4 18A15 10 0 0 1 34 18V23A15 10 0 0 1 4 23Z M4 18A15 10 0 0 0 34 18",
+  worker:
+    "M6 32 10 23 9 17 5 19 3 15 12 10 14 10Q10 3 17 2Q24 1 23 8L21 11 31 17 28 21 23 18 22 23 28 32 21 34 16 27 13 33Z",
+  mech: "M4 29 7 21 6 14 12 13 13 7 22 7 24 12 32 12 34 15 25 17 27 24 33 29 31 32 24 31 20 23 17 24 16 32 11 32 10 25 8 33 3 33Z",
+  mill: "M13 32 15 18 5 25 2 21 13 13 6 6 10 2 18 12 27 4 30 8 21 16 30 25 27 28 20 22 22 32Z",
+  mine: "M4 32 4 17Q15 -2 29 13L33 19 33 32 24 32 24 21Q18 12 12 21V32Z",
+  armory: "M4 31 4 14 9 14 9 7 13 7 13 14 21 14 21 6 26 6 26 14 31 14 31 31Z",
+  monument:
+    "M7 32 7 28 12 26 13 22 15 22 17 7 20 2 23 7 25 23 27 24 27 27 32 29 32 32Z",
+  star: "M19 2 24 12 35 14 27 22 29 34 19 28 9 34 11 22 3 14 14 12Z",
 };
 
-/** Sculpted wooden faction Action Pawn placed directly on the chosen column. */
-export function ActionPawnToken({
-  colorHex,
-  factionName,
-}: PawnTokenProps): ReactNode {
-  const gradId = useId();
+export type MatPieceKind = keyof typeof profiles;
 
-  return (
-    <span
-      aria-label={`${factionName} action pawn`}
-      className="phys-action-pawn"
-    >
-      <svg aria-hidden="true" className="phys-pawn-svg" viewBox="0 0 32 42">
-        <defs>
-          <radialGradient cx="35%" cy="28%" id={gradId} r="65%">
-            <stop offset="0%" stopColor="rgba(255,255,255,0.55)" />
-            <stop offset="55%" stopColor="rgba(255,255,255,0.08)" />
-            <stop offset="100%" stopColor="rgba(0,0,0,0.35)" />
-          </radialGradient>
-        </defs>
-        <ellipse cx="16" cy="38.5" fill="rgba(0,0,0,0.45)" rx="11" ry="3" />
-        <path
-          d="M7 36 C7 31, 10 27, 12.5 22 L11.5 17 C11.5 15, 13 13.5, 14 13 A5.2 5.2 0 1 1 18 13 C19 13.5, 20.5 15, 20.5 17 L19.5 22 C22 27, 25 31, 25 36 Z"
-          fill={colorHex}
-          stroke="#15120e"
-          strokeWidth="1.6"
-        />
-        <path
-          d="M7 36 C7 31, 10 27, 12.5 22 L11.5 17 C11.5 15, 13 13.5, 14 13 A5.2 5.2 0 1 1 18 13 C19 13.5, 20.5 15, 20.5 17 L19.5 22 C22 27, 25 31, 25 36 Z"
-          fill={`url(#${gradId})`}
-        />
-        <ellipse
-          cx="16"
-          cy="14.5"
-          fill="none"
-          rx="4.2"
-          ry="1.2"
-          stroke="rgba(255,255,255,0.38)"
-          strokeWidth="0.9"
-        />
-      </svg>
-    </span>
-  );
-}
-
-/** Twin miniature worker silhouettes shown inside Bolster / Produce slots. */
-export function RecruitSilhouettesGlyph(): ReactNode {
-  return (
-    <svg aria-hidden="true" className="phys-glyph-svg" viewBox="0 0 28 20">
-      <circle cx="9.5" cy="5.5" fill="currentColor" r="2.7" />
-      <path
-        d="M4.5 17 C4.5 12, 6.5 9.5, 9.5 9.5 C12.5 9.5, 14.5 12, 14.5 17 Z"
-        fill="currentColor"
-      />
-      <circle cx="18.5" cy="5.5" fill="currentColor" r="2.7" />
-      <path
-        d="M13.5 17 C13.5 12, 15.5 9.5, 18.5 9.5 C21.5 9.5, 23.5 12, 23.5 17 Z"
-        fill="currentColor"
-      />
-    </svg>
-  );
-}
-
-/** Stone-arch Mine tunnel glyph for Deploy / Mine recess. */
-export function MineTunnelGlyph(): ReactNode {
-  return (
-    <svg aria-hidden="true" className="phys-glyph-svg" viewBox="0 0 28 22">
-      <path
-        d="M4 19 L4 11 A10 10 0 0 1 24 11 L24 19 Z"
-        fill="rgba(25,20,14,0.65)"
-        stroke="currentColor"
-        strokeWidth="1.6"
-      />
-      <path
-        d="M9.5 19 L9.5 12 A4.5 4.5 0 0 1 18.5 12 L18.5 19 Z"
-        fill="rgba(12,10,8,0.9)"
-      />
-    </svg>
-  );
-}
-
-/** Crisp hexagon territory outline shown in the Produce top-row zone. */
-export function ProduceHexGlyph({
-  hasMillBonus = false,
-}: {
-  readonly hasMillBonus?: boolean;
-}): ReactNode {
-  return (
-    <svg
-      aria-hidden="true"
-      className={`phys-produce-hex${hasMillBonus ? " is-mill-hex" : ""}`}
-      viewBox="0 0 24 26"
-    >
-      <polygon
-        fill={
-          hasMillBonus ? "rgba(118, 134, 72, 0.34)" : "rgba(244, 236, 212, 0.2)"
-        }
-        points="12,1.5 22,7 22,19 12,24.5 2,19 2,7"
-        stroke="rgba(22, 18, 12, 0.72)"
-        strokeDasharray={hasMillBonus ? undefined : "2.4 1.6"}
-        strokeWidth="1.5"
-      />
-    </svg>
-  );
-}
-
-/** Cylindrical wooden Recruit token displayed inside Enlist medallions. */
-export function EnlistCylinderGlyph({
-  enlisted,
-  colorHex,
-}: {
-  readonly enlisted: boolean;
-  readonly colorHex: string;
-}): ReactNode {
-  return (
-    <svg aria-hidden="true" className="phys-cylinder-svg" viewBox="0 0 20 22">
-      <ellipse
-        cx="10"
-        cy="17"
-        fill={enlisted ? colorHex : "rgba(250, 244, 228, 0.92)"}
-        rx="7.5"
-        ry="3.2"
-        stroke="#1b1610"
-        strokeWidth="1.3"
-      />
-      <path
-        d="M2.5 7 L2.5 17 A7.5 3.2 0 0 0 17.5 17 L17.5 7 Z"
-        fill={enlisted ? colorHex : "rgba(250, 244, 228, 0.92)"}
-        stroke="#1b1610"
-        strokeWidth="1.3"
-      />
-      <ellipse
-        cx="10"
-        cy="7"
-        fill={enlisted ? colorHex : "rgba(255, 250, 238, 0.98)"}
-        rx="7.5"
-        ry="3.2"
-        stroke="#1b1610"
-        strokeWidth="1.3"
-      />
-    </svg>
-  );
-}
-
-/** Asset-backed micro icon with graceful text fallback. */
-export function MatIcon({
-  iconKey,
-  fallback,
-  size = 13,
-}: {
-  readonly iconKey: string;
-  readonly fallback: string;
-  readonly size?: number;
-}): ReactElement {
-  const { mode, getAssetUrl } = useAssets();
-  const url = mode === "steam" ? getAssetUrl(`icons/${iconKey}`) : null;
-  return url === null ? (
-    <span className="phys-icon-fallback">{fallback}</span>
-  ) : (
-    <img
-      alt=""
-      className="phys-icon-img"
-      height={size}
-      src={url}
-      width={size}
-    />
-  );
-}
-
-/** Upgradeable green square with 4px upgrade pip and wooden faction cube. */
-export function UpgradeSlotSquare({
-  iconKey,
-  fallback,
-  unlocked,
-  previewing,
-}: {
-  readonly iconKey: string;
-  readonly fallback: string;
-  readonly unlocked: boolean;
-  readonly previewing: boolean;
-}): ReactElement {
-  return (
-    <span
-      className={`phys-slot-square is-upgradeable ${unlocked ? "is-open" : "is-covered"} ${previewing ? "is-preview-lift" : ""}`}
-      title={unlocked ? "Upgraded slot unlocked" : "Covered by upgrade cube"}
-    >
-      <span aria-hidden="true" className="phys-upgrade-pip" />
-      <MatIcon fallback={fallback} iconKey={iconKey} size={12} />
-      {unlocked ? null : <span className="phys-wood-cube" />}
-    </span>
-  );
-}
-
-/** Printed physical structure recess at the base of a Top-Row column. */
-export function StructureBonusSlot({
+export function MatPiece({
   kind,
-  label,
-  bonusText,
-  built,
-  extraGlyph,
+  faction,
 }: {
-  readonly kind: StructureKind;
-  readonly label: string;
-  readonly bonusText: string;
-  readonly built: boolean;
-  readonly extraGlyph?: ReactElement;
-}): ReactElement {
+  kind: MatPieceKind;
+  faction: FactionId;
+}) {
+  const { getAssetUrl } = useAssets();
+  const gradient = useId();
+  const url = getAssetUrl(`mat_pieces/${faction}/${kind}`);
+  if (url !== null)
+    return (
+      <img
+        aria-hidden="true"
+        alt=""
+        draggable={false}
+        src={url}
+        className="mat-miniature"
+      />
+    );
+  const path = profiles[kind];
   return (
-    <div
-      className={`phys-struct-slot phys-struct-${kind} ${built ? "is-built" : ""}`}
-      title={`${label} (${bonusText}) — ${built ? "Built & active" : "Unbuilt"}`}
-    >
-      <span className="phys-struct-icon">
-        <MatIcon fallback={label[0] ?? "S"} iconKey={kind} size={13} />
-      </span>
-      <span className="phys-struct-text">
-        <strong>{label}</strong>
-        <small>{bonusText}</small>
-      </span>
-      {extraGlyph ?? null}
-    </div>
-  );
-}
-
-/** Cream parchment Mat Identity Plaque tucked into the middle painting window. */
-export function MatIdentityPlaque({
-  player,
-}: {
-  readonly player: ViewerPlayerState;
-}): ReactElement {
-  const mat = PLAYER_MATS[player.playerMat];
-  return (
-    <div className="phys-mat-plaque">
-      <div className="phys-plaque-title">
-        <strong>{mat.name.toUpperCase()}</strong>
-        <span className="phys-plaque-prio" title="Turn Order Priority">
-          {String(mat.turnOrderPriority)}
-        </span>
-      </div>
-      <div className="phys-plaque-starts">
-        <span title="Starting Objectives">
-          <MatIcon fallback="Obj" iconKey="objective" size={11} />{" "}
-          {String(mat.startingObjectives)}
-        </span>
-        <span title="Starting Popularity">
-          <MatIcon fallback="♥" iconKey="popularity" size={11} />{" "}
-          {String(mat.startingPopularity)}
-        </span>
-        <span title="Starting Coins">
-          <MatIcon fallback="$" iconKey="coin" size={11} />{" "}
-          {String(mat.startingCoins)}
-        </span>
-      </div>
-    </div>
+    <svg aria-hidden="true" viewBox="0 0 40 40" className="mat-miniature">
+      <defs>
+        <linearGradient
+          id={gradient}
+          x2=".8"
+          y2="1"
+          gradientUnits="objectBoundingBox"
+        >
+          <stop className="piece-lit" />
+          <stop offset=".5" className="piece-painted" />
+          <stop offset="1" className="piece-shaded" />
+        </linearGradient>
+      </defs>
+      <path
+        className="piece-edge"
+        d={path}
+        strokeLinejoin="round"
+        strokeWidth="1.8"
+        transform="translate(2 2)"
+      />
+      <path
+        d={path}
+        fill={`url(#${gradient})`}
+        className="piece-face"
+        strokeLinejoin="round"
+        strokeWidth=".8"
+      />
+    </svg>
   );
 }

@@ -1,3 +1,8 @@
+import {
+  allPiecesPlaced,
+  availableUpgradeSources,
+  availableUpgradeDestinations,
+} from "#engine/rules/mat-upgrades.ts";
 import { canUseArtillery } from "#engine/combat/combat.ts";
 import { applyCommand } from "#engine/core/apply.ts";
 import { FACTORY_HEX_ID, getHexDef } from "#engine/data/board.ts";
@@ -20,7 +25,6 @@ import {
 import {
   pickFirstAvailableMech,
   pickFirstEnlistPair,
-  pickFirstUpgradePair,
 } from "#engine/rules/effects-targets.ts";
 import { getPlayer } from "#engine/rules/helpers.ts";
 import type { ScytheCommand } from "#engine/types/commands.ts";
@@ -242,33 +246,19 @@ function pickUpgradeTrackPair(state: CanonicalGameState, seatIndex: number) {
   const player = getPlayer(state, seatIndex);
   if (player.upgradesDone.length >= 6) return null;
   const mat = PLAYER_MATS[player.playerMat];
-  const topCandidates = mat.sections
-    .filter(
-      (sec) =>
-        player.upgradesDone.filter(
-          (u) => Number(u.split(":")[0]) === sec.sectionIndex,
-        ).length < (sec.top.action === "trade" ? 1 : 2),
-    )
-    .toSorted(
-      (a, b) =>
-        topUpgradeActionRank(b.top.action) - topUpgradeActionRank(a.top.action),
-    );
-  const bottomCandidates = mat.sections
-    .filter(
-      (sec) =>
-        player.upgradesDone.filter(
-          (u) => Number(u.split(":")[1]) === sec.sectionIndex,
-        ).length < sec.bottom.maxUpgrades,
-    )
-    .toSorted((a, b) => b.bottom.baseCost - a.bottom.baseCost);
-  const top = topCandidates[0];
-  const bottom = bottomCandidates[0];
-  return top === undefined || bottom === undefined
-    ? pickFirstUpgradePair(state, seatIndex, undefined)
-    : {
-        topSectionIndex: top.sectionIndex,
-        bottomSectionIndex: bottom.sectionIndex,
-      };
+  const sources = availableUpgradeSources(player, state.config);
+  const destinations = availableUpgradeDestinations(player, state.config);
+  const top = sources.toSorted(
+    (a, b) =>
+      topUpgradeActionRank(mat.sections[b.topSectionIndex]?.top.action ?? "") -
+      topUpgradeActionRank(mat.sections[a.topSectionIndex]?.top.action ?? ""),
+  )[0];
+  const bottom = destinations.toSorted(
+    (a, b) =>
+      (mat.sections[b.bottomSectionIndex]?.bottom.baseCost ?? 0) -
+      (mat.sections[a.bottomSectionIndex]?.bottom.baseCost ?? 0),
+  )[0];
+  return top && bottom ? { ...top, ...bottom } : null;
 }
 
 function resolveBottomPayment(params: {
@@ -340,6 +330,16 @@ function planBottomRowForSection(
       ? { useCoercion: true, coercionCardId: payment.coercionCardId }
       : { useCoercion: false };
 
+  if (
+    state.config.matRulesVersion !== 1 &&
+    allPiecesPlaced(state, getPlayer(state, seatIndex), info.action)
+  )
+    return {
+      type: "BOTTOM_REWARDS_ONLY",
+      seatIndex,
+      paidResourceIds: [...payment.paidResourceIds],
+      ...coercion,
+    };
   if (info.action === "upgrade") {
     const pair = pickUpgradeTrackPair(state, seatIndex);
     return pair === null
@@ -681,6 +681,7 @@ function validateOrFallback(
         seatIndex,
         sectionIndex: sec,
       })),
+      { type: "FINISH_ENCOUNTER", seatIndex },
       ...([0, 1, 2] as const).map((optionIndex): ScytheCommand => ({
         type: "RESOLVE_ENCOUNTER",
         seatIndex,

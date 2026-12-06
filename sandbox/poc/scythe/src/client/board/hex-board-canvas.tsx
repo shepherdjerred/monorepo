@@ -9,29 +9,50 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Application, Container, type Texture } from "pixi.js";
 import { Viewport } from "pixi-viewport";
+import { useBoardCameraMemory } from "#client/board/camera-memory.ts";
 import { useAssets } from "#client/app/asset-context.tsx";
-import { uiStore, useUiSelector } from "#client/app/ui-store.ts";
+import { useUiSelector } from "#client/app/ui-store.ts";
 import {
   BOARD_WORLD_BOUNDS,
   type BoardRenderInput,
   type BoardSceneLayers,
   type UnitHitTarget,
-  computeMoveContext,
   createBoardSceneLayers,
   findHexAtWorldPoint,
   findUnitHitAtWorldPoint,
   loadBoardTextures,
   renderBoardScene,
-  toBoardStateForMovement,
 } from "#client/board/board-renderer.ts";
-import { computeReachableHexes } from "#engine/rules/movement.ts";
+import { useCanvasInspection } from "#client/board/canvas-inspection.ts";
+import { frameClearance } from "#client/board/frame-clearance.ts";
+import { useBoardPrint } from "#client/board/use-board-print.ts";
+import { handleBoardSelection } from "#client/board/board-decisions.ts";
+import { draftFootprint } from "#client/board/board-footprint.ts";
+import {
+  TerritoryOverlay,
+  pixelFrame,
+  positionMarker,
+  type TerritoryMarkers,
+} from "#client/board/territory-overlay.tsx";
+import {
+  factionHexes,
+  useBoardInteraction,
+} from "#client/app/board-interaction.ts";
+import {
+  BOARD_HEXES,
+  getHexPixelCenter,
+  HEX_RADIUS,
+} from "#engine/data/board.ts";
 import type { ViewerGameState } from "#engine/types/projection.ts";
 
 export type HexBoardCanvasProps = {
   readonly state: ViewerGameState;
   readonly activeSeat: number;
+  readonly canAct?: boolean;
+  readonly isMutating?: boolean;
 };
 
+const cameraPoses = new Map<string, { x: number; y: number; zoom: number }>();
 const EMPTY_TEXTURES: ReadonlyMap<string, Texture> = new Map();
 
 function fitViewportToBoard(
@@ -54,63 +75,26 @@ function fitViewportToBoard(
   viewport.moveCenter(BOARD_WORLD_BOUNDS.centerX, BOARD_WORLD_BOUNDS.centerY);
 }
 
-function tryStageMoveClick(hexId: string, input: BoardRenderInput): boolean {
-  if (input.selectedUnitId === null) return false;
-  const moveCtx = computeMoveContext(input.state, input.activeSeat);
-  const alreadyStaged = input.pendingMoveSteps.some(
-    (s) => s.unitId === input.selectedUnitId,
-  );
-  const canStage =
-    moveCtx.isMoveMode &&
-    (alreadyStaged || input.pendingMoveSteps.length < moveCtx.maxUnits);
-  if (!canStage) return false;
-
-  const boardState = toBoardStateForMovement(input.state);
-  const hasCargo =
-    input.pendingCarriedWorkerIds.length > 0 ||
-    input.pendingCarriedResourceIds.length > 0;
-  const reachable = computeReachableHexes(
-    boardState,
-    input.activeSeat,
-    input.selectedUnitId,
-    { isFactoryMove: moveCtx.isFactoryMove, hasCarryCargo: hasCargo },
-  );
-  if (!reachable.has(hexId)) return false;
-
-  uiStore.send({
-    type: "addMoveStep",
-    step: {
-      unitId: input.selectedUnitId,
-      toHexId: hexId,
-      carriedWorkerIds: input.pendingCarriedWorkerIds,
-      carriedResourceIds: input.pendingCarriedResourceIds,
-    },
-  });
-  return true;
-}
-
 function handleBoardClick(
   worldX: number,
   worldY: number,
   input: BoardRenderInput,
   hitTargets: readonly UnitHitTarget[],
 ): void {
-  const hexId = findHexAtWorldPoint(worldX, worldY);
+  const hexId = findHexAtWorldPoint(worldX, worldY, draftFootprint(input));
   if (hexId === null) return;
-  if (tryStageMoveClick(hexId, input)) return;
-
-  uiStore.send({ type: "selectHex", hexId });
-  const unitHit = findUnitHitAtWorldPoint(hitTargets, worldX, worldY);
-  if (unitHit !== null && unitHit.ownerSeat === input.activeSeat) {
-    uiStore.send({ type: "selectUnit", unitId: unitHit.unitId });
-  }
+  const unit = findUnitHitAtWorldPoint(hitTargets, worldX, worldY);
+  handleBoardSelection(input, hexId, unit?.unitId);
 }
 
 export function HexBoardCanvas({
   state,
   activeSeat,
+  canAct = true,
+  isMutating = false,
 }: HexBoardCanvasProps): ReactElement {
   const { mode, manifest, getAssetUrl } = useAssets();
+  const print = useBoardPrint();
   const selectedHexId = useUiSelector((s) => s.context.selectedHexId);
   const selectedUnitId = useUiSelector((s) => s.context.selectedUnitId);
   const pendingMoveSteps = useUiSelector((s) => s.context.pendingMoveSteps);
@@ -121,6 +105,35 @@ export function HexBoardCanvas({
     (s) => s.context.pendingCarriedResourceIds,
   );
 
+  const memory = useBoardCameraMemory(state, cameraPoses);
+  const interaction = useBoardInteraction();
+  const picker = canAct && !isMutating ? interaction.picker : null;
+  const moving = canAct && !isMutating && interaction.moving;
+  const markers = useRef<TerritoryMarkers>(new Map());
+  const frame = useCallback(
+    (ids: readonly string[]) => {
+      memory.sync();
+      const vp = viewportRef.current;
+      const host = hostNodeRef.current;
+      if (!vp || !host || ids.length === 0) return;
+      const box = pixelFrame(ids);
+      vp.setZoom(
+        Math.min(
+          2,
+          Math.max(
+            0.35,
+            Math.min(
+              host.clientWidth / box.width,
+              host.clientHeight / box.height,
+            ),
+          ),
+        ),
+        true,
+      );
+      vp.moveCenter(box.x - frameClearance(host) / vp.scale.x, box.y);
+    },
+    [memory],
+  );
   const texturesQuery = useQuery({
     queryKey: ["scythe", "board-textures", mode, manifest],
     queryFn: () => loadBoardTextures(mode, getAssetUrl),
@@ -143,7 +156,10 @@ export function HexBoardCanvas({
       pendingMoveSteps,
       pendingCarriedWorkerIds,
       pendingCarriedResourceIds,
+      picker,
+      moving,
       mode,
+      print,
       textures,
     }),
     [
@@ -154,124 +170,183 @@ export function HexBoardCanvas({
       pendingMoveSteps,
       pendingCarriedWorkerIds,
       pendingCarriedResourceIds,
+      picker,
+      moving,
       mode,
+      print,
       textures,
     ],
   );
+  const inspect = useCanvasInspection(renderInput, markers.current);
   const renderInputRef = useRef<BoardRenderInput>(renderInput);
   renderInputRef.current = renderInput;
 
-  const mountPixiCanvas = useCallback((container: HTMLDivElement | null) => {
-    hostNodeRef.current = container;
-    if (container === null) return;
+  const mountPixiCanvas = useCallback(
+    (container: HTMLDivElement | null) => {
+      hostNodeRef.current = container;
+      if (container === null) return;
 
-    let disposed = false;
-    let initialized = false;
-    const app = new Application();
-    let viewport: Viewport | null = null;
-    let observer: ResizeObserver | null = null;
+      let disposed = false;
+      let initialized = false;
+      const app = new Application();
+      let viewport: Viewport | null = null;
+      let observer: ResizeObserver | null = null;
+      let unbindInspect: (() => void) | undefined;
 
-    const initPixi = async (): Promise<void> => {
-      try {
-        const width = Math.max(container.clientWidth, 480);
-        const height = Math.max(container.clientHeight, 360);
-        await app.init({
-          width,
-          height,
-          backgroundColor: "#161411",
-          antialias: true,
-          preference: ["webgl", "canvas"],
-          resolution: Math.min(window.devicePixelRatio || 1, 2),
-          autoDensity: true,
-        });
-        if (disposed) {
-          app.destroy(true, { children: true });
-          return;
-        }
-        initialized = true;
-        container.replaceChildren(app.canvas);
-        app.canvas.style.display = "block";
-        app.canvas.style.width = "100%";
-        app.canvas.style.height = "100%";
+      const initPixi = async (): Promise<void> => {
+        try {
+          const width = Math.max(container.clientWidth, 480);
+          const height = Math.max(container.clientHeight, 360);
+          await app.init({
+            width,
+            height,
+            backgroundColor: "#161411",
+            antialias: true,
+            preference: ["webgl", "canvas"],
+            resolution: Math.min(window.devicePixelRatio || 1, 2),
+            autoDensity: true,
+          });
+          if (disposed) {
+            app.destroy(true, { children: true });
+            return;
+          }
+          initialized = true;
+          container.replaceChildren(app.canvas);
+          app.canvas.style.display = "block";
+          app.canvas.style.width = "100%";
+          app.canvas.style.height = "100%";
 
-        const vp = new Viewport({
-          screenWidth: width,
-          screenHeight: height,
-          worldWidth: BOARD_WORLD_BOUNDS.width,
-          worldHeight: BOARD_WORLD_BOUNDS.height,
-          events: app.renderer.events,
-        });
-        vp.drag()
-          .pinch()
-          .wheel()
-          .decelerate()
-          .clamp({ direction: "all" })
-          .clampZoom({ minScale: 0.35, maxScale: 2.4 });
-        app.stage.addChild(vp);
+          const vp = new Viewport({
+            screenWidth: width,
+            screenHeight: height,
+            worldWidth: BOARD_WORLD_BOUNDS.width,
+            worldHeight: BOARD_WORLD_BOUNDS.height,
+            events: app.renderer.events,
+          });
+          vp.drag()
+            .pinch()
+            .wheel()
+            .decelerate()
+            .clamp({ direction: "all" })
+            .clampZoom({ minScale: 0.35, maxScale: 2.4 });
+          app.stage.addChild(vp);
 
-        const root = new Container();
-        vp.addChild(root);
-        const layers = createBoardSceneLayers(root);
-        viewport = vp;
-        viewportRef.current = vp;
-        layersRef.current = layers;
+          const root = new Container();
+          vp.addChild(root);
+          const layers = createBoardSceneLayers(root);
+          viewport = vp;
+          viewportRef.current = vp;
+          layersRef.current = layers;
 
-        fitViewportToBoard(vp, width, height);
-        hitTargetsRef.current = renderBoardScene(
-          layers,
-          renderInputRef.current,
-        );
-
-        vp.on("clicked", (ev) => {
-          handleBoardClick(
-            ev.world.x,
-            ev.world.y,
+          memory.attach({
+            read: () => ({ x: vp.center.x, y: vp.center.y, zoom: vp.scale.x }),
+            restore: (pose) => {
+              vp.setZoom(pose.zoom, true);
+              vp.moveCenter(pose.x, pose.y);
+            },
+            initial: () => {
+              fitViewportToBoard(vp, width, height);
+              const current = renderInputRef.current.state;
+              if (current.viewerSeat !== null && current.phase === "playing")
+                frame(factionHexes(current, current.viewerSeat));
+            },
+          });
+          const centers = BOARD_HEXES.map((h) => ({
+            id: h.id,
+            center: getHexPixelCenter(h.id),
+          }));
+          app.ticker.add(() => {
+            for (const { id, center } of centers) {
+              const p = vp.toScreen(center.x, center.y);
+              positionMarker(
+                markers.current,
+                id,
+                {
+                  x: p.x,
+                  y: p.y,
+                  visible:
+                    p.x >= -50 &&
+                    p.y >= -50 &&
+                    p.x <= vp.screenWidth + 50 &&
+                    p.y <= vp.screenHeight + 50,
+                },
+                HEX_RADIUS * vp.scale.x,
+              );
+            }
+          });
+          hitTargetsRef.current = renderBoardScene(
+            layers,
             renderInputRef.current,
-            hitTargetsRef.current,
           );
-        });
 
-        observer = new ResizeObserver((entries) => {
-          const entry = entries[0];
-          if (entry === undefined || disposed) return;
-          const nextW = Math.max(Math.floor(entry.contentRect.width), 320);
-          const nextH = Math.max(Math.floor(entry.contentRect.height), 240);
-          app.renderer.resize(nextW, nextH);
-          vp.resize(
-            nextW,
-            nextH,
-            BOARD_WORLD_BOUNDS.width,
-            BOARD_WORLD_BOUNDS.height,
-          );
-        });
-        observer.observe(container);
-      } catch (error: unknown) {
-        if (!disposed) {
-          setRenderError(
-            error instanceof Error
-              ? error.message
-              : "Failed to initialize board canvas",
-          );
+          unbindInspect = inspect.bind(app.canvas, (ev) => {
+            const box = app.canvas.getBoundingClientRect();
+            const pos = vp.toWorld(ev.clientX - box.left, ev.clientY - box.top);
+            return findHexAtWorldPoint(
+              pos.x,
+              pos.y,
+              draftFootprint(renderInputRef.current),
+            );
+          });
+          vp.on("clicked", (ev) => {
+            if (inspect.suppressPick()) return;
+            const input = renderInputRef.current;
+            if (!input.moving && !input.picker) return;
+            handleBoardClick(
+              ev.world.x,
+              ev.world.y,
+              renderInputRef.current,
+              hitTargetsRef.current,
+            );
+          });
+
+          observer = new ResizeObserver((entries) => {
+            const entry = entries[0];
+            if (entry === undefined || disposed) return;
+            const nextW = Math.max(Math.floor(entry.contentRect.width), 320);
+            const nextH = Math.max(Math.floor(entry.contentRect.height), 240);
+            const center = vp.center;
+            app.renderer.resize(nextW, nextH);
+            vp.resize(
+              nextW,
+              nextH,
+              BOARD_WORLD_BOUNDS.width,
+              BOARD_WORLD_BOUNDS.height,
+            );
+            vp.moveCenter(center);
+          });
+          observer.observe(container);
+        } catch (error: unknown) {
+          if (!disposed) {
+            setRenderError(
+              error instanceof Error
+                ? error.message
+                : "Failed to initialize board canvas",
+            );
+          }
         }
-      }
-    };
+      };
 
-    void initPixi();
+      void initPixi();
 
-    return () => {
-      disposed = true;
-      observer?.disconnect();
-      viewportRef.current = null;
-      layersRef.current = null;
-      hitTargetsRef.current = [];
-      if (viewport !== null) {
-        viewport.destroy({ children: true });
-      }
-      if (initialized) {
-        app.destroy(true, { children: true });
-      }
-    };
-  }, []);
+      return () => {
+        disposed = true;
+        unbindInspect?.();
+        memory.detach();
+        observer?.disconnect();
+        viewportRef.current = null;
+        layersRef.current = null;
+        hitTargetsRef.current = [];
+        if (viewport !== null) {
+          viewport.destroy({ children: true });
+        }
+        if (initialized) {
+          app.destroy(true, { children: true });
+        }
+      };
+    },
+    [frame, memory, inspect],
+  );
 
   useLayoutEffect(() => {
     const layers = layersRef.current;
@@ -311,6 +386,12 @@ export function HexBoardCanvas({
         ref={mountPixiCanvas}
         style={{ width: "100%", height: "100%", minHeight: "420px" }}
       />
+      <TerritoryOverlay
+        input={renderInput}
+        selectedHexId={selectedHexId}
+        markers={markers.current}
+        frame={frame}
+      />
       {renderError === null ? null : (
         <div
           role="status"
@@ -328,6 +409,9 @@ export function HexBoardCanvas({
         </div>
       )}
       <div
+        role="group"
+        aria-label="Camera controls"
+        data-board-camera-controls=""
         style={{
           position: "absolute",
           top: 12,

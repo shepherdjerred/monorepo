@@ -131,6 +131,69 @@ async function setupTwoPlayerLobbyGame(app: Hono, seed = 42) {
   return { alice, bob, created, joined, gameId: created.gameId };
 }
 
+async function writeSteamFixture(dir: string) {
+  await mkdir(path.join(dir, "board"), { recursive: true });
+  await mkdir(path.join(dir, "models"), { recursive: true });
+  await mkdir(path.join(dir, "audio/sfx"), { recursive: true });
+  await writeFile(
+    path.join(dir, "board/map_main.webp"),
+    new Uint8Array([1, 2, 3, 4]),
+  );
+  await writeFile(
+    path.join(dir, "models/mech_polania.glb"),
+    new Uint8Array([0x67, 0x6c, 0x54, 0x46, 0x02, 0x00]),
+  );
+  await writeFile(
+    path.join(dir, "audio/sfx/sfx_click_mech.mp3"),
+    new Uint8Array([10, 11, 12, 13, 14, 15, 16, 17]),
+  );
+  const cardText = {
+    encounters: {
+      "1": ["A", "B", "C"].map((flavor) => ({
+        flavor,
+        effect: "Gain one coin.",
+      })),
+    },
+    objectives: {
+      "1": { title: "Fixture objective", description: "Fixture condition" },
+    },
+  };
+  await writeFile(
+    path.join(dir, "manifest.json"),
+    JSON.stringify({
+      version: 2,
+      cardText,
+      assets: {
+        "board/map_main": {
+          path: "board/map_main.webp",
+          width: 2560,
+          height: 1280,
+          sha256: "fixture-digest",
+        },
+      },
+      models: {
+        mech_polania: {
+          path: "models/mech_polania.glb",
+          sizeBytes: 6,
+        },
+      },
+      audio: {
+        sfx_click_mech: {
+          path: "audio/sfx/sfx_click_mech.mp3",
+          kind: "sfx",
+        },
+      },
+      boardMeta: {
+        stitched: true,
+        upscaled: true,
+        width: 7168,
+        height: 4096,
+      },
+    }),
+  );
+  return cardText;
+}
+
 describe("Scythe server health, assets, and auth", () => {
   const tempDirs: string[] = [];
 
@@ -163,52 +226,7 @@ describe("Scythe server health, assets, and auth", () => {
   test("steam asset manifest serving, GLB/MP3 range support, and path traversal rejection", async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), "scythe-assets-"));
     tempDirs.push(dir);
-    await mkdir(path.join(dir, "board"), { recursive: true });
-    await mkdir(path.join(dir, "models"), { recursive: true });
-    await mkdir(path.join(dir, "audio/sfx"), { recursive: true });
-    await writeFile(
-      path.join(dir, "board/map_main.webp"),
-      new Uint8Array([1, 2, 3, 4]),
-    );
-    await writeFile(
-      path.join(dir, "models/mech_polania.glb"),
-      new Uint8Array([0x67, 0x6c, 0x54, 0x46, 0x02, 0x00]),
-    );
-    await writeFile(
-      path.join(dir, "audio/sfx/sfx_click_mech.mp3"),
-      new Uint8Array([10, 11, 12, 13, 14, 15, 16, 17]),
-    );
-    await writeFile(
-      path.join(dir, "manifest.json"),
-      JSON.stringify({
-        version: 2,
-        assets: {
-          "board/map_main": {
-            path: "board/map_main.webp",
-            width: 2560,
-            height: 1280,
-          },
-        },
-        models: {
-          mech_polania: {
-            path: "models/mech_polania.glb",
-            sizeBytes: 6,
-          },
-        },
-        audio: {
-          sfx_click_mech: {
-            path: "audio/sfx/sfx_click_mech.mp3",
-            kind: "sfx",
-          },
-        },
-        boardMeta: {
-          stitched: true,
-          upscaled: true,
-          width: 7168,
-          height: 4096,
-        },
-      }),
-    );
+    const cardText = await writeSteamFixture(dir);
 
     const repo = createMemoryRepo();
     const app = createScytheApp({ repo, assetsDir: dir });
@@ -217,9 +235,10 @@ describe("Scythe server health, assets, and auth", () => {
     expect(manifestRes.status).toBe(200);
     expect(await manifestRes.json()).toEqual({
       mode: "steam",
+      cardText,
       assets: {
         "board/map_main": {
-          url: "/api/assets/board/map_main.webp",
+          url: "/api/assets/board/map_main.webp?v=fixture-digest",
           width: 2560,
           height: 1280,
         },
@@ -244,7 +263,9 @@ describe("Scythe server health, assets, and auth", () => {
       },
     });
 
-    const imgRes = await app.request("/api/assets/board/map_main.webp");
+    const imgRes = await app.request(
+      "/api/assets/board/map_main.webp?v=fixture-digest",
+    );
     expect(imgRes.status).toBe(200);
     expect(imgRes.headers.get("content-type")).toBe("image/webp");
     expect(new Uint8Array(await imgRes.arrayBuffer())).toEqual(

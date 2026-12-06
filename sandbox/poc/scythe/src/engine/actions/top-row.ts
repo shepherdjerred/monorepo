@@ -1,12 +1,16 @@
+import { topSocketOpen } from "#engine/rules/mat-upgrades.ts";
 import { executeMoveSteps } from "#engine/actions/move.ts";
+import {
+  productionMill,
+  quoteProduction,
+  TERRAIN_OUTPUT,
+} from "#engine/rules/production.ts";
 import { getHexDef } from "#engine/data/board.ts";
 import { PLAYER_MATS } from "#engine/data/player-mats.ts";
 import {
   getPlayerBuiltStructures,
-  getPlayerUnits,
   getPlayerWorkerHexIds,
 } from "#engine/rules/control.ts";
-import { executeProduceOnHexes } from "#engine/rules/effects.ts";
 import {
   addResourceToHex,
   spawnWorkersOnHex,
@@ -20,17 +24,6 @@ import type { ScytheCommand } from "#engine/types/commands.ts";
 import type { ResourceType } from "#engine/types/effects.ts";
 import type { LedgerDelta } from "#engine/types/ledger.ts";
 import type { CanonicalGameState } from "#engine/types/state.ts";
-
-function getTopUpgradeCount(
-  state: CanonicalGameState,
-  seatIndex: number,
-  sectionIndex: number,
-): number {
-  const player = getPlayer(state, seatIndex);
-  return player.upgradesDone.filter(
-    (u) => Number(u.split(":")[0]) === sectionIndex,
-  ).length;
-}
 
 export function executeTopMoveOrGain(
   state: CanonicalGameState,
@@ -51,9 +44,8 @@ export function executeTopMoveOrGain(
   if (sec?.top.action !== "move_gain") {
     throw new Error("Selected section does not have Move/Gain top-row action");
   }
-  const upgrades = getTopUpgradeCount(state, seatIndex, params.sectionIndex);
   if (params.command.mode === "gain_coin") {
-    const coins = upgrades >= 1 ? 2 : 1;
+    const coins = topSocketOpen(p, sec, "coin", state.config) ? 2 : 1;
     return {
       nextState: adjustPlayerStats(
         state,
@@ -66,7 +58,7 @@ export function executeTopMoveOrGain(
       pendingFactoryClaim: false,
     };
   }
-  const maxUnits = upgrades >= 2 ? 3 : 2;
+  const maxUnits = topSocketOpen(p, sec, "move", state.config) ? 3 : 2;
   return executeMoveSteps(
     state,
     seatIndex,
@@ -90,7 +82,6 @@ export function executeTopBolster(
     throw new Error("Selected section does not have Bolster top-row action");
   }
   if (p.coins < 1) throw new Error("Bolster requires $1");
-  const upgrades = getTopUpgradeCount(state, seatIndex, params.sectionIndex);
   const hasMonument = getPlayerBuiltStructures(state, seatIndex).some(
     (s) => s.kind === "monument",
   );
@@ -102,7 +93,7 @@ export function executeTopBolster(
     deltas,
   );
   if (params.command.choice === "power") {
-    const power = upgrades >= 1 ? 3 : 2;
+    const power = topSocketOpen(p, sec, "power", state.config) ? 3 : 2;
     next = adjustPlayerStats(
       next,
       seatIndex,
@@ -110,7 +101,7 @@ export function executeTopBolster(
       deltas,
     );
   } else {
-    const count = upgrades >= 2 ? 2 : 1;
+    const count = topSocketOpen(p, sec, "card", state.config) ? 2 : 1;
     next = drawCombatCards(
       next,
       seatIndex,
@@ -141,6 +132,11 @@ function applyTradeResourcePlacements(
   if (placements.length !== 2) {
     throw new Error("Trade resources requires 2 resource placements");
   }
+  if (
+    state.config.matRulesVersion !== 1 &&
+    new Set(placements.map((item) => item.hexId)).size !== 1
+  )
+    throw new Error("Trade places both resources on one worker territory");
   const workerHexes = new Set(getPlayerWorkerHexIds(state, seatIndex));
   if (workerHexes.size === 0) {
     throw new Error("No Worker hexes available to receive Trade resources");
@@ -175,7 +171,6 @@ export function executeTopTrade(
     throw new Error("Selected section does not have Trade top-row action");
   }
   if (p.coins < 1) throw new Error("Trade requires $1");
-  const upgrades = getTopUpgradeCount(state, seatIndex, params.sectionIndex);
   const hasArmory = getPlayerBuiltStructures(state, seatIndex).some(
     (s) => s.kind === "armory",
   );
@@ -187,7 +182,7 @@ export function executeTopTrade(
     deltas,
   );
   if (params.command.choice === "popularity") {
-    const popularity = upgrades >= 1 ? 2 : 1;
+    const popularity = topSocketOpen(p, sec, "trade", state.config) ? 2 : 1;
     next = adjustPlayerStats(
       next,
       seatIndex,
@@ -213,44 +208,6 @@ export function executeTopTrade(
   return next;
 }
 
-function applyMillBonus(
-  state: CanonicalGameState,
-  seatIndex: number,
-  deltas: LedgerDelta[],
-): CanonicalGameState {
-  const mill = getPlayerBuiltStructures(state, seatIndex).find(
-    (s) => s.kind === "mill",
-  );
-  if (mill?.location === null || mill?.location === undefined) return state;
-
-  const millHex = getHexDef(mill.location);
-  if (millHex.terrain === "village") {
-    const countNow = getPlayerUnits(state, seatIndex, "worker").filter(
-      (u) => u.location !== null,
-    ).length;
-    return countNow < 8
-      ? spawnWorkersOnHex(
-          state,
-          seatIndex,
-          { amount: 1, hexId: mill.location },
-          deltas,
-        )
-      : state;
-  }
-  const resourceMap: Readonly<
-    Partial<Record<typeof millHex.terrain, ResourceType>>
-  > = { farm: "food", forest: "wood", mountain: "metal", tundra: "oil" };
-  const resourceType = resourceMap[millHex.terrain];
-  return resourceType === undefined
-    ? state
-    : addResourceToHex(
-        state,
-        seatIndex,
-        { resourceType, hexId: mill.location },
-        deltas,
-      );
-}
-
 export function executeTopProduce(
   state: CanonicalGameState,
   seatIndex: number,
@@ -265,24 +222,31 @@ export function executeTopProduce(
   if (sec?.top.action !== "produce") {
     throw new Error("Selected section does not have Produce top-row action");
   }
-  const upgrades = getTopUpgradeCount(state, seatIndex, params.sectionIndex);
-  const maxHexes = upgrades >= 2 ? 3 : 2;
+  const maxHexes = topSocketOpen(p, sec, "produce", state.config) ? 3 : 2;
   const { hexIds } = params.command;
-  if (hexIds.length > maxHexes || new Set(hexIds).size !== hexIds.length) {
+  const legacy = state.config.matRulesVersion === 1;
+  const mill = legacy ? null : productionMill(state, seatIndex);
+  const regular = hexIds.filter((id) => id !== mill);
+  if (regular.length > maxHexes || new Set(hexIds).size !== hexIds.length) {
     throw new Error(`May produce on at most ${String(maxHexes)} unique hexes`);
   }
 
-  const deployedWorkers = getPlayerUnits(state, seatIndex, "worker").filter(
-    (u) => u.location !== null,
-  ).length;
-  const needPower = deployedWorkers >= 4 ? 1 : 0;
-  const needPop = deployedWorkers >= 6 ? 1 : 0;
-  const needCoin = deployedWorkers >= 8 ? 1 : 0;
+  const workerHexes = new Set(getPlayerWorkerHexIds(state, seatIndex));
+  for (const hexId of regular) {
+    if (!legacy && TERRAIN_OUTPUT[getHexDef(hexId).terrain] === undefined)
+      throw new Error("Choose a productive territory");
+    if (!workerHexes.has(hexId))
+      throw new Error(`No workers on ${hexId} to produce`);
+  }
+  const {
+    cost: { power: needPower, popularity: needPop, coins: needCoin },
+    output,
+  } = quoteProduction(state, seatIndex, hexIds, params.command.useMill);
   if (p.power < needPower || p.popularity < needPop || p.coins < needCoin) {
     throw new Error("Insufficient Power/Popularity/Coins for Produce upkeep");
   }
 
-  let next = adjustPlayerStats(
+  const next = adjustPlayerStats(
     state,
     seatIndex,
     {
@@ -293,6 +257,34 @@ export function executeTopProduce(
     },
     deltas,
   );
-  next = executeProduceOnHexes(next, seatIndex, hexIds, deltas);
-  return applyMillBonus(next, seatIndex, deltas);
+  return applyProductionOutput(next, seatIndex, output, deltas);
+}
+
+function applyProductionOutput(
+  state: CanonicalGameState,
+  seatIndex: number,
+  output: ReturnType<typeof quoteProduction>["output"],
+  deltas: LedgerDelta[],
+): CanonicalGameState {
+  let next = state;
+  for (const site of output) {
+    if (site.amount === 0) continue;
+    if (site.kind === "worker") {
+      next = spawnWorkersOnHex(
+        next,
+        seatIndex,
+        { amount: site.amount, hexId: site.hexId },
+        deltas,
+      );
+    } else {
+      for (let i = 0; i < site.amount; i++)
+        next = addResourceToHex(
+          next,
+          seatIndex,
+          { resourceType: site.kind, hexId: site.hexId },
+          deltas,
+        );
+    }
+  }
+  return next;
 }

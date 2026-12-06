@@ -575,159 +575,6 @@ h4 {
   font-size: 12px;
 }
 
-/* Single-Row Civ Top Bar */
-.faction-bar {
-  position: absolute;
-  top: 0.45rem;
-  left: 0.75rem;
-  right: 0.75rem;
-  z-index: 20;
-  min-block-size: 44px;
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.35rem;
-  padding: 0.24rem 0.48rem;
-  background: var(--glass-obsidian);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--border-brass-soft);
-  border-radius: 11px;
-  box-shadow: var(--shadow-glass);
-  overflow: hidden;
-}
-
-.topbar-commander {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.28rem;
-  padding: 0.1rem 0.3rem;
-  border-radius: 7px;
-  border: 1px solid var(--border-subtle);
-  border-left-width: 4px;
-  background: rgba(34, 29, 21, 0.9);
-  flex-shrink: 0;
-}
-
-.topbar-commander-meta {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.1;
-}
-
-.topbar-commander-name {
-  font-size: 0.72rem;
-  white-space: nowrap;
-}
-
-.topbar-commander-sub {
-  font-size: 0.61rem;
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-
-.topbar-hotseat-select {
-  min-block-size: 22px;
-  padding: 0.06rem 0.2rem;
-  font-size: 0.66rem;
-  max-inline-size: 64px;
-}
-
-.topbar-stats-cluster {
-  display: flex;
-  align-items: center;
-  gap: 0.18rem;
-  flex-shrink: 0;
-}
-
-.topbar-resources-group,
-.topbar-yields-group,
-.topbar-opponents {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.14rem;
-}
-
-.topbar-res-pill,
-.topbar-stat-pill,
-.topbar-stat-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.14rem;
-  padding: 0.1rem 0.22rem;
-  border-radius: 5px;
-  border: 1px solid var(--border-subtle);
-  background: rgba(24, 21, 16, 0.88);
-  color: var(--text-primary);
-  font-size: 0.67rem;
-  font-family: var(--font-mono);
-  white-space: nowrap;
-}
-
-.topbar-res-pill.is-empty {
-  opacity: 0.52;
-}
-
-.topbar-stat-btn {
-  cursor: pointer;
-  border-color: var(--border-brass-soft);
-}
-
-.topbar-stat-btn:hover {
-  border-color: var(--accent-brass);
-  background: rgba(212, 168, 79, 0.16);
-}
-
-.topbar-opponent-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.22rem;
-  padding: 0.12rem 0.3rem;
-  border-radius: 5px;
-  border: 1px solid var(--border-subtle);
-  border-left-width: 3px;
-  background: rgba(26, 22, 17, 0.86);
-  color: var(--text-secondary);
-  font-size: 0.68rem;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.topbar-opponent-pill.is-active {
-  border-color: var(--accent-brass);
-  color: #f8de9a;
-}
-
-.topbar-opponent-pill.is-overlap {
-  border-color: var(--accent-steel);
-}
-
-.topbar-opp-name {
-  max-inline-size: 56px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.topbar-opp-nums {
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-}
-
-.topbar-bonus-badge {
-  max-inline-size: 110px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-@media (max-width: 1420px) {
-  .topbar-bonus-text,
-  .topbar-opp-name,
-  .audio-slider {
-    display: none;
-  }
-}
-
 .faction-bar-seats {
   display: flex;
   flex-wrap: wrap;
@@ -801,28 +648,6 @@ h4 {
   display: inline-flex;
   align-items: center;
   gap: 0.2rem;
-}
-
-.faction-bar-controls {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 0.18rem;
-  flex-shrink: 0;
-  min-inline-size: 0;
-}
-
-.faction-bar-controls .badge {
-  padding: 0.1rem 0.34rem;
-  font-size: 0.64rem;
-}
-
-.faction-bar-controls .btn-sm {
-  min-block-size: 25px;
-  padding: 0.14rem 0.28rem;
-  font-size: 0.67rem;
-  gap: 0.16rem;
-  white-space: nowrap;
 }
 
 .audio-controls-pill {
@@ -942,13 +767,6 @@ h4 {
   display: flex;
   flex-direction: column;
   gap: 0.24rem;
-}
-
-.mat-turn-actions-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  justify-content: flex-end;
 }
 
 .ai-badge {
@@ -1620,16 +1438,6 @@ dialog.tracks-dialog:modal {
   flex-wrap: wrap;
   gap: 2px;
   justify-content: center;
-}
-
-.structure-bonus-card {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  padding: 0.6rem 0.75rem;
-  border-radius: 8px;
-  border: 1px solid var(--border-brass-soft);
-  background: rgba(34, 28, 20, 0.85);
 }
 
 .gallery-art-grid {
@@ -2662,15 +2470,6 @@ dialog.factory-gallery-dialog:modal {
     padding: 0.55rem;
   }
 
-  .faction-bar {
-    flex-wrap: wrap;
-  }
-
-  .topbar-stats-cluster,
-  .faction-bar-controls {
-    flex-wrap: wrap;
-  }
-
   .board-stage {
     position: relative;
     inset: auto;
@@ -2695,7 +2494,6 @@ dialog.factory-gallery-dialog:modal {
     bottom: 0.6rem;
   }
 
-  .faction-bar,
   .game-banners,
   .mat-dock,
   .civ-next-action-pill,

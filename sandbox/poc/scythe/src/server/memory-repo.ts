@@ -1,3 +1,4 @@
+import { publicHistory } from "#server/public-history.ts";
 import { TRPCError } from "@trpc/server";
 import {
   chooseNextAiCommand,
@@ -42,7 +43,6 @@ import { createGameSseHub, type GameSseHub } from "#server/sse.ts";
 import type {
   ContractGameConfig,
   GameSummary,
-  LedgerEventSummary,
   SeatSetupInput,
 } from "#shared/contract.ts";
 
@@ -579,19 +579,16 @@ export function createMemoryRepo(options?: {
       ),
     getLedger({ gameId }) {
       const game = requireGame(games, gameId);
-      const list: LedgerEventSummary[] = game.events
-        .toSorted((a, b) => a.seq - b.seq)
-        .map((ev) => ({
-          seq: ev.seq,
-          actorSeatIndex: ev.actorSeatIndex,
-          commandType: ev.commandType,
-          commandJson: ev.commandJson,
-          deltasJson: ev.deltasJson,
-          undoBarrier: ev.undoBarrier,
-          rolledBack: ev.rolledBack,
-          createdAt: ev.createdAt,
-        }));
-      return Promise.resolve(list);
+      return Promise.resolve(
+        publicHistory(
+          {
+            seed: game.seed,
+            config: toEngineConfig(game.config),
+            seats: toSeatSpecs(game.seatInputs),
+          },
+          game.events.toSorted((a, b) => a.seq - b.seq),
+        ),
+      );
     },
     getReplayState(input: GetReplayStateRepoInput) {
       const game = requireGame(games, input.gameId);

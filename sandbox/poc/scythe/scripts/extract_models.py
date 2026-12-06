@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any
 
 import numpy as np
 import trimesh
+from model_textures import hd_texture, replace_model_textures
 from PIL import Image
 from trimesh.visual.material import PBRMaterial
 from trimesh.visual.texture import TextureVisuals
@@ -143,33 +146,6 @@ def _find_mesh_via_go(env: Any, spec: ModelSpec) -> Any | None:
     return best_mesh
 
 
-def _load_texture_image(
-    tex_map: dict[str, Any],
-    name: str | None,
-    upscaled_dir: Path | None,
-    max_dim: int = 1024,
-) -> Image.Image | None:
-    if name is None:
-        return None
-    if upscaled_dir is not None:
-        up_candidate = upscaled_dir / f"{name}.png"
-        if up_candidate.exists():
-            with Image.open(up_candidate) as im:
-                out = im.convert("RGBA")
-                out.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
-                return out
-    d = tex_map.get(name)
-    if d is None:
-        return None
-    img = d.image
-    if img is None:
-        return None
-    out = img.convert("RGBA")
-    if max(out.width, out.height) > max_dim:
-        out.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
-    return out
-
-
 def _normalize_mesh(mesh: trimesh.Trimesh, spec: ModelSpec) -> trimesh.Trimesh:
     if spec.z_up_to_y_up:
         rot = trimesh.transformations.rotation_matrix(-np.pi / 2.0, [1.0, 0.0, 0.0])
@@ -190,78 +166,58 @@ def _normalize_mesh(mesh: trimesh.Trimesh, spec: ModelSpec) -> trimesh.Trimesh:
     return mesh
 
 
-def dump_raw_model_albedos(env: Any, raw_dir: Path) -> list[tuple[str, Path]]:
-    """Export < 2048px model albedos so the AI upscaler can sharpen them before GLB packing."""
-    tex_map = _index_textures(env)
-    exported: list[tuple[str, Path]] = []
-    seen: set[str] = set()
-    raw_dir.mkdir(parents=True, exist_ok=True)
-    for spec in MODEL_SPECS:
-        if spec.albedo_tex is None or spec.albedo_tex in seen:
-            continue
-        seen.add(spec.albedo_tex)
-        d = tex_map.get(spec.albedo_tex)
-        if d is None or d.image is None:
-            continue
-        img = d.image.convert("RGBA")
-        if max(img.width, img.height) >= 1536:
-            continue
-        out_path = raw_dir / f"{spec.albedo_tex}.png"
-        img.save(out_path, format="PNG")
-        exported.append((spec.albedo_tex, out_path))
-    return exported
+def _geometry_glb(env: Any, spec: ModelSpec) -> bytes:
+    unity_mesh = _find_mesh_via_go(env, spec)
+    if unity_mesh is None:
+        raise ValueError(f"Missing Unity mesh for {spec.key} ({spec.mesh_name})")
+    loaded = trimesh.load(io.StringIO(unity_mesh.export()), file_type="obj", force="mesh", process=False)
+    if isinstance(loaded, trimesh.Scene):
+        loaded = trimesh.util.concatenate(tuple(loaded.geometry.values()))
+    mesh = _normalize_mesh(loaded, spec)
+    # Fresh exports create the same material slots as the original models. The final
+    # images are baked once, through the same path used to update an existing GLB.
+    material = PBRMaterial(
+        metallicFactor=spec.metallic,
+        roughnessFactor=spec.roughness,
+        baseColorTexture=Image.new("RGBA", (1, 1), "white") if spec.albedo_tex else None,
+        baseColorFactor=None if spec.albedo_tex else list(spec.base_color),
+        normalTexture=Image.new("RGB", (1, 1), (128, 128, 255)) if spec.normal_tex else None,
+    )
+    uv = getattr(mesh.visual, "uv", None)
+    mesh.visual = TextureVisuals(uv=uv if uv is not None and len(uv) == len(mesh.vertices) else None, material=material)
+    return mesh.export(file_type="glb")
 
 
-def extract_all_models(
-    env: Any,
+def prepare_hd_models(
+    steam_data: Path,
     output_dir: Path,
-    upscaled_tex_dir: Path | None = None,
+    source_dir: Path | None = None,
 ) -> dict[str, dict[str, object]]:
-    tex_map = _index_textures(env)
-    models_manifest: dict[str, dict[str, object]] = {}
-    models_dir = output_dir / "models"
-    models_dir.mkdir(parents=True, exist_ok=True)
+    """Regenerate model textures from Steam. Use the existing geometry when available."""
+    import UnityPy
 
+    world = UnityPy.load(str(steam_data / "level3"), str(steam_data / "sharedassets3.assets"))
+    textures = {**_index_textures(UnityPy.load(str(steam_data / "resources.assets"))), **_index_textures(world)}
+    (output_dir / "models").mkdir(parents=True, exist_ok=True)
+    manifest = {}
     for spec in MODEL_SPECS:
-        unity_mesh = _find_mesh_via_go(env, spec)
-        if unity_mesh is None:
-            print(f"  WARN: could not find Unity mesh for {spec.key} ({spec.mesh_name})")
-            continue
-        obj_txt = unity_mesh.export()
-        loaded = trimesh.load(io.StringIO(obj_txt), file_type="obj", force="mesh", process=False)
-        if isinstance(loaded, trimesh.Scene):
-            loaded = trimesh.util.concatenate(tuple(loaded.geometry.values()))
-        mesh = _normalize_mesh(loaded, spec)
-
-        albedo_img = _load_texture_image(tex_map, spec.albedo_tex, upscaled_tex_dir, max_dim=1024)
-        normal_img = _load_texture_image(tex_map, spec.normal_tex, None, max_dim=1024)
-
-        pbr_kwargs: dict[str, Any] = {
-            "metallicFactor": spec.metallic,
-            "roughnessFactor": spec.roughness,
+        relative = f"models/{spec.key}.glb"
+        template = (source_dir or output_dir) / relative
+        original = template.read_bytes() if template.is_file() else _geometry_glb(world, spec)
+        # Standard pieces have a 2K map; physically smaller tokens and resources use 1K.
+        edge = 2048 if spec.key.startswith(("char_", "mech_", "worker_")) else 1024
+        color = hd_texture(textures[spec.albedo_tex].image, edge, normal=False) if spec.albedo_tex else None
+        normal = hd_texture(textures[spec.normal_tex].image, edge, normal=True) if spec.normal_tex else None
+        data = replace_model_textures(original, color, normal)
+        path = output_dir / relative
+        # Each replacement is atomic, including when the pack is its own geometry source.
+        with NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
+            temporary.write(data)
+        Path(temporary.name).replace(path)
+        manifest[spec.key] = {
+            "url": f"/api/assets/{relative}",
+            "path": relative,
+            "sizeBytes": len(data),
+            "sha256": hashlib.sha256(data).hexdigest(),
         }
-        if albedo_img is not None:
-            pbr_kwargs["baseColorTexture"] = albedo_img
-        else:
-            pbr_kwargs["baseColorFactor"] = list(spec.base_color)
-        if normal_img is not None:
-            pbr_kwargs["normalTexture"] = normal_img
-
-        material = PBRMaterial(**pbr_kwargs)
-        uv = getattr(mesh.visual, "uv", None)
-        if uv is not None and len(uv) == len(mesh.vertices):
-            mesh.visual = TextureVisuals(uv=uv, material=material)
-        else:
-            mesh.visual = TextureVisuals(material=material)
-
-        rel = f"models/{spec.key}.glb"
-        out_path = output_dir / rel
-        glb_bytes = mesh.export(file_type="glb")
-        out_path.write_bytes(glb_bytes)
-        models_manifest[spec.key] = {
-            "url": f"/api/assets/{rel}",
-            "path": rel,
-            "sizeBytes": len(glb_bytes),
-        }
-
-    return models_manifest
+    return manifest

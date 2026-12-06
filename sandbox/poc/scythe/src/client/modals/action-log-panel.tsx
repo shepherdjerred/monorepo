@@ -1,185 +1,166 @@
-import { useId, type ReactElement } from "react";
-import { Loaded, LoadingBlock } from "#client/app/loaded.tsx";
+import { useId, useLayoutEffect, type ReactElement } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { z } from "zod";
+import { useDismissPanel } from "./use-dismiss-panel.ts";
+import { Loaded, LoadingBlock } from "#client/app/loaded.tsx";
+import { focusBoardHexes } from "#client/app/board-interaction.ts";
 import { trpc } from "#client/app/trpc.ts";
 import { uiStore, useUiSelector } from "#client/app/ui-store.ts";
-import { formatHexShort } from "#shared/hex-labels.ts";
+import type { LedgerEventSummary } from "#shared/contract.ts";
+import "#client/styles/tabletop-cards.css";
 
-const LedgerDeltaSchema = z.object({
-  kind: z.string(),
-  seatIndex: z.number().nullable(),
-  description: z.string(),
-  amount: z.number().optional(),
-  hexId: z.string().optional(),
-});
-
-type ActionLogPanelProps = {
-  readonly open: boolean;
-  readonly gameId: string;
-  readonly liveSeq: number;
-  readonly onClose: () => void;
+type Props = {
+  open: boolean;
+  gameId: string;
+  liveSeq: number;
+  onClose: () => void;
 };
 
-export function ActionLogPanel({
-  open,
-  gameId,
-  liveSeq,
-  onClose,
-}: ActionLogPanelProps): ReactElement | null {
-  const baseId = useId();
-  const replaySeq = useUiSelector((s) => s.context.replaySeq);
-  const ledgerQuery = useQuery({
-    ...trpc.games.getLedger.queryOptions({ gameId }),
-    enabled: open,
-  });
-  const loadedLedger = Loaded.fromQuery(ledgerQuery);
+function showStop(event: LedgerEventSummary | undefined): void {
+  uiStore.trigger.setReplaySeq({ seq: event?.seq ?? 0 });
+  focusBoardHexes(event?.hexIds ?? []);
+}
 
-  if (!open) {
-    return null;
+function groupTurns(events: readonly LedgerEventSummary[]) {
+  const groups = new Map<number, LedgerEventSummary[]>();
+  for (const ev of events) {
+    const group = groups.get(ev.turnStart);
+    if (group) group.push(ev);
+    else groups.set(ev.turnStart, [ev]);
   }
+  return groups;
+}
 
-  const sliderVal = replaySeq ?? liveSeq;
-
+export function ActionLogPanel(props: Props): ReactElement | null {
+  const id = useId();
+  const panel = useDismissPanel(
+    props.open,
+    props.onClose,
+    ".roster-open, .public-mats-dialog, .turn-recaps",
+  );
+  const replaySeq = useUiSelector((s) => s.context.replaySeq);
+  const targetTurn = useUiSelector((s) => s.context.historyTurnStart);
+  const ledger = useQuery({
+    ...trpc.games.getLedger.queryOptions({ gameId: props.gameId }),
+    enabled: props.open,
+  });
+  const historicalEvent = ledger.data?.findLast(
+    (event) =>
+      replaySeq !== null && event.seq <= replaySeq && !event.rolledBack,
+  );
+  const historyLoaded = ledger.data !== undefined;
+  useLayoutEffect(() => {
+    if (targetTurn === null) return;
+    if (!historyLoaded || !props.open) return;
+    const section = panel.current?.querySelector<HTMLElement>(
+      `[data-turn-start="${String(targetTurn)}"]`,
+    );
+    const list = section?.parentElement;
+    if (!section || !list) return;
+    section.querySelector("h3")?.focus({ preventScroll: true });
+    list.scrollTop +=
+      section.getBoundingClientRect().top - list.getBoundingClientRect().top;
+  }, [props.open, historyLoaded, targetTurn, panel]);
+  useLayoutEffect(() => {
+    if (!historyLoaded) return;
+    if (replaySeq === null || !props.open) return;
+    const presentSeq = historicalEvent?.seq ?? 0;
+    if (presentSeq !== replaySeq)
+      uiStore.trigger.setReplaySeq({ seq: presentSeq });
+    focusBoardHexes(historicalEvent?.hexIds ?? []);
+  }, [props.open, replaySeq, historicalEvent, historyLoaded]);
+  if (!props.open) return null;
   return (
-    <dialog
-      aria-labelledby={`${baseId}-title`}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      ref={(el) => {
-        if (el !== null && !el.open) {
-          el.showModal();
-        }
-      }}
-    >
-      <div className="dialog-header">
-        <h1 id={`${baseId}-title`}>Action Ledger &amp; Replay Scrubber</h1>
-        <button type="button" className="btn btn-sm" onClick={onClose}>
+    <aside ref={panel} aria-labelledby={id} className="turn-history">
+      <header>
+        <h2 id={id}>Turn history</h2>
+        <button type="button" className="btn btn-sm" onClick={props.onClose}>
           Close
         </button>
-      </div>
-
-      <div className="dialog-body">
-        <div className="action-composer">
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: "0.5rem",
-            }}
-          >
-            <label htmlFor={`${baseId}-scrubber`}>
-              Replay Timeline: Seq <strong>{String(sliderVal)}</strong> /{" "}
-              {String(liveSeq)}
-            </label>
-            {replaySeq === null ? (
-              <span className="badge badge-success">Live</span>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-sm btn-primary"
-                onClick={() => {
-                  uiStore.trigger.setReplaySeq({ seq: null });
-                }}
-              >
-                Return to Live
-              </button>
-            )}
-          </div>
-          <input
-            id={`${baseId}-scrubber`}
-            type="range"
-            min={0}
-            max={Math.max(0, liveSeq)}
-            value={sliderVal}
-            onChange={(e) => {
-              const nextSeq = Number(e.target.value);
-              uiStore.trigger.setReplaySeq({
-                seq: nextSeq >= liveSeq ? null : nextSeq,
-              });
-            }}
-          />
-        </div>
-
-        <LoadingBlock
-          value={loadedLedger}
-          fallback={<p>Loading command ledger...</p>}
-          renderError={(errors) => (
-            <div role="alert" className="error-banner">
-              Failed to load ledger: {Loaded.messageOf(errors[0].error)}
-            </div>
-          )}
-        >
-          {(ledger) => (
-            <ul className="ledger-list">
-              {[...ledger].reverse().map((ev) => {
-                const parsedDeltas = LedgerDeltaSchema.array().safeParse(
-                  ev.deltasJson,
-                );
-                return (
-                  <li
-                    key={ev.seq}
-                    className={`ledger-entry ${ev.rolledBack ? "is-rolled-back" : ""}`}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        justifyContent: "space-between",
-                        gap: "0.4rem",
-                        alignItems: "center",
-                      }}
-                    >
-                      <span>
-                        <strong>#{String(ev.seq)}</strong> · Seat{" "}
-                        {String(ev.actorSeatIndex + 1)} ·{" "}
-                        <code>{ev.commandType}</code>
-                      </span>
-                      <span style={{ display: "inline-flex", gap: "0.3rem" }}>
-                        {ev.undoBarrier === null ? null : (
-                          <span className="badge badge-warn">
-                            {ev.undoBarrier}
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => {
-                            uiStore.trigger.setReplaySeq({ seq: ev.seq });
-                          }}
-                        >
-                          Preview
-                        </button>
-                      </span>
-                    </div>
-                    {parsedDeltas.success && parsedDeltas.data.length > 0 ? (
-                      <ul
-                        style={{
-                          margin: "0.35rem 0 0",
-                          paddingInlineStart: "1.1rem",
-                          color: "var(--text-secondary)",
-                        }}
-                      >
-                        {parsedDeltas.data.map((d, idx) => (
-                          <li key={idx}>
-                            {d.description}
-                            {d.hexId === undefined
-                              ? ""
-                              : ` (${formatHexShort(d.hexId)})`}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </LoadingBlock>
-      </div>
-    </dialog>
+      </header>
+      <LoadingBlock
+        value={Loaded.fromQuery(ledger)}
+        fallback={<p>Loading turns…</p>}
+        renderError={(errors) => (
+          <p role="alert">{Loaded.messageOf(errors[0].error)}</p>
+        )}
+      >
+        {(events) => {
+          const active = events.filter((ev) => !ev.rolledBack);
+          const stop =
+            replaySeq === null
+              ? active.length
+              : Math.max(0, active.findIndex((ev) => ev.seq === replaySeq) + 1);
+          const groups = groupTurns(events);
+          const current = active[stop - 1];
+          const label =
+            replaySeq === null
+              ? "Live"
+              : current
+                ? current.actor + " " + current.summary
+                : "Game setup";
+          return (
+            <>
+              <label>
+                Timeline · {label}
+                <input
+                  type="range"
+                  aria-label="Replay timeline"
+                  aria-valuetext={label}
+                  min={0}
+                  max={active.length}
+                  value={stop}
+                  onChange={(e) => {
+                    showStop(active[e.target.valueAsNumber - 1]);
+                  }}
+                />
+              </label>
+              {replaySeq === null ? null : (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    uiStore.trigger.setReplaySeq({ seq: null });
+                    focusBoardHexes([]);
+                  }}
+                >
+                  Return to live
+                </button>
+              )}
+              <div className="history-turns">
+                {events.length === 0 ? (
+                  <p>The opening turn is underway.</p>
+                ) : null}
+                {[...groups.entries()].reverse().map(([start, group]) => (
+                  <section key={start} data-turn-start={start}>
+                    <h3 tabIndex={-1}>
+                      Turn {group[0]?.turnNumber} · {group[0]?.turnOwner}
+                    </h3>
+                    <ol>
+                      {group.map((ev) => (
+                        <li key={ev.seq}>
+                          <button
+                            type="button"
+                            disabled={ev.rolledBack}
+                            aria-current={
+                              ev.seq === replaySeq ? "step" : undefined
+                            }
+                            onClick={() => {
+                              showStop(ev);
+                            }}
+                          >
+                            {ev.actor} {ev.summary}
+                            {ev.rolledBack ? " · Undone" : ""}
+                          </button>
+                        </li>
+                      ))}
+                    </ol>
+                  </section>
+                ))}
+              </div>
+            </>
+          );
+        }}
+      </LoadingBlock>
+    </aside>
   );
 }

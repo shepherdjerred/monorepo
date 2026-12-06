@@ -1,4 +1,8 @@
-import { PLAYER_MATS } from "#engine/data/player-mats.ts";
+import {
+  availableUpgradeSources,
+  availableUpgradeDestinations,
+  type UpgradePair,
+} from "#engine/rules/mat-upgrades.ts";
 import {
   getControlledHexIds,
   getPlayerUnits,
@@ -87,34 +91,13 @@ export function pickFirstUpgradePair(
   state: CanonicalGameState,
   seatIndex: number,
   chosen: EffectChoiceInput["chosenUpgradeTrack"],
-): {
-  readonly topSectionIndex: number;
-  readonly bottomSectionIndex: number;
-} | null {
+): UpgradePair | null {
   const p = getPlayer(state, seatIndex);
   if (p.upgradesDone.length >= 6) return null;
-  if (chosen !== undefined) return chosen;
-
-  const mat = PLAYER_MATS[p.playerMat];
-  let topIdx: number | null = null;
-  let bottomIdx: number | null = null;
-  for (const sec of mat.sections) {
-    const topCount = p.upgradesDone.filter(
-      (u) => Number(u.split(":")[0]) === sec.sectionIndex,
-    ).length;
-    const topMax = sec.top.action === "trade" ? 1 : 2;
-    if (topIdx === null && topCount < topMax) topIdx = sec.sectionIndex;
-
-    const botCount = p.upgradesDone.filter(
-      (u) => Number(u.split(":")[1]) === sec.sectionIndex,
-    ).length;
-    if (bottomIdx === null && botCount < sec.bottom.maxUpgrades) {
-      bottomIdx = sec.sectionIndex;
-    }
-  }
-  return topIdx === null || bottomIdx === null
-    ? null
-    : { topSectionIndex: topIdx, bottomSectionIndex: bottomIdx };
+  if (chosen) return chosen;
+  const source = availableUpgradeSources(p, state.config)[0];
+  const dest = availableUpgradeDestinations(p, state.config)[0];
+  return source && dest ? { ...source, ...dest } : null;
 }
 
 export function pickFirstEnlistPair(
