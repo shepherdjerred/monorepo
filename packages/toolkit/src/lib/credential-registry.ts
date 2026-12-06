@@ -348,4 +348,34 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       ref: "op://v64ocnykdqju4ui6j6pua56xw4/2x4fpii5zq4jbw3l2p2qkvjtiy/api-token",
     },
   },
+  GSC_SERVICE_ACCOUNT_JSON: {
+    description:
+      "Google Search Console read-only service account JSON key (minted by the google OpenTofu stack)",
+    source: {
+      kind: "op",
+      ref: `${HOMELAB_VAULT_REF}/toolkit-google-web-insights/credentials/GSC_SERVICE_ACCOUNT_JSON`,
+    },
+  },
+  GOOGLE_WEB_INSIGHTS_API_KEY: {
+    description:
+      "Restricted GCP API key for PageSpeed Insights and CrUX APIs (minted by the google OpenTofu stack)",
+    source: {
+      kind: "op",
+      ref: `${HOMELAB_VAULT_REF}/toolkit-google-web-insights/credentials/GOOGLE_WEB_INSIGHTS_API_KEY`,
+    },
+  },
+  BING_WEBMASTER_API_KEY: {
+    description: "Bing Webmaster Tools API key",
+    source: {
+      kind: "op",
+      ref: `${HOMELAB_VAULT_REF}/toolkit-bing-webmaster/credentials/BING_WEBMASTER_API_KEY`,
+    },
+  },
+  INDEXNOW_KEY: {
+    description: "IndexNow site verification key",
+    source: {
+      kind: "op",
+      ref: `${HOMELAB_VAULT_REF}/toolkit-bing-webmaster/credentials/INDEXNOW_KEY`,
+    },
+  },
 };

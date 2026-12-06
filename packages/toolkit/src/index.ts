@@ -81,6 +81,11 @@ Monorepo workflows:
   discord <SUBCOMMAND>         Use the local Discord session daemon
   mc <SUBCOMMAND>              Drive Minecraft sandboxes (WorldEdit, console, snapshots)
   history <SUBCOMMAND>         Search private local agent history
+  gsc <SUBCOMMAND>             Google Search Console (read-only: sites, query, inspect, sitemaps)
+  bing <SUBCOMMAND>            Bing Webmaster Tools and IndexNow URL submission
+  edge <SUBCOMMAND>            Cloudflare edge, AI-bot, RUM, DNS, R2, and Speed analytics
+  perf <SUBCOMMAND>            PageSpeed Insights, CrUX CWV, CrUX History, and local Lighthouse
+  seo <SUBCOMMAND>             Zero-credential SEO and sitemap audit
   tend <SUBCOMMAND>            Inspect and reap orphaned local dev resources
   expose <http|tcp> <PORT>     Expose a local port on Tailscale Serve with a lease
 
@@ -109,6 +114,10 @@ Examples:
   toolkit history show <ID> --query "kubernetes"
   toolkit artifacts publish report.pdf
   toolkit artifacts wait
+  toolkit gsc query --site sjer.red --since 28d --limit 10
+  toolkit edge bots --zone sjer.red --host sjer.red --paths
+  toolkit perf local sjer-red / --preset mobile
+  toolkit seo check https://sjer.red --limit 25
   toolkit tend status
   toolkit expose http 3000
 `);
@@ -204,6 +213,37 @@ const SUBCOMMAND_HANDLERS = new Map<string, () => Promise<SubcommandHandler>>([
     () => import("./handlers/history.ts").then((m) => m.handleHistoryCommand),
   ],
   [
+    "gsc",
+    () =>
+      import("./handlers/web-insights/gsc.ts").then((m) => m.handleGscCommand),
+  ],
+  [
+    "bing",
+    () =>
+      import("./handlers/web-insights/bing.ts").then(
+        (m) => m.handleBingCommand,
+      ),
+  ],
+  [
+    "edge",
+    () =>
+      import("./handlers/web-insights/edge.ts").then(
+        (m) => m.handleEdgeCommand,
+      ),
+  ],
+  [
+    "perf",
+    () =>
+      import("./handlers/web-insights/perf.ts").then(
+        (m) => m.handlePerfCommand,
+      ),
+  ],
+  [
+    "seo",
+    () =>
+      import("./handlers/web-insights/seo.ts").then((m) => m.handleSeoCommand),
+  ],
+  [
     "tend",
     async () => {
       const mod = await import("./commands/tend/tend.ts");
@@ -230,8 +270,16 @@ async function resolveCommandCredentials(
   args: readonly string[],
 ): Promise<void> {
   const subcommand = args[1];
-  // CI, deploy, and pr validate help and arguments before resolving operational credentials.
-  if (command === "ci" || command === "deploy" || command === "pr") {
+  // Commands that validate help and arguments before lazily resolving credentials.
+  if (
+    command === "ci" ||
+    command === "deploy" ||
+    command === "pr" ||
+    command === "gsc" ||
+    command === "bing" ||
+    command === "edge" ||
+    command === "perf"
+  ) {
     return;
   }
   if (

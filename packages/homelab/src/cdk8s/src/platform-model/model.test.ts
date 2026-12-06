@@ -129,6 +129,14 @@ describe("platform model", () => {
       },
       namespace: "scout-prod",
     });
+    expect(scopedCredentials()).toContainEqual({
+      itemTitle: "toolkit-google-web-insights",
+      writer: {
+        stack: "google",
+        resource: "onepassword_item.web_insights",
+      },
+      consumer: "external",
+    });
     expect(new Set(titles).size).toBe(titles.length);
   });
 

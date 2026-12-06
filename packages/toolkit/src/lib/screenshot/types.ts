@@ -14,6 +14,9 @@ export type DevRunner =
   | "hub-dev-fixture"
   | "scout-dev-web";
 
+/** Whether `ensureDevServer` runs the dev server or builds and runs preview. */
+export type ServerMode = "dev" | "preview";
+
 /** A screenshot-able package and how to boot/reach it. */
 export type PackageEntry = {
   /** CLI selector, e.g. "sjer-red", "scout-app". */
@@ -22,6 +25,10 @@ export type PackageEntry = {
   cwd: string;
   /** Command + args to boot the dev server, e.g. ["bun", "run", "dev"]. */
   devCommand: string[];
+  /** Optional command + args to build the production bundle before previewing. */
+  buildCommand?: string[];
+  /** Optional command + args to serve the built bundle in preview mode. */
+  previewCommand?: string[];
   /** How `ensureDevServer` injects the allocated port into the child process. */
   devRunner: DevRunner;
   /**
