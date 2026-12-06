@@ -17,7 +17,8 @@ export type SafeFetchOptions = {
   readonly maxBytes?: number | undefined;
   readonly maxRedirects?: number | undefined;
   readonly lookupHost?:
-    ((hostname: string) => Promise<readonly string[]>) | undefined;
+    | ((hostname: string) => Promise<readonly string[]>)
+    | undefined;
   readonly fetchImpl?: SafeFetchFn | undefined;
 };
 

@@ -38,7 +38,11 @@ export type ConditionRollup = {
   readonly condition: string;
   readonly cases: number;
   readonly expectation:
-    "answerable" | "gated-off" | "either" | "mixed" | "none";
+    | "answerable"
+    | "gated-off"
+    | "either"
+    | "mixed"
+    | "none";
   /** Cases whose behaviour contradicted what the guild's capabilities require. */
   readonly violations: number;
   readonly queried: number;

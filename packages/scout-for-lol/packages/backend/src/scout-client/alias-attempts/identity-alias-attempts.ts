@@ -13,7 +13,10 @@ import {
 const logger = createLogger("scout-client-identity-attempts");
 
 export type AliasAttemptState =
-  "pending" | "resolved" | "not_found" | "no_riot_id";
+  | "pending"
+  | "resolved"
+  | "not_found"
+  | "no_riot_id";
 
 const BACKOFF_BASE_MS = 60_000;
 const BACKOFF_CAP_MS = 6 * 60 * 60_000;

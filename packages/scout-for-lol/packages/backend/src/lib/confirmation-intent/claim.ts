@@ -9,7 +9,8 @@ export type ClaimConfirmationIntentInput = {
 };
 
 export type ClaimRefusal =
-  { kind: "intent_expired" } | { kind: "already_consumed"; result: unknown };
+  | { kind: "intent_expired" }
+  | { kind: "already_consumed"; result: unknown };
 
 /**
  * Claims an intent for exactly one confirmation and runs the real action in

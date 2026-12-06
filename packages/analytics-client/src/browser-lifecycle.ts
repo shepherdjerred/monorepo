@@ -63,7 +63,8 @@ export type BrowserNavigatorLike = {
   readonly doNotTrack?: string | null | undefined;
   readonly globalPrivacyControl?: unknown;
   readonly sendBeacon?:
-    ((url: string | URL, data?: BodyInit | null) => boolean) | undefined;
+    | ((url: string | URL, data?: BodyInit | null) => boolean)
+    | undefined;
 };
 
 export type ScrollDepthBucket = 25 | 50 | 75 | 100;

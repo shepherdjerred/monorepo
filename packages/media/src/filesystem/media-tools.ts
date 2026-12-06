@@ -14,7 +14,11 @@ const MEDIA_TOOL_PATH = [
 ].join(":");
 
 type MediaTool =
-  "ffprobe" | "ffmpeg" | "7zz" | "media-subtitle-analysis" | "ffsubsync";
+  | "ffprobe"
+  | "ffmpeg"
+  | "7zz"
+  | "media-subtitle-analysis"
+  | "ffsubsync";
 export class MediaToolError extends Error {
   constructor(
     readonly tool: MediaTool,

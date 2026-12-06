@@ -1,7 +1,8 @@
 export const HOMELAB_RELEASE_RESULT_FILE = "homelab-release-result.json";
 
 export type HomelabReleaseResult =
-  HomelabAppliedReleaseResult | HomelabSupersededReleaseResult;
+  | HomelabAppliedReleaseResult
+  | HomelabSupersededReleaseResult;
 
 /**
  * A newer build published its apps chart first, so it owns the release. This

@@ -7,7 +7,11 @@ import { required } from "./delivery-records.ts";
 
 /** The reader that settles an intent; every kind shares the one table (model 4.15). */
 export type RecoveryIntentKind =
-  "argo" | "worker" | "minecraft" | "platform" | "content";
+  | "argo"
+  | "worker"
+  | "minecraft"
+  | "platform"
+  | "content";
 
 const StoredFingerprint = z.string().regex(/^sha256:[a-f0-9]{64}$/u);
 export function storedFingerprint(hex: string) {

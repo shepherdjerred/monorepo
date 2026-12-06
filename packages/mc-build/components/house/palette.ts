@@ -3,7 +3,12 @@ import type { BuildContext } from "@shepherdjerred/mc-build/dsl/context.ts";
 import type { Material } from "@shepherdjerred/mc-build/dsl/types.ts";
 
 export type HouseStyle =
-  "medieval" | "tudor" | "rustic" | "nordic" | "desert" | "stone";
+  | "medieval"
+  | "tudor"
+  | "rustic"
+  | "nordic"
+  | "desert"
+  | "stone";
 
 export type Palette = {
   foundation: Material;

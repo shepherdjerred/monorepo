@@ -33,7 +33,8 @@ import type { Db } from "#src/database/index.ts";
  * the single cursor every match shares.
  */
 export type AdvanceAccountCursorResult =
-  { outcome: "applied" } | { outcome: "already-applied" };
+  | { outcome: "applied" }
+  | { outcome: "already-applied" };
 
 export async function advanceAccountCursor(
   db: Db,

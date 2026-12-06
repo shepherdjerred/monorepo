@@ -7,7 +7,8 @@ import type { policyStatus } from "#infrastructure/subtitle-policy.ts";
 /** A safe operational presentation only; it supplies no source/receipt or physical permission. */
 export function moviePublicTargetAssetV4(
   asset:
-    Prisma.LibraryAssetGetPayload<{ include: { subtitles: true } }> | undefined,
+    | Prisma.LibraryAssetGetPayload<{ include: { subtitles: true } }>
+    | undefined,
   epoch: number,
   subtitleStatus: ReturnType<typeof policyStatus> = null,
   includePresentation = false,

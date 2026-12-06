@@ -13,7 +13,8 @@ import {
 } from "./phase.ts";
 
 export type CompensationPublicationPhase =
-  HistoricalPhase | SeriesPackNativePublicationPhaseV1;
+  | HistoricalPhase
+  | SeriesPackNativePublicationPhaseV1;
 
 /** The explicit new phase is backed by an actual strict descriptor2 parent.
  * Absence follows the existing descriptor1 assertion body without projection. */

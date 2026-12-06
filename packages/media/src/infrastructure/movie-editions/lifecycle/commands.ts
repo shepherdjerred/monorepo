@@ -35,7 +35,8 @@ export class MovieLifecycleCommands extends MoviePublicCommandsV4 {
     const budget = new PublicationAuthorityReadBudget();
     const invocation = movieHttpInvocationV4(budget);
     let access:
-      Awaited<ReturnType<typeof captureMovieActionAccessV4>> | undefined;
+      | Awaited<ReturnType<typeof captureMovieActionAccessV4>>
+      | undefined;
     let freshness: MovieChoiceFreshness | null = null;
     return this.commandWithProtocol(
       actor,

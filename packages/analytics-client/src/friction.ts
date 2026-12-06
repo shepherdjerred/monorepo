@@ -42,15 +42,18 @@ export type FrictionEnvironment = {
   readonly document?: FrictionDocumentLike | undefined;
   readonly window?: FrictionWindowLike | undefined;
   readonly observeMutations?:
-    ((onMutation: () => void) => () => void) | undefined;
+    | ((onMutation: () => void) => () => void)
+    | undefined;
   readonly now?: (() => number) | undefined;
   readonly setTimeout?:
     | ((callback: () => void, delayMs: number) => ReturnType<typeof setTimeout>)
     | undefined;
   readonly clearTimeout?:
-    ((handle: ReturnType<typeof setTimeout>) => void) | undefined;
+    | ((handle: ReturnType<typeof setTimeout>) => void)
+    | undefined;
   readonly resolveTarget?:
-    ((target: EventTarget | null) => FrictionElementLike | null) | undefined;
+    | ((target: EventTarget | null) => FrictionElementLike | null)
+    | undefined;
 };
 
 export type FrictionOptions = FrictionEnvironment & {

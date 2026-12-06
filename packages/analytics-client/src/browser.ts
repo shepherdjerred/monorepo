@@ -33,10 +33,12 @@ export type BrowserRuntimeEnv = {
   readonly sessionStorage?: StorageLike | undefined;
   readonly now?: (() => number) | undefined;
   readonly observeMutations?:
-    ((onMutation: () => void) => () => void) | undefined;
+    | ((onMutation: () => void) => () => void)
+    | undefined;
   readonly PerformanceObserver?: PerformanceObserverConstructorLike | undefined;
   readonly resolveTarget?:
-    ((target: EventTarget | null) => FrictionElementLike | null) | undefined;
+    | ((target: EventTarget | null) => FrictionElementLike | null)
+    | undefined;
 };
 
 export type BrowserClientOptions = AnalyticsSiteInitOptions & {

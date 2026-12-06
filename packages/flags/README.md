@@ -146,13 +146,13 @@ with them.
 - `GET /v1/deployments/:catalog/:stage/flags/:key/history?before=<id>&limit=<1-100>`
   returns `{ entries, nextBefore, auditStartedAt }`. `entries` are newest
   first, each `{ id, at, action, actor: { kind, id }, revisionAfter, before,
-after }`. `before` and `after` are the stored bodies as written and are not
+  after }`. `before` and `after` are the stored bodies as written and are not
   re-validated, because an old body may not match today's schema. Pass
   `nextBefore` as `before` for the next page; it is `null` on the last page.
   `limit` defaults to 50. History is kept for retired keys, so it works for a
   key that is no longer live.
 - `GET /v1/deployments/:catalog/:stage/metadata` returns `{ deployment,
-auditStartedAt, flags }` with one entry for each live key: the inventory's
+  auditStartedAt, flags }` with one entry for each live key: the inventory's
   `purpose`, `owner`, `namespace` and `source` when the key is in the inventory,
   `declared` (whether this deployment's inventory projection declares it),
   `createdAt` with its `createdAtBasis`, and `lastChangedAt` / `lastChangedBy`
@@ -165,7 +165,7 @@ auditStartedAt, flags }` with one entry for each live key: the inventory's
     inventory's first commit.
   - `unknown`: there is no date (`createdAt: null`).
 - `GET /v1/archive` returns `{ deployments: [{ id, flags: [{ key, retiredAt,
-retiredBy, final, revision, basis }] }] }`. `recorded` entries are keys whose
+  retiredBy, final, revision, basis }] }] }`. `recorded` entries are keys whose
   latest audit row is a `retire` and that are not live. `final` is the body
   that was deleted, and `revision` is the document revision the retire
   produced. `declared-retired` entries are keys that `retired-flag-declarations.ts`

@@ -61,7 +61,7 @@ its first message says: `toolkit incident claim INC-N --dispatch-handle <H>`.
    that a blocked agent would want to know. Affected agents read the timeline.
 5. Resolve only with evidence that the exit condition holds (exact-head CI,
    Delivery state, live probe): `toolkit incident resolve INC-N
---expected-revision <N> --note "<evidence>"`. Never wait a fixed soak period.
+   --expected-revision <N> --note "<evidence>"`. Never wait a fixed soak period.
 6. File follow-ups as `AI` issues and link them before resolving.
 
 If you cannot finish, `toolkit incident handoff INC-N --to <actor-key>` or

@@ -122,7 +122,8 @@ const EpisodeSchema = z.object({
 });
 
 export type TmdbCredential =
-  { kind: "bearer"; token: string } | { kind: "api-key"; apiKey: string };
+  | { kind: "bearer"; token: string }
+  | { kind: "api-key"; apiKey: string };
 
 /**
  * TMDB's JSON is an external boundary. A body Media cannot read is an upstream

@@ -16,7 +16,8 @@ export async function createMovieRollbackTimezoneFixture(
   videos: { original: Uint8Array; upgrade: Uint8Array },
 ) {
   let fixture:
-    Awaited<ReturnType<typeof createManualMovieRollbackFixture>> | undefined;
+    | Awaited<ReturnType<typeof createManualMovieRollbackFixture>>
+    | undefined;
   let database: ReturnType<typeof createDatabase> | undefined;
   try {
     fixture = await createManualMovieRollbackFixture(

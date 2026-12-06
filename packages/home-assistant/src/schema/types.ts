@@ -10,7 +10,12 @@
  */
 
 export type HaFieldType =
-  "number" | "string" | "boolean" | "entity" | "object" | "unknown";
+  | "number"
+  | "string"
+  | "boolean"
+  | "entity"
+  | "object"
+  | "unknown";
 
 export type HaServiceFieldMeta = {
   readonly type: HaFieldType;

@@ -148,7 +148,8 @@ function requirePairedCapabilities() {
 }
 
 export function deliveryExecutorActivation():
-  DeliveryExecutorActivation | undefined {
+  | DeliveryExecutorActivation
+  | undefined {
   requirePairedCapabilities();
   const service = deliveryActivation();
   const executorItemId = DELIVERY_CREDENTIAL_ITEMS.executor;

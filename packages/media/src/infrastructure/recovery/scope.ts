@@ -95,7 +95,9 @@ export async function snapshotRecoveryScope(
   ids: string[],
   machineId: string,
   version:
-    1 | 2 | { version: 1 | 2; budget: PublicationAuthorityReadBudget } = 2,
+    | 1
+    | 2
+    | { version: 1 | 2; budget: PublicationAuthorityReadBudget } = 2,
 ) {
   const budget = typeof version === "number" ? undefined : version.budget;
   const protocol = typeof version === "number" ? version : version.version;

@@ -27,7 +27,8 @@ type Props = {
   readonly selectedNotes: readonly NoteModel[];
   /** The one item a resize can act on (a frame, a box or a sticky), if exactly one is selected. */
   readonly resizable:
-    { readonly id: string; readonly rect: WorldRect } | undefined;
+    | { readonly id: string; readonly rect: WorldRect }
+    | undefined;
   readonly activeId: string | null;
   readonly activeFrame: CanvasFrameModel | undefined;
   readonly commentMode: boolean;

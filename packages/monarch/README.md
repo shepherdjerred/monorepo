@@ -161,7 +161,7 @@ the whole job:
 4. Vendor notes: `bun run src/index.ts --notes-only --apply` (Amazon,
    Apple, Costco, loan and other document-derived breakdowns).
 5. Email notes: `OPENAI_API_KEY='op://Private/OpenAI API Key/credential'
-op run -- bun run scripts/match-emails.ts --apply --notes-only`.
+   op run -- bun run scripts/match-emails.ts --apply --notes-only`.
    Judgments checkpoint to the vault, so re-runs only judge new or
    changed shortlists. `--notes-only` keeps email-suggested category
    changes out; review those separately before ever applying them.
@@ -205,7 +205,7 @@ into tier-1 defaults.
   created when an account re-link backfills history an earlier connection
   already synced.
 - `OPENAI_API_KEY=... bun run scripts/match-emails.ts [--apply] [--limit N]
-[--rebuild-index]` -- match MailMate emails to transactions via the shared
+  [--rebuild-index]` -- match MailMate emails to transactions via the shared
   email index (`src/lib/mail/`): a DuckDB date-window join plus token-affinity
   scoring shortlists candidate emails per transaction, the model judges each
   match, and `--apply` writes `🧾 Email:` notes and guard-checked category

@@ -1,5 +1,8 @@
 export type CsrfRejection =
-  "cross-site" | "origin-mismatch" | "missing-origin" | "navigation-only";
+  | "cross-site"
+  | "origin-mismatch"
+  | "missing-origin"
+  | "navigation-only";
 
 export type CsrfInput = {
   method: string;

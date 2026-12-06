@@ -50,7 +50,8 @@ export function createTemporalReportAiResponse(input: {
   corsHeaders: Record<string, string>;
 }): Response {
   let controllerReference:
-    ReadableStreamDefaultController<Uint8Array> | undefined;
+    | ReadableStreamDefaultController<Uint8Array>
+    | undefined;
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       controllerReference = controller;

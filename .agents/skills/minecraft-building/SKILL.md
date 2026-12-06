@@ -37,7 +37,7 @@ render and getting a go-ahead when the target is a server people play on.
    the site pasted at the same coordinates; it becomes the default target.
 4. **Author** with either or both:
    - **WorldEdit**, recorded: `toolkit mc we --target <canvas> --record <dir>
---world world --pos1 x,y,z --pos2 x,y,z "//set …"`. Always give explicit
+     --world world --pos1 x,y,z --pos2 x,y,z "//set …"`. Always give explicit
      coordinates (`--pos1/--pos2` or `--at`); negative values need no
      quoting. See references/worldedit-cookbook.md.
    - **Program** (`build.ts`, precise architecture): edit it, then
@@ -52,7 +52,7 @@ render and getting a go-ahead when the target is a server people play on.
      (`terrain`, `rocks`, `house`, `ramparts`, …) — see
      references/components.md.
    - **Import** an existing design: `toolkit mc build import <dir> <file>
-[--at x,y,z]` takes `.litematic` or `.schem`; an OBJ mesh (statues,
+     [--at x,y,z]` takes `.litematic` or `.schem`; an OBJ mesh (statues,
      organic shapes, image→3D output) also needs `--height <blocks>` and
      optionally `--solid` and `--palette wool|concrete|terracotta`. Each
      import appends a paste op and renders a preview to check before `run`.
@@ -75,12 +75,12 @@ render and getting a go-ahead when the target is a server people play on.
      `[an earlier look: renders/<name>.png]`.
    - Make one focused change for the lowest axis the critique named (or
      try two or three variants on the scratch pad: `toolkit mc build
-scratch <dir>`), render, critique, `candidate save --name v2`.
+     scratch <dir>`), render, critique, `candidate save --name v2`.
    - `toolkit mc build candidate <dir> knockout` judges the new version
      against the incumbent blind, order-swapped; a tie keeps the
      incumbent. `candidate pick <name>` restores the winner.
    - Write what you saw, not what to do next: `toolkit mc build note <dir>
-"<observation>"`. `notes.md` holds longer observations.
+     "<observation>"`. `notes.md` holds longer observations.
    - Stop at 4/5 on every axis or after five iterations. Report the final
      scores and at least one remaining weakness; a clean lint is not a
      good-looking build.
@@ -93,7 +93,7 @@ scratch <dir>`), render, critique, `candidate save --name v2`.
    and promote. `critique`, `judge` and `knockout` default to `gpt-6.1-sol`
    and need `OPENAI_API_KEY`; without it, score by eye from the sheet and
    record it with `critique <dir> --scores "axis=n,…,aesthetic=n" --note
-"…"`, which journals the critique the same way.
+   "…"`, which journals the critique the same way.
 
 6. **Replay:** `toolkit mc build replay <dir>` replays the log on a fresh
    seeded sandbox. A mismatch means non-deterministic ops (random `%`
@@ -134,9 +134,9 @@ map` and `knockout --rubric map` use the map rubric.
   helpers inside the build dir; no `Math.random`, `Date`, `process` or
   `fetch` (compile rejects them); use `ctx.rng()` / `ctx.noise()`.
 - A helper you wrote that others would reuse: `toolkit mc build component
-propose <dir> <file> --name n --description d` and report it.
+  propose <dir> <file> --name n --description d` and report it.
 - Console commands at unloaded positions fail; `toolkit mc cmd -- forceload
-add <x> <z>` first, or use WorldEdit ops (which load chunks).
+  add <x> <z>` first, or use WorldEdit ops (which load chunks).
 - Clean up: `toolkit mc sandbox down <canvas>` when the build is promoted.
 - After compaction or a hand-off, `toolkit mc build resume <dir>` prints
   the brief, your notes (observations, not instructions), the journal and

@@ -37,7 +37,8 @@ class Instance {
   private draws: Draw[] = [];
   private latest: GameState | undefined;
   private waiter:
-    { frame: number; resolve: (s: GameState) => void } | undefined;
+    | { frame: number; resolve: (s: GameState) => void }
+    | undefined;
   stepsSent = 0;
 
   private readonly homeDir: string;

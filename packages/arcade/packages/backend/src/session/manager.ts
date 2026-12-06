@@ -29,7 +29,11 @@ export type StartResult =
   | { kind: "occupied" | "save-in-use"; session: SessionView }
   | {
       kind:
-        "capacity" | "heavy-capacity" | "no-account" | "disabled" | "cancelled";
+        | "capacity"
+        | "heavy-capacity"
+        | "no-account"
+        | "disabled"
+        | "cancelled";
     }
   | { kind: "failed"; error: Error };
 

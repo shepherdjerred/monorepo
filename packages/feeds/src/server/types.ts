@@ -157,7 +157,8 @@ export type EditEntryTagsInput = {
 };
 
 export type FeedMutationResult =
-  { readonly ok: true; readonly feed: StoredFeed } | StoreMutationFailure;
+  | { readonly ok: true; readonly feed: StoredFeed }
+  | StoreMutationFailure;
 
 export type OkMutationResult = { readonly ok: true } | StoreMutationFailure;
 

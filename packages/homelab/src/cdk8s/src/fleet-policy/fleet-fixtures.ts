@@ -55,7 +55,8 @@ export function policy(
   namespace: string,
   app: string | undefined,
   rules:
-    Pick<FleetNetworkPolicy, "ingress"> | Pick<FleetNetworkPolicy, "egress">,
+    | Pick<FleetNetworkPolicy, "ingress">
+    | Pick<FleetNetworkPolicy, "egress">,
 ): FleetNetworkPolicy {
   const ingress = "ingress" in rules;
   return {

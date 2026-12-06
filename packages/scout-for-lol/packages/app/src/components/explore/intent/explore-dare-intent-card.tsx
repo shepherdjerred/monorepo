@@ -83,7 +83,8 @@ export function ExploreDareDraftCard(props: { draft: DareDraftCardData }) {
 function persistedDareOutcome(
   action: DareIntentCardData["action"],
   status:
-    { state: "consumed" | "expired" | "pending"; result: unknown } | undefined,
+    | { state: "consumed" | "expired" | "pending"; result: unknown }
+    | undefined,
 ): IntentConfirmationOutcome | null {
   if (status?.state === "consumed") {
     return classifyDareIntentConfirmation(action, {

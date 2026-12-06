@@ -4,7 +4,8 @@ import type { ChangeEvent } from "#shared/hub/change-contract.ts";
 
 /** A committed change, or a signal that changes may have been missed. */
 export type FeedMessage =
-  { type: "change"; change: ChangeEvent } | { type: "resync" };
+  | { type: "change"; change: ChangeEvent }
+  | { type: "resync" };
 export type FeedListener = (message: FeedMessage) => void;
 
 export type ChangeFeed = {

@@ -78,7 +78,8 @@ export function useWaiters(scope: { board?: string; artifactId?: string }) {
 
 export function usePending(
   scope:
-    { type: "artifact"; artifactId: string } | { type: "board"; board: string },
+    | { type: "artifact"; artifactId: string }
+    | { type: "board"; board: string },
 ) {
   return useQuery({
     queryKey: keys.pending(JSON.stringify(scope)),

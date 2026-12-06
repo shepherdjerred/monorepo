@@ -33,7 +33,9 @@ export async function restrictEffectTimelineRelation(
 async function restrictRelation(
   session: DuckDBSession,
   table:
-    "_dare_match_window" | "matches_for_progression" | EffectTimelineRelation,
+    | "_dare_match_window"
+    | "matches_for_progression"
+    | EffectTimelineRelation,
   selectEligible: (
     ids: readonly RiotMatchId[],
   ) => Promise<readonly RiotMatchId[]>,

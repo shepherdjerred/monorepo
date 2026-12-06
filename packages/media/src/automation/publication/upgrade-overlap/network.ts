@@ -169,10 +169,9 @@ type UpgradeInvocation = {
 };
 
 function proofIsCurrent(
-  proof:
-    { stateHash: string; expiresAtMs: number; access: PlexAccess } | undefined,
   stateHash: string,
   access: PlexAccess,
+  proof?: { stateHash: string; expiresAtMs: number; access: PlexAccess },
 ) {
   return (
     proof?.stateHash === stateHash &&
@@ -205,7 +204,7 @@ async function verifyOverlap(
     plan.scope,
     budget,
   );
-  if (proofIsCurrent(previous?.proof, stateHash, access)) return;
+  if (proofIsCurrent(stateHash, access, previous?.proof)) return;
   const paths = before.prepared.flatMap(({ planned }) =>
     planned.predecessorPath === null
       ? [planned.candidatePath]
@@ -280,7 +279,7 @@ async function verifyCanonical(
     plan.scope,
     budget,
   );
-  if (proofIsCurrent(previous?.proof, stateHash, access)) return;
+  if (proofIsCurrent(stateHash, access, previous?.proof)) return;
   const paths = before.prepared.flatMap(({ canonical, alias }) => [
     canonical.path,
     alias.path,

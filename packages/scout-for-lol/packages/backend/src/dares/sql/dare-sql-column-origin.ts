@@ -29,7 +29,8 @@ type RelationDefinition = {
 };
 
 type Relation =
-  { kind: "lake" } | { kind: "derived"; definition: RelationDefinition };
+  | { kind: "lake" }
+  | { kind: "derived"; definition: RelationDefinition };
 
 export type DareSqlScope = {
   relations: { name: string; relation: Relation }[];

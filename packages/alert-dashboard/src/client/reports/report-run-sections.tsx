@@ -17,7 +17,11 @@ import { ExternalLinkIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
 export type FindingStateFilter =
-  "all" | "active" | "observing" | "recovered" | "suppressed";
+  | "all"
+  | "active"
+  | "observing"
+  | "recovered"
+  | "suppressed";
 export type FindingSeverityFilter = "all" | "critical" | "warning" | "info";
 
 const FINDING_STATES: readonly {

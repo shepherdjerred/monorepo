@@ -73,10 +73,14 @@ export const DEFAULT_RIOT_BUDGET_CONFIG: RiotBudgetConfig = {
 };
 
 export type AdmitReason =
-  "retry-after" | "probe-in-flight" | "app-window" | "method-window";
+  | "retry-after"
+  | "probe-in-flight"
+  | "app-window"
+  | "method-window";
 
 export type AdmitResult =
-  { ok: true } | { ok: false; waitMs: number; reason: AdmitReason };
+  | { ok: true }
+  | { ok: false; waitMs: number; reason: AdmitReason };
 
 type WindowState = {
   limit: number;

@@ -49,7 +49,8 @@ export async function listTrackedAccounts(
 }
 
 export type MarkCursorAdvancedResult =
-  { outcome: "applied" } | { outcome: "already-applied" };
+  | { outcome: "applied" }
+  | { outcome: "already-applied" };
 
 /**
  * Mark that this match advanced the account's processing cursor. The guard is

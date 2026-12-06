@@ -215,7 +215,10 @@ export type LearnOptions = {
 
 /** Why an account-v1 lookup could not answer; drives retry bookkeeping. */
 export type LookupErrorClass =
-  "rate_limited" | "server_error" | "timeout" | "unknown";
+  | "rate_limited"
+  | "server_error"
+  | "timeout"
+  | "unknown";
 
 export type LookupResult =
   | { readonly kind: "found"; readonly puuid: LeaguePuuid }

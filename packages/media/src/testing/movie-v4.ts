@@ -13,7 +13,8 @@ export async function requestTestMovieV4(
   actor: MediaActor,
   mediaId: string,
   selection:
-    MovieEditionKey | { edition: MovieEditionKey; subtitleLanguages: string[] },
+    | MovieEditionKey
+    | { edition: MovieEditionKey; subtitleLanguages: string[] },
 ) {
   const { edition, subtitleLanguages } =
     typeof selection === "string"

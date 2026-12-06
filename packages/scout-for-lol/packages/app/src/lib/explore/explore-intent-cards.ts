@@ -122,7 +122,11 @@ export function intentCardKey(card: IntentCard): string {
 
 /** The five states one confirmation card can be read in. */
 export type ConfirmationCardState =
-  "pending" | "confirming" | "confirmed" | "expired" | "failed";
+  | "pending"
+  | "confirming"
+  | "confirmed"
+  | "expired"
+  | "failed";
 
 /**
  * Which state a card is in, given what the server has said so far.

@@ -40,7 +40,8 @@ export type NativePlexContext = NativeQuarantineObserverContext &
     qbittorrent: Pick<QbittorrentClient, "login" | "listAll">;
   };
 type Command =
-  { planId: string; operationId: string } | { operationId: string };
+  | { planId: string; operationId: string }
+  | { operationId: string };
 
 /** New v3 only. Dispatch/immutable ACK runs before entering this fresh observation path. */
 export async function observeNativePlex(

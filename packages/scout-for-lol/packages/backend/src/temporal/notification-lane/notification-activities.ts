@@ -15,11 +15,14 @@ const logger = createLogger("scout-v2-notification-activities");
 type LoadedNotificationDeliveryModule = typeof NotificationDeliveryModule;
 
 let cachedNotificationDeliveryModule:
-  LoadedNotificationDeliveryModule | undefined;
+  | LoadedNotificationDeliveryModule
+  | undefined;
 let notificationDeliveryModulePromise:
-  Promise<LoadedNotificationDeliveryModule> | undefined;
+  | Promise<LoadedNotificationDeliveryModule>
+  | undefined;
 let loadNotificationDeliveryOverride:
-  (() => Promise<LoadedNotificationDeliveryModule>) | undefined;
+  | (() => Promise<LoadedNotificationDeliveryModule>)
+  | undefined;
 
 export function preloadNotificationDelivery(): Promise<LoadedNotificationDeliveryModule> {
   if (loadNotificationDeliveryOverride !== undefined) {

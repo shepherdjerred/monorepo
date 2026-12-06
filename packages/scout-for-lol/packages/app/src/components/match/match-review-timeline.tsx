@@ -26,7 +26,8 @@ import {
 } from "#src/lib/player/match-review.ts";
 
 export type ReviewSource =
-  { kind: "consumer"; playerId: number } | { kind: "explore" };
+  | { kind: "consumer"; playerId: number }
+  | { kind: "explore" };
 type Props = {
   source: ReviewSource;
   matchId: RiotMatchId;

@@ -150,7 +150,7 @@ deployment.
 comment mode and the thread sidebar never know which kind they are on:
 
 - **html, site, mermaid**: a sandboxed iframe (`allow-scripts allow-forms
-allow-popups`, never `allow-same-origin`) at a fixed 390 / 768 / 1440 or fit
+  allow-popups`, never `allow-same-origin`) at a fixed 390 / 768 / 1440 or fit
   width, scaled to the pane, `inert` until activated. The host side of the
   bridge (`bridge-protocol.ts`) mirrors `src/bridge/bridge.ts`: a
   `MessageChannel` per frame, every message schema-validated, clamped and

@@ -7,7 +7,9 @@ import { clientRosterCompletion } from "#src/league/tasks/prematch/client-bot-ro
 import { isStartedCustomRosterFinal } from "#src/league/tasks/prematch/spectator-roster.ts";
 
 export type PrematchRosterCompletion =
-  "listed" | "custom_roster_final" | "client_bots";
+  | "listed"
+  | "custom_roster_final"
+  | "client_bots";
 
 export function isPrematchRosterComplete(game: RawCurrentGameInfo): boolean {
   return (

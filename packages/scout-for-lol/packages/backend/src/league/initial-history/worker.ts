@@ -49,7 +49,11 @@ const MatchSnapshotSchema = z
   .max(INITIAL_HISTORY_MATCH_COUNT);
 
 type RetryReason =
-  "rate_limit" | "upstream" | "transport" | "storage" | "staging";
+  | "rate_limit"
+  | "upstream"
+  | "transport"
+  | "storage"
+  | "staging";
 
 function classifyFailure(
   error: unknown,

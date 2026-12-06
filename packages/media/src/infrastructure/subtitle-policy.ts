@@ -18,7 +18,8 @@ export async function lockSubtitlePolicies(
 
 export function policyStatus(input: {
   policy:
-    Awaited<ReturnType<typeof currentSubtitlePolicies>>[number] | undefined;
+    | Awaited<ReturnType<typeof currentSubtitlePolicies>>[number]
+    | undefined;
   asset: SubtitleVideo & {
     properties: Prisma.JsonValue;
     subtitles: SubtitleQuality[];

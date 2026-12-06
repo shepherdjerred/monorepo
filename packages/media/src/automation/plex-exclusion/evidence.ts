@@ -69,7 +69,8 @@ export function preparePlan(input: {
 }
 
 export type ScanVerdict =
-  { state: "waiting" | "intervention"; reason: string } | { state: "verified" };
+  | { state: "waiting" | "intervention"; reason: string }
+  | { state: "verified" };
 
 /** No HTTP response/status supplied here can substitute for scanner and Part evidence. */
 export function evaluateScan(input: {

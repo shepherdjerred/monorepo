@@ -2,7 +2,8 @@ import { dockerHubCredentials } from "../../../scripts/lib/dockerhub-credentials
 import { teeOutputTail } from "./command-output.ts";
 
 type LoginExecutionResult =
-  number | { readonly exitCode: number; readonly stderr?: string };
+  | number
+  | { readonly exitCode: number; readonly stderr?: string };
 
 type LoginExecutor = (
   command: readonly string[],

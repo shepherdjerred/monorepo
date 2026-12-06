@@ -153,7 +153,8 @@ export async function freezeWorkerSnapshot(
     deploymentId: string;
     repositoryId?: number;
     restored?:
-      { deploymentId: string; snapshot: WorkerPoolSnapshot } | undefined;
+      | { deploymentId: string; snapshot: WorkerPoolSnapshot }
+      | undefined;
   },
 ) {
   const { environment: env, pipeline } = input;

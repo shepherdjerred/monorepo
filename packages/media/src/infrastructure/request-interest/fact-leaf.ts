@@ -14,7 +14,11 @@ import { completionAfterFence } from "#domain/household/completion.ts";
 type Leaf = Awaited<ReturnType<typeof requestLeaves>>[number];
 export type LeafObservation = {
   state:
-    "unknown" | "unavailable" | "watched" | "unwatched" | "subtitles_pending";
+    | "unknown"
+    | "unavailable"
+    | "watched"
+    | "unwatched"
+    | "subtitles_pending";
   ratingKey: string | null;
   completionCurrent: boolean;
   usable: boolean | null;

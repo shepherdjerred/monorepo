@@ -23,7 +23,12 @@ function policyReads(identity: unknown) {
 export function reserveSeriesPackPublicationSqlV1(
   budget: PublicationAuthorityReadBudget,
   phase:
-    "prepare" | "intent" | "physical" | "complete" | "inverse" | "compensated",
+    | "prepare"
+    | "intent"
+    | "physical"
+    | "complete"
+    | "inverse"
+    | "compensated",
   input: {
     identity: unknown;
     batches: number;

@@ -3,7 +3,12 @@ import { requireNativeRoute } from "@shepherdjerred/llm-models";
 
 /** The repository's provider-neutral effort vocabulary. */
 export type ReasoningEffort =
-  "xhigh" | "high" | "medium" | "low" | "minimal" | "none";
+  | "xhigh"
+  | "high"
+  | "medium"
+  | "low"
+  | "minimal"
+  | "none";
 
 type JsonValue =
   | string

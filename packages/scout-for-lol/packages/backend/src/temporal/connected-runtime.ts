@@ -221,7 +221,8 @@ export type ScoutTemporalSupervisorOptions = {
    * metric anywhere counting the attempts.
    */
   readonly metrics:
-    { readonly bindAddress: string; readonly role: string } | undefined;
+    | { readonly bindAddress: string; readonly role: string }
+    | undefined;
   /**
    * The workers this process polls with, from its runtime role's capability
    * table. An empty set is legitimate: the `gateway` role connects its client

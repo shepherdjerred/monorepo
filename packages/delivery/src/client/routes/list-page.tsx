@@ -6,7 +6,11 @@ import { formSearch } from "./search-schemas.ts";
 
 /** Pages whose filters can be cleared with a link back to the whole list. */
 type FilterPath =
-  "/" | "/pipelines" | "/deployments" | "/artifacts" | "/activity";
+  | "/"
+  | "/pipelines"
+  | "/deployments"
+  | "/artifacts"
+  | "/activity";
 
 /** The ids of the shared suggestion lists the filter inputs point at. */
 export const SERVICE_OPTIONS = "service-options";

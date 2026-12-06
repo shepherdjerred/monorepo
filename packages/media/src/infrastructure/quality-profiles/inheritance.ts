@@ -103,7 +103,9 @@ async function readDefaultQualityProfile(
 /** Retirement assigns a managed replacement, which cannot itself be retired. */
 function profileIdForNewTarget(
   profile:
-    Pick<QualityProfile, "id" | "replacedByProfileId"> | null | undefined,
+    | Pick<QualityProfile, "id" | "replacedByProfileId">
+    | null
+    | undefined,
 ): string | null {
   return profile?.replacedByProfileId ?? profile?.id ?? null;
 }

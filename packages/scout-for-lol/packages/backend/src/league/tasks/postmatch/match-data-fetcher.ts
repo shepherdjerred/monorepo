@@ -54,7 +54,8 @@ export async function fetchMatchData(
   matchId: RiotMatchId,
   route: PlatformRoute | Region,
   failureMode:
-    "return_undefined" | "return_undefined_on_404" = "return_undefined",
+    | "return_undefined"
+    | "return_undefined_on_404" = "return_undefined",
   options: RiotFetchOptions = {},
 ): Promise<RawMatch | undefined> {
   const regionalRoute = platformToRegionalRoute(route);

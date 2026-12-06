@@ -11,7 +11,8 @@ import {
 export function createDeliveryControlPlaneChart(
   app: App,
   activation:
-    DeliveryExecutorActivation | undefined = deliveryExecutorActivation(),
+    | DeliveryExecutorActivation
+    | undefined = deliveryExecutorActivation(),
 ) {
   const chart = new Chart(app, "delivery-control-plane", {
     namespace: "temporal",

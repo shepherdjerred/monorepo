@@ -10,7 +10,8 @@ const harness = automationTestHarness();
 for (const stopAt of ["sidecar_link", "video"] as const)
   describe(`actual publication SIGKILL: ${stopAt}`, () => {
     let fixture:
-      Awaited<ReturnType<typeof nativeCompensationFixture>> | undefined;
+      | Awaited<ReturnType<typeof nativeCompensationFixture>>
+      | undefined;
     beforeEach(async () => {
       fixture = await nativeCompensationFixture(
         harness.database(),

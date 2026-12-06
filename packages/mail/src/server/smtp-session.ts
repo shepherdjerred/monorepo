@@ -20,7 +20,11 @@ import type { TlsCertificateLoader } from "./tls-loader.ts";
 const TEN_MINUTES_MS = 10 * 60 * 1000;
 
 export type SmtpSessionMode =
-  "command" | "auth_plain" | "auth_login_user" | "auth_login_pass" | "data";
+  | "command"
+  | "auth_plain"
+  | "auth_login_user"
+  | "auth_login_pass"
+  | "data";
 
 export type SmtpSession = {
   isTls: boolean;

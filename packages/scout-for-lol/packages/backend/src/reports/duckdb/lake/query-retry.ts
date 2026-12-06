@@ -30,7 +30,8 @@ type LakeResolver = (
 ) => Promise<LakeFiles>;
 
 type SnapshotResult =
-  { files: LakeFiles } | { files: undefined; reason: unknown };
+  | { files: LakeFiles }
+  | { files: undefined; reason: unknown };
 
 async function resolveQuerySnapshot(
   lakeDir: string,

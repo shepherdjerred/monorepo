@@ -121,7 +121,8 @@ export async function refreshDueRanks(
 }
 
 type FetchOutcome =
-  { kind: "ranks"; ranks: Ranks } | { kind: "rejected"; status: number };
+  | { kind: "ranks"; ranks: Ranks }
+  | { kind: "rejected"; status: number };
 
 async function fetchRanksOrReject(
   dependencies: RankRefreshDependencies,

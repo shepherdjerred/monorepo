@@ -43,7 +43,9 @@ export type BatchToolResultBlock = {
   content: string;
 };
 export type BatchContentBlock =
-  BatchTextBlock | BatchToolUseBlock | BatchToolResultBlock;
+  | BatchTextBlock
+  | BatchToolUseBlock
+  | BatchToolResultBlock;
 
 /** A content block exactly as the API returned it (thinking blocks carry signatures that must be replayed). */
 export type BatchRawBlock = Readonly<Record<string, unknown>>;

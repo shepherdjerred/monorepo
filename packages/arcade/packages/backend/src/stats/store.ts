@@ -169,10 +169,7 @@ export class StatsStore {
         },
       ]),
     );
-    const playerFor = (
-      id: string | null,
-      name: string | null,
-    ): Player | null =>
+    const playerFor = (id: string | null, name: string | null): Player | null =>
       id === null
         ? null
         : (players.get(id) ?? {

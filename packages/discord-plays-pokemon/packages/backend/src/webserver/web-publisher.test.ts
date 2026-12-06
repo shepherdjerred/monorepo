@@ -10,7 +10,8 @@ import { WebPublisher } from "./web-publisher.ts";
 
 test("a session boundary clears and broadcasts history before a new viewer's snapshot", async () => {
   let changeSession:
-    ((runtime: ActiveSessionRuntime | null) => void) | undefined;
+    | ((runtime: ActiveSessionRuntime | null) => void)
+    | undefined;
   let gameEvent: ((event: GameEvent) => void) | undefined;
   const inputLog = new InputLog(10);
   const http = createServer();

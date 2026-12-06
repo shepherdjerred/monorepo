@@ -87,7 +87,12 @@ const WHITE: Quad["texture"] = {
  * as colour changes.
  */
 export type RenderMode =
-  "textured" | "value" | "normal" | "squint" | "relief" | "light";
+  | "textured"
+  | "value"
+  | "normal"
+  | "squint"
+  | "relief"
+  | "light";
 
 /** Separable box blur, in place: the "half-closed eyes" test of massing. */
 /** Mean of a channel over `radius` pixels either side of `i` along one line. */

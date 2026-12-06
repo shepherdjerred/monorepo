@@ -6,7 +6,8 @@ import type { FleetTelemetry } from "#domain/ports.ts";
 import type { RunEventCorrelation } from "#domain/run-events.ts";
 
 export type WorkerAttemptOutcome<T> =
-  { status: "completed"; result: T } | { status: "failed"; error: Error };
+  | { status: "completed"; result: T }
+  | { status: "failed"; error: Error };
 
 export async function runRecordedWorkerAttempt<T>(options: {
   attempt: number;

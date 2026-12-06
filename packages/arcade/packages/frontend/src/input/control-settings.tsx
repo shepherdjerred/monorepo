@@ -441,14 +441,13 @@ function BindingList({
                         onChange={(event) => {
                           setBindings({
                             ...bindings,
-                            [action]: bindings[action]?.map(
-                              (otherBinding, j) =>
-                                j === i
-                                  ? {
-                                      ...binding,
-                                      end: Number(event.target.value),
-                                    }
-                                  : otherBinding,
+                            [action]: bindings[action]?.map((otherBinding, j) =>
+                              j === i
+                                ? {
+                                    ...binding,
+                                    end: Number(event.target.value),
+                                  }
+                                : otherBinding,
                             ),
                           });
                         }}

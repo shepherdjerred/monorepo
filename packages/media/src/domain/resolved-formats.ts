@@ -158,7 +158,8 @@ export function calculateResolvedScore(
   release: ResolvedRelease,
   quality: SourceQuality,
   matching:
-    RegexMatcher | { matcher: RegexMatcher; phase: "listing" | "measured" },
+    | RegexMatcher
+    | { matcher: RegexMatcher; phase: "listing" | "measured" },
 ): { score: number; matched: number[]; unknown: number[] } {
   const { matcher, phase } =
     typeof matching === "function"

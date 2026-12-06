@@ -23,7 +23,11 @@ import {
  */
 
 export type DareIntentAction =
-  "fund" | "accept" | "decline" | "contribute" | "cancel";
+  | "fund"
+  | "accept"
+  | "decline"
+  | "contribute"
+  | "cancel";
 
 /** The presentation-facing verdict shared by every confirmation card. */
 export type IntentConfirmationOutcome = {

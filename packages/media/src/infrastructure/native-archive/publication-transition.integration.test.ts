@@ -22,7 +22,8 @@ const harness = automationTestHarness();
 traceArchiveReadBudget("archive-publication-read-diagnostic");
 const directories: string[] = [];
 let fixture:
-  Awaited<ReturnType<typeof archivePublicationTransitionFixture>> | undefined;
+  | Awaited<ReturnType<typeof archivePublicationTransitionFixture>>
+  | undefined;
 beforeEach(async (context) => {
   const stages: ArchiveDiagnosticStage[] = [];
   context.onTestFinished(() => {

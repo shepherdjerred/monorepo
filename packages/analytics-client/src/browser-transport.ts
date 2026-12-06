@@ -13,7 +13,8 @@ export type BrowserTransportOptions = {
   readonly flushIntervalMs: number;
   readonly fetch: FetchLike;
   readonly sendBeacon?:
-    ((url: string | URL, data?: BodyInit | null) => boolean) | undefined;
+    | ((url: string | URL, data?: BodyInit | null) => boolean)
+    | undefined;
   readonly now: () => number;
   readonly onError?: ((error: unknown) => void) | undefined;
 };

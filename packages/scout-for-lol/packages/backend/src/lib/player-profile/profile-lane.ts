@@ -14,7 +14,8 @@ import {
  * covers. `unavailable` while the published lake holds no `lane_results` rows.
  */
 export type ProfileLane =
-  { status: "unavailable" } | ({ status: "available" } & AheadAt15);
+  | { status: "unavailable" }
+  | ({ status: "available" } & AheadAt15);
 
 /** A match counts once however many of the player's accounts were in it. */
 export function tallyProfileLane(

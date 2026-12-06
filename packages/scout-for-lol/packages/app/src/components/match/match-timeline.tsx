@@ -22,13 +22,15 @@ type TimelineFrame = RouterOutputs["consumerMatch"]["frames"]["rows"][number];
 type TimelineData = {
   events: {
     data:
-      { nextCursor: TimelineCursor | null; rows: TimelineEvent[] } | undefined;
+      | { nextCursor: TimelineCursor | null; rows: TimelineEvent[] }
+      | undefined;
     isError: boolean;
     isFetching: boolean;
   };
   frames: {
     data:
-      { nextCursor: TimelineCursor | null; rows: TimelineFrame[] } | undefined;
+      | { nextCursor: TimelineCursor | null; rows: TimelineFrame[] }
+      | undefined;
     isError: boolean;
     isFetching: boolean;
   };

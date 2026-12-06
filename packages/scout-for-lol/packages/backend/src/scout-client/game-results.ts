@@ -30,7 +30,9 @@ const NORMALIZER_VERSION = 1;
  * (Arena), so the client's observation is complete without a projection.
  */
 export type ClientProjectionOutcome =
-  "projected" | "skipped" | "unsupported_mode";
+  | "projected"
+  | "skipped"
+  | "unsupported_mode";
 
 /** Projection only: never dispatch settlement, progression or notifications here. */
 export async function projectClientGameResult(

@@ -124,14 +124,14 @@ are one-shot and each command starts a new saved conversation.
   `scout-champion-meta-weekly-refresh` regenerates the single-file snapshot
   `frontend/src/data/generated/champion-meta.snapshot.json` from the production
   `/api/meta/v1` API (`bun run refresh-champion-meta --origin <origin> --output
-<absolute path>` in `frontend`) and opens a PR on drift. Minimum samples are
+  <absolute path>` in `frontend`) and opens a PR on drift. Minimum samples are
   the API's.
 - Snapshot v2 splits the same numbers so a static page loads one small file:
   `frontend/src/data/generated/champion-meta/` holds `index.json`,
   `champions/<slug>.json` and `matchups/<slug>/<role>/<opponent>.json`
   (`frontend/src/lib/champion-meta/snapshot-v2-schema.ts`). The refresh script
   writes it beside the single-file snapshot when given `--snapshot-dir
-<absolute path ending in champion-meta>`, from the API's `matchups/:id`
+  <absolute path ending in champion-meta>`, from the API's `matchups/:id`
   route, and refuses to write over the size budget in `data/src/meta/snapshot-v2-budget.ts`,
   which `scripts/check-asset-sizes.ts` also enforces on what is committed. The
   index states the patch, queue, rank bracket and the lane window. The public

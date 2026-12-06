@@ -117,7 +117,12 @@ export type SubtitleReplacementInput = {
 };
 export type SubtitleReplacementResult = {
   state:
-    "ready" | "applied" | "rolled_back" | "cleaned" | "waiting" | "protected";
+    | "ready"
+    | "applied"
+    | "rolled_back"
+    | "cleaned"
+    | "waiting"
+    | "protected";
   reason?: string;
   retryAt?: string;
 };

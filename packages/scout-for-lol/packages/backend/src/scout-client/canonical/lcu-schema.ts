@@ -156,7 +156,8 @@ export type LcuParticipantFacts = {
   readonly spell1Id: number;
   readonly spell2Id: number;
   readonly timeline:
-    { lane?: string | undefined; role?: string | undefined } | undefined;
+    | { lane?: string | undefined; role?: string | undefined }
+    | undefined;
   readonly profileIcon: number | undefined;
   readonly riotIdGameName: string | undefined;
   readonly riotIdName: string | undefined;
