@@ -30,7 +30,6 @@ function setup(permissions?: Permission[]) {
         isDiscordAdmin: false,
         customsHistoryAvailable: false,
         hallOfFameEnabled: false,
-        mvpVotesEnabled: false,
         permissions,
       },
     ]);

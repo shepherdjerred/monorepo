@@ -59,14 +59,6 @@ export function exploreAgentInstructions(options: ExploreSkillOptions): string {
     // filtered out, and the model then invents a reason from whatever surface
     // it has left. In one prod sweep 24 of 39 such turns called no tool at all
     // and blamed the data.
-    //
-    ...(options.mvpVotes == null
-      ? [
-          "Community Discord MVP votes are not switched on for the servers in scope, so you have no tool for them. Scout does have the feature — members vote for a match MVP in Discord — so say it is not enabled here, never that Scout does not record MVP votes.",
-        ]
-      : [
-          "This server also has community Discord MVP votes, answered with the dedicated MVP tools — not ScoutQL.",
-        ]),
     ...(options.dares === true
       ? []
       : [

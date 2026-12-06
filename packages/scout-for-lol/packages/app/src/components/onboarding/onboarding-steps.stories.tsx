@@ -69,7 +69,6 @@ const seedCompetitionPermissions: StorySeed = (trpc, queryClient) => {
       isDiscordAdmin: true,
       customsHistoryAvailable: false,
       hallOfFameEnabled: false,
-      mvpVotesEnabled: false,
       permissions: [
         P("competitions", "create"),
         P("competitions", "invite"),

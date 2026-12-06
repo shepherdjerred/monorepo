@@ -3,6 +3,7 @@ import {
   ScoutBackgroundJobInputSchema,
   ScoutActiveBackgroundJobKindSchema,
   SCOUT_BACKGROUND_JOB_KINDS_V1,
+  SCOUT_BACKGROUND_JOB_KINDS_V3,
   ScoutQueueCanaryProbeResultSchema,
   type ScoutQueueCanaryInput,
   type ScoutQueueCanaryProbeResult,
@@ -26,11 +27,13 @@ export async function scoutQueueCanaryWorkflow(
   rawInput: ScoutQueueCanaryInput,
 ): Promise<ScoutQueueCanaryProbeResult[]> {
   const input = ScoutQueueCanaryInputSchema.parse(rawInput);
-  const backgroundJobKind = patched("scout-queue-canary-background-kinds-v3")
+  const backgroundJobKind = patched("scout-queue-canary-background-kinds-v4")
     ? ScoutActiveBackgroundJobKindSchema
-    : patched("scout-queue-canary-background-kinds-v2")
-      ? ScoutBackgroundJobInputSchema.shape.kind
-      : z.enum(SCOUT_BACKGROUND_JOB_KINDS_V1);
+    : patched("scout-queue-canary-background-kinds-v3")
+      ? z.enum(SCOUT_BACKGROUND_JOB_KINDS_V3)
+      : patched("scout-queue-canary-background-kinds-v2")
+        ? ScoutBackgroundJobInputSchema.shape.kind
+        : z.enum(SCOUT_BACKGROUND_JOB_KINDS_V1);
   for (const kind of input.backgroundJobKinds ?? []) {
     backgroundJobKind.parse(kind);
   }

@@ -218,16 +218,6 @@ function schedulesForStage(stage: ScoutStage): ScheduleDefinition[] {
       catchupWindow: CATCHUP_TIGHT,
     }),
     intervalSchedule(stage, {
-      name: "mvp-tally-refresh",
-      workflowType: "scoutBackgroundJobWorkflow",
-      args: [{ stage, kind: "mvp-tally-refresh" }],
-      every: "1 minute",
-      catchupWindow: CATCHUP_TIGHT,
-      // MVP voting is already live. This schedule repairs requests lost by a
-      // gateway restart and does not switch ingestion ownership.
-      initiallyActive: true,
-    }),
-    intervalSchedule(stage, {
       name: "support-inbox",
       workflowType: "scoutBackgroundJobWorkflow",
       args: [{ stage, kind: "support-inbox" }],

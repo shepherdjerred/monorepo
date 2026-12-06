@@ -41,7 +41,6 @@ const PIN: StageDatasetPin = StageDatasetPinSchema.parse({
         challenges: true,
         creation: true,
         riotHistory: false,
-        mvpVotes: false,
         clash: false,
         hallOfFame: false,
       },

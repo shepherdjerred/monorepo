@@ -52,7 +52,6 @@ const CAPABILITIES: ExploreCapabilitySet = {
   challenges: false,
   creation: false,
   riotHistory: false,
-  mvpVotes: false,
   clash: false,
   hallOfFame: false,
 };

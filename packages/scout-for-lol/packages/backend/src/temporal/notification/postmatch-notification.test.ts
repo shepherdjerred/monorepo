@@ -51,7 +51,6 @@ const {
 } = await import("#src/temporal/notification/postmatch-notification.ts");
 const { inlineMatchLink, matchLinkComponents } =
   await import("#src/league/tasks/postmatch/match-report-components.ts");
-const { withMvpVoteFurniture } = await import("#src/mvp-votes/components.ts");
 
 const RIOT_MATCH = RiotMatchIdSchema.parse("NA1_9301");
 const MATCH = RiotMatchIdSchema.parse("NA1_9301");
@@ -125,15 +124,7 @@ describe("the round trip", () => {
       message: standardReport(),
     },
     { name: "a report without a link", message: reportWithoutLink() },
-    {
-      name: "a Flex report with MVP vote furniture",
-      message: withMvpVoteFurniture(standardReport(), MATCH),
-    },
     { name: "a legacy link-button report", message: legacyStandardReport() },
-    {
-      name: "a legacy link-button report with MVP vote furniture",
-      message: withMvpVoteFurniture(legacyStandardReport(), MATCH),
-    },
   ])("rebuilds $name exactly as the generator built it", async (scenario) => {
     stubs.generateMatchReport.mockResolvedValue(scenario.message);
 
@@ -200,10 +191,7 @@ describe("what the render evaluates", () => {
       (call) => z.record(z.string(), z.unknown()).parse(call[2]),
     );
     expect(live).not.toHaveProperty("prefetchedRankChanges");
-    expect(live).not.toHaveProperty("omitMvpVotes");
     expect(historical?.["prefetchedRankChanges"]).toBe(recorded);
-    // A report nobody will see gets no vote controls and no contest.
-    expect(historical?.["omitMvpVotes"]).toBe(true);
   });
 
   test("reports the game's creation instant for dating its objects", async () => {
@@ -267,7 +255,7 @@ describe("what the disassembly refuses", () => {
           ),
         ],
       },
-      reason: /unsupported match-link or MVP components/u,
+      reason: /unsupported match-link components/u,
     },
   ])("refuses $name", async (scenario) => {
     stubs.generateMatchReport.mockResolvedValue(scenario.message);

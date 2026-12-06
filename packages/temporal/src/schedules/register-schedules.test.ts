@@ -991,6 +991,16 @@ test("retired Scout economy schedules have no active producer in either namespac
   }
 });
 
+test("retired Scout MVP tally refresh schedules have no active producer in either namespace", () => {
+  for (const [id, namespace] of [
+    ["scout-prod-mvp-tally-refresh", "prod"],
+    ["scout-beta-mvp-tally-refresh", "beta"],
+  ] as const) {
+    expect(SCHEDULES.some((schedule) => schedule.id === id)).toBe(false);
+    expect(DELETED_SCHEDULES).toContainEqual({ id, namespace });
+  }
+});
+
 describe("Glitter corpus schedule", () => {
   test("uses the Workflow queue and pauses until every credential is present", () => {
     const schedule = findScheduleById("glitter-corpus-daily");

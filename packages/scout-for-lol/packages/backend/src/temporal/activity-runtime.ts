@@ -37,6 +37,7 @@ export const NonSupportBackgroundJobInputSchema =
       "support-inbox",
       "bucks-reconciliation",
       "weekly-bucks-leaderboard",
+      "mvp-tally-refresh",
     ]),
   });
 export type NonSupportBackgroundJobInput = z.infer<

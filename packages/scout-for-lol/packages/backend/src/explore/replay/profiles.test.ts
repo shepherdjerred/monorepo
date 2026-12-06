@@ -17,7 +17,6 @@ const NOTHING: ExploreCapabilitySet = {
   challenges: false,
   creation: false,
   riotHistory: false,
-  mvpVotes: false,
   clash: false,
   hallOfFame: false,
 };
@@ -27,7 +26,6 @@ const EVERYTHING: ExploreCapabilitySet = {
   challenges: true,
   creation: true,
   riotHistory: false,
-  mvpVotes: true,
   clash: true,
   hallOfFame: true,
 };
@@ -110,8 +108,6 @@ describe("chipExpectation", () => {
     expect(chipExpectation(EVERYTHING, "competition_creation")).toBe(
       "answerable",
     );
-    expect(chipExpectation(NOTHING, "mvp_votes")).toBe("gated-off");
-    expect(chipExpectation(EVERYTHING, "mvp_votes")).toBe("answerable");
   });
 
   test("every shipped condition resolves to an expectation", () => {
@@ -223,12 +219,12 @@ describe("capabilityMismatches", () => {
       config: config({ capabilities: EVERYTHING }),
       resolved: NOTHING,
     });
-    // Seven, not eight: riotHistory is false on both sides, because a replay
+    // Five, not six: riotHistory is false on both sides, because a replay
     // never reproduces it.
-    expect(issues).toHaveLength(6);
+    expect(issues).toHaveLength(5);
   });
 
   test("checks every capability", () => {
-    expect(EXPLORE_REPLAY_CAPABILITIES).toHaveLength(7);
+    expect(EXPLORE_REPLAY_CAPABILITIES).toHaveLength(6);
   });
 });

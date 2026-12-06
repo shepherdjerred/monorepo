@@ -13,9 +13,6 @@ import {
   scoutItemCacheMissTotal,
   unsupportedQueueReportsTotal,
 } from "#src/metrics/index.ts";
-import { withMvpVoteFurniture } from "#src/mvp-votes/components.ts";
-import { shouldAttachMvpVotes } from "#src/mvp-votes/eligibility.ts";
-import { ensureMatchMvpContest } from "#src/mvp-votes/vote.ts";
 import {
   type DiscordGuildId,
   isArenaQueueOrMode,
@@ -29,7 +26,6 @@ import {
   rankForQueue,
   classifyGame,
   canonicalMatchCreatedAt,
-  completeMatchOf,
   type CanonicalMatch,
   resolveQueueTypeFromGame,
   type GameClassification,
@@ -194,11 +190,8 @@ type StandardMatchContext = {
   matchData: CanonicalMatch;
   matchId: RiotMatchId;
   playersInMatch: PlayerConfigEntry[];
-  /** Guild IDs that will receive this match report - used for feature flag checks */
-  targetGuildIds: DiscordGuildId[];
   prefetchedRankChanges?: PostmatchRankChanges | undefined;
   prerenderedImage?: Uint8Array | undefined;
-  omitMvpVotes?: boolean | undefined;
 };
 
 /**
@@ -232,7 +225,6 @@ async function processStandardMatch(
     matchData,
     matchId,
     playersInMatch,
-    targetGuildIds,
     prefetchedRankChanges,
     prerenderedImage,
   } = ctx;
@@ -323,30 +315,11 @@ async function processStandardMatch(
     queueTypeForMessage,
   );
 
-  const message: MessageCreateOptions = {
+  return {
     files: files,
     embeds: [matchReportEmbed],
     content: `${completionMessage}\n\n${inlineMatchLink(matchId)}`,
   };
-  // The MVP roster is ordered by Riot's participant numbers, which an
-  // end-of-game record does not state, so such a game carries no MVP vote.
-  const mvpMatch = completeMatchOf(matchData);
-  if (
-    mvpMatch !== null &&
-    ctx.omitMvpVotes !== true &&
-    (await shouldAttachMvpVotes({
-      queueType: completedMatch.queueType,
-      targetGuildIds,
-      participants: mvpMatch.info.participants,
-      trackedPuuids: playersInMatch.map(
-        (player) => player.league.leagueAccount.puuid,
-      ),
-    }))
-  ) {
-    await ensureMatchMvpContest(mvpMatch);
-    return withMvpVoteFurniture(message, matchId);
-  }
-  return message;
 }
 
 /**
@@ -360,14 +333,6 @@ export type GenerateMatchReportOptions = {
   prefetchedRankChanges?: PostmatchRankChanges | undefined;
   /** An already-rendered, verified report image; see `createMatchImage`. */
   prerenderedImage?: Uint8Array | undefined;
-  /**
-   * Build the report without community-MVP vote controls, and so without
-   * creating the `MatchMvpContest` they vote into. For a report that will
-   * never be posted, where a contest would be orphaned: no message carries
-   * its buttons, so nobody can vote, yet anything counting contests would
-   * read it as real.
-   */
-  omitMvpVotes?: boolean | undefined;
 };
 
 export type GenerateMatchReportDependencies = {
@@ -477,12 +442,10 @@ export async function generateMatchReport(
           matchData,
           matchId,
           playersInMatch,
-          targetGuildIds: options.targetGuildIds,
           ...(options.prefetchedRankChanges === undefined
             ? {}
             : { prefetchedRankChanges: options.prefetchedRankChanges }),
           prerenderedImage: options.prerenderedImage,
-          omitMvpVotes: options.omitMvpVotes,
         });
 
     if (result === undefined) {

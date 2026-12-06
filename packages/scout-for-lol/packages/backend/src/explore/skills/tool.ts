@@ -18,7 +18,7 @@ type LoadSkillResult = {
 export type LoadSkillToolInput = {
   /** The skills enabled for this turn — the only ones a load may return. */
   skills: readonly ExploreSkillFile[];
-  context: ExploreSkillContext;
+  context?: ExploreSkillContext;
   track: ToolTracker;
   /** Lets the turn state remember which skills were loaded (for nudges). */
   onLoaded: (name: string) => void;
@@ -51,7 +51,7 @@ export function createLoadSkillExecutor(input: LoadSkillToolInput) {
       input.onLoaded(skill.name);
       return Promise.resolve({
         ok: true,
-        instructions: renderExploreSkillBody(skill, input.context),
+        instructions: renderExploreSkillBody(skill),
         message: "Follow these instructions for the rest of this turn.",
       });
     });

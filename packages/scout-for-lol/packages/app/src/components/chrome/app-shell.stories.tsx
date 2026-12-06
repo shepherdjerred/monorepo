@@ -55,7 +55,6 @@ const seedEverythingEnabled: StorySeed = (trpc, queryClient) => {
       isDiscordAdmin: true,
       customsHistoryAvailable: true,
       hallOfFameEnabled: true,
-      mvpVotesEnabled: true,
       permissions: [...ALL_PERMISSIONS],
     },
   ]);
@@ -105,7 +104,6 @@ const seedTwoGuilds: StorySeed = (trpc, queryClient) => {
       isDiscordAdmin: true,
       customsHistoryAvailable: true,
       hallOfFameEnabled: true,
-      mvpVotesEnabled: true,
       permissions: [...ALL_PERMISSIONS],
     },
     {
@@ -116,7 +114,6 @@ const seedTwoGuilds: StorySeed = (trpc, queryClient) => {
       isDiscordAdmin: false,
       customsHistoryAvailable: false,
       hallOfFameEnabled: false,
-      mvpVotesEnabled: false,
       permissions: [{ resource: "reports", action: "read" }],
     },
   ]);

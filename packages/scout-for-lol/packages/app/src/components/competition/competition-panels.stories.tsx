@@ -49,7 +49,6 @@ function seedPermissions(permissions: Permission[]): StorySeed {
           isDiscordAdmin: false,
           customsHistoryAvailable: true,
           hallOfFameEnabled: true,
-          mvpVotesEnabled: false,
           permissions,
         },
       ],

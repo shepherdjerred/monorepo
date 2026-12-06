@@ -4,12 +4,9 @@ import {
   EXPLORE_SKILLS,
   exploreSkillIndexSection,
   renderExploreSkillBody,
-  type ExploreSkillContext,
 } from "#src/explore/skills/registry.ts";
 import type { ExploreSurface } from "#src/explore/surface.ts";
 import { describe, expect, test } from "vitest";
-
-const WEB_CONTEXT: ExploreSkillContext = { surface: "web" };
 
 function skillsOn(surface: ExploreSurface): string[] {
   return enabledExploreSkills({ surface }).map((candidate) => candidate.name);
@@ -47,12 +44,10 @@ describe("enabledExploreSkills", () => {
     expect(names).not.toContain("clash");
     expect(names).not.toContain("creation");
     expect(names).not.toContain("bryan-bucks");
-    expect(names).not.toContain("mvp-votes");
   });
 
   test("capability flags gate their skills", () => {
     const names = enabledExploreSkills({
-      mvpVotes: { currentTime: "2026-08-29T00:00:00.000Z" },
       dares: true,
       challenges: true,
       clash: true,
@@ -60,7 +55,6 @@ describe("enabledExploreSkills", () => {
       surface: "web",
     }).map((candidate) => candidate.name);
     expect(names).not.toContain("bryan-bucks");
-    expect(names).toContain("mvp-votes");
     expect(names).toContain("dares");
     expect(names).toContain("challenges");
     expect(names).toContain("clash");
@@ -69,7 +63,6 @@ describe("enabledExploreSkills", () => {
 
   test("every surface offers the same capability skills", () => {
     const options = {
-      mvpVotes: { currentTime: "2026-08-29T00:00:00.000Z" },
       dares: true,
       challenges: true,
       clash: true,
@@ -125,7 +118,7 @@ describe("enabledExploreSkills", () => {
       desktopSkills({ liveGame: false, proactiveCoach: true }),
     ).not.toContain("coach-proactive");
     expect(skill("coach-proactive").capability).toBe("proactive-coach");
-    const body = renderExploreSkillBody(skill("coach-proactive"), WEB_CONTEXT);
+    const body = renderExploreSkillBody(skill("coach-proactive"));
     expect(body).toContain("Content limit");
     expect(body).toContain("enemy cooldowns");
     expect(body).toContain("summoner spell timers");
@@ -139,17 +132,14 @@ describe("enabledExploreSkills", () => {
       "pre-game-plan",
       "in-game-coach",
     ]) {
-      const body = renderExploreSkillBody(skill(name), WEB_CONTEXT);
+      const body = renderExploreSkillBody(skill(name));
       expect(body, name).toContain("Content limit");
       expect(body, name).toContain("enemy cooldowns");
       expect(body, name).toContain("summoner spell timers");
       expect(body, name).toContain("fog");
       expect(body, name).toContain("hidden champion-select identities");
     }
-    const select = renderExploreSkillBody(
-      skill("champ-select-coach"),
-      WEB_CONTEXT,
-    );
+    const select = renderExploreSkillBody(skill("champ-select-coach"));
     expect(select).toContain("two to four options");
     expect(select).toContain("never as an instruction");
     expect(skill("champ-select-coach").tripwires.join(" ")).toContain(
@@ -158,7 +148,7 @@ describe("enabledExploreSkills", () => {
   });
 
   test("game-review covers the post-game section under the same limit", () => {
-    const body = renderExploreSkillBody(skill("game-review"), WEB_CONTEXT);
+    const body = renderExploreSkillBody(skill("game-review"));
     expect(body).toContain("`postgame` section");
     expect(body).toContain("hidden champion-select identities");
     expect(skill("game-review").capability).toBe("always");
@@ -174,19 +164,15 @@ describe("enabledExploreSkills", () => {
 
 describe("skill bodies", () => {
   test("every enabled body renders without an unresolved placeholder", () => {
-    const context: ExploreSkillContext = {
-      mvpVotes: { currentTime: "2026-08-29T00:00:00.000Z" },
-      surface: "web",
-    };
     for (const candidate of EXPLORE_SKILLS) {
-      const body = renderExploreSkillBody(candidate, context);
+      const body = renderExploreSkillBody(candidate);
       expect(body).not.toMatch(/\{\{[a-z][a-z0-9]*\}\}/i);
       expect(body.length).toBeGreaterThan(0);
     }
   });
 
   test("loadouts separates match inventories from aggregate item queries", () => {
-    const body = renderExploreSkillBody(skill("loadouts"), WEB_CONTEXT);
+    const body = renderExploreSkillBody(skill("loadouts"));
     expect(body).toContain("`item0` through `item6`");
     expect(body).toContain("summoner1_id");
     expect(body).toContain("stat_perk_*");
@@ -200,18 +186,8 @@ describe("skill bodies", () => {
     expect(skill("loadouts").outputFor).toBeUndefined();
   });
 
-  test("mvp-votes interpolates the turn timestamp and keeps the ScoutQL tripwire", () => {
-    const body = renderExploreSkillBody(skill("mvp-votes"), {
-      mvpVotes: { currentTime: "2026-08-29T00:00:00.000Z" },
-      surface: "web",
-    });
-    expect(body).toContain("2026-08-29T00:00:00.000Z");
-    expect(body).toContain("not Riot honors");
-    expect(body).toContain("set queryText to null");
-  });
-
   test("creation keeps its load-bearing rules", () => {
-    const body = renderExploreSkillBody(skill("creation"), WEB_CONTEXT);
+    const body = renderExploreSkillBody(skill("creation"));
     expect(body).toContain(
       "Call list_creation_targets before proposing any creation",
     );
@@ -226,7 +202,7 @@ describe("skill bodies", () => {
   });
 
   test("challenges keeps its load-bearing rules", () => {
-    const body = renderExploreSkillBody(skill("challenges"), WEB_CONTEXT);
+    const body = renderExploreSkillBody(skill("challenges"));
     expect(body).toContain(
       "New challenges are authored from scratch without a source template",
     );
@@ -235,7 +211,7 @@ describe("skill bodies", () => {
   });
 
   test("clash keeps its load-bearing rules", () => {
-    const body = renderExploreSkillBody(skill("clash"), WEB_CONTEXT);
+    const body = renderExploreSkillBody(skill("clash"));
     expect(body).toContain("get_clash_schedule");
     expect(body).toContain("get_clash_roster");
     expect(body).toContain("get_clash_history");
@@ -254,12 +230,8 @@ describe("skill bodies", () => {
   });
 
   test("no body carries a v1 clause the language no longer has", () => {
-    const context: ExploreSkillContext = {
-      mvpVotes: { currentTime: "2026-08-29T00:00:00.000Z" },
-      surface: "web",
-    };
     for (const candidate of EXPLORE_SKILLS) {
-      const body = renderExploreSkillBody(candidate, context);
+      const body = renderExploreSkillBody(candidate);
       for (const clause of ["DURING", "ANALYZE", "BUCKET BY", "COMPARE TO"]) {
         expect(body).not.toContain(clause);
       }

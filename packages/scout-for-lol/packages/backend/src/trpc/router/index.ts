@@ -26,7 +26,6 @@ import { feedbackRouter } from "#src/trpc/router/feedback.router.ts";
 import { guildRouter } from "#src/trpc/router/guild.router.ts";
 import { hallRouter } from "#src/trpc/router/hall.router.ts";
 import { installAttributionRouter } from "#src/trpc/router/install-attribution.router.ts";
-import { mvpVotesRouter } from "#src/trpc/router/mvp-votes.router.ts";
 import { operationsRouter } from "#src/trpc/router/operations/operations.router.ts";
 import { playerRouter } from "#src/trpc/router/player.router.ts";
 import { reportRouter } from "#src/trpc/router/report.router.ts";
@@ -68,7 +67,6 @@ export const appRouter = router({
   clash: clashRouter,
   duel: duelRouter,
   operations: operationsRouter,
-  mvpVotes: mvpVotesRouter,
   scoutClient: scoutClientRouter,
 });
 
