@@ -97,10 +97,13 @@ install_livemap() {
   fi
   install_livemap_directory "$(dirname "$target")" "$data_owner" "$data_group"
   install_livemap_directory "$target" "$data_owner" "$data_group"
+  # Create subdirectories top-down so nested paths (e.g. storm/brand) receive
+  # exact owner/group/mode at every level; install -d applies -m/-o/-g to the leaf only.
+  while IFS= read -r -d '' directory; do
+    install_livemap_directory "$target/${directory#"$source/"}" "$data_owner" "$data_group"
+  done < <(find "$source" -mindepth 1 -type d -print0)
   while IFS= read -r -d '' file; do
     destination=$target/${file#"$source/"}
-    directory=$(dirname "$destination")
-    install_livemap_directory "$directory" "$data_owner" "$data_group"
     install -m 0664 -o "$data_owner" -g "$data_group" "$file" "$destination"
   done < <(find "$source" -type f -print0)
 }

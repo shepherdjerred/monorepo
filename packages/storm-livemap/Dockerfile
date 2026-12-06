@@ -27,7 +27,7 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/storm-livemap'
 
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/storm-livemap packages/storm-theme packages/loaded packages/eslint-config ./
+COPY --parents tsconfig.base.json packages/storm-livemap packages/storm-theme packages/loaded ./
 RUN cd packages/storm-livemap && bun run build
 
 FROM scratch AS dist
