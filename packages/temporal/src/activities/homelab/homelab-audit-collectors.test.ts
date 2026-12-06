@@ -1,13 +1,19 @@
-import { describe, expect, test } from "vitest";
+import { TypedSearchAttributes } from "@temporalio/common";
+import { describe, expect, test, vi } from "vitest";
 import { ciPipelineFinding } from "./homelab-audit-ci.ts";
 import {
   interpretArgoApplications,
   prometheusCount,
   PrometheusResultSchema,
 } from "./homelab-audit-collectors.ts";
+import { collectTemporalNamespaceWithDeps } from "./audit/temporal-health.ts";
 import { temporalHealthQueries } from "./audit/temporal-queries.ts";
 import { interpretKubernetesWorkloads } from "./homelab-audit-kubernetes.ts";
 import { buildHomelabAuditReport } from "#activities/homelab/homelab-audit-report.ts";
+import {
+  TEMPORAL_SCHEDULED_BY_ID,
+  type ScheduleHealthReader,
+} from "#activities/ops/temporal-schedules-client.ts";
 
 describe("homelab audit collector interpretation", () => {
   test("does not mistake a healthy manual Argo application for broken automation", () => {
@@ -213,5 +219,192 @@ describe("GCX Prometheus evidence", () => {
         data: { resultType: "vector", result: [] },
       }),
     ).toThrow();
+  });
+});
+
+describe("bounded Temporal namespace health collection", () => {
+  const now = new Date("2026-10-09T12:00:00.000Z");
+  const queries = temporalHealthQueries(now);
+
+  function createScheduleReader(
+    scheduleIds: readonly string[],
+    listCompletedActions: ScheduleHealthReader["listCompletedActions"],
+  ): {
+    reader: ScheduleHealthReader;
+    readScopes: number[];
+  } {
+    const readScopes: number[] = [];
+    const reader: ScheduleHealthReader = {
+      withReadScope: (scope, operation) => {
+        readScopes.push(scope.deadline);
+        return operation();
+      },
+      list: async function* () {
+        for (const scheduleId of scheduleIds) {
+          yield { scheduleId };
+        }
+      },
+      describeSchedule: (scheduleId) =>
+        Promise.resolve({
+          action: {
+            type: "startWorkflow",
+            workflowType: "scheduledWork",
+            taskQueue: "infra",
+            workflowId: `${scheduleId}-wf`,
+          },
+          state: { paused: false },
+          info: {
+            // Recent ring only contains newer actions (older failed action aged out).
+            recentActions: [
+              {
+                scheduledAt: new Date("2026-10-09T11:00:00.000Z"),
+                takenAt: new Date("2026-10-09T11:00:00.000Z"),
+                action: {
+                  type: "startWorkflow" as const,
+                  workflow: {
+                    workflowId: `${scheduleId}-recent`,
+                    firstExecutionRunId: `${scheduleId}-recent-run`,
+                  },
+                },
+              },
+            ],
+            nextActionTimes: [new Date("2026-10-09T13:00:00.000Z")],
+            numActionsTaken: 50,
+            numActionsMissedCatchupWindow: 0,
+            numActionsSkippedOverlap: 0,
+            createdAt: new Date("2026-01-01T00:00:00.000Z"),
+            lastUpdatedAt: undefined,
+            runningActions: [],
+          },
+        }),
+      describeExecution: () => Promise.resolve({ status: "COMPLETED" }),
+      listCompletedActions,
+    };
+    return { reader, readScopes };
+  }
+
+  test("recovers failures outside recentActions via bounded per-schedule queries without any unbounded scan", async () => {
+    const listCompletedActions = vi.fn<
+      ScheduleHealthReader["listCompletedActions"]
+    >((_since, firstForSchedule) => {
+      if (firstForSchedule === "flaky-schedule") {
+        return Promise.resolve([
+          {
+            scheduleId: "flaky-schedule",
+            workflowId: "flaky-schedule-completed-0200",
+            scheduledAt: "2026-10-09T02:00:00.000Z",
+            closedAt: "2026-10-09T02:01:00.000Z",
+          },
+        ]);
+      }
+      return Promise.resolve([]);
+    });
+
+    const { reader, readScopes } = createScheduleReader(
+      ["healthy-1", "healthy-2", "flaky-schedule"],
+      listCompletedActions,
+    );
+
+    const failedWorkflows = [
+      {
+        workflowId: "flaky-schedule-failed-0100",
+        runId: "run-0100",
+        type: "scheduledWork",
+        startTime: new Date("2026-10-09T01:00:00.000Z"),
+        typedSearchAttributes: new TypedSearchAttributes([
+          { key: TEMPORAL_SCHEDULED_BY_ID, value: "flaky-schedule" },
+        ]),
+        raw: { firstRunId: "run-0100" },
+      },
+      {
+        workflowId: "flaky-schedule-failed-0300",
+        runId: "run-0300",
+        type: "scheduledWork",
+        startTime: new Date("2026-10-09T03:00:00.000Z"),
+        typedSearchAttributes: new TypedSearchAttributes([
+          { key: TEMPORAL_SCHEDULED_BY_ID, value: "flaky-schedule" },
+        ]),
+        raw: { firstRunId: "run-0300" },
+      },
+      {
+        workflowId: "unscheduled-failed",
+        runId: "run-unscheduled",
+        type: "adHocWork",
+        startTime: new Date("2026-10-09T04:00:00.000Z"),
+        typedSearchAttributes: new TypedSearchAttributes(),
+        raw: { firstRunId: "run-unscheduled" },
+      },
+    ];
+
+    const result = await collectTemporalNamespaceWithDeps("prod", queries, {
+      reader,
+      now,
+      listWorkflows: async function* (query) {
+        if (query === queries.failed) {
+          for (const workflow of failedWorkflows) {
+            yield workflow;
+          }
+        }
+      },
+      describeWorkflow: (workflowId) =>
+        Promise.resolve({
+          runId: `latest-${workflowId}`,
+          status: { name: "FAILED" as const },
+          raw: {},
+        }),
+    });
+
+    // Zero unbounded scans (`firstForSchedule === undefined`) and healthy schedules skipped.
+    expect(listCompletedActions).toHaveBeenCalledTimes(1);
+    expect(listCompletedActions).toHaveBeenCalledWith(
+      new Date("2026-10-09T01:00:00.000Z"),
+      "flaky-schedule",
+    );
+    expect(
+      listCompletedActions.mock.calls.every(
+        ([, firstForSchedule]) => firstForSchedule !== undefined,
+      ),
+    ).toBe(true);
+    // Both inspectScheduleHealth and the bounded completion lookup run inside read scopes.
+    expect(readScopes).toHaveLength(2);
+
+    const byId = new Map(
+      result.failed.map((workflow) => [workflow.workflowId, workflow]),
+    );
+    expect(byId.get("flaky-schedule-failed-0100")?.recoveredBy).toBe(
+      "schedule flaky-schedule completed a later action flaky-schedule-completed-0200",
+    );
+    expect(byId.get("flaky-schedule-failed-0300")?.recoveredBy).toBeUndefined();
+    expect(byId.get("unscheduled-failed")?.recoveredBy).toBeUndefined();
+    expect(result.scheduleCount).toBe(3);
+  });
+
+  test("issues zero completion queries when there are no failed scheduled workflows", async () => {
+    const listCompletedActions = vi.fn<
+      ScheduleHealthReader["listCompletedActions"]
+    >(() => Promise.resolve([]));
+    const { reader, readScopes } = createScheduleReader(
+      ["healthy-1", "healthy-2", "healthy-3"],
+      listCompletedActions,
+    );
+
+    const result = await collectTemporalNamespaceWithDeps("prod", queries, {
+      reader,
+      now,
+      listWorkflows: async function* () {
+        // No failed or stalled workflows.
+      },
+      describeWorkflow: () =>
+        Promise.resolve({
+          runId: "unused",
+          status: { name: "COMPLETED" as const },
+          raw: {},
+        }),
+    });
+
+    expect(listCompletedActions).not.toHaveBeenCalled();
+    expect(readScopes).toHaveLength(1);
+    expect(result.failed).toEqual([]);
+    expect(result.scheduleCount).toBe(3);
   });
 });

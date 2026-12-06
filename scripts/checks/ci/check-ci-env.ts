@@ -227,7 +227,7 @@ export type RequiredEnv = {
 /**
  * Whether this file imports `requireEnv` from `scripts/lib/run.ts`. Resolving
  * the import is the point: `packages/toolkit/src/lib/config.ts`,
- * `activities/gcx-context.ts`, `activities/glitter-corpus-store.ts` and
+ * `activities/glitter-corpus-store.ts` and
  * `llm-observability/src/config.ts` all export a differently-shaped helper of
  * the same or a similar name, and none of them is fed by the CI secret.
  */
