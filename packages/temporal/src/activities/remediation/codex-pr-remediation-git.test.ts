@@ -66,10 +66,11 @@ describe("remediationAgentEnv and remediationDenyReadPaths", () => {
     expect(env["DOCKERHUB_READ_CONFIG_JSON"]).toBeUndefined();
   });
 
-  test("denies secret mounts and container/worker procfs paths", () => {
+  test("denies secret mounts, git backup mirrors, and container/worker procfs paths", () => {
     const denied = remediationDenyReadPaths(4242);
     expect(denied).toContain("/run/secrets");
     expect(denied).toContain("/var/run/secrets");
+    expect(denied).toContain("/var/lib/git-backups");
     expect(denied).toContain("/proc/1");
     expect(denied).toContain("/proc/4242");
   });
