@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.towns.adapter.paper;
 import com.shepherdjerred.thestorm.core.players.KnownPlayer;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.town.PlayerRef;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -52,14 +53,12 @@ final class Names {
             .whenCompleteAsync(
                 (found, failure) -> {
                   if (failure != null || found == null) {
-                    sender.sendMessage(Notices.error("Could not look up " + name + "; try again."));
+                    sender.sendMessage(Notices.error(TownsCopy.commonPlayerLookupFailed(name)));
                     return;
                   }
                   found.ifPresentOrElse(
                       player -> then.accept(new PlayerRef(player.uuid(), player.lastName())),
-                      () ->
-                          sender.sendMessage(
-                              Notices.error("Nobody called " + name + " has played here.")));
+                      () -> sender.sendMessage(Notices.error(TownsCopy.commonPlayerUnknown(name))));
                 },
                 scheduler.mainThread());
   }

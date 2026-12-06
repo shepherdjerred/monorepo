@@ -6,6 +6,7 @@ import static com.mojang.brigadier.arguments.StringArgumentType.word;
 import com.mojang.brigadier.Command;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.towns.app.PlotRentals;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.LinkedHashMap;
 import java.util.UUID;
@@ -53,7 +54,7 @@ final class PlotCommands {
                 start(
                     c.getSource().getSender(),
                     () -> packed.confirm((Player) c.getSource().getSender()),
-                    "Your shop has been unpacked.")));
+                    TownsCopy.plotUnpacked())));
     root.then(
         Commands.literal("cancel")
             .requires(source -> source.getSender() instanceof Player)
@@ -61,7 +62,7 @@ final class PlotCommands {
               packed.cancel(((Player) c.getSource().getSender()).getUniqueId());
               c.getSource()
                   .getSender()
-                  .sendMessage(Notices.info(Notices.PROTECTION, "Preview cancelled."));
+                  .sendMessage(Notices.info(Notices.PROTECTION, TownsCopy.plotPreviewCancelled()));
               return Command.SINGLE_SUCCESS;
             }));
     root.then(
@@ -76,7 +77,7 @@ final class PlotCommands {
                                 packed.reissue(
                                     ((Player) c.getSource().getSender()).getUniqueId(),
                                     UUID.fromString(getString(c, "id"))),
-                            "Replacement sent to /mail. Previous copies are now invalid."))));
+                            TownsCopy.plotReissued()))));
     root.then(
         Commands.literal("admin")
             .requires(source -> source.getSender().hasPermission(RegionCommands.ADMIN_PERMISSION))
@@ -88,7 +89,7 @@ final class PlotCommands {
                                 start(
                                     c.getSource().getSender(),
                                     () -> packed.rollback(UUID.fromString(getString(c, "id"))),
-                                    "Placement rolled back. The packed shop can be used again."))))
+                                    TownsCopy.adminPlotRollbackDone()))))
             .then(
                 Commands.literal("baseline")
                     .then(
@@ -97,7 +98,7 @@ final class PlotCommands {
                                 start(
                                     c.getSource().getSender(),
                                     () -> resetting.baseline(getString(c, "id")),
-                                    "Recovery baseline saved."))))
+                                    TownsCopy.adminPlotBaselineSaved()))))
             .then(
                 Commands.literal("reconcile")
                     .then(
@@ -110,7 +111,7 @@ final class PlotCommands {
                         Commands.argument("operation", word())
                             .executes(c ->
                                 status(c.getSource().getSender(), getString(c, "operation"))))));
-    commands.register(root.build(), "Protected holdings, weekly shops and recovered builds");
+    commands.register(root.build(), TownsCopy.commandPlotDescription());
   }
 
   private int list(CommandSender sender) {
@@ -119,24 +120,23 @@ final class PlotCommands {
       var owners =
           lease
               .map(value -> value.owner().toString())
-              .orElseGet(() -> def.owners().isEmpty() ? "unowned" : def.owners().toString());
+              .orElseGet(() ->
+                  def.owners().isEmpty() ? TownsCopy.plotListUnowned() : def.owners().toString());
       sender.sendMessage(
           Notices.info(
               Notices.PROTECTION,
-              def.id() + " — " + def.name() + " (" + def.kind() + "): " + owners));
-      sender.sendMessage(Notices.info(Notices.PROTECTION, "Bounds: " + def.area()));
+              TownsCopy.plotListEntry(def.id(), def.name(), def.kind(), owners)));
+      sender.sendMessage(Notices.info(Notices.PROTECTION, TownsCopy.plotListBounds(def.area())));
       sender.sendMessage(Notices.info(Notices.PROTECTION, def.provenance()));
       if (def.weeklyRent() > 0) {
         sender.sendMessage(
             Notices.info(
                 Notices.PROTECTION,
-                "Rent: "
-                    + def.weeklyRent()
-                    + " CR/week, manual renewal. "
-                    + lease
-                        .map(value ->
-                            "Paid through " + value.paidThrough() + "; seven-day grace follows.")
-                        .orElseGet(() -> "Use /plot rent " + def.id() + ".")));
+                TownsCopy.plotListRent(
+                    def.weeklyRent(),
+                    lease
+                        .map(value -> TownsCopy.plotListRentPaid(value.paidThrough()))
+                        .orElseGet(() -> TownsCopy.plotListRentAvailable(def.id())))));
       }
     }
     return Command.SINGLE_SUCCESS;
@@ -157,13 +157,7 @@ final class PlotCommands {
                         player.sendMessage(
                             Notices.info(
                                 Notices.PROTECTION,
-                                "Plot "
-                                    + lease.parcelId()
-                                    + " is paid through "
-                                    + lease.paidThrough()
-                                    + ". Use /plot renew "
-                                    + lease.parcelId()
-                                    + " to add a week."));
+                                TownsCopy.plotPaid(lease.parcelId(), lease.paidThrough())));
                     case Result.Err(var reason) ->
                         player.sendMessage(Notices.error(Notices.PROTECTION, reason));
                   }
@@ -191,7 +185,7 @@ final class PlotCommands {
       sender.sendMessage(
           Notices.error(
               Notices.PROTECTION,
-              e.getMessage() == null ? "Invalid plot command." : e.getMessage()));
+              e.getMessage() == null ? TownsCopy.plotInvalidCommand() : e.getMessage()));
     }
     return Command.SINGLE_SUCCESS;
   }
@@ -259,6 +253,6 @@ final class PlotCommands {
             Notices.PROTECTION,
             cause instanceof IllegalArgumentException && cause.getMessage() != null
                 ? cause.getMessage()
-                : "Plot operation needs reconciliation. Any saved shop archive is retained."));
+                : TownsCopy.plotOperationFailed()));
   }
 }

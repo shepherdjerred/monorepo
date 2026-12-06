@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import java.util.List;
 import java.util.Optional;
 import net.kyori.adventure.text.Component;
@@ -36,8 +37,8 @@ final class ReturnToken {
   static ItemStack item(Player player, Location death, int shown) {
     var stack = new ItemStack(Material.RECOVERY_COMPASS);
     stack.editMeta(meta -> {
-      meta.displayName(Component.text("Return"));
-      meta.lore(List.of(Component.text(shown + " left.")));
+      meta.displayName(Component.text(EssentialsCopy.returnTokenName()));
+      meta.lore(List.of(Component.text(EssentialsCopy.returnTokenLoreCharges(shown))));
       var data = meta.getPersistentDataContainer();
       data.set(OWNER, PersistentDataType.STRING, player.getUniqueId().toString());
       data.set(WORLD, PersistentDataType.STRING, death.getWorld().getName());
@@ -77,8 +78,7 @@ final class ReturnToken {
       var empty = emptyStorageSlot(inventory);
       if (empty == -1) {
         player.getWorld().dropItem(Positions.current(player), item);
-        player.sendActionBar(
-            Component.text("Your inventory is full, so Return was dropped at your feet."));
+        player.sendActionBar(Component.text(EssentialsCopy.returnTokenDroppedInventoryFull()));
         return;
       }
       inventory.setItem(empty, at);

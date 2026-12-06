@@ -18,6 +18,7 @@ import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.essentials.app.GuardRegistry;
 import com.shepherdjerred.thestorm.essentials.app.StaffState;
 import com.shepherdjerred.thestorm.essentials.app.StaffStore;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import io.papermc.paper.command.brigadier.Commands;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -98,13 +99,13 @@ final class StaffCommands {
       var args = words();
       if (index >= args.length)
         throw new IllegalArgumentException(
-            "Usage: /" + requireNonNull(tools.definitions.get(command)).usage());
+            EssentialsCopy.adminStaffUsage(requireNonNull(tools.definitions.get(command)).usage()));
       return args[index];
     }
 
     Player self() {
       if (actor instanceof Player player) return player;
-      throw new IllegalArgumentException("Use this command in-game.");
+      throw new IllegalArgumentException(EssentialsCopy.adminStaffInGameOnly());
     }
 
     Player target(int index) {
@@ -117,7 +118,7 @@ final class StaffCommands {
 
     static void requireOthers(CommandSender actor, String command, Player target) {
       if (!allowsOthers(actor, command, target))
-        throw new IllegalArgumentException("You do not have permission for that action.");
+        throw new IllegalArgumentException(EssentialsCopy.adminStaffNoPermission());
     }
 
     static boolean allowsOthers(CommandSender actor, String command, Player target) {
@@ -127,7 +128,7 @@ final class StaffCommands {
 
     void require(String permission) {
       if (!actor.hasPermission(permission))
-        throw new IllegalArgumentException("You do not have permission for that action.");
+        throw new IllegalArgumentException(EssentialsCopy.adminStaffNoPermission());
     }
 
     void say(String text) {
@@ -147,7 +148,7 @@ final class StaffCommands {
     int number(int index, int min, int max) {
       var value = Integer.parseInt(word(index));
       if (value < min || value > max)
-        throw new IllegalArgumentException("Use a number from " + min + " to " + max + ".");
+        throw new IllegalArgumentException(EssentialsCopy.adminStaffNumberRange(min, max));
       return value;
     }
   }
@@ -241,13 +242,13 @@ final class StaffCommands {
         context.services().require(ManagedGameplay.class).enabled(ManagedGameplay.STAFF, id),
         enabled -> {
           if (!enabled) {
-            actor.sendMessage(Component.text("Staff tools are not enabled for you."));
+            actor.sendMessage(Component.text(EssentialsCopy.adminStaffNotEnabled()));
             return;
           }
           var request = new Request(this, actor, name, input);
           request.require("thestorm.essentials." + name);
           if (actor instanceof Player player && sealed.isSealed(player.getWorld()))
-            throw new IllegalArgumentException("Staff tools are unavailable in this world.");
+            throw new IllegalArgumentException(EssentialsCopy.adminStaffSealedWorld());
           if (!confirm(request)) return;
           var targets = snapshot(request);
           complete(
@@ -256,8 +257,7 @@ final class StaffCommands {
               _ -> {
                 request.require("thestorm.essentials." + name);
                 if (CONFIRMED.contains(name) && !targets.equals(snapshot(request)))
-                  throw new IllegalArgumentException(
-                      "Targets changed. Repeat the command to confirm again.");
+                  throw new IllegalArgumentException(EssentialsCopy.adminStaffTargetsChanged());
                 requireNonNull(definitions.get(name)).handler().accept(request);
               });
         });
@@ -278,12 +278,7 @@ final class StaffCommands {
     pending.put(
         request.actor(),
         new Pending(input, targets, now.plusSeconds(settings.confirmationSeconds())));
-    request.say(
-        "Repeat /"
-            + input
-            + " within "
-            + settings.confirmationSeconds()
-            + " seconds to confirm. Targets will be checked again.");
+    request.say(EssentialsCopy.adminStaffConfirmPrompt(input, settings.confirmationSeconds()));
     return false;
   }
 
@@ -347,21 +342,21 @@ final class StaffCommands {
                 context.plugin().getServer(), context.services().find(Nicknames.class), name)
             .orElse(null);
     if (target == null || !PlayerVisibility.visibleTo(actor, target))
-      throw new IllegalArgumentException("That player is not online.");
+      throw new IllegalArgumentException(EssentialsCopy.adminStaffPlayerNotOnline());
     if (sealed.isSealed(target.getWorld()))
-      throw new IllegalArgumentException("That player's world is sealed.");
+      throw new IllegalArgumentException(EssentialsCopy.adminStaffPlayerWorldSealed());
     return target;
   }
 
   void build(Request request, Location location) {
     if (sealed.isSealed(location) || !location.getWorld().getWorldBorder().isInside(location))
-      throw new IllegalArgumentException("This location is unavailable.");
+      throw new IllegalArgumentException(EssentialsCopy.adminStaffLocationUnavailable());
     if (protection.check(request.self().getUniqueId(), ProtectedAction.BUILD, location)
         instanceof Decision.Denied(var reason))
       throw new IllegalArgumentException(
-          "Land protection refuses this change: "
-              + net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
-                  .serialize(reason));
+          EssentialsCopy.adminStaffProtectionRefused(
+              net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                  .serialize(reason)));
   }
 
   void teleport(Request request, Player mover, Location location, boolean override) {
@@ -369,10 +364,10 @@ final class StaffCommands {
         || !Double.isFinite(location.getY())
         || !Double.isFinite(location.getZ())
         || !location.getWorld().getWorldBorder().isInside(location))
-      throw new IllegalArgumentException("Destination is outside the world border.");
+      throw new IllegalArgumentException(EssentialsCopy.adminStaffDestinationOutsideBorder());
     if (location.getY() < location.getWorld().getMinHeight()
         || location.getY() >= location.getWorld().getMaxHeight())
-      throw new IllegalArgumentException("Destination is outside the world's height range.");
+      throw new IllegalArgumentException(EssentialsCopy.adminStaffDestinationOutsideHeight());
     complete(
         request.actor(),
         location.getWorld().getChunkAtAsync(location),
@@ -382,11 +377,13 @@ final class StaffCommands {
   private void safeTeleport(Request request, Player mover, Location destination, boolean override) {
     var location =
         SafeLocations.nearestSafe(destination)
-            .orElseThrow(() -> new IllegalArgumentException("No safe landing found."));
+            .orElseThrow(
+                () -> new IllegalArgumentException(EssentialsCopy.adminStaffNoSafeLanding()));
     request.require("thestorm.essentials." + request.command());
     if (sealed.isSealed(mover.getWorld()) || sealed.isSealed(location))
-      throw new IllegalArgumentException("That world is sealed.");
-    if (!mover.isOnline()) throw new IllegalArgumentException("That player left.");
+      throw new IllegalArgumentException(EssentialsCopy.adminStaffWorldSealed());
+    if (!mover.isOnline())
+      throw new IllegalArgumentException(EssentialsCopy.adminStaffPlayerLeft());
     if (override) request.require("thestorm.essentials.teleport.override");
     else {
       var refusal = guards.check(mover.getUniqueId(), location);
@@ -401,12 +398,15 @@ final class StaffCommands {
       }
     }
     if (!location.getWorld().getWorldBorder().isInside(location))
-      throw new IllegalArgumentException("Destination is outside the world border.");
+      throw new IllegalArgumentException(EssentialsCopy.adminStaffDestinationOutsideBorder());
     complete(
         request.actor(),
         mover.teleportAsync(location),
         moved ->
-            request.say(moved ? "Teleported " + mover.getName() + "." : "Teleport was refused."));
+            request.say(
+                moved
+                    ? EssentialsCopy.adminStaffTeleported(mover.getName())
+                    : EssentialsCopy.adminStaffTeleportRefused()));
   }
 
   <T> void complete(CommandSender actor, CompletableFuture<T> future, Consumer<T> action) {
@@ -416,7 +416,7 @@ final class StaffCommands {
               if (actor instanceof Player player && !player.isOnline()) return;
               if (failure != null) {
                 context.logger().error("Staff operation failed", failure);
-                actor.sendMessage(Component.text("Could not complete that request."));
+                actor.sendMessage(Component.text(EssentialsCopy.adminStaffRequestFailed()));
                 return;
               }
               try {
@@ -425,7 +425,7 @@ final class StaffCommands {
                 actor.sendMessage(Component.text(requireNonNull(invalid.getMessage())));
               } catch (RuntimeException runtimeFailure) {
                 context.logger().error("Staff command failed", runtimeFailure);
-                actor.sendMessage(Component.text("Could not complete that staff command."));
+                actor.sendMessage(Component.text(EssentialsCopy.adminStaffCommandFailed()));
               }
             },
             context.scheduler().mainThread());

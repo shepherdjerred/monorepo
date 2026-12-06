@@ -12,6 +12,7 @@ import com.shepherdjerred.thestorm.core.protection.ReservedContainers;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.qol.app.BankBook;
 import com.shepherdjerred.thestorm.qol.app.store.BankStore;
+import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import com.shepherdjerred.thestorm.qol.domain.bank.BankAccess;
 import com.shepherdjerred.thestorm.qol.domain.bank.BankRole;
 import com.shepherdjerred.thestorm.qol.domain.bank.LimitSet;
@@ -65,7 +66,7 @@ import org.jspecify.annotations.Nullable;
  */
 final class Banks implements Listener {
 
-  static final String LABEL = "Bank";
+  static final String LABEL = QolCopy.labelBank();
 
   private static final int REACH = 5;
   private static final Duration NEXT_TICK = Duration.ofMillis(50);
@@ -132,7 +133,7 @@ final class Banks implements Listener {
             case SHELF, RELOAD -> {
               var text = readText(event);
               if (text.isEmpty()) {
-                Say.error(player, LABEL, "A shelf line must name an item, or say restack.");
+                Say.error(player, LABEL, QolCopy.bankErrorShelfLineInvalid());
                 yield false;
               }
               yield switch (kind.orElseThrow()) {
@@ -187,12 +188,12 @@ final class Banks implements Listener {
     event.setCancelled(true);
     var player = event.getPlayer();
     if (!ready(player) || !can(player, bank, BankRole.ADD)) {
-      Say.error(player, LABEL, "You cannot add items to that shelf.");
+      Say.error(player, LABEL, QolCopy.bankErrorCannotAddToShelf());
       return;
     }
     var key = item.getType().getKey().toString();
     if (shelf.materials().contains(key)) {
-      Say.info(player, LABEL, item.getType().getKey().getKey() + " is already on that shelf.");
+      Say.info(player, LABEL, QolCopy.bankInfoAlreadyOnShelf(item.getType().getKey().getKey()));
       return;
     }
     var materials = new LinkedHashSet<>(shelf.materials());
@@ -201,7 +202,7 @@ final class Banks implements Listener {
         bank.withShelfReplaced(
             new StoredShelf(
                 shelf.id(), shelf.sign(), shelf.container(), shelf.restack(), materials)));
-    Say.success(player, LABEL, "That shelf now accepts " + item.getType().getKey().getKey() + ".");
+    Say.success(player, LABEL, QolCopy.bankSuccessShelfAccepts(item.getType().getKey().getKey()));
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -276,7 +277,7 @@ final class Banks implements Listener {
             .isAllowed();
     if (!listed && !landAllows) {
       event.setCancelled(true);
-      Say.error(player, LABEL, "You cannot break that bank.");
+      Say.error(player, LABEL, QolCopy.bankErrorCannotBreak());
       return;
     }
     var shelf = bank.shelfAt(spot).orElse(null);
@@ -284,11 +285,11 @@ final class Banks implements Listener {
     var ownContainer = isBankBlock(bank, block);
     if (shelf != null && !ownSign && !ownContainer) {
       remember(bank.withoutShelf(shelf.id()));
-      Say.info(player, LABEL, "Shelf removed.");
+      Say.info(player, LABEL, QolCopy.bankInfoShelfRemoved());
       return;
     }
     forget(bank);
-    Say.info(player, LABEL, "Bank removed.");
+    Say.info(player, LABEL, QolCopy.bankInfoBankRemoved());
   }
 
   /** {@code /bank add}: links the container being looked at, with no sign. */
@@ -298,13 +299,17 @@ final class Banks implements Listener {
     }
     var block = lookedAt(player);
     if (block == null || !BankBlocks.isContainer(block)) {
-      Say.error(player, LABEL, "Look at a chest, barrel, copper chest or dispenser within reach.");
+      Say.error(player, LABEL, QolCopy.bankErrorLookAtContainer());
       return;
     }
     var spot = BankBlocks.spot(block);
     linkShelf(
         new ShelfLink(
-            player, spot, spot, new ShelfText(Set.of(), false), "Shelf linked to your bank."));
+            player,
+            spot,
+            spot,
+            new ShelfText(Set.of(), false),
+            QolCopy.bankSuccessShelfLinkedCommand()));
   }
 
   void find(Player player, String item) {
@@ -313,7 +318,7 @@ final class Banks implements Listener {
     }
     var material = Material.matchMaterial(item);
     if (material == null || material.isAir()) {
-      Say.error(player, LABEL, "Unknown item: " + item);
+      Say.error(player, LABEL, QolCopy.bankErrorUnknownItem(item));
       return;
     }
     var origin = requireNonNull(player.getLocation(), "an online player has a location");
@@ -331,10 +336,10 @@ final class Banks implements Listener {
       found(search, bank).ifPresent(lines::add);
     }
     if (lines.isEmpty()) {
-      Say.info(player, LABEL, "None of that within " + search.radius() + " blocks.");
+      Say.info(player, LABEL, QolCopy.bankInfoFindNone(search.radius()));
       return;
     }
-    Say.info(player, LABEL, "Found " + material.getKey().getKey() + ":");
+    Say.info(player, LABEL, QolCopy.bankInfoFindHeader(material.getKey().getKey()));
     lines.forEach(line -> Say.info(player, LABEL, line));
   }
 
@@ -356,15 +361,12 @@ final class Banks implements Listener {
       return Optional.empty();
     }
     return Optional.of(
-        count
-            + " "
-            + search.material().getKey().getKey()
-            + " at "
-            + container.x()
-            + " "
-            + container.y()
-            + " "
-            + container.z());
+        QolCopy.bankInfoFindEntry(
+            count,
+            search.material().getKey().getKey(),
+            container.x(),
+            container.y(),
+            container.z()));
   }
 
   void describe(Player player) {
@@ -373,21 +375,17 @@ final class Banks implements Listener {
     }
     var bank = lookedAtBank(player);
     if (bank == null) {
-      Say.info(player, LABEL, "Look at a bank, or use /bank add, find, list, access or quit.");
+      Say.info(player, LABEL, QolCopy.bankInfoHelp());
       return;
     }
     Say.info(
         player,
         LABEL,
-        "Bank at "
-            + bank.container().x()
-            + " "
-            + bank.container().y()
-            + " "
-            + bank.container().z()
-            + " with "
-            + bank.shelves().size()
-            + " shelves.");
+        QolCopy.bankInfoDescribe(
+            bank.container().x(),
+            bank.container().y(),
+            bank.container().z(),
+            bank.shelves().size()));
   }
 
   void list(Player player) {
@@ -396,16 +394,17 @@ final class Banks implements Listener {
     }
     var bank = lookedAtBank(player);
     if (bank == null || !can(player, bank, BankRole.OPEN)) {
-      Say.error(player, LABEL, "Look at a bank you can open.");
+      Say.error(player, LABEL, QolCopy.bankErrorLookAtOpenable());
       return;
     }
     if (bank.grants().isEmpty()) {
-      Say.info(
-          player, LABEL, "Nobody else is listed. Everyone else is " + config.fallbackRole() + ".");
+      Say.info(player, LABEL, QolCopy.bankInfoAccessEmpty(config.fallbackRole()));
       return;
     }
-    Say.info(player, LABEL, "Access list:");
-    bank.grants().forEach((id, role) -> Say.info(player, LABEL, name(id) + ": " + role));
+    Say.info(player, LABEL, QolCopy.bankInfoAccessHeader());
+    bank.grants()
+        .forEach(
+            (id, role) -> Say.info(player, LABEL, QolCopy.bankInfoAccessEntry(name(id), role)));
   }
 
   void grant(Player player, String name, @Nullable String roleName) {
@@ -414,7 +413,7 @@ final class Banks implements Listener {
     }
     var bank = lookedAtBank(player);
     if (bank == null || !can(player, bank, BankRole.MANAGE)) {
-      Say.error(player, LABEL, "Look at a bank you manage.");
+      Say.error(player, LABEL, QolCopy.bankErrorLookAtManaged());
       return;
     }
     var role = BankRole.OPEN;
@@ -422,7 +421,7 @@ final class Banks implements Listener {
       try {
         role = BankRole.valueOf(roleName.toUpperCase(Locale.ROOT));
       } catch (IllegalArgumentException e) {
-        Say.error(player, LABEL, "Role is open, add, remove or manage.");
+        Say.error(player, LABEL, QolCopy.bankErrorInvalidRole());
         return;
       }
     }
@@ -432,11 +431,11 @@ final class Banks implements Listener {
         name,
         id -> {
           if (!can(player, target, BankRole.MANAGE)) {
-            Say.error(player, LABEL, "You can no longer manage that bank.");
+            Say.error(player, LABEL, QolCopy.bankErrorNoLongerManaged());
             return;
           }
           if (id.equals(target.owner())) {
-            Say.error(player, LABEL, "The owner is always allowed.");
+            Say.error(player, LABEL, QolCopy.bankErrorOwnerAlwaysAllowed());
             return;
           }
           var current = book.get(target.id()).orElse(target);
@@ -444,9 +443,9 @@ final class Banks implements Listener {
           worldBanks.grant(granted, id);
           book.put(granted);
           runtime.onMain(store.save(granted), "save bank grant", saved -> {}, failed -> {});
-          Say.success(player, LABEL, name + " may " + chosen + ".");
+          Say.success(player, LABEL, QolCopy.bankSuccessGranted(name, chosen));
         },
-        () -> Say.error(player, LABEL, "No player named " + name + "."));
+        () -> Say.error(player, LABEL, QolCopy.bankErrorNoSuchPlayer(name)));
   }
 
   void revoke(Player player, String name) {
@@ -455,7 +454,7 @@ final class Banks implements Listener {
     }
     var bank = lookedAtBank(player);
     if (bank == null || !can(player, bank, BankRole.MANAGE)) {
-      Say.error(player, LABEL, "Look at a bank you manage.");
+      Say.error(player, LABEL, QolCopy.bankErrorLookAtManaged());
       return;
     }
     var target = bank;
@@ -464,13 +463,13 @@ final class Banks implements Listener {
         id -> {
           var current = book.get(target.id()).orElse(target);
           if (!current.grants().containsKey(id)) {
-            Say.error(player, LABEL, name + " is not on this bank.");
+            Say.error(player, LABEL, QolCopy.bankErrorNotOnBank(name));
             return;
           }
           remember(current.withoutGrant(id));
-          Say.success(player, LABEL, name + " was removed.");
+          Say.success(player, LABEL, QolCopy.bankSuccessRevoked(name));
         },
-        () -> Say.error(player, LABEL, "No player named " + name + "."));
+        () -> Say.error(player, LABEL, QolCopy.bankErrorNoSuchPlayer(name)));
   }
 
   void quit(Player player) {
@@ -479,19 +478,19 @@ final class Banks implements Listener {
     }
     var bank = lookedAtBank(player);
     if (bank == null) {
-      Say.error(player, LABEL, "Look at a bank.");
+      Say.error(player, LABEL, QolCopy.bankErrorLookAtBank());
       return;
     }
     if (player.getUniqueId().equals(bank.owner())) {
-      Say.error(player, LABEL, "You own this bank.");
+      Say.error(player, LABEL, QolCopy.bankErrorYouOwnBank());
       return;
     }
     if (!bank.grants().containsKey(player.getUniqueId())) {
-      Say.error(player, LABEL, "You are not on this bank.");
+      Say.error(player, LABEL, QolCopy.bankErrorYouAreNotOnBank());
       return;
     }
     remember(bank.withoutGrant(player.getUniqueId()));
-    Say.success(player, LABEL, "You left the bank.");
+    Say.success(player, LABEL, QolCopy.bankSuccessLeftBank());
   }
 
   /** Drops banks and shelves whose blocks are gone. Returns how many records were dropped. */
@@ -521,7 +520,7 @@ final class Banks implements Listener {
     if (!permitted(player, QolPermissions.BANK_CHECK)) {
       return;
     }
-    Say.info(player, LABEL, "Dropped " + sweep() + " missing banks and shelves.");
+    Say.info(player, LABEL, QolCopy.adminBankCheckDropped(sweep()));
   }
 
   void reload(Player player) {
@@ -533,9 +532,9 @@ final class Banks implements Listener {
         "reload banks",
         loaded -> {
           book.load(loaded);
-          Say.success(player, LABEL, "Loaded " + loaded.size() + " banks.");
+          Say.success(player, LABEL, QolCopy.adminBankReloadSuccess(loaded.size()));
         },
-        failed -> Say.error(player, LABEL, "Banks could not be reloaded."));
+        failed -> Say.error(player, LABEL, QolCopy.adminBankReloadFailed()));
   }
 
   private boolean createBank(Player player, Block sign) {
@@ -544,7 +543,7 @@ final class Banks implements Listener {
     }
     var container = BankBlocks.claimed(sign, config).orElse(null);
     if (container == null) {
-      Say.error(player, LABEL, "That sign needs a chest, barrel, copper chest or dispenser.");
+      Say.error(player, LABEL, QolCopy.bankErrorSignNeedsContainer());
       return false;
     }
     if (!usable(player, container)) {
@@ -552,7 +551,7 @@ final class Banks implements Listener {
     }
     var limits = limits(player);
     if (book.ownedBy(player.getUniqueId()) >= limits.banksPerPlayer()) {
-      Say.error(player, LABEL, "You already have " + limits.banksPerPlayer() + " banks.");
+      Say.error(player, LABEL, QolCopy.bankErrorLimitReached(limits.banksPerPlayer()));
       return false;
     }
     var containerSpot = BankBlocks.spot(container);
@@ -564,7 +563,7 @@ final class Banks implements Listener {
             containerSpot,
             Map.of(),
             List.of()));
-    Say.success(player, LABEL, "Bank created.");
+    Say.success(player, LABEL, QolCopy.bankSuccessCreated());
     return true;
   }
 
@@ -574,12 +573,16 @@ final class Banks implements Listener {
     }
     var container = BankBlocks.claimed(sign, config).orElse(null);
     if (container == null) {
-      Say.error(player, LABEL, "That sign needs a chest, barrel, copper chest or dispenser.");
+      Say.error(player, LABEL, QolCopy.bankErrorSignNeedsContainer());
       return false;
     }
     return linkShelf(
         new ShelfLink(
-            player, BankBlocks.spot(sign), BankBlocks.spot(container), text, "Shelf linked."));
+            player,
+            BankBlocks.spot(sign),
+            BankBlocks.spot(container),
+            text,
+            QolCopy.bankSuccessShelfLinked()));
   }
 
   private boolean linkShelf(ShelfLink link) {
@@ -590,7 +593,7 @@ final class Banks implements Listener {
     var done = link.done();
     var block = block(container).orElse(null);
     if (block == null || !BankBlocks.isContainer(block)) {
-      Say.error(player, LABEL, "That is not a container.");
+      Say.error(player, LABEL, QolCopy.bankErrorNotAContainer());
       return false;
     }
     if (!usable(player, block)) {
@@ -598,15 +601,15 @@ final class Banks implements Listener {
     }
     var bank = nearest(player, container, BankRole.ADD).orElse(null);
     if (bank == null) {
-      Say.error(player, LABEL, "No bank you can add to is within range.");
+      Say.error(player, LABEL, QolCopy.bankErrorNoBankInRange());
       return false;
     }
     if (bank.container().equals(container)) {
-      Say.error(player, LABEL, "That container is already the bank.");
+      Say.error(player, LABEL, QolCopy.bankErrorAlreadyTheBank());
       return false;
     }
     if (bank.shelves().size() >= limits(player).shelvesPerBank()) {
-      Say.error(player, LABEL, "That bank already has its shelves.");
+      Say.error(player, LABEL, QolCopy.bankErrorShelfLimitReached());
       return false;
     }
     var id = String.format(Locale.ROOT, "%08d-%s", bank.shelves().size(), randomUUID());
@@ -622,19 +625,19 @@ final class Banks implements Listener {
     var bank =
         book.bankOfShelf(spot).or(() -> book.bankOfShelf(BankBlocks.spot(sign))).orElse(null);
     if (bank == null) {
-      Say.error(player, LABEL, "That is not a shelf.");
+      Say.error(player, LABEL, QolCopy.bankErrorNotAShelf());
       return false;
     }
     var shelf = bank.shelfAt(spot).or(() -> bank.shelfAt(BankBlocks.spot(sign))).orElse(null);
     if (shelf == null || !can(player, bank, BankRole.ADD)) {
-      Say.error(player, LABEL, "You cannot change that shelf.");
+      Say.error(player, LABEL, QolCopy.bankErrorCannotChangeShelf());
       return false;
     }
     remember(
         bank.withShelfReplaced(
             new StoredShelf(
                 shelf.id(), shelf.sign(), shelf.container(), text.restack(), text.materials())));
-    Say.success(player, LABEL, "Shelf updated.");
+    Say.success(player, LABEL, QolCopy.bankSuccessShelfUpdated());
     return true;
   }
 
@@ -771,7 +774,7 @@ final class Banks implements Listener {
 
     private boolean usable(Player player, Block container) {
       if (reserved(container) || occupied(container)) {
-        Say.error(player, LABEL, "That container is already a shop, a bank or a shelf.");
+        Say.error(player, LABEL, QolCopy.bankErrorContainerOccupied());
         return false;
       }
       var denied = refusal(player.getUniqueId(), container).orElse(null);
@@ -1185,7 +1188,7 @@ final class Banks implements Listener {
     if (player.hasPermission(permission) || admin(player)) {
       return true;
     }
-    Say.error(player, LABEL, "You cannot do that.");
+    Say.error(player, LABEL, QolCopy.bankErrorNotPermitted());
     return false;
   }
 
@@ -1193,7 +1196,7 @@ final class Banks implements Listener {
     if (book.isLoaded()) {
       return true;
     }
-    Say.error(player, LABEL, "Banks are still loading.");
+    Say.error(player, LABEL, QolCopy.bankErrorLoading());
     return false;
   }
 

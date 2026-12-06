@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.expansion.ManagedGameplay;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Map;
 import java.util.TreeMap;
@@ -36,7 +37,7 @@ final class StaffGuide {
                       return 1;
                     }))
             .build(),
-        "Show your command guide");
+        EssentialsCopy.commandHelpDescription());
   }
 
   private void show(CommandSender sender, String requested) {
@@ -56,14 +57,11 @@ final class StaffGuide {
                 Component.text(
                     guide.containsKey(requested)
                         ? "/" + guide.get(requested)
-                        : "Use /help to see your commands."));
+                        : EssentialsCopy.helpUnknownCommand()));
             return;
           }
           sender.sendMessage(
-              Component.text(
-                  "Commands: /"
-                      + String.join(", /", guide.keySet())
-                      + ". Use /help <command> for usage."));
+              Component.text(EssentialsCopy.helpCommandList(String.join(", /", guide.keySet()))));
         });
   }
 

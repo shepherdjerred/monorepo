@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.towns.app.Change;
 import com.shepherdjerred.thestorm.towns.app.LockService;
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.land.BlockPos;
 import com.shepherdjerred.thestorm.towns.domain.lock.Lock;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockAccess;
@@ -114,12 +115,7 @@ final class LockListener implements Listener {
           && lock.options().type() == LockType.PASSWORD
           && !locks.knowsPassword(event.getPlayer().getUniqueId(), lock)) {
         locks.expectPassword(event.getPlayer().getUniqueId(), lock);
-        event
-            .getPlayer()
-            .sendMessage(
-                Notices.info(
-                    Notices.LOCKS,
-                    "Type this lock's password in chat. It lasts until you log out."));
+        event.getPlayer().sendMessage(Notices.info(Notices.LOCKS, TownsCopy.lockPasswordPrompt()));
       }
       event.setUseInteractedBlock(Event.Result.DENY);
       event.setUseItemInHand(Event.Result.DENY);
@@ -197,15 +193,15 @@ final class LockListener implements Listener {
     }
     var lock = service.book().all().stream().filter(found -> found.id().equals(lockId)).findFirst();
     if (lock.isEmpty()) {
-      player.sendMessage(Notices.error(Notices.LOCKS, "That lock is gone."));
+      player.sendMessage(Notices.error(Notices.LOCKS, TownsCopy.lockPasswordLockGone()));
       return;
     }
     if (!lock.get().options().password().equals(word)) {
-      player.sendMessage(Notices.error(Notices.LOCKS, "That password is wrong."));
+      player.sendMessage(Notices.error(Notices.LOCKS, TownsCopy.lockPasswordWrong()));
       return;
     }
     locks.grantPassword(player.getUniqueId(), lockId);
-    player.sendMessage(Notices.success(Notices.LOCKS, "Password accepted until you log out."));
+    player.sendMessage(Notices.success(Notices.LOCKS, TownsCopy.lockPasswordAccepted()));
   }
 
   @EventHandler(priority = EventPriority.LOW)
@@ -292,9 +288,7 @@ final class LockListener implements Listener {
       return;
     }
     if (service.isSettling()) {
-      player.sendMessage(
-          Notices.error(
-              Notices.LOCKS, "Locks are saving; try placing the container again shortly."));
+      player.sendMessage(Notices.error(Notices.LOCKS, TownsCopy.lockSavingTryAgain()));
       event.setCancelled(true);
       return;
     }
@@ -306,9 +300,7 @@ final class LockListener implements Listener {
     if (partner.isPresent()
         && locks.lockOf(partner.get()) == null
         && !player.getUniqueId().equals(placers.placedBy(partner.get()))) {
-      player.sendMessage(
-          Notices.error(
-              Notices.LOCKS, "That chest belongs to someone else; place yours separately."));
+      player.sendMessage(Notices.error(Notices.LOCKS, TownsCopy.lockPartnerChestOther()));
       event.setCancelled(true);
       return;
     }
@@ -344,10 +336,7 @@ final class LockListener implements Listener {
       block.breakNaturally();
       event
           .getPlayer()
-          .sendMessage(
-              Notices.error(
-                  Notices.LOCKS,
-                  "The container could not remember its owner and was returned; try again."));
+          .sendMessage(Notices.error(Notices.LOCKS, TownsCopy.lockPlacerNotRecorded()));
       return;
     }
     if (extendJoinedChest(event.getPlayer(), block, position)) {
@@ -462,10 +451,7 @@ final class LockListener implements Listener {
 
   /** Told when a placed block stays unlocked because its placer holds the most locks allowed. */
   private static String limitNotice(int limit) {
-    return "You hold "
-        + limit
-        + " locks, the most allowed, so this was placed unlocked. /unlock an old lock, then /lock"
-        + " this one to protect it.";
+    return TownsCopy.lockLimitPlacedUnlocked(limit);
   }
 
   private void revokeUnstoredPlacement(Player player, Block block, BlockPos position) {
@@ -473,9 +459,7 @@ final class LockListener implements Listener {
       block.breakNaturally();
       service.release(position);
     }
-    player.sendMessage(
-        Notices.error(
-            Notices.LOCKS, "The container could not be locked and was returned; try again."));
+    player.sendMessage(Notices.error(Notices.LOCKS, TownsCopy.lockAutoLockFailed()));
   }
 
   /** No container or hopper beside someone else's locked container, where it could reach in. */
@@ -656,10 +640,10 @@ final class LockListener implements Listener {
 
   private static String refusal(LockAccess.Movement movement) {
     return switch (movement) {
-      case PUT -> "This lock only accepts items.";
-      case TAKE -> "This lock only gives items.";
-      case LOOK, NONE -> "This lock is display only.";
-      case FULL -> "This lock is open.";
+      case PUT -> TownsCopy.lockMovementPutOnly();
+      case TAKE -> TownsCopy.lockMovementTakeOnly();
+      case LOOK, NONE -> TownsCopy.lockMovementDisplayOnly();
+      case FULL -> TownsCopy.lockMovementOpen();
     };
   }
 }

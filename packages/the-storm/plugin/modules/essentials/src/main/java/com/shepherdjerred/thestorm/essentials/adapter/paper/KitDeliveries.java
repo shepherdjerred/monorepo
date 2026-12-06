@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.essentials.adapter.paper;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.essentials.app.store.KitClaimStore;
 import com.shepherdjerred.thestorm.essentials.app.store.KitClaimStore.PendingKit;
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -106,8 +107,7 @@ final class KitDeliveries {
     }
     try {
       if (!items.give(online, kit.name())) {
-        Say.error(
-            online, Say.STORM, "Make room in your inventory to receive your starter supplies.");
+        Say.error(online, Say.STORM, EssentialsCopy.kitInventoryFull());
         finished(player);
         return;
       }
