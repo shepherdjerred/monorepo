@@ -8,6 +8,9 @@
 tokenEnv: DISCORD_BOT_TOKEN
 channelEnv: DISCORD_CHANNEL_ID
 
+# Public Discord invite URL shown when players run /discord in game.
+inviteUrl: "https://discord.gg/TvTCcWnYUT"
+
 # The bot's custom status while nobody is online and no game runs; otherwise
 # it shows the player count and running games. The bot is online only while
 # the server is awake, so Discord messages sent while it sleeps are not

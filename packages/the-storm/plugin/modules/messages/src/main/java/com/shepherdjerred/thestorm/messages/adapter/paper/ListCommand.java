@@ -29,7 +29,7 @@ public final class ListCommand {
     this.hostPresence = hostPresence;
   }
 
-  /** Registers {@code /list}. */
+  /** Registers {@code /list} and its common aliases. */
   public void register(Commands commands) {
     commands.register(
         Commands.literal("list")
@@ -38,7 +38,8 @@ public final class ListCommand {
               return Command.SINGLE_SUCCESS;
             })
             .build(),
-        "Show online players");
+        "Show online players",
+        java.util.List.of("who", "online", "players"));
   }
 
   void show(CommandSender sender) {
@@ -50,7 +51,10 @@ public final class ListCommand {
             + server.getMaxPlayers()
             + " players online: "
             + String.join(", ", names);
-    sender.sendMessage(HouseStyle.info("Players", Component.text(summary)));
+    sender.sendMessage(
+        sender instanceof Player
+            ? HouseStyle.info("Players", Component.text(summary))
+            : Component.text(summary));
   }
 
   java.util.List<String> visibleNames(CommandSender viewer) {

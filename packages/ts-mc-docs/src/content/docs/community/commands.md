@@ -9,7 +9,9 @@ For more commands, browse [help and tickets](/commands/help-and-tickets/), [trav
 
 | Goal                                      | Command                            | More information                                                           |
 | ----------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------- |
-| Read the welcome guide or rules           | `/guide`, `/rules`                 | [Your first session](/getting-started/)                                    |
+| Read the welcome guide, rules, or help    | `/help` (`/?`), `/guide`, `/rules` | [Your first session](/getting-started/)                                    |
+| Open server links, live map, or Discord   | `/links`, `/map`, `/discord`       | [Help and tickets](/commands/help-and-tickets/)                            |
+| Check who's online, ping, or playtime     | `/list`, `/ping`, `/playtime`      | [Chat and settings](/commands/chat-and-settings/)                          |
 | Find a place or choose a world            | `/rtp`, `/worlds`                  | [Worlds](/survival/worlds/)                                                |
 | Save or visit a home                      | `/sethome`, `/home`                | [Travel](/survival/travel/)                                                |
 | Return to spawn or your previous location | `/spawn`, `/back`                  | [Travel](/survival/travel/)                                                |

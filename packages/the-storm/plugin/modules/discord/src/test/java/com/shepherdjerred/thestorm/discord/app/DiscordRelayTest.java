@@ -25,6 +25,7 @@ final class DiscordRelayTest {
       new DiscordConfig(
           "DISCORD_BOT_TOKEN",
           "DISCORD_CHANNEL_ID",
+          "https://discord.gg/TvTCcWnYUT",
           "Awake",
           "D",
           20,

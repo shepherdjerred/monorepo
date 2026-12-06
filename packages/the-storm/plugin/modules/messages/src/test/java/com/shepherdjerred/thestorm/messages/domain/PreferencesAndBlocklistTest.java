@@ -87,4 +87,24 @@ final class PreferencesAndBlocklistTest {
     assertThatThrownBy(() -> new CommandBlocklist(Set.of(label)))
         .isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Test
+  void customRepliesAndNamespacedOnlyRulesWorkTogether() {
+    var blocklist =
+        new CommandBlocklist(
+            Set.of("secret"),
+            Set.of("?", "help"),
+            java.util.Map.of("pl", "plugins", "about", "version"));
+
+    assertThat(blocklist.customReplyForMessage("/pl")).contains("plugins");
+    assertThat(blocklist.customReplyForMessage("/bukkit:pl")).contains("plugins");
+    assertThat(blocklist.customReplyForMessage("/ABOUT")).contains("version");
+    assertThat(blocklist.blocksMessage("/bukkit:?")).isTrue();
+    assertThat(blocklist.blocksMessage("/minecraft:help")).isTrue();
+    assertThat(blocklist.blocksMessage("/?")).isFalse();
+    assertThat(blocklist.blocksMessage("/help")).isFalse();
+    assertThat(blocklist.hidesFromClient("bukkit:pl")).isTrue();
+    assertThat(blocklist.hidesFromClient("secret")).isTrue();
+    assertThat(blocklist.hidesFromClient("about")).isFalse();
+  }
 }

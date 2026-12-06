@@ -13,5 +13,9 @@ description: Choose channels and manage messages.
 | `/msg <player> <message>` (`/tell`, `/whisper`, `/w`, `/m`, `/pm`, `/dm`, `/message`), `/r <message>` (`/reply`) | Send or reply to a private message.                                 |
 | `/ignore [player]`, `/unignore <player>`                                                                         | List ignored players, ignore a player, or restore their chat.       |
 | `/afk` (`/away`)                                                                                                 | Toggle your away status.                                            |
+| `/list` (`/who`, `/online`, `/players`)                                                                          | Show who is currently online.                                       |
+| `/ping`, `/playtime`, `/seen [player]`, `/stats [player]`                                                        | Check latency, playtime, last-seen status, or player analytics.     |
+| `/coords` (`/getpos`, `/whereami`), `/compass`, `/depth`                                                         | Check your coordinates, facing direction, or elevation.             |
+| `/toggle-tips`                                                                                                   | Turn periodic chat tips on or off.                                  |
 
 See [chat and mail](/community/chat-and-mail/).

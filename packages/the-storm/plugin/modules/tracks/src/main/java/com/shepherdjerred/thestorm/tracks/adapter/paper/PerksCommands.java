@@ -51,7 +51,7 @@ final class PerksCommands {
   }
 
   void register(Commands commands) {
-    commands.register(perks(), "Shows and buys track levels");
+    commands.register(perks(), "Shows and buys track levels", List.of("ranks", "tracks"));
   }
 
   /** Drops {@code player}'s open confirmation when they leave. */

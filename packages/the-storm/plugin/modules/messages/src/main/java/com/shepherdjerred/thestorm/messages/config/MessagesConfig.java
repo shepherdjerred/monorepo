@@ -50,6 +50,19 @@ public record MessagesConfig(
     }
     joinMotd.forEach(line -> requireText(line, "joinMotd"));
     serverLinks = List.copyOf(serverLinks);
+    var seenLinkCommands = new HashSet<String>();
+    for (var link : serverLinks) {
+      for (var command : link.commands()) {
+        if ("links".equals(command)) {
+          throw new IllegalArgumentException(
+              "serverLinks.commands cannot reserve 'links' (registered automatically)");
+        }
+        if (!seenLinkCommands.add(command)) {
+          throw new IllegalArgumentException(
+              "serverLinks.commands lists a command twice: " + command);
+        }
+      }
+    }
   }
 
   /** Death messages and their validated catalog. */
@@ -228,16 +241,18 @@ public record MessagesConfig(
   }
 
   /**
-   * One Pause-menu server link.
+   * One Pause-menu server link and optional in-game command shortcuts.
    *
    * @param label the display label (MiniMessage)
    * @param url the {@code http} or {@code https} destination URL
+   * @param commands primary command followed by aliases (empty if another module owns the command)
    */
-  public record ServerLink(String label, String url) {
+  public record ServerLink(String label, String url, List<String> commands) {
 
     public ServerLink {
       requireText(label, "serverLinks.label");
       requireText(url, "serverLinks.url");
+      commands = List.copyOf(commands);
       var parsed = URI.create(url);
       var scheme = parsed.getScheme();
       if (scheme == null
@@ -246,6 +261,21 @@ public record MessagesConfig(
           || parsed.getHost() == null
           || parsed.getHost().isBlank()) {
         throw new IllegalArgumentException("serverLinks.url must be an http(s) URL: " + url);
+      }
+      var seen = new HashSet<String>();
+      for (var command : commands) {
+        if (command.isEmpty()
+            || !command.equals(command.toLowerCase(Locale.ROOT))
+            || command.startsWith("/")
+            || command.contains(":")
+            || command.chars().anyMatch(Character::isWhitespace)) {
+          throw new IllegalArgumentException(
+              "serverLinks.commands must be bare lowercase labels: '" + command + "'");
+        }
+        if (!seen.add(command)) {
+          throw new IllegalArgumentException(
+              "serverLinks.commands lists a command twice: " + command);
+        }
       }
     }
 
@@ -302,21 +332,66 @@ public record MessagesConfig(
   }
 
   /**
-   * Commands hidden from players.
+   * One custom branded reply for commands that would otherwise expose server internals.
+   *
+   * @param labels bare lowercase command labels (also matched when namespaced)
+   * @param lines MiniMessage lines sent in reply
+   */
+  public record CustomReply(List<String> labels, List<String> lines) {
+
+    public CustomReply {
+      labels = List.copyOf(labels);
+      lines = List.copyOf(lines);
+      if (labels.isEmpty()) {
+        throw new IllegalArgumentException("commands.customReplies.labels must not be empty");
+      }
+      if (lines.isEmpty()) {
+        throw new IllegalArgumentException("commands.customReplies.lines must not be empty");
+      }
+      lines.forEach(line -> requireText(line, "commands.customReplies.lines"));
+    }
+  }
+
+  /**
+   * Commands hidden from players or answered with branded custom replies.
    *
    * @param blocked labels, such as {@code plugins}; namespaced forms are blocked too
-   * @param staffBypassPermission the permission that lifts the block
+   * @param blockedNamespaced labels blocked only when invoked with a namespace (e.g. {@code
+   *     bukkit:?})
+   * @param customReplies branded replies returned to non-staff instead of Paper/Bukkit internals
+   * @param staffBypassPermission the permission that lifts the block and custom replies
    * @param blockedMessage the reply to a blocked command
    */
   public record Commands(
-      List<String> blocked, String staffBypassPermission, String blockedMessage) {
+      List<String> blocked,
+      List<String> blockedNamespaced,
+      List<CustomReply> customReplies,
+      String staffBypassPermission,
+      String blockedMessage) {
 
     public Commands {
       blocked = List.copyOf(blocked);
+      blockedNamespaced = List.copyOf(blockedNamespaced);
+      customReplies = List.copyOf(customReplies);
       if (new HashSet<>(blocked).size() != blocked.size()) {
         throw new IllegalArgumentException("commands.blocked lists a command twice: " + blocked);
       }
-      new CommandBlocklist(new HashSet<>(blocked)).labels();
+      if (new HashSet<>(blockedNamespaced).size() != blockedNamespaced.size()) {
+        throw new IllegalArgumentException(
+            "commands.blockedNamespaced lists a command twice: " + blockedNamespaced);
+      }
+      var replyLabels = new HashMap<String, String>();
+      for (int index = 0; index < customReplies.size(); index++) {
+        var key = "reply-" + index;
+        for (var label : customReplies.get(index).labels()) {
+          if (replyLabels.put(label, key) != null) {
+            throw new IllegalArgumentException(
+                "commands.customReplies lists a command twice: " + label);
+          }
+        }
+      }
+      new CommandBlocklist(new HashSet<>(blocked), new HashSet<>(blockedNamespaced), replyLabels)
+          .labels();
       requireText(blockedMessage, "commands.blockedMessage");
       if (staffBypassPermission.isBlank() || staffBypassPermission.contains(" ")) {
         throw new IllegalArgumentException(
@@ -324,9 +399,26 @@ public record MessagesConfig(
       }
     }
 
-    /** The validated blocklist. */
+    /** The validated blocklist including namespaced-only blocks and custom-reply keys. */
     public CommandBlocklist blocklist() {
-      return new CommandBlocklist(new HashSet<>(blocked));
+      var replyLabels = new HashMap<String, String>();
+      for (int index = 0; index < customReplies.size(); index++) {
+        var key = "reply-" + index;
+        for (var label : customReplies.get(index).labels()) {
+          replyLabels.put(label, key);
+        }
+      }
+      return new CommandBlocklist(
+          new HashSet<>(blocked), new HashSet<>(blockedNamespaced), replyLabels);
+    }
+
+    /** Raw MiniMessage lines keyed by the same reply keys returned by {@link #blocklist()}. */
+    public Map<String, List<String>> customReplyLines() {
+      var byKey = new HashMap<String, List<String>>();
+      for (int index = 0; index < customReplies.size(); index++) {
+        byKey.put("reply-" + index, customReplies.get(index).lines());
+      }
+      return Map.copyOf(byKey);
     }
   }
 
