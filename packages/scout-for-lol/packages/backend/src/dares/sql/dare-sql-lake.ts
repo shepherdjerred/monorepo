@@ -1,23 +1,19 @@
-import {
-  restrictEffectMatchRelation,
-  restrictEffectTimelineRelation,
-} from "#src/evidence/lake-eligibility.ts";
-import { duckDbEmptySelect } from "#src/report-lake/schema.ts";
 import type { DuckDBSession } from "#src/reports/duckdb/instance.ts";
 import { bindParams } from "#src/reports/duckdb/lake/statement.ts";
 import {
-  buildMatchesSource,
   buildMatchTeamBansSource,
   buildMatchTeamsSource,
-  buildTimelineCoverageSource,
-  buildTimelineEventParticipantsSource,
-  buildTimelineEventsSource,
-  buildTimelineParticipantFramesSource,
   scalarParam,
   type BoundParam,
   type LakeFiles,
   type SqlFragment,
 } from "#src/reports/duckdb/lake.ts";
+import {
+  createContractMatchesView,
+  materializeAdmittedMatchWindow,
+  materializeAdmittedTimelineRelations,
+  materializeContractRelation,
+} from "#src/reports/duckdb/contracts/match-contract-runtime.ts";
 import {
   relationalScoutQlArrayValue as arrayValue,
   relationalScoutQlObjectValue as objectValue,
@@ -26,31 +22,12 @@ import {
 } from "#src/reports/duckdb/relational-scoutql-json.ts";
 import { relationalScoutQlStatementFromImmutableAst } from "#src/reports/duckdb/relational-scoutql.ts";
 import {
-  MATCH_LAKE_COLUMNS,
   MATCH_TEAM_BAN_LAKE_COLUMNS,
   MATCH_TEAM_LAKE_COLUMNS,
-  TIMELINE_COVERAGE_LAKE_COLUMNS,
-  TIMELINE_EVENT_LAKE_COLUMNS,
-  TIMELINE_EVENT_PARTICIPANT_LAKE_COLUMNS,
-  TIMELINE_PARTICIPANT_FRAME_LAKE_COLUMNS,
   type DareTargetBinding,
-  type DuckDbColumnType,
 } from "@scout-for-lol/data";
 
 const TARGET_KEY = /^T[1-5]$/u;
-
-async function materialize(
-  session: DuckDBSession,
-  table: string,
-  source: SqlFragment | undefined,
-  columns: Record<string, DuckDbColumnType>,
-): Promise<void> {
-  const body = source?.sql ?? duckDbEmptySelect(columns);
-  await session.run(
-    `CREATE TEMP TABLE ${table} AS ${body}`,
-    source === undefined ? [] : bindParams(session, source.params),
-  );
-}
 
 function targetPredicate(target: DareTargetBinding): SqlFragment {
   const clauses: string[] = [];
@@ -105,13 +82,11 @@ export async function createDareSqlLakeRelations(
       scalarParam(input.end.getTime()),
     ],
   };
-  await materialize(
-    session,
-    "_dare_match_window",
-    buildMatchesSource(files, windowPredicate),
-    MATCH_LAKE_COLUMNS,
-  );
-  await restrictEffectMatchRelation(session, "_dare_match_window");
+  await materializeAdmittedMatchWindow(session, {
+    files,
+    table: "_dare_match_window",
+    predicate: windowPredicate,
+  });
   await session.run(
     `CREATE TEMP TABLE _dare_remake_ids AS
      SELECT match_id
@@ -135,7 +110,7 @@ export async function createDareSqlLakeRelations(
     sql: "match_id IN (SELECT DISTINCT match_id FROM _dare_match_window)",
     params: [],
   };
-  await materialize(
+  await materializeContractRelation(
     session,
     "_dare_match_teams_window",
     buildMatchTeamsSource(files, windowMatchFilter),
@@ -170,9 +145,7 @@ export async function createDareSqlLakeRelations(
   await session.run(
     "CREATE TEMP TABLE match_participants AS SELECT * FROM _dare_match_window WHERE match_id IN (SELECT match_id FROM _dare_match_ids)",
   );
-  await session.run(
-    "CREATE TEMP VIEW matches AS SELECT DISTINCT match_id, game_id, platform_id, month, game_creation_at, game_start_at, game_end_at, game_duration_seconds, queue_id, queue, game_mode, game_type, game_version, end_of_game_result, map_id FROM match_participants",
-  );
+  await createContractMatchesView(session, "match_participants");
   const matchFilter = {
     sql: "match_id IN (SELECT match_id FROM _dare_match_ids)",
     params: [],
@@ -180,44 +153,23 @@ export async function createDareSqlLakeRelations(
   await session.run(
     "CREATE TEMP TABLE match_teams AS SELECT * FROM _dare_match_teams_window WHERE match_id IN (SELECT match_id FROM _dare_match_ids)",
   );
-  await materialize(
+  await materializeContractRelation(
     session,
     "match_team_bans",
     buildMatchTeamBansSource(files, matchFilter),
     MATCH_TEAM_BAN_LAKE_COLUMNS,
   );
-  await materialize(
-    session,
-    "timeline_events",
-    buildTimelineEventsSource(files, matchFilter),
-    TIMELINE_EVENT_LAKE_COLUMNS,
-  );
-  await materialize(
-    session,
-    "timeline_event_participants",
-    buildTimelineEventParticipantsSource(files, matchFilter),
-    TIMELINE_EVENT_PARTICIPANT_LAKE_COLUMNS,
-  );
-  await materialize(
-    session,
-    "timeline_participant_frames",
-    buildTimelineParticipantFramesSource(files, matchFilter),
-    TIMELINE_PARTICIPANT_FRAME_LAKE_COLUMNS,
-  );
-  await materialize(
-    session,
-    "timeline_coverage",
-    buildTimelineCoverageSource(files, matchFilter),
-    TIMELINE_COVERAGE_LAKE_COLUMNS,
-  );
   await createTargetRelations(session, input.targets);
-  for (const table of [
-    "timeline_coverage",
-    "timeline_events",
-    "timeline_event_participants",
-    "timeline_participant_frames",
-  ] as const)
-    await restrictEffectTimelineRelation(session, table);
+  await materializeAdmittedTimelineRelations(session, {
+    files,
+    matchFilter,
+    tables: {
+      coverage: true,
+      events: true,
+      eventParticipants: true,
+      participantFrames: true,
+    },
+  });
 }
 
 function isTeamIdReference(value: JsonValue | undefined): boolean {

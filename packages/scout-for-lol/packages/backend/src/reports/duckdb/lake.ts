@@ -340,6 +340,7 @@ const MATCH_DIMENSION_LAKE_COLUMNS = {
   team_id: MATCH_LAKE_COLUMNS.team_id,
   champion_id: MATCH_LAKE_COLUMNS.champion_id,
   game_creation_at: MATCH_LAKE_COLUMNS.game_creation_at,
+  game_start_at: MATCH_LAKE_COLUMNS.game_start_at,
   queue: MATCH_LAKE_COLUMNS.queue,
   game_version: MATCH_LAKE_COLUMNS.game_version,
   map_id: MATCH_LAKE_COLUMNS.map_id,

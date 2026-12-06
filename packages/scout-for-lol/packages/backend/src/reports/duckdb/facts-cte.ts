@@ -1,7 +1,7 @@
 import { match } from "ts-pattern";
 import { getAllChampions } from "@scout-for-lol/data";
 import { buildAccountsSource } from "#src/reports/duckdb/lake/accounts-source.ts";
-import { listParam } from "#src/reports/duckdb/lake.ts";
+import { GAME_CREATED_AT_SQL, listParam } from "#src/reports/duckdb/lake.ts";
 import type { LakeFiles, SqlFragment } from "#src/reports/duckdb/lake.ts";
 import {
   isTrackedScope,
@@ -172,7 +172,7 @@ function identityProjection(
  */
 function matchDimensionCte(dimension: SqlFragment): SqlFragment {
   return seq(
-    "match_dim AS (SELECT match_id, any_value(game_creation_at) AS game_creation_at, any_value(queue) AS queue, any_value(",
+    `match_dim AS (SELECT match_id, any_value(${GAME_CREATED_AT_SQL}) AS game_creation_at, any_value(queue) AS queue, any_value(`,
     frag(String.raw`regexp_extract(game_version, '^[0-9]+\.[0-9]+')`),
     ") AS patch, any_value(map_id) AS map_id FROM (",
     dimension,
@@ -227,7 +227,7 @@ function participantKey(alias: string): string {
  */
 function participantDimensionCte(dimension: SqlFragment): SqlFragment {
   return seq(
-    `part_dim AS (SELECT match_id, ${participantKey("d")} AS participant_key, any_value(puuid) AS puuid, any_value(game_creation_at) AS game_creation_at, any_value(queue) AS queue, any_value(`,
+    `part_dim AS (SELECT match_id, ${participantKey("d")} AS participant_key, any_value(puuid) AS puuid, any_value(${GAME_CREATED_AT_SQL}) AS game_creation_at, any_value(queue) AS queue, any_value(`,
     frag(String.raw`regexp_extract(game_version, '^[0-9]+\.[0-9]+')`),
     ") AS patch, any_value(map_id) AS map_id, any_value(participant_id) AS participant_id, any_value(team_id) AS team_id, any_value(champion_id) AS champion_id, any_value(champion_name) AS champion_name, any_value(team_position) AS team_position, any_value(win) AS win, any_value(concat_ws('#', riot_id_game_name, riot_id_tagline)) AS riot_id, any_value(participant_kind) AS participant_kind FROM (",
     dimension,

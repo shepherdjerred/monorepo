@@ -16,7 +16,7 @@ import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.
 import { z } from "zod";
 import { parseProgressionJson } from "#src/progression/json.ts";
 
-const HALL_RANK_COUNT = 3;
+export const HALL_RANK_COUNT = 3;
 const HallRankSchema = z
   .strictObject({
     value: z.number(),

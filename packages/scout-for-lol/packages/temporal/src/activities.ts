@@ -25,6 +25,7 @@ import type {
   ScoutHallBaselineInput,
   ScoutChallengeRunRecomputeInput,
   ScoutChallengeRunRecomputePageResult,
+  ScoutChallengeRunRecomputeResult,
   ScoutDuelSeriesInput,
   ScoutCoachReviewInput,
   ScoutCoachReviewSettleInput,
@@ -126,6 +127,9 @@ export type ScoutTemporalActivities = {
     input: ScoutInteractiveRunInput & { outcome: InteractiveOutcome },
   ) => Promise<InteractiveOutcome>;
   runHallBaseline: (input: ScoutHallBaselineInput) => Promise<void>;
+  recomputeChallengeRun: (
+    input: ScoutChallengeRunRecomputeInput,
+  ) => Promise<ScoutChallengeRunRecomputeResult>;
   recomputeChallengeRunPage: (
     input: ScoutChallengeRunRecomputeInput,
   ) => Promise<ScoutChallengeRunRecomputePageResult>;

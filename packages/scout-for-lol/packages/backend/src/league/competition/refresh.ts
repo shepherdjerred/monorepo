@@ -91,8 +91,9 @@ export async function cacheLeaderboardArtifacts(params: {
  * Recompute a competition's leaderboard and persist all artifacts to S3.
  *
  * Used by the web "Refresh standings" mutation. The heavy lifting
- * ({@link calculateLeaderboard}) hits the Riot API + S3 match store, so this
- * is an explicit, user-triggered action — never a hot path.
+ * ({@link calculateLeaderboard}) hits the Riot API (for rank criteria) or the
+ * DuckDB report lake (for match criteria), so this is an explicit,
+ * user-triggered action — never a hot path.
  *
  * @throws if the competition is not ACTIVE (DRAFT has no leaderboard;
  *   ENDED/CANCELLED standings are frozen). Callers should surface this as a

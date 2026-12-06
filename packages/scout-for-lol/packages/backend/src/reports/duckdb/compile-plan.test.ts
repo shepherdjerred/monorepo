@@ -110,7 +110,7 @@ describe("pushdown", () => {
     expect(
       occurrences(
         compiled.aggregateSql,
-        "epoch_ms(game_creation_at) BETWEEN ? AND ?",
+        "epoch_ms(COALESCE(game_creation_at, game_start_at)) BETWEEN ? AND ?",
       ),
     ).toBe(2);
     expect(compiled.aggregateSql).toContain("UNION ALL BY NAME");
@@ -808,9 +808,12 @@ describe("match_teams", () => {
     const boundary = sql.indexOf(", facts AS (");
     const dimension = sql.slice(0, boundary);
     const teams = sql.slice(boundary);
-    expect(occurrences(dimension, "epoch_ms(game_creation_at) BETWEEN")).toBe(
-      2,
-    );
+    expect(
+      occurrences(
+        dimension,
+        "epoch_ms(COALESCE(game_creation_at, game_start_at)) BETWEEN",
+      ),
+    ).toBe(2);
     expect(teams).not.toContain("epoch_ms(game_creation_at)");
     expect(paramValues(compiled?.aggregateParams ?? [])).toContain(
       1_700_000_000_000,

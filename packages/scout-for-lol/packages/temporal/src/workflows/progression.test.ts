@@ -1,12 +1,51 @@
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
-import { Worker } from "@temporalio/worker";
+import { Worker, bundleWorkflowCode } from "@temporalio/worker";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { duelSeriesChangedSignal } from "#src/signals.ts";
 import {
   scoutChallengeRunRecomputeWorkflow,
   scoutDuelSeriesWorkflow,
   scoutHallBaselineWorkflow,
 } from "./index.ts";
+
+const workflowsPath = new URL("index.ts", import.meta.url).pathname;
+
+async function bundleWithoutChallengeDirectPatch(): Promise<
+  Awaited<ReturnType<typeof bundleWorkflowCode>>
+> {
+  const directory = await mkdtemp(
+    path.join(tmpdir(), "scout-progression-replay-"),
+  );
+  const loader = path.join(directory, "before-patch.cjs");
+  try {
+    await writeFile(
+      loader,
+      `module.exports = function(source) {
+      const marker = /patched\\(\\s*SCOUT_CHALLENGE_DUCKDB_DIRECT_PATCH\\s*\\)/g;
+      if ((source.match(marker) || []).length !== 1) throw Error("Expected challenge direct patch gate");
+      return source.replace(marker, "false");
+    };`,
+    );
+    return await bundleWorkflowCode({
+      workflowsPath,
+      webpackConfigHook: (config) => {
+        config.module ??= {};
+        config.module.rules ??= [];
+        config.module.rules.push({
+          test: /[/\\]progression\.ts$/u,
+          enforce: "pre",
+          use: [{ loader }],
+        });
+        return config;
+      },
+    });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
 
 let environment: TestWorkflowEnvironment;
 const runningWorkers: Worker[] = [];
@@ -78,9 +117,54 @@ test("retries a Hall baseline activity without duplicating workflow state", asyn
   expect(attempts).toBe(2);
 }, 30_000);
 
-test("pages a challenge recomputation with its stable evidence cursor", async () => {
+test("evaluates a challenge recomputation in one direct DuckDB activity", async () => {
   const observed: unknown[] = [];
   await startWorkflowWorker();
+  await startActivityWorker("scout-dev-lake", {
+    recomputeChallengeRun: (input: unknown) => {
+      observed.push(input);
+      return { evaluatedMatches: 42 };
+    },
+    recomputeChallengeRunPage: () => {
+      throw new Error("Patched executions must not invoke paged recompute");
+    },
+  });
+
+  await expect(
+    environment.client.workflow.execute(scoutChallengeRunRecomputeWorkflow, {
+      taskQueue: "scout-dev",
+      workflowId: "progression-challenge-direct",
+      args: [
+        {
+          stage: "dev",
+          runId: "00000000-0000-4000-8000-000000000001",
+          revision: 2,
+          pagesProcessed: 0,
+        },
+      ],
+    }),
+  ).resolves.toBe("completed");
+  expect(observed).toEqual([
+    {
+      stage: "dev",
+      runId: "00000000-0000-4000-8000-000000000001",
+      revision: 2,
+      pagesProcessed: 0,
+    },
+  ]);
+}, 30_000);
+
+test("replays a historical paged challenge recomputation deterministically", async () => {
+  const legacyBundle = await bundleWithoutChallengeDirectPatch();
+  const observed: unknown[] = [];
+  await startWorker(
+    await Worker.create({
+      connection: environment.nativeConnection,
+      taskQueue: "scout-dev",
+      workflowBundle: legacyBundle,
+      maxConcurrentWorkflowTaskExecutions: 4,
+    }),
+  );
   await startActivityWorker("scout-dev-lake", {
     recomputeChallengeRunPage: (input: unknown) => {
       observed.push(input);
@@ -99,10 +183,11 @@ test("pages a challenge recomputation with its stable evidence cursor", async ()
     },
   });
 
-  await expect(
-    environment.client.workflow.execute(scoutChallengeRunRecomputeWorkflow, {
+  const handle = await environment.client.workflow.start(
+    scoutChallengeRunRecomputeWorkflow,
+    {
       taskQueue: "scout-dev",
-      workflowId: "progression-challenge-pages",
+      workflowId: "progression-challenge-pages-replay",
       args: [
         {
           stage: "dev",
@@ -111,8 +196,9 @@ test("pages a challenge recomputation with its stable evidence cursor", async ()
           pagesProcessed: 0,
         },
       ],
-    }),
-  ).resolves.toBe("completed");
+    },
+  );
+  await expect(handle.result()).resolves.toBe("completed");
   expect(observed).toEqual([
     {
       stage: "dev",
@@ -128,7 +214,10 @@ test("pages a challenge recomputation with its stable evidence cursor", async ()
       cursor: { gameEndMs: 100, matchId: "NA1_1", puuid: "puuid_1" },
     },
   ]);
-}, 30_000);
+  const history = await handle.fetchHistory();
+  expect(JSON.stringify(history)).not.toContain('recomputeChallengeRun"');
+  await Worker.runReplayHistory({ workflowsPath }, history);
+}, 120_000);
 
 test("deduplicates duel change signals by request id", async () => {
   const firstRefresh = Promise.withResolvers<undefined>();
