@@ -146,4 +146,25 @@ final class ShardItemsTest {
 
     assertThatThrownBy(() -> gear.tierOf(sword)).isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Test
+  void highestEquippedTierInspectsArmorAndBothHands() {
+    var player = server.addPlayer();
+    assertThat(shards.highestEquippedTier(player)).isZero();
+
+    var helmet = ItemStack.of(Material.DIAMOND_HELMET);
+    gear.apply(helmet, new StormTier(2));
+    player.getInventory().setHelmet(helmet);
+    assertThat(shards.highestEquippedTier(player)).isEqualTo(2);
+
+    var offhand = ItemStack.of(Material.DIAMOND_SWORD);
+    gear.apply(offhand, new StormTier(4));
+    player.getInventory().setItemInOffHand(offhand);
+    assertThat(shards.highestEquippedTier(player)).isEqualTo(4);
+
+    var mainhand = ItemStack.of(Material.NETHERITE_SWORD);
+    gear.apply(mainhand, new StormTier(5));
+    player.getInventory().setItemInMainHand(mainhand);
+    assertThat(shards.highestEquippedTier(player)).isEqualTo(5);
+  }
 }

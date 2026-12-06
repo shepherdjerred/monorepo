@@ -2,8 +2,10 @@ package com.shepherdjerred.thestorm.mechanics;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
+import com.shepherdjerred.thestorm.mechanics.adapter.db.JooqStargateStatsRead;
 import com.shepherdjerred.thestorm.mechanics.adapter.paper.StargatesPaper;
 import com.shepherdjerred.thestorm.mechanics.adapter.remote.FlagsStargatesGate;
+import com.shepherdjerred.thestorm.mechanics.app.StargateStatsRead;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.StargateConfig;
 import java.net.URI;
 import org.jspecify.annotations.Nullable;
@@ -21,6 +23,9 @@ public final class StargatesModule implements StormModule {
   public void enable(ModuleContext context) {
     var config = context.loadConfig("stargates.yml", StargateConfig.class);
     context.database().migrate("mechanics", getClass().getClassLoader());
+    context
+        .services()
+        .provide(StargateStatsRead.class, new JooqStargateStatsRead(context.database()));
     var base = System.getenv("FLAGS_URL");
     var deployment = System.getenv("FLAGS_DEPLOYMENT");
     FlagsStargatesGate gate = null;

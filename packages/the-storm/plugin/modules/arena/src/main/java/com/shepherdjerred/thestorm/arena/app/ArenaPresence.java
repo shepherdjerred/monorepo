@@ -23,4 +23,7 @@ public interface ArenaPresence {
    * explain why.
    */
   boolean isGameRunningAt(Location location);
+
+  /** How many arenas currently have a game under way. */
+  int activeArenaCount();
 }

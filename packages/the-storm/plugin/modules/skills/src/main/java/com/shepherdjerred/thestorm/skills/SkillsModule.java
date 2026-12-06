@@ -4,10 +4,12 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.skills.adapter.db.JooqSkillLevels;
+import com.shepherdjerred.thestorm.skills.adapter.db.JooqSkillStatsRead;
 import com.shepherdjerred.thestorm.skills.adapter.discord.SkillDiscordPosts;
 import com.shepherdjerred.thestorm.skills.adapter.paper.SkillsPaper;
 import com.shepherdjerred.thestorm.skills.app.SkillLevels;
 import com.shepherdjerred.thestorm.skills.app.SkillSignals;
+import com.shepherdjerred.thestorm.skills.app.SkillStatsRead;
 import com.shepherdjerred.thestorm.skills.domain.SkillsConfig;
 
 /**
@@ -32,6 +34,7 @@ public final class SkillsModule implements StormModule {
         .register(id(), store::reset);
     SkillLevels levels = store;
     context.services().provide(SkillLevels.class, levels);
+    context.services().provide(SkillStatsRead.class, new JooqSkillStatsRead(context.database()));
     var signals = new SkillSignals();
     var server = context.plugin().getServer();
     context
