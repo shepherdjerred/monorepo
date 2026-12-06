@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.skytravel.adapter.bluemap;
 import com.flowpowered.math.vector.Vector3d;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.skytravel.domain.LaunchConfig;
+import com.shepherdjerred.thestorm.skytravel.domain.SkytravelCopy;
 import de.bluecolored.bluemap.api.BlueMapAPI;
 import de.bluecolored.bluemap.api.markers.MarkerSet;
 import de.bluecolored.bluemap.api.markers.POIMarker;
@@ -32,14 +33,21 @@ public final class BlueMapTowers {
     api.getWorld(world)
         .ifPresent(blue -> {
           for (var map : blue.getMaps()) {
-            var markers = MarkerSet.builder().label("Skylands beacons").toggleable(true).build();
+            var markers =
+                MarkerSet.builder()
+                    .label(SkytravelCopy.mapMarkerSetLabel())
+                    .toggleable(true)
+                    .build();
             for (var tower : config.towers()) {
               if (!tower.commissioned()) continue;
-              markers.put(tower.id(), marker("Beacon " + tower.id(), tower.pad()));
+              markers.put(
+                  tower.id(), marker(SkytravelCopy.mapBeaconLabel(tower.id()), tower.pad()));
               for (var i = 0; i < tower.entrances().size(); i++) {
                 markers.put(
                     tower.id() + "-entrance-" + i,
-                    marker("Beacon " + tower.id() + " entrance", tower.entrances().get(i)));
+                    marker(
+                        SkytravelCopy.mapBeaconEntranceLabel(tower.id()),
+                        tower.entrances().get(i)));
               }
             }
             map.getMarkerSets().put(ID, markers);

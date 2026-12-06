@@ -1,0 +1,49 @@
+# Human-visible copy for the mail module.
+command:
+  description: "Read and collect your non-expiring mail"
+
+reward:
+  empty: "You have no reward deliveries."
+  entry: "[Reward] {title} — {id}"
+  claim_choose: "/mail claim {id} {options} (choose one)"
+  claim_remaining: "/mail claim {id} {options} ({remaining} stacks left)"
+
+claim:
+  sealed_world: "Collect mail outside of a sealed world."
+  invalid_id: "Use the message id shown by /mail."
+  already_chose: "You already chose {option}. The other option is no longer available."
+  reconnect_required: "Reconnect before collecting more mail so your last delivery can be saved safely."
+  busy: "Your delivery is still settling."
+  player_left: "You left before delivery."
+  inventory_full: "Make room in your inventory first."
+  inventory_full_retry: "Make room and collect this delivery again with /mail."
+  not_in_mailbox: "That message is not in your mailbox."
+  invalid_option: "Choose one of the options shown by /mail."
+  other_pending: "Finish collecting your other message first."
+  no_items_remaining: "No items remain for that option."
+  make_room: "Make room for {stacks} item stacks to finish this delivery."
+  collected: "Collected {stacks} stacks. Your delivery is saved."
+
+error:
+  reconciliation: "Your mail is saved. Delivery needs staff reconciliation."
+
+letter:
+  entry_read: "[Letter] {sender} — {sent_at} "
+  entry_unread: "[Unread letter] {sender} — {sent_at} "
+  read_button: "[Read]"
+  empty: "You have no letters."
+  unread_notice: "You have {count} unread letters. /mail"
+  unknown_player: "No player with that username has joined."
+  recipient_disabled: "Letters are not available for that player."
+  sent: "Letter sent."
+  arrived: "A letter from {sender} arrived. /mail"
+  deleted: "Letter deleted."
+  not_found: "That letter is not in your inbox."
+  book_title: "Letter"
+  invalid_id: "Use a letter ID from /mail."
+  disabled: "Letters are not enabled for you."
+  request_failed: "Could not complete that letter request."
+  invalid_length: "The letter is empty or too long."
+  self_denied: "You cannot mail yourself."
+  rate_limited: "Wait {seconds} seconds between letters."
+  inbox_full: "That mailbox is full."

@@ -1,0 +1,123 @@
+# Human-visible copy for the chat module.
+label: "Chat"
+
+command:
+  channel_description: "Talk in {channel} chat, or send one message there"
+  emote_description: "Act something out in your channel"
+  ignore_description: "Ignore a player's chat, or list who you ignore"
+  unignore_description: "Stop ignoring a player"
+  channels_description: "List chat channels, or hide and show them"
+  msg_description: "Send a player a private message"
+  reply_description: "Reply to your last private message"
+  nick_description: "Set your plain-text nickname: /nick <name|off>"
+  realname_description: "Find the real username behind a nickname"
+  toggle_description: "Toggle {name}"
+
+channel_name:
+  global: "Global"
+  war: "War"
+  staff: "Staff"
+  town: "Town"
+  team: "Team"
+  dead: "Dead"
+
+channel_tag:
+  global: "G"
+  war: "W"
+  staff: "S"
+  town: "T"
+  team: "Tm"
+  dead: "D"
+
+denial:
+  blank: "Say something first."
+  too_long: "That message is longer than {max} characters."
+  undeliverable: "Message not delivered."
+  to_self: "You cannot message yourself."
+  repeated: "You just said that. Wait {retry_after} to say it again."
+  muted: "You are muted for {remaining}: {reason}"
+
+channel:
+  granted: "You can talk in {channel} chat."
+  no_permission: "You cannot use {channel} chat."
+  match_only: "{channel} chat is only available in a match."
+  towns_unavailable: "Towns are not available yet, so there is no town chat."
+  not_on_team: "You are not on a match team."
+  dead_only: "Only the dead and spectators of a match talk in dead chat."
+  not_in_town: "You are not in a town."
+  focused: "You are now talking in {channel} chat."
+  usage: "Send a message to {channel} chat with /{label} <message>."
+  unknown: "There is no channel called {id}."
+  hidden: "{channel} chat is hidden."
+  shown: "{channel} chat is shown again."
+
+channels:
+  header: "Channels (/channels hide|show <channel>):"
+  entry: " {channel} (/{label}, {id}): {state}"
+  state_talking: "talking here"
+  state_hidden: "hidden"
+  state_listening: "listening"
+
+profile:
+  cannot_hide_focused: "You talk in that channel. Switch to another one first."
+  already_hidden: "That channel is already hidden."
+  not_hidden: "That channel is not hidden."
+  cannot_ignore_self: "You cannot ignore yourself."
+  cannot_ignore_staff: "Staff cannot be ignored."
+  already_ignored: "You already ignore that player."
+  not_ignored: "You do not ignore that player."
+
+ignore:
+  list_empty: "You are not ignoring anyone."
+  list: "You ignore: {names}"
+  added: "You no longer see messages from {player}."
+  not_found: "You do not ignore anyone called {player}."
+  removed: "You see messages from {player} again."
+
+private:
+  player_offline: "{player} is not online."
+  no_reply_target: "Nobody has messaged you yet."
+
+mute:
+  lifted: "You can chat again."
+
+admin:
+  socialspy_label: "SocialSpy"
+  mute_description: "Mute a player's chat for a while, with a reason"
+  unmute_description: "Lift a player's chat mute"
+  mute_unknown_player: "No player called {player} has played here."
+  muted_broadcast: "{staff} muted {player} for {duration}: {reason}"
+  unmute_not_muted: "{player} is not muted."
+  unmuted_broadcast: "{staff} unmuted {player}."
+
+identity:
+  realname_not_found: "No visible player has that nickname."
+  realname_result: "{nickname} is {username}"
+  unknown_player: "Unknown player."
+  nick_others_denied: "You cannot change another player's nickname."
+  nick_in_use: "That nickname is already used."
+  nick_is_username: "That is another player's username."
+  nick_invalid: "Use 3–16 letters, digits or underscores; staff titles are reserved."
+  no_permission: "You do not have permission for that identity change."
+  saved: "Saved. Messages: {messages}; replies: {replies}; SocialSpy: {social_spy}"
+  feature_disabled: "This feature is not enabled for you."
+  save_failed: "Could not save that identity change. Use a valid, unused nickname."
+
+duration:
+  invalid: "'{input}' is not a duration; use e.g. 30m, 2h or 1d12h"
+  too_long: "'{input}' is too long"
+  not_positive: "a duration must be longer than zero"
+
+letter:
+  chat_loading: "Chat state is loading."
+  self_denied: "You cannot mail yourself."
+  too_long: "Your letter is longer than {max} characters."
+  recipient_blocked: "That player cannot receive this letter."
+  blank: "Write some text for your letter."
+  repeated: "Wait {seconds} seconds before repeating that letter."
+  muted: "You are muted for {seconds} seconds: {reason}"
+  undeliverable: "That letter cannot be delivered."
+
+error:
+  loading: "Chat is loading; try again shortly."
+  player_not_online: "That player is not online."

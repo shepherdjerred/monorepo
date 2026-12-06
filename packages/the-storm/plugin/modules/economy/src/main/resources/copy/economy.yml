@@ -1,0 +1,40 @@
+# Human-visible copy for the economy module.
+label: "Wallet"
+
+command:
+  balance_description: "Shows every balance"
+  pay_description: "Pays crystals to another player"
+  baltop_description: "Lists the richest players in a currency"
+  eco_description: "Gives, takes or sets a player's money"
+
+balance:
+  console_usage: "Name a player: /balance <player>"
+  self: "Balance: {balances}"
+  other: "{player} has {balances}."
+
+pay:
+  players_only: "Only players can pay; use /eco give instead."
+  sent: "You paid {target} {amount}."
+  received: "{payer} paid you {amount}."
+
+baltop:
+  empty: "Nobody holds any {currency} yet."
+  header: "Most {currency}:"
+  line: "#{rank} {player} {amount}"
+
+admin:
+  gave: "Gave {target} {amount}."
+  gave_target: "An admin gave you {amount}."
+  took: "Took {amount} from {target}."
+  took_target: "An admin took {amount} from you."
+  set_unchanged: "{target} already has {amount}."
+  set: "Set {target} to {amount}."
+  set_target: "An admin set your {currency} balance to {amount}."
+
+error:
+  ledger_unavailable: "The ledger is unavailable right now; try again."
+  unknown_currency: "There is no currency called {typed}. Use one of: {currencies}."
+  player_not_found: "Nobody named {name} has played on The Storm."
+  insufficient_funds: "Not enough {currency}: that needs {required} but the balance is {balance}."
+  zero_amount: "The amount must be at least {minimum}."
+  same_account: "You can't pay yourself."

@@ -43,7 +43,7 @@ public sealed interface TicketRequest {
   static Result<TicketRequest, String> parse(String input) {
     var line = input.strip();
     if (line.isEmpty()) {
-      return Result.err("Say what happened, or name a ticket action.");
+      return Result.err(TicketsCopy.parseEmpty());
     }
     var head = firstWord(line);
     var tail = line.substring(head.length()).strip();
@@ -75,42 +75,42 @@ public sealed interface TicketRequest {
   private static Result<TicketRequest, String> idOnly(
       String tail, LongFunction<TicketRequest> make) {
     if (tail.isEmpty()) {
-      return Result.err("Name a ticket id.");
+      return Result.err(TicketsCopy.parseMissingId());
     }
     try {
       return Result.ok(make.apply(Long.parseLong(firstWord(tail))));
     } catch (NumberFormatException e) {
-      return Result.err("Ticket id must be a number.");
+      return Result.err(TicketsCopy.parseInvalidId());
     }
   }
 
   private static Result<TicketRequest, String> idAndText(
       String tail, BiFunction<Long, String, TicketRequest> make) {
     if (tail.isEmpty()) {
-      return Result.err("Name a ticket id.");
+      return Result.err(TicketsCopy.parseMissingId());
     }
     var idWord = firstWord(tail);
     var text = tail.substring(idWord.length()).strip();
     if (text.isEmpty()) {
-      return Result.err("Say something first.");
+      return Result.err(TicketsCopy.parseEmptyText());
     }
     try {
       return Result.ok(make.apply(Long.parseLong(idWord), text));
     } catch (NumberFormatException e) {
-      return Result.err("Ticket id must be a number.");
+      return Result.err(TicketsCopy.parseInvalidId());
     }
   }
 
   private static Result<TicketRequest, String> idAndOptionalText(String tail) {
     if (tail.isEmpty()) {
-      return Result.err("Name a ticket id.");
+      return Result.err(TicketsCopy.parseMissingId());
     }
     var idWord = firstWord(tail);
     var note = tail.substring(idWord.length()).strip();
     try {
       return Result.ok(new Resolve(Long.parseLong(idWord), note));
     } catch (NumberFormatException e) {
-      return Result.err("Ticket id must be a number.");
+      return Result.err(TicketsCopy.parseInvalidId());
     }
   }
 

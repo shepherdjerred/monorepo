@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.mail.app.Mail;
+import com.shepherdjerred.thestorm.mail.domain.MailCopy;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.HashSet;
 import java.util.Optional;
@@ -63,7 +64,7 @@ public final class MailCommands implements Listener {
                                             getString(command, "id"),
                                             getString(command, "option"))))));
     letters.decorate(root);
-    commands.register(root.build(), "Read and collect your non-expiring mail");
+    commands.register(root.build(), MailCopy.commandDescription());
   }
 
   private int list(Player player) {
@@ -77,24 +78,21 @@ public final class MailCommands implements Listener {
                     return;
                   }
                   if (messages.isEmpty()) {
-                    player.sendMessage(Component.text("You have no reward deliveries."));
+                    player.sendMessage(Component.text(MailCopy.rewardEmpty()));
                   }
                   for (var message : messages) {
                     player.sendMessage(
-                        Component.text("[Reward] " + message.title() + " — " + message.id()));
+                        Component.text(MailCopy.rewardEntry(message.title(), message.id())));
                     var options =
                         message.selected().isEmpty()
                             ? String.join("|", message.options())
                             : message.selected();
                     player.sendMessage(
                         Component.text(
-                            "/mail claim "
-                                + message.id()
-                                + " "
-                                + options
-                                + (message.selected().isEmpty()
-                                    ? " (choose one)"
-                                    : " (" + message.remaining() + " stacks left)")));
+                            message.selected().isEmpty()
+                                ? MailCopy.rewardClaimChoose(message.id(), options)
+                                : MailCopy.rewardClaimRemaining(
+                                    message.id(), options, message.remaining())));
                   }
                 },
                 context.scheduler().mainThread());
@@ -103,14 +101,14 @@ public final class MailCommands implements Listener {
 
   private int claim(Player player, String id, String option) {
     if (withholds(sealed.isSealed(player.getWorld()))) {
-      player.sendMessage(Component.text("Collect mail outside of a sealed world."));
+      player.sendMessage(Component.text(MailCopy.claimSealedWorld()));
       return Command.SINGLE_SUCCESS;
     }
     UUID message;
     try {
       message = UUID.fromString(id);
     } catch (IllegalArgumentException e) {
-      player.sendMessage(Component.text("Use the message id shown by /mail."));
+      player.sendMessage(Component.text(MailCopy.claimInvalidId()));
       return Command.SINGLE_SUCCESS;
     }
     if (receipt(player).isPresent()) {
@@ -121,12 +119,8 @@ public final class MailCommands implements Listener {
                     var response =
                         selected
                             .filter(value -> !value.equals(option))
-                            .map(value ->
-                                "You already chose "
-                                    + value
-                                    + ". The other option is no longer available.")
-                            .orElse(
-                                "Reconnect before collecting more mail so your last delivery can be saved safely.");
+                            .map(MailCopy::claimAlreadyChose)
+                            .orElseGet(MailCopy::claimReconnectRequired);
                     player.sendMessage(Component.text(response));
                   },
                   context.scheduler().mainThread())
@@ -140,7 +134,7 @@ public final class MailCommands implements Listener {
       return Command.SINGLE_SUCCESS;
     }
     if (!busy.add(player.getUniqueId())) {
-      player.sendMessage(Component.text("Your delivery is still settling."));
+      player.sendMessage(Component.text(MailCopy.claimBusy()));
       return Command.SINGLE_SUCCESS;
     }
     var _ =
@@ -149,7 +143,7 @@ public final class MailCommands implements Listener {
                 ignored -> {
                   if (!player.isOnline()) {
                     return CompletableFuture.completedFuture(
-                        Result.<Mail.Batch, String>err("You left before delivery."));
+                        Result.<Mail.Batch, String>err(MailCopy.claimPlayerLeft()));
                   }
                   var token = new UUID(context.random().nextLong(), context.random().nextLong());
                   return mail.reserve(
@@ -181,7 +175,7 @@ public final class MailCommands implements Listener {
 
   private CompletableFuture<Void> deliver(Player player, Mail.Batch batch) {
     if (!player.isOnline() || capacity(player) < batch.items().size()) {
-      player.sendMessage(Component.text("Make room and collect this delivery again with /mail."));
+      player.sendMessage(Component.text(MailCopy.claimInventoryFullRetry()));
       return CompletableFuture.completedFuture(null);
     }
     var stacks =
@@ -204,8 +198,7 @@ public final class MailCommands implements Listener {
     // player data. If a crash interrupts the later mailbox acknowledgement, the receipt makes it
     // idempotent on reconnect.
     player.saveData();
-    player.sendMessage(
-        Component.text("Collected " + batch.items().size() + " stacks. Your delivery is saved."));
+    player.sendMessage(Component.text(MailCopy.claimCollected(batch.items().size())));
     return mail.acknowledge(player.getUniqueId(), batch.token())
         .thenRunAsync(
             () -> {
@@ -267,6 +260,6 @@ public final class MailCommands implements Listener {
     context
         .logger()
         .error("Mail delivery for {} needs reconciliation", player.getUniqueId(), failure);
-    player.sendMessage(Component.text("Your mail is saved. Delivery needs staff reconciliation."));
+    player.sendMessage(Component.text(MailCopy.errorReconciliation()));
   }
 }

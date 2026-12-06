@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.world.app.MerchantGate;
 import com.shepherdjerred.thestorm.world.domain.MerchantAnchor;
 import com.shepherdjerred.thestorm.world.domain.MerchantConfig;
 import com.shepherdjerred.thestorm.world.domain.MerchantStock;
+import com.shepherdjerred.thestorm.world.domain.WorldCopy;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
@@ -180,7 +181,7 @@ public final class WindmillMerchant implements Listener {
         place,
         WanderingTrader.class,
         trader -> {
-          trader.customName(Component.text("Windmill Trader", NamedTextColor.GOLD));
+          trader.customName(Component.text(WorldCopy.merchantTraderName(), NamedTextColor.GOLD));
           trader.setCustomNameVisible(true);
           trader.setInvulnerable(true);
           trader.setDespawnDelay(config.visitMinutes() * 60 * 20);

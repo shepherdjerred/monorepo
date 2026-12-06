@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.mail.adapter.db.generated.tables.records.MailLettersRecord;
 import com.shepherdjerred.thestorm.mail.app.Letters;
+import com.shepherdjerred.thestorm.mail.domain.MailCopy;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -24,9 +25,9 @@ public final class JooqLetters implements Letters {
   public CompletableFuture<Result<UUID, String>> send(Letter letter, Limits limits) {
     if (letter.text().isBlank()
         || letter.text().codePointCount(0, letter.text().length()) > limits.maxLength())
-      return CompletableFuture.completedFuture(Result.err("The letter is empty or too long."));
+      return CompletableFuture.completedFuture(Result.err(MailCopy.letterInvalidLength()));
     if (letter.sender().equals(letter.recipient()))
-      return CompletableFuture.completedFuture(Result.err("You cannot mail yourself."));
+      return CompletableFuture.completedFuture(Result.err(MailCopy.letterSelfDenied()));
     return database.write(dsl -> {
       var last =
           dsl.select(MAIL_LETTERS.SENT_AT)
@@ -39,14 +40,14 @@ public final class JooqLetters implements Letters {
           && letter
               .sentAt()
               .isBefore(Instant.ofEpochMilli(last).plusSeconds(limits.intervalSeconds())))
-        return Result.err("Wait " + limits.intervalSeconds() + " seconds between letters.");
+        return Result.err(MailCopy.letterRateLimited(limits.intervalSeconds()));
       if (dsl.fetchCount(
               MAIL_LETTERS,
               MAIL_LETTERS
                   .RECIPIENT
                   .eq(letter.recipient().toString())
                   .and(MAIL_LETTERS.DELETED.eq(0)))
-          >= limits.inboxLimit()) return Result.err("That mailbox is full.");
+          >= limits.inboxLimit()) return Result.err(MailCopy.letterInboxFull());
       dsl.insertInto(MAIL_LETTERS)
           .set(MAIL_LETTERS.ID, letter.id().toString())
           .set(MAIL_LETTERS.SENDER, letter.sender().toString())

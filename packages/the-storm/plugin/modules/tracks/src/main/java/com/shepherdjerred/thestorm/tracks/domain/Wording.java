@@ -7,7 +7,7 @@ import java.util.List;
 /** Small formatting helpers shared by the tracks' messages. */
 public final class Wording {
 
-  private static final List<String> NUMERALS = List.of("I", "II", "III", "IV", "V");
+  private static final List<String> NUMERALS = TracksCopy.formatNumerals();
 
   private Wording() {}
 
@@ -25,16 +25,16 @@ public final class Wording {
    */
   public static String wait(Duration duration) {
     if (duration.isNegative() || duration.isZero()) {
-      return "0s";
+      return TracksCopy.formatWaitZero();
     }
     var seconds = duration.toSeconds() + (duration.toNanosPart() > 0 ? 1 : 0);
     if (seconds < 60) {
-      return seconds + "s";
+      return TracksCopy.formatWaitSeconds(seconds);
     }
     var minutes = (seconds + 59) / 60;
     if (minutes < 60) {
-      return minutes + "m";
+      return TracksCopy.formatWaitMinutes(minutes);
     }
-    return minutes / 60 + "h " + minutes % 60 + "m";
+    return TracksCopy.formatWaitHoursMinutes(minutes / 60, minutes % 60);
   }
 }

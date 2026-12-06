@@ -1,0 +1,359 @@
+# Human-visible copy for the advancements module.
+survival:
+  root:
+    title: "The Storm"
+    description: "Homes, quests, towns, and storm gear."
+  home:
+    title: "Spawn set"
+    description: "Save a home."
+  lock:
+    title: "Locked with LWC"
+    description: "Lock a container you own."
+  quest:
+    titles:
+      - "May the odds"
+      - "Journal 3"
+      - "Winter is coming"
+      - "Allons-y"
+      - "The Odyssey"
+    descriptions:
+      - "Finish a story, side, or track quest."
+      - "Finish ten story, side, or track quests."
+      - "Finish twenty-five story, side, or track quests."
+      - "Finish fifty story, side, or track quests."
+      - "Finish one hundred story, side, or track quests."
+  town:
+    titles:
+      - "A faction is born"
+      - "Land claimed"
+      - "Power is rising"
+      - "A second outpost"
+      - "Wilderness Bound"
+      - "Beaconator"
+    descriptions:
+      - "Found or join a town."
+      - "Claim a chunk."
+      - "Claim 25 chunks."
+      - "Claim 50 chunks."
+      - "Claim 100 chunks."
+      - "Claim 200 chunks."
+  shard:
+    titles:
+      - "Getting an Upgrade"
+      - "Acquire Hardware"
+      - "Enchanter"
+      - "The Beginning."
+      - "Overpowered"
+    descriptions:
+      - "Carry Storm I gear."
+      - "Carry Storm II gear."
+      - "Carry Storm III gear."
+      - "Carry Storm IV gear."
+      - "Carry Storm V gear."
+
+tracks:
+  root:
+    title: "Tracks"
+    description: "The five progression tracks."
+  description: "Reach {name} {tier}."
+  shopkeeper:
+    name: "Shopkeeper"
+    titles:
+      - "Dunder Mifflin"
+      - "Sell me this pen"
+      - "Take my money"
+      - "World's best boss"
+      - "I declare bankruptcy"
+  mechanic:
+    name: "Mechanic"
+    titles:
+      - "A line of dust"
+      - "The repeater"
+      - "Sticky piston"
+      - "A BUD switch"
+      - "Observer block"
+  engineer:
+    name: "Engineer"
+    titles:
+      - "A dirt hut"
+      - "//paste"
+      - "A command block"
+      - "Etho's clock"
+      - "SethBling"
+  spellcaster:
+    name: "Spellcaster"
+    titles:
+      - "Trust no one"
+      - "The cipher wheel"
+      - "Not what he seems"
+      - "A deal with Bill"
+      - "Weirdmageddon"
+  governor:
+    name: "Governor"
+    titles:
+      - "You're finally awake"
+      - "A stolen sweetroll"
+      - "Speak to the jarl"
+      - "Dragonsreach"
+      - "The Cloud District"
+
+skills:
+  root:
+    title: "Skills"
+    description: "The eleven skills."
+  description: "Reach {name} level {level}."
+  mining:
+    name: "Mining"
+    titles:
+      - "Time to Mine!"
+      - "Branch mining"
+      - "DIAMONDS!"
+      - "Ice Caves"
+  woodcutting:
+    name: "Woodcutting"
+    titles:
+      - "Getting Wood"
+      - "Punching trees"
+      - "Dark oak"
+      - "Treecapitator"
+  excavation:
+    name: "Excavation"
+    titles:
+      - "Straight down"
+      - "This is fine"
+      - "A mineshaft"
+      - "Chaos Cubed"
+  herbalism:
+    name: "Herbalism"
+    titles:
+      - "Blue mountain flower"
+      - "Wheat and a toe"
+      - "The White Phial"
+      - "Jarrin root"
+  fishing:
+    name: "Fishing"
+    titles:
+      - "Old Rod"
+      - "Good Rod"
+      - "Super Rod"
+      - "Gyarados"
+  swords:
+    name: "Swords"
+    titles:
+      - "Iron dagger"
+      - "The Skyforge"
+      - "Dawnbreaker"
+      - "Mehrunes' Razor"
+  axes:
+    name: "Axes"
+    titles:
+      - "A woodcutter's axe"
+      - "Orcish"
+      - "Wuuthrad"
+      - "Daedric"
+  archery:
+    name: "Archery"
+    titles:
+      - "Arrow in the knee"
+      - "The sneak archer"
+      - "Bound bow"
+      - "Auriel's Bow"
+  unarmed:
+    name: "Unarmed"
+    titles:
+      - "Gloves of the Pugilist"
+      - "Fists of Steel"
+      - "A Khajiit's claws"
+      - "Had enough?"
+  acrobatics:
+    name: "Acrobatics"
+    titles:
+      - "A two-block jump"
+      - "Water bucket"
+      - "MLG clutch"
+      - "The Dropper"
+  repair:
+    name: "Repair"
+    titles:
+      - "The anvil"
+      - "Prior work"
+      - "Too Expensive"
+      - "Mending"
+
+spells:
+  root:
+    title: "Spells"
+    description: "Spells you have cast."
+  first:
+    title: "I choose you"
+    description: "Cast a spell."
+  mark:
+    title: "A Pokemon Center"
+    description: "Cast Mark."
+  recall:
+    title: "Teleport"
+    description: "Cast Recall."
+  haste:
+    title: "Agility"
+    description: "Cast Haste."
+  firenova:
+    title: "Lava Plume"
+    description: "Cast Fire Nova."
+  cripple:
+    title: "String Shot"
+    description: "Cast Cripple."
+  confusion:
+    title: "Confuse Ray"
+    description: "Cast Confusion."
+  roar:
+    title: "Roar"
+    description: "Cast Roar."
+  silence:
+    title: "Disable"
+    description: "Cast Silence."
+  dowse:
+    title: "Rain Dance"
+    description: "Cast Dowse."
+  cleanse:
+    title: "Heal Bell"
+    description: "Cast Cleanse."
+  phase:
+    title: "Phantom Force"
+    description: "Cast Phase."
+  wall:
+    title: "Reflect"
+    description: "Cast Wall."
+  geyser:
+    title: "Water Spout"
+    description: "Cast Geyser."
+  stealth:
+    title: "Double Team"
+    description: "Cast Stealth."
+  farm:
+    title: "Grassy Terrain"
+    description: "Cast Farm."
+  forcepush:
+    title: "Whirlwind"
+    description: "Cast Force Push."
+  disarm:
+    title: "Knock Off"
+    description: "Cast Disarm."
+  shadowstep:
+    title: "Shadow Sneak"
+    description: "Cast Shadow Step."
+  divine:
+    title: "Dowsing Machine"
+    description: "Cast Divine."
+  leap:
+    title: "Bounce"
+    description: "Cast Leap."
+  dawn:
+    title: "Morning Sun"
+    description: "Cast Dawn."
+  dusk:
+    title: "Moonlight"
+    description: "Cast Dusk."
+  freeze:
+    title: "Ice Beam"
+    description: "Cast Freeze."
+  drainlife:
+    title: "Giga Drain"
+    description: "Cast Drain Life."
+  blink:
+    title: "Extreme Speed"
+    description: "Cast Blink."
+  carpet:
+    title: "Magnet Rise"
+    description: "Cast Carpet."
+  entomb:
+    title: "Sand Tomb"
+    description: "Cast Entomb."
+  purge:
+    title: "Luster Purge"
+    description: "Cast Purge."
+  stormcall:
+    title: "Thunder"
+    description: "Cast Storm Call."
+  ward:
+    title: "Protect"
+    description: "Cast Ward."
+  thunderclap:
+    title: "Boomburst"
+    description: "Cast Thunderclap."
+  chainlightning:
+    title: "Thunderbolt"
+    description: "Cast Chain Lightning."
+
+arena:
+  root:
+    title: "Mob Arena"
+    description: "Waves you have survived."
+  wave:
+    titles:
+      - "The power is on"
+      - "Quick Revive"
+      - "Juggernog"
+      - "Pack-a-Punch"
+      - "The Thundergun"
+    descriptions:
+      - "Clear a wave."
+      - "Clear wave ten."
+      - "Clear wave twenty-five."
+      - "Clear wave forty."
+      - "Clear wave sixty."
+  clear:
+    title: "No more room in hell"
+    description: "Clear an arena's final wave."
+
+search:
+  root:
+    title: "Search and Destroy"
+    description: "Red Warfare, over a career."
+  matches:
+    titles:
+      - "Bravo Six, going dark"
+      - "Check your corners"
+      - "All ghillied up"
+    descriptions:
+      - "Play a Search and Destroy match."
+      - "Play 25 matches."
+      - "Play 100 matches."
+  wins:
+    titles:
+      - "Target down"
+      - "UAV online"
+      - "Airstrike inbound"
+      - "Helicopter inbound"
+    descriptions:
+      - "Win a round."
+      - "Win ten rounds."
+      - "Win twenty-five rounds."
+      - "Win fifty rounds."
+  kills:
+    titles:
+      - "First blood"
+      - "Tango down"
+      - "Headshot"
+      - "The numbers, Mason"
+    descriptions:
+      - "Get a kill."
+      - "Get twenty-five kills."
+      - "Get a hundred kills."
+      - "Get two hundred fifty kills."
+  assists:
+    titles:
+      - "On your six"
+      - "Price has you"
+    descriptions:
+      - "Get ten assists."
+      - "Get fifty assists."
+  winstreak:
+    titles:
+      - "Stay frosty"
+      - "Not one step back"
+    descriptions:
+      - "Win three rounds in a row."
+      - "Win five rounds in a row."
+  killstreak:
+    title: "Care package inbound"
+    description: "Earn a killstreak reward."

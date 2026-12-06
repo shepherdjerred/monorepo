@@ -1,0 +1,7 @@
+# Human-visible copy for the shards module.
+label: "Shards"
+broadcast_label: "Storm"
+
+command:
+  description: "Storm Shards: help, info and admin give"
+  players_only: "Only players hold items."

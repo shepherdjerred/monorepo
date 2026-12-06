@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.quests.domain.board;
 
 import static java.util.Comparator.comparing;
 
+import com.shepherdjerred.thestorm.quests.domain.QuestsCopy;
 import com.shepherdjerred.thestorm.quests.domain.engine.Calendar;
 import com.shepherdjerred.thestorm.quests.domain.model.Action;
 import com.shepherdjerred.thestorm.quests.domain.model.Condition;
@@ -135,7 +136,7 @@ public final class BoardQuests {
   /** The quest a board entry stands for; text comes from the template, the rest from the entry. */
   public static Quest quest(Template template, Board.Entry entry, String npc) {
     var name = fill(template.name(), entry);
-    var offer = fill(template.offer(), entry) + " (Difficulty: " + entry.stars() + "/5)";
+    var offer = QuestsCopy.boardOfferDifficulty(fill(template.offer(), entry), entry.stars());
     var target = entry.target();
     var amount = entry.amount();
     var stages =
@@ -145,13 +146,13 @@ public final class BoardQuests {
                   "hunt",
                   stage(
                       "hunt",
-                      "Kill " + amount + " " + Names.pretty(target) + ".",
+                      QuestsCopy.boardKillStage(amount, Names.pretty(target)),
                       new Objective.Kill(target, amount, Optional.empty()),
                       "report"),
                   "report",
                   stage(
                       "report",
-                      "Report back to the quest board.",
+                      QuestsCopy.boardReportStage(),
                       new Objective.Talk(npc, Optional.empty()),
                       Stage.COMPLETE));
           case DELIVER ->
@@ -159,7 +160,7 @@ public final class BoardQuests {
                   "gather",
                   stage(
                       "gather",
-                      "Bring " + amount + " " + Names.pretty(target) + ".",
+                      QuestsCopy.boardDeliverStage(amount, Names.pretty(target)),
                       new Objective.Deliver(npc, ItemMatch.of(target), amount, Optional.empty()),
                       Stage.COMPLETE));
         };

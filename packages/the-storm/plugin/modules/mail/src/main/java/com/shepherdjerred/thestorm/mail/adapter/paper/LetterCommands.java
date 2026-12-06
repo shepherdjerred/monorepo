@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.mail.app.Letters;
+import com.shepherdjerred.thestorm.mail.domain.MailCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import java.util.ArrayList;
 import java.util.Optional;
@@ -103,16 +104,16 @@ public final class LetterCommands {
                   inbox.forEach(letter ->
                       player.sendMessage(
                           Component.text(
-                                  (letter.read() ? "[Letter] " : "[Unread letter] ")
-                                      + letter.senderName()
-                                      + " — "
-                                      + letter.sentAt()
-                                      + " ")
+                                  letter.read()
+                                      ? MailCopy.letterEntryRead(
+                                          letter.senderName(), letter.sentAt())
+                                      : MailCopy.letterEntryUnread(
+                                          letter.senderName(), letter.sentAt()))
                               .append(
-                                  Component.text("[Read]")
+                                  Component.text(MailCopy.letterReadButton())
                                       .clickEvent(
                                           ClickEvent.runCommand("/mail read " + letter.id())))));
-                  if (inbox.isEmpty()) player.sendMessage(Component.text("You have no letters."));
+                  if (inbox.isEmpty()) player.sendMessage(Component.text(MailCopy.letterEmpty()));
                 }));
   }
 
@@ -127,8 +128,7 @@ public final class LetterCommands {
                 inbox -> {
                   var count = inbox.stream().filter(letter -> !letter.read()).count();
                   if (count > 0)
-                    player.sendMessage(
-                        Component.text("You have " + count + " unread letters. /mail"));
+                    player.sendMessage(Component.text(MailCopy.letterUnreadNotice(count)));
                 }));
   }
 
@@ -138,7 +138,7 @@ public final class LetterCommands {
         context.services().require(PlayerDirectory.class).byName(name),
         known -> {
           if (known.isEmpty()) {
-            actor.sendMessage(Component.text("No player with that username has joined."));
+            actor.sendMessage(Component.text(MailCopy.letterUnknownPlayer()));
             return;
           }
           send(actor, known.orElseThrow().uuid(), text);
@@ -152,7 +152,7 @@ public final class LetterCommands {
         gameplay.enabled(ManagedGameplay.LETTERS, recipient),
         lettersEnabled -> {
           if (!lettersEnabled) {
-            actor.sendMessage(Component.text("Letters are not available for that player."));
+            actor.sendMessage(Component.text(MailCopy.letterRecipientDisabled()));
             return;
           }
           complete(
@@ -205,11 +205,10 @@ public final class LetterCommands {
                       .services()
                       .require(MessagingPolicy.class)
                       .delivered(letter.sender(), letter.text());
-                  if (actor.isOnline()) actor.sendMessage(Component.text("Letter sent."));
+                  if (actor.isOnline()) actor.sendMessage(Component.text(MailCopy.letterSent()));
                   var online = context.plugin().getServer().getPlayer(recipient);
                   if (online != null)
-                    online.sendMessage(
-                        Component.text("A letter from " + letter.senderName() + " arrived. /mail"));
+                    online.sendMessage(Component.text(MailCopy.letterArrived(letter.senderName())));
                 }
               }
             });
@@ -226,8 +225,7 @@ public final class LetterCommands {
           letters.delete(actor.getUniqueId(), id.orElseThrow()),
           removed ->
               actor.sendMessage(
-                  Component.text(
-                      removed ? "Letter deleted." : "That letter is not in your inbox.")));
+                  Component.text(removed ? MailCopy.letterDeleted() : MailCopy.letterNotFound())));
       return;
     }
     complete(
@@ -235,7 +233,7 @@ public final class LetterCommands {
         letters.read(actor.getUniqueId(), id.orElseThrow(), context.time().instant()),
         found -> {
           if (found.isEmpty()) {
-            actor.sendMessage(Component.text("That letter is not in your inbox."));
+            actor.sendMessage(Component.text(MailCopy.letterNotFound()));
             return;
           }
           var letter = found.orElseThrow();
@@ -248,7 +246,10 @@ public final class LetterCommands {
             start = end;
           }
           actor.openBook(
-              Book.book(Component.text("Letter"), Component.text(letter.senderName()), pages));
+              Book.book(
+                  Component.text(MailCopy.letterBookTitle()),
+                  Component.text(letter.senderName()),
+                  pages));
         });
   }
 
@@ -259,8 +260,7 @@ public final class LetterCommands {
         actor,
         letters.find(actor.getUniqueId(), id.orElseThrow()),
         found -> {
-          if (found.isEmpty())
-            actor.sendMessage(Component.text("That letter is not in your inbox."));
+          if (found.isEmpty()) actor.sendMessage(Component.text(MailCopy.letterNotFound()));
           else send(actor, found.orElseThrow().sender(), text);
         });
   }
@@ -269,7 +269,7 @@ public final class LetterCommands {
     try {
       return Optional.of(UUID.fromString(raw));
     } catch (IllegalArgumentException invalid) {
-      player.sendMessage(Component.text("Use a letter ID from /mail."));
+      player.sendMessage(Component.text(MailCopy.letterInvalidId()));
       return Optional.empty();
     }
   }
@@ -287,8 +287,7 @@ public final class LetterCommands {
             .enabled(ManagedGameplay.LETTERS, player.getUniqueId()),
         enabled -> {
           if (enabled) action.run();
-          else if (reportDisabled)
-            player.sendMessage(Component.text("Letters are not enabled for you."));
+          else if (reportDisabled) player.sendMessage(Component.text(MailCopy.letterDisabled()));
         });
   }
 
@@ -310,7 +309,7 @@ public final class LetterCommands {
                     .logger()
                     .error("Letter operation failed for {}", actor.getUniqueId(), failure);
                 if (actor.isOnline())
-                  actor.sendMessage(Component.text("Could not complete that letter request."));
+                  actor.sendMessage(Component.text(MailCopy.letterRequestFailed()));
                 return;
               }
               success.accept(value);

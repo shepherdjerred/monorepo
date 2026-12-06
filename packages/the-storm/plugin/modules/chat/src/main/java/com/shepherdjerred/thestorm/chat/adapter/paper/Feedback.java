@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.chat.adapter.paper;
 import com.shepherdjerred.thestorm.chat.domain.AcceptedMessage;
 import com.shepherdjerred.thestorm.chat.domain.ChannelAccess;
 import com.shepherdjerred.thestorm.chat.domain.ChannelKey;
+import com.shepherdjerred.thestorm.chat.domain.ChatCopy;
 import com.shepherdjerred.thestorm.chat.domain.ChatDenial;
 import com.shepherdjerred.thestorm.chat.domain.Durations;
 import com.shepherdjerred.thestorm.chat.domain.ProfileError;
@@ -15,7 +16,7 @@ import net.kyori.adventure.text.JoinConfiguration;
 /** The chat module's replies, in the house style. */
 final class Feedback {
 
-  static final String LABEL = "Chat";
+  static final String LABEL = ChatCopy.label();
 
   private Feedback() {}
 
@@ -46,46 +47,45 @@ final class Feedback {
 
   static String describe(ChatDenial denial) {
     return switch (denial) {
-      case ChatDenial.Blank() -> "Say something first.";
-      case ChatDenial.TooLong(var max) -> "That message is longer than " + max + " characters.";
-      case ChatDenial.Undeliverable() -> "Message not delivered.";
-      case ChatDenial.ToSelf() -> "You cannot message yourself.";
+      case ChatDenial.Blank() -> ChatCopy.denialBlank();
+      case ChatDenial.TooLong(var max) -> ChatCopy.denialTooLong(max);
+      case ChatDenial.Undeliverable() -> ChatCopy.denialUndeliverable();
+      case ChatDenial.ToSelf() -> ChatCopy.denialToSelf();
       case ChatDenial.Repeated(var retryAfter) ->
-          "You just said that. Wait " + Durations.format(retryAfter) + " to say it again.";
+          ChatCopy.denialRepeated(Durations.format(retryAfter));
       case ChatDenial.Muted(var remaining, var reason) ->
-          "You are muted for " + Durations.format(remaining) + ": " + reason;
+          ChatCopy.denialMuted(Durations.format(remaining), reason);
       case ChatDenial.NoAccess(var channel, var access) -> describe(channel, access);
     };
   }
 
   static String describe(ChannelKey channel, ChannelAccess access) {
     return switch (access) {
-      case GRANTED -> "You can talk in " + channel.displayName() + " chat.";
-      case NO_PERMISSION -> "You cannot use " + channel.displayName() + " chat.";
+      case GRANTED -> ChatCopy.channelGranted(channel.displayName());
+      case NO_PERMISSION -> ChatCopy.channelNoPermission(channel.displayName());
       case UNAVAILABLE ->
           switch (channel) {
-            case TEAM, DEAD -> channel.displayName() + " chat is only available in a match.";
-            case GLOBAL, WAR, STAFF, TOWN ->
-                "Towns are not available yet, so there is no town chat.";
+            case TEAM, DEAD -> ChatCopy.channelMatchOnly(channel.displayName());
+            case GLOBAL, WAR, STAFF, TOWN -> ChatCopy.channelTownsUnavailable();
           };
       case NOT_A_MEMBER ->
           switch (channel) {
-            case TEAM -> "You are not on a match team.";
-            case DEAD -> "Only the dead and spectators of a match talk in dead chat.";
-            case GLOBAL, WAR, STAFF, TOWN -> "You are not in a town.";
+            case TEAM -> ChatCopy.channelNotOnTeam();
+            case DEAD -> ChatCopy.channelDeadOnly();
+            case GLOBAL, WAR, STAFF, TOWN -> ChatCopy.channelNotInTown();
           };
     };
   }
 
   static String describe(ProfileError error) {
     return switch (error) {
-      case CANNOT_HIDE_FOCUSED -> "You talk in that channel. Switch to another one first.";
-      case ALREADY_HIDDEN -> "That channel is already hidden.";
-      case NOT_HIDDEN -> "That channel is not hidden.";
-      case CANNOT_IGNORE_SELF -> "You cannot ignore yourself.";
-      case CANNOT_IGNORE_STAFF -> "Staff cannot be ignored.";
-      case ALREADY_IGNORED -> "You already ignore that player.";
-      case NOT_IGNORED -> "You do not ignore that player.";
+      case CANNOT_HIDE_FOCUSED -> ChatCopy.profileCannotHideFocused();
+      case ALREADY_HIDDEN -> ChatCopy.profileAlreadyHidden();
+      case NOT_HIDDEN -> ChatCopy.profileNotHidden();
+      case CANNOT_IGNORE_SELF -> ChatCopy.profileCannotIgnoreSelf();
+      case CANNOT_IGNORE_STAFF -> ChatCopy.profileCannotIgnoreStaff();
+      case ALREADY_IGNORED -> ChatCopy.profileAlreadyIgnored();
+      case NOT_IGNORED -> ChatCopy.profileNotIgnored();
     };
   }
 }

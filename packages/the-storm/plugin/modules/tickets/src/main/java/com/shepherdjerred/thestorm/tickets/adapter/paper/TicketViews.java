@@ -4,6 +4,7 @@ import static java.time.format.DateTimeFormatter.ofPattern;
 
 import com.shepherdjerred.thestorm.tickets.domain.Ticket;
 import com.shepherdjerred.thestorm.tickets.domain.TicketComment;
+import com.shepherdjerred.thestorm.tickets.domain.TicketsCopy;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -28,19 +29,13 @@ final class TicketViews {
   /** One queue line: id, status, priority, category, reporter, and a summary preview. */
   static Component queueLine(Ticket ticket, Function<UUID, String> names) {
     return Component.text(
-        "#"
-            + ticket.id()
-            + " ["
-            + ticket.status().id()
-            + "] ["
-            + ticket.priority().id()
-            + "] "
-            + ticket.category().id()
-            + " — "
-            + preview(ticket.summary())
-            + " ("
-            + names.apply(ticket.reporter())
-            + ")");
+        TicketsCopy.viewQueueLine(
+            ticket.id(),
+            ticket.status().id(),
+            ticket.priority().id(),
+            ticket.category().id(),
+            preview(ticket.summary()),
+            names.apply(ticket.reporter())));
   }
 
   /**
@@ -52,44 +47,45 @@ final class TicketViews {
     var lines = new ArrayList<Component>();
     lines.add(
         Component.text(
-            "Ticket #"
-                + ticket.id()
-                + " ["
-                + ticket.status().id()
-                + "] ["
-                + ticket.priority().id()
-                + "] "
-                + ticket.category().id()));
+            TicketsCopy.viewDetailHeader(
+                ticket.id(),
+                ticket.status().id(),
+                ticket.priority().id(),
+                ticket.category().id())));
     lines.add(
         Component.text(
-            "From " + names.apply(ticket.reporter()) + " at " + WHEN.format(ticket.createdAt())));
+            TicketsCopy.viewDetailReporter(
+                names.apply(ticket.reporter()), WHEN.format(ticket.createdAt()))));
     lines.add(Component.text(ticket.summary()));
     ticket
         .location()
         .ifPresent(place ->
             lines.add(
                 Component.text(
-                    "At " + place.world() + " " + place.x() + " " + place.y() + " " + place.z())));
+                    TicketsCopy.viewDetailLocation(
+                        place.world(), place.x(), place.y(), place.z()))));
     ticket
         .claimer()
-        .ifPresent(owner -> lines.add(Component.text("Claimed by " + names.apply(owner))));
+        .ifPresent(owner ->
+            lines.add(Component.text(TicketsCopy.viewDetailClaimedBy(names.apply(owner)))));
     if (staff) {
       ticket
           .triage()
           .ifPresent(triage ->
               lines.add(
-                  Component.text("Triage [" + triage.priority().id() + "]: " + triage.evidence())));
+                  Component.text(
+                      TicketsCopy.viewDetailTriage(triage.priority().id(), triage.evidence()))));
     }
     for (var comment : comments) {
       if (comment.staffOnly() && !staff) {
         continue;
       }
+      var author = names.apply(comment.author());
       lines.add(
           Component.text(
-              names.apply(comment.author())
-                  + (comment.staffOnly() ? " (staff)" : "")
-                  + ": "
-                  + comment.body()));
+              comment.staffOnly()
+                  ? TicketsCopy.viewDetailCommentStaff(author, comment.body())
+                  : TicketsCopy.viewDetailComment(author, comment.body())));
     }
     return Component.join(JoinConfiguration.newlines(), lines);
   }

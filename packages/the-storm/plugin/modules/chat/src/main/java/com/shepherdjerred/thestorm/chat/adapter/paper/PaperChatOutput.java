@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.chat.app.ChatOutput;
 import com.shepherdjerred.thestorm.chat.app.ChatService;
 import com.shepherdjerred.thestorm.chat.app.OutgoingLine;
 import com.shepherdjerred.thestorm.chat.app.PrivateLine;
+import com.shepherdjerred.thestorm.chat.domain.ChatCopy;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -100,7 +101,8 @@ public final class PaperChatOutput implements ChatOutput {
                         && viewer.isOnline()
                         && viewer.hasPermission("thestorm.essentials.socialspy")
                         && service.socialSpy(viewer.getUniqueId()))
-                      viewer.sendMessage(HouseStyle.info("SocialSpy", component));
+                      viewer.sendMessage(
+                          HouseStyle.info(ChatCopy.adminSocialspyLabel(), component));
                   },
                   runtime.scheduler().mainThread());
     }

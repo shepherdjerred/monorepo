@@ -10,6 +10,7 @@ import com.shepherdjerred.thestorm.skills.app.SkillProgress;
 import com.shepherdjerred.thestorm.skills.domain.Experience;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillsConfig;
+import com.shepherdjerred.thestorm.skills.domain.SkillsCopy;
 import io.papermc.paper.command.brigadier.Commands;
 import java.util.Arrays;
 import java.util.List;
@@ -51,13 +52,13 @@ final class SkillsCommands {
                     .executes(source ->
                         detail(source.getSource().getSender(), getString(source, "skill"))))
             .build(),
-        "Shows your skill progression and power-level leaderboard",
+        SkillsCopy.commandDescription(),
         List.of("mcmmo"));
   }
 
   private int overview(CommandSender sender) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(Component.text("Use /skills in game."));
+      sender.sendMessage(Component.text(SkillsCopy.commandPlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
     var _ =
@@ -69,10 +70,13 @@ final class SkillsCommands {
                     error(sender, failure);
                     return;
                   }
-                  sender.sendMessage(Component.text("Power level: " + progress.powerLevel()));
+                  sender.sendMessage(
+                      Component.text(SkillsCopy.commandPowerLevel(progress.powerLevel())));
                   for (var skill : Skill.values()) {
                     sender.sendMessage(
-                        Component.text(skill.displayName() + ": " + progress.level(skill)));
+                        Component.text(
+                            SkillsCopy.commandSkillLevel(
+                                skill.displayName(), progress.level(skill))));
                   }
                 },
                 context.scheduler().mainThread());
@@ -81,7 +85,7 @@ final class SkillsCommands {
 
   private int detail(CommandSender sender, String input) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(Component.text("Use /skills in game."));
+      sender.sendMessage(Component.text(SkillsCopy.commandPlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
     var skill =
@@ -89,7 +93,7 @@ final class SkillsCommands {
             .filter(value -> value.name().equalsIgnoreCase(input))
             .findFirst();
     if (skill.isEmpty()) {
-      sender.sendMessage(Component.text("Unknown skill: " + input));
+      sender.sendMessage(Component.text(SkillsCopy.commandUnknownSkill(input)));
       return Command.SINGLE_SUCCESS;
     }
     var _ =
@@ -111,13 +115,13 @@ final class SkillsCommands {
     int level = progress.level(skill);
     long current = progress.experience().getOrDefault(skill, 0L);
     if (level == Experience.MAX_LEVEL) {
-      sender.sendMessage(Component.text(skill.displayName() + ": level 1000 (maximum)"));
+      sender.sendMessage(Component.text(SkillsCopy.commandDetailMax(skill.displayName())));
       return;
     }
     long next = Experience.required(level + 1);
     sender.sendMessage(
         Component.text(
-            skill.displayName() + ": level " + level + " (" + current + "/" + next + " XP)"));
+            SkillsCopy.commandDetailProgress(skill.displayName(), level, current, next)));
   }
 
   private int top(CommandSender sender) {
@@ -130,12 +134,13 @@ final class SkillsCommands {
                     error(sender, failure);
                     return;
                   }
-                  sender.sendMessage(Component.text("Power level leaderboard"));
+                  sender.sendMessage(Component.text(SkillsCopy.commandLeaderboardHeader()));
                   for (int i = 0; i < ranking.size(); i++) {
                     var player = ranking.get(i);
                     sender.sendMessage(
                         Component.text(
-                            (i + 1) + ". " + player.name() + " — " + player.powerLevel()));
+                            SkillsCopy.commandLeaderboardEntry(
+                                i + 1, player.name(), player.powerLevel())));
                   }
                 },
                 context.scheduler().mainThread());
@@ -144,6 +149,6 @@ final class SkillsCommands {
 
   private void error(CommandSender sender, Throwable failure) {
     context.logger().error("Skills command failed", failure);
-    sender.sendMessage(Component.text("Skills are temporarily unavailable."));
+    sender.sendMessage(Component.text(SkillsCopy.commandUnavailable()));
   }
 }

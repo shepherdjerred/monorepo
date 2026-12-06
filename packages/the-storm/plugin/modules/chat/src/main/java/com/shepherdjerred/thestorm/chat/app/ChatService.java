@@ -4,6 +4,7 @@ import com.shepherdjerred.thestorm.chat.domain.AcceptedMessage;
 import com.shepherdjerred.thestorm.chat.domain.ChannelAccess;
 import com.shepherdjerred.thestorm.chat.domain.ChannelKey;
 import com.shepherdjerred.thestorm.chat.domain.ChatAttempt;
+import com.shepherdjerred.thestorm.chat.domain.ChatCopy;
 import com.shepherdjerred.thestorm.chat.domain.ChatDenial;
 import com.shepherdjerred.thestorm.chat.domain.ChatFacts;
 import com.shepherdjerred.thestorm.chat.domain.ChatFormat;
@@ -109,16 +110,15 @@ public final class ChatService {
   }
 
   public Result<String, String> letter(MessagingPolicy.Attempt attempt) {
-    if (!ready) return Result.err("Chat state is loading.");
+    if (!ready) return Result.err(ChatCopy.letterChatLoading());
     if (attempt.sender().equals(attempt.recipient()))
-      return Result.err("You cannot mail yourself.");
+      return Result.err(ChatCopy.letterSelfDenied());
     if (attempt.text().codePointCount(0, attempt.text().length()) > attempt.policy().maxLength())
-      return Result.err(
-          "Your letter is longer than " + attempt.policy().maxLength() + " characters.");
+      return Result.err(ChatCopy.letterTooLong(attempt.policy().maxLength()));
     if ((attempt.policy().recipientIdentityEnabled()
             && !storedIdentities.apply(attempt.recipient()).messages())
         || profile(attempt.recipient()).ignores(attempt.sender()))
-      return Result.err("That player cannot receive this letter.");
+      return Result.err(ChatCopy.letterRecipientBlocked());
     var sender =
         new Speaker(attempt.sender(), attempt.realName(), attempt.staff(), attempt.bypass());
     var rules =
@@ -155,14 +155,13 @@ public final class ChatService {
   /** {@code player}'s preferences. */
   private static String letterDenial(ChatDenial denial) {
     return switch (denial) {
-      case ChatDenial.Blank() -> "Write some text for your letter.";
-      case ChatDenial.TooLong(var max) -> "Your letter is longer than " + max + " characters.";
-      case ChatDenial.Repeated(var remaining) ->
-          "Wait " + remaining.toSeconds() + " seconds before repeating that letter.";
+      case ChatDenial.Blank() -> ChatCopy.letterBlank();
+      case ChatDenial.TooLong(var max) -> ChatCopy.letterTooLong(max);
+      case ChatDenial.Repeated(var remaining) -> ChatCopy.letterRepeated(remaining.toSeconds());
       case ChatDenial.Muted(var remaining, var reason) ->
-          "You are muted for " + remaining.toSeconds() + " seconds: " + reason;
+          ChatCopy.letterMuted(remaining.toSeconds(), reason);
       case ChatDenial.Undeliverable(), ChatDenial.NoAccess _, ChatDenial.ToSelf() ->
-          "That letter cannot be delivered.";
+          ChatCopy.letterUndeliverable();
     };
   }
 

@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.skills.domain.RepairRules;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import com.shepherdjerred.thestorm.skills.domain.SkillPerks;
 import com.shepherdjerred.thestorm.skills.domain.SkillsConfig;
+import com.shepherdjerred.thestorm.skills.domain.SkillsCopy;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -492,7 +493,7 @@ final class SkillListener implements Listener {
     }
     event.setCancelled(true);
     award(player, Skill.REPAIR, repaired);
-    player.sendMessage(Component.text("Repaired " + repaired + " durability."));
+    player.sendMessage(Component.text(SkillsCopy.gameplayRepaired(repaired)));
   }
 
   private void award(Player player, Skill skill, int experience) {
@@ -516,7 +517,8 @@ final class SkillListener implements Listener {
                   if (prior != null && progress.level(skill) > prior.level(skill)) {
                     player.sendMessage(
                         Component.text(
-                            skill.displayName() + " reached level " + progress.level(skill) + "!"));
+                            SkillsCopy.gameplayLevelUp(
+                                skill.displayName(), progress.level(skill))));
                     levelUps.accept(
                         new SkillLevelUp(id, skill, prior.level(skill), progress.level(skill)));
                   }

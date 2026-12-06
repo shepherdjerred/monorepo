@@ -11,6 +11,7 @@ import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.npcs.app.ActionRegistry;
 import com.shepherdjerred.thestorm.npcs.app.ContentSource;
 import com.shepherdjerred.thestorm.npcs.app.NpcCatalog;
+import com.shepherdjerred.thestorm.npcs.domain.NpcsCopy;
 import com.shepherdjerred.thestorm.npcs.domain.content.Content;
 import com.shepherdjerred.thestorm.npcs.domain.content.ContentProblem;
 import com.shepherdjerred.thestorm.npcs.domain.content.Ids;
@@ -40,7 +41,7 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 final class NpcCommands {
 
   static final String PERMISSION = "thestorm.npcs.admin";
-  static final String LABEL = "NPCs";
+  static final String LABEL = NpcsCopy.label();
   private static final String ID = "id";
 
   /**
@@ -66,7 +67,7 @@ final class NpcCommands {
   }
 
   void register(Commands commands) {
-    commands.register(node(), "Lists, finds and reloads NPCs");
+    commands.register(node(), NpcsCopy.adminCommandDescription());
   }
 
   LiteralCommandNode<CommandSourceStack> node() {
@@ -104,30 +105,31 @@ final class NpcCommands {
 
   private int list(CommandSender sender) {
     var npcs = wiring.catalog().content().sortedNpcs();
-    sender.sendMessage(info(npcs.size() + " NPCs:"));
+    sender.sendMessage(info(NpcsCopy.adminListHeader(npcs.size())));
     for (var npc : npcs) {
       var home = npc.home().position();
       var state =
           !wiring.world().ready()
-              ? "loading"
+              ? NpcsCopy.adminListStateLoading()
               : wiring.world().combat().awaitingDawn(npc.id())
-                  ? "dead; returns at dawn"
+                  ? NpcsCopy.adminListStateDead()
                   : wiring
                       .world()
                       .entity(npc.id())
-                      .map(entity -> entity.isValid() ? "here" : "unloaded")
-                      .orElse("missing");
+                      .map(entity ->
+                          entity.isValid()
+                              ? NpcsCopy.adminListStateHere()
+                              : NpcsCopy.adminListStateUnloaded())
+                      .orElseGet(NpcsCopy::adminListStateMissing);
       sender.sendMessage(
           Component.text(
-              String.format(
-                  Locale.ROOT,
-                  " %s: %s (%s %.0f %.0f %.0f) %s%s",
+              NpcsCopy.adminListEntry(
                   npc.id(),
                   npc.name(),
                   npc.home().world(),
-                  home.x(),
-                  home.y(),
-                  home.z(),
+                  String.format(Locale.ROOT, "%.0f", home.x()),
+                  String.format(Locale.ROOT, "%.0f", home.y()),
+                  String.format(Locale.ROOT, "%.0f", home.z()),
                   state,
                   npc.roles().isEmpty() ? "" : " " + npc.roles().stream().sorted().toList()),
               NamedTextColor.GRAY));
@@ -137,27 +139,27 @@ final class NpcCommands {
 
   private int tp(CommandSender sender, String id) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(error("Only players can teleport."));
+      sender.sendMessage(error(NpcsCopy.adminTpPlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
     var npc = wiring.catalog().content().npc(id);
     if (npc.isEmpty()) {
-      sender.sendMessage(error("There is no NPC " + id + "."));
+      sender.sendMessage(error(NpcsCopy.adminTpUnknownNpc(id)));
       return Command.SINGLE_SUCCESS;
     }
     var destination =
         wiring.world().location(id).orElseGet(() -> wiring.world().homeLocation(npc.get()));
     var _ = player.teleportAsync(destination, PlayerTeleportEvent.TeleportCause.COMMAND);
-    sender.sendMessage(info("Teleporting to " + npc.get().name() + "."));
+    sender.sendMessage(info(NpcsCopy.adminTpTeleporting(npc.get().name())));
     return Command.SINGLE_SUCCESS;
   }
 
   private int reload(CommandSender sender) {
     if (!wiring.world().ready()) {
-      sender.sendMessage(info("NPC state is loading. Try again shortly."));
+      sender.sendMessage(info(NpcsCopy.adminReloadLoading()));
       return Command.SINGLE_SUCCESS;
     }
-    sender.sendMessage(info("Reloading NPC content..."));
+    sender.sendMessage(info(NpcsCopy.adminReloadStarted()));
     var generation = ++reloadGeneration;
     var source = wiring.source().get();
     var _ =
@@ -169,7 +171,7 @@ final class NpcCommands {
                   }
                   if (failure != null) {
                     wiring.logger().error("NPC reload failed", failure);
-                    sender.sendMessage(error("Reload failed; see the server log."));
+                    sender.sendMessage(error(NpcsCopy.adminReloadFailed()));
                     return;
                   }
                   applyReload(sender, result);
@@ -183,28 +185,28 @@ final class NpcCommands {
       case Result.Ok<Content, List<ContentProblem>>(var content) -> {
         wiring.catalog().replace(content);
         var report = wiring.world().reconcile();
-        sender.sendMessage(success("Reloaded " + content.npcs().size() + " NPCs: " + report + "."));
+        sender.sendMessage(success(NpcsCopy.adminReloadDone(content.npcs().size(), report)));
         var missing = wiring.actions().missing(content.dialogues().values());
         if (!missing.isEmpty()) {
-          sender.sendMessage(error("Dialogue actions nobody registered: " + missing));
+          sender.sendMessage(error(NpcsCopy.adminReloadMissingActions(missing)));
         }
       }
       case Result.Err<Content, List<ContentProblem>>(var problems) -> {
-        sender.sendMessage(
-            error("Content has " + problems.size() + " problems; kept the old NPCs:"));
-        problems.forEach(
-            problem -> sender.sendMessage(Component.text(" " + problem, NamedTextColor.RED)));
+        sender.sendMessage(error(NpcsCopy.adminReloadProblems(problems.size())));
+        problems.forEach(problem ->
+            sender.sendMessage(
+                Component.text(NpcsCopy.adminReloadProblemEntry(problem), NamedTextColor.RED)));
       }
     }
   }
 
   private int here(CommandSender sender, String id) {
     if (!(sender instanceof Player player)) {
-      sender.sendMessage(error("Only players have a location."));
+      sender.sendMessage(error(NpcsCopy.adminHerePlayersOnly()));
       return Command.SINGLE_SUCCESS;
     }
     if (!Ids.valid(id)) {
-      sender.sendMessage(error(Ids.RULE + "."));
+      sender.sendMessage(error(NpcsCopy.adminHereInvalidId(Ids.RULE)));
       return Command.SINGLE_SUCCESS;
     }
     var feet = NpcWorld.feetOf(player);
@@ -214,11 +216,11 @@ final class NpcCommands {
             Mannequins.position(feet),
             Mannequins.facing(feet));
     var snippet = Snippets.home(id, spot);
-    sender.sendMessage(info("Paste into a file under plugins/TheStorm/npcs/ (click to copy):"));
+    sender.sendMessage(info(NpcsCopy.adminHerePrompt()));
     sender.sendMessage(
         Component.text(snippet, NamedTextColor.WHITE)
             .clickEvent(ClickEvent.copyToClipboard(snippet))
-            .hoverEvent(HoverEvent.showText(Component.text("Copy"))));
+            .hoverEvent(HoverEvent.showText(Component.text(NpcsCopy.adminHereCopyHover()))));
     return Command.SINGLE_SUCCESS;
   }
 

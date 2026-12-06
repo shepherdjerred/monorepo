@@ -2,12 +2,13 @@ package com.shepherdjerred.thestorm.tickets.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
 import com.shepherdjerred.thestorm.tickets.domain.TicketError;
+import com.shepherdjerred.thestorm.tickets.domain.TicketsCopy;
 import net.kyori.adventure.text.Component;
 
 /** The tickets module's replies, in the house style. */
 final class Feedback {
 
-  static final String LABEL = "Tickets";
+  static final String LABEL = TicketsCopy.label();
 
   private Feedback() {}
 
@@ -26,8 +27,8 @@ final class Feedback {
   /** What to tell the sender when an operation fails this way. */
   static String describe(TicketError error) {
     return switch (error) {
-      case TICKET_NOT_FOUND -> "No ticket has that id.";
-      case ILLEGAL_TRANSITION -> "That ticket cannot move that way from here.";
+      case TICKET_NOT_FOUND -> TicketsCopy.errorNotFound();
+      case ILLEGAL_TRANSITION -> TicketsCopy.errorIllegalTransition();
     };
   }
 }

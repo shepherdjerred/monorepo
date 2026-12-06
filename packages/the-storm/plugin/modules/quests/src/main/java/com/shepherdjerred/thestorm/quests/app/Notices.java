@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.quests.app;
 
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.quests.domain.QuestsCopy;
 import com.shepherdjerred.thestorm.quests.domain.content.QuestContent;
 import com.shepherdjerred.thestorm.quests.domain.engine.Catalog;
 import com.shepherdjerred.thestorm.quests.domain.engine.Effect;
@@ -16,7 +17,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 /** How quest effects read in chat and above the hotbar, in the house style. */
 final class Notices {
 
-  static final String LABEL = "Quests";
+  static final String LABEL = QuestsCopy.label();
 
   private final QuestContent content;
   private final Describe.Lookup lookup;
@@ -32,7 +33,7 @@ final class Notices {
       case Effect.Say(var npc, var text) ->
           Optional.of(HouseStyle.info(lookup.npc().apply(npc), Component.text(text)));
       case Effect.Accepted(var quest) ->
-          Optional.of(success("Quest accepted: ", Journal.name(catalog, quest)));
+          Optional.of(success(QuestsCopy.noticeAccepted(Journal.name(catalog, quest))));
       case Effect.StageStarted(var quest, var stage) ->
           catalog
               .quest(quest)
@@ -45,47 +46,38 @@ final class Notices {
               .map(giver ->
                   HouseStyle.info(
                       LABEL,
-                      Component.text("Return to " + lookup.npc().apply(giver) + " to decide.")));
+                      Component.text(QuestsCopy.noticeChoiceNeeded(lookup.npc().apply(giver)))));
       case Effect.Completed(var quest) ->
-          Optional.of(success("Quest complete: ", Journal.name(catalog, quest)));
+          Optional.of(success(QuestsCopy.noticeCompleted(Journal.name(catalog, quest))));
       case Effect.Failed(var quest) ->
           Optional.of(
               HouseStyle.error(
-                  LABEL, Component.text("Quest failed: " + Journal.name(catalog, quest))));
+                  LABEL, Component.text(QuestsCopy.noticeFailed(Journal.name(catalog, quest)))));
       case Effect.Abandoned(var quest) ->
           Optional.of(
               HouseStyle.info(
-                  LABEL, Component.text("Quest dropped: " + Journal.name(catalog, quest))));
-      case Effect.ReputationChanged(var faction, var delta, var total) ->
-          Optional.of(
-              HouseStyle.info(
-                  LABEL,
-                  Component.text(
-                      (delta >= 0 ? "+" : "")
-                          + delta
-                          + " reputation with "
-                          + content.faction(faction).map(Faction::name).orElse(faction)
-                          + " ("
-                          + total
-                          + ")")));
+                  LABEL, Component.text(QuestsCopy.noticeAbandoned(Journal.name(catalog, quest)))));
+      case Effect.ReputationChanged(var faction, var delta, var total) -> {
+        var factionName = content.faction(faction).map(Faction::name).orElse(faction);
+        var text =
+            delta >= 0
+                ? QuestsCopy.noticeReputationPositive(delta, factionName, total)
+                : QuestsCopy.noticeReputationNegative(delta, factionName, total);
+        yield Optional.of(HouseStyle.info(LABEL, Component.text(text)));
+      }
       case Effect.PointsGained(var amount, var total) ->
           Optional.of(
               HouseStyle.info(
                   LABEL,
                   Component.text(
-                      "+"
-                          + amount
-                          + " quest point"
-                          + (amount == 1 ? "" : "s")
-                          + " ("
-                          + total
-                          + ")")));
-      case Effect.Discovered(var name) -> Optional.of(success("Collection discovered: ", name));
+                      amount == 1
+                          ? QuestsCopy.noticePointsSingular(amount, total)
+                          : QuestsCopy.noticePointsPlural(amount, total))));
+      case Effect.Discovered(var name) -> Optional.of(success(QuestsCopy.noticeDiscovered(name)));
       case Effect.World(_, Action.Take(var item, var amount)) ->
           Optional.of(
               HouseStyle.info(
-                  LABEL,
-                  Component.text("Handed over " + amount + " " + Describe.item(item) + ".")));
+                  LABEL, Component.text(QuestsCopy.noticeHandedOver(amount, Describe.item(item)))));
       case Effect.World _, Effect.Progressed _ -> Optional.empty();
     };
   }
@@ -103,9 +95,9 @@ final class Notices {
         .filter(stage -> stage.objectives().size() > objective)
         .map(stage ->
             Component.text(
-                Describe.objective(stage.objectives().get(objective), lookup)
-                    + "  "
-                    + Describe.progress(count, required),
+                QuestsCopy.noticeActionBarProgress(
+                    Describe.objective(stage.objectives().get(objective), lookup),
+                    Describe.progress(count, required)),
                 count >= required ? NamedTextColor.GREEN : NamedTextColor.GRAY));
   }
 
@@ -119,9 +111,5 @@ final class Notices {
 
   static Component success(String message) {
     return HouseStyle.success(LABEL, Component.text(message));
-  }
-
-  private static Component success(String prefix, String name) {
-    return HouseStyle.success(LABEL, Component.text(prefix + name));
   }
 }

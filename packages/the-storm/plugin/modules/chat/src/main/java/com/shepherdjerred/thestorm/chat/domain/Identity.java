@@ -13,8 +13,7 @@ public record Identity(
   public Identity {
     nickname.ifPresent(name -> {
       if (!name.matches("[A-Za-z0-9_]{3,16}") || RESERVED.contains(name.toLowerCase(Locale.ROOT)))
-        throw new IllegalArgumentException(
-            "Use 3–16 letters, digits or underscores; staff titles are reserved.");
+        throw new IllegalArgumentException(ChatCopy.identityNickInvalid());
     });
   }
 
