@@ -9,6 +9,7 @@ import {
   renderOutboxAlertEmail,
 } from "#infrastructure/mail-outbox.ts";
 import { CANONICAL_PROJECTS } from "#infrastructure/seed-projects.ts";
+import { normalizeIgnoredItemType } from "#infrastructure/telemetry.ts";
 import { createTrackerIssueClient } from "#infrastructure/tracker-client.ts";
 
 describe("BootstrapSchema and behaviorConfig", () => {
@@ -415,5 +416,44 @@ describe("renderOutboxAlertEmail", () => {
       "Issue URL: https://errors.example/issues/iss-1",
     );
     expect(email.tag).toBe("errors-regression");
+  });
+});
+
+describe("getProjectAuth and normalizeIgnoredItemType", () => {
+  it("returns minimal project auth fields or null when missing", async () => {
+    const repo = createInMemoryErrorsRepository();
+    await repo.seedCanonicalProjects();
+
+    const auth = await repo.getProjectAuth(1);
+    expect(auth).toEqual({
+      id: 1,
+      slug: CANONICAL_PROJECTS[0]?.slug,
+      publicKey: CANONICAL_PROJECTS[0]?.publicKey,
+    });
+    expect(await repo.getProjectAuth(999_999)).toBeNull();
+  });
+
+  it("normalizes allowlisted ignored envelope item types and bounds unknown types to other", () => {
+    for (const allowed of [
+      "session",
+      "sessions",
+      "client_report",
+      "transaction",
+      "span",
+      "log",
+      "attachment",
+      "check_in",
+      "profile",
+      "replay_event",
+      "replay_recording",
+      "user_report",
+      "feedback",
+      "metric",
+      "empty",
+    ]) {
+      expect(normalizeIgnoredItemType(allowed)).toBe(allowed);
+    }
+    expect(normalizeIgnoredItemType("arbitrary_client_type")).toBe("other");
+    expect(normalizeIgnoredItemType("")).toBe("other");
   });
 });

@@ -18,6 +18,14 @@
   "dependencies": {
     "@sentry/core": "^11.18.0"
   },
+  "peerDependencies": {
+    "@sentry/bun": "^11.18.0"
+  },
+  "peerDependenciesMeta": {
+    "@sentry/bun": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@sentry/bun": "^11.18.0",
     "@shepherdjerred/eslint-config": "workspace:*",

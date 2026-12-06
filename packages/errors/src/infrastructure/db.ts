@@ -158,6 +158,12 @@ export function createPrismaErrorsRepository(
       );
     },
 
+    getProjectAuth: async (projectId) =>
+      prisma.project.findUnique({
+        where: { id: projectId },
+        select: { id: true, slug: true, publicKey: true },
+      }),
+
     getProject: async (idOrSlug) => {
       const project = await findProjectRow(prisma, idOrSlug);
       if (project === null) {

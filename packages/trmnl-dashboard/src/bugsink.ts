@@ -15,13 +15,11 @@ export function initializeBugsink(): void {
     return;
   }
 
-  Sentry.init({
-    ...bugsinkServerOptions({
+  Sentry.init(
+    bugsinkServerOptions({
       dsn,
       environment: Bun.env["ENVIRONMENT"] ?? "production",
       release: Bun.env["VERSION"],
     }),
-    // Bugsink does not support performance tracing.
-    tracesSampleRate: 0,
-  });
+  );
 }

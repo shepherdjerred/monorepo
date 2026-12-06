@@ -31,8 +31,6 @@ Sentry.init({
   // Local dev shares this DSN with production; never report from `vite dev`.
   enabled: import.meta.env.PROD,
   beforeSend: filterScoutAppBugsinkEvent,
-  // Bugsink is Sentry-compatible but does not support performance tracing.
-  tracesSampleRate: 0,
   // Monaco/VS Code CancellationError on unmount/nav — not app bugs.
   ignoreErrors: [
     /^Canceled$/,

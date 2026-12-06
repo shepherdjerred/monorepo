@@ -415,6 +415,12 @@
         "typescript": "^6.0.3",
         "vitest": "5.1.2",
       },
+      "peerDependencies": {
+        "@sentry/bun": "^11.18.0",
+      },
+      "optionalPeers": [
+        "@sentry/bun",
+      ],
     },
     "packages/charts": {
       "name": "@shepherdjerred/charts",

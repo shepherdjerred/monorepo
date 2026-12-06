@@ -136,6 +136,18 @@ export function createInMemoryErrorsRepository(
       );
     },
 
+    getProjectAuth: (projectId) => {
+      const project = store.projects.get(projectId);
+      if (project === undefined) {
+        return Promise.resolve(null);
+      }
+      return Promise.resolve({
+        id: project.id,
+        slug: project.slug,
+        publicKey: project.publicKey,
+      });
+    },
+
     getProject: (idOrSlug) => {
       const project = findInMemoryProject(store, idOrSlug);
       if (project === null) {

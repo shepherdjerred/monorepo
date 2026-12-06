@@ -19,6 +19,7 @@ import {
 import type { ErrorsRepository } from "#infrastructure/repository-types.ts";
 import {
   createErrorsMetrics,
+  normalizeIgnoredItemType,
   traceRequest,
   type ErrorsMetrics,
 } from "#infrastructure/telemetry.ts";
@@ -185,7 +186,7 @@ async function handleNonEventEnvelope(
   projectId: number,
   parsedEnvelope: ParsedEnvelopeResult,
 ): Promise<Response> {
-  const project = await runtime.repo.getProject(projectId);
+  const project = await runtime.repo.getProjectAuth(projectId);
   if (
     project === null ||
     parsedEnvelope.publicKey === null ||
@@ -195,6 +196,16 @@ async function handleNonEventEnvelope(
     return c.json({ error: "unauthorized" }, 401);
   }
   runtime.metrics.ingestEventsTotal.inc({ status: "ignored" });
+  const ignoredTypes =
+    parsedEnvelope.ignoredItemTypes.length === 0
+      ? ["empty"]
+      : parsedEnvelope.ignoredItemTypes;
+  for (const itemType of ignoredTypes) {
+    runtime.metrics.ingestIgnoredItemsTotal.inc({
+      project: project.slug,
+      item_type: normalizeIgnoredItemType(itemType),
+    });
+  }
   return c.json(
     { id: null, ignoredItemTypes: parsedEnvelope.ignoredItemTypes },
     200,
@@ -285,6 +296,7 @@ export function createIngestApp(deps: IngestAppDeps): Hono {
   app.all("*", (c) => c.json({ error: "not_found" }, 404));
 
   app.onError((error, c) => {
+    runtime.metrics.ingestEventsTotal.inc({ status: "error" });
     console.error(
       JSON.stringify({
         message: "errors_ingest_request_failed",

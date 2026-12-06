@@ -1,4 +1,9 @@
-import type { DataCollection } from "@sentry/core";
+import {
+  bunHttpServerIntegration,
+  bunServerIntegration,
+  httpIntegration,
+} from "@sentry/bun";
+import type { DataCollection, Integration } from "@sentry/core";
 import { bugsinkDataCollection } from "./index.ts";
 
 /**
@@ -20,6 +25,23 @@ export function assertNoSentryEnvironment(
   }
 }
 
+function bugsinkServerIntegrations(defaults: Integration[]): Integration[] {
+  return defaults.flatMap((integration) => {
+    switch (integration.name) {
+      case "ProcessSession":
+        return [];
+      case "BunServer":
+        return [bunServerIntegration({ sessions: false })];
+      case "Http":
+        return [httpIntegration({ sessions: false })];
+      case "BunHttpServer":
+        return [bunHttpServerIntegration({ sessions: false })];
+      default:
+        return [integration];
+    }
+  });
+}
+
 /**
  * Explicit Sentry SDK options for Bun Bugsink clients. Tracing stays
  * unset: any `tracesSampleRate`, including 0, enables SDK span recording, and
@@ -28,6 +50,10 @@ export function assertNoSentryEnvironment(
  * `attachStacktrace` is false, the SDK v10 default: SDK v11 defaults it to
  * true, which turns every `captureMessage` into a synthetic exception that
  * Bugsink titles by its top frame instead of the message.
+ *
+ * `sendClientReports` is false and session tracking is disabled on server
+ * integrations because Bugsink/Errors only ingests error events; session and
+ * client-report envelopes are ignored on ingest.
  */
 export function bugsinkServerOptions({
   dsn,
@@ -45,7 +71,9 @@ export function bugsinkServerOptions({
   release: string | undefined;
   debug: false;
   attachStacktrace: false;
+  sendClientReports: false;
   dataCollection: DataCollection;
+  integrations: (defaults: Integration[]) => Integration[];
 } {
   assertNoSentryEnvironment(env);
   return {
@@ -54,6 +82,8 @@ export function bugsinkServerOptions({
     release,
     debug: false,
     attachStacktrace: false,
+    sendClientReports: false,
     dataCollection: bugsinkDataCollection(),
+    integrations: bugsinkServerIntegrations,
   };
 }

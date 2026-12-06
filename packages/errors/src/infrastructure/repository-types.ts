@@ -123,6 +123,12 @@ export type ClaimedOutboxNotification = {
   readonly stacktraceMd: string;
 };
 
+export type ProjectAuth = {
+  readonly id: number;
+  readonly slug: string;
+  readonly publicKey: string;
+};
+
 export type ProjectMetricsSnapshot = {
   readonly slug: string;
   readonly unresolvedCount: number;
@@ -145,6 +151,7 @@ export type ErrorsRepository = {
   readonly getOpsSummary: () => Promise<OpsSummaryResponse>;
   readonly getMetricsSnapshot: () => Promise<MetricsSnapshot>;
   readonly listProjects: () => Promise<ProjectSummary[]>;
+  readonly getProjectAuth: (projectId: number) => Promise<ProjectAuth | null>;
   readonly getProject: (
     idOrSlug: string | number,
   ) => Promise<ProjectSummary | null>;

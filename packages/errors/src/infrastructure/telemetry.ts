@@ -18,11 +18,36 @@ import type { MetricsSnapshot } from "#infrastructure/repository-types.ts";
 const SERVICE_NAME = "errors";
 const errorsTracer = trace.getTracer(SERVICE_NAME);
 
+const KNOWN_IGNORED_ITEM_TYPES: ReadonlySet<string> = new Set([
+  "session",
+  "sessions",
+  "client_report",
+  "transaction",
+  "span",
+  "log",
+  "attachment",
+  "check_in",
+  "profile",
+  "replay_event",
+  "replay_recording",
+  "user_report",
+  "feedback",
+  "metric",
+  "empty",
+]);
+
+export function normalizeIgnoredItemType(itemType: string): string {
+  return KNOWN_IGNORED_ITEM_TYPES.has(itemType) ? itemType : "other";
+}
+
 export type ErrorsMetrics = {
   readonly register: Registry;
   readonly bugsinkIssuesUnresolved: Gauge<"project">;
   readonly bugsinkProjectDigestedEvents: Gauge<"project">;
   readonly ingestEventsTotal: Counter<"status">;
+  readonly ingestIgnoredItemsTotal: Counter<"project" | "item_type">;
+  readonly metricsSnapshotRefreshErrorsTotal: Counter;
+  readonly metricsSnapshotStale: Gauge;
   readonly outboxPending: Gauge;
   readonly refreshFromSnapshot: (snapshot: MetricsSnapshot) => void;
 };
@@ -54,6 +79,25 @@ export function createErrorsMetrics(
     registers: [register],
   });
 
+  const ingestIgnoredItemsTotal = new Counter({
+    name: "errors_ingest_ignored_items_total",
+    help: "Total ignored non-event envelope items by project slug and normalized item type",
+    labelNames: ["project", "item_type"] as const,
+    registers: [register],
+  });
+
+  const metricsSnapshotRefreshErrorsTotal = new Counter({
+    name: "errors_metrics_snapshot_refresh_errors_total",
+    help: "Total errors encountered while refreshing database-backed metrics snapshots",
+    registers: [register],
+  });
+
+  const metricsSnapshotStale = new Gauge({
+    name: "errors_metrics_snapshot_stale",
+    help: "Whether the most recent database-backed metrics snapshot refresh failed (1 = stale, 0 = fresh)",
+    registers: [register],
+  });
+
   const outboxPending = new Gauge({
     name: "errors_outbox_pending",
     help: "Number of unsent notification outbox messages",
@@ -61,12 +105,16 @@ export function createErrorsMetrics(
   });
 
   outboxPending.set(0);
+  metricsSnapshotStale.set(0);
 
   return {
     register,
     bugsinkIssuesUnresolved,
     bugsinkProjectDigestedEvents,
     ingestEventsTotal,
+    ingestIgnoredItemsTotal,
+    metricsSnapshotRefreshErrorsTotal,
+    metricsSnapshotStale,
     outboxPending,
     refreshFromSnapshot: (snapshot) => {
       bugsinkIssuesUnresolved.reset();
@@ -82,6 +130,7 @@ export function createErrorsMetrics(
         );
       }
       outboxPending.set(snapshot.pendingOutboxCount);
+      metricsSnapshotStale.set(0);
     },
   };
 }

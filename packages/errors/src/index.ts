@@ -88,8 +88,13 @@ const metrics = createErrorsMetrics();
 const sharedRateLimiter = createIngestRateLimiter();
 
 let outboxFlushInFlight = false;
+let pendingReflush = false;
 function triggerOutboxFlush(): void {
-  if (outboxFlushInFlight || mailClient === null) {
+  if (mailClient === null) {
+    return;
+  }
+  if (outboxFlushInFlight) {
+    pendingReflush = true;
     return;
   }
   outboxFlushInFlight = true;
@@ -111,6 +116,10 @@ function triggerOutboxFlush(): void {
       );
     } finally {
       outboxFlushInFlight = false;
+      if (pendingReflush) {
+        pendingReflush = false;
+        triggerOutboxFlush();
+      }
     }
   })();
 }
