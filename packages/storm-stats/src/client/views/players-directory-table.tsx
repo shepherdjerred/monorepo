@@ -35,6 +35,10 @@ export const DIRECTORY_ROW_ACCESSORS: Readonly<
   crystals: { kind: "number", getValue: (row) => row.crystals },
   powerLevel: { kind: "number", getValue: (row) => row.powerLevel },
   pvpKills: { kind: "number", getValue: (row) => row.pvpKills },
+  advancements: { kind: "number", getValue: (row) => row.advancementsCount },
+  rwfWins: { kind: "number", getValue: (row) => row.rwfWins },
+  questPoints: { kind: "number", getValue: (row) => row.questPoints },
+  blocksMined: { kind: "number", getValue: (row) => row.blocksMined },
   lastSeen: {
     kind: "number",
     getValue: (row) => Date.parse(row.lastSeenAt) || 0,
@@ -54,6 +58,10 @@ export const DIRECTORY_ROW_LABELS: Readonly<Record<PlayerSortField, string>> = {
   crystals: "Crystals",
   powerLevel: "Skill Power",
   pvpKills: "PvP Kills",
+  advancements: "Advancements",
+  rwfWins: "S&D Wins",
+  questPoints: "Quest Points",
+  blocksMined: "Blocks Mined",
   lastSeen: "Last Seen",
   firstSeen: "First Seen",
 };

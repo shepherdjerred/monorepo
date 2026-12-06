@@ -11,7 +11,10 @@ import {
   type WorldBucket,
   type WorldShare,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import { msToHours, safePercent } from "./time.ts";
+import {
+  msToHours,
+  safePercent,
+} from "@shepherdjerred/storm-stats/server/time.ts";
 
 export function buildWorldShares(
   db: Database,

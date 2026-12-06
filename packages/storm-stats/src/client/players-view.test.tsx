@@ -117,6 +117,10 @@ describe("players directory table cells", () => {
     powerLevel: 900,
     pvpKills: 9,
     pvpDeaths: 3,
+    advancementsCount: 42,
+    rwfWins: 12,
+    questPoints: 180,
+    blocksMined: 25_000,
     pingAvgMs: null,
   };
 

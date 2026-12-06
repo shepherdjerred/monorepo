@@ -7,21 +7,27 @@ import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.stats.adapter.db.JooqStatsStore;
+import com.shepherdjerred.thestorm.stats.adapter.files.VanillaPlayerDataReader;
 import com.shepherdjerred.thestorm.stats.adapter.grim.ConnectionFunnelListener;
 import com.shepherdjerred.thestorm.stats.adapter.http.HttpStatsTransport;
 import com.shepherdjerred.thestorm.stats.adapter.http.StatsEndpoint;
 import com.shepherdjerred.thestorm.stats.adapter.paper.PlayerStateReader;
+import com.shepherdjerred.thestorm.stats.adapter.paper.ServerHealthSampler;
 import com.shepherdjerred.thestorm.stats.adapter.paper.StatsCombatListener;
 import com.shepherdjerred.thestorm.stats.adapter.paper.StatsCommand;
 import com.shepherdjerred.thestorm.stats.adapter.paper.StatsPaperPorts;
 import com.shepherdjerred.thestorm.stats.adapter.paper.StatsSampler;
 import com.shepherdjerred.thestorm.stats.adapter.paper.StatsSessionListener;
+import com.shepherdjerred.thestorm.stats.adapter.paper.StatsSignalListener;
+import com.shepherdjerred.thestorm.stats.app.PlayerSnapshotAssembler;
+import com.shepherdjerred.thestorm.stats.app.StatsBackfillCoordinator;
 import com.shepherdjerred.thestorm.stats.app.StatsConfig;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
 import com.shepherdjerred.thestorm.stats.app.StatsTransport;
 import com.shepherdjerred.thestorm.stats.domain.ConnectionFunnel;
 import com.shepherdjerred.thestorm.stats.domain.GeoIpDatabase;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
@@ -34,12 +40,17 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Plan-style player and gameplay analytics module: tracks human sessions, world/mode intervals,
- * survival combat, connection bounces, and progression snapshots; serves {@code /stats} in-game;
- * and asynchronously exports durable batches to {@code storm-stats} when configured.
+ * survival combat, connection bounces, live gameplay signals, server health, domain snapshots, and
+ * progression snapshots; serves {@code /stats} in-game; and asynchronously exports durable batches
+ * to {@code storm-stats} when configured.
  */
 public final class StatsModule implements StormModule {
 
   private static final UUID SYSTEM_ACTOR = new UUID(0L, 0L);
+  private static final Duration HEALTH_INTERVAL = Duration.ofMinutes(1);
+  private static final Duration DOMAIN_INTERVAL = Duration.ofMinutes(5);
+  private static final Duration BACKFILL_STARTUP_DELAY = Duration.ofSeconds(30);
+  private static final Duration BACKFILL_INTERVAL = Duration.ofHours(6);
 
   private final Function<String, Optional<String>> environment;
   private final Supplier<GeoIpDatabase> geoIpSupplier;
@@ -126,12 +137,18 @@ public final class StatsModule implements StormModule {
     var service = activeService;
     activeService = null;
     if (current != null) {
+      current.backfill().stop();
       current.samplerTask().cancel();
+      current.healthTask().cancel();
+      current.domainTask().cancel();
+      current.backfillTask().cancel();
       current.flushTask().cancel();
+      current.signalListener().close();
       current.afkUnsubscribe().run();
       current.funnelUnsubscribe().run();
       HandlerList.unregisterAll(current.sessionListener());
       HandlerList.unregisterAll(current.combatListener());
+      HandlerList.unregisterAll(current.signalListener());
     }
     if (service != null) {
       service.close();
@@ -163,16 +180,33 @@ public final class StatsModule implements StormModule {
     var server = context.plugin().getServer();
     var ports = StatsPaperPorts.discover(context.services());
     var stateReader = new PlayerStateReader(server, ports, context.time(), geoIp);
+    var vanillaReader =
+        new VanillaPlayerDataReader(resolveWorldDir(context), context.compute(), context.logger());
+    var assembler =
+        new PlayerSnapshotAssembler(
+            ports.analytics(), service.store(), vanillaReader, context.logger());
+    var signalListener = new StatsSignalListener(server, service, ports, context.logger());
+    signalListener.subscribeAll();
+    var healthSampler = new ServerHealthSampler(server, ports, signalListener::activeRwfMatches);
     var sampler =
         new StatsSampler(
-            new StatsSampler.Context(server, service, ports, stateReader),
+            new StatsSampler.Context(server, service, ports, stateReader, assembler, healthSampler),
             context.time(),
             context.logger());
+    var backfill =
+        new StatsBackfillCoordinator(
+            new StatsBackfillCoordinator.Dependencies(
+                service, ports.analytics(), assembler, vanillaReader),
+            context.time(),
+            context.logger());
+
     var sessionListener =
         new StatsSessionListener(service, stateReader, sampler::prepareQuitSnapshot);
     var combatListener = new StatsCombatListener(service, stateReader);
     server.getPluginManager().registerEvents(sessionListener, context.plugin());
     server.getPluginManager().registerEvents(combatListener, context.plugin());
+    server.getPluginManager().registerEvents(signalListener, context.plugin());
+
     Runnable afkUnsubscribe =
         ports
             .activityFeed()
@@ -193,9 +227,67 @@ public final class StatsModule implements StormModule {
     var snapshotPeriod = Duration.ofSeconds(config.snapshotIntervalSeconds());
     var samplerTask =
         context.scheduler().repeatOnMainThread(snapshotPeriod, snapshotPeriod, sampler::sample);
+    var healthTask =
+        context
+            .scheduler()
+            .repeatOnMainThread(HEALTH_INTERVAL, HEALTH_INTERVAL, healthSampler::sample);
+    var domainTask =
+        context
+            .scheduler()
+            .repeatOnMainThread(
+                DOMAIN_INTERVAL,
+                DOMAIN_INTERVAL,
+                () -> {
+                  var _ = backfill.sampleDomainSnapshots();
+                });
+    var backfillTask =
+        context
+            .scheduler()
+            .repeatOnMainThread(
+                BACKFILL_STARTUP_DELAY,
+                BACKFILL_INTERVAL,
+                () -> {
+                  var _ = backfill.runBackfill();
+                });
     var flushTask = scheduleFlushTask(bootstrap);
     return new Running(
-        sessionListener, combatListener, afkUnsubscribe, funnelUnsubscribe, samplerTask, flushTask);
+        sessionListener,
+        combatListener,
+        signalListener,
+        backfill,
+        afkUnsubscribe,
+        funnelUnsubscribe,
+        samplerTask,
+        healthTask,
+        domainTask,
+        backfillTask,
+        flushTask);
+  }
+
+  private static Path resolveWorldDir(ModuleContext context) {
+    var server = context.plugin().getServer();
+    var level = tryResolve(() -> server.getLevelDirectory());
+    if (level != null) {
+      return level;
+    }
+    var worldFolder =
+        tryResolve(() -> {
+          var worlds = server.getWorlds();
+          return worlds.isEmpty() ? null : worlds.getFirst().getWorldFolder().toPath();
+        });
+    if (worldFolder != null) {
+      return worldFolder;
+    }
+    var container = tryResolve(() -> server.getWorldContainer().toPath().resolve("world"));
+    return container != null ? container : context.dataDirectory().resolve("world");
+  }
+
+  private static @Nullable Path tryResolve(Supplier<@Nullable Path> resolver) {
+    try {
+      return resolver.get();
+    } catch (RuntimeException ignored) {
+      return null;
+    }
   }
 
   private static Cancellable scheduleFlushTask(Bootstrap bootstrap) {
@@ -264,8 +356,13 @@ public final class StatsModule implements StormModule {
   private record Running(
       StatsSessionListener sessionListener,
       StatsCombatListener combatListener,
+      StatsSignalListener signalListener,
+      StatsBackfillCoordinator backfill,
       Runnable afkUnsubscribe,
       Runnable funnelUnsubscribe,
       Cancellable samplerTask,
+      Cancellable healthTask,
+      Cancellable domainTask,
+      Cancellable backfillTask,
       Cancellable flushTask) {}
 }

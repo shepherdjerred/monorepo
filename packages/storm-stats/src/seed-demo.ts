@@ -1,19 +1,28 @@
 import {
   INGEST_CONTRACT,
-  type IngestBatch,
-  type IngestEvent,
   type OnlinePlayerSummary,
   type WorldBucket,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import type {
+  IngestBatch,
+  IngestEvent,
+} from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
+import { DEMO_TOWNS_V3 } from "./server/demo/domains-catalog.ts";
+import { buildDemoDomainEvents } from "./server/demo/domains-events.ts";
+import {
+  buildDemoDomainSnapshots,
+  buildDemoEconomySummary,
+  buildDemoHealthHistoryBatches,
+  buildDemoHealthSnapshot,
+} from "./server/demo/domains-world.ts";
 import {
   DEMO_PLAYERS,
-  DEMO_TOWNS,
   buildDemoGameplaySnapshot,
   createDemoBounceEvents,
   deterministicUuid,
   playerUuidFor,
   type DemoPlayerSeed,
-} from "./server/demo-profiles.ts";
+} from "./server/demo/profiles.ts";
 import type { StormStatsStore } from "./server/store.ts";
 import { DAY_MS, HOUR_MS, MINUTE_MS } from "./server/time.ts";
 
@@ -124,10 +133,12 @@ function generateSliceMobCombat(
       mobType: mob,
       weapon: player.favWeapon,
       world: timing.world,
+      mobLevel: Math.min(100, Math.max(1, Math.round(5 + ctx.rand() * 75))),
     });
   }
   if (ctx.rand() < 0.08) {
     const mob = MOBS[Math.floor(ctx.rand() * MOBS.length)] ?? "Creeper";
+    const isEnv = ctx.rand() >= 0.7;
     out.push({
       type: "combat_event",
       eventId: ctx.nextEventId(),
@@ -135,7 +146,7 @@ function generateSliceMobCombat(
         timing.cursorMs + Math.floor(timing.durMs * 0.7),
       ).toISOString(),
       sessionId,
-      combatKind: ctx.rand() < 0.7 ? "pve_death" : "env_death",
+      combatKind: isEnv ? "env_death" : "pve_death",
       killerUuid: null,
       killerName: null,
       victimUuid: playerUuid,
@@ -143,6 +154,9 @@ function generateSliceMobCombat(
       mobType: mob,
       weapon: mob === "Warden" ? "Sonic Boom" : "Melee",
       world: timing.world,
+      mobLevel: isEnv
+        ? null
+        : Math.min(100, Math.max(1, Math.round(15 + ctx.rand() * 70))),
     });
   }
   return out;
@@ -270,13 +284,14 @@ function flushEventChunks(
   let batches = 0;
   for (let i = 0; i < events.length; i += maxChunk) {
     const batch: IngestBatch = {
-      schemaVersion: 2,
+      schemaVersion: 3,
       batchId: nextBatchId(),
       serverName: "The Storm",
       sentAt,
       events: events.slice(i, i + maxChunk),
       playerSnapshots: [],
       serverSnapshot: null,
+      domainSnapshots: null,
     };
     store.ingestBatch(batch);
     batches += 1;
@@ -341,6 +356,7 @@ export function seedDemoData(
         mobType: null,
         weapon: killer.favWeapon,
         world: killer.favMode === "rwf" ? "rwf" : killer.favWorld,
+        mobLevel: null,
       });
     }
 
@@ -358,7 +374,7 @@ export function seedDemoData(
           sessionStartedAt: new Date(dayBaseMs - 2 * HOUR_MS).toISOString(),
         }));
       store.ingestBatch({
-        schemaVersion: 2,
+        schemaVersion: 3,
         batchId: nextBatchId(),
         serverName: "The Storm",
         sentAt: snapTime,
@@ -368,15 +384,51 @@ export function seedDemoData(
           capturedAt: snapTime,
           onlinePlayers,
           maxPlayers: 64,
-          townsCount: DEMO_TOWNS.length,
-          towns: [...DEMO_TOWNS],
+          townsCount: DEMO_TOWNS_V3.length,
+          towns: [...DEMO_TOWNS_V3],
+          health: null,
+          economy: null,
         },
+        domainSnapshots: null,
       });
       batchesIngested += 1;
     }
   }
 
+  const healthBatches = buildDemoHealthHistoryBatches({
+    nowMs,
+    onlineTemplate: DEMO_PLAYERS.map((p) => ({
+      uuid: playerUuidFor(p.index),
+      name: p.name,
+      mode: p.favMode,
+      world: p.favWorld,
+      afk: false,
+      pingMs: p.basePingMs,
+      sessionStartedAt: nowIso,
+    })),
+    nextBatchId,
+    rand,
+  });
+  for (const batch of healthBatches) {
+    store.ingestBatch(batch);
+    batchesIngested += 1;
+  }
+
+  const playerRefs = DEMO_PLAYERS.map((p) => ({
+    index: p.index,
+    uuid: playerUuidFor(p.index),
+    name: p.name,
+  }));
   allEvents.push(...createDemoBounceEvents(nowMs, nextEventId, rand));
+  allEvents.push(
+    ...buildDemoDomainEvents({
+      nowMs,
+      players: playerRefs,
+      nextEventId,
+      deterministicUuid,
+      rand,
+    }),
+  );
   batchesIngested += flushEventChunks(store, allEvents, nowIso, nextBatchId);
 
   const onlineNowPlayers: OnlinePlayerSummary[] = DEMO_PLAYERS.filter(
@@ -393,22 +445,45 @@ export function seedDemoData(
     ).toISOString(),
   }));
 
+  const playerSnapshots = DEMO_PLAYERS.map((p) =>
+    buildDemoGameplaySnapshot(p, nowIso, rand),
+  );
+  const totalPlayerCrystals = playerSnapshots.reduce(
+    (sum, s) => sum + s.crystals,
+    0,
+  );
+  const totalRwfCredits = playerSnapshots.reduce(
+    (sum, s) => sum + s.rwfCredits,
+    0,
+  );
+
   store.ingestBatch({
-    schemaVersion: 2,
+    schemaVersion: 3,
     batchId: nextBatchId(),
     serverName: "The Storm",
     sentAt: nowIso,
     events: [],
-    playerSnapshots: DEMO_PLAYERS.map((p) =>
-      buildDemoGameplaySnapshot(p, nowIso, rand),
-    ),
+    playerSnapshots,
     serverSnapshot: {
       capturedAt: nowIso,
       onlinePlayers: onlineNowPlayers,
       maxPlayers: 64,
-      townsCount: DEMO_TOWNS.length,
-      towns: [...DEMO_TOWNS],
+      townsCount: DEMO_TOWNS_V3.length,
+      towns: [...DEMO_TOWNS_V3],
+      health: buildDemoHealthSnapshot(
+        nowMs,
+        onlineNowPlayers.length,
+        rand,
+        true,
+      ),
+      economy: buildDemoEconomySummary(
+        nowMs,
+        totalPlayerCrystals,
+        totalRwfCredits,
+        rand,
+      ),
     },
+    domainSnapshots: buildDemoDomainSnapshots(nowIso, playerRefs),
   });
   batchesIngested += 1;
 

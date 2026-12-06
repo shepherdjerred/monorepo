@@ -1,22 +1,126 @@
 import type { Database } from "bun:sqlite";
+import type { WeaponStat } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import type { TownSummarySnapshot } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
 import type {
-  TownSummarySnapshot,
-  WeaponStat,
-} from "@shepherdjerred/storm-stats/shared/contract.ts";
-import type {
+  BossSlayerRow,
   GameplayOverviewResponse,
+  HighestMobKillRow,
   MobCombatRow,
   PvpLeaderRow,
   PvpOverviewResponse,
+  SurvivalStreakRow,
 } from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
-import { loadServerState } from "./player-activity.ts";
-import { toCombatFeedRow, type RawCombatRow } from "./queries-players.ts";
+import { loadTownsDirectory } from "./economy.ts";
+import { toCombatFeedRow, type RawCombatRow } from "./players.ts";
 import {
   parseNumberRecordJson,
-  parseTownsJson,
   type PlayerGameplayRow,
-} from "./schema.ts";
-import { computeKdr, safePercent } from "./time.ts";
+} from "@shepherdjerred/storm-stats/server/schema.ts";
+import {
+  computeKdr,
+  round2,
+  safePercent,
+} from "@shepherdjerred/storm-stats/server/time.ts";
+
+const TICKS_PER_HOUR = 72_000;
+
+function queryHighestMobKills(db: Database): HighestMobKillRow[] {
+  const rows = db
+    .query<
+      {
+        uuid: string;
+        name: string;
+        prog_max: number | null;
+        event_max: number | null;
+        mob_kills: number;
+      },
+      []
+    >(
+      `SELECT p.uuid, p.name, p.mob_kills,
+              pr.highest_mob_level_slain AS prog_max,
+              (SELECT MAX(c.mob_level)
+               FROM combat_events c
+               WHERE c.killer_uuid = p.uuid AND c.combat_kind = 'pve_kill' AND c.mob_level IS NOT NULL) AS event_max
+       FROM players p
+       LEFT JOIN player_progression pr ON pr.player_uuid = p.uuid`,
+    )
+    .all();
+
+  return rows
+    .map((r) => ({
+      uuid: r.uuid,
+      name: r.name,
+      highestMobLevel: Math.max(r.prog_max ?? 0, r.event_max ?? 0),
+      mobKills: r.mob_kills,
+    }))
+    .filter((r) => r.highestMobLevel > 0)
+    .sort(
+      (a, b) =>
+        b.highestMobLevel - a.highestMobLevel ||
+        b.mobKills - a.mobKills ||
+        a.name.localeCompare(b.name),
+    )
+    .slice(0, 20);
+}
+
+function queryBossSlayers(db: Database): BossSlayerRow[] {
+  const rows = db
+    .query<{ uuid: string; name: string; bosses_slain_json: string }, []>(
+      `SELECT p.uuid, p.name, v.bosses_slain_json
+       FROM player_vanilla_stats v
+       JOIN players p ON p.uuid = v.player_uuid`,
+    )
+    .all();
+
+  const out: BossSlayerRow[] = [];
+  for (const r of rows) {
+    const map = parseNumberRecordJson(r.bosses_slain_json);
+    const enderDragon = map["ender_dragon"] ?? map["ENDER_DRAGON"] ?? 0;
+    const wither = map["wither"] ?? map["WITHER"] ?? 0;
+    const warden = map["warden"] ?? map["WARDEN"] ?? 0;
+    const elderGuardian = map["elder_guardian"] ?? map["ELDER_GUARDIAN"] ?? 0;
+    const totalBosses = enderDragon + wither + warden + elderGuardian;
+    if (totalBosses > 0) {
+      out.push({
+        uuid: r.uuid,
+        name: r.name,
+        enderDragon,
+        wither,
+        warden,
+        elderGuardian,
+        totalBosses,
+      });
+    }
+  }
+
+  out.sort(
+    (a, b) =>
+      b.totalBosses - a.totalBosses ||
+      b.enderDragon - a.enderDragon ||
+      a.name.localeCompare(b.name),
+  );
+  return out.slice(0, 20);
+}
+
+function querySurvivalStreaks(db: Database): SurvivalStreakRow[] {
+  const rows = db
+    .query<{ uuid: string; name: string; time_since_death_ticks: number }, []>(
+      `SELECT p.uuid, p.name, v.time_since_death_ticks
+       FROM player_vanilla_stats v
+       JOIN players p ON p.uuid = v.player_uuid
+       WHERE v.time_since_death_ticks > 0
+       ORDER BY v.time_since_death_ticks DESC, p.name ASC
+       LIMIT 20`,
+    )
+    .all();
+
+  return rows.map((r) => ({
+    uuid: r.uuid,
+    name: r.name,
+    timeSinceDeathTicks: r.time_since_death_ticks,
+    hoursSurvived: round2(r.time_since_death_ticks / TICKS_PER_HOUR),
+  }));
+}
 
 export function queryPvpOverview(
   db: Database,
@@ -166,7 +270,7 @@ export function queryPvpOverview(
   const recentRows = db
     .query<RawCombatRow, []>(
       `SELECT event_id, occurred_at, combat_kind, killer_uuid, killer_name,
-              victim_uuid, victim_name, mob_type, weapon, world
+              victim_uuid, victim_name, mob_type, weapon, world, mob_level
        FROM combat_events
        ORDER BY occurred_at DESC
        LIMIT 40`,
@@ -188,6 +292,9 @@ export function queryPvpOverview(
     topWeapons,
     mobBreakdown,
     recentKills: recentRows.map((row) => toCombatFeedRow(row)),
+    highestMobKills: queryHighestMobKills(db),
+    bossSlayers: queryBossSlayers(db),
+    survivalStreaks: querySurvivalStreaks(db),
   };
 }
 
@@ -195,9 +302,6 @@ export function queryGameplayOverview(
   db: Database,
   nowIso: string,
 ): GameplayOverviewResponse {
-  const { row: state } = loadServerState(db);
-  const snapshotTowns = parseTownsJson(state.towns_json);
-
   const gameplayRows = db
     .query<PlayerGameplayRow, []>("SELECT * FROM player_gameplay")
     .all();
@@ -217,12 +321,7 @@ export function queryGameplayOverview(
         r.town_kind === "camp" || r.town_kind === "town" ? r.town_kind : null,
     }));
 
-  let towns = [...snapshotTowns].sort(
-    (a, b) =>
-      b.members - a.members ||
-      b.claims - a.claims ||
-      a.name.localeCompare(b.name),
-  );
+  let towns = loadTownsDirectory(db);
   if (towns.length === 0) {
     const derived = new Map<string, { members: number; claims: number }>();
     for (const r of gameplayRows) {
@@ -239,7 +338,16 @@ export function queryGameplayOverview(
         name,
         members: info.members,
         claims: info.claims,
-        kind: "player",
+        kind: "town",
+        governorLevel: 0,
+        treasury: 0,
+        createdAt: null,
+        ownerName: null,
+        homeWorld: null,
+        homeX: null,
+        homeZ: null,
+        activeLeases: 0,
+        stargates: 0,
       }))
       .sort((a, b) => b.members - a.members || a.name.localeCompare(b.name));
   }

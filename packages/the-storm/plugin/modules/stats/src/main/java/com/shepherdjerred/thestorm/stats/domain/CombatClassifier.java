@@ -22,13 +22,16 @@ public final class CombatClassifier {
     }
   }
 
+  public record MobTarget(String mobType, @Nullable Integer level) {}
+
   public record ClassifiedCombat(
       CombatKind kind,
       @Nullable CombatActor killer,
       @Nullable CombatActor victim,
       @Nullable String mobType,
       String weapon,
-      WorldBucket world) {}
+      WorldBucket world,
+      @Nullable Integer mobLevel) {}
 
   public record SurvivalContext(WorldBucket world, boolean inArena) {
     public boolean eligible() {
@@ -51,11 +54,17 @@ public final class CombatClassifier {
             victim,
             null,
             normalizeWeapon(rawWeapon, "FISTS"),
-            context.world()));
+            context.world(),
+            null));
   }
 
   public static Optional<ClassifiedCombat> pveKill(
       CombatActor killer, String rawMobType, @Nullable String rawWeapon, SurvivalContext context) {
+    return pveKill(killer, new MobTarget(rawMobType, null), rawWeapon, context);
+  }
+
+  public static Optional<ClassifiedCombat> pveKill(
+      CombatActor killer, MobTarget mob, @Nullable String rawWeapon, SurvivalContext context) {
     if (!context.eligible()) {
       return Optional.empty();
     }
@@ -64,25 +73,32 @@ public final class CombatClassifier {
             CombatKind.PVE_KILL,
             killer,
             null,
-            normalizeMobType(rawMobType),
+            normalizeMobType(mob.mobType()),
             normalizeWeapon(rawWeapon, "FISTS"),
-            context.world()));
+            context.world(),
+            normalizeMobLevel(mob.level())));
   }
 
   public static Optional<ClassifiedCombat> pveDeath(
       CombatActor victim, String rawMobType, @Nullable String rawCause, SurvivalContext context) {
+    return pveDeath(victim, new MobTarget(rawMobType, null), rawCause, context);
+  }
+
+  public static Optional<ClassifiedCombat> pveDeath(
+      CombatActor victim, MobTarget mob, @Nullable String rawCause, SurvivalContext context) {
     if (!context.eligible()) {
       return Optional.empty();
     }
-    var mob = normalizeMobType(rawMobType);
+    var normalizedMob = normalizeMobType(mob.mobType());
     return Optional.of(
         new ClassifiedCombat(
             CombatKind.PVE_DEATH,
             null,
             victim,
-            mob,
-            normalizeWeapon(rawCause, mob),
-            context.world()));
+            normalizedMob,
+            normalizeWeapon(rawCause, normalizedMob),
+            context.world(),
+            normalizeMobLevel(mob.level())));
   }
 
   public static Optional<ClassifiedCombat> envDeath(
@@ -97,7 +113,12 @@ public final class CombatClassifier {
             victim,
             null,
             normalizeWeapon(rawCause, "ENVIRONMENT"),
-            context.world()));
+            context.world(),
+            null));
+  }
+
+  private static @Nullable Integer normalizeMobLevel(@Nullable Integer level) {
+    return level != null && level > 0 ? level : null;
   }
 
   public static String normalizeWeapon(@Nullable String rawWeapon, String fallback) {
