@@ -1,0 +1,19 @@
+{
+  "parent": "thestorm:c_skills/smelting/100",
+  "display": {
+    "icon": {
+      "id": "minecraft:blast_furnace"
+    },
+    "title": "Iron and coal",
+    "description": "Reach Smelting level 250.",
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "sends_telemetry_event": false
+}

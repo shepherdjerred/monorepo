@@ -1,14 +1,37 @@
 import { z } from "zod";
 import {
-  CombatFeedRowSchema,
+  CombatKindSchema,
   IsoTimestampSchema,
   NonNegFloatSchema,
   NonNegIntSchema,
+  PercentSchema,
   PlayerHomeKindSchema,
   PlayerUuidSchema,
   TownSummarySnapshotSchema,
-  WeaponStatSchema,
+  UuidSchema,
+  WorldBucketSchema,
 } from "./contract.ts";
+
+export const WeaponStatSchema = z.strictObject({
+  weapon: z.string(),
+  kills: NonNegIntSchema,
+  sharePercent: PercentSchema,
+});
+export type WeaponStat = z.infer<typeof WeaponStatSchema>;
+
+export const CombatFeedRowSchema = z.strictObject({
+  eventId: UuidSchema,
+  occurredAt: IsoTimestampSchema,
+  combatKind: CombatKindSchema,
+  killerUuid: PlayerUuidSchema.nullable(),
+  killerName: z.string().nullable(),
+  victimUuid: PlayerUuidSchema.nullable(),
+  victimName: z.string().nullable(),
+  mobType: z.string().nullable(),
+  weapon: z.string(),
+  world: WorldBucketSchema,
+});
+export type CombatFeedRow = z.infer<typeof CombatFeedRowSchema>;
 
 export const PvpLeaderRowSchema = z.strictObject({
   uuid: PlayerUuidSchema,

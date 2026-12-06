@@ -4,7 +4,7 @@
       "id": "minecraft:iron_pickaxe"
     },
     "title": "Skills",
-    "description": "The eleven skills.",
+    "description": "The twenty skills.",
     "background": "minecraft:block/stone",
     "show_toast": false,
     "announce_to_chat": false
