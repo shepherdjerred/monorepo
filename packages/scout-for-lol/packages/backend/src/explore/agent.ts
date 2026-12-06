@@ -38,7 +38,7 @@ import { dareExploreEnabled } from "#src/explore/tools/dare-tool-context.ts";
 import { resolveHallCapability } from "#src/explore/tools/hall-tools.ts";
 import { riotHistoryExploreEnabled } from "#src/explore/tools/riot-history-tools.ts";
 import { clashExploreEnabled } from "#src/league/clash/access.ts";
-import { getLlmRuntime } from "#src/lib/llm-runtime.ts";
+import { getLlmRuntime, optionalTemperature } from "#src/lib/llm-runtime.ts";
 import { assertWithinBudget, recordTokenUsage } from "#src/lib/llm-budget.ts";
 import { createLogger } from "#src/logger.ts";
 import { scoutExploreTokensUsedTotal } from "#src/metrics/explore.ts";
@@ -194,14 +194,7 @@ async function streamExploreAgentInternal(
       hallCapability,
     }),
     stopWhen: stepCountIs(settings.maxSteps),
-    // Most current models (every GPT-5.x, most Claude) declare
-    // supportsTemperature: false, and the provider rejects the parameter
-    // outright: OpenAI answers a reasoning model's temperature with a 400
-    // "Unsupported parameter", so the whole turn fails rather than soft
-    // downgrading.
-    ...(getModel(model)?.capabilities.supportsTemperature === true
-      ? { temperature: 0.2 }
-      : {}),
+    ...optionalTemperature(model, 0.2),
     maxOutputTokens: settings.maxOutputTokens,
     output: Output.object({ schema: ExploreAnswerWireSchema }),
     ...runtime.callOptions({

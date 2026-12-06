@@ -8,13 +8,12 @@ import {
   type SpokenFeedbackClips,
   type VoiceAudioInput,
 } from "@shepherdjerred/voice-assistant";
-import type { AbilitySlot } from "@scout-for-lol/data";
+import { DiscordAccountIdSchema, type AbilitySlot } from "@scout-for-lol/data";
 import type { DeliverVoiceConfirmations } from "#src/voice-assistant/confirmations.ts";
 import {
   VOICE_FRAGMENT_TAIL_MS,
   VOICE_MAX_UTTERANCE_MS,
   VOICE_PRE_ROLL_MS,
-  voiceAudioRequestSignal,
 } from "#src/voice-assistant/constants.ts";
 import {
   scoutVoiceLifecycleMetrics,
@@ -40,10 +39,15 @@ import {
   type StartedVoiceExplore,
   type VoiceExploreCompletion,
 } from "#src/voice-assistant/explore-adapter.ts";
-import {
+import type {
   synthesizeVoiceAnswer,
   transcribeVoiceQuestion,
 } from "@shepherdjerred/voice-assistant/openai-audio.ts";
+import {
+  speakHeld,
+  transcribeHeld,
+  type VoiceAudioFailure,
+} from "#src/lib/voice-audio-spend.ts";
 import {
   VoiceFollowUpWindow,
   VOICE_FOLLOW_UP_LIMIT,
@@ -64,6 +68,16 @@ const logger = createLogger("voice-assistant-session");
 const QUICK_ANSWER_MS = 2000;
 const LONG_TURN_ACK = "I'm checking that now.";
 const BUSY_REPLY = "I'm still working on your last question.";
+
+function recordCloudAudio(stage: "transcription" | "synthesis", ok: boolean) {
+  scoutVoiceCloudRequestsTotal.inc({ stage, outcome: "request" });
+  scoutVoiceCloudRequestsTotal.inc({
+    stage,
+    outcome: ok ? "success" : "failure",
+  });
+  if (!ok) scoutVoiceOpenAiFailuresTotal.inc({ stage });
+}
+
 export type VoiceQuestionObservation = {
   readonly outcome: VoiceQuestionOutcome;
   readonly wakeToReplySeconds: number | undefined;
@@ -156,60 +170,109 @@ export class ScoutVoiceSession {
     firstAudioAtMs: number | undefined,
   ): void {
     scoutVoiceTurnsTotal.inc({ outcome });
-    if (firstAudioAtMs !== undefined) {
-      scoutVoiceWakeToReplySeconds.observe(
-        (firstAudioAtMs - activatedAtMs) / 1000,
-      );
+    const wakeToReplySeconds =
+      firstAudioAtMs === undefined
+        ? undefined
+        : (firstAudioAtMs - activatedAtMs) / 1000;
+    if (wakeToReplySeconds !== undefined) {
+      scoutVoiceWakeToReplySeconds.observe(wakeToReplySeconds);
     }
     this.options.onQuestionObserved?.({
       outcome,
-      wakeToReplySeconds:
-        firstAudioAtMs === undefined
-          ? undefined
-          : (firstAudioAtMs - activatedAtMs) / 1000,
+      wakeToReplySeconds,
       champion: undefined,
       abilitySlot: undefined,
     });
   }
 
-  private async speakText(
-    text: string,
-    signal: AbortSignal,
+  private async sendFeedback(
+    clip: keyof SpokenFeedbackClips,
     firstAudio: () => void,
+    bestEffort = true,
   ): Promise<void> {
-    scoutVoiceCloudRequestsTotal.inc({
-      stage: "synthesis",
-      outcome: "request",
-    });
-    let pcm: Uint8Array;
-    try {
-      pcm = await (this.options.synthesize ?? synthesizeVoiceAnswer)({
-        apiKey: this.options.openAiApiKey,
-        text,
-        signal: voiceAudioRequestSignal(
-          signal,
-          this.options.audioRequestTimeoutMs,
-        ),
-      });
-      scoutVoiceCloudRequestsTotal.inc({
-        stage: "synthesis",
-        outcome: "success",
-      });
-    } catch (error) {
-      scoutVoiceOpenAiFailuresTotal.inc({ stage: "synthesis" });
-      scoutVoiceCloudRequestsTotal.inc({
-        stage: "synthesis",
-        outcome: "failure",
-      });
-      throw error;
-    }
-    await this.output.send(this.options.createAssistantAudio, pcm, firstAudio);
+    const pcm = this.options.feedbackClips?.[clip];
+    if (pcm === undefined) return;
+    const create = this.options.createAssistantAudio;
+    await (bestEffort
+      ? this.output.trySend(create, pcm, firstAudio)
+      : this.output.send(create, pcm, firstAudio));
   }
 
-  private finishInBackground(input: BackgroundCompletionInput): void {
-    const controller = new AbortController();
-    this.backgroundAudio.add(controller);
-    void this.completeInBackground(input, controller);
+  private async handleAudioFailure(
+    stage: "transcription" | "synthesis",
+    failure: VoiceAudioFailure,
+    speaker: { userId: string; markFirstAudio: () => void },
+  ): Promise<void> {
+    const cause =
+      failure.error instanceof Error
+        ? failure.error
+        : new Error(`Voice ${stage} ${failure.reason}`);
+    if (failure.reason === "aborted") throw cause;
+    if (failure.source === "ledger") {
+      if (stage === "transcription") {
+        scoutVoiceTranscriptVerificationsTotal.inc({ outcome: "quota" });
+      }
+      logger.warn(`voice ${stage} refused by spend allowance`, {
+        guildId: this.options.guildId,
+        userId: speaker.userId,
+      });
+      await this.sendFeedback("retry", speaker.markFirstAudio);
+      return;
+    }
+    recordCloudAudio(stage, false);
+    throw cause;
+  }
+
+  private async speakText(
+    speaker: { userId: string; markFirstAudio: () => void },
+    text: string,
+    signal: AbortSignal,
+    runId?: string,
+  ): Promise<boolean> {
+    const spoken = await speakHeld({
+      ownerId: DiscordAccountIdSchema.parse(speaker.userId),
+      apiKey: this.options.openAiApiKey,
+      runId,
+      text,
+      signal,
+      timeoutMs: this.options.audioRequestTimeoutMs,
+      synthesize: this.options.synthesize,
+    });
+    if (!spoken.ok) {
+      await this.handleAudioFailure("synthesis", spoken, speaker);
+      return false;
+    }
+    recordCloudAudio("synthesis", true);
+    await this.output.send(
+      this.options.createAssistantAudio,
+      spoken.pcm,
+      speaker.markFirstAudio,
+    );
+    return true;
+  }
+
+  private async deliverCompletion(
+    target: Omit<BackgroundCompletionInput, "started">,
+    completion: VoiceExploreCompletion,
+    signal: AbortSignal,
+    runId?: string,
+  ): Promise<void> {
+    const spoke = this.closed
+      ? true
+      : await this.speakText(
+          target,
+          voiceCompletionText(completion),
+          signal,
+          runId,
+        );
+    if (spoke && completion.outcome === "succeeded") {
+      this.followUp.arm(target.userId, target.usedFollowUp);
+    }
+    this.observe(
+      spoke ? voiceCompletionObservation(completion) : "error",
+      target.activatedAtMs,
+      target.firstAudioAtMs(),
+    );
   }
 
   private async completeInBackground(
@@ -218,21 +281,11 @@ export class ScoutVoiceSession {
   ): Promise<void> {
     try {
       const started = await input.started;
-      const completion = await started.completion;
-      if (!this.closed) {
-        await this.speakText(
-          voiceCompletionText(completion),
-          controller.signal,
-          input.markFirstAudio,
-        );
-      }
-      if (completion.outcome === "succeeded") {
-        this.followUp.arm(input.userId, input.usedFollowUp);
-      }
-      this.observe(
-        voiceCompletionObservation(completion),
-        input.activatedAtMs,
-        input.firstAudioAtMs(),
+      await this.deliverCompletion(
+        input,
+        await started.completion,
+        controller.signal,
+        started.runId,
       );
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -240,13 +293,7 @@ export class ScoutVoiceSession {
           guildId: this.options.guildId,
           error: error instanceof Error ? error.message : String(error),
         });
-        if (this.options.feedbackClips !== undefined) {
-          await this.output.trySend(
-            this.options.createAssistantAudio,
-            this.options.feedbackClips.retry,
-            input.markFirstAudio,
-          );
-        }
+        await this.sendFeedback("retry", input.markFirstAudio);
         this.observe("error", input.activatedAtMs, input.firstAudioAtMs());
       }
     } finally {
@@ -255,169 +302,128 @@ export class ScoutVoiceSession {
     }
   }
 
-  private async transcribeCommand(input: {
-    turn: VoiceTurn;
-    transaction: AbortController;
-    audio: TurnAudioClock;
-  }): Promise<ResolvedVoiceCommand | null> {
-    scoutVoiceCloudRequestsTotal.inc({
-      stage: "transcription",
-      outcome: "request",
+  private async transcribeCommand(
+    turn: VoiceTurn,
+    transaction: AbortController,
+    audio: TurnAudioClock,
+  ): Promise<ResolvedVoiceCommand | null> {
+    const ownerId = DiscordAccountIdSchema.parse(turn.userId);
+    const transcribed = await transcribeHeld({
+      ownerId,
+      apiKey: this.options.openAiApiKey,
+      pcm16k: turn.pcm16k,
+      signal: transaction.signal,
+      timeoutMs: this.options.audioRequestTimeoutMs,
+      transcribe: this.options.transcribe,
     });
-    let transcript: string;
-    try {
-      transcript = await (this.options.transcribe ?? transcribeVoiceQuestion)({
-        apiKey: this.options.openAiApiKey,
-        pcm16k: input.turn.pcm16k,
-        signal: voiceAudioRequestSignal(
-          input.transaction.signal,
-          this.options.audioRequestTimeoutMs,
-        ),
+    if (!transcribed.ok) {
+      await this.handleAudioFailure("transcription", transcribed, {
+        userId: ownerId,
+        markFirstAudio: audio.markFirstAudio,
       });
-      scoutVoiceCloudRequestsTotal.inc({
-        stage: "transcription",
-        outcome: "success",
-      });
-    } catch (error) {
-      scoutVoiceOpenAiFailuresTotal.inc({ stage: "transcription" });
-      scoutVoiceCloudRequestsTotal.inc({
-        stage: "transcription",
-        outcome: "failure",
-      });
-      throw error;
+      this.observe("error", turn.activatedAtMs, audio.firstAudioAtMs());
+      return null;
     }
+    recordCloudAudio("transcription", true);
+    return await this.verifyTranscript(transcribed.transcript, turn, audio);
+  }
+
+  private async verifyTranscript(
+    transcript: string,
+    turn: VoiceTurn,
+    audio: TurnAudioClock,
+  ): Promise<ResolvedVoiceCommand | null> {
     const resolved = this.followUp.resolveTranscript(
       transcript,
-      input.turn.followUp,
-      input.turn.userId,
+      turn.followUp,
+      turn.userId,
     );
     if (resolved === null) {
       this.cloudVerificationLimiter.recordTranscriptRejection();
       scoutVoiceTranscriptVerificationsTotal.inc({ outcome: "rejected" });
-      if (this.options.feedbackClips !== undefined) {
-        await this.output.send(
-          this.options.createAssistantAudio,
-          this.options.feedbackClips.retry,
-          input.audio.markFirstAudio,
-        );
-      }
+      await this.sendFeedback("retry", audio.markFirstAudio, false);
       this.observe(
         "transcript-rejected",
-        input.turn.activatedAtMs,
-        input.audio.firstAudioAtMs(),
+        turn.activatedAtMs,
+        audio.firstAudioAtMs(),
       );
       return null;
     }
     scoutVoiceTranscriptVerificationsTotal.inc({ outcome: "accepted" });
     if (resolved.command.length > 0) return resolved;
-    if (this.options.feedbackClips !== undefined) {
-      await this.output.send(
-        this.options.createAssistantAudio,
-        this.options.feedbackClips.prompt,
-        input.audio.markFirstAudio,
-      );
-    }
-    this.observe(
-      "bare-wake",
-      input.turn.activatedAtMs,
-      input.audio.firstAudioAtMs(),
-    );
+    await this.sendFeedback("prompt", audio.markFirstAudio, false);
+    this.observe("bare-wake", turn.activatedAtMs, audio.firstAudioAtMs());
     return null;
   }
 
-  private async completionBeforeAck(
-    started: Promise<StartedVoiceExplore>,
-    acknowledgement: Promise<{ kind: "ack" }>,
-  ): Promise<
-    { kind: "complete"; completion: VoiceExploreCompletion } | { kind: "ack" }
-  > {
-    const completed = async (): Promise<{
-      kind: "complete";
-      completion: VoiceExploreCompletion;
-    }> => {
-      const value = await started;
-      const completion = await value.completion;
-      return { kind: "complete", completion };
-    };
-    return await Promise.race([completed(), acknowledgement]);
-  }
-
-  private acknowledgementDeadline(): Promise<{ kind: "ack" }> {
+  private async completionBeforeAck(started: Promise<StartedVoiceExplore>) {
     const setTimer = this.options.setTimer ?? setTimeout;
-    return new Promise((resolve) => {
+    const ack = new Promise<{ kind: "ack" }>((resolve) => {
       setTimer(() => {
         resolve({ kind: "ack" });
       }, QUICK_ANSWER_MS);
     });
+    const completed = async () => {
+      const value = await started;
+      return {
+        kind: "complete" as const,
+        runId: value.runId,
+        completion: await value.completion,
+      };
+    };
+    return await Promise.race([completed(), ack]);
   }
 
-  private async runExploreCommand(input: {
-    turn: VoiceTurn;
-    resolved: ResolvedVoiceCommand;
-    transaction: AbortController;
-    audio: TurnAudioClock;
-  }): Promise<void> {
-    if (this.activeSpeakers.has(input.turn.userId)) {
-      await this.speakText(
-        BUSY_REPLY,
-        input.transaction.signal,
-        input.audio.markFirstAudio,
-      );
-      this.observe(
-        "busy",
-        input.turn.activatedAtMs,
-        input.audio.firstAudioAtMs(),
-      );
-      return;
-    }
-    this.followUp.consume(input.turn.userId, input.resolved.usedFollowUp);
-    this.activeSpeakers.add(input.turn.userId);
-    const acknowledgement = this.acknowledgementDeadline();
-    const started = (async () => {
-      const profile = await this.options.resolveUserProfile(input.turn.userId);
-      const value = await (this.options.startExplore ?? startVoiceExplore)({
-        userId: input.turn.userId,
-        guildId: this.options.guildId,
-        question: input.resolved.command,
-        conversationId: this.conversations.get(input.turn.userId) ?? null,
-        deliverConfirmations: this.options.deliverConfirmations,
-        username: profile.username,
-        avatar: profile.avatar,
-      });
-      this.conversations.set(input.turn.userId, value.conversationId);
-      return value;
-    })();
-    const quick = await this.completionBeforeAck(started, acknowledgement);
-    if (quick.kind === "complete") {
-      await this.speakText(
-        voiceCompletionText(quick.completion),
-        input.transaction.signal,
-        input.audio.markFirstAudio,
-      );
-      if (quick.completion.outcome === "succeeded") {
-        this.followUp.arm(input.turn.userId, input.resolved.usedFollowUp);
-      }
-      this.observe(
-        voiceCompletionObservation(quick.completion),
-        input.turn.activatedAtMs,
-        input.audio.firstAudioAtMs(),
-      );
-      this.activeSpeakers.delete(input.turn.userId);
-      return;
-    }
-    await this.speakText(
-      LONG_TURN_ACK,
-      input.transaction.signal,
-      input.audio.markFirstAudio,
-    );
-    this.finishInBackground({
-      started,
-      userId: input.turn.userId,
-      usedFollowUp: input.resolved.usedFollowUp,
-      activatedAtMs: input.turn.activatedAtMs,
-      firstAudioAtMs: input.audio.firstAudioAtMs,
-      markFirstAudio: input.audio.markFirstAudio,
+  private async startSpeakerExplore(userId: string, question: string) {
+    const profile = await this.options.resolveUserProfile(userId);
+    const value = await (this.options.startExplore ?? startVoiceExplore)({
+      userId,
+      guildId: this.options.guildId,
+      question,
+      conversationId: this.conversations.get(userId) ?? null,
+      deliverConfirmations: this.options.deliverConfirmations,
+      username: profile.username,
+      avatar: profile.avatar,
     });
+    this.conversations.set(userId, value.conversationId);
+    return value;
+  }
+
+  private async runExploreCommand(
+    turn: VoiceTurn,
+    resolved: ResolvedVoiceCommand,
+    transaction: AbortController,
+    audio: TurnAudioClock,
+  ): Promise<void> {
+    const target = {
+      userId: turn.userId,
+      usedFollowUp: resolved.usedFollowUp,
+      activatedAtMs: turn.activatedAtMs,
+      ...audio,
+    };
+    if (this.activeSpeakers.has(turn.userId)) {
+      await this.speakText(target, BUSY_REPLY, transaction.signal);
+      this.observe("busy", turn.activatedAtMs, audio.firstAudioAtMs());
+      return;
+    }
+    this.followUp.consume(turn.userId, resolved.usedFollowUp);
+    this.activeSpeakers.add(turn.userId);
+    const started = this.startSpeakerExplore(turn.userId, resolved.command);
+    const quick = await this.completionBeforeAck(started);
+    if (quick.kind === "complete") {
+      await this.deliverCompletion(
+        target,
+        quick.completion,
+        transaction.signal,
+        quick.runId,
+      );
+      this.activeSpeakers.delete(turn.userId);
+      return;
+    }
+    await this.speakText(target, LONG_TURN_ACK, transaction.signal);
+    const controller = new AbortController();
+    this.backgroundAudio.add(controller);
+    void this.completeInBackground({ ...target, started }, controller);
   }
 
   /** One endpointed utterance. Returns after a quick answer or spoken ack. */
@@ -433,7 +439,7 @@ export class ScoutVoiceSession {
     scoutVoiceConcurrentTurns.inc();
     const now = this.options.now ?? Date.now;
     let firstAudioAtMs: number | undefined;
-    const markFirstAudio = (): void => {
+    const markFirstAudio = () => {
       firstAudioAtMs ??= now();
     };
     const audio: TurnAudioClock = {
@@ -441,13 +447,9 @@ export class ScoutVoiceSession {
       markFirstAudio,
     };
     try {
-      const resolved = await this.transcribeCommand({
-        turn,
-        transaction,
-        audio,
-      });
+      const resolved = await this.transcribeCommand(turn, transaction, audio);
       if (resolved === null) return;
-      await this.runExploreCommand({ turn, resolved, transaction, audio });
+      await this.runExploreCommand(turn, resolved, transaction, audio);
     } catch (error) {
       if (transaction.signal.aborted) {
         this.observe("interrupted", turn.activatedAtMs, firstAudioAtMs);
@@ -461,13 +463,7 @@ export class ScoutVoiceSession {
         guildId: this.options.guildId,
         error: error instanceof Error ? error.message : String(error),
       });
-      if (this.options.feedbackClips !== undefined) {
-        await this.output.trySend(
-          this.options.createAssistantAudio,
-          this.options.feedbackClips.retry,
-          markFirstAudio,
-        );
-      }
+      await this.sendFeedback("retry", markFirstAudio);
       this.activeSpeakers.delete(turn.userId);
       this.observe("error", turn.activatedAtMs, firstAudioAtMs);
     } finally {
@@ -481,9 +477,7 @@ export class ScoutVoiceSession {
   }
 
   abortActiveTransaction(reason: string): void {
-    for (const transaction of this.activeTransactions) {
-      transaction.abort(new Error(reason));
-    }
+    for (const tx of this.activeTransactions) tx.abort(new Error(reason));
     this.activeTransactions.clear();
   }
 
@@ -491,9 +485,8 @@ export class ScoutVoiceSession {
     if (this.closed) return;
     this.closed = true;
     this.abortActiveTransaction("Voice assistant session closed");
-    for (const controller of this.backgroundAudio) {
-      controller.abort(new Error("Voice assistant session closed"));
-    }
+    for (const c of this.backgroundAudio)
+      c.abort(new Error("Voice assistant session closed"));
     this.backgroundAudio.clear();
     this.lifecycle.close();
   }

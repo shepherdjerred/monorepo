@@ -2,11 +2,15 @@ import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import * as Sentry from "@sentry/bun";
 import { TRPCError } from "@trpc/server";
 import { DiscordAccountIdSchema } from "@scout-for-lol/data";
-import configuration from "#src/configuration.ts";
 import { assertExploreAccess } from "#src/explore/access.ts";
 import type { ExploreRateLimitIdentity } from "#src/explore/rate-limit.ts";
+import {
+  assertWebCsrf,
+  readWebCsrfContext,
+  statusForTrpcError,
+} from "#src/http/web-auth.ts";
 import { createLogger } from "#src/logger.ts";
-import { createContext, type Context } from "#src/trpc/context.ts";
+import { createContext } from "#src/trpc/context.ts";
 
 /**
  * Who is allowed to run an explore turn over HTTP.
@@ -28,7 +32,7 @@ export async function authenticateExploreRequest(
 ): Promise<ExploreAuthResult> {
   try {
     const ctx = await createContext(request);
-    const web = readWebCsrfContext(ctx);
+    const web = readWebCsrfContext(ctx, "Sign in to use explore.");
     assertWebCsrf(web.webSession);
     const guildIds = await assertExploreAccess(web.user);
     return {
@@ -57,62 +61,6 @@ export async function authenticateExploreRequest(
       message: "Could not verify this request.",
     };
   }
-}
-
-function readWebCsrfContext(ctx: Context): {
-  user: NonNullable<Context["user"]>;
-  webSession: NonNullable<Context["webSession"]>;
-} {
-  if (ctx.webSession === null || ctx.user === null) {
-    throw new TRPCError({
-      code: "UNAUTHORIZED",
-      message: "Sign in to use explore.",
-    });
-  }
-  return { user: ctx.user, webSession: ctx.webSession };
-}
-
-function assertWebCsrf(webSession: NonNullable<Context["webSession"]>): void {
-  const { csrfToken, csrfHeader, origin } = webSession;
-  if (
-    csrfToken === null ||
-    csrfHeader === null ||
-    csrfToken !== csrfHeader ||
-    csrfToken.length === 0 ||
-    csrfHeader.length === 0
-  ) {
-    throw new TRPCError({
-      code: "FORBIDDEN",
-      message: "CSRF token missing or mismatched",
-    });
-  }
-
-  const expectedOrigin = configuration.webAppOrigin;
-  if (expectedOrigin !== undefined && origin !== expectedOrigin) {
-    throw new TRPCError({
-      code: "FORBIDDEN",
-      message: "Cross-origin request rejected",
-    });
-  }
-}
-
-function statusForTrpcError(error: TRPCError): number {
-  if (error.code === "UNAUTHORIZED") {
-    return 401;
-  }
-  if (error.code === "FORBIDDEN") {
-    return 403;
-  }
-  if (error.code === "NOT_FOUND") {
-    return 404;
-  }
-  if (error.code === "BAD_REQUEST") {
-    return 400;
-  }
-  if (error.code === "TOO_MANY_REQUESTS") {
-    return 429;
-  }
-  return error.code === "SERVICE_UNAVAILABLE" ? 503 : 500;
 }
 
 function errorMessage(error: unknown): string {

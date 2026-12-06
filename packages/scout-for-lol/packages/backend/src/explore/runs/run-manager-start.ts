@@ -167,6 +167,7 @@ export async function startExploreRun(input: {
   createRateLimitedError: (rejection: ExploreRateLimitRejection) => Error;
   isDurableUnavailable: (error: unknown) => boolean;
   createUnavailableError: (error: unknown) => Error;
+  startDurableRun?: typeof startReservedDurableExploreRun;
 }): Promise<ExploreActiveRun> {
   const { identity, guildIds, ticket } = input;
   try {
@@ -204,12 +205,13 @@ async function startDurableRun(
     removeRun: (summary: ExploreActiveRun) => void;
     isDurableUnavailable: (error: unknown) => boolean;
     createUnavailableError: (error: unknown) => Error;
+    startDurableRun?: typeof startReservedDurableExploreRun;
   },
   summary: ExploreActiveRun,
   started: StartedTurn,
 ): Promise<void> {
   try {
-    await startReservedDurableExploreRun({
+    await (input.startDurableRun ?? startReservedDurableExploreRun)({
       database: input.client,
       summary,
       ownerId: input.identity.userId,

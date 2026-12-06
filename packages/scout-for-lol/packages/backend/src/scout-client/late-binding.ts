@@ -3,7 +3,7 @@ import configuration from "#src/configuration.ts";
 import { finalizeManagedCustomResult } from "#src/customs/riot-results.ts";
 import { prisma } from "#src/database/index.ts";
 import { matchEffectsAllowed } from "#src/evidence/admission.ts";
-import { fetchTimelineForDuelProgression } from "#src/league/tasks/postmatch/match-report-standard.ts";
+import { fetchPostmatchTimeline } from "#src/league/tasks/postmatch/match-report-standard.ts";
 import {
   duelMatchNeedsTimeline,
   processDuelResult,
@@ -109,10 +109,11 @@ export async function reconcileProcessedClientBinding(
     const timeline =
       complete === null
         ? undefined
-        : await fetchTimelineForDuelProgression(
+        : await fetchPostmatchTimeline(
             complete,
             context.riotMatchId,
             context.trackedPlayers,
+            "required_if_available",
           );
     await processDuelResult(
       context.matchData,

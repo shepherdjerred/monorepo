@@ -1,17 +1,31 @@
 import { DiscordGuildIdSchema } from "@scout-for-lol/domain/identity/discord.ts";
 import { afterAll, beforeEach, expect, test, vi } from "vitest";
-import { DiscordAccountIdSchema } from "@scout-for-lol/data";
+import {
+  DiscordAccountIdSchema,
+  ExploreTurnRequestSchema,
+} from "@scout-for-lol/data";
 import { createTestDatabase } from "#src/testing/test-database.ts";
-import { appendExploreAnswer, startExploreTurn } from "#src/explore/store.ts";
+import { appendExploreAnswer } from "#src/explore/store.ts";
+import {
+  getExploreQuotaStatus,
+  resetExploreRateLimitStateForTests,
+} from "#src/explore/rate-limit.ts";
 import { runDurableDiscordExploreTurn } from "#src/explore/runs/discord/turn.ts";
-import { ExploreRunRateLimitedError } from "#src/explore/runs/run-manager.ts";
+import {
+  ExploreRunManager,
+  ExploreRunRateLimitedError,
+} from "#src/explore/runs/run-manager.ts";
 import { ExploreDurablePayloadSchema } from "#src/explore/runs/durable-payload.ts";
-import type { ExploreRateLimitTicket } from "#src/explore/rate-limit.ts";
+import type { startReservedDurableExploreRun } from "#src/explore/runs/durable-runs.ts";
 
 const { prisma } = createTestDatabase("discord-durable-turn");
 const userId = DiscordAccountIdSchema.parse("100000000000000001");
+const guildId = DiscordGuildIdSchema.parse("200000000000000002");
+
 beforeEach(async () => {
+  resetExploreRateLimitStateForTests();
   await prisma.scoutInteractiveRun.deleteMany();
+  await prisma.exploreMessage.deleteMany();
   await prisma.exploreConversation.deleteMany();
   await prisma.user.upsert({
     where: { discordId: userId },
@@ -23,45 +37,26 @@ beforeEach(async () => {
     },
   });
 });
+
 afterAll(async () => {
   await prisma.$disconnect();
 });
 
-function ticket(): ExploreRateLimitTicket {
+function discordRequest(question = "Who wins most often?") {
   return {
-    allowed: true,
-    runId: crypto.randomUUID(),
-    claimConversation: () => true,
-    commit: vi.fn(),
-    finish: vi.fn(),
-  };
-}
-async function input() {
-  const question = "Who wins most often?";
-  const created = await startExploreTurn(prisma, {
-    userId,
-    conversationId: null,
-    question,
-    attach: { kind: "leaf" },
-    origin: "discord",
-  });
-  return {
-    ticket: ticket(),
     identity: { userId },
-    guildIds: [DiscordGuildIdSchema.parse("200000000000000002")],
-    surface: "discord" as const,
-    started: { ...created, question },
-    history: [],
-    emit: async () => {
-      /* Discord waits for the persisted terminal result. */
-    },
+    request: ExploreTurnRequestSchema.parse({
+      conversationId: null,
+      question,
+      attach: { kind: "leaf" },
+    }),
+    guildIds: [guildId],
   };
 }
 
-test("Discord reserves a shared durable run before its worker produces the saved answer", async () => {
-  const request = await input();
-  const startRun = vi.fn(
-    async ({ summary }: { summary: { runId: string } }) => {
+test("Discord reserves a shared durable run, reads durable quota, and skips in-memory quota charging", async () => {
+  const startDurableRun = vi.fn<typeof startReservedDurableExploreRun>(
+    async ({ summary, started }) => {
       const row = await prisma.scoutInteractiveRun.findUniqueOrThrow({
         where: { id: summary.runId },
       });
@@ -70,14 +65,18 @@ test("Discord reserves a shared durable run before its worker produces the saved
         ExploreDurablePayloadSchema.parse(JSON.parse(row.payload)),
       ).toMatchObject({
         surface: "discord",
-        guildIds: request.guildIds,
-        started: request.started,
+        guildIds: [guildId],
+        started: expect.objectContaining({
+          conversationId: started.conversationId,
+          messageId: started.messageId,
+          question: "Who wins most often?",
+        }),
       });
       const answer = await appendExploreAnswer(prisma, {
-        conversationId: request.started.conversationId,
-        parentMessageId: request.started.messageId,
-        guildIds: request.guildIds,
-        expectedCurrentLeafId: request.started.expectedCurrentLeafId,
+        conversationId: started.conversationId,
+        parentMessageId: started.messageId,
+        guildIds: [guildId],
+        expectedCurrentLeafId: started.expectedCurrentLeafId,
         answer: {
           answer: "Ahri wins most often.",
           title: null,
@@ -93,46 +92,147 @@ test("Discord reserves a shared durable run before its worker produces the saved
         visualization: null,
         trace: [],
       });
-      await prisma.scoutInteractiveRun.update({
-        where: { id: row.id },
-        data: {
-          state: "COMPLETED",
-          outcome: "succeeded",
-          resultMessageId: answer.id,
-          completedAt: new Date(),
-        },
-      });
+      await completeRunWithAnswer(row.id, answer.id, "COMPLETED", "succeeded");
     },
   );
-  const result = await runDurableDiscordExploreTurn(request, prisma, {
-    startRun,
-  });
+  const { manager, result } = await runDiscordTurnWith(startDurableRun);
+
   expect(result.type).toBe("final");
   if (result.type !== "final") throw new Error("No saved answer");
   expect(result.message.content).toBe("Ahri wins most often.");
-  expect(startRun).toHaveBeenCalledTimes(1);
-  expect(request.ticket.commit).toHaveBeenCalledTimes(1);
-  expect(request.ticket.finish).toHaveBeenCalledTimes(1);
+  expect(result.outcome).toBe("succeeded");
+  expect(startDurableRun).toHaveBeenCalledTimes(1);
+  // Local placeholder was settled and in-memory question buckets were not charged.
+  expect(manager.list(userId)).toEqual([]);
+  const inMemoryMinute = getExploreQuotaStatus({ userId }).quota.find(
+    (entry) => entry.scope === "user" && entry.window === "minute",
+  );
+  expect(inMemoryMinute?.used).toBe(0);
+  // Returned quota reflects the durable PostgreSQL counter.
+  const durableMinute = result.quota.find(
+    (entry) => entry.scope === "user" && entry.window === "minute",
+  );
+  expect(durableMinute?.used).toBe(1);
 });
 
 test("an ambiguous Temporal start leaves the run recoverable and blocks a second execution", async () => {
-  const request = await input();
-  const startRun = vi.fn(async () => {
-    throw new Error("start response lost");
+  let reservedRunId: string | null = null;
+  const startDurableRun = vi.fn<typeof startReservedDurableExploreRun>(
+    async ({ summary }) => {
+      reservedRunId = summary.runId;
+      throw new Error("start response lost");
+    },
+  );
+  const manager = new ExploreRunManager({
+    client: prisma,
+    startDurableRun,
   });
+
   await expect(
-    runDurableDiscordExploreTurn(request, prisma, { startRun }),
+    runDurableDiscordExploreTurn(discordRequest(), {
+      database: prisma,
+      manager,
+    }),
   ).rejects.toThrow("start response lost");
+  if (reservedRunId === null) throw new Error("expected reserved run id");
   expect(
     await prisma.scoutInteractiveRun.findUniqueOrThrow({
-      where: { id: request.ticket.runId },
+      where: { id: reservedRunId },
     }),
   ).toMatchObject({ state: "PENDING", outcome: null });
-  const repeated = { ...request, ticket: ticket() };
-  await expect(
-    runDurableDiscordExploreTurn(repeated, prisma, { startRun }),
-  ).rejects.toBeInstanceOf(ExploreRunRateLimitedError);
-  expect(startRun).toHaveBeenCalledTimes(1);
+
+  let rejection: unknown;
+  try {
+    await runDurableDiscordExploreTurn(discordRequest("Second question?"), {
+      database: prisma,
+      manager,
+    });
+  } catch (error) {
+    rejection = error;
+  }
+  expect(rejection).toBeInstanceOf(ExploreRunRateLimitedError);
+  if (!(rejection instanceof ExploreRunRateLimitedError)) {
+    throw new TypeError("expected rate limited error");
+  }
+  const durableMinute = rejection.rejection.quota.find(
+    (entry) => entry.scope === "user" && entry.window === "minute",
+  );
+  expect(durableMinute?.used).toBe(1);
+  expect(startDurableRun).toHaveBeenCalledTimes(1);
   expect(await prisma.scoutInteractiveRun.count()).toBe(1);
-  expect(repeated.ticket.finish).toHaveBeenCalledTimes(1);
+  expect(await prisma.exploreConversation.count()).toBe(1);
 });
+
+test("returns salvaged partial answer as final when a failed run saved one", async () => {
+  const startDurableRun = vi.fn<typeof startReservedDurableExploreRun>(
+    async ({ summary, started }) => {
+      const salvaged = await appendExploreAnswer(prisma, {
+        conversationId: started.conversationId,
+        parentMessageId: started.messageId,
+        guildIds: [guildId],
+        expectedCurrentLeafId: started.expectedCurrentLeafId,
+        answer: {
+          answer: "Partial answer before failure.",
+          title: null,
+          queryText: null,
+          includeVisualization: false,
+          caveats: [],
+          followUps: [],
+          coachOptions: null,
+          matchCards: [],
+          loadoutCards: [],
+        },
+        preview: null,
+        visualization: null,
+        trace: [],
+      });
+      await completeRunWithAnswer(
+        summary.runId,
+        salvaged.id,
+        "FAILED",
+        "failed",
+      );
+    },
+  );
+  const { result } = await runDiscordTurnWith(startDurableRun);
+
+  expect(result.type).toBe("final");
+  if (result.type !== "final") throw new Error("expected salvaged final");
+  expect(result.outcome).toBe("failed");
+  expect(result.message.content).toBe("Partial answer before failure.");
+});
+
+async function completeRunWithAnswer(
+  runId: string,
+  resultMessageId: string,
+  state: "COMPLETED" | "FAILED",
+  outcome: "succeeded" | "failed",
+): Promise<void> {
+  await prisma.scoutInteractiveRun.update({
+    where: { id: runId },
+    data: {
+      state,
+      outcome,
+      providerAttemptAt: new Date(),
+      resultMessageId,
+      completedAt: new Date(),
+    },
+  });
+}
+
+async function runDiscordTurnWith(
+  startDurableRun: typeof startReservedDurableExploreRun,
+  question?: string,
+) {
+  const manager = new ExploreRunManager({
+    client: prisma,
+    startDurableRun,
+  });
+  return {
+    manager,
+    result: await runDurableDiscordExploreTurn(discordRequest(question), {
+      database: prisma,
+      manager,
+    }),
+  };
+}

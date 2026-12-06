@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { fakeSseController } from "#src/testing/sse-controller.ts";
 import {
   createSseWriter,
   shapeSharedTranscript,
@@ -52,29 +53,6 @@ describe("clampAnswer", () => {
   });
 });
 
-/** Mirrors the runtime: writing to a closed controller throws. */
-function fakeController() {
-  const chunks: string[] = [];
-  let closed = false;
-  const decoder = new TextDecoder();
-  return {
-    chunks,
-    isClosed: () => closed,
-    enqueue(chunk: Uint8Array) {
-      if (closed) {
-        throw new TypeError("Invalid state: Controller is already closed");
-      }
-      chunks.push(decoder.decode(chunk));
-    },
-    close() {
-      if (closed) {
-        throw new TypeError("Invalid state: Controller is already closed");
-      }
-      closed = true;
-    },
-  };
-}
-
 /**
  * The write end of a turn's SSE response.
  *
@@ -86,7 +64,7 @@ function fakeController() {
  */
 describe("createSseWriter", () => {
   test("writes events as SSE frames", () => {
-    const controller = fakeController();
+    const controller = fakeSseController();
     createSseWriter(controller).emit({
       type: "done",
       outcome: "succeeded",
@@ -98,7 +76,7 @@ describe("createSseWriter", () => {
   });
 
   test("a disconnected client silently drops later events", () => {
-    const controller = fakeController();
+    const controller = fakeSseController();
     const writer = createSseWriter(controller);
 
     // What the runtime does when the client goes away, then what the run's
@@ -113,7 +91,7 @@ describe("createSseWriter", () => {
   });
 
   test("a disconnected client is not closed a second time", () => {
-    const controller = fakeController();
+    const controller = fakeSseController();
     const writer = createSseWriter(controller);
     controller.close();
     writer.disconnected();
@@ -124,7 +102,7 @@ describe("createSseWriter", () => {
   });
 
   test("finishing closes the stream and refuses further writes", () => {
-    const controller = fakeController();
+    const controller = fakeSseController();
     const writer = createSseWriter(controller);
 
     writer.finish({ type: "done", outcome: "succeeded" });
