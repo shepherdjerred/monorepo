@@ -111,6 +111,8 @@
         "$TURBO_ROOT$/scripts/ci/gradle-junit.ts",
         "ci-tests.json",
         "$TURBO_ROOT$/scripts/ci/run-ci-test.ts",
+        "$TURBO_ROOT$/scripts/ci/test-manifest-coverage.ts",
+        "$TURBO_ROOT$/packages/script-kit/src/run-temporal-node.ts",
         "scripts/*.ts",
         "crates/**/testdata/*",
         "$TURBO_ROOT$/packages/scout-for-lol/packages/backend/assets/voice/*",

@@ -10,6 +10,12 @@
         "$TURBO_ROOT$/packages/scout-for-lol/eslint.config.ts"
       ]
     },
+    // `vite build` bundles from index.html and never imports a story; only
+    // build:storybook renders them. (The design system's `build` is its
+    // Storybook build, so its stories stay in that hash.)
+    "build": {
+      "inputs": ["$TURBO_EXTENDS$", "!**/*.stories.ts", "!**/*.stories.tsx"]
+    },
     "build:storybook": {
       "dependsOn": ["^build"],
       "outputs": ["storybook-static/**"]

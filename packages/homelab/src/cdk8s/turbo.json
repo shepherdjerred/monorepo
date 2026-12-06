@@ -16,7 +16,9 @@
         "$TURBO_ROOT$/packages/homelab/src/tofu/application-secrets/desired-state.json",
         "$TURBO_ROOT$/packages/homelab/scripts/platform-desired-state.ts",
         "$TURBO_ROOT$/packages/homelab/src/tofu/*/desired-state.json",
-        "onepassword-vault-snapshot.json"
+        "onepassword-vault-snapshot.json",
+        // The checker synthesizes the charts, which pin catalog versions.
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
       ]
     },
     // Generate the S3-static-sites Caddyfile without materializing an image in
@@ -80,6 +82,8 @@
     //
     // src/platform-model/ reads the OpenTofu stacks to hold the platform model
     // against both renderings, so a stack edit must re-run the suite.
+    // resources/buildkitd.test.ts compares the deployment with the buildkitd
+    // image it builds.
     "test": {
       "dependsOn": ["build", "^build", "generate"],
       "env": ["NODE_ENV"],
@@ -87,7 +91,8 @@
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/packages/homelab/src/tofu/**/*.tf",
         "$TURBO_ROOT$/packages/homelab/src/tofu/*/main.tf.json",
-        "$TURBO_ROOT$/packages/homelab/src/tofu/*/desired-state.json"
+        "$TURBO_ROOT$/packages/homelab/src/tofu/*/desired-state.json",
+        "$TURBO_ROOT$/packages/homelab/images/buildkitd/Dockerfile"
       ]
     },
     "test:ci": {
@@ -97,7 +102,8 @@
         "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/packages/homelab/src/tofu/**/*.tf",
         "$TURBO_ROOT$/packages/homelab/src/tofu/*/main.tf.json",
-        "$TURBO_ROOT$/packages/homelab/src/tofu/*/desired-state.json"
+        "$TURBO_ROOT$/packages/homelab/src/tofu/*/desired-state.json",
+        "$TURBO_ROOT$/packages/homelab/images/buildkitd/Dockerfile"
       ]
     }
   }
